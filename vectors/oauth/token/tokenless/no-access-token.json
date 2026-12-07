@@ -1,0 +1,12 @@
+{
+  "component": "oauth",
+  "case": "token/tokenless/no-access-token",
+  "input": {
+    "status": 200,
+    "headers": [],
+    "body": "{\"expires_in\":60}"
+  },
+  "expect": {
+    "error": "tokenless"
+  }
+}

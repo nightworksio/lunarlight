@@ -1,0 +1,13 @@
+{
+  "component": "oauth",
+  "case": "pkce/rfc-7636/appendix-b-verifier",
+  "input": {
+    "verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+  },
+  "expect": {
+    "ok": {
+      "verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+      "challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+    }
+  }
+}

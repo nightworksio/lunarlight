@@ -1,0 +1,75 @@
+//! Layer 2, engines: OAuth 2.0 token requests as values, and their answers
+//! read.
+//!
+//! A service that is reached with a token asks for it at its token
+//! endpoint, and every grant is a form posted there and a JSON object
+//! answered. What differs between services is where the endpoint is and
+//! which grant and proof it takes, which the caller knows; what is the same
+//! is written here once: the body, the client's proof, the answer read with
+//! a refusal named and nothing it said repeated, and the token held until
+//! shortly before it ends. Nothing here sends a request, reads a clock of
+//! its own or names a service's address: the caller hands over the
+//! endpoint, the clock and the client that sends.
+//!
+//! What is here:
+//!
+//! - [`Grant`], the grant a token is asked for with: client credentials,
+//!   a refresh token, a JWT presented as the grant (RFC 7523), a token
+//!   [`Exchange`] (RFC 8693), the authorization code with its PKCE
+//!   verifier, or a grant of another type. [`Grant::request`] writes it as
+//!   a [`Request`](lunarlight_http::Request) for the endpoint the caller
+//!   names.
+//! - [`Client`], the client it is asked for by, and how it proves it: its
+//!   secret in Basic or in the body, or a JWT, such as one a CI job is
+//!   given, that a federated credential trusts in place of a secret.
+//! - [`Assertion`], a JWT a client or a service account signs through the
+//!   [`Signer`](lunarlight_crypto::Signer) port.
+//! - [`Token`], an answer read: the access token and what came with it,
+//!   each token a [`Secret`](lunarlight_secret::Secret), the body wiped once
+//!   read. [`Held`] holds the access token until a margin before its end,
+//!   by the [`Clock`](lunarlight_clock::Clock) it is handed.
+//! - [`Authorization`], the URL a browser is sent to for a code, with its
+//!   [`State`] and the challenge of its PKCE [`Verifier`] (RFC 7636), and
+//!   [`callback`], the code it comes back with.
+//! - [`WellKnown`] and [`Metadata`]: where a service publishes what it
+//!   is, and that read for the issuer that was asked (`OpenID` Connect
+//!   Discovery 1.0, RFC 8414).
+//! - [`Error`], why a request cannot be written or an answer gives nothing,
+//!   with the [`Reason`] and, for a refusal, the code the service named it
+//!   by.
+//!
+//! Every URL a credential is sent to is `https`, or `http` to this machine
+//! alone. With the `problem` feature, which is off by default, an
+//! [`Error`] explains itself as a `lunarlight_problem::Problem`.
+//!
+//! The answers are shared with any other implementation in `vectors/oauth/`.
+
+#![forbid(unsafe_code)]
+// An overflow panics in a debug build and wraps in a release one, so each
+// sum is checked or saturating, and says why it cannot pass its bound.
+#![deny(clippy::arithmetic_side_effects)]
+
+mod address;
+mod answer;
+mod assertion;
+mod authorization;
+mod client;
+mod discovery;
+mod error;
+mod form;
+mod grant;
+mod held;
+mod pkce;
+#[cfg(feature = "problem")]
+mod problem;
+mod token;
+
+pub use assertion::Assertion;
+pub use authorization::{Authorization, callback};
+pub use client::{CLIENT_ASSERTION_TYPE, Client};
+pub use discovery::{Metadata, WellKnown};
+pub use error::{Error, Reason};
+pub use grant::{Exchange, Grant, JWT_BEARER, TOKEN_EXCHANGE, token_type};
+pub use held::Held;
+pub use pkce::{DRAWN_BYTES, MOST_STATE_CHARS, MOST_VERIFIER_CHARS, State, Verifier};
+pub use token::{MOST_ANSWER_BYTES, Token};

@@ -1,0 +1,12 @@
+{
+  "component": "oauth",
+  "case": "discovery/read/refused/a-list-of-another-type",
+  "input": {
+    "issuer": "https://server.example.com",
+    "status": 200,
+    "body": "{\"issuer\":\"https://server.example.com\",\"scopes_supported\":\"openid\"}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

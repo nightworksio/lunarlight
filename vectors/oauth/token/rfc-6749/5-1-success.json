@@ -1,0 +1,25 @@
+{
+  "component": "oauth",
+  "case": "token/rfc-6749/5-1-success",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json;charset=UTF-8"
+      ]
+    ],
+    "body": "{\n       \"access_token\":\"2Yot<>nFZFEjr1zCsicMWpAA\",\n       \"token_type\":\"example\",\n       \"expires_in\":3600,\n       \"refresh_token\":\"tGzv<>3JOkF0XG5Qx2TlKWIA\",\n       \"example_parameter\":\"example_value\"\n     }"
+  },
+  "expect": {
+    "ok": {
+      "access_token": "2Yot<>nFZFEjr1zCsicMWpAA",
+      "token_type": "example",
+      "expires_in": 3600,
+      "refresh_token": "tGzv<>3JOkF0XG5Qx2TlKWIA",
+      "id_token": null,
+      "scope": null,
+      "issued_token_type": null
+    }
+  }
+}

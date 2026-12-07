@@ -1,0 +1,18 @@
+{
+  "component": "oauth",
+  "case": "refusal/code-and-first-number",
+  "input": {
+    "status": 401,
+    "headers": [],
+    "body": "{\"error\":\"invalid_client\",\"error_description\":\"AADSTS7000215: secret p1\",\"error_codes\":[7000215,9]}"
+  },
+  "expect": {
+    "ok": {
+      "kind": "refused",
+      "status": 401,
+      "code": "invalid_client",
+      "number": 7000215,
+      "retry_after": null
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "component": "oauth",
+  "case": "request/refused/scope-twice",
+  "input": {
+    "endpoint": "https://server.example.com/token",
+    "client": {
+      "proof": "public",
+      "id": "app"
+    },
+    "grant": {
+      "type": "client_credentials"
+    },
+    "params": [
+      [
+        "scope",
+        "a"
+      ],
+      [
+        "scope",
+        "b"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

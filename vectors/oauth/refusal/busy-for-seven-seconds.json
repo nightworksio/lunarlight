@@ -1,0 +1,23 @@
+{
+  "component": "oauth",
+  "case": "refusal/busy-for-seven-seconds",
+  "input": {
+    "status": 429,
+    "headers": [
+      [
+        "Retry-After",
+        "7"
+      ]
+    ],
+    "body": ""
+  },
+  "expect": {
+    "ok": {
+      "kind": "busy",
+      "status": 429,
+      "code": null,
+      "number": null,
+      "retry_after": 7
+    }
+  }
+}

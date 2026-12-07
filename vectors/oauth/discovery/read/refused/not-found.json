@@ -1,0 +1,12 @@
+{
+  "component": "oauth",
+  "case": "discovery/read/refused/not-found",
+  "input": {
+    "issuer": "https://server.example.com",
+    "status": 404,
+    "body": "Not Found"
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

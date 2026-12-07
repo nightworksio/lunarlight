@@ -1,0 +1,52 @@
+[package]
+name = "lunarlight-oauth"
+description = "OAuth 2.0 token requests as values and their answers read: client credentials, refresh, JWT-bearer, token exchange, the authorization code with PKCE, and discovery"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
+# that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
+[dependencies]
+# A JWT's parts, the client's Basic credentials and a PKCE verifier are
+# written in base64.
+base64.workspace = true
+# A token request's body and an authorization URL's query.
+form_urlencoded.workspace = true
+# The instant an assertion is issued at and a held token is let go at.
+jiff.workspace = true
+# The time a held token is measured against.
+lunarlight-clock.workspace = true
+# The port an assertion is signed through, and the keys handed to it.
+lunarlight-crypto.workspace = true
+# The requests this crate writes and the responses it reads.
+lunarlight-http.workspace = true
+# Every answer is read as JSON that refuses a member given twice.
+lunarlight-json.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+# Where a PKCE verifier and a state are drawn from.
+lunarlight-rand.workspace = true
+# Every token, secret and assertion is held as one.
+lunarlight-secret.workspace = true
+# A PKCE challenge is the SHA-256 of its verifier.
+sha2.workspace = true
+# The body a token is answered in is wiped once it is read.
+zeroize.workspace = true
+
+[dev-dependencies]
+# The published keys an assertion is signed with in the tests.
+lunarlight-crypto-rustcrypto = { workspace = true, features = ["ed25519", "rsa"] }
+# Every vector answered, and every wrong answer named at once, a clock that
+# stands still and random bytes the tests chose.
+lunarlight-testkit = { workspace = true, features = ["clock", "rand"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

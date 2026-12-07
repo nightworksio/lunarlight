@@ -1,0 +1,24 @@
+{
+  "component": "oauth",
+  "case": "request/refused/client-id-named-again",
+  "input": {
+    "endpoint": "https://server.example.com/token",
+    "client": {
+      "proof": "public",
+      "id": "app"
+    },
+    "grant": {
+      "type": "client_credentials"
+    },
+    "params": [
+      [
+        "with",
+        "client_id",
+        "other"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

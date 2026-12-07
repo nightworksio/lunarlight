@@ -1,0 +1,38 @@
+{
+  "component": "oauth",
+  "case": "request/federated/client-assertion-of-a-ci-token",
+  "input": {
+    "endpoint": "https://login.example.com/tenant/oauth2/v2.0/token",
+    "client": {
+      "proof": "assertion",
+      "id": "00000000-0000-0000-0000-000000000001",
+      "assertion": "ci-jwt"
+    },
+    "grant": {
+      "type": "client_credentials"
+    },
+    "params": [
+      [
+        "scope",
+        "https://storage.example.com/.default"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://login.example.com/tenant/oauth2/v2.0/token",
+      "headers": [
+        [
+          "Content-Type",
+          "application/x-www-form-urlencoded"
+        ],
+        [
+          "Accept",
+          "application/json"
+        ]
+      ],
+      "body": "grant_type=client_credentials&scope=https%3A%2F%2Fstorage.example.com%2F.default&client_id=00000000-0000-0000-0000-000000000001&client_assertion_type=urn%3Aietf%3Aparams%3Aoauth%3Aclient-assertion-type%3Ajwt-bearer&client_assertion=ci-jwt"
+    }
+  }
+}

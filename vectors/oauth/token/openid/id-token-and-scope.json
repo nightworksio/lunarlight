@@ -1,0 +1,20 @@
+{
+  "component": "oauth",
+  "case": "token/openid/id-token-and-scope",
+  "input": {
+    "status": 200,
+    "headers": [],
+    "body": "{\"access_token\":\"a\",\"token_type\":\"Bearer\",\"expires_in\":\"3599\",\"scope\":\"openid email\",\"id_token\":\"eyJ<>.i.d\"}"
+  },
+  "expect": {
+    "ok": {
+      "access_token": "a",
+      "token_type": "Bearer",
+      "expires_in": 3599,
+      "refresh_token": null,
+      "id_token": "eyJ<>.i.d",
+      "scope": "openid email",
+      "issued_token_type": null
+    }
+  }
+}

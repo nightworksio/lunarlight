@@ -1,0 +1,19 @@
+{
+  "component": "oauth",
+  "case": "authorization/refused/state-named-again",
+  "input": {
+    "endpoint": "https://server.example.com/authorize",
+    "client_id": "app",
+    "state": "xyz",
+    "verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+    "with": [
+      [
+        "state",
+        "other"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

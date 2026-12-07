@@ -1,0 +1,16 @@
+{
+  "component": "oauth",
+  "case": "assertion/refused/no-issuer",
+  "input": {
+    "issuer": "",
+    "subject": "app",
+    "audience": "https://server.example.com/token",
+    "issued": "2011-03-22T18:43:00Z",
+    "lasts": 300,
+    "id": "id-1",
+    "algorithm": "HS256"
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

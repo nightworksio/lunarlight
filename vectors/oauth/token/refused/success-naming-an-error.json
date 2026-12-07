@@ -1,0 +1,12 @@
+{
+  "component": "oauth",
+  "case": "token/refused/success-naming-an-error",
+  "input": {
+    "status": 200,
+    "headers": [],
+    "body": "{\"error\":\"bad_verification_code\"}"
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

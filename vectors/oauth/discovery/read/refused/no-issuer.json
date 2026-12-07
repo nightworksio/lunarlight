@@ -1,0 +1,12 @@
+{
+  "component": "oauth",
+  "case": "discovery/read/refused/no-issuer",
+  "input": {
+    "issuer": "https://server.example.com",
+    "status": 200,
+    "body": "{}"
+  },
+  "expect": {
+    "error": "wrong_issuer"
+  }
+}

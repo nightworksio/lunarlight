@@ -1,0 +1,35 @@
+{
+  "component": "oauth",
+  "case": "request/rfc-7636/4-5-authorization-code-with-verifier",
+  "input": {
+    "endpoint": "https://server.example.com/token",
+    "client": {
+      "proof": "public",
+      "id": "s6BhdRkqt3"
+    },
+    "grant": {
+      "type": "authorization_code",
+      "code": "SplxlOBeZQQYbYS6WxSbIA",
+      "redirect_uri": "https://client.example.com/cb",
+      "code_verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+    },
+    "params": []
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://server.example.com/token",
+      "headers": [
+        [
+          "Content-Type",
+          "application/x-www-form-urlencoded"
+        ],
+        [
+          "Accept",
+          "application/json"
+        ]
+      ],
+      "body": "grant_type=authorization_code&code=SplxlOBeZQQYbYS6WxSbIA&redirect_uri=https%3A%2F%2Fclient.example.com%2Fcb&code_verifier=dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk&client_id=s6BhdRkqt3"
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "component": "oauth",
+  "case": "refusal/a-number-alone",
+  "input": {
+    "status": 400,
+    "headers": [],
+    "body": "{\"error_codes\":[700016]}"
+  },
+  "expect": {
+    "ok": {
+      "kind": "refused",
+      "status": 400,
+      "code": null,
+      "number": 700016,
+      "retry_after": null
+    }
+  }
+}

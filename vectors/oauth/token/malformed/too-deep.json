@@ -1,0 +1,12 @@
+{
+  "component": "oauth",
+  "case": "token/malformed/too-deep",
+  "input": {
+    "status": 200,
+    "headers": [],
+    "body": "{\"access_token\":\"a\",\"x\":[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

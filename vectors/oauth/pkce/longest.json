@@ -1,0 +1,13 @@
+{
+  "component": "oauth",
+  "case": "pkce/longest",
+  "input": {
+    "verifier": "-._~AZaz09-._~AZaz09-._~AZaz09-._~AZaz09-._~AZaz09-._~AZaz09-._~AZaz09-._~AZaz09-._~AZaz09-._~AZaz09-._~AZaz09-._~AZaz09abcdefgh"
+  },
+  "expect": {
+    "ok": {
+      "verifier": "-._~AZaz09-._~AZaz09-._~AZaz09-._~AZaz09-._~AZaz09-._~AZaz09-._~AZaz09-._~AZaz09-._~AZaz09-._~AZaz09-._~AZaz09-._~AZaz09abcdefgh",
+      "challenge": "kEnSw5oC4fI_6C0qTJ4PiM4zZ_ou4gFeTeM1oiZvBys"
+    }
+  }
+}

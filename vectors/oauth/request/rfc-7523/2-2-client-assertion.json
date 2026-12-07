@@ -1,0 +1,33 @@
+{
+  "component": "oauth",
+  "case": "request/rfc-7523/2-2-client-assertion",
+  "input": {
+    "endpoint": "https://as.example.com/token.oauth2",
+    "client": {
+      "proof": "assertion",
+      "assertion": "eyJ<>hbGciOiJSUzI1NiIsImtpZCI6IjIyIn0.eyJ<>pc3Mi.cC4hiUPo"
+    },
+    "grant": {
+      "type": "authorization_code",
+      "code": "n0esc3NRze7LTCu7iYzS6a5acc3f0ogp4"
+    },
+    "params": []
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://as.example.com/token.oauth2",
+      "headers": [
+        [
+          "Content-Type",
+          "application/x-www-form-urlencoded"
+        ],
+        [
+          "Accept",
+          "application/json"
+        ]
+      ],
+      "body": "grant_type=authorization_code&code=n0esc3NRze7LTCu7iYzS6a5acc3f0ogp4&client_assertion_type=urn%3Aietf%3Aparams%3Aoauth%3Aclient-assertion-type%3Ajwt-bearer&client_assertion=eyJ<>hbGciOiJSUzI1NiIsImtpZCI6IjIyIn0.eyJ<>pc3Mi.cC4hiUPo"
+    }
+  }
+}

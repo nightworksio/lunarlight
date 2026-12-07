@@ -73,7 +73,8 @@ fn it_lists_the_engines_one_to_a_line() {
             "lunarlight-markdown",
             "lunarlight-aws",
             "lunarlight-feed",
-            "lunarlight-signature"
+            "lunarlight-signature",
+            "lunarlight-oauth"
         ]
     );
 }

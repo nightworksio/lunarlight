@@ -1,0 +1,22 @@
+{
+  "component": "oauth",
+  "case": "assertion/refused/a-key-of-another-kind",
+  "input": {
+    "issuer": "app",
+    "subject": "app",
+    "audience": "https://server.example.com/token",
+    "issued": "2011-03-22T18:43:00Z",
+    "lasts": 300,
+    "id": "id-1",
+    "algorithm": "HS256",
+    "key": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "d": "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    }
+  },
+  "expect": {
+    "error": "unsigned"
+  }
+}

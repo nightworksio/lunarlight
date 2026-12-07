@@ -1,0 +1,136 @@
+use std::error::Error as _;
+
+use lunarlight_crypto::Algorithm;
+
+use super::*;
+
+#[test]
+fn each_reason_has_its_name() {
+    let names: Vec<&str> = [
+        Reason::Setting,
+        Reason::Url,
+        Reason::Refused,
+        Reason::Busy,
+        Reason::TooLarge,
+        Reason::Malformed,
+        Reason::Tokenless,
+        Reason::Issuer,
+        Reason::State,
+        Reason::Unsigned,
+        Reason::Unrandom,
+    ]
+    .into_iter()
+    .map(Reason::name)
+    .collect();
+    assert_eq!(
+        names,
+        [
+            "bad_setting",
+            "bad_url",
+            "refused",
+            "busy",
+            "too_large",
+            "malformed",
+            "tokenless",
+            "wrong_issuer",
+            "wrong_state",
+            "unsigned",
+            "unrandom"
+        ]
+    );
+    assert_eq!(Error::from(Reason::Busy).kind(), "busy");
+    assert_eq!(Error::from(Reason::Busy).reason(), Reason::Busy);
+}
+
+#[test]
+fn a_refusal_says_its_code_its_number_and_its_status() {
+    let refused = Error::refused(Some(400), Some("invalid_client".into()), Some(7_000_215));
+    assert_eq!(
+        refused.to_string(),
+        "the service refused: invalid_client (7000215), status 400"
+    );
+    assert_eq!(
+        (refused.status(), refused.code(), refused.number()),
+        (Some(400), Some("invalid_client"), Some(7_000_215))
+    );
+    assert_eq!(
+        Error::refused(Some(401), Some("invalid_grant".into()), None).to_string(),
+        "the service refused: invalid_grant, status 401"
+    );
+    assert_eq!(
+        Error::refused(Some(400), None, Some(50034)).to_string(),
+        "the service refused: 50034, status 400"
+    );
+    assert_eq!(
+        Error::refused(None, None, None).to_string(),
+        "the service refused"
+    );
+}
+
+#[test]
+fn a_busy_service_says_how_long_to_wait() {
+    let busy = Error::busy(429, Some(Duration::from_secs(7)));
+    assert_eq!(
+        busy.to_string(),
+        "the service asked to be asked again later, status 429, for 7s"
+    );
+    assert_eq!(busy.retry_after(), Some(Duration::from_secs(7)));
+    assert_eq!(Error::busy(503, None).retry_after(), None);
+}
+
+#[test]
+fn an_unsigned_assertion_carries_the_signers_reason() {
+    let crypto = CryptoError::Unsupported {
+        algorithm: Algorithm::Ed25519,
+    };
+    let unsigned = Error::unsigned(crypto.clone());
+    assert_eq!(unsigned.crypto(), Some(&crypto));
+    assert_eq!(
+        unsigned.to_string(),
+        format!("the assertion could not be signed: {crypto}")
+    );
+    assert_eq!(
+        unsigned.source().map(ToString::to_string),
+        Some(crypto.to_string())
+    );
+    assert!(Error::from(Reason::Setting).source().is_none());
+    assert!(Error::from(Reason::Setting).crypto().is_none());
+}
+
+#[test]
+fn every_reason_reads_as_the_end_of_a_sentence() {
+    for (reason, says) in [
+        (
+            Reason::Setting,
+            "a value given for it cannot be sent as it is",
+        ),
+        (Reason::Url, "a URL is not one a credential may be sent to"),
+        (Reason::TooLarge, "the answer is longer than is read"),
+        (
+            Reason::Malformed,
+            "the answer is not written as its specification writes it",
+        ),
+        (
+            Reason::Tokenless,
+            "the answer holds no token that can be sent",
+        ),
+        (
+            Reason::Issuer,
+            "the answer names another issuer than the one asked",
+        ),
+        (
+            Reason::State,
+            "the browser came back with another state than it was sent with",
+        ),
+        (Reason::Unrandom, "no random bytes could be drawn"),
+    ] {
+        assert_eq!(Error::from(reason).to_string(), says);
+    }
+    assert_eq!(
+        Error::from(lunarlight_rand::RandomError::Unavailable {
+            detail: "no source".into()
+        })
+        .reason(),
+        Reason::Unrandom
+    );
+}

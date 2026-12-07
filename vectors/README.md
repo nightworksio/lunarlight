@@ -71,9 +71,9 @@ component's to say.
   surrogate, so every language's JSON reader takes it.
 - A text that may hold a credential's shape has a seam in it, `<>`, where a
   secret scanner would otherwise match it, in the components whose own
-  README says so (`redact` and `webhook`). An implementation removes every
-  `<>` from every string of `input` and `expect`, keys included, before it
-  uses them.
+  README says so (`redact`, `webhook` and `oauth`). An implementation
+  removes every `<>` from every string of `input` and `expect`, keys
+  included, before it uses them.
 
 ### Bytes and text that is not UTF-8
 
@@ -145,6 +145,7 @@ by a key of its `input`.
 | `locale` | [`locale/README.md`](locale/README.md) | the key of `input` |
 | `markdown` | the head of `crates/lunarlight-markdown/tests/vectors.rs` | the directories: `parse/`, `front/read/`, `front/write/`, `chat/convert/`, `chat/literal/`, `chat/chunk/`, `html/markdown/`, `html/text/` or `html/line/` |
 | `messageformat` | [`messageformat/README.md`](messageformat/README.md) | the key of `input` |
+| `oauth` | the head of `crates/lunarlight-oauth/tests/vectors.rs` | the directories: `request/`, `token/`, `refusal/`, `held/`, `assertion/`, `pkce/`, `authorization/`, `callback/`, `discovery/url/` or `discovery/read/` |
 | `pace` | the head of `crates/lunarlight-pace/tests/vectors.rs` | the directory: `again/`, `jitter/` or `send/` |
 | `problem` | the head of `crates/lunarlight-problem/tests/vectors.rs` | the directory: `document/`, `folded/` or `declared/` |
 | `redact` | [`redact/README.md`](redact/README.md) | the key beside `rules`: `text`, `value`, `nested`, `pieces` or `lines` |

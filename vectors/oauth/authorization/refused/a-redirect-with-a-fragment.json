@@ -1,0 +1,14 @@
+{
+  "component": "oauth",
+  "case": "authorization/refused/a-redirect-with-a-fragment",
+  "input": {
+    "endpoint": "https://server.example.com/authorize",
+    "client_id": "app",
+    "state": "xyz",
+    "verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+    "redirect_uri": "https://client.example.com/cb#a"
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "oauth",
+  "case": "request/refused/empty-refresh-token",
+  "input": {
+    "endpoint": "https://server.example.com/token",
+    "client": {
+      "proof": "public",
+      "id": "app"
+    },
+    "grant": {
+      "type": "refresh_token",
+      "refresh_token": ""
+    },
+    "params": []
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

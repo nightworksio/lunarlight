@@ -1,0 +1,11 @@
+{
+  "component": "oauth",
+  "case": "discovery/url/refused/a-query",
+  "input": {
+    "issuer": "https://example.com/?tenant=a",
+    "well_known": "openid-configuration"
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

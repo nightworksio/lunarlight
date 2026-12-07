@@ -1,0 +1,17 @@
+{
+  "component": "oauth",
+  "case": "token/busy/too-many-requests",
+  "input": {
+    "status": 429,
+    "headers": [
+      [
+        "Retry-After",
+        "7"
+      ]
+    ],
+    "body": ""
+  },
+  "expect": {
+    "error": "busy"
+  }
+}

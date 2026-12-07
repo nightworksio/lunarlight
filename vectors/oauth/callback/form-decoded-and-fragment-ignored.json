@@ -1,0 +1,11 @@
+{
+  "component": "oauth",
+  "case": "callback/form-decoded-and-fragment-ignored",
+  "input": {
+    "url": "/cb?state=xyz&code=a+b%2Fc#x",
+    "state": "xyz"
+  },
+  "expect": {
+    "ok": "a b/c"
+  }
+}

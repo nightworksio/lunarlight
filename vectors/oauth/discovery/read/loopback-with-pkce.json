@@ -1,0 +1,25 @@
+{
+  "component": "oauth",
+  "case": "discovery/read/loopback-with-pkce",
+  "input": {
+    "issuer": "http://localhost:8080/realms/test",
+    "status": 200,
+    "body": "{\"issuer\":\"http://localhost:8080/realms/test\",\"token_endpoint\":\"http://localhost:8080/realms/test/token\",\"code_challenge_methods_supported\":[\"plain\",\"S256\"],\"authorization_response_iss_parameter_supported\":true}"
+  },
+  "expect": {
+    "ok": {
+      "issuer": "http://localhost:8080/realms/test",
+      "endpoints": {
+        "token_endpoint": "http://localhost:8080/realms/test/token"
+      },
+      "supported": {
+        "code_challenge_methods_supported": [
+          "plain",
+          "S256"
+        ]
+      },
+      "pkce": true,
+      "iss_parameter": true
+    }
+  }
+}

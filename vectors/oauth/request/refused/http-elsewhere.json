@@ -1,0 +1,18 @@
+{
+  "component": "oauth",
+  "case": "request/refused/http-elsewhere",
+  "input": {
+    "endpoint": "http://server.example.com/token",
+    "client": {
+      "proof": "public",
+      "id": "app"
+    },
+    "grant": {
+      "type": "client_credentials"
+    },
+    "params": []
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

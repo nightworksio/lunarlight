@@ -1,0 +1,17 @@
+{
+  "component": "oauth",
+  "case": "token/refused/rfc-6749-5-2",
+  "input": {
+    "status": 400,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json;charset=UTF-8"
+      ]
+    ],
+    "body": "{\n       \"error\":\"invalid_request\"\n     }"
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

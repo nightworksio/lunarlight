@@ -1,0 +1,18 @@
+{
+  "component": "oauth",
+  "case": "refusal/unavailable",
+  "input": {
+    "status": 503,
+    "headers": [],
+    "body": ""
+  },
+  "expect": {
+    "ok": {
+      "kind": "busy",
+      "status": 503,
+      "code": null,
+      "number": null,
+      "retry_after": null
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "oauth",
+  "case": "callback/rfc-6749/4-1-2-1-error",
+  "input": {
+    "url": "https://client.example.com/cb?error=access_denied&state=xyz",
+    "state": "xyz"
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

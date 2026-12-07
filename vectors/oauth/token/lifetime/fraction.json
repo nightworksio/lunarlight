@@ -1,0 +1,12 @@
+{
+  "component": "oauth",
+  "case": "token/lifetime/fraction",
+  "input": {
+    "status": 200,
+    "headers": [],
+    "body": "{\"access_token\":\"a\",\"expires_in\":3.5}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "component": "oauth",
+  "case": "refusal/not-a-code",
+  "input": {
+    "status": 400,
+    "headers": [],
+    "body": "{\"error\":\"Not A Code p1\"}"
+  },
+  "expect": {
+    "ok": {
+      "kind": "refused",
+      "status": 400,
+      "code": null,
+      "number": null,
+      "retry_after": null
+    }
+  }
+}

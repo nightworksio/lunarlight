@@ -1,0 +1,22 @@
+{
+  "component": "oauth",
+  "case": "held/an-unsaid-end-is-not-held",
+  "input": {
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "keep": null
+      },
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "current": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      false,
+      false
+    ]
+  }
+}

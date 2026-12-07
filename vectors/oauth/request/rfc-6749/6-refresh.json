@@ -1,0 +1,38 @@
+{
+  "component": "oauth",
+  "case": "request/rfc-6749/6-refresh",
+  "input": {
+    "endpoint": "https://server.example.com/token",
+    "client": {
+      "proof": "basic",
+      "id": "s6BhdRkqt3",
+      "secret": "gX1fBat3bV"
+    },
+    "grant": {
+      "type": "refresh_token",
+      "refresh_token": "tGzv<>3JOkF0XG5Qx2TlKWIA"
+    },
+    "params": []
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://server.example.com/token",
+      "headers": [
+        [
+          "Content-Type",
+          "application/x-www-form-urlencoded"
+        ],
+        [
+          "Accept",
+          "application/json"
+        ],
+        [
+          "Authorization",
+          "Basic czZCaGRSa3F0MzpnWDFmQmF0M2JW"
+        ]
+      ],
+      "body": "grant_type=refresh_token&refresh_token=tGzv<>3JOkF0XG5Qx2TlKWIA"
+    }
+  }
+}

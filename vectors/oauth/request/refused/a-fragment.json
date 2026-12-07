@@ -1,0 +1,18 @@
+{
+  "component": "oauth",
+  "case": "request/refused/a-fragment",
+  "input": {
+    "endpoint": "https://server.example.com/token#a",
+    "client": {
+      "proof": "public",
+      "id": "app"
+    },
+    "grant": {
+      "type": "client_credentials"
+    },
+    "params": []
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

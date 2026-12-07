@@ -1,0 +1,11 @@
+{
+  "component": "oauth",
+  "case": "callback/rfc-6749/4-1-2-code",
+  "input": {
+    "url": "https://client.example.com/cb?code=SplxlOBeZQQYbYS6WxSbIA&state=xyz",
+    "state": "xyz"
+  },
+  "expect": {
+    "ok": "SplxlOBeZQQYbYS6WxSbIA"
+  }
+}

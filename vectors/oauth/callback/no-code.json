@@ -1,0 +1,11 @@
+{
+  "component": "oauth",
+  "case": "callback/no-code",
+  "input": {
+    "url": "/cb?state=xyz",
+    "state": "xyz"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

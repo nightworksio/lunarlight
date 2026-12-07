@@ -1,0 +1,230 @@
+//! Why a request cannot be written, or an answer gives nothing to use.
+
+use std::fmt;
+use std::time::Duration;
+
+use lunarlight_crypto::CryptoError;
+use lunarlight_rand::RandomError;
+
+/// Why a request cannot be written, or an answer gives nothing to use.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Reason {
+    /// A value the caller gave cannot be sent as it is: empty where one is
+    /// needed, a verifier or a state of characters OAuth does not take, or a
+    /// parameter given twice.
+    Setting,
+    /// A URL is not one a credential may be sent to: not `https`, or `http`
+    /// on another host than this machine's own, with a login, a fragment, or
+    /// a query where none may be.
+    Url,
+    /// The service answered that it would not: a status that is no success,
+    /// or a success that holds an error and no token.
+    Refused,
+    /// The service asked to be asked again later: `429` or `503`.
+    Busy,
+    /// The answer is longer than is read, or was dropped for being so.
+    TooLarge,
+    /// The answer is not a JSON object read once, member by member, of the
+    /// types its specification gives them; or the parameters a browser was
+    /// sent back with repeat one, or hold no code.
+    Malformed,
+    /// The answer succeeded and holds no token that can be sent.
+    Tokenless,
+    /// The answer names another issuer than the one asked.
+    Issuer,
+    /// The browser came back with another state than the one it was sent
+    /// with, or with none.
+    State,
+    /// The signer did not sign the assertion.
+    Unsigned,
+    /// No random bytes could be drawn.
+    Unrandom,
+}
+
+impl Reason {
+    /// The reason's name, in `snake_case`: the word a vector expects, the
+    /// same in every language whatever the message is worded as.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Setting => "bad_setting",
+            Self::Url => "bad_url",
+            Self::Refused => "refused",
+            Self::Busy => "busy",
+            Self::TooLarge => "too_large",
+            Self::Malformed => "malformed",
+            Self::Tokenless => "tokenless",
+            Self::Issuer => "wrong_issuer",
+            Self::State => "wrong_state",
+            Self::Unsigned => "unsigned",
+            Self::Unrandom => "unrandom",
+        }
+    }
+
+    /// What the reason means, as the end of a sentence.
+    const fn says(self) -> &'static str {
+        match self {
+            Self::Setting => "a value given for it cannot be sent as it is",
+            Self::Url => "a URL is not one a credential may be sent to",
+            Self::Refused => "the service refused",
+            Self::Busy => "the service asked to be asked again later",
+            Self::TooLarge => "the answer is longer than is read",
+            Self::Malformed => "the answer is not written as its specification writes it",
+            Self::Tokenless => "the answer holds no token that can be sent",
+            Self::Issuer => "the answer names another issuer than the one asked",
+            Self::State => "the browser came back with another state than it was sent with",
+            Self::Unsigned => "the assertion could not be signed",
+            Self::Unrandom => "no random bytes could be drawn",
+        }
+    }
+}
+
+/// Why a request cannot be written, or an answer gives nothing to use.
+///
+/// A refusal carries what the service named it by, and nothing it said
+/// about it: an `error_description` is free text, and a service that
+/// repeats what it was sent repeats a credential. The error code is kept
+/// only where it is a short word of lower-case letters and `_`, as every
+/// code OAuth registers is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Error {
+    reason: Reason,
+    status: Option<u16>,
+    code: Option<String>,
+    number: Option<u64>,
+    wait: Option<Duration>,
+    crypto: Option<CryptoError>,
+}
+
+impl Error {
+    /// An error for `reason` and nothing more.
+    pub(crate) const fn new(reason: Reason) -> Self {
+        Self {
+            reason,
+            status: None,
+            code: None,
+            number: None,
+            wait: None,
+            crypto: None,
+        }
+    }
+
+    /// A refusal, answered with `status` where it came in a response,
+    /// named by `code` and `number`.
+    pub(crate) fn refused(status: Option<u16>, code: Option<String>, number: Option<u64>) -> Self {
+        Self {
+            status,
+            code,
+            number,
+            ..Self::new(Reason::Refused)
+        }
+    }
+
+    /// The service answered `status`, asking to wait `wait` where it said.
+    pub(crate) fn busy(status: u16, wait: Option<Duration>) -> Self {
+        Self {
+            status: Some(status),
+            wait,
+            ..Self::new(Reason::Busy)
+        }
+    }
+
+    /// Why the signer did not sign.
+    pub(crate) fn unsigned(crypto: CryptoError) -> Self {
+        Self {
+            crypto: Some(crypto),
+            ..Self::new(Reason::Unsigned)
+        }
+    }
+
+    /// Why it failed.
+    #[must_use]
+    pub const fn reason(&self) -> Reason {
+        self.reason
+    }
+
+    /// Its reason's name, in `snake_case`, as [`Reason::name`] says it.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        self.reason.name()
+    }
+
+    /// The status the service answered with, where it answered.
+    #[must_use]
+    pub const fn status(&self) -> Option<u16> {
+        self.status
+    }
+
+    /// The error code a refusal named, such as `invalid_grant`, where it
+    /// named one OAuth's way.
+    #[must_use]
+    pub fn code(&self) -> Option<&str> {
+        self.code.as_deref()
+    }
+
+    /// The first number of the `error_codes` some services add to a
+    /// refusal, where there is one.
+    #[must_use]
+    pub const fn number(&self) -> Option<u64> {
+        self.number
+    }
+
+    /// How long a busy service asked to be left alone, where it said.
+    #[must_use]
+    pub const fn retry_after(&self) -> Option<Duration> {
+        self.wait
+    }
+
+    /// Why the signer did not sign, where it did not.
+    #[must_use]
+    pub const fn crypto(&self) -> Option<&CryptoError> {
+        self.crypto.as_ref()
+    }
+}
+
+impl From<Reason> for Error {
+    fn from(reason: Reason) -> Self {
+        Self::new(reason)
+    }
+}
+
+impl From<RandomError> for Error {
+    fn from(_: RandomError) -> Self {
+        Self::new(Reason::Unrandom)
+    }
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.reason.says())?;
+        match (&self.code, self.number) {
+            (Some(code), Some(number)) => write!(f, ": {code} ({number})"),
+            (Some(code), None) => write!(f, ": {code}"),
+            (None, Some(number)) => write!(f, ": {number}"),
+            (None, None) => Ok(()),
+        }?;
+        if let Some(status) = self.status {
+            write!(f, ", status {status}")?;
+        }
+        if let Some(wait) = self.wait {
+            write!(f, ", for {}s", wait.as_secs())?;
+        }
+        if let Some(crypto) = &self.crypto {
+            write!(f, ": {crypto}")?;
+        }
+        Ok(())
+    }
+}
+
+impl std::error::Error for Error {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        self.crypto
+            .as_ref()
+            .map(|crypto| crypto as &(dyn std::error::Error + 'static))
+    }
+}
+
+#[cfg(test)]
+mod tests;

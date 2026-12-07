@@ -1,0 +1,11 @@
+{
+  "component": "oauth",
+  "case": "discovery/url/openid-4-1-a-path",
+  "input": {
+    "issuer": "https://example.com/issuer1",
+    "well_known": "openid-configuration"
+  },
+  "expect": {
+    "ok": "https://example.com/issuer1/.well-known/openid-configuration"
+  }
+}

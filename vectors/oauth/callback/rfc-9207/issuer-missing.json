@@ -1,0 +1,12 @@
+{
+  "component": "oauth",
+  "case": "callback/rfc-9207/issuer-missing",
+  "input": {
+    "url": "/cb?code=a&state=xyz",
+    "state": "xyz",
+    "issuer": "https://server.example.com"
+  },
+  "expect": {
+    "error": "wrong_issuer"
+  }
+}

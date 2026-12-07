@@ -1,0 +1,215 @@
+//! The client a token is asked for by, and how it proves it is that client.
+
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use lunarlight_secret::{Secret, SecretText};
+
+use crate::error::{Error, Reason};
+use crate::form::{Form, encoded};
+
+/// What a client assertion is, to the token endpoint (RFC 7523, section
+/// 2.2).
+pub const CLIENT_ASSERTION_TYPE: &str = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer";
+
+/// How a client proves which it is.
+#[derive(Debug, Clone)]
+enum Proof {
+    /// It does not: a public client, or no client named at all.
+    Nothing,
+    /// Its secret, in the `Authorization` header (RFC 6749, section
+    /// 2.3.1).
+    Basic(Secret<String>),
+    /// Its secret, in the body beside its id (RFC 6749, section 2.3.1).
+    Post(Secret<String>),
+    /// A JWT that asserts it (RFC 7523, section 2.2): one it signed, or one
+    /// another party issued it, such as the token a CI job is given, which
+    /// a federated credential trusts.
+    Assertion(Secret<String>),
+}
+
+/// The client a token is asked for by: its id, and how it proves it.
+///
+/// Which proof a service takes is the service's to say, and its metadata
+/// lists them as `token_endpoint_auth_methods_supported`. RFC 6749 asks
+/// every service to take [`Client::basic`]; many take
+/// [`Client::post`] alone.
+#[derive(Debug, Clone)]
+pub struct Client {
+    id: Option<String>,
+    proof: Proof,
+}
+
+impl Client {
+    /// A public client, which has no secret and names itself by `id`
+    /// (RFC 6749, section 3.2.1).
+    #[must_use]
+    pub fn public(id: &str) -> Self {
+        Self {
+            id: Some(id.to_owned()),
+            proof: Proof::Nothing,
+        }
+    }
+
+    /// No client: the grant proves enough on its own, as a JWT-bearer
+    /// grant may (RFC 7523, section 3).
+    #[must_use]
+    pub const fn unnamed() -> Self {
+        Self {
+            id: None,
+            proof: Proof::Nothing,
+        }
+    }
+
+    /// The client `id`, sending `secret` in the `Authorization` header as
+    /// HTTP Basic (`client_secret_basic`). Each is form-encoded before
+    /// they are joined, as RFC 6749 asks in section 2.3.1.
+    #[must_use]
+    pub fn basic(id: &str, secret: Secret<String>) -> Self {
+        Self {
+            id: Some(id.to_owned()),
+            proof: Proof::Basic(secret),
+        }
+    }
+
+    /// The client `id`, sending `secret` in the body
+    /// (`client_secret_post`).
+    #[must_use]
+    pub fn post(id: &str, secret: Secret<String>) -> Self {
+        Self {
+            id: Some(id.to_owned()),
+            proof: Proof::Post(secret),
+        }
+    }
+
+    /// The client `id` where it is named, proving itself by `assertion`, a
+    /// JWT (`private_key_jwt`, `client_secret_jwt`, or a token another
+    /// party issued it, which a federated credential trusts).
+    #[must_use]
+    pub fn assertion(id: Option<&str>, assertion: Secret<String>) -> Self {
+        Self {
+            id: id.map(str::to_owned),
+            proof: Proof::Assertion(assertion),
+        }
+    }
+
+    /// Its id, where it names one.
+    #[must_use]
+    pub fn id(&self) -> Option<&str> {
+        self.id.as_deref()
+    }
+
+    /// The parameters it adds to a token request's body.
+    pub(crate) fn form(&self) -> Result<Form, Error> {
+        let mut form = Form::default();
+        if let (Some(id), false) = (&self.id, matches!(self.proof, Proof::Basic(_))) {
+            form.plain("client_id", id)?;
+        }
+        match &self.proof {
+            Proof::Nothing | Proof::Basic(_) => {}
+            Proof::Post(secret) => form.secret("client_secret", secret)?,
+            Proof::Assertion(assertion) => {
+                form.plain("client_assertion_type", CLIENT_ASSERTION_TYPE)?;
+                form.secret("client_assertion", assertion)?;
+            }
+        }
+        Ok(form)
+    }
+
+    /// The `Authorization` header it sends, where it sends one.
+    ///
+    /// # Errors
+    ///
+    /// [`Reason::Setting`] where its id or its secret is empty.
+    pub(crate) fn authorization(&self) -> Result<Option<SecretText>, Error> {
+        let (Some(id), Proof::Basic(secret)) = (&self.id, &self.proof) else {
+            return Ok(None);
+        };
+        if id.is_empty() || secret.expose().is_empty() {
+            return Err(Error::new(Reason::Setting));
+        }
+        let joined = format!("{}:{}", encoded(id), encoded(secret.expose()));
+        Ok(Some(
+            SecretText::plain("Basic ").then_secret(Secret::new(STANDARD.encode(joined))),
+        ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn secret(text: &str) -> Secret<String> {
+        Secret::new(text.to_owned())
+    }
+
+    #[test]
+    fn basic_credentials_are_the_form_encoded_id_and_secret_in_base64() {
+        // RFC 6749, section 4.4.2: the client s6BhdRkqt3 and its secret.
+        let client = Client::basic("s6BhdRkqt3", secret("gX1fBat3bV"));
+        assert_eq!(
+            client.authorization().unwrap().unwrap().expose().as_str(),
+            "Basic czZCaGRSa3F0MzpnWDFmQmF0M2JW"
+        );
+        assert_eq!(client.form().unwrap().written(), "");
+        let encoded = Client::basic("a:b", secret("c d"));
+        assert_eq!(
+            encoded.authorization().unwrap().unwrap().expose().as_str(),
+            format!("Basic {}", STANDARD.encode("a%3Ab:c+d"))
+        );
+    }
+
+    #[test]
+    fn every_other_proof_is_in_the_body() {
+        assert_eq!(
+            Client::public("app").form().unwrap().written(),
+            "client_id=app"
+        );
+        assert_eq!(Client::unnamed().form().unwrap().written(), "");
+        assert_eq!(
+            Client::post("app", secret("s")).form().unwrap().written(),
+            "client_id=app&client_secret=s"
+        );
+        assert_eq!(
+            Client::assertion(Some("app"), secret("eyJ.e.s"))
+                .form()
+                .unwrap()
+                .written(),
+            "client_id=app&client_assertion_type=urn%3Aietf%3Aparams%3Aoauth%3Aclient-assertion-type%3Ajwt-bearer&client_assertion=eyJ.e.s"
+        );
+        assert_eq!(
+            Client::assertion(None, secret("eyJ.e.s"))
+                .form()
+                .unwrap()
+                .written(),
+            "client_assertion_type=urn%3Aietf%3Aparams%3Aoauth%3Aclient-assertion-type%3Ajwt-bearer&client_assertion=eyJ.e.s"
+        );
+        for client in [
+            Client::public("app"),
+            Client::unnamed(),
+            Client::post("app", secret("s")),
+        ] {
+            assert_eq!(client.authorization(), Ok(None));
+        }
+    }
+
+    #[test]
+    fn a_client_is_named_by_its_id_and_never_shown_by_its_secret() {
+        let client = Client::post("app", secret("hunter2"));
+        assert_eq!(client.id(), Some("app"));
+        assert_eq!(Client::unnamed().id(), None);
+        assert!(!format!("{client:?}").contains("hunter2"));
+    }
+
+    #[test]
+    fn an_empty_id_or_secret_cannot_be_sent() {
+        assert!(Client::public("").form().is_err());
+        assert!(Client::post("app", secret("")).form().is_err());
+        assert!(Client::assertion(None, secret("")).form().is_err());
+        for client in [
+            Client::basic("", secret("s")),
+            Client::basic("app", secret("")),
+        ] {
+            assert_eq!(client.authorization(), Err(Error::new(Reason::Setting)));
+        }
+    }
+}

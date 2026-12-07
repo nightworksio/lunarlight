@@ -1,0 +1,12 @@
+{
+  "component": "oauth",
+  "case": "token/malformed/a-list",
+  "input": {
+    "status": 200,
+    "headers": [],
+    "body": "[\"a\"]"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

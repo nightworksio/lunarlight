@@ -1,0 +1,25 @@
+{
+  "component": "oauth",
+  "case": "token/rfc-8693/2-3-exchanged",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\n \"access_token\": \"eyJ<>hbGciOiJFUzI1NiIsImtpZCI6IjllciJ9.eyJ<>hdWQiOiJodHRwczovL2JhY2tlbmQuZXhhbXBsZS5jb20iLCJpc3MiOiJodHRwczovL2FzLmV4YW1wbGUuY29tIiwiZXhwIjoxNDQxOTE3NTkzLCJpYXQiOjE0NDE5MTc1MzMsInN1YiI6ImJkY0BleGFtcGxlLmNvbSIsInNjb3BlIjoiYXBpIn0.40y3ZgQedw6rxf59WlwHDD9jryFOr0_Wh3CGozQBihNBhnXEQgU85AI9x3KmsPottVMLPIWvmDCMy5-kdXjwhw\",\n \"issued_token_type\": \"urn:ietf:params:oauth:token-type:access_token\",\n \"token_type\": \"Bearer\",\n \"expires_in\": 60\n}"
+  },
+  "expect": {
+    "ok": {
+      "access_token": "eyJ<>hbGciOiJFUzI1NiIsImtpZCI6IjllciJ9.eyJ<>hdWQiOiJodHRwczovL2JhY2tlbmQuZXhhbXBsZS5jb20iLCJpc3MiOiJodHRwczovL2FzLmV4YW1wbGUuY29tIiwiZXhwIjoxNDQxOTE3NTkzLCJpYXQiOjE0NDE5MTc1MzMsInN1YiI6ImJkY0BleGFtcGxlLmNvbSIsInNjb3BlIjoiYXBpIn0.40y3ZgQedw6rxf59WlwHDD9jryFOr0_Wh3CGozQBihNBhnXEQgU85AI9x3KmsPottVMLPIWvmDCMy5-kdXjwhw",
+      "token_type": "Bearer",
+      "expires_in": 60,
+      "refresh_token": null,
+      "id_token": null,
+      "scope": null,
+      "issued_token_type": "urn:ietf:params:oauth:token-type:access_token"
+    }
+  }
+}

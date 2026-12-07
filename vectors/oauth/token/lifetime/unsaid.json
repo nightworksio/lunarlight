@@ -1,0 +1,20 @@
+{
+  "component": "oauth",
+  "case": "token/lifetime/unsaid",
+  "input": {
+    "status": 200,
+    "headers": [],
+    "body": "{\"access_token\":\"a\"}"
+  },
+  "expect": {
+    "ok": {
+      "access_token": "a",
+      "token_type": null,
+      "expires_in": null,
+      "refresh_token": null,
+      "id_token": null,
+      "scope": null,
+      "issued_token_type": null
+    }
+  }
+}

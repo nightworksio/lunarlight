@@ -1,0 +1,54 @@
+# lunarlight-oauth
+
+Layer 2, engines: OAuth 2.0 token requests as values, and their answers
+read.
+
+A service that is reached with a token asks for it at its token
+endpoint, and every grant is a form posted there and a JSON object
+answered. What differs between services is where the endpoint is and
+which grant and proof it takes, which the caller knows; what is the same
+is written here once: the body, the client's proof, the answer read with
+a refusal named and nothing it said repeated, and the token held until
+shortly before it ends. Nothing here sends a request, reads a clock of
+its own or names a service's address: the caller hands over the
+endpoint, the clock and the client that sends.
+
+What is here:
+
+- `Grant`, the grant a token is asked for with: client credentials,
+  a refresh token, a JWT presented as the grant (RFC 7523), a token
+  `Exchange` (RFC 8693), the authorization code with its PKCE
+  verifier, or a grant of another type. `Grant::request` writes it as
+  a `Request` for the endpoint the caller
+  names.
+- `Client`, the client it is asked for by, and how it proves it: its
+  secret in Basic or in the body, or a JWT, such as one a CI job is
+  given, that a federated credential trusts in place of a secret.
+- `Assertion`, a JWT a client or a service account signs through the
+  `Signer` port.
+- `Token`, an answer read: the access token and what came with it,
+  each token a `Secret`, the body wiped once
+  read. `Held` holds the access token until a margin before its end,
+  by the `Clock` it is handed.
+- `Authorization`, the URL a browser is sent to for a code, with its
+  `State` and the challenge of its PKCE `Verifier` (RFC 7636), and
+  `callback`, the code it comes back with.
+- `WellKnown` and `Metadata`: where a service publishes what it
+  is, and that read for the issuer that was asked (`OpenID` Connect
+  Discovery 1.0, RFC 8414).
+- `Error`, why a request cannot be written or an answer gives nothing,
+  with the `Reason` and, for a refusal, the code the service named it
+  by.
+
+Every URL a credential is sent to is `https`, or `http` to this machine
+alone. With the `problem` feature, which is off by default, an
+`Error` explains itself as a `lunarlight_problem::Problem`.
+
+The answers are shared with any other implementation in `vectors/oauth/`.
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is source-available under the
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.

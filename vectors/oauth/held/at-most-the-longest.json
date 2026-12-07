@@ -1,0 +1,29 @@
+{
+  "component": "oauth",
+  "case": "held/at-most-the-longest",
+  "input": {
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "keep": 86400
+      },
+      {
+        "at": "2026-01-01T00:08:59Z",
+        "current": null
+      },
+      {
+        "at": "2026-01-01T00:09:00Z",
+        "current": null
+      }
+    ],
+    "margin": 60,
+    "longest": 600
+  },
+  "expect": {
+    "ok": [
+      true,
+      true,
+      false
+    ]
+  }
+}

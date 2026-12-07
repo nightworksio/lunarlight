@@ -1,0 +1,13 @@
+{
+  "component": "oauth",
+  "case": "authorization/refused/http-elsewhere",
+  "input": {
+    "endpoint": "http://server.example.com/authorize",
+    "client_id": "app",
+    "state": "xyz",
+    "verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

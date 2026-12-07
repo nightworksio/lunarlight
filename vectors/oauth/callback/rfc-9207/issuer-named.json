@@ -1,0 +1,12 @@
+{
+  "component": "oauth",
+  "case": "callback/rfc-9207/issuer-named",
+  "input": {
+    "url": "/cb?code=a&state=xyz&iss=https%3A%2F%2Fserver.example.com",
+    "state": "xyz",
+    "issuer": "https://server.example.com"
+  },
+  "expect": {
+    "ok": "a"
+  }
+}

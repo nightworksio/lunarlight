@@ -1,0 +1,17 @@
+{
+  "component": "oauth",
+  "case": "assertion/strings-escaped",
+  "input": {
+    "issuer": "a\"b\\c/d",
+    "subject": "\b\t\n\f\r\u0001\u001f",
+    "audience": "é😀",
+    "issued": "2026-01-01T00:00:00Z",
+    "lasts": 0,
+    "algorithm": "ES256"
+  },
+  "expect": {
+    "ok": {
+      "signing_input": "eyJ<>hbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJ<>pc3MiOiJhXCJiXFxjL2QiLCJzdWIiOiJcYlx0XG5cZlxyXHUwMDAxXHUwMDFmIiwiYXVkIjoiw6nwn5iAfyIsImlhdCI6MTc2NzIyNTYwMCwiZXhwIjoxNzY3MjI1NjAwfQ"
+    }
+  }
+}

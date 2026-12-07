@@ -1,0 +1,39 @@
+{
+  "component": "oauth",
+  "case": "request/rfc-6749/4-1-3-authorization-code",
+  "input": {
+    "endpoint": "https://server.example.com/token",
+    "client": {
+      "proof": "basic",
+      "id": "s6BhdRkqt3",
+      "secret": "gX1fBat3bV"
+    },
+    "grant": {
+      "type": "authorization_code",
+      "code": "SplxlOBeZQQYbYS6WxSbIA",
+      "redirect_uri": "https://client.example.com/cb"
+    },
+    "params": []
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://server.example.com/token",
+      "headers": [
+        [
+          "Content-Type",
+          "application/x-www-form-urlencoded"
+        ],
+        [
+          "Accept",
+          "application/json"
+        ],
+        [
+          "Authorization",
+          "Basic czZCaGRSa3F0MzpnWDFmQmF0M2JW"
+        ]
+      ],
+      "body": "grant_type=authorization_code&code=SplxlOBeZQQYbYS6WxSbIA&redirect_uri=https%3A%2F%2Fclient.example.com%2Fcb"
+    }
+  }
+}

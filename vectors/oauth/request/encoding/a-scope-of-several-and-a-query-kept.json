@@ -1,0 +1,37 @@
+{
+  "component": "oauth",
+  "case": "request/encoding/a-scope-of-several-and-a-query-kept",
+  "input": {
+    "endpoint": "http://localhost:8080/token?tenant=a",
+    "client": {
+      "proof": "public",
+      "id": "app"
+    },
+    "grant": {
+      "type": "client_credentials"
+    },
+    "params": [
+      [
+        "scope",
+        "read write *.all ~me"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "http://localhost:8080/token?tenant=a",
+      "headers": [
+        [
+          "Content-Type",
+          "application/x-www-form-urlencoded"
+        ],
+        [
+          "Accept",
+          "application/json"
+        ]
+      ],
+      "body": "grant_type=client_credentials&scope=read+write+*.all+%7Eme&client_id=app"
+    }
+  }
+}

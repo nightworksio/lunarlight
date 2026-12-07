@@ -1,0 +1,18 @@
+{
+  "component": "oauth",
+  "case": "refusal/dropped",
+  "input": {
+    "status": 400,
+    "headers": [],
+    "body": null
+  },
+  "expect": {
+    "ok": {
+      "kind": "refused",
+      "status": 400,
+      "code": null,
+      "number": null,
+      "retry_after": null
+    }
+  }
+}

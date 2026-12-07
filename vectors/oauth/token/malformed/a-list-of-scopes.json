@@ -1,0 +1,12 @@
+{
+  "component": "oauth",
+  "case": "token/malformed/a-list-of-scopes",
+  "input": {
+    "status": 200,
+    "headers": [],
+    "body": "{\"access_token\":\"a\",\"scope\":[\"a\"]}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

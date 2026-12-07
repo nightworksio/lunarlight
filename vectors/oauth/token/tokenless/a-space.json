@@ -1,0 +1,12 @@
+{
+  "component": "oauth",
+  "case": "token/tokenless/a-space",
+  "input": {
+    "status": 200,
+    "headers": [],
+    "body": "{\"access_token\":\"a b\"}"
+  },
+  "expect": {
+    "error": "tokenless"
+  }
+}

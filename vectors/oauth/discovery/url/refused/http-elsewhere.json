@@ -1,0 +1,11 @@
+{
+  "component": "oauth",
+  "case": "discovery/url/refused/http-elsewhere",
+  "input": {
+    "issuer": "http://example.com",
+    "well_known": "openid-configuration"
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

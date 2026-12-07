@@ -1,0 +1,11 @@
+{
+  "component": "oauth",
+  "case": "callback/an-error-with-another-state",
+  "input": {
+    "url": "/cb?error=access_denied&state=other",
+    "state": "xyz"
+  },
+  "expect": {
+    "error": "wrong_state"
+  }
+}

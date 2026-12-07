@@ -1,0 +1,302 @@
+use super::*;
+use crate::Reason;
+
+fn secret(text: &str) -> Secret<String> {
+    Secret::new(text.to_owned())
+}
+
+fn body(request: &Request) -> String {
+    String::from_utf8_lossy(&request.body).into_owned()
+}
+
+fn header(request: &Request, name: &str) -> Option<String> {
+    request
+        .headers
+        .get(name)
+        .map(|value| value.expose().as_str().to_owned())
+}
+
+/// RFC 6749's example client, with its secret.
+fn rfc_client() -> Client {
+    Client::basic("s6BhdRkqt3", secret("gX1fBat3bV"))
+}
+
+#[test]
+fn a_token_request_is_a_sealed_form_accepting_json_alone() {
+    let request = Grant::client_credentials()
+        .request("https://server.example.com/token", &rfc_client())
+        .unwrap();
+    assert_eq!(request.method, Method::Post);
+    assert_eq!(
+        request.url.expose().as_str(),
+        "https://server.example.com/token"
+    );
+    assert_eq!(
+        header(&request, "Content-Type").as_deref(),
+        Some("application/x-www-form-urlencoded")
+    );
+    assert_eq!(
+        header(&request, "Accept").as_deref(),
+        Some("application/json")
+    );
+    assert_eq!(header(&request, "User-Agent"), None);
+    assert_eq!(request.most, MOST_ANSWER_BYTES);
+    assert!(request.sealed);
+    assert!(!format!("{request:?}").contains("gX1fBat3bV"));
+}
+
+#[test]
+fn the_client_credentials_grant_of_rfc_6749_section_4_4_2() {
+    let request = Grant::client_credentials()
+        .request("https://server.example.com/token", &rfc_client())
+        .unwrap();
+    assert_eq!(body(&request), "grant_type=client_credentials");
+    assert_eq!(
+        header(&request, "Authorization").as_deref(),
+        Some("Basic czZCaGRSa3F0MzpnWDFmQmF0M2JW")
+    );
+}
+
+#[test]
+fn the_refresh_of_rfc_6749_section_6() {
+    let token = ["tGzv3JOkF0", "XG5Qx2TlKWIA"].concat();
+    let request = Grant::refresh(secret(&token))
+        .request("https://server.example.com/token", &rfc_client())
+        .unwrap();
+    assert_eq!(
+        body(&request),
+        format!("grant_type=refresh_token&refresh_token={token}")
+    );
+}
+
+#[test]
+fn a_refresh_token_is_exchanged_as_its_client_with_its_secret_where_it_has_one() {
+    let endpoint = "https://oauth2.example.com/token";
+    let refresh = secret("refresh");
+    let request = Grant::refresh(refresh.clone())
+        .request(endpoint, &Client::post("client.apps", secret("secret")))
+        .unwrap();
+    assert_eq!(
+        body(&request),
+        "grant_type=refresh_token&refresh_token=refresh&client_id=client.apps&client_secret=secret"
+    );
+    let public = Grant::refresh(refresh)
+        .request(endpoint, &Client::public("client.apps"))
+        .unwrap();
+    assert_eq!(
+        body(&public),
+        "grant_type=refresh_token&refresh_token=refresh&client_id=client.apps"
+    );
+}
+
+#[test]
+fn an_app_signs_in_with_its_secret_for_a_resources_default_scope() {
+    let request = Grant::client_credentials()
+        .scope("https://graph.example.com/.default")
+        .request(
+            "https://login.example.com/contoso.example/oauth2/v2.0/token",
+            &Client::post("app", secret("password")),
+        )
+        .unwrap();
+    assert_eq!(
+        body(&request),
+        "grant_type=client_credentials&scope=https%3A%2F%2Fgraph.example.com%2F.default&client_id=app&client_secret=password"
+    );
+    assert_eq!(header(&request, "Authorization"), None);
+}
+
+#[test]
+fn a_federated_credential_presents_another_partys_jwt_as_the_clients_proof() {
+    let request = Grant::client_credentials()
+        .scope("https://storage.example.com/.default")
+        .request(
+            "https://login.example.com/tenant/oauth2/v2.0/token",
+            &Client::assertion(
+                Some("00000000-0000-0000-0000-000000000001"),
+                secret("ci-jwt"),
+            ),
+        )
+        .unwrap();
+    assert_eq!(
+        body(&request),
+        "grant_type=client_credentials&scope=https%3A%2F%2Fstorage.example.com%2F.default&client_id=00000000-0000-0000-0000-000000000001&client_assertion_type=urn%3Aietf%3Aparams%3Aoauth%3Aclient-assertion-type%3Ajwt-bearer&client_assertion=ci-jwt"
+    );
+}
+
+#[test]
+fn a_ci_token_is_exchanged_at_a_security_token_service() {
+    let exchange = Exchange::new(secret("ci-jwt"), token_type::JWT);
+    let request = Grant::token_exchange(exchange)
+        .audience("//iam.example.com/projects/123/providers/ci")
+        .scope("https://www.example.com/auth/storage")
+        .requested_token_type(token_type::ACCESS_TOKEN)
+        .request("https://sts.example.com/v1/token", &Client::unnamed())
+        .unwrap();
+    assert_eq!(
+        body(&request),
+        "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Atoken-exchange\
+         &audience=%2F%2Fiam.example.com%2Fprojects%2F123%2Fproviders%2Fci\
+         &scope=https%3A%2F%2Fwww.example.com%2Fauth%2Fstorage\
+         &requested_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Aaccess_token\
+         &subject_token=ci-jwt\
+         &subject_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Ajwt"
+    );
+}
+
+#[test]
+fn the_token_exchange_of_rfc_8693_section_2_3() {
+    let exchange = Exchange::new(
+        secret("accVkjcJyb4BWCxGsndESCJQbdFMogUC5PbRDqceLTC"),
+        token_type::ACCESS_TOKEN,
+    );
+    let request = Grant::token_exchange(exchange)
+        .resource("https://backend.example.com/api")
+        .request(
+            "https://as.example.com/as/token.oauth2",
+            &Client::basic("rs08", secret("long-secure-random-secret")),
+        )
+        .unwrap();
+    assert_eq!(
+        body(&request),
+        "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Atoken-exchange\
+         &resource=https%3A%2F%2Fbackend.example.com%2Fapi\
+         &subject_token=accVkjcJyb4BWCxGsndESCJQbdFMogUC5PbRDqceLTC\
+         &subject_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Aaccess_token"
+    );
+    assert_eq!(
+        header(&request, "Authorization").as_deref(),
+        Some("Basic cnMwODpsb25nLXNlY3VyZS1yYW5kb20tc2VjcmV0")
+    );
+}
+
+#[test]
+fn an_exchange_may_name_an_actor_and_several_audiences() {
+    let exchange =
+        Exchange::new(secret("s"), token_type::ACCESS_TOKEN).actor(secret("a"), token_type::JWT);
+    let request = Grant::token_exchange(exchange)
+        .audience("one")
+        .audience("two")
+        .request("https://as.example.com/token", &Client::unnamed())
+        .unwrap();
+    assert_eq!(
+        body(&request),
+        "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Atoken-exchange&audience=one&audience=two\
+         &subject_token=s&subject_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Aaccess_token\
+         &actor_token=a&actor_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Ajwt"
+    );
+}
+
+#[test]
+fn a_signed_assertion_is_presented_as_the_grant() {
+    let request = Grant::jwt_bearer(secret("eyJ.e.s"))
+        .request("https://oauth2.example.com/token", &Client::unnamed())
+        .unwrap();
+    assert_eq!(
+        body(&request),
+        "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=eyJ.e.s"
+    );
+}
+
+#[test]
+fn the_code_of_rfc_6749_section_4_1_3_with_the_verifier_of_rfc_7636() {
+    let verifier = Verifier::new(secret("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")).unwrap();
+    let request = Grant::authorization_code(
+        secret("SplxlOBeZQQYbYS6WxSbIA"),
+        Some("https://client.example.com/cb"),
+        Some(&verifier),
+    )
+    .request("https://server.example.com/token", &rfc_client())
+    .unwrap();
+    assert_eq!(
+        body(&request),
+        "grant_type=authorization_code&code=SplxlOBeZQQYbYS6WxSbIA\
+         &redirect_uri=https%3A%2F%2Fclient.example.com%2Fcb\
+         &code_verifier=dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+    );
+    let bare = Grant::authorization_code(secret("c"), None, None)
+        .request("https://server.example.com/token", &Client::public("app"))
+        .unwrap();
+    assert_eq!(
+        body(&bare),
+        "grant_type=authorization_code&code=c&client_id=app"
+    );
+}
+
+#[test]
+fn another_grant_takes_its_own_parameters() {
+    let request = Grant::extension("urn:ietf:params:oauth:grant-type:device_code")
+        .with("device_code", "GmRhmhcxhwAzkoEqiMEg_DnyEysNkuNhszIySk9eS")
+        .with_secret("extra", secret("hidden"))
+        .request("https://server.example.com/token", &Client::public("app"))
+        .unwrap();
+    assert_eq!(
+        body(&request),
+        "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code\
+         &device_code=GmRhmhcxhwAzkoEqiMEg_DnyEysNkuNhszIySk9eS&extra=hidden&client_id=app"
+    );
+}
+
+#[test]
+fn a_value_that_cannot_be_sent_is_refused_when_the_request_is_written() {
+    let endpoint = "https://server.example.com/token";
+    let client = Client::public("app");
+    let refused = [
+        Grant::refresh(secret("")),
+        Grant::jwt_bearer(secret("")),
+        Grant::extension(""),
+        Grant::client_credentials().scope(""),
+        Grant::client_credentials().scope("a").scope("b"),
+        Grant::client_credentials().with("grant_type", "password"),
+        Grant::client_credentials().with("client_id", "other"),
+        Grant::client_credentials().with("", "x"),
+        Grant::client_credentials().resource(""),
+        Grant::client_credentials()
+            .requested_token_type("")
+            .scope("a"),
+        Grant::token_exchange(Exchange::new(secret(""), token_type::JWT)),
+        Grant::token_exchange(Exchange::new(secret("s"), "")),
+        Grant::token_exchange(
+            Exchange::new(secret("s"), token_type::JWT).actor(secret(""), token_type::JWT),
+        ),
+        Grant::token_exchange(
+            Exchange::new(secret(""), token_type::JWT).actor(secret("a"), token_type::JWT),
+        ),
+        Grant::token_exchange(Exchange::new(secret("s"), token_type::JWT))
+            .with("subject_token", "again"),
+    ];
+    for grant in refused {
+        assert_eq!(
+            grant.request(endpoint, &client).map(|_| ()),
+            Err(Error::new(Reason::Setting)),
+            "{grant:?}"
+        );
+    }
+    assert_eq!(
+        Grant::client_credentials()
+            .request(endpoint, &Client::basic("", secret("s")))
+            .map(|_| ()),
+        Err(Error::new(Reason::Setting))
+    );
+}
+
+#[test]
+fn a_request_goes_to_no_endpoint_a_credential_may_not_be_sent_to() {
+    for endpoint in [
+        "http://server.example.com/token",
+        "https://server.example.com/token#x",
+        "https://user@server.example.com/token",
+    ] {
+        assert_eq!(
+            Grant::client_credentials()
+                .request(endpoint, &rfc_client())
+                .map(|_| ()),
+            Err(Error::new(Reason::Url)),
+            "{endpoint}"
+        );
+    }
+    assert!(
+        Grant::client_credentials()
+            .request("http://localhost:8080/token?tenant=a", &rfc_client())
+            .is_ok()
+    );
+}

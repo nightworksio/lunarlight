@@ -1,0 +1,37 @@
+{
+  "component": "oauth",
+  "case": "held/no-longer-than-the-margin-is-not-held",
+  "input": {
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "keep": 3600
+      },
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "keep": 300
+      },
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "current": null
+      },
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "keep": 301
+      },
+      {
+        "at": "2026-01-01T00:00:01Z",
+        "current": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false,
+      false,
+      true,
+      false
+    ]
+  }
+}

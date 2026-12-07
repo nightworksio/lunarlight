@@ -1,0 +1,12 @@
+{
+  "component": "oauth",
+  "case": "token/too-large/dropped",
+  "input": {
+    "status": 200,
+    "headers": [],
+    "body": null
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

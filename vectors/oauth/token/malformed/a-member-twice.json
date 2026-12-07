@@ -1,0 +1,12 @@
+{
+  "component": "oauth",
+  "case": "token/malformed/a-member-twice",
+  "input": {
+    "status": 200,
+    "headers": [],
+    "body": "{\"access_token\":\"a\",\"access_token\":\"b\"}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

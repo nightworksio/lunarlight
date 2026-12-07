@@ -1,0 +1,11 @@
+{
+  "component": "oauth",
+  "case": "discovery/url/rfc-8414-3-1-a-path",
+  "input": {
+    "issuer": "https://example.com/issuer1",
+    "well_known": "oauth-authorization-server"
+  },
+  "expect": {
+    "ok": "https://example.com/.well-known/oauth-authorization-server/issuer1"
+  }
+}

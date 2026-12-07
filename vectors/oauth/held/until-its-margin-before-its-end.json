@@ -1,0 +1,32 @@
+{
+  "component": "oauth",
+  "case": "held/until-its-margin-before-its-end",
+  "input": {
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "current": null
+      },
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "keep": 3600
+      },
+      {
+        "at": "2026-01-01T00:54:59Z",
+        "current": null
+      },
+      {
+        "at": "2026-01-01T00:55:00Z",
+        "current": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      false,
+      true,
+      true,
+      false
+    ]
+  }
+}

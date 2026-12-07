@@ -1,0 +1,20 @@
+{
+  "component": "oauth",
+  "case": "authorization/openid-with-a-nonce-and-a-query-kept",
+  "input": {
+    "endpoint": "https://server.example.com/authorize?tenant=a",
+    "client_id": "app",
+    "state": "xyz",
+    "verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+    "scope": "openid email",
+    "with": [
+      [
+        "nonce",
+        "n-0S6_WzA2Mj"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": "https://server.example.com/authorize?tenant=a&response_type=code&client_id=app&state=xyz&scope=openid+email&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256&nonce=n-0S6_WzA2Mj"
+  }
+}

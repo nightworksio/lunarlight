@@ -1,0 +1,10 @@
+{
+  "component": "oauth",
+  "case": "pkce/refused/too-long",
+  "input": {
+    "verifier": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

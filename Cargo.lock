@@ -1730,6 +1730,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-oauth"
+version = "0.0.0"
+dependencies = [
+ "base64",
+ "form_urlencoded",
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-crypto-rustcrypto",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-problem",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "lunarlight-testkit",
+ "serde_json",
+ "sha2",
+ "zeroize",
+]
+
+[[package]]
 name = "lunarlight-pace"
 version = "0.0.0"
 dependencies = [

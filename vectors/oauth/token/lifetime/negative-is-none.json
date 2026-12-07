@@ -1,0 +1,20 @@
+{
+  "component": "oauth",
+  "case": "token/lifetime/negative-is-none",
+  "input": {
+    "status": 200,
+    "headers": [],
+    "body": "{\"access_token\":\"a\",\"expires_in\":-5}"
+  },
+  "expect": {
+    "ok": {
+      "access_token": "a",
+      "token_type": null,
+      "expires_in": 0,
+      "refresh_token": null,
+      "id_token": null,
+      "scope": null,
+      "issued_token_type": null
+    }
+  }
+}

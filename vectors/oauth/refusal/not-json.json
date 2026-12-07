@@ -1,0 +1,18 @@
+{
+  "component": "oauth",
+  "case": "refusal/not-json",
+  "input": {
+    "status": 500,
+    "headers": [],
+    "body": "<html>Internal Server Error</html>"
+  },
+  "expect": {
+    "ok": {
+      "kind": "refused",
+      "status": 500,
+      "code": null,
+      "number": null,
+      "retry_after": null
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "oauth",
+  "case": "refusal/rfc-7523-3-1-invalid-grant",
+  "input": {
+    "status": 400,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\n      \"error\":\"invalid_grant\",\n      \"error_description\":\"Audience validation failed\"\n     }"
+  },
+  "expect": {
+    "ok": {
+      "kind": "refused",
+      "status": 400,
+      "code": "invalid_grant",
+      "number": null,
+      "retry_after": null
+    }
+  }
+}

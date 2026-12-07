@@ -1,0 +1,18 @@
+{
+  "component": "oauth",
+  "case": "refusal/longest-code",
+  "input": {
+    "status": 400,
+    "headers": [],
+    "body": "{\"error\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}"
+  },
+  "expect": {
+    "ok": {
+      "kind": "refused",
+      "status": 400,
+      "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "number": null,
+      "retry_after": null
+    }
+  }
+}
