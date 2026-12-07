@@ -20,7 +20,7 @@ packages.
 | `webhook` | `Key`, `Sent`, `Scheme`, `Verifier`, `Verified`, `OpenId`, `Jwks`, `IdTokenRules`, `IdToken` | `nightworksio/lunarlight-webhook` |
 | `locale` | `Tag`, `Range`, `Languages`, `AcceptLanguage`, `Spelling` | `nightworksio/lunarlight-locale` |
 | `statement` | `Format`, `Options`, `Reader`, `Statement`, `Unreadable` | none |
-| `messageformat` | `Message`, `Formatter`, `Formatted`, `Number`, `PluralRules`, `PluralForms`, `Unreadable`, `Unevaluable` | none |
+| `messageformat` | `Message`, `Formatter`, `Formatted`, `Number`, `PluralRules`, `PluralForms`, `Unreadable`, `Unevaluable` | `nightworksio/lunarlight-messageformat` |
 
 Where a component has a package, its native classes take and give what the
 package's classes of the same names do. The enums and exceptions are the
@@ -30,8 +30,9 @@ package is loaded beside the extension. Where a method of the package lives
 on an enum, as `Spelling::read` and `Vendor::scheme` do, the native class has
 a static method that takes the case, or its value, first.
 
-`statement` and `messageformat` have no package, so their classes follow the
-crate's API in the style of the other packages. What the engine answers in a
+The classes of `statement` and `messageformat` take and give nothing of a
+package: they follow the crate's API in the style of the other packages, and
+`nightworksio/lunarlight-messageformat` holds them inside its own classes. What the engine answers in a
 struct is an array with the names of its fields, and their exceptions are
 classes of the extension's own with public properties: `kind`, and for a
 message that cannot be read its `errors`. A statement that does not add up is

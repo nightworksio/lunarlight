@@ -8,6 +8,7 @@
   },
   "suggest": {
     "nightworksio/lunarlight-locale": "The package whose classes and exceptions the locale classes take and give",
+    "nightworksio/lunarlight-messageformat": "The package that hands its messages, plural rules and Plural-Forms to the messageformat classes",
     "nightworksio/lunarlight-redact": "The package whose classes and exceptions the redact classes take and give",
     "nightworksio/lunarlight-webhook": "The package whose classes and exceptions the webhook classes take and give"
   },
