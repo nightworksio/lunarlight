@@ -10,6 +10,7 @@
 //! a name, never an address, and has no empty label, and it carries no
 //! user or password, which would be sent to whoever serves the id.
 
+use lunarlight_http::base::origin_of;
 use url::{Host, Url};
 
 /// What an id may be: an HTTPS URL with no port by default, and a plain
@@ -75,11 +76,11 @@ impl Ids {
     }
 
     /// The origin of `id`, its scheme, its host and any port, where `id` is
-    /// one these rules take.
+    /// one these rules take. It is written as `lunarlight-http` writes an
+    /// origin, so that one origin is compared with another of one writer.
     #[must_use]
     pub fn origin(self, id: &str) -> Option<String> {
-        let url = self.url(id)?;
-        Some(origin_of(&url))
+        origin_of(self.url(id)?.as_str())
     }
 
     /// Whether `one` and `other` are both ids these rules take, on one
@@ -88,15 +89,6 @@ impl Ids {
     pub fn same_origin(self, one: &str, other: &str) -> bool {
         self.origin(one)
             .is_some_and(|origin| Some(origin) == self.origin(other))
-    }
-}
-
-/// The origin of a URL these rules took.
-pub(crate) fn origin_of(url: &Url) -> String {
-    let host = url.host_str().unwrap_or_default();
-    match url.port() {
-        Some(port) => format!("{}://{host}:{port}", url.scheme()),
-        None => format!("{}://{host}", url.scheme()),
     }
 }
 
