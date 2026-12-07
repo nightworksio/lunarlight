@@ -1,33 +1,6 @@
-// The way a cassette writes bytes that is its own: the encoding of a form.
+// The way a cassette reads bytes that is its own: the encoding of a form.
 
 import { lossy, utf8 } from '@nightworksio/lunarlight-bytes';
-
-/** Whether `byte` is written as itself in a form. */
-function plain(byte: number): boolean {
-    return (
-        (byte >= 0x30 && byte <= 0x39) ||
-        (byte >= 0x41 && byte <= 0x5a) ||
-        (byte >= 0x61 && byte <= 0x7a) ||
-        byte === 0x2a ||
-        byte === 0x2d ||
-        byte === 0x2e ||
-        byte === 0x5f
-    );
-}
-
-/** `text` as a form writes a value: a space as `+`, and every other byte that is no letter as `%2F`. */
-export function formEncoded(text: string): string {
-    let written = '';
-    for (const byte of utf8(text)) {
-        written +=
-            byte === 0x20
-                ? '+'
-                : plain(byte)
-                  ? String.fromCharCode(byte)
-                  : `%${byte.toString(16).toUpperCase().padStart(2, '0')}`;
-    }
-    return written;
-}
 
 /** The pairs of the query or the form `text`, decoded, with what is no UTF-8 as U+FFFD. */
 export function formPairs(text: string): [string, string][] {

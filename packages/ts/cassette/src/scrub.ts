@@ -9,7 +9,6 @@ import {
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { type Body, Held, bytesOf } from './body.ts';
-import { formEncoded } from './bytes.ts';
 import { Answered, Asked, type Exchange, type Header, type Recording } from './cassette.ts';
 import { carries, held, masked } from './credentials.ts';
 import { Cassette } from './file.ts';
@@ -267,15 +266,11 @@ function ofTheWire([name, value]: Header): boolean {
 }
 
 /**
- * `secret` as it may be written in a text: in each of redact's spellings, and as a form whose spaces
- * a client wrote as `%20`. What is written in another way is for the gate to find. A text that is
- * there twice is looked for once all the same.
+ * `secret` as it may be written in a text, in each of redact's spellings. What is written in another
+ * way is for the gate to find.
  */
 function spelled(secret: string): string[] {
-    return [
-        ...spellings(new Secret(secret)).map((spelling) => spelling.expose()),
-        formEncoded(secret).replaceAll('+', '%20'),
-    ];
+    return spellings(new Secret(secret)).map((spelling) => spelling.expose());
 }
 
 /** The credentials the headers of `recording` carry, which may be in a body as well. */

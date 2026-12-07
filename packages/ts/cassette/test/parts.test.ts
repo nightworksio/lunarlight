@@ -14,7 +14,7 @@ import { expect, test } from 'vitest';
 import { Held } from '../src/index.ts';
 
 import { pieces } from '../src/body.ts';
-import { formEncoded, formPairs } from '../src/bytes.ts';
+import { formPairs } from '../src/bytes.ts';
 import { type Recording, address, over, sameExchange, shown } from '../src/cassette.ts';
 import { carries, held, masked } from '../src/credentials.ts';
 import { Given, Ids } from '../src/ids.ts';
@@ -72,8 +72,6 @@ test('bytes are UTF-8, Base64 and a form as every writer writes them', () => {
     expect(fromLenientBase64('Zg==')).toEqual(utf8('f'));
     expect(fromLenientBase64('Z')).toEqual(new Uint8Array());
     expect(fromLenientBase64('Z!g')).toEqual(utf8('f'));
-    expect(formEncoded('a b/~*-._é')).toBe('a+b%2F%7E*-._%C3%A9');
-    expect(formEncoded('AZaz09\n')).toBe('AZaz09%0A');
     expect(formPairs('a=b+c&&d&e=%41%zz%4&=f&g=%ff')).toEqual([
         ['a', 'b c'],
         ['d', ''],
