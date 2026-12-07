@@ -13,6 +13,7 @@ use crate::algorithm::Algorithm;
 use crate::error::CryptoError;
 use crate::private::{PrivateKey, SharedKey, SigningKey, VerifyingKey};
 use crate::public::PublicKey;
+use crate::sealed_box::{BoxPrivateKey, BoxPublicKey};
 
 /// The bytes of the nonce a sealed value opens with.
 pub const NONCE_LENGTH: usize = 12;
@@ -143,6 +144,60 @@ lunarlight_port::port! {
     /// [`Sealer`] as a trait object: every `Sealer` is one, and a
     /// `dyn DynSealer` is a [`Sealer`] again.
     pub trait DynSealer;
+}
+
+lunarlight_port::port! {
+    /// Seals values in a sealed box, as libsodium's `crypto_box_seal`
+    /// defines it, and opens them again.
+    ///
+    /// A sealed box is for a recipient alone, from a sender who keeps nothing
+    /// that opens it: each value is sealed under a key pair made for it
+    /// alone, whose private half is forgotten at once. The box is that pair's
+    /// public half, then libsodium's `crypto_box_easy` of the value, which is
+    /// a tag and the ciphertext. The nonce is the 24 bytes of BLAKE2b of the
+    /// two public halves, the box's first; the key is HSalsa20 of the X25519
+    /// secret they share; the cipher is XSalsa20 and the tag Poly1305, so a
+    /// box is [`BOX_SEAL_BYTES`](crate::BOX_SEAL_BYTES) longer than its
+    /// value. Every implementation writes those bytes, so libsodium opens
+    /// what any of them seals, and each opens what libsodium seals.
+    ///
+    /// Unlike [`Sealer`], a box is bound to no purpose and no other data,
+    /// and proves nothing of who sealed it.
+    ///
+    /// A reference to one, a `Box` of one and an `Arc` of one are each one.
+    pub trait BoxSealer: Sync {
+        /// `plain` sealed in a box only `to`'s private half opens.
+        ///
+        /// # Errors
+        ///
+        /// [`CryptoError::Unsealable`] where nothing can be sealed here: the
+        /// host has no random bytes for the key pair. [`CryptoError::Refused`]
+        /// where `to` is a point of small order, whose secret with any key is
+        /// known to all, which libsodium refuses too.
+        fn seal_box(&self, to: &BoxPublicKey, plain: &[u8]) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send => seal_box_boxed;
+
+        /// What `sealed` holds, sealed under `key`'s public half. It is
+        /// answered as a secret, because what is sealed is most often a
+        /// credential.
+        ///
+        /// # Errors
+        ///
+        /// [`CryptoError::Unsealed`] where it was sealed under another key,
+        /// is shorter than a box, or was changed since.
+        fn open_box(&self, key: &BoxPrivateKey, sealed: &[u8]) -> impl Future<Output = Result<Secret<Vec<u8>>, CryptoError>> + Send => open_box_boxed;
+
+        /// The public half of `key`: what is published so that others can
+        /// seal values for it.
+        ///
+        /// # Errors
+        ///
+        /// [`CryptoError::Refused`] where the implementation refuses the key.
+        fn box_public(&self, key: &BoxPrivateKey) -> impl Future<Output = Result<BoxPublicKey, CryptoError>> + Send => box_public_boxed;
+    }
+
+    /// [`BoxSealer`] as a trait object: every `BoxSealer` is one, and a
+    /// `dyn DynBoxSealer` is a [`BoxSealer`] again.
+    pub trait DynBoxSealer;
 }
 
 #[cfg(test)]

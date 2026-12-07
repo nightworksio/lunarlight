@@ -24,6 +24,9 @@
 //! - [`Signer`], [`Verifier`] and [`Sealer`], the ports, each with a
 //!   `Dyn…` twin for a trait object, and [`Sealing`], what a value is
 //!   sealed for.
+//! - [`BoxSealer`] and [`DynBoxSealer`], the port of libsodium's sealed
+//!   box, which seals a value for whoever holds a private key, and
+//!   [`BoxPublicKey`] and [`BoxPrivateKey`], the X25519 halves it takes.
 //! - [`KeyError`] and [`CryptoError`], why a key cannot be read and why a
 //!   port could not do what it was asked.
 //!
@@ -48,6 +51,7 @@ mod private;
 #[cfg(feature = "problem")]
 mod problem;
 mod public;
+mod sealed_box;
 #[cfg(test)]
 mod testing;
 
@@ -55,9 +59,11 @@ pub use algorithm::{Algorithm, Curve, KeyKind};
 pub use error::{CryptoError, KeyError, Reason};
 pub use jwk::{Jwk, JwkSet, Limits};
 pub use port::{
-    DynSealer, DynSigner, DynVerifier, NONCE_LENGTH, Sealer, Sealing, Signer, TAG_LENGTH, Verifier,
+    BoxSealer, DynBoxSealer, DynSealer, DynSigner, DynVerifier, NONCE_LENGTH, Sealer, Sealing,
+    Signer, TAG_LENGTH, Verifier,
 };
 pub use private::{ED25519_SEED_LENGTH, PrivateKey, SharedKey, SigningKey, VerifyingKey};
 pub use public::{
     ED25519_LENGTH, MOST_KEY_BYTES, MOST_RSA_BYTES, MOST_TEXT_BYTES, Material, PublicKey,
 };
+pub use sealed_box::{BOX_KEY_LENGTH, BOX_SEAL_BYTES, BoxPrivateKey, BoxPublicKey};

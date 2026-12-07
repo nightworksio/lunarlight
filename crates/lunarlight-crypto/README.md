@@ -26,6 +26,9 @@ What is here:
 - `Signer`, `Verifier` and `Sealer`, the ports, each with a
   `Dyn…` twin for a trait object, and `Sealing`, what a value is
   sealed for.
+- `BoxSealer` and `DynBoxSealer`, the port of libsodium's sealed
+  box, which seals a value for whoever holds a private key, and
+  `BoxPublicKey` and `BoxPrivateKey`, the X25519 halves it takes.
 - `KeyError` and `CryptoError`, why a key cannot be read and why a
   port could not do what it was asked.
 

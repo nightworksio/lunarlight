@@ -257,3 +257,79 @@ fn a_key_refused_by_the_implementation_is_named() {
         Reason::Invalid
     );
 }
+
+impl BoxSealer for Echo {
+    fn seal_box(
+        &self,
+        to: &BoxPublicKey,
+        plain: &[u8],
+    ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
+        ready(Ok([to.as_bytes().as_slice(), plain].concat()))
+    }
+
+    fn open_box(
+        &self,
+        key: &BoxPrivateKey,
+        sealed: &[u8],
+    ) -> impl Future<Output = Result<Secret<Vec<u8>>, CryptoError>> + Send {
+        ready(
+            sealed
+                .strip_prefix(key.secret().expose().as_slice())
+                .map(|plain| Secret::new(plain.to_vec()))
+                .ok_or(CryptoError::Unsealed {
+                    name: key.name().map(str::to_owned),
+                }),
+        )
+    }
+
+    fn box_public(
+        &self,
+        key: &BoxPrivateKey,
+    ) -> impl Future<Output = Result<BoxPublicKey, CryptoError>> + Send {
+        ready(
+            BoxPublicKey::new(key.secret().expose()).map_err(|_| CryptoError::Refused {
+                name: key.name().map(str::to_owned),
+            }),
+        )
+    }
+}
+
+/// What `sealer` answers for each method, for a key whose public half is
+/// its own bytes, as `Echo` has it.
+fn boxed(sealer: &impl BoxSealer) -> (Vec<u8>, Vec<u8>, BoxPublicKey) {
+    let key = BoxPrivateKey::new(&Secret::named("BOX", vec![3; 32])).unwrap();
+    let public = testing::ready(sealer.box_public(&key)).unwrap();
+    let closed = testing::ready(sealer.seal_box(&public, b"ghs_minted")).unwrap();
+    let opened = testing::ready(sealer.open_box(&key, &closed)).unwrap();
+    (closed, opened.expose().clone(), public)
+}
+
+#[test]
+fn every_wrapper_of_the_box_port_answers_as_the_port_does() {
+    let expected = boxed(&Echo);
+    assert_eq!(expected.0, [[3; 32].as_slice(), b"ghs_minted"].concat());
+    assert_eq!(expected.1, b"ghs_minted");
+    let boxed_sealer: Box<dyn DynBoxSealer> = Box::new(Echo);
+    assert_eq!(boxed(&boxed_sealer), expected);
+    let object: &dyn DynBoxSealer = &Echo;
+    assert_eq!(boxed(&object), expected);
+    let sent: Arc<dyn DynBoxSealer + Send> = Arc::new(Echo);
+    assert_eq!(boxed(&sent), expected);
+    assert_eq!(boxed(&Box::new(Echo)), expected);
+    assert_eq!(boxed(&&Echo), expected);
+    let key = BoxPrivateKey::new(&Secret::named("BOX", vec![4; 32])).unwrap();
+    assert_eq!(
+        testing::ready(Echo.open_box_boxed(&key, &expected.0)).unwrap_err(),
+        CryptoError::Unsealed {
+            name: Some("BOX".to_owned())
+        }
+    );
+    let public = testing::ready(Echo.box_public_boxed(&key)).unwrap();
+    let sealed = testing::ready(Echo.seal_box_boxed(&public, b"x")).unwrap();
+    assert_eq!(
+        testing::ready(Echo.open_box(&key, &sealed))
+            .unwrap()
+            .expose(),
+        b"x"
+    );
+}
