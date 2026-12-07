@@ -216,14 +216,14 @@ step() {
       # out, as webhook-sign: the whole suite passes with it, the part done
       # by the package's own code.
       local part without
-      for part in $(sed -n "s/^\(${component}-[a-z]*\) = .*/\1/p" "${packages}/../../bindings/php/Cargo.toml"); do
+      while read -r part; do
         if ! without="$("${packages}/../../bindings/php/library.sh" --without "$part")"; then
           echo "php ${component}: ext-lunarlight without ${part} cannot be built here (see above), so the hand-off to a variant without it is not held" >&2
           exit 1
         fi
         echo "php ${component}: guard: without ${part}"
         php -d "extension=${without}" "${tools}/vendor/bin/phpunit" --configuration="${build}/phpunit.xml" --no-progress
-      done
+      done < <(sed -n "s/^\(${component}-[a-z]*\) = .*/\1/p" "${packages}/../../bindings/php/Cargo.toml")
       ;;
     check) for each in format analyse test mutants guard; do step "$each"; done ;;
     *) echo "run.sh: there is no step ${name}" >&2; exit 2 ;;
