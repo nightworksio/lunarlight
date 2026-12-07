@@ -1,0 +1,10 @@
+{
+    "component": "crypto",
+    "case": "box-public/rfc7748-alice",
+    "input": {
+        "private": "dwdtCnMYpX08FsFyUbJmRd9ML4frwJkqsXf7pR25LCo="
+    },
+    "expect": {
+        "ok": "hSDwCYkwp1R0i33ctD73Wg2/Og0mOBr066SpjqqbTmo="
+    }
+}

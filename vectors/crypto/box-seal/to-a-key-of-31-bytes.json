@@ -1,0 +1,12 @@
+{
+    "component": "crypto",
+    "case": "box-seal/to-a-key-of-31-bytes",
+    "input": {
+        "to": "3p7bfXt9wbTTW2HC7OQ1Nz+DQ8hbeGdNrfx+FG+IKw==",
+        "plain": "YSB2YWx1ZSBvbmx5IGl0cyByZWNpcGllbnQgb3BlbnM=",
+        "drawn": "77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a"
+    },
+    "expect": {
+        "error": "invalid"
+    }
+}

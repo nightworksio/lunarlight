@@ -1,0 +1,11 @@
+{
+    "component": "crypto",
+    "case": "box-open/of-no-bytes",
+    "input": {
+        "private": "XasIfmJKikt54X+Lg4AO5m87sSkmGLb9HC+LJ/+I4Os=",
+        "sealed": ""
+    },
+    "expect": {
+        "error": "unsealed"
+    }
+}

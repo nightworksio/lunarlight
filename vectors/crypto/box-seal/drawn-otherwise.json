@@ -1,0 +1,12 @@
+{
+    "component": "crypto",
+    "case": "box-seal/drawn-otherwise",
+    "input": {
+        "to": "3p7bfXt9wbTTW2HC7OQ1Nz+DQ8hbeGdNrfx+FG+IK08=",
+        "plain": "YSB2YWx1ZSBvbmx5IGl0cyByZWNpcGllbnQgb3BlbnM=",
+        "drawn": "2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a"
+    },
+    "expect": {
+        "ok": "B6r/Pp/BZydVRPTDpqF82Dfy7G54zYpXsePfs8wDWnZpBBxCk/rZGeqAMTdNxurxkLFQn59UM5sSRki841Ekjfupm068z4nBifWfXkMKNUw="
+    }
+}

@@ -48,6 +48,16 @@
 //!   is `{ "ok": "<the sealed value>" }`.
 //! - `open/…`: `input` is `{ "under", "purpose", "bound", "sealed" }`, and
 //!   `expect` is `{ "ok": "<what was sealed>" }` or the error `unsealed`.
+//! - `box-seal/…`: `input` is `{ "to", "plain", "drawn" }`: the public key
+//!   a value is sealed in a sealed box for, the value, and in hex the 32
+//!   bytes the implementation draws as the private half of the box's own
+//!   key pair. `expect` is `{ "ok": "<the box>" }`, the error `refused` for
+//!   a point of small order, or `invalid` for a key that is not 32 bytes.
+//! - `box-open/…`: `input` is `{ "private", "sealed" }`, the private key and
+//!   the box, and `expect` is `{ "ok": "<what was sealed>" }`, the error
+//!   `unsealed`, or `invalid` for a key that is not 32 bytes.
+//! - `box-public/…`: `input` is `{ "private" }`, a private key, and `expect` is
+//!   `{ "ok": "<its public half>" }`.
 //!
 //! No key here is a credential. Each is printed in an RFC to test against:
 //! the keys of RFC 7515's appendices A.1 to A.3, of RFC 8037's appendix A,
@@ -55,7 +65,11 @@
 //! that are refused were made for these vectors and are public halves
 //! alone. The signatures the RFCs print are theirs; every other expected
 //! value was made by OpenSSL, so no vector expects what the library under
-//! test made itself. The Ed25519 keys and signatures a strict check
+//! test made itself. Every sealed box, and every box refused, was made or
+//! refused by libsodium, each box made opened by its `crypto_box_seal_open`;
+//! a box sealed with the bytes drawn is libsodium's `crypto_box_easy` under
+//! the key pair they are, with the nonce it derives. Its keys are those of
+//! RFC 7748's section 6.1. The Ed25519 keys and signatures a strict check
 //! refuses were computed with the reference arithmetic of RFC 8032, each
 //! so that a check that is not strict accepts it.
 
@@ -77,7 +91,8 @@ mod runner {
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
     use lunarlight_crypto::{
-        Algorithm, Curve, Jwk, PrivateKey, PublicKey, Sealing, SharedKey, SigningKey,
+        Algorithm, BoxPrivateKey, BoxPublicKey, Curve, Jwk, PrivateKey, PublicKey, Sealing,
+        SharedKey, SigningKey,
     };
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_secret::Secret;
@@ -261,6 +276,30 @@ mod runner {
             .map_err(|error| error.kind())
     }
 
+    fn box_seal(input: &Value) -> Result<Value, &'static str> {
+        let to = BoxPublicKey::new(&bytes(&input["to"])).map_err(|error| error.kind())?;
+        pure(unhex(&input["drawn"]))
+            .sealed_box(&to, &bytes(&input["plain"]))
+            .map(|sealed| json!(STANDARD.encode(sealed)))
+            .map_err(|error| error.kind())
+    }
+
+    fn box_key(input: &Value) -> Result<BoxPrivateKey, &'static str> {
+        BoxPrivateKey::new(&Secret::new(bytes(&input["private"]))).map_err(|error| error.kind())
+    }
+
+    fn box_open(input: &Value) -> Result<Value, &'static str> {
+        pure(Vec::new())
+            .opened_box(&box_key(input)?, &bytes(&input["sealed"]))
+            .map(|plain| json!(STANDARD.encode(plain.expose())))
+            .map_err(|error| error.kind())
+    }
+
+    fn box_public(input: &Value) -> Result<Value, &'static str> {
+        let half = RustCrypto::verifying().box_public_half(&box_key(input)?);
+        Ok(json!(STANDARD.encode(half.as_bytes())))
+    }
+
     /// What this crate answers to the vector `case`, as the vector writes
     /// an answer.
     fn answer(case: &str, input: &Value, expected: &Value) -> Value {
@@ -283,6 +322,12 @@ mod runner {
             seal(input)
         } else if case.starts_with("open/") {
             open(input)
+        } else if case.starts_with("box-seal/") {
+            box_seal(input)
+        } else if case.starts_with("box-open/") {
+            box_open(input)
+        } else if case.starts_with("box-public/") {
+            box_public(input)
         } else {
             panic!("{case} is no kind of case this runner knows");
         };

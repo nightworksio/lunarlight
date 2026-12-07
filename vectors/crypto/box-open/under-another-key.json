@@ -1,0 +1,11 @@
+{
+    "component": "crypto",
+    "case": "box-open/under-another-key",
+    "input": {
+        "private": "dwdtCnMYpX08FsFyUbJmRd9ML4frwJkqsXf7pR25LCo=",
+        "sealed": "WDeiaIG+XW1JH4/1DB/pEDZfkAh8XYHtCE+C78TbQS7o8P3nYrJLYDtoeWvAnRRUQQ7xXanA2MgJ01h5SS5nAybae3wTk/iPTFGO52/LWA4="
+    },
+    "expect": {
+        "error": "unsealed"
+    }
+}

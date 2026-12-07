@@ -1,0 +1,11 @@
+{
+    "component": "crypto",
+    "case": "box-open/with-its-ephemeral-key-changed",
+    "input": {
+        "private": "XasIfmJKikt54X+Lg4AO5m87sSkmGLb9HC+LJ/+I4Os=",
+        "sealed": "WTeiaIG+XW1JH4/1DB/pEDZfkAh8XYHtCE+C78TbQS7o8P3nYrJLYDtoeWvAnRRUQQ7xXanA2MgJ01h5SS5nAybae3wTk/iPTFGO52/LWA4="
+    },
+    "expect": {
+        "error": "unsealed"
+    }
+}

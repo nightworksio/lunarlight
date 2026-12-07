@@ -1,0 +1,12 @@
+{
+    "component": "crypto",
+    "case": "box-seal/longer-than-a-block",
+    "input": {
+        "to": "3p7bfXt9wbTTW2HC7OQ1Nz+DQ8hbeGdNrfx+FG+IK08=",
+        "plain": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsc=",
+        "drawn": "77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a"
+    },
+    "expect": {
+        "ok": "hSDwCYkwp1R0i33ctD73Wg2/Og0mOBr066SpjqqbTmok4ALmo2uQ1L4QuAiB4GWxpwauxez9BVbYb0Fx4XYnRH9JTGWoUw/T4Seohhq8ShtVVyjPkPEjENnCWWV7f/Z4KWhifEvXEZ+fUdeAMOdWocS7GcfU4AtDz+ptNuFUIp+61ZgcrXZ8/zd++fHB4P0uXvRFmFIJmKmeMoINcZ8KRLEjIwsgeWIewAQ4bgn28mAKm9Dcp0EpA+DV6jxL3lrYiCL5Pv//7gixwci3SmKBhiUZLLul0p7vh6w90MtrVH3JF0l5Bn/4wXbYC90t0bxRsMyRI6wt5jk="
+    }
+}

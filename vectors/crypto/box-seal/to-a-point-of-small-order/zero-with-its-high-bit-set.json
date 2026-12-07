@@ -1,0 +1,12 @@
+{
+    "component": "crypto",
+    "case": "box-seal/to-a-point-of-small-order/zero-with-its-high-bit-set",
+    "input": {
+        "to": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIA=",
+        "plain": "YSB2YWx1ZSBvbmx5IGl0cyByZWNpcGllbnQgb3BlbnM=",
+        "drawn": "77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a"
+    },
+    "expect": {
+        "error": "refused"
+    }
+}
