@@ -1,8 +1,9 @@
 //! `Lunarlight\Native\Statement\…`: reading the statement files a bank
 //! exports, over `lunarlight-statement`.
 //!
-//! There is no Composer package of this component, so these classes are its
-//! PHP API, the Rust API in the style of the other packages:
+//! The Composer package `nightworksio/lunarlight-statement` hands its work
+//! to these classes where the extension carries the component. They are the
+//! Rust API in the style of the other packages:
 //!
 //! - `Format::detect($bytes)` names the format of a file, and
 //!   `Format::names()` every format there is;
