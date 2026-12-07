@@ -32,7 +32,10 @@ an `ActivityPubError`, whose `kind` is the same word in every language.
 
 An activity is delivered with `outbox.delivery` and `outbox.sign`, signed by a
 private key read with `signing` (PEM) or `signingJwk`, both of which take a
-`Secret`; `outbox.outcome` says what the inbox's answer means. `webfinger` and
+`Secret`; `outbox.outcome` says what the inbox's answer means. A key is read
+by `@nightworksio/lunarlight-crypto`, and an Ed25519 key signs and checks
+through `@nightworksio/lunarlight-crypto-rustcrypto`, as the Rust crate does
+through its crypto ports. `webfinger` and
 `nodeinfo` ask about an account and a server, and read and write the answers.
 
 An id, a WebFinger URL and the URL a request is signed for are read by the

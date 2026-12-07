@@ -129,6 +129,16 @@ test('what is no private key that signs a delivery is refused', async () => {
     expect(await kinds(pem('CERTIFICATE', Uint8Array.from([0x30, 0])))).toBe('bad_key');
     expect(await kinds(pem('PRIVATE KEY', Uint8Array.from([0x30, 0])))).toBe('bad_key');
     expect(await kinds(pem('EC PRIVATE KEY', Uint8Array.from([0x30, 0])))).toBe('bad_key');
+    // A key that is read, of a private number of zero and a point not on the curve, which
+    // WebCrypto imports no key of.
+    const zero = Uint8Array.from([
+        ...[0x30, 0x77, 0x02, 0x01, 0x01, 0x04, 0x20],
+        ...new Uint8Array(32),
+        ...[0xa0, 0x0a, 0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07],
+        ...[0xa1, 0x44, 0x03, 0x42, 0x00, 0x04],
+        ...new Uint8Array(64).fill(1),
+    ]);
+    expect(await kinds(pem('EC PRIVATE KEY', zero))).toBe('bad_key');
     const small = await pair({ ...RSA, modulusLength: 1024 });
     expect(await kinds(small.private)).toBe('crypto');
     expect(await kinds(JSON.stringify(small.jwk), signingJwk)).toBe('crypto');
@@ -140,7 +150,8 @@ test('what is no private key that signs a delivery is refused', async () => {
         'bad_key',
     );
     expect(await kinds('{"kty":"EC","crv":"P-521"}', signingJwk)).toBe('bad_key');
-    expect(await kinds('{"kty":"RSA"}', signingJwk)).toBe('crypto');
+    // An RSA key with none of its numbers is no key that is read.
+    expect(await kinds('{"kty":"RSA"}', signingJwk)).toBe('bad_key');
     const ed = await pair('Ed25519');
     const tampered = ed.private.replace(/BCI/, 'BCJ');
     expect(['bad_key', 'read']).toContain(await kinds(tampered));
@@ -153,6 +164,15 @@ test('a public key the library would refuse is refused, and a signature not in i
     await expect(PublicKey.fromPem(small.public).verifies(message, message)).rejects.toMatchObject({
         kind: 'crypto',
     });
+    // A modulus of 2048 bits with an even exponent is read, and no signature is checked with it.
+    const even = Uint8Array.from([
+        ...[0x30, 0x82, 0x01, 0x08, 0x02, 0x82, 0x01, 0x01, 0x00],
+        ...new Uint8Array(256).fill(0xff),
+        ...[0x02, 0x01, 0x04],
+    ]);
+    await expect(
+        PublicKey.fromPem(pem('RSA PUBLIC KEY', even)).verifies(message, message),
+    ).rejects.toMatchObject({ kind: 'crypto' });
     const ec = await pair({ name: 'ECDSA', namedCurve: 'P-384' });
     expect(await PublicKey.fromPem(ec.public).verifies(message, message)).toBe(false);
     const ed = await pair('Ed25519');
