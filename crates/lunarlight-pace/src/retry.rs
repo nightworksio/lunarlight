@@ -163,31 +163,25 @@ enum Asked {
 ///
 /// A rate limit names its wait, as the first of the hints that reads one,
 /// its `Retry-After`, or when the limit resets: a `429` that names none is
-/// not asked again. A `403` is a refusal for the rate limit only where it
-/// names a wait or has no requests left: one that does neither refuses the
-/// credential, which no wait cures. A failure of the server's own, and an
-/// answer of any status that a hint reads as refused for the rate limit,
-/// may name its wait, and is otherwise sent again after a wait the sender
-/// chooses.
+/// not asked again. A `403` is a refusal for the rate limit where `http`
+/// reads it as one, naming a wait or no requests left, or where a hint
+/// names a wait: one that does none of these refuses the credential, which
+/// no wait cures. A failure of the server's own, and an answer of any
+/// status that a hint reads as refused for the rate limit, may name its
+/// wait, and is otherwise sent again after a wait the sender chooses.
 fn asked(response: &Response, hints: &[Hint]) -> Asked {
-    let named = || {
-        hints
-            .iter()
-            .find_map(|hint| hint.read(response))
-            .or_else(|| response.retry_after())
-    };
-    let reset = || response.rate_limit_reset();
+    let hinted = || hints.iter().find_map(|hint| hint.read(response));
+    let limited = || hinted().or_else(|| response.rate_limit_wait());
     if hints.iter().any(|hint| hint.limits(response)) {
-        return named().or_else(reset).map_or(Asked::Unsaid, Asked::After);
+        return limited().map_or(Asked::Unsaid, Asked::After);
     }
     let wait = match response.status {
-        status::TOO_MANY_REQUESTS => named().or_else(reset),
-        status::FORBIDDEN => named().or_else(|| {
-            (response.rate_limit_remaining() == Some(0))
-                .then(reset)
-                .flatten()
-        }),
-        status if failing(status) => return named().map_or(Asked::Unsaid, Asked::After),
+        _ if response.rate_limited() => limited(),
+        status::FORBIDDEN => hinted(),
+        status if failing(status) => {
+            let named = hinted().or_else(|| response.retry_after());
+            return named.map_or(Asked::Unsaid, Asked::After);
+        }
         _ => None,
     };
     wait.map_or(Asked::Not, Asked::After)
