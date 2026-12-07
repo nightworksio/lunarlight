@@ -5,7 +5,7 @@ use std::task::{Context, Poll, Waker};
 
 use lunarlight_rand::{RandomError, SystemRandom};
 use lunarlight_store::FailedKind;
-use lunarlight_testkit::conformance::kv_conformance;
+use lunarlight_testkit::conformance::{kv_conformance, lease_conformance};
 
 use super::*;
 
@@ -86,12 +86,18 @@ fn the_logic_passes_the_suite() {
     done(kv_conformance().run(&over(&Memory::default()))).unwrap();
 }
 
+#[test]
+fn a_lease_over_the_logic_passes_its_suite() {
+    done(lease_conformance().run(&over(&Memory::default()))).unwrap();
+}
+
 #[cfg(all(target_arch = "wasm32", target_os = "wasi"))]
 #[test]
 fn a_store_of_fastly_passes_the_suite() {
     let store = crate::Fastly::open("lunarlight-test").unwrap();
     let kv = FastlyKv::overwrite_protection_unproven(store, SystemRandom);
     done(kv_conformance().run(&kv)).unwrap();
+    done(lease_conformance().run(&kv)).unwrap();
     let made = done(kv.set_if(&key(), b"1".to_vec(), None)).unwrap();
     assert!(made.is_some());
     let all = done(kv.list(&[])).unwrap();
@@ -178,26 +184,4 @@ fn nothing_is_written_without_random_bytes() {
     assert_eq!(error.failed(), FailedKind::Unavailable);
     assert!(memory.written.lock().unwrap().is_empty());
     assert_eq!(format!("{kv:?}"), "FastlyKv { .. }");
-}
-
-#[test]
-fn a_deleted_key_is_kept_as_long_as_the_store_is_told_and_a_second_at_least() {
-    let deleted = |remembered: Duration| {
-        let memory = Memory::default();
-        let kv = over(&memory).remembering(remembered);
-        let stamp = done(kv.set_if(&key(), b"1".to_vec(), None)).unwrap();
-        assert_eq!(done(kv.delete_if(&key(), stamp.unwrap())), Ok(true));
-        memory.written.lock().unwrap().last().unwrap().1
-    };
-    let hour = Duration::from_hours(1);
-    assert_eq!(deleted(hour), Some(hour));
-    assert_eq!(deleted(Duration::ZERO), Some(Duration::from_secs(1)));
-    assert_eq!(
-        deleted(Duration::from_millis(1_500)),
-        Some(Duration::from_millis(1_500))
-    );
-    assert_eq!(
-        FastlyKv::<&Memory, SystemRandom>::REMEMBERED,
-        Duration::from_hours(24)
-    );
 }

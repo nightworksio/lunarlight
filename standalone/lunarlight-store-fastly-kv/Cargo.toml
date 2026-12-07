@@ -48,7 +48,7 @@ lunarlight-store = { path = "../../crates/lunarlight-store" }
 fastly = { version = "=0.13.3", default-features = false }
 
 [dev-dependencies]
-lunarlight-testkit = { path = "../../crates/lunarlight-testkit", default-features = false, features = ["store"] }
+lunarlight-testkit = { path = "../../crates/lunarlight-testkit", default-features = false, features = ["lease", "store"] }
 
 [lints]
 workspace = true
