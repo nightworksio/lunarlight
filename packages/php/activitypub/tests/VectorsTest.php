@@ -20,6 +20,7 @@ use Lunarlight\ActivityPub\NodeInfo\Located;
 use Lunarlight\ActivityPub\NodeInfo\NodeInfo;
 use Lunarlight\ActivityPub\Outbox;
 use Lunarlight\ActivityPub\PublicKey;
+use Lunarlight\ActivityPub\Request;
 use Lunarlight\ActivityPub\Rules;
 use Lunarlight\ActivityPub\SigningKey;
 use Lunarlight\ActivityPub\WebFinger\Jrd;
@@ -290,16 +291,17 @@ final class VectorsTest extends VectorsTestCase
 
             return ['outcome' => $outcome->kind, 'after' => $outcome->after, 'status' => $outcome->status];
         }
-        $rules = self::rules($input);
-        $agent = $input->text('agent');
         $jwk = Secret::of(json_encode($input->any('key'), JSON_THROW_ON_ERROR));
         $keyId = $input->text('key_id');
         $now = new StoppedClock(new DateTimeImmutable($input->text('now')));
-        if ($sort === 'deliver') {
+        if ($sort === 'sign') {
+            $request = new Request('POST', $input->text('url'), [], $input->text('body'), 1);
+        } elseif ($sort === 'deliver') {
+            $rules = self::rules($input);
             $inbox = $input->text('inbox');
-            $request = Outbox::delivery($inbox, $input->text('body'), $rules->ids, $agent);
+            $request = Outbox::delivery($inbox, $input->text('body'), $rules->ids, $input->text('agent'));
         } else {
-            $request = Fetch::request($input->text('id'), $rules, $agent);
+            $request = Fetch::request($input->text('id'), self::rules($input), $input->text('agent'));
         }
         $signed = Outbox::sign($request, $keyId, SigningKey::fromJwk($jwk), $now);
 
