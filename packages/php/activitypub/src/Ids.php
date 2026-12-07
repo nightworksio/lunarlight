@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\ActivityPub;
 
+use Lunarlight\Http\Base;
 use Lunarlight\Http\Url;
 use SensitiveParameter;
 
@@ -45,12 +46,16 @@ final readonly class Ids
         return $this->ports;
     }
 
-    /** The origin of `id`, its scheme, its host and any port, where `id` is one these rules take. */
+    /**
+     * The origin of `id`, its scheme, its host and any port, where `id` is one these rules take. It
+     * is written as the http package writes an origin, so that one origin is compared with
+     * another of one writer.
+     */
     public function origin(#[SensitiveParameter] string $id): ?string
     {
         $url = $this->url($id);
 
-        return $url === null ? null : "{$url->scheme}://" . self::authorityOf($url);
+        return $url === null ? null : Base::originOf($url->href());
     }
 
     /** `id` read as the URL parser reads it, where these rules take it. */
