@@ -27,9 +27,7 @@ mod tests {
 
     impl Random for Held {
         fn fill(&self, bytes: &mut [u8]) -> Result<(), RandomError> {
-            let mut held = self.0.lock().map_err(|_| RandomError::Unavailable {
-                detail: "poisoned".to_owned(),
-            })?;
+            let mut held = self.0.lock().unwrap();
             if held.len() < bytes.len() {
                 return Err(RandomError::Unavailable {
                     detail: "spent".to_owned(),
