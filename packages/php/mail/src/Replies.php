@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Mail;
 
 use Lunarlight\Bytes\Utf8;
+use SensitiveParameter;
 
 /**
  * The bytes a server sent, read into replies as they complete (RFC 5321 §4.2).
@@ -38,7 +39,7 @@ final class Replies
     private ?int $code = null;
 
     /** Takes `bytes`, the next the server sent. */
-    public function take(string $bytes): void
+    public function take(#[SensitiveParameter] string $bytes): void
     {
         $this->buffered .= $bytes;
     }
@@ -99,7 +100,7 @@ final class Replies
      * The enhanced status code `text` starts with, where it starts with one: a class of 2, 4 or
      * 5, a subject and a detail of at most three digits each (RFC 3463 §2).
      */
-    private static function enhanced(string $text): ?string
+    private static function enhanced(#[SensitiveParameter] string $text): ?string
     {
         $code = explode(' ', $text)[0];
 

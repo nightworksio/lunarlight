@@ -21,6 +21,7 @@ final readonly class Auth
         /** The mechanism. */
         public Mechanism $mechanism,
         /** The user name. */
+        #[SensitiveParameter]
         public string $username,
         private Secret $credential,
     ) {}
@@ -30,7 +31,7 @@ final readonly class Auth
      *
      * @throws MailError {@see Kind::BadCredentials} where either holds a NUL, which parts them in the mechanism's message
      */
-    public static function plain(string $username, Secret $password): self
+    public static function plain(#[SensitiveParameter] string $username, Secret $password): self
     {
         if (str_contains($username, "\0") || str_contains($password->expose(), "\0")) {
             throw new MailError(Kind::BadCredentials);
@@ -45,7 +46,7 @@ final readonly class Auth
      * @throws MailError {@see Kind::BadCredentials} where either is empty, which the mechanism
      *                   cannot send: an empty line is how a client cancels it
      */
-    public static function login(string $username, Secret $password): self
+    public static function login(#[SensitiveParameter] string $username, Secret $password): self
     {
         if ($username === '' || $password->expose() === '') {
             throw new MailError(Kind::BadCredentials);
@@ -59,7 +60,7 @@ final readonly class Auth
      *
      * @throws MailError {@see Kind::BadCredentials} where either holds a `\x01`, which parts the mechanism's message
      */
-    public static function xoauth2(string $username, Secret $token): self
+    public static function xoauth2(#[SensitiveParameter] string $username, Secret $token): self
     {
         if (str_contains($username, "\x01") || str_contains($token->expose(), "\x01")) {
             throw new MailError(Kind::BadCredentials);

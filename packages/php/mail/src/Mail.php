@@ -55,7 +55,7 @@ final class Mail
      * @throws MailError {@see Kind::BadFieldName} as {@see self::unstructuredField()} says, and
      *                   {@see Kind::NoRecipient} where `mailboxes` is empty, as a field lists at least one
      */
-    public static function addressField(string $name, array $mailboxes): string
+    public static function addressField(string $name, #[SensitiveParameter] array $mailboxes): string
     {
         if (!Head::named($name)) {
             throw new MailError(Kind::BadFieldName);
@@ -171,7 +171,7 @@ final class Mail
      *
      * @return list<string>
      */
-    private static function lines(string $text): array
+    private static function lines(#[SensitiveParameter] string $text): array
     {
         $lines = preg_split('/\r\n|\r|\n/', $text);
         $lines = $lines === false ? [$text] : $lines;

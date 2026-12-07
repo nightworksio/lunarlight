@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Mail;
 
+use SensitiveParameter;
+
 /** Whom a message goes to: `to` and `cc` written in its header, `bcc` in its envelope alone. */
 final readonly class Recipients
 {
@@ -15,7 +17,7 @@ final readonly class Recipients
      * @param list<Mailbox> $cc those written in the `Cc` field
      * @param list<Mailbox> $bcc those the message goes to unnamed in it
      */
-    private function __construct(public array $to, public array $cc, public array $bcc) {}
+    private function __construct(#[SensitiveParameter] public array $to, #[SensitiveParameter] public array $cc, #[SensitiveParameter] public array $bcc) {}
 
     /**
      * The recipients in `to`, `cc` and `bcc`.
@@ -28,7 +30,7 @@ final readonly class Recipients
      *                   where they name more than {@see self::MOST}, and {@see Kind::RepeatedRecipient} where they
      *                   name one address twice, in any case of its domain
      */
-    public static function of(array $to, array $cc = [], array $bcc = []): self
+    public static function of(#[SensitiveParameter] array $to, #[SensitiveParameter] array $cc = [], #[SensitiveParameter] array $bcc = []): self
     {
         $recipients = new self($to, $cc, $bcc);
         self::counted($recipients->envelope());
@@ -79,7 +81,7 @@ final readonly class Recipients
      *
      * @throws MailError
      */
-    public static function counted(array $addresses): void
+    public static function counted(#[SensitiveParameter] array $addresses): void
     {
         if ($addresses === []) {
             throw new MailError(Kind::NoRecipient);

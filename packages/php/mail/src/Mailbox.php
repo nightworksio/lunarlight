@@ -6,6 +6,7 @@ namespace Lunarlight\Mail;
 
 use Lunarlight\Bytes\Text;
 use Lunarlight\Mail\Internal\Characters;
+use SensitiveParameter;
 
 /** A mailbox: an address and the display name it is shown by, if any. */
 final readonly class Mailbox
@@ -57,7 +58,7 @@ final readonly class Mailbox
      *                   {@see Kind::Unaddressed}, {@see Kind::BadName}, or why its address is none, as
      *                   {@see Address::parse()} says
      */
-    public static function parse(string $text): self
+    public static function parse(#[SensitiveParameter] string $text): self
     {
         return self::parsedAs($text, false);
     }
@@ -68,12 +69,12 @@ final readonly class Mailbox
      *
      * @throws MailError as {@see self::parse()}
      */
-    public static function parseUtf8(string $text): self
+    public static function parseUtf8(#[SensitiveParameter] string $text): self
     {
         return self::parsedAs($text, true);
     }
 
-    private static function parsedAs(string $text, bool $utf8): self
+    private static function parsedAs(#[SensitiveParameter] string $text, bool $utf8): self
     {
         $text = Characters::text($text);
         if (Characters::control($text)) {

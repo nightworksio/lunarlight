@@ -50,7 +50,7 @@ final class Characters
     }
 
     /** Whether `character` is a letter or a digit of ASCII. */
-    public static function alphanumeric(string $character): bool
+    public static function alphanumeric(#[SensitiveParameter] string $character): bool
     {
         return preg_match('/^[A-Za-z0-9]$/D', $character) === 1;
     }
@@ -60,7 +60,7 @@ final class Characters
      * written reads as something it is not, such as a right-to-left override that shows
      * `gpj.exe` as `exe.jpg`.
      */
-    public static function hides(string $character): bool
+    public static function hides(#[SensitiveParameter] string $character): bool
     {
         $point = Utf8::ord($character);
 
@@ -131,7 +131,7 @@ final class Characters
      * Whether `character` is beyond ASCII and written in a local part: no control, space, or
      * format character that hides or reorders text, so an address reads as what it is.
      */
-    private static function beyondAscii(string $character): bool
+    private static function beyondAscii(#[SensitiveParameter] string $character): bool
     {
         return \strlen($character) > 1
             && !self::control($character)

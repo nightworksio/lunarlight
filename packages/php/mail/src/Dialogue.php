@@ -53,7 +53,7 @@ final class Dialogue
 
     private ?Reply $last = null;
 
-    private function __construct(private readonly string $hello, private Opening $opening)
+    private function __construct(#[SensitiveParameter] private readonly string $hello, private Opening $opening)
     {
         $this->replies = new Replies();
     }
@@ -65,7 +65,7 @@ final class Dialogue
      * @throws MailError {@see Kind::BadHello} where `hello` is neither a host name nor an address
      *                   literal, and why `message` cannot be sent, as {@see Mail::stuffed()} says
      */
-    public static function sending(string $hello, Opening $opening, Envelope $envelope, #[SensitiveParameter] string $message): self
+    public static function sending(#[SensitiveParameter] string $hello, Opening $opening, Envelope $envelope, #[SensitiveParameter] string $message): self
     {
         $data = Mail::stuffed($message);
         $dialogue = self::probing($hello, $opening);
@@ -83,7 +83,7 @@ final class Dialogue
      *
      * @throws MailError {@see Kind::BadHello} where `hello` is neither a host name nor an address literal
      */
-    public static function probing(string $hello, Opening $opening): self
+    public static function probing(#[SensitiveParameter] string $hello, Opening $opening): self
     {
         $literal = preg_match('/^\[[A-Za-z0-9.:]+\]$/D', $hello) === 1;
         if (!Characters::hostName($hello) && !$literal) {
@@ -122,7 +122,7 @@ final class Dialogue
      *                   client did not ask for: the dialogue does not pipeline. {@see Kind::Unasked} where the
      *                   dialogue waits for TLS or has ended. The caller closes the connection without a word.
      */
-    public function receive(string $bytes): Step
+    public function receive(#[SensitiveParameter] string $bytes): Step
     {
         $awaiting = $this->awaiting;
         if ($awaiting === null) {
@@ -238,7 +238,7 @@ final class Dialogue
         return $this->authenticate();
     }
 
-    private function offers(string $keyword): bool
+    private function offers(#[SensitiveParameter] string $keyword): bool
     {
         foreach ($this->offered as $line) {
             if (explode(' ', $line)[0] === $keyword) {

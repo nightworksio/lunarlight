@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Mail;
 
 use RuntimeException;
+use SensitiveParameter;
 
 /**
  * Why an address, a message or an SMTP dialogue was refused, with what of the dialogue is part
@@ -22,6 +23,7 @@ final class MailError extends RuntimeException
         /** The server's three-digit code, where its reply is the reason. */
         public readonly ?int $serverCode = null,
         /** The server's enhanced status code (RFC 3463), such as `5.7.8`, where its reply gave one. */
+        #[SensitiveParameter]
         public readonly ?string $enhanced = null,
         /** The place of the recipient the server refused, in the envelope's order from 0, never its address. */
         public readonly ?int $recipient = null,
@@ -30,6 +32,7 @@ final class MailError extends RuntimeException
          *
          * @var ?array{int, int}
          */
+        #[SensitiveParameter]
         public readonly ?array $sizes = null,
     ) {
         parent::__construct(self::sentence($kind, $stage, $serverCode, $enhanced, $recipient, $sizes));
@@ -54,7 +57,7 @@ final class MailError extends RuntimeException
     }
 
     /** @internal The same error, the server having answered `code` and `enhanced`. */
-    public function answered(int $code, ?string $enhanced): self
+    public function answered(int $code, #[SensitiveParameter] ?string $enhanced): self
     {
         return new self($this->kind, $this->stage, $code, $enhanced, $this->recipient, $this->sizes);
     }
@@ -75,8 +78,10 @@ final class MailError extends RuntimeException
         Kind $kind,
         ?Stage $stage,
         ?int $code,
+        #[SensitiveParameter]
         ?string $enhanced,
         ?int $recipient,
+        #[SensitiveParameter]
         ?array $sizes,
     ): string {
         $sentence = $kind->sentence();

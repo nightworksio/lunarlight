@@ -45,15 +45,21 @@ final readonly class Message
         private Mailbox $from,
         private ?Mailbox $replyTo,
         private Recipients $recipients,
+        #[SensitiveParameter]
         private string $subject,
+        #[SensitiveParameter]
         private string $text,
+        #[SensitiveParameter]
         private ?string $html,
         private MessageId $id,
         private ?MessageId $inReplyTo,
+        #[SensitiveParameter]
         private array $references,
         private DateTimeImmutable $date,
         private bool $blind,
+        #[SensitiveParameter]
         private array $fields,
+        #[SensitiveParameter]
         private array $attachments,
     ) {}
 
@@ -108,7 +114,7 @@ final readonly class Message
      *
      * @param list<MessageId> $earlier
      */
-    public function inReplyTo(MessageId $parent, array $earlier = []): self
+    public function inReplyTo(MessageId $parent, #[SensitiveParameter] array $earlier = []): self
     {
         return $this->with(inReplyTo: $parent, references: $earlier);
     }
@@ -286,7 +292,7 @@ final readonly class Message
      *
      * @return list<string|Attachment>
      */
-    private function body(array $inline): array
+    private function body(#[SensitiveParameter] array $inline): array
     {
         $plain = self::part('text/plain', $this->text);
         if ($this->html === null) {
@@ -309,7 +315,7 @@ final readonly class Message
      *
      * @return list<string|Attachment>
      */
-    private static function multipart(string $media, string $boundary, array $parts): array
+    private static function multipart(#[SensitiveParameter] string $media, #[SensitiveParameter] string $boundary, #[SensitiveParameter] array $parts): array
     {
         $pieces = ["Content-Type: {$media}; boundary=\"{$boundary}\"\r\n\r\n"];
         foreach ($parts as $part) {
@@ -321,7 +327,7 @@ final readonly class Message
     }
 
     /** A body part's fields and its body in the quoted-printable encoding. */
-    private static function part(string $media, string $body): string
+    private static function part(#[SensitiveParameter] string $media, #[SensitiveParameter] string $body): string
     {
         return "Content-Type: {$media}; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n"
             . Mail::quotedPrintable($body);
@@ -334,13 +340,19 @@ final readonly class Message
      */
     private function with(
         ?Mailbox $replyTo = null,
+        #[SensitiveParameter]
         ?string $subject = null,
+        #[SensitiveParameter]
         ?string $text = null,
+        #[SensitiveParameter]
         ?string $html = null,
         ?MessageId $inReplyTo = null,
+        #[SensitiveParameter]
         ?array $references = null,
         ?bool $blind = null,
+        #[SensitiveParameter]
         ?array $fields = null,
+        #[SensitiveParameter]
         ?array $attachments = null,
     ): self {
         return new self(

@@ -99,7 +99,7 @@ final class Head
      * `text`, which is UTF-8, as encoded-words, `before` written ahead of the first of them and
      * `after` behind the last, each word sized so that the line it stands on holds it with both.
      */
-    public function encoded(#[SensitiveParameter] string $text, string $before = '', string $after = ''): void
+    public function encoded(#[SensitiveParameter] string $text, #[SensitiveParameter] string $before = '', #[SensitiveParameter] string $after = ''): void
     {
         $characters = Characters::of($text);
         $ahead = $before;
@@ -186,7 +186,7 @@ final class Head
      * `character` as Q-encoded text (RFC 2047 §4.2): letters, digits and `!*+-/` as themselves,
      * which RFC 2047 §5(3) allows in a phrase, a space as `_`, and every other byte as `=XX`.
      */
-    private static function qEncoded(string $character): string
+    private static function qEncoded(#[SensitiveParameter] string $character): string
     {
         $written = '';
         foreach (str_split($character) as $byte) {

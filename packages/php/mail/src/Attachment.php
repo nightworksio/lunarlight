@@ -6,6 +6,7 @@ namespace Lunarlight\Mail;
 
 use Lunarlight\Mail\Internal\Characters;
 use Lunarlight\Mail\Internal\Head;
+use SensitiveParameter;
 
 /**
  * A file a message carries, written as a part of its own (RFC 2183): its media type, its name, and
@@ -56,12 +57,16 @@ final readonly class Attachment
 
     private function __construct(
         /** The name it is saved by. */
+        #[SensitiveParameter]
         public string $filename,
         /** Its media type, in lower case. */
+        #[SensitiveParameter]
         public string $mediaType,
         /** Its bytes. */
+        #[SensitiveParameter]
         public string $content,
         /** Its content id, without its angle brackets, where it is an inline part. */
+        #[SensitiveParameter]
         public ?string $contentId = null,
     ) {}
 
@@ -76,7 +81,7 @@ final readonly class Attachment
      *                   digits and `!#$&-^_.+`, each started by a letter or a digit, or is a `multipart` or
      *                   `message` type, which a part in base64 is not (RFC 2045 §6.4)
      */
-    public static function of(string $filename, string $mediaType, string $content): self
+    public static function of(#[SensitiveParameter] string $filename, #[SensitiveParameter] string $mediaType, #[SensitiveParameter] string $content): self
     {
         $filename = Characters::text($filename);
         if (!self::named($filename)) {
@@ -102,7 +107,7 @@ final readonly class Attachment
      * @throws MailError {@see Kind::BadContentId} where `contentId` is not such an id, or is longer
      *                   than {@see MessageId::MOST} bytes
      */
-    public function inline(string $contentId): self
+    public function inline(#[SensitiveParameter] string $contentId): self
     {
         $id = MessageId::identified($contentId);
         if ($id === null) {
@@ -206,7 +211,7 @@ final readonly class Attachment
      * {@see self::MOST_FILENAME} bytes, and no character that ends a line, closes a quoted
      * string, names a directory, or hides or reorders text.
      */
-    private static function named(string $filename): bool
+    private static function named(#[SensitiveParameter] string $filename): bool
     {
         if ($filename === '' || $filename === '.' || $filename === '..' || \strlen($filename) > self::MOST_FILENAME) {
             return false;
@@ -231,7 +236,7 @@ final readonly class Attachment
      *
      * @return list<string>
      */
-    private static function extended(string $filename): array
+    private static function extended(#[SensitiveParameter] string $filename): array
     {
         $encoded = array_map(self::percentEncoded(...), Characters::of($filename));
         $whole = 'filename*=' . self::EXTENDED . implode('', $encoded);
@@ -254,7 +259,7 @@ final readonly class Attachment
     }
 
     /** `character` in UTF-8, each byte but an `attr-char` written `%XX`. */
-    private static function percentEncoded(string $character): string
+    private static function percentEncoded(#[SensitiveParameter] string $character): string
     {
         $written = '';
         foreach (str_split($character) as $byte) {
@@ -265,7 +270,7 @@ final readonly class Attachment
     }
 
     /** `bytes` in base64 (RFC 2045 §6.8), in lines of {@see self::MOST_BASE64_LINE} characters, each ended by CRLF. */
-    private static function base64(string $bytes): string
+    private static function base64(#[SensitiveParameter] string $bytes): string
     {
         $written = '';
         foreach (str_split($bytes, 57) as $line) {

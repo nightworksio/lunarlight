@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Mail;
 
 use Lunarlight\Mail\Internal\Characters;
+use SensitiveParameter;
 use Stringable;
 
 /**
@@ -28,8 +29,10 @@ final readonly class Address implements Stringable
 
     private function __construct(
         /** The part before the `@`. */
+        #[SensitiveParameter]
         public string $local,
         /** The part after the `@`. */
+        #[SensitiveParameter]
         public string $domain,
     ) {}
 
@@ -40,7 +43,7 @@ final readonly class Address implements Stringable
      *                   {@see Kind::Unaddressed}, {@see Kind::BadLocal} or {@see Kind::BadDomain}. No error
      *                   repeats the text.
      */
-    public static function parse(string $text): self
+    public static function parse(#[SensitiveParameter] string $text): self
     {
         return self::parsedAs(Characters::text($text), false);
     }
@@ -52,13 +55,13 @@ final readonly class Address implements Stringable
      *
      * @throws MailError as {@see self::parse()}
      */
-    public static function parseUtf8(string $text): self
+    public static function parseUtf8(#[SensitiveParameter] string $text): self
     {
         return self::parsedAs(Characters::text($text), true);
     }
 
     /** @internal `text`, which is UTF-8, read as an address, beyond ASCII where `utf8` says so. */
-    public static function parsedAs(string $text, bool $utf8): self
+    public static function parsedAs(#[SensitiveParameter] string $text, bool $utf8): self
     {
         if ($text === '') {
             throw new MailError(Kind::Empty);
