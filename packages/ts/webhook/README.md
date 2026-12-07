@@ -117,9 +117,10 @@ is two pairs. A signature header that comes twice is refused as `repeated`,
 because the two copies could each be judged by a different reader.
 
 A WHATWG `Headers`, as `fetch` and Workers give it, has already joined the
-copies of a header into one value with `, ` between them. Passed one, a
-signature that came twice is refused as `malformed` or `wrong_signature`, and
-not as `repeated`. Where the kind matters, pass the pairs as they arrived.
+copies of a header into one value with a comma and a space between them.
+Passed one, a signature that came twice is refused as `malformed` or
+`wrong_signature`, and not as `repeated`. Where the kind matters, pass the
+pairs as they arrived.
 
 ## JSON
 
