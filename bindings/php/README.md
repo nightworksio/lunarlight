@@ -8,7 +8,9 @@ its component at the package's own version (SPEC 2.3).
 
 ## What it carries
 
-Each component is a Cargo feature of its own name, all five by default. Its
+Each component is a Cargo feature of its own name, all five by default, and
+each layer is one that turns on the components of that layer it carries:
+`values` is `locale`, and `engines` the other four. Its
 classes are under `Lunarlight\Native\<Component>\`, and it registers its
 version as `LUNARLIGHT_<COMPONENT>_VERSION`, which
 `Lunarlight\Bytes\Extension::answers()` compares with the version of the
@@ -73,6 +75,12 @@ cargo build --release --manifest-path bindings/php/Cargo.toml
 php -d extension="$PWD/bindings/php/target/release/liblunarlight.dylib" -m   # .so on Linux
 ```
 
+`build.sh <features>` builds it for release with those features alone and
+prints the directory it copied `lunarlight.so` to, under
+`target/ext-lunarlight/`: `just ext redact,webhook` or `just ext engines` is
+a variant, and `just ext` the default, every component, which is what a
+release attaches.
+
 ext-php-rs is used without its default features: `runtime` loads libclang
 through `libloading`, which `deny.toml` refuses, so the build links it.
 
@@ -96,6 +104,8 @@ answer them, and the tests above.
 
 `library.sh` builds the library every test loads, and prints where it is.
 Where `LUNARLIGHT_PHP_EXTENSION` names one already built, it builds nothing.
+`library.sh --without <component>` builds the guard build of every other
+component the extension carries.
 
 The `guard` feature is for tests alone, and `library.sh` builds with it. It
 counts every call into a class under `Lunarlight\`, which
@@ -107,4 +117,6 @@ extension, with it, and with one that says it is of another version, and
 fails a run in which a vector was answered by another engine than the run is
 for. With the extension every vector reaches the component's native classes
 and none the package's own engine; in the other two none reaches the
-extension.
+extension. A fourth run loads the variant `library.sh --without` builds for
+the package's component, in which none may reach it either: the package
+sees that its component is not built in.

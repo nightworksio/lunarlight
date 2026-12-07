@@ -13,10 +13,21 @@
 # generates. On macOS the build script finds Xcode's libclang through
 # DYLD_FALLBACK_LIBRARY_PATH, which this sets where it is not.
 #
-# usage: library.sh
+# With `--without <component>` it builds the guard build of every other
+# component the extension carries, a variant without that one, and prints
+# where a copy of it is, beside the library cargo writes, which the next
+# build of the whole extension replaces. A package's guard run loads it to
+# show that the package answers alone where its component is not built in.
+#
+# usage: library.sh [--without <component>]
 set -euo pipefail
 
-if [[ -n "${LUNARLIGHT_PHP_EXTENSION:-}" ]]; then
+without=""
+if [[ "${1:-}" == --without ]]; then
+  without="${2:?--without takes the component to leave out}"
+fi
+
+if [[ -z "$without" && -n "${LUNARLIGHT_PHP_EXTENSION:-}" ]]; then
   if [[ ! -f "$LUNARLIGHT_PHP_EXTENSION" ]]; then
     echo "php: LUNARLIGHT_PHP_EXTENSION names ${LUNARLIGHT_PHP_EXTENSION}, which does not exist" >&2
     exit 1
@@ -35,7 +46,23 @@ if [[ "$(uname)" == Darwin && -z "${DYLD_FALLBACK_LIBRARY_PATH:-}" ]]; then
   export DYLD_FALLBACK_LIBRARY_PATH
 fi
 
-cargo build --locked --manifest-path "${here}/Cargo.toml" --features guard >&2
+features=(--features guard)
+if [[ -n "$without" ]]; then
+  # The components are what the layers' features turn on, so the next
+  # component the extension carries is left in without a list here.
+  others="$(cargo metadata --locked --no-deps --format-version 1 --manifest-path "${here}/Cargo.toml" |
+    python3 -c '
+import json, sys
+features = json.load(sys.stdin)["packages"][0]["features"]
+layers = ["base", "values", "engines", "edges", "proof"]
+carried = sorted({c for layer in layers for c in features.get(layer, [])})
+if sys.argv[1] not in carried:
+    sys.exit("php: the extension carries no component " + sys.argv[1] + "; it carries " + " ".join(carried))
+print(",".join(["guard"] + [c for c in carried if c != sys.argv[1]]))
+' "$without")"
+  features=(--no-default-features --features "$others")
+fi
+cargo build --locked --manifest-path "${here}/Cargo.toml" "${features[@]}" >&2
 target="${CARGO_TARGET_DIR:-${here}/target}"
 [[ "$target" == /* ]] || target="${PWD}/${target}"
 library="${target}/debug/liblunarlight.so"
@@ -43,5 +70,11 @@ library="${target}/debug/liblunarlight.so"
 if [[ ! -f "$library" ]]; then
   echo "php: cargo built no liblunarlight under ${target}/debug" >&2
   exit 1
+fi
+if [[ -n "$without" ]]; then
+  copy="${target}/debug/without-${without}"
+  mkdir -p "$copy"
+  cp "$library" "${copy}/"
+  library="${copy}/$(basename "$library")"
 fi
 echo "$library"

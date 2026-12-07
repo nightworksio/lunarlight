@@ -62,10 +62,14 @@ crate-type = ["cdylib"]
 test = false
 doctest = false
 
-# One feature per component (SPEC 2.3). The default is all of them, so the
-# suite and clippy read every line.
+# One feature per component, and one per layer that turns on the components
+# of that layer it carries (SPEC 2.3, ADR-0011). The default is all of them,
+# so a release carries every component, and the suite and clippy read every
+# line. A variant is `just ext redact,webhook` or `just ext engines`.
 [features]
-default = ["locale", "messageformat", "redact", "statement", "webhook"]
+default = ["engines", "values"]
+values = ["locale"]
+engines = ["messageformat", "redact", "statement", "webhook"]
 locale = ["dep:lunarlight-locale"]
 messageformat = ["dep:lunarlight-messageformat", "dep:lunarlight-locale", "dep:serde_json"]
 redact = ["dep:lunarlight-redact", "dep:lunarlight-secret", "dep:serde_json"]
