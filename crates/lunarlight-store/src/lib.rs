@@ -32,6 +32,11 @@
 //! another whose values are sealed through `lunarlight-crypto` before they
 //! reach it, each bound to the key it is kept under.
 //!
+//! With the `lease` feature, off by default too, [`Lease`] is a lock held for
+//! a while at one key of a [`Kv`]: one runner holds it at a time, renews it
+//! while its work goes on, and releases it, and a lease its holder left past
+//! its time is taken over. Its time is read through `lunarlight-clock`.
+//!
 //! The backends are crates of their own, `lunarlight-store-<backend>`, so that
 //! a runtime stays out of this one, and each passes the suite `lunarlight-testkit`
 //! has for its port. Those behind a JavaScript binding share what they have in
@@ -45,6 +50,8 @@
 
 mod error;
 mod kv;
+#[cfg(feature = "lease")]
+mod lease;
 mod migrate;
 #[cfg(feature = "problem")]
 mod problem;
@@ -58,6 +65,8 @@ mod testing;
 
 pub use error::{FailedKind, StoreError};
 pub use kv::{DynKv, Kv, Pair, Stamped, Versionstamp};
+#[cfg(feature = "lease")]
+pub use lease::{Held, Lease, NoLifetime, Taken};
 pub use lunarlight_port::Boxed;
 pub use migrate::{MigrateError, Migration, migrate};
 pub use records::{Attempts, Change, Listed, Record, RecordError, Records, Unfit};

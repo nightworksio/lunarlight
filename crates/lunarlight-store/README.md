@@ -34,6 +34,11 @@ With the `seal` feature, off by default as well, `Sealed` is a `Kv` over
 another whose values are sealed through `lunarlight-crypto` before they
 reach it, each bound to the key it is kept under.
 
+With the `lease` feature, off by default too, `Lease` is a lock held for
+a while at one key of a `Kv`: one runner holds it at a time, renews it
+while its work goes on, and releases it, and a lease its holder left past
+its time is taken over. Its time is read through `lunarlight-clock`.
+
 The backends are crates of their own, `lunarlight-store-<backend>`, so that
 a runtime stays out of this one, and each passes the suite `lunarlight-testkit`
 has for its port. Those behind a JavaScript binding share what they have in
