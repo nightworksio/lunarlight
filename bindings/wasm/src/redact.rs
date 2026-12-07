@@ -529,6 +529,9 @@ mod tests {
             };
             assert_ne!(text(&one, line), text(&none, line), "{set}");
         }
+        let unproven = made(r#"{ "shapes": [{ "name": "acme", "pattern": "acme_[a-z]{4}" }] }"#);
+        let said: Value = serde_json::from_str(&text(&unproven, "a acme_wxyz")).unwrap();
+        assert_eq!(said["text"], "a [REDACTED]");
     }
 
     #[test]
