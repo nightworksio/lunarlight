@@ -1,0 +1,241 @@
+// A document that was read: its values, each where it is written.
+
+/** What a value is, with a collection as its items or its members. @internal */
+export type Held =
+    | { readonly kind: 'null' }
+    | { readonly kind: 'bool'; readonly value: boolean }
+    | { readonly kind: 'integer'; readonly value: bigint }
+    | { readonly kind: 'float'; readonly value: number }
+    | { readonly kind: 'string'; readonly value: string }
+    | { readonly kind: 'sequence'; readonly items: readonly Stored[] }
+    | { readonly kind: 'mapping'; readonly members: readonly Member[] };
+
+/** A member of a mapping: its key, where the key starts, and its value. @internal */
+export interface Member {
+    readonly name: string;
+    readonly at: number;
+    readonly value: Stored;
+}
+
+/**
+ * A value as a document keeps it: where it starts, and what it is. A sequence or a mapping is
+ * known as one when it starts, and what it holds when it ends. An alias is the very value its
+ * anchor is on. @internal
+ */
+export interface Stored {
+    readonly at: number;
+    held: Held;
+}
+
+/**
+ * What a value is: `null`, a boolean, an integer as a `bigint`, a float as a `number`, text, a
+ * {@link Sequence} or a {@link Mapping}.
+ *
+ * A scalar written without quotes is what the core schema of YAML 1.2 says it is; one written in
+ * quotes or as a block is text. An integer is 64 bits, signed, which a `number` does not hold
+ * exactly, so an integer and a float are told apart by their type: `1` is `1n`, and `1.0` is `1`.
+ */
+export type Value = null | boolean | bigint | number | string | Sequence | Mapping;
+
+/** The kind of a value: `null`, `bool`, `integer`, `float`, `string`, `sequence` or `mapping`. */
+export type Kind = Held['kind'];
+
+/**
+ * One YAML document, read.
+ *
+ * Its values are one list, in the order they start in the text, and a sequence or a mapping names
+ * the ones it holds. An alias is no value of its own: where one is written, the sequence or
+ * mapping holds the value the alias names, the same one its anchor is on. So a document takes the
+ * memory its text does however its aliases multiply, and nothing makes a call for each level to
+ * read it. What it holds is private: neither an inspector nor `JSON.stringify` shows it.
+ */
+export class Document {
+    readonly #root: Stored;
+    readonly #length: number;
+
+    /** @internal */
+    constructor(root: Stored, length: number) {
+        this.#root = root;
+        this.#length = length;
+    }
+
+    /** The document's own value. */
+    root(): Node {
+        return new Node(this.#root);
+    }
+
+    /**
+     * How many values are written in the document. An alias writes none, and neither does a key.
+     * No document that was read has none: one that says nothing is a null.
+     */
+    get length(): number {
+        return this.#length;
+    }
+}
+
+/** A value of a document, and where it starts. */
+export class Node {
+    readonly #stored: Stored;
+
+    /** @internal */
+    constructor(stored: Stored) {
+        this.#stored = stored;
+    }
+
+    /** What the value is. */
+    value(): Value {
+        const held = this.#stored.held;
+        switch (held.kind) {
+            case 'null':
+                return null;
+            case 'sequence':
+                return new Sequence(held.items);
+            case 'mapping':
+                return new Mapping(held.members);
+            default:
+                return held.value;
+        }
+    }
+
+    /** The kind of the value. */
+    get kind(): Kind {
+        return this.#stored.held.kind;
+    }
+
+    /**
+     * Where the value starts, in bytes of UTF-8 from the start of the text: at its anchor where it
+     * has one, at its quote or its block mark, and for a block collection where its first item or
+     * key is marked. A value written as nothing at all is at the `:` it follows, or where the text
+     * goes on after its `-`. A value an alias names is where its anchor is, wherever the alias is.
+     */
+    get at(): number {
+        return this.#stored.at;
+    }
+
+    /** Whether the value is a null. */
+    isNull(): boolean {
+        return this.kind === 'null';
+    }
+
+    /** The boolean, where the value is one. */
+    asBool(): boolean | undefined {
+        const value = this.value();
+        return typeof value === 'boolean' ? value : undefined;
+    }
+
+    /** The integer, where the value is one. A float is none, whatever it says: `1.0` is not `1`. */
+    asInteger(): bigint | undefined {
+        const value = this.value();
+        return typeof value === 'bigint' ? value : undefined;
+    }
+
+    /** The float, where the value is one. An integer is none. */
+    asFloat(): number | undefined {
+        const value = this.value();
+        return typeof value === 'number' ? value : undefined;
+    }
+
+    /**
+     * The text, where the value is text. A number or a boolean is none: what should be text
+     * whatever it says is written in quotes.
+     */
+    asString(): string | undefined {
+        const value = this.value();
+        return typeof value === 'string' ? value : undefined;
+    }
+
+    /** The value of the key `name`, where this is a mapping that has it. */
+    get(name: string): Node | undefined {
+        const value = this.value();
+        return value instanceof Mapping ? value.get(name) : undefined;
+    }
+
+    /** The item at `index`, from 0, where this is a sequence that has it. */
+    item(index: number): Node | undefined {
+        const value = this.value();
+        return value instanceof Sequence ? value.get(index) : undefined;
+    }
+}
+
+/** The items of a sequence. */
+export class Sequence {
+    readonly #items: readonly Stored[];
+
+    /** @internal */
+    constructor(items: readonly Stored[]) {
+        this.#items = items;
+    }
+
+    /** How many items it has. */
+    get length(): number {
+        return this.#items.length;
+    }
+
+    /** The item at `index`, from 0. */
+    get(index: number): Node | undefined {
+        const item = this.#items[index];
+        return item === undefined ? undefined : new Node(item);
+    }
+
+    /** Every item, in the order they are written. */
+    items(): Node[] {
+        return this.#items.map((item) => new Node(item));
+    }
+}
+
+/** The members of a mapping. */
+export class Mapping {
+    readonly #members: readonly Member[];
+
+    /** @internal */
+    constructor(members: readonly Member[]) {
+        this.#members = members;
+    }
+
+    /** How many members it has. */
+    get length(): number {
+        return this.#members.length;
+    }
+
+    /**
+     * The value of the key `name`. No mapping has a key twice, so there is one at most. It is found
+     * by reading the keys in order: a caller that asks a large mapping for many keys walks
+     * {@link Mapping.members} once instead.
+     */
+    get(name: string): Node | undefined {
+        const member = this.#members.find((held) => held.name === name);
+        return member === undefined ? undefined : new Node(member.value);
+    }
+
+    /** Every member, in the order they are written: its key and its value. */
+    members(): [Key, Node][] {
+        return this.#members.map((member) => [
+            new Key(member.name, member.at),
+            new Node(member.value),
+        ]);
+    }
+}
+
+/**
+ * A key of a mapping.
+ *
+ * A key is text: what its scalar says, whether or not it is written in quotes. `1`, `true` and `~`
+ * are the keys `"1"`, `"true"` and `"~"`, and a key written as nothing at all is the empty one. Two
+ * keys are the same key when they say the same text.
+ */
+export class Key {
+    readonly #name: string;
+    /** Where the key starts, in bytes of UTF-8 from the start of the text. */
+    readonly at: number;
+
+    /** @internal */
+    constructor(name: string, at: number) {
+        this.#name = name;
+        this.at = at;
+    }
+
+    /** What the key says. */
+    name(): string {
+        return this.#name;
+    }
+}

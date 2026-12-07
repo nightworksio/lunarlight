@@ -1,0 +1,186 @@
+import { inspect } from 'node:util';
+
+import { describe, expect, test } from 'vitest';
+
+import {
+    BYTES,
+    DEPTH,
+    Key,
+    Mapping,
+    read,
+    readAll,
+    Sequence,
+    VALUES,
+    YamlError,
+} from '../src/index.ts';
+
+/** The error `text` is refused with. */
+function refusal(text: string, options = {}): YamlError {
+    try {
+        read(text, options);
+    } catch (error) {
+        if (error instanceof YamlError) {
+            return error;
+        }
+        throw error;
+    }
+    throw new Error('the text was read');
+}
+
+describe('a document', () => {
+    const text =
+        'name: deploy\non: push\nretries: 3\nratio: 0.5\nflag: true\nnone: ~\nenv: &env {REGION: eu}\njobs:\n  - env: *env\n';
+    const document = read(text);
+    const root = document.root();
+
+    test('holds its values, an alias writing none', () => {
+        expect(document.length).toBe(11);
+        expect(root.kind).toBe('mapping');
+        expect(root.at).toBe(0);
+    });
+
+    test('gives each scalar as what the core schema says it is', () => {
+        expect(root.get('name')?.asString()).toBe('deploy');
+        expect(root.get('on')?.asString()).toBe('push');
+        expect(root.get('retries')?.asInteger()).toBe(3n);
+        expect(root.get('ratio')?.asFloat()).toBe(0.5);
+        expect(root.get('flag')?.asBool()).toBe(true);
+        expect(root.get('none')?.isNull()).toBe(true);
+        expect(root.get('none')?.value()).toBeNull();
+    });
+
+    test('gives nothing for a scalar asked as another kind', () => {
+        const retries = root.get('retries');
+        expect(retries?.asFloat()).toBeUndefined();
+        expect(retries?.asString()).toBeUndefined();
+        expect(retries?.asBool()).toBeUndefined();
+        expect(retries?.isNull()).toBe(false);
+        expect(root.get('ratio')?.asInteger()).toBeUndefined();
+        expect(retries?.get('a')).toBeUndefined();
+        expect(retries?.item(0)).toBeUndefined();
+    });
+
+    test('names the value an alias names, where its anchor is', () => {
+        const job = root.get('jobs')?.item(0);
+        const env = job?.get('env');
+        expect(env?.get('REGION')?.asString()).toBe('eu');
+        expect(env?.at).toBe(root.get('env')?.at);
+        expect(env?.at).toBe(text.indexOf('&env'));
+    });
+
+    test('walks a sequence', () => {
+        const jobs = root.get('jobs')?.value();
+        expect(jobs).toBeInstanceOf(Sequence);
+        const sequence = jobs as Sequence;
+        expect(sequence.length).toBe(1);
+        expect(sequence.items().map((item) => item.kind)).toEqual(['mapping']);
+        expect(sequence.get(0)?.kind).toBe('mapping');
+        expect(sequence.get(1)).toBeUndefined();
+        expect(root.get('jobs')?.item(1)).toBeUndefined();
+    });
+
+    test('walks a mapping, each key with where it starts', () => {
+        const mapping = root.value() as Mapping;
+        expect(mapping).toBeInstanceOf(Mapping);
+        expect(mapping.length).toBe(8);
+        const [first] = mapping.members();
+        expect(first?.[0]).toBeInstanceOf(Key);
+        expect(first?.[0].name()).toBe('name');
+        expect(first?.[0].at).toBe(0);
+        expect(first?.[1].asString()).toBe('deploy');
+        expect(mapping.get('missing')).toBeUndefined();
+        expect(root.item(0)).toBeUndefined();
+    });
+
+    test('shows nothing of what it says', () => {
+        const job = root.get('jobs')?.item(0);
+        const [key] = (root.value() as Mapping).members()[0] ?? [];
+        for (const shown of [document, root, job, root.value(), root.get('jobs')?.value(), key]) {
+            expect(JSON.stringify(shown)).not.toMatch(/deploy|push|eu|name/u);
+            expect(inspect(shown)).not.toMatch(/deploy|push|eu|'name'/u);
+        }
+    });
+});
+
+describe('a stream', () => {
+    test('is every document, and none for comments alone', () => {
+        expect(readAll('a\n---\nb\n').map((document) => document.root().asString())).toEqual([
+            'a',
+            'b',
+        ]);
+        expect(readAll('# nothing\n')).toEqual([]);
+    });
+});
+
+describe('a refusal', () => {
+    test('names its kind, its byte and its line, and quotes nothing', () => {
+        const error = refusal('a: 1\r\nsecret: 2\r\nsecret: 3\n');
+        expect(error.kind).toBe('duplicate_key');
+        expect(error.at).toBe(17);
+        expect(error.line).toBe(3);
+        expect(error.limit).toBeUndefined();
+        expect(error.name).toBe('YamlError');
+        expect(error.message).toBe('line 3: a mapping has a key twice');
+        expect(String(error)).not.toContain('secret');
+    });
+
+    test('counts a carriage return alone as a line end, and one before a line feed as none', () => {
+        expect(refusal('a: 1\rb: !!str c').line).toBe(2);
+        expect(refusal('a: 1\r\nb: !!str c').line).toBe(2);
+    });
+
+    test('says what each kind means', () => {
+        const said = (text: string, options = {}): string => refusal(text, options).message;
+        expect(said('[')).toBe('line 1: the text is not YAML');
+        expect(said('')).toBe('line 1: the text holds no document');
+        expect(said('a\n--- b')).toBe('line 2: the text holds more than one document');
+        expect(said('!!str a')).toBe('line 1: a value is written with a tag');
+        expect(said('<<: a')).toBe('line 1: a mapping has a merge key');
+        expect(said('[a]: b')).toBe('line 1: a key is not a scalar');
+        expect(said('&a [*a]')).toBe('line 1: an alias names the value it is inside');
+        expect(said('99999999999999999999')).toBe('line 1: an integer is larger than 64 bits hold');
+        expect(said('abc', { bytes: 2 })).toBe('line 1: the text is longer than 2 bytes');
+        expect(said('[[1]]', { depth: 1 })).toBe(
+            'line 1: the text nests deeper than 1 once its aliases are expanded',
+        );
+        expect(said('[1]', { values: 1 })).toBe(
+            'line 1: the text holds more than 1 values once its aliases are expanded',
+        );
+        expect(said('[&a abcdefgh, *a, *a]', { bytes: 21 })).toBe(
+            'line 1: the values say more than 21 bytes once the aliases are expanded',
+        );
+    });
+
+    test('carries the limit a text passed', () => {
+        expect(refusal('abc', { bytes: 2 }).limit).toBe(2);
+        expect(refusal('[[1]]', { depth: 1 }).limit).toBe(1);
+        expect(refusal('[1]', { values: 1 }).limit).toBe(1);
+    });
+});
+
+describe('a text', () => {
+    test('is read as its UTF-8, an unpaired surrogate as the character that replaces it', () => {
+        const document = read('a: "\uD800"\nb: c');
+        expect(document.root().get('a')?.asString()).toBe('�');
+        expect(document.root().get('b')?.at).toBe(12);
+    });
+
+    test('places a value by bytes, past characters of every width', () => {
+        const root = read('[é, €, 😀, x]').root();
+        expect(root.item(3)?.at).toBe(16);
+    });
+});
+
+describe('the options', () => {
+    test('are a mebibyte, 64 deep and a hundred thousand values by default', () => {
+        expect([BYTES, DEPTH, VALUES]).toEqual([1_048_576, 64, 100_000]);
+    });
+
+    test('refuse a limit that is not whole, or is negative', () => {
+        expect(() => read('a', { bytes: -1 })).toThrow(RangeError);
+        expect(() => read('a', { depth: 1.5 })).toThrow(
+            'a limit is a whole number, and not negative',
+        );
+        expect(() => readAll('a', { values: Number.NaN })).toThrow(RangeError);
+    });
+});

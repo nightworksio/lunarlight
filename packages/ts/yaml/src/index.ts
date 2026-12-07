@@ -1,0 +1,17 @@
+/**
+ * YAML a stranger wrote, read within bounds into the values the core schema of YAML 1.2 says it
+ * holds, as the Rust crate `lunarlight-yaml` reads it.
+ *
+ * - {@link read} reads the one document of a text into a {@link Document}, and {@link readAll}
+ *   every document of a stream.
+ * - A {@link Node} is a value and where it starts in the text: a {@link Value} is a null, a
+ *   boolean, an integer as a `bigint`, a float as a `number`, text, a {@link Sequence} or a
+ *   {@link Mapping}.
+ * - {@link Options} hold the bounds: the bytes, the depth and the number of values.
+ * - A {@link YamlError} names its reason by the word every language uses, with the byte and the
+ *   line it is at, and never quotes the document.
+ */
+
+export { Document, Key, type Kind, Mapping, Node, Sequence, type Value } from './document.ts';
+export { type Reason, YamlError } from './error.ts';
+export { BYTES, DEPTH, type Options, read, readAll, VALUES } from './read.ts';

@@ -279,6 +279,8 @@ importers:
         specifier: workspace:^
         version: link:../secret
 
+  yaml: {}
+
 packages:
 
   '@babel/code-frame@8.0.6':

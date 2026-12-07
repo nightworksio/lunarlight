@@ -57,6 +57,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     statement: 18_500,
     // With what it hands the wasm module, the check of an ID token, and the signer.
     webhook: 9_500,
+    // The scanner and the parser of the whole syntax, written again so that every text is read and
+    // refused as the Rust crate's parser reads it, and the reader of the core schema's values.
+    yaml: 11_000,
 };
 
 // The components named on the command line, or every one.
