@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "resolve/two-dots-alone-are-no-path",
+  "input": {
+    "base": "http://a/b/c",
+    "reference": "g:.."
+  },
+  "expect": {
+    "ok": "g:"
+  }
+}
