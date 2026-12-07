@@ -133,26 +133,3 @@ export function raw(text: string, node: Node | undefined): string {
     const [start, end] = node.span;
     return lossy(utf8(text).subarray(start, end));
 }
-
-/**
- * `text`, written as a JSON string, quotes included: a quote, a backslash and a control character
- * escaped, as RFC 8259 asks, and everything else as it is.
- */
-export function quoted(text: string): string {
-    return `"${text.replace(/["\\\u0000-\u001f]/g, (character) => {
-        switch (character) {
-            case '"':
-                return '\\"';
-            case '\\':
-                return '\\\\';
-            case '\n':
-                return '\\n';
-            case '\r':
-                return '\\r';
-            case '\t':
-                return '\\t';
-            default:
-                return `\\u00${character.charCodeAt(0).toString(16).padStart(2, '0')}`;
-        }
-    })}"`;
-}

@@ -2,18 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import { hostNames, queryOf, under, withQuery, wss } from '../src/address.ts';
 import { GatewayError, KINDS } from '../src/error.ts';
-import {
-    Limits,
-    boolOf,
-    count,
-    member,
-    optional,
-    parse,
-    quoted,
-    raw,
-    read,
-    textOf,
-} from '../src/frame.ts';
+import { Limits, boolOf, count, member, optional, parse, raw, read, textOf } from '../src/frame.ts';
 import { instant, later, millis } from '../src/time.ts';
 
 /** The kind and the offset `call` throws. */
@@ -94,13 +83,6 @@ describe('a frame', () => {
         const accented = '{"é": "à"}';
         expect(raw(accented, member(readAll(accented), 'é'))).toBe('"à"');
         expect(count(member(parse('{"a": 1, "a": 2}', 100, 10).root(), 'a'))).toBe(2);
-    });
-
-    test('writes a string as JSON writes it', () => {
-        expect(quoted('plain')).toBe('"plain"');
-        expect(quoted('a"b\\c\nd\re\tf\u0001g\u001fh\u007fé')).toBe(
-            '"a\\"b\\\\c\\nd\\re\\tf\\u0001g\\u001fh\u007fé"',
-        );
     });
 });
 

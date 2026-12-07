@@ -10,6 +10,7 @@
 
 import { Backoff, type Random, draw } from '@nightworksio/lunarlight-backoff';
 import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { quoted } from '@nightworksio/lunarlight-json';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { hostNames, under, wss } from './address.ts';
@@ -22,7 +23,6 @@ import {
     member,
     optional,
     parse,
-    quoted,
     raw,
     read,
     textOf,
