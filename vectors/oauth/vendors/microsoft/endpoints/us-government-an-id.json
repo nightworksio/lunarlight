@@ -1,0 +1,19 @@
+{
+  "component": "oauth",
+  "case": "vendors/microsoft/endpoints/us-government-an-id",
+  "input": {
+    "cloud": "us_government",
+    "tenant": "3f2a1c4e-8b7d-4e6a-9c5b-1d2e3f4a5b6c"
+  },
+  "expect": {
+    "ok": {
+      "login": "https://login.microsoftonline.us",
+      "graph": "https://graph.microsoft.us",
+      "federation_audience": "api://AzureADTokenExchangeUSGov",
+      "token": "https://login.microsoftonline.us/3f2a1c4e-8b7d-4e6a-9c5b-1d2e3f4a5b6c/oauth2/v2.0/token",
+      "authorize": "https://login.microsoftonline.us/3f2a1c4e-8b7d-4e6a-9c5b-1d2e3f4a5b6c/oauth2/v2.0/authorize",
+      "openid_configuration": "https://login.microsoftonline.us/3f2a1c4e-8b7d-4e6a-9c5b-1d2e3f4a5b6c/v2.0/.well-known/openid-configuration",
+      "issuer": "https://login.microsoftonline.us/3f2a1c4e-8b7d-4e6a-9c5b-1d2e3f4a5b6c/v2.0"
+    }
+  }
+}

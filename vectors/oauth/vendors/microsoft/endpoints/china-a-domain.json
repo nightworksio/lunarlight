@@ -12,7 +12,8 @@
       "federation_audience": "api://AzureADTokenExchangeChina",
       "token": "https://login.chinacloudapi.cn/contoso.partner.onmschina.cn/oauth2/v2.0/token",
       "authorize": "https://login.chinacloudapi.cn/contoso.partner.onmschina.cn/oauth2/v2.0/authorize",
-      "openid_configuration": "https://login.chinacloudapi.cn/contoso.partner.onmschina.cn/v2.0/.well-known/openid-configuration"
+      "openid_configuration": "https://login.chinacloudapi.cn/contoso.partner.onmschina.cn/v2.0/.well-known/openid-configuration",
+      "issuer": null
     }
   }
 }

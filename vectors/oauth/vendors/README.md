@@ -18,7 +18,22 @@ every implementation follow it together.
 | The audience a federated identity credential expects, per cloud | [Configure an app to trust an external identity provider](https://learn.microsoft.com/en-us/entra/workload-id/workload-identity-federation-create-trust) |
 | The v2.0 token and authorization endpoints, with the tenant in the path | [OAuth 2.0 authorization code flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow); [OAuth 2.0 client credentials flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-client-creds-grant-flow) |
 | The discovery document's address, and the tenant values: an id, a domain, `common`, `organizations`, `consumers` | [OpenID Connect on the Microsoft identity platform](https://learn.microsoft.com/en-us/entra/identity-platform/v2-protocols-oidc) |
+| The issuer a tenant's documents and tokens name, `{host}/{tenant id}/v2.0`, and `{tenantid}` for `common` and `organizations` | [Access token claims reference](https://learn.microsoft.com/en-us/entra/identity-platform/access-token-claims-reference) (`iss`); [ID token claims reference](https://learn.microsoft.com/en-us/entra/identity-platform/id-token-claims-reference) (`iss`); [OpenID Connect on the Microsoft identity platform](https://learn.microsoft.com/en-us/entra/identity-platform/v2-protocols-oidc) |
+| China's issuer host, `login.partner.microsoftonline.cn`, which is not its sign-in host | [National clouds](https://learn.microsoft.com/en-us/entra/identity-platform/authentication-national-cloud), which gives it as the cloud's endpoint |
 | An app's own sign-in under one tenant, and a resource named by its `/.default` scope | [OAuth 2.0 client credentials flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-client-creds-grant-flow) |
+
+Each cloud's issuer host was also read from its live discovery documents on
+2026-12-07, at `{login}/common/v2.0/.well-known/openid-configuration` and
+the same for `organizations`. The public cloud names
+`https://login.microsoftonline.com/{tenantid}/v2.0`. Azure Government,
+which GCC High and DoD share, names `https://login.microsoftonline.us/{tenantid}/v2.0`.
+China names `https://login.partner.microsoftonline.cn/{tenantid}/v2.0`,
+whether the document is served from `login.chinacloudapi.cn` or from that
+host, while its token endpoint stays on the host it was asked at. In the
+public cloud, a tenant's document asked for by its id and by one of its
+domains both name the tenant's id, and the `consumers` document names
+the id of the tenant of personal accounts. So an issuer is known
+beforehand only for a tenant named by its id, and is `null` for the others.
 
 A tenant is refused unless it is one of those values. A domain is checked
 as `http`'s `HostName` reads a host name (the `http` vectors under

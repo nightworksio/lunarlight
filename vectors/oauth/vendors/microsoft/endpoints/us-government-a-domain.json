@@ -12,7 +12,8 @@
       "federation_audience": "api://AzureADTokenExchangeUSGov",
       "token": "https://login.microsoftonline.us/contoso.onmicrosoft.us/oauth2/v2.0/token",
       "authorize": "https://login.microsoftonline.us/contoso.onmicrosoft.us/oauth2/v2.0/authorize",
-      "openid_configuration": "https://login.microsoftonline.us/contoso.onmicrosoft.us/v2.0/.well-known/openid-configuration"
+      "openid_configuration": "https://login.microsoftonline.us/contoso.onmicrosoft.us/v2.0/.well-known/openid-configuration",
+      "issuer": null
     }
   }
 }

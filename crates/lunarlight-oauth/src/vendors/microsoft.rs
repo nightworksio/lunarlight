@@ -23,13 +23,21 @@
 //!   address and `/.default`, and not by RFC 8707's `resource` parameter
 //!   (the same page, the `scope` parameter). [`default_scope`] writes it.
 //!
-//! The discovery document of a tenant named by a domain, or of `common`,
-//! `organizations` or `consumers`, names its issuer by a tenant id, and for
-//! `common` and `organizations` by the template `{tenantid}`, and not by
-//! the address it was asked at. [`Metadata::read`](crate::Metadata::read)
-//! takes only a document that names the issuer it was asked for (`OpenID`
-//! Connect Discovery 1.0, section 4.3), so it reads the document of a
-//! tenant named by its id.
+//! The issuer a discovery document names is not the address it was asked
+//! at, as `OpenID` Connect Discovery 1.0 (section 4.3) would have it, in
+//! two ways:
+//!
+//! - It names the tenant by its id: a document asked for by a domain names
+//!   the id of the tenant that owns it, `consumers` the id of the tenant of
+//!   personal accounts, and `common` and `organizations` the template
+//!   `{tenantid}`, which each token fills with its own tenant's.
+//! - In China it names another host than the one signed in at:
+//!   `login.partner.microsoftonline.cn`, while the documents and the
+//!   endpoints are served at `login.chinacloudapi.cn` too.
+//!
+//! [`Cloud::issuer`] is the issuer a tenant's documents and tokens name,
+//! which [`Metadata::read`](crate::Metadata::read) is handed, and it is
+//! known beforehand only for a tenant named by its id.
 
 use std::fmt;
 use std::str::FromStr;
@@ -116,6 +124,26 @@ impl Cloud {
         }
     }
 
+    /// The base URL its issuers are named under, without a `/` at its end:
+    /// its sign-in host, but in China, whose documents name another.
+    const fn issuer_host(self) -> &'static str {
+        match self {
+            Self::China => "https://login.partner.microsoftonline.cn",
+            Self::Public | Self::UsGovernment | Self::UsGovernmentDod => self.login(),
+        }
+    }
+
+    /// The issuer `tenant`'s discovery document and its tokens name, the
+    /// v2.0 one, where `tenant` is an id: `{host}/{id}/v2.0`
+    /// (<https://learn.microsoft.com/en-us/entra/identity-platform/access-token-claims-reference>,
+    /// the `iss` claim). None for a domain or one of the three words, whose
+    /// documents name a tenant id the caller is not given here, as the
+    /// module says.
+    #[must_use]
+    pub fn issuer(self, tenant: &Tenant) -> Option<String> {
+        (tenant.kind == TenantKind::Id).then(|| format!("{}/{tenant}/v2.0", self.issuer_host()))
+    }
+
     /// The token endpoint of `tenant`, the v2.0 one.
     #[must_use]
     pub fn token_url(self, tenant: &Tenant) -> String {
@@ -129,9 +157,9 @@ impl Cloud {
         format!("{}/{tenant}/oauth2/v2.0/authorize", self.login())
     }
 
-    /// Where the discovery document of `tenant` is published. Its issuer
-    /// is the one asked for only where `tenant` is an id, as the module
-    /// says.
+    /// Where the discovery document of `tenant` is published. The issuer
+    /// it names is [`issuer`](Self::issuer), and not this address, as the
+    /// module says.
     #[must_use]
     pub fn openid_configuration(self, tenant: &Tenant) -> String {
         format!(

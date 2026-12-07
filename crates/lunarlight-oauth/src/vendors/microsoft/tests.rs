@@ -173,3 +173,54 @@ fn an_app_signs_in_with_its_secret_for_its_resources_default_scope() {
         "grant_type=client_credentials&scope=https%3A%2F%2Fgraph.microsoft.com%2F.default&client_id=app&client_secret=s3cret"
     );
 }
+
+#[test]
+fn an_issuer_is_known_for_a_tenant_named_by_its_id_and_in_china_on_another_host() {
+    let id = tenant("3f2a1c4e-8b7d-4e6a-9c5b-1d2e3f4a5b6c");
+    let issuers: Vec<_> = Cloud::ALL
+        .iter()
+        .map(|cloud| cloud.issuer(&id).unwrap())
+        .collect();
+    assert_eq!(
+        issuers,
+        [
+            "https://login.microsoftonline.com/3f2a1c4e-8b7d-4e6a-9c5b-1d2e3f4a5b6c/v2.0",
+            "https://login.microsoftonline.us/3f2a1c4e-8b7d-4e6a-9c5b-1d2e3f4a5b6c/v2.0",
+            "https://login.microsoftonline.us/3f2a1c4e-8b7d-4e6a-9c5b-1d2e3f4a5b6c/v2.0",
+            "https://login.partner.microsoftonline.cn/3f2a1c4e-8b7d-4e6a-9c5b-1d2e3f4a5b6c/v2.0",
+        ]
+    );
+    for text in [
+        "contoso.onmicrosoft.com",
+        "common",
+        "organizations",
+        "consumers",
+    ] {
+        for cloud in Cloud::ALL {
+            assert_eq!(cloud.issuer(&tenant(text)), None, "{text}");
+        }
+    }
+}
+
+#[test]
+fn a_metadata_document_is_read_for_the_issuer_it_names_and_not_for_its_address() {
+    use lunarlight_http::{Headers, Response};
+
+    use crate::Metadata;
+
+    let id = tenant("3f2a1c4e-8b7d-4e6a-9c5b-1d2e3f4a5b6c");
+    let issuer = Cloud::China.issuer(&id).unwrap();
+    let body = format!(
+        r#"{{"issuer":"{issuer}","token_endpoint":"{}"}}"#,
+        Cloud::China.token_url(&id)
+    );
+    let response = Response::new(200, Headers::new(), body);
+    let read = Metadata::read(&response, &issuer).unwrap();
+    assert_eq!(
+        read.token_endpoint(),
+        Some(Cloud::China.token_url(&id).as_str())
+    );
+    let asked_at = Cloud::China.openid_configuration(&id);
+    let asked_at = asked_at.trim_end_matches("/.well-known/openid-configuration");
+    assert!(Metadata::read(&response, asked_at).is_err());
+}

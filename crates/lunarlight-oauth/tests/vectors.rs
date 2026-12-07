@@ -58,7 +58,8 @@
 //!   `{ "cloud", "tenant" }`, the cloud by its name: `public`,
 //!   `us_government`, `us_government_dod` or `china`. `expect` is
 //!   `{ "ok": { "login", "graph", "federation_audience", "token",
-//!   "authorize", "openid_configuration" } }`.
+//!   "authorize", "openid_configuration", "issuer" } }`, the issuer
+//!   `null` where the tenant is no id.
 //!   `vendors/microsoft/tenant/…`: `input` is `{ "tenant" }`, and `expect`
 //!   `{ "ok": { "kind", "one" } }`, the kind `id`, `domain`, `common`,
 //!   `organizations` or `consumers`, and `one` whether it names one
@@ -459,6 +460,7 @@ mod runner {
                 "token": cloud.token_url(&tenant),
                 "authorize": cloud.authorize_url(&tenant),
                 "openid_configuration": cloud.openid_configuration(&tenant),
+                "issuer": cloud.issuer(&tenant),
             }))
         } else if case.starts_with("vendors/microsoft/tenant/") {
             let tenant = tenant()?;
