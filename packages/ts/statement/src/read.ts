@@ -99,15 +99,16 @@ export function detect(bytes: Uint8Array): Format | null {
  * Every statement of the file `bytes` hold, in the order of the file, and the check of each.
  *
  * @throws {@link StatementError} where the file cannot be read, and `TypeError` where `options`
- * name a format or a ceiling there is not or are not numbers where numbers are asked for. A name
- * there is not is refused in the words every language refuses it in, quoted as Rust's `{:?}`
- * writes a string.
+ * give a year no reader reads in or a ceiling that is no whole number of zero or more, or name a
+ * ceiling or a format there is not. Each is refused in the words every language refuses it in, a
+ * name quoted as Rust's `{:?}` writes a string, and the year is looked at first, then each
+ * ceiling, its value before its name, and the format last.
  */
 export function read(bytes: Uint8Array, options: Options): Read {
     const { format, year, ceilings } = options;
     const module = taken.module();
     if (module === undefined) {
-        return own(bytes, format, year, held(ceilings));
+        return own(bytes, format, year, ceilings);
     }
     // The ceilings as they were given, so that the module refuses one there is not, as this
     // package's own reader does.
@@ -119,10 +120,17 @@ export function read(bytes: Uint8Array, options: Options): Read {
 }
 
 /** What this package's own reader answers, as the module would. */
-function own(bytes: Uint8Array, named: string | undefined, year: number, ceilings: Held): Read {
-    if (!Number.isInteger(year) || year < -32_768 || year > 32_767) {
-        throw new TypeError(`the year ${String(year)} is not a whole number a year can be`);
+function own(
+    bytes: Uint8Array,
+    named: string | undefined,
+    year: number,
+    given: Ceilings | undefined,
+): Read {
+    // What a caller written in JavaScript hands over may be anything.
+    if (!whole(year) || year < -32_768 || year > 32_767) {
+        throw new TypeError('the year is outside what a reader reads');
     }
+    const ceilings = held(given);
     let format: Format;
     if (named === undefined) {
         const found = detected(bytes);
@@ -152,8 +160,9 @@ function held(given: Ceilings | undefined): Held {
         if (value === undefined) {
             continue;
         }
-        if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
-            throw new TypeError(`the ceiling ${name} is not a whole number of none or more`);
+        // The limit is the most a 64-bit signed number holds, as it is in PHP and in Rust.
+        if (!whole(value) || value < 0 || value >= 2 ** 63) {
+            throw new TypeError('a ceiling is a whole number of zero or more');
         }
         if (!Object.hasOwn(DEFAULTS, name)) {
             throw new TypeError(`there is no ceiling ${debugQuoted(name)}`);
@@ -161,4 +170,9 @@ function held(given: Ceilings | undefined): Held {
         told[name as keyof Held] = value;
     }
     return told;
+}
+
+/** Whether `value` is a whole number, which a ceiling and a year are. */
+function whole(value: unknown): value is number {
+    return typeof value === 'number' && Number.isInteger(value);
 }

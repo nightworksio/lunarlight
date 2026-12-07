@@ -47,9 +47,20 @@ test('without a module the own reader reads, and options it cannot take are a Ty
     expect(detect(new Uint8Array([1]))).toBeNull();
     expect(read(file, { year: 2026 }).format).toBe('mt940');
     expect(() => read(new Uint8Array([1]), { year: 2026 })).toThrow(StatementError);
-    for (const year of [2026.5, 40_000, -40_000, Number.NaN]) {
-        expect(() => read(file, { year })).toThrow(TypeError);
+    for (const year of [2026.5, 32_768, -32_769, Number.NaN, '2026', undefined]) {
+        expect(() => read(file, { year } as never)).toThrow(
+            new TypeError('the year is outside what a reader reads'),
+        );
     }
+    expect(read(file, { year: -32_768 }).format).toBe('mt940');
+    expect(read(file, { year: 32_767 }).format).toBe('mt940');
+    // The year is looked at first, and the format last.
+    expect(() =>
+        read(file, { year: 40_000, format: 'pdf' as never, ceilings: { width: -1 } as never }),
+    ).toThrow(new TypeError('the year is outside what a reader reads'));
+    expect(() =>
+        read(file, { year: 2026, format: 'pdf' as never, ceilings: { width: -1 } as never }),
+    ).toThrow(new TypeError('a ceiling is a whole number of zero or more'));
     expect(() => read(file, { year: 2026, format: 'pdf' as never })).toThrow(
         new TypeError('there is no format "pdf"'),
     );
@@ -58,15 +69,18 @@ test('without a module the own reader reads, and options it cannot take are a Ty
     );
     // Its value is looked at before its name, and one that is left out is the reader's own.
     expect(() => read(file, { year: 2026, ceilings: { width: -1 } as never })).toThrow(
-        new TypeError('the ceiling width is not a whole number of none or more'),
+        new TypeError('a ceiling is a whole number of zero or more'),
     );
     expect(
         read(file, { year: 2026, ceilings: { width: undefined, depth: undefined } as never })
             .format,
     ).toBe('mt940');
-    for (const ceiling of [-1, 1.5, Number.POSITIVE_INFINITY]) {
-        expect(() => read(file, { year: 2026, ceilings: { depth: ceiling } })).toThrow(TypeError);
+    for (const ceiling of [-1, 1.5, Number.POSITIVE_INFINITY, 2 ** 63, '1', null, true]) {
+        expect(() => read(file, { year: 2026, ceilings: { depth: ceiling as never } })).toThrow(
+            new TypeError('a ceiling is a whole number of zero or more'),
+        );
     }
+    expect(read(file, { year: 2026, ceilings: { depth: 0, bytes: 2 ** 62 } }).format).toBe('mt940');
     expect(() => read(file, { year: 2026, ceilings: { bytes: 4 } })).toThrow(
         expect.objectContaining({ kind: 'too_large' }),
     );
