@@ -1,0 +1,23 @@
+{
+  "component": "glob",
+  "case": "match/class-negated-bracket-first",
+  "input": {
+    "glob": "[!]a]",
+    "classes": true,
+    "paths": [
+      "]",
+      "a",
+      "b"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "",
+      "depth": 1,
+      "literal": false,
+      "matched": [
+        "b"
+      ]
+    }
+  }
+}

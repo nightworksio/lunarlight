@@ -1,0 +1,26 @@
+{
+  "component": "glob",
+  "case": "match/class-range",
+  "input": {
+    "glob": "v[0-9].txt",
+    "classes": true,
+    "paths": [
+      "v0.txt",
+      "v9.txt",
+      "va.txt",
+      "v10.txt",
+      "v/.txt"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "",
+      "depth": 1,
+      "literal": false,
+      "matched": [
+        "v0.txt",
+        "v9.txt"
+      ]
+    }
+  }
+}

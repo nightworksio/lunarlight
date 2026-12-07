@@ -1,0 +1,25 @@
+{
+  "component": "glob",
+  "case": "match/class-unicode",
+  "input": {
+    "glob": "[é-ê]",
+    "classes": true,
+    "paths": [
+      "é",
+      "ê",
+      "e",
+      "ë"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "",
+      "depth": 1,
+      "literal": false,
+      "matched": [
+        "é",
+        "ê"
+      ]
+    }
+  }
+}

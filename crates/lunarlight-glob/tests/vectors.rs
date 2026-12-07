@@ -2,13 +2,15 @@
 //!
 //! # The shape of a vector
 //!
-//! - `match/…`: `input` is `{ "glob", "deep", "confined", "paths" }`. `deep`
-//!   says whether a `**` segment crosses directories, `true` where it is
-//!   left out; `confined` whether the glob is kept below its root, `false`
-//!   where it is left out. `expect` is `{ "ok": { "base", "depth",
-//!   "literal", "matched" } }`: the glob's base, the number of segments
-//!   of every path it matches or `null` where that is not fixed, whether it
-//!   holds no wildcard, and those of `paths` it matches, in their order.
+//! - `match/…`: `input` is `{ "glob", "deep", "confined", "classes",
+//!   "escapes", "paths" }`. `deep` says whether a `**` segment crosses
+//!   directories, `true` where it is left out; `confined` whether the glob
+//!   is kept below its root, `classes` whether `[...]` is a class and
+//!   `escapes` whether `\` escapes, each `false` where it is left out.
+//!   `expect` is `{ "ok": { "base", "depth", "literal", "matched" } }`:
+//!   the glob's base, the number of segments of every path it matches or
+//!   `null` where that is not fixed, whether it holds no wildcard, and
+//!   those of `paths` it matches, in their order.
 //! - `below/…`: `input` is `{ "path" }`. `expect` is `{ "ok": null }` where
 //!   the path stays below its root.
 //!
@@ -51,6 +53,8 @@ mod runner {
         glob: Option<String>,
         deep: Option<bool>,
         confined: Option<bool>,
+        classes: Option<bool>,
+        escapes: Option<bool>,
         paths: Option<Vec<String>>,
         path: Option<String>,
     }
@@ -60,7 +64,9 @@ mod runner {
         let answered = if case.starts_with("match/") {
             let options = Options::new()
                 .deep(input.deep.unwrap_or(true))
-                .confined(input.confined.unwrap_or(false));
+                .confined(input.confined.unwrap_or(false))
+                .classes(input.classes.unwrap_or(false))
+                .escapes(input.escapes.unwrap_or(false));
             let text = input.glob.as_deref().expect("the vector names a glob");
             Glob::with(text, options).map(|glob| {
                 let paths = input.paths.iter().flatten();

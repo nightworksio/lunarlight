@@ -1,0 +1,26 @@
+{
+  "component": "glob",
+  "case": "match/escape-and-class",
+  "input": {
+    "glob": "[\\]\\-]\\[x",
+    "classes": true,
+    "escapes": true,
+    "paths": [
+      "][x",
+      "-[x",
+      "\\[x",
+      "a[x"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "",
+      "depth": 1,
+      "literal": false,
+      "matched": [
+        "][x",
+        "-[x"
+      ]
+    }
+  }
+}

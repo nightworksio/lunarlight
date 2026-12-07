@@ -1,0 +1,22 @@
+{
+  "component": "glob",
+  "case": "match/escape-backslash",
+  "input": {
+    "glob": "a\\\\b",
+    "escapes": true,
+    "paths": [
+      "a\\b",
+      "a\\\\b"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "a\\b",
+      "depth": 1,
+      "literal": true,
+      "matched": [
+        "a\\b"
+      ]
+    }
+  }
+}

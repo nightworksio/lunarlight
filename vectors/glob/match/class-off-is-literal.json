@@ -1,0 +1,21 @@
+{
+  "component": "glob",
+  "case": "match/class-off-is-literal",
+  "input": {
+    "glob": "docs/[ab].md",
+    "paths": [
+      "docs/[ab].md",
+      "docs/a.md"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "docs/[ab].md",
+      "depth": 2,
+      "literal": true,
+      "matched": [
+        "docs/[ab].md"
+      ]
+    }
+  }
+}

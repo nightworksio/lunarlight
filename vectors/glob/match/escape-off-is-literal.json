@@ -1,0 +1,23 @@
+{
+  "component": "glob",
+  "case": "match/escape-off-is-literal",
+  "input": {
+    "glob": "a\\*",
+    "paths": [
+      "a\\b",
+      "a\\",
+      "a*"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "",
+      "depth": 1,
+      "literal": false,
+      "matched": [
+        "a\\b",
+        "a\\"
+      ]
+    }
+  }
+}

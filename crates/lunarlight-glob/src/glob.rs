@@ -1,7 +1,7 @@
 //! A glob, read once and matched against paths.
 
 use std::fmt;
-use std::str::FromStr;
+use std::str::{Chars, FromStr};
 
 use crate::Error;
 
@@ -18,13 +18,30 @@ const ONE: char = '?';
 const DEEP: &str = "**";
 /// What parts the segments of a path.
 const SLASH: char = '/';
+/// What opens a class, with [`Options::classes`].
+const OPEN: char = '[';
+/// What closes a class.
+const CLOSE: char = ']';
+/// What takes the next character as itself, with [`Options::escapes`].
+const ESCAPE: char = '\\';
 
 /// How a glob is read. [`Options::new`] reads a path glob, whose `**`
-/// segment crosses directories and which may name any path.
+/// segment crosses directories and which may name any path, and in which
+/// `[` and `\\` stand for themselves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Options {
     deep: bool,
     confined: bool,
+    syntax: Syntax,
+}
+
+/// What a glob's characters may say beyond its wildcards.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct Syntax {
+    /// Whether `[...]` is a class.
+    classes: bool,
+    /// Whether `\\` takes the next character as itself.
+    escapes: bool,
 }
 
 impl Options {
@@ -35,6 +52,10 @@ impl Options {
         Self {
             deep: true,
             confined: false,
+            syntax: Syntax {
+                classes: false,
+                escapes: false,
+            },
         }
     }
 
@@ -55,6 +76,34 @@ impl Options {
     #[must_use]
     pub const fn confined(mut self, confined: bool) -> Self {
         self.confined = confined;
+        self
+    }
+
+    /// Whether `[...]` is a class: any one character of a segment that is
+    /// among its members, or, where `!` or `^` opens it, any one that is
+    /// not. A member is a character or a range such as `a-z`; a `]` right
+    /// after the opening, or after its `!` or `^`, is a member, and so is a
+    /// `-` first or last. A range is by Unicode scalar value, and one whose
+    /// end is below its start holds nothing. A class never takes a `/`,
+    /// negated or not, and ends within its segment: a `[` that its segment
+    /// never closes stands for itself. Off by default, so that a glob
+    /// means the same to every reader that does not ask for classes, and a
+    /// name with brackets in it is matched as it is written.
+    #[must_use]
+    pub const fn classes(mut self, classes: bool) -> Self {
+        self.syntax.classes = classes;
+        self
+    }
+
+    /// Whether a `\` takes the character after it as itself, so that
+    /// `\*` is a star and `\[` a bracket, inside a class too. A `\` that
+    /// ends its segment escapes nothing and stands for itself: a `/` is
+    /// always a separator. Off by default, so that `\` is a character like
+    /// any other. A [`confined`](Self::confined) glob refuses every `\`,
+    /// as a path that stays below its root holds none.
+    #[must_use]
+    pub const fn escapes(mut self, escapes: bool) -> Self {
+        self.syntax.escapes = escapes;
         self
     }
 }
@@ -83,6 +132,96 @@ enum Token {
     /// Anything at all, `/` included: `**` as the last segment, and the
     /// segments of a `**/`.
     Rest,
+    /// Any one character but `/` that the class of this place in
+    /// [`Glob`]'s classes takes.
+    Class(usize),
+}
+
+/// A class, `[a-z]` or `[!.]`: the characters it is written with, each a
+/// range, and whether it takes those or every other.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct Class {
+    negated: bool,
+    ranges: Vec<(char, char)>,
+}
+
+impl Class {
+    /// Whether it takes `character`, which is never a `/`.
+    fn takes(&self, character: char) -> bool {
+        let member = self
+            .ranges
+            .iter()
+            .any(|&(low, high)| (low..=high).contains(&character));
+        character != SLASH && member != self.negated
+    }
+
+    /// The class `characters` hold after its `[`, up to its `]`, and the
+    /// characters after it; `None` where it never closes.
+    fn read(mut characters: Chars<'_>, escapes: bool) -> Option<(Self, Chars<'_>)> {
+        let mut ahead = characters.clone();
+        let negated = matches!(ahead.next(), Some('!' | '^'));
+        if negated {
+            characters = ahead;
+        }
+        let mut ranges = Vec::new();
+        let mut first = true;
+        loop {
+            let written = characters.next()?;
+            if written == CLOSE && !first {
+                return Some((Self { negated, ranges }, characters));
+            }
+            first = false;
+            let low = escaped(written, &mut characters, escapes)?;
+            let mut ahead = characters.clone();
+            let high = match (ahead.next(), ahead.next()) {
+                (Some('-'), Some(end)) if end != CLOSE => {
+                    let high = escaped(end, &mut ahead, escapes)?;
+                    characters = ahead;
+                    high
+                }
+                _ => low,
+            };
+            ranges.push((low, high));
+        }
+    }
+}
+
+/// The character `written` stands for in a class: where it is an escape,
+/// the one after it, which `characters` give; `None` where there is none.
+fn escaped(written: char, characters: &mut Chars<'_>, escapes: bool) -> Option<char> {
+    if escapes && written == ESCAPE {
+        characters.next()
+    } else {
+        Some(written)
+    }
+}
+
+/// The tokens of one segment, read as `options` say, added to `tokens`,
+/// each class added to `classes`.
+fn segment(text: &str, options: Options, tokens: &mut Vec<Token>, classes: &mut Vec<Class>) {
+    let mut characters = text.chars();
+    while let Some(written) = characters.next() {
+        let token = match written {
+            STAR => Token::Star,
+            ONE => Token::One,
+            ESCAPE if options.syntax.escapes => Token::Char(characters.next().unwrap_or(ESCAPE)),
+            OPEN if options.syntax.classes => {
+                match Class::read(characters.clone(), options.syntax.escapes) {
+                    Some((class, after)) => {
+                        characters = after;
+                        classes.push(class);
+                        Token::Class(classes.len().saturating_sub(1))
+                    }
+                    None => Token::Char(OPEN),
+                }
+            }
+            other => Token::Char(other),
+        };
+        // A run of stars is one star: both take the same runs.
+        if !(token == Token::Star && tokens.last() == Some(&Token::Star)) {
+            tokens.push(token);
+        }
+    }
 }
 
 /// A pattern over paths: `*` stands for any run of characters within one
@@ -92,8 +231,9 @@ enum Token {
 /// A path is matched whole, as it is written: segments are parted by `/`,
 /// case counts, and nothing is normalised, so `./a` is not `a`. Every
 /// other character, `[`, `]`, `\`, `!` and `{` among them, stands for
-/// itself. A leading `.` is a character like any other, so `*` takes
-/// `.env`.
+/// itself, unless [`Options::classes`] reads `[...]` as a class or
+/// [`Options::escapes`] reads `\` as an escape. A leading `.` is a
+/// character like any other, so `*` and a class take `.env`.
 ///
 /// `**` is a deep segment only where it is a whole segment, and only with
 /// [`Options::deep`], which is on by default, as gitignore reads it:
@@ -108,14 +248,18 @@ enum Token {
 /// A glob holds at most [`MOST_BYTES`]. Matching never backtracks: it walks
 /// the path once, keeping every place in the glob the path so far can have
 /// reached, so it takes time in proportion to the glob's length times the
-/// path's, whatever the glob holds. A run of `**` segments costs no more
-/// than one.
+/// path's, whatever the glob holds: a class is asked about each of its
+/// members, and its members are part of the glob's length. A run of `**`
+/// segments costs no more than one.
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct Glob {
     written: String,
     tokens: Vec<Token>,
-    /// How many bytes of `written` are its literal leading segments.
-    base: usize,
+    /// The classes its [`Token::Class`]es name, in the order written.
+    classes: Vec<Class>,
+    /// Its leading segments that hold no wildcard, as the characters they
+    /// stand for.
+    base: String,
     /// How many segments a path it matches has, where that is fixed.
     depth: Option<usize>,
     confined: bool,
@@ -147,51 +291,48 @@ impl Glob {
         let segments: Vec<&str> = text.split(SLASH).collect();
         let last = segments.len().saturating_sub(1);
         let mut tokens = Vec::with_capacity(text.len());
+        let mut classes = Vec::new();
+        let mut literal = Vec::new();
+        let mut wild = false;
         let mut deep = false;
         let mut directories = false;
-        for (at, segment) in segments.iter().enumerate() {
+        for (at, written) in segments.iter().enumerate() {
             // The `/` before this segment, unless the `**/` before it took it.
             if at > 0 && !directories {
                 tokens.push(Token::Char(SLASH));
             }
-            directories = options.deep && *segment == DEEP && at != last;
+            directories = options.deep && *written == DEEP && at != last;
             if directories {
                 deep = true;
+                wild = true;
                 let past = tokens.len().saturating_add(3);
                 tokens.extend([Token::Skip(past), Token::Rest, Token::Char(SLASH)]);
                 continue;
             }
-            if options.deep && *segment == DEEP {
+            if options.deep && *written == DEEP {
                 deep = true;
+                wild = true;
                 tokens.push(Token::Rest);
                 continue;
             }
-            for character in segment.chars() {
-                let token = match character {
-                    STAR => Token::Star,
-                    ONE => Token::One,
-                    other => Token::Char(other),
-                };
-                // A run of stars is one star: both take the same runs.
-                if !(token == Token::Star && tokens.last() == Some(&Token::Star)) {
-                    tokens.push(token);
-                }
+            let from = tokens.len();
+            segment(written, options, &mut tokens, &mut classes);
+            let read = tokens.get(from..).unwrap_or_default();
+            let characters = read.iter().map_while(|token| match *token {
+                Token::Char(character) => Some(character),
+                _ => None,
+            });
+            let spelt: String = characters.collect();
+            wild = wild || spelt.chars().count() != read.len();
+            if !wild {
+                literal.push(spelt);
             }
         }
-        let literal = segments
-            .iter()
-            .take_while(|segment| !segment.contains([STAR, ONE]))
-            .map(|segment| segment.len())
-            .collect::<Vec<_>>();
-        // The literal segments and the `/` between each two of them.
-        let base = literal
-            .iter()
-            .sum::<usize>()
-            .saturating_add(literal.len().saturating_sub(1));
         Ok(Self {
             written: text.to_owned(),
             tokens,
-            base,
+            classes,
+            base: literal.join("/"),
             depth: (!deep).then_some(segments.len()),
             confined: options.confined,
         })
@@ -204,7 +345,8 @@ impl Glob {
     }
 
     /// Whether it holds no wildcard, so that it matches one path alone: the
-    /// path written as the glob is.
+    /// path written as the glob is, or, with [`Options::escapes`], as its
+    /// characters spell it once each escape is read.
     #[must_use]
     pub fn is_literal(&self) -> bool {
         self.tokens
@@ -215,10 +357,12 @@ impl Glob {
     /// The directory every path it matches is in or is: its segments before
     /// the first that holds a wildcard, `src` of `src/**/*.rs`, and the
     /// whole glob where it holds none. Empty where its first segment holds
-    /// one. A walk that looks for its paths starts here.
+    /// one. A class is a wildcard, and an escape is the character it
+    /// escapes, so `a\\*b/*` has the base `a*b`. A walk that looks for its
+    /// paths starts here.
     #[must_use]
     pub fn base(&self) -> &str {
-        self.written.get(..self.base).unwrap_or_default()
+        &self.base
     }
 
     /// How many segments every path it matches has, or `None` where a deep
@@ -254,6 +398,12 @@ impl Glob {
                 let (stay, on) = match *token {
                     Token::Char(wanted) => (false, wanted == character),
                     Token::One => (false, character != SLASH),
+                    Token::Class(at) => (
+                        false,
+                        self.classes
+                            .get(at)
+                            .is_some_and(|class| class.takes(character)),
+                    ),
                     Token::Star => (character != SLASH, false),
                     Token::Skip(_) => (false, false),
                     Token::Rest => (true, false),
@@ -284,7 +434,7 @@ impl Glob {
             let leap = match *token {
                 Token::Skip(past) => Some(past),
                 Token::Star | Token::Rest => None,
-                Token::Char(_) | Token::One => continue,
+                Token::Char(_) | Token::One | Token::Class(_) => continue,
             };
             for place in [Some(at.saturating_add(1)), leap].into_iter().flatten() {
                 if let Some(cell) = reached.get_mut(place) {

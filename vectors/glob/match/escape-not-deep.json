@@ -1,0 +1,25 @@
+{
+  "component": "glob",
+  "case": "match/escape-not-deep",
+  "input": {
+    "glob": "\\**/x",
+    "escapes": true,
+    "paths": [
+      "*/x",
+      "*a/x",
+      "a/b/x",
+      "x"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "",
+      "depth": 2,
+      "literal": false,
+      "matched": [
+        "*/x",
+        "*a/x"
+      ]
+    }
+  }
+}

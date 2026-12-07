@@ -1,0 +1,23 @@
+{
+  "component": "glob",
+  "case": "match/escape-class-without-escapes",
+  "input": {
+    "glob": "[\\]]",
+    "classes": true,
+    "paths": [
+      "\\]",
+      "]",
+      "\\"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "",
+      "depth": 1,
+      "literal": false,
+      "matched": [
+        "\\]"
+      ]
+    }
+  }
+}

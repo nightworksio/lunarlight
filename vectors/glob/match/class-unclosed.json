@@ -1,0 +1,22 @@
+{
+  "component": "glob",
+  "case": "match/class-unclosed",
+  "input": {
+    "glob": "a/[bc",
+    "classes": true,
+    "paths": [
+      "a/[bc",
+      "a/b"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "a/[bc",
+      "depth": 2,
+      "literal": true,
+      "matched": [
+        "a/[bc"
+      ]
+    }
+  }
+}

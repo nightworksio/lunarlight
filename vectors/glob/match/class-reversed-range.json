@@ -1,0 +1,22 @@
+{
+  "component": "glob",
+  "case": "match/class-reversed-range",
+  "input": {
+    "glob": "[z-a]",
+    "classes": true,
+    "paths": [
+      "a",
+      "m",
+      "z",
+      "-"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "",
+      "depth": 1,
+      "literal": false,
+      "matched": []
+    }
+  }
+}

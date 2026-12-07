@@ -1,0 +1,25 @@
+{
+  "component": "glob",
+  "case": "match/class-negated",
+  "input": {
+    "glob": "x[!a-c]",
+    "classes": true,
+    "paths": [
+      "xd",
+      "xa",
+      "xc",
+      "x/",
+      "x"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "",
+      "depth": 1,
+      "literal": false,
+      "matched": [
+        "xd"
+      ]
+    }
+  }
+}

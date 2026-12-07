@@ -1,0 +1,26 @@
+{
+  "component": "glob",
+  "case": "match/class-members",
+  "input": {
+    "glob": "docs/[ab].md",
+    "classes": true,
+    "paths": [
+      "docs/a.md",
+      "docs/b.md",
+      "docs/c.md",
+      "docs/[ab].md",
+      "docs/ab.md"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "docs",
+      "depth": 2,
+      "literal": false,
+      "matched": [
+        "docs/a.md",
+        "docs/b.md"
+      ]
+    }
+  }
+}

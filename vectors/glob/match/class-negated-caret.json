@@ -1,0 +1,23 @@
+{
+  "component": "glob",
+  "case": "match/class-negated-caret",
+  "input": {
+    "glob": "x[^a-c]",
+    "classes": true,
+    "paths": [
+      "xd",
+      "xb",
+      "x/"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "",
+      "depth": 1,
+      "literal": false,
+      "matched": [
+        "xd"
+      ]
+    }
+  }
+}

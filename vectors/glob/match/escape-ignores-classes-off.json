@@ -1,0 +1,22 @@
+{
+  "component": "glob",
+  "case": "match/escape-ignores-classes-off",
+  "input": {
+    "glob": "\\[ab]",
+    "escapes": true,
+    "paths": [
+      "[ab]",
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "[ab]",
+      "depth": 1,
+      "literal": true,
+      "matched": [
+        "[ab]"
+      ]
+    }
+  }
+}

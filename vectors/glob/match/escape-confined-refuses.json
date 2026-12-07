@@ -1,0 +1,15 @@
+{
+  "component": "glob",
+  "case": "match/escape-confined-refuses",
+  "input": {
+    "glob": "a\\*",
+    "escapes": true,
+    "confined": true,
+    "paths": [
+      "a*"
+    ]
+  },
+  "expect": {
+    "error": "backslash"
+  }
+}

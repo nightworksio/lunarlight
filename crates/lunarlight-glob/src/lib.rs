@@ -14,16 +14,20 @@
 //!   the directory its paths are in ([`Glob::base`]) and how deep they go
 //!   ([`Glob::depth`]), where a walk starts and stops.
 //! - [`Options`] say how a glob is read: whether `**` crosses directories,
-//!   which a pattern over a claim does not want, and whether the glob is
-//!   kept below its root.
+//!   which a pattern over a claim does not want, whether the glob is kept
+//!   below its root, and whether it reads classes and escapes.
 //! - [`stays_below`] says whether a path read from a directory stays in it:
 //!   relative, parted by `/`, and climbing through no `..`.
 //!
 //! # What a glob holds
 //!
-//! `*`, `?` and `**` are the wildcards, and nothing else is: `[`, `]`, `{`,
-//! `!` and `\` each stand for themselves, so a class, a choice, a negation
-//! and an escape are never read. A path is matched whole and as it is
+//! `*`, `?` and `**` are the wildcards, and by default nothing else is:
+//! `[`, `]`, `{`, `!` and `\` each stand for themselves, so a class, a
+//! choice, a negation and an escape are not read. Two options read more, for
+//! the formats that need them, and are off unless asked for, so a glob
+//! keeps its meaning whoever reads it: [`Options::classes`] reads `[a-z]` and
+//! `[!.]` as `fnmatch` does, and [`Options::escapes`] reads `\*` as a star.
+//! A choice, `{a,b}`, is never read. A path is matched whole and as it is
 //! written: segments are parted by `/`, case counts, a leading `.` is a
 //! character like any other, and nothing is normalised. A glob holds at most
 //! [`MOST_BYTES`], and matching takes time in proportion to the glob's length

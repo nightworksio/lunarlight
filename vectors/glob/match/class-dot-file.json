@@ -1,0 +1,22 @@
+{
+  "component": "glob",
+  "case": "match/class-dot-file",
+  "input": {
+    "glob": "[.]*",
+    "classes": true,
+    "paths": [
+      ".env",
+      "env"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "",
+      "depth": 1,
+      "literal": false,
+      "matched": [
+        ".env"
+      ]
+    }
+  }
+}

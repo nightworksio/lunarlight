@@ -1,0 +1,22 @@
+{
+  "component": "glob",
+  "case": "match/escape-question-and-space",
+  "input": {
+    "glob": "path\\ with\\?/x",
+    "escapes": true,
+    "paths": [
+      "path with?/x",
+      "path withs/x"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "path with?/x",
+      "depth": 2,
+      "literal": true,
+      "matched": [
+        "path with?/x"
+      ]
+    }
+  }
+}

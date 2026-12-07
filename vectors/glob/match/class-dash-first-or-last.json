@@ -1,0 +1,29 @@
+{
+  "component": "glob",
+  "case": "match/class-dash-first-or-last",
+  "input": {
+    "glob": "[-a][a-]",
+    "classes": true,
+    "paths": [
+      "--",
+      "a-",
+      "-a",
+      "aa",
+      "b-",
+      "-b"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "",
+      "depth": 1,
+      "literal": false,
+      "matched": [
+        "--",
+        "a-",
+        "-a",
+        "aa"
+      ]
+    }
+  }
+}

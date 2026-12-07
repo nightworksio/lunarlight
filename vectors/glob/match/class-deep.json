@@ -1,0 +1,25 @@
+{
+  "component": "glob",
+  "case": "match/class-deep",
+  "input": {
+    "glob": "**/[Tt]ests/**",
+    "classes": true,
+    "paths": [
+      "tests/a",
+      "src/Tests/b/c",
+      "src/tests",
+      "xtests/a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "",
+      "depth": null,
+      "literal": false,
+      "matched": [
+        "tests/a",
+        "src/Tests/b/c"
+      ]
+    }
+  }
+}
