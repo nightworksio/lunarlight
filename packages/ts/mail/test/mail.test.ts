@@ -26,7 +26,7 @@ import {
 
 test('every kind has a sentence of its own', () => {
     const sentences = KINDS.map((kind) => new MailError(kind).message);
-    expect(new Set(sentences).size).toBe(32);
+    expect(new Set(sentences).size).toBe(35);
 });
 
 test('an error says its stage, its recipient, its codes and its sizes, and no words of the server', () => {
@@ -113,7 +113,35 @@ test('the length of an attachment is known before it is written', () => {
             new Uint8Array(length),
         );
         expect(attachment.length).toBe(attachment.part().length);
+        const inline = attachment.inline('a@example.org');
+        expect(inline.length).toBe(inline.part().length);
     }
+});
+
+test('an inline part leaves the file it was made from as it was', () => {
+    const attachment = Attachment.of('logo.png', 'image/png', new Uint8Array([1]));
+    const inline = attachment.inline('<logo@example.org>');
+    expect(attachment.contentId).toBeUndefined();
+    expect(attachment.url()).toBeUndefined();
+    expect(inline.contentId).toBe('logo@example.org');
+    expect(inline.url()).toBe('cid:logo@example.org');
+    expect(inline.inline('other@example.org').contentId).toBe('other@example.org');
+});
+
+test('a message with inline parts is held to its bound before it is encoded', () => {
+    const message = Message.of(
+        Mailbox.parse('sender@example.org'),
+        Recipients.of([Mailbox.parse('to@example.org')]),
+        MessageId.of('x', 'example.org'),
+        new Date('2026-11-28T08:04:11Z'),
+    )
+        .html('<p>Hi</p>')
+        .attach(
+            Attachment.of('big.png', 'image/png', new Uint8Array(10_000)).inline('big@example.org'),
+        );
+    const length = message.written(Infinity).text.length;
+    expect(message.written(length).text.length).toBe(length);
+    expect(() => message.written(length - 1)).toThrow(MailError);
 });
 
 test('no sign-in shows its credential', () => {

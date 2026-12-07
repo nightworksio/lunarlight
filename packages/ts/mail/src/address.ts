@@ -11,10 +11,9 @@ import {
     wellFormed,
     whitespace,
 } from './characters.ts';
-import { MOST_ADDRESS, MOST_LOCAL, MOST_NAME, MailError } from './error.ts';
+import { MOST_ADDRESS, MOST_LOCAL, MOST_MESSAGE_ID, MOST_NAME, MailError } from './error.ts';
 
-/** The most bytes of a message id between its angle brackets: what a line holds with its field's name. */
-export const MOST_MESSAGE_ID = 960;
+export { MOST_MESSAGE_ID };
 
 /**
  * An address, `local@domain`, as it is written in a header and in an envelope: a dot-atom local
@@ -198,12 +197,8 @@ export class MessageId {
      * {@link MOST_MESSAGE_ID} bytes.
      */
     static of(left: string, domain: string): MessageId {
-        const id = `${wellFormed(left)}@${wellFormed(domain)}`;
-        if (
-            !dotAtom(wellFormed(left), false) ||
-            !hostName(wellFormed(domain)) ||
-            bytesOf(id) > MOST_MESSAGE_ID
-        ) {
+        const id = identity(left, domain);
+        if (id === undefined) {
             throw new MailError('bad_message_id');
         }
         return new MessageId(id);
@@ -211,19 +206,36 @@ export class MessageId {
 
     /** The id `text` writes, with its angle brackets or without them. */
     static parse(text: string): MessageId {
-        const inside =
-            text.length >= 2 && text.startsWith('<') && text.endsWith('>')
-                ? text.slice(1, -1)
-                : text;
-        const at = inside.lastIndexOf('@');
-        if (at < 0) {
+        const id = identified(text);
+        if (id === undefined) {
             throw new MailError('bad_message_id');
         }
-        return MessageId.of(inside.slice(0, at), inside.slice(at + 1));
+        return new MessageId(id);
     }
 
     /** The id between its angle brackets. */
     toString(): string {
         return `<${this.id}>`;
     }
+}
+
+/**
+ * The id `left@domain`, where `left` is a dot-atom of ASCII, `domain` a host name, and the two at
+ * most {@link MOST_MESSAGE_ID} bytes: a message id and a content id alike.
+ */
+function identity(left: string, domain: string): string | undefined {
+    const id = `${wellFormed(left)}@${wellFormed(domain)}`;
+    return dotAtom(wellFormed(left), false) &&
+        hostName(wellFormed(domain)) &&
+        bytesOf(id) <= MOST_MESSAGE_ID
+        ? id
+        : undefined;
+}
+
+/** @internal The id `text` writes, with its angle brackets or without them, as {@link identity} takes one. */
+export function identified(text: string): string | undefined {
+    const inside =
+        text.length >= 2 && text.startsWith('<') && text.endsWith('>') ? text.slice(1, -1) : text;
+    const at = inside.lastIndexOf('@');
+    return at < 0 ? undefined : identity(inside.slice(0, at), inside.slice(at + 1));
 }

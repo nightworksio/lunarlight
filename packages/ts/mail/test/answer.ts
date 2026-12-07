@@ -51,8 +51,11 @@ export function answer(input: Fields): unknown {
         }
         case 'message':
             return message(rest);
-        case 'attachment':
-            return { part: attachment(rest).part() };
+        case 'attachment': {
+            const read = attachment(rest);
+            const url = read.url();
+            return url === undefined ? { part: read.part() } : { part: read.part(), url };
+        }
         case 'stuffing': {
             const { message: written } = fields(rest, ['message']);
             return { data: stuffed(text(written)) };
@@ -93,16 +96,18 @@ function header(input: Fields): unknown {
 }
 
 function attachment(input: unknown): Attachment {
-    const { filename, type, content_base64 } = fields(input, [
+    const { filename, type, content_base64, content_id } = fields(input, [
         'filename',
         'type',
         'content_base64',
+        'content_id',
     ]);
     const content = fromBase64(text(content_base64));
     if (content === undefined) {
         throw new TypeError('the content is no base64');
     }
-    return Attachment.of(text(filename), text(type), content);
+    const read = Attachment.of(text(filename), text(type), content);
+    return content_id === undefined ? read : read.inline(text(content_id));
 }
 
 function message(input: Fields): unknown {

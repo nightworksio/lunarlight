@@ -6,7 +6,7 @@
  */
 
 export { Address, MOST_MESSAGE_ID, Mailbox, MessageId } from './address.ts';
-export { Attachment, MIXED_BOUNDARY, MOST_BASE64_LINE } from './attachment.ts';
+export { Attachment, MIXED_BOUNDARY, MOST_BASE64_LINE, RELATED_BOUNDARY } from './attachment.ts';
 export { Auth, type Mechanism } from './auth.ts';
 export { Dialogue, type Opening, QUIT, type Step, port } from './dialogue.ts';
 export {

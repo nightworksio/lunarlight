@@ -1,7 +1,7 @@
 // A message, written as RFC 5322 and RFC 2045 to 2047 say, and the envelope it is sent in.
 
 import type { Address, Mailbox, MessageId } from './address.ts';
-import { type Attachment, MIXED_BOUNDARY } from './attachment.ts';
+import { type Attachment, MIXED_BOUNDARY, RELATED_BOUNDARY } from './attachment.ts';
 import { bytesOf, wellFormed } from './characters.ts';
 import { MOST_ATTACHMENTS, MOST_RECIPIENTS, MailError } from './error.ts';
 import { Head, named } from './head.ts';
@@ -254,12 +254,28 @@ export class Message {
 
     /**
      * The same message, carrying `attachment` after its text and the attachments it carries
-     * already (RFC 2046 §5.1.3). It throws a `too_many_attachments` {@link MailError} where it
-     * carries {@link MOST_ATTACHMENTS} already.
+     * already (RFC 2046 §5.1.3), or, where it is an inline part ({@link Attachment.inline}), after
+     * its HTML and the inline parts it carries already (RFC 2387). It throws a
+     * `too_many_attachments` {@link MailError} where it carries {@link MOST_ATTACHMENTS} already,
+     * inline parts among them, and `repeated_content_id` where `attachment` is an inline part of a
+     * content id one it carries has, in any case, as no reader could tell which of the two the HTML
+     * shows.
      */
     attach(attachment: Attachment): Message {
         if (this.#parts.attachments.length >= MOST_ATTACHMENTS) {
             throw new MailError('too_many_attachments');
+        }
+        const id = attachment.contentId;
+        // RFC 5322 holds an id's left part to its case, but a reader that finds a `cid:` URL's part
+        // may not, and an id is ASCII, so no two ids a reader could mix up stand in one message.
+        if (
+            id !== undefined &&
+            this.#parts.attachments.some(
+                (carried) =>
+                    carried.contentId !== undefined && lower(carried.contentId) === lower(id),
+            )
+        ) {
+            throw new MailError('repeated_content_id');
         }
         return new Message({
             ...this.#parts,
@@ -270,11 +286,35 @@ export class Message {
     /**
      * The message as it is sent, at most `most` bytes, and its envelope: CRLF lines of printable
      * ASCII, a space or a tab, none longer than 998 bytes; an address beyond ASCII is written in
-     * UTF-8 (RFC 6532), which only a server that offers SMTPUTF8 takes. It throws a `too_large`
-     * {@link MailError} where the message would be longer than `most` bytes.
+     * UTF-8 (RFC 6532), which only a server that offers SMTPUTF8 takes.
+     *
+     * Its body is the one each part is read in by every reader, as the mail clients that write
+     * HTML with images write it:
+     *
+     * ```text
+     * multipart/mixed                  where it carries attachments
+     *   multipart/alternative          where it has HTML
+     *     text/plain
+     *     multipart/related            where it carries inline parts
+     *       text/html                  the root, which shows them
+     *       each inline part
+     *   each attachment
+     * ```
+     *
+     * The inline parts stand beside the HTML alone: a reader that shows the plain text lists none
+     * of them, and one that shows the HTML finds each by its content id in the part the HTML
+     * stands in (RFC 2387 §3: the root is the first part, of the type the `type` parameter names).
+     *
+     * It throws an `inline_without_html` {@link MailError} where it carries an inline part and has
+     * no HTML to show it, and `too_large` where the message would be longer than `most` bytes.
      */
     written(most: number): Written {
         const parts = this.#parts;
+        const inline = parts.attachments.filter((part) => part.contentId !== undefined);
+        const attached = parts.attachments.filter((part) => part.contentId === undefined);
+        if (parts.html === undefined && inline.length > 0) {
+            throw new MailError('inline_without_html');
+        }
         const head = new Head();
         head.start('Date');
         head.token(date(parts.date));
@@ -319,32 +359,24 @@ export class Message {
         head.token('1.0');
         head.end();
         let message = head.text;
-        const body = this.#body();
-        if (parts.attachments.length === 0) {
-            message += body;
-            const length = bytesOf(message);
-            if (length > most) {
-                throw new MailError('too_large', { sizes: [length, most] });
-            }
-        } else {
-            message += `Content-Type: multipart/mixed; boundary="${MIXED_BOUNDARY}"\r\n\r\n`;
-            const delimiter = `--${MIXED_BOUNDARY}\r\n`;
-            const close = `--${MIXED_BOUNDARY}--\r\n`;
-            // Each part is followed by the CRLF its delimiter starts with, and the length is worked
-            // out first, so a message over its bound is refused before its attachments are written
-            // in base64.
-            const length = parts.attachments.reduce(
-                (length, attachment) => length + delimiter.length + attachment.length + 2,
-                bytesOf(message) + close.length + delimiter.length + body.length + 2,
-            );
-            if (length > most) {
-                throw new MailError('too_large', { sizes: [length, most] });
-            }
-            message += delimiter + body;
-            for (const attachment of parts.attachments) {
-                message += `\r\n${delimiter}${attachment.part()}`;
-            }
-            message += `\r\n${close}`;
+        let body = this.#body(inline);
+        if (attached.length > 0) {
+            body = multipart('multipart/mixed', MIXED_BOUNDARY, [
+                body,
+                ...attached.map((part) => [part]),
+            ]);
+        }
+        // The length is worked out first, so a message over its bound is refused before its
+        // attachments are written in base64. Every piece of the body is ASCII.
+        const length = body.reduce(
+            (length, piece) => length + (typeof piece === 'string' ? piece.length : piece.length),
+            bytesOf(message),
+        );
+        if (length > most) {
+            throw new MailError('too_large', { sizes: [length, most] });
+        }
+        for (const piece of body) {
+            message += typeof piece === 'string' ? piece : piece.part();
         }
         return {
             text: message,
@@ -352,21 +384,45 @@ export class Message {
         };
     }
 
-    /** The message's text as a part: its plain text alone, or the plain text and the HTML as alternatives. */
-    #body(): string {
+    /**
+     * The message's text as a part: its plain text alone, or the plain text and the HTML as
+     * alternatives, the HTML beside the `inline` parts it shows where there are any.
+     */
+    #body(inline: readonly Attachment[]): Piece[] {
         const { text, html } = this.#parts;
+        const plain = part('text/plain', text);
         if (html === undefined) {
-            return part('text/plain', text);
+            return [plain];
         }
-        let body = `Content-Type: multipart/alternative; boundary="${BOUNDARY}"\r\n\r\n`;
-        for (const [media, written] of [
-            ['text/plain', text],
-            ['text/html', html],
-        ] as const) {
-            body += `--${BOUNDARY}\r\n${part(media, written)}\r\n`;
+        let shown: Piece[] = [part('text/html', html)];
+        if (inline.length > 0) {
+            shown = multipart('multipart/related; type="text/html"', RELATED_BOUNDARY, [
+                shown,
+                ...inline.map((part) => [part]),
+            ]);
         }
-        return `${body}--${BOUNDARY}--\r\n`;
+        return multipart('multipart/alternative', BOUNDARY, [[plain], shown]);
     }
+}
+
+/**
+ * A stretch of a message's body: text as it is written, or an attachment, whose length is known
+ * before its base64 is written.
+ */
+type Piece = string | Attachment;
+
+/**
+ * `parts` as one multipart entity of `media` (RFC 2046 §5.1.1): its `Content-Type` naming
+ * `boundary`, a blank line, each part after its delimiter and followed by the CRLF the next
+ * delimiter starts with, and the close delimiter.
+ */
+function multipart(media: string, boundary: string, parts: readonly Piece[][]): Piece[] {
+    const pieces: Piece[] = [`Content-Type: ${media}; boundary="${boundary}"\r\n\r\n`];
+    for (const part of parts) {
+        pieces.push(`--${boundary}\r\n`, ...part, '\r\n');
+    }
+    pieces.push(`--${boundary}--\r\n`);
+    return pieces;
 }
 
 /** A body part's fields and its body in the quoted-printable encoding. */

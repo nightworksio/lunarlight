@@ -14,8 +14,10 @@ export const MOST_RECIPIENTS = 100;
 export const MOST_FILENAME = 255;
 /** The most bytes of a media type: a type and a subtype of at most 127 characters each and the slash between them (RFC 6838 §4.2). */
 export const MOST_MEDIA_TYPE = 255;
-/** The most attachments one message carries. */
+/** The most attachments one message carries, its inline parts among them. */
 export const MOST_ATTACHMENTS = 100;
+/** The most bytes of a message id between its angle brackets: what a line holds with its field's name. */
+export const MOST_MESSAGE_ID = 960;
 
 /**
  * What each kind of error says, by the name it has in every language. None of them holds what was
@@ -40,6 +42,9 @@ export type Kind =
     | 'bad_filename'
     | 'bad_media_type'
     | 'too_many_attachments'
+    | 'bad_content_id'
+    | 'repeated_content_id'
+    | 'inline_without_html'
     | 'too_large'
     | 'bare_line_end'
     | 'line_too_long'
@@ -75,6 +80,9 @@ const SENTENCES: Readonly<Record<Kind, string>> = {
     bad_filename: `the attachment's name is empty, . or .., longer than ${MOST_FILENAME} bytes, or holds a control character, a line separator, a quote, a slash, a backslash or a character that hides or reorders text`,
     bad_media_type: `the attachment's media type is not a type and a subtype of letters, digits and !#$&-^_.+ of at most ${MOST_MEDIA_TYPE} bytes, or is a multipart or message type`,
     too_many_attachments: `the message carries more than the ${MOST_ATTACHMENTS} attachments it may`,
+    bad_content_id: `the inline part's content id is not a dot-atom, @ and a domain of at most ${MOST_MESSAGE_ID} bytes`,
+    repeated_content_id: 'the message carries two inline parts of one content id',
+    inline_without_html: 'the message carries an inline part and no HTML to show it',
     too_large: 'the message is larger than it may be',
     bare_line_end: 'the message holds a carriage return or a line feed outside a CRLF pair',
     line_too_long: 'the message holds a line longer than the 998 bytes a line holds',
