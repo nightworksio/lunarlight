@@ -1,0 +1,27 @@
+{
+  "name": "nightworksio/lunarlight-shown",
+  "description": "Text from elsewhere, written so that a terminal or a log shows what it is",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4",
+    "nightworksio/lunarlight-bytes": "self.version"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\Shown\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\Shown\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh shown check",
+    "vectors": "../tools/run.sh shown vectors"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}
