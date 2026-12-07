@@ -1,0 +1,27 @@
+{
+  "name": "nightworksio/lunarlight-glob",
+  "description": "Globs over paths, `*`, `?` and `**`, matched in bounded time, and paths kept below their root, read as the Rust crate reads them",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4",
+    "nightworksio/lunarlight-bytes": "self.version"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\Glob\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\Glob\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh glob check",
+    "vectors": "../tools/run.sh glob vectors"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}
