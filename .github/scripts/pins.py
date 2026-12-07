@@ -15,6 +15,9 @@ from typing import NamedTuple
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 NUMBER = r"(\d+(?:\.\d+)+)"
+# What a tag says the version is: numbers, one of them alone, and the letter
+# a project re-releases a version under (binaryen's `version_134.a`).
+TAGGED = r"(\d+(?:\.\d+)*(?:\.[a-z])?)"
 VERSIONED = re.compile(r'^\s*(\w+)_VERSION: "([^"]+)"', re.M)
 DIGESTED = re.compile(r"([\w./-]+(?::[\w.-]+)?)@(sha256:[0-9a-f]{64})")
 COOLDOWN_SECONDS = 7 * 24 * 60 * 60
@@ -135,12 +138,14 @@ def stale(found: list[Data], registry: str, releases: list[str]) -> list[str]:
 
 
 def numbers(version: str) -> tuple[int, ...]:
-    return tuple(int(part) for part in version.split("."))
+    """A version as numbers to compare. A re-release's letter counts from 1,
+    so `134.a` is newer than `134` and older than `135`."""
+    return tuple(int(part) if part.isdigit() else ord(part) - ord("a") + 1 for part in version.split("."))
 
 
 def newer(pin: Pin, tags: list[str]) -> str | None:
     """The newest version among `tags` of the pin's shape, where it is newer."""
-    shaped = re.compile(re.escape(pin.shape).replace(re.escape("{}"), NUMBER))
+    shaped = re.compile(re.escape(pin.shape).replace(re.escape("{}"), TAGGED))
     versions = [match.group(1) for tag in tags if (match := shaped.fullmatch(tag))]
     newest = max(versions, key=numbers, default=pin.version)
     return newest if numbers(newest) > numbers(pin.version) else None

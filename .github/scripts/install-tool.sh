@@ -4,7 +4,7 @@
 # one it lists; where it lists none, the one first downloaded.
 set -euo pipefail
 
-tool="${1:?usage: install-tool.sh <cargo-nextest|cargo-llvm-cov|cargo-deny|cargo-audit|cargo-mutants|cargo-hack|cargo-fuzz|gitleaks|wasmtime|deno|viceroy|spin|pnpm>}"
+tool="${1:?usage: install-tool.sh <cargo-nextest|cargo-llvm-cov|cargo-deny|cargo-audit|cargo-mutants|cargo-hack|cargo-fuzz|gitleaks|wasmtime|deno|viceroy|spin|pnpm|wasm-opt>}"
 
 # A tool that runs from beside the files of its archive keeps the whole of
 # it, and its command is linked into ~/.cargo/bin.
@@ -96,6 +96,16 @@ case "$tool" in
     sha256="d45c4338299cae5b7fcaf5e95294643edb10de98258fc0b1d566ffa00b0c353c"
     member="pnpm"
     whole="yes"
+    ;;
+  # Exactly this one: bindings/wasm/build.sh shrinks the module with it and
+  # refuses another, since each module's budget is measured with it. The
+  # release of 134 is tagged `version_134.a`, and the command is linked
+  # statically.
+  wasm-opt)
+    version="134.a"
+    url="https://github.com/WebAssembly/binaryen/releases/download/version_${version}/binaryen-version_${version}-x86_64-linux.tar.gz"
+    sha256="1d36402f83ccef82f7d53ed5cc4a1f55b73b4e9e141e469397cdcdc33d46f6dd"
+    member="binaryen-version_${version}/bin/wasm-opt"
     ;;
   *)
     echo "no pin for ${tool}" >&2

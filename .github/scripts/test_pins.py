@@ -111,6 +111,14 @@ class Newer(unittest.TestCase):
         self.assertIsNone(pins.newer(self.PIN, ["cargo-audit/v0.22.2", "cargo-audit/v0.9.0"]))
         self.assertIsNone(pins.newer(self.PIN, ["v1.0.0"]))
 
+    def test_a_version_of_one_number_or_a_re_release_s_letter_is_read(self):
+        pin = pins.Pin("wasm-opt", "134.a", "WebAssembly/binaryen", "version_{}")
+        self.assertIsNone(pins.newer(pin, ["version_134.a", "version_134", "version_133"]))
+        self.assertEqual(pins.newer(pin, ["version_134.a", "version_134.b"]), "134.b")
+        self.assertEqual(pins.newer(pin, ["version_134.a", "version_135"]), "135")
+        plain = pins.Pin("wasm-opt", "134", "WebAssembly/binaryen", "version_{}")
+        self.assertEqual(pins.newer(plain, ["version_134", "version_134.a"]), "134.a")
+
 
 class DataFiles(unittest.TestCase):
     def tree(self, files: dict[str, str]) -> pathlib.Path:

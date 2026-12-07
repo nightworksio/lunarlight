@@ -653,9 +653,15 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
+      # The cache keeps the wasm-bindgen build too, and Cargo.lock, which
+      # names its version, is in the key.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: *cargo-cache
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/bin/wasm-bindgen
+            target
           key: vectors-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
@@ -684,6 +690,11 @@ jobs:
           key: pnpm-${{ hashFiles('packages/ts/pnpm-lock.yaml') }}
       - run: pnpm --dir packages/ts install --frozen-lockfile
       - run: .github/scripts/install-tool.sh cargo-nextest
+      # What bindings/wasm/build.sh builds each module with: the
+      # wasm-bindgen of the version in Cargo.lock, and the wasm-opt its
+      # budgets are measured with.
+      - run: .github/scripts/wasm-bindgen.sh --install
+      - run: .github/scripts/install-tool.sh wasm-opt
       - run: vectors/run.sh
       - name: An engine change brings its vectors
         if: github.event_name == 'pull_request'
