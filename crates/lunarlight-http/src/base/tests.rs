@@ -1,0 +1,167 @@
+use super::*;
+
+fn fault(text: &str, plain: Plain) -> Option<Fault> {
+    Base::new(text, plain).err().map(|error| error.reason())
+}
+
+#[test]
+fn https_is_a_base_wherever_it_points() {
+    for text in [
+        "https://api.example",
+        "https://api.example/",
+        "https://Git.Example:443/api/v4/",
+        "https://[::1]:8443/x",
+        "https://10.0.0.1",
+    ] {
+        for plain in [Plain::Refused, Plain::Loopback, Plain::Allowed] {
+            let base = Base::new(text, plain).unwrap();
+            assert_eq!(base.as_str(), text);
+            assert_eq!(base.to_string(), text);
+            assert!(!base.is_plain());
+        }
+    }
+}
+
+#[test]
+fn plain_http_goes_only_where_it_is_allowed() {
+    let loopback = [
+        "http://localhost:8080/realms/test",
+        "http://LOCALHOST/token",
+        "http://127.0.0.1/token",
+        "http://[::1]:9000/token",
+    ];
+    let elsewhere = [
+        "http://server.example.com/token",
+        "http://localhost.example.com/token",
+        "http://127.0.0.2/token",
+        "http://keycloak:8080/realms/test",
+    ];
+    for text in loopback {
+        assert_eq!(fault(text, Plain::Refused), Some(Fault::Plain), "{text}");
+        assert!(Base::new(text, Plain::Loopback).unwrap().is_plain());
+        assert_eq!(fault(text, Plain::Allowed), None, "{text}");
+    }
+    for text in elsewhere {
+        assert_eq!(fault(text, Plain::Refused), Some(Fault::Plain), "{text}");
+        assert_eq!(fault(text, Plain::Loopback), Some(Fault::Plain), "{text}");
+        assert_eq!(fault(text, Plain::Allowed), None, "{text}");
+    }
+    assert_eq!(Plain::default(), Plain::Refused);
+}
+
+#[test]
+fn each_fault_is_named() {
+    for (text, expected) in [
+        ("https://api.example/a b", Fault::Character),
+        ("https://bücher.example", Fault::Character),
+        ("", Fault::Scheme),
+        ("ftp://api.example", Fault::Scheme),
+        ("HTTPS://api.example", Fault::Scheme),
+        ("https:/api.example", Fault::Scheme),
+        ("api.example/v1", Fault::Scheme),
+        ("https://user@api.example", Fault::Login),
+        ("https://:pass@api.example", Fault::Login),
+        ("http://user:pass@localhost", Fault::Login),
+        ("https://", Fault::Host),
+        ("https:///v1", Fault::Host),
+        ("https://[]/v1", Fault::Host),
+        ("https://[::1", Fault::Host),
+        ("https://[::1]x", Fault::Host),
+        ("https://api.example:", Fault::Host),
+        ("https://api.example:80a", Fault::Host),
+        ("https://api.example/?tenant=a", Fault::Query),
+        ("https://api.example/#top", Fault::Fragment),
+        ("https://api.example/?a#top", Fault::Fragment),
+    ] {
+        assert_eq!(fault(text, Plain::Allowed), Some(expected), "{text}");
+    }
+}
+
+#[test]
+fn an_endpoint_keeps_its_query() {
+    let endpoint = Base::endpoint("http://localhost:8080/token?tenant=a", Plain::Loopback).unwrap();
+    assert_eq!(endpoint.query(), Some("tenant=a"));
+    assert_eq!(endpoint.path(), "/token");
+    assert!(!endpoint.is_origin());
+    let refused = Base::endpoint("https://api.example/token?a#b", Plain::Refused);
+    assert_eq!(refused.unwrap_err().reason(), Fault::Fragment);
+}
+
+#[test]
+fn a_base_is_an_origin_where_it_has_no_path() {
+    for (text, origin) in [
+        ("https://registry.example", true),
+        ("https://registry.example/", true),
+        ("https://registry.example/v2", false),
+    ] {
+        assert_eq!(Base::new(text, Plain::Refused).unwrap().is_origin(), origin);
+    }
+}
+
+#[test]
+fn a_url_is_below_a_base_of_its_origin_and_path() {
+    let base = Base::new("https://Git.Example:443/api/v4/", Plain::Refused).unwrap();
+    assert_eq!(base.origin(), "https://git.example");
+    assert_eq!(base.path(), "/api/v4/");
+    for (url, below) in [
+        ("https://git.example/api/v4/projects", true),
+        ("https://GIT.example:443/api/v4/projects?page=2", true),
+        ("https://user@git.example/api/v4/x", true),
+        ("https://git.example/api/v4/", true),
+        ("https://git.example/api/v4", false),
+        ("https://git.example/api/v40/x", false),
+        ("https://git.example/api/x", false),
+        ("http://git.example/api/v4/x", false),
+        ("https://git.example:8443/api/v4/x", false),
+        ("https://other.example/api/v4/x", false),
+        ("/api/v4/x", false),
+    ] {
+        assert_eq!(base.holds(url), below, "{url}");
+    }
+    let root = Base::new("https://api.github.com", Plain::Refused).unwrap();
+    assert!(root.holds("https://api.github.com/repos"));
+    assert!(!root.holds("https://api.github.com"));
+}
+
+#[test]
+fn an_origin_is_written_one_way() {
+    for (url, origin) in [
+        (
+            "HTTPS://Blobs.Example:443/x?y",
+            Some("https://blobs.example"),
+        ),
+        ("http://h.example:8080/", Some("http://h.example:8080")),
+        ("http://h.example:80/", Some("http://h.example")),
+        ("http://h.example:0080", Some("http://h.example")),
+        ("https://h.example:000", Some("https://h.example:0")),
+        ("https://user:pass@h.example/", Some("https://h.example")),
+        ("https://[::1]:5000/v2/", Some("https://[::1]:5000")),
+        ("ftp://h.example/", None),
+        ("/relative", None),
+        ("https:no-authority", None),
+        ("https://:8080", None),
+        ("https://h.example:x", None),
+    ] {
+        assert_eq!(origin_of(url).as_deref(), origin, "{url}");
+    }
+}
+
+#[test]
+fn an_error_names_its_fault_and_never_the_text() {
+    let error = Base::new("https://user:hunter2@api.example", Plain::Refused).unwrap_err();
+    assert_eq!(error.kind(), "login");
+    assert_eq!(error.to_string(), "the URL has a login in it");
+    assert!(!format!("{error:?}").contains("hunter2"));
+    for (fault, kind) in [
+        (Fault::Character, "character"),
+        (Fault::Scheme, "scheme"),
+        (Fault::Plain, "plain"),
+        (Fault::Login, "login"),
+        (Fault::Host, "host"),
+        (Fault::Query, "query"),
+        (Fault::Fragment, "fragment"),
+    ] {
+        assert_eq!(fault.kind(), kind);
+        assert!(fault.to_string().starts_with("the URL "));
+    }
+}

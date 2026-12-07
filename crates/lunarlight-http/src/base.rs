@@ -1,0 +1,333 @@
+//! The URL a credential may be sent below, and the origin of any URL.
+//!
+//! A client that holds a token sends it with every request below the API
+//! it was given, so where that API is decides who may read the token. Its
+//! URL is `https`, or `http` where the caller allows plain HTTP, and never
+//! one with a login in it, which a client would send on as a credential of
+//! its own. A base has no fragment, which no server is sent, and no query,
+//! which the paths below it could not keep; an endpoint, a URL that is
+//! itself asked and not a root of others, may have a query, which is kept
+//! as parameters are added to it (RFC 6749, section 3.1).
+//!
+//! Plain HTTP is read by whoever is on the way, so it is refused unless the
+//! caller allows it: to this machine's own loopback address alone, where a
+//! native app or a test listens (RFC 8252, section 7.3), or to any host, for
+//! a service reached over a network the caller trusts that serves no TLS.
+//!
+//! The rule is read from the text the caller gave, byte by byte, and the
+//! text is kept as written, so every language refuses the same URLs and
+//! sends to the same ones. The scheme is written in lower case, as a URL
+//! parser writes it back; the host is compared without regard to case.
+
+use std::fmt;
+
+use crate::reference::split;
+
+/// The hosts that are this machine's own, as a URL writes them.
+const LOOPBACK: [&str; 3] = ["localhost", "127.0.0.1", "[::1]"];
+
+/// Where plain `http` may be sent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Plain {
+    /// Nowhere: only `https`.
+    #[default]
+    Refused,
+    /// To this machine's own loopback address alone: `localhost`,
+    /// `127.0.0.1` or `[::1]`.
+    Loopback,
+    /// To any host, as the caller allowed.
+    Allowed,
+}
+
+/// What is wrong with a text that is no base.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Fault {
+    /// It holds a byte that is not printable ASCII: a space, a control or a
+    /// character of another script, which a URL percent-encodes.
+    Character,
+    /// It is neither `https://` nor `http://`, in lower case.
+    Scheme,
+    /// It is `http` to a host plain HTTP may not be sent to.
+    Plain,
+    /// Its authority has a login: a user, and perhaps a password.
+    Login,
+    /// It has no host, or a port that is not digits.
+    Host,
+    /// It has a query, where it is a base.
+    Query,
+    /// It has a fragment.
+    Fragment,
+}
+
+impl Fault {
+    /// The fault's kind, in `snake_case`: what a caller matches on, whatever
+    /// the message is worded as, and what a vector expects.
+    #[must_use]
+    pub const fn kind(self) -> &'static str {
+        match self {
+            Self::Character => "character",
+            Self::Scheme => "scheme",
+            Self::Plain => "plain",
+            Self::Login => "login",
+            Self::Host => "host",
+            Self::Query => "query",
+            Self::Fragment => "fragment",
+        }
+    }
+}
+
+/// What is wrong, as a sentence without its full stop.
+impl fmt::Display for Fault {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Character => "the URL holds a character a URL writes encoded",
+            Self::Scheme => "the URL is neither https nor http",
+            Self::Plain => "the URL is plain http to a host it may not be sent to",
+            Self::Login => "the URL has a login in it",
+            Self::Host => "the URL has no host, or a port that is not a number",
+            Self::Query => "the URL has a query",
+            Self::Fragment => "the URL has a fragment",
+        })
+    }
+}
+
+/// Why a text is no base.
+///
+/// It holds the fault and never the text: a text that is no base may hold a
+/// login, and a login is a credential.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct BaseError {
+    fault: Fault,
+}
+
+impl BaseError {
+    /// What is wrong, one of the faults [`Fault`] names.
+    #[must_use]
+    pub const fn reason(&self) -> Fault {
+        self.fault
+    }
+
+    /// The fault's kind, in `snake_case`, as [`Fault::kind`] gives it.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        self.fault.kind()
+    }
+}
+
+impl fmt::Display for BaseError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.fault, f)
+    }
+}
+
+impl std::error::Error for BaseError {}
+
+/// A URL a credential may be sent below: `https`, or `http` where the
+/// caller allows it, with a host, and with no login and no fragment.
+///
+/// It is kept as written. [`origin`](Self::origin) is the form it is
+/// compared in, and [`holds`](Self::holds) says whether another URL is
+/// below it, where its credential may go.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Base {
+    text: String,
+}
+
+impl Base {
+    /// `text` as a base: a root other URLs are below, with no query.
+    ///
+    /// ```
+    /// use lunarlight_http::{Base, Plain};
+    ///
+    /// let base = Base::new("https://Git.Example:443/api/v4", Plain::Refused)?;
+    /// assert_eq!(base.origin(), "https://git.example");
+    /// assert!(base.holds("https://git.example/api/v4/projects"));
+    /// assert!(!base.holds("https://git.example/api/v40"));
+    /// assert!(Base::new("http://git.example", Plain::Loopback).is_err());
+    /// assert!(Base::new("http://localhost:3000", Plain::Loopback).is_ok());
+    /// # Ok::<(), lunarlight_http::BaseError>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Where it is no base, as the [`Fault`] says.
+    pub fn new(text: &str, plain: Plain) -> Result<Self, BaseError> {
+        Self::read(text, plain, false)
+    }
+
+    /// `text` as an endpoint: a URL that is itself asked, which may have a
+    /// query, kept as parameters are added to it.
+    ///
+    /// # Errors
+    ///
+    /// Where it is no endpoint, as the [`Fault`] says: as [`new`](Self::new)
+    /// refuses, but for a query.
+    pub fn endpoint(text: &str, plain: Plain) -> Result<Self, BaseError> {
+        Self::read(text, plain, true)
+    }
+
+    fn read(text: &str, plain: Plain, query: bool) -> Result<Self, BaseError> {
+        let refused = |fault| Err(BaseError { fault });
+        if text.bytes().any(|byte| !byte.is_ascii_graphic()) {
+            return refused(Fault::Character);
+        }
+        let parts = split(text);
+        let secure = match (parts.scheme, parts.authority) {
+            (Some("https"), Some(_)) => true,
+            (Some("http"), Some(_)) => false,
+            _ => return refused(Fault::Scheme),
+        };
+        let authority = parts.authority.unwrap_or_default();
+        if authority.contains('@') {
+            return refused(Fault::Login);
+        }
+        let Some((host, _)) = host_and_port(authority) else {
+            return refused(Fault::Host);
+        };
+        if parts.fragment.is_some() {
+            return refused(Fault::Fragment);
+        }
+        if parts.query.is_some() && !query {
+            return refused(Fault::Query);
+        }
+        let reached = match plain {
+            _ if secure => true,
+            Plain::Refused => false,
+            Plain::Loopback => LOOPBACK
+                .iter()
+                .any(|loopback| host.eq_ignore_ascii_case(loopback)),
+            Plain::Allowed => true,
+        };
+        if !reached {
+            return refused(Fault::Plain);
+        }
+        Ok(Self {
+            text: text.to_owned(),
+        })
+    }
+
+    /// The URL, as it was written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.text
+    }
+
+    /// Whether it is plain `http`.
+    #[must_use]
+    pub fn is_plain(&self) -> bool {
+        self.text.starts_with("http:")
+    }
+
+    /// Its path, as it was written: empty where it has none.
+    #[must_use]
+    pub fn path(&self) -> &str {
+        split(&self.text).path
+    }
+
+    /// Its query, as it was written, where it has one.
+    #[must_use]
+    pub fn query(&self) -> Option<&str> {
+        split(&self.text).query
+    }
+
+    /// Whether it is an origin alone: a path of at most `/`, and no query.
+    #[must_use]
+    pub fn is_origin(&self) -> bool {
+        matches!(self.path(), "" | "/") && self.query().is_none()
+    }
+
+    /// Its origin, in the form origins are compared in, as
+    /// [`origin_of`] writes it.
+    #[must_use]
+    pub fn origin(&self) -> String {
+        origin_of(&self.text).unwrap_or_default()
+    }
+
+    /// Whether `url` is below it, where its credential may go: of the same
+    /// origin, with a path that is its path, its `/` at the end left out,
+    /// and then a `/` and more.
+    #[must_use]
+    pub fn holds(&self, url: &str) -> bool {
+        let root = self.path().trim_end_matches('/');
+        origin_of(url).is_some_and(|origin| origin == self.origin())
+            && split(url)
+                .path
+                .strip_prefix(root)
+                .is_some_and(|rest| rest.starts_with('/'))
+    }
+}
+
+impl fmt::Display for Base {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.text)
+    }
+}
+
+/// The origin of `url`, its scheme, host and port as a browser compares
+/// them, where it is an `http` or `https` URL with a host: the scheme and
+/// the host in lower case, any login left out, and the port only where it
+/// is not the scheme's own, without the zeros it began with.
+///
+/// Nothing else is changed: a host is not decoded, mapped to its ASCII form
+/// or read as an address, so two spellings of one address are two origins,
+/// and a caller compares origins that one writer wrote.
+///
+/// ```
+/// use lunarlight_http::base::origin_of;
+///
+/// let origin = origin_of("HTTPS://user@Blobs.Example:443/x?y");
+/// assert_eq!(origin.as_deref(), Some("https://blobs.example"));
+/// assert_eq!(origin_of("http://h.example:8080/").as_deref(), Some("http://h.example:8080"));
+/// assert_eq!(origin_of("ftp://h.example/"), None);
+/// assert_eq!(origin_of("/relative"), None);
+/// ```
+#[must_use]
+pub fn origin_of(url: &str) -> Option<String> {
+    let parts = split(url);
+    let scheme = parts.scheme?.to_ascii_lowercase();
+    let own = match scheme.as_str() {
+        "https" => "443",
+        "http" => "80",
+        _ => return None,
+    };
+    let authority = parts.authority?;
+    let authority = authority
+        .rsplit_once('@')
+        .map_or(authority, |(_, after)| after);
+    let (host, port) = host_and_port(authority)?;
+    let host = host.to_ascii_lowercase();
+    let port = port.map(|port| match port.trim_start_matches('0') {
+        "" => "0",
+        port => port,
+    });
+    Some(match port {
+        Some(port) if port != own => format!("{scheme}://{host}:{port}"),
+        _ => format!("{scheme}://{host}"),
+    })
+}
+
+/// The host of `authority` and its port, where it has a host and any port
+/// is digits.
+fn host_and_port(authority: &str) -> Option<(&str, Option<&str>)> {
+    let (host, port) = if authority.starts_with('[') {
+        let end = authority.find(']')?.checked_add(1)?;
+        let (host, after) = authority.split_at_checked(end)?;
+        let port = match after {
+            "" => None,
+            after => Some(after.strip_prefix(':')?),
+        };
+        (host, port)
+    } else {
+        match authority.split_once(':') {
+            Some((host, port)) => (host, Some(port)),
+            None => (authority, None),
+        }
+    };
+    let digits =
+        port.is_none_or(|port| !port.is_empty() && port.bytes().all(|byte| byte.is_ascii_digit()));
+    (!host.is_empty() && host != "[]" && digits).then_some((host, port))
+}
+
+#[cfg(test)]
+mod tests;

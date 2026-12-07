@@ -35,12 +35,17 @@
 //!   [`encode_segment`] writes as text, below a base it cannot climb out of.
 //! - [`Capped`], a body read a piece at a time and refused once it is
 //!   longer than a request reads, for the client that reads a stream.
+//! - A [`Base`], the URL a credential may be sent below: `https`, or
+//!   plain `http` only where the caller allows it, with no login, and what
+//!   is below it told by its origin, which [`origin_of`](base::origin_of)
+//!   writes one way for every URL.
 //! - [`Http`], the port a request is sent through, with [`DynHttp`] for the
 //!   caller that needs it as a trait object, and [`HttpError`] for why
 //!   nothing answered.
 //!
 //! With the `problem` feature, which is off by default, an [`HttpError`], a
-//! [`ChallengeError`], a [`LinkError`] and a [`HostNameError`] each explain
+//! [`ChallengeError`], a [`LinkError`], a [`HostNameError`] and a
+//! [`BaseError`] each explain
 //! themselves as a `lunarlight_problem::Problem`.
 //!
 //! Nothing here opens a connection, resolves a name or reads a clock. What a
@@ -52,6 +57,7 @@
 // sum is checked or saturating, and says why it cannot pass its bound.
 #![deny(clippy::arithmetic_side_effects)]
 
+pub mod base;
 mod capped;
 pub mod challenge;
 mod date;
@@ -76,6 +82,7 @@ pub mod template;
 #[cfg(test)]
 mod testing;
 
+pub use base::{Base, BaseError, Plain};
 pub use capped::{Capped, TooLong};
 pub use challenge::{Challenge, ChallengeError};
 pub use date::http_date;

@@ -1,8 +1,10 @@
 //! A request nothing answered, a response's field that could not be read,
-//! and a host name that is not one, explained.
+//! a host name that is not one and a URL no credential may be sent below,
+//! explained.
 
 use lunarlight_problem::{Code, Explain, Problem, still_failing};
 
+use crate::base::BaseError;
 use crate::challenge::ChallengeError;
 use crate::error::{HttpError, UnansweredKind};
 use crate::host::HostNameError;
@@ -112,6 +114,21 @@ impl Explain for HostNameError {
     }
 }
 
+/// A credential would be sent below the URL, so it is refused before
+/// anything is sent; the fault says what to write instead.
+impl Explain for BaseError {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "A URL could not be used as where a credential is sent.",
+            "Nothing is sent to it, so no credential goes where it may be read.",
+            "Write it as an https URL with a host and no login, or allow plain http \
+             where the service is reached over a network that is trusted.",
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use lunarlight_secret::SecretText;
@@ -214,6 +231,21 @@ mod tests {
             assert_eq!(problem.todo(), todo);
             assert_eq!(problem.detail(), Some(detail));
         }
+    }
+
+    #[test]
+    fn a_url_no_credential_may_go_below_says_its_fault() {
+        let error = crate::Base::new("http://api.example", crate::Plain::Refused).unwrap_err();
+        let problem = error.explain(NO_ANSWER);
+        assert_eq!(problem.code(), NO_ANSWER);
+        assert_eq!(
+            problem.what(),
+            "A URL could not be used as where a credential is sent."
+        );
+        assert_eq!(
+            problem.detail(),
+            Some("the URL is plain http to a host it may not be sent to")
+        );
     }
 
     #[test]
