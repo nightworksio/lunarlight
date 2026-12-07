@@ -1,0 +1,12 @@
+{
+  "component": "oci",
+  "case": "mount/refused-with-content",
+  "input": {
+    "from": "acme/base",
+    "status": 404,
+    "content": "{}"
+  },
+  "expect": {
+    "error": "answered"
+  }
+}

@@ -236,3 +236,144 @@ fn a_mount_is_only_from_a_repository_written_as_a_registry_names_one() {
     }
     assert_eq!(session.scope(), "repository:acme/app:pull,push");
 }
+
+#[test]
+fn a_mount_given_the_bytes_carries_on_with_the_upload_begun_instead() {
+    let bytes = b"notes".to_vec();
+    let digest = Digest::sha256(&bytes);
+    let mut session = session();
+    let mut flow = session
+        .mount(&digest, "acme/base")
+        .unwrap()
+        .or_upload("t", bytes.clone())
+        .unwrap();
+    let asked = flow.start();
+    assert_eq!(asked.method, Method::Post);
+    assert_eq!(
+        asked.url.expose().as_str(),
+        format!("{BASE}/blobs/uploads/?mount={digest}&from=acme/base")
+    );
+    assert_eq!(asked.body, b"");
+    let begun = answer(
+        202,
+        &[("Location", "/v2/acme/app/blobs/uploads/u2?_state=s3cr3t")],
+    );
+    let put = sent(flow.answer(begun).unwrap());
+    assert_eq!(put.method, Method::Put);
+    assert_eq!(
+        put.url.expose().as_str(),
+        format!(
+            "https://registry.example/v2/acme/app/blobs/uploads/u2?_state=s3cr3t&digest={}",
+            digest.to_string().replace(':', "%3A")
+        )
+    );
+    assert!(!put.url.redacted().contains("s3cr3t"));
+    assert_eq!(put.body, bytes);
+    assert_eq!(
+        header(&put, "content-type").as_deref(),
+        Some(media::OCTET_STREAM)
+    );
+    let Step::Done(pushed) = flow.answer(answer(201, &[])).unwrap() else {
+        panic!("not done");
+    };
+    assert!(!pushed.mounted());
+    assert_eq!(pushed, Pushed::Uploaded(Descriptor::of("t", &bytes)));
+    assert_eq!(Descriptor::from(pushed), Descriptor::of("t", &bytes));
+
+    let mut flow = session
+        .mount(&digest, "acme/base")
+        .unwrap()
+        .or_upload("t", bytes.clone())
+        .unwrap();
+    flow.start();
+    let Step::Done(pushed) = flow.answer(answer(201, &[])).unwrap() else {
+        panic!("not done");
+    };
+    assert!(pushed.mounted());
+    assert_eq!(pushed.descriptor(), &Descriptor::of("t", &bytes));
+    assert_eq!(Descriptor::from(pushed), Descriptor::of("t", &bytes));
+}
+
+#[test]
+fn a_mount_carried_on_is_held_as_an_upload_is() {
+    let bytes = b"x".to_vec();
+    let digest = Digest::sha256(&bytes);
+    let mut session = session();
+    for (begun, kind, origin) in [
+        (answer(202, &[]), Kind::NoLocation, None),
+        (
+            answer(202, &[("Location", "http://[")]),
+            Kind::NoLocation,
+            None,
+        ),
+        (
+            answer(202, &[("Location", "https://storage.example/u1?sig=x")]),
+            Kind::Elsewhere,
+            Some("https://storage.example"),
+        ),
+        (answer(404, &[]), Kind::Answered, None),
+    ] {
+        let mut flow = session
+            .mount(&digest, "acme/base")
+            .unwrap()
+            .or_upload("t", bytes.clone())
+            .unwrap();
+        flow.start();
+        let error = flow.answer(begun).unwrap_err();
+        assert_eq!((error.reason(), error.origin()), (kind, origin));
+    }
+    let mut flow = session
+        .mount(&digest, "acme/base")
+        .unwrap()
+        .or_upload("t", bytes.clone())
+        .unwrap();
+    flow.start();
+    sent(
+        flow.answer(answer(202, &[("Location", "https://registry.example/u")]))
+            .unwrap(),
+    );
+    assert_eq!(
+        flow.answer(answer(400, &[])).unwrap_err().status(),
+        Some(400)
+    );
+}
+
+#[test]
+fn a_mount_is_carried_on_only_with_the_bytes_it_names() {
+    let mut session = session();
+    let digest = Digest::sha256(b"notes");
+    let wrong = session
+        .mount(&digest, "acme/base")
+        .unwrap()
+        .or_upload("t", b"other".to_vec())
+        .map(|_| ())
+        .unwrap_err();
+    assert_eq!(wrong.reason(), Kind::WrongDigest);
+
+    // A blob mounted by a digest of another algorithm keeps it.
+    let sha512 = Digest::parse(concat!(
+        "sha512:9b71d224bd62f3785d96d46ad3ea3d73319bfbc2890caadae2dff72519673ca7",
+        "2323c3d99ba5c11d7c7acc6e14b8c5da0c4663475c2e5c3adef46f73bcdec043"
+    ))
+    .unwrap();
+    let mut flow = session
+        .mount(&sha512, "acme/base")
+        .unwrap()
+        .or_upload("t", b"hello".to_vec())
+        .unwrap();
+    flow.start();
+    let put = sent(flow.answer(answer(202, &[("Location", "/u")])).unwrap());
+    assert_eq!(
+        put.url.expose().as_str(),
+        format!(
+            "https://registry.example/u?digest={}",
+            sha512.to_string().replace(':', "%3A")
+        )
+    );
+    let Step::Done(pushed) = flow.answer(answer(201, &[])).unwrap() else {
+        panic!("not done");
+    };
+    assert_eq!(pushed.descriptor().digest(), &sha512);
+    assert_eq!(pushed.descriptor().size(), 5);
+    assert_eq!(pushed.descriptor().media_type(), "t");
+}

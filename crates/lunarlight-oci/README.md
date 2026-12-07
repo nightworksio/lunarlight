@@ -40,7 +40,9 @@ What is here:
   index; `Blob`, a blob; `Exists`, whether the repository holds a
   blob, asked with a `HEAD`; `Upload`, a blob pushed; `Mount`, a
   blob mounted from another repository of the registry, so it is not
-  pushed again; and `Put`, a manifest pushed under a tag.
+  pushed again, and `MountOrUpload`, a blob mounted or, where the
+  registry begins an upload instead, uploaded to it, as `Pushed`
+  says; and `Put`, a manifest pushed under a tag.
 - `Manifest`, an `Index` or an `Image` of OCI or of Docker's
   second schema, told apart by `Form`, and `Artifact`, the manifest
   of an artifact to push. `media` names the media types.

@@ -40,7 +40,9 @@ impl Session {
     /// that does not mount the blob, because `from` does not hold it, the
     /// credential may not read it, or it mounts nothing, begins an upload
     /// instead: the flow finds `false`, leaves that upload, and the caller
-    /// [`upload`](Self::upload)s the blob.
+    /// [`upload`](Self::upload)s the blob. A caller that holds the blob's
+    /// bytes hands them to [`Mount::or_upload`], whose flow carries on
+    /// with the upload the registry began.
     ///
     /// # Errors
     ///
@@ -52,11 +54,13 @@ impl Session {
         }
         self.widen(format!("repository:{from}:pull"));
         let url = self.url(&format!("/blobs/uploads/?mount={digest}&from={from}"));
-        let request = self.request(Method::Post, SecretText::plain(url));
+        let request = self.request(Method::Post, SecretText::plain(url.clone()));
         let asking = Asking::new(self, request);
         Ok(Mount {
             session: self,
             asking,
+            url,
+            digest: digest.clone(),
         })
     }
 
@@ -130,26 +134,49 @@ impl Flow for Upload<'_> {
         let Some(bytes) = self.bytes.take() else {
             return Ok(Step::Done(self.descriptor.clone()));
         };
-        let location = response
-            .headers
-            .get("location")
-            .ok_or_else(|| Error::new(Kind::NoLocation))?;
-        let mut at =
-            joined(&self.url, &location.expose()).ok_or_else(|| Error::new(Kind::NoLocation))?;
-        let origin = origin_of(at.as_str());
-        if origin.as_deref() != Some(self.session.registry().base()) {
-            return Err(Error::at(Kind::Elsewhere, origin));
-        }
-        at.query_pairs_mut()
-            .append_pair("digest", &self.descriptor.digest().to_string());
-        let request = self
-            .session
-            .request(Method::Put, led(&at))
-            .header("Content-Type", SecretText::plain(media::OCTET_STREAM))
-            .body(bytes);
-        self.asking = Asking::new(self.session, request);
+        self.asking = put_to(
+            self.session,
+            &self.url,
+            &response,
+            self.descriptor.digest(),
+            bytes,
+        )?;
         Ok(Step::Send(self.asking.first()))
     }
+}
+
+/// The request that puts `bytes` under `digest` to the upload `begun`
+/// began, its `Location` read against `url`, where it was begun.
+///
+/// # Errors
+///
+/// [`Kind::NoLocation`] where the registry begins the upload without
+/// saying where its content goes, and [`Kind::Elsewhere`] where that is at
+/// another origin: the content and the registry's credential go only to
+/// the registry.
+fn put_to(
+    session: &Session,
+    url: &str,
+    begun: &Response,
+    digest: &Digest,
+    bytes: Vec<u8>,
+) -> Result<Asking, Error> {
+    let location = begun
+        .headers
+        .get("location")
+        .ok_or_else(|| Error::new(Kind::NoLocation))?;
+    let mut at = joined(url, &location.expose()).ok_or_else(|| Error::new(Kind::NoLocation))?;
+    let origin = origin_of(at.as_str());
+    if origin.as_deref() != Some(session.registry().base()) {
+        return Err(Error::at(Kind::Elsewhere, origin));
+    }
+    at.query_pairs_mut()
+        .append_pair("digest", &digest.to_string());
+    let request = session
+        .request(Method::Put, led(&at))
+        .header("Content-Type", SecretText::plain(media::OCTET_STREAM))
+        .body(bytes);
+    Ok(Asking::new(session, request))
 }
 
 /// The flow of [`Session::mount`].
@@ -157,6 +184,36 @@ impl Flow for Upload<'_> {
 pub struct Mount<'s> {
     session: &'s mut Session,
     asking: Asking,
+    url: String,
+    digest: Digest,
+}
+
+impl<'s> Mount<'s> {
+    /// The flow that mounts the blob, or, where the registry begins an
+    /// upload instead of mounting it, puts `bytes` to that upload, of
+    /// `media_type`. It finds the blob's descriptor, as [`Pushed`] says
+    /// how it arrived.
+    ///
+    /// So a blob that may be in another repository is pushed with one
+    /// request where it is, and with no second upload begun where it is
+    /// not. The upload is held as [`Session::upload`] holds its own: its
+    /// content goes only to the registry's origin, under the digest the
+    /// mount names, which is checked against `bytes` first.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::WrongDigest`] where `bytes` are not the blob the mount
+    /// names.
+    pub fn or_upload(self, media_type: &str, bytes: Vec<u8>) -> Result<MountOrUpload<'s>, Error> {
+        self.digest.check(&bytes)?;
+        Ok(MountOrUpload {
+            session: self.session,
+            asking: self.asking,
+            url: self.url,
+            descriptor: Descriptor::addressed(media_type, self.digest, &bytes),
+            bytes: Some(bytes),
+        })
+    }
 }
 
 impl Flow for Mount<'_> {
@@ -182,6 +239,90 @@ impl Flow for Mount<'_> {
         } else {
             Err(Error::answered(Kind::Answered, response.status))
         }
+    }
+}
+
+/// The flow of [`Mount::or_upload`].
+#[derive(Debug)]
+pub struct MountOrUpload<'s> {
+    session: &'s mut Session,
+    asking: Asking,
+    /// Where the mount is asked, which the upload's `Location` is read
+    /// against.
+    url: String,
+    descriptor: Descriptor,
+    /// The content, until the registry answers the mount.
+    bytes: Option<Vec<u8>>,
+}
+
+/// How [`MountOrUpload`] pushed a blob, and its descriptor.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Pushed {
+    /// The registry mounted it from the other repository.
+    Mounted(Descriptor),
+    /// The registry began an upload instead, and the bytes were put to it.
+    Uploaded(Descriptor),
+}
+
+impl Pushed {
+    /// The blob's descriptor, for the manifest that names it.
+    #[must_use]
+    pub const fn descriptor(&self) -> &Descriptor {
+        match self {
+            Self::Mounted(descriptor) | Self::Uploaded(descriptor) => descriptor,
+        }
+    }
+
+    /// Whether the registry mounted it, so no bytes were sent.
+    #[must_use]
+    pub const fn mounted(&self) -> bool {
+        matches!(self, Self::Mounted(_))
+    }
+}
+
+impl From<Pushed> for Descriptor {
+    fn from(pushed: Pushed) -> Self {
+        match pushed {
+            Pushed::Mounted(descriptor) | Pushed::Uploaded(descriptor) => descriptor,
+        }
+    }
+}
+
+impl Flow for MountOrUpload<'_> {
+    type Output = Pushed;
+
+    fn start(&mut self) -> Request {
+        self.asking.first()
+    }
+
+    /// # Errors
+    ///
+    /// [`Kind::NoLocation`] where the registry begins an upload without
+    /// saying where its content goes, [`Kind::Elsewhere`] where that is at
+    /// another origin, and [`Kind::Answered`] where it neither mounts the
+    /// blob nor begins an upload, or does not take the upload.
+    fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
+        let response = match self.asking.answer(self.session, response)? {
+            Answer::Send(request) => return Ok(Step::Send(request)),
+            Answer::Final(response) => response,
+        };
+        if !response.succeeded() {
+            return Err(Error::answered(Kind::Answered, response.status));
+        }
+        let Some(bytes) = self.bytes.take() else {
+            return Ok(Step::Done(Pushed::Uploaded(self.descriptor.clone())));
+        };
+        if response.status != status::ACCEPTED {
+            return Ok(Step::Done(Pushed::Mounted(self.descriptor.clone())));
+        }
+        self.asking = put_to(
+            self.session,
+            &self.url,
+            &response,
+            self.descriptor.digest(),
+            bytes,
+        )?;
+        Ok(Step::Send(self.asking.first()))
     }
 }
 

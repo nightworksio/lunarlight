@@ -49,7 +49,15 @@
 //!   `https://registry.example`, from `from`, and the registry answers
 //!   `status`. `input` is `{ "from", "status" }`. `expect` is `{ "ok": {
 //!   "asked", "mounted" } }`: the URL the mount is asked at, and whether
-//!   the blob was mounted.
+//!   the blob was mounted. An input with `content`, a text whose UTF-8
+//!   bytes are handed over as the blob, of the media type
+//!   `application/vnd.oci.empty.v1+json`, for the upload the registry
+//!   begins instead, may have `location`, the `Location` the registry
+//!   answers with, and `stored`, the status the upload's content is
+//!   answered with. Its `expect` is `{ "ok": { "asked", "pushed", "put",
+//!   "digest", "size" } }`: the URL the mount is asked at, `mounted` or
+//!   `uploaded`, the URL the content is put to or `null`, and the
+//!   descriptor's digest and size.
 //! - `renewal/…`: a manifest of `acme/app` at `https://registry.example`,
 //!   whose registry has a clock, is asked for and challenged with
 //!   `Bearer realm="https://registry.example/token",service="registry.example"`;
@@ -69,7 +77,7 @@ mod runner {
 
     use lunarlight_oci::{
         Artifact, Credentials, Digest, Flow, Limits, Manifest, Platform, Reference, Registry,
-        Session, Step,
+        Session, Step, media,
     };
     use lunarlight_secret::Secret;
     use lunarlight_testkit::FakeClock;
@@ -150,6 +158,9 @@ mod runner {
     struct Mounting {
         from: String,
         status: u16,
+        content: Option<String>,
+        location: Option<String>,
+        stored: Option<u16>,
     }
 
     #[derive(Deserialize)]
@@ -323,9 +334,36 @@ mod runner {
         let input: Mounting = serde_json::from_value(input).unwrap();
         let mut session = Session::push(&Registry::at("https://registry.example")?, "acme/app")?;
         let mut flow = session.mount(Artifact::config().digest(), &input.from)?;
+        let Some(content) = input.content else {
+            let asked = flow.start().url.expose().to_string();
+            let mounted = once(flow, response(input.status, Vec::new(), ""))?;
+            return Ok(json!({ "asked": asked, "mounted": mounted }));
+        };
+        let mut flow = flow.or_upload(media::OCI_EMPTY, content.into_bytes())?;
         let asked = flow.start().url.expose().to_string();
-        let mounted = once(flow, response(input.status, Vec::new(), ""))?;
-        Ok(json!({ "asked": asked, "mounted": mounted }))
+        let headers = input
+            .location
+            .map(|location| vec![("Location", location)])
+            .unwrap_or_default();
+        let (put, pushed) = match flow.answer(response(input.status, headers, ""))? {
+            Step::Done(pushed) => (None, pushed),
+            Step::Send(put) => {
+                let stored = input
+                    .stored
+                    .expect("the case says how the upload is answered");
+                match flow.answer(response(stored, Vec::new(), ""))? {
+                    Step::Done(pushed) => (Some(put.url.expose().to_string()), pushed),
+                    Step::Send(_) => panic!("the flow asks for more"),
+                }
+            }
+        };
+        Ok(json!({
+            "asked": asked,
+            "pushed": if pushed.mounted() { "mounted" } else { "uploaded" },
+            "put": put,
+            "digest": pushed.descriptor().digest().to_string(),
+            "size": pushed.descriptor().size(),
+        }))
     }
 
     fn renewal(input: Json) -> Answer {

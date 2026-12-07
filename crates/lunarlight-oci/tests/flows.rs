@@ -16,7 +16,7 @@ mod replay {
     use lunarlight_http::{Http as _, Request, Response};
     use lunarlight_oci::{
         Artifact, Credentials, Descriptor, Digest, Error, Flow, Form, Kind, Limits, Manifest,
-        Platform, Reference, Registry, Session, Step, TOKEN_LASTS, TOKEN_MARGIN, media,
+        Platform, Pushed, Reference, Registry, Session, Step, TOKEN_LASTS, TOKEN_MARGIN, media,
     };
     use lunarlight_secret::Secret;
     use lunarlight_testkit::FakeClock;
@@ -264,6 +264,37 @@ mod replay {
             .run(session.mount(&layer, "acme/snapshots").unwrap())
             .unwrap();
         assert!(!mounted);
+        replay.finish();
+    }
+
+    #[test]
+    fn a_blob_not_mounted_is_uploaded_to_the_upload_the_registry_began() {
+        let registry = Registry::at("https://registry.example")
+            .unwrap()
+            .credentials(Credentials::new(
+                "robot",
+                Secret::new("robot-password".to_owned()),
+            ));
+        let replay = Conversation::of("mount-uploaded.cassette", &registry);
+        let mut session = Session::push(&registry, "acme/notes").unwrap();
+        let config = Artifact::config();
+        let mount = session.mount(config.digest(), "acme/base").unwrap();
+        let pushed = replay
+            .run(
+                mount
+                    .or_upload(media::OCI_EMPTY, media::EMPTY_JSON.to_vec())
+                    .unwrap(),
+            )
+            .unwrap();
+        assert_eq!(pushed, Pushed::Uploaded(config));
+        // A blob the other repository holds is mounted, and none of it sent.
+        let notes = b"notes of a run".to_vec();
+        let layer = Descriptor::of("application/vnd.example.notes.v1+gzip", &notes);
+        let mount = session.mount(layer.digest(), "acme/base").unwrap();
+        let pushed = replay
+            .run(mount.or_upload(layer.media_type(), notes).unwrap())
+            .unwrap();
+        assert_eq!(pushed, Pushed::Mounted(layer));
         replay.finish();
     }
 

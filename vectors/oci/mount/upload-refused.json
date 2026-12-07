@@ -1,0 +1,14 @@
+{
+  "component": "oci",
+  "case": "mount/upload-refused",
+  "input": {
+    "from": "acme/base",
+    "status": 202,
+    "content": "{}",
+    "location": "/v2/acme/app/blobs/uploads/u1",
+    "stored": 400
+  },
+  "expect": {
+    "error": "answered"
+  }
+}

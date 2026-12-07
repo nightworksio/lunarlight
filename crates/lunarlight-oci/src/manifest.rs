@@ -35,9 +35,16 @@ impl Descriptor {
     /// and their length, for content about to be pushed.
     #[must_use]
     pub fn of(media_type: &str, bytes: &[u8]) -> Self {
+        Self::addressed(media_type, Digest::sha256(bytes), bytes)
+    }
+
+    /// The descriptor of `bytes`, of `media_type`, addressed by `digest`,
+    /// which the caller has checked is theirs: a blob mounted by a digest
+    /// of another algorithm keeps it.
+    pub(crate) fn addressed(media_type: &str, digest: Digest, bytes: &[u8]) -> Self {
         Self {
             media_type: media_type.to_owned(),
-            digest: Digest::sha256(bytes),
+            digest,
             size: u64::try_from(bytes.len()).unwrap_or(u64::MAX),
             platform: None,
             annotations: BTreeMap::new(),

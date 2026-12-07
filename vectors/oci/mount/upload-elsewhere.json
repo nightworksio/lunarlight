@@ -1,0 +1,14 @@
+{
+  "component": "oci",
+  "case": "mount/upload-elsewhere",
+  "input": {
+    "from": "acme/base",
+    "status": 202,
+    "content": "{}",
+    "location": "https://storage.example/u1?sig=opaque",
+    "stored": 201
+  },
+  "expect": {
+    "error": "elsewhere"
+  }
+}

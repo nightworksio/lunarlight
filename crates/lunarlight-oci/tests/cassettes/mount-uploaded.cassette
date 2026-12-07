@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://registry.example/v2/acme/notes/blobs/uploads/?mount=sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a&from=acme/base",
+        "headers": [],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 401,
+        "headers": [
+          "WWW-Authenticate: Bearer realm=\"https://registry.example/token\",service=\"registry.example\",scope=\"repository:acme/notes:pull,push\""
+        ],
+        "body": {
+          "text": []
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://registry.example/token?service=registry.example&scope=repository%3Aacme%2Fnotes%3Apull%2Cpush&scope=repository%3Aacme%2Fbase%3Apull",
+        "headers": [
+          "Accept: application/json",
+          "Authorization: Basic [REDACTED]"
+        ],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": [],
+        "body": {
+          "text": [
+            "{\"token\":\"push-token\",\"expires_in\":300}"
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://registry.example/v2/acme/notes/blobs/uploads/?mount=sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a&from=acme/base",
+        "headers": [
+          "Authorization: Bearer [REDACTED]"
+        ],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 202,
+        "headers": [
+          "Location: /v2/acme/notes/blobs/uploads/four?_state=opaque"
+        ],
+        "body": {
+          "text": []
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "PUT",
+        "url": "https://registry.example/v2/acme/notes/blobs/uploads/four?_state=opaque&digest=sha256%3A44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "headers": [
+          "Content-Type: application/octet-stream",
+          "Authorization: Bearer [REDACTED]"
+        ],
+        "body": {
+          "text": [
+            "{}"
+          ]
+        }
+      },
+      "response": {
+        "status": 201,
+        "headers": [
+          "Location: /v2/acme/notes/blobs/sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "Docker-Content-Digest: sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+        ],
+        "body": {
+          "text": []
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://registry.example/v2/acme/notes/blobs/uploads/?mount=sha256:e65544db987e63142c37ac8f6c28975dae22685dd8ae7c16ffc93fc9bcd08da3&from=acme/base",
+        "headers": [
+          "Authorization: Bearer [REDACTED]"
+        ],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 201,
+        "headers": [
+          "Location: /v2/acme/notes/blobs/sha256:e65544db987e63142c37ac8f6c28975dae22685dd8ae7c16ffc93fc9bcd08da3",
+          "Docker-Content-Digest: sha256:e65544db987e63142c37ac8f6c28975dae22685dd8ae7c16ffc93fc9bcd08da3"
+        ],
+        "body": {
+          "text": []
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "component": "oci",
+  "case": "mount/upload-without-location",
+  "input": {
+    "from": "acme/base",
+    "status": 202,
+    "content": "{}"
+  },
+  "expect": {
+    "error": "no_location"
+  }
+}
