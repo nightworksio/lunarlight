@@ -9,8 +9,11 @@ use crate::withheld;
 /// It carries the secret's name, and where a file or a store is involved
 /// why it could not be read, and never a value: a secret that could not be
 /// read has none, and one given twice is not shown to say so.
+///
+/// It is not `#[non_exhaustive]`: these four are every way there is for a
+/// secret not to be read, so a match on them needs no arm for another, and
+/// one added would be a change each match must answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
 pub enum SecretError {
     /// No secret has the name.
     Missing {
