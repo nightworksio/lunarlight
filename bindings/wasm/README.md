@@ -7,18 +7,19 @@ engines it uses.
 
 ## What goes through the module
 
-SPEC 2.3 gives each component a pure-TS package with the same API, which uses
-this module where it is handed one. Which components the module carries
-follows from what each one is:
+SPEC 2.3 says which components have a TS package, each with the same API as
+the crate, which uses this module where it is handed one that carries its
+engine and answers with its own code otherwise. Which components the module
+carries follows from what each one is:
 
 | Component | In the module | Why |
 |-----------|---------------|-----|
-| `redact` | yes | An engine: a pure-TS package exists, and the module is the faster way to the same answers. The redactor, the gate, the spellings and the matching by shape are all in it. |
-| `webhook` | yes | An engine: a pure-TS package on WebCrypto exists, and the module answers the same. |
-| `statement` | yes, alone | An engine with no TS package: in TypeScript the module is the only way to read a bank's export. |
-| `messageformat` | no | An engine, and the one a TS host has no implementation of: neither the module nor a TS package carries it. It belongs in the module, with glue of its own. |
-| `locale`, `problem`, `doctor`, `cassette` | no | Values and formats, small and fast in TS. Their packages are pure TS only: crossing into the module would cost more than the work. |
-| `facts`, `markdown` | no | Rust only (SPEC 2.2). |
+| `redact` | yes | An engine: the TS package answers on its own, and the module is the faster way to the same answers. The redactor, the gate, the spellings, the values learned and the matching by shape are all in it. |
+| `webhook` | yes | An engine: the TS package verifies and signs on WebCrypto, and the module answers the same, an ID token's check included. |
+| `statement` | yes | An engine: the TS package reads every format with its own reader, and the module reads the same, sooner. A Worker that reads bank exports takes one or the other. |
+| `messageformat` | no | An engine with no TS implementation: neither the module nor a TS package carries it. |
+| `locale`, `secret`, `clock`, `shown`, `backoff`, `problem`, `json`, `http`, `crypto`, `oauth`, `mail`, `gateway`, `forge`, `activitypub`, `cassette`, `doctor` | no | Values, formats, and requests that wait on a network, small and fast in TS. Their packages are pure TS: crossing into the module would cost more than the work. |
+| every other component | no | Rust only (ADR-0007). |
 
 So the features are `redact`, `webhook` and `statement`, and `webhook-sign`,
 which is `webhook` with the signer of a delivery and the reader of a private
@@ -95,7 +96,10 @@ place, the same with and without the module. A failure is an `Error` whose
   delivery by a vendor's name or by a scheme, `verifyToken(request)` a pushed
   token against the keys it is given, and a `Verified` answers what was proven
   with `proven()`: the proof, the id, and until when its signed time is
-  accepted. `once(verified, seen, until)` accepts a verified delivery once,
+  accepted. `checkIdToken(request)` holds an OpenID Connect ID token to the
+  rules the request states, and its `IdToken` answers `said()` (the issuer,
+  the subject and what was proven), a `claim(name)` a pattern reads, and the
+  `verified()` that `once` takes; nothing it says is shown otherwise. `once(verified, seen, until)` accepts a verified delivery once,
   asking `seen.insert(id, until)` of the host's store, and leaves `verified`
   to its caller. A store's failure is never quoted: what it says may hold a
   credential. In a build with `webhook-sign`, `sign(request, body)` writes
