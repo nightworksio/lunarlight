@@ -1,0 +1,14 @@
+{
+  "component": "redact",
+  "case": "gate/not-an-entity-of-no-character",
+  "input": {
+    "gate": [
+      "hunt/er+2&\"é <'",
+      "longlonglonglonglonglonglonglonglong"
+    ],
+    "finds": "&#x110000; &no; &#;"
+  },
+  "expect": {
+    "ok": false
+  }
+}

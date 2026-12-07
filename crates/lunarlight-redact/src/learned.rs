@@ -1,0 +1,411 @@
+//! Values learned while the process runs, and removed from then on.
+//!
+//! A [`Redactor`] does not change, and a secret often becomes known only
+//! after it was built: a token minted at run time, a secret read when it is
+//! first needed. [`Learned`] holds them as they come, shared by every clone,
+//! and hands out a redactor of the rules and every value it holds.
+//!
+//! A value is held until it can no longer be valid, where a clock says when
+//! that is, and for as long as the process runs where none does. However
+//! many there are, none is let go before its time: a value forgotten to
+//! save memory is a value that is written. Past a count the caller chose,
+//! that is said once instead.
+
+use std::fmt;
+use std::future::Future;
+use std::num::NonZeroUsize;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use jiff::{SignedDuration, Timestamp};
+use lunarlight_clock::Clock;
+use lunarlight_secret::{Secret, SecretError, SecretText, Secrets, Segment};
+
+use crate::error::RuleError;
+use crate::gate::Gate;
+use crate::redactor::{Builder, Redactor};
+use crate::spelling::spellings;
+
+/// Every value learned while the process runs, shared by every clone.
+///
+/// Its `Debug` names each value it holds and until when, and shows none.
+#[derive(Clone)]
+pub struct Learned(Arc<Mutex<Held>>);
+
+/// How long a value is held: until a time, or for as long as the process
+/// runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Until {
+    /// Through the time.
+    At(Timestamp),
+    /// For as long as the process runs.
+    Ever,
+}
+
+/// One value held.
+struct Entry {
+    secret: Secret<String>,
+    until: Until,
+}
+
+/// Whether more values are held than are many, and whether that was said.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Crowded {
+    /// No more are held.
+    Not,
+    /// More are held, not yet said.
+    Unsaid,
+    /// More are held, and that was said once.
+    Said,
+}
+
+struct Held {
+    rules: Builder,
+    shortest: NonZeroUsize,
+    many: NonZeroUsize,
+    margin: SignedDuration,
+    retained: SignedDuration,
+    spelled: bool,
+    clock: Option<Arc<dyn Clock + Send>>,
+    values: Vec<Entry>,
+    /// The soonest time a value is held through.
+    next: Option<Timestamp>,
+    /// The redactor of the rules and the values, until they change.
+    built: Option<Redactor>,
+    crowded: Crowded,
+}
+
+impl fmt::Debug for Learned {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let held = self.held();
+        let mut values: Vec<(String, Until)> = held
+            .values
+            .iter()
+            .map(|value| (value.secret.redacted(), value.until))
+            .collect();
+        values.sort();
+        f.debug_struct("Learned")
+            .field("shortest", &held.shortest)
+            .field("many", &held.many)
+            .field("timed", &held.clock.is_some())
+            .field("values", &values)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Held {
+    fn now(&self) -> Option<Timestamp> {
+        self.clock.as_ref().map(Clock::now)
+    }
+
+    /// `secret` held until `until`, or longer where it is held longer, and
+    /// shown by the name of the one held longest.
+    fn hold(&mut self, secret: &Secret<String>, until: Until) {
+        if secret.expose().trim().is_empty() {
+            return;
+        }
+        let found = self
+            .values
+            .iter_mut()
+            .find(|value| value.secret.expose() == secret.expose());
+        match found {
+            Some(value) if value.until >= until => return,
+            Some(value) => {
+                value.secret = secret.clone();
+                value.until = until;
+            }
+            None => self.values.push(Entry {
+                secret: secret.clone(),
+                until,
+            }),
+        }
+        self.built = None;
+        if let Until::At(at) = until {
+            self.next = Some(self.next.map_or(at, |next| next.min(at)));
+        }
+        if self.values.len() > self.many.get() && self.crowded == Crowded::Not {
+            self.crowded = Crowded::Unsaid;
+        }
+    }
+
+    /// Every value held until a time already past let go, where there is a
+    /// clock: a value is held through its time.
+    fn prune(&mut self) {
+        let (Some(now), Some(next)) = (self.now(), self.next) else {
+            return;
+        };
+        if next >= now {
+            return;
+        }
+        let before = self.values.len();
+        self.values
+            .retain(|value| !matches!(value.until, Until::At(at) if at < now));
+        if self.values.len() != before {
+            self.built = None;
+        }
+        self.next = self
+            .values
+            .iter()
+            .filter_map(|value| match value.until {
+                Until::At(at) => Some(at),
+                Until::Ever => None,
+            })
+            .min();
+        if self.values.len() <= self.many.get() {
+            self.crowded = Crowded::Not;
+        }
+    }
+
+    /// The time `by` after `from`, or for as long as the process runs where
+    /// that is past the last time there is.
+    fn after(from: Timestamp, by: SignedDuration) -> Until {
+        from.checked_add(by).map_or(Until::Ever, Until::At)
+    }
+
+    /// Each value held of at least the shortest length, in each spelling
+    /// where it is to be spelled.
+    fn known(&self) -> Vec<Secret<String>> {
+        let shortest = self.shortest.get();
+        let long = self
+            .values
+            .iter()
+            .map(|value| &value.secret)
+            .filter(|secret| secret.expose().chars().count() >= shortest);
+        if self.spelled {
+            long.flat_map(spellings).collect()
+        } else {
+            long.cloned().collect()
+        }
+    }
+}
+
+impl Learned {
+    /// How long after its expiry a value is still held, for a clock that
+    /// runs behind the one that set it.
+    pub const MARGIN: SignedDuration = SignedDuration::from_mins(10);
+
+    /// How long a value of no known expiry, known only by its sending, is
+    /// held after it was last sent.
+    pub const RETAINED: SignedDuration = SignedDuration::from_hours(24);
+
+    /// How many values are many unless the caller says otherwise: past it,
+    /// every value is still held and removed, and [`Learned::crowded`] says
+    /// so once.
+    pub const CROWDED: NonZeroUsize = match NonZeroUsize::new(4096) {
+        Some(many) => many,
+        None => NonZeroUsize::MIN,
+    };
+
+    /// Values learned for a redactor of `rules`, none of them yet, each left
+    /// alone where it is shorter than `shortest` characters: a short value
+    /// stands for every place its characters are.
+    ///
+    /// It lets go of no value until it is given a clock, and takes
+    /// [`Learned::CROWDED`] values for many.
+    #[must_use]
+    pub fn new(rules: Builder, shortest: NonZeroUsize) -> Self {
+        Self(Arc::new(Mutex::new(Held {
+            rules,
+            shortest,
+            many: Self::CROWDED,
+            margin: Self::MARGIN,
+            retained: Self::RETAINED,
+            spelled: false,
+            clock: None,
+            values: Vec::new(),
+            next: None,
+            built: None,
+            crowded: Crowded::Not,
+        })))
+    }
+
+    /// The same, letting go by `clock` of a value once it can no longer be
+    /// valid: [`Learned::MARGIN`] after its expiry where it has one, and
+    /// [`Learned::RETAINED`] after it was last sent where it was only sent.
+    #[must_use]
+    pub fn timed(self, clock: impl Clock + Send + 'static) -> Self {
+        self.held().clock = Some(Arc::new(clock));
+        self
+    }
+
+    /// The same, holding a value `margin` past its expiry.
+    #[must_use]
+    pub fn margin(self, margin: SignedDuration) -> Self {
+        self.held().margin = margin;
+        self
+    }
+
+    /// The same, holding a value that was only sent for `retained` after it
+    /// was last sent.
+    #[must_use]
+    pub fn retained(self, retained: SignedDuration) -> Self {
+        self.held().retained = retained;
+        self
+    }
+
+    /// The same, taking `many` values for many.
+    #[must_use]
+    pub fn crowded_past(self, many: NonZeroUsize) -> Self {
+        self.held().many = many;
+        self
+    }
+
+    /// The same, removing each value in every
+    /// [`Spelling`](crate::Spelling) as well as as it is.
+    #[must_use]
+    pub fn spelled(self) -> Self {
+        let mut held = self.held();
+        held.spelled = true;
+        held.built = None;
+        drop(held);
+        self
+    }
+
+    fn held(&self) -> MutexGuard<'_, Held> {
+        // A panic while the lock was held leaves values that are all still
+        // to be removed, so the lock is taken all the same.
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// `secret` held for as long as the process runs, and each line of a
+    /// value that spans lines on its own as well: a key's lines are written
+    /// one at a time as often as whole.
+    pub fn keep(&self, secret: &Secret<String>) {
+        let mut held = self.held();
+        held.prune();
+        for part in parts(secret) {
+            held.hold(&part, Until::Ever);
+        }
+    }
+
+    /// `secret`, which expires at `expires`, held until it can no longer be
+    /// valid, and each of its lines as well. Without a clock it is held for
+    /// as long as the process runs.
+    pub fn keep_until(&self, secret: &Secret<String>, expires: Timestamp) {
+        let mut held = self.held();
+        held.prune();
+        let until = match held.now() {
+            Some(_) => Held::after(expires, held.margin),
+            None => Until::Ever,
+        };
+        for part in parts(secret) {
+            held.hold(&part, until);
+        }
+    }
+
+    /// Every secret `text` carries held until it can no longer be valid: a
+    /// URL or a header as it was sent, which may carry a value that was
+    /// minted for it. Without a clock each is held for as long as the
+    /// process runs.
+    pub fn sent(&self, text: &SecretText) {
+        let mut held = self.held();
+        held.prune();
+        let until = match held.now() {
+            Some(now) => Held::after(now, held.retained),
+            None => Until::Ever,
+        };
+        for segment in text.segments() {
+            if let Segment::Secret(secret) = segment {
+                held.hold(secret, until);
+            }
+        }
+    }
+
+    /// How many values are held, where more are held than are many, told
+    /// once each time it becomes so.
+    #[must_use]
+    pub fn crowded(&self) -> Option<usize> {
+        let mut held = self.held();
+        held.prune();
+        (held.crowded == Crowded::Unsaid).then(|| {
+            held.crowded = Crowded::Said;
+            held.values.len()
+        })
+    }
+
+    /// A redactor of the rules and every value held now, built again only
+    /// where they changed since it was last asked for.
+    ///
+    /// # Errors
+    ///
+    /// [`RuleError`] where the rules are none a redactor can be made of, or
+    /// the values are too many to be looked for at once. Write nothing then:
+    /// what is not redacted is not written.
+    pub fn redactor(&self) -> Result<Redactor, RuleError> {
+        let mut held = self.held();
+        held.prune();
+        if let Some(built) = &held.built {
+            return Ok(built.clone());
+        }
+        let mut rules = held.rules.clone();
+        rules.add_known(held.known());
+        let built = rules.build()?;
+        held.built = Some(built.clone());
+        Ok(built)
+    }
+
+    /// A gate for every value held now of at least the shortest length.
+    ///
+    /// # Errors
+    ///
+    /// [`RuleError::Known`] where they are too many to be looked for at once.
+    pub fn gate(&self) -> Result<Gate, RuleError> {
+        let mut held = self.held();
+        held.prune();
+        Gate::new(&held.known())
+    }
+}
+
+/// `secret`, and each of its lines where it has more than one, by its name.
+fn parts(secret: &Secret<String>) -> Vec<Secret<String>> {
+    let value = secret.expose();
+    let lines = value.lines().filter(|line| *line != value);
+    std::iter::once(value.as_str())
+        .chain(lines)
+        .map(|part| match secret.name() {
+            Some(name) => Secret::named(name, part),
+            None => Secret::new(part),
+        })
+        .collect()
+}
+
+/// `secrets`, each secret read through them held by `learned` for as long
+/// as the process runs.
+///
+/// Its `Debug` shows what is learned, and nothing of the port, which may
+/// hold secrets of its own.
+#[derive(Clone, Copy)]
+pub struct Kept<'a, S> {
+    secrets: &'a S,
+    learned: &'a Learned,
+}
+
+impl<S> fmt::Debug for Kept<'_, S> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Kept")
+            .field("learned", self.learned)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<'a, S> Kept<'a, S> {
+    /// `secrets`, each secret read held by `learned`.
+    #[must_use]
+    pub const fn new(secrets: &'a S, learned: &'a Learned) -> Self {
+        Self { secrets, learned }
+    }
+}
+
+impl<S: Secrets> Secrets for Kept<'_, S> {
+    fn get(&self, name: &str) -> impl Future<Output = Result<Secret<String>, SecretError>> + Send {
+        let read = self.secrets.get(name);
+        let learned = self.learned;
+        async move {
+            let secret = read.await?;
+            learned.keep(&secret);
+            Ok(secret)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "gate/redacted-then-checked",
+  "input": {
+    "gate": [
+      "longlonglonglonglonglonglonglonglong"
+    ],
+    "rules": {
+      "known": [
+        {
+          "value": "longlonglonglonglonglonglonglonglong"
+        }
+      ]
+    },
+    "redacted": "a longlonglonglonglonglonglonglonglong b"
+  },
+  "expect": {
+    "ok": {
+      "text": "a [REDACTED] b"
+    }
+  }
+}

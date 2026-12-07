@@ -1,0 +1,33 @@
+{
+  "component": "redact",
+  "case": "spelling/a-control-character-and-delete",
+  "input": {
+    "spell": "tab\there\u0001end"
+  },
+  "expect": {
+    "ok": {
+      "spellings": [
+        "tab\there\u0001end",
+        "tab%09here%01%7Fend",
+        "tab\\there\\u0001end",
+        "dGFiCWhlcmUBf2VuZA==",
+        "dGFiCWhlcmUBf2VuZA"
+      ],
+      "either_case": [
+        "tab\there\u0001end",
+        "TAB\tHERE\u0001END",
+        "tab%09here%01%7Fend",
+        "tab%09here%01%7fend",
+        "TAB%09HERE%01%7FEND",
+        "tab\\there\\u0001end",
+        "TAB\\THERE\\U0001END",
+        "dGFiCWhlcmUBf2VuZA==",
+        "dgficwhlcmubf2vuza==",
+        "DGFICWHLCMUBF2VUZA==",
+        "dGFiCWhlcmUBf2VuZA",
+        "dgficwhlcmubf2vuza",
+        "DGFICWHLCMUBF2VUZA"
+      ]
+    }
+  }
+}

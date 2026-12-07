@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "gate/whitespace-as-json-writes-it",
+  "input": {
+    "gate": [
+      "a\tb\rc"
+    ],
+    "finds": "a\\tb\\rc"
+  },
+  "expect": {
+    "ok": true
+  }
+}

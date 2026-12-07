@@ -1,0 +1,26 @@
+{
+  "component": "redact",
+  "case": "spelling/a-word-with-no-sign-to-escape",
+  "input": {
+    "spell": "hunter2hunter"
+  },
+  "expect": {
+    "ok": {
+      "spellings": [
+        "hunter2hunter",
+        "aHVudGVyMmh1bnRlcg==",
+        "aHVudGVyMmh1bnRlcg"
+      ],
+      "either_case": [
+        "hunter2hunter",
+        "HUNTER2HUNTER",
+        "aHVudGVyMmh1bnRlcg==",
+        "ahvudgvymmh1bnrlcg==",
+        "AHVUDGVYMMH1BNRLCG==",
+        "aHVudGVyMmh1bnRlcg",
+        "ahvudgvymmh1bnrlcg",
+        "AHVUDGVYMMH1BNRLCG"
+      ]
+    }
+  }
+}

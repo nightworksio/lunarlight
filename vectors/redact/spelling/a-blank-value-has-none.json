@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "spelling/a-blank-value-has-none",
+  "input": {
+    "spell": " \t"
+  },
+  "expect": {
+    "ok": {
+      "spellings": [],
+      "either_case": []
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "redact",
+  "case": "gate/not-an-escape-cut-short",
+  "input": {
+    "gate": [
+      "hunt/er+2&\"é <'",
+      "longlonglonglonglonglonglonglonglong"
+    ],
+    "finds": "\\u12"
+  },
+  "expect": {
+    "ok": false
+  }
+}

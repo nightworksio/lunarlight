@@ -1,0 +1,14 @@
+{
+  "component": "redact",
+  "case": "gate/hexadecimal-a-digit-in",
+  "input": {
+    "gate": [
+      "hunt/er+2&\"é <'",
+      "longlonglonglonglonglonglonglonglong"
+    ],
+    "finds": "a68756E742F65722B322622C3A9203C27"
+  },
+  "expect": {
+    "ok": true
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "component": "redact",
+  "case": "learned/a-value-is-kept-once-by-its-first-name",
+  "input": {
+    "learned": {
+      "shortest": 8
+    },
+    "steps": [
+      {
+        "keep": {
+          "name": "FIRST",
+          "value": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3"
+        }
+      },
+      {
+        "keep": {
+          "name": "SECOND",
+          "value": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3"
+        }
+      },
+      {
+        "text": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      null,
+      {
+        "text": "[REDACTED]",
+        "report": {
+          "known:FIRST": 1
+        }
+      }
+    ]
+  }
+}

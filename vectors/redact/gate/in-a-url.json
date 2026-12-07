@@ -1,0 +1,14 @@
+{
+  "component": "redact",
+  "case": "gate/in-a-url",
+  "input": {
+    "gate": [
+      "hunt/er+2&\"é <'",
+      "longlonglonglonglonglonglonglonglong"
+    ],
+    "finds": "https://api.example/?q=hunt%2Fer%2B2%26%22%C3%A9%20%3C%27"
+  },
+  "expect": {
+    "ok": true
+  }
+}

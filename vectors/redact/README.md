@@ -85,6 +85,88 @@ handed one: a PHP string may hold any bytes, and a JavaScript string half of a
 pair of surrogates. No vector holds one, because a vector is JSON, which is
 read as UTF-8, and the Rust marker is a `&str`, which cannot be anything else.
 
+## Spellings, the gate, matching by shape and learned values
+
+A vector may instead hold one of these, beside `rules` where it says so.
+
+### `spell`
+
+A value. `expect.ok` is `spellings`, the value in every spelling, and
+`either_case`, each of those followed by its lower case and its upper case.
+Each lists a text once, the first time it comes, in this order: as written,
+`url`, `form`, `json`, `base64`, `base64_unpadded`, `base64url`,
+`base64url_unpadded`. A blank value has none.
+
+- `url` is RFC 3986's percent-encoding: every byte of the UTF-8 but a letter,
+  a digit, `-`, `.`, `_` and `~` as `%` and two upper-case digits.
+- `form` is `application/x-www-form-urlencoded`: a space as `+`, and every
+  byte but a letter, a digit, `*`, `-`, `.` and `_` as `%` and two upper-case
+  digits.
+- `json` is what is between the quotes of a JSON string: `"` and `\`
+  escaped, `\n`, `\r`, `\t`, `\b`, `\f`, every other character below U+0020
+  as `\u` and four lower-case digits, and nothing else escaped: not `/`, not
+  U+007F and not a letter past ASCII.
+- The case is changed for `A` to `Z` and `a` to `z` alone.
+
+### `gate`
+
+A list of secrets, and one of:
+
+| Key | What it holds | `expect` |
+|-----|---------------|----------|
+| `finds` | A text. | `ok`: whether the gate finds a secret in it. |
+| `checked` | A text. | `ok`: `text`, the text, or the error `leak`. |
+| `redacted` | A text, redacted by `rules` first. | `ok`: `text`, as redacted, or the error `leak`. |
+
+A blank secret is left out. The gate reads the text as it is, and in each of
+these readings, and each reading again, three deep: JSON's escapes
+(`\u` and four digits, `\n`, `\r`, `\t`, and any other sign after `\` as
+itself); `%` and two digits; XML's `&amp;`, `&lt;`, `&gt;`, `&quot;`,
+`&apos;` and a numbered character; `+` as a space; the runs of Base64 in
+either alphabet, line breaks left out, of at least the shortest secret's
+length, from each of their first four characters; and the runs of
+hexadecimal digits of at least that length, from each of their first two. A reading
+that is the text again is not read.
+
+### `alike`
+
+`held` and `taken`, two values, and for some `fresh`. `expect.ok` is
+`difference`: null where they are alike, and otherwise the JSON Pointers of
+the first difference, the first into the values and each next into the JSON
+document the text at the one before holds.
+
+`fresh` says which texts are held to their shape alone: `uuids`, `moments`
+(each `true` where left out) and `hex`, a list of the lengths of runs of
+hexadecimal digits (`[32]` where left out). Without `fresh` all three are.
+A UUID is 8, 4, 4, 4 and 12 hexadecimal digits with `-` between; a moment is
+RFC 3339's `date-time`, `T` and `Z` in either case, a day in the calendar and
+a second up to 60. Two texts are alike where they are equal, of one shape, or
+both hold a JSON list or object, whose documents are alike. Numbers are alike
+where they are the same number (`1` and `1.0`). An object's names are
+compared in the order of their bytes of UTF-8, both objects' names together,
+and a list's items in their order, then the first one the shorter lacks.
+
+### `learned`
+
+Values learned while the process runs, for a redactor of `rules`. `learned`
+holds `shortest`, the fewest characters a value is removed at, and for some
+`timed`, the time a clock starts at, `margin` and `retained` in seconds,
+`many`, and `spelled`. `steps` is a list, each an object of one key:
+
+| Step | What it does | Its answer |
+|------|--------------|------------|
+| `keep` | Holds a `value` (and `name`) for good, and each of its lines. | null |
+| `keep_until` | Holds it, and each of its lines, until `margin` past `expires`. | null |
+| `sent` | Holds each `secret` of a list of `plain` and `secret` pieces until `retained` after now. | null |
+| `at` | Sets the clock. | null |
+| `crowded` | How many are held where more than `many` are, said once each time it becomes so. | a number or null |
+| `text` | Redacts a text. | `text` and `report` |
+
+Without a clock every value is held for good. A value is held through its
+time, and let go at each step after it. Of two holds of one value the longer
+one is kept, with its name. `expect.ok` is the list of answers, one for
+each step, or the error the rules are refused with.
+
 ## What a runner checks beside the answer
 
 For a `text`, that redacting the answer again changes nothing and reports

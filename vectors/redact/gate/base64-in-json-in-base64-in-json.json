@@ -1,0 +1,14 @@
+{
+  "component": "redact",
+  "case": "gate/base64-in-json-in-base64-in-json",
+  "input": {
+    "gate": [
+      "hunt/er+2&\"é <'",
+      "longlonglonglonglonglonglonglonglong"
+    ],
+    "finds": "\"Imh1bnQvZXIrMiZcIsOpIDwnIg==\""
+  },
+  "expect": {
+    "ok": true
+  }
+}

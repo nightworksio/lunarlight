@@ -1,0 +1,31 @@
+{
+  "component": "redact",
+  "case": "learned/spelled-removes-every-spelling",
+  "input": {
+    "learned": {
+      "shortest": 8,
+      "spelled": true
+    },
+    "steps": [
+      {
+        "keep": {
+          "value": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3/+="
+        }
+      },
+      {
+        "text": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3%2F%2B%3D tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3%2F%2B%3D tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3/+= dG9rX2FCM2FCM2FCM2FCM2FCM2FCM2FCM2FCM2FCM2FCM2FCM2FCMy8rPQ== dG9rX2FCM2FCM2FCM2FCM2FCM2FCM2FCM2FCM2FCM2FCM2FCM2FCMy8rPQ dG9rX2FCM2FCM2FCM2FCM2FCM2FCM2FCM2FCM2FCM2FCM2FCM2FCMy8rPQ== dG9rX2FCM2FCM2FCM2FCM2FCM2FCM2FCM2FCM2FCM2FCM2FCM2FCMy8rPQ"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      {
+        "text": "[REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED]",
+        "report": {
+          "known": 7
+        }
+      }
+    ]
+  }
+}

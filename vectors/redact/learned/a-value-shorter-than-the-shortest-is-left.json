@@ -1,0 +1,28 @@
+{
+  "component": "redact",
+  "case": "learned/a-value-shorter-than-the-shortest-is-left",
+  "input": {
+    "learned": {
+      "shortest": 7
+    },
+    "steps": [
+      {
+        "keep": {
+          "value": "471926"
+        }
+      },
+      {
+        "text": "the pin 471926"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      {
+        "text": "the pin 471926",
+        "report": {}
+      }
+    ]
+  }
+}

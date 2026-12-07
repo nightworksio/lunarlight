@@ -1,0 +1,28 @@
+{
+  "component": "redact",
+  "case": "learned/a-blank-value-is-not-kept",
+  "input": {
+    "learned": {
+      "shortest": 1
+    },
+    "steps": [
+      {
+        "keep": {
+          "value": "  "
+        }
+      },
+      {
+        "text": "a  b"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      {
+        "text": "a  b",
+        "report": {}
+      }
+    ]
+  }
+}

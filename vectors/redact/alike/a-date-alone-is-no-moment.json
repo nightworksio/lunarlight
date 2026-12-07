@@ -1,0 +1,21 @@
+{
+  "component": "redact",
+  "case": "alike/a-date-alone-is-no-moment",
+  "input": {
+    "alike": {
+      "held": {
+        "on": "2026-10-24"
+      },
+      "taken": {
+        "on": "2026-10-25"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "difference": [
+        "/on"
+      ]
+    }
+  }
+}

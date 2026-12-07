@@ -1,0 +1,17 @@
+{
+  "component": "redact",
+  "case": "alike/a-day-not-in-the-calendar-is-no-moment",
+  "input": {
+    "alike": {
+      "held": "2026-02-29T00:00:00Z",
+      "taken": "2026-03-01T00:00:00Z"
+    }
+  },
+  "expect": {
+    "ok": {
+      "difference": [
+        ""
+      ]
+    }
+  }
+}

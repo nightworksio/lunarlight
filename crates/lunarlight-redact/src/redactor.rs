@@ -74,6 +74,11 @@ impl Builder {
         self
     }
 
+    /// Also removes `known`, beside the values it was given.
+    pub(crate) fn add_known(&mut self, known: Vec<Secret<String>>) {
+        self.known.extend(known);
+    }
+
     /// The redactor these rules make.
     ///
     /// # Errors
@@ -187,6 +192,12 @@ impl Redactor {
             }
         }
         Ok(())
+    }
+
+    /// Whether `other` is this redactor, or a clone of it.
+    #[cfg(test)]
+    pub(crate) fn shares(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.rules, &other.rules)
     }
 
     /// A stream that answers as [`Redactor::text`] does, for text that arrives

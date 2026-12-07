@@ -1,0 +1,40 @@
+{
+  "component": "redact",
+  "case": "learned/a-kept-value-and-each-of-its-lines",
+  "input": {
+    "learned": {
+      "shortest": 8
+    },
+    "steps": [
+      {
+        "keep": {
+          "name": "KEY",
+          "value": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3\ntok_Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9"
+        }
+      },
+      {
+        "text": "a: tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3 b: tok_Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9."
+      },
+      {
+        "text": "both: tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3\ntok_Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      {
+        "text": "a: [REDACTED] b: [REDACTED].",
+        "report": {
+          "known:KEY": 2
+        }
+      },
+      {
+        "text": "both: [REDACTED]",
+        "report": {
+          "known:KEY": 1
+        }
+      }
+    ]
+  }
+}

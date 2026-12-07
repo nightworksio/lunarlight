@@ -1,0 +1,14 @@
+{
+  "component": "redact",
+  "case": "gate/three-layers-deep",
+  "input": {
+    "gate": [
+      "hunt/er+2&\"é <'",
+      "longlonglonglonglonglonglonglonglong"
+    ],
+    "finds": "WVVoV2RXUkRPV3hqYVhONVNtbE1SSEZUUVRoS2R6MDk="
+  },
+  "expect": {
+    "ok": true
+  }
+}

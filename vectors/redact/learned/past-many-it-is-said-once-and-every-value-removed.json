@@ -1,0 +1,86 @@
+{
+  "component": "redact",
+  "case": "learned/past-many-it-is-said-once-and-every-value-removed",
+  "input": {
+    "learned": {
+      "shortest": 8,
+      "timed": "1970-01-01T00:00:00Z",
+      "many": 3
+    },
+    "steps": [
+      {
+        "sent": [
+          {
+            "secret": {
+              "value": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB30"
+            }
+          }
+        ]
+      },
+      {
+        "sent": [
+          {
+            "secret": {
+              "value": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB31"
+            }
+          }
+        ]
+      },
+      {
+        "sent": [
+          {
+            "secret": {
+              "value": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB32"
+            }
+          }
+        ]
+      },
+      {
+        "crowded": null
+      },
+      {
+        "sent": [
+          {
+            "secret": {
+              "value": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB33"
+            }
+          }
+        ]
+      },
+      {
+        "crowded": null
+      },
+      {
+        "crowded": null
+      },
+      {
+        "text": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB30 tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB31 tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB32 tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB33"
+      },
+      {
+        "at": "1970-01-02T00:00:01Z"
+      },
+      {
+        "crowded": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      4,
+      null,
+      {
+        "text": "[REDACTED] [REDACTED] [REDACTED] [REDACTED]",
+        "report": {
+          "known": 4
+        }
+      },
+      null,
+      null
+    ]
+  }
+}

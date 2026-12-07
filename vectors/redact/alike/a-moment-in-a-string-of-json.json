@@ -1,0 +1,19 @@
+{
+  "component": "redact",
+  "case": "alike/a-moment-in-a-string-of-json",
+  "input": {
+    "alike": {
+      "held": {
+        "value": "{\"FirstStart\":\"2026-10-24T05:12:33Z\",\"runs\":1}"
+      },
+      "taken": {
+        "value": "{\"FirstStart\":\"2026-10-25T01:00:00+02:00\",\"runs\":1}"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "difference": null
+    }
+  }
+}

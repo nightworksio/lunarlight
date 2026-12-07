@@ -1,0 +1,19 @@
+{
+  "component": "redact",
+  "case": "alike/thirty-two-hex-digits-are-held-to-their-shape",
+  "input": {
+    "alike": {
+      "held": [
+        "c0f04a7e5e1d4b2a9c3f0e8d7b6a5c4d"
+      ],
+      "taken": [
+        "0123456789abcdef0123456789ABCDEF"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "difference": null
+    }
+  }
+}

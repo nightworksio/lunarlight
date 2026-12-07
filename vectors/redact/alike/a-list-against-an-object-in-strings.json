@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "alike/a-list-against-an-object-in-strings",
+  "input": {
+    "alike": {
+      "held": "[1]",
+      "taken": "{}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "difference": [
+        "",
+        ""
+      ]
+    }
+  }
+}

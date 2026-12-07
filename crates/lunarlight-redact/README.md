@@ -37,7 +37,7 @@ What it leaves:
 
 - a known value in a JSON number, or in another encoding. A secret that is
   also written as Base64 or percent-encoded is handed over in that spelling
-  too;
+  too: `spellings` are the ways a URL, a form, JSON and Base64 write it;
 - in text, an unquoted value of several plain words: `password: correct
   horse` reads as a sentence. So does an `Authorization` header with a
   scheme nobody knows, one plain word, and more words after it;
@@ -65,6 +65,23 @@ What it takes and need not:
 - above the end of a private key that has no beginning, the lines of
   Base64 right above it, as many as 128, whatever they encode.
 
+## Beside the redactor
+
+- **The gate** (`Gate`) checks a text once more, for the secrets the
+  caller holds, before it is written, and hands back a `Checked` text:
+  a type that holds its texts as `Checked` holds nothing that was not
+  checked. It shares no code with the redactor, so a fault in one is not
+  hidden by the other, and it reads a text as it is and as JSON, URLs,
+  forms, XML, Base64 and hexadecimal write one, `MOST_LAYERS` deep.
+- **Values learned while the process runs** (`Learned`): a token minted
+  at run time, a secret read when it is first needed. They are held until
+  they can no longer be valid, by a `lunarlight_clock::Clock`, and none is
+  let go before its time, however many there are. `Kept` holds every
+  secret read through a `Secrets` port.
+- **Matching by shape** (`Alike`): whether a recorded body holds what
+  is taken again, where a service makes some values afresh on every run,
+  with the first `Difference` as a JSON Pointer.
+
 ## This, or `lunarlight_secret::withheld`
 
 Use a redactor for what a machine writes and a machine may read again: logs,
@@ -79,8 +96,9 @@ the line. That is right for a settings page and would take most of a log.
 The PHP and TypeScript implementations answer the same cases, in
 `vectors/redact/`.
 
-With the `problem` feature, which is off by default, a `RuleError` and
-a `TooMany` each explain themselves as a `lunarlight_problem::Problem`.
+With the `problem` feature, which is off by default, a `RuleError`, a
+`TooMany` and a `Leak` each explain themselves as a
+`lunarlight_problem::Problem`.
 
 ## Lunarlight
 

@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "gate/checked",
+  "input": {
+    "gate": [
+      "longlonglonglonglonglonglonglonglong"
+    ],
+    "checked": "nothing to find"
+  },
+  "expect": {
+    "ok": {
+      "text": "nothing to find"
+    }
+  }
+}

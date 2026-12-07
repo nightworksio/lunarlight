@@ -1,0 +1,24 @@
+{
+  "component": "redact",
+  "case": "alike/a-shorter-list-that-differs-first",
+  "input": {
+    "alike": {
+      "held": [
+        1,
+        2,
+        9
+      ],
+      "taken": [
+        1,
+        3
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "difference": [
+        "/1"
+      ]
+    }
+  }
+}

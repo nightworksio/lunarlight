@@ -1,0 +1,28 @@
+{
+  "component": "redact",
+  "case": "spelling/three-bytes-need-no-padding",
+  "input": {
+    "spell": "a b"
+  },
+  "expect": {
+    "ok": {
+      "spellings": [
+        "a b",
+        "a%20b",
+        "a+b",
+        "YSBi"
+      ],
+      "either_case": [
+        "a b",
+        "A B",
+        "a%20b",
+        "A%20B",
+        "a+b",
+        "A+B",
+        "YSBi",
+        "ysbi",
+        "YSBI"
+      ]
+    }
+  }
+}

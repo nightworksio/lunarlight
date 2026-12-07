@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "alike/one-shape-does-not-stand-for-another",
+  "input": {
+    "alike": {
+      "held": [
+        "3f2b8c1e-9a4d-4f6b-8e2a-1c5d7e9f0a3b",
+        "2026-10-24T05:12:33Z"
+      ],
+      "taken": [
+        "c0f04a7e5e1d4b2a9c3f0e8d7b6a5c4d",
+        "c0f04a7e5e1d4b2a9c3f0e8d7b6a5c4d"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "difference": [
+        "/0"
+      ]
+    }
+  }
+}

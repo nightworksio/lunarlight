@@ -1,0 +1,34 @@
+{
+  "component": "redact",
+  "case": "learned/the-rules-given-are-kept-beside-what-is-learned",
+  "input": {
+    "learned": {
+      "shortest": 8
+    },
+    "steps": [
+      {
+        "keep": {
+          "value": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3"
+        }
+      },
+      {
+        "text": "password=x tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3"
+      }
+    ],
+    "rules": {
+      "marker": "[GONE]"
+    }
+  },
+  "expect": {
+    "ok": [
+      null,
+      {
+        "text": "password=[GONE] [GONE]",
+        "report": {
+          "key:password": 1,
+          "known": 1
+        }
+      }
+    ]
+  }
+}

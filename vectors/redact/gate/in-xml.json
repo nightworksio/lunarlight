@@ -1,0 +1,14 @@
+{
+  "component": "redact",
+  "case": "gate/in-xml",
+  "input": {
+    "gate": [
+      "hunt/er+2&\"é <'",
+      "longlonglonglonglonglonglonglonglong"
+    ],
+    "finds": "<a>hunt&#x2F;er&#43;2&amp;&quot;é &lt;&apos;</a>"
+  },
+  "expect": {
+    "ok": true
+  }
+}

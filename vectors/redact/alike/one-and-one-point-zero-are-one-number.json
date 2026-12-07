@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "alike/one-and-one-point-zero-are-one-number",
+  "input": {
+    "alike": {
+      "held": [
+        1,
+        -0.0,
+        2.5
+      ],
+      "taken": [
+        1.0,
+        0,
+        2.5
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "difference": null
+    }
+  }
+}

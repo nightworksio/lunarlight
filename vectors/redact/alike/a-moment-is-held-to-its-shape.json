@@ -1,0 +1,19 @@
+{
+  "component": "redact",
+  "case": "alike/a-moment-is-held-to-its-shape",
+  "input": {
+    "alike": {
+      "held": {
+        "at": "2026-10-24T05:12:33.1234567Z"
+      },
+      "taken": {
+        "at": "2026-10-25t01:00:00+02:00"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "difference": null
+    }
+  }
+}

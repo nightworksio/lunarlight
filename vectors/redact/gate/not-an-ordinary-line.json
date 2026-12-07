@@ -1,0 +1,14 @@
+{
+  "component": "redact",
+  "case": "gate/not-an-ordinary-line",
+  "input": {
+    "gate": [
+      "hunt/er+2&\"é <'",
+      "longlonglonglonglonglonglonglonglong"
+    ],
+    "finds": "hunter2 is no secret here"
+  },
+  "expect": {
+    "ok": false
+  }
+}

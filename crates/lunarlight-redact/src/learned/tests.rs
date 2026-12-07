@@ -1,0 +1,419 @@
+use std::num::NonZeroUsize;
+use std::time::Duration;
+
+use jiff::{SignedDuration, Timestamp};
+use lunarlight_secret::{Secret, SecretError, SecretText, Secrets};
+use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::FakeSecrets;
+use lunarlight_testkit::answered;
+
+use super::*;
+use crate::{Redactor, Report};
+
+fn shortest(characters: usize) -> NonZeroUsize {
+    NonZeroUsize::new(characters).unwrap()
+}
+
+fn learned(characters: usize) -> Learned {
+    Learned::new(Redactor::builder(), shortest(characters))
+}
+
+/// A token of 40 characters, made of `seed`.
+fn token(seed: &str) -> String {
+    format!("tok_{}", seed.repeat(36_usize.div_ceil(seed.len())))
+        .chars()
+        .take(40)
+        .collect()
+}
+
+/// `text` as `learned` redacts it, and the report.
+fn redacted(learned: &Learned, text: &str) -> (String, Report) {
+    let mut report = Report::default();
+    let text = learned
+        .redactor()
+        .unwrap()
+        .text_reported(text, &mut report)
+        .into_owned();
+    (text, report)
+}
+
+fn text(learned: &Learned, text: &str) -> String {
+    redacted(learned, text).0
+}
+
+fn sending(value: &str) -> SecretText {
+    SecretText::plain("Bearer ").then_secret(Secret::named("minted", value))
+}
+
+fn hours(hours: u64) -> Duration {
+    Duration::from_secs(hours.saturating_mul(3600))
+}
+
+fn minutes(minutes: u64) -> Duration {
+    Duration::from_secs(minutes.saturating_mul(60))
+}
+
+#[test]
+fn a_kept_secret_and_each_of_its_lines_are_removed() {
+    let learned = learned(8);
+    let first = token("aB3");
+    let second = token("Zq9");
+    learned.keep(&Secret::named("KEY", format!("{first}\n{second}")));
+    let (said, report) = redacted(&learned, &format!("a: {first} b: {second}."));
+    assert_eq!(said, "a: [REDACTED] b: [REDACTED].");
+    assert_eq!(report.count("known:KEY"), 2);
+    assert_eq!(
+        text(&learned, &format!("both: {first}\n{second}")),
+        "both: [REDACTED]"
+    );
+}
+
+#[test]
+fn a_value_shorter_than_the_shortest_is_left_and_a_lower_shortest_removes_it() {
+    let pin = ["4", "7", "1", "9", "2", "6"].concat();
+    let line = format!("the pin {pin} is shown");
+    for (characters, said) in [
+        (8, line.clone()),
+        (6, "the pin [REDACTED] is shown".to_owned()),
+        (7, line.clone()),
+    ] {
+        let learned = learned(characters);
+        learned.keep(&Secret::named("PIN", pin.as_str()));
+        assert_eq!(text(&learned, &line), said, "{characters}");
+    }
+}
+
+#[test]
+fn a_blank_value_is_not_kept_and_a_value_is_kept_once_by_its_first_name() {
+    let learned = learned(1);
+    learned.keep(&Secret::named("BLANK", "  "));
+    assert_eq!(text(&learned, "a  b"), "a  b");
+    let value = token("x1");
+    learned.keep(&Secret::named("FIRST", value.as_str()));
+    learned.keep(&Secret::named("SECOND", value.as_str()));
+    assert_eq!(redacted(&learned, &value).1.count("known:FIRST"), 1);
+    assert!(format!("{learned:?}").contains("values: [(\"[REDACTED:FIRST]\", Ever)]"));
+}
+
+#[test]
+fn a_value_inside_a_longer_one_leaves_nothing_of_the_longer_behind() {
+    let learned = learned(8);
+    let short = token("mN4");
+    let long = format!("{short}-and-more");
+    learned.keep(&Secret::named("SHORT", short.as_str()));
+    learned.keep(&Secret::named("LONG", long.as_str()));
+    let (said, report) = redacted(&learned, &format!("{long} {short}"));
+    assert_eq!(said, "[REDACTED] [REDACTED]");
+    assert_eq!(report.total(), 2, "{report:?}");
+}
+
+#[test]
+fn a_value_a_text_carries_is_removed_by_every_clone() {
+    let learned = learned(8);
+    let value = token("Pk7");
+    let hook = token("w2W");
+    let url = SecretText::plain("https://hooks.example/").then_secret(Secret::new(hook.as_str()));
+    let clone = learned.clone();
+    clone.sent(&sending(&value));
+    clone.sent(&url);
+    assert_eq!(
+        text(&learned, &format!("refused {value} at {hook}; Bearer")),
+        "refused [REDACTED] at [REDACTED]; Bearer"
+    );
+}
+
+#[test]
+fn a_value_sent_and_then_kept_is_kept_and_never_let_go() {
+    let clock = FakeClock::default();
+    let learned = learned(8).timed(clock.clone());
+    let value = token("Ev1");
+    learned.sent(&sending(&value));
+    learned.keep(&Secret::named("KEPT", value.as_str()));
+    clock.advance(hours(48));
+    learned.sent(&sending(&token("Fl2")));
+    assert_eq!(redacted(&learned, &value).1.count("known:KEPT"), 1);
+    learned.sent(&sending(&value));
+    assert_eq!(redacted(&learned, &value).1.count("known:KEPT"), 1);
+}
+
+#[test]
+fn a_value_known_by_its_sending_is_held_until_a_day_after_it_was_last_sent() {
+    let clock = FakeClock::default();
+    let learned = learned(8).timed(clock.clone());
+    let used = token("Us3");
+    let left = token("Lf4");
+    learned.sent(&sending(&used));
+    learned.sent(&sending(&left));
+    learned.sent(&sending(&left));
+    learned.sent(&SecretText::secret(Secret::new(" ")));
+    clock.advance(hours(23));
+    learned.sent(&sending(&used));
+    clock.advance(hours(1));
+    learned.sent(&sending(&token("Nw5")));
+    assert_eq!(text(&learned, &left), "[REDACTED]", "held through its time");
+    clock.advance(Duration::from_secs(1));
+    assert_eq!(text(&learned, &left), left);
+    assert_eq!(text(&learned, &used), "[REDACTED]");
+    assert!(format!("{learned:?}").contains("timed: true"));
+}
+
+#[test]
+fn a_value_is_held_as_long_as_the_caller_says() {
+    let clock = FakeClock::default();
+    let learned = learned(8)
+        .timed(clock.clone())
+        .retained(SignedDuration::from_mins(5))
+        .margin(SignedDuration::from_mins(1));
+    let sent = token("Rt1");
+    learned.sent(&sending(&sent));
+    let minted = token("Rt2");
+    learned.keep_until(&Secret::new(minted.as_str()), Timestamp::UNIX_EPOCH);
+    clock.advance(minutes(1));
+    assert_eq!(
+        text(&learned, &format!("{sent} {minted}")),
+        "[REDACTED] [REDACTED]"
+    );
+    clock.advance(Duration::from_secs(1));
+    assert_eq!(
+        text(&learned, &format!("{sent} {minted}")),
+        format!("[REDACTED] {minted}")
+    );
+    clock.advance(Duration::from_secs(4 * 60 - 1));
+    assert_eq!(text(&learned, &sent), "[REDACTED]");
+    clock.advance(Duration::from_secs(1));
+    assert_eq!(text(&learned, &sent), sent);
+}
+
+#[test]
+fn an_untimed_value_is_never_let_go_however_many_are_sent() {
+    let learned = learned(8);
+    let first = token("Fs7");
+    learned.sent(&sending(&first));
+    learned.keep_until(&Secret::new(token("Fs8").as_str()), Timestamp::UNIX_EPOCH);
+    for index in 0..64 {
+        learned.sent(&sending(&format!("{}{index:05}", token("Mn8"))));
+    }
+    assert_eq!(text(&learned, &first), "[REDACTED]");
+    assert_eq!(text(&learned, &token("Fs8")), "[REDACTED]");
+    assert!(format!("{learned:?}").contains("timed: false"));
+}
+
+#[test]
+fn an_expiring_value_is_held_until_its_expiry_and_a_margin_and_let_go_as_text_is_redacted_or_sent()
+{
+    let clock = FakeClock::default();
+    let learned = learned(8).timed(clock.clone());
+    let expires = Timestamp::UNIX_EPOCH + SignedDuration::from_hours(1);
+    let value = token("Ex1");
+    learned.keep_until(&Secret::named("app", value.as_str()), expires);
+    clock.advance(minutes(70));
+    assert_eq!(text(&learned, &value), "[REDACTED]");
+    clock.advance(minutes(1));
+    assert_eq!(text(&learned, &value), value, "let go as text is redacted");
+    let other = token("Ex2");
+    learned.keep_until(
+        &Secret::named("app", other.as_str()),
+        expires + SignedDuration::from_hours(1),
+    );
+    clock.advance(minutes(60));
+    learned.sent(&sending(&token("Ex3")));
+    assert!(
+        !format!("{learned:?}").contains("[REDACTED:app]"),
+        "let go as a value is sent"
+    );
+}
+
+#[test]
+fn an_expiry_past_the_last_time_there_is_holds_a_value_for_as_long_as_the_process_runs() {
+    let clock = FakeClock::at(Timestamp::MAX);
+    let learned = learned(8).timed(clock.clone());
+    learned.sent(&sending(&token("Mx1")));
+    learned.keep_until(&Secret::new(token("Mx2").as_str()), Timestamp::MAX);
+    assert_eq!(
+        format!("{learned:?}").matches("Ever").count(),
+        2,
+        "{learned:?}"
+    );
+}
+
+#[test]
+fn a_longer_hold_wins_and_a_shorter_one_changes_nothing() {
+    let clock = FakeClock::default();
+    let learned = learned(8).timed(clock.clone());
+    let value = token("Hd1");
+    learned.keep_until(
+        &Secret::named("SOON", value.as_str()),
+        Timestamp::UNIX_EPOCH,
+    );
+    learned.sent(&SecretText::secret(Secret::named("LATER", value.as_str())));
+    learned.keep_until(
+        &Secret::named("SOONER", value.as_str()),
+        Timestamp::UNIX_EPOCH,
+    );
+    assert_eq!(redacted(&learned, &value).1.count("known:LATER"), 1);
+}
+
+#[test]
+fn past_the_crowded_count_every_live_value_is_still_removed_and_said_once() {
+    let clock = FakeClock::default();
+    let learned = learned(8).timed(clock.clone()).crowded_past(shortest(3));
+    let values: Vec<String> = (0..4)
+        .map(|index| format!("{}{index}", token("Cr1")))
+        .collect();
+    for value in &values[..3] {
+        learned.sent(&sending(value));
+    }
+    assert_eq!(learned.crowded(), None, "three are not more than three");
+    learned.sent(&sending(&values[3]));
+    assert_eq!(learned.crowded(), Some(4));
+    assert_eq!(learned.crowded(), None, "said once");
+    for value in &values {
+        assert_eq!(text(&learned, value), "[REDACTED]");
+    }
+    clock.advance(hours(25));
+    assert_eq!(text(&learned, &values[0]), values[0]);
+    for value in &values[..2] {
+        learned.sent(&sending(value));
+    }
+    assert_eq!(
+        learned.crowded(),
+        None,
+        "not crowded once the expired ones went"
+    );
+    for value in &values[2..] {
+        learned.sent(&sending(value));
+    }
+    assert_eq!(learned.crowded(), Some(4), "crowded again, and said again");
+}
+
+#[test]
+fn the_default_count_of_many_is_four_thousand_and_ninety_six() {
+    assert_eq!(Learned::CROWDED.get(), 4096);
+    assert_eq!(Learned::MARGIN, SignedDuration::from_mins(10));
+    assert_eq!(Learned::RETAINED, SignedDuration::from_hours(24));
+    assert!(format!("{:?}", learned(8)).contains("many: 4096"));
+}
+
+#[test]
+fn a_redactor_is_built_again_only_where_the_values_changed() {
+    let clock = FakeClock::default();
+    let learned = learned(8).timed(clock.clone());
+    let first = token("Op1");
+    learned.keep(&Secret::new(first.as_str()));
+    let built = learned.redactor().unwrap();
+    assert!(built.shares(&learned.redactor().unwrap()));
+    learned.keep(&Secret::new(first.as_str()));
+    assert!(built.shares(&learned.redactor().unwrap()));
+    clock.advance(hours(48));
+    assert!(
+        built.shares(&learned.redactor().unwrap()),
+        "nothing was let go"
+    );
+    let second = token("Op2");
+    learned.sent(&sending(&second));
+    let again = learned.redactor().unwrap();
+    assert!(!built.shares(&again));
+    assert_eq!(
+        again.text(&format!("{second} {first}")),
+        "[REDACTED] [REDACTED]"
+    );
+}
+
+#[test]
+fn rules_no_redactor_can_be_made_of_are_refused_and_not_kept() {
+    let learned = Learned::new(Redactor::builder().marker(""), shortest(8));
+    assert!(matches!(learned.redactor(), Err(RuleError::Marker { .. })));
+    assert!(matches!(learned.redactor(), Err(RuleError::Marker { .. })));
+}
+
+#[test]
+fn the_rules_given_are_kept_beside_what_is_learned() {
+    let fixed = token("Fx1");
+    let learned = Learned::new(
+        Redactor::builder()
+            .marker("[GONE]")
+            .known(vec![Secret::new(fixed.as_str())]),
+        shortest(8),
+    );
+    let value = token("Fx2");
+    learned.keep(&Secret::new(value.as_str()));
+    assert_eq!(text(&learned, &format!("{fixed} {value}")), "[GONE] [GONE]");
+}
+
+#[test]
+fn a_spelled_value_is_removed_in_every_spelling() {
+    let learned = learned(8);
+    let value = format!("{}/+=", token("Sp1"));
+    learned.keep(&Secret::new(value.as_str()));
+    let url = crate::Spelling::Url.of(&value);
+    assert_eq!(text(&learned, &url), url);
+    let learned = learned.spelled();
+    for spelling in crate::Spelling::ALL {
+        assert_eq!(
+            text(&learned, &spelling.of(&value)),
+            "[REDACTED]",
+            "{}",
+            spelling.name()
+        );
+    }
+}
+
+#[test]
+fn a_gate_holds_every_value_of_at_least_the_shortest_length() {
+    let learned = learned(8);
+    let value = token("Gt1");
+    learned.keep(&Secret::new(value.as_str()));
+    learned.keep(&Secret::new("short"));
+    let gate = learned.gate().unwrap();
+    assert!(gate.finds(crate::Spelling::Base64.of(&value).as_bytes()));
+    assert!(!gate.finds(b"short"));
+    assert_eq!(format!("{gate:?}"), "Gate { secrets: 1, .. }");
+}
+
+#[test]
+fn a_learned_value_is_shown_by_its_name_and_never_by_itself() {
+    let learned = learned(8);
+    let value = token("Db1");
+    learned.keep(&Secret::named("TOKEN", value.as_str()));
+    let shown = format!("{learned:?}");
+    assert!(shown.contains("(\"[REDACTED:TOKEN]\", Ever)"), "{shown}");
+    assert!(!shown.contains(&value), "{shown}");
+}
+
+#[test]
+fn each_secret_read_through_kept_secrets_is_held() {
+    let value = token("Rd5");
+    let secrets = FakeSecrets::default().with("TOKEN", &value);
+    let learned = learned(8);
+    let kept = Kept::new(&secrets, &learned);
+    assert_eq!(
+        answered(kept.get("TOKEN"))
+            .unwrap()
+            .map(|secret| secret.expose().clone()),
+        Ok(value.clone())
+    );
+    assert_eq!(
+        answered(kept.get("UNSET")).unwrap(),
+        Err(SecretError::Missing {
+            name: "UNSET".to_owned()
+        })
+    );
+    assert_eq!(redacted(&learned, &value).1.count("known:TOKEN"), 1);
+    let shown = format!("{kept:?}");
+    assert!(shown.starts_with("Kept { learned: Learned {"), "{shown}");
+    assert!(!shown.contains(&value), "{shown}");
+}
+
+#[test]
+fn a_poisoned_lock_still_holds_every_value() {
+    let learned = learned(8);
+    let value = token("Ps1");
+    learned.keep(&Secret::new(value.as_str()));
+    let poisoner = learned.clone();
+    let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _held = poisoner.held();
+        panic!("poisoned");
+    }));
+    assert!(caught.is_err());
+    assert_eq!(text(&learned, &value), "[REDACTED]");
+}

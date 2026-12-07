@@ -1,0 +1,54 @@
+{
+  "component": "redact",
+  "case": "learned/a-sent-value-is-held-a-day-after-it-was-last-sent",
+  "input": {
+    "learned": {
+      "shortest": 8,
+      "timed": "1970-01-01T00:00:00Z"
+    },
+    "steps": [
+      {
+        "sent": [
+          {
+            "plain": "Bearer "
+          },
+          {
+            "secret": {
+              "name": "minted",
+              "value": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3"
+            }
+          }
+        ]
+      },
+      {
+        "at": "1970-01-02T00:00:00Z"
+      },
+      {
+        "text": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3"
+      },
+      {
+        "at": "1970-01-02T00:00:01Z"
+      },
+      {
+        "text": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      null,
+      {
+        "text": "[REDACTED]",
+        "report": {
+          "known:minted": 1
+        }
+      },
+      null,
+      {
+        "text": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3",
+        "report": {}
+      }
+    ]
+  }
+}

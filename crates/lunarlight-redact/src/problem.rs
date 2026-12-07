@@ -1,9 +1,9 @@
-//! Rules a redactor cannot be made of, and a value it does not read,
-//! explained.
+//! Rules a redactor cannot be made of, a value it does not read, and a
+//! text the gate refused, explained.
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{RuleError, TooMany};
+use crate::{Leak, RuleError, TooMany};
 
 /// What it means that no redactor was made.
 const MEANS: &str = "No redactor was made, so nothing is redacted until the rules are changed.";
@@ -41,6 +41,18 @@ impl Explain for TooMany {
             "Redact a smaller value, or its text, which is read however long it is.",
         )
         .with_detail(&self.to_string())
+    }
+}
+
+/// It says neither which secret nor where, so it has no detail.
+impl Explain for Leak {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "The text still holds a known secret.",
+            "It was not written, so the secret was not handed on.",
+            "Find which rule should have removed it, or hand the redactor that secret in the way the text writes it.",
+        )
     }
 }
 
@@ -112,5 +124,21 @@ mod tests {
             problem.detail(),
             Some("the value holds more than 1000000 values, which is more than is read")
         );
+    }
+
+    #[test]
+    fn a_leak_says_what_to_do_and_nothing_of_the_secret() {
+        let problem = Leak.explain(NO_RULES);
+        assert_eq!(problem.code(), NO_RULES);
+        assert_eq!(problem.what(), "The text still holds a known secret.");
+        assert_eq!(
+            problem.means(),
+            "It was not written, so the secret was not handed on."
+        );
+        assert_eq!(
+            problem.todo(),
+            "Find which rule should have removed it, or hand the redactor that secret in the way the text writes it."
+        );
+        assert_eq!(problem.detail(), None);
     }
 }

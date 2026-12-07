@@ -1,0 +1,41 @@
+{
+  "component": "redact",
+  "case": "learned/without-a-clock-nothing-is-let-go",
+  "input": {
+    "learned": {
+      "shortest": 8
+    },
+    "steps": [
+      {
+        "sent": [
+          {
+            "secret": {
+              "value": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3"
+            }
+          }
+        ]
+      },
+      {
+        "keep_until": {
+          "value": "tok_Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9",
+          "expires": "1970-01-01T00:00:00Z"
+        }
+      },
+      {
+        "text": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3 tok_Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9Zq9"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      null,
+      {
+        "text": "[REDACTED] [REDACTED]",
+        "report": {
+          "known": 2
+        }
+      }
+    ]
+  }
+}

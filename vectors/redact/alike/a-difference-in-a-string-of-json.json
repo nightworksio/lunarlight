@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "alike/a-difference-in-a-string-of-json",
+  "input": {
+    "alike": {
+      "held": {
+        "value": "{\"FirstStart\":\"2026-10-24T05:12:33Z\",\"runs\":1}"
+      },
+      "taken": {
+        "value": "{\"FirstStart\":\"2026-10-24T05:12:33Z\",\"runs\":2}"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "difference": [
+        "/value",
+        "/runs"
+      ]
+    }
+  }
+}

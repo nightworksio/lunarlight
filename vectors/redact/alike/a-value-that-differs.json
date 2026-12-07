@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "alike/a-value-that-differs",
+  "input": {
+    "alike": {
+      "held": {
+        "body": {
+          "name": "conformance"
+        }
+      },
+      "taken": {
+        "body": {
+          "name": "another"
+        }
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "difference": [
+        "/body/name"
+      ]
+    }
+  }
+}

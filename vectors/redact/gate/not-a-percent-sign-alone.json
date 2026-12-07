@@ -1,0 +1,14 @@
+{
+  "component": "redact",
+  "case": "gate/not-a-percent-sign-alone",
+  "input": {
+    "gate": [
+      "hunt/er+2&\"é <'",
+      "longlonglonglonglonglonglonglonglong"
+    ],
+    "finds": "%zz %"
+  },
+  "expect": {
+    "ok": false
+  }
+}

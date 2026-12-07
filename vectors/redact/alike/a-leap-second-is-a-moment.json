@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "alike/a-leap-second-is-a-moment",
+  "input": {
+    "alike": {
+      "held": "2016-12-31T23:59:60Z",
+      "taken": "2026-03-01T00:00:00Z"
+    }
+  },
+  "expect": {
+    "ok": {
+      "difference": null
+    }
+  }
+}

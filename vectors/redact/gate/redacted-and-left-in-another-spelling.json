@@ -1,0 +1,20 @@
+{
+  "component": "redact",
+  "case": "gate/redacted-and-left-in-another-spelling",
+  "input": {
+    "gate": [
+      "longlonglonglonglonglonglonglonglong"
+    ],
+    "rules": {
+      "known": [
+        {
+          "value": "longlonglonglonglonglonglonglonglong"
+        }
+      ]
+    },
+    "redacted": "a bG9uZ2xvbmdsb25nbG9uZ2xvbmdsb25nbG9uZ2xvbmdsb25n b"
+  },
+  "expect": {
+    "error": "leak"
+  }
+}

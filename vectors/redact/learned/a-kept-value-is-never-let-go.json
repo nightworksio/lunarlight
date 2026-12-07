@@ -1,0 +1,46 @@
+{
+  "component": "redact",
+  "case": "learned/a-kept-value-is-never-let-go",
+  "input": {
+    "learned": {
+      "shortest": 8,
+      "timed": "1970-01-01T00:00:00Z"
+    },
+    "steps": [
+      {
+        "sent": [
+          {
+            "secret": {
+              "value": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3"
+            }
+          }
+        ]
+      },
+      {
+        "keep": {
+          "name": "KEPT",
+          "value": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3"
+        }
+      },
+      {
+        "at": "1970-01-03T00:00:00Z"
+      },
+      {
+        "text": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      null,
+      null,
+      {
+        "text": "[REDACTED]",
+        "report": {
+          "known:KEPT": 1
+        }
+      }
+    ]
+  }
+}

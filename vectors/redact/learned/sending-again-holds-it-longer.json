@@ -1,0 +1,53 @@
+{
+  "component": "redact",
+  "case": "learned/sending-again-holds-it-longer",
+  "input": {
+    "learned": {
+      "shortest": 8,
+      "timed": "1970-01-01T00:00:00Z"
+    },
+    "steps": [
+      {
+        "sent": [
+          {
+            "secret": {
+              "value": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3"
+            }
+          }
+        ]
+      },
+      {
+        "at": "1970-01-01T23:00:00Z"
+      },
+      {
+        "sent": [
+          {
+            "secret": {
+              "value": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3"
+            }
+          }
+        ]
+      },
+      {
+        "at": "1970-01-02T23:00:00Z"
+      },
+      {
+        "text": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      null,
+      null,
+      null,
+      {
+        "text": "[REDACTED]",
+        "report": {
+          "known": 1
+        }
+      }
+    ]
+  }
+}

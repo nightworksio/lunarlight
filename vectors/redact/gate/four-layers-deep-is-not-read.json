@@ -1,0 +1,14 @@
+{
+  "component": "redact",
+  "case": "gate/four-layers-deep-is-not-read",
+  "input": {
+    "gate": [
+      "hunt/er+2&\"é <'",
+      "longlonglonglonglonglonglonglonglong"
+    ],
+    "finds": "V1ZWb1YyUlhVa1JQVjNocVlWaE9OVk50YkUxU1NFWlVVVlJvUzJSNk1Eaz0="
+  },
+  "expect": {
+    "ok": false
+  }
+}

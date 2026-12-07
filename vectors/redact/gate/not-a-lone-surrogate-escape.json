@@ -1,0 +1,14 @@
+{
+  "component": "redact",
+  "case": "gate/not-a-lone-surrogate-escape",
+  "input": {
+    "gate": [
+      "hunt/er+2&\"é <'",
+      "longlonglonglonglonglonglonglonglong"
+    ],
+    "finds": "\\ud800"
+  },
+  "expect": {
+    "ok": false
+  }
+}

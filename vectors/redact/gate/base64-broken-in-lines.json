@@ -1,0 +1,14 @@
+{
+  "component": "redact",
+  "case": "gate/base64-broken-in-lines",
+  "input": {
+    "gate": [
+      "hunt/er+2&\"é <'",
+      "longlonglonglonglonglonglonglonglong"
+    ],
+    "finds": "YSBsb25nZXIgdGV4dCB3aXRoIGh1bn\r\nQvZXIrMiYiw6kgPCcgaW4gaXQ="
+  },
+  "expect": {
+    "ok": true
+  }
+}

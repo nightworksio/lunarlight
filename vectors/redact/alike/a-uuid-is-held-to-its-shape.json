@@ -1,0 +1,19 @@
+{
+  "component": "redact",
+  "case": "alike/a-uuid-is-held-to-its-shape",
+  "input": {
+    "alike": {
+      "held": {
+        "id": "3f2b8c1e-9a4d-4f6b-8e2a-1c5d7e9f0a3b"
+      },
+      "taken": {
+        "id": "A1B2C3D4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "difference": null
+    }
+  }
+}

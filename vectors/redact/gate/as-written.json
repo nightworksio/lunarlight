@@ -1,0 +1,14 @@
+{
+  "component": "redact",
+  "case": "gate/as-written",
+  "input": {
+    "gate": [
+      "hunt/er+2&\"é <'",
+      "longlonglonglonglonglonglonglonglong"
+    ],
+    "finds": "<hunt/er+2&\"é <'>"
+  },
+  "expect": {
+    "ok": true
+  }
+}

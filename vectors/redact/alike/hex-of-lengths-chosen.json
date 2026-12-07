@@ -1,0 +1,29 @@
+{
+  "component": "redact",
+  "case": "alike/hex-of-lengths-chosen",
+  "input": {
+    "alike": {
+      "held": [
+        "abcd",
+        "abcd"
+      ],
+      "taken": [
+        "0123",
+        "012345"
+      ],
+      "fresh": {
+        "hex": [
+          4,
+          6
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "difference": [
+        "/1"
+      ]
+    }
+  }
+}

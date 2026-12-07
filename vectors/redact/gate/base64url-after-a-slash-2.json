@@ -1,0 +1,14 @@
+{
+  "component": "redact",
+  "case": "gate/base64url-after-a-slash-2",
+  "input": {
+    "gate": [
+      "hunt/er+2&\"é <'",
+      "longlonglonglonglonglonglonglonglong"
+    ],
+    "finds": "/pa/aHVudC9lcisyJiLDqSA8Jw"
+  },
+  "expect": {
+    "ok": true
+  }
+}

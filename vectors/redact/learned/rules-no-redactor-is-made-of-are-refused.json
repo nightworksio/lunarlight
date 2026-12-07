@@ -1,0 +1,20 @@
+{
+  "component": "redact",
+  "case": "learned/rules-no-redactor-is-made-of-are-refused",
+  "input": {
+    "rules": {
+      "marker": ""
+    },
+    "learned": {
+      "shortest": 8
+    },
+    "steps": [
+      {
+        "text": "a"
+      }
+    ]
+  },
+  "expect": {
+    "error": "marker"
+  }
+}

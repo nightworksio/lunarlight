@@ -1,0 +1,48 @@
+{
+  "component": "redact",
+  "case": "learned/an-expiring-value-is-held-a-margin-past-its-expiry",
+  "input": {
+    "learned": {
+      "shortest": 8,
+      "timed": "1970-01-01T00:00:00Z"
+    },
+    "steps": [
+      {
+        "keep_until": {
+          "name": "app",
+          "value": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3",
+          "expires": "1970-01-01T01:00:00Z"
+        }
+      },
+      {
+        "at": "1970-01-01T01:10:00Z"
+      },
+      {
+        "text": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3"
+      },
+      {
+        "at": "1970-01-01T01:10:01Z"
+      },
+      {
+        "text": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      null,
+      {
+        "text": "[REDACTED]",
+        "report": {
+          "known:app": 1
+        }
+      },
+      null,
+      {
+        "text": "tok_aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3",
+        "report": {}
+      }
+    ]
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "component": "redact",
+  "case": "alike/a-pointer-escapes-its-tokens",
+  "input": {
+    "alike": {
+      "held": {
+        "c/d~e": [
+          0,
+          {
+            "": 1
+          }
+        ]
+      },
+      "taken": {
+        "c/d~e": [
+          0,
+          {
+            "": 2
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "difference": [
+        "/c~1d~0e/1/"
+      ]
+    }
+  }
+}

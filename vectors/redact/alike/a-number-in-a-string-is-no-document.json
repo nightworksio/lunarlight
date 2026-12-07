@@ -1,0 +1,17 @@
+{
+  "component": "redact",
+  "case": "alike/a-number-in-a-string-is-no-document",
+  "input": {
+    "alike": {
+      "held": "1",
+      "taken": "2"
+    }
+  },
+  "expect": {
+    "ok": {
+      "difference": [
+        ""
+      ]
+    }
+  }
+}

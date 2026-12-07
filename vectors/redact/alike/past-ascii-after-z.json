@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "alike/past-ascii-after-z",
+  "input": {
+    "alike": {
+      "held": {
+        "é": 1,
+        "z": 1
+      },
+      "taken": {
+        "é": 2,
+        "z": 2
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "difference": [
+        "/z"
+      ]
+    }
+  }
+}

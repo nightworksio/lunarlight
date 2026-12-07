@@ -1,0 +1,14 @@
+{
+  "component": "redact",
+  "case": "gate/escaped-in-json-every-way",
+  "input": {
+    "gate": [
+      "hunt/er+2&\"é <'",
+      "longlonglonglonglonglonglonglonglong"
+    ],
+    "finds": "\"hunt\\/er+2&\\\"\\u00E9 <'\""
+  },
+  "expect": {
+    "ok": true
+  }
+}

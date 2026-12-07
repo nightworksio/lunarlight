@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "alike/a-name-missing",
+  "input": {
+    "alike": {
+      "held": {
+        "a": 1
+      },
+      "taken": {
+        "a": 1,
+        "b": 2
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "difference": [
+        "/b"
+      ]
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "alike/the-same-answer",
+  "input": {
+    "alike": {
+      "held": {
+        "status": 200,
+        "body": {
+          "name": "conformance",
+          "count": 3
+        }
+      },
+      "taken": {
+        "status": 200,
+        "body": {
+          "name": "conformance",
+          "count": 3
+        }
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "difference": null
+    }
+  }
+}

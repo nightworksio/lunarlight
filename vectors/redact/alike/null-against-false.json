@@ -1,0 +1,17 @@
+{
+  "component": "redact",
+  "case": "alike/null-against-false",
+  "input": {
+    "alike": {
+      "held": null,
+      "taken": false
+    }
+  },
+  "expect": {
+    "ok": {
+      "difference": [
+        ""
+      ]
+    }
+  }
+}

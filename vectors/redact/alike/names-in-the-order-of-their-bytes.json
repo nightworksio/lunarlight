@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "alike/names-in-the-order-of-their-bytes",
+  "input": {
+    "alike": {
+      "held": {
+        "b": 1,
+        "a": 1,
+        "é": 1,
+        "z": 1
+      },
+      "taken": {
+        "c": 1,
+        "b": 2,
+        "é": 2,
+        "z": 2
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "difference": [
+        "/a"
+      ]
+    }
+  }
+}

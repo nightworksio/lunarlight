@@ -1,0 +1,24 @@
+{
+  "component": "redact",
+  "case": "alike/a-longer-list",
+  "input": {
+    "alike": {
+      "held": [
+        1,
+        2
+      ],
+      "taken": [
+        1,
+        2,
+        3
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "difference": [
+        "/2"
+      ]
+    }
+  }
+}

@@ -7,8 +7,15 @@
 
 #[cfg(test)]
 mod runner {
-    use lunarlight_redact::{Keys, Redactor, Report, RuleError, Shape, Stream, TooMany};
-    use lunarlight_secret::Secret;
+    use std::num::NonZeroUsize;
+
+    use jiff::{SignedDuration, Timestamp};
+    use lunarlight_redact::{
+        Alike, Builder, Gate, Keys, Learned, Redactor, Report, RuleError, Shape, Stream, TooMany,
+        spellings, spellings_in_either_case,
+    };
+    use lunarlight_secret::{Secret, SecretText};
+    use lunarlight_testkit::FakeClock;
     use lunarlight_testkit::vectors::answer_every;
     use serde_json::{Map, Value, json};
 
@@ -69,6 +76,10 @@ mod runner {
     }
 
     fn redactor(rules: &Value) -> Result<Redactor, RuleError> {
+        builder(rules)?.build()
+    }
+
+    fn builder(rules: &Value) -> Result<Builder, RuleError> {
         let mut builder = Redactor::builder();
         for (rule, given) in rules.as_object().into_iter().flatten() {
             let each = || given.as_array().unwrap().iter();
@@ -80,7 +91,143 @@ mod runner {
                 other => panic!("{other} is no rule"),
             };
         }
-        builder.build()
+        Ok(builder)
+    }
+
+    fn exposed(secrets: &[Secret<String>]) -> Vec<String> {
+        secrets
+            .iter()
+            .map(|secret| secret.expose().clone())
+            .collect()
+    }
+
+    /// Every spelling of a value, as it is and in either case.
+    fn spelled(value: &str) -> Value {
+        let secret = Secret::new(value);
+        json!({
+            "spellings": exposed(&spellings(&secret)),
+            "either_case": exposed(&spellings_in_either_case(&secret)),
+        })
+    }
+
+    /// What a gate of the secrets `input` gives answers.
+    fn gated(input: &Value) -> Result<Value, &'static str> {
+        let secrets: Vec<Secret<String>> =
+            texts(&input["gate"]).into_iter().map(Secret::new).collect();
+        let gate = Gate::new(&secrets).map_err(|error| error.kind())?;
+        let checked = if let Some(text) = input["finds"].as_str() {
+            return Ok(Value::Bool(gate.finds(text.as_bytes())));
+        } else if let Some(text) = input["checked"].as_str() {
+            gate.check(text)
+        } else {
+            let redactor = redactor(&input["rules"]).map_err(|error| error.kind())?;
+            gate.redacted(&redactor, input["redacted"].as_str().unwrap())
+        };
+        let checked = checked.map_err(|leak| leak.kind())?;
+        Ok(json!({ "text": checked.as_str() }))
+    }
+
+    /// The first difference of two values, as `given` compares them.
+    fn compared(given: &Value) -> Value {
+        let alike = match given.get("fresh") {
+            None => Alike::default(),
+            Some(fresh) => {
+                let mut alike = Alike::exact();
+                if fresh["uuids"].as_bool().unwrap_or(true) {
+                    alike = alike.uuids();
+                }
+                if fresh["moments"].as_bool().unwrap_or(true) {
+                    alike = alike.moments();
+                }
+                let lengths = fresh.get("hex").map_or_else(
+                    || vec![32],
+                    |hex| {
+                        hex.as_array()
+                            .unwrap()
+                            .iter()
+                            .map(|digits| digits.as_u64().unwrap())
+                            .collect()
+                    },
+                );
+                for digits in lengths {
+                    alike = alike.hex(usize::try_from(digits).unwrap());
+                }
+                alike
+            }
+        };
+        let difference = alike.difference(&given["held"], &given["taken"]);
+        json!({ "difference": difference.map(|difference| difference.pointers().to_vec()) })
+    }
+
+    fn instant(text: &Value) -> Timestamp {
+        text.as_str().unwrap().parse().unwrap()
+    }
+
+    fn seconds(given: &Value) -> SignedDuration {
+        SignedDuration::from_secs(given.as_i64().unwrap())
+    }
+
+    /// The answer of each step to values learned as `input` says.
+    fn learning(input: &Value) -> Result<Value, &'static str> {
+        let given = &input["learned"];
+        let shortest = usize::try_from(given["shortest"].as_u64().unwrap()).unwrap();
+        let rules = builder(&input["rules"]).map_err(|error| error.kind())?;
+        let mut learned = Learned::new(rules, NonZeroUsize::new(shortest).unwrap());
+        let clock = given.get("timed").map(|now| FakeClock::at(instant(now)));
+        if let Some(clock) = &clock {
+            learned = learned.timed(clock.clone());
+        }
+        if let Some(many) = given.get("many") {
+            let many = usize::try_from(many.as_u64().unwrap()).unwrap();
+            learned = learned.crowded_past(NonZeroUsize::new(many).unwrap());
+        }
+        if let Some(margin) = given.get("margin") {
+            learned = learned.margin(seconds(margin));
+        }
+        if let Some(retained) = given.get("retained") {
+            learned = learned.retained(seconds(retained));
+        }
+        if given["spelled"].as_bool() == Some(true) {
+            learned = learned.spelled();
+        }
+        let mut answers = Vec::new();
+        for step in input["steps"].as_array().unwrap() {
+            let (what, given) = step.as_object().unwrap().iter().next().unwrap();
+            answers.push(match what.as_str() {
+                "keep" => {
+                    learned.keep(&known(given));
+                    Value::Null
+                }
+                "keep_until" => {
+                    learned.keep_until(&known(given), instant(&given["expires"]));
+                    Value::Null
+                }
+                "sent" => {
+                    let text = given.as_array().unwrap().iter().fold(
+                        SecretText::default(),
+                        |text, piece| match piece.get("plain") {
+                            Some(plain) => text.then(plain.as_str().unwrap()),
+                            None => text.then_secret(known(&piece["secret"])),
+                        },
+                    );
+                    learned.sent(&text);
+                    Value::Null
+                }
+                "at" => {
+                    clock.as_ref().unwrap().set(instant(given));
+                    Value::Null
+                }
+                "crowded" => json!(learned.crowded()),
+                "text" => {
+                    let redactor = learned.redactor().map_err(|error| error.kind())?;
+                    let mut report = Report::default();
+                    let text = redactor.text_reported(given.as_str().unwrap(), &mut report);
+                    json!({ "text": text, "report": report })
+                }
+                other => panic!("{other} is no step"),
+            });
+        }
+        Ok(Value::Array(answers))
     }
 
     fn streamed<'p>(mut stream: Stream, pieces: impl Iterator<Item = &'p [u8]>) -> Value {
@@ -188,6 +335,15 @@ mod runner {
 
     /// The answer to `input`, or the kind of the error it is refused with.
     fn answer(input: &Value) -> Result<Value, &'static str> {
+        if let Some(value) = input["spell"].as_str() {
+            return Ok(spelled(value));
+        } else if input.get("gate").is_some() {
+            return gated(input);
+        } else if let Some(given) = input.get("alike") {
+            return Ok(compared(given));
+        } else if input.get("learned").is_some() {
+            return learning(input);
+        }
         let too_many = |error: TooMany| error.kind();
         let redactor = redactor(&input["rules"]).map_err(|error| error.kind())?;
         Ok(if let Some(given) = input.get("value") {
