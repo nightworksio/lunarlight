@@ -63,6 +63,11 @@ fn an_empty_path_is_a_slash_and_an_absent_query_is_none() {
         read("https://example.com#top").map(|parts| parts.4),
         Some("https://example.com/".to_owned())
     );
+    // What follows the first `#` is the fragment, a `?` in it too.
+    assert_eq!(
+        read("https://example.com#top?x=1").map(|parts| parts.4),
+        Some("https://example.com/".to_owned())
+    );
 }
 
 #[test]
@@ -109,6 +114,8 @@ fn what_is_no_absolute_uri_with_a_host_is_not_read() {
         "1https://example.com/",
         "ht_tp://example.com/",
         "://example.com/",
+        "a/b://example.com/",
+        "a?b://example.com/",
     ] {
         assert_eq!(read(uri), None, "{uri}");
     }

@@ -1,9 +1,12 @@
 //! The parts of a request's target URI that RFC 9421 derives components
-//! from, read as RFC 3986 splits a URI and normalised as RFC 9421 asks.
+//! from, split as RFC 3986 Appendix B splits a URI, by
+//! [`reference::split`], and normalised as RFC 9421 asks.
 //!
 //! No general URL parser is used: one that resolves `..` or re-encodes a
 //! path would hand the signer and the verifier different bytes for the same
 //! request, and RFC 9421 signs the path and the query as they were sent.
+
+use lunarlight_http::reference;
 
 /// A target URI, split.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -24,8 +27,12 @@ impl<'t> Target<'t> {
     /// user information. A credential before an `@` has no place in a
     /// request's target, and signing one would put it in the signature
     /// base.
+    ///
+    /// Appendix B splits any text, so the scheme is held to its grammar
+    /// here: a letter, then letters, digits, `+`, `-` and `.`.
     pub(crate) fn read(uri: &'t str) -> Option<Self> {
-        let (scheme, rest) = uri.split_once(':')?;
+        let parts = reference::split(uri);
+        let scheme = parts.scheme?;
         let mut letters = scheme.bytes();
         let first = letters
             .next()
@@ -34,14 +41,8 @@ impl<'t> Target<'t> {
         if !first || !others {
             return None;
         }
-        let rest = rest.strip_prefix("//")?;
-        let rest = rest.split_once('#').map_or(rest, |(before, _)| before);
-        let end = rest.find(['/', '?']).unwrap_or(rest.len());
-        let (authority, rest) = rest.split_at_checked(end)?;
-        let (path, query) = match rest.split_once('?') {
-            Some((path, query)) => (path, Some(query)),
-            None => (rest, None),
-        };
+        let authority = parts.authority?;
+        let (path, query) = (parts.path, parts.query);
         let scheme = scheme.to_ascii_lowercase();
         let authority = normalised(&scheme, authority)?;
         Some(Self {
