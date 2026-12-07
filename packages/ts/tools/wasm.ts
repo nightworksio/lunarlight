@@ -1,5 +1,6 @@
 // Runs the vectors of one engine through a build of the wasm module, in Node, and inside workerd
-// where Miniflare is given. `bindings/wasm/vectors.sh` builds the module and calls this.
+// where Miniflare is given, and shows that the package of every other engine refuses that build,
+// which was made without its engine. `bindings/wasm/vectors.sh` builds the module and calls this.
 //
 // usage: node tools/wasm.ts <engine> <directory wasm-bindgen wrote> [--workerd <miniflare>]
 import { readFileSync } from 'node:fs';
@@ -31,6 +32,7 @@ const glue = (await import(pathToFileURL(join(directory, 'engines.js')).href)) a
 };
 glue.initSync({ module: readFileSync(join(directory, 'engines_bg.wasm')) });
 report('node', await failures(vectors, answering(name, glue)));
+await refusedByTheOthers();
 
 if (flag === '--workerd' && miniflare !== undefined) {
     report('workerd', await inWorkerd(miniflare));
@@ -101,6 +103,33 @@ async function inWorkerd(from: string): Promise<string[]> {
         return (await response.json()) as string[];
     } finally {
         await worker.dispose();
+    }
+}
+
+/** What a package says of the module it is given. */
+interface Package {
+    useWasm(given: unknown): Promise<boolean>;
+    whyNot(): string | undefined;
+}
+
+/**
+ * A variant of the module carries some engines, and the package of an engine it was built without
+ * has to see that and keep its own code, rather than call into a module that cannot answer it.
+ */
+async function refusedByTheOthers(): Promise<void> {
+    for (const other of ENGINES.filter((engine) => engine !== name)) {
+        const entry = join(import.meta.dirname, '..', other, 'src/index.ts');
+        const given = (await import(pathToFileURL(entry).href)) as Package;
+        const taken = await given.useWasm(glue);
+        const why = given.whyNot();
+        if (taken || why === undefined) {
+            console.error(
+                `wasm ${name}: the ${other} package took a module built without ${other}`,
+            );
+            process.exitCode = 1;
+        } else {
+            console.log(`wasm ${name}: the ${other} package refuses it: ${why}`);
+        }
     }
 }
 
