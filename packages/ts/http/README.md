@@ -1,9 +1,9 @@
 # @nightworksio/lunarlight-http
 
 HTTP read as the Rust crate `lunarlight-http` reads it: an HTTP date, the
-wait a `Retry-After` asks for, a structured field's dictionary, a host name,
-a base a credential may be sent below, and a reference resolved against a
-base. No other package, and nothing of Node's: it runs in a Worker as it
+wait a `Retry-After` asks for, whether a response refuses for a rate limit
+and for how long, a structured field's dictionary, a host name, a base a
+credential may be sent below, and a reference resolved against a base. No other package, and nothing of Node's: it runs in a Worker as it
 does in Node.
 
 ```ts
@@ -12,6 +12,8 @@ import {
     HostName,
     dictionary,
     httpDate,
+    rateLimitWait,
+    rateLimited,
     resolve,
     retryAfter,
 } from '@nightworksio/lunarlight-http';
@@ -24,11 +26,22 @@ retryAfter([
     ['Retry-After', 'Sun, 06 Nov 1994 08:51:37 GMT'],
 ]); // 120
 
+const refused = {
+    status: 403,
+    headers: [
+        ['X-RateLimit-Remaining', '0'],
+        ['X-RateLimit-Reset-After', '30'],
+    ],
+    body: '',
+} as const;
+rateLimited(refused); // true
+rateLimitWait(refused); // 30
+
 dictionary('sha-256=:X48E9qOokqqrvdts8nOJRJN3OWDUoyWxBf7kbu9DBPE=:').get('sha-256');
 // { bare: { kind: 'bytes', value: Uint8Array(32) }, parameters: Map(0) }
 
 HostName.of('API.Example.').folded(); // 'api.example'
-Base.of('https://git.example/api/v4').holds('https://git.example/api/v4/projects'); // true
+Base.new('https://git.example/api/v4', 'refused').holds('https://git.example/api/v4/projects'); // true
 resolve('http://a/b/c/d;p?q', '../g'); // 'http://a/b/g'
 ```
 
@@ -45,6 +58,13 @@ resolve('http://a/b/c/d;p?q', '../g'); // 'http://a/b/g'
   it: the status, the headers in order, and the body, or `null` where it was
   longer than the client reads. `headerOf`, `retryAfterOf` and `succeeded`
   read one.
+- `rateLimited` says whether a response refuses for the service's rate
+  limit: a `429`, or a `403` that asks to be retried after a while or says no
+  request is left, as several services answer a rate limit with the status
+  they refuse a credential with. `rateLimitWait` is how long it asks to wait,
+  in seconds: its `Retry-After`, or else how long until the limit resets, as
+  `RateLimit-Reset`, `X-RateLimit-Reset-After` or `X-RateLimit-Reset` names
+  it, a wait or a moment measured from the response's `Date`.
 - `dictionary` reads a field as an RFC 9651 dictionary: each member an item
   or an inner list, with its parameters, in the order its key was first
   written. A text that is not wholly a dictionary is refused whole, a
@@ -56,12 +76,16 @@ resolve('http://a/b/c/d;p?q', '../g'); // 'http://a/b/g'
   byte it is at. A last label that is a number is refused, as a URL parser
   would read it as an address. The name is kept as written and compared in
   lower case without its root's dot.
-- `Base.of` takes a URL a credential may be sent below: `https`, or plain
-  `http` where the `Plain` given allows it, with a host and no login, query
-  or fragment; `Base.endpoint` also takes a query. It is read byte by byte
-  from the text and kept as written, and `holds` says whether a URL is below
-  it. `originOf` writes any `http` or `https` URL's origin as a browser
-  compares it. A `BaseError` names the fault and never the text.
+- `Base.new` takes a URL a credential may be sent below: `https`, or plain
+  `http` where the `Plain` given allows it, `'loopback'` to this machine's
+  own address alone or `'allowed'` to any host, with a host and no login,
+  query or fragment; `Base.endpoint` also takes a query. It is read byte by
+  byte from the text and kept as written, which `asStr` gives back;
+  `isPlain`, `path`, `query`, `isOrigin` and `origin` read it, and `holds`
+  says whether a URL is below it by its origin and path. `originOf` writes
+  any `http` or `https` URL's origin as a browser compares it: the scheme
+  and host in lower case, no login, and the scheme's own port left out. A
+  `BaseError` names the fault, its `kind`, and never the text.
 - `split` parts a text as RFC 3986 does, and `resolve` resolves a reference
   against a base strictly as its section 5.2 says, decoding nothing.
 
@@ -69,7 +93,7 @@ A URL to be read and written as a browser does is the platform's `URL`, which
 every runtime this runs in has; nothing here stands in for it.
 
 The answers are those of `vectors/http/date/`, `retry-after/`,
-`structured/dictionary/`, `host/` and `resolve/`. The rest of the crate, its
+`structured/dictionary/`, `host/`, `resolve/`, `base/` and `rate-limit/`. The rest of the crate, its
 requests, its other fields and its port for a client, is Rust's alone.
 
 ## Lunarlight
