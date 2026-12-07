@@ -87,6 +87,9 @@ importers:
       '@nightworksio/lunarlight-handoff':
         specifier: workspace:^
         version: link:../handoff
+      '@nightworksio/lunarlight-secret':
+        specifier: workspace:^
+        version: link:../secret
 
   secret: {}
 

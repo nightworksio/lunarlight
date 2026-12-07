@@ -14,8 +14,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     handoff: 600,
     locale: 9_000,
     problem: 3_500,
-    // With what it hands the wasm module, and how it puts the module's answers back together.
-    redact: 13_500,
+    // With what it hands the wasm module, how it puts the module's answers back together, and the
+    // gate, the spellings, the values learned and the matching by shape, which are its own code.
+    redact: 17_000,
     secret: 1_000,
     statement: 1_000,
     // With what it hands the wasm module, and the check of an ID token.

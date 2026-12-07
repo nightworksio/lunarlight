@@ -32,6 +32,52 @@ the top. Bytes become the marker, and so does what leads back to itself or is
 more than 1 000 deep. A value that `JSON.stringify` would leave out, such as
 `undefined`, is left as it is.
 
+## Beside the redactor
+
+```ts
+import { Alike, Gate, Learned, spellings } from '@nightworksio/lunarlight-redact';
+import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
+
+const token = Secret.named('TOKEN', minted);
+const gate = new Gate([token]);
+const checked = gate.redacted(redactor, line); // a `Checked`, or throws `Leak`
+
+spellings(token); // as written, for a URL, a form, a JSON string and Base64
+
+const learned = new Learned(8, { marker: '[REDACTED]' }).timed({ now: () => new Date() });
+learned.keepUntil(token, expires);
+learned.sent(SecretText.of('Bearer ').thenSecret(token));
+learned.redactor().text(line);
+
+new Alike().difference(recorded, taken)?.pointers; // ['/body/id'], or nothing
+```
+
+- `Gate` looks for the secrets it is given in a text as it is, and as JSON,
+  URLs, forms, XML, Base64 and hexadecimal write one, `MOST_LAYERS` (3) deep.
+  It shares no code with the redactor, so a fault in one is not hidden by the
+  other. `check` and `redacted` hand back a `Checked` text, which nothing but a
+  gate makes, or throw a `Leak` of kind `leak`, which says neither which secret
+  nor where.
+- `spellings` and `spellingsInEitherCase` write a secret in every `Spelling`,
+  each a value of its own to hand a redactor's `known`, under the secret's name.
+  The case is changed for `A` to `Z` alone.
+- `Learned` holds values learned while the process runs: `keep` for good,
+  `keepUntil` until `margin` (`Learned.MARGIN`, 600 seconds) past an expiry, and
+  `sent` for `retained` (`Learned.RETAINED`, a day) after a text carried them,
+  each with its lines. Through a `Clock` a value is let go once it can no longer
+  be valid, and never before; without one every value is held for good. Past
+  `crowdedPast` (`Learned.CROWDED`, 4 096) values, `crowded()` says how many once.
+  A time past the last one the Rust crate's clock holds, the year 9999, is for
+  good.
+- `Alike` says whether a recorded JSON value holds what is taken again, holding
+  a UUID, 32 hexadecimal digits and an RFC 3339 moment to their shapes, also in
+  a string that holds JSON, and names the first `Difference` as JSON Pointers.
+  An object's names are compared in the order of their bytes of UTF-8. A string
+  holds a document only where the Rust crate reads one: no more than 127 deep,
+  every number finite and no half of a pair of surrogates.
+
+These four are the package's own code wherever the wasm module is in use.
+
 ## Patterns
 
 A shape's pattern is read by an engine of this package's own, which reads each

@@ -1,12 +1,19 @@
 import { described, nest, nesting, repeat, repeated, same } from '../../tools/nesting.ts';
 import { type Fields, fields, list, optional, sorted, text } from '../../tools/vectors.ts';
+import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
+
 import {
     type KeySet,
     type Keys,
     type Options,
     type Report,
     type Shape,
+    Alike,
+    Gate,
+    Learned,
     Redactor,
+    spellings,
+    spellingsInEitherCase,
 } from '../src/index.ts';
 
 const bytes = (given: string) => new TextEncoder().encode(given);
@@ -14,6 +21,24 @@ const SETS: readonly unknown[] = ['credentials', 'private_content', 'settings'];
 
 /** What this package answers for the `input` of a vector, and what it checks beside the answer. */
 export function answer(input: Fields): unknown {
+    if ('spell' in input) {
+        fields(input, ['spell']);
+        const secret = new Secret(text(input['spell']));
+        const exposed = (secrets: readonly Secret[]) => secrets.map((one) => one.expose());
+        return {
+            spellings: exposed(spellings(secret)),
+            either_case: exposed(spellingsInEitherCase(secret)),
+        };
+    }
+    if ('gate' in input) {
+        return gated(input);
+    }
+    if ('alike' in input) {
+        return compared(fields(input, ['alike'])['alike']);
+    }
+    if ('learned' in input) {
+        return learning(input);
+    }
     fields(input, [
         'rules',
         'text',
@@ -204,4 +229,121 @@ function keys(given: Fields): Keys {
         holding: list(given['holding']).map(text),
         ending: list(given['ending']).map(text),
     };
+}
+
+/** What a gate of the secrets `input` gives answers. */
+function gated(input: Fields): unknown {
+    fields(input, ['gate', 'rules', 'finds', 'checked', 'redacted']);
+    const gate = new Gate(list(input['gate']).map((secret) => new Secret(text(secret))));
+    if ('finds' in input) {
+        return gate.finds(text(input['finds']));
+    }
+    const checked =
+        'checked' in input
+            ? gate.check(text(input['checked']))
+            : gate.redacted(redactorOf(input['rules']), text(input['redacted']));
+    same(
+        JSON.stringify(checked),
+        JSON.stringify(checked.text),
+        'a checked text is written as another',
+    );
+    return { text: checked.text };
+}
+
+/** The first difference of two values, as `given` compares them. */
+function compared(given: unknown): unknown {
+    const { held, taken, fresh } = fields(given, ['held', 'taken', 'fresh']);
+    let alike = new Alike();
+    if (fresh !== undefined) {
+        const { uuids, moments, hex } = fields(fresh, ['uuids', 'moments', 'hex']);
+        alike = Alike.exact();
+        alike = uuids === false ? alike : alike.uuids();
+        alike = moments === false ? alike : alike.moments();
+        for (const digits of hex === undefined ? [32] : list(hex)) {
+            alike = alike.hex(digits as number);
+        }
+    }
+    return { difference: alike.difference(held, taken)?.pointers ?? null };
+}
+
+/** A clock that says what it was last told. */
+class Stopped {
+    at: Date;
+
+    constructor(at: Date) {
+        this.at = at;
+    }
+
+    now(): Date {
+        return this.at;
+    }
+}
+
+function secretOf(given: unknown): Secret {
+    const { value, name } = fields(given, ['value', 'name', 'expires']);
+    return new Secret(text(value), optional(name));
+}
+
+/** The answer of each step to values learned as `input` says. */
+function learning(input: Fields): unknown {
+    fields(input, ['rules', 'learned', 'steps']);
+    const given = fields(input['learned'], [
+        'shortest',
+        'timed',
+        'margin',
+        'retained',
+        'many',
+        'spelled',
+    ]);
+    const learned = new Learned(given['shortest'] as number, rules(fields(input['rules'] ?? {})));
+    const clock =
+        given['timed'] === undefined ? undefined : new Stopped(new Date(text(given['timed'])));
+    if (clock !== undefined) {
+        learned.timed(clock);
+    }
+    if (given['many'] !== undefined) {
+        learned.crowdedPast(given['many'] as number);
+    }
+    if (given['margin'] !== undefined) {
+        learned.margin(given['margin'] as number);
+    }
+    if (given['retained'] !== undefined) {
+        learned.retained(given['retained'] as number);
+    }
+    if (given['spelled'] === true) {
+        learned.spelled();
+    }
+    return list(input['steps']).map((step) => {
+        const [[what, held] = []] = Object.entries(fields(step));
+        switch (what) {
+            case 'keep':
+                learned.keep(secretOf(held));
+                return null;
+            case 'keep_until':
+                learned.keepUntil(secretOf(held), new Date(text(fields(held)['expires'])));
+                return null;
+            case 'sent':
+                learned.sent(
+                    list(held).reduce<SecretText>((sent, piece) => {
+                        const { plain, secret } = fields(piece, ['plain', 'secret']);
+                        return plain === undefined
+                            ? sent.thenSecret(secretOf(secret))
+                            : sent.then(text(plain));
+                    }, SecretText.empty()),
+                );
+                return null;
+            case 'at':
+                if (clock === undefined) {
+                    throw new TypeError('a clock is set where there is none');
+                }
+                clock.at = new Date(text(held));
+                return null;
+            case 'crowded':
+                return learned.crowded() ?? null;
+            case 'text':
+                return texted(learned.redactor(), text(held));
+            default:
+                throw new TypeError(`${String(what)} is no step`);
+        }
+    });
 }

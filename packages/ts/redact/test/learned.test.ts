@@ -1,0 +1,95 @@
+import { inspect } from 'node:util';
+
+import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
+import { expect, test } from 'vitest';
+
+import { type Clock, Learned, Redactor, RuleError } from '../src/index.ts';
+
+const SECRET = 'hunter2hunter2';
+
+/** A clock that says what it was last told. */
+class Stopped implements Clock {
+    at: Date;
+
+    constructor(at: string) {
+        this.at = new Date(at);
+    }
+
+    now(): Date {
+        return this.at;
+    }
+}
+
+test('what is learned is removed by the redactor it hands out, made once until it changes', () => {
+    const learned = new Learned(8);
+    const before = learned.redactor();
+    expect(learned.redactor()).toBe(before);
+    learned.keep(new Secret(SECRET, 'PASSWORD'));
+    const after = learned.redactor();
+    expect(after).not.toBe(before);
+    expect(after).toBeInstanceOf(Redactor);
+    expect(after.text(`a ${SECRET}`)).toBe('a [REDACTED]');
+    learned.keep(new Secret(SECRET));
+    expect(learned.redactor()).toBe(after);
+    learned.spelled();
+    expect(learned.redactor()).not.toBe(after);
+    expect(learned.redactor().text(btoa(SECRET))).toBe('[REDACTED]');
+});
+
+test('a gate holds what is learned', () => {
+    const learned = new Learned(8);
+    learned.keep(new Secret(SECRET));
+    learned.keep(new Secret('short'));
+    expect(learned.gate().finds(`a ${SECRET}`)).toBe(true);
+    expect(learned.gate().finds('a short one')).toBe(false);
+});
+
+test('nothing about it shows a value', () => {
+    const learned = new Learned(8);
+    learned.keep(new Secret(SECRET));
+    expect(inspect(learned, { showHidden: true, depth: 9 })).not.toContain(SECRET);
+    expect(JSON.stringify(learned)).not.toContain(SECRET);
+});
+
+test('a count is a whole number above 0', () => {
+    for (const count of [0, -1, 1.5, Number.NaN]) {
+        expect(() => new Learned(count)).toThrow(RangeError);
+        expect(() => new Learned(1).crowdedPast(count)).toThrow(RangeError);
+    }
+    expect(() => new Learned(1).crowdedPast(1)).not.toThrow();
+});
+
+test('rules no redactor is made of are refused when a redactor is asked for', () => {
+    const learned = new Learned(8, { marker: '' });
+    expect(() => learned.redactor()).toThrow(RuleError);
+});
+
+test('a time past the last there is holds a value for as long as the process runs', () => {
+    const clock = new Stopped('9999-12-30T00:00:00Z');
+    const learned = new Learned(8).timed(clock).margin(10 * 24 * 60 * 60);
+    learned.keepUntil(new Secret(SECRET), clock.now());
+    learned.keepUntil(new Secret('another value'), new Date(Number.NaN));
+    clock.at = new Date('+100000-01-01T00:00:00Z');
+    expect(learned.redactor().text(`${SECRET} another value`)).toBe('[REDACTED] [REDACTED]');
+});
+
+test('a value is let go after its time, and then no longer crowds', () => {
+    const clock = new Stopped('1970-01-01T00:00:00Z');
+    const learned = new Learned(8).timed(clock).retained(1).crowdedPast(1);
+    learned.sent(SecretText.of('Bearer ').thenSecret(new Secret(SECRET)));
+    learned.keep(new Secret('another value'));
+    learned.keepUntil(new Secret('a third value'), new Date('1970-01-01T00:00:00Z'));
+    expect(learned.crowded()).toBe(3);
+    expect(learned.crowded()).toBeUndefined();
+    clock.at = new Date('1970-01-01T00:00:01Z');
+    expect(learned.redactor().text(SECRET)).toBe('[REDACTED]');
+    clock.at = new Date('1970-01-01T00:20:00Z');
+    expect(learned.redactor().text(`${SECRET} a third value`)).toBe(`${SECRET} a third value`);
+    expect(learned.crowded()).toBeUndefined();
+});
+
+test('each line of a value is held, as Rust reads its lines', () => {
+    const learned = new Learned(1);
+    learned.keep(new Secret('first\r\nsecond\rthird\n'));
+    expect(learned.redactor().text('first|second\rthird|x')).toBe('[REDACTED]|[REDACTED]|x');
+});
