@@ -59,9 +59,9 @@ process.exitCode = report.exitCode(FAILURES);
 
 Every value a report quotes is written so that it cannot start a line of its
 own, move the cursor or read as another value: a line break continues the
-value on a line that begins with ` |`, and control characters and the ones
-that show as nothing are written as their escapes. In an annotation, line
-breaks, `%`, `:` and `,` are escaped as the runner's toolkit escapes them.
+value on a line that begins with a space and `|`, and control characters and
+the ones that show as nothing are written as their escapes. In an annotation,
+line breaks, `%`, `:` and `,` are escaped as the runner's toolkit escapes them.
 
 The rule is the one of `@nightworksio/lunarlight-shown`, whose `shown` and
 `shownLines` are handed out here as well, for a tool that prints text it did
