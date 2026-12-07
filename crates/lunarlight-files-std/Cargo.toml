@@ -1,0 +1,24 @@
+[package]
+name = "lunarlight-files-std"
+description = "The files port over a directory of the host's file system: every step opened through the one above it, never through a link"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+lunarlight-files.workspace = true
+
+# Opening, making, renaming and removing through a directory's own handle,
+# refusing a link: the calls the standard library has no safe form of.
+[target.'cfg(unix)'.dependencies]
+rustix = { workspace = true, features = ["fs", "process"] }
+
+[dev-dependencies]
+lunarlight-testkit.workspace = true
+
+[lints]
+workspace = true

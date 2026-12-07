@@ -1,0 +1,57 @@
+# lunarlight-files-std
+
+Layer 3, edges: the `Files` port of `lunarlight-files` over a directory
+of the host's file system.
+
+`Directory` is rooted at a directory the caller names and trusts, and
+reaches nothing outside it. The root is opened as it is named, links in
+its own path included; every step below it is opened through the handle
+of the one above it and never through a link, so a link put on the way,
+even between one step and the next, is refused rather than followed.
+
+- A read opens the file without following a link at its name and without
+  waiting on a pipe put there, takes it only where it is a plain file,
+  and reads at most the bound it is handed, refusing a larger file
+  rather than cutting it short. A reader may also refuse a file with
+  more than one name (`Directory::refusing_hard_links`): a hard link is
+  a way to hand it a file it may read and its writer may not.
+- A write makes a new file under a hidden name of its own beside the
+  target, gives it its mode exactly, flushes it, renames it over the
+  target and flushes the directory, so a reader sees the old file or the
+  new one whole, a crash keeps one of them, and a link standing at the
+  name is replaced and not written through. A write that fails takes its
+  own file away. The hidden name is `.<name>.<process>.<count>.writing`;
+  one left by a process that died mid-write holds a copy of what it was
+  writing, made as the write asked, and is the caller's to clear.
+- A removal takes the name away through its directory's handle.
+
+## Each platform
+
+- **Unix** gets all of the above, through `openat`, `mkdirat`, `renameat`
+  and `unlinkat` with `O_NOFOLLOW`, `O_NONBLOCK` and `O_CLOEXEC`.
+- **Windows** has no flag that refuses a link on the way, so each step
+  there is looked at first and refused where it is a link, a junction
+  among them: a link put on the way between the look and the open is not
+  seen. The file a read opens is opened as the link itself where one
+  stands at its name, and refused, so the last step has no such moment.
+  A mode means nothing there and is not set, whose a directory is is not
+  asked, and a file's names are not counted: the access list a file takes
+  from its directory says who reads it. A rename replaces the target, and
+  the directory is not flushed, which Windows has no call for.
+- **Any other platform**, WASI among them, is read the way Windows is,
+  with no flag for the last step either.
+
+## Waiting
+
+The work is done when a method of the port is called, on the thread that
+calls it, and the future it answers is ready: no runtime is named here,
+so none is asked for a thread of its own. A program on an async runtime
+that must not hold a worker for a disk's time calls the `…_blocking`
+methods from its runtime's thread for blocking work.
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is source-available under the
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.

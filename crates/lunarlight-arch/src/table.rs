@@ -29,7 +29,7 @@ pub enum Layer {
     /// and `hls` also exist in PHP and TypeScript.
     Engines,
     /// L3: `egress`, `pace`, `store` and `files`, and the runtime adapters
-    /// of `egress` and `store`.
+    /// of `egress`, `store` and `files`.
     Edges,
     /// L4: `testkit`, `cassette`, `doctor`.
     Proof,
@@ -256,6 +256,9 @@ pub const COMPONENTS: &[Component] = &[
     // Files below a directory: the port and the rules of its paths, which
     // name `glob` for whether a path stays below its root.
     core("lunarlight-files", Layer::Edges),
+    // The files port over the host's file system, through the directory-handle
+    // calls on Unix.
+    adapter("lunarlight-files-std", Layer::Edges, "lunarlight-files"),
     // The golden files: a fixture directory is listed and read, an opt-in
     // variable asks for the goldens to be written again, and the tests make
     // their own directories to read.
@@ -596,6 +599,7 @@ mod tests {
                 "lunarlight-store-spin",
                 "lunarlight-store-sqlite",
                 "lunarlight-store-fastly-kv",
+                "lunarlight-files-std",
                 "lunarlight-arch",
             ]
         );

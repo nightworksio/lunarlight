@@ -38,6 +38,7 @@ lunarlight-egress-reqwest = { path = "crates/lunarlight-egress-reqwest" }
 lunarlight-egress-spin = { path = "crates/lunarlight-egress-spin" }
 lunarlight-facts = { path = "crates/lunarlight-facts" }
 lunarlight-files = { path = "crates/lunarlight-files" }
+lunarlight-files-std = { path = "crates/lunarlight-files-std" }
 lunarlight-glob = { path = "crates/lunarlight-glob" }
 lunarlight-hls = { path = "crates/lunarlight-hls" }
 lunarlight-http = { path = "crates/lunarlight-http" }
@@ -96,6 +97,11 @@ wasip2 = { version = "1.0", default-features = false, features = ["std"] }
 # for: WASI's key-value store, for `lunarlight-store-spin`. On the version
 # beneath `wasip2`. Its macro writes the calls, so there is no `unsafe` here.
 wit-bindgen = { version = "0.57", default-features = false, features = ["macros"] }
+# Opening, making, renaming and removing below a directory through its own
+# handle, refusing a link, for `lunarlight-files-std` on Unix: the calls the
+# standard library has no safe form of. On 1, whose Windows bindings are the
+# `windows-sys` the graph already holds.
+rustix = { version = "1", default-features = false, features = ["std"] }
 # The host's own source of random bytes. Its
 # `wasm_js` backend is taken only by the `js` feature of `lunarlight-rand`.
 getrandom = "0.4"
