@@ -26,11 +26,12 @@ in [quality.md](quality.md).
       `packages/ts/handoff` (fixing Q7.2's race and silent refusal on the way);
       the token-character check of cassette `read.rs` and http `field.rs`
       lives in http.
-- [ ] **`pace` owns retrying.** (agent: `lunarlight-extractor`, S)
-      `lunarlight-problem`'s retry policy goes; `problem` keeps the wording of
-      a failure that survived its retries and takes the counts it states as
-      plain numbers (problem is L1 and cannot depend on pace). "Times" means
-      one thing everywhere.
+- [ ] **One wait for retrying.** (agent: `lunarlight-extractor`, S)
+      `backoff`, at L0, works out the wait, and `pace`'s `Retrying` and
+      `problem`'s `Retry` both take it; `problem` keeps the wording of a
+      failure that survived its retries. "Times" means one thing
+      everywhere: `pace` counts the tries after the first and `problem`
+      every attempt.
 - [ ] **Rust's answer wins where the wasm path and pure TS differ.** (agent:
       `lunarlight-bindings`, M) A report's rule order, an object reached
       twice, `toJSON` under a key, the kind `known`, `longestLine` in whole
@@ -42,8 +43,10 @@ in [quality.md](quality.md).
       as serde_json writes them; cassette moves onto it with format v1
       unchanged byte for byte.
 - [ ] **Measure `wasm-opt -Oz`.** (agent: `lunarlight-bindings`, S) On the
-      redact, webhook and statement builds; binaryen joins the build and CI
-      only if the saving matters, and the budgets follow.
+      redact, webhook and statement builds. Measured: `-Oz` makes a module
+      smaller raw and larger gzipped, so the build runs binaryen 134's
+      `-O1` with the passes that fold and drop, and the budgets are
+      measured with it.
 - [ ] **`Clashing` names four places.** (agent: `lunarlight-extractor`, S) Its
       message and `problem`'s to-do list three ways a secret is given; with
       `EnvSecrets::holding` there are four.
@@ -80,10 +83,12 @@ in [quality.md](quality.md).
 - [ ] **crypto gains its vectors, its twins and two readers.** (agent:
       `lunarlight-bindings` for the twins, `lunarlight-extractor` for Rust, M)
       `vectors/crypto/` holds key round trips, signing and verifying, and the
-      sealed form; PHP (sodium, openssl) and TS (Web Crypto) read keys and
-      seal and open the same way, handing off to Rust where it loads. Rust
-      gains SEC1 `EC PRIVATE KEY` PEM and ECDSA signatures converted between
-      DER and fixed length.
+      sealed form. The PHP and TS packages are pure: they read keys, name
+      the algorithms by Rust's names and say whether a key is taken
+      (`takes`), and Ed25519 is in a `crypto-rustcrypto` package of each
+      language; RSA, ECDSA and HMAC sign with the platform, and sealing is
+      Rust's. Rust gains SEC1 `EC PRIVATE KEY` PEM and ECDSA signatures
+      converted between DER and fixed length. In the tree.
 - [ ] **The ID-token check takes every algorithm crypto names.** (agent:
       `lunarlight-webhook`, M) RS256/384/512, PS256/384/512, ES256/384 and
       EdDSA, and `at_hash`/`c_hash` checked where a token carries them, with
@@ -142,7 +147,8 @@ in [quality.md](quality.md).
       `lunarlight-extractor`, S) An address on a list is written as an
       address is, dotted decimal or bracketed IPv6. The spellings a URL
       parser also reads as one (`127.1`, `0x7f000001`, fullwidth digits)
-      are refused in a list, as a name a URL parser alone takes is.
+      are refused in a list, as a name a URL parser alone takes is. In the
+      tree, with IPv6 text as RFC 4291 writes it, bracketed or not.
 - [ ] **`FakeFiles` in testkit.** (agent: `lunarlight-extractor`, S) An
       in-memory `Files` that keeps `files`' promises, so a caller tests
       what it writes without a disk.
@@ -152,7 +158,7 @@ in [quality.md](quality.md).
       crate that resolves an address against another. Then `oci` asks
       whether a blob exists, mounts a blob from another repository, and
       keeps a token until shortly before its `expires_in`, read through
-      `Clock`, asking again only after that or on a 401. Under way.
+      `Clock`, asking again only after that or on a 401. In the tree.
 - [ ] **oauth: a vendors module.** (agent: `lunarlight-extractor`, S) A
       module beside the engine with Microsoft's and Google's token and
       discovery addresses, so a caller need not copy them; the engine
@@ -166,7 +172,7 @@ in [quality.md](quality.md).
       both languages, handing off to Rust where it loads, until the 76
       vectors under `vectors/redact/{gate,spelling,learned,alike}/` pass
       in every implementation. With it, the PHP `Refused` of `problem`
-      gains `reason()`. Under way.
+      gains `reason()`. In the tree.
 - [ ] **PHP edge cases become vectors.** (agent: `lunarlight-bindings`,
       M) What the PHP `messageformat` and `statement` packages test on
       their own, where PHP and Rust already agree, moves into
@@ -192,19 +198,21 @@ in [quality.md](quality.md).
       `toArray` is in model order and a `"0"` key can be read; Rust's
       `{:?}` quoting is one helper in `lunarlight-bytes`, which
       messageformat's refused count uses, with a vector of a control
-      character in it. Under way.
+      character in it. In the tree.
 - [ ] **`Shown` is a crate of its own.** (agent: `lunarlight-extractor`,
       S) `Shown` and `ShownLines` move from `ci` into an L0 crate, which
       `ci` and `doctor` use; and doctor's GitHub annotations drop control
       characters as `ci`'s `Annotation` does, in a commit of its own,
-      because it changes doctor's output. Under way.
+      because it changes doctor's output. In the tree, with one list of the
+      characters that show as nothing, and PHP and TS packages.
 - [ ] **Five behaviours the owner changed.** (agent:
-      `lunarlight-extractor`, S) Each with its vectors, under way:
+      `lunarlight-extractor`, S) Each with its vectors, in the tree:
       - `oauth`: plain `http` to a host that is not this machine only by
         an opt-in, such as `allowing_http`, for discovery metadata and
         for the endpoints a caller names alike;
-      - `pace`: GitHub's GraphQL answer of 200 with errors and no requests
-        remaining is read as a rate limit;
+      - `pace`: an answer whose body says it refused for the rate limit,
+        such as GitHub's GraphQL answer of 200 with errors, is read as one
+        through a `Hint::rate_limited` the caller names;
       - `files-std`: a file with more than one name is refused by
         default;
       - `codeowners`: a `problem` feature, off by default;

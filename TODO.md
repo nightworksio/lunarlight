@@ -105,9 +105,9 @@ keep the doc-comment style (every item says *why*), and add tests.
       webhook package. Size budget enforced in CI. A test that runs the packages
       inside `workerd` (Miniflare), because Workers are a target.
 - [ ] **P4.5 The PHP packages for `messageformat` and `statement`.**
-      The two of P4.1 that have no package under `packages/php/` yet:
-      each passes its vectors, and hands its work to the extension through
-      `nightworksio/lunarlight-bytes`'s version check.
+      Each passes its vectors, and hands its work to the extension through
+      `nightworksio/lunarlight-bytes`'s version check. Both are in
+      `packages/php/`, waiting for their batch.
 
 ---
 
@@ -302,8 +302,9 @@ in the order below, side by side where their files are disjoint.
       regard to case. Cassette v1 stays as frozen. The owner's choices:
       `Learned` is behind no feature, no value is let go before its time
       however many are held, a difference inside JSON held in a string is
-      a list of pointers, and cassette's `%20` form spelling stays its
-      own. The PHP and TS twins are a follow-up box.
+      a list of pointers, and the `%20` form is one of redact's spellings.
+      The PHP and TS twins carry all of it, and the extension and the
+      module carry the gate, `Alike`, the spellings and `Learned`.
 - [ ] **P8.6 `http` and `json` values.** (agent: `lunarlight-extractor`, M)
       Cookies (RFC 6265); a JSON call helper whose failure quotes a withheld
       excerpt; `Idempotency-Key`; media types; path-segment encoding;
@@ -331,7 +332,9 @@ in the order below, side by side where their files are disjoint.
       for "cannot tell", and the size of a step, with vectors.
 - [ ] **P8.10 Retrying in PHP and TS.** (agent: `lunarlight-bindings`, M)
       `Retry-After`, backoff and one deadline as `pace` and `http` answer
-      them, held by vectors. Waits for P8.20.
+      them, held by vectors. Waits for P8.20. The `http`, `backoff` and
+      `problem` packages read the waits and say how often to try; `pace`'s
+      `Retrying` has no twin.
 - [ ] **P8.11 `doctor` renderers.** (agent: `lunarlight-extractor`, S)
       Markdown for a CI step summary, SARIF and GitLab Code Quality, in
       every language, with vectors. The owner's choices: a finding's
@@ -343,8 +346,9 @@ in the order below, side by side where their files are disjoint.
       held until shortly before it expires; then the authorization code with
       PKCE and OIDC discovery. Vendor addresses stay with the caller.
       The owner's choice: plain `http` to a host that is not this machine
-      only behind an opt-in. A vendors module and the PHP and TS twins
-      are follow-up boxes.
+      only behind an opt-in. The vendors module (the `vendors` feature,
+      with the issuer of a tenant named by its id) and the PHP and TS
+      twins are in the tree.
 - [ ] **P8.13 CODEOWNERS.** (agent: `lunarlight-extractor`, then
       `lunarlight-bindings`, M) The file as GitHub, GitLab and Forgejo read
       it, the owners of a path, and each skipped line with its reason, on
@@ -372,8 +376,8 @@ in the order below, side by side where their files are disjoint.
       behind a port: a path joined below a directory, nothing followed
       through a link, an atomic owner-only write. The owner's choices:
       `Kept::OWNER` is skipped, not refused, on Windows and WASI; hard
-      links are refused by default; a `FakeFiles` in testkit is a
-      follow-up box.
+      links are refused by default; `FakeFiles` in testkit holds the
+      port's contract.
 - [ ] **P8.17 `codegen`.** (agent: `lunarlight-extractor`, M) Identifier
       casing, reserved words and string literals per language, and an
       indenting writer with doc comments, with vectors.
@@ -382,7 +386,10 @@ in the order below, side by side where their files are disjoint.
       challenge, tags, manifests, blobs, pushing an artifact), and GitHub,
       GitLab and Forgejo (issues, pull requests, commits, releases), each
       held by cassettes. The OCI half is `lunarlight-oci`; the forge
-      clients are under way. The owner's choices: a token is asked for
+      clients are `lunarlight-forge`, with PHP and TS packages, a base
+      that is `https` unless the caller allows plain `http`, Forgejo's
+      labels by id, a GitLab project by its number and a GitLab release
+      that says whether it is upcoming. The owner's choices: a token is asked for
       only at the registry's origin or a trusted one, kept until shortly
       before its `expires_in` by the `Clock`, and a manifest is read by
       its body's media type first.
@@ -409,7 +416,7 @@ in the order below, side by side where their files are disjoint.
       comments and `EXT-X-DEFINE`, with vectors, and PHP and TS twins after
       the Rust reader. The owner's choices: a byte order mark and a tab
       are refused, `EXT-X-DATERANGE` addresses are chosen by `CLASS`,
-      lower-case hex is read, and `resolve` moves to `http` (Q11).
+      lower-case hex is read, and `resolve` is `http`'s (Q11).
 - [ ] **P8.23 `egress`: a pin list.** (agent: `lunarlight-extractor`, S)
       Pins read from a list, one per line, so that the old certificate and
       the new one both pass while a certificate is rotated.
@@ -418,19 +425,23 @@ in the order below, side by side where their files are disjoint.
       folding and a plain-text body with an HTML alternative, and a
       sans-IO SMTP dialogue (RFC 5321) that hands out the bytes to send and
       reads the replies, so it runs over any stream and against a
-      recording, with vectors. Under way.
+      recording, with vectors. Attachments and inline parts, and PHP and
+      TS packages, are in the tree.
 - [ ] **P8.25 Discord's Gateway and Slack's Socket Mode.** (agent:
       `lunarlight-extractor`, M) Each as a state machine that does no I/O:
       the greeting, the heartbeat, acknowledgements, resuming and
       reconnecting, the close codes that end a session, and the rate
       limit, with the WebSocket, the timer and the HTTP client left to the
-      caller, with vectors. Under way.
+      caller, with vectors. Its waits are `backoff`'s, at L0, and it has
+      PHP and TS packages.
 - [ ] **P8.26 ActivityPub.** (agent: `lunarlight-extractor`, M) The
       documents a server is found and known by (WebFinger, NodeInfo,
       actors), read within bounds as plain JSON; what an inbox checks of a
       delivery before anything reads it; and a delivery, a fetch and a
       discovery as requests sent by the caller's client, with vectors.
-      Under way.
+      It reads `Content-Digest` beside `Digest`, writes deliveries in
+      `outbox`, and has PHP and TS packages that read keys through the
+      `crypto` packages.
 - [ ] **P8.27 Everything by default, a variant on request.** (agent:
       `lunarlight-architect`, M, ADR-0011) The `lunarlight` crate
       re-exports every component behind a feature of its short name, with
