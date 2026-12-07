@@ -66,14 +66,21 @@ final class StatementVectorsTest extends VectorsTestCase
     /**
      * The message options are refused with, or null where they are taken: an empty file is read
      * with them, and what it is refused for is not the options' doing. A format that is refused
-     * is refused by `Format::named` in the same words.
+     * is refused by `Format::named` in the same words, and is asked about only where the year
+     * and the ceilings are taken.
      *
      * @param array<array-key, mixed> $ceilings
      */
     private static function refusal(int $year, array $ceilings, ?string $format): ?string
     {
         try {
-            Reader::read('', new Options($year, $ceilings), $format);
+            $options = new Options($year, $ceilings);
+        } catch (ValueError $refused) {
+            // The options are looked at before the format, which is then not asked about.
+            return $refused->getMessage();
+        }
+        try {
+            Reader::read('', $options, $format);
             $said = null;
         } catch (ValueError $refused) {
             $said = $refused->getMessage();

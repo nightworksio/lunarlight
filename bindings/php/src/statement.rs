@@ -91,16 +91,14 @@ impl Options {
     /// # Errors
     ///
     /// A `ValueError` for a year outside what a reader reads, a ceiling that
-    /// is not a whole number of zero or more, or one there is not.
+    /// is not a whole number of zero or more, or one there is not, each in
+    /// the crate's words, which every language refuses them in.
     pub fn __construct(year: i64, ceilings: Option<&ZendHashTable>) -> PhpResult<Self> {
-        let year =
-            i16::try_from(year).map_err(|_| wrong("the year is outside what a reader reads"))?;
-        let mut options = lunarlight_statement::Options::in_year(year);
+        let mut options = lunarlight_statement::Options::in_given_year(Some(year))
+            .map_err(|refused| wrong(&refused.to_string()))?;
         for (name, value) in ceilings.into_iter().flat_map(ZendHashTable::iter) {
-            let limit = value
-                .long()
-                .and_then(|limit| usize::try_from(limit).ok())
-                .ok_or_else(|| wrong("a ceiling is a whole number of zero or more"))?;
+            let limit = lunarlight_statement::Ceilings::limit(value.long())
+                .map_err(|refused| wrong(&refused.to_string()))?;
             options
                 .ceilings
                 .set(&name.to_string(), limit)
