@@ -48,6 +48,7 @@ fn a_format_is_read_from_its_name_and_a_name_there_is_not_is_refused_quoted() {
         ("", r#"there is no format """#),
     ] {
         let refused = name.parse::<Format>().unwrap_err();
+        assert_eq!(refused.kind(), "no_such_format");
         assert_eq!(refused.name(), name);
         assert_eq!(refused.to_string(), said);
     }

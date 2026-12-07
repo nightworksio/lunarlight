@@ -138,6 +138,12 @@ pub struct NoSuchFormat {
 }
 
 impl NoSuchFormat {
+    /// The name of this refusal, the same in every language.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        "no_such_format"
+    }
+
     /// The name that was given.
     #[must_use]
     pub fn name(&self) -> &str {

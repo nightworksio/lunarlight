@@ -155,6 +155,12 @@ pub struct NoSuchCeiling {
 }
 
 impl NoSuchCeiling {
+    /// The name of this refusal, the same in every language.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        "no_such_ceiling"
+    }
+
     /// The name that was given.
     #[must_use]
     pub fn name(&self) -> &str {
@@ -266,6 +272,7 @@ mod tests {
             ("", r#"there is no ceiling """#),
         ] {
             let refused = ceilings.set(name, 9).unwrap_err();
+            assert_eq!(refused.kind(), "no_such_ceiling");
             assert_eq!(refused.name(), name);
             assert_eq!(refused.to_string(), said);
         }
