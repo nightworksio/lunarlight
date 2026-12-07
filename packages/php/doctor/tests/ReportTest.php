@@ -200,7 +200,7 @@ final class ReportTest extends TestCase
             $report->text(),
         );
         self::assertSame(
-            "::notice title=doctor \u{FFFD}%3A T%2C%3A,file=a%2Cb%3Ac%25::\u{FFFD}\t\0\u{7f}\u{9f}\u{1F469}\n",
+            "::notice title=doctor \u{FFFD}%3A T%2C%3A,file=a%2Cb%3Ac%25::\u{FFFD}\t\u{1F469}\n",
             $report->github(),
         );
         self::assertStringContainsString("\"name\":\"doctor \u{FFFD}\"", $report->json());

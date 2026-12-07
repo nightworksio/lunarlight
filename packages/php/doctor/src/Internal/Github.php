@@ -50,10 +50,24 @@ final class Github
         return $properties;
     }
 
-    /** `message` as one command's message: a line break would start another command, and `%` begins an escape. */
+    /**
+     * Every control character but a tab and the ends of lines, and every format character of
+     * Unicode (general category Cf, Unicode 16) a log drops: each can make a line read otherwise
+     * than it is, as a bidi override, an isolate, a zero-width character, a tag or a soft hyphen
+     * does. They are listed, and not asked of a table, so that every implementation drops exactly
+     * the same ones.
+     */
+    private const string UNPRINTABLE = '/[\x{0}-\x{8}\x{b}\x{c}\x{e}-\x{1f}\x{7f}-\x{9f}\x{ad}\x{600}-\x{605}\x{61c}\x{6dd}\x{70f}\x{890}-\x{891}\x{8e2}\x{180e}\x{200b}-\x{200f}\x{202a}-\x{202e}\x{2060}-\x{2064}\x{2066}-\x{206f}\x{feff}\x{fff9}-\x{fffb}\x{110bd}\x{110cd}\x{13430}-\x{1343f}\x{1bca0}-\x{1bca3}\x{1d173}-\x{1d17a}\x{e0000}-\x{e007f}]/u';
+
+    /**
+     * `message` as one command's message: what a log drops is dropped, so that no escape sequence
+     * reaches it, a line break would start another command, and `%` begins an escape.
+     */
     private static function data(string $message): string
     {
-        return str_replace(['%', "\r", "\n"], ['%25', '%0D', '%0A'], Utf8::lossy($message));
+        $printable = (string) preg_replace(self::UNPRINTABLE, '', Utf8::lossy($message));
+
+        return str_replace(['%', "\r", "\n"], ['%25', '%0D', '%0A'], $printable);
     }
 
     /** `value` as one property of a command: `::` ends the properties and `,` ends each one. */
