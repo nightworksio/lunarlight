@@ -105,11 +105,11 @@ impl From<Reason> for KeyError {
 
 impl fmt::Display for KeyError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let says = self.reason.says();
         match &self.name {
-            Some(name) => write!(f, "the key {name} cannot be read: "),
-            None => f.write_str("the key cannot be read: "),
-        }?;
-        f.write_str(self.reason.says())
+            Some(name) => write!(f, "the key {name} cannot be read: {says}"),
+            None => write!(f, "the key cannot be read: {says}"),
+        }
     }
 }
 

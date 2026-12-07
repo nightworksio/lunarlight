@@ -85,11 +85,7 @@ mod tests {
             assert_eq!(problem.code(), NO_KEY);
             assert_eq!(problem.what(), "The key cannot be read.");
             assert_eq!(problem.means(), UNREAD);
-            assert!(
-                problem.todo().contains(todo),
-                "{reason:?}: {}",
-                problem.todo()
-            );
+            assert!(problem.todo().contains(todo), "{reason:?}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
         }
     }

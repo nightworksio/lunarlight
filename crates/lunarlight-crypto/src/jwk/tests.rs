@@ -261,6 +261,10 @@ fn a_private_rsa_jwk_is_read_with_its_primes_and_no_more() {
     assert_eq!(reason(read(&bad)), Reason::Encoding);
     let typed = format!(r#"{{{},"qi":7}}"#, rsa_members(&["qi"]));
     assert_eq!(reason(read(&typed)), Reason::Json);
+    // The numbers are bounded together, as the key they make is.
+    let long = URL_SAFE_NO_PAD.encode(vec![1; crate::MOST_KEY_BYTES]);
+    let large = format!(r#"{{{},"d":"{long}"}}"#, rsa_members(&["d"]));
+    assert_eq!(reason(read(&large)), Reason::TooLarge);
     let public = read(&format!(
         "{{{}}}",
         rsa_members(&["d", "p", "q", "dp", "dq", "qi"])
