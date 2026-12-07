@@ -1,0 +1,36 @@
+{
+  "component": "activitypub",
+  "case": "outbox/sign/for-a-url-of-another-scheme",
+  "input": {
+    "url": "foo://Social.Example:8443/in/../inbox?a=b",
+    "body": "{\"@context\":\"https://www.w3.org/ns/activitystreams\",\"id\":\"https://social.example/users/ana#follows/1\",\"type\":\"Follow\",\"actor\":\"https://social.example/users/ana\",\"object\":\"https://inbox.example/users/bo\"}",
+    "key_id": "https://social.example/users/ana#main-key",
+    "key": {
+      "crv": "Ed25519",
+      "d": "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A",
+      "kty": "OKP",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    },
+    "now": "2027-01-15T08:00:00Z"
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "foo://Social.Example:8443/in/../inbox?a=b",
+      "headers": [
+        [
+          "Date",
+          "Fri, 15 Jan 2027 08:00:00 GMT"
+        ],
+        [
+          "Digest",
+          "SHA-256=6OGef/NZj+ziCmFg8nsJKgplGSLIMkIgtMmJrqntD9o="
+        ],
+        [
+          "Signature",
+          "keyId=\"https://social.example/users/ana#main-key\",algorithm=\"hs2019\",headers=\"(request-target) host date digest\",signature=\"mCKKBjW9zJwDBTNTrknt7YKGlYxumc8gY4R3kWHqj7FIfz7mzUeDzjumSfHh4Qzv+5BoUNbdDK7CKyltRi/1CA==\""
+        ]
+      ]
+    }
+  }
+}

@@ -67,6 +67,9 @@
 //! - `outbox/fetch/…`: the document `id` names, fetched by `agent` and
 //!   signed as a delivery is. `input` is `{ "id", "key_id", "key", "now",
 //!   "agent" }`, and `expect` as for a delivery.
+//! - `outbox/sign/…`: a `POST` of `body` to `url`, a URL of any scheme,
+//!   with no header, signed as a delivery is. `input` is `{ "url", "body",
+//!   "key_id", "key", "now" }`, and `expect` as for a delivery.
 //! - `outbox/outcome/…`: an inbox's answer to a delivery. `input` is
 //!   `{ "status", "headers" }`. `expect` is `{ "ok": { "outcome", "after",
 //!   "status" } }`: `delivered`, `gone`, `later` or `refused`, the wait a
@@ -87,7 +90,8 @@ mod runner {
     };
     use lunarlight_crypto::Jwk;
     use lunarlight_crypto_rustcrypto::RustCrypto;
-    use lunarlight_http::{Headers, Request, Response};
+    use lunarlight_http::{Headers, Method, Request, Response};
+    use lunarlight_secret::SecretText;
     use lunarlight_testkit::vectors::answer_every;
     use lunarlight_testkit::{FakeClock, FakeRandom, answered};
     use serde::Deserialize;
@@ -222,6 +226,16 @@ mod runner {
         agent: String,
         #[serde(default)]
         rules: Ruled,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Unchecked {
+        url: String,
+        body: String,
+        key_id: String,
+        key: Json,
+        now: String,
     }
 
     #[derive(Deserialize)]
@@ -440,14 +454,14 @@ mod runner {
         }
     }
 
-    fn signed(request: Request, input: &Signing) -> Answer {
-        let key = Jwk::read(input.key.to_string().as_bytes()).unwrap();
+    fn signed(request: Request, key_id: &str, key: &Json, now: &str) -> Answer {
+        let key = Jwk::read(key.to_string().as_bytes()).unwrap();
         let signed = answered(outbox::sign(
             request,
-            &input.key_id,
+            key_id,
             &RustCrypto::new(FakeRandom::seeded(7)),
             key.private().unwrap(),
-            &FakeClock::at(input.now.parse::<Timestamp>().unwrap()),
+            &FakeClock::at(now.parse::<Timestamp>().unwrap()),
         ))
         .expect("a signature through the library is made at once")?;
         let headers: Vec<Json> = signed
@@ -475,6 +489,12 @@ mod runner {
             };
             return Ok(json!({ "outcome": outcome, "after": after, "status": status }));
         }
+        if case.split('/').nth(1) == Some("sign") {
+            let input: Unchecked = serde_json::from_value(input).unwrap();
+            let request = Request::new(Method::Post, SecretText::plain(input.url))
+                .body(input.body.into_bytes());
+            return signed(request, &input.key_id, &input.key, &input.now);
+        }
         let input: Signing = serde_json::from_value(input).unwrap();
         let rules = input.rules.rules();
         let request = match case.split('/').nth(1) {
@@ -487,7 +507,7 @@ mod runner {
             Some("fetch") => fetch(input.id.as_deref().unwrap(), &rules, &input.agent)?,
             _ => panic!("{case}: no such kind of case"),
         };
-        signed(request, &input)
+        signed(request, &input.key_id, &input.key, &input.now)
     }
 
     fn answer(case: &str, input: Json) -> Json {

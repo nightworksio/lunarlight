@@ -1,0 +1,19 @@
+{
+  "component": "activitypub",
+  "case": "outbox/sign/refused/for-a-url-with-no-host",
+  "input": {
+    "url": "mailto:ana@social.example",
+    "body": "{\"@context\":\"https://www.w3.org/ns/activitystreams\",\"id\":\"https://social.example/users/ana#follows/1\",\"type\":\"Follow\",\"actor\":\"https://social.example/users/ana\",\"object\":\"https://inbox.example/users/bo\"}",
+    "key_id": "https://social.example/users/ana#main-key",
+    "key": {
+      "crv": "Ed25519",
+      "d": "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A",
+      "kty": "OKP",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    },
+    "now": "2027-01-15T08:00:00Z"
+  },
+  "expect": {
+    "error": "bad_id"
+  }
+}

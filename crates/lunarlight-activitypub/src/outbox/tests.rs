@@ -129,6 +129,12 @@ fn a_delivery_that_cannot_be_signed_is_refused() {
         signed(nowhere, KEY, rsa().private().unwrap()).map_err(|e| e.kind()),
         Err("bad_id")
     );
+    // A URL of a scheme that is not special may have an empty host, which names no one to sign for.
+    let hostless = Request::new(Method::Post, "foo:///inbox".into());
+    assert_eq!(
+        signed(hostless, KEY, rsa().private().unwrap()).map_err(|e| e.kind()),
+        Err("bad_id")
+    );
     let broken = Request::new(Method::Post, "not a url".into());
     assert_eq!(
         signed(broken, KEY, rsa().private().unwrap()).map_err(|e| e.kind()),
