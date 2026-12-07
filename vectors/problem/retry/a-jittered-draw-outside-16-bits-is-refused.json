@@ -1,0 +1,19 @@
+{
+  "component": "problem",
+  "case": "retry/a-jittered-draw-outside-16-bits-is-refused",
+  "input": {
+    "retry": {
+      "attempts": 4,
+      "backoff": {
+        "first_ms": 1000,
+        "longest_ms": 60000,
+        "jitter": true
+      }
+    },
+    "attempt": 2,
+    "draw": 65536
+  },
+  "expect": {
+    "error": "out_of_range"
+  }
+}

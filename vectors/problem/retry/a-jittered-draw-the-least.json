@@ -1,0 +1,22 @@
+{
+  "component": "problem",
+  "case": "retry/a-jittered-draw-the-least",
+  "input": {
+    "retry": {
+      "attempts": 4,
+      "backoff": {
+        "first_ms": 1000,
+        "longest_ms": 60000,
+        "jitter": true
+      }
+    },
+    "attempt": 3,
+    "draw": 0
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 2000,
+      "said": null
+    }
+  }
+}

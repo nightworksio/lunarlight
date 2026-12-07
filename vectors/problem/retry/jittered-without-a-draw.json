@@ -1,0 +1,22 @@
+{
+  "component": "problem",
+  "case": "retry/jittered-without-a-draw",
+  "input": {
+    "retry": {
+      "attempts": 4,
+      "backoff": {
+        "first_ms": 1000,
+        "longest_ms": 60000,
+        "jitter": true
+      }
+    },
+    "attempt": 3,
+    "draw": null
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 4000,
+      "said": null
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "problem",
+  "case": "retry/one-attempt-and-a-second",
+  "input": {
+    "retry": {
+      "attempts": 1
+    },
+    "attempt": 2,
+    "draw": null
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": null,
+      "said": "still failing after 2 attempts"
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "problem",
+  "case": "retry/past-the-last-attempt",
+  "input": {
+    "retry": {
+      "attempts": 3
+    },
+    "attempt": 4,
+    "draw": null
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": null,
+      "said": "still failing after 4 attempts"
+    }
+  }
+}

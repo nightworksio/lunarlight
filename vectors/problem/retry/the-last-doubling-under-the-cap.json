@@ -1,0 +1,17 @@
+{
+  "component": "problem",
+  "case": "retry/the-last-doubling-under-the-cap",
+  "input": {
+    "retry": {
+      "attempts": 4294967295
+    },
+    "attempt": 31,
+    "draw": null
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 214748364800,
+      "said": null
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "problem",
+  "case": "retry/the-second-retry-waits-twice-as-long",
+  "input": {
+    "retry": {
+      "attempts": 3
+    },
+    "attempt": 2,
+    "draw": null
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 400,
+      "said": null
+    }
+  }
+}

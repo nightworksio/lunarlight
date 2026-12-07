@@ -29,6 +29,8 @@ path = "src/bin/lunarlight-problem-index.rs"
 required-features = ["index"]
 
 [dependencies]
+# The doubling wait a `Retry` waits between its tries.
+lunarlight-backoff.workspace = true
 lunarlight-lines = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, optional = true }
 lunarlight-secret.workspace = true

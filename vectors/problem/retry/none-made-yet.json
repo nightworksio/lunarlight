@@ -1,0 +1,17 @@
+{
+  "component": "problem",
+  "case": "retry/none-made-yet",
+  "input": {
+    "retry": {
+      "attempts": 3
+    },
+    "attempt": 0,
+    "draw": null
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": null,
+      "said": null
+    }
+  }
+}

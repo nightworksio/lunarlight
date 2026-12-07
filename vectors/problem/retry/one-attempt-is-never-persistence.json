@@ -1,0 +1,17 @@
+{
+  "component": "problem",
+  "case": "retry/one-attempt-is-never-persistence",
+  "input": {
+    "retry": {
+      "attempts": 1
+    },
+    "attempt": 1,
+    "draw": null
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": null,
+      "said": null
+    }
+  }
+}

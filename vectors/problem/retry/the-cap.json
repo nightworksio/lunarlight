@@ -1,0 +1,17 @@
+{
+  "component": "problem",
+  "case": "retry/the-cap",
+  "input": {
+    "retry": {
+      "attempts": 4294967295
+    },
+    "attempt": 40,
+    "draw": null
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 9007199254740991,
+      "said": null
+    }
+  }
+}

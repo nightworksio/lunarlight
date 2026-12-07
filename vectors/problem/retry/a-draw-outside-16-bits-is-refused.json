@@ -1,0 +1,14 @@
+{
+  "component": "problem",
+  "case": "retry/a-draw-outside-16-bits-is-refused",
+  "input": {
+    "retry": {
+      "attempts": 3
+    },
+    "attempt": 1,
+    "draw": 65536
+  },
+  "expect": {
+    "error": "out_of_range"
+  }
+}

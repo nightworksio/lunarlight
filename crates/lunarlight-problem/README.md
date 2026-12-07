@@ -29,9 +29,10 @@ What is here:
   feature, both off by default.
 - What every problem's wording passes through: `withheld`, which keeps a
   credential out of it, `still_failing`, for a failure that survived
-  being tried again, and `plural`, for a count in a sentence. Trying
-  again is `lunarlight-pace`'s, which is above this crate, so the number
-  of attempts is handed over as a number. `file` has the
+  being tried again, and `plural`, for a count in a sentence.
+- `Retry`, how often to try and how long to wait in between, each wait
+  twice the one before as `lunarlight-backoff` works it out. Nothing here
+  waits: the caller does, and hands over how many attempts it made. `file` has the
   sentences every reader of a file says when it cannot read or change one.
 - `index`, behind the feature of that name: the error index, and the check
   that no published code is removed or reused.

@@ -1,0 +1,22 @@
+{
+  "component": "problem",
+  "case": "retry/held-to-the-longest",
+  "input": {
+    "retry": {
+      "attempts": 10,
+      "backoff": {
+        "first_ms": 1000,
+        "longest_ms": 5000,
+        "jitter": false
+      }
+    },
+    "attempt": 5,
+    "draw": null
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 5000,
+      "said": null
+    }
+  }
+}

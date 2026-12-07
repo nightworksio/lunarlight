@@ -8,8 +8,87 @@
 //! three times" are different claims, and the second is the one worth acting
 //! on.
 //!
-//! How often to try and how long to wait is not decided here. Whoever tried
-//! knows how many attempts it made, and hands that over as a number.
+//! [`Retry`] says how often to try and how long to wait in between: each
+//! retry waits twice as long as the one before, as `lunarlight-backoff`
+//! works a wait out, so a service that is down is asked less and less
+//! often. Nothing here waits; the caller does, through whatever timer it
+//! has, and hands over how many attempts it made as a number.
+
+use std::time::Duration;
+
+use lunarlight_backoff::Backoff;
+
+/// How often to try, and how long to wait in between, before a failure is
+/// reported.
+///
+/// ```
+/// use std::time::Duration;
+///
+/// use lunarlight_problem::Retry;
+///
+/// let retry = Retry::default();
+/// assert_eq!(retry.again(1, None), Some(Duration::from_millis(200)));
+/// assert_eq!(retry.again(2, None), Some(Duration::from_millis(400)));
+/// assert_eq!(retry.again(3, None), None);
+/// assert_eq!(retry.said(3).as_deref(), Some("still failing after 3 attempts"));
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Retry {
+    /// How many times to try in total, the first included.
+    pub attempts: u32,
+    /// How long each retry waits: its wait after as many failures in a row
+    /// as there were retries before it. The waits are worked out by the
+    /// attempt, so they and the attempts cannot drift apart.
+    pub backoff: Backoff,
+}
+
+impl Retry {
+    /// How long the first retry waits by default.
+    pub const FIRST: Duration = Duration::from_millis(200);
+
+    /// The longest wait by default: 2^53 − 1 milliseconds, the most a
+    /// TypeScript number holds exactly, so every language holds a wait to
+    /// the same longest.
+    pub const LONGEST: Duration = Duration::from_millis(9_007_199_254_740_991);
+
+    /// Three tries, the first retry after [`FIRST`](Self::FIRST), each after
+    /// it twice as long, unspread and held to [`LONGEST`](Self::LONGEST).
+    pub const DEFAULT: Self = Self {
+        attempts: 3,
+        backoff: Backoff {
+            first: Self::FIRST,
+            longest: Self::LONGEST,
+            jitter: false,
+        },
+    };
+
+    /// How long to wait before trying again, where `attempt` is how many
+    /// have been made: the backoff's wait after `attempt` failures in a row,
+    /// less one, moved by `draw` where it is jittered. Nothing once the
+    /// attempts are spent, when the failure is the answer, and before the
+    /// first has been made.
+    #[must_use]
+    pub fn again(&self, attempt: u32, draw: Option<u16>) -> Option<Duration> {
+        let retries = attempt.checked_sub(1)?;
+        (attempt < self.attempts).then(|| self.backoff.wait(retries, draw))
+    }
+
+    /// How a failure that survived `attempts` reads, as [`still_failing`]
+    /// words it: nothing where it gave up before its attempts were spent, or
+    /// was only ever tried once.
+    #[must_use]
+    pub fn said(&self, attempts: u32) -> Option<String> {
+        (attempts >= self.attempts)
+            .then_some(attempts)
+            .and_then(still_failing)
+    }
+}
+
+impl Default for Retry {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
 
 /// How a failure reads that was still there after `attempts` in all, the
 /// first among them, so every surface says it the same way.
@@ -30,7 +109,67 @@ pub fn still_failing(attempts: u32) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::still_failing;
+    use super::*;
+
+    #[test]
+    fn a_retry_waits_twice_as_long_each_time_until_its_attempts_are_spent() {
+        let retry = Retry::default();
+        assert_eq!(retry, Retry::DEFAULT);
+        let waits: Vec<_> = [0, 1, 2, 3]
+            .map(|attempt| retry.again(attempt, None))
+            .into();
+        let millis = |wait: u64| Some(Duration::from_millis(wait));
+        assert_eq!(waits, [None, millis(200), millis(400), None]);
+        let five = Retry {
+            attempts: 5,
+            ..Retry::DEFAULT
+        };
+        assert_eq!(five.again(4, None), millis(1_600));
+        let spread = Retry {
+            attempts: 4,
+            backoff: Backoff::STANDARD,
+        };
+        assert_eq!(spread.again(2, Some(32_768)), millis(1_500));
+        assert_eq!(spread.again(3, None), millis(4_000));
+        let longest = Retry {
+            attempts: u32::MAX,
+            ..Retry::DEFAULT
+        };
+        assert_eq!(longest.again(u32::MAX - 1, None), Some(Retry::LONGEST));
+        assert_eq!(longest.again(31, None), millis(200 << 30));
+    }
+
+    #[test]
+    fn only_a_failure_that_survived_its_retries_is_said_to_persist() {
+        let retry = Retry::default();
+        let said: Vec<_> = [1, 2, 3, 4].map(|attempts| retry.said(attempts)).into();
+        assert_eq!(
+            said,
+            [
+                None,
+                None,
+                Some("still failing after 3 attempts".to_owned()),
+                Some("still failing after 4 attempts".to_owned()),
+            ]
+        );
+        let once = Retry {
+            attempts: 1,
+            ..Retry::DEFAULT
+        };
+        assert_eq!(once.said(1), None, "one attempt is never persistence");
+        assert_eq!(
+            once.said(2).as_deref(),
+            Some("still failing after 2 attempts")
+        );
+        assert_eq!(
+            Retry {
+                attempts: 5,
+                ..Retry::DEFAULT
+            }
+            .said(4),
+            None
+        );
+    }
 
     #[test]
     fn only_something_tried_again_is_called_persistent() {

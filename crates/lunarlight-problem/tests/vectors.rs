@@ -21,8 +21,18 @@
 //! - `declared/…`: `input` is a code as it is declared, as `declared` above
 //!   is, without `index`. `expect` is `{ "ok": <bool> }`: whether what is
 //!   declared about the code explains it and its exit code is a failure's.
+//! - `retry/…`: `input` is `{ "retry", "attempt", "draw" }`. `retry` is
+//!   `{ "attempts" }`, with `backoff`, `{ "first_ms", "longest_ms",
+//!   "jitter" }`, where it is not the default of 200 ms doubled to
+//!   2^53 − 1 ms, unspread. `attempt` is how many attempts were made, and
+//!   `draw` the two random bytes read big-endian that spread the wait, or
+//!   `null`. `expect` is `{ "ok": { "wait_ms", "said" } }`: the wait before
+//!   trying again, or `null` where there is none, and how the failure reads
+//!   after `attempt` attempts, or `null`. A draw outside 16 bits is refused,
+//!   `{ "error": "out_of_range" }`: Rust's type cannot hold it, and PHP and
+//!   TypeScript refuse it when it is handed over.
 //!
-//! No case is refused, so no `expect` is an error.
+//! No other case is refused, so no other `expect` is an error.
 
 #[cfg(test)]
 mod directory {
@@ -39,8 +49,9 @@ mod directory {
 mod runner {
     use std::time::Duration;
 
+    use lunarlight_backoff::Backoff;
     use lunarlight_problem::{
-        Code, Declaration, FAILURE, Problem, Severity, exits_with, explained, folded,
+        Code, Declaration, FAILURE, Problem, Retry, Severity, exits_with, explained, folded,
     };
     use lunarlight_testkit::vectors::answer_every;
     use serde::Deserialize;
@@ -144,6 +155,55 @@ mod runner {
         }
     }
 
+    /// A retry as a vector writes one.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Retried {
+        retry: Tries,
+        attempt: u32,
+        draw: Option<u32>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Tries {
+        attempts: u32,
+        backoff: Option<Waits>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Waits {
+        first_ms: u64,
+        longest_ms: u64,
+        jitter: bool,
+    }
+
+    /// What a retry answers, or the refusal of a draw outside 16 bits.
+    fn retried(input: Retried) -> Result<Json, Json> {
+        let backoff = input
+            .retry
+            .backoff
+            .map_or(Retry::DEFAULT.backoff, |waits| Backoff {
+                first: Duration::from_millis(waits.first_ms),
+                longest: Duration::from_millis(waits.longest_ms),
+                jitter: waits.jitter,
+            });
+        let retry = Retry {
+            attempts: input.retry.attempts,
+            backoff,
+        };
+        let draw = input
+            .draw
+            .map(u16::try_from)
+            .transpose()
+            .map_err(|_| json!({ "error": "out_of_range" }))?;
+        let wait = retry
+            .again(input.attempt, draw)
+            .map(|wait| u64::try_from(wait.as_millis()).unwrap());
+        Ok(json!({ "wait_ms": wait, "said": retry.said(input.attempt) }))
+    }
+
     fn read<T: for<'a> Deserialize<'a>>(input: Json) -> T {
         serde_json::from_value(input).unwrap()
     }
@@ -165,6 +225,11 @@ mod runner {
                 })
             });
             Json::from(said.collect::<Vec<_>>())
+        } else if case.starts_with("retry/") {
+            match retried(read(input)) {
+                Ok(answered) => answered,
+                Err(refused) => return refused,
+            }
         } else if case.starts_with("declared/") {
             let declared: Declared = read(input);
             let explains = explained(
