@@ -163,7 +163,7 @@ the entry.
 ### 2.2 Layers and components
 
 ```
-L0 base      secret · clock · rand · lines · glob · port
+L0 base      secret · clock · rand · lines · glob · port · shown
 L1 values    http · problem · locale · xml · json · yaml · sse · version
              crypto (+ crypto-rustcrypto)
 L2 engines   redact · webhook · statement · messageformat · facts · markdown
@@ -178,7 +178,7 @@ harnesses    fuzz · problem-probe · redact-probe
 ```
 
 A component may use anything in a lower layer, and nothing in its own layer
-or a higher one, with four exceptions:
+or a higher one, with five exceptions:
 
 1. An adapter (`crypto-rustcrypto`, `egress-reqwest`,
    `egress-fetch`, `egress-spin`, `store-js`, `store-<backend>`, `store-fastly-kv` in a
@@ -194,6 +194,8 @@ or a higher one, with four exceptions:
 4. Any component uses `testkit` and `cassette` as dev-dependencies.
    `testkit` is never any other kind of dependency, and `cassette` as any
    other kind keeps to its layer.
+5. `shown` uses `lines`, in its own layer, for where a line ends: `lines`
+   names nothing, so no circle can close through it.
 
 The bindings and the harnesses, which run the components to prove them (the
 fuzz targets, and the probes that answer for Rust in TypeScript tests), stand
@@ -203,7 +205,7 @@ above the layers: they may use any component, and none uses them.
 Each layer's components are described in a file of their own:
 
 - [L0 base](.docs/spec/l0.md): `secret`, `clock`, `rand`, `port`, `lines`,
-  `glob`.
+  `glob`, `shown`.
 - [L1 values](.docs/spec/l1.md): `http`, `problem`, `locale`, `xml`,
   `json`, `yaml`, `sse`, `version`, `crypto` and `crypto-rustcrypto`.
 - [L2 engines](.docs/spec/l2.md): `redact`, `webhook`, `statement`,
@@ -336,7 +338,7 @@ lunarlight/
     lunarlight-store-js/ -store-<backend>/ -xml/ -lines/ -json/ -crypto/
     lunarlight-crypto-rustcrypto/ -aws/ -feed/ -signature/
     lunarlight-port/ -yaml/ -glob/ -sse/ -version/ -oauth/
-    lunarlight-codeowners/ -hls/ -ci/ -oci/ -files/ -files-std/
+    lunarlight-codeowners/ -hls/ -ci/ -oci/ -files/ -files-std/ -shown/
     lunarlight-arch/      architecture tests (2.1, manifests, vectors, versions,
                           READMEs), the table that places every crate, and a
                           binary that prints the core crates, engines, READMEs

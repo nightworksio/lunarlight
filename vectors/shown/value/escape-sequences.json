@@ -1,6 +1,6 @@
 {
-  "component": "doctor",
-  "case": "shown/escape-sequences",
+  "component": "shown",
+  "case": "value/escape-sequences",
   "input": {
     "shown": [
       "\u001b[31mred\u001b[0m",

@@ -1,6 +1,6 @@
 {
-  "component": "doctor",
-  "case": "shown/bidi",
+  "component": "shown",
+  "case": "value/bidi",
   "input": {
     "shown": [
       "arabic\u061cmark",

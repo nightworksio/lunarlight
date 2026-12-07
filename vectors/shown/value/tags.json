@@ -1,6 +1,6 @@
 {
-  "component": "doctor",
-  "case": "shown/tags",
+  "component": "shown",
+  "case": "value/tags",
   "input": {
     "shown": [
       "tag\udb40\udc00",

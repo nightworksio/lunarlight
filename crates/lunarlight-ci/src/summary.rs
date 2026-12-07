@@ -3,7 +3,7 @@
 
 use std::fmt::{self, Write as _};
 
-use crate::shown::{Shown, ShownLines};
+use lunarlight_shown::{Shown, ShownLines};
 
 /// The most bytes one step's summary may hold on GitHub Actions. A runner
 /// refuses a summary over it, and then shows none of it.

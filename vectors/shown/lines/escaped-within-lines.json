@@ -1,6 +1,6 @@
 {
-  "component": "doctor",
-  "case": "shown-lines/escaped-within-lines",
+  "component": "shown",
+  "case": "lines/escaped-within-lines",
   "input": {
     "shown_lines": [
       "red\u001b[31m\nnext\u202eline",

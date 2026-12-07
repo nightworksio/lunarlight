@@ -1,6 +1,6 @@
 {
-  "component": "doctor",
-  "case": "shown/astral",
+  "component": "shown",
+  "case": "value/astral",
   "input": {
     "shown": [
       "\ud83d\ude00",

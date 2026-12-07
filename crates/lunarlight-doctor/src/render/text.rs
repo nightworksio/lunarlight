@@ -4,7 +4,7 @@ use std::fmt::{self, Write as _};
 
 use crate::report::Report;
 use crate::status::Status;
-use lunarlight_ci::{Shown, ShownLines};
+use lunarlight_shown::{Shown, ShownLines};
 
 /// What a line begins with when it continues the value of the line above.
 const CONTINUED: &str = "  | ";

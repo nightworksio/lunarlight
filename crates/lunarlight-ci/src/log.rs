@@ -74,7 +74,7 @@ pub(crate) fn unprintable(character: char) -> bool {
 /// Text from outside, such as what an analyser, a test or a process said,
 /// then reaches the log only as text. The escape a colour starts with is
 /// kept because a tool writes its own colours through this; text from
-/// outside is passed through [`Shown`](crate::Shown) first, so that its
+/// outside is passed through [`lunarlight_shown::Shown`] first, so that its
 /// own escapes are written as text. A tool's own commands are written past
 /// this.
 #[must_use]

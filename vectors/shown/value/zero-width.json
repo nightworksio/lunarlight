@@ -1,6 +1,6 @@
 {
-  "component": "doctor",
-  "case": "shown/zero-width",
+  "component": "shown",
+  "case": "value/zero-width",
   "input": {
     "shown": [
       "zero\u200bwidth",

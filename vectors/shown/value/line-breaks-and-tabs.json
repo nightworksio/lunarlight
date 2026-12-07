@@ -1,6 +1,6 @@
 {
-  "component": "doctor",
-  "case": "shown/line-breaks-and-tabs",
+  "component": "shown",
+  "case": "value/line-breaks-and-tabs",
   "input": {
     "shown": [
       "a\nb",

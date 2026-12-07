@@ -1,6 +1,6 @@
 {
-  "component": "doctor",
-  "case": "shown/plain",
+  "component": "shown",
+  "case": "value/plain",
   "input": {
     "shown": [
       "",

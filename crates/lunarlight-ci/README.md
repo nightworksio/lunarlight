@@ -30,9 +30,6 @@ set an output or stop every command after it. Here both are values:
 - `Inline` and `Summary`: text quoted in a step's summary that is no
   Markdown, and a summary that keeps within the size a runner takes
   (`STEP_SUMMARY`), saying what it left out.
-- `Shown` and `ShownLines`: text from elsewhere written so that a
-  terminal shows what it is, every control character and every one
-  that shows as nothing written as its escape.
 
 Nothing here prints or decides what is worth printing: each is a
 string or a `Display`, and the caller writes it where its CI reads it.

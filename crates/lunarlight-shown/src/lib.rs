@@ -1,4 +1,34 @@
-//! Text from elsewhere, written so that a terminal shows what it is.
+//! Layer 0, base: text from elsewhere, written so that a terminal or a log
+//! shows what it is.
+//!
+//! A tool prints names and output it did not write: a directory of a
+//! repository it scanned, a branch, what a command answered. Printed as they
+//! came, a line break in one starts a line that reads as the tool's own, an
+//! escape sequence moves the cursor or clears the screen, and a
+//! right-to-left override shows a name backwards, so that it reads as
+//! another than it is. Every tool that prints such text needs the same
+//! small rule, and each that writes it for itself leaves out a different
+//! character. It is written here once, where any layer can use it:
+//!
+//! - [`Shown`]: one value, such as a name or a path, with every control
+//!   character and every character that shows as nothing written as its
+//!   escape.
+//! - [`ShownLines`]: text of several lines, such as the output of a
+//!   command, that keeps its own line breaks and nothing else, each line
+//!   written as [`Shown`] writes a value.
+//!
+//! Nothing here prints: each is a `Display`, and the caller writes it where
+//! it is read. Where a line ends is the rule of `lunarlight-lines`, so every
+//! component counts the same lines.
+//!
+//! The answers are in `vectors/shown/`, for every implementation that reads
+//! them.
+
+#![forbid(unsafe_code)]
+// The text is a stranger's, and an overflow in a count of it panics in a
+// debug build and wraps in a release one. Nothing here counts: each
+// character is written as it comes, and the lint keeps it so.
+#![deny(clippy::arithmetic_side_effects)]
 
 use std::fmt::{self, Write as _};
 use std::ops::RangeInclusive;
@@ -45,7 +75,7 @@ const INVISIBLE: [RangeInclusive<char>; 12] = [
 /// on the terminal or hides from the reader.
 ///
 /// ```
-/// use lunarlight_ci::Shown;
+/// use lunarlight_shown::Shown;
 ///
 /// let name = "invoice\u{202e}fdp.exe\n\u{1b}[2J";
 /// assert_eq!(Shown(name).to_string(), r"invoice\u{202e}fdp.exe\n\u{1b}[2J");
@@ -107,7 +137,7 @@ impl fmt::Display for Shown<'_> {
 /// hides from the reader.
 ///
 /// ```
-/// use lunarlight_ci::ShownLines;
+/// use lunarlight_shown::ShownLines;
 ///
 /// let answer = "first\r\nsecond\rthird\u{200b}\n";
 /// assert_eq!(ShownLines(answer).to_string(), "first\nsecond\\rthird\\u{200b}\n");
@@ -157,7 +187,7 @@ impl ShownLines<'_> {
 /// Text of no lines has one empty line, and text that ends its last line
 /// has an empty line after it, so that joining the lines with `\n` gives
 /// back every line break.
-pub(crate) fn lines(text: &str) -> impl Iterator<Item = &str> {
+fn lines(text: &str) -> impl Iterator<Item = &str> {
     split(text, Ends::Newline).map(|line| {
         let last = line.content.end == line.whole.end;
         let content = text.get(line.content).unwrap_or_default();
@@ -177,8 +207,27 @@ fn escaped(character: char) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::fmt::{self, Display, Write};
+
     use super::{Shown, ShownLines, escaped, lines};
-    use crate::testing::fits;
+
+    /// A writer with room for `left` more bytes, which fails past them.
+    struct Room {
+        left: usize,
+    }
+
+    impl Write for Room {
+        fn write_str(&mut self, text: &str) -> fmt::Result {
+            self.left = self.left.checked_sub(text.len()).ok_or(fmt::Error)?;
+            Ok(())
+        }
+    }
+
+    /// Whether `written` fits a writer with room for `room` bytes: a
+    /// writer here hands on the error of the writer it was given.
+    fn fits(written: &impl Display, room: usize) -> bool {
+        write!(Room { left: room }, "{written}").is_ok()
+    }
 
     #[test]
     fn a_value_is_written_as_itself_where_nothing_in_it_is_escaped() {

@@ -1,0 +1,34 @@
+# lunarlight-shown
+
+Layer 0, base: text from elsewhere, written so that a terminal or a log
+shows what it is.
+
+A tool prints names and output it did not write: a directory of a
+repository it scanned, a branch, what a command answered. Printed as they
+came, a line break in one starts a line that reads as the tool's own, an
+escape sequence moves the cursor or clears the screen, and a
+right-to-left override shows a name backwards, so that it reads as
+another than it is. Every tool that prints such text needs the same
+small rule, and each that writes it for itself leaves out a different
+character. It is written here once, where any layer can use it:
+
+- `Shown`: one value, such as a name or a path, with every control
+  character and every character that shows as nothing written as its
+  escape.
+- `ShownLines`: text of several lines, such as the output of a
+  command, that keeps its own line breaks and nothing else, each line
+  written as `Shown` writes a value.
+
+Nothing here prints: each is a `Display`, and the caller writes it where
+it is read. Where a line ends is the rule of `lunarlight-lines`, so every
+component counts the same lines.
+
+The answers are in `vectors/shown/`, for every implementation that reads
+them.
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is source-available under the
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.

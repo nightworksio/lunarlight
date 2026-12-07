@@ -10,11 +10,11 @@ authors.workspace = true
 publish.workspace = true
 
 [dependencies]
-# A line ends where every component counts one, for the text a summary
-# and a terminal show line by line.
-lunarlight-lines.workspace = true
 # A value to mask is a secret, and so is the command that masks it.
 lunarlight-secret.workspace = true
+# The rule text quoted in a step's summary is shown by first: every control
+# character, and every one that shows as nothing, as its escape.
+lunarlight-shown.workspace = true
 # The event a GitHub-style runner hands a job, which names the default
 # branch and the repository a pull request comes from.
 serde_json.workspace = true

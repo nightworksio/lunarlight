@@ -1,0 +1,24 @@
+[package]
+name = "lunarlight-shown"
+description = "Text from elsewhere, written so that a terminal or a log shows what it is"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+# A line ends where every component counts one, for the text shown line by
+# line.
+lunarlight-lines.workspace = true
+
+[dev-dependencies]
+# Every vector answered, and every wrong answer named at once.
+lunarlight-testkit.workspace = true
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

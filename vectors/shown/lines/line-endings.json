@@ -1,6 +1,6 @@
 {
-  "component": "doctor",
-  "case": "shown-lines/line-endings",
+  "component": "shown",
+  "case": "lines/line-endings",
   "input": {
     "shown_lines": [
       "",

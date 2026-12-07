@@ -17,8 +17,8 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
-# The escapes of a workflow command, the text a step's summary quotes, the
-# summary kept within its size, and the rule every value is shown by.
+# The escapes of a workflow command, the text a step's summary quotes and
+# the summary kept within its size.
 lunarlight-ci.workspace = true
 # A check that knows the byte a finding is about turns it into the line and
 # the column of a `Location` with the same count every component keeps.
@@ -29,6 +29,9 @@ lunarlight-problem = { workspace = true, optional = true }
 # The value of a piece of evidence is a text that may carry secrets, held so
 # that no renderer can print one.
 lunarlight-secret.workspace = true
+# The rule every value of the text report is shown by, which a tool that
+# prints names it did not write takes from here as well.
+lunarlight-shown.workspace = true
 # The fingerprint of a finding in SARIF and in a Code Quality report, which
 # the same digest is in the PHP and TypeScript twins.
 sha2.workspace = true

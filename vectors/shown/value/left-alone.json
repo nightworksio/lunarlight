@@ -1,6 +1,6 @@
 {
-  "component": "doctor",
-  "case": "shown/left-alone",
+  "component": "shown",
+  "case": "value/left-alone",
   "input": {
     "shown": [
       "\u0301",

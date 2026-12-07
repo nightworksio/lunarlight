@@ -28,9 +28,6 @@
 //! - [`Inline`] and [`Summary`]: text quoted in a step's summary that is no
 //!   Markdown, and a summary that keeps within the size a runner takes
 //!   ([`STEP_SUMMARY`]), saying what it left out.
-//! - [`Shown`] and [`ShownLines`]: text from elsewhere written so that a
-//!   terminal shows what it is, every control character and every one
-//!   that shows as nothing written as its escape.
 //!
 //! Nothing here prints or decides what is worth printing: each is a
 //! string or a `Display`, and the caller writes it where its CI reads it.
@@ -46,13 +43,11 @@
 mod command;
 mod job;
 mod log;
-mod shown;
 mod summary;
 
 pub use command::{Annotation, Level, OutputError, escape_message, escape_property, masks, output};
 pub use job::{Ci, Job, PullRequest, Variables};
 pub use log::{LogLine, continuing, inert};
-pub use shown::{Shown, ShownLines};
 pub use summary::{Inline, LeftOut, STEP_SUMMARY, Summary};
 
 #[cfg(test)]

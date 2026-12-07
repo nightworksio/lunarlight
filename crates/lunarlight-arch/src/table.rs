@@ -17,7 +17,7 @@ use crate::layout::{Allows, Bans, Reach, Role, Row, Table};
 /// crate whose layer compares as less than its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Layer {
-    /// L0: `secret`, `clock`, `rand`, `lines`, `glob`, `port`.
+    /// L0: `secret`, `clock`, `rand`, `lines`, `glob`, `port`, `shown`.
     Base,
     /// L1: `http`, `problem`, `locale`, `xml`, `json`, `yaml`, `crypto`,
     /// `sse`, `version`.
@@ -112,6 +112,13 @@ pub const COMPONENTS: &[Component] = &[
     },
     core("lunarlight-lines", Layer::Base),
     core("lunarlight-glob", Layer::Base),
+    // Text from elsewhere, written so that a terminal or a log shows what it
+    // is. Its lines end where `lines` ends them, a sideways edge SPEC 2.2
+    // lists: `lines` names nothing, so no circle can close through it.
+    Component {
+        siblings: &["lunarlight-lines"],
+        ..core("lunarlight-shown", Layer::Base)
+    },
     // The plumbing every port has: the boxed future, the twin and the
     // forwards, written by one declarative macro. It names nothing, so the
     // ports of its own layer are written with it.
@@ -558,7 +565,7 @@ mod tests {
     #[test]
     fn the_core_crates_are_every_component_but_the_adapters_and_the_tooling() {
         let core: Vec<&str> = core_crates().collect();
-        assert_eq!(core.len(), 36);
+        assert_eq!(core.len(), 37);
         assert!(core.contains(&"lunarlight-egress"));
         assert!(
             !core

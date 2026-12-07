@@ -13,15 +13,31 @@ use Lunarlight\Doctor\Status;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
 use Lunarlight\Tools\Input;
+use Lunarlight\Tools\Vector;
 use Lunarlight\Tools\VectorsTestCase;
+use Override;
 
 /**
- * Each vector is one report and the exact output of all six renderers for it, or texts and how
- * {@see Shown} writes each, as the Rust crate's `tests/vectors.rs` describes them.
+ * Each vector of `vectors/doctor/` is one report and the exact output of all six renderers for
+ * it, as the Rust crate's `tests/vectors.rs` describes them. Each of `vectors/shown/` is texts and
+ * how {@see Shown} writes each: the rule the text report writes by is a component of its own,
+ * which this package exports.
  */
 final class VectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'doctor';
+
+    /** @return array<string, array{string}> */
+    #[Override]
+    public static function vectors(): array
+    {
+        $shown = [];
+        foreach (Vector::paths('shown') as $case => $path) {
+            $shown["shown/{$case}"] = $path;
+        }
+
+        return parent::vectors() + $shown;
+    }
 
     protected function answer(Input $input): array
     {
