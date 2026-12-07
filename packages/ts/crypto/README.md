@@ -22,7 +22,7 @@ import { Secret } from '@nightworksio/lunarlight-secret';
 
 const jwk = Jwk.readSecret(Secret.named('SIGNING_JWK', json));
 jwk.kind(); // 'ed25519'
-jwk.fits('EdDSA'); // true: its kind, its `alg` and its `use` allow it
+jwk.fits('Ed25519'); // true: its kind, its `alg` and its `use` allow it
 jwk.signing(); // its PrivateKey, held as PKCS#8
 
 const key = PrivateKey.fromPem(Secret.named('WEBHOOK_KEY', pem)); // refused here where it is none
@@ -32,14 +32,15 @@ const published = PublicKey.fromPem(pem);
 published.toJwk(); // the text RFC 7638 hashes for its thumbprint
 await ed25519Verifies(published, message, signature);
 
-fromJws('Ed25519'); // 'EdDSA'
-keyOf(fromHttp('rsa-pss-sha512') ?? 'PS512'); // 'rsa'
+fromJws('EdDSA'); // 'Ed25519'
+keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
 ```
 
-- `Algorithm` is every algorithm JWS signs with, by its JWS name, in
-  `ALGORITHMS`. `httpNameOf` and `fromHttp` give the name HTTP Message
-  Signatures give it where their registry has one, `keyOf` the kind of key
-  it takes (`KeyKind`) and `hashOf` the hash it signs over.
+- `Algorithm` is every algorithm JWS signs with, by the name the Rust crate
+  gives it (`'RsaPkcs1Sha256'`, `'Ed25519'`), in `ALGORITHMS`. `jwsNameOf`
+  and `fromJws` give its JWS name, `httpNameOf` and `fromHttp` the name HTTP
+  Message Signatures give it where their registry has one, `keyOf` the kind
+  of key it takes (`KeyKind`) and `hashOf` the hash it signs over.
 - `Jwk.read` and `Jwk.readSecret` read one JSON Web Key of type `RSA`, `EC`
   on P-256 or P-384, `OKP` on Ed25519, or `oct`, with its `kid`, `alg` and
   `use`. A member is base64url without padding, in the one spelling an
@@ -64,6 +65,9 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'PS512'); // 'rsa'
 - `KeyError` says why a key is refused, by the kind every language names it
   with: `armour`, `encoding`, `json`, `unsupported`, `invalid` or
   `too_large`. It names the secret, never the key.
+
+A secret's bytes leave a key only through a method whose name starts with
+`expose`, so that every place they do is found by its name.
 
 Every reader is bounded, as the crate's is: a key is read from at most
 32 KiB of DER or 64 KiB of text, and an RSA modulus is at most 16384 bits.

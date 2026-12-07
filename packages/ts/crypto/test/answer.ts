@@ -18,6 +18,7 @@ import {
     fromHttp,
     fromJws,
     httpNameOf,
+    jwsNameOf,
     keyOf,
     signatureFromDer,
     signatureToDer,
@@ -36,7 +37,7 @@ export async function answer(input: Fields): Promise<unknown> {
         const found = 'jws' in input ? fromJws(text(input['jws'])) : fromHttp(text(input['http']));
         return found === undefined
             ? null
-            : { jws: found, http: httpNameOf(found) ?? null, key: keyOf(found) };
+            : { jws: jwsNameOf(found), http: httpNameOf(found) ?? null, key: keyOf(found) };
     }
     if (path.startsWith('key/public/')) {
         fields(input, ['case', 'form', 'written']);

@@ -1,4 +1,4 @@
-import { ALGORITHMS, type Algorithm, KeyError } from '@nightworksio/lunarlight-crypto';
+import { ALGORITHMS, type Algorithm, KeyError, jwsNameOf } from '@nightworksio/lunarlight-crypto';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
@@ -37,7 +37,8 @@ async function verified(
     input: Uint8Array<ArrayBuffer>,
     signature: Uint8Array<ArrayBuffer>,
 ) {
-    const bits = algorithm.slice(2);
+    const jws = jwsNameOf(algorithm);
+    const bits = jws.slice(2);
     const schemes: Record<
         string,
         [Parameters<SubtleCrypto['importKey']>[2], Parameters<SubtleCrypto['verify']>[0]]
@@ -54,7 +55,7 @@ async function verified(
         ],
         Ed: ['Ed25519', 'Ed25519'],
     };
-    const [imported, used] = schemes[algorithm.slice(0, 2)] ?? ['Ed25519', 'Ed25519'];
+    const [imported, used] = schemes[jws.slice(0, 2)] ?? ['Ed25519', 'Ed25519'];
     const half = { ...key };
     if (half.kty !== 'oct') {
         delete half.d;
@@ -83,11 +84,12 @@ describe('a JWK signer', () => {
             Ed25519: await jwk({ name: 'Ed25519' }),
         };
         for (const algorithm of ALGORITHMS) {
-            const key = algorithm.startsWith('HS')
+            const jws = jwsNameOf(algorithm);
+            const key = jws.startsWith('HS')
                 ? keys.oct
-                : algorithm.startsWith('ES')
-                  ? keys[`P-${algorithm.slice(2)}` as 'P-256']
-                  : algorithm === 'EdDSA'
+                : jws.startsWith('ES')
+                  ? keys[`P-${jws.slice(2)}` as 'P-256']
+                  : algorithm === 'Ed25519'
                     ? keys.Ed25519
                     : keys.RSA;
             const signature = await JwkSigner.of(Secret.of(JSON.stringify(key))).sign(
@@ -98,7 +100,7 @@ describe('a JWK signer', () => {
                 algorithm,
                 await verified(key, algorithm, input, new Uint8Array(signature)),
             ]).toEqual([algorithm, true]);
-            if (algorithm === 'ES384') {
+            if (algorithm === 'EcdsaP384Sha384') {
                 expect(signature).toHaveLength(96);
             }
         }
@@ -136,39 +138,45 @@ describe('a JWK signer', () => {
 
     test('refuses a key of another kind than the algorithm takes', async () => {
         const oct = JwkSigner.of(Secret.of('{"kty":"oct","k":"a2V5"}'));
-        expect(await failedWith(oct.sign('RS256', input))).toBe('wrong_key');
+        expect(await failedWith(oct.sign('RsaPkcs1Sha256', input))).toBe('wrong_key');
         const p256 = JwkSigner.of(
             Secret.of(JSON.stringify(await jwk({ name: 'ECDSA', namedCurve: 'P-256' }))),
         );
-        expect(await failedWith(p256.sign('ES384', input))).toBe('wrong_key');
-        expect(await failedWith(p256.sign('EdDSA', input))).toBe('wrong_key');
+        expect(await failedWith(p256.sign('EcdsaP384Sha384', input))).toBe('wrong_key');
+        expect(await failedWith(p256.sign('Ed25519', input))).toBe('wrong_key');
     });
 
     test('refuses a key that is of the kind and is not one it signs with', async () => {
         expect(
             await failedWith(
-                JwkSigner.of(Secret.of(JSON.stringify(await rsa(1024)))).sign('RS256', input),
+                JwkSigner.of(Secret.of(JSON.stringify(await rsa(1024)))).sign(
+                    'RsaPkcs1Sha256',
+                    input,
+                ),
             ),
         ).toBe('refused');
         expect(
             await failedWith(
-                JwkSigner.of(Secret.of(JSON.stringify(await rsa(4104)))).sign('PS256', input),
+                JwkSigner.of(Secret.of(JSON.stringify(await rsa(4104)))).sign(
+                    'RsaPssSha256',
+                    input,
+                ),
             ),
         ).toBe('refused');
         const one = await jwk({ name: 'ECDSA', namedCurve: 'P-256' });
         const other = await jwk({ name: 'ECDSA', namedCurve: 'P-256' });
         const mixed = JwkSigner.of(Secret.of(JSON.stringify({ ...one, x: other.x, y: other.y })));
-        expect(await failedWith(mixed.sign('ES256', input))).toBe('refused');
+        expect(await failedWith(mixed.sign('EcdsaP256Sha256', input))).toBe('refused');
         const ed = await jwk({ name: 'Ed25519' });
         const another = await jwk({ name: 'Ed25519' });
         const swapped = JwkSigner.of(Secret.of(JSON.stringify({ ...ed, x: another.x })));
-        expect(await failedWith(swapped.sign('EdDSA', input))).toBe('refused');
+        expect(await failedWith(swapped.sign('Ed25519', input))).toBe('refused');
     });
 
     test('refuses a key of a curve whose public half does not verify what it signed', async () => {
         const key = JwkSigner.of(Secret.of(JSON.stringify(await jwk({ name: 'Ed25519' }))));
         vi.spyOn(subtle, 'verify').mockResolvedValue(false);
-        expect(await failedWith(key.sign('EdDSA', input))).toBe('refused');
+        expect(await failedWith(key.sign('Ed25519', input))).toBe('refused');
     });
 });
 
@@ -188,21 +196,21 @@ describe('an assertion', () => {
             .keyId('k1')
             .claim('scope', 'a "b"\\\n\u0001é')
             .claim('x', '\b\t\f\r')
-            .signingInput('RS256')
+            .signingInput('RsaPkcs1Sha256')
             .split('.');
         expect(decoded(header)).toBe('{"alg":"RS256","typ":"JWT","kid":"k1"}');
         expect(decoded(claims)).toBe(
             '{"iss":"app","sub":"app","aud":"https://login.example/token","iat":1800000000,"exp":1800000300,' +
                 '"jti":"j1","scope":"a \\"b\\"\\\\\\n\\u0001é","x":"\\b\\t\\f\\r"}',
         );
-        expect(decoded(made.signingInput('HS256').split('.')[0])).toBe(
+        expect(decoded(made.signingInput('HmacSha256').split('.')[0])).toBe(
             '{"alg":"HS256","typ":"JWT"}',
         );
     });
 
     test('counts its seconds towards 1970', () => {
         const claims = (when: Date) =>
-            decoded(Assertion.of('a', 'b', 'c', when, 0).signingInput('HS256').split('.')[1]);
+            decoded(Assertion.of('a', 'b', 'c', when, 0).signingInput('HmacSha256').split('.')[1]);
         expect(claims(new Date(-1500))).toContain('"iat":-1,');
         expect(claims(new Date(-500))).toContain('"iat":0,');
     });
@@ -218,37 +226,39 @@ describe('an assertion', () => {
         };
         const of = (issuer: string, lasts: number, when = at) =>
             Assertion.of(issuer, 'b', 'c', when, lasts);
-        expect(kind(() => of('', 1).signingInput('HS256'))).toBe('bad_setting');
-        expect(kind(() => Assertion.of('a', '', 'c', at, 1).signingInput('HS256'))).toBe(
+        expect(kind(() => of('', 1).signingInput('HmacSha256'))).toBe('bad_setting');
+        expect(kind(() => Assertion.of('a', '', 'c', at, 1).signingInput('HmacSha256'))).toBe(
             'bad_setting',
         );
-        expect(kind(() => Assertion.of('a', 'b', '', at, 1).signingInput('HS256'))).toBe(
+        expect(kind(() => Assertion.of('a', 'b', '', at, 1).signingInput('HmacSha256'))).toBe(
             'bad_setting',
         );
-        expect(kind(() => of('a', 1).claim('exp', '1').signingInput('HS256'))).toBe('bad_setting');
-        expect(kind(() => of('a', 1).claim('x', '1').claim('x', '2').signingInput('HS256'))).toBe(
+        expect(kind(() => of('a', 1).claim('exp', '1').signingInput('HmacSha256'))).toBe(
             'bad_setting',
         );
-        expect(kind(() => of('a', -1).signingInput('HS256'))).toBe('bad_setting');
-        expect(kind(() => of('a', 1.5).signingInput('HS256'))).toBe('bad_setting');
-        expect(kind(() => of('a', 1, new Date(253_402_207_200_000)).signingInput('HS256'))).toBe(
-            'bad_setting',
-        );
-        expect(kind(() => of('a', 0, new Date(253_402_207_200_000)).signingInput('HS256'))).toBe(
-            undefined,
-        );
-        expect(kind(() => of('a', 0, new Date(-377_705_023_202_000)).signingInput('HS256'))).toBe(
-            'bad_setting',
-        );
-        expect(kind(() => of('a', 1, new Date(-377_705_023_202_000)).signingInput('HS256'))).toBe(
-            undefined,
-        );
+        expect(
+            kind(() => of('a', 1).claim('x', '1').claim('x', '2').signingInput('HmacSha256')),
+        ).toBe('bad_setting');
+        expect(kind(() => of('a', -1).signingInput('HmacSha256'))).toBe('bad_setting');
+        expect(kind(() => of('a', 1.5).signingInput('HmacSha256'))).toBe('bad_setting');
+        expect(
+            kind(() => of('a', 1, new Date(253_402_207_200_000)).signingInput('HmacSha256')),
+        ).toBe('bad_setting');
+        expect(
+            kind(() => of('a', 0, new Date(253_402_207_200_000)).signingInput('HmacSha256')),
+        ).toBe(undefined);
+        expect(
+            kind(() => of('a', 0, new Date(-377_705_023_202_000)).signingInput('HmacSha256')),
+        ).toBe('bad_setting');
+        expect(
+            kind(() => of('a', 1, new Date(-377_705_023_202_000)).signingInput('HmacSha256')),
+        ).toBe(undefined);
     });
 
     test('is signed, or names why it is not', async () => {
         const signed = await made.sign(
             JwkSigner.of(Secret.of('{"kty":"oct","k":"a2V5"}')),
-            'HS256',
+            'HmacSha256',
         );
         expect(signed.expose().split('.')).toHaveLength(3);
         expect(signed.toString()).toBe('[REDACTED]');
@@ -256,19 +266,19 @@ describe('an assertion', () => {
             sign: () => Promise.reject(thrown),
         });
         await expect(
-            made.sign(throwing(new Unsigned('unsupported', 'no')), 'HS256'),
+            made.sign(throwing(new Unsigned('unsupported', 'no')), 'HmacSha256'),
         ).rejects.toMatchObject({
             kind: 'unsigned',
             crypto: 'unsupported',
         });
         await expect(
-            made.sign(throwing(new Error('the key store at secret-host said no')), 'HS256'),
+            made.sign(throwing(new Error('the key store at secret-host said no')), 'HmacSha256'),
         ).rejects.toMatchObject({
             kind: 'unsigned',
             crypto: undefined,
             message: 'the assertion could not be signed',
         });
-        await expect(made.sign(throwing(new Error('x')), 'HS256')).rejects.not.toHaveProperty(
+        await expect(made.sign(throwing(new Error('x')), 'HmacSha256')).rejects.not.toHaveProperty(
             'message',
             'x',
         );

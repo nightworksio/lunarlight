@@ -41,6 +41,7 @@ import {
     fromJws,
     hashOf,
     httpNameOf,
+    jwsNameOf,
     keyOf,
     kindOf,
     signatureFromDer,
@@ -74,8 +75,25 @@ function refused(read: () => unknown): string | undefined {
 
 describe('algorithms', () => {
     test('an algorithm is named as JWS and HTTP Message Signatures name it', () => {
-        expect(fromJws('Ed25519')).toBe('EdDSA');
-        expect(fromJws('EdDSA')).toBe('EdDSA');
+        expect(fromJws('Ed25519')).toBe('Ed25519');
+        expect(fromJws('EdDSA')).toBe('Ed25519');
+        expect(ALGORITHMS.map(jwsNameOf)).toEqual([
+            'HS256',
+            'HS384',
+            'HS512',
+            'RS256',
+            'RS384',
+            'RS512',
+            'PS256',
+            'PS384',
+            'PS512',
+            'ES256',
+            'ES384',
+            'EdDSA',
+        ]);
+        for (const algorithm of ALGORITHMS) {
+            expect(fromJws(jwsNameOf(algorithm))).toBe(algorithm);
+        }
         expect(fromJws('eddsa')).toBeUndefined();
         const named = ALGORITHMS.flatMap((algorithm) => httpNameOf(algorithm) ?? []);
         expect(named).toEqual([
@@ -87,7 +105,7 @@ describe('algorithms', () => {
             'ed25519',
         ]);
         for (const name of named) {
-            expect(httpNameOf(fromHttp(name) ?? 'HS384')).toBe(name);
+            expect(httpNameOf(fromHttp(name) ?? 'HmacSha384')).toBe(name);
         }
         expect(fromHttp('rsa-pss-sha256')).toBeUndefined();
     });
@@ -110,8 +128,8 @@ describe('algorithms', () => {
         expect(ALGORITHMS.map(hashOf).join()).toBe(
             'SHA-256,SHA-384,SHA-512,SHA-256,SHA-384,SHA-512,SHA-256,SHA-384,SHA-512,SHA-256,SHA-384,SHA-512',
         );
-        expect(fits('ES384', 'ec_p384')).toBe(true);
-        expect(fits('ES384', 'ec_p256')).toBe(false);
+        expect(fits('EcdsaP384Sha384', 'ec_p384')).toBe(true);
+        expect(fits('EcdsaP384Sha384', 'ec_p256')).toBe(false);
     });
 
     test('a kind names its curve', () => {
@@ -222,12 +240,12 @@ describe('a JWK', () => {
         expect([jwk.id(), jwk.algorithm(), jwk.usage()]).toEqual(['one', 'EdDSA', 'sig']);
         expect(jwk.private()).toBeUndefined();
         expect(jwk.signing()).toBeUndefined();
-        expect(jwk.fits('EdDSA')).toBe(true);
-        expect(jwk.fits('ES256')).toBe(false);
-        expect(Jwk.read(okp({ alg: 'Ed25519' })).fits('EdDSA')).toBe(true);
-        expect(Jwk.read(okp({ alg: 'RS256' })).fits('EdDSA')).toBe(false);
-        expect(Jwk.read(okp({ use: 'enc' })).fits('EdDSA')).toBe(false);
-        expect(Jwk.read(new TextEncoder().encode(okp())).fits('EdDSA')).toBe(true);
+        expect(jwk.fits('Ed25519')).toBe(true);
+        expect(jwk.fits('EcdsaP256Sha256')).toBe(false);
+        expect(Jwk.read(okp({ alg: 'Ed25519' })).fits('Ed25519')).toBe(true);
+        expect(Jwk.read(okp({ alg: 'RS256' })).fits('Ed25519')).toBe(false);
+        expect(Jwk.read(okp({ use: 'enc' })).fits('Ed25519')).toBe(false);
+        expect(Jwk.read(new TextEncoder().encode(okp())).fits('Ed25519')).toBe(true);
         expect(Jwk.read(okp()).id()).toBeUndefined();
 
         const shared = Jwk.readSecret(Secret.named('HMAC', '{"kty":"oct","k":"aHVudGVyMg"}'));
@@ -237,7 +255,7 @@ describe('a JWK', () => {
         expect(shared.signing()).toBe(shared.shared());
         expect(shared.verifying()).toBe(shared.shared());
         expect(shared.public()).toBeUndefined();
-        expect(shared.fits('HS384')).toBe(true);
+        expect(shared.fits('HmacSha384')).toBe(true);
     });
 
     const p256 = (more: object) =>

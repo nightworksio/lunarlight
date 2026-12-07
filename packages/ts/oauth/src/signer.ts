@@ -12,6 +12,7 @@ import {
     ed25519Verifies,
     fits,
     hashOf,
+    jwsNameOf,
     keyOf,
 } from '@nightworksio/lunarlight-crypto';
 import type { Secret } from '@nightworksio/lunarlight-secret';
@@ -92,7 +93,10 @@ export class JwkSigner implements Signer {
         // The kind of the key alone decides, as the Rust signer's: its `alg` and `use` are what a
         // verifier asks of a key it found, and this key is the caller's own.
         if (!fits(algorithm, this.#kind)) {
-            throw new Unsigned('wrong_key', `the key is not a key ${algorithm} signs with`);
+            throw new Unsigned(
+                'wrong_key',
+                `the key is not a key ${jwsNameOf(algorithm)} signs with`,
+            );
         }
         const refused = new Unsigned(
             'refused',
@@ -124,7 +128,7 @@ export class JwkSigner implements Signer {
         if (public_ === undefined) {
             return undefined;
         }
-        if (algorithm === 'EdDSA') {
+        if (algorithm === 'Ed25519') {
             const signature = await ed25519Signed(key, input);
             // A key whose public half is not its own is refused, as it would sign what no one
             // checks.
@@ -149,7 +153,7 @@ export class JwkSigner implements Signer {
                       { name: 'ECDSA', namedCurve: curve },
                       { name: 'ECDSA', hash },
                   ]
-                : algorithm.startsWith('PS')
+                : algorithm.startsWith('RsaPss')
                   ? // RFC 7518 asks for a salt as long as the hash, in section 3.5.
                     [
                         { name: 'RSA-PSS', hash },

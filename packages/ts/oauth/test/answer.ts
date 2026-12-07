@@ -3,7 +3,7 @@
 // each input is handed over with its case's path as `case`.
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
-import type { Algorithm } from '@nightworksio/lunarlight-crypto';
+import { fromJws } from '@nightworksio/lunarlight-crypto';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
@@ -251,7 +251,10 @@ async function assertion(input: Fields): Promise<unknown> {
         const [name, value] = list(claim).map(text);
         made = made.claim(text(name), text(value));
     }
-    const algorithm = text(input['algorithm']) as Algorithm;
+    const algorithm = fromJws(text(input['algorithm']));
+    if (algorithm === undefined) {
+        throw new Error('the vector names no algorithm');
+    }
     const signingInput = made.signingInput(algorithm);
     if (input['key'] === undefined) {
         return { signing_input: signingInput };

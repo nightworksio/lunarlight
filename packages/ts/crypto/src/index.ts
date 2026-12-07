@@ -23,6 +23,7 @@ export {
     fromJws,
     hashOf,
     httpNameOf,
+    jwsNameOf,
     keyOf,
     kindOf,
 } from './algorithm.ts';

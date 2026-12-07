@@ -1,7 +1,7 @@
 // A JWT a client signs to assert who it is, or for whom it acts (RFC 7523).
 
 import { utf8 } from '@nightworksio/lunarlight-bytes';
-import { type Algorithm, base64url } from '@nightworksio/lunarlight-crypto';
+import { type Algorithm, base64url, jwsNameOf } from '@nightworksio/lunarlight-crypto';
 import { quoted } from '@nightworksio/lunarlight-json';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
@@ -116,7 +116,7 @@ export class Assertion {
             throw new Failure('bad_setting');
         }
         const header: [string, string | number][] = [
-            ['alg', algorithm],
+            ['alg', jwsNameOf(algorithm)],
             ['typ', 'JWT'],
         ];
         if (keyId !== undefined) {
