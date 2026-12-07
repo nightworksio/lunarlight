@@ -251,6 +251,7 @@ otherwise.
 | `messageformat` | yes | yes | An engine: two syntaxes, one validator and CLDR's plural rules. |
 | `locale` | yes | yes, with its data as an entry of its own | The registry's and CLDR's data, read one way. A Worker that only reads tags does not carry the likely subtags. |
 | `secret`, `problem`, `cassette`, `doctor` | no | no | Values and formats, small in every language: crossing into a binding costs more than the work. Their packages are PHP and TS alone, and answer the same vectors. |
+| `forge` | no | no | Requests and answers: a few kilobytes of JSON read for each request, which crossing into a binding costs more than. Its packages are PHP and TS alone, and answer the same vectors. |
 | every other component | no | no | Rust only (ADR-0007). |
 
 Each feature of the module has a size budget, gzipped, and
