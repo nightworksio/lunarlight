@@ -2,10 +2,11 @@
 // JSON object, each member once.
 
 import { textOf } from '@nightworksio/lunarlight-bytes';
+import { retryAfterOf } from '@nightworksio/lunarlight-http';
 import { JsonNumber, JsonObject, read } from '@nightworksio/lunarlight-json';
 
 import { Failure } from './failure.ts';
-import { type HttpResponse, bytesOf, retryAfter } from './http.ts';
+import { type HttpResponse, bytesOf } from './http.ts';
 
 /**
  * The most bytes of a token endpoint's or a provider's answer that are read. A token answer is a
@@ -32,7 +33,7 @@ const MOST_CODE = 64;
  */
 export function body(response: HttpResponse): Uint8Array {
     if (response.status === 429 || response.status === 503) {
-        const wait = retryAfter(response);
+        const wait = retryAfterOf(response);
         throw new Failure('busy', {
             status: response.status,
             ...(wait === undefined ? {} : { retryAfter: wait }),

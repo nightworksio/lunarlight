@@ -3,7 +3,7 @@
 
 import type { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { utf8 } from '@nightworksio/lunarlight-bytes';
-import { header as headerOf, retryAfter as retryAfterOf } from '@nightworksio/lunarlight-http';
+import type { HttpResponse } from '@nightworksio/lunarlight-http';
 
 /**
  * A request to send. A header that carries a credential is a `SecretText`, and a body a `Secret`,
@@ -23,30 +23,13 @@ export interface HttpRequest {
 }
 
 /**
- * What a token endpoint or a provider answered, as the caller's client received it: the status,
- * the headers in the order they arrived, and the body, as bytes or text, or `null` where it was
- * longer than the request reads.
+ * What a token endpoint or a provider answered, as the caller's client received it: the
+ * `HttpResponse` of `lunarlight-http`, the status, the headers in the order they arrived, and the
+ * body, as bytes or text, or `null` where it was longer than the request reads.
  */
-export interface HttpResponse {
-    readonly status: number;
-    readonly headers: readonly (readonly [string, string])[];
-    readonly body: Uint8Array | string | null;
-}
-
-/** The first value of the header `name` of `response`, in any case, where it was sent. */
-export function header(response: HttpResponse, name: string): string | undefined {
-    return headerOf(response.headers, name);
-}
+export type { HttpResponse };
 
 /** The body of `response` as bytes, where it was read. */
 export function bytesOf(response: HttpResponse): Uint8Array | null {
     return typeof response.body === 'string' ? utf8(response.body) : response.body;
-}
-
-/**
- * How long the `Retry-After` of `response` asks to wait, in seconds, as `lunarlight-http` reads
- * it: the seconds it names, or the time from the response's `Date` to the date it names.
- */
-export function retryAfter(response: HttpResponse): number | undefined {
-    return retryAfterOf(response.headers);
 }
