@@ -39,7 +39,10 @@
 //!   by.
 //!
 //! Every URL a credential is sent to is `https`, or `http` to this machine
-//! alone. With the `problem` feature, which is off by default, an
+//! alone, unless the caller allows plain `http` to any host:
+//! [`Grant::allowing_http`], [`Authorization::allowing_http`],
+//! [`WellKnown::url_allowing_http`] and [`Metadata::read_allowing_http`],
+//! for a service on a network the caller trusts that serves no TLS. With the `problem` feature, which is off by default, an
 //! [`Error`] explains itself as a `lunarlight_problem::Problem`.
 //!
 //! The answers are shared with any other implementation in `vectors/oauth/`.

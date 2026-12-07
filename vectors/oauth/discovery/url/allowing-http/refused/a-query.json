@@ -1,0 +1,12 @@
+{
+  "component": "oauth",
+  "case": "discovery/url/allowing-http/refused/a-query",
+  "input": {
+    "issuer": "http://example.com/?tenant=a",
+    "well_known": "oauth-authorization-server",
+    "allowing_http": true
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

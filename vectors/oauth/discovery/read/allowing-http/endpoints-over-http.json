@@ -1,0 +1,22 @@
+{
+  "component": "oauth",
+  "case": "discovery/read/allowing-http/endpoints-over-http",
+  "input": {
+    "issuer": "http://keycloak:8080/realms/test",
+    "status": 200,
+    "body": "{\"issuer\":\"http://keycloak:8080/realms/test\",\"authorization_endpoint\":\"http://keycloak:8080/realms/test/auth\",\"token_endpoint\":\"http://keycloak:8080/realms/test/token\"}",
+    "allowing_http": true
+  },
+  "expect": {
+    "ok": {
+      "issuer": "http://keycloak:8080/realms/test",
+      "endpoints": {
+        "authorization_endpoint": "http://keycloak:8080/realms/test/auth",
+        "token_endpoint": "http://keycloak:8080/realms/test/token"
+      },
+      "supported": {},
+      "pkce": false,
+      "iss_parameter": false
+    }
+  }
+}

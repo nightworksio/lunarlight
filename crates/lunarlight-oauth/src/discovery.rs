@@ -5,7 +5,7 @@ use lunarlight_http::{Method, Request, Response, media};
 use lunarlight_json::{Node, Value};
 use lunarlight_secret::SecretText;
 
-use crate::address::{Tail, secure};
+use crate::address::{Http, Tail, secure};
 use crate::answer::{self, member, text};
 use crate::error::{Error, Reason};
 use crate::token::MOST_ANSWER_BYTES;
@@ -59,7 +59,30 @@ impl WellKnown {
     /// to, or has a query or a fragment, which an issuer never has (RFC
     /// 8414, section 2).
     pub fn url(self, issuer: &str) -> Result<String, Error> {
-        let issuer = secure(issuer, Tail::Path)?;
+        self.url_over(issuer, Http::Loopback)
+    }
+
+    /// The same, for an issuer that may be plain `http` to any host, and
+    /// not to this machine's alone: the issuer of a service whose
+    /// [`Metadata`] is read with [`Metadata::read_allowing_http`].
+    ///
+    /// Where plain `http` to a host other than this machine is taken, it is
+    /// a choice to send the credential where whoever is on the way can read
+    /// it: for a service on a network the caller trusts that serves no TLS,
+    /// such as one beside it on a private network or one a test starts.
+    /// A login, a fragment and any other scheme are refused all the same.
+    ///
+    /// # Errors
+    ///
+    /// As [`url`](Self::url) says, but for plain `http`.
+    pub fn url_allowing_http(self, issuer: &str) -> Result<String, Error> {
+        self.url_over(issuer, Http::Anywhere)
+    }
+
+    /// The URL of the metadata of `issuer`, which may be plain `http` where
+    /// `http` says.
+    fn url_over(self, issuer: &str, http: Http) -> Result<String, Error> {
+        let issuer = secure(issuer, Tail::Path, http)?;
         let trimmed = issuer.strip_suffix('/').unwrap_or(issuer);
         Ok(match self {
             Self::OpenIdConfiguration => format!("{trimmed}/.well-known/openid-configuration"),
@@ -83,11 +106,26 @@ impl WellKnown {
     ///
     /// As [`url`](Self::url) says.
     pub fn request(self, issuer: &str) -> Result<Request, Error> {
-        Ok(
-            Request::new(Method::Get, SecretText::plain(self.url(issuer)?))
-                .accepting(media::JSON)
-                .at_most(MOST_ANSWER_BYTES),
-        )
+        Ok(Self::fetching(self.url(issuer)?))
+    }
+
+    /// The request for the metadata of `issuer`, which may be plain `http`
+    /// to any host: a `GET` of [`url_allowing_http`](Self::url_allowing_http),
+    /// as [`request`](Self::request) writes it.
+    ///
+    /// # Errors
+    ///
+    /// As [`url_allowing_http`](Self::url_allowing_http) says.
+    pub fn request_allowing_http(self, issuer: &str) -> Result<Request, Error> {
+        Ok(Self::fetching(self.url_allowing_http(issuer)?))
+    }
+
+    /// A `GET` of `url` that asks for JSON and reads at most
+    /// [`MOST_ANSWER_BYTES`] of the answer.
+    fn fetching(url: String) -> Request {
+        Request::new(Method::Get, SecretText::plain(url))
+            .accepting(media::JSON)
+            .at_most(MOST_ANSWER_BYTES)
     }
 }
 
@@ -119,6 +157,30 @@ impl Metadata {
     /// [`Reason::Url`] where an endpoint is not one a credential may be
     /// sent to.
     pub fn read(response: &Response, issuer: &str) -> Result<Self, Error> {
+        Self::read_over(response, issuer, Http::Loopback)
+    }
+
+    /// The same, taking endpoints that are plain `http` to any host, and
+    /// not to this machine's alone. The URLs it gives are then handed to
+    /// [`Grant::allowing_http`](crate::Grant::allowing_http) and
+    /// [`Authorization::allowing_http`](crate::Authorization::allowing_http).
+    ///
+    /// Where plain `http` to a host other than this machine is taken, it is
+    /// a choice to send the credential where whoever is on the way can read
+    /// it: for a service on a network the caller trusts that serves no TLS,
+    /// such as one beside it on a private network or one a test starts.
+    /// A login, a fragment and any other scheme are refused all the same.
+    ///
+    /// # Errors
+    ///
+    /// As [`read`](Self::read) says, but for plain `http`.
+    pub fn read_allowing_http(response: &Response, issuer: &str) -> Result<Self, Error> {
+        Self::read_over(response, issuer, Http::Anywhere)
+    }
+
+    /// The metadata `response` gives for `issuer`, its endpoints plain
+    /// `http` where `http` says.
+    fn read_over(response: &Response, issuer: &str, http: Http) -> Result<Self, Error> {
         let document = answer::object(answer::body(response)?)?;
         let root = document.root();
         if text(&root, "issuer")? != Some(issuer) {
@@ -127,7 +189,7 @@ impl Metadata {
         let mut endpoints = Vec::new();
         for name in ENDPOINTS {
             if let Some(url) = text(&root, name)? {
-                endpoints.push((name, secure(url, Tail::Query)?.to_owned()));
+                endpoints.push((name, secure(url, Tail::Query, http)?.to_owned()));
             }
         }
         let mut lists = Vec::new();

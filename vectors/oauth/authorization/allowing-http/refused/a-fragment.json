@@ -1,0 +1,15 @@
+{
+  "component": "oauth",
+  "case": "authorization/allowing-http/refused/a-fragment",
+  "input": {
+    "endpoint": "http://server.example.com/authorize#top",
+    "client_id": "s6BhdRkqt3",
+    "state": "xyz",
+    "verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+    "redirect_uri": "https://client.example.com/cb",
+    "allowing_http": true
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

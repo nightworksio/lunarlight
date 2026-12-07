@@ -7,11 +7,26 @@
 //! section 7.3), and never one with a login in it. The rule is read from
 //! the text the caller gave, byte by byte, so every language refuses the
 //! same URLs.
+//!
+//! A caller may allow `http` to any host, for a service that is reached
+//! over a network it trusts and serves no TLS, such as one on a private
+//! network beside it or one a test starts: what crosses it can then be
+//! read by whoever is on the way. Nothing else of the rule is lifted.
 
 use crate::error::{Error, Reason};
 
 /// The hosts `http` may be used for: this machine's own.
 const LOOPBACK: [&str; 3] = ["localhost", "127.0.0.1", "[::1]"];
+
+/// Where plain `http` may be sent to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum Http {
+    /// To this machine's own loopback address alone.
+    #[default]
+    Loopback,
+    /// To any host, as the caller allowed.
+    Anywhere,
+}
 
 /// What a URL may have after its host.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,9 +38,9 @@ pub(crate) enum Tail {
     Path,
 }
 
-/// `url`, where a credential may be sent to it and it has no more after
-/// its host than `tail` allows.
-pub(crate) fn secure(url: &str, tail: Tail) -> Result<&str, Error> {
+/// `url`, where a credential may be sent to it, over `http` where `http`
+/// allows, and it has no more after its host than `tail` allows.
+pub(crate) fn secure(url: &str, tail: Tail, http: Http) -> Result<&str, Error> {
     let refused = || Error::new(Reason::Url);
     if url.bytes().any(|byte| !byte.is_ascii_graphic()) || url.contains('#') {
         return Err(refused());
@@ -45,6 +60,7 @@ pub(crate) fn secure(url: &str, tail: Tail) -> Result<&str, Error> {
         .ok_or_else(refused)?;
     let host = host(authority).ok_or_else(refused)?;
     if plain
+        && http == Http::Loopback
         && !LOOPBACK
             .iter()
             .any(|loopback| host.eq_ignore_ascii_case(loopback))
@@ -102,7 +118,8 @@ mod tests {
             "http://127.0.0.1/token",
             "http://[::1]:9000/token",
         ] {
-            assert_eq!(secure(url, Tail::Query), Ok(url), "{url}");
+            assert_eq!(secure(url, Tail::Query, Http::Loopback), Ok(url), "{url}");
+            assert_eq!(secure(url, Tail::Query, Http::Anywhere), Ok(url), "{url}");
         }
         for url in [
             "http://server.example.com/token",
@@ -124,7 +141,7 @@ mod tests {
             "server.example.com/token",
         ] {
             assert_eq!(
-                secure(url, Tail::Query),
+                secure(url, Tail::Query, Http::Loopback),
                 Err(Error::new(Reason::Url)),
                 "{url}"
             );
@@ -132,13 +149,49 @@ mod tests {
     }
 
     #[test]
-    fn an_issuer_has_no_query() {
-        assert!(secure("https://server.example.com/issuer1", Tail::Path).is_ok());
+    fn http_elsewhere_is_sent_to_where_the_caller_allows_it_and_nothing_else_is() {
+        for url in [
+            "http://server.example.com/token",
+            "http://localhost.example.com/token",
+            "http://127.0.0.2/token",
+            "http://keycloak:8080/realms/test?tenant=a",
+        ] {
+            assert_eq!(secure(url, Tail::Query, Http::Anywhere), Ok(url), "{url}");
+        }
+        for url in [
+            "ftp://server.example.com/token",
+            "HTTP://server.example.com/token",
+            "http://user:pass@server.example.com/token",
+            "http://server.example.com/token#top",
+            "http://server.example.com:80a/token",
+            "http:///token",
+        ] {
+            assert_eq!(
+                secure(url, Tail::Query, Http::Anywhere),
+                Err(Error::new(Reason::Url)),
+                "{url}"
+            );
+        }
         assert_eq!(
-            secure("https://server.example.com/?tenant=a", Tail::Path),
+            secure(
+                "http://server.example.com/?tenant=a",
+                Tail::Path,
+                Http::Anywhere
+            ),
             Err(Error::new(Reason::Url))
         );
-        assert!(secure("https://server.example.com/?tenant=a", Tail::Query).is_ok());
+        assert_eq!(Http::default(), Http::Loopback);
+    }
+
+    #[test]
+    fn an_issuer_has_no_query() {
+        let http = Http::Loopback;
+        assert!(secure("https://server.example.com/issuer1", Tail::Path, http).is_ok());
+        assert_eq!(
+            secure("https://server.example.com/?tenant=a", Tail::Path, http),
+            Err(Error::new(Reason::Url))
+        );
+        assert!(secure("https://server.example.com/?tenant=a", Tail::Query, http).is_ok());
     }
 
     #[test]

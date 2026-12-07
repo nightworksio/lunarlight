@@ -158,3 +158,20 @@ fn an_answer_that_repeats_a_parameter_or_has_no_code_is_malformed() {
         );
     }
 }
+
+#[test]
+fn plain_http_elsewhere_is_sent_to_only_where_it_is_allowed() {
+    let endpoint = "http://keycloak:8080/realms/test/auth";
+    let authorization = Authorization::new("app", &state(), &verifier());
+    assert_eq!(
+        authorization.url(endpoint).map(|_| ()),
+        Err(Error::new(Reason::Url))
+    );
+    let url = authorization.allowing_http().url(endpoint).unwrap();
+    assert!(
+        url.expose()
+            .starts_with("http://keycloak:8080/realms/test/auth?response_type=code&client_id=app"),
+        "{}",
+        url.expose()
+    );
+}

@@ -300,3 +300,21 @@ fn a_request_goes_to_no_endpoint_a_credential_may_not_be_sent_to() {
             .is_ok()
     );
 }
+
+#[test]
+fn plain_http_elsewhere_is_written_for_only_where_it_is_allowed() {
+    let endpoint = "http://keycloak:8080/realms/test/token";
+    assert_eq!(
+        Grant::client_credentials()
+            .request(endpoint, &rfc_client())
+            .map(|_| ()),
+        Err(Error::new(Reason::Url))
+    );
+    let request = Grant::client_credentials()
+        .scope("read")
+        .allowing_http()
+        .request(endpoint, &rfc_client())
+        .unwrap();
+    assert_eq!(request.url.expose().as_str(), endpoint);
+    assert_eq!(body(&request), "grant_type=client_credentials&scope=read");
+}

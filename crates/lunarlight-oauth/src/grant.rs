@@ -4,7 +4,7 @@
 use lunarlight_http::{Method, Request, media};
 use lunarlight_secret::{Secret, SecretText};
 
-use crate::address::{Tail, secure};
+use crate::address::{Http, Tail, secure};
 use crate::client::Client;
 use crate::error::Error;
 use crate::form::{Form, Value};
@@ -92,6 +92,7 @@ pub struct Grant {
     form: Form,
     exchange: Option<Exchange>,
     added: Form,
+    http: Http,
     result: Result<(), Error>,
 }
 
@@ -108,6 +109,7 @@ impl Grant {
             form,
             exchange: None,
             added: Form::default(),
+            http: Http::Loopback,
             result,
         }
     }
@@ -208,6 +210,22 @@ impl Grant {
         self.added(name, Value::Secret(value))
     }
 
+    /// It, written for a token endpoint that may be plain `http` to any
+    /// host, and not to this machine's alone.
+    ///
+    /// Where plain `http` to a host other than this machine is taken, it is
+    /// a choice to send the credential where whoever is on the way can read
+    /// it: for a service on a network the caller trusts that serves no TLS,
+    /// such as one beside it on a private network or one a test starts.
+    /// A login, a fragment and any other scheme are refused all the same.
+    #[must_use]
+    pub fn allowing_http(self) -> Self {
+        Self {
+            http: Http::Anywhere,
+            ..self
+        }
+    }
+
     /// It, with `name` set to `value` once.
     fn added(mut self, name: &str, value: Value) -> Self {
         self.result = self.result.and_then(|()| self.added.add(name, value));
@@ -233,11 +251,13 @@ impl Grant {
     /// # Errors
     ///
     /// [`Reason::Url`](crate::Reason::Url) where `endpoint` is not one a
-    /// credential may be sent to, and
+    /// credential may be sent to, plain `http` elsewhere than this machine
+    /// among them unless [`allowing_http`](Self::allowing_http) allows it,
+    /// and
     /// [`Reason::Setting`](crate::Reason::Setting) where a value is empty
     /// or a parameter is named twice, its own and the client's together.
     pub fn request(&self, endpoint: &str, client: &Client) -> Result<Request, Error> {
-        let endpoint = secure(endpoint, Tail::Query)?;
+        let endpoint = secure(endpoint, Tail::Query, self.http)?;
         self.result.clone()?;
         let mut form = self.form.clone();
         form.then(&self.added)?;

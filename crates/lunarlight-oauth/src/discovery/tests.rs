@@ -219,3 +219,35 @@ fn metadata_is_asked_for_as_json() {
             .is_err()
     );
 }
+
+#[test]
+fn plain_http_elsewhere_is_asked_and_read_only_where_it_is_allowed() {
+    let issuer = "http://keycloak:8080/realms/test";
+    assert_eq!(
+        WellKnown::OpenIdConfiguration.request(issuer),
+        Err(Error::new(Reason::Url))
+    );
+    let request = WellKnown::OAuthAuthorizationServer
+        .request_allowing_http(issuer)
+        .unwrap();
+    assert_eq!(
+        request.url.expose().as_str(),
+        "http://keycloak:8080/.well-known/oauth-authorization-server/realms/test"
+    );
+    assert_eq!(request.most, MOST_ANSWER_BYTES);
+    assert!(
+        WellKnown::OpenIdConfiguration
+            .request_allowing_http("ftp://keycloak")
+            .is_err()
+    );
+    let body = format!(r#"{{"issuer":"{issuer}","token_endpoint":"{issuer}/token"}}"#);
+    assert_eq!(
+        Metadata::read(&answer(200, &body), issuer),
+        Err(Error::new(Reason::Url))
+    );
+    let metadata = Metadata::read_allowing_http(&answer(200, &body), issuer).unwrap();
+    assert_eq!(
+        metadata.token_endpoint(),
+        Some("http://keycloak:8080/realms/test/token")
+    );
+}

@@ -1,0 +1,20 @@
+{
+  "component": "oauth",
+  "case": "request/allowing-http/refused/a-login",
+  "input": {
+    "endpoint": "http://user:pass@server.example.com/token",
+    "client": {
+      "proof": "basic",
+      "id": "s6BhdRkqt3",
+      "secret": "gX1fBat3bV"
+    },
+    "grant": {
+      "type": "client_credentials"
+    },
+    "params": [],
+    "allowing_http": true
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

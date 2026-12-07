@@ -1,0 +1,13 @@
+{
+  "component": "oauth",
+  "case": "discovery/read/allowing-http/refused/an-endpoint-with-a-login",
+  "input": {
+    "issuer": "https://server.example.com",
+    "status": 200,
+    "body": "{\"issuer\":\"https://server.example.com\",\"token_endpoint\":\"http://user@server.example.com/token\"}",
+    "allowing_http": true
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

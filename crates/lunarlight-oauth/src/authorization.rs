@@ -3,7 +3,7 @@
 
 use lunarlight_secret::Secret;
 
-use crate::address::{Tail, secure, with_query};
+use crate::address::{Http, Tail, secure, with_query};
 use crate::answer::is_code;
 use crate::error::{Error, Reason};
 use crate::form::{Form, Value};
@@ -18,6 +18,7 @@ use crate::pkce::{State, Verifier};
 pub struct Authorization {
     form: Form,
     added: Form,
+    http: Http,
     result: Result<(), Error>,
 }
 
@@ -35,6 +36,7 @@ impl Authorization {
         Self {
             form,
             added: Form::default(),
+            http: Http::Loopback,
             result,
         }
         .challenge(verifier)
@@ -76,6 +78,22 @@ impl Authorization {
         self
     }
 
+    /// It, written for an authorization endpoint that may be plain `http`
+    /// to any host, and not to this machine's alone.
+    ///
+    /// Where plain `http` to a host other than this machine is taken, it is
+    /// a choice to send the credential where whoever is on the way can read
+    /// it: for a service on a network the caller trusts that serves no TLS,
+    /// such as one beside it on a private network or one a test starts.
+    /// A login, a fragment and any other scheme are refused all the same.
+    #[must_use]
+    pub fn allowing_http(self) -> Self {
+        Self {
+            http: Http::Anywhere,
+            ..self
+        }
+    }
+
     /// It, with `name` set among those written before the challenge.
     fn set(mut self, name: &str, value: &str) -> Self {
         self.result = self.result.and_then(|()| self.form.plain(name, value));
@@ -90,11 +108,13 @@ impl Authorization {
     /// # Errors
     ///
     /// [`Reason::Url`] where `endpoint` is not one a credential may be
-    /// sent to, and [`Reason::Setting`] where a value is empty, a
+    /// sent to, plain `http` elsewhere than this machine among them unless
+    /// [`allowing_http`](Self::allowing_http) allows it, and
+    /// [`Reason::Setting`] where a value is empty, a
     /// parameter is named twice, or the redirect URI has a fragment,
     /// which RFC 6749 refuses in section 3.1.2.
     pub fn url(&self, endpoint: &str) -> Result<Secret<String>, Error> {
-        let endpoint = secure(endpoint, Tail::Query)?;
+        let endpoint = secure(endpoint, Tail::Query, self.http)?;
         self.result.clone()?;
         let mut form = self.form.clone();
         form.then(&self.added)?;

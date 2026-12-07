@@ -1,0 +1,12 @@
+{
+  "component": "oauth",
+  "case": "discovery/url/allowing-http/elsewhere",
+  "input": {
+    "issuer": "http://keycloak:8080/realms/test",
+    "well_known": "openid-configuration",
+    "allowing_http": true
+  },
+  "expect": {
+    "ok": "http://keycloak:8080/realms/test/.well-known/openid-configuration"
+  }
+}

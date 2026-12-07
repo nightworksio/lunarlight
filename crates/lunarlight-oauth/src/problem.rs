@@ -17,7 +17,7 @@ impl Explain for Error {
             Reason::Url => (
                 "The OAuth URL is not one a credential may be sent to.",
                 "Nothing was sent, so no credential left the application.",
-                "Use an https URL without a login or a fragment; http is taken for this machine alone.",
+                "Use an https URL without a login or a fragment; http is taken for this machine alone unless it is allowed.",
             ),
             Reason::Refused => (
                 "The OAuth service refused the request.",

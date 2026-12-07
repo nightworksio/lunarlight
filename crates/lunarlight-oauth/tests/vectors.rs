@@ -56,6 +56,10 @@
 //! every JWT, has a seam in it, `<>`, which is removed from every string
 //! before the case is run.
 //!
+//! In `request/`, `authorization/` and `discovery/`, `allowing_http`, where
+//! it is `true`, allows an endpoint or an issuer that is plain `http` to
+//! any host, and not to this machine's alone.
+//!
 //! A time is RFC 3339. An error is its kind's name. The keys are those of
 //! RFC 7515's appendices A.1 and A.2 and of RFC 8037's appendix A.1; each
 //! signature a vector expects was made by OpenSSL or Python's `hmac`, so no
@@ -157,8 +161,17 @@ mod runner {
         }
     }
 
+    fn allowing_http(input: &Value) -> bool {
+        input
+            .get("allowing_http")
+            .is_some_and(|allowing| allowing.as_bool().unwrap())
+    }
+
     fn request(input: &Value) -> Result<Value, &'static str> {
         let mut grant = grant(&input["grant"]);
+        if allowing_http(input) {
+            grant = grant.allowing_http();
+        }
         for param in input["params"].as_array().unwrap() {
             let value = text(&param[1]);
             grant = match text(&param[0]) {
@@ -321,6 +334,9 @@ mod runner {
         for (name, value) in pairs(&input["with"]) {
             authorization = authorization.with(&name, &value);
         }
+        if allowing_http(input) {
+            authorization = authorization.allowing_http();
+        }
         let url = authorization
             .url(text(&input["endpoint"]))
             .map_err(|error| error.kind())?;
@@ -343,11 +359,13 @@ mod runner {
             "oauth-authorization-server" => WellKnown::OAuthAuthorizationServer,
             other => panic!("no well-known {other}"),
         };
-        Ok(json!(
-            well_known
-                .url(text(&input["issuer"]))
-                .map_err(|error| error.kind())?
-        ))
+        let issuer = text(&input["issuer"]);
+        let url = if allowing_http(input) {
+            well_known.url_allowing_http(issuer)
+        } else {
+            well_known.url(issuer)
+        };
+        Ok(json!(url.map_err(|error| error.kind())?))
     }
 
     const ENDPOINTS: [&str; 9] = [
@@ -380,8 +398,12 @@ mod runner {
             "headers": [],
             "body": input["body"],
         }));
-        let metadata =
-            Metadata::read(&response, text(&input["issuer"])).map_err(|error| error.kind())?;
+        let read = if allowing_http(input) {
+            Metadata::read_allowing_http
+        } else {
+            Metadata::read
+        };
+        let metadata = read(&response, text(&input["issuer"])).map_err(|error| error.kind())?;
         let endpoints: serde_json::Map<String, Value> = ENDPOINTS
             .iter()
             .filter_map(|name| Some(((*name).to_owned(), json!(metadata.endpoint(name)?))))

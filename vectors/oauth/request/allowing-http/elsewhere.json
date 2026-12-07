@@ -1,0 +1,38 @@
+{
+  "component": "oauth",
+  "case": "request/allowing-http/elsewhere",
+  "input": {
+    "endpoint": "http://server.example.com:8080/token",
+    "client": {
+      "proof": "basic",
+      "id": "s6BhdRkqt3",
+      "secret": "gX1fBat3bV"
+    },
+    "grant": {
+      "type": "client_credentials"
+    },
+    "params": [],
+    "allowing_http": true
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "http://server.example.com:8080/token",
+      "headers": [
+        [
+          "Content-Type",
+          "application/x-www-form-urlencoded"
+        ],
+        [
+          "Accept",
+          "application/json"
+        ],
+        [
+          "Authorization",
+          "Basic czZCaGRSa3F0MzpnWDFmQmF0M2JW"
+        ]
+      ],
+      "body": "grant_type=client_credentials"
+    }
+  }
+}
