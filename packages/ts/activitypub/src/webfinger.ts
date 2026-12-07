@@ -9,9 +9,9 @@
 import { lower, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { refused } from './error.ts';
-import { type Json, isObject } from './json.ts';
+import { type Json } from '@nightworksio/lunarlight-json';
 import { ACTIVITY_JSON, JRD_JSON, isActivityJson } from './media.ts';
-import { type Body, Limits, member, object, required, text } from './read.ts';
+import { type Body, isObject, Limits, member, object, required, text } from './read.ts';
 import { Request } from './request.ts';
 import { hostName, hostOf } from './url.ts';
 

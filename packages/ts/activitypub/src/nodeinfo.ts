@@ -6,8 +6,18 @@
 // guessed.
 
 import { refused } from './error.ts';
-import { type Json, isObject } from './json.ts';
-import { type Body, Limits, count, member, object, required, strings, text } from './read.ts';
+import { type Json } from '@nightworksio/lunarlight-json';
+import {
+    type Body,
+    isObject,
+    Limits,
+    count,
+    member,
+    object,
+    required,
+    strings,
+    text,
+} from './read.ts';
 import { Request } from './request.ts';
 
 /** Where a server lists its NodeInfo documents. */

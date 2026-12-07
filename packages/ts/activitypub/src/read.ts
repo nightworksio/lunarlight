@@ -10,10 +10,10 @@
 // keep a different one.
 
 import { type Bytes, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Json, JsonError, JsonNumber, JsonObject, parse } from '@nightworksio/lunarlight-json';
 
 import { refused } from './error.ts';
 import { Ids } from './id.ts';
-import { type Json, JsonNumber, type JsonObject, parse, isObject } from './json.ts';
 import { STREAMS, STREAMS_HTTP } from './media.ts';
 
 /** A body as it was received: bytes, or text that is written as UTF-8. */
@@ -56,6 +56,11 @@ export function rules(given: Partial<Rules> = {}): Rules {
 /** The most a count is read as: what every language holds exactly as a number. */
 export const MOST_COUNT: number = Number.MAX_SAFE_INTEGER;
 
+/** Whether `node` is an object. */
+export function isObject(node: Json | undefined): node is JsonObject {
+    return node instanceof JsonObject;
+}
+
 /** `body` as bytes. */
 export function bytesOf(body: Body): Bytes {
     return typeof body === 'string' ? utf8(body) : Uint8Array.from(body);
@@ -68,17 +73,28 @@ export function object(body: Body, limits: Limits): JsonObject {
         throw refused('too_large');
     }
     const text = textOf(bytes);
-    const parsed = text === undefined ? 'not_json' : parse(text, limits.depth);
-    if (typeof parsed === 'string') {
-        throw refused(parsed);
+    if (text === undefined) {
+        throw refused('not_json');
     }
-    if (parsed.repeated) {
+    let document;
+    try {
+        document = parse(text, { bytes: limits.bytes, depth: limits.depth });
+    } catch (error) {
+        if (!(error instanceof JsonError)) {
+            throw error;
+        }
+        throw refused(
+            error.kind === 'too_large' || error.kind === 'too_deep' ? error.kind : 'not_json',
+        );
+    }
+    if (document.duplicates.length > 0) {
         throw refused('repeated');
     }
-    if (!isObject(parsed.value)) {
+    const root = document.value();
+    if (!isObject(root)) {
         throw refused('not_object');
     }
-    return parsed.value;
+    return root;
 }
 
 /**
@@ -87,14 +103,13 @@ export function object(body: Body, limits: Limits): JsonObject {
  */
 export function streams(body: Body, given: Rules): JsonObject {
     const root = object(body, given.limits);
-    const context = root.get('@context');
+    const context = root.member('@context');
     const named = (node: Json | undefined): boolean => node === STREAMS || node === STREAMS_HTTP;
-    const holds =
-        context === undefined
-            ? given.context === 'assumed'
-            : Array.isArray(context)
-              ? context.some(named)
-              : named(context);
+    const holds = !root.has('@context')
+        ? given.context === 'assumed'
+        : Array.isArray(context)
+          ? context.some(named)
+          : named(context);
     if (!holds) {
         throw refused('context');
     }
@@ -103,7 +118,7 @@ export function streams(body: Body, given: Rules): JsonObject {
 
 /** The member `key` of `node`: nothing where it is missing or `null`, as JSON-LD reads a `null`. */
 export function member(node: Json | undefined, key: string): Json | undefined {
-    return isObject(node) ? (node.get(key) ?? undefined) : undefined;
+    return isObject(node) ? node.member(key) : undefined;
 }
 
 /** The text of the member `key` of `node`, where it has one; refused where it is not a string. */
@@ -129,7 +144,7 @@ export function idOf(node: Json | undefined): string | undefined {
     if (typeof node === 'string') {
         return node;
     }
-    const id = isObject(node) ? node.get('id') : undefined;
+    const id = isObject(node) ? node.member('id') : undefined;
     return typeof id === 'string' ? id : undefined;
 }
 
@@ -149,7 +164,7 @@ export function count(node: Json | undefined, key: string): number | undefined {
     if (found === undefined) {
         return undefined;
     }
-    const raw = found instanceof JsonNumber ? found.raw : '';
+    const raw = found instanceof JsonNumber ? found.written : '';
     if (!/^\d+$/.test(raw) || Number(raw) > MOST_COUNT) {
         throw refused('shape');
     }

@@ -18,9 +18,19 @@
 import { refused } from './error.ts';
 import { fetch } from './fetch.ts';
 import { documentOf } from './id.ts';
-import { type Json, type JsonObject, isObject } from './json.ts';
+import { type Json, type JsonObject } from '@nightworksio/lunarlight-json';
 import { PublicKey } from './keys.ts';
-import { type Body, type Rules, idOf, member, reference, required, streams, text } from './read.ts';
+import {
+    type Body,
+    isObject,
+    type Rules,
+    idOf,
+    member,
+    reference,
+    required,
+    streams,
+    text,
+} from './read.ts';
 import type { Request } from './request.ts';
 
 /** The types Activity Streams gives an actor. */
@@ -55,13 +65,13 @@ function listed(actor: JsonObject): readonly Json[] {
 
 /** The id a listed key has, where it is an object with one. */
 function keyIdOf(key: Json): string | undefined {
-    const id = isObject(key) ? key.get('id') : undefined;
+    const id = isObject(key) ? key.member('id') : undefined;
     return typeof id === 'string' ? id : undefined;
 }
 
 /** The owner a listed key names, where it names one. */
 function ownerOf(key: Json): string | undefined {
-    return isObject(key) ? idOf(key.get('owner')) : undefined;
+    return isObject(key) ? idOf(key.member('owner')) : undefined;
 }
 
 /** A key an actor lists, as its document writes it. */
@@ -144,7 +154,7 @@ export class Actor {
         const shared = text(endpoints, 'sharedInbox') ?? text(root, 'sharedInbox');
         const keys = listed(root).flatMap((key) => {
             const keyId = keyIdOf(key);
-            const pem = isObject(key) ? key.get('publicKeyPem') : undefined;
+            const pem = isObject(key) ? key.member('publicKeyPem') : undefined;
             return keyId === undefined || typeof pem !== 'string'
                 ? []
                 : [new ActorKey(keyId, ownerOf(key), pem)];

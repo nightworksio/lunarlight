@@ -2,7 +2,6 @@ import { expect, test } from 'vitest';
 
 import { Limits, media, nodeinfo, webfinger } from '../src/index.ts';
 import { httpDate, rfc2822, written } from '../src/date.ts';
-import { parse } from '../src/json.ts';
 import { dictionary, lenient } from '../src/structured.ts';
 import { canonical, hostName, hostOf, split } from '../src/url.ts';
 
@@ -181,34 +180,31 @@ test('NodeInfo is discovered, read and written', () => {
     expect(nodeinfo.VERSIONS).toEqual(['2.2', '2.1', '2.0', '1.1', '1.0']);
 });
 
-test('JSON is read as the Rust reader reads it', () => {
-    expect(
-        parse('\ufeff{"a":[1,-0.5e+3,true,false,null,"\\u00e9\\ud83d\\ude00\\n"]}', 4),
-    ).toMatchObject({ repeated: false });
-    expect(parse('{"a":1,"a":2}', 4)).toMatchObject({ repeated: true });
+test('a document is read as JSON within its limits, as the Rust crate reads it', () => {
+    expect(kind(() => webfinger.Jrd.read('\ufeff{"links":[]}'))).toBe('ok');
     for (const wrong of [
         '',
         '{',
-        '[1,]',
+        '{"links":[1,]}',
         '{"a" 1}',
         '"\\ud800"',
-        '"\\udc00"',
-        '"\\x"',
-        '"\u0001"',
-        '01',
-        '1.',
-        '-',
-        'tru',
-        '{"a":1,}',
-        '{1:2}',
-        '"\\u12"',
-        '[1 2]',
-        '"a',
+        '{"a":"\\x"}',
+        '{"a":"\u0001"}',
+        '{"a":01}',
+        '{} x',
     ]) {
-        expect(parse(wrong, 4), wrong).toBe('not_json');
+        expect(
+            kind(() => webfinger.Jrd.read(wrong)),
+            wrong,
+        ).toBe('not_json');
     }
-    expect(parse('[[[]]]', 2)).toBe('too_deep');
-    expect(parse('[[]]', 2)).toMatchObject({ value: [[]] });
+    expect(kind(() => webfinger.Jrd.read(Uint8Array.from([0x7b, 0xff, 0x7d])))).toBe('not_json');
+    expect(kind(() => webfinger.Jrd.read('{"links":[],"links":[]}'))).toBe('repeated');
+    expect(kind(() => webfinger.Jrd.read('[]'))).toBe('not_object');
+    expect(kind(() => webfinger.Jrd.read('{"a":[[]]}', new Limits(1024, 2)))).toBe('too_deep');
+    expect(kind(() => webfinger.Jrd.read('{"a":[]}', new Limits(1024, 2)))).toBe('ok');
+    expect(kind(() => webfinger.Jrd.read('{}', new Limits(1)))).toBe('too_large');
+    expect(kind(() => webfinger.Jrd.read('{}', new Limits(2)))).toBe('ok');
 });
 
 test('a structured dictionary and its byte sequences are read as RFC 9651 writes them', () => {

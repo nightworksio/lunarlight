@@ -1,8 +1,17 @@
 // An activity, read for who sent it and what it is about.
 
 import { refused } from './error.ts';
-import { type Json, isObject } from './json.ts';
-import { type Body, type Rules, member, reference, required, streams, text } from './read.ts';
+import { type Json } from '@nightworksio/lunarlight-json';
+import {
+    type Body,
+    isObject,
+    type Rules,
+    member,
+    reference,
+    required,
+    streams,
+    text,
+} from './read.ts';
 
 /** What an activity is about: an id alone, or an object it carries, read one level deep, as an `Undo` carries the `Follow` it undoes. */
 export class ActivityObject {
