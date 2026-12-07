@@ -21,12 +21,6 @@ use UnexpectedValueException;
  *
  * In every run each vector of the component is counted once, so a vector that was not run,
  * or not watched, fails as one that was answered by the wrong code does.
- *
- * A package may answer a part of its component with its own code whether the extension is
- * loaded or not, where the extension has nothing of that part to hand over. Its composer.json
- * names the directories of that part's vectors (see {@see Package::alone()}), and in a native
- * run those are held to nothing but passing once: in the other runs they still reach no
- * extension.
  */
 final class Reached
 {
@@ -70,11 +64,10 @@ final class Reached
      *
      * @param list<string> $vectors the name of every vector of the component
      * @param list<array{vector: string, native: int, own: int}> $watched what each vector that passed reached
-     * @param list<string> $alone the directories of the vectors the package answers alone
      *
      * @return list<string>
      */
-    public static function complaints(string $mode, array $vectors, array $watched, array $alone = []): array
+    public static function complaints(string $mode, array $vectors, array $watched): array
     {
         if (!\in_array($mode, self::MODES, true)) {
             return ["there is no run {$mode}"];
@@ -91,8 +84,6 @@ final class Reached
                 $complaints[] = "{$vector} is no vector of the component";
             } elseif ($mode !== 'native' && $native > 0) {
                 $complaints[] = "{$vector} reached the extension {$native} times, in a run without it";
-            } elseif ($mode === 'native' && self::within($vector, $alone)) {
-                continue;
             } elseif ($mode === 'native' && $native < 1) {
                 $complaints[] = "{$vector} never reached the extension";
             } elseif ($mode === 'native' && $own > 0) {
@@ -101,22 +92,6 @@ final class Reached
         }
 
         return $complaints;
-    }
-
-    /**
-     * Whether `vector` is in one of the directories `alone` names.
-     *
-     * @param list<string> $alone
-     */
-    private static function within(string $vector, array $alone): bool
-    {
-        foreach ($alone as $directory) {
-            if (str_starts_with($vector, rtrim($directory, '/') . '/')) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**

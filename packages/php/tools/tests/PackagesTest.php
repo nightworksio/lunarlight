@@ -93,24 +93,6 @@ final class PackagesTest extends TestCase
         );
     }
 
-    /**
-     * A part a package answers alone, with the extension loaded or not, is one of its
-     * component's directories of vectors, and only a package that hands work to the extension
-     * has one.
-     */
-    public function testWhatAPackageAnswersAloneIsADirectoryOfItsVectors(): void
-    {
-        $alone = [];
-        foreach (Package::all() as $package) {
-            foreach ($package->alone() as $directory) {
-                self::assertContains($package->component, self::IN_THE_EXTENSION);
-                self::assertDirectoryExists(Files::repository("vectors/{$package->component}/{$directory}"));
-                $alone[] = "{$package->component}/{$directory}";
-            }
-        }
-        self::assertSame(['redact/alike', 'redact/gate', 'redact/spelling'], $alone);
-    }
-
     /** @return iterable<string, array{string, string, mixed, ?string}> */
     public static function requirements(): iterable
     {
