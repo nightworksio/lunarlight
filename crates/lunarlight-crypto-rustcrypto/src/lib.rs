@@ -13,8 +13,9 @@
 //! Every future it answers with is ready at once, so each port has a plain
 //! method beside it, for the caller that is not asynchronous:
 //! [`RustCrypto::signed`], [`RustCrypto::public_half`],
-//! [`RustCrypto::verified`], [`RustCrypto::sealed`] and
-//! [`RustCrypto::opened`].
+//! [`RustCrypto::verified`], [`RustCrypto::sealed`],
+//! [`RustCrypto::opened`], [`RustCrypto::sealed_box`],
+//! [`RustCrypto::opened_box`] and [`RustCrypto::box_public_half`].
 //!
 //! # What it takes, and what it refuses
 //!
@@ -32,6 +33,10 @@
 //!   signature whose point or scalar is not, are all a signature that does
 //!   not hold: each of them lets one signature fit more than one message or
 //!   one message have more than one signature.
+//! - A sealed box is written byte for byte as libsodium writes one, and a
+//!   recipient's key that is a point of small order is
+//!   [`CryptoError::Refused`](lunarlight_crypto::CryptoError::Refused), as
+//!   libsodium refuses it.
 //! - A private key is read from its PKCS#8 by the library that signs with
 //!   it. One that carries a public key that is not its own is refused, and
 //!   so is one whose version says it carries a public key and does not.
@@ -39,7 +44,9 @@
 //! # Features
 //!
 //! Each family of algorithms is a feature, all on by default: `rsa`,
-//! `ecdsa`, `ed25519`, and `seal` for sealing. A build that turns one off
+//! `ecdsa`, `ed25519`, `seal` for sealing, and `sealed-box` for
+//! libsodium's sealed box, which a build without it does not carry out at
+//! all. A build that turns one off
 //! leaves its arithmetic out, and answers its algorithms as
 //! [`CryptoError::Unsupported`](lunarlight_crypto::CryptoError::Unsupported).
 //! HMAC is always there.
@@ -55,6 +62,8 @@ mod keys;
 #[cfg(feature = "rsa")]
 mod random;
 mod scheme;
+#[cfg(feature = "sealed-box")]
+mod sealed_box;
 #[cfg(feature = "seal")]
 mod sealing;
 mod signing;

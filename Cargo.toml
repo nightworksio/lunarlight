@@ -200,6 +200,16 @@ ed25519-dalek = { version = "3", default-features = false, features = ["pkcs8", 
 # What a sealed value is: AES-256-GCM under a key HKDF-SHA256 derives.
 aes-gcm = { version = "0.11", default-features = false, features = ["aes", "zeroize"] }
 hkdf = { version = "0.13", default-features = false }
+# What a libsodium sealed box is written with: X25519 on the curve
+# `ed25519-dalek` already brings, HSalsa20 and XSalsa20, Poly1305, and
+# BLAKE2b for its nonce. Each is in the family of the hashes above, so no
+# second version of one is in the tree, and the comparison of a tag is
+# `subtle`'s, which the family already builds on.
+blake2 = { version = "0.11", default-features = false }
+curve25519-dalek = { version = "5", default-features = false, features = ["zeroize"] }
+poly1305 = { version = "0.9", default-features = false }
+salsa20 = { version = "0.11", default-features = false }
+subtle = { version = "2.6", default-features = false }
 # How signatures, keys and tokens are written.
 base64 = { version = "0.22", default-features = false, features = ["alloc"] }
 # Hexadecimal, read and written with no branch or table that depends on the

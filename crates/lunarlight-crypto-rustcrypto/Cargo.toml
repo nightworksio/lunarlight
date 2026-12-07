@@ -15,7 +15,7 @@ publish.workspace = true
 # big numbers each cost a module that must stay small more than it can
 # spare. HMAC is always there. An algorithm whose feature is off is
 # answered as one that is not carried out here.
-default = ["ecdsa", "ed25519", "rsa", "seal"]
+default = ["ecdsa", "ed25519", "rsa", "seal", "sealed-box"]
 # ECDSA on P-256 and P-384.
 ecdsa = ["dep:p256", "dep:p384", "asymmetric"]
 # Ed25519.
@@ -27,10 +27,24 @@ rsa = ["dep:rsa", "asymmetric"]
 asymmetric = []
 # Sealing and opening values.
 seal = ["dep:aes-gcm", "dep:hkdf", "dep:lunarlight-secret", "dep:zeroize"]
+# Sealing values in libsodium's sealed box, and opening them.
+sealed-box = [
+  "dep:blake2",
+  "dep:curve25519-dalek",
+  "dep:lunarlight-secret",
+  "dep:poly1305",
+  "dep:salsa20",
+  "dep:subtle",
+  "dep:zeroize",
+]
 
 [dependencies]
 # What a sealed value is written with.
 aes-gcm = { workspace = true, optional = true }
+# The nonce of a sealed box.
+blake2 = { workspace = true, optional = true }
+# The X25519 of a sealed box.
+curve25519-dalek = { workspace = true, optional = true }
 ed25519-dalek = { workspace = true, optional = true }
 hkdf = { workspace = true, optional = true }
 hmac.workspace = true
@@ -41,10 +55,16 @@ lunarlight-rand.workspace = true
 lunarlight-secret = { workspace = true, optional = true }
 p256 = { workspace = true, optional = true }
 p384 = { workspace = true, optional = true }
+# The tag of a sealed box.
+poly1305 = { workspace = true, optional = true }
 # With the reader of a PKCS#8 key.
 rsa = { workspace = true, features = ["encoding"], optional = true }
 # With the identifier of each hash, which an RSA PKCS#1 signature carries.
+# The cipher of a sealed box, and the key it is made under.
+salsa20 = { workspace = true, optional = true }
 sha2 = { workspace = true, features = ["oid"] }
+# A sealed box's tag compared in the same time whatever it holds.
+subtle = { workspace = true, optional = true }
 # Zeroing the buffer a value is sealed or opened in.
 zeroize = { workspace = true, optional = true }
 
