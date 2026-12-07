@@ -26,3 +26,4 @@ export {
 } from './document.ts';
 export { JsonError, type Reason } from './error.ts';
 export { BYTES, DEPTH, type Limits, parse, read } from './parse.ts';
+export { quoted } from './write.ts';

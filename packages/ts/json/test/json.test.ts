@@ -8,6 +8,7 @@ import {
     JsonObject,
     type Limits,
     parse,
+    quoted,
     read,
 } from '../src/index.ts';
 
@@ -147,5 +148,14 @@ describe('the limits', () => {
         ]);
         expect(read('[[[]]]', { bytes: 6, depth: 3 })).toEqual([[[]]]);
         expect(parse('1', { bytes: 1, depth: 0 }).root().said).toBe('1');
+    });
+});
+
+describe('a string', () => {
+    test('is quoted as JSON.stringify writes it', () => {
+        expect(quoted('\b\f\n\r\t\u0001\u001f \u007f /é"\\')).toBe(
+            '"\\b\\f\\n\\r\\t\\u0001\\u001f \u007f /é\\"\\\\"',
+        );
+        expect(quoted('\ud800')).toBe('"\\ud800"');
     });
 });
