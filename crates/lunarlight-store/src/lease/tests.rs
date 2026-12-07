@@ -39,4 +39,5 @@ fn no_lifetime_says_why() {
         NoLifetime.to_string(),
         "a lease holds for more than no time, and for less than a lifetime a clock can count"
     );
+    assert_eq!(NoLifetime.kind(), "no_lifetime");
 }

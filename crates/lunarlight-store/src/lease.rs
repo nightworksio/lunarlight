@@ -98,6 +98,14 @@ pub enum Taken {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct NoLifetime;
 
+impl NoLifetime {
+    /// The word for this refusal, `no_lifetime`, the one a caller matches.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        "no_lifetime"
+    }
+}
+
 impl fmt::Display for NoLifetime {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(
