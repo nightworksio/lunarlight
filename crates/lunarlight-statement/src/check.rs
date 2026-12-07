@@ -160,9 +160,9 @@ mod tests {
     #[test]
     fn a_statement_that_does_not_add_up_states_the_difference_and_its_sign() {
         let short = statement(100_000, &[-700], 99_200).check().unwrap_err();
-        assert_eq!(short.difference, money(-100, "EUR"));
+        assert_eq!(short.difference(), money(-100, "EUR"));
         let over = statement(100_000, &[-700], 99_301).check().unwrap_err();
-        assert_eq!(over.difference, money(1, "EUR"));
+        assert_eq!(over.difference(), money(1, "EUR"));
         assert_eq!(over.kind(), "unbalanced");
         assert_eq!(
             short.to_string(),
