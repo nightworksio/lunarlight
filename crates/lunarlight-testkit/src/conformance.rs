@@ -49,6 +49,8 @@ use std::future::{Future, poll_fn};
 use std::pin::Pin;
 use std::task::Poll;
 
+#[cfg(feature = "files")]
+mod files;
 #[cfg(feature = "store")]
 mod kv;
 #[cfg(feature = "lease")]
@@ -58,6 +60,8 @@ mod sql;
 
 #[doc(inline)]
 pub use crate::suite;
+#[cfg(feature = "files")]
+pub use files::files_conformance;
 #[cfg(feature = "store")]
 pub use kv::kv_conformance;
 #[cfg(feature = "lease")]

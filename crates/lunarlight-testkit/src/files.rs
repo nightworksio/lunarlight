@@ -8,7 +8,9 @@ use crate::awaited::awaited;
 use crate::held::Held;
 
 /// A [`Files`] in memory, for the test of what keeps its state in files, with
-/// no disk under it.
+/// no disk under it. It passes
+/// [`files_conformance`](crate::conformance::files_conformance) as a
+/// directory of a real file system does.
 ///
 /// What it keeps of the port's contract:
 ///
