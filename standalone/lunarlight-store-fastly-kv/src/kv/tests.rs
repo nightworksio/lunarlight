@@ -157,6 +157,21 @@ fn only_a_deleted_key_is_forgotten_after_a_while() {
 }
 
 #[test]
+fn a_deleted_key_is_kept_as_long_as_asked_and_a_second_at_least() {
+    for (asked, kept) in [
+        (Duration::from_mins(5), Duration::from_mins(5)),
+        (Duration::from_millis(10), Duration::from_secs(1)),
+    ] {
+        let memory = Memory::default();
+        let kv = over(&memory).remembering(asked);
+        let stamp = done(kv.set_if(&key(), b"1".to_vec(), None)).unwrap();
+        assert_eq!(done(kv.delete_if(&key(), stamp.unwrap())), Ok(true));
+        let last = *memory.written.lock().unwrap().last().unwrap();
+        assert_eq!(last, (Some(1), Some(kept)));
+    }
+}
+
+#[test]
 fn an_item_of_another_is_refused_or_left_out() {
     let memory = Memory::default();
     let kv = over(&memory);
