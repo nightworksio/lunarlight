@@ -1,36 +1,23 @@
 // The WebSocket addresses a session connects to, read as a WebSocket client reads them, and the
 // host names it may connect under.
 
+import { HostName } from '@nightworksio/lunarlight-http';
+
 import { GatewayError } from './error.ts';
-
-/** The most bytes of a host name, its root's dot left out (RFC 1035, section 2.3.4). */
-const MOST_NAME = 253;
-
-/** A label of a host name: letters, digits and hyphens, neither first nor last a hyphen. */
-const LABEL = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/;
-
-/** A last label a URL parser reads as a number: all digits, or `0x` and hexadecimal digits. */
-const NUMERIC = /^(?:[0-9]*|0[xX][0-9a-fA-F]*)$/;
 
 /**
  * `names`, each a host name as RFC 1123 writes one, in the form a host is compared in: in lower
- * case, without its root's dot. A `RangeError` names the first that is none.
+ * case, without its root's dot, as `lunarlight-http`'s `HostName` reads one. A `RangeError` names
+ * the first that is none.
  *
- * A name in another script is written in its ASCII form, its IDNA A-labels, as the Rust crate
- * `lunarlight-http` takes it.
+ * A name in another script is written in its ASCII form, its IDNA A-labels.
  */
 export function hostNames(names: readonly string[]): string[] {
     return names.map((name) => {
-        const unrooted = name.endsWith('.') ? name.slice(0, -1) : name;
-        const labels = unrooted.split('.');
-        if (
-            unrooted.length > MOST_NAME ||
-            !labels.every((label) => LABEL.test(label)) ||
-            NUMERIC.test(labels.at(-1) ?? '')
-        ) {
+        if (!HostName.is(name)) {
             throw new RangeError(`${JSON.stringify(name)} is not a host name`);
         }
-        return unrooted.toLowerCase();
+        return HostName.of(name).folded();
     });
 }
 
