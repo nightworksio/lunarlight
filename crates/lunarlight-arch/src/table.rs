@@ -26,8 +26,8 @@ pub enum Layer {
     /// `markdown`, `aws`, `feed`, `signature`, `oauth`, `codeowners`, `hls`,
     /// `ci`, `oci`, `mail`, `gateway`, `forge`. These are the engines, and
     /// they answer the shared vectors. All but `facts`, `markdown`, `aws`,
-    /// `feed`, `signature`, `oauth`, `codeowners`, `hls`, `ci`, `oci`,
-    /// `gateway` and `forge` also exist in PHP and TypeScript.
+    /// `feed`, `signature`, `oauth`, `codeowners`, `hls`, `ci`, `oci` and
+    /// `forge` also exist in PHP and TypeScript.
     Engines,
     /// L3: `egress`, `pace`, `store`, `files` and `activitypub`, and the
     /// runtime adapters of `egress`, `store` and `files`.
