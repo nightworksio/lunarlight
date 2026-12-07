@@ -9,6 +9,7 @@ use Lunarlight\Http\Headers;
 use Lunarlight\Http\HttpDate;
 use Lunarlight\Http\InnerList;
 use Lunarlight\Http\Item;
+use Lunarlight\Http\Response;
 use Lunarlight\Http\Structured;
 use Lunarlight\Http\StructuredError;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -21,6 +22,17 @@ final class HttpTest extends TestCase
         $headers = [['Retry-After', '1'], ['retry-after', '2']];
         self::assertSame('1', Headers::first($headers, 'RETRY-after'));
         self::assertNull(Headers::first($headers, 'date'));
+    }
+
+    public function testAResponseAnswersFromItsHeadersAndIsDumpedWithoutWhatItCarries(): void
+    {
+        $response = new Response(429, [['Retry-After', '7'], ['Set-Cookie', 'hunter2']], 'token=hunter2');
+        self::assertSame(['7', 7.0, false], [$response->header('retry-after'), $response->retryAfter(), $response->succeeded()]);
+        self::assertSame(['status' => 429, 'headers' => 2, 'body' => '13 bytes'], $response->__debugInfo());
+        self::assertStringNotContainsString('hunter2', print_r($response, true));
+        self::assertSame('longer than was read', new Response(200, [], null)->__debugInfo()['body']);
+        self::assertSame([true, true, false], [new Response(200, [], '')->succeeded(), new Response(299, [], '')->succeeded(), new Response(300, [], '')->succeeded()]);
+        self::assertFalse(new Response(199, [], '')->succeeded());
     }
 
     public function testAWaitIsTheSecondsARetryAfterNamesUpToTheMostRustHolds(): void

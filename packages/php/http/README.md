@@ -31,6 +31,10 @@ Structured::dictionary('sha-256=:X48E9qOokqqrvdts8nOJRJN3OWDUoyWxBf7kbu9DBPE=:')
   `Date` to the date it names. No sign, exponent or word is read as a
   number. `Headers::first` is the first value of a header, its name in any
   case.
+- `Response` is what a request came to, as the caller's client received it:
+  the status, the headers in order, and the body, or null where it was
+  longer than the client reads. A package that asks a service takes it
+  back, and a dump shows the body by its length alone.
 - `Structured::dictionary` reads a field as an RFC 9651 dictionary: each
   member an `Item` or an `InnerList`, with its parameters, in the order its
   key was first written. A text that is not wholly a dictionary is refused
