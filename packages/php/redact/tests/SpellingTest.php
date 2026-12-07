@@ -37,4 +37,19 @@ final class SpellingTest extends TestCase
         self::assertFalse(Spelling::blank("\xFF"));
         self::assertSame([], Spelling::spellingsInEitherCase(Secret::of("\u{2028}")));
     }
+
+    /** The extension spells text. Bytes that are none are spelled all the same. */
+    public function testAValueThatIsNotTextIsSpelledAllTheSame(): void
+    {
+        self::assertSame(
+            ["\xFF ", '%FF%20', '%FF+', '/yA=', '/yA', '_yA=', '_yA'],
+            array_map(static fn(Secret $secret): string => $secret->expose(), Spelling::spellings(Secret::named('KEY', "\xFF "))),
+        );
+        self::assertSame(
+            ["\xFFa", "\xFFA", '%FFa', '%ffa', '%FFA', '/2E=', '/2e=', '/2E', '/2e', '_2E=', '_2e=', '_2E', '_2e'],
+            array_map(static fn(Secret $secret): string => $secret->expose(), Spelling::spellingsInEitherCase(Secret::of("\xFFa"))),
+        );
+        self::assertSame('%FF', Spelling::Url->of("\xFF"));
+        self::assertSame("\xFF\\u0001", Spelling::Json->of("\xFF\x01"));
+    }
 }

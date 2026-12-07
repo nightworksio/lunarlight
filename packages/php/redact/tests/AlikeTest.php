@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Redact\Tests;
 
+use ArrayObject;
+use DateTimeImmutable;
 use Lunarlight\Redact\Alike;
 use Lunarlight\Redact\Difference;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -90,5 +92,29 @@ final class AlikeTest extends TestCase
         $held = (object) ["\u{10000}" => 1, "\u{FFFF}" => 1, 'z' => 1, 'é' => 1];
         $taken = (object) ["\u{10000}" => 2, "\u{FFFF}" => 2, 'z' => 2, 'é' => 2];
         self::assertSame(['/z'], new Alike()->difference($held, $taken)?->pointers);
+    }
+
+    /** A value that is no JSON the extension reads is compared all the same. */
+    public function testWhatIsNoJsonIsComparedAllTheSame(): void
+    {
+        $alike = new Alike();
+        self::assertNull($alike->difference(["\xFF"], ["\xFF"]));
+        self::assertSame(['/0'], $alike->difference(["\xFF"], ["\xFE"])?->pointers);
+        self::assertSame(['/a'], $alike->difference((object) ['a' => INF], (object) ['a' => -INF])?->pointers);
+        self::assertNull($alike->difference(["\xFF" => 1], ["\xFF" => 1]));
+        $date = new DateTimeImmutable('@0');
+        self::assertNull($alike->difference([$date], [$date]));
+        self::assertSame([''], $alike->difference(new ArrayObject(), new ArrayObject())?->pointers);
+        $deep = static function (int $depth, mixed $at): array {
+            $value = [$at];
+            for ($level = 1; $level < $depth; ++$level) {
+                $value = [$value];
+            }
+
+            return $value;
+        };
+        self::assertNull($alike->difference($deep(128, 1), $deep(128, 1)));
+        self::assertNull($alike->difference($deep(129, 1), $deep(129, 1.0)));
+        self::assertSame(['/' . implode('/', array_fill(0, 129, '0'))], $alike->difference($deep(129, 1), $deep(129, 2))?->pointers);
     }
 }

@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Lunarlight\Redact;
 
+use Lunarlight\Bytes\Extension;
+use Lunarlight\Bytes\Utf8;
+use Lunarlight\Native\Redact\Spelling as NativeSpelling;
+use Lunarlight\Redact\Internal\Spelled;
 use Lunarlight\Secret\Secret;
 use SensitiveParameter;
 
@@ -14,6 +18,9 @@ use SensitiveParameter;
  * written it again: into a URL, a form, a JSON string or Base64. Each of those is a value of its
  * own to look for, and {@see self::spellings()} answers the ones a caller hands to a
  * {@see Redactor} beside the value.
+ *
+ * Where ext-lunarlight of this version is loaded, the extension spells a value that is UTF-8,
+ * and the code here one that is not.
  */
 enum Spelling: string
 {
@@ -51,27 +58,12 @@ enum Spelling: string
     /** Base64 with `-` and `_`, without padding, as a JWT carries it. */
     case Base64UrlUnpadded = 'base64url_unpadded';
 
-    /** How JSON escapes a character below U+0020 that has an escape of its own, and `"` and `\`. */
-    private const array ESCAPES = ['"' => '\"', '\\' => '\\\\', "\n" => '\n', "\r" => '\r', "\t" => '\t', "\x08" => '\b', "\f" => '\f'];
-
     /** `value` in this spelling. */
     public function of(#[SensitiveParameter] string $value): string
     {
-        return match ($this) {
-            self::Written => $value,
-            self::Url => rawurlencode($value),
-            // `urlencode` writes `*` as `%2A`, and a `%2A` it writes is never part of another.
-            self::Form => str_replace('%2A', '*', urlencode($value)),
-            self::Json => (string) preg_replace_callback(
-                '/[\x00-\x1F"\\\\]/',
-                static fn(array $sign): string => self::ESCAPES[$sign[0]] ?? \sprintf('\u%04x', \ord($sign[0])),
-                $value,
-            ),
-            self::Base64 => base64_encode($value),
-            self::Base64Unpadded => rtrim(base64_encode($value), '='),
-            self::Base64Url => strtr(base64_encode($value), '+/', '-_'),
-            self::Base64UrlUnpadded => rtrim(strtr(base64_encode($value), '+/', '-_'), '='),
-        };
+        return Extension::answers('redact') && Utf8::is($value)
+            ? NativeSpelling::of($this->value, $value)
+            : Spelled::of($this, $value);
     }
 
     /**
@@ -84,7 +76,7 @@ enum Spelling: string
      */
     public static function spellings(Secret $secret): array
     {
-        return self::each($secret, static fn(string $text): array => [$text]);
+        return self::each($secret, false);
     }
 
     /**
@@ -101,7 +93,7 @@ enum Spelling: string
      */
     public static function spellingsInEitherCase(Secret $secret): array
     {
-        return self::each($secret, static fn(string $text): array => [$text, strtolower($text), strtoupper($text)]);
+        return self::each($secret, true);
     }
 
     /**
@@ -114,30 +106,20 @@ enum Spelling: string
     }
 
     /**
-     * Every spelling of `secret`, as `cased` writes each, once each.
-     *
-     * @param callable(string): list<string> $cased
+     * Every spelling of `secret`, once each, and in either case where `eitherCase`.
      *
      * @return list<Secret>
      */
-    private static function each(Secret $secret, callable $cased): array
+    private static function each(Secret $secret, bool $eitherCase): array
     {
         $value = $secret->expose();
-        if (self::blank($value)) {
-            return [];
-        }
-        $texts = [];
-        foreach (self::cases() as $spelling) {
-            foreach ($cased($spelling->of($value)) as $text) {
-                $texts[$text] = true;
-            }
-        }
+        $texts = Extension::answers('redact') && Utf8::is($value)
+            ? NativeSpelling::spellings($value, $eitherCase)
+            : Spelled::all($value, $eitherCase);
 
         return array_map(
-            static fn(int|string $text): Secret => $secret->name === null
-                ? Secret::of((string) $text)
-                : Secret::named($secret->name, (string) $text),
-            array_keys($texts),
+            static fn(string $text): Secret => $secret->name === null ? Secret::of($text) : Secret::named($secret->name, $text),
+            $texts,
         );
     }
 }

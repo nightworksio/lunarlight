@@ -132,6 +132,17 @@ final class GateTest extends TestCase
         self::assertTrue(new Gate(Secret::of("a\tb\nc\rd/"))->finds(str_replace('|', \chr(92), 'a|tb|nc|rd|/')));
     }
 
+    /** The extension's secrets are text. Bytes that are none are still a secret to look for. */
+    public function testASecretThatIsNotTextIsLookedForAllTheSame(): void
+    {
+        $gate = new Gate(Secret::of("\xFF\xFEkey"), Secret::of('hunter2'));
+        self::assertTrue($gate->finds("a \xFF\xFEkey b"));
+        self::assertTrue($gate->finds(base64_encode("\xFF\xFEkey")));
+        self::assertTrue($gate->finds('hunter2'));
+        self::assertFalse($gate->finds('an ordinary line'));
+        self::assertSame(['secrets' => 2], $gate->__debugInfo());
+    }
+
     private static function gate(): Gate
     {
         return new Gate(Secret::named('PASSWORD', self::SECRET), Secret::of(' '));
