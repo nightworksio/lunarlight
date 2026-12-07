@@ -44,8 +44,7 @@ they are the caller's.
 
 A known value may also be a `Lunarlight\Secret\Secret` of
 `nightworksio/lunarlight-secret`, which a report names by its own name, so
-that one name may have several values. The extension takes one value for
-each name, so a redactor with several is answered by the code here.
+that one name may have several values.
 
 ## Beside the redactor
 
@@ -105,9 +104,9 @@ loaded and says it is of this package's version, the same classes hand
 their work to it, and they answer as they do without it: nothing in the
 code that uses them changes, and the vectors are run both ways. A redactor
 whose marker, known value or known value's name is not UTF-8 is answered by
-the code here, because the engine's rules are text, and so is one with two
-known values of one name, or a name PHP keys an array by as a number, because
-the extension takes one value for each name.
+the code here, because the engine's rules are text, and so is one whose
+values of one name are apart, with a value of another name or of none between
+them, because the extension takes the values of each name together.
 
 ## Monolog and Laravel
 

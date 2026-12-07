@@ -41,8 +41,10 @@ use ValueError;
  * Where ext-lunarlight of this version is loaded, the extension redacts, by the same rules,
  * and the code here holds none. The redactors it is not handed are one whose marker, known
  * value or known value's name is not UTF-8, since the extension's rules are text and the code
- * here looks for bytes, and one with two known values of one name, or a name PHP keys an array
- * by as a number, since the extension takes one value for each name.
+ * here looks for bytes, and one whose values of one name are apart, with a value of another
+ * name or of none between them: the extension takes the values of each name together, and
+ * where two values start at the same place in a text, the one given first names what is
+ * removed.
  */
 final readonly class Redactor
 {
@@ -336,25 +338,44 @@ final readonly class Redactor
     }
 
     /**
-     * The known values keyed by their names, as the extension takes them, or nothing where two
-     * have one name, or a name is one PHP keys an array by as a number, which the extension
-     * would read as no name: its rules are a map of one value to a name.
+     * The known values as the extension takes them, each value of a name in a list under that
+     * name and each value of none under a number, in the order they were given, or nothing
+     * where the values of one name are apart and taking them together would change that order.
      *
      * @param list<array{?string, string}> $named
      *
-     * @return ?array<string>
+     * @return ?array<string|list<string>>
      */
     private static function byName(#[SensitiveParameter] array $named): ?array
     {
+        // A name PHP keys an array by as a number, as `'7'`, is that number, which a value of
+        // no name is never put under.
+        $taken = [];
+        foreach ($named as [$name]) {
+            if ($name !== null) {
+                $taken[array_key_first([$name => true])] = true;
+            }
+        }
         $byName = [];
+        $lists = [];
+        $unnamed = 0;
+        $last = null;
         foreach ($named as [$name, $value]) {
             if ($name === null) {
-                $byName[] = $value;
-            } elseif (\array_key_exists($name, $byName) || \is_int(array_key_first([$name => true]))) {
-                return null;
+                while (isset($taken[$unnamed])) {
+                    ++$unnamed;
+                }
+                $byName[$unnamed++] = $value;
             } else {
-                $byName[$name] = $value;
+                $key = array_key_first([$name => true]);
+                if ($name !== $last && \array_key_exists($key, $lists)) {
+                    return null;
+                }
+                // Set again, a key keeps the place it was first given.
+                $lists[$key][] = $value;
+                $byName[$key] = $lists[$key];
             }
+            $last = $name;
         }
 
         return $byName;

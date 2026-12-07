@@ -52,6 +52,42 @@ final class RedactorTest extends TestCase
         self::assertSame(['known:7' => 1], (array) $one->jsonSerialize());
     }
 
+    /** A name that is a number is a name, beside values of none, whichever comes first. */
+    public function testANameThatIsANumberIsNoPlaceInAList(): void
+    {
+        $redactor = new Redactor(known: [
+            Secret::of('unnamed-one'),
+            Secret::named('0', 'zero-one'),
+            Secret::of('unnamed-two'),
+            Secret::named('0', 'zero-two'),
+            Secret::named('1', 'one-one'),
+        ]);
+        $report = new Report();
+        self::assertSame(
+            '[REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED]',
+            $redactor->text('unnamed-one zero-one unnamed-two zero-two one-one', $report),
+        );
+        self::assertSame(['known' => 2, 'known:0' => 2, 'known:1' => 1], $report->toArray());
+    }
+
+    /**
+     * Where two values start at the same place, the one given first names what is removed,
+     * also where the values of its name are apart.
+     */
+    public function testTheValueGivenFirstNamesWhatIsRemoved(): void
+    {
+        foreach ([[Secret::of('key')], [Secret::named('b', 'key')]] as [$between]) {
+            $redactor = new Redactor(known: [Secret::named('a', 'other'), $between, Secret::named('a', 'key-two')]);
+            $report = new Report();
+            self::assertSame('[REDACTED]', $redactor->text('key-two', $report));
+            self::assertSame([$between->name === null ? 'known' : 'known:b' => 1], $report->toArray());
+        }
+        $together = new Redactor(known: [Secret::named('a', 'other'), Secret::named('a', 'key-two'), Secret::named('b', 'key')]);
+        $report = new Report();
+        self::assertSame('[REDACTED]', $together->text('key-two', $report));
+        self::assertSame(['known:a' => 1], $report->toArray());
+    }
+
     public function testWhatIsUnderAKeyGoesWhole(): void
     {
         self::assertSame(
