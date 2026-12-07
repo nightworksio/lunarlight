@@ -6,6 +6,7 @@ namespace Lunarlight\Redact\Tests;
 
 use DateTimeImmutable;
 use LogicException;
+use Lunarlight\Clock\StoppedClock;
 use Lunarlight\Redact\InvalidRule;
 use Lunarlight\Redact\Learned;
 use Lunarlight\Secret\Secret;

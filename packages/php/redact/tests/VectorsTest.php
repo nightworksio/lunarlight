@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Redact\Tests;
 
 use DateTimeImmutable;
+use Lunarlight\Clock\StoppedClock;
 use Lunarlight\Redact\Alike;
 use Lunarlight\Redact\Gate;
 use Lunarlight\Redact\InvalidRule;

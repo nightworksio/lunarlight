@@ -6,6 +6,7 @@ namespace Lunarlight\Redact;
 
 use DateTimeInterface;
 use LogicException;
+use Lunarlight\Clock\Clock;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
 use SensitiveParameter;

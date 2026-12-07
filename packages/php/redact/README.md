@@ -82,9 +82,9 @@ new Alike()->difference($recorded, $taken)?->pointers; // ['/body/id'], or null
   rules it is made with: `keep` for good, `keepUntil` until `margin`
   (`Learned::MARGIN`, 600 seconds) past an expiry, and `sent` for `retained`
   (`Learned::RETAINED`, a day) after a text carried them, each with its
-  lines. Through a `Clock`, which a PSR-20 clock can be, a value is let go
-  once it can no longer be valid, and never before; without one every value
-  is held for good. Past `crowdedPast` (`Learned::CROWDED`, 4 096) values,
+  lines. Through a `Lunarlight\Clock\Clock` of `nightworksio/lunarlight-clock`,
+  which a PSR-20 clock can be, a value is let go once it can no longer be
+  valid, and never before; without one every value is held for good. Past `crowdedPast` (`Learned::CROWDED`, 4 096) values,
   `crowded()` says how many once. A time past the last one the Rust crate's
   clock holds, the year 9999, is for good.
 - `Alike` says whether a recorded JSON value, as `json_decode` answers it,
