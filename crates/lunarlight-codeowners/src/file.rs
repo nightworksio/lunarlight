@@ -293,11 +293,11 @@ impl Codeowners {
         let mut decided = Vec::new();
         for entries in &self.sectioned {
             let mut last = None;
-            for &at in entries {
-                let (Some(rule), Some(matcher)) = (self.rules.get(at), self.matchers.get(at))
-                else {
-                    continue;
-                };
+            // Each index is one the reader wrote beside its rule and matcher.
+            let indexed = entries
+                .iter()
+                .filter_map(|&at| self.rules.get(at).zip(self.matchers.get(at)));
+            for (rule, matcher) in indexed {
                 if !matcher.matches(path) {
                     continue;
                 }

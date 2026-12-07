@@ -74,3 +74,6 @@ impl fmt::Display for Forge {
         })
     }
 }
+
+#[cfg(test)]
+mod tests;

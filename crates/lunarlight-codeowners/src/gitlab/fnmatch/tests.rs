@@ -13,6 +13,8 @@ fn takes(pattern: &str, path: &str) -> bool {
 
 #[test]
 fn gitlab_reads_its_documented_examples() {
+    assert!(takes("a?c", "abc"));
+    assert!(!takes("a?c", "ac"));
     for path in ["a", "a/b/.hidden"] {
         assert!(takes("/**/*", path), "{path}");
     }
