@@ -1,0 +1,17 @@
+{
+  "component": "oci",
+  "case": "reference/tag-and-digest",
+  "input": {
+    "text": "ghcr.io/owner/app:1.2@sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+  },
+  "expect": {
+    "ok": {
+      "registry": "ghcr.io",
+      "repository": "owner/app",
+      "tag": "1.2",
+      "digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "target": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "written": "ghcr.io/owner/app:1.2@sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    }
+  }
+}

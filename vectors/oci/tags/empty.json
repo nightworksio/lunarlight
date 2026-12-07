@@ -1,0 +1,21 @@
+{
+  "component": "oci",
+  "case": "tags/empty",
+  "input": {
+    "page": 5,
+    "pages": [
+      {
+        "status": 200,
+        "body": "{\"name\":\"acme/app\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "tags": [],
+      "asked": [
+        "https://registry.example/v2/acme/app/tags/list?n=5"
+      ]
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "oci",
+  "case": "reference/repository-trailing-slash",
+  "input": {
+    "text": "alpine/"
+  },
+  "expect": {
+    "error": "bad_repository"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "oci",
+  "case": "reference/registry-with-capital-only",
+  "input": {
+    "text": "Registry/app"
+  },
+  "expect": {
+    "ok": {
+      "registry": "Registry",
+      "repository": "app",
+      "tag": null,
+      "digest": null,
+      "target": "latest",
+      "written": "Registry/app"
+    }
+  }
+}

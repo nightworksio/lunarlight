@@ -1,0 +1,30 @@
+{
+  "component": "oci",
+  "case": "tags/link-on-short-page",
+  "input": {
+    "page": 5,
+    "pages": [
+      {
+        "status": 200,
+        "body": "{\"name\":\"acme/app\",\"tags\":[\"a\"]}",
+        "link": "<?n=5&last=a>; rel=\"next\""
+      },
+      {
+        "status": 200,
+        "body": "{\"name\":\"acme/app\",\"tags\":[\"b\"]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "tags": [
+        "a",
+        "b"
+      ],
+      "asked": [
+        "https://registry.example/v2/acme/app/tags/list?n=5",
+        "https://registry.example/v2/acme/app/tags/list?n=5&last=a"
+      ]
+    }
+  }
+}

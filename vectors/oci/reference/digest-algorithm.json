@@ -1,0 +1,10 @@
+{
+  "component": "oci",
+  "case": "reference/digest-algorithm",
+  "input": {
+    "text": "alpine@md5:d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "expect": {
+    "error": "unsupported_algorithm"
+  }
+}

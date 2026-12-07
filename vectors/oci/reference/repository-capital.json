@@ -1,0 +1,10 @@
+{
+  "component": "oci",
+  "case": "reference/repository-capital",
+  "input": {
+    "text": "Alpine"
+  },
+  "expect": {
+    "error": "bad_repository"
+  }
+}

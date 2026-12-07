@@ -1,0 +1,12 @@
+{
+  "component": "oci",
+  "case": "challenge/no-realm",
+  "input": {
+    "registry": "https://registry.example",
+    "repository": "acme/app",
+    "challenge": "Bearer service=\"registry.example\""
+  },
+  "expect": {
+    "error": "bad_challenge"
+  }
+}

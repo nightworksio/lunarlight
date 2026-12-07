@@ -1,0 +1,17 @@
+{
+  "component": "oci",
+  "case": "reference/separators",
+  "input": {
+    "text": "example.com/a.b_c__d---e/f"
+  },
+  "expect": {
+    "ok": {
+      "registry": "example.com",
+      "repository": "a.b_c__d---e/f",
+      "tag": null,
+      "digest": null,
+      "target": "latest",
+      "written": "example.com/a.b_c__d---e/f"
+    }
+  }
+}

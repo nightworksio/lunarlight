@@ -1,0 +1,17 @@
+{
+  "component": "oci",
+  "case": "reference/registry-with-dot",
+  "input": {
+    "text": "ghcr.io/owner/app:edge"
+  },
+  "expect": {
+    "ok": {
+      "registry": "ghcr.io",
+      "repository": "owner/app",
+      "tag": "edge",
+      "digest": null,
+      "target": "edge",
+      "written": "ghcr.io/owner/app:edge"
+    }
+  }
+}

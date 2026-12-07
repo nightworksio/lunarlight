@@ -1,0 +1,17 @@
+{
+  "component": "oci",
+  "case": "challenge/bearer-anonymous",
+  "input": {
+    "registry": "https://registry.example",
+    "repository": "acme/app",
+    "challenge": "Bearer realm=\"https://registry.example/token\",service=\"registry.example\",scope=\"repository:acme/app:pull\"",
+    "token": "{\"token\":\"abc\",\"expires_in\":300}"
+  },
+  "expect": {
+    "ok": {
+      "asked": "https://registry.example/token?service=registry.example&scope=repository%3Aacme%2Fapp%3Apull",
+      "asked_with": null,
+      "retried_with": "Bearer abc"
+    }
+  }
+}

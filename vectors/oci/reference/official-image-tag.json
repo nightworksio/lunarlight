@@ -1,0 +1,17 @@
+{
+  "component": "oci",
+  "case": "reference/official-image-tag",
+  "input": {
+    "text": "alpine:3.20"
+  },
+  "expect": {
+    "ok": {
+      "registry": "docker.io",
+      "repository": "library/alpine",
+      "tag": "3.20",
+      "digest": null,
+      "target": "3.20",
+      "written": "docker.io/library/alpine:3.20"
+    }
+  }
+}

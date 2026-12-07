@@ -1,0 +1,10 @@
+{
+  "component": "oci",
+  "case": "digest/algorithm-capitals",
+  "input": {
+    "digest": "SHA256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "expect": {
+    "error": "bad_digest"
+  }
+}

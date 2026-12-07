@@ -1,0 +1,10 @@
+{
+  "component": "oci",
+  "case": "reference/registry-dash-label",
+  "input": {
+    "text": "-bad.example/app"
+  },
+  "expect": {
+    "error": "bad_registry"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "oci",
+  "case": "platform/os-alone",
+  "input": {
+    "text": "linux"
+  },
+  "expect": {
+    "error": "bad_platform"
+  }
+}

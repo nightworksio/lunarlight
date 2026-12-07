@@ -1,0 +1,12 @@
+{
+  "component": "oci",
+  "case": "challenge/other-scheme",
+  "input": {
+    "registry": "https://registry.example",
+    "repository": "acme/app",
+    "challenge": "Digest realm=\"r\", nonce=\"n\""
+  },
+  "expect": {
+    "error": "unauthorized"
+  }
+}

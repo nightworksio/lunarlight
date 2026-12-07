@@ -1,0 +1,10 @@
+{
+  "component": "oci",
+  "case": "digest/sha512-length",
+  "input": {
+    "digest": "sha512:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "expect": {
+    "error": "bad_digest"
+  }
+}

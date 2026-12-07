@@ -1,0 +1,10 @@
+{
+  "component": "oci",
+  "case": "reference/tag-dash-first",
+  "input": {
+    "text": "alpine:-x"
+  },
+  "expect": {
+    "error": "bad_tag"
+  }
+}

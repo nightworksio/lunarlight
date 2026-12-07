@@ -1,0 +1,10 @@
+{
+  "component": "oci",
+  "case": "reference/registry-port-range",
+  "input": {
+    "text": "host:99999/app"
+  },
+  "expect": {
+    "error": "bad_registry"
+  }
+}

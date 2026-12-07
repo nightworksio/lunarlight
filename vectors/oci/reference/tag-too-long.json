@@ -1,0 +1,10 @@
+{
+  "component": "oci",
+  "case": "reference/tag-too-long",
+  "input": {
+    "text": "alpine:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "expect": {
+    "error": "bad_tag"
+  }
+}

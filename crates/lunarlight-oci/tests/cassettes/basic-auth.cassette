@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "http://localhost:5000/v2/team/app/manifests/stable",
+        "headers": [
+          "Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json"
+        ],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 401,
+        "headers": [
+          "WWW-Authenticate: Basic realm=\"Registry\""
+        ],
+        "body": {
+          "text": []
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "http://localhost:5000/v2/team/app/manifests/stable",
+        "headers": [
+          "Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json",
+          "Authorization: Basic [REDACTED]"
+        ],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          "Content-Type: application/vnd.docker.distribution.manifest.v2+json"
+        ],
+        "body": {
+          "text": [
+            "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.docker.distribution.manifest.v2+json\",\"config\":{\"mediaType\":\"application/vnd.docker.container.image.v1+json\",\"digest\":\"sha256:e67d23e7820c49a8051dac2831f38290f5e72f66c8db5079eeb60d82f14894c0\",\"size\":3},\"layers\":[]}"
+          ]
+        }
+      }
+    }
+  ]
+}

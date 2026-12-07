@@ -1,0 +1,17 @@
+{
+  "component": "oci",
+  "case": "reference/docker-hub-user",
+  "input": {
+    "text": "grafana/grafana:11.0.0"
+  },
+  "expect": {
+    "ok": {
+      "registry": "docker.io",
+      "repository": "grafana/grafana",
+      "tag": "11.0.0",
+      "digest": null,
+      "target": "11.0.0",
+      "written": "docker.io/grafana/grafana:11.0.0"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "oci",
+  "case": "platform/i386",
+  "input": {
+    "text": "linux/i386"
+  },
+  "expect": {
+    "ok": {
+      "os": "linux",
+      "architecture": "386",
+      "variant": null,
+      "written": "linux/386"
+    }
+  }
+}

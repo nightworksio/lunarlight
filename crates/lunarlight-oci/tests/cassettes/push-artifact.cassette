@@ -1,0 +1,154 @@
+{
+  "version": 1,
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://registry.example/v2/acme/notes/blobs/uploads/",
+        "headers": [],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 401,
+        "headers": [
+          "WWW-Authenticate: Bearer realm=\"https://registry.example/token\",service=\"registry.example\",scope=\"repository:acme/notes:pull,push\""
+        ],
+        "body": {
+          "text": []
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://registry.example/token?service=registry.example&scope=repository%3Aacme%2Fnotes%3Apull%2Cpush",
+        "headers": [
+          "Accept: application/json",
+          "Authorization: Basic [REDACTED]"
+        ],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": [],
+        "body": {
+          "text": [
+            "{\"access_token\":\"push-token\"}"
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://registry.example/v2/acme/notes/blobs/uploads/",
+        "headers": [
+          "Authorization: Bearer [REDACTED]"
+        ],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 202,
+        "headers": [
+          "Location: /v2/acme/notes/blobs/uploads/one?_state=opaque"
+        ],
+        "body": {
+          "text": []
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "PUT",
+        "url": "https://registry.example/v2/acme/notes/blobs/uploads/one?_state=opaque&digest=sha256%3A44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "headers": [
+          "Content-Type: application/octet-stream",
+          "Authorization: Bearer [REDACTED]"
+        ],
+        "body": {
+          "text": [
+            "{}"
+          ]
+        }
+      },
+      "response": {
+        "status": 201,
+        "headers": [],
+        "body": {
+          "text": []
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://registry.example/v2/acme/notes/blobs/uploads/",
+        "headers": [
+          "Authorization: Bearer [REDACTED]"
+        ],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 202,
+        "headers": [
+          "Location: https://registry.example/v2/acme/notes/blobs/uploads/two"
+        ],
+        "body": {
+          "text": []
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "PUT",
+        "url": "https://registry.example/v2/acme/notes/blobs/uploads/two?digest=sha256%3Ae65544db987e63142c37ac8f6c28975dae22685dd8ae7c16ffc93fc9bcd08da3",
+        "headers": [
+          "Content-Type: application/octet-stream",
+          "Authorization: Bearer [REDACTED]"
+        ],
+        "body": {
+          "base64": "bm90ZXMgb2YgYSBydW4="
+        }
+      },
+      "response": {
+        "status": 201,
+        "headers": [],
+        "body": {
+          "text": []
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "PUT",
+        "url": "https://registry.example/v2/acme/notes/manifests/run-1",
+        "headers": [
+          "Content-Type: application/vnd.oci.image.manifest.v1+json",
+          "Authorization: Bearer [REDACTED]"
+        ],
+        "body": {
+          "text": [
+            "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"artifactType\":\"application/vnd.example.notes.v1\",\"config\":{\"mediaType\":\"application/vnd.oci.empty.v1+json\",\"digest\":\"sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a\",\"size\":2},\"layers\":[{\"mediaType\":\"application/vnd.example.notes.v1+gzip\",\"digest\":\"sha256:e65544db987e63142c37ac8f6c28975dae22685dd8ae7c16ffc93fc9bcd08da3\",\"size\":14}]}"
+          ]
+        }
+      },
+      "response": {
+        "status": 201,
+        "headers": [
+          "Docker-Content-Digest: sha256:e631b3c4826a7d32566cc027c1ac6222d802be09e4688a900ed19d77441da0fd"
+        ],
+        "body": {
+          "text": []
+        }
+      }
+    }
+  ]
+}

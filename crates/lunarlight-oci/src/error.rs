@@ -1,0 +1,343 @@
+//! Why a reference, a manifest or a registry's answer was refused.
+
+use std::fmt;
+
+use lunarlight_http::{HttpError, UnansweredKind};
+
+/// What went wrong.
+///
+/// None of them holds what was refused. A reference, a manifest and a
+/// registry's answer may hold anything whoever wrote them put there, and a
+/// URL a registry hands out is often signed, so an error says what kind of
+/// thing was wrong, and the status or the origin where that helps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Kind {
+    /// A reference, a digest or a platform is empty.
+    Empty,
+    /// A text is longer than is read, or a body longer than the request
+    /// reads.
+    TooLong,
+    /// A reference's registry is not a host name or an address, with any
+    /// port.
+    BadRegistry,
+    /// A repository is not names of lower-case letters and digits, joined
+    /// by `.`, `_`, `__` or dashes, and those by `/`.
+    BadRepository,
+    /// A tag is not a letter, a digit or `_`, then up to 127 of those, `.`
+    /// and `-`.
+    BadTag,
+    /// A digest is not an algorithm, `:` and its encoded value, or a
+    /// registered algorithm's value is not its lower-case hexadecimal.
+    BadDigest,
+    /// A digest is of an algorithm that is not SHA-256 or SHA-512, which
+    /// cannot be computed here and so cannot be checked.
+    UnsupportedAlgorithm,
+    /// A platform is not `os/architecture`, with any variant after a third
+    /// `/`.
+    BadPlatform,
+    /// A registry's base URL, or an origin given for it, is not the
+    /// address of a host over HTTP or HTTPS on its own.
+    BadUrl,
+    /// A registry's answer is not the JSON it should be: a manifest, a tag
+    /// listing or a token service's answer.
+    Malformed,
+    /// A manifest is of a media type that is neither an image index nor an
+    /// image manifest of OCI or Docker's second schema.
+    UnknownMediaType,
+    /// What was asked for as an image is an index, or the other way round.
+    WrongForm,
+    /// An index lists no image for the platform asked for.
+    NoPlatform,
+    /// The content's digest, computed over its bytes, is not the one it
+    /// was asked for by.
+    WrongDigest,
+    /// The content is not as long as its descriptor says.
+    WrongSize,
+    /// A repository lists more tags than are read.
+    TooMany,
+    /// A repository's listing names a tag twice, which a registry that does
+    /// not page by `last` does.
+    Repeated,
+    /// A listing's next page, or an upload, is at another origin than the
+    /// registry's, where the registry's credential would follow it.
+    Elsewhere,
+    /// An upload was begun without a `Location` to send its content to.
+    NoLocation,
+    /// A blob was redirected to an origin the registry was not given, and
+    /// the client did not follow it there.
+    Redirected,
+    /// A `Link` of a listing is not written as RFC 8288 says.
+    BadLink,
+    /// The registry asks for a credential this cannot give: none was given,
+    /// or the one given or issued was refused.
+    Unauthorized,
+    /// The registry's challenge names a token service at an origin that is
+    /// neither its own nor one it was given, or reached over HTTP from a
+    /// registry reached over HTTPS.
+    UntrustedRealm,
+    /// The registry's challenge cannot be read.
+    BadChallenge,
+    /// The token service answered without a token.
+    NoToken,
+    /// The registry answered with a status this does not read as an
+    /// answer.
+    Answered,
+    /// Nothing answered, as the client's [`UnansweredKind`] says.
+    Unanswered(UnansweredKind),
+}
+
+impl Kind {
+    /// The kind's name, in `snake_case`: what a caller logs and matches on,
+    /// whatever the message is worded as, and what a vector expects.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Empty => "empty",
+            Self::TooLong => "too_long",
+            Self::BadRegistry => "bad_registry",
+            Self::BadRepository => "bad_repository",
+            Self::BadTag => "bad_tag",
+            Self::BadDigest => "bad_digest",
+            Self::UnsupportedAlgorithm => "unsupported_algorithm",
+            Self::BadPlatform => "bad_platform",
+            Self::BadUrl => "bad_url",
+            Self::Malformed => "malformed",
+            Self::UnknownMediaType => "unknown_media_type",
+            Self::WrongForm => "wrong_form",
+            Self::NoPlatform => "no_platform",
+            Self::WrongDigest => "wrong_digest",
+            Self::WrongSize => "wrong_size",
+            Self::TooMany => "too_many",
+            Self::Repeated => "repeated",
+            Self::Elsewhere => "elsewhere",
+            Self::NoLocation => "no_location",
+            Self::Redirected => "redirected",
+            Self::BadLink => "bad_link",
+            Self::Unauthorized => "unauthorized",
+            Self::UntrustedRealm => "untrusted_realm",
+            Self::BadChallenge => "bad_challenge",
+            Self::NoToken => "no_token",
+            Self::Answered => "answered",
+            Self::Unanswered(_) => "unanswered",
+        }
+    }
+}
+
+impl fmt::Display for Kind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Empty => "it is empty",
+            Self::TooLong => "it is longer than is read",
+            Self::BadRegistry => "the registry is not a host name or an address, with any port",
+            Self::BadRepository => {
+                "the repository is not lower-case names joined by `/`, each of letters and digits parted by `.`, `_`, `__` or dashes"
+            }
+            Self::BadTag => "the tag is not one a registry takes",
+            Self::BadDigest => "the digest is not an algorithm, `:` and its encoded value",
+            Self::UnsupportedAlgorithm => {
+                "the digest is of an algorithm other than SHA-256 and SHA-512, so it cannot be checked"
+            }
+            Self::BadPlatform => "the platform is not `os/architecture` with any variant",
+            Self::BadUrl => "the URL is not the address of a host over HTTP or HTTPS on its own",
+            Self::Malformed => "the registry's answer is not the JSON it should be",
+            Self::UnknownMediaType => "the manifest is of a media type that is not read",
+            Self::WrongForm => "the manifest is an index where an image was asked for, or an image where an index was",
+            Self::NoPlatform => "the index lists no image for the platform",
+            Self::WrongDigest => "the content's digest is not the one it was asked for by",
+            Self::WrongSize => "the content is not as long as its descriptor says",
+            Self::TooMany => "the repository lists more tags than are read",
+            Self::Repeated => "the repository's listing names a tag twice",
+            Self::Elsewhere => "the registry leads to another origin than its own",
+            Self::NoLocation => "the registry began an upload without saying where to send it",
+            Self::Redirected => "the blob was redirected to an origin the registry was not given",
+            Self::BadLink => "the listing's links are not written as RFC 8288 says",
+            Self::Unauthorized => "the registry asks for a credential that was not given or was refused",
+            Self::UntrustedRealm => {
+                "the registry sends its tokens from an origin that is neither its own nor one it was given"
+            }
+            Self::BadChallenge => "the registry's challenge cannot be read",
+            Self::NoToken => "the token service answered without a token",
+            Self::Answered => "the registry answered with a status that is no answer to what was asked",
+            Self::Unanswered(_) => "nothing answered",
+        })
+    }
+}
+
+/// Why something was refused, with the status the registry answered and
+/// the origin it led to, where either is part of the reason.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Error {
+    kind: Kind,
+    status: Option<u16>,
+    origin: Option<String>,
+    unanswered: Option<HttpError>,
+}
+
+impl Error {
+    /// An error of `kind` alone.
+    pub(crate) const fn new(kind: Kind) -> Self {
+        Self {
+            kind,
+            status: None,
+            origin: None,
+            unanswered: None,
+        }
+    }
+
+    /// An error of `kind`, the registry having answered `status`.
+    pub(crate) fn answered(kind: Kind, status: u16) -> Self {
+        Self {
+            status: Some(status),
+            ..Self::new(kind)
+        }
+    }
+
+    /// An error of `kind`, at `origin`: a scheme, a host and any port, which
+    /// holds nothing a URL signs.
+    pub(crate) fn at(kind: Kind, origin: Option<String>) -> Self {
+        Self {
+            origin,
+            ..Self::new(kind)
+        }
+    }
+
+    /// The client's `error`: nothing answered.
+    #[must_use]
+    pub fn unanswered(error: HttpError) -> Self {
+        let kind = Kind::Unanswered(error.unanswered());
+        Self {
+            unanswered: Some(error),
+            ..Self::new(kind)
+        }
+    }
+
+    /// What went wrong.
+    #[must_use]
+    pub const fn reason(&self) -> Kind {
+        self.kind
+    }
+
+    /// What went wrong, in `snake_case`: the [`name`](Kind::name) of the
+    /// [`reason`](Self::reason), the same in every language.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        self.kind.name()
+    }
+
+    /// The status the registry or its token service answered with, where
+    /// it answered one that is part of the reason.
+    #[must_use]
+    pub const fn status(&self) -> Option<u16> {
+        self.status
+    }
+
+    /// The origin a redirect, a page, an upload or a token service led to,
+    /// where that is the reason: its scheme, host and port, and never the
+    /// rest of the URL, which may be signed.
+    #[must_use]
+    pub fn origin(&self) -> Option<&str> {
+        self.origin.as_deref()
+    }
+
+    /// The client's account of why nothing answered, where nothing did.
+    #[must_use]
+    pub const fn unanswered_by(&self) -> Option<&HttpError> {
+        self.unanswered.as_ref()
+    }
+}
+
+/// The reason, then the status and the origin where there are any.
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if let Some(error) = &self.unanswered {
+            return write!(f, "{}: {error}", self.kind);
+        }
+        fmt::Display::fmt(&self.kind, f)?;
+        if let Some(status) = self.status {
+            write!(f, " ({status})")?;
+        }
+        if let Some(origin) = &self.origin {
+            write!(f, " at {origin}")?;
+        }
+        Ok(())
+    }
+}
+
+impl std::error::Error for Error {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lunarlight_secret::SecretText;
+
+    #[test]
+    fn every_kind_has_its_name() {
+        let kinds = [
+            (Kind::Empty, "empty"),
+            (Kind::TooLong, "too_long"),
+            (Kind::BadRegistry, "bad_registry"),
+            (Kind::BadRepository, "bad_repository"),
+            (Kind::BadTag, "bad_tag"),
+            (Kind::BadDigest, "bad_digest"),
+            (Kind::UnsupportedAlgorithm, "unsupported_algorithm"),
+            (Kind::BadPlatform, "bad_platform"),
+            (Kind::BadUrl, "bad_url"),
+            (Kind::Malformed, "malformed"),
+            (Kind::UnknownMediaType, "unknown_media_type"),
+            (Kind::WrongForm, "wrong_form"),
+            (Kind::NoPlatform, "no_platform"),
+            (Kind::WrongDigest, "wrong_digest"),
+            (Kind::WrongSize, "wrong_size"),
+            (Kind::TooMany, "too_many"),
+            (Kind::Repeated, "repeated"),
+            (Kind::Elsewhere, "elsewhere"),
+            (Kind::NoLocation, "no_location"),
+            (Kind::Redirected, "redirected"),
+            (Kind::BadLink, "bad_link"),
+            (Kind::Unauthorized, "unauthorized"),
+            (Kind::UntrustedRealm, "untrusted_realm"),
+            (Kind::BadChallenge, "bad_challenge"),
+            (Kind::NoToken, "no_token"),
+            (Kind::Answered, "answered"),
+            (Kind::Unanswered(UnansweredKind::TimedOut), "unanswered"),
+        ];
+        let mut sentences = std::collections::BTreeSet::new();
+        for (kind, name) in kinds {
+            let error = Error::new(kind);
+            assert_eq!(error.kind(), name);
+            assert_eq!(error.reason(), kind);
+            assert!(
+                sentences.insert(kind.to_string()),
+                "{name} says what another says"
+            );
+        }
+    }
+
+    #[test]
+    fn a_status_and_an_origin_are_shown_after_the_reason() {
+        let error = Error::answered(Kind::Answered, 500);
+        assert_eq!(error.status(), Some(500));
+        assert_eq!(error.origin(), None);
+        assert!(error.to_string().ends_with(" (500)"));
+        let error = Error::at(Kind::Redirected, Some("https://cdn.example".to_owned()));
+        assert_eq!(error.origin(), Some("https://cdn.example"));
+        assert_eq!(error.status(), None);
+        assert!(error.to_string().ends_with(" at https://cdn.example"));
+        assert_eq!(Error::new(Kind::Empty).to_string(), "it is empty");
+    }
+
+    #[test]
+    fn an_unanswered_request_keeps_the_client_s_account() {
+        let url = SecretText::plain("https://registry.example/v2/");
+        let http = HttpError::new(UnansweredKind::Unconnected, &url, "refused");
+        let error = Error::unanswered(http.clone());
+        assert_eq!(
+            error.reason(),
+            Kind::Unanswered(UnansweredKind::Unconnected)
+        );
+        assert_eq!(error.unanswered_by(), Some(&http));
+        assert_eq!(error.to_string(), format!("nothing answered: {http}"));
+        assert_eq!(Error::new(Kind::Empty).unanswered_by(), None);
+    }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "oci",
+  "case": "manifest/schema-1",
+  "input": {
+    "body": "{\"schemaVersion\":1,\"name\":\"a\",\"fsLayers\":[]}"
+  },
+  "expect": {
+    "error": "unknown_media_type"
+  }
+}

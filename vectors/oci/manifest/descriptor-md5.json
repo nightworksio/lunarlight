@@ -1,0 +1,10 @@
+{
+  "component": "oci",
+  "case": "manifest/descriptor-md5",
+  "input": {
+    "body": "{\"schemaVersion\":2,\"config\":{\"mediaType\":\"c\",\"digest\":\"md5:d41d8cd98f00b204e9800998ecf8427e\",\"size\":1}}"
+  },
+  "expect": {
+    "error": "unsupported_algorithm"
+  }
+}

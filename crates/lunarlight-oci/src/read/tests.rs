@@ -1,0 +1,434 @@
+use lunarlight_http::Headers;
+
+use super::*;
+use crate::manifest::Artifact;
+use crate::registry::{Limits, Registry};
+
+const BASE: &str = "https://registry.example/v2/acme/app";
+
+fn answer(status: u16, headers: &[(&str, &str)], body: &[u8]) -> Response {
+    Response::new(status, Headers::received(headers.iter().copied()), body)
+}
+
+fn registry(limits: Limits) -> Registry {
+    Registry::at("https://registry.example")
+        .unwrap()
+        .limits(limits)
+}
+
+fn session(limits: Limits) -> Session {
+    Session::pull(&registry(limits), "acme/app").unwrap()
+}
+
+fn url(request: &Request) -> String {
+    request.url.expose().to_string()
+}
+
+fn listing(tags: &[&str]) -> Vec<u8> {
+    serde_json::json!({ "name": "acme/app", "tags": tags })
+        .to_string()
+        .into_bytes()
+}
+
+/// What `flow` finds, or the kind it fails with, after `answers`, and the
+/// URL of every request it asked for.
+fn driven<F: Flow>(mut flow: F, answers: Vec<Response>) -> (Result<F::Output, Kind>, Vec<String>) {
+    let mut asked = vec![url(&flow.start())];
+    for response in answers {
+        match flow.answer(response) {
+            Ok(Step::Send(request)) => asked.push(url(&request)),
+            Ok(Step::Done(found)) => return (Ok(found), asked),
+            Err(error) => return (Err(error.reason()), asked),
+        }
+    }
+    panic!("asked for more than was answered: {asked:?}");
+}
+
+fn tag_names(tags: Option<Vec<Tag>>) -> Option<Vec<String>> {
+    tags.map(|tags| tags.iter().map(ToString::to_string).collect())
+}
+
+#[test]
+fn tags_are_paged_by_link_and_by_the_last_of_a_full_page() {
+    let mut session = session(Limits::default().page(2));
+    let (found, asked) = driven(
+        session.tags(),
+        vec![
+            answer(
+                200,
+                &[("Link", r#"</v2/acme/app/tags/list?n=2&last=b>; rel="next""#)],
+                &listing(&["a", "b"]),
+            ),
+            answer(200, &[], &listing(&["c", "d"])),
+            answer(200, &[], &listing(&["e"])),
+        ],
+    );
+    assert_eq!(
+        tag_names(found.unwrap()).unwrap(),
+        ["a", "b", "c", "d", "e"]
+    );
+    assert_eq!(
+        asked,
+        [
+            format!("{BASE}/tags/list?n=2"),
+            format!("{BASE}/tags/list?n=2&last=b"),
+            format!("{BASE}/tags/list?n=2&last=d"),
+        ]
+    );
+}
+
+#[test]
+fn a_listing_ends_at_an_empty_or_short_page_and_a_missing_repository_is_none() {
+    let mut session = session(Limits::default().page(2));
+    let (found, _) = driven(session.tags(), vec![answer(200, &[], br#"{"tags":null}"#)]);
+    assert_eq!(found, Ok(Some(Vec::new())));
+    let (found, asked) = driven(
+        session.tags(),
+        vec![
+            answer(200, &[], &listing(&["a", "b"])),
+            answer(
+                200,
+                &[("Link", r#"<?n=2&last=x>; rel="next""#)],
+                &listing(&[]),
+            ),
+        ],
+    );
+    assert_eq!(tag_names(found.unwrap()).unwrap(), ["a", "b"]);
+    assert_eq!(asked.len(), 2);
+    let (found, _) = driven(session.tags(), vec![answer(404, &[], b"")]);
+    assert_eq!(found, Ok(None));
+    // A repository that is gone after its first page is no answer.
+    let (found, _) = driven(
+        session.tags(),
+        vec![
+            answer(200, &[], &listing(&["a", "b"])),
+            answer(404, &[], b""),
+        ],
+    );
+    assert_eq!(found, Err(Kind::Answered));
+    let link = format!(r#"<{BASE}/tags/list?n=2&last=a&sig=s>; rel="next""#);
+    let (found, asked) = driven(
+        session.tags(),
+        vec![
+            answer(200, &[("Link", &link)], &listing(&["a"])),
+            answer(200, &[], b"{}"),
+        ],
+    );
+    assert_eq!(tag_names(found.unwrap()).unwrap(), ["a"]);
+    assert_eq!(
+        asked.last().unwrap(),
+        &format!("{BASE}/tags/list?n=2&last=a&sig=s")
+    );
+}
+
+#[test]
+fn a_listing_that_cannot_be_read_is_refused() {
+    let mut session = session(Limits::default().page(2).tags(3));
+    let long = Response {
+        body: None,
+        ..answer(200, &[], b"")
+    };
+    let elsewhere = r#"<https://elsewhere.example/v2/acme/app/tags/list?last=b>; rel="next""#;
+    for (answers, kind) in [
+        (vec![answer(500, &[], b"")], Kind::Answered),
+        (vec![long], Kind::TooLong),
+        (vec![answer(200, &[], b"[]")], Kind::Malformed),
+        (vec![answer(200, &[], &listing(&["../x"]))], Kind::BadTag),
+        (
+            vec![answer(200, &[], &listing(&["a", "a"]))],
+            Kind::Repeated,
+        ),
+        (
+            vec![
+                answer(200, &[], &listing(&["a", "b"])),
+                answer(200, &[], &listing(&["b", "c"])),
+            ],
+            Kind::Repeated,
+        ),
+        (
+            vec![
+                answer(200, &[], &listing(&["a", "b"])),
+                answer(200, &[], &listing(&["c", "d"])),
+            ],
+            Kind::TooMany,
+        ),
+        (
+            vec![answer(200, &[("Link", "nonsense")], &listing(&["a"]))],
+            Kind::BadLink,
+        ),
+        (
+            vec![answer(
+                200,
+                &[("Link", r#"<http://[>; rel="next""#)],
+                &listing(&["a"]),
+            )],
+            Kind::BadLink,
+        ),
+        (
+            vec![answer(200, &[("Link", elsewhere)], &listing(&["a"]))],
+            Kind::Elsewhere,
+        ),
+    ] {
+        assert_eq!(driven(session.tags(), answers).0.map(|_| ()), Err(kind));
+    }
+}
+
+const ALPINE_AMD64: &str = r#"{"schemaVersion":2,"mediaType":"application/vnd.oci.image.manifest.v1+json","config":{"mediaType":"application/vnd.oci.image.config.v1+json","digest":"sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a","size":2},"layers":[]}"#;
+
+fn index_of(entries: &[(&str, &str, usize)]) -> String {
+    let entries: Vec<String> = entries
+        .iter()
+        .map(|(platform, digest, size)| {
+            let (os, architecture) = platform.split_once('/').unwrap();
+            format!(
+                r#"{{"mediaType":"application/vnd.oci.image.manifest.v1+json","digest":"{digest}","size":{size},"platform":{{"os":"{os}","architecture":"{architecture}"}}}}"#
+            )
+        })
+        .collect();
+    format!(
+        r#"{{"schemaVersion":2,"mediaType":"application/vnd.oci.image.index.v1+json","manifests":[{}]}}"#,
+        entries.join(",")
+    )
+}
+
+#[test]
+fn a_manifest_s_digest_is_computed_over_its_bytes() {
+    let mut session = session(Limits::default());
+    let computed = Digest::sha256(ALPINE_AMD64.as_bytes());
+    let claimed = [(
+        "Docker-Content-Digest",
+        "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    )];
+    let (found, asked) = driven(
+        session.manifest("3.20").unwrap(),
+        vec![answer(200, &claimed, ALPINE_AMD64.as_bytes())],
+    );
+    let fetched = found.unwrap().unwrap();
+    assert_eq!(fetched.digest(), &computed);
+    assert_eq!(fetched.bytes(), ALPINE_AMD64.as_bytes());
+    assert_eq!(fetched.manifest().form(), crate::Form::Image);
+    assert_eq!(asked, [format!("{BASE}/manifests/3.20")]);
+
+    let (found, asked) = driven(
+        session.manifest(&computed.to_string()).unwrap(),
+        vec![answer(200, &[], ALPINE_AMD64.as_bytes())],
+    );
+    assert_eq!(found.unwrap().unwrap().digest(), &computed);
+    assert_eq!(asked, [format!("{BASE}/manifests/{computed}")]);
+
+    let (found, _) = driven(
+        session.manifest(&computed.to_string()).unwrap(),
+        vec![answer(200, &[], b"{\"schemaVersion\":2}")],
+    );
+    assert_eq!(found, Err(Kind::WrongDigest));
+    let (found, _) = driven(
+        session.manifest("3.20").unwrap(),
+        vec![answer(404, &[], b"")],
+    );
+    assert_eq!(found, Ok(None));
+    let (found, _) = driven(
+        session.manifest("3.20").unwrap(),
+        vec![answer(200, &[], b"{}")],
+    );
+    assert_eq!(found, Err(Kind::Malformed));
+    assert_eq!(session.manifest("a+b").unwrap_err().reason(), Kind::BadTag);
+    let mut request = session.manifest("3.20").unwrap();
+    let first = request.start();
+    assert_eq!(header(&first, "accept").as_deref(), Some(media::ACCEPT));
+    assert_eq!(first.most, crate::MOST_MANIFEST);
+}
+
+fn header(request: &Request, name: &str) -> Option<String> {
+    request
+        .headers
+        .get(name)
+        .map(|value| value.expose().to_string())
+}
+
+#[test]
+fn the_answer_s_media_type_is_read_where_the_body_names_none() {
+    let mut session = session(Limits::default());
+    let body = index_of(&[(
+        "linux/amd64",
+        "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        2,
+    )])
+    .replace(
+        r#""mediaType":"application/vnd.oci.image.index.v1+json","#,
+        "",
+    );
+    let (found, _) = driven(
+        session.manifest("v1").unwrap(),
+        vec![answer(
+            200,
+            &[("Content-Type", media::DOCKER_LIST)],
+            body.as_bytes(),
+        )],
+    );
+    assert_eq!(
+        found.unwrap().unwrap().manifest().media_type(),
+        media::DOCKER_LIST
+    );
+}
+
+#[test]
+fn an_image_of_a_platform_is_chosen_from_its_index_and_checked() {
+    let mut session = session(Limits::default());
+    let image = Digest::sha256(ALPINE_AMD64.as_bytes()).to_string();
+    let size = ALPINE_AMD64.len();
+    let index = index_of(&[("linux/arm64", &image, 1), ("linux/amd64", &image, size)]);
+    let platform = Platform::parse("linux/x86_64").unwrap();
+    let (found, asked) = driven(
+        session.image("3.20", platform.clone()).unwrap(),
+        vec![
+            answer(200, &[], index.as_bytes()),
+            answer(200, &[], ALPINE_AMD64.as_bytes()),
+        ],
+    );
+    let resolved = found.unwrap().unwrap();
+    assert_eq!(resolved.digest().to_string(), image);
+    assert_eq!(
+        resolved.index_digest(),
+        Some(&Digest::sha256(index.as_bytes()))
+    );
+    assert_eq!(resolved.index().unwrap().manifests().len(), 2);
+    assert_eq!(resolved.image().layers().len(), 0);
+    assert_eq!(
+        asked,
+        [
+            format!("{BASE}/manifests/3.20"),
+            format!("{BASE}/manifests/{image}")
+        ]
+    );
+
+    // A tag that names an image is that image.
+    let (found, _) = driven(
+        session.image("3.20", platform.clone()).unwrap(),
+        vec![answer(200, &[], ALPINE_AMD64.as_bytes())],
+    );
+    let resolved = found.unwrap().unwrap();
+    assert_eq!(resolved.index(), None);
+    assert_eq!(resolved.index_digest(), None);
+
+    let (found, _) = driven(
+        session.image("3.20", platform.clone()).unwrap(),
+        vec![answer(404, &[], b"")],
+    );
+    assert_eq!(found, Ok(None));
+    let (found, _) = driven(
+        session
+            .image("3.20", Platform::parse("linux/s390x").unwrap())
+            .unwrap(),
+        vec![answer(200, &[], index.as_bytes())],
+    );
+    assert_eq!(found.map(|_| ()), Err(Kind::NoPlatform));
+
+    let nested = index_of(&[(
+        "linux/amd64",
+        "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        2,
+    )]);
+    let outer = index_of(&[(
+        "linux/amd64",
+        &Digest::sha256(nested.as_bytes()).to_string(),
+        nested.len(),
+    )]);
+    let (found, _) = driven(
+        session.image("3.20", platform.clone()).unwrap(),
+        vec![
+            answer(200, &[], outer.as_bytes()),
+            answer(200, &[], nested.as_bytes()),
+        ],
+    );
+    assert_eq!(found.map(|_| ()), Err(Kind::WrongForm));
+
+    let short = index_of(&[("linux/amd64", &image, 3)]);
+    let (found, _) = driven(
+        session.image("3.20", platform.clone()).unwrap(),
+        vec![answer(200, &[], short.as_bytes()), answer(200, &[], b"{}{")],
+    );
+    assert_eq!(found.map(|_| ()), Err(Kind::WrongDigest));
+    let (found, _) = driven(
+        session.image("3.20", platform).unwrap(),
+        vec![answer(200, &[], index.as_bytes()), answer(200, &[], b"{}")],
+    );
+    assert_eq!(found.map(|_| ()), Err(Kind::WrongSize));
+    assert_eq!(
+        session
+            .image("", Platform::parse("linux/amd64").unwrap())
+            .unwrap_err()
+            .reason(),
+        Kind::BadTag
+    );
+}
+
+#[test]
+fn a_blob_is_checked_by_its_digest_and_its_size() {
+    let mut session = session(Limits::default().blob(16));
+    let bytes = b"{}".to_vec();
+    let config = Artifact::config();
+    let digest = config.digest();
+    let (found, asked) = driven(
+        session.blob(digest, Some(2)).unwrap(),
+        vec![answer(200, &[], &bytes)],
+    );
+    assert_eq!(found, Ok(Some(bytes.clone())));
+    assert_eq!(asked, [format!("{BASE}/blobs/{digest}")]);
+    assert_eq!(session.blob(digest, Some(2)).unwrap().start().most, 2);
+    assert_eq!(session.blob(digest, None).unwrap().start().most, 16);
+    let (found, _) = driven(
+        session.blob(digest, None).unwrap(),
+        vec![answer(200, &[], &bytes)],
+    );
+    assert_eq!(found, Ok(Some(bytes)));
+
+    for (response, kind) in [
+        (answer(200, &[], b"{]"), Kind::WrongDigest),
+        (answer(200, &[], b"{}{}"), Kind::WrongSize),
+        (answer(500, &[], b""), Kind::Answered),
+        (answer(307, &[], b""), Kind::Redirected),
+    ] {
+        assert_eq!(
+            driven(session.blob(digest, Some(2)).unwrap(), vec![response]).0,
+            Err(kind)
+        );
+    }
+    let (found, _) = driven(
+        session.blob(digest, Some(2)).unwrap(),
+        vec![answer(404, &[], b"")],
+    );
+    assert_eq!(found, Ok(None));
+    assert_eq!(
+        session.blob(digest, Some(17)).unwrap_err().reason(),
+        Kind::TooLong
+    );
+    assert_eq!(
+        session.blob(digest, Some(u64::MAX)).unwrap_err().reason(),
+        Kind::TooLong
+    );
+}
+
+#[test]
+fn a_blob_redirected_where_the_client_would_not_follow_names_where() {
+    let mut session = session(Limits::default());
+    let digest = Artifact::config().digest().clone();
+    for (location, origin) in [
+        (
+            "https://cdn.example/blob?sig=secret",
+            Some("https://cdn.example"),
+        ),
+        ("/v2/elsewhere", Some("https://registry.example")),
+        ("ftp://files.example/x", None),
+    ] {
+        for status in REDIRECTS {
+            let mut flow = session.blob(&digest, None).unwrap();
+            flow.start();
+            let error = flow
+                .answer(answer(status, &[("Location", location)], b""))
+                .unwrap_err();
+            assert_eq!(error.reason(), Kind::Redirected);
+            assert_eq!(error.origin(), origin);
+            assert!(!error.to_string().contains("secret"));
+        }
+    }
+}

@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://ghcr.io/v2/owner/app/tags/list?n=2",
+        "headers": [
+          "Accept: application/json"
+        ],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 401,
+        "headers": [
+          "WWW-Authenticate: Bearer realm=\"https://ghcr.io/token\",service=\"ghcr.io\",scope=\"repository:owner/app:pull\""
+        ],
+        "body": {
+          "text": []
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://ghcr.io/token?service=ghcr.io&scope=repository%3Aowner%2Fapp%3Apull",
+        "headers": [
+          "Accept: application/json"
+        ],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": [],
+        "body": {
+          "text": [
+            "{\"token\":\"anonymous-pull-token\"}"
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://ghcr.io/v2/owner/app/tags/list?n=2",
+        "headers": [
+          "Accept: application/json",
+          "Authorization: Bearer [REDACTED]"
+        ],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          "Link: </v2/owner/app/tags/list?last=1.1&n=2>; rel=\"next\""
+        ],
+        "body": {
+          "text": [
+            "{\"name\":\"owner/app\",\"tags\":[\"1.0\",\"1.1\"]}"
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://ghcr.io/v2/owner/app/tags/list?last=1.1&n=2",
+        "headers": [
+          "Accept: application/json",
+          "Authorization: Bearer [REDACTED]"
+        ],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": [],
+        "body": {
+          "text": [
+            "{\"name\":\"owner/app\",\"tags\":[\"2.0\"]}"
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "component": "oci",
+  "case": "platform/space",
+  "input": {
+    "text": "linux/am d64"
+  },
+  "expect": {
+    "error": "bad_platform"
+  }
+}

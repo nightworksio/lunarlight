@@ -1,0 +1,10 @@
+{
+  "component": "oci",
+  "case": "digest/no-colon",
+  "input": {
+    "digest": "sha256"
+  },
+  "expect": {
+    "error": "bad_digest"
+  }
+}

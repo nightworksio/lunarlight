@@ -1,0 +1,15 @@
+{
+  "component": "oci",
+  "case": "platform/amd64-v3",
+  "input": {
+    "text": "linux/amd64/v3"
+  },
+  "expect": {
+    "ok": {
+      "os": "linux",
+      "architecture": "amd64",
+      "variant": "v3",
+      "written": "linux/amd64/v3"
+    }
+  }
+}

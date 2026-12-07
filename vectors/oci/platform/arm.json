@@ -1,0 +1,15 @@
+{
+  "component": "oci",
+  "case": "platform/arm",
+  "input": {
+    "text": "linux/arm"
+  },
+  "expect": {
+    "ok": {
+      "os": "linux",
+      "architecture": "arm",
+      "variant": "v7",
+      "written": "linux/arm/v7"
+    }
+  }
+}

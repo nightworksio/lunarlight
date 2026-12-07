@@ -1,0 +1,29 @@
+{
+  "component": "oci",
+  "case": "tags/by-last-to-empty",
+  "input": {
+    "page": 2,
+    "pages": [
+      {
+        "status": 200,
+        "body": "{\"name\":\"acme/app\",\"tags\":[\"a\",\"b\"]}"
+      },
+      {
+        "status": 200,
+        "body": "{\"tags\":null}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "tags": [
+        "a",
+        "b"
+      ],
+      "asked": [
+        "https://registry.example/v2/acme/app/tags/list?n=2",
+        "https://registry.example/v2/acme/app/tags/list?n=2&last=b"
+      ]
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "oci",
+  "case": "reference/localhost",
+  "input": {
+    "text": "localhost/app"
+  },
+  "expect": {
+    "ok": {
+      "registry": "localhost",
+      "repository": "app",
+      "tag": null,
+      "digest": null,
+      "target": "latest",
+      "written": "localhost/app"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "oci",
+  "case": "platform/four-parts",
+  "input": {
+    "text": "linux/arm/v7/x"
+  },
+  "expect": {
+    "error": "bad_platform"
+  }
+}

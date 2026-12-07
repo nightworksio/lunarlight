@@ -1,0 +1,10 @@
+{
+  "component": "oci",
+  "case": "manifest/array",
+  "input": {
+    "body": "[]"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

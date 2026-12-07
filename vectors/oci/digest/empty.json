@@ -1,0 +1,10 @@
+{
+  "component": "oci",
+  "case": "digest/empty",
+  "input": {
+    "digest": ""
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

@@ -1,0 +1,288 @@
+//! The shared vectors of `vectors/oci/`, run through this crate.
+//!
+//! # The shape of a vector
+//!
+//! A case's kind is told by its first directory.
+//!
+//! - `reference/…`: `input` is `{ "text" }`, an image reference. `expect`
+//!   is `{ "ok": { "registry", "repository", "tag", "digest", "target",
+//!   "written" } }`: the registry and repository with Docker Hub's names
+//!   filled in, the tag and the digest it names or `null`, what its
+//!   manifest is asked for by, and the reference written in full.
+//! - `digest/…`: `input` is `{ "digest" }`, and may have `content`, a text
+//!   whose UTF-8 bytes are checked against it. `expect` is `{ "ok": {
+//!   "algorithm", "encoded" } }`.
+//! - `platform/…`: `input` is `{ "text" }`. `expect` is `{ "ok": { "os",
+//!   "architecture", "variant", "written" } }`, each in the form platforms
+//!   are matched in, `variant` `null` where it is the architecture's own.
+//! - `manifest/…`: `input` is `{ "body" }`, a manifest's text, and may have
+//!   `content_type`, what the registry answered it as, and `platform`, one
+//!   to choose from an index. `expect` is `{ "ok": { "form", "media_type",
+//!   "digest", … } }`, the digest the SHA-256 of the body's UTF-8 bytes;
+//!   an index adds `platforms`, its images' platforms in its order, and
+//!   `chosen`, the digest of the image of the platform or `null`; an image
+//!   adds `config`, `layers`, the digests, and `artifact_type`.
+//! - `challenge/…`: a manifest of `repository` at `registry`, an origin,
+//!   is asked for, and answered `401` with `challenge` as its
+//!   `WWW-Authenticate`. `input` is `{ "registry", "repository",
+//!   "challenge" }`, and may have `push`, whether the session pushes,
+//!   `trusting`, the origins it may ask for a token beside its own,
+//!   `credentials`, whether it holds the username `user` and the password
+//!   `pass`, and `token`, the token service's answer with `200`. `expect`
+//!   is `{ "ok": { "asked", "asked_with", "retried_with" } }`: the URL of
+//!   the request the challenge leads to, its `Authorization` or `null`, and
+//!   the `Authorization` the manifest is asked for again with, or `null`
+//!   where no `token` is given.
+//! - `tags/…`: the tags of `acme/app` at `https://registry.example` are
+//!   listed `page` to a page. `input` is `{ "page", "pages" }`, each page
+//!   `{ "status", "body" }`, with any `link`, its `Link`. `expect` is
+//!   `{ "ok": { "tags", "asked" } }`: the tags, or `null` where there is no
+//!   such repository, and the URL of every page asked for.
+//!
+//! An error is its kind, as `Kind::name` writes it.
+
+#[cfg(test)]
+mod runner {
+    use lunarlight_http::{Headers, Request, Response};
+    use lunarlight_oci::{
+        Credentials, Digest, Flow, Limits, Manifest, Platform, Reference, Registry, Session, Step,
+    };
+    use lunarlight_secret::Secret;
+    use lunarlight_testkit::vectors::answer_every;
+    use serde::Deserialize;
+    use serde_json::{Value as Json, json};
+
+    /// A vector, as `vectors/README.md` defines one.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Vector {
+        component: String,
+        case: String,
+        input: Json,
+        expect: Json,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Text {
+        text: String,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Digested {
+        digest: String,
+        content: Option<String>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Manifested {
+        body: String,
+        content_type: Option<String>,
+        platform: Option<String>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Challenged {
+        registry: String,
+        repository: String,
+        challenge: String,
+        #[serde(default)]
+        push: bool,
+        #[serde(default)]
+        trusting: Vec<String>,
+        #[serde(default)]
+        credentials: bool,
+        token: Option<String>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Paged {
+        page: usize,
+        pages: Vec<Page>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Page {
+        status: u16,
+        body: String,
+        link: Option<String>,
+    }
+
+    type Answer = Result<Json, lunarlight_oci::Error>;
+
+    fn reference(input: Json) -> Answer {
+        let input: Text = serde_json::from_value(input).unwrap();
+        let reference = Reference::parse(&input.text)?;
+        Ok(json!({
+            "registry": reference.registry(),
+            "repository": reference.repository(),
+            "tag": reference.tag().map(ToString::to_string),
+            "digest": reference.digest().map(ToString::to_string),
+            "target": reference.target(),
+            "written": reference.to_string(),
+        }))
+    }
+
+    fn digest(input: Json) -> Answer {
+        let input: Digested = serde_json::from_value(input).unwrap();
+        let digest = Digest::parse(&input.digest)?;
+        if let Some(content) = input.content {
+            digest.check(content.as_bytes())?;
+        }
+        Ok(json!({ "algorithm": digest.algorithm().as_str(), "encoded": digest.encoded() }))
+    }
+
+    fn platform(input: Json) -> Answer {
+        let input: Text = serde_json::from_value(input).unwrap();
+        let platform = Platform::parse(&input.text)?;
+        Ok(json!({
+            "os": platform.os(),
+            "architecture": platform.architecture(),
+            "variant": platform.variant(),
+            "written": platform.to_string(),
+        }))
+    }
+
+    fn manifest(input: Json) -> Answer {
+        let input: Manifested = serde_json::from_value(input).unwrap();
+        let body = input.body.as_bytes();
+        let manifest = Manifest::read(body, input.content_type.as_deref())?;
+        let mut answer = json!({
+            "form": manifest.form().as_str(),
+            "media_type": manifest.media_type(),
+            "digest": Digest::sha256(body).to_string(),
+        });
+        let more = match &manifest {
+            Manifest::Index(index) => {
+                let chosen = input
+                    .platform
+                    .map(|text| Platform::parse(&text))
+                    .transpose()?;
+                json!({
+                    "platforms": index.platforms().map(ToString::to_string).collect::<Vec<_>>(),
+                    "chosen": chosen
+                        .and_then(|platform| index.choose(&platform).map(|entry| entry.digest().to_string())),
+                })
+            }
+            Manifest::Image(image) => json!({
+                "config": image.config().digest().to_string(),
+                "layers": image.layers().iter().map(|layer| layer.digest().to_string()).collect::<Vec<_>>(),
+                "artifact_type": image.artifact_type(),
+            }),
+            _ => panic!("a form the vectors do not know"),
+        };
+        if let (Some(answer), Json::Object(more)) = (answer.as_object_mut(), more) {
+            answer.extend(more);
+        }
+        Ok(answer)
+    }
+
+    fn response(status: u16, headers: Vec<(&str, String)>, body: &str) -> Response {
+        Response::new(status, Headers::received(headers), body)
+    }
+
+    fn sent<T>(step: Step<T>) -> Request {
+        match step {
+            Step::Send(request) => request,
+            Step::Done(_) => panic!("the flow is done"),
+        }
+    }
+
+    fn authorization(request: &Request) -> Option<String> {
+        request
+            .headers
+            .get("authorization")
+            .map(|value| value.expose().to_string())
+    }
+
+    fn challenge(input: Json) -> Answer {
+        let input: Challenged = serde_json::from_value(input).unwrap();
+        let mut registry = Registry::at(&input.registry)?.trusting(&input.trusting)?;
+        if input.credentials {
+            registry =
+                registry.credentials(Credentials::new("user", Secret::new("pass".to_owned())));
+        }
+        let mut session = if input.push {
+            Session::push(&registry, &input.repository)?
+        } else {
+            Session::pull(&registry, &input.repository)?
+        };
+        let mut flow = session.manifest("latest")?;
+        flow.start();
+        let challenged = response(401, vec![("WWW-Authenticate", input.challenge)], "");
+        let asked = sent(flow.answer(challenged)?);
+        let retried = match input.token {
+            Some(token) => authorization(&sent(flow.answer(response(200, Vec::new(), &token))?)),
+            None => None,
+        };
+        Ok(json!({
+            "asked": asked.url.expose().as_str(),
+            "asked_with": authorization(&asked),
+            "retried_with": retried,
+        }))
+    }
+
+    fn tags(input: Json) -> Answer {
+        let input: Paged = serde_json::from_value(input).unwrap();
+        let registry =
+            Registry::at("https://registry.example")?.limits(Limits::default().page(input.page));
+        let mut session = Session::pull(&registry, "acme/app")?;
+        let mut flow = session.tags();
+        let mut asked = vec![flow.start().url.expose().to_string()];
+        for page in input.pages {
+            let headers = page
+                .link
+                .map(|link| vec![("Link", link)])
+                .unwrap_or_default();
+            match flow.answer(response(page.status, headers, &page.body))? {
+                Step::Send(request) => asked.push(request.url.expose().to_string()),
+                Step::Done(tags) => {
+                    let tags =
+                        tags.map(|tags| tags.iter().map(ToString::to_string).collect::<Vec<_>>());
+                    return Ok(json!({ "tags": tags, "asked": asked }));
+                }
+            }
+        }
+        panic!("the listing asked for more pages than the case gives: {asked:?}");
+    }
+
+    fn answer(case: &str, input: Json) -> Json {
+        let answer = match case.split('/').next() {
+            Some("reference") => reference(input),
+            Some("digest") => digest(input),
+            Some("platform") => platform(input),
+            Some("manifest") => manifest(input),
+            Some("challenge") => challenge(input),
+            Some("tags") => tags(input),
+            _ => panic!("{case}: no such kind of case"),
+        };
+        match answer {
+            Ok(answer) => json!({ "ok": answer }),
+            Err(error) => json!({ "error": error.kind() }),
+        }
+    }
+
+    #[test]
+    fn every_vector_is_answered_as_it_expects() {
+        let cases = lunarlight_testkit::vectors::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../vectors/oci"
+        ))
+        .unwrap()
+        .into_iter()
+        .map(|(path, text)| (path.clone(), (path, text)));
+        answer_every(cases, |(path, text)| {
+            let vector: Vector = serde_json::from_str(&text).unwrap();
+            assert_eq!(vector.component, "oci");
+            assert_eq!(vector.case, path);
+            let answer = answer(&vector.case, vector.input);
+            (vector.expect, answer)
+        })
+        .unwrap();
+    }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "oci",
+  "case": "reference/registry-underscore",
+  "input": {
+    "text": "under_score.example/app"
+  },
+  "expect": {
+    "error": "bad_registry"
+  }
+}

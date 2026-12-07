@@ -1,0 +1,17 @@
+{
+  "component": "oci",
+  "case": "tags/link-elsewhere",
+  "input": {
+    "page": 5,
+    "pages": [
+      {
+        "status": 200,
+        "body": "{\"name\":\"acme/app\",\"tags\":[\"a\"]}",
+        "link": "<https://other.example/v2/acme/app/tags/list?last=a>; rel=\"next\""
+      }
+    ]
+  },
+  "expect": {
+    "error": "elsewhere"
+  }
+}

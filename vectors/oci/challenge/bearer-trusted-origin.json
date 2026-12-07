@@ -1,0 +1,19 @@
+{
+  "component": "oci",
+  "case": "challenge/bearer-trusted-origin",
+  "input": {
+    "registry": "https://registry.example",
+    "repository": "acme/app",
+    "challenge": "Bearer realm=\"https://auth.example/token\"",
+    "trusting": [
+      "https://auth.example"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "asked": "https://auth.example/token?scope=repository%3Aacme%2Fapp%3Apull",
+      "asked_with": null,
+      "retried_with": null
+    }
+  }
+}

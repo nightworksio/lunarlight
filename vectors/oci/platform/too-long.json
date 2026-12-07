@@ -1,0 +1,10 @@
+{
+  "component": "oci",
+  "case": "platform/too-long",
+  "input": {
+    "text": "linux/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

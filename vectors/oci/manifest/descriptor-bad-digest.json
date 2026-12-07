@@ -1,0 +1,10 @@
+{
+  "component": "oci",
+  "case": "manifest/descriptor-bad-digest",
+  "input": {
+    "body": "{\"schemaVersion\":2,\"config\":{\"mediaType\":\"c\",\"digest\":\"sha256:abc\",\"size\":1}}"
+  },
+  "expect": {
+    "error": "bad_digest"
+  }
+}

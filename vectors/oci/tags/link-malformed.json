@@ -1,0 +1,17 @@
+{
+  "component": "oci",
+  "case": "tags/link-malformed",
+  "input": {
+    "page": 5,
+    "pages": [
+      {
+        "status": 200,
+        "body": "{\"name\":\"acme/app\",\"tags\":[\"a\"]}",
+        "link": "next"
+      }
+    ]
+  },
+  "expect": {
+    "error": "bad_link"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "oci",
+  "case": "reference/docker-hub-named",
+  "input": {
+    "text": "docker.io/alpine"
+  },
+  "expect": {
+    "ok": {
+      "registry": "docker.io",
+      "repository": "library/alpine",
+      "tag": null,
+      "digest": null,
+      "target": "latest",
+      "written": "docker.io/library/alpine"
+    }
+  }
+}

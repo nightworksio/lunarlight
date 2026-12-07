@@ -1,0 +1,15 @@
+{
+  "component": "oci",
+  "case": "platform/armel",
+  "input": {
+    "text": "linux/armel"
+  },
+  "expect": {
+    "ok": {
+      "os": "linux",
+      "architecture": "arm",
+      "variant": "v6",
+      "written": "linux/arm/v6"
+    }
+  }
+}

@@ -1,0 +1,67 @@
+# lunarlight-oci
+
+Layer 2, engines: the OCI Distribution API as requests and answers, for
+pulling images and artifacts from a container registry and pushing them
+to one.
+
+Nothing here sends a request. A `Flow` asks for each request it needs
+sent and reads each answer, so the same code runs on any client, in any
+runtime and against a recording: `run` sends each request through an
+`Http`, and a caller that sends in its own way
+answers the flow itself.
+
+```rust
+use lunarlight_oci::{Platform, Reference, Registry, Session};
+
+let reference = Reference::parse("alpine:3.20")?;
+assert_eq!(reference.to_string(), "docker.io/library/alpine:3.20");
+let registry = Registry::of(&reference);
+let mut session = Session::pull(&registry, reference.repository())?;
+let image = session.image(&reference.target(), Platform::parse("linux/arm64")?)?;
+// `lunarlight_oci::run(image, &client).await` reads the image of the
+// platform: the index the tag names, then the manifest it lists.
+```
+
+What is here:
+
+- `Reference`, an image reference read as Docker reads one, Docker
+  Hub's defaults filled in, and `Digest`, the digest of content.
+- `Registry`, where a registry is asked, with `Credentials` and
+  `Limits`, and `Session`, one repository's requests to it. A
+  session answers the registry's `WWW-Authenticate` challenge, as `http`
+  reads it: a `Bearer` challenge with a token from its token service,
+  anonymous where no credentials were given, and a `Basic` one with the
+  credentials.
+- The flows a session starts: `Tags`, every tag of the repository,
+  page by page by its `Link` or its last tag; `Fetch`, a manifest, as
+  `Fetched`; `Resolve`, the image of a `Platform`, chosen from an
+  index; `Blob`, a blob; `Upload`, a blob pushed; and `Put`, a
+  manifest pushed under a tag.
+- `Manifest`, an `Index` or an `Image` of OCI or of Docker's
+  second schema, told apart by `Form`, and `Artifact`, the manifest
+  of an artifact to push. `media` names the media types.
+
+What a registry says is held to what was asked. A digest is computed
+over the bytes that arrived, never taken from the registry's header,
+and content asked for by its digest is refused where its bytes have
+another. A token service is asked only at the registry's own origin or
+at one it was given, as the registry's credentials go with the request.
+A blob is followed only to the origins the registry was given, by the
+client: send a registry's requests through `egress`'s
+`Egress::following` with its `Registry::redirects`, which follows a
+redirect only there and sends no credential along, and a blob
+redirected anywhere else is refused as `Kind::Redirected`.
+
+A token, a password and a URL a registry signs are held as secrets, so
+no `Debug` or error shows one. An error says what went wrong by its
+`Kind`, with the status or the origin where that is part of it.
+
+With the `problem` feature, which is off by default, an `Error`
+explains itself as a `lunarlight_problem::Problem`.
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is source-available under the
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.

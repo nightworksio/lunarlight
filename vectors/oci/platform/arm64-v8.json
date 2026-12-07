@@ -1,0 +1,15 @@
+{
+  "component": "oci",
+  "case": "platform/arm64-v8",
+  "input": {
+    "text": "linux/arm64/v8"
+  },
+  "expect": {
+    "ok": {
+      "os": "linux",
+      "architecture": "arm64",
+      "variant": null,
+      "written": "linux/arm64"
+    }
+  }
+}

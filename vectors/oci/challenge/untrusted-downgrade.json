@@ -1,0 +1,12 @@
+{
+  "component": "oci",
+  "case": "challenge/untrusted-downgrade",
+  "input": {
+    "registry": "https://registry.example",
+    "repository": "acme/app",
+    "challenge": "Bearer realm=\"http://registry.example/token\""
+  },
+  "expect": {
+    "error": "untrusted_realm"
+  }
+}

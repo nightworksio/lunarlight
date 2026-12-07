@@ -1,0 +1,17 @@
+{
+  "component": "oci",
+  "case": "reference/registry-in-capitals",
+  "input": {
+    "text": "GHCR.IO/owner/app"
+  },
+  "expect": {
+    "ok": {
+      "registry": "GHCR.IO",
+      "repository": "owner/app",
+      "tag": null,
+      "digest": null,
+      "target": "latest",
+      "written": "GHCR.IO/owner/app"
+    }
+  }
+}

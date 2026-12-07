@@ -1,0 +1,10 @@
+{
+  "component": "oci",
+  "case": "manifest/no-schema-version",
+  "input": {
+    "body": "{\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\"}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

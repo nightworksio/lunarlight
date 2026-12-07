@@ -1,0 +1,10 @@
+{
+  "component": "oci",
+  "case": "reference/empty",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

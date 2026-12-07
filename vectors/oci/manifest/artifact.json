@@ -1,0 +1,18 @@
+{
+  "component": "oci",
+  "case": "manifest/artifact",
+  "input": {
+    "body": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"artifactType\":\"application/vnd.example.notes.v1\",\"config\":{\"mediaType\":\"application/vnd.oci.empty.v1+json\",\"digest\":\"sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a\",\"size\":2},\"layers\":[]}",
+    "content_type": "application/vnd.oci.image.index.v1+json"
+  },
+  "expect": {
+    "ok": {
+      "form": "image",
+      "media_type": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:c01ffe7af396a04d979e1badfb29e93f9d867a9e44fe65d58f254e36488e9576",
+      "config": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "layers": [],
+      "artifact_type": "application/vnd.example.notes.v1"
+    }
+  }
+}

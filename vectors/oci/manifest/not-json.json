@@ -1,0 +1,10 @@
+{
+  "component": "oci",
+  "case": "manifest/not-json",
+  "input": {
+    "body": "not json"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

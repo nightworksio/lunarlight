@@ -1,0 +1,24 @@
+{
+  "component": "oci",
+  "case": "tags/one-page",
+  "input": {
+    "page": 1000,
+    "pages": [
+      {
+        "status": 200,
+        "body": "{\"name\":\"acme/app\",\"tags\":[\"1.0\",\"latest\"]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "tags": [
+        "1.0",
+        "latest"
+      ],
+      "asked": [
+        "https://registry.example/v2/acme/app/tags/list?n=1000"
+      ]
+    }
+  }
+}

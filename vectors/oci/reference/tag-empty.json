@@ -1,0 +1,10 @@
+{
+  "component": "oci",
+  "case": "reference/tag-empty",
+  "input": {
+    "text": "alpine:"
+  },
+  "expect": {
+    "error": "bad_tag"
+  }
+}

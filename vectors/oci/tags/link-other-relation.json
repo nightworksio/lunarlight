@@ -1,0 +1,24 @@
+{
+  "component": "oci",
+  "case": "tags/link-other-relation",
+  "input": {
+    "page": 5,
+    "pages": [
+      {
+        "status": 200,
+        "body": "{\"name\":\"acme/app\",\"tags\":[\"a\"]}",
+        "link": "<?n=5&last=a>; rel=\"prev\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "tags": [
+        "a"
+      ],
+      "asked": [
+        "https://registry.example/v2/acme/app/tags/list?n=5"
+      ]
+    }
+  }
+}

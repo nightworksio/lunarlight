@@ -1,0 +1,10 @@
+{
+  "component": "oci",
+  "case": "reference/digest-short",
+  "input": {
+    "text": "alpine@sha256:abc"
+  },
+  "expect": {
+    "error": "bad_digest"
+  }
+}

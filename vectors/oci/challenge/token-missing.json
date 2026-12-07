@@ -1,0 +1,13 @@
+{
+  "component": "oci",
+  "case": "challenge/token-missing",
+  "input": {
+    "registry": "https://registry.example",
+    "repository": "acme/app",
+    "challenge": "Bearer realm=\"https://registry.example/token\"",
+    "token": "{\"expires_in\":300}"
+  },
+  "expect": {
+    "error": "no_token"
+  }
+}

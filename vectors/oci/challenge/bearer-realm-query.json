@@ -1,0 +1,16 @@
+{
+  "component": "oci",
+  "case": "challenge/bearer-realm-query",
+  "input": {
+    "registry": "https://registry.example",
+    "repository": "acme/app",
+    "challenge": "Bearer realm=\"https://registry.example/token?account=x\""
+  },
+  "expect": {
+    "ok": {
+      "asked": "https://registry.example/token?account=x&scope=repository%3Aacme%2Fapp%3Apull",
+      "asked_with": null,
+      "retried_with": null
+    }
+  }
+}

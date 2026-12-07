@@ -1,0 +1,17 @@
+{
+  "component": "oci",
+  "case": "reference/port-alone-is-a-tag",
+  "input": {
+    "text": "localhost:5000"
+  },
+  "expect": {
+    "ok": {
+      "registry": "docker.io",
+      "repository": "library/localhost",
+      "tag": "5000",
+      "digest": null,
+      "target": "5000",
+      "written": "docker.io/library/localhost:5000"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "oci",
+  "case": "platform/too-long-in-normal-form",
+  "input": {
+    "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/arm"
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

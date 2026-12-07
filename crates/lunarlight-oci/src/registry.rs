@@ -1,0 +1,475 @@
+//! A registry, as its client reaches it: where it is asked, whom it may
+//! send to for a token and for a blob, with what credential, and how much
+//! of each answer is read.
+
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use lunarlight_secret::{Secret, SecretText};
+use url::Url;
+
+use crate::error::{Error, Kind};
+use crate::manifest::MOST_MANIFEST;
+use crate::reference::{DOCKER_HUB, Reference};
+
+/// Where Docker Hub's registry answers, which its name `docker.io` does
+/// not.
+pub const DOCKER_HUB_API: &str = "https://registry-1.docker.io";
+
+/// Where Docker Hub's registry sends its client for a token.
+pub const DOCKER_HUB_AUTH: &str = "https://auth.docker.io";
+
+/// Where Docker Hub's registry redirects a blob to.
+pub const DOCKER_HUB_BLOBS: &str = "https://production.cloudflare.docker.com";
+
+/// GitHub's container registry, as a reference names it.
+pub const GHCR: &str = "ghcr.io";
+
+/// Where GitHub's container registry redirects a blob to.
+pub const GHCR_BLOBS: &str = "https://pkg-containers.githubusercontent.com";
+
+/// The most bytes of a token service's answer read: a token and little
+/// else.
+pub const MOST_TOKEN: usize = 64 << 10;
+
+/// The most bytes of one page of a tag listing read. A busy repository's
+/// page of a thousand tags runs to tens of kilobytes.
+pub const MOST_PAGE: usize = 4 << 20;
+
+/// The most tags a repository's listing reads, where the caller sets no
+/// other.
+pub const MOST_TAGS: usize = 10_000;
+
+/// How many tags one page of a listing asks for, where the caller sets no
+/// other.
+pub const PAGE_TAGS: usize = 1_000;
+
+/// The most bytes of a blob read, where the caller sets no other and its
+/// descriptor names no length.
+pub const MOST_BLOB: usize = 32 << 20;
+
+/// How much of what a registry answers is read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Limits {
+    manifest: usize,
+    tags: usize,
+    page: usize,
+    blob: usize,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            manifest: MOST_MANIFEST,
+            tags: MOST_TAGS,
+            page: PAGE_TAGS,
+            blob: MOST_BLOB,
+        }
+    }
+}
+
+impl Limits {
+    /// The same limits, reading at most `bytes` of a manifest, and never
+    /// more than [`MOST_MANIFEST`], which no registry holds a manifest past.
+    #[must_use]
+    pub fn manifest(self, bytes: usize) -> Self {
+        Self {
+            manifest: bytes.min(MOST_MANIFEST),
+            ..self
+        }
+    }
+
+    /// The same limits, reading at most `tags` of a repository's listing.
+    #[must_use]
+    pub const fn tags(self, tags: usize) -> Self {
+        Self { tags, ..self }
+    }
+
+    /// The same limits, asking for `tags` on each page of a listing, and at
+    /// least one.
+    #[must_use]
+    pub fn page(self, tags: usize) -> Self {
+        Self {
+            page: tags.max(1),
+            ..self
+        }
+    }
+
+    /// The same limits, reading at most `bytes` of a blob.
+    #[must_use]
+    pub const fn blob(self, bytes: usize) -> Self {
+        Self {
+            blob: bytes,
+            ..self
+        }
+    }
+
+    /// The most bytes of a manifest read.
+    #[must_use]
+    pub const fn most_manifest(&self) -> usize {
+        self.manifest
+    }
+
+    /// The most tags of a listing read.
+    #[must_use]
+    pub const fn most_tags(&self) -> usize {
+        self.tags
+    }
+
+    /// How many tags a page of a listing asks for.
+    #[must_use]
+    pub const fn page_tags(&self) -> usize {
+        self.page
+    }
+
+    /// The most bytes of a blob read.
+    #[must_use]
+    pub const fn most_blob(&self) -> usize {
+        self.blob
+    }
+}
+
+/// A username and its password or token, which a registry or its token
+/// service takes as HTTP Basic.
+///
+/// The password is a [`Secret`], so its `Debug` shows the username alone.
+#[derive(Debug, Clone)]
+pub struct Credentials {
+    username: String,
+    password: Secret<String>,
+}
+
+impl Credentials {
+    /// `username` with `password`, which many registries take as a token.
+    #[must_use]
+    pub fn new(username: &str, password: Secret<String>) -> Self {
+        Self {
+            username: username.to_owned(),
+            password,
+        }
+    }
+
+    /// The username.
+    #[must_use]
+    pub fn username(&self) -> &str {
+        &self.username
+    }
+
+    /// The credentials as an `Authorization` value of HTTP Basic, the
+    /// encoded pair held as a secret.
+    pub(crate) fn basic(&self) -> SecretText {
+        let pair = format!("{}:{}", self.username, self.password.expose());
+        SecretText::plain("Basic ").then_secret(Secret::new(STANDARD.encode(pair)))
+    }
+}
+
+/// A registry: where its client asks, which other origins it may follow
+/// it to, and with what.
+///
+/// A registry sends its client to a token service for a token, and a blob
+/// to storage of another origin. Neither is followed anywhere the registry
+/// was not given: a token service is asked only at the registry's own
+/// origin or at one [`trusting`](Self::trusting) names, as a credential
+/// goes with the request, and a blob is redirected only to one
+/// [`redirecting`](Self::redirecting) names. The client follows that
+/// redirect, not this crate: send every request of the registry through a
+/// client that follows redirects to [`redirects`](Self::redirects) alone,
+/// such as `egress`'s `Egress::following` with those origins, which also
+/// keeps the registry's credential from going along.
+#[derive(Debug, Clone)]
+pub struct Registry {
+    base: String,
+    issuers: Vec<String>,
+    redirects: Vec<String>,
+    account: Option<Credentials>,
+    agent: Option<String>,
+    limits: Limits,
+}
+
+impl Registry {
+    /// The registry `reference` names, reached over HTTPS, with what is
+    /// known of the registries most images are on: Docker Hub is asked at
+    /// [`DOCKER_HUB_API`], sends for a token to [`DOCKER_HUB_AUTH`] and for
+    /// a blob to [`DOCKER_HUB_BLOBS`], and GitHub's registry sends for a
+    /// blob to [`GHCR_BLOBS`].
+    #[must_use]
+    pub fn of(reference: &Reference) -> Self {
+        let registry = reference.registry().to_ascii_lowercase();
+        let (base, issuers, redirects) = match registry.as_str() {
+            DOCKER_HUB => (
+                DOCKER_HUB_API.to_owned(),
+                vec![DOCKER_HUB_AUTH.to_owned()],
+                vec![DOCKER_HUB_BLOBS.to_owned()],
+            ),
+            GHCR => (
+                format!("https://{GHCR}"),
+                Vec::new(),
+                vec![GHCR_BLOBS.to_owned()],
+            ),
+            registry => (format!("https://{registry}"), Vec::new(), Vec::new()),
+        };
+        Self {
+            base: origin_of(&base).unwrap_or(base),
+            issuers,
+            redirects,
+            account: None,
+            agent: None,
+            limits: Limits::default(),
+        }
+    }
+
+    /// The registry at `base`, an origin over HTTP or HTTPS, such as
+    /// `http://localhost:5000`, sending its client nowhere else.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadUrl`] where `base` is not an origin on its own: not an
+    /// `http` or `https` URL with a host, or one with a user, a path, a
+    /// query or a fragment.
+    pub fn at(base: &str) -> Result<Self, Error> {
+        Ok(Self {
+            base: bare_origin(base)?,
+            issuers: Vec::new(),
+            redirects: Vec::new(),
+            account: None,
+            agent: None,
+            limits: Limits::default(),
+        })
+    }
+
+    /// The same registry, which may also send its client for a token to
+    /// each of `origins`.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadUrl`] where one of `origins` is not an origin on its own.
+    pub fn trusting<S: AsRef<str>>(
+        mut self,
+        origins: impl IntoIterator<Item = S>,
+    ) -> Result<Self, Error> {
+        for origin in origins {
+            self.issuers.push(bare_origin(origin.as_ref())?);
+        }
+        Ok(self)
+    }
+
+    /// The same registry, which may also redirect a blob to each of
+    /// `origins`.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadUrl`] where one of `origins` is not an origin on its own.
+    pub fn redirecting<S: AsRef<str>>(
+        mut self,
+        origins: impl IntoIterator<Item = S>,
+    ) -> Result<Self, Error> {
+        for origin in origins {
+            self.redirects.push(bare_origin(origin.as_ref())?);
+        }
+        Ok(self)
+    }
+
+    /// The same registry, asked with `credentials` where it asks for one:
+    /// its token service is sent them for a token, and a registry that
+    /// takes HTTP Basic is sent them itself.
+    #[must_use]
+    pub fn credentials(mut self, credentials: Credentials) -> Self {
+        self.account = Some(credentials);
+        self
+    }
+
+    /// The same registry, told who asks by each request's `User-Agent`.
+    #[must_use]
+    pub fn identified(mut self, agent: &str) -> Self {
+        self.agent = Some(agent.to_owned());
+        self
+    }
+
+    /// The same registry, read within `limits`.
+    #[must_use]
+    pub const fn limits(mut self, limits: Limits) -> Self {
+        self.limits = limits;
+        self
+    }
+
+    /// Its origin, which every request but a token's and a redirected
+    /// blob's is sent to: `https://ghcr.io`.
+    #[must_use]
+    pub fn base(&self) -> &str {
+        &self.base
+    }
+
+    /// The origins beside its own it may send its client to for a token.
+    #[must_use]
+    pub fn issuers(&self) -> &[String] {
+        &self.issuers
+    }
+
+    /// The origins it may redirect a blob to, which the client that sends
+    /// its requests follows a redirect to and to nowhere else.
+    #[must_use]
+    pub fn redirects(&self) -> &[String] {
+        &self.redirects
+    }
+
+    /// The limits it is read within.
+    #[must_use]
+    pub const fn read_within(&self) -> &Limits {
+        &self.limits
+    }
+
+    pub(crate) const fn credentials_given(&self) -> Option<&Credentials> {
+        self.account.as_ref()
+    }
+
+    pub(crate) fn agent(&self) -> Option<&str> {
+        self.agent.as_deref()
+    }
+
+    /// Whether `origin` may hand out its tokens: its own, or one it was
+    /// given.
+    pub(crate) fn hands_out_tokens(&self, origin: &str) -> bool {
+        origin == self.base || self.issuers.iter().any(|token| token == origin)
+    }
+}
+
+/// The origin of `url`, as a browser writes it: its scheme, its host in
+/// ASCII and lower case, and its port where that is not the scheme's own.
+/// Nothing where it is no `http` or `https` URL. Every origin this crate
+/// compares is written here, as `egress` writes the ones it matches.
+pub(crate) fn origin_of(url: &str) -> Option<String> {
+    Url::parse(url)
+        .ok()
+        .filter(|url| matches!(url.scheme(), "http" | "https"))
+        .map(|url| url.origin().ascii_serialization())
+}
+
+/// `entry` as the origin it names, where it is an origin on its own.
+fn bare_origin(entry: &str) -> Result<String, Error> {
+    let url = Url::parse(entry).map_err(|_| Error::new(Kind::BadUrl))?;
+    let bare = url.username().is_empty()
+        && url.password().is_none()
+        && url.path() == "/"
+        && url.query().is_none()
+        && url.fragment().is_none();
+    origin_of(url.as_str())
+        .filter(|_| bare)
+        .ok_or_else(|| Error::new(Kind::BadUrl))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn docker_hub_and_github_are_reached_where_they_answer() {
+        let hub = Registry::of(&Reference::parse("alpine").unwrap());
+        assert_eq!(hub.base(), DOCKER_HUB_API);
+        assert_eq!(hub.issuers(), [DOCKER_HUB_AUTH]);
+        assert_eq!(hub.redirects(), [DOCKER_HUB_BLOBS]);
+        assert!(hub.hands_out_tokens(DOCKER_HUB_AUTH));
+        assert!(hub.hands_out_tokens(DOCKER_HUB_API));
+        assert!(!hub.hands_out_tokens("https://auth.example"));
+
+        let github = Registry::of(&Reference::parse("ghcr.io/owner/app").unwrap());
+        assert_eq!(github.base(), "https://ghcr.io");
+        assert_eq!(github.issuers(), [] as [String; 0]);
+        assert_eq!(github.redirects(), [GHCR_BLOBS]);
+        let capitals = Registry::of(&Reference::parse("GHCR.IO/owner/app").unwrap());
+        assert_eq!(capitals.base(), "https://ghcr.io");
+        assert_eq!(capitals.redirects(), [GHCR_BLOBS]);
+
+        let other = Registry::of(&Reference::parse("Registry.Example:443/app").unwrap());
+        assert_eq!(other.base(), "https://registry.example");
+        assert_eq!(other.redirects(), [] as [String; 0]);
+        let local = Registry::of(&Reference::parse("[::1]:5000/app").unwrap());
+        assert_eq!(local.base(), "https://[::1]:5000");
+    }
+
+    #[test]
+    fn a_registry_and_its_origins_are_origins_on_their_own() {
+        let registry = Registry::at("http://LOCALHOST:5000/")
+            .unwrap()
+            .trusting(["https://auth.example:443"])
+            .unwrap()
+            .redirecting(["https://blobs.example"])
+            .unwrap();
+        assert_eq!(registry.base(), "http://localhost:5000");
+        assert_eq!(registry.issuers(), ["https://auth.example"]);
+        assert_eq!(registry.redirects(), ["https://blobs.example"]);
+        for refused in [
+            "localhost:5000",
+            "ftp://registry.example",
+            "https://user@registry.example",
+            "https://:pass@registry.example",
+            "https://registry.example/v2",
+            "https://registry.example/?a",
+            "https://registry.example/#a",
+            "not a url",
+        ] {
+            assert_eq!(
+                Registry::at(refused)
+                    .map(|_| ())
+                    .map_err(|error| error.reason()),
+                Err(Kind::BadUrl),
+                "{refused}"
+            );
+            assert!(registry.clone().trusting([refused]).is_err(), "{refused}");
+            assert!(
+                registry.clone().redirecting([refused]).is_err(),
+                "{refused}"
+            );
+        }
+    }
+
+    #[test]
+    fn what_it_is_asked_with_is_its_callers() {
+        let credentials = Credentials::new("robot", Secret::new("hunter2".to_owned()));
+        assert_eq!(credentials.username(), "robot");
+        assert!(!format!("{credentials:?}").contains("hunter2"));
+        assert_eq!(
+            credentials.basic().expose().as_str(),
+            "Basic cm9ib3Q6aHVudGVyMg=="
+        );
+        assert_eq!(credentials.basic().redacted(), "Basic [REDACTED]");
+        let limits = Limits::default()
+            .manifest(usize::MAX)
+            .tags(5)
+            .page(0)
+            .blob(9);
+        let registry = Registry::at("https://registry.example")
+            .unwrap()
+            .credentials(credentials)
+            .identified("agent/1")
+            .limits(limits);
+        assert_eq!(
+            registry.credentials_given().map(Credentials::username),
+            Some("robot")
+        );
+        assert_eq!(registry.agent(), Some("agent/1"));
+        assert!(!format!("{registry:?}").contains("hunter2"));
+        let read = registry.read_within();
+        assert_eq!(read.most_manifest(), MOST_MANIFEST);
+        assert_eq!(read.most_tags(), 5);
+        assert_eq!(read.page_tags(), 1);
+        assert_eq!(read.most_blob(), 9);
+        assert_eq!(Limits::default().manifest(10).most_manifest(), 10);
+        assert_eq!(Limits::default().page(7).page_tags(), 7);
+        assert_eq!(Limits::default().most_blob(), MOST_BLOB);
+        assert_eq!(Limits::default().most_tags(), MOST_TAGS);
+        assert_eq!(Limits::default().page_tags(), PAGE_TAGS);
+    }
+
+    #[test]
+    fn an_origin_is_written_one_way() {
+        assert_eq!(
+            origin_of("HTTPS://Blobs.Example:443/x?y").as_deref(),
+            Some("https://blobs.example")
+        );
+        assert_eq!(
+            origin_of("http://h.example:8080/").as_deref(),
+            Some("http://h.example:8080")
+        );
+        assert_eq!(origin_of("ftp://h.example/"), None);
+        assert_eq!(origin_of("/relative"), None);
+    }
+}

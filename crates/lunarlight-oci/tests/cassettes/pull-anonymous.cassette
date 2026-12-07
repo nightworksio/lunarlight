@@ -1,0 +1,142 @@
+{
+  "version": 1,
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://registry-1.docker.io/v2/library/alpine/manifests/3.20",
+        "headers": [
+          "Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json"
+        ],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 401,
+        "headers": [
+          "WWW-Authenticate: Bearer realm=\"https://auth.docker.io/token\",service=\"registry.docker.io\",scope=\"repository:library/alpine:pull\""
+        ],
+        "body": {
+          "text": [
+            "{\"errors\":[{\"code\":\"UNAUTHORIZED\"}]}"
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://auth.docker.io/token?service=registry.docker.io&scope=repository%3Alibrary%2Falpine%3Apull",
+        "headers": [
+          "Accept: application/json"
+        ],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          "Content-Type: application/json"
+        ],
+        "body": {
+          "text": [
+            "{\"token\":\"anonymous-pull-token\",\"expires_in\":300}"
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://registry-1.docker.io/v2/library/alpine/manifests/3.20",
+        "headers": [
+          "Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json",
+          "Authorization: Bearer [REDACTED]"
+        ],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          "Content-Type: application/vnd.oci.image.index.v1+json",
+          "Docker-Content-Digest: sha256:d79d3458a58877cd8e48c18ebaf4c27b9d5c1a9cb5dfbdac769a7a21d8a1022e"
+        ],
+        "body": {
+          "text": [
+            "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.index.v1+json\",\"manifests\":[{\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"digest\":\"sha256:528c18031cfda5be079d1dc3c4b33db77a7972ce05ac82fb6018d495481661e4\",\"size\":246,\"platform\":{\"architecture\":\"amd64\",\"os\":\"linux\"}},{\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"digest\":\"sha256:7b525e6ef7c60a050f3b50998cc768bf63766f47526a2fb4c2e023d2a1d17e0d\",\"size\":398,\"platform\":{\"architecture\":\"arm64\",\"os\":\"linux\",\"variant\":\"v8\"}},{\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"digest\":\"sha256:f745a15153c4dacf0ea4bbf57265e73283941f8335939b33c693975315cf5916\",\"size\":3,\"platform\":{\"architecture\":\"unknown\",\"os\":\"unknown\"},\"annotations\":{\"vnd.docker.reference.type\":\"attestation-manifest\"}}]}"
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://registry-1.docker.io/v2/library/alpine/manifests/sha256:7b525e6ef7c60a050f3b50998cc768bf63766f47526a2fb4c2e023d2a1d17e0d",
+        "headers": [
+          "Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json",
+          "Authorization: Bearer [REDACTED]"
+        ],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          "Content-Type: application/vnd.oci.image.manifest.v1+json"
+        ],
+        "body": {
+          "text": [
+            "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:2ab807c0ac6ddc5eaa044772a436a2c3582afaff62f782b0937a83ab664fa1e7\",\"size\":70},\"layers\":[{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+gzip\",\"digest\":\"sha256:dac1d7cfa95021764849fd102524e141488c5e3a90f861dbb5a12d9ac8584f85\",\"size\":5}]}"
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://registry-1.docker.io/v2/library/alpine/blobs/sha256:2ab807c0ac6ddc5eaa044772a436a2c3582afaff62f782b0937a83ab664fa1e7",
+        "headers": [
+          "Authorization: Bearer [REDACTED]"
+        ],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 307,
+        "headers": [
+          "Location: https://production.cloudflare.docker.com/registry-v2/docker/registry/v2/blobs/sha256/aa/config/data?verify=1"
+        ],
+        "body": {
+          "text": []
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://production.cloudflare.docker.com/registry-v2/docker/registry/v2/blobs/sha256/aa/config/data?verify=1",
+        "headers": [],
+        "body": {
+          "text": []
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          "Content-Type: application/octet-stream"
+        ],
+        "body": {
+          "text": [
+            "{\"architecture\":\"arm64\",\"os\":\"linux\",\"created\":\"2026-01-01T00:00:00Z\"}"
+          ]
+        }
+      }
+    }
+  ]
+}

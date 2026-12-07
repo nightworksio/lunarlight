@@ -1,0 +1,10 @@
+{
+  "component": "oci",
+  "case": "reference/no-name",
+  "input": {
+    "text": ":latest"
+  },
+  "expect": {
+    "error": "bad_repository"
+  }
+}

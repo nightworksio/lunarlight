@@ -1,0 +1,17 @@
+{
+  "component": "oci",
+  "case": "challenge/bearer-push",
+  "input": {
+    "registry": "https://registry.example",
+    "repository": "acme/app",
+    "challenge": "Bearer realm=\"https://registry.example/token\"",
+    "push": true
+  },
+  "expect": {
+    "ok": {
+      "asked": "https://registry.example/token?scope=repository%3Aacme%2Fapp%3Apull%2Cpush",
+      "asked_with": null,
+      "retried_with": null
+    }
+  }
+}

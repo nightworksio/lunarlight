@@ -1,0 +1,12 @@
+{
+  "component": "oci",
+  "case": "challenge/untrusted-port",
+  "input": {
+    "registry": "https://registry.example",
+    "repository": "acme/app",
+    "challenge": "Bearer realm=\"https://registry.example:8443/token\""
+  },
+  "expect": {
+    "error": "untrusted_realm"
+  }
+}

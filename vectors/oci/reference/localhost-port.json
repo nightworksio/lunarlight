@@ -1,0 +1,17 @@
+{
+  "component": "oci",
+  "case": "reference/localhost-port",
+  "input": {
+    "text": "localhost:5000/team/app:1"
+  },
+  "expect": {
+    "ok": {
+      "registry": "localhost:5000",
+      "repository": "team/app",
+      "tag": "1",
+      "digest": null,
+      "target": "1",
+      "written": "localhost:5000/team/app:1"
+    }
+  }
+}

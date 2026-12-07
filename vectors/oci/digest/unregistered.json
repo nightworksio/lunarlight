@@ -1,0 +1,10 @@
+{
+  "component": "oci",
+  "case": "digest/unregistered",
+  "input": {
+    "digest": "multihash+base58:QmRZxt2b1FVZPNqd8hsiykDL3TdBDeTSPX9Kv46HmX4Gx8"
+  },
+  "expect": {
+    "error": "unsupported_algorithm"
+  }
+}

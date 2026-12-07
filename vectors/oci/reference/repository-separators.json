@@ -1,0 +1,10 @@
+{
+  "component": "oci",
+  "case": "reference/repository-separators",
+  "input": {
+    "text": "example.com/a._b"
+  },
+  "expect": {
+    "error": "bad_repository"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "oci",
+  "case": "platform/macos",
+  "input": {
+    "text": "macos/arm64"
+  },
+  "expect": {
+    "ok": {
+      "os": "darwin",
+      "architecture": "arm64",
+      "variant": null,
+      "written": "darwin/arm64"
+    }
+  }
+}

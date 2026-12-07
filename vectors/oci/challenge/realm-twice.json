@@ -1,0 +1,12 @@
+{
+  "component": "oci",
+  "case": "challenge/realm-twice",
+  "input": {
+    "registry": "https://registry.example",
+    "repository": "acme/app",
+    "challenge": "Bearer realm=\"https://registry.example/token\", realm=\"https://auth.example/\""
+  },
+  "expect": {
+    "error": "bad_challenge"
+  }
+}

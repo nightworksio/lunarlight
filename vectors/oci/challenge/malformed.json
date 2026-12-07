@@ -1,0 +1,12 @@
+{
+  "component": "oci",
+  "case": "challenge/malformed",
+  "input": {
+    "registry": "https://registry.example",
+    "repository": "acme/app",
+    "challenge": "Bearer realm=\"unclosed"
+  },
+  "expect": {
+    "error": "bad_challenge"
+  }
+}

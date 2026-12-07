@@ -1,0 +1,12 @@
+{
+  "component": "oci",
+  "case": "challenge/realm-not-a-url",
+  "input": {
+    "registry": "https://registry.example",
+    "repository": "acme/app",
+    "challenge": "Bearer realm=\"/token\""
+  },
+  "expect": {
+    "error": "bad_challenge"
+  }
+}

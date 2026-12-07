@@ -1,0 +1,20 @@
+{
+  "component": "oci",
+  "case": "tags/repeated",
+  "input": {
+    "page": 2,
+    "pages": [
+      {
+        "status": 200,
+        "body": "{\"name\":\"acme/app\",\"tags\":[\"a\",\"b\"]}"
+      },
+      {
+        "status": 200,
+        "body": "{\"name\":\"acme/app\",\"tags\":[\"b\",\"c\"]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "repeated"
+  }
+}

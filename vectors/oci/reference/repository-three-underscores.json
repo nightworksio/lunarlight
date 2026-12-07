@@ -1,0 +1,10 @@
+{
+  "component": "oci",
+  "case": "reference/repository-three-underscores",
+  "input": {
+    "text": "example.com/a___b"
+  },
+  "expect": {
+    "error": "bad_repository"
+  }
+}

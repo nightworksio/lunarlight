@@ -1,0 +1,30 @@
+{
+  "component": "oci",
+  "case": "tags/by-last",
+  "input": {
+    "page": 2,
+    "pages": [
+      {
+        "status": 200,
+        "body": "{\"name\":\"acme/app\",\"tags\":[\"a\",\"b\"]}"
+      },
+      {
+        "status": 200,
+        "body": "{\"name\":\"acme/app\",\"tags\":[\"c\"]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "tags": [
+        "a",
+        "b",
+        "c"
+      ],
+      "asked": [
+        "https://registry.example/v2/acme/app/tags/list?n=2",
+        "https://registry.example/v2/acme/app/tags/list?n=2&last=b"
+      ]
+    }
+  }
+}

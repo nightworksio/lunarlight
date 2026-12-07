@@ -1,0 +1,17 @@
+{
+  "component": "oci",
+  "case": "reference/ipv6",
+  "input": {
+    "text": "[::1]:5000/app"
+  },
+  "expect": {
+    "ok": {
+      "registry": "[::1]:5000",
+      "repository": "app",
+      "tag": null,
+      "digest": null,
+      "target": "latest",
+      "written": "[::1]:5000/app"
+    }
+  }
+}

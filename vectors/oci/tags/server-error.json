@@ -1,0 +1,16 @@
+{
+  "component": "oci",
+  "case": "tags/server-error",
+  "input": {
+    "page": 5,
+    "pages": [
+      {
+        "status": 500,
+        "body": ""
+      }
+    ]
+  },
+  "expect": {
+    "error": "answered"
+  }
+}
