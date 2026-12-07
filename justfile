@@ -8,7 +8,7 @@ default:
 
 # Some gates of CI are not run here. The mutants take longer on a
 # developer's machine than everything else together: CI runs them on every
-# pull request and every push to main, over what it brought, and nightly
+# pull request and every push to main, over what it brought, and weekly
 # over the whole workspace, and `just mutants` runs them by hand. The rest each need a tool or a backend
 # that `ci` does not ask a machine to have, and each has a recipe of its
 # own: the adapters' suites against their backends (`postgres`, `dynamodb`,
@@ -186,6 +186,22 @@ scripts:
 # Every mutant of the workspace, or of one crate, noticed by a test.
 mutants PACKAGE='' *ARGS:
     .github/scripts/mutants.sh {{PACKAGE}} {{ARGS}}
+
+# A push's mutants are what CI's eight shards test, and a push is kept under
+# about 400 of them so that each shard ends within its time. This lists them
+# without building anything: the mutants the commits after BASE bring, read
+# from a copy of HEAD, so what is not committed is not counted.
+
+# How many mutants the commits after BASE bring.
+mutants-count BASE='origin/main':
+    #!/usr/bin/env bash
+    set -euo pipefail
+    here="$(mktemp -d)"
+    trap 'rm -rf "$here"' EXIT
+    git diff '{{BASE}}' HEAD > "$here/change.diff"
+    mkdir "$here/tree"
+    git archive HEAD | tar -x -C "$here/tree"
+    cargo mutants --dir "$here/tree" --workspace --list --in-diff "$here/change.diff" | wc -l
 
 # Not part of `ci`, and part of CI: each needs a backend `ci` does not ask
 # a machine to have. The tests are ignored unless they are asked for, and
