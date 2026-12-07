@@ -137,7 +137,8 @@ function escape(character: string, point: number): string {
  * among them, is written as itself.
  *
  * The escapes are those of Rust's `char::escape_default`, and the Rust crate and the PHP package
- * write the same text the same way.
+ * write the same text the same way. A refusal that quotes what it refuses uses `debugQuoted` of
+ * `@nightworksio/lunarlight-bytes` instead, which is Rust's `{:?}`, quoted, by other rules.
  *
  * ```ts
  * shown('invoice‮fdp.exe\n'); // 'invoice\\u{202e}fdp.exe\\n'

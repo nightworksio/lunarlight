@@ -32,4 +32,6 @@ name backwards, so that it reads as another than it is.
   the same list, so that what one shows as an escape no other lets through.
 
 Nothing here prints: each returns the text, and the caller writes it where it
-is read. It depends on no other package.
+is read. A message that refuses something and quotes it, such as a name there
+is not, quotes it with `debugQuoted` of `@nightworksio/lunarlight-bytes`
+instead: Rust's `{:?}`, quoted, by other rules. It depends on no other package.
