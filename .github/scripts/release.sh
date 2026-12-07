@@ -48,7 +48,14 @@ case "$what" in
         exit 1
         ;;
     esac
-    archive="${out}/php_lunarlight-${tag}_php${php_version}-${arch}-${os}-${libc}.zip"
+    # The name PIE looks for (php/pie, src/Platform/PrePackagedBinaryAssetName.php):
+    # `php_<extension>-<version>_php<major.minor>-<arch>-<os>-<libc>.zip`, all in
+    # lower case. Its <version> is the Composer package's pretty version, which
+    # for a release is its tag as written, `v` and all: PIE asks GitHub for the
+    # release by the same string (src/Downloading/GithubPackageReleaseAssets.php,
+    # `/releases/tags/<version>`), so only the tag itself finds the release.
+    name="php_lunarlight-${tag}_php${php_version}-${arch}-${os}-${libc}.zip"
+    archive="${out}/$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]')"
     (cd "$built" && zip -q -X "$archive" lunarlight.so)
     ;;
   wasm)
