@@ -30,7 +30,7 @@ pub const MOST_RSA_BITS: usize = 8192;
 /// The largest public exponent of an RSA key a signature is checked with:
 /// 2^33 - 1, as the libraries take it. Every bit more is work for whoever
 /// checks a signature.
-const LARGEST_EXPONENT: u64 = (1 << 33) - 1;
+const LARGEST_EXPONENT: u64 = u64::MAX >> 31;
 
 /// The most bytes of DER a key is read from. An RSA private key of the
 /// longest modulus fits several times over.
@@ -152,7 +152,9 @@ impl PublicKey {
                 // A number longer than eight bytes overflows, and is past the
                 // largest exponent.
                 let value = exponent.iter().try_fold(0_u64, |value, byte| {
-                    value.checked_mul(256).map(|value| value | u64::from(*byte))
+                    value
+                        .checked_mul(256)
+                        .and_then(|value| value.checked_add(u64::from(*byte)))
                 });
                 (fewest_bits..=MOST_RSA_BITS).contains(&self.bits())
                     && modulus.last().is_some_and(|last| last & 1 == 1)
