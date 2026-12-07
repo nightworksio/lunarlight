@@ -184,8 +184,8 @@ final class PackagesTest extends TestCase
 
     /**
      * The check is one, in the package every other requires at its own version, and a package
-     * asks it for its own component: asking for another would be handing its work to another
-     * engine.
+     * asks it for its own component, or for a part of it a build may leave out, as
+     * `webhook_sign`: asking for another would be handing its work to another engine.
      */
     #[DataProvider('packages')]
     public function testThePackageAsksTheExtensionForItsOwnComponent(Package $package): void
@@ -213,7 +213,14 @@ final class PackagesTest extends TestCase
             return;
         }
         self::assertNotSame([], $asked, 'it hands its work to the extension');
-        self::assertSame(["'{$package->component}'"], array_values(array_unique($asked)));
+        $own = "'{$package->component}'";
+        $others = array_filter(
+            array_unique($asked),
+            static fn(string $named): bool => $named !== $own
+                && preg_match("/^'{$package->component}_[a-z]+'\$/", $named) !== 1,
+        );
+        self::assertContains($own, $asked);
+        self::assertSame([], array_values($others), 'it asks for its own component and its parts alone');
         $requires = json_decode(Files::read("{$package->directory}/composer.json"), true, flags: JSON_THROW_ON_ERROR);
         self::assertIsArray($requires);
         self::assertIsArray($requires['require']);
