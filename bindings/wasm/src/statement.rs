@@ -7,7 +7,11 @@
 //! `format` may be left out, and the file is then read as the format it is
 //! detected to be. `year` is the year the file is read in, which settles a
 //! two-digit year: a component reads no clock. `ceilings` names only those
-//! that are lowered or raised, and the rest are the reader's own.
+//! that are lowered or raised, and the rest are the reader's own. A ceiling
+//! or a format there is not is refused in the words the crate refuses it in,
+//! which every language shares.
+
+use std::collections::BTreeMap;
 
 use lunarlight_statement::{Ceilings, Format, Options, Statement, detect};
 use serde::Deserialize;
@@ -21,34 +25,9 @@ use crate::failure::{Failure, read, written};
 struct Given {
     format: Option<String>,
     year: i16,
+    /// The ceilings that are not the reader's own, by their names.
     #[serde(default)]
-    ceilings: Lowered,
-}
-
-/// The ceilings that are not the reader's own.
-#[derive(Deserialize, Default)]
-#[serde(deny_unknown_fields)]
-struct Lowered {
-    bytes: Option<usize>,
-    line: Option<usize>,
-    lines: Option<usize>,
-    field: Option<usize>,
-    entries: Option<usize>,
-    depth: Option<usize>,
-}
-
-impl Lowered {
-    fn ceilings(&self) -> Ceilings {
-        let usual = Ceilings::default();
-        Ceilings {
-            bytes: self.bytes.unwrap_or(usual.bytes),
-            line: self.line.unwrap_or(usual.line),
-            lines: self.lines.unwrap_or(usual.lines),
-            field: self.field.unwrap_or(usual.field),
-            entries: self.entries.unwrap_or(usual.entries),
-            depth: self.depth.unwrap_or(usual.depth),
-        }
-    }
+    ceilings: BTreeMap<String, usize>,
 }
 
 /// The format `bytes` are in, by its name, without reading the whole file.
@@ -69,21 +48,24 @@ pub fn detected(bytes: &[u8]) -> Option<String> {
 ///
 /// A [`Failure`] of the kind of the reader's error, which carries a line or a
 /// limit and never content of the file, or of kind `request` where `options`
-/// cannot be read or names no format there is.
+/// cannot be read or name a ceiling or a format there is not.
 pub fn statements(bytes: &[u8], options: &str) -> Result<String, Failure> {
     let given: Given = read(options)?;
+    let mut ceilings = Ceilings::default();
+    for (name, limit) in &given.ceilings {
+        ceilings
+            .set(name, *limit)
+            .map_err(|refused| Failure::new(Failure::REQUEST, refused))?;
+    }
     let options = Options {
-        ceilings: given.ceilings.ceilings(),
+        ceilings,
         year: given.year,
     };
     let (format, statements) = match given.format.as_deref() {
         Some(name) => {
-            let format = Format::named(name).ok_or_else(|| {
-                Failure::new(
-                    Failure::REQUEST,
-                    format_args!("no format is named {name:?}"),
-                )
-            })?;
+            let format: Format = name
+                .parse()
+                .map_err(|refused| Failure::new(Failure::REQUEST, refused))?;
             (format, format.read(bytes, &options))
         }
         None => match lunarlight_statement::read(bytes, &options) {
@@ -149,6 +131,15 @@ mod tests {
         assert_eq!(kind(r#"{ "year": 2026, "format": "pdf" }"#), "request");
         assert_eq!(kind(r#"{ "format": "mt940" }"#), "request");
         assert_eq!(kind(r#"{ "year": 2026, "more": 1 }"#), "request");
+        let said = |options: &str| statements(MT940, options).unwrap_err().message;
+        assert_eq!(
+            said(r#"{ "year": 2026, "format": "MT940\u0007" }"#),
+            r#"there is no format "MT940\u{7}""#
+        );
+        assert_eq!(
+            said(r#"{ "year": 2026, "ceilings": { "pages": 1 } }"#),
+            r#"there is no ceiling "pages""#
+        );
     }
 
     #[test]
