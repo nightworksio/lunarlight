@@ -423,6 +423,36 @@ namespace Lunarlight\Native\Webhook {
         ): Verified {}
     }
 
+    final class PrivateKey
+    {
+        public readonly ?string $id;
+
+        public function __construct(#[\SensitiveParameter] string $pem, #[\SensitiveParameter] ?string $id = null) {}
+    }
+
+    final class Signer
+    {
+        public function __construct(
+            \Lunarlight\Webhook\Vendor|Scheme|string $vendor,
+            #[\SensitiveParameter]
+            Key|PrivateKey|string $key,
+        ) {}
+
+        /**
+         * @return array<string, string>
+         *
+         * @throws \Lunarlight\Webhook\Unsigned
+         */
+        public function sign(
+            #[\SensitiveParameter]
+            string $body,
+            ?\DateTimeInterface $at = null,
+            #[\SensitiveParameter]
+            ?string $id = null,
+            ?Sent $sent = null,
+        ): array {}
+    }
+
     final class Verified
     {
         public readonly \Lunarlight\Webhook\Proof $proof;

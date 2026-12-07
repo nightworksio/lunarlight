@@ -21,6 +21,7 @@ publish = false
 # lockfiles agree on every crate they share.
 [workspace.dependencies]
 lunarlight-clock = { path = "../../crates/lunarlight-clock" }
+lunarlight-crypto = { path = "../../crates/lunarlight-crypto" }
 lunarlight-http = { path = "../../crates/lunarlight-http" }
 lunarlight-locale = { path = "../../crates/lunarlight-locale" }
 lunarlight-messageformat = { path = "../../crates/lunarlight-messageformat" }
@@ -77,9 +78,13 @@ statement = ["dep:lunarlight-statement", "dep:serde_json"]
 webhook = [
   "dep:jiff",
   "dep:lunarlight-clock",
+  # The private key a delivery is signed with, read from its PEM.
+  "dep:lunarlight-crypto",
   "dep:lunarlight-http",
   "dep:lunarlight-secret",
   "dep:lunarlight-webhook",
+  # The sending side, which the package's `Signer` hands its work to.
+  "lunarlight-webhook/sign",
   "dep:send_wrapper",
   "dep:serde_json",
 ]
@@ -93,6 +98,7 @@ guard = ["ext-php-rs/observer"]
 ext-php-rs.workspace = true
 jiff = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
+lunarlight-crypto = { workspace = true, optional = true }
 lunarlight-http = { workspace = true, optional = true }
 lunarlight-locale = { workspace = true, optional = true }
 # How every locale writes numbers, lists and dates, so that no message the

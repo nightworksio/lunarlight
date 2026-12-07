@@ -2,13 +2,15 @@
 //! `nightworksio/lunarlight-webhook`, over `lunarlight-webhook`.
 //!
 //! `Key`, `Sent`, `Scheme`, `Verifier`, `Verified`, `OpenId`, `Jwks`,
-//! `IdTokenRules` and `IdToken` take and give what the package's classes of
-//! the same names do. Where the
+//! `IdTokenRules`, `IdToken`, `PrivateKey` and `Signer` take and give what
+//! the package's classes of the same names do. Where the
 //! package takes one of its enums, `Vendor`, `Hash` or `Encoding`, the native
 //! class takes the case or its value; `Verified::$proof` is the package's
-//! `Proof`. A refusal is the package's `Refused`, of the same reason.
+//! `Proof`. A refusal is the package's `Refused`, of the same reason, and a
+//! refusal to sign its `Unsigned`.
 
 mod id_token;
+mod sign;
 mod time;
 mod verified;
 
@@ -37,6 +39,8 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<Jwks>()
         .class::<IdTokenRules>()
         .class::<IdToken>()
+        .class::<sign::PrivateKey>()
+        .class::<sign::Signer>()
 }
 
 /// The package's `Refused` for `refused`. Where the store threw, it is the
