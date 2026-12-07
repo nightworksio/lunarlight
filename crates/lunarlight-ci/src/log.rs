@@ -1,35 +1,6 @@
 //! Text for a log a CI runner reads commands from, which starts none.
 
-use std::ops::RangeInclusive;
-
-/// The Unicode format characters (general category Cf, Unicode 16) a log
-/// drops: each can make a line read otherwise than it is, as a bidi
-/// override, an isolate, a zero-width character, a tag or a soft hyphen
-/// does, and a runner's search for a command skips a zero-width one. The
-/// list is written out, and not asked of a table of Unicode, so that every
-/// implementation drops exactly the same ones.
-const FORMATTING: [RangeInclusive<char>; 20] = [
-    '\u{ad}'..='\u{ad}',
-    '\u{600}'..='\u{605}',
-    '\u{61c}'..='\u{61c}',
-    '\u{6dd}'..='\u{6dd}',
-    '\u{70f}'..='\u{70f}',
-    '\u{890}'..='\u{891}',
-    '\u{8e2}'..='\u{8e2}',
-    '\u{180e}'..='\u{180e}',
-    '\u{200b}'..='\u{200f}',
-    '\u{202a}'..='\u{202e}',
-    '\u{2060}'..='\u{2064}',
-    '\u{2066}'..='\u{206f}',
-    '\u{feff}'..='\u{feff}',
-    '\u{fff9}'..='\u{fffb}',
-    '\u{110bd}'..='\u{110bd}',
-    '\u{110cd}'..='\u{110cd}',
-    '\u{13430}'..='\u{1343f}',
-    '\u{1bca0}'..='\u{1bca3}',
-    '\u{1d173}'..='\u{1d17a}',
-    '\u{e0000}'..='\u{e007f}',
-];
+use lunarlight_shown::is_format;
 
 /// The escape a colour starts with, which a log keeps.
 const ESCAPE: char = '\u{1b}';
@@ -40,11 +11,19 @@ const ESCAPE: char = '\u{1b}';
 const ANYWHERE: [&str; 3] = ["", "vso", "teamcity"];
 
 /// Whether `character` is dropped from a log: a control character but the
-/// escape a colour starts with, a tab and the ends of lines, or one of
-/// [`FORMATTING`].
+/// escape a colour starts with, a tab and the ends of lines, or a format
+/// character of Unicode ([`is_format`]).
+///
+/// A format character can make a line read otherwise than it is, as a bidi
+/// override, an isolate, a zero-width character, a tag or a soft hyphen
+/// does, and a runner's search for a command skips a zero-width one. The
+/// list is `lunarlight-shown`'s, so that what a log drops is what a
+/// terminal is shown as an escape. The line and paragraph separators are
+/// not on it and are kept: a runner trims them as white space before it
+/// looks for a command, and so does this.
 pub(crate) fn unprintable(character: char) -> bool {
     (character.is_control() && !matches!(character, ESCAPE | '\t' | '\r' | '\n'))
-        || FORMATTING.iter().any(|range| range.contains(&character))
+        || is_format(character)
 }
 
 /// `text` as a log's lines that start no command.
@@ -321,11 +300,11 @@ mod tests {
     #[test]
     fn the_escape_of_a_colour_is_kept_and_every_other_unprintable_character_dropped() {
         assert_eq!(
-            inert("\u{1b}[32mpassed\u{1b}[39m\u{7}\u{9b}2K\u{202e}\u{e0041}\u{600}"),
+            inert("\u{1b}[32mpassed\u{1b}[39m\u{7}\u{9b}2K\u{202e}\u{e0041}\u{600}\u{2065}"),
             "\u{1b}[32mpassed\u{1b}[39m2K"
         );
         assert_eq!(inert("a\tb"), "a\tb");
-        for kept in [' ', 'é', '\u{2028}', '\u{a0}', '\u{2065}', '\u{fe0f}'] {
+        for kept in [' ', 'é', '\u{2028}', '\u{2029}', '\u{a0}', '\u{fe0f}'] {
             assert!(!unprintable(kept), "{kept:?}");
         }
     }

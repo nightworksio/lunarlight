@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "inert/unassigned-isolate-dropped",
+  "input": {
+    "text": "\u2065::error::x \u2066kept\u2065 \u2028\u2029"
+  },
+  "expect": {
+    "ok": "\\::error::x kept \u2028\u2029"
+  }
+}
