@@ -50,9 +50,9 @@ pub mod paypal;
 mod problem;
 mod text;
 
-pub use ceiling::{Ceilings, Options};
+pub use ceiling::{Ceilings, NoSuchCeiling, Options};
 pub use check::{Unbalanced, Unchecked, Verdict};
 pub use error::Error;
-pub use format::{Format, detect, read};
+pub use format::{Format, NoSuchFormat, detect, read};
 pub use model::{Account, Balance, Counterparty, Direction, Entry, Period, Remark, Statement};
 pub use money::{Currency, Money};

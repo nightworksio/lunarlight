@@ -6,6 +6,7 @@
 //! file it names may still be refused by the reader. [`read`] does both.
 
 use std::fmt;
+use std::str::FromStr;
 
 use serde::{Serialize, Serializer};
 
@@ -112,6 +113,45 @@ impl fmt::Display for Format {
         f.write_str(self.name())
     }
 }
+
+/// Reads a format by its name, as [`Format::named`] does, and refuses a
+/// name there is not in the words every language refuses it in.
+impl FromStr for Format {
+    type Err = NoSuchFormat;
+
+    fn from_str(name: &str) -> Result<Self, NoSuchFormat> {
+        Self::named(name).ok_or_else(|| NoSuchFormat {
+            name: name.to_owned(),
+        })
+    }
+}
+
+/// A format was named that there is not.
+///
+/// It is the caller's mistake and says nothing of a file. Its message
+/// quotes the name as Rust's `{:?}` writes a string, so a name with a
+/// control character in it is seen for what it is, and every language
+/// writes the same message for it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NoSuchFormat {
+    name: String,
+}
+
+impl NoSuchFormat {
+    /// The name that was given.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+}
+
+impl fmt::Display for NoSuchFormat {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "there is no format {:?}", self.name)
+    }
+}
+
+impl std::error::Error for NoSuchFormat {}
 
 impl Serialize for Format {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {

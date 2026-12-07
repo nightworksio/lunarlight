@@ -34,6 +34,26 @@ fn every_format_has_its_own_name_and_is_found_by_it() {
 }
 
 #[test]
+fn a_format_is_read_from_its_name_and_a_name_there_is_not_is_refused_quoted() {
+    for format in Format::ALL {
+        assert_eq!(format.name().parse(), Ok(format));
+    }
+    for (name, said) in [
+        ("MT940", r#"there is no format "MT940""#),
+        ("pdf", r#"there is no format "pdf""#),
+        (
+            "mt940\n\u{200b}\"\\",
+            r#"there is no format "mt940\n\u{200b}\"\\""#,
+        ),
+        ("", r#"there is no format """#),
+    ] {
+        let refused = name.parse::<Format>().unwrap_err();
+        assert_eq!(refused.name(), name);
+        assert_eq!(refused.to_string(), said);
+    }
+}
+
+#[test]
 fn a_camt_document_is_told_by_its_namespace() {
     assert_eq!(
         of(&format!("{CAMT}camt.052.001.02\">")),

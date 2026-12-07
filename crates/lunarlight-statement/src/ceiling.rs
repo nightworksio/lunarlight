@@ -6,6 +6,7 @@
 //! with the input has a ceiling of its own, and a file past one is refused
 //! with the ceiling named, before the reader has built anything from it.
 
+use std::fmt;
 use std::io::Read;
 
 use crate::error::Error;
@@ -51,6 +52,36 @@ impl Default for Ceilings {
 }
 
 impl Ceilings {
+    /// Lowers or raises the ceiling called `name` to `limit`: `bytes`,
+    /// `line`, `lines`, `field`, `entries` or `depth`, as the fields are
+    /// called.
+    ///
+    /// This is how a caller that is handed ceilings by name, such as a
+    /// binding to another language, sets them, so that a name there is not
+    /// is refused in the same words in every language.
+    ///
+    /// # Errors
+    ///
+    /// [`NoSuchCeiling`] when `name` is none of the six, and the ceilings
+    /// are then as they were.
+    pub fn set(&mut self, name: &str, limit: usize) -> Result<(), NoSuchCeiling> {
+        let ceiling = match name {
+            "bytes" => &mut self.bytes,
+            "line" => &mut self.line,
+            "lines" => &mut self.lines,
+            "field" => &mut self.field,
+            "entries" => &mut self.entries,
+            "depth" => &mut self.depth,
+            _ => {
+                return Err(NoSuchCeiling {
+                    name: name.to_owned(),
+                });
+            }
+        };
+        *ceiling = limit;
+        Ok(())
+    }
+
     /// Reads `input` to its end, and refuses it once it has given one byte
     /// more than [`bytes`](Self::bytes).
     ///
@@ -111,6 +142,33 @@ impl Ceilings {
         Ok(())
     }
 }
+
+/// A ceiling was named that there is not.
+///
+/// It is the caller's mistake and says nothing of a file. Its message
+/// quotes the name as Rust's `{:?}` writes a string, so a name with a
+/// control character in it is seen for what it is, and every language
+/// writes the same message for it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NoSuchCeiling {
+    name: String,
+}
+
+impl NoSuchCeiling {
+    /// The name that was given.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+}
+
+impl fmt::Display for NoSuchCeiling {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "there is no ceiling {:?}", self.name)
+    }
+}
+
+impl std::error::Error for NoSuchCeiling {}
 
 /// What a reader is told besides the file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -180,6 +238,38 @@ mod tests {
                 year: 2026
             }
         );
+    }
+
+    #[test]
+    fn a_ceiling_is_set_by_its_name_and_a_name_there_is_not_is_refused_quoted() {
+        let mut ceilings = Ceilings::default();
+        for (at, name) in ["bytes", "line", "lines", "field", "entries", "depth"]
+            .into_iter()
+            .enumerate()
+        {
+            assert_eq!(ceilings.set(name, at), Ok(()));
+        }
+        let expected = Ceilings {
+            bytes: 0,
+            line: 1,
+            lines: 2,
+            field: 3,
+            entries: 4,
+            depth: 5,
+        };
+        assert_eq!(ceilings, expected);
+        for (name, said) in [
+            ("pages", r#"there is no ceiling "pages""#),
+            ("Bytes", r#"there is no ceiling "Bytes""#),
+            ("line\u{7}", r#"there is no ceiling "line\u{7}""#),
+            ("\"de\\pth\"\n", r#"there is no ceiling "\"de\\pth\"\n""#),
+            ("", r#"there is no ceiling """#),
+        ] {
+            let refused = ceilings.set(name, 9).unwrap_err();
+            assert_eq!(refused.name(), name);
+            assert_eq!(refused.to_string(), said);
+        }
+        assert_eq!(ceilings, expected, "a refused name changes nothing");
     }
 
     #[test]
