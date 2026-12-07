@@ -15,6 +15,20 @@ interface Redactor {
     };
 }
 
+/** Values the module learns while the process runs. A secret and a text that was sent are JSON. */
+interface Learned {
+    timed(clock: { now(): Date }): Learned;
+    margin(seconds: number): Learned;
+    retained(seconds: number): Learned;
+    crowdedPast(many: number): Learned;
+    spelled(): Learned;
+    keep(secret: string): void;
+    keepUntil(secret: string, expires: number): void;
+    sent(text: string): void;
+    crowded(): number | undefined;
+    redactor(): Redactor;
+}
+
 /** What the module compares two values with. Both are JSON, and so is the answer. */
 interface Alike {
     difference(held: string, taken: string): string;
@@ -28,6 +42,7 @@ interface Verified {
 /** What the glue of the module exports, of the engines it was built with. */
 export interface Engines {
     readonly Redactor?: new (rules: string) => Redactor;
+    readonly Learned?: new (rules: string, shortest: number) => Learned;
     readonly Gate?: new (secrets: string) => { finds(text: Uint8Array): boolean };
     readonly Alike?: new (uuids: boolean, hex: Uint32Array, moments: boolean) => Alike;
     readonly spellings?: (value: string, eitherCase: boolean) => string;
@@ -83,6 +98,9 @@ function redact(engines: Engines, input: Fields): unknown {
     if ('gate' in input) {
         return gated(engines, input);
     }
+    if ('learned' in input) {
+        return learning(present(engines.Learned), input);
+    }
     fields(input, [
         'rules',
         'text',
@@ -124,6 +142,81 @@ function redact(engines: Engines, input: Fields): unknown {
     return list(input['lines'])
         .map(text)
         .filter((line) => said(line) !== line);
+}
+
+/** The secret `given` names, as the module reads one. */
+function secretOf(given: unknown): { value: string; name: string | undefined } {
+    const { value, name } = fields(given, ['value', 'name', 'expires']);
+    return { value: text(value), name: optional(name) };
+}
+
+/**
+ * The answer of each step to values the module learns as `input` says. Its clock is plain data the
+ * steps set, as a host's clock is an object whose `now()` gives a `Date`.
+ */
+function learning(Made: NonNullable<Engines['Learned']>, input: Fields): unknown {
+    const { rules, learned: given, steps } = fields(input, ['rules', 'learned', 'steps']);
+    const { shortest, timed, margin, retained, many, spelled } = fields(given, [
+        'shortest',
+        'timed',
+        'margin',
+        'retained',
+        'many',
+        'spelled',
+    ]);
+    let learned = new Made(JSON.stringify(rules ?? {}), shortest as number);
+    const clock = timed === undefined ? undefined : { at: new Date(text(timed)) };
+    if (clock !== undefined) {
+        learned = learned.timed({ now: () => clock.at });
+    }
+    if (many !== undefined) {
+        learned = learned.crowdedPast(many as number);
+    }
+    if (margin !== undefined) {
+        learned = learned.margin(margin as number);
+    }
+    if (retained !== undefined) {
+        learned = learned.retained(retained as number);
+    }
+    if (spelled === true) {
+        learned = learned.spelled();
+    }
+    return list(steps).map((step) => {
+        const [[what, held] = []] = Object.entries(fields(step));
+        switch (what) {
+            case 'keep':
+                learned.keep(JSON.stringify(secretOf(held)));
+                return null;
+            case 'keep_until':
+                learned.keepUntil(
+                    JSON.stringify(secretOf(held)),
+                    new Date(text(fields(held)['expires'])).getTime(),
+                );
+                return null;
+            case 'sent': {
+                const pieces = list(held).map((piece) => {
+                    const { plain, secret } = fields(piece, ['plain', 'secret']);
+                    return plain === undefined
+                        ? { secret: secretOf(secret) }
+                        : { plain: text(plain) };
+                });
+                learned.sent(JSON.stringify(pieces));
+                return null;
+            }
+            case 'at':
+                if (clock === undefined) {
+                    throw new TypeError('a clock is set where there is none');
+                }
+                clock.at = new Date(text(held));
+                return null;
+            case 'crowded':
+                return learned.crowded() ?? null;
+            case 'text':
+                return json(learned.redactor().text(text(held)));
+            default:
+                throw new TypeError(`${String(what)} is no step`);
+        }
+    });
 }
 
 /** What a gate of the secrets `input` gives answers: what it finds, or the text it let pass. */

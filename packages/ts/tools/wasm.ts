@@ -38,16 +38,10 @@ if (flag === '--workerd' && miniflare !== undefined) {
 
 /**
  * The vectors of `engine`, each with what it reads. A statement vector names a file beside it,
- * which is handed in as its bytes, since a Worker reads no file. The values a redactor learns while
- * the process runs are the TS package's own code over the module's redactor and gate, so those
- * vectors are answered by the package's run through the module and not here, where the module is
- * asked alone.
+ * which is handed in as its bytes, since a Worker reads no file.
  */
 function held(engine: Engine): Vector[] {
     const all = vectorsOf(engine);
-    if (engine === 'redact') {
-        return all.filter(({ input }) => !('learned' in input));
-    }
     if (engine !== 'statement') {
         return all;
     }
