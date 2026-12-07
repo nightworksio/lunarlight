@@ -425,6 +425,85 @@ mod records {
     }
 
     #[test]
+    fn a_write_made_again_that_loses_fails_as_the_write_before_did() {
+        // Read back unchanged, made again, and beaten by a write that may be
+        // the first one landing late: the change is not asked for again.
+        let records = holding(
+            1,
+            [Next::Pass, Next::Fail(away()), Next::Pass, Next::Race(b"2")],
+        );
+        let mut asked = 0;
+        let updated = done(records.update(&key(), |held: Option<Count>| {
+            asked += 1;
+            one_more(held)
+        }));
+        assert_eq!(updated, Err(RecordError::Store(away())));
+        assert_eq!(asked, 2);
+        assert_eq!(records.kv().calls(), ["get", "set", "get", "set"]);
+        assert_eq!(records.kv().holds(&key()), Some(b"2".to_vec()));
+
+        let records = holding(
+            1,
+            [Next::Pass, Next::Fail(away()), Next::Pass, Next::Cleared],
+        );
+        assert_eq!(
+            done(records.remove(&key())),
+            Err(RecordError::Store(away()))
+        );
+        assert_eq!(records.kv().calls(), ["get", "delete", "get", "delete"]);
+
+        let records = scripted([Next::Pass, Next::Fail(away()), Next::Pass, Next::Race(b"7")]);
+        assert_eq!(
+            done(records.keep(&key(), &Count(3))),
+            Err(RecordError::Store(away()))
+        );
+    }
+
+    #[test]
+    fn a_write_read_back_as_changed_by_another_is_a_race_like_any() {
+        // Another writer came between the lost write and its read back.
+        let records = holding(1, [Next::Pass, Next::Fail(away()), Next::Race(b"5")]);
+        let mut asked = 0;
+        let updated = done(records.update(&key(), |held: Option<Count>| {
+            asked += 1;
+            one_more(held)
+        }));
+        assert_eq!(updated, Ok(Change::Keep(Count(6))));
+        assert_eq!(asked, 2);
+        // And where the write after that loses, it is tried again as any is.
+        let records = holding(
+            1,
+            [
+                Next::Pass,
+                Next::Fail(away()),
+                Next::Race(b"5"),
+                Next::Race(b"8"),
+            ],
+        );
+        assert_eq!(
+            done(records.update(&key(), one_more)),
+            Ok(Change::Keep(Count(9)))
+        );
+        assert_eq!(
+            records.kv().calls(),
+            ["get", "set", "get", "set", "get", "set"]
+        );
+    }
+
+    #[test]
+    fn a_write_made_again_that_loses_on_its_last_try_still_fails_as_the_first() {
+        let records = holding(
+            1,
+            [Next::Pass, Next::Fail(away()), Next::Pass, Next::Race(b"2")],
+        )
+        .trying(Attempts::new(2).unwrap());
+        assert_eq!(
+            done(records.update(&key(), one_more)),
+            Err(RecordError::Store(away()))
+        );
+    }
+
+    #[test]
     fn a_write_that_cannot_be_settled_fails_as_the_write_did() {
         let unread = StoreError::unavailable("the read back failed");
         let records = holding(1, [Next::Pass, Next::Lose, Next::Fail(unread)]);

@@ -24,7 +24,7 @@ use std::num::NonZeroU32;
 pub use error::{RecordError, Unfit};
 
 use crate::error::{FailedKind, StoreError};
-use crate::kv::{Kv, Stamped};
+use crate::kv::{Kv, Stamped, Versionstamp};
 
 /// How a record of one type is written to bytes and read back.
 ///
@@ -168,9 +168,11 @@ enum Step {
 }
 
 /// A write the store did not answer: what the key was to hold, `None` for a
-/// removal, and how the store failed.
+/// removal, the versionstamp it was made at, `None` where the key held
+/// nothing, and how the store failed.
 struct Unsettled {
     sent: Option<Vec<u8>>,
+    at: Option<Versionstamp>,
     failed: StoreError,
 }
 
@@ -327,6 +329,12 @@ impl<K: Kv> Records<K> {
     /// is never made twice. Where the key cannot be read back either, the
     /// write's own failure is the answer, because it is the one that says
     /// the value may have been kept.
+    ///
+    /// Where the key reads back unchanged, the write is made again, and
+    /// where that one loses to another writer, the first write's failure is
+    /// the answer too. The read saw no other writer, so what came first may
+    /// be the first write itself, landing late or read back stale, and
+    /// asking `step` again would make its change a second time.
     async fn settle(
         &self,
         key: &[String],
@@ -334,9 +342,15 @@ impl<K: Kv> Records<K> {
     ) -> Result<bool, RecordError> {
         let mut unsettled: Option<Unsettled> = None;
         for _ in 0..self.attempts.get() {
-            let held = match (self.kv.get(key).await, unsettled.take()) {
+            let before = unsettled.take();
+            let (held, again) = match (self.kv.get(key).await, before) {
                 (Ok(held), Some(write)) if write.landed(held.as_ref()) => return Ok(true),
-                (Ok(held), _) => held,
+                (Ok(held), before) => {
+                    // This try makes the write before again where the key
+                    // is as it was when that one was made.
+                    let again = before.filter(|write| write.unchanged(held.as_ref()));
+                    (held, again)
+                }
                 (Err(_), Some(write)) => return Err(write.failed.into()),
                 (Err(failed), None) => return Err(failed.into()),
             };
@@ -344,6 +358,7 @@ impl<K: Kv> Records<K> {
                 Some(held) => (Some(held.value), Some(held.versionstamp)),
                 None => (None, None),
             };
+            let at = versionstamp.clone();
             let (sent, wrote) = match (step(value.as_deref())?, versionstamp) {
                 (Step::Leave, _) | (Step::Remove, None) => return Ok(false),
                 (Step::Remove, Some(versionstamp)) => {
@@ -354,15 +369,17 @@ impl<K: Kv> Records<K> {
                     (Some(bytes), wrote.map(|written| written.is_some()))
                 }
             };
-            match wrote {
-                Ok(true) => return Ok(true),
+            match (wrote, again) {
+                (Ok(true), _) => return Ok(true),
+                // The write before may be what came first.
+                (Ok(false), Some(before)) => return Err(before.failed.into()),
                 // Another writer came first: read what it wrote.
-                Ok(false) => {}
-                Err(failed) if failed.failed() == FailedKind::Unavailable => {
-                    unsettled = Some(Unsettled { sent, failed });
+                (Ok(false), None) => {}
+                (Err(failed), _) if failed.failed() == FailedKind::Unavailable => {
+                    unsettled = Some(Unsettled { sent, at, failed });
                 }
                 // The store answered, and will answer the same again.
-                Err(failed) => return Err(failed.into()),
+                (Err(failed), _) => return Err(failed.into()),
             }
         }
         Err(unsettled.map_or(
@@ -378,5 +395,10 @@ impl Unsettled {
     /// Whether `held`, what the key holds since, is what was sent.
     fn landed(&self, held: Option<&Stamped>) -> bool {
         held.map(|held| &held.value) == self.sent.as_ref()
+    }
+
+    /// Whether `held` is what the key held when the write was made.
+    fn unchanged(&self, held: Option<&Stamped>) -> bool {
+        held.map(|held| &held.versionstamp) == self.at.as_ref()
     }
 }
