@@ -276,14 +276,23 @@ fn refused(path: &Below, error: Errno) -> FilesError {
     failed(reason, path, std::io::Error::from(error))
 }
 
-/// The refusal of opening the file at `path` itself. FreeBSD, and the BSD
-/// forked from it, answer `EMLINK` where a link stands at a name opened
-/// with `O_NOFOLLOW`, which opening a file has no other reason to. Linux,
-/// macOS and OpenBSD answer `ELOOP`, which [`refused`] reads as an escape;
-/// NetBSD answers `EFTYPE`, which it reads as a refusal.
+/// Whether `EMLINK` answers a link at a name opened with `O_NOFOLLOW`, as
+/// FreeBSD, and the BSD forked from it, answer it, which opening a file has
+/// no other reason to. Linux, macOS and OpenBSD answer `ELOOP`, which
+/// [`refused`] reads as an escape; NetBSD answers `EFTYPE`, which it reads as
+/// a refusal.
+const LINK_IS_MLINK: bool = cfg!(any(target_os = "freebsd", target_os = "dragonfly"));
+
+/// The refusal of opening the file at `path` itself.
 fn opened(path: &Below, error: Errno) -> FilesError {
-    #[cfg(any(target_os = "freebsd", target_os = "dragonfly"))]
-    if error == Errno::MLINK {
+    opened_where(LINK_IS_MLINK, path, error)
+}
+
+/// The refusal of opening the file at `path` itself on a system where
+/// `link_is_mlink` says what `EMLINK` answers. Every system's reading is
+/// tested on each, as only one of them is built on any.
+fn opened_where(link_is_mlink: bool, path: &Below, error: Errno) -> FilesError {
+    if link_is_mlink && error == Errno::MLINK {
         return failed(FilesErrorKind::Escaped, path, std::io::Error::from(error));
     }
     refused(path, error)

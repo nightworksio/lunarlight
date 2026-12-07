@@ -6,7 +6,7 @@ use lunarlight_files::{FilesErrorKind, Kept};
 
 use rustix::io::Errno;
 
-use super::{Calls, SYSTEM, read, remove, write, written};
+use super::{Calls, SYSTEM, opened_where, read, remove, write, written};
 use crate::tests::{Scratch, below, names};
 use crate::{ATTEMPTS, Directory};
 
@@ -480,5 +480,26 @@ fn a_directory_that_cannot_be_flushed_is_named_with_the_file_in_place() {
     assert_eq!(
         std::fs::read(root.join("config/kept.json")).unwrap(),
         b"ours"
+    );
+}
+
+#[test]
+fn emlink_is_an_escape_where_the_system_answers_a_link_with_it_and_a_refusal_elsewhere() {
+    let path = below("config/kept.json");
+    assert_eq!(
+        opened_where(true, &path, Errno::MLINK).reason(),
+        FilesErrorKind::Escaped
+    );
+    assert_eq!(
+        opened_where(false, &path, Errno::MLINK).reason(),
+        FilesErrorKind::Refused
+    );
+    assert_eq!(
+        opened_where(true, &path, Errno::NOENT).reason(),
+        FilesErrorKind::Absent
+    );
+    assert_eq!(
+        opened_where(true, &path, Errno::LOOP).reason(),
+        FilesErrorKind::Escaped
     );
 }
