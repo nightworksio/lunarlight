@@ -26,6 +26,7 @@ lunarlight-hls = { path = "../crates/lunarlight-hls" }
 lunarlight-http = { path = "../crates/lunarlight-http" }
 lunarlight-json = { path = "../crates/lunarlight-json" }
 lunarlight-locale = { path = "../crates/lunarlight-locale" }
+lunarlight-mail = { path = "../crates/lunarlight-mail" }
 # With `html`, which is off by default: HTML read into Markdown is a target
 # of its own.
 lunarlight-markdown = { path = "../crates/lunarlight-markdown", features = ["html"] }
@@ -290,6 +291,23 @@ bench = false
 [[bin]]
 name = "oci_reference"
 path = "fuzz_targets/oci_reference.rs"
+test = false
+doc = false
+bench = false
+
+# `mail::Replies` over any bytes cut anywhere, and a dialogue handed them.
+[[bin]]
+name = "mail_reply"
+path = "fuzz_targets/mail_reply.rs"
+test = false
+doc = false
+bench = false
+
+# `mail`'s readers of an address, a mailbox and a message id, each read
+# again as itself, and a mailbox written in a header field.
+[[bin]]
+name = "mail_address"
+path = "fuzz_targets/mail_address.rs"
 test = false
 doc = false
 bench = false

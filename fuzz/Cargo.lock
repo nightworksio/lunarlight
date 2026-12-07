@@ -794,6 +794,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-locale",
+ "lunarlight-mail",
  "lunarlight-markdown",
  "lunarlight-messageformat",
  "lunarlight-oauth",
@@ -847,6 +848,16 @@ version = "0.0.0"
 [[package]]
 name = "lunarlight-locale"
 version = "0.0.0"
+
+[[package]]
+name = "lunarlight-mail"
+version = "0.0.0"
+dependencies = [
+ "base64",
+ "jiff",
+ "lunarlight-secret",
+ "zeroize",
+]
 
 [[package]]
 name = "lunarlight-markdown"

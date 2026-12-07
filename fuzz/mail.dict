@@ -1,0 +1,22 @@
+# What an SMTP reply, an address and a header are written with, for the
+# mail_reply and mail_address targets:
+# cargo +nightly fuzz run --fuzz-dir fuzz mail_reply -- -dict=fuzz/mail.dict
+"\x0d\x0a"
+"250 "
+"250-"
+"220 "
+"354 "
+"535 5.7.8 "
+"2.0.0"
+"STARTTLS"
+"AUTH PLAIN LOGIN"
+"SIZE 100"
+"SMTPUTF8"
+"@"
+"."
+"<"
+">"
+"\""
+"=?UTF-8?Q?"
+"?="
+"xn--"
