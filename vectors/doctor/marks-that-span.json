@@ -1,0 +1,29 @@
+{
+  "component": "doctor",
+  "case": "marks-that-span",
+  "input": {
+    "name": "doctor",
+    "checks": [
+      {
+        "id": "number\u0600123",
+        "title": "kaithi\ud804\udcbd1",
+        "status": "warn",
+        "what": "signs\u0601\u0605, ayah\u06dd12, syriac\u070fabbreviation",
+        "means": "pound\u0890piastre\u0891, disputed\u08e2ayah, kaithi\ud804\udccd2",
+        "todo": "unassigned\u2065isolate, line\u2028separator",
+        "location": null,
+        "evidence": []
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "code_quality": "[]",
+      "github": "::warning title=doctor%3A kaithi1::signs, ayah12, syriacabbreviation%0Apoundpiastre, disputedayah, kaithi2%0Aunassignedisolate, line\u2028separator\n",
+      "json": "{\"version\":1,\"name\":\"doctor\",\"status\":\"warn\",\"checks\":[{\"id\":\"number\u0600123\",\"title\":\"kaithi\ud804\udcbd1\",\"status\":\"warn\",\"what\":\"signs\u0601\u0605, ayah\u06dd12, syriac\u070fabbreviation\",\"means\":\"pound\u0890piastre\u0891, disputed\u08e2ayah, kaithi\ud804\udccd2\",\"todo\":\"unassigned\u2065isolate, line\u2028separator\",\"location\":null,\"evidence\":[]}]}",
+      "markdown": "## doctor: warn\n\n0 failed, 1 warned, 0 ok, 0 skipped\n\n### warn: kaithi&#92;u{110bd}1\n\n- id: <code>number&#92;u{600}123</code>\n- what: signs&#92;u{601}&#92;u{605}, ayah&#92;u{6dd}12, syriac&#92;u{70f}abbreviation\n- means: pound&#92;u{890}piastre&#92;u{891}, disputed&#92;u{8e2}ayah, kaithi&#92;u{110cd}2\n- todo: unassigned&#92;u{2065}isolate, line&#92;u{2028}separator\n",
+      "sarif": "{\"$schema\":\"https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json\",\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"doctor\",\"rules\":[{\"id\":\"number\u0600123\",\"shortDescription\":{\"text\":\"kaithi\ud804\udcbd1\"}}]}},\"originalUriBaseIds\":{\"%SRCROOT%\":{\"description\":{\"text\":\"The root of what the doctor looks at, which every file is written from.\"}}},\"columnKind\":\"unicodeCodePoints\",\"results\":[{\"ruleId\":\"number\u0600123\",\"ruleIndex\":0,\"kind\":\"fail\",\"level\":\"warning\",\"message\":{\"text\":\"signs\u0601\u0605, ayah\u06dd12, syriac\u070fabbreviation\\npound\u0890piastre\u0891, disputed\u08e2ayah, kaithi\ud804\udccd2\\nunassigned\u2065isolate, line\u2028separator\"},\"partialFingerprints\":{\"primaryLocationLineHash\":\"b2a5a8bf29eb94d455c9535cf9f35392c86a8b3fe31327cd3a4f0577b42d026a\"}}]}]}",
+      "text": "[warn] number\\u{600}123: kaithi\\u{110bd}1\n  what:  signs\\u{601}\\u{605}, ayah\\u{6dd}12, syriac\\u{70f}abbreviation\n  means: pound\\u{890}piastre\\u{891}, disputed\\u{8e2}ayah, kaithi\\u{110cd}2\n  todo:  unassigned\\u{2065}isolate, line\\u{2028}separator\n[warn] doctor: 0 failed, 1 warned, 0 ok, 0 skipped\n"
+    }
+  }
+}
