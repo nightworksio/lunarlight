@@ -310,7 +310,10 @@ mod runner {
     }
 
     /// What a flow that asks one request makes of `response` to it.
-    fn once<F: Flow>(mut flow: F, response: Response) -> Result<F::Output, lunarlight_oci::Error> {
+    fn once<F: Flow<Error = lunarlight_oci::Error>>(
+        mut flow: F,
+        response: Response,
+    ) -> Result<F::Output, lunarlight_oci::Error> {
         flow.start();
         match flow.answer(response)? {
             Step::Done(found) => Ok(found),

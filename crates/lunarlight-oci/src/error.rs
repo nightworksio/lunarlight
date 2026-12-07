@@ -248,6 +248,14 @@ impl Error {
 }
 
 /// The reason, then the status and the origin where there are any.
+/// Nothing answered: the client's error, as [`Error::unanswered`] keeps
+/// it, so that [`run`](crate::run) hands it on as a flow's own.
+impl From<HttpError> for Error {
+    fn from(error: HttpError) -> Self {
+        Self::unanswered(error)
+    }
+}
+
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if let Some(error) = &self.unanswered {

@@ -1,16 +1,16 @@
 //! Pushing to a repository: a blob, uploaded whole, and a manifest put under
 //! a tag.
 
-use lunarlight_http::{Method, Request, Response, status};
+use lunarlight_http::base::origin_of;
+use lunarlight_http::{Flow, Method, Request, Response, Step, status};
 use lunarlight_secret::SecretText;
 
 use crate::digest::Digest;
 use crate::error::{Error, Kind};
-use crate::flow::{Asking, Flow, Step, joined, led};
+use crate::flow::{Asking, joined, led};
 use crate::manifest::Descriptor;
 use crate::media;
 use crate::reference::{repository_written, target_of};
-use crate::registry::origin_of;
 use crate::session::{Answer, Session};
 
 impl Session {
@@ -112,6 +112,7 @@ pub struct Upload<'s> {
 
 impl Flow for Upload<'_> {
     type Output = Descriptor;
+    type Error = Error;
 
     fn start(&mut self) -> Request {
         self.asking.first()
@@ -218,6 +219,7 @@ impl<'s> Mount<'s> {
 
 impl Flow for Mount<'_> {
     type Output = bool;
+    type Error = Error;
 
     fn start(&mut self) -> Request {
         self.asking.first()
@@ -290,6 +292,7 @@ impl From<Pushed> for Descriptor {
 
 impl Flow for MountOrUpload<'_> {
     type Output = Pushed;
+    type Error = Error;
 
     fn start(&mut self) -> Request {
         self.asking.first()
@@ -336,6 +339,7 @@ pub struct Put<'s> {
 
 impl Flow for Put<'_> {
     type Output = Digest;
+    type Error = Error;
 
     fn start(&mut self) -> Request {
         self.asking.first()

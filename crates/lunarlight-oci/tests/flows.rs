@@ -89,7 +89,7 @@ mod replay {
         }
 
         /// What `flow` finds, played against the recording.
-        fn run<F: Flow>(&self, mut flow: F) -> Result<F::Output, Error> {
+        fn run<F: Flow<Error = Error>>(&self, mut flow: F) -> Result<F::Output, Error> {
             let mut request = flow.start();
             loop {
                 let response = self.following(request);

@@ -32,7 +32,10 @@ fn listing(tags: &[&str]) -> Vec<u8> {
 
 /// What `flow` finds, or the kind it fails with, after `answers`, and the
 /// URL of every request it asked for.
-fn driven<F: Flow>(mut flow: F, answers: Vec<Response>) -> (Result<F::Output, Kind>, Vec<String>) {
+fn driven<F: Flow<Error = Error>>(
+    mut flow: F,
+    answers: Vec<Response>,
+) -> (Result<F::Output, Kind>, Vec<String>) {
     let mut asked = vec![url(&flow.start())];
     for response in answers {
         match flow.answer(response) {

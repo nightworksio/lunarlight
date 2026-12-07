@@ -1,73 +1,19 @@
-//! A conversation with a registry as values: each request it needs sent,
-//! and what it makes of each answer.
+//! What the conversations with a registry share: each request asked for
+//! through its exchange with the registry, and the URLs a registry leads
+//! to.
+//!
+//! Every request a flow asks for goes to the registry or to the token
+//! service its challenge names. The client is expected to follow a redirect
+//! only to the origins the registry's [`redirects`](crate::Registry::redirects)
+//! lists, as `egress` follows them, and to hand any other redirect back as
+//! the answer.
 
-use lunarlight_http::{Http, Request, Response};
+use lunarlight_http::{Request, Response};
 use lunarlight_secret::{Secret, SecretText};
 use url::Url;
 
 use crate::error::Error;
 use crate::session::{Answer, Exchange, Session};
-
-/// What a flow asks for after an answer: another request sent, or nothing
-/// more, with what it found.
-#[derive(Debug)]
-pub enum Step<T> {
-    /// Send this request, and hand its answer to the flow.
-    Send(Request),
-    /// The flow is done, and this is what it found.
-    Done(T),
-}
-
-/// A conversation with a registry, held as values: it asks for each
-/// request to be sent, and reads each answer, and sends nothing itself.
-///
-/// So it runs on any client and in any runtime, a recorded one included:
-/// [`run`] sends each request through an [`Http`], and a caller that sends
-/// in its own way calls [`start`](Self::start) and then
-/// [`answer`](Self::answer) with each response until it is done.
-///
-/// Every request a flow asks for goes to the registry or to the token
-/// service its challenge names. The client is expected to follow a
-/// redirect only to the origins the registry's
-/// [`redirects`](crate::Registry::redirects) lists, as `egress` follows
-/// them, and to hand any other redirect back as the answer.
-pub trait Flow {
-    /// What the flow finds.
-    type Output;
-
-    /// The first request to send.
-    fn start(&mut self) -> Request;
-
-    /// What follows `response`, the answer to the last request the flow
-    /// asked for.
-    ///
-    /// # Errors
-    ///
-    /// As the flow says: where the registry refuses, answers what the flow
-    /// cannot read, or answers content that is not what was asked for.
-    fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error>;
-}
-
-/// What `flow` finds, each request it asks for sent through `http`.
-///
-/// # Errors
-///
-/// As the flow fails, and [`Kind::Unanswered`](crate::Kind::Unanswered)
-/// where nothing answered a request.
-pub async fn run<F, H>(mut flow: F, http: &H) -> Result<F::Output, Error>
-where
-    F: Flow,
-    H: Http + ?Sized,
-{
-    let mut request = flow.start();
-    loop {
-        let response = http.send(request).await.map_err(Error::unanswered)?;
-        match flow.answer(response)? {
-            Step::Send(next) => request = next,
-            Step::Done(found) => return Ok(found),
-        }
-    }
-}
 
 /// One request a flow asks for, through its exchange with the registry.
 #[derive(Debug, Clone)]

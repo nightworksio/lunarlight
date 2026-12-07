@@ -4,6 +4,7 @@
 use std::time::Duration;
 
 use jiff::{SignedDuration, Timestamp};
+use lunarlight_http::base::origin_of;
 use lunarlight_http::{Method, Request, Response, status};
 use lunarlight_secret::{Secret, SecretText};
 use serde::Deserialize;
@@ -11,7 +12,7 @@ use url::Url;
 
 use crate::error::{Error, Kind};
 use crate::reference::repository_written;
-use crate::registry::{MOST_TOKEN, Registry, origin_of};
+use crate::registry::{MOST_TOKEN, Registry};
 
 /// How long before the end its token service gave it a token is asked for
 /// again, where the registry has a [`clock`](Registry::clock): enough for a

@@ -86,7 +86,7 @@ mod session;
 
 pub use digest::{Algorithm, Digest, MOST_DIGEST};
 pub use error::{Error, Kind};
-pub use flow::{Flow, Step, run};
+pub use lunarlight_http::{Flow, Step, run};
 pub use lunarlight_version::Tag;
 pub use manifest::{Artifact, Descriptor, Image, Index, MOST_MANIFEST, Manifest};
 pub use media::Form;

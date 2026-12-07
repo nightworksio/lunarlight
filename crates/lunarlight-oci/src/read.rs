@@ -3,19 +3,20 @@
 
 use std::collections::BTreeSet;
 
-use lunarlight_http::{Method, Request, Response, status};
+use lunarlight_http::base::origin_of;
+use lunarlight_http::{Flow, Method, Request, Response, Step, status};
 use lunarlight_secret::SecretText;
 use lunarlight_version::Tag;
 use serde::Deserialize;
 
 use crate::digest::{Algorithm, Digest};
 use crate::error::{Error, Kind};
-use crate::flow::{Asking, Flow, Step, joined, led};
+use crate::flow::{Asking, joined, led};
 use crate::manifest::{Image, Index, Manifest};
 use crate::media;
 use crate::platform::Platform;
 use crate::reference::{tag_of, target_of};
-use crate::registry::{MOST_PAGE, origin_of};
+use crate::registry::MOST_PAGE;
 use crate::session::{Answer, Session};
 
 /// The statuses a registry redirects a blob with.
@@ -154,6 +155,7 @@ struct Listed {
 
 impl Flow for Tags<'_> {
     type Output = Option<Vec<Tag>>;
+    type Error = Error;
 
     fn start(&mut self) -> Request {
         self.asking.first()
@@ -363,6 +365,7 @@ pub struct Fetch<'s> {
 
 impl Flow for Fetch<'_> {
     type Output = Option<Fetched>;
+    type Error = Error;
 
     fn start(&mut self) -> Request {
         self.reading.asking.first()
@@ -424,6 +427,7 @@ pub struct Resolve<'s> {
 
 impl Flow for Resolve<'_> {
     type Output = Option<Resolved>;
+    type Error = Error;
 
     fn start(&mut self) -> Request {
         self.reading.asking.first()
@@ -473,6 +477,7 @@ pub struct Blob<'s> {
 
 impl Flow for Blob<'_> {
     type Output = Option<Vec<u8>>;
+    type Error = Error;
 
     fn start(&mut self) -> Request {
         self.asking.first()
@@ -519,6 +524,7 @@ pub struct Exists<'s> {
 
 impl Flow for Exists<'_> {
     type Output = Option<u64>;
+    type Error = Error;
 
     fn start(&mut self) -> Request {
         self.asking.first()

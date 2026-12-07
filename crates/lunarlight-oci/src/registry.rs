@@ -9,8 +9,9 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
+use lunarlight_http::base::origin_of;
+use lunarlight_http::{Base, Plain};
 use lunarlight_secret::{Secret, SecretText};
-use url::Url;
 
 use crate::error::{Error, Kind};
 use crate::manifest::MOST_MANIFEST;
@@ -368,27 +369,14 @@ impl Registry {
     }
 }
 
-/// The origin of `url`, as a browser writes it: its scheme, its host in
-/// ASCII and lower case, and its port where that is not the scheme's own.
-/// Nothing where it is no `http` or `https` URL. Every origin this crate
-/// compares is written here, as `egress` writes the ones it matches.
-pub(crate) fn origin_of(url: &str) -> Option<String> {
-    Url::parse(url)
-        .ok()
-        .filter(|url| matches!(url.scheme(), "http" | "https"))
-        .map(|url| url.origin().ascii_serialization())
-}
-
-/// `entry` as the origin it names, where it is an origin on its own.
+/// `entry` as the origin it names, where it is an origin on its own, over
+/// `https` or plain `http`, as `http`'s [`Base`] reads one, and written as
+/// every origin this crate compares is, by [`origin_of`].
 fn bare_origin(entry: &str) -> Result<String, Error> {
-    let url = Url::parse(entry).map_err(|_| Error::new(Kind::BadUrl))?;
-    let bare = url.username().is_empty()
-        && url.password().is_none()
-        && url.path() == "/"
-        && url.query().is_none()
-        && url.fragment().is_none();
-    origin_of(url.as_str())
-        .filter(|_| bare)
+    Base::new(entry, Plain::Allowed)
+        .ok()
+        .filter(Base::is_origin)
+        .map(|base| base.origin())
         .ok_or_else(|| Error::new(Kind::BadUrl))
 }
 
@@ -493,19 +481,5 @@ mod tests {
         assert_eq!(Limits::default().most_blob(), MOST_BLOB);
         assert_eq!(Limits::default().most_tags(), MOST_TAGS);
         assert_eq!(Limits::default().page_tags(), PAGE_TAGS);
-    }
-
-    #[test]
-    fn an_origin_is_written_one_way() {
-        assert_eq!(
-            origin_of("HTTPS://Blobs.Example:443/x?y").as_deref(),
-            Some("https://blobs.example")
-        );
-        assert_eq!(
-            origin_of("http://h.example:8080/").as_deref(),
-            Some("http://h.example:8080")
-        );
-        assert_eq!(origin_of("ftp://h.example/"), None);
-        assert_eq!(origin_of("/relative"), None);
     }
 }
