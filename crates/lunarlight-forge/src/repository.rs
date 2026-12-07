@@ -215,6 +215,8 @@ mod tests {
         assert_eq!(gitlab.below("/issues"), format!("{}/issues", gitlab.url()));
         let deepest = vec!["g"; MOST_GITLAB_NAMES].join("/");
         assert!(Api::gitlab().repository(&deepest).is_ok());
+        let longest = format!("a/{}", "b".repeat(MOST_PATH - 2));
+        assert!(Api::github().repository(&longest).is_ok());
     }
 
     #[test]
@@ -255,6 +257,9 @@ mod tests {
     fn a_name_in_a_path_or_a_query_is_written_as_itself() {
         assert_eq!(segment("v1.0/rc").unwrap(), "v1.0%2Frc");
         assert_eq!(queried("feature/a b&c").unwrap(), "feature%2Fa+b%26c");
+        let longest = "a".repeat(MOST_NAME);
+        assert_eq!(segment(&longest).unwrap(), longest);
+        assert_eq!(queried(&longest).unwrap(), longest);
         let long = "a".repeat(MOST_NAME + 1);
         for refused in ["", ".", "..", long.as_str()] {
             assert_eq!(segment(refused).unwrap_err().reason(), Kind::BadName);
