@@ -10,14 +10,17 @@ use Lunarlight\Secret\Withholder;
  * An {@see Http} that answers from a cassette.
  *
  * Each exchange answers once, and the first that matches and has not answered does, so a status
- * that is polled can change. A request that matches none is refused, and the code under test may
- * well carry on after that. So a test ends with {@see Replay::finish()}.
+ * that is polled can change. With {@see Replay::inOrder()} only the next exchange may. A request
+ * that matches none is refused, and the code under test may well carry on after that. So a test
+ * ends with {@see Replay::finish()}.
  */
 final class Replay implements Http
 {
     private Matching $matching;
 
     private bool $repeating = false;
+
+    private bool $inOrder = false;
 
     /** @var list<bool> which exchanges answered, by their place in the cassette */
     private array $answered;
@@ -48,6 +51,19 @@ final class Replay implements Http
     public function repeating(): self
     {
         $this->repeating = true;
+
+        return $this;
+    }
+
+    /**
+     * The replay, holding to the order the exchanges were recorded in: a request is answered only
+     * by the first exchange that has not answered, and with {@see Replay::repeating()} also by the
+     * last that has. A request asked out of turn is refused as one the cassette holds no answer
+     * to, and the exchange it skipped still waits. For a flow whose order is part of what is tested.
+     */
+    public function inOrder(): self
+    {
+        $this->inOrder = true;
 
         return $this;
     }
@@ -93,6 +109,17 @@ final class Replay implements Http
     /** The exchange that answers `request`. */
     private function answering(Sent $request): ?Exchange
     {
+        $found = $this->inOrder ? $this->next($request) : $this->any($request);
+        if ($found === null) {
+            $this->unmatched[] = "{$request->method} " . Withholder::standard()->withoutCredentials($request->url());
+        }
+
+        return $found;
+    }
+
+    /** The first exchange that matches and has not answered, or the last that matches when exchanges repeat. */
+    private function any(Sent $request): ?Exchange
+    {
         $last = null;
         foreach ($this->cassette->exchanges as $index => $exchange) {
             if (!$this->matching->matches($exchange->request, $request)) {
@@ -105,10 +132,34 @@ final class Replay implements Http
             }
             $last = $this->repeating ? $exchange : null;
         }
-        if ($last === null) {
-            $this->unmatched[] = "{$request->method} " . Withholder::standard()->withoutCredentials($request->url());
-        }
 
         return $last;
+    }
+
+    /**
+     * The next exchange, if it matches, or the one before it when exchanges repeat. Exchanges
+     * answer in turn, so the next is the first that has not answered.
+     */
+    private function next(Sent $request): ?Exchange
+    {
+        $before = null;
+        foreach ($this->cassette->exchanges as $index => $exchange) {
+            if ($this->answered[$index]) {
+                $before = $exchange;
+
+                continue;
+            }
+            if ($this->matching->matches($exchange->request, $request)) {
+                $this->answered[$index] = true;
+
+                return $exchange;
+            }
+
+            break;
+        }
+
+        return $this->repeating && $before !== null && $this->matching->matches($before->request, $request)
+            ? $before
+            : null;
     }
 }

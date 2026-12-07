@@ -40,7 +40,8 @@ $replay->finish(); // throws Strayed where a request was not recorded, or a reco
   otherwise (`replacing`), ids to renumber (`renumbering` with `Ids`),
   response headers to keep (`keeping`) and the longest body (`atMost`).
 - `Replay` answers from a cassette: each exchange once, in turn, or the
-  last one again with `repeating()`. `Matching` says which requests are
+  last one again with `repeating()`, and only in the order they were
+  recorded with `inOrder()`. `Matching` says which requests are
   the same. A marker in what was recorded stands for any text, and two JSON
   bodies are the same where they say the same. `Matching::path` takes a
   path template, `/notes/{id}`, whose parameters each stand for a

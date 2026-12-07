@@ -37,6 +37,7 @@ final class VectorsTest extends VectorsTestCase
         $requests = $input->objects('requests');
         $matching = self::matching($input->object('matching'));
         $repeating = $input->any('repeating') === true;
+        $inOrder = $input->any('in_order') === true;
         try {
             $cassette = Cassette::fromJson($text);
         } catch (ReadError $refused) {
@@ -47,7 +48,7 @@ final class VectorsTest extends VectorsTestCase
         }
 
         return ['ok' => $input->has('requests')
-            ? self::replayed($cassette, $requests, $matching, $repeating)
+            ? self::replayed($cassette, $requests, $matching, $repeating, $inOrder)
             : self::read($cassette)];
     }
 
@@ -133,7 +134,7 @@ final class VectorsTest extends VectorsTestCase
      *
      * @return array<string, mixed>
      */
-    private static function replayed(Cassette $cassette, array $requests, Matching $matching, bool $repeating): array
+    private static function replayed(Cassette $cassette, array $requests, Matching $matching, bool $repeating, bool $inOrder): array
     {
         $sent = [];
         foreach ($requests as $asked) {
@@ -150,10 +151,11 @@ final class VectorsTest extends VectorsTestCase
             );
             $sent[] = new Sent($asked->text('method'), $asked->text('url'), $headers, $asked->text('body'));
         }
-        $replay = static function () use ($cassette, $matching, $repeating): Replay {
+        $replay = static function () use ($cassette, $matching, $repeating, $inOrder): Replay {
             $replay = new Replay($cassette)->matching($matching);
+            $replay = $repeating ? $replay->repeating() : $replay;
 
-            return $repeating ? $replay->repeating() : $replay;
+            return $inOrder ? $replay->inOrder() : $replay;
         };
         $own = self::answers($replay(), $sent, static fn(Replay $replay, Sent $request): array => self::received($replay->send($request)));
         foreach ([Clients::psr18(...), Clients::symfony(...)] as $client) {
