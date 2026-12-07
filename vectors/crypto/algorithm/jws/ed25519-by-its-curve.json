@@ -1,0 +1,14 @@
+{
+  "component": "crypto",
+  "case": "algorithm/jws/ed25519-by-its-curve",
+  "input": {
+    "jws": "Ed25519"
+  },
+  "expect": {
+    "ok": {
+      "jws": "EdDSA",
+      "http": "ed25519",
+      "key": "ed25519"
+    }
+  }
+}

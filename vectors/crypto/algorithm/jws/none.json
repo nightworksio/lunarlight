@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "algorithm/jws/none",
+  "input": {
+    "jws": "none"
+  },
+  "expect": {
+    "ok": null
+  }
+}

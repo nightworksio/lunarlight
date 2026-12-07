@@ -1,0 +1,14 @@
+{
+  "component": "crypto",
+  "case": "algorithm/http/rsa-v1-5-sha256",
+  "input": {
+    "http": "rsa-v1_5-sha256"
+  },
+  "expect": {
+    "ok": {
+      "jws": "RS256",
+      "http": "rsa-v1_5-sha256",
+      "key": "rsa"
+    }
+  }
+}

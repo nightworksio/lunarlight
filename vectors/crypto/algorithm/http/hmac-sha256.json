@@ -1,0 +1,14 @@
+{
+  "component": "crypto",
+  "case": "algorithm/http/hmac-sha256",
+  "input": {
+    "http": "hmac-sha256"
+  },
+  "expect": {
+    "ok": {
+      "jws": "HS256",
+      "http": "hmac-sha256",
+      "key": "shared"
+    }
+  }
+}

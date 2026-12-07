@@ -1,0 +1,16 @@
+{
+  "component": "crypto",
+  "case": "key/public/jwk-with-a-kid-that-is-no-text",
+  "input": {
+    "form": "jwk",
+    "written": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+      "kid": 7
+    }
+  },
+  "expect": {
+    "error": "json"
+  }
+}

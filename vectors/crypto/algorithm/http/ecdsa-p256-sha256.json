@@ -1,0 +1,14 @@
+{
+  "component": "crypto",
+  "case": "algorithm/http/ecdsa-p256-sha256",
+  "input": {
+    "http": "ecdsa-p256-sha256"
+  },
+  "expect": {
+    "ok": {
+      "jws": "ES256",
+      "http": "ecdsa-p256-sha256",
+      "key": "ec_p256"
+    }
+  }
+}

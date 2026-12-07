@@ -23,6 +23,11 @@
 //!   scanner of secrets. `expect` is `{ "ok": { "kind", "public" } }`, the
 //!   public half as `jwk` above, which the implementation of the ports
 //!   derives. The errors are those of a public key.
+//! - `algorithm/jws/…` and `algorithm/http/…`: `input` is `{ "jws" }` or
+//!   `{ "http" }`, a name JWS or HTTP Message Signatures give an algorithm.
+//!   `expect` is `{ "ok": { "jws", "http", "key" } }`, the algorithm it
+//!   names by its JWS name, its name in HTTP Message Signatures or null,
+//!   and the kind of key it takes, or `{ "ok": null }` where it names none.
 //! - `ecdsa/from-der/…`: `input` is `{ "curve", "der" }`, the curve as a JWK
 //!   names it and the DER in hex. `expect` is `{ "ok": "<r and s at the
 //!   length of the curve, in hex>" }`, or `{ "ok": null }` where the DER is
@@ -300,6 +305,23 @@ mod runner {
         Ok(json!(STANDARD.encode(half.as_bytes())))
     }
 
+    /// The algorithm a JWS or HTTP Message Signatures name names, by each
+    /// of its names and the kind of key it takes.
+    fn named(input: &Value) -> Result<Value, &'static str> {
+        let found = match (input.get("jws"), input.get("http")) {
+            (Some(name), None) => Algorithm::from_jws(text(name)),
+            (None, Some(name)) => Algorithm::from_http(text(name)),
+            _ => panic!("an algorithm is named by its JWS name or its HTTP name"),
+        };
+        Ok(found.map_or(Value::Null, |algorithm| {
+            json!({
+                "jws": algorithm.jws(),
+                "http": algorithm.http(),
+                "key": algorithm.key().name(),
+            })
+        }))
+    }
+
     /// What this crate answers to the vector `case`, as the vector writes
     /// an answer.
     fn answer(case: &str, input: &Value, expected: &Value) -> Value {
@@ -308,6 +330,8 @@ mod runner {
             public(input)
         } else if case.starts_with("key/private/") {
             private(input)
+        } else if case.starts_with("algorithm/") {
+            named(input)
         } else if case.starts_with("ecdsa/from-der/") {
             let fixed = curve(&input["curve"]).signature_from_der(&unhex(&input["der"]));
             nothing_or(fixed.map(|fixed| hex(&fixed)))

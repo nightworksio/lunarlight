@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "algorithm/jws/with-a-space-after-it",
+  "input": {
+    "jws": "RS256 "
+  },
+  "expect": {
+    "ok": null
+  }
+}

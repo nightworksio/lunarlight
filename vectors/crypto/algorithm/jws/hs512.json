@@ -1,0 +1,14 @@
+{
+  "component": "crypto",
+  "case": "algorithm/jws/hs512",
+  "input": {
+    "jws": "HS512"
+  },
+  "expect": {
+    "ok": {
+      "jws": "HS512",
+      "http": null,
+      "key": "shared"
+    }
+  }
+}

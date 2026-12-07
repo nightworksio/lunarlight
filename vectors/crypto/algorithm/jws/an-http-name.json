@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "algorithm/jws/an-http-name",
+  "input": {
+    "jws": "ed25519"
+  },
+  "expect": {
+    "ok": null
+  }
+}

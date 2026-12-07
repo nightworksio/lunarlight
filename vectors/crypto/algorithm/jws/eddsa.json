@@ -1,0 +1,14 @@
+{
+  "component": "crypto",
+  "case": "algorithm/jws/eddsa",
+  "input": {
+    "jws": "EdDSA"
+  },
+  "expect": {
+    "ok": {
+      "jws": "EdDSA",
+      "http": "ed25519",
+      "key": "ed25519"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "algorithm/jws/in-lower-case",
+  "input": {
+    "jws": "rs256"
+  },
+  "expect": {
+    "ok": null
+  }
+}

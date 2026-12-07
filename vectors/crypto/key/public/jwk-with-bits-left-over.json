@@ -1,0 +1,15 @@
+{
+  "component": "crypto",
+  "case": "key/public/jwk-with-bits-left-over",
+  "input": {
+    "form": "jwk",
+    "written": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURp"
+    }
+  },
+  "expect": {
+    "error": "encoding"
+  }
+}

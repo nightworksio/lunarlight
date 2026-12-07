@@ -1,0 +1,14 @@
+{
+  "component": "crypto",
+  "case": "algorithm/jws/ps384",
+  "input": {
+    "jws": "PS384"
+  },
+  "expect": {
+    "ok": {
+      "jws": "PS384",
+      "http": null,
+      "key": "rsa"
+    }
+  }
+}

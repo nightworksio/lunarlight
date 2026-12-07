@@ -1,0 +1,15 @@
+{
+  "component": "crypto",
+  "case": "key/public/jwk-with-padding",
+  "input": {
+    "form": "jwk",
+    "written": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+    }
+  },
+  "expect": {
+    "error": "encoding"
+  }
+}

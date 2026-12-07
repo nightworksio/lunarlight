@@ -1,0 +1,14 @@
+{
+  "component": "crypto",
+  "case": "algorithm/jws/rs512",
+  "input": {
+    "jws": "RS512"
+  },
+  "expect": {
+    "ok": {
+      "jws": "RS512",
+      "http": null,
+      "key": "rsa"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "algorithm/http/rsa-pss-over-sha-256",
+  "input": {
+    "http": "rsa-pss-sha256"
+  },
+  "expect": {
+    "ok": null
+  }
+}

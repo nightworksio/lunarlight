@@ -1,0 +1,14 @@
+{
+  "component": "crypto",
+  "case": "algorithm/http/rsa-pss-sha512",
+  "input": {
+    "http": "rsa-pss-sha512"
+  },
+  "expect": {
+    "ok": {
+      "jws": "PS512",
+      "http": "rsa-pss-sha512",
+      "key": "rsa"
+    }
+  }
+}

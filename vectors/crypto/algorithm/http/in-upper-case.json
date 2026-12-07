@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "algorithm/http/in-upper-case",
+  "input": {
+    "http": "ED25519"
+  },
+  "expect": {
+    "ok": null
+  }
+}

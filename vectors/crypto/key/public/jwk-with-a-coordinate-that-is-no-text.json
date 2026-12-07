@@ -1,0 +1,15 @@
+{
+  "component": "crypto",
+  "case": "key/public/jwk-with-a-coordinate-that-is-no-text",
+  "input": {
+    "form": "jwk",
+    "written": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "x": null
+    }
+  },
+  "expect": {
+    "error": "json"
+  }
+}
