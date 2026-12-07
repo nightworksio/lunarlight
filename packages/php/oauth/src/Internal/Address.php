@@ -39,7 +39,7 @@ final class Address
     {
         $plain = $anywhere ? Plain::Allowed : Plain::Loopback;
         try {
-            $pathOnly ? Base::of($url, $plain) : Base::endpoint($url, $plain);
+            $pathOnly ? Base::new($url, $plain) : Base::endpoint($url, $plain);
         } catch (BaseError) {
             throw new Failure(Reason::Url);
         }
