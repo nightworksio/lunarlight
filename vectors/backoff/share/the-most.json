@@ -1,0 +1,13 @@
+{
+  "component": "backoff",
+  "case": "share/the-most",
+  "input": {
+    "whole_ms": 1000,
+    "draw": 65535
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 999
+    }
+  }
+}

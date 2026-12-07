@@ -1,0 +1,16 @@
+{
+  "component": "backoff",
+  "case": "wait/a-draw-without-jitter",
+  "input": {
+    "first_ms": 2000,
+    "longest_ms": 5000,
+    "jitter": false,
+    "failures": 0,
+    "draw": 0
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 2000
+    }
+  }
+}

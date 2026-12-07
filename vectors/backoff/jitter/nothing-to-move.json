@@ -1,0 +1,14 @@
+{
+  "component": "backoff",
+  "case": "jitter/nothing-to-move",
+  "input": {
+    "wait_ms": 0,
+    "percent": 50,
+    "draw": 65535
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 0
+    }
+  }
+}

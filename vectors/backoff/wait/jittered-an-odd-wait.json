@@ -1,0 +1,16 @@
+{
+  "component": "backoff",
+  "case": "wait/jittered-an-odd-wait",
+  "input": {
+    "first_ms": 3,
+    "longest_ms": 5000,
+    "jitter": true,
+    "failures": 0,
+    "draw": 65535
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 1
+    }
+  }
+}

@@ -1504,6 +1504,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-backoff"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-rand",
+ "lunarlight-testkit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "lunarlight-cassette"
 version = "0.0.0"
 dependencies = [

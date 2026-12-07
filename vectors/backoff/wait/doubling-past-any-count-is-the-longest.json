@@ -1,0 +1,16 @@
+{
+  "component": "backoff",
+  "case": "wait/doubling-past-any-count-is-the-longest",
+  "input": {
+    "first_ms": 1000,
+    "longest_ms": 60000,
+    "jitter": false,
+    "failures": 4294967295,
+    "draw": null
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 60000
+    }
+  }
+}

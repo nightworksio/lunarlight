@@ -135,6 +135,7 @@ by a key of its `input`.
 |-----------|---------------------------|--------------------------|
 | `activitypub` | the head of `crates/lunarlight-activitypub/tests/vectors.rs` | the directories: `id/`, `media/`, `actor/`, `key/`, `activity/`, `inbox/`, `webfinger/request/`, `webfinger/asked/`, `webfinger/read/`, `nodeinfo/located/` or `nodeinfo/read/` |
 | `aws` | [`aws/README.md`](aws/README.md) | the key of `input`: `sign`, `endpoint` or `configured` |
+| `backoff` | the head of `crates/lunarlight-backoff/tests/vectors.rs` | the directory: `wait/`, `jitter/` or `share/` |
 | `cassette` | [`cassette/README.md`](cassette/README.md) | the directory: `read/` or `replay/` |
 | `ci` | the head of `crates/lunarlight-ci/tests/vectors.rs` | the directory: `job/`, `annotation/`, `mask/`, `output/`, `inert/`, `continuing/`, `log/`, `inline/` or `summary/` |
 | `codeowners` | [`codeowners/README.md`](codeowners/README.md) | the directory: `read/`, `compiled/` or `owners/` |

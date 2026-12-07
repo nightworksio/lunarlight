@@ -27,6 +27,7 @@ publish = false
 [workspace.dependencies]
 lunarlight-activitypub = { path = "crates/lunarlight-activitypub" }
 lunarlight-aws = { path = "crates/lunarlight-aws" }
+lunarlight-backoff = { path = "crates/lunarlight-backoff" }
 lunarlight-cassette = { path = "crates/lunarlight-cassette" }
 lunarlight-ci = { path = "crates/lunarlight-ci" }
 lunarlight-clock = { path = "crates/lunarlight-clock" }

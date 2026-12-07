@@ -1,0 +1,13 @@
+{
+  "component": "backoff",
+  "case": "share/nothing",
+  "input": {
+    "whole_ms": 41250,
+    "draw": 0
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 0
+    }
+  }
+}

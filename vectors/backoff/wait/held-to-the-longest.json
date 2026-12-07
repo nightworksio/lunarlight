@@ -1,0 +1,16 @@
+{
+  "component": "backoff",
+  "case": "wait/held-to-the-longest",
+  "input": {
+    "first_ms": 2000,
+    "longest_ms": 5000,
+    "jitter": false,
+    "failures": 2,
+    "draw": null
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 5000
+    }
+  }
+}

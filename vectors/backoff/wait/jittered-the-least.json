@@ -1,0 +1,16 @@
+{
+  "component": "backoff",
+  "case": "wait/jittered-the-least",
+  "input": {
+    "first_ms": 2000,
+    "longest_ms": 5000,
+    "jitter": true,
+    "failures": 0,
+    "draw": 0
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 1000
+    }
+  }
+}

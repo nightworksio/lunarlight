@@ -20,7 +20,7 @@ pub enum Layer {
     /// L0: `secret`, `clock`, `rand`, `lines`, `glob`, `port`, `shown`.
     Base,
     /// L1: `http`, `problem`, `locale`, `xml`, `json`, `yaml`, `crypto`,
-    /// `sse`, `version`.
+    /// `sse`, `version`, `backoff`.
     Values,
     /// L2: `redact`, `webhook`, `statement`, `messageformat`, `facts`,
     /// `markdown`, `aws`, `feed`, `signature`, `oauth`, `codeowners`, `hls`,
@@ -171,6 +171,9 @@ pub const COMPONENTS: &[Component] = &[
         siblings: &[PROBLEM],
         ..core("lunarlight-version", Layer::Values)
     },
+    // How long to wait before trying again, and the draws that spread a
+    // wait. It names nothing but `rand`, whose port a draw is taken through.
+    core("lunarlight-backoff", Layer::Values),
     // Signing, verifying and sealing in pure Rust. The libraries it does
     // them with stay out of `crypto`, and out of the list of what a core
     // crate of the layer may name. It needs no runtime and no C compiler,
@@ -575,7 +578,7 @@ mod tests {
     #[test]
     fn the_core_crates_are_every_component_but_the_adapters_and_the_tooling() {
         let core: Vec<&str> = core_crates().collect();
-        assert_eq!(core.len(), 40);
+        assert_eq!(core.len(), 41);
         assert!(core.contains(&"lunarlight-egress"));
         assert!(
             !core
