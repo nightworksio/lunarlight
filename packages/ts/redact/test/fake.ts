@@ -1,9 +1,13 @@
 // A module of the package's own making, which answers as the wasm module does, through the same
 // interface, with the package's own engine behind it. The suite tests what the package hands a
 // module with it, where no build of the module is.
-import type { Options } from '../src/index.ts';
+import { Comparison } from '../src/comparison.ts';
+import type { Options, Spelling } from '../src/index.ts';
+import { Layers } from '../src/layers.ts';
 import { Own } from '../src/own.ts';
 import type { Report } from '../src/report.ts';
+import { texts, written } from '../src/spelled.ts';
+import { isBlank } from '../src/spelling.ts';
 import { VERSION } from '../src/wasm.ts';
 
 /** An error as the module throws it: an `Error` with a `kind`. */
@@ -55,12 +59,66 @@ class Redactor {
     }
 }
 
-/** The module, carrying the redactor at `version`. */
-export function fake(version: string = VERSION): {
+/** A gate, which reads the secrets as a JSON list and a text as its bytes. */
+class Gate {
+    readonly #own: Layers;
+
+    constructor(secrets: string) {
+        const values = JSON.parse(secrets) as string[];
+        this.#own = new Layers(values.filter((value) => !isBlank(value)));
+    }
+
+    finds(text: Uint8Array): boolean {
+        return this.#own.finds(text);
+    }
+}
+
+/** A comparison by shape, of values written as JSON, answering JSON. */
+class Alike {
+    readonly #own: Comparison;
+
+    constructor(uuids: boolean, hex: Uint32Array, moments: boolean) {
+        this.#own = new Comparison(uuids, new Set(hex), moments);
+    }
+
+    difference(held: string, taken: string): string {
+        return JSON.stringify(this.#own.first(JSON.parse(held), JSON.parse(taken)) ?? null);
+    }
+}
+
+function spelled(spelling: string, value: string): string {
+    try {
+        return written(value, spelling as Spelling);
+    } catch (error) {
+        throw failed('request', (error as Error).message);
+    }
+}
+
+function spellings(value: string, eitherCase: boolean): string {
+    return JSON.stringify(isBlank(value) ? [] : texts(value, eitherCase));
+}
+
+/** What the module exports of redact. */
+interface Fake {
+    readonly [name: string]: unknown;
     versions: () => string;
     Redactor: typeof Redactor;
-} {
-    return { versions: () => JSON.stringify({ redact: version }), Redactor };
+    Gate: typeof Gate;
+    Alike: typeof Alike;
+    spelled: typeof spelled;
+    spellings: typeof spellings;
+}
+
+/** The module, carrying redact at `version`. */
+export function fake(version: string = VERSION): Fake {
+    return {
+        versions: () => JSON.stringify({ redact: version }),
+        Redactor,
+        Gate,
+        Alike,
+        spelled,
+        spellings,
+    };
 }
 
 export { failed };

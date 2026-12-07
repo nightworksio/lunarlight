@@ -30,11 +30,13 @@
  * - **Matching by shape** ({@link Alike}): whether a recorded body holds what is taken again, where a
  *   service makes some values afresh on every run, and the first {@link Difference} as JSON Pointers.
  *
- * Those four are the package's own code wherever the module is in use: they are small, and the gate
- * is one on purpose that shares nothing with the redactor.
- *
  * The engine is the Rust crate's, built as the wasm module, wherever {@link useWasm} is given one: the
- * package's own code is for a host that cannot afford the module, and answers the same.
+ * redactor, the gate, the spellings and the matching by shape each hand their work to it, and the
+ * values learned make their redactors and gates with it. The gate the module holds is the crate's
+ * own, which shares nothing with its redactor either. The package's own code is for a host that
+ * cannot afford the module, and answers the same. It also answers a spelling of a text that holds
+ * half of a pair of surrogates, which the module reads as U+FFFD, and a comparison of values the
+ * module cannot be handed as JSON.
  */
 
 export { Alike, Difference } from './alike.ts';

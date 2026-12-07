@@ -76,8 +76,6 @@ new Alike().difference(recorded, taken)?.pointers; // ['/body/id'], or nothing
   holds a document only where the Rust crate reads one: no more than 127 deep,
   every number finite and no half of a pair of surrogates.
 
-These four are the package's own code wherever the wasm module is in use.
-
 ## Patterns
 
 A shape's pattern is read by an engine of this package's own, which reads each
@@ -114,13 +112,21 @@ import { useWasm } from '@nightworksio/lunarlight-redact';
 await useWasm(import('@nightworksio/lunarlight-wasm')); // true where it is used
 ```
 
-Every `Redactor` made after that hands its work to the module, with the same
-options, answers and errors. A module that is missing, not started, built
-without the redactor, or of another version than this package (as its
+Every `Redactor`, `Gate` and `Alike` made after that, and every spelling asked
+for, hands its work to the module, with the same options, answers and errors.
+The gate the module holds is the crate's, which shares no code with its
+redactor either, and the `Checked` text is made here either way. `Learned`
+makes its redactors and gates with whichever is in use. The package's own code
+spells a value that holds half of a pair of surrogates, which the module reads
+as U+FFFD, and `Alike` compares values the module cannot be handed as JSON
+with its own code: one that holds `undefined`, a number that is not finite, an
+object that is no plain one or a list with a hole, half of a pair of
+surrogates, or lists and objects more than 127 deep. A module that is missing,
+not started, built without redact, or of another version than this package (as its
 `versions()` says) is refused, and the package's own code answers: `whyNot()`
 says which of those it was, in words for a log, so a version that slipped is
-seen. The call made last decides, whichever settles first, and a redactor
-keeps the engine it was made with.
+seen. The call made last decides, whichever settles first, and a redactor, a
+gate or an `Alike` keeps the engine it was made with.
 
 What JavaScript means beyond JSON is settled once, before either engine is
 asked, so the module and the package's own code are handed the same JSON: a
@@ -141,6 +147,7 @@ places counted in each, and one that holds more is refused with `TooMany`, of
 kind `too_many`, leaving the report as it was. What a key removes is not read
 and does not count.
 
-The two differ in one thing: the module refuses known values too many or too
-long to be looked for at once, as a `RuleError` of kind `known`. The package's
-own code has no such bound, and runs out of memory first.
+The two differ in one thing: the module refuses known values, or the secrets
+of a gate, too many or too long to be looked for at once, as a `RuleError` of
+kind `known`. The package's own code has no such bound, and runs out of memory
+first.

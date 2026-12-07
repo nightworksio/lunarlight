@@ -4,12 +4,13 @@ import { handoff, through as handed } from '@nightworksio/lunarlight-handoff';
 
 import type { Engine, Options, Stream } from './engine.ts';
 import { RuleError, TooMany } from './error.ts';
+import type { Finds } from './layers.ts';
 import { Own } from './own.ts';
 import { type Report, inOrder } from './report.ts';
 
 /**
- * The version of this package. A module is used only where it carries the redactor at this version,
- * since one of another version may answer otherwise.
+ * The version of this package. A module is used only where it carries redact at this version, since
+ * one of another version may answer otherwise.
  */
 export const VERSION = '0.0.0';
 
@@ -17,6 +18,15 @@ export const VERSION = '0.0.0';
 interface Module {
     readonly versions: () => string;
     readonly Redactor: new (rules: string) => Made;
+    readonly Gate: new (secrets: string) => Finds;
+    readonly Alike: new (uuids: boolean, hex: Uint32Array, moments: boolean) => Compares;
+    readonly spelled: (spelling: string, value: string) => string;
+    readonly spellings: (value: string, eitherCase: boolean) => string;
+}
+
+/** What the module compares two values with, which are JSON and answer JSON. */
+export interface Compares {
+    difference(held: string, taken: string): string;
 }
 
 /** A redactor of the module, whose answers are JSON. */
@@ -40,11 +50,18 @@ interface Answer {
     readonly report: Record<string, number>;
 }
 
-const taken = handoff<Module>('redact', VERSION, ['Redactor']);
+const taken = handoff<Module>('redact', VERSION, [
+    'Redactor',
+    'Gate',
+    'Alike',
+    'spelled',
+    'spellings',
+]);
 
 /**
- * Makes every {@link Redactor} made from now on use the wasm module, where it carries the redactor at
- * this package's version, and answers whether it does.
+ * Makes every {@link Redactor}, gate and {@link Alike} made from now on, and every spelling asked
+ * for, use the wasm module, where it carries redact at this package's version, and answers whether
+ * it does.
  *
  * Give it the module's exports once the module is started, or a promise of them, such as
  * `import('@nightworksio/lunarlight-wasm')`. A module that is missing, not started, built without
@@ -65,6 +82,46 @@ export function whyNot(): string | undefined {
 export function engine(options: Options): Engine {
     const module = taken.module();
     return module === undefined ? new Own(options) : new Wasm(module, options);
+}
+
+/** The module's gate for `values`, where a module is in use. */
+export function gateOf(values: readonly string[]): Finds | undefined {
+    const module = taken.module();
+    return module === undefined
+        ? undefined
+        : through(() => new module.Gate(JSON.stringify(values)));
+}
+
+/**
+ * The module's comparison by shape, where a module is in use. A number of digits that is no length
+ * of a text is left out: it is a shape nothing takes.
+ */
+export function alikeOf(
+    uuids: boolean,
+    hex: Iterable<number>,
+    moments: boolean,
+): Compares | undefined {
+    const module = taken.module();
+    const lengths = [...hex].filter(
+        (digits) => Number.isInteger(digits) && digits >= 1 && digits < 2 ** 32,
+    );
+    return module === undefined
+        ? undefined
+        : new module.Alike(uuids, Uint32Array.from(lengths), moments);
+}
+
+/** `value` as the module writes it in `spelling`, where a module is in use. */
+export function spelledBy(value: string, spelling: string): string | undefined {
+    const module = taken.module();
+    return module === undefined ? undefined : through(() => module.spelled(spelling, value));
+}
+
+/** Every spelling the module writes of `value`, where a module is in use. */
+export function spellingsBy(value: string, eitherCase: boolean): string[] | undefined {
+    const module = taken.module();
+    return module === undefined
+        ? undefined
+        : (JSON.parse(module.spellings(value, eitherCase)) as string[]);
 }
 
 /** A redactor of the module. */

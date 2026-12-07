@@ -6,9 +6,25 @@ import { join } from 'node:path';
 
 import { afterEach, expect, test } from 'vitest';
 
+import { Secret } from '@nightworksio/lunarlight-secret';
+
 import { vectorsOf } from '../../tools/files.ts';
+import { counted } from '../../tools/module.ts';
 import { failures } from '../../tools/vectors.ts';
-import { type Report, Redactor, RuleError, TooMany, useWasm, whyNot } from '../src/index.ts';
+import {
+    Alike,
+    Gate,
+    type Report,
+    Redactor,
+    RuleError,
+    type Spelling,
+    TooMany,
+    spelled,
+    spellings,
+    spellingsInEitherCase,
+    useWasm,
+    whyNot,
+} from '../src/index.ts';
 import { VERSION } from '../src/wasm.ts';
 import { answer } from './answer.ts';
 import { failed, fake } from './fake.ts';
@@ -146,7 +162,7 @@ test('what a module refuses is refused as the package refuses it', async () => {
     expect((typed as TypeError).message).toBe('the request cannot be read, at line 1 column 12');
     const thrown = async (error: unknown) => {
         await useWasm({
-            versions: () => JSON.stringify({ redact: VERSION }),
+            ...fake(),
             Redactor: function Redactor() {
                 throw error;
             },
@@ -276,5 +292,154 @@ test('a report a module added to is in the order of its names, with what it held
         stream.push(new TextEncoder().encode('token=a\n'));
         stream.push(new TextEncoder().encode('api_key=b\n'));
         expect(Array.from(stream.report.keys())).toEqual(['key:api_key', 'key:token']);
+    }
+});
+
+test('a gate, a comparison and the spellings are handed to a module', async () => {
+    const count = counted(fake());
+    expect(await useWasm(count.module)).toBe(true);
+    const calls = (work: () => unknown): [unknown, number] => {
+        const before = count.calls();
+        const answered = work();
+        return [answered, count.calls() - before];
+    };
+    const gate = new Gate([new Secret('hunter2')]);
+    expect(calls(() => new Gate([new Secret('hunter2')]))[1]).toBe(1);
+    expect(calls(() => gate.finds('a aHVudGVyMg b'))).toEqual([true, 1]);
+    expect(calls(() => spelled('a b', 'url'))).toEqual(['a%20b', 1]);
+    expect(calls(() => spellings(new Secret('a')).map((one) => one.expose()))).toEqual([
+        ['a', 'YQ==', 'YQ'],
+        1,
+    ]);
+    expect(calls(() => spellingsInEitherCase(new Secret('a')))[1]).toBe(1);
+    const alike = new Alike();
+    expect(calls(() => new Alike())[1]).toBe(1);
+    expect(calls(() => alike.difference({ a: [1] }, { a: [2] })?.pointers)).toEqual([['/a/0'], 1]);
+    expect(calls(() => alike.difference([1], [1.0]))).toEqual([undefined, 1]);
+    expect(calls(() => spellings(new Secret(' ')))).toEqual([[], 0]);
+});
+
+/** A list or an object, `levels` deep. */
+function deep(levels: number, inner: unknown = 1): unknown {
+    let value = inner;
+    for (let level = 0; level < levels; level++) {
+        value = level % 2 === 0 ? [value] : { a: value };
+    }
+    return value;
+}
+
+test("a value that is no JSON the module reads is compared by the package's own code", async () => {
+    const holed: unknown[] = [1];
+    holed[2] = 3;
+    const named = Object.assign([1], { more: 1 });
+    class Listed extends Array<number> {}
+    const cases: [unknown, unknown][] = [
+        [undefined, null],
+        [[undefined], [null]],
+        [{ a: undefined }, {}],
+        [Number.NaN, Number.NaN],
+        [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY],
+        [() => 1, () => 1],
+        [Symbol.iterator, Symbol.iterator],
+        [1n, 1n],
+        [new Date(0), new Date(1)],
+        [new Map([[1, 2]]), new Map()],
+        [Listed.from([1]), [2]],
+        [holed, [1, null, 3]],
+        [named, [1]],
+        ['\ud800', '\ud800'],
+        [{ '\udc00': 1 }, { '\udc00': 2 }],
+        [deep(128), deep(128, 2)],
+        [[1], deep(128)],
+    ];
+    const count = counted(fake());
+    for (const [held, taken] of cases) {
+        await useWasm(undefined);
+        const own = new Alike().difference(held, taken)?.pointers;
+        expect(await useWasm(count.module)).toBe(true);
+        const alike = new Alike();
+        const before = count.calls();
+        expect(alike.difference(held, taken)?.pointers).toEqual(own);
+        expect(count.calls(), String(held)).toBe(before);
+    }
+    const plain: [unknown, unknown][] = [
+        [Object.assign(Object.create(null) as object, { a: 1 }), { a: 2 }],
+        [deep(127), deep(127, 2)],
+        [-0, 0],
+        [true, false],
+        [null, null],
+        ['\ud83d\ude00', '\ud83d\ude00'],
+    ];
+    for (const [held, taken] of plain) {
+        const alike = new Alike();
+        const before = count.calls();
+        alike.difference(held, taken);
+        expect(count.calls()).toBe(before + 1);
+    }
+});
+
+test('a module is handed the lengths of hexadecimal runs a text can have', async () => {
+    const module = fake();
+    let given: number[] = [];
+    await useWasm({
+        ...module,
+        Alike: class extends module.Alike {
+            constructor(uuids: boolean, hex: Uint32Array, moments: boolean) {
+                super(uuids, hex, moments);
+                given = Array.from(hex);
+            }
+        },
+    });
+    const lengths = [1.5, -1, 0, 1, 2 ** 32, -(2 ** 32 - 1), 4, 2 ** 32 - 1];
+    lengths.reduce((alike, digits) => alike.hex(digits), Alike.exact());
+    expect(given).toEqual([1, 4, 2 ** 32 - 1]);
+});
+
+test('a spelling there is not is refused the same with and without a module', async () => {
+    const nothing = 'nothing' as Spelling;
+    expect(() => spelled('a', nothing)).toThrow(new TypeError('there is no spelling nothing'));
+    await useWasm(fake());
+    expect(() => spelled('a', nothing)).toThrow(new TypeError('there is no spelling nothing'));
+});
+
+test("a text with half of a pair of surrogates is spelled by the package's own code", async () => {
+    const count = counted(fake());
+    expect(await useWasm(count.module)).toBe(true);
+    const half = 'a\ud800b';
+    const before = count.calls();
+    expect(spelled(half, 'written')).toBe(half);
+    expect(spelled(half, 'json')).toBe(half);
+    expect(spellings(new Secret(half)).map((one) => one.expose())).toContain(half);
+    expect(count.calls()).toBe(before);
+});
+
+test('what a module refuses of a gate is refused as the package refuses it', async () => {
+    const thrown = async (error: unknown) => {
+        await useWasm({
+            ...fake(),
+            Gate: function Gate() {
+                throw error;
+            },
+        });
+        try {
+            new Gate([new Secret('hunter2')]);
+        } catch (caught) {
+            return caught;
+        }
+        throw new Error('nothing was refused');
+    };
+    const known = await thrown(failed('known', 'too many'));
+    expect(known).toBeInstanceOf(RuleError);
+    expect(known).toMatchObject({ kind: 'known', message: 'too many' });
+    expect(await thrown(failed('request', 'unread'))).toBeInstanceOf(TypeError);
+});
+
+test('a module without a part of redact is refused', async () => {
+    for (const part of ['Gate', 'Alike', 'spelled', 'spellings']) {
+        const module = Object.fromEntries(Object.entries(fake()).filter(([name]) => name !== part));
+        expect(await useWasm(module)).toBe(false);
+        expect(whyNot()).toBe(
+            `the module exports no ${part}: it is not started, or was built without redact`,
+        );
     }
 });

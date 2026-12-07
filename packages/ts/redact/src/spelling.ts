@@ -3,9 +3,14 @@
 // A redactor looks for a known value as it is written. A service that echoes it back has often
 // written it again: into a URL, a form, a JSON string or Base64. Each of those is a value of its
 // own to look for, and these are the ones a caller hands to a redactor's `known` beside the value.
+//
+// Where the wasm module is in use, the module spells a value, unless it holds half of a pair of
+// surrogates.
 
-import { base64, utf8 } from '@nightworksio/lunarlight-bytes';
 import { Secret } from '@nightworksio/lunarlight-secret';
+
+import { SPELLINGS, texts, written } from './spelled.ts';
+import { spelledBy, spellingsBy } from './wasm.ts';
 
 /**
  * One way a text carries a value, by its name in every language.
@@ -33,60 +38,15 @@ export type Spelling =
     | 'base64url_unpadded';
 
 /** Every spelling, in the order {@link spellings} answers them in. */
-export const SPELLINGS: readonly Spelling[] = Object.freeze([
-    'written',
-    'url',
-    'form',
-    'json',
-    'base64',
-    'base64_unpadded',
-    'base64url',
-    'base64url_unpadded',
-]);
+export { SPELLINGS };
 
-/** The bytes a URL carries as they are, beside the letters and the digits. */
-const URL_KEPT = '-._~';
-
-/** The bytes a form carries as they are, beside the letters and the digits. */
-const FORM_KEPT = '*-._';
-
-/** How JSON escapes a character below U+0020 that has an escape of its own, and `"` and `\`. */
-const ESCAPES: Readonly<Record<string, string>> = {
-    '"': '\\"',
-    '\\': '\\\\',
-    '\n': '\\n',
-    '\r': '\\r',
-    '\t': '\\t',
-    '\b': '\\b',
-    '\f': '\\f',
-};
-
-/** `value` as `spelling` writes it. */
+/**
+ * `value` as `spelling` writes it.
+ *
+ * @throws TypeError for a spelling there is not.
+ */
 export function spelled(value: string, spelling: Spelling): string {
-    switch (spelling) {
-        case 'written':
-            return value;
-        case 'url':
-            return percent(utf8(value), URL_KEPT);
-        case 'form':
-            return value
-                .split(' ')
-                .map((part) => percent(utf8(part), FORM_KEPT))
-                .join('+');
-        case 'json':
-            return value.replace(
-                /[\u0000-\u001f"\\]/g,
-                (sign) => ESCAPES[sign] ?? `\\u${sign.charCodeAt(0).toString(16).padStart(4, '0')}`,
-            );
-        case 'base64':
-            return base64(utf8(value));
-        case 'base64_unpadded':
-            return base64(utf8(value), false);
-        case 'base64url':
-            return urlSafe(base64(utf8(value)));
-        case 'base64url_unpadded':
-            return urlSafe(base64(utf8(value), false));
-    }
+    return (wellFormed(value) ? spelledBy(value, spelling) : undefined) ?? written(value, spelling);
 }
 
 /**
@@ -96,7 +56,7 @@ export function spelled(value: string, spelling: Spelling): string {
  * A blank secret has no spellings: it is in every text.
  */
 export function spellings(secret: Secret): Secret[] {
-    return each(secret, (text) => [text]);
+    return each(secret, false);
 }
 
 /**
@@ -109,11 +69,7 @@ export function spellings(secret: Secret): Secret[] {
  * it is, differs between languages and their versions, and the answer must be the same in each.
  */
 export function spellingsInEitherCase(secret: Secret): Secret[] {
-    return each(secret, (text) => [
-        text,
-        text.replace(/[A-Z]/g, (letter) => letter.toLowerCase()),
-        text.replace(/[a-z]/g, (letter) => letter.toUpperCase()),
-    ]);
+    return each(secret, true);
 }
 
 /** Whether `text` is nothing but white space, which is in every text. */
@@ -121,30 +77,22 @@ export function isBlank(text: string): boolean {
     return !/\P{White_Space}/u.test(text);
 }
 
-/** Every spelling of `secret`, as `cased` writes each, once each. */
-function each(secret: Secret, cased: (text: string) => readonly string[]): Secret[] {
+/** Every spelling of `secret`, once each, and in either case where `eitherCase`. */
+function each(secret: Secret, eitherCase: boolean): Secret[] {
     const value = secret.expose();
     if (isBlank(value)) {
         return [];
     }
-    const texts = new Set(SPELLINGS.flatMap((spelling) => cased(spelled(value, spelling))));
-    return Array.from(texts, (text) => new Secret(text, secret.name));
+    const spelled =
+        (wellFormed(value) ? spellingsBy(value, eitherCase) : undefined) ??
+        texts(value, eitherCase);
+    return spelled.map((text) => new Secret(text, secret.name));
 }
 
-/** `bytes` with each but a letter, a digit and those `kept` names as `%` and two digits. */
-function percent(bytes: Uint8Array, kept: string): string {
-    let out = '';
-    for (const byte of bytes) {
-        const sign = String.fromCharCode(byte);
-        out +=
-            /^[A-Za-z0-9]$/.test(sign) || kept.includes(sign)
-                ? sign
-                : `%${byte.toString(16).toUpperCase().padStart(2, '0')}`;
-    }
-    return out;
-}
-
-/** Base64 as a URL carries it. */
-function urlSafe(written: string): string {
-    return written.replaceAll('+', '-').replaceAll('/', '_');
+/**
+ * Whether `value` holds no half of a pair of surrogates. The module reads a text as UTF-8, where
+ * such a half is U+FFFD, and the package's own code writes it as it is where a spelling keeps it.
+ */
+function wellFormed(value: string): boolean {
+    return !/\p{Cs}/u.test(value);
 }

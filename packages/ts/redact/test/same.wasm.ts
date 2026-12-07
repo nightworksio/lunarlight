@@ -5,8 +5,21 @@ import { inspect } from 'node:util';
 
 import { beforeAll, expect, test } from 'vitest';
 
+import { Secret } from '@nightworksio/lunarlight-secret';
+
 import { built, counted } from '../../tools/module.ts';
-import { type Options, type Report, Redactor, RuleError, useWasm } from '../src/index.ts';
+import {
+    Alike,
+    Gate,
+    type Options,
+    type Report,
+    Redactor,
+    RuleError,
+    spelled,
+    spellings,
+    spellingsInEitherCase,
+    useWasm,
+} from '../src/index.ts';
 import { TEXTS, VALUES, written } from './values.ts';
 
 const module = await built('redact');
@@ -108,3 +121,89 @@ function caught(call: () => unknown): unknown {
     }
     throw new Error('nothing was thrown');
 }
+
+/** A list or an object, `levels` deep. */
+function deep(levels: number, inner: unknown = 1): unknown {
+    let value = inner;
+    for (let level = 0; level < levels; level++) {
+        value = level % 2 === 0 ? [value] : { a: value };
+    }
+    return value;
+}
+
+/** What `work` answers without the module, and then through it, and whether it reached it. */
+async function twice<T>(work: () => T): Promise<[T, T, boolean]> {
+    await useWasm(undefined);
+    const own = work();
+    expect(await useWasm(count.module)).toBe(true);
+    const before = count.calls();
+    const theirs = work();
+    return [own, theirs, count.calls() > before];
+}
+
+test('values as deep as the engine reads are compared by it, and deeper ones without it', async () => {
+    for (const [levels, reached] of [
+        [126, true],
+        [127, true],
+        [128, false],
+        [2_000, false],
+    ] as const) {
+        const [own, theirs, through] = await twice(
+            () => new Alike().difference(deep(levels), deep(levels, 2))?.pointers,
+        );
+        expect(theirs).toEqual(own);
+        expect(through, String(levels)).toBe(reached);
+    }
+    const documents = JSON.stringify(deep(127));
+    const [own, theirs] = await twice(
+        () => new Alike().difference([documents], [JSON.stringify(deep(127, 2))])?.pointers,
+    );
+    expect(theirs).toEqual(own);
+});
+
+test('numbers and texts JSON writes one way are compared by the module as by the package', async () => {
+    const pairs: [unknown, unknown][] = [
+        [-0, 0],
+        [1e21, 1e21],
+        [0.1 + 0.2, 0.3],
+        [2 ** 53, 2 ** 53 + 2],
+        [Number.MAX_VALUE, Number.MAX_VALUE],
+        [5e-324, 0],
+        ['\u{1F600}', '\u{1F600}'],
+        [
+            { '\u{10000}': 1, '\uffff': 1 },
+            { '\u{10000}': 1, '\uffff': 2 },
+        ],
+        [Object.assign(Object.create(null) as object, { b: [1] }), { b: [1, 2] }],
+    ];
+    for (const [held, taken] of pairs) {
+        const [own, theirs, through] = await twice(
+            () => new Alike().difference(held, taken)?.pointers,
+        );
+        expect(theirs).toEqual(own);
+        expect(through).toBe(true);
+    }
+});
+
+test('a text with half of a pair of surrogates is spelled as the package spells it', async () => {
+    for (const value of ['a\ud800b', '\udc00', 'é \u{1F600}']) {
+        const [own, theirs] = await twice(() => [
+            spelled(value, 'written'),
+            spelled(value, 'json'),
+            spellings(new Secret(value)).map((one) => one.expose()),
+            spellingsInEitherCase(new Secret(value)).map((one) => one.expose()),
+        ]);
+        expect(theirs).toEqual(own);
+    }
+});
+
+test('nothing of a gate the module holds shows a secret', async () => {
+    const secret = ['hun', 'ter', '2-gate'].join('');
+    const [, gate, through] = await twice(() => new Gate([new Secret(secret)]));
+    expect(through).toBe(true);
+    expect(inspect(gate, { showHidden: true, depth: Number.POSITIVE_INFINITY })).not.toContain(
+        secret,
+    );
+    expect(JSON.stringify(gate)).not.toContain(secret);
+    expect(gate.finds(`a ${btoa(secret)} b`)).toBe(true);
+});

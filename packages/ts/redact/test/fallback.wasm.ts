@@ -16,8 +16,10 @@ test('a module of another version is refused, and every vector is answered witho
     expect(await failures(vectorsOf('redact'), passing(count, answer))).toEqual([]);
 });
 
-test('a module without the redactor, or none at all, is refused', async () => {
-    expect(await useWasm(without(module, 'Redactor'))).toBe(false);
+test('a module without a part of redact, or none at all, is refused', async () => {
+    for (const part of ['Redactor', 'Gate', 'Alike', 'spelled', 'spellings']) {
+        expect(await useWasm(without(module, part))).toBe(false);
+    }
     expect(await useWasm(without(module, 'versions'))).toBe(false);
     expect(await useWasm(Promise.reject(new Error('no such module')))).toBe(false);
     expect(await useWasm(undefined)).toBe(false);

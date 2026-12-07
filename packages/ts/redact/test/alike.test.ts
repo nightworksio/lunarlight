@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import { Alike, Difference } from '../src/index.ts';
-import { byBytes } from '../src/alike.ts';
+import { byBytes } from '../src/comparison.ts';
 
 const alike = new Alike();
 
