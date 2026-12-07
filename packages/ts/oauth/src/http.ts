@@ -2,9 +2,8 @@
 // so the caller hands a request to its own client and the answer back.
 
 import type { Secret, SecretText } from '@nightworksio/lunarlight-secret';
-import { lower, utf8 } from '@nightworksio/lunarlight-bytes';
-
-import { httpDate } from './http-date.ts';
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { header as headerOf, retryAfter as retryAfterOf } from '@nightworksio/lunarlight-http';
 
 /**
  * A request to send. A header that carries a credential is a `SecretText`, and a body a `Secret`,
@@ -34,17 +33,9 @@ export interface HttpResponse {
     readonly body: Uint8Array | string | null;
 }
 
-/** The characters Rust's `str::trim` takes from either end: Unicode's white space. */
-const WHITE =
-    '[\\u0009-\\u000d\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]';
-const TRIMMED = new RegExp(`^${WHITE}+|${WHITE}+$`, 'g');
-
-/** The most a wait can be in Rust, 2^64 seconds and less, which the crate refuses past. */
-const LONGEST = 18_446_744_073_709_551_616;
-
 /** The first value of the header `name` of `response`, in any case, where it was sent. */
 export function header(response: HttpResponse, name: string): string | undefined {
-    return response.headers.find(([named]) => lower(named) === lower(name))?.[1];
+    return headerOf(response.headers, name);
 }
 
 /** The body of `response` as bytes, where it was read. */
@@ -53,25 +44,9 @@ export function bytesOf(response: HttpResponse): Uint8Array | null {
 }
 
 /**
- * How long the `Retry-After` of `response` asks to wait, in seconds: the seconds it names, or the
- * time from the response's `Date` to the date it names.
- *
- * The seconds are decimal digits, with a fraction where a service writes one: `120`, `1.5`. No
- * sign, exponent or word is read as a number, so every language that reads the field reads the
- * same wait. The wait is the service's own word and has no ceiling.
+ * How long the `Retry-After` of `response` asks to wait, in seconds, as `lunarlight-http` reads
+ * it: the seconds it names, or the time from the response's `Date` to the date it names.
  */
 export function retryAfter(response: HttpResponse): number | undefined {
-    const after = header(response, 'retry-after')
-        ?.replace(TRIMMED, '')
-        .replace(/^[ \t]+|[ \t]+$/g, '');
-    if (after === undefined) {
-        return undefined;
-    }
-    if (utf8(after).length <= 64 && /^[0-9]+(?:\.[0-9]+)?$/.test(after)) {
-        const seconds = Number(after);
-        return seconds < LONGEST ? seconds : undefined;
-    }
-    const at = httpDate(after);
-    const date = httpDate(header(response, 'date') ?? '');
-    return at === undefined || date === undefined || at < date ? undefined : at - date;
+    return retryAfterOf(response.headers);
 }
