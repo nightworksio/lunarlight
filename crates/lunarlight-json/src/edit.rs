@@ -158,11 +158,13 @@ impl Document<'_> {
             .collect();
         let open = parent.span().start.saturating_add(1);
         let mut edits = Edits::new();
-        for (first, last) in runs(&removed) {
-            let (Some(from), Some(to)) = (slots.get(first), slots.get(last)) else {
-                continue;
-            };
-            let range = match (first, slots.get(last.saturating_add(1))) {
+        // A run is of places among the children, each of which has a slot.
+        let ran = runs(&removed).into_iter().filter_map(|(first, last)| {
+            let after = slots.get(last.saturating_add(1));
+            Some((first, slots.get(first)?, slots.get(last)?, after))
+        });
+        for (first, from, to, after) in ran {
+            let range = match (first, after) {
                 (0, None) => open..to.span.end,
                 (0, Some(next)) => from.start()..next.start(),
                 (_, None) => from.gap.saturating_sub(1)..to.span.end,
@@ -196,10 +198,9 @@ impl Document<'_> {
         if old.name() == key {
             return Ok(Edits::new());
         }
-        for sibling in parent.children().filter(|sibling| *sibling != node) {
-            let Some(other) = sibling.key() else {
-                continue;
-            };
+        // The parent of a member is an object, whose every child has a key.
+        let siblings = parent.children().filter(|sibling| *sibling != node);
+        for other in siblings.filter_map(|sibling| sibling.key()) {
             if other.name() == key {
                 return Err(self.error(Kind::KeyExists, other.span().start));
             }

@@ -278,13 +278,14 @@ impl Reader<'_> {
         let range = first..self.children.len();
         self.at = self.at.saturating_add(1);
         let object = frame.close == b'}';
+        let what = if object {
+            What::Object(range.clone())
+        } else {
+            What::Array(range.clone())
+        };
         if let Some(slot) = self.nodes.get_mut(frame.node) {
             slot.span.end = self.at;
-            slot.what = if object {
-                What::Object(range.clone())
-            } else {
-                What::Array(range.clone())
-            };
+            slot.what = what;
         }
         if object {
             self.repeated(range);
@@ -296,11 +297,13 @@ impl Reader<'_> {
     fn repeated(&mut self, range: std::ops::Range<usize>) {
         let mut seen: BTreeMap<&str, usize> = BTreeMap::new();
         let mut found = Vec::new();
-        for &child in self.children.get(range).unwrap_or_default() {
-            let key = self.nodes.get(child).and_then(|slot| slot.key.as_ref());
-            let Some(name) = key.and_then(|key| self.strings.get(key.name)) else {
-                continue;
-            };
+        // Every child of an object is a member, which has a key.
+        let children = self.children.get(range).unwrap_or_default();
+        let named = children.iter().filter_map(|&child| {
+            let key = self.nodes.get(child)?.key.as_ref()?;
+            Some((self.strings.get(key.name)?, child))
+        });
+        for (name, child) in named {
             if let Some(earlier) = seen.insert(name, child) {
                 found.push((earlier, child));
             }

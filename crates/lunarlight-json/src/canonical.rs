@@ -182,7 +182,9 @@ fn quote(out: &mut String, text: &str) {
 /// reads as.
 fn number(node: &Node<'_>, raw: &str, integers: Integers) -> Result<String, Error> {
     let refuse = |kind| Error::new(kind, node.document_text(), node.span().start);
-    let value: f64 = raw.parse().map_err(|_| refuse(Kind::Number))?;
+    // The parser took `raw` as a number JSON writes, which Rust reads every
+    // one of: one too large to hold reads as infinite.
+    let value: f64 = raw.parse().unwrap_or(f64::INFINITY);
     if !value.is_finite() {
         return Err(refuse(Kind::Overflow));
     }
@@ -235,18 +237,16 @@ impl Double {
     /// up. A 9 taken up is a decimal of another length and place, which
     /// never reads back as the double.
     fn break_tie(&mut self, magnitude: f64) {
-        let Some((head, last)) = self
+        let mut digits = self.digits.bytes().map(|digit| digit.saturating_sub(b'0'));
+        let Some(last) = digits.next_back().filter(|last| last % 2 == 1) else {
+            return;
+        };
+        // The digits are ASCII, so the one before the last ends on a
+        // character's edge.
+        let head = self
             .digits
-            .split_at_checked(self.digits.len().saturating_sub(1))
-        else {
-            return;
-        };
-        let Some(last) = last.bytes().next().map(|digit| digit.saturating_sub(b'0')) else {
-            return;
-        };
-        if last % 2 == 0 {
-            return;
-        }
+            .get(..self.digits.len().saturating_sub(1))
+            .unwrap_or_default();
         for (other, low) in [
             (last.saturating_sub(1), last.saturating_sub(1)),
             (last.saturating_add(1), last),
