@@ -1,0 +1,69 @@
+# What a release attaches: ext-lunarlight for PHP 8.4 and 8.5 on Linux and
+# macOS, as the archives PIE installs from, and the wasm module with its
+# glue. Each is the default build, which is every component it carries
+# (ADR-0011). A variant is one command for whoever needs it: `just ext
+# redact,webhook`, `just ext engines`, `just wasm redact`. Nothing is
+# cached: what a release ships is built from its tag alone.
+name: release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  ext:
+    name: ext-lunarlight ${{ matrix.php }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["8.4", "8.5"]
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: php-config
+      - run: .github/scripts/release.sh ext
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          GH_TOKEN: ${{ github.token }}
+
+  wasm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          persist-credentials: false
+      # What bindings/wasm/build.sh builds the module with: the wasm-bindgen
+      # of the version in Cargo.lock, and the wasm-opt its budgets are
+      # measured with.
+      - run: .github/scripts/wasm-bindgen.sh --install
+      - run: .github/scripts/install-tool.sh wasm-opt
+      - run: .github/scripts/release.sh wasm
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          GH_TOKEN: ${{ github.token }}
