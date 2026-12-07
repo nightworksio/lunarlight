@@ -79,7 +79,7 @@ final class DocumentsTest extends TestCase
         self::assertTrue($jrd->names(Resource::ofAccount(Account::parse('ANA@social.example'))));
         self::assertFalse($jrd->names(Resource::parse('https://social.example/users/ANA')));
         self::assertSame(
-            '{"aliases":["https://social.example/users/ana"],"links":[{"href":"https://social.example/users/ana","rel":"self","type":"application/activity+json"},{"rel":"http://ostatus.org/schema/1.0/subscribe","template":"https://social.example/follow?u={uri}"}],"subject":"acct:ana@social.example"}',
+            '{"subject":"acct:ana@social.example","aliases":["https://social.example/users/ana"],"links":[{"rel":"self","type":"application/activity+json","href":"https://social.example/users/ana"},{"rel":"http://ostatus.org/schema/1.0/subscribe","template":"https://social.example/follow?u={uri}"}]}',
             $jrd->toJson(),
         );
         self::assertSame('{"links":[]}', new Jrd()->toJson());
@@ -108,7 +108,7 @@ final class DocumentsTest extends TestCase
         $info = NodeInfo::read('{"version":"1.0","software":{"name":"x","homepage":"https://x.example"},"protocols":{"inbound":["a","b"],"outbound":["b","c"]},"usage":{"users":{"total":1},"localPosts":2},"metadata":"none"}');
         self::assertSame([['a', 'b', 'c'], null, 1, 2], [$info->protocols, $info->nodeName, $info->usage->users, $info->usage->localPosts]);
         self::assertSame(
-            '{"metadata":{},"openRegistrations":false,"protocols":["a","b","c"],"services":{"inbound":[],"outbound":[]},"software":{"homepage":"https://x.example","name":"x"},"usage":{"localPosts":2,"users":{"total":1}},"version":"2.1"}',
+            '{"version":"2.1","software":{"name":"x","homepage":"https://x.example"},"protocols":["a","b","c"],"services":{"inbound":[],"outbound":[]},"openRegistrations":false,"usage":{"users":{"total":1},"localPosts":2},"metadata":{}}',
             $info->toJson(),
         );
         foreach (['{"version":"2.1","software":{"name":"x"},"protocols":{"inbound":"a"}}', '{"version":"2.1","software":{"name":"x"},"protocols":1}'] as $wrong) {

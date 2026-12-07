@@ -65,7 +65,7 @@ final readonly class Link
     public function json(): array
     {
         return array_filter(
-            ['href' => $this->href, 'rel' => $this->rel, 'template' => $this->template, 'type' => $this->kind],
+            ['rel' => $this->rel, 'type' => $this->kind, 'href' => $this->href, 'template' => $this->template],
             static fn(?string $value): bool => $value !== null,
         );
     }

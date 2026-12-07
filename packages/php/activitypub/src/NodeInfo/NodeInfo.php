@@ -52,7 +52,7 @@ final readonly class NodeInfo
     /** The discovery document of a server whose NodeInfo document, in schema 2.1, is at `href`, to be served at {@see NodeInfo::WELL_KNOWN}. */
     public static function links(string $href): string
     {
-        return self::json(['links' => [['href' => $href, 'rel' => self::SCHEMA . '2.1']]]);
+        return self::json(['links' => [['rel' => self::SCHEMA . '2.1', 'href' => $href]]]);
     }
 
     /**
@@ -92,31 +92,35 @@ final readonly class NodeInfo
         return new self(Read::required($root, 'version'), $software, $protocols, $open, $counted, $nodeName);
     }
 
-    /** The document as JSON text, its keys in order, written in schema 2.1, to be served at the `href` of {@see NodeInfo::links()}. */
+    /**
+     * The document as JSON text, written in schema 2.1, to be served at the `href` of
+     * {@see NodeInfo::links()}: its members in the order the schema lists them, as the Rust crate
+     * writes it.
+     */
     public function toJson(): string
     {
         $present = static fn(array $fields): object => (object) array_filter($fields, static fn(mixed $value): bool => $value !== null);
 
         return self::json([
-            'metadata' => $present(['nodeName' => $this->nodeName]),
-            'openRegistrations' => $this->openRegistrations ?? false,
+            'version' => '2.1',
+            'software' => $present([
+                'name' => $this->software->name,
+                'version' => $this->software->version,
+                'repository' => $this->software->repository,
+                'homepage' => $this->software->homepage,
+            ]),
             'protocols' => $this->protocols,
             'services' => ['inbound' => [], 'outbound' => []],
-            'software' => $present([
-                'homepage' => $this->software->homepage,
-                'name' => $this->software->name,
-                'repository' => $this->software->repository,
-                'version' => $this->software->version,
-            ]),
+            'openRegistrations' => $this->openRegistrations ?? false,
             'usage' => $present([
-                'localPosts' => $this->usage->localPosts,
                 'users' => $present([
+                    'total' => $this->usage->users,
                     'activeHalfyear' => $this->usage->activeHalfYear,
                     'activeMonth' => $this->usage->activeMonth,
-                    'total' => $this->usage->users,
                 ]),
+                'localPosts' => $this->usage->localPosts,
             ]),
-            'version' => '2.1',
+            'metadata' => $present(['nodeName' => $this->nodeName]),
         ]);
     }
 

@@ -100,19 +100,20 @@ final readonly class Jrd
     }
 
     /**
-     * The JRD as JSON text, to be served as {@see Media::JRD_JSON}: its keys in order, and what
-     * it does not have left out, as the Rust crate writes it.
+     * The JRD as JSON text, to be served as {@see Media::JRD_JSON}: its subject, its aliases where
+     * it has any, and its links, in the order RFC 7033 lists them, each link's template last, and
+     * what it does not have left out, as the Rust crate writes it.
      */
     public function toJson(): string
     {
         $jrd = [];
+        if ($this->subject !== null) {
+            $jrd['subject'] = $this->subject;
+        }
         if ($this->aliases !== []) {
             $jrd['aliases'] = $this->aliases;
         }
         $jrd['links'] = array_map(static fn(Link $link): array => $link->json(), $this->links);
-        if ($this->subject !== null) {
-            $jrd['subject'] = $this->subject;
-        }
 
         return json_encode(
             $jrd,

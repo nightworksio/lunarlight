@@ -223,6 +223,9 @@ final class VectorsTest extends VectorsTestCase
         $body = $input->text('body');
         $named = $input->maybe('resource');
         $jrd = Jrd::read($body);
+        if ($sort === 'written') {
+            return $jrd->toJson();
+        }
         try {
             $actor = $jrd->actor();
         } catch (ActivityPubError) {
@@ -243,9 +246,14 @@ final class VectorsTest extends VectorsTestCase
         ];
     }
 
-    /** @return array<string, mixed> */
-    private static function node(string $sort, Input $input): array
+    private static function node(string $sort, Input $input): mixed
     {
+        if ($sort === 'links') {
+            return NodeInfo::links($input->text('href'));
+        }
+        if ($sort === 'written') {
+            return NodeInfo::read($input->text('body'))->toJson();
+        }
         if ($sort === 'located') {
             $located = Located::read($input->text('body'), new Limits());
 
