@@ -102,11 +102,16 @@ fn unqualified(host: &str) -> &str {
 /// a host may be a whole URL, and a URL may carry a credential.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NotAHost {
-    /// Where the entry stands in the list, the first being 1.
-    pub place: usize,
+    place: usize,
 }
 
 impl NotAHost {
+    /// Where the entry stands in the list, the first being 1.
+    #[must_use]
+    pub const fn place(&self) -> usize {
+        self.place
+    }
+
     /// The kind of the error, in `snake_case`: the name it has in every
     /// language, whatever its message is worded as. It has one.
     #[must_use]

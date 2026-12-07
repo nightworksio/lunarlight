@@ -83,7 +83,7 @@ impl Explain for NotAHost {
             code,
             format!(
                 "Host number {} on the list is not a name or an address on its own.",
-                self.place
+                self.place()
             ),
             UNLISTED,
             "Write it as a URL writes its host, such as api.example, without a scheme, a port, a path or a wildcard.",
@@ -98,7 +98,7 @@ impl Explain for NotAnOrigin {
             code,
             format!(
                 "Origin number {} on the list is not a scheme and a host on their own.",
-                self.place
+                self.place()
             ),
             UNLISTED,
             "Write it as a URL begins, such as https://cdn.example or https://cdn.example:8443, without a user, a path or a wildcard.",
@@ -111,6 +111,7 @@ mod tests {
     use std::net::{IpAddr, Ipv4Addr};
 
     use super::*;
+    use crate::{Hosts, Origins};
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -217,7 +218,8 @@ mod tests {
 
     #[test]
     fn an_entry_that_is_none_is_named_by_its_place_and_told_how_it_is_written() {
-        let host = NotAHost { place: 3 }.explain(INWARD);
+        let listed = ["api.example", "cdn.example", "https://api.example/v1"];
+        let host = Hosts::new(listed).unwrap_err().explain(INWARD);
         assert_eq!(host.code(), INWARD);
         assert_eq!(
             host.what(),
@@ -233,7 +235,8 @@ mod tests {
         );
         assert_eq!(host.detail(), None);
 
-        let origin = NotAnOrigin { place: 12 }.explain(INWARD);
+        let listed = std::iter::repeat_n("https://cdn.example", 11).chain(["cdn.example"]);
+        let origin = Origins::new(listed).unwrap_err().explain(INWARD);
         assert_eq!(origin.code(), INWARD);
         assert_eq!(
             origin.what(),
