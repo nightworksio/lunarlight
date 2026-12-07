@@ -11,9 +11,10 @@
 //!
 //! - A fake of every port of the layers below. [`FakeClock`], [`FakeTimer`],
 //!   [`FakeRandom`], [`FakeSecrets`], [`FakeResolver`], [`FakeSeen`],
-//!   [`FakeKv`] and [`FakeBucket`] do what their port says, in memory. [`FakeCrypto`] signs,
-//!   verifies and seals with no cryptography in it, for the test of what
-//!   stands around a signature or a sealed value. [`ScriptedHttp`] and
+//!   [`FakeKv`], [`FakeBucket`] and [`FakeFiles`] do what their port says,
+//!   in memory. [`FakeCrypto`] signs, verifies and seals with no
+//!   cryptography in it, for the test of what stands around a signature or
+//!   a sealed value. [`ScriptedHttp`] and
 //!   [`ScriptedSql`] stand in for what cannot be done there: each is told what it
 //!   will be asked and what to answer, and its `finish` says where the two
 //!   differed. [`ScriptedHttp`] and [`FakeResolver`] can also answer late, on a
@@ -61,6 +62,7 @@
 #[cfg(any(
     feature = "crypto",
     feature = "egress",
+    feature = "files",
     feature = "http",
     feature = "store",
     feature = "webhook"
@@ -72,11 +74,14 @@ pub mod conformance;
 #[cfg(feature = "crypto")]
 mod crypto;
 mod difference;
+#[cfg(feature = "files")]
+mod files;
 pub mod golden;
 #[cfg(any(
     feature = "clock",
     feature = "crypto",
     feature = "egress",
+    feature = "files",
     feature = "http",
     feature = "rand",
     feature = "store"
@@ -116,6 +121,8 @@ mod testing;
 pub use bucket::FakeBucket;
 #[cfg(feature = "crypto")]
 pub use crypto::FakeCrypto;
+#[cfg(feature = "files")]
+pub use files::FakeFiles;
 #[cfg(feature = "http")]
 pub use http::ScriptedHttp;
 #[cfg(feature = "store")]

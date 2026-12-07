@@ -19,6 +19,7 @@ default = [
     "clock",
     "crypto",
     "egress",
+    "files",
     "http",
     "lease",
     "rand",
@@ -32,6 +33,7 @@ crypto = ["dep:lunarlight-crypto", "dep:lunarlight-secret"]
 # An answer can be late, on the fake clock's timer, so the fakes of these two
 # need a clock.
 egress = ["clock", "dep:lunarlight-egress"]
+files = ["dep:lunarlight-files"]
 http = ["clock", "dep:lunarlight-http", "dep:lunarlight-secret"]
 # The suite a lease is held to over each store, on the fake clock.
 lease = ["clock", "store", "lunarlight-store/lease"]
@@ -48,6 +50,7 @@ jiff = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
 lunarlight-crypto = { workspace = true, optional = true }
 lunarlight-egress = { workspace = true, optional = true }
+lunarlight-files = { workspace = true, optional = true }
 lunarlight-http = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }

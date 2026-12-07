@@ -2105,6 +2105,7 @@ dependencies = [
  "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-egress",
+ "lunarlight-files",
  "lunarlight-http",
  "lunarlight-rand",
  "lunarlight-secret",
