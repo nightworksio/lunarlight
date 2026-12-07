@@ -45,6 +45,11 @@ fn retry_after_names_seconds_or_a_date_measured_from_the_answer_s_own() {
     );
     for unread in [
         "-1",
+        "+5",
+        "1e3",
+        ".5",
+        "5.",
+        "0x10",
         "NaN",
         "inf",
         "1e300",
@@ -102,6 +107,9 @@ fn a_rate_limit_resets_at_the_moment_its_field_names_by_the_answer_s_date() {
     assert_eq!(reset("1794175500"), five);
     assert_eq!(reset("1794175500.5"), Some(Duration::from_millis(300_500)));
     assert_eq!(reset("2026-11-08T22:05:00.000Z"), five);
+    // GitLab writes the moment under the IETF draft's name for a wait.
+    let gitlab = answered(&[SENT, ("RateLimit-Reset", "1794175500")]);
+    assert_eq!(gitlab.rate_limit_reset(), five);
     assert_eq!(reset("Sun, 08 Nov 2026 22:05:00 GMT"), five);
     // A moment already passed, or one with no date to measure it from.
     assert_eq!(reset("1794175199"), None);

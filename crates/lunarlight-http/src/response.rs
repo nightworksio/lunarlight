@@ -71,27 +71,32 @@ impl Response {
     /// How long its `Retry-After` asks to wait: the seconds it names, or the
     /// time from the response's `Date` to the date it names.
     ///
+    /// The seconds are decimal digits, with a fraction where a service
+    /// writes one: `120`, `1.5`. No sign, exponent or word is read as a
+    /// number, so every language that reads the field reads the same wait.
+    ///
     /// The wait is the service's own word and has no ceiling. Whoever waits
     /// decides how long is too long.
     #[must_use]
     pub fn retry_after(&self) -> Option<Duration> {
         let after = self.headers.get("retry-after")?.expose();
         let after = after.trim();
-        match after.parse::<f64>() {
-            Ok(seconds) => Duration::try_from_secs_f64(seconds).ok(),
-            Err(_) => self.until(http_date(after)?),
+        match ratelimit::decimal(after) {
+            Some(_) => ratelimit::seconds(after),
+            None => self.until(http_date(after)?),
         }
     }
 
     /// How long until the service's rate limit lets another request through,
     /// as its rate-limit fields say.
     ///
-    /// The first of these that can be read: `RateLimit-Reset` and
-    /// `X-RateLimit-Reset-After`, which name the seconds to wait, and
-    /// `X-RateLimit-Reset`, which services write three ways under the one
-    /// name. There it is the seconds to wait, or the moment the limit
-    /// resets, as seconds since 1970 or as an RFC 3339 timestamp, and the
-    /// moment is measured from the response's `Date`, as
+    /// The first of these that can be read: `RateLimit-Reset`,
+    /// `X-RateLimit-Reset-After`, which names the seconds to wait, and
+    /// `X-RateLimit-Reset`. Services write a reset field three ways under the
+    /// one name: the seconds to wait, as the IETF draft writes
+    /// `RateLimit-Reset`, or the moment the limit resets, as seconds since
+    /// 1970, as GitLab writes `RateLimit-Reset`, or as an RFC 3339
+    /// timestamp. The moment is measured from the response's `Date`, as
     /// [`until`](Self::until) measures one. A count of seconds of a billion
     /// or more is a moment, and a smaller one a wait: no service asks for a
     /// wait of 31 years, and no reset is due before 2001.
@@ -103,15 +108,14 @@ impl Response {
     /// is before it.
     #[must_use]
     pub fn rate_limit_reset(&self) -> Option<Duration> {
+        let reset = |name| match ratelimit::reset(&self.headers.get(name)?.expose())? {
+            Reset::After(wait) => Some(wait),
+            Reset::At(at) => self.until(at),
+        };
         let after = |name| ratelimit::seconds(&self.headers.get(name)?.expose());
-        after("ratelimit-reset")
+        reset("ratelimit-reset")
             .or_else(|| after("x-ratelimit-reset-after"))
-            .or_else(
-                || match ratelimit::reset(&self.headers.get("x-ratelimit-reset")?.expose())? {
-                    Reset::After(wait) => Some(wait),
-                    Reset::At(at) => self.until(at),
-                },
-            )
+            .or_else(|| reset("x-ratelimit-reset"))
     }
 
     /// How many more requests the service's rate limit lets through before

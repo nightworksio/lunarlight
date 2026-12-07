@@ -70,7 +70,7 @@ pub(crate) fn count(text: &str) -> Option<u64> {
 /// The number `text` writes in decimal digits, with a fraction where it has
 /// one, and nothing else: no sign, no exponent, and none of the words a
 /// float may be spelled with, such as `inf`.
-fn decimal(text: &str) -> Option<f64> {
+pub(crate) fn decimal(text: &str) -> Option<f64> {
     let text = text.trim_matches([' ', '\t']);
     if text.len() > MOST {
         return None;
