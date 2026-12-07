@@ -565,6 +565,24 @@ final class KeyTest extends TestCase
         self::assertNull(Curve::P256->signatureToDer(substr($fixed, 1)));
     }
 
+    public function testAnEd25519KeyExposesItsSeedAlone(): void
+    {
+        $der = (string) base64_decode(self::PKCS8, true);
+        $seed = substr($der, -32);
+        $key = PrivateKey::fromPkcs8(Secret::named('SIGNING_KEY', $der));
+        $exposed = $key->exposeEd25519Seed();
+        self::assertNotNull($exposed);
+        self::assertSame($seed, $exposed->expose());
+        self::assertSame('SIGNING_KEY', $exposed->name);
+        self::assertNull(PrivateKey::fromPkcs8(Secret::of($der))->exposeEd25519Seed()?->name);
+
+        // Version 1, which carries the public key after the seed.
+        $v1 = "\x30\x31\x02\x01\x01" . substr($der, 5) . "\x81\x01\x00";
+        self::assertSame($seed, PrivateKey::fromPkcs8(Secret::of($v1))->exposeEd25519Seed()?->expose());
+
+        self::assertNull((Jwk::readSecret(Secret::of(self::ecJwk()))->private() ?? throw new RuntimeException('no key'))->exposeEd25519Seed());
+    }
+
     public function testEd25519SignsAndVerifiesStrictly(): void
     {
         $key = PrivateKey::fromPkcs8(Secret::of((string) base64_decode(self::PKCS8, true)));

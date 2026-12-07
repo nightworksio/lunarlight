@@ -183,6 +183,26 @@ final readonly class PrivateKey implements JsonSerializable, Stringable
         return $this->der;
     }
 
+    /**
+     * The 32 bytes of seed an Ed25519 key is, for the implementation that signs with it, and
+     * nothing where it is a key of another kind. It is a secret named as the key is, and leaves
+     * the key through a method whose name starts with `expose`, as the DER does.
+     */
+    public function exposeEd25519Seed(): ?Secret
+    {
+        if ($this->kind !== KeyKind::Ed25519) {
+            return null;
+        }
+        // The kind was read from this structure, so each part of it is where it was then.
+        $info = new Der(Der::whole($this->der->expose(), Der::SEQUENCE) ?? '');
+        $info->version();
+        $info->element(Der::SEQUENCE);
+
+        $seed = (string) Der::whole($info->element(Der::OCTET_STRING) ?? '', Der::OCTET_STRING);
+
+        return $this->der->name === null ? Secret::of($seed) : Secret::named($this->der->name, $seed);
+    }
+
     /** The key as a `PRIVATE KEY` PEM block, a secret named as the key is. */
     public function toPem(): Secret
     {

@@ -46,10 +46,12 @@ Algorithm::fromHttp('rsa-pss-sha512')?->key(); // KeyKind::Rsa
   exponent above 1 and at most 2^33 - 1, as every implementation takes one
   (`takesFrom` moves the floor).
 - `PrivateKey` is read from PKCS#8, PKCS#1, SEC1 or PEM, or from a JWK, and
-  held as PKCS#8 in a `Secret`, which `exposePkcs8` hands to what signs. A
-  key that cannot be read is refused when it is made. Printing, dumping and encoding it as JSON show its kind and
-  the secret's name, never the key, and it cannot be serialised;
-  `SharedKey`, the secret of an HMAC, is shown the same way.
+  held as PKCS#8 in a `Secret`, which `exposePkcs8` hands to what signs;
+  `exposeEd25519Seed` hands it an Ed25519 key's seed alone. A key that
+  cannot be read is refused when it is made. Printing, dumping and encoding
+  it as JSON show its kind and the secret's name, never the key, and it
+  cannot be serialised; `SharedKey`, the secret of an HMAC, is shown the
+  same way.
 - `Curve::signatureFromDer` and `signatureToDer` turn an ECDSA signature
   between the DER that OpenSSL writes and the fixed length JWS writes.
 - `Ed25519::verifies` refuses what a strict verifier refuses, before sodium
