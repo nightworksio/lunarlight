@@ -3,8 +3,8 @@
 OAuth 2.0 token requests as values, and their answers read, as in the Rust
 crate `lunarlight-oauth`: client credentials, a refresh token, a JWT presented
 as the grant, token exchange, the authorization code with PKCE, and discovery.
-PHP 8.4 with OpenSSL and sodium, and Lunarlight's `bytes`, `clock` and
-`secret`.
+PHP 8.4 with OpenSSL and sodium, and Lunarlight's `bytes`, `clock`, `crypto`
+and `secret`.
 
 ```php
 use Lunarlight\Clock\SystemClock;
@@ -35,8 +35,11 @@ address: the caller hands over the endpoint, the clock and what sends.
   `SecretText` and its body a `Secret`.
 - `Client` is the client it is asked for by, and how it proves it: its secret
   in Basic or in the body, or a JWT in its place.
-- `Assertion` is a JWT a client or a service account signs through a `Signer`.
-  `JwkSigner` signs with a JWK through `hash_hmac`, OpenSSL and sodium.
+- `Assertion` is a JWT a client or a service account signs through a `Signer`,
+  with an `Algorithm` of `nightworksio/lunarlight-crypto`. `JwkSigner` signs
+  with a JWK through `hash_hmac`, OpenSSL and sodium; the JWK is read by
+  `lunarlight-crypto` when the signer is made, and one that cannot be read is
+  refused there with a `KeyError`.
 - `Token::read` reads a `Response` of `nightworksio/lunarlight-http`: each token a `Secret`, a refusal a
   `Failure` that names the service's code and not its words. `Held` holds the
   access token until a margin before its end.

@@ -7,7 +7,8 @@ namespace Lunarlight\OAuth\Tests;
 use Closure;
 use DateTimeImmutable;
 use InvalidArgumentException;
-use Lunarlight\OAuth\Algorithm;
+use Lunarlight\Crypto\Algorithm;
+use Lunarlight\Crypto\KeyError;
 use Lunarlight\OAuth\Assertion;
 use Lunarlight\OAuth\Failure;
 use Lunarlight\OAuth\JwkSigner;
@@ -182,19 +183,45 @@ final class SignerTest extends TestCase
         }
     }
 
-    /** @return iterable<string, array{string}> */
+    /** @return iterable<string, array{string, string}> */
     public static function notJwks(): iterable
     {
-        foreach (['', 'null', '[]', '{}', '{"kty":1}', '{"kty":"oct"}', '{"kty":"oct","k":1}', '{"kty":"no","k":"a"}'] as $written) {
-            yield "JWK {$written}" => [$written];
+        foreach (['' => 'json', 'null' => 'json', '[]' => 'json', '{}' => 'json', '{"kty":1}' => 'json', '{"kty":"oct"}' => 'json', '{"kty":"oct","k":1}' => 'json', '{"kty":"no","k":"a"}' => 'unsupported', '{"kty":"oct","k":"!"}' => 'encoding', '{"kty":"RSA","n":"AQ","e":"AQAB","d":"AQ"}' => 'invalid', '{"kty":"RSA","n":"A","e":"AQAB","d":"AQ"}' => 'encoding'] as $written => $kind) {
+            yield "JWK {$written}" => [$written, $kind];
         }
     }
 
     #[DataProvider('notJwks')]
-    public function testItIsMadeOfAJwkAlone(string $written): void
+    public function testItIsMadeOfAJwkThatIsReadAsTheRustCrateReadsIt(string $written, string $kind): void
     {
+        try {
+            JwkSigner::of(Secret::named('SIGNING_JWK', $written));
+            self::fail("{$written} was read");
+        } catch (KeyError $error) {
+            self::assertSame($kind, $error->kind);
+            self::assertSame('SIGNING_JWK', $error->secretName);
+        }
+    }
+
+    public function testItIsMadeOfAKeyThatSigns(): void
+    {
+        $public = self::ec('P-256')[0];
+        unset($public['d']);
         $this->expectException(InvalidArgumentException::class);
-        JwkSigner::of(Secret::of($written));
+        $this->expectExceptionMessage('the JWK is a public key, which signs nothing');
+        self::signer($public);
+    }
+
+    /** @param array<string, string> $jwk */
+    private static function unreadable(array $jwk): ?string
+    {
+        try {
+            self::signer($jwk);
+        } catch (KeyError $error) {
+            return $error->kind;
+        }
+
+        return null;
     }
 
     private static function refusal(Closure $signing): ?string
@@ -229,17 +256,14 @@ final class SignerTest extends TestCase
     {
         self::assertSame('refused', self::refusedWith(self::rsa(1024)[0], Algorithm::RS256));
         self::assertSame('refused', self::refusedWith(self::rsa(4104)[0], Algorithm::PS256));
-        self::assertSame('refused', self::refusedWith(['kty' => 'RSA', 'n' => 'AQ', 'e' => 'AQAB', 'd' => 'AQ'], Algorithm::RS256));
-        self::assertSame('refused', self::refusedWith(['kty' => 'RSA', 'n' => 'A', 'e' => 'AQAB', 'd' => 'AQ'], Algorithm::RS256));
-        self::assertSame('refused', self::refusedWith(['kty' => 'oct', 'k' => '!'], Algorithm::HS256));
         $one = self::ec('P-256')[0];
         $other = self::ec('P-256')[0];
         self::assertSame('refused', self::refusedWith([...$one, 'x' => $other['x'], 'y' => $other['y']], Algorithm::ES256));
         self::assertSame('refused', self::refusedWith([...$one, 'x' => self::b64(str_repeat("\1", 32))], Algorithm::ES256));
-        self::assertSame('refused', self::refusedWith([...$one, 'd' => 'AQ'], Algorithm::ES256));
+        self::assertSame('invalid', self::unreadable([...$one, 'd' => 'AQ']));
         [$ed] = self::ed25519();
         self::assertSame('refused', self::refusedWith([...$ed, 'x' => self::ed25519()[0]['x']], Algorithm::EdDSA));
-        self::assertSame('refused', self::refusedWith([...$ed, 'd' => 'AQ'], Algorithm::EdDSA));
+        self::assertSame('invalid', self::unreadable([...$ed, 'd' => 'AQ']));
     }
 
     private static function at(string $when): DateTimeImmutable

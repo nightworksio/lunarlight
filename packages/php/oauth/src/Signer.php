@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\OAuth;
 
+use Lunarlight\Crypto\Algorithm;
 use SensitiveParameter;
 
 /**

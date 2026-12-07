@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\OAuth;
 
-use Lunarlight\OAuth\Internal\Base64Url;
+use Lunarlight\Crypto\Base64Url;
 use Lunarlight\Secret\Secret;
 use Random\Randomizer;
 use SensitiveParameter;

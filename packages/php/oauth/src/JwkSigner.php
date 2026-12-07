@@ -5,7 +5,14 @@ declare(strict_types=1);
 namespace Lunarlight\OAuth;
 
 use InvalidArgumentException;
-use Lunarlight\OAuth\Internal\Base64Url;
+use Lunarlight\Crypto\Algorithm;
+use Lunarlight\Crypto\Ed25519;
+use Lunarlight\Crypto\Jwk;
+use Lunarlight\Crypto\KeyError;
+use Lunarlight\Crypto\KeyKind;
+use Lunarlight\Crypto\PrivateKey;
+use Lunarlight\Crypto\PublicKey;
+use Lunarlight\Crypto\SharedKey;
 use Lunarlight\Secret\Secret;
 use OpenSSLAsymmetricKey;
 use SensitiveParameter;
@@ -15,132 +22,76 @@ use SensitiveParameter;
  * signing with what PHP has: `hash_hmac` for HMAC, OpenSSL for RSA and ECDSA, and sodium for
  * Ed25519.
  *
- * The JWK is a {@see Secret}, as every key is, and is read again each time it signs, so nothing
- * of it is held outside the secret.
+ * The JWK is read as `lunarlight-crypto` reads it, once, when the signer is made, and its key is
+ * held as a secret, which never prints.
  */
 final readonly class JwkSigner implements Signer
 {
-    /** The members a key of each `kty` must have. */
-    private const array MEMBERS = ['oct' => ['k'], 'RSA' => ['n', 'e', 'd'], 'EC' => ['crv', 'x', 'y', 'd'], 'OKP' => ['crv', 'x', 'd']];
-
-    /** What OpenSSL calls a curve of JOSE, and how long each of its numbers is. */
-    private const array CURVES = ['P-256' => ['prime256v1', 32], 'P-384' => ['secp384r1', 48]];
-
-    /** What OpenSSL calls an RSA key's members, by their names in a JWK. */
-    private const array RSA = ['n' => 'n', 'e' => 'e', 'd' => 'd', 'p' => 'p', 'q' => 'q', 'dp' => 'dmp1', 'dq' => 'dmq1', 'qi' => 'iqmp'];
-
-    private function __construct(private Secret $jwk) {}
+    private function __construct(private KeyKind $kind, private SharedKey|PrivateKey $key, private ?PublicKey $public) {}
 
     /**
      * The signer with the key `jwk`, a JWK's JSON.
      *
-     * @throws InvalidArgumentException where it is not a JWK of a key type with every member that
-     *                                  type needs, each a text
+     * @throws KeyError where it is not a JWK that can be read, named after the secret
+     * @throws InvalidArgumentException where it is a public key, which signs nothing
      */
     public static function of(Secret $jwk): self
     {
-        self::members($jwk);
+        $read = Jwk::readSecret($jwk);
 
-        return new self($jwk);
+        return new self(
+            $read->kind(),
+            $read->signing() ?? throw new InvalidArgumentException('the JWK is a public key, which signs nothing'),
+            $read->public(),
+        );
     }
 
     public function sign(Algorithm $algorithm, #[SensitiveParameter] string $input): string
     {
-        $key = self::members($this->jwk);
-        [$type, $curve] = self::kind($algorithm);
-        if ($key['kty'] !== $type || ($curve !== null && $key['crv'] !== $curve)) {
+        $key = $this->key;
+        // The kind of the key alone decides, as the Rust signer's: its `alg` and `use` are what a
+        // verifier asks of a key it found, and this key is the caller's own.
+        if (!$algorithm->fits($this->kind)) {
             throw Unsigned::wrongKey($algorithm);
         }
         $hash = $algorithm->hash();
+        if ($key instanceof SharedKey) {
+            return hash_hmac($hash, $input, $key->secret()->expose(), true);
+        }
 
-        return match ($type) {
-            'oct' => hash_hmac($hash, $input, self::bytes($key['k']), true),
-            'RSA' => self::rsa($algorithm, $hash, self::rsaKey($key), $input),
-            'EC' => self::ecdsa($hash, $key, $curve ?? '', $input),
-            default => self::ed25519($key, $input),
-        };
-    }
-
-    /**
-     * The kind of key `algorithm` signs with: its `kty`, and for a curve its `crv`.
-     *
-     * @return array{string, ?string}
-     */
-    private static function kind(Algorithm $algorithm): array
-    {
         return match ($algorithm) {
-            Algorithm::HS256, Algorithm::HS384, Algorithm::HS512 => ['oct', null],
-            Algorithm::ES256 => ['EC', 'P-256'],
-            Algorithm::ES384 => ['EC', 'P-384'],
-            Algorithm::EdDSA => ['OKP', 'Ed25519'],
-            default => ['RSA', null],
+            Algorithm::EdDSA => $this->ed25519($key, $input),
+            Algorithm::ES256, Algorithm::ES384 => $this->ecdsa($algorithm, $hash, $key, $input),
+            default => self::rsa($algorithm, $hash, $key, $input),
         };
     }
 
     /**
-     * The members of `jwk`, each a text.
-     *
-     * @return array<string, string>
-     *
-     * @throws InvalidArgumentException
-     */
-    private static function members(Secret $jwk): array
-    {
-        $members = json_decode($jwk->expose(), true);
-        $type = \is_array($members) ? $members['kty'] ?? null : null;
-        $needed = \is_string($type) ? self::MEMBERS[$type] ?? null : null;
-        if (!\is_array($members) || $needed === null
-            || array_any($needed, static fn(string $name): bool => !\is_string($members[$name] ?? null))) {
-            throw new InvalidArgumentException('it is not a JWK of a key type with every member that type needs');
-        }
-
-        $texts = [];
-        foreach ($members as $name => $value) {
-            if (\is_string($value)) {
-                $texts[(string) $name] = $value;
-            }
-        }
-
-        return $texts;
-    }
-
-    /** @throws Unsigned */
-    private static function bytes(#[SensitiveParameter] string $member): string
-    {
-        return Base64Url::decoded($member) ?? throw Unsigned::refused();
-    }
-
-    /**
-     * @param array<string, string> $key
+     * The key OpenSSL signs with, from the PKCS#8 the key is held as.
      *
      * @throws Unsigned
      */
-    private static function rsaKey(#[SensitiveParameter] array $key): OpenSSLAsymmetricKey
+    private static function openssl(PrivateKey $key): OpenSSLAsymmetricKey
     {
-        $numbers = [];
-        foreach (self::RSA as $name => $called) {
-            if (isset($key[$name])) {
-                $numbers[$called] = self::bytes($key[$name]);
-            }
-        }
-        $made = openssl_pkey_new(['rsa' => $numbers]);
-        $bits = $made === false ? 0 : self::bits($made);
-        // RFC 7518 asks for 2048 bits at least, in section 3.3, and the Rust crate signs with
-        // 4096 at most.
-        if ($made === false || $bits < 2048 || $bits > 4096) {
-            throw Unsigned::refused();
-        }
+        $made = openssl_pkey_get_private($key->toPem()->expose());
 
-        return $made;
+        return $made === false ? throw Unsigned::refused() : $made;
     }
 
     /** @throws Unsigned */
-    private static function rsa(Algorithm $algorithm, #[SensitiveParameter] string $hash, OpenSSLAsymmetricKey $key, #[SensitiveParameter] string $input): string
+    private static function rsa(Algorithm $algorithm, #[SensitiveParameter] string $hash, PrivateKey $key, #[SensitiveParameter] string $input): string
     {
+        $made = self::openssl($key);
+        $bits = self::bits($made);
+        // RFC 7518 asks for 2048 bits at least, in section 3.3, and the Rust crate signs with
+        // 4096 at most.
+        if ($bits < 2048 || $bits > 4096) {
+            throw Unsigned::refused();
+        }
         $signature = '';
         $signed = str_starts_with($algorithm->value, 'RS')
-            ? openssl_sign($input, $signature, $key, $hash)
-            : openssl_private_encrypt(self::pss($hash, $input, intdiv(self::bits($key) + 7, 8)), $signature, $key, OPENSSL_NO_PADDING);
+            ? openssl_sign($input, $signature, $made, $hash)
+            : openssl_private_encrypt(self::pss($hash, $input, intdiv($bits + 7, 8)), $signature, $made, OPENSSL_NO_PADDING);
 
         return $signed && \is_string($signature) ? $signature : throw Unsigned::refused();
     }
@@ -175,64 +126,33 @@ final readonly class JwkSigner implements Signer
         return $masked . $h . "\xbc";
     }
 
-    /**
-     * @param array<string, string> $key
-     *
-     * @throws Unsigned
-     */
-    private static function ecdsa(#[SensitiveParameter] string $hash, #[SensitiveParameter] array $key, #[SensitiveParameter] string $curve, #[SensitiveParameter] string $input): string
+    /** @throws Unsigned */
+    private function ecdsa(Algorithm $algorithm, #[SensitiveParameter] string $hash, PrivateKey $key, #[SensitiveParameter] string $input): string
     {
-        [$name, $length] = self::CURVES[$curve];
-        $numbers = ['x' => self::bytes($key['x']), 'y' => self::bytes($key['y']), 'd' => self::bytes($key['d'])];
-        $made = array_all($numbers, static fn(string $number): bool => \strlen($number) === $length)
-            ? openssl_pkey_new(['ec' => ['curve_name' => $name, ...$numbers]])
-            : false;
         $der = '';
-        if ($made === false || !openssl_sign($input, $der, $made, $hash) || !\is_string($der)) {
+        if (!openssl_sign($input, $der, self::openssl($key), $hash) || !\is_string($der)) {
             throw Unsigned::refused();
         }
         // A key whose public half is not its own is refused, as it would sign what no one checks:
         // OpenSSL takes the halves as they are given.
-        $public = openssl_pkey_new(['ec' => ['curve_name' => $name, 'x' => $numbers['x'], 'y' => $numbers['y']]]);
-        if ($public === false || openssl_verify($input, $der, $public, $hash) !== 1) {
+        $public = $this->public === null ? false : openssl_pkey_get_public($this->public->toPem());
+        $curve = $algorithm->key()->curve();
+        if ($public === false || $curve === null || openssl_verify($input, $der, $public, $hash) !== 1) {
             throw Unsigned::refused();
         }
 
-        return self::raw($der, $length);
+        return $curve->signatureFromDer($der) ?? throw Unsigned::refused();
     }
 
-    /** The two numbers of the DER signature `der`, side by side, each `length` bytes long. */
-    private static function raw(#[SensitiveParameter] string $der, int $length): string
+    /** @throws Unsigned */
+    private function ed25519(PrivateKey $key, #[SensitiveParameter] string $input): string
     {
-        // A sequence of two integers, each short enough that its length is one byte.
-        $at = 2;
-        $raw = '';
-        for ($number = 0; $number < 2; ++$number) {
-            $size = \ord($der[$at + 1]);
-            $raw .= str_pad(ltrim(substr($der, $at + 2, $size), "\0"), $length, "\0", STR_PAD_LEFT);
-            $at += 2 + $size;
-        }
-
-        return $raw;
-    }
-
-    /**
-     * @param array<string, string> $key
-     *
-     * @throws Unsigned
-     */
-    private static function ed25519(#[SensitiveParameter] array $key, #[SensitiveParameter] string $input): string
-    {
-        $seed = self::bytes($key['d']);
-        if (\strlen($seed) !== SODIUM_CRYPTO_SIGN_SEEDBYTES) {
-            throw Unsigned::refused();
-        }
-        $pair = sodium_crypto_sign_seed_keypair($seed);
+        $signature = Ed25519::signed($key, $input);
         // A key whose public half is not its own is refused, as it would sign what no one checks.
-        if (!hash_equals(sodium_crypto_sign_publickey($pair), self::bytes($key['x']))) {
+        if ($signature === null || $this->public === null || !Ed25519::verifies($this->public, $input, $signature)) {
             throw Unsigned::refused();
         }
 
-        return sodium_crypto_sign_detached($input, sodium_crypto_sign_secretkey($pair));
+        return $signature;
     }
 }

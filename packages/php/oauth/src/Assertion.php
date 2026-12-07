@@ -6,8 +6,9 @@ namespace Lunarlight\OAuth;
 
 use DateTimeImmutable;
 use Lunarlight\Bytes\Utf8;
+use Lunarlight\Crypto\Algorithm;
+use Lunarlight\Crypto\Base64Url;
 use Lunarlight\Json\Json;
-use Lunarlight\OAuth\Internal\Base64Url;
 use Lunarlight\Secret\Secret;
 use SensitiveParameter;
 use Throwable;
