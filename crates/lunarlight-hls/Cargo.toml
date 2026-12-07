@@ -15,6 +15,9 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
+# Every address resolved against the playlist's own as RFC 3986 resolves it,
+# and the query a `QUERYPARAM` variable is read from.
+lunarlight-http.workspace = true
 # The lines of a playlist, and the line an error is on.
 lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }

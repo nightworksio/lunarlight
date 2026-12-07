@@ -23,9 +23,6 @@
 //!   its variables replaced, and `resolved` the address resolved or
 //!   `null`; each skipped line is `{ "line", "reason" }`; `variables` is a
 //!   list of `[name, value]` in the order they were defined.
-//! - `resolve/…`: `input` is `{ "base", "reference" }`. `expect` is
-//!   `{ "ok": <the address resolved> }`, or `{ "ok": null }` where the base
-//!   has no scheme.
 //! - `value/…`: `input` is `{ "value" }`, one attribute value as written.
 //!   `expect` is `{ "ok": null }` where it is none, and otherwise each
 //!   reading of it, `null` where it is not of that type: `quoted`, `list`
@@ -45,10 +42,10 @@
 //! `undefined_variable`, `unimported_variable`, `missing_query_parameter`,
 //! `bad_query_parameter`, `relative_base` or `bad_replacement`.
 //!
-//! The cases of `read/rfc8216/` are the examples of RFC 8216 §8, those of
-//! `read/rfc8216bis/` the examples of the second edition's §9 that the
-//! first does not have, and those of `resolve/rfc3986/` the examples of RFC
-//! 3986 §5.4; each case names its section.
+//! The cases of `read/rfc8216/` are the examples of RFC 8216 §8, and those
+//! of `read/rfc8216bis/` the examples of the second edition's §9 that the
+//! first does not have; each case names its section. An address is
+//! resolved as `vectors/http/resolve/` says.
 //!
 //! # Every rewrite reads back
 //!
@@ -73,7 +70,7 @@ mod runner {
 
     use base64::Engine;
     use base64::engine::general_purpose::STANDARD;
-    use lunarlight_hls::{Limits, Options, Playlist, Value, Variables, read, resolve};
+    use lunarlight_hls::{Limits, Options, Playlist, Value, Variables, read};
     use lunarlight_testkit::vectors::answer_every;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -109,13 +106,6 @@ mod runner {
         bytes: usize,
         lines: usize,
         expanded: usize,
-    }
-
-    #[derive(Deserialize)]
-    #[serde(deny_unknown_fields)]
-    struct Resolving {
-        base: String,
-        reference: String,
     }
 
     #[derive(Deserialize)]
@@ -260,11 +250,6 @@ mod runner {
         json!({ "ok": written })
     }
 
-    fn resolve_case(input: Json) -> Json {
-        let resolving: Resolving = serde_json::from_value(input).unwrap();
-        json!({ "ok": resolve(&resolving.base, &resolving.reference) })
-    }
-
     fn value_case(input: Json) -> Json {
         let typing: Typing = serde_json::from_value(input).unwrap();
         let Some(value) = Value::new(&typing.value) else {
@@ -297,7 +282,6 @@ mod runner {
         match case.split('/').next() {
             Some("read") => read_case(input, case),
             Some("rewrite") => rewrite_case(input, case),
-            Some("resolve") => resolve_case(input),
             Some("value") => value_case(input),
             _ => panic!("{case}: no such kind of case"),
         }

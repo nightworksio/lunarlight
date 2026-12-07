@@ -818,6 +818,7 @@ version = "0.0.0"
 name = "lunarlight-hls"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-http",
  "lunarlight-lines",
  "lunarlight-secret",
 ]

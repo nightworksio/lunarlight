@@ -4,6 +4,7 @@ use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::ops::Range;
 
+use lunarlight_http::reference::{self, resolve};
 use lunarlight_lines::{Ends, split};
 use lunarlight_secret::SecretText;
 
@@ -11,7 +12,6 @@ use crate::attributes::{self, Pair};
 use crate::error::{Error, Kind};
 use crate::options::{Limits, Options};
 use crate::playlist::{Address, Attribute, Playlist, PlaylistKind, Role, Skip, Skipped, Tag};
-use crate::reference::{self, resolve};
 use crate::tags::{self, Form, Group, Known};
 use crate::value::{Value, float, integer};
 use crate::variables::{self, Unqueried, Unreplaced, Variables};

@@ -26,7 +26,7 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt;
 
-use crate::reference;
+use lunarlight_http::reference;
 
 /// The variables a playlist defined, in the order it defined them.
 ///

@@ -29,8 +29,11 @@ as the RFC answers it.
   a decimal integer, a hexadecimal sequence, a decimal float, a
   resolution.
 - An address is a line, or an attribute that its tag's section makes
-  one, and nothing else. It is `resolve`d against the playlist's own
-  address as RFC 3986 §5.2 resolves it, which §4.1 asks for.
+  one, and nothing else. It is resolved against the playlist's own
+  address as RFC 3986 §5.2 resolves it, which §4.1 asks for, by
+  `lunarlight_http::reference::resolve`: exactly, so a reader that
+  resolves as a browser's URL parser does cannot send a player somewhere
+  the playlist did not say.
 - `EXT-X-DEFINE` defines variables from `VALUE`, from the multivariant
   playlist through `IMPORT`, or from the playlist's own address through
   `QUERYPARAM`, and every reference in an address, a quoted string or a

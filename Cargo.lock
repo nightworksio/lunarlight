@@ -1716,6 +1716,7 @@ name = "lunarlight-hls"
 version = "0.0.0"
 dependencies = [
  "base64",
+ "lunarlight-http",
  "lunarlight-lines",
  "lunarlight-problem",
  "lunarlight-secret",
