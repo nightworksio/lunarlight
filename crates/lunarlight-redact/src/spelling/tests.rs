@@ -27,6 +27,10 @@ fn each_spelling_writes_the_value_as_its_carrier_does() {
         Spelling::Form.of(VALUE),
         "Ab%2Fc%2Bd%3De+f%22g*%7E%5C%0A%01%C3%A9"
     );
+    assert_eq!(
+        Spelling::FormSpaced.of(VALUE),
+        "Ab%2Fc%2Bd%3De%20f%22g*%7E%5C%0A%01%C3%A9"
+    );
     assert_eq!(Spelling::Json.of(VALUE), "Ab/c+d=e f\\\"g*~\\\\\\n\\u0001é");
     assert_eq!(Spelling::Base64.of(VALUE), STANDARD.encode(bytes));
     assert_eq!(
@@ -40,6 +44,7 @@ fn each_spelling_writes_the_value_as_its_carrier_does() {
     );
     assert_eq!(Spelling::Url.of("-._~az09AZ"), "-._~az09AZ");
     assert_eq!(Spelling::Form.of("  -._*"), "++-._*");
+    assert_eq!(Spelling::FormSpaced.of("  -._*~"), "%20%20-._*%7E");
 }
 
 #[test]
@@ -51,6 +56,7 @@ fn each_spelling_has_a_name_of_its_own() {
             "written",
             "url",
             "form",
+            "form_spaced",
             "json",
             "base64",
             "base64_unpadded",

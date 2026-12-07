@@ -1,0 +1,38 @@
+{
+  "component": "redact",
+  "case": "spelling/a-form-with-a-space-as-percent-20",
+  "input": {
+    "spell": "a b*~"
+  },
+  "expect": {
+    "ok": {
+      "spellings": [
+        "a b*~",
+        "a%20b%2A~",
+        "a+b*%7E",
+        "a%20b*%7E",
+        "YSBiKn4=",
+        "YSBiKn4"
+      ],
+      "either_case": [
+        "a b*~",
+        "A B*~",
+        "a%20b%2A~",
+        "a%20b%2a~",
+        "A%20B%2A~",
+        "a+b*%7E",
+        "a+b*%7e",
+        "A+B*%7E",
+        "a%20b*%7E",
+        "a%20b*%7e",
+        "A%20B*%7E",
+        "YSBiKn4=",
+        "ysbikn4=",
+        "YSBIKN4=",
+        "YSBiKn4",
+        "ysbikn4",
+        "YSBIKN4"
+      ]
+    }
+  }
+}

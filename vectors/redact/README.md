@@ -94,14 +94,16 @@ A vector may instead hold one of these, beside `rules` where it says so.
 A value. `expect.ok` is `spellings`, the value in every spelling, and
 `either_case`, each of those followed by its lower case and its upper case.
 Each lists a text once, the first time it comes, in this order: as written,
-`url`, `form`, `json`, `base64`, `base64_unpadded`, `base64url`,
-`base64url_unpadded`. A blank value has none.
+`url`, `form`, `form_spaced`, `json`, `base64`, `base64_unpadded`,
+`base64url`, `base64url_unpadded`. A blank value has none.
 
 - `url` is RFC 3986's percent-encoding: every byte of the UTF-8 but a letter,
   a digit, `-`, `.`, `_` and `~` as `%` and two upper-case digits.
 - `form` is `application/x-www-form-urlencoded`: a space as `+`, and every
   byte but a letter, a digit, `*`, `-`, `.` and `_` as `%` and two upper-case
   digits.
+- `form_spaced` is `form` with a space as `%20` and not as `+`, as some
+  clients write one.
 - `json` is what is between the quotes of a JSON string: `"` and `\`
   escaped, `\n`, `\r`, `\t`, `\b`, `\f`, every other character below U+0020
   as `\u` and four lower-case digits, and nothing else escaped: not `/`, not

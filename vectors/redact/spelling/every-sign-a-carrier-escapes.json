@@ -10,6 +10,7 @@
         "Ab/c+d=e f\"g*~\\\né",
         "Ab%2Fc%2Bd%3De%20f%22g%2A~%5C%0A%C3%A9",
         "Ab%2Fc%2Bd%3De+f%22g*%7E%5C%0A%C3%A9",
+        "Ab%2Fc%2Bd%3De%20f%22g*%7E%5C%0A%C3%A9",
         "Ab/c+d=e f\\\"g*~\\\\\\né",
         "QWIvYytkPWUgZiJnKn5cCsOp"
       ],
@@ -23,6 +24,9 @@
         "Ab%2Fc%2Bd%3De+f%22g*%7E%5C%0A%C3%A9",
         "ab%2fc%2bd%3de+f%22g*%7e%5c%0a%c3%a9",
         "AB%2FC%2BD%3DE+F%22G*%7E%5C%0A%C3%A9",
+        "Ab%2Fc%2Bd%3De%20f%22g*%7E%5C%0A%C3%A9",
+        "ab%2fc%2bd%3de%20f%22g*%7e%5c%0a%c3%a9",
+        "AB%2FC%2BD%3DE%20F%22G*%7E%5C%0A%C3%A9",
         "Ab/c+d=e f\\\"g*~\\\\\\né",
         "ab/c+d=e f\\\"g*~\\\\\\né",
         "AB/C+D=E F\\\"G*~\\\\\\Né",

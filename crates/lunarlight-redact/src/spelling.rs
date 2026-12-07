@@ -24,6 +24,10 @@ pub enum Spelling {
     /// `+`, and every byte but a letter, a digit, `*`, `-`, `.` and `_` as
     /// `%` and two upper-case hexadecimal digits.
     Form,
+    /// As a form carries it, but with a space as `%20` and not as `+`, as
+    /// some clients write one: every byte but a letter, a digit, `*`, `-`,
+    /// `.` and `_` as `%` and two upper-case hexadecimal digits.
+    FormSpaced,
     /// Inside a JSON string, without its quotes: `"` and `\` escaped, a
     /// control character as `\n`, `\r`, `\t`, `\b`, `\f` or `\u` and four
     /// lower-case hexadecimal digits, and nothing else escaped.
@@ -40,10 +44,11 @@ pub enum Spelling {
 
 impl Spelling {
     /// Every spelling, in the order [`spellings`] answers them in.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Written,
         Self::Url,
         Self::Form,
+        Self::FormSpaced,
         Self::Json,
         Self::Base64,
         Self::Base64Unpadded,
@@ -58,6 +63,7 @@ impl Spelling {
             Self::Written => "written",
             Self::Url => "url",
             Self::Form => "form",
+            Self::FormSpaced => "form_spaced",
             Self::Json => "json",
             Self::Base64 => "base64",
             Self::Base64Unpadded => "base64_unpadded",
@@ -74,6 +80,7 @@ impl Spelling {
             Self::Written => value.to_owned(),
             Self::Url => percent(bytes, |byte| matches!(byte, b'-' | b'.' | b'_' | b'~')),
             Self::Form => form(bytes),
+            Self::FormSpaced => percent(bytes, kept_by_a_form),
             Self::Json => json(value),
             Self::Base64 => STANDARD.encode(bytes),
             Self::Base64Unpadded => STANDARD_NO_PAD.encode(bytes),
@@ -154,11 +161,16 @@ fn percent(bytes: &[u8], kept: impl Fn(u8) -> bool) -> String {
     })
 }
 
+/// Whether a form writes `byte` as it is, beside the letters and the digits.
+fn kept_by_a_form(byte: u8) -> bool {
+    matches!(byte, b'*' | b'-' | b'.' | b'_')
+}
+
 /// `bytes` as a form writes them: a space as `+`.
 fn form(bytes: &[u8]) -> String {
     bytes
         .split(|byte| *byte == b' ')
-        .map(|part| percent(part, |byte| matches!(byte, b'*' | b'-' | b'.' | b'_')))
+        .map(|part| percent(part, kept_by_a_form))
         .collect::<Vec<_>>()
         .join("+")
 }
