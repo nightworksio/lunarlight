@@ -71,6 +71,12 @@ fn a_document_is_read_for_what_every_version_says_alike() {
     )
     .unwrap();
     assert_eq!(old.protocols, ["diaspora", "activitypub"]);
+    let one_side = NodeInfo::read(
+        br#"{"version":"1.0","software":{"name":"x"},"protocols":{"outbound":["activitypub"]}}"#,
+        Limits::default(),
+    )
+    .unwrap();
+    assert_eq!(one_side.protocols, ["activitypub"]);
     assert_eq!(old.usage, Usage::default());
     assert_eq!(
         (old.node_name, old.software.version, old.open_registrations),

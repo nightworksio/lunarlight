@@ -72,9 +72,10 @@ pub(crate) fn object(body: &[u8], limits: Limits) -> Result<Document<'_>, Error>
     let text = std::str::from_utf8(body).map_err(|_| Kind::NotJson)?;
     let options =
         Options::new().limits(lunarlight_json::Limits::new(limits.bytes(), limits.depth()));
+    // The text is no longer than the limit, which is checked above, so the
+    // parser never finds it too long.
     let document =
         lunarlight_json::parse(text, &options).map_err(|error| match error.reason() {
-            lunarlight_json::Kind::TooLarge { .. } => Kind::TooLarge,
             lunarlight_json::Kind::TooDeep { .. } => Kind::TooDeep,
             _ => Kind::NotJson,
         })?;
