@@ -1,0 +1,27 @@
+{
+  "component": "forge",
+  "case": "answer/github-commit-without-people",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commit": "abc123"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"sha\": \"abc123\", \"html_url\": \"https://github.com/acme/app/commit/abc123\", \"commit\": {\"message\": \"Fix it\\n\\nLonger.\", \"author\": null, \"committer\": null}, \"author\": {\"login\": \"ada\", \"type\": \"User\"}, \"committer\": null, \"parents\": [{\"sha\": \"p1\"}, {\"sha\": \"p2\"}]}"
+  },
+  "expect": {
+    "ok": {
+      "sha": "abc123",
+      "message": "Fix it\n\nLonger.",
+      "author": null,
+      "committer": null,
+      "login": "ada",
+      "parents": [
+        "p1",
+        "p2"
+      ],
+      "url": "https://github.com/acme/app/commit/abc123"
+    }
+  }
+}

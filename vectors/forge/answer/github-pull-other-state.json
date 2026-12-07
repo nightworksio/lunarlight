@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-pull-other-state",
+  "input": {
+    "forge": "github",
+    "call": {
+      "pull": 12
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"number\": 12, \"title\": \"Bump\", \"body\": null, \"state\": \"merged\", \"html_url\": \"https://github.com/acme/app/pull/12\", \"user\": {\"login\": \"dependabot[bot]\", \"type\": \"Bot\"}, \"draft\": false, \"merged_at\": null, \"merged_by\": null, \"closed_at\": \"2026-01-02T00:00:00Z\", \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-02T00:00:00Z\", \"base\": {\"ref\": \"main\", \"sha\": \"aaa\"}, \"head\": {\"ref\": \"deps\", \"sha\": \"bbb\"}, \"labels\": [{\"name\": \"dependencies\"}]}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}
