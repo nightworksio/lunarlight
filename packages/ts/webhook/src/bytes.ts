@@ -1,6 +1,6 @@
 // How bytes are written as text, and read back as strictly as they were written.
 
-import { type Bytes, fromBase64 } from '@nightworksio/lunarlight-bytes';
+import type { Bytes } from '@nightworksio/lunarlight-bytes';
 
 /** The most lists and objects that one may be within, as the Rust implementation reads JSON. */
 const DEEPEST = 127;
@@ -73,15 +73,6 @@ export function unhex(written: string): Bytes | undefined {
     return Uint8Array.from({ length: written.length / 2 }, (_, at) =>
         Number.parseInt(written.slice(2 * at, 2 * at + 2), 16),
     );
-}
-
-/** The bytes of base64 for a URL, without padding, as tokens and their keys write it. */
-export function unbase64url(written: string | undefined): Bytes | undefined {
-    if (written === undefined || /[+/=]/.test(written)) {
-        return undefined;
-    }
-    const standard = written.replaceAll('-', '+').replaceAll('_', '/');
-    return fromBase64(standard.padEnd(Math.ceil(standard.length / 4) * 4, '='));
 }
 
 /** What is before and after the first `separator` in `written`, if it has one. */

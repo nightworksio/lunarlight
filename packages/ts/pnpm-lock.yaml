@@ -208,6 +208,9 @@ importers:
       '@nightworksio/lunarlight-bytes':
         specifier: workspace:^
         version: link:../bytes
+      '@nightworksio/lunarlight-crypto':
+        specifier: workspace:^
+        version: link:../crypto
       '@nightworksio/lunarlight-handoff':
         specifier: workspace:^
         version: link:../handoff

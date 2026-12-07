@@ -4,13 +4,14 @@
 // Core 1.0 checks (3.1.3.7).
 
 import { type Bytes, utf8 } from '@nightworksio/lunarlight-bytes';
+import { PublicKey, ed25519Verifies, fromBase64url } from '@nightworksio/lunarlight-crypto';
 
-import { hex, json, unbase64url } from './bytes.ts';
+import { hex, json } from './bytes.ts';
 import { LAST, secondsOf } from './clock.ts';
 import { field, held } from './delivery.ts';
 import { RSA, type TokenAlgorithm, ed25519, rsa, typed } from './openid.ts';
 import { Refused } from './refused.ts';
-import { holds, sha256 } from './signature.ts';
+import { sha256 } from './signature.ts';
 import type { Verified } from './verified.ts';
 
 export type { TokenAlgorithm } from './openid.ts';
@@ -198,7 +199,7 @@ export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
         malformed();
     }
     const parts = token.split('.');
-    const [head, claims] = parts.slice(0, 2).map((part) => json(unbase64url(part)));
+    const [head, claims] = parts.slice(0, 2).map((part) => json(fromBase64url(part)));
     if (parts.length !== 3 || !isObject(head) || !isObject(claims)) {
         malformed();
     }
@@ -209,7 +210,7 @@ export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
     }
     const key = typed(keys, field(head, 'kid'), algorithm);
     const checking = algorithm === 'RS256' ? await rsa(key) : ed25519(key);
-    const signature = unbase64url(parts[2]) ?? malformed();
+    const signature = fromBase64url(parts[2] ?? '') ?? malformed();
     const signed = utf8(token.slice(0, token.lastIndexOf('.')));
     if (!(await verified(checking, signed, signature))) {
         throw new Refused('wrong_signature');
@@ -234,9 +235,13 @@ function malformed(): never {
 }
 
 /** Whether `signature` is the key's over `signed`. */
-async function verified(key: CryptoKey | Bytes, signed: Bytes, signature: Bytes): Promise<boolean> {
-    if (key instanceof Uint8Array) {
-        return holds('Ed25519', key, signed, signature);
+async function verified(
+    key: CryptoKey | PublicKey,
+    signed: Bytes,
+    signature: Bytes,
+): Promise<boolean> {
+    if (key instanceof PublicKey) {
+        return ed25519Verifies(key, signed, signature);
     }
     try {
         return await crypto.subtle.verify(RSA.name, key, signature, signed);

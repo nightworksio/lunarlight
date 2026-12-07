@@ -1,6 +1,7 @@
-import { type Bytes, utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { PublicKey, fromBase64url } from '@nightworksio/lunarlight-crypto';
 
-import { cut, hex, json, unbase64url } from './bytes.ts';
+import { cut, hex, json } from './bytes.ts';
 import { secondsOf } from './clock.ts';
 import { type Received, field, held, one } from './delivery.ts';
 import { Refused } from './refused.ts';
@@ -42,8 +43,6 @@ const SHORTEST = 256;
 const LONGEST = 1024;
 /** The largest exponent that is accepted, as every runtime takes it: 2^33 - 1. */
 const LARGEST = 8_589_934_591;
-/** The bytes of an Ed25519 key. */
-const ED25519 = 32;
 /** How many seconds the issuer's clock and this one may differ. */
 const SKEW = 60;
 
@@ -66,7 +65,7 @@ export async function verifyToken(delivery: TokenDelivery): Promise<Verified> {
         malformed();
     }
     const parts = written.split('.');
-    const [head, claims] = parts.map((part) => json(unbase64url(part)));
+    const [head, claims] = parts.map((part) => json(fromBase64url(part)));
     if (head === undefined || claims === undefined || parts.length !== 3) {
         malformed();
     }
@@ -75,7 +74,7 @@ export async function verifyToken(delivery: TokenDelivery): Promise<Verified> {
         throw new Refused('algorithm');
     }
     const key = await verifying(keys, field(head, 'kid'));
-    const signature = unbase64url(parts[2]) ?? malformed();
+    const signature = fromBase64url(parts[2] ?? '') ?? malformed();
     const signed = utf8(written.slice(0, written.lastIndexOf('.')));
     if (!(await crypto.subtle.verify(RSA.name, key, signature, signed))) {
         throw new Refused('wrong_signature');
@@ -136,20 +135,28 @@ export function typed(
     return key;
 }
 
-/** The RSA key `key` writes, where it is one worth checking with. */
+/**
+ * The RSA key `key` writes, where it is one worth checking with. Its numbers are read as
+ * `lunarlight-crypto` reads them, and the key is measured without the zeros in front of them, which
+ * add to its bytes and not to its strength: a short key padded with zeros is still short.
+ */
 export async function rsa(key: unknown): Promise<CryptoKey> {
     const [n, e] = [field(key, 'n'), field(key, 'e')];
-    const [modulus, exponent] = [unbase64url(n), unbase64url(e)];
-    if (n === undefined || e === undefined || !modulus || !exponent) {
+    let read: PublicKey | undefined;
+    try {
+        const [modulus, exponent] = [fromBase64url(n ?? ''), fromBase64url(e ?? '')];
+        read = modulus && exponent ? PublicKey.rsa(modulus, exponent) : undefined;
+    } catch {
+        read = undefined;
+    }
+    const material = read?.material();
+    if (read === undefined || material?.kind !== 'rsa') {
         throw new Refused('unusable_key');
     }
-    // Zeros in front add to a key's bytes and not to its strength.
-    const size = significant(modulus).length;
-    // Not a number where it is zero, which then holds to no bound.
-    const value = Number.parseInt(hex(significant(exponent)), 16);
+    const value = Number.parseInt(hex(material.exponent), 16);
     if (
-        size < SHORTEST ||
-        size > LONGEST ||
+        material.modulus.length < SHORTEST ||
+        material.modulus.length > LONGEST ||
         // Everything is its own signature where the exponent is one, and not every runtime refuses it.
         // Not every runtime takes one past the largest that any of them does.
         !(value >= 2 && value <= LARGEST)
@@ -157,22 +164,22 @@ export async function rsa(key: unknown): Promise<CryptoKey> {
         throw new Refused('unusable_key');
     }
     try {
-        return await crypto.subtle.importKey('jwk', { kty: 'RSA', n, e }, RSA, false, ['verify']);
+        return await crypto.subtle.importKey('spki', read.toSpki(), RSA, false, ['verify']);
     } catch {
         throw new Refused('unusable_key');
     }
 }
 
 /**
- * The Ed25519 key `key` writes: its 32 bytes. Whether they are a point worth checking with is the
- * signature check's to say.
+ * The Ed25519 key `key` writes. Whether its 32 bytes are a point worth checking with is the
+ * signature check's to say, which refuses one that fits more than one message.
  */
-export function ed25519(key: unknown): Bytes {
-    const bytes = unbase64url(field(key, 'x'));
-    if (bytes?.length !== ED25519) {
+export function ed25519(key: unknown): PublicKey {
+    try {
+        return PublicKey.ed25519(fromBase64url(field(key, 'x') ?? '') ?? new Uint8Array());
+    } catch {
         throw new Refused('unusable_key');
     }
-    return bytes;
 }
 
 /** Refuses a token that does not say what was expected. */
@@ -200,13 +207,4 @@ function believe(claims: unknown, delivery: TokenDelivery): void {
     if (!(now < said('exp') + SKEW && said('iat') <= now + SKEW)) {
         throw new Refused('outside_tolerance');
     }
-}
-
-/** `bytes` without the zeros in front of them, which say nothing of a number. */
-function significant(bytes: Uint8Array): Uint8Array {
-    let first = 0;
-    while (bytes[first] === 0) {
-        first++;
-    }
-    return bytes.subarray(first);
 }

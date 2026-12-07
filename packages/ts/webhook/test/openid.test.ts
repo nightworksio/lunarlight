@@ -1,3 +1,4 @@
+import { PublicKey } from '@nightworksio/lunarlight-crypto';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 
 import { Refused, type TokenDelivery, verifyToken } from '../src/index.ts';
@@ -204,7 +205,8 @@ test('a key is one that cannot be forged and that any runtime takes', async () =
     await expect(
         verifyToken(await delivery({}, { jwks: { keys: [{ ...key, n }] } })),
     ).rejects.toMatchObject({ kind: 'wrong_signature' });
-    expect(tried).toHaveBeenCalledWith('jwk', { kty: 'RSA', n, e: 'AQAB' }, RSA, false, ['verify']);
+    const spki = PublicKey.rsa(new Uint8Array(1024).fill(255), Uint8Array.of(1, 0, 1)).toSpki();
+    expect(tried).toHaveBeenCalledWith('spki', spki, RSA, false, ['verify']);
     tried.mockRejectedValue(new Error('no key'));
     await expect(verifyToken(await delivery())).rejects.toMatchObject({ kind: 'unusable_key' });
 });
