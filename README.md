@@ -58,12 +58,10 @@ package: [vectors/README.md](vectors/README.md) is the contract.
 
 | Component | PHP | TypeScript |
 |---|---|---|
-| `redact` | package, extension | package, module |
-| `webhook` | package, extension | package, module |
+| `redact` · `webhook` · `statement` | package, extension | package, module |
 | `locale` | package, extension | package |
-| `statement` | extension | package, module |
-| `messageformat` | extension | |
-| `secret` · `shown` · `problem` · `cassette` · `doctor` · `mail` · `backoff` · `json` · `activitypub` · `gateway` · `http` · `oauth` · `crypto` · `crypto-rustcrypto` · `forge` | package | package |
+| `messageformat` | package, extension | |
+| `secret` · `clock` · `shown` · `backoff` · `problem` · `json` · `http` · `crypto` (+ its adapter) · `oauth` · `mail` · `gateway` · `forge` · `activitypub` · `cassette` · `doctor` | package | package |
 
 Every other component is Rust only. [SPEC.md](SPEC.md) 2.3 says why each
 row is as it is.
