@@ -16,6 +16,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     locale: 9_000,
     // The writer of a message and its attachments, and the SMTP dialogue, all of them its own code.
     mail: 9_000,
+    // Every grant, the answers read, PKCE, discovery and a JWK signer; the vendors' entry is apart.
+    oauth: 10_500,
     problem: 3_500,
     // With what it hands the wasm module, how it puts the module's answers back together, and the
     // gate, the spellings, the values learned and the matching by shape, which are its own code.

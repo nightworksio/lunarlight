@@ -1,0 +1,153 @@
+import { Secret } from '@nightworksio/lunarlight-secret';
+import { describe, expect, test } from 'vitest';
+
+import {
+    Authorization,
+    DRAWN_BYTES,
+    MOST_STATE_CHARS,
+    MOST_VERIFIER_CHARS,
+    State,
+    Verifier,
+    callback,
+} from '../src/index.ts';
+
+const kind = (made: () => unknown): unknown => {
+    try {
+        made();
+    } catch (failed) {
+        return (failed as { kind?: unknown }).kind;
+    }
+    return undefined;
+};
+
+/** The verifier of RFC 7636, appendix B, and its challenge. */
+const VERIFIER = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
+const CHALLENGE = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
+
+describe('a verifier', () => {
+    test('is drawn, or written from bytes, or given', () => {
+        expect([DRAWN_BYTES, MOST_VERIFIER_CHARS, MOST_STATE_CHARS]).toEqual([32, 128, 512]);
+        expect(Verifier.drawn().secret.expose()).toMatch(/^[A-Za-z0-9_-]{43}$/);
+        expect(Verifier.drawn((bytes) => bytes.fill(0xff)).secret.expose()).toBe(
+            `${'_'.repeat(42)}8`,
+        );
+        expect(Verifier.fromBytes(new Uint8Array(32)).secret.expose()).toBe('A'.repeat(43));
+        expect(Verifier.of(Secret.of(VERIFIER)).challenge()).toBe(CHALLENGE);
+        expect(Verifier.of(Secret.of('~'.repeat(128))).secret.expose()).toHaveLength(128);
+    });
+
+    test('is refused where it is not one', () => {
+        expect(kind(() => Verifier.fromBytes(new Uint8Array(31)))).toBe('bad_setting');
+        expect(kind(() => Verifier.of(Secret.of('a'.repeat(42))))).toBe('bad_setting');
+        expect(kind(() => Verifier.of(Secret.of('a'.repeat(129))))).toBe('bad_setting');
+        expect(kind(() => Verifier.of(Secret.of(`${'a'.repeat(42)}+`)))).toBe('bad_setting');
+        const empty = () => {
+            throw new Error('no randomness');
+        };
+        expect(kind(() => Verifier.drawn(empty))).toBe('unrandom');
+        expect(kind(() => State.drawn(empty))).toBe('unrandom');
+    });
+
+    test('is shown as a secret', () => {
+        expect(JSON.stringify(Verifier.of(Secret.of(VERIFIER)))).not.toContain(VERIFIER);
+    });
+});
+
+describe('a state', () => {
+    test('is drawn, or written from bytes, or given, and compared', () => {
+        expect(State.drawn().secret.expose()).toMatch(/^[A-Za-z0-9_-]{43}$/);
+        expect(State.fromBytes(new Uint8Array(32)).is('A'.repeat(43))).toBe(true);
+        const state = State.of(Secret.of('a b~'));
+        expect([state.is('a b~'), state.is('a b'), state.is('')]).toEqual([true, false, false]);
+        expect(State.of(Secret.of('x'.repeat(512))).secret.expose()).toHaveLength(512);
+    });
+
+    test('is refused where it is not one', () => {
+        expect(kind(() => State.of(Secret.of('')))).toBe('bad_setting');
+        expect(kind(() => State.of(Secret.of('x'.repeat(513))))).toBe('bad_setting');
+        expect(kind(() => State.of(Secret.of('é')))).toBe('bad_setting');
+        expect(kind(() => State.fromBytes(new Uint8Array(33)))).toBe('bad_setting');
+    });
+});
+
+describe('an authorization request', () => {
+    const state = State.of(Secret.of('st'));
+    const verifier = Verifier.of(Secret.of(VERIFIER));
+    const endpoint = 'https://login.example/authorize';
+
+    test('is written in one order', () => {
+        const url = Authorization.of('app', state, verifier)
+            .with('nonce', 'n')
+            .scope('openid email')
+            .redirectUri('https://app.example/back')
+            .url(`${endpoint}?tenant=t`)
+            .expose();
+        expect(url).toBe(
+            `${endpoint}?tenant=t&response_type=code&client_id=app&state=st&scope=openid+email` +
+                `&redirect_uri=https%3A%2F%2Fapp.example%2Fback&code_challenge=${CHALLENGE}` +
+                '&code_challenge_method=S256&nonce=n',
+        );
+        expect(Authorization.of('app', state, verifier).url(endpoint).toString()).toBe(
+            '[REDACTED]',
+        );
+    });
+
+    test('answers the first thing wrong with it', () => {
+        const made = Authorization.of('app', state, verifier);
+        expect(kind(() => made.redirectUri('https://app.example/back#x').url(endpoint))).toBe(
+            'bad_setting',
+        );
+        expect(kind(() => made.scope('').scope('a').url(endpoint))).toBe('bad_setting');
+        expect(kind(() => made.with('state', 'x').url(endpoint))).toBe('bad_setting');
+        expect(kind(() => made.with('code_challenge', 'x').url(endpoint))).toBe('bad_setting');
+        expect(kind(() => made.with('a', '').with('b', 'c').url(endpoint))).toBe('bad_setting');
+        expect(kind(() => Authorization.of('', state, verifier).url(endpoint))).toBe('bad_setting');
+        expect(kind(() => made.redirectUri('#').url('ftp://x'))).toBe('bad_url');
+    });
+
+    test('goes over plain http elsewhere only where it is allowed to', () => {
+        const made = Authorization.of('app', state, verifier);
+        expect(kind(() => made.url('http://login.example/authorize'))).toBe('bad_url');
+        expect(made.allowingHttp().url('http://login.example/authorize').expose()).toMatch(
+            /^http:\/\/login/,
+        );
+    });
+});
+
+describe('a callback', () => {
+    const state = State.of(Secret.of('st'));
+
+    test('gives the code', () => {
+        expect(callback('https://app.example/back?code=c1&state=st', state).expose()).toBe('c1');
+        expect(callback('/back?state=st&code=c%2B1+2#frag', state).expose()).toBe('c+1 2');
+        expect(callback('?state=st&code=c&iss=https%3A%2F%2Fi', state, 'https://i').expose()).toBe(
+            'c',
+        );
+        expect(callback('?state=st&code=c', state).toString()).toBe('[REDACTED:code]');
+    });
+
+    test('is refused as it says', () => {
+        expect(kind(() => callback('https://app.example/back', state))).toBe('wrong_state');
+        expect(kind(() => callback('?state=other&code=c', state))).toBe('wrong_state');
+        expect(kind(() => callback('?state=st&state=st&code=c', state))).toBe('malformed');
+        expect(kind(() => callback('?state=st&code=c', state, 'https://i'))).toBe('wrong_issuer');
+        expect(kind(() => callback('?state=st&code=c&iss=https://j', state, 'https://i'))).toBe(
+            'wrong_issuer',
+        );
+        expect(kind(() => callback('?state=st', state))).toBe('malformed');
+        expect(kind(() => callback('?state=st&code=', state))).toBe('malformed');
+        let failed: unknown;
+        try {
+            callback('?state=st&error=access_denied&error_description=no', state);
+        } catch (thrown) {
+            failed = thrown;
+        }
+        expect(failed).toMatchObject({ kind: 'refused', code: 'access_denied' });
+        try {
+            callback('?state=st&error=Denied+By+User', state);
+        } catch (thrown) {
+            failed = thrown;
+        }
+        expect(failed).toMatchObject({ kind: 'refused', code: undefined });
+    });
+});

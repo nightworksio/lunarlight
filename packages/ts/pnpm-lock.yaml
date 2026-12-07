@@ -90,6 +90,18 @@ importers:
         specifier: workspace:^
         version: link:../secret
 
+  oauth:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+      '@nightworksio/lunarlight-clock':
+        specifier: workspace:^
+        version: link:../clock
+      '@nightworksio/lunarlight-secret':
+        specifier: workspace:^
+        version: link:../secret
+
   problem:
     dependencies:
       '@nightworksio/lunarlight-secret':
