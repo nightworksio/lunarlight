@@ -1,0 +1,31 @@
+{
+  "name": "nightworksio/lunarlight-activitypub",
+  "description": "ActivityPub's documents and deliveries read and checked as a stranger's",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4",
+    "ext-openssl": "*",
+    "ext-sodium": "*",
+    "nightworksio/lunarlight-bytes": "self.version",
+    "nightworksio/lunarlight-clock": "self.version",
+    "nightworksio/lunarlight-secret": "self.version"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\ActivityPub\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\ActivityPub\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh activitypub check",
+    "vectors": "../tools/run.sh activitypub vectors"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}

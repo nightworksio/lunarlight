@@ -1,0 +1,83 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\ActivityPub;
+
+use Lunarlight\ActivityPub\Internal\Url;
+
+/**
+ * What an ActivityPub id may be, and the origin it is on: an HTTPS URL with no port by default,
+ * and a plain HTTP one or one with a port where a server under test is reached so.
+ *
+ * An id is the URL a document is fetched from and the one name it is known by, so ids are
+ * compared as they are written. Were two spellings of one URL taken, a check that an id is on an
+ * origin could pass for one spelling while the fetch reached another. So an id is taken only where
+ * it is written exactly as the WHATWG URL parser writes it back: its scheme and host in lower
+ * case, no dot segment, no default port, and a host in ASCII. Its host is a name, never an
+ * address, and has no empty label, and it carries no user or password, which would be sent to
+ * whoever serves the id.
+ */
+final readonly class Ids
+{
+    public function __construct(private bool $http = false, private bool $ports = false) {}
+
+    /** With plain HTTP taken as well, as a server under test is reached. */
+    public function withHttp(): self
+    {
+        return new self(true, $this->ports);
+    }
+
+    /** With a port named in the id taken as well. */
+    public function withPorts(): self
+    {
+        return new self($this->http, true);
+    }
+
+    public function http(): bool
+    {
+        return $this->http;
+    }
+
+    public function ports(): bool
+    {
+        return $this->ports;
+    }
+
+    /** The origin of `id`, its scheme, its host and any port, where `id` is one these rules take. */
+    public function origin(string $id): ?string
+    {
+        $split = Url::canonical($id, $this->http, $this->ports);
+
+        return $split === null ? null : "{$split[0]}://" . self::authority($split);
+    }
+
+    /** Whether `one` and `other` are both ids these rules take, on one origin. */
+    public function sameOrigin(string $one, string $other): bool
+    {
+        $origin = $this->origin($one);
+
+        return $origin !== null && $origin === $this->origin($other);
+    }
+
+    /**
+     * The host and any port of an id split as {@see Url::canonical} splits it, as its `Host`
+     * header names it.
+     *
+     * @param array{string, string, ?string} $split
+     *
+     * @internal
+     */
+    public static function authority(array $split): string
+    {
+        return $split[2] === null ? $split[1] : "{$split[1]}:{$split[2]}";
+    }
+
+    /** The document `id` is read from: the id without its fragment. A key's id is most often its actor's id and `#main-key`. */
+    public static function documentOf(string $id): string
+    {
+        $at = strpos($id, '#');
+
+        return $at === false ? $id : substr($id, 0, $at);
+    }
+}
