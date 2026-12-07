@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace Lunarlight\Forge\Tests;
 
 use Lunarlight\Forge\Api;
-use Lunarlight\Forge\Done;
 use Lunarlight\Forge\Forge;
 use Lunarlight\Forge\ForgeError;
 use Lunarlight\Forge\Issue;
 use Lunarlight\Forge\Kind;
 use Lunarlight\Forge\Release;
 use Lunarlight\Forge\Unanswered;
+use Lunarlight\Http\Done;
 use Lunarlight\Http\Response;
 use Lunarlight\Problem\Code;
 use PHPUnit\Framework\TestCase;

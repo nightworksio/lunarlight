@@ -6,41 +6,20 @@ namespace Lunarlight\Forge\Tests;
 
 use Lunarlight\Forge\Api;
 use Lunarlight\Forge\Comment;
-use Lunarlight\Forge\Done;
 use Lunarlight\Forge\ForgeError;
-use Lunarlight\Forge\Internal\Links;
 use Lunarlight\Forge\Kind;
 use Lunarlight\Forge\Limits;
 use Lunarlight\Forge\Listed;
 use Lunarlight\Forge\PullRequest;
-use Lunarlight\Forge\Request;
-use Lunarlight\Forge\Send;
 use Lunarlight\Forge\Unanswered;
+use Lunarlight\Http\Done;
+use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
+use Lunarlight\Http\Send;
 use PHPUnit\Framework\TestCase;
 
 final class ListingTest extends TestCase
 {
-    public function testTheLinksOfRfc8288AreRead(): void
-    {
-        $links = static fn(string ...$values): ?array => Links::of(new Response(200, array_values(array_map(static fn(string $value): array => ['Link', $value], $values)), ''));
-        self::assertSame(
-            [['a', ['next', 'prev']], ['b', ['last']], ['c', []]],
-            $links('<a>; rel="next prev"; title="x \" y", , <b>;REL=last;rel=first; x', '<c>; anchor=x'),
-        );
-        self::assertSame('a', Links::target($links('<a>; rel=NEXT') ?? [], 'next'));
-        self::assertNull(Links::target($links('<a>; rel=prev') ?? [], 'next'));
-        self::assertCount(1, Links::of(new Response(200, [['link', '<a>; rel=next']], '')) ?? []);
-        foreach ([
-            'a; rel=next', '<a', '<a b>', '<a>; rel="next', "<a>; rel=\"\u{1}\"", '<a>; =x', '<a>; rel=', '<a> <b>',
-            '<a>' . str_repeat('; x', 17), implode(',', array_fill(0, 65, '<a>')),
-        ] as $bad) {
-            self::assertNull($links($bad), $bad);
-        }
-        self::assertNull($links(implode(',', array_fill(0, 33, '<a>')), implode(',', array_fill(0, 32, '<a>'))));
-        self::assertNull($links('<' . str_repeat('a', 16 << 10) . '>'));
-    }
-
     public function testAListingGoesPageByPageBelowItsApiAlone(): void
     {
         $listing = Api::at(\Lunarlight\Forge\Forge::GitHub, 'https://ghe.example/api/v3')

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Forge;
 
 use Lunarlight\Forge\Internal\Written;
+use Lunarlight\Http\Request;
 use SensitiveParameter;
 
 /**

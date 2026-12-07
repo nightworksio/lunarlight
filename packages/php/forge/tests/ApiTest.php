@@ -13,9 +13,9 @@ use Lunarlight\Forge\Limits;
 use Lunarlight\Forge\NewIssue;
 use Lunarlight\Forge\NewPull;
 use Lunarlight\Forge\NewRelease;
-use Lunarlight\Forge\Request;
 use Lunarlight\Forge\Token;
 use Lunarlight\Forge\Which;
+use Lunarlight\Http\Request;
 use Lunarlight\Secret\Secret;
 use PHPUnit\Framework\TestCase;
 

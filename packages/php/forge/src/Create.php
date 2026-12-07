@@ -6,8 +6,12 @@ namespace Lunarlight\Forge;
 
 use Closure;
 use Lunarlight\Forge\Internal\Answer;
-use Lunarlight\Forge\Internal\Driven;
+use Lunarlight\Http\Done;
+use Lunarlight\Http\Flow;
+use Lunarlight\Http\Flows;
+use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
+use Lunarlight\Http\Step;
 
 /**
  * The flow that opens an item, a comment or a release, and reads what the forge made of it.
@@ -44,8 +48,18 @@ final readonly class Create implements Flow
         return new Done($made ?? throw new ForgeError(Kind::Malformed));
     }
 
+    /**
+     * What the flow finds, each request it asks for sent by `send`, the caller's client, which
+     * answers it or throws: a {@see ForgeError::unanswered()} where nothing answered.
+     *
+     * @param callable(Request): Response $send
+     *
+     * @return T
+     *
+     * @throws ForgeError
+     */
     public function run(callable $send): mixed
     {
-        return Driven::run($this, $send);
+        return Flows::run($this, $send);
     }
 }

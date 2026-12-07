@@ -7,6 +7,7 @@ namespace Lunarlight\Forge;
 use Lunarlight\Http\Base;
 use Lunarlight\Http\BaseError;
 use Lunarlight\Http\Plain;
+use Lunarlight\Http\Request;
 use Lunarlight\Secret\SecretText;
 use SensitiveParameter;
 

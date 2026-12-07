@@ -13,9 +13,9 @@ to that. It needs `nightworksio/lunarlight-http`, `-json`, `-problem` and
 ```php
 use Lunarlight\Forge\Api;
 use Lunarlight\Forge\NewIssue;
-use Lunarlight\Forge\Request;
 use Lunarlight\Forge\Token;
 use Lunarlight\Forge\Which;
+use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
 use Lunarlight\Secret\Secret;
 
@@ -32,6 +32,11 @@ $open = $repository->issues(Which::Open)->run($send);   // ?Listed<Issue>
 $made = $repository->openIssue(new NewIssue('It broke')->body('Here is how.'))->run($send);
 ```
 
+- Each call is a `Lunarlight\Http\Flow`, the conversation the http package
+  holds as values: `run` sends its requests through the caller's callable,
+  and `Lunarlight\Http\Flows::run` or `start` and `answer` drive it as
+  well. Its `Request`, its `Step`s and the `Link` a listing follows are the
+  http package's.
 - `Api` is GitHub's, GitLab.com's or Codeberg's API, or any other at the
   `https` base `Api::at` is given, kept as written; `Api::atAllowingHttp`
   takes plain `http` too, for a forge on a network the caller trusts. A
@@ -61,7 +66,8 @@ $made = $repository->openIssue(new NewIssue('It broke')->body('Here is how.'))->
 Every answer is read as strictly as the Rust crate reads it: a member it
 reads written twice, of another type, or `null` where none may be, is
 `malformed`. Every time is a `Moment`, to the nanosecond, read from RFC 3339
-and its annotations and written back in UTC; `toDateTime()` gives it to the
+and its annotations by the http package's `Timestamp` and written back in
+UTC; `toDateTime()` gives it to the
 microsecond, the most a `DateTimeImmutable` holds, and leaves the rest of
 the second out. A number past 2^53 − 1 (`Repository::MOST_NUMBER`), which
 not every language holds exactly, is `malformed` in an answer and refused

@@ -7,13 +7,19 @@ namespace Lunarlight\Forge;
 use Closure;
 use DateTimeInterface;
 use Lunarlight\Forge\Internal\Answer;
-use Lunarlight\Forge\Internal\Driven;
-use Lunarlight\Forge\Internal\Links;
 use Lunarlight\Http\Base;
 use Lunarlight\Http\BaseError;
+use Lunarlight\Http\Done;
+use Lunarlight\Http\Flow;
+use Lunarlight\Http\Flows;
+use Lunarlight\Http\Link;
+use Lunarlight\Http\LinkError;
 use Lunarlight\Http\Plain;
 use Lunarlight\Http\Reference;
+use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
+use Lunarlight\Http\Send;
+use Lunarlight\Http\Step;
 use Lunarlight\Http\Url;
 use SensitiveParameter;
 
@@ -131,9 +137,19 @@ final class Listing implements Flow
         return new Send($this->page($next));
     }
 
+    /**
+     * What the flow finds, each request it asks for sent by `send`, the caller's client, which
+     * answers it or throws: a {@see ForgeError::unanswered()} where nothing answered.
+     *
+     * @param callable(Request): Response $send
+     *
+     * @return ?Listed<T>
+     *
+     * @throws ForgeError
+     */
     public function run(callable $send): mixed
     {
-        return Driven::run($this, $send);
+        return Flows::run($this, $send);
     }
 
     /** A request for the page at `url`. */
@@ -145,10 +161,14 @@ final class Listing implements Flow
     /** The page after the one `response` answered, which listed `listed` items in all. */
     private function next(Response $response, int $listed): ?string
     {
-        $links = Links::of($response) ?? throw new ForgeError(Kind::BadLink);
-        $target = Links::target($links, 'next');
+        try {
+            $links = $response->links();
+        } catch (LinkError) {
+            throw new ForgeError(Kind::BadLink);
+        }
+        $target = array_find($links, static fn(Link $link): bool => $link->is('next'));
         if ($target !== null) {
-            $next = $this->joined($target);
+            $next = $this->joined($target->target()->expose());
             if (!$this->below($next)) {
                 throw new ForgeError(Kind::Elsewhere, origin: Base::originOf($next));
             }
