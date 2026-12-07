@@ -312,13 +312,18 @@ mod tests {
         let late = Duration::from_secs(30);
         let http = ScriptedHttp::default()
             .late(Method::Get, NOTES, answer("[]"), late, &timer)
-            .silent(Method::Post, NOTES);
+            .silent(Method::Post, NOTES)
+            .late(Method::Get, NOTES, answer("[]"), late, &timer);
         for request in [get(NOTES), Request::new(Method::Post, NOTES.into())] {
             let deadline = timer.sleep(Duration::from_secs(10));
             let raced = finished(timer.run(first(http.send(request), deadline)));
             assert_eq!(raced, None, "the deadline came first");
         }
         assert_eq!(clock.now().as_second(), 20);
+        let deadline = timer.sleep(Duration::from_secs(60));
+        let raced = finished(timer.run(first(http.send(get(NOTES)), deadline)));
+        assert_eq!(raced, Some(Ok(answer("[]"))), "the answer came first");
+        assert_eq!(clock.now().as_second(), 50);
         assert_eq!(http.finish(), Ok(()));
     }
 

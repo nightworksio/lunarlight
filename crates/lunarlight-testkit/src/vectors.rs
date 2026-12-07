@@ -230,6 +230,7 @@ mod tests {
     fn an_answer_is_shown_in_its_alternate_form_fenced_to_be_pasted() {
         let failures =
             answer_every([("a.json", ())], |()| (Shown("yes"), Shown("no"))).unwrap_err();
+        assert_eq!(Shown("yes").to_string(), r#"{"ok":"yes"}"#);
         assert_eq!(
             failures.to_string(),
             "1 of 1 cases were answered otherwise\n\
