@@ -120,6 +120,16 @@ fn repetitions_are_read_as_go_reads_them() {
     assert!(takes("a{2,", "a{2,"));
     assert!(takes("a{1000}", &"a".repeat(1000)));
     assert!(takes("^*a", "a"));
+    // Flags set alone, or an empty quote, stand between an item and the
+    // repetition after them, which repeats the item, and between two
+    // repetitions, where the second repeats the first and is not nested in
+    // it.
+    assert!(takes("a(?i)*b", "aaB"));
+    assert!(!takes("a(?i)*b", "AaB"));
+    assert!(takes("a(?i){2}", "aa"));
+    assert!(takes("a*(?i)*", "aaa"));
+    assert!(takes("a*\\Q\\E*", "aaa"));
+    assert_eq!(rust("(a(?i))(?m)"), Ok("(a(?i))(?m)".to_owned()));
     for expression in ["a**", "a*+", "a{2}{3}", "a*?*", "a{2}*"] {
         assert!(
             refused(expression).starts_with("invalid nested repetition"),

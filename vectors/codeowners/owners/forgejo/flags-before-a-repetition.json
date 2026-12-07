@@ -1,0 +1,43 @@
+{
+  "component": "codeowners",
+  "case": "owners/forgejo/flags-before-a-repetition",
+  "input": {
+    "forge": "forgejo",
+    "file": "a(?i)*b\\.md @x\n",
+    "paths": [
+      "aaB.md",
+      "b.md",
+      "AaB.md"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            1
+          ],
+          "owners": [
+            "@x"
+          ],
+          "path": "aaB.md"
+        },
+        {
+          "lines": [
+            1
+          ],
+          "owners": [
+            "@x"
+          ],
+          "path": "b.md"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "AaB.md"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

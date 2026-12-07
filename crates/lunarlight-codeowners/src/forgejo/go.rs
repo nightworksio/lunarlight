@@ -14,7 +14,10 @@
 //! - Go reads `\Q…\E`, octal escapes and a `{` that opens no repetition,
 //!   and Rust does not, so each is written as the characters it stands for;
 //! - Rust reads `a**`, `x{2}{3}`, `\<` and the flags `x`, `u` and `R`, which
-//!   Go refuses, so they are refused here too.
+//!   Go refuses, so they are refused here too;
+//! - Go repeats the item before flags set alone, as `a(?i)*`, and Rust
+//!   repeats nothing after them, so such flags are written after the
+//!   repetition that follows them.
 //!
 //! What this does not read is refused with a reason, never read another
 //! way: a Unicode class, `\pL` or `\p{Greek}`, is refused, as its tables
@@ -57,6 +60,7 @@ pub(super) fn rust(expression: &str) -> Result<String, String> {
         out: String::with_capacity(expression.len().saturating_mul(2)),
         open: 0,
         last: Last::Nothing,
+        held: String::new(),
     };
     parser.parse()?;
     Ok(parser.out)
@@ -69,6 +73,9 @@ struct Parser<'text> {
     /// How many groups are open.
     open: usize,
     last: Last,
+    /// Flags set alone, `(?i)`, not yet written: a repetition after them
+    /// repeats the item before them, so they are written after it.
+    held: String,
 }
 
 impl Parser<'_> {
@@ -87,6 +94,9 @@ impl Parser<'_> {
 
     fn parse(&mut self) -> Result<(), String> {
         while let Some(character) = self.get(self.at) {
+            if !self.repeats(character)? {
+                self.release();
+            }
             match character {
                 '(' => self.group()?,
                 '|' => {
@@ -131,6 +141,7 @@ impl Parser<'_> {
                 }
             }
         }
+        self.release();
         if self.open > 0 {
             return Err(format!(
                 "missing closing ): `{}`",
@@ -138,6 +149,20 @@ impl Parser<'_> {
             ));
         }
         Ok(())
+    }
+
+    /// Whether `character`, at `self.at`, starts a repetition.
+    fn repeats(&self, character: char) -> Result<bool, String> {
+        match character {
+            '*' | '+' | '?' => Ok(true),
+            '{' => Ok(self.counted()?.is_some()),
+            _ => Ok(false),
+        }
+    }
+
+    /// Writes the flags that are held.
+    fn release(&mut self) {
+        self.out.push_str(&std::mem::take(&mut self.held));
     }
 
     /// A repetition operator, from `self.at` up to `after`, and the `?`
@@ -321,7 +346,7 @@ impl Parser<'_> {
                         self.last = Last::Nothing;
                     } else {
                         if !flags.is_empty() {
-                            let _ = write!(self.out, "(?{flags})");
+                            let _ = write!(self.held, "(?{flags})");
                         }
                         if self.last == Last::Repeat {
                             self.last = Last::Item;
