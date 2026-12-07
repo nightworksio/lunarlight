@@ -327,7 +327,8 @@ doc = false
 bench = false
 
 # `mail`'s readers of an address, a mailbox and a message id, each read
-# again as itself, and a mailbox written in a header field.
+# again as itself, a mailbox written in a header field, and an attachment
+# named and typed by any text.
 [[bin]]
 name = "mail_address"
 path = "fuzz_targets/mail_address.rs"
