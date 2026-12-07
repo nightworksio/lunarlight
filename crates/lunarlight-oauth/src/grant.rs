@@ -1,10 +1,10 @@
 //! A token request, as a value: the grant it presents, written for the
 //! token endpoint the caller names.
 
-use lunarlight_http::{Method, Request, media};
+use lunarlight_http::{Method, Plain, Request, media};
 use lunarlight_secret::{Secret, SecretText};
 
-use crate::address::{Http, Tail, secure};
+use crate::address::{Tail, secure};
 use crate::client::Client;
 use crate::error::Error;
 use crate::form::{Form, Value};
@@ -92,7 +92,7 @@ pub struct Grant {
     form: Form,
     exchange: Option<Exchange>,
     added: Form,
-    http: Http,
+    http: Plain,
     result: Result<(), Error>,
 }
 
@@ -109,7 +109,7 @@ impl Grant {
             form,
             exchange: None,
             added: Form::default(),
-            http: Http::Loopback,
+            http: Plain::Loopback,
             result,
         }
     }
@@ -221,7 +221,7 @@ impl Grant {
     #[must_use]
     pub fn allowing_http(self) -> Self {
         Self {
-            http: Http::Anywhere,
+            http: Plain::Allowed,
             ..self
         }
     }

@@ -13,20 +13,9 @@
 //! network beside it or one a test starts: what crosses it can then be
 //! read by whoever is on the way. Nothing else of the rule is lifted.
 
+use lunarlight_http::{Base, Plain};
+
 use crate::error::{Error, Reason};
-
-/// The hosts `http` may be used for: this machine's own.
-const LOOPBACK: [&str; 3] = ["localhost", "127.0.0.1", "[::1]"];
-
-/// Where plain `http` may be sent to.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub(crate) enum Http {
-    /// To this machine's own loopback address alone.
-    #[default]
-    Loopback,
-    /// To any host, as the caller allowed.
-    Anywhere,
-}
 
 /// What a URL may have after its host.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,58 +27,15 @@ pub(crate) enum Tail {
     Path,
 }
 
-/// `url`, where a credential may be sent to it, over `http` where `http`
-/// allows, and it has no more after its host than `tail` allows.
-pub(crate) fn secure(url: &str, tail: Tail, http: Http) -> Result<&str, Error> {
-    let refused = || Error::new(Reason::Url);
-    if url.bytes().any(|byte| !byte.is_ascii_graphic()) || url.contains('#') {
-        return Err(refused());
-    }
-    if tail == Tail::Path && url.contains('?') {
-        return Err(refused());
-    }
-    let (plain, rest) = match (url.strip_prefix("https://"), url.strip_prefix("http://")) {
-        (Some(rest), _) => (false, rest),
-        (None, Some(rest)) => (true, rest),
-        (None, None) => return Err(refused()),
+/// `url`, where a credential may be sent to it, over `http` where `plain`
+/// allows, and it has no more after its host than `tail` allows: the rule
+/// of `http`'s [`Base`], read from the text byte by byte.
+pub(crate) fn secure(url: &str, tail: Tail, plain: Plain) -> Result<&str, Error> {
+    let read = match tail {
+        Tail::Query => Base::endpoint(url, plain),
+        Tail::Path => Base::new(url, plain),
     };
-    let authority = rest
-        .split(['/', '?'])
-        .next()
-        .filter(|authority| !authority.contains('@'))
-        .ok_or_else(refused)?;
-    let host = host(authority).ok_or_else(refused)?;
-    if plain
-        && http == Http::Loopback
-        && !LOOPBACK
-            .iter()
-            .any(|loopback| host.eq_ignore_ascii_case(loopback))
-    {
-        return Err(refused());
-    }
-    Ok(url)
-}
-
-/// The host of `authority`, without its port, where it has one and any
-/// port is digits.
-fn host(authority: &str) -> Option<&str> {
-    let (host, port) = if authority.starts_with('[') {
-        let end = authority.find(']')?.checked_add(1)?;
-        let (host, after) = authority.split_at_checked(end)?;
-        let port = match after {
-            "" => None,
-            after => Some(after.strip_prefix(':')?),
-        };
-        (host, port)
-    } else {
-        match authority.split_once(':') {
-            Some((host, port)) => (host, Some(port)),
-            None => (authority, None),
-        }
-    };
-    let digits =
-        port.is_none_or(|port| !port.is_empty() && port.bytes().all(|byte| byte.is_ascii_digit()));
-    (!host.is_empty() && host != "[]" && digits).then_some(host)
+    read.map(|_| url).map_err(|_| Error::new(Reason::Url))
 }
 
 /// `base` with `pairs` added to its query, which it keeps.
@@ -118,8 +64,8 @@ mod tests {
             "http://127.0.0.1/token",
             "http://[::1]:9000/token",
         ] {
-            assert_eq!(secure(url, Tail::Query, Http::Loopback), Ok(url), "{url}");
-            assert_eq!(secure(url, Tail::Query, Http::Anywhere), Ok(url), "{url}");
+            assert_eq!(secure(url, Tail::Query, Plain::Loopback), Ok(url), "{url}");
+            assert_eq!(secure(url, Tail::Query, Plain::Allowed), Ok(url), "{url}");
         }
         for url in [
             "http://server.example.com/token",
@@ -141,7 +87,7 @@ mod tests {
             "server.example.com/token",
         ] {
             assert_eq!(
-                secure(url, Tail::Query, Http::Loopback),
+                secure(url, Tail::Query, Plain::Loopback),
                 Err(Error::new(Reason::Url)),
                 "{url}"
             );
@@ -156,7 +102,7 @@ mod tests {
             "http://127.0.0.2/token",
             "http://keycloak:8080/realms/test?tenant=a",
         ] {
-            assert_eq!(secure(url, Tail::Query, Http::Anywhere), Ok(url), "{url}");
+            assert_eq!(secure(url, Tail::Query, Plain::Allowed), Ok(url), "{url}");
         }
         for url in [
             "ftp://server.example.com/token",
@@ -167,7 +113,7 @@ mod tests {
             "http:///token",
         ] {
             assert_eq!(
-                secure(url, Tail::Query, Http::Anywhere),
+                secure(url, Tail::Query, Plain::Allowed),
                 Err(Error::new(Reason::Url)),
                 "{url}"
             );
@@ -176,32 +122,21 @@ mod tests {
             secure(
                 "http://server.example.com/?tenant=a",
                 Tail::Path,
-                Http::Anywhere
+                Plain::Allowed
             ),
             Err(Error::new(Reason::Url))
         );
-        assert_eq!(Http::default(), Http::Loopback);
     }
 
     #[test]
     fn an_issuer_has_no_query() {
-        let http = Http::Loopback;
+        let http = Plain::Loopback;
         assert!(secure("https://server.example.com/issuer1", Tail::Path, http).is_ok());
         assert_eq!(
             secure("https://server.example.com/?tenant=a", Tail::Path, http),
             Err(Error::new(Reason::Url))
         );
         assert!(secure("https://server.example.com/?tenant=a", Tail::Query, http).is_ok());
-    }
-
-    #[test]
-    fn the_hosts_port_is_read_apart_from_it() {
-        assert_eq!(host("example.com:443"), Some("example.com"));
-        assert_eq!(host("example.com"), Some("example.com"));
-        assert_eq!(host("[::1]:80"), Some("[::1]"));
-        assert_eq!(host("[::1]"), Some("[::1]"));
-        assert_eq!(host(":80"), None);
-        assert_eq!(host("a:b:c"), None);
     }
 
     #[test]

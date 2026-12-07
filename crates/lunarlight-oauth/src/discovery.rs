@@ -1,11 +1,11 @@
 //! Where a service says where its endpoints are: `OpenID` Connect Discovery
 //! 1.0 and OAuth 2.0 Authorization Server Metadata (RFC 8414).
 
-use lunarlight_http::{Method, Request, Response, media};
+use lunarlight_http::{Method, Plain, Request, Response, media};
 use lunarlight_json::{Node, Value};
 use lunarlight_secret::SecretText;
 
-use crate::address::{Http, Tail, secure};
+use crate::address::{Tail, secure};
 use crate::answer::{self, member, text};
 use crate::error::{Error, Reason};
 use crate::token::MOST_ANSWER_BYTES;
@@ -59,7 +59,7 @@ impl WellKnown {
     /// to, or has a query or a fragment, which an issuer never has (RFC
     /// 8414, section 2).
     pub fn url(self, issuer: &str) -> Result<String, Error> {
-        self.url_over(issuer, Http::Loopback)
+        self.url_over(issuer, Plain::Loopback)
     }
 
     /// The same, for an issuer that may be plain `http` to any host, and
@@ -76,12 +76,12 @@ impl WellKnown {
     ///
     /// As [`url`](Self::url) says, but for plain `http`.
     pub fn url_allowing_http(self, issuer: &str) -> Result<String, Error> {
-        self.url_over(issuer, Http::Anywhere)
+        self.url_over(issuer, Plain::Allowed)
     }
 
     /// The URL of the metadata of `issuer`, which may be plain `http` where
     /// `http` says.
-    fn url_over(self, issuer: &str, http: Http) -> Result<String, Error> {
+    fn url_over(self, issuer: &str, http: Plain) -> Result<String, Error> {
         let issuer = secure(issuer, Tail::Path, http)?;
         let trimmed = issuer.strip_suffix('/').unwrap_or(issuer);
         Ok(match self {
@@ -157,7 +157,7 @@ impl Metadata {
     /// [`Reason::Url`] where an endpoint is not one a credential may be
     /// sent to.
     pub fn read(response: &Response, issuer: &str) -> Result<Self, Error> {
-        Self::read_over(response, issuer, Http::Loopback)
+        Self::read_over(response, issuer, Plain::Loopback)
     }
 
     /// The same, taking endpoints that are plain `http` to any host, and
@@ -175,12 +175,12 @@ impl Metadata {
     ///
     /// As [`read`](Self::read) says, but for plain `http`.
     pub fn read_allowing_http(response: &Response, issuer: &str) -> Result<Self, Error> {
-        Self::read_over(response, issuer, Http::Anywhere)
+        Self::read_over(response, issuer, Plain::Allowed)
     }
 
     /// The metadata `response` gives for `issuer`, its endpoints plain
     /// `http` where `http` says.
-    fn read_over(response: &Response, issuer: &str, http: Http) -> Result<Self, Error> {
+    fn read_over(response: &Response, issuer: &str, http: Plain) -> Result<Self, Error> {
         let document = answer::object(answer::body(response)?)?;
         let root = document.root();
         if text(&root, "issuer")? != Some(issuer) {

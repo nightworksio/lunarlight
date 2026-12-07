@@ -1,9 +1,10 @@
 //! The authorization code: the URL a browser is sent to, and the code it
 //! comes back with (RFC 6749, section 4.1; RFC 7636).
 
+use lunarlight_http::Plain;
 use lunarlight_secret::Secret;
 
-use crate::address::{Http, Tail, secure, with_query};
+use crate::address::{Tail, secure, with_query};
 use crate::answer::is_code;
 use crate::error::{Error, Reason};
 use crate::form::{Form, Value};
@@ -18,7 +19,7 @@ use crate::pkce::{State, Verifier};
 pub struct Authorization {
     form: Form,
     added: Form,
-    http: Http,
+    http: Plain,
     result: Result<(), Error>,
 }
 
@@ -36,7 +37,7 @@ impl Authorization {
         Self {
             form,
             added: Form::default(),
-            http: Http::Loopback,
+            http: Plain::Loopback,
             result,
         }
         .challenge(verifier)
@@ -89,7 +90,7 @@ impl Authorization {
     #[must_use]
     pub fn allowing_http(self) -> Self {
         Self {
-            http: Http::Anywhere,
+            http: Plain::Allowed,
             ..self
         }
     }
