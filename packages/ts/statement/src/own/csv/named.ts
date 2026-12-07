@@ -8,7 +8,6 @@ import { type Building, type Open, entry, note, party } from '../model.ts';
 import { currency as named, directed, money } from '../money.ts';
 import {
     amountOutOfRange,
-    badAmount,
     badCurrency,
     badDirection,
     duplicateColumn,
@@ -26,8 +25,6 @@ import { type Row, blank, cell, rows } from './rows.ts';
 export type Amounts =
     /** One column, signed. */
     | { readonly signed: string }
-    /** A column for money out and one for money in, one of them filled. */
-    | { readonly debit: string; readonly credit: string }
     /** One column, unsigned, and one that says which way it went. */
     | {
           readonly amount: string;
@@ -96,7 +93,6 @@ class Columns {
 
 type Figures =
     | { readonly signed: number }
-    | { readonly debit: number; readonly credit: number }
     | {
           readonly amount: number;
           readonly indicator: number;
@@ -129,14 +125,12 @@ class Layout {
         this.figures =
             'signed' in amounts
                 ? { signed: columns.index(amounts.signed) }
-                : 'debit' in amounts
-                  ? { debit: columns.index(amounts.debit), credit: columns.index(amounts.credit) }
-                  : {
-                        amount: columns.index(amounts.amount),
-                        indicator: columns.index(amounts.indicator),
-                        out: amounts.out.toLowerCase(),
-                        into: amounts.into?.toLowerCase(),
-                    };
+                : {
+                      amount: columns.index(amounts.amount),
+                      indicator: columns.index(amounts.indicator),
+                      out: amounts.out.toLowerCase(),
+                      into: amounts.into?.toLowerCase(),
+                  };
         this.currency =
             'column' in profile.currency ? columns.index(profile.currency.column) : undefined;
         this.date = columns.index(profile.date);
@@ -158,22 +152,6 @@ class Layout {
         const { figures } = this;
         if ('signed' in figures) {
             return figure(figures.signed);
-        }
-        if ('debit' in figures) {
-            const filled = (column: number) =>
-                stated(cell(row, column)) === undefined ? undefined : figure(column);
-            const [debit, credit] = [filled(figures.debit), filled(figures.credit)];
-            const [out, into] = [Math.abs(debit?.minor ?? 0), Math.abs(credit?.minor ?? 0)];
-            // A row with both filled says the money went both ways, and a row with neither says
-            // nothing happened.
-            if ((out !== 0 && into !== 0) || (debit === undefined && credit === undefined)) {
-                throw badAmount(line);
-            }
-            const moved = money(into - out, currency);
-            if (moved === undefined) {
-                throw amountOutOfRange(line);
-            }
-            return moved;
         }
         const says = trim(cell(row, figures.indicator)).toLowerCase();
         const out = says === figures.out;
