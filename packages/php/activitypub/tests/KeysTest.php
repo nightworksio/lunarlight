@@ -162,6 +162,10 @@ final class KeysTest extends TestCase
         self::assertSame('bad_key', self::refusal(self::pem('CERTIFICATE', "\x30\0")));
         self::assertSame('bad_key', self::refusal(self::pem('PRIVATE KEY', "\x30\0")));
         self::assertSame('bad_key', self::refusal(self::pem('EC PRIVATE KEY', "\x30\0")));
+        // A key that is read, of a private number of zero and a point not on the curve, which OpenSSL opens no key of.
+        $zero = hex2bin('30770201010420') . str_repeat("\0", 32) . hex2bin('a00a06082a8648ce3d030107a144034200')
+            . "\x04" . str_repeat("\x01", 64);
+        self::assertSame('bad_key', self::refusal(self::pem('EC PRIVATE KEY', $zero)));
         [$small, , $smallJwk] = self::pair('rsa', 1024);
         self::assertSame('crypto', self::refusal($small));
         self::assertSame('crypto', self::refusal($smallJwk, jwk: true));
@@ -171,7 +175,8 @@ final class KeysTest extends TestCase
         self::assertSame('bad_key', self::refusal('{"kty":"OKP","crv":"X25519"}', jwk: true));
         self::assertSame('bad_key', self::refusal('{"kty":"OKP","crv":"Ed25519","x":"AA","d":"AA"}', jwk: true));
         self::assertSame('bad_key', self::refusal('{"kty":"EC","crv":"P-521"}', jwk: true));
-        self::assertSame('crypto', self::refusal('{"kty":"RSA"}', jwk: true));
+        // An RSA key with none of its numbers is no key that is read.
+        self::assertSame('bad_key', self::refusal('{"kty":"RSA"}', jwk: true));
     }
 
     public function testAKeyCannotBeSerialisedOrPrinted(): void
@@ -197,6 +202,14 @@ final class KeysTest extends TestCase
         [, $small] = self::pair('rsa', 1024);
         try {
             PublicKey::fromPem($small)->verifies('a', 'a');
+            self::fail('verified');
+        } catch (ActivityPubError $refused) {
+            self::assertSame('crypto', $refused->kind);
+        }
+        // A modulus of 2048 bits with an even exponent is read, and no signature is checked with it.
+        $even = "\x30\x82\x01\x08\x02\x82\x01\x01\x00" . str_repeat("\xFF", 256) . "\x02\x01\x04";
+        try {
+            PublicKey::fromPem(self::pem('RSA PUBLIC KEY', $even))->verifies('a', 'a');
             self::fail('verified');
         } catch (ActivityPubError $refused) {
             self::assertSame('crypto', $refused->kind);

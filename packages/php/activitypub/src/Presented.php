@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\ActivityPub;
 
+use Lunarlight\ActivityPub\Internal\Base64;
 use Lunarlight\ActivityPub\Internal\Date;
-use Lunarlight\ActivityPub\Internal\Der;
 use Lunarlight\Bytes\Text;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Http\Headers;
@@ -180,7 +180,7 @@ final readonly class Presented
         }
         $parameters = self::parametersOf($value) ?? throw self::refusal('malformed');
         $keyId = $parameters['keyId'] ?? '';
-        $signature = Der::base64($parameters['signature'] ?? '');
+        $signature = Base64::decoded($parameters['signature'] ?? '');
         if ($keyId === '' || $signature === null || $signature === '') {
             throw self::refusal('malformed');
         }

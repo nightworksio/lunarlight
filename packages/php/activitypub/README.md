@@ -4,7 +4,7 @@ ActivityPub's documents and deliveries read and checked as a stranger's, as in
 the Rust crate `lunarlight-activitypub`: actors and their keys, activities, a
 delivery's signature and digests, the outbox's signed requests, WebFinger and
 NodeInfo. PHP 8.4 with OpenSSL and sodium, and Lunarlight's `bytes`, `clock`,
-`http`, `json` and `secret`.
+`crypto`, `crypto-rustcrypto`, `http`, `json` and `secret`.
 
 ```php
 use Lunarlight\ActivityPub\Actor;

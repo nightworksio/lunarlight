@@ -48,7 +48,7 @@ final class Digest
             }
             $hash = strtolower(substr($trimmed, 0, $at));
             if (isset(self::HASHES[$hash])) {
-                $wrong = self::differs($hash, Der::base64(substr($trimmed, $at + 1)), $body);
+                $wrong = self::differs($hash, Base64::decoded(substr($trimmed, $at + 1)), $body);
                 if ($wrong !== null) {
                     return $wrong;
                 }
