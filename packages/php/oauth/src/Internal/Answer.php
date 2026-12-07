@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace Lunarlight\OAuth\Internal;
 
+use Lunarlight\Json\Json;
+use Lunarlight\Json\JsonError;
+use Lunarlight\Json\JsonNumber;
+use Lunarlight\Json\JsonObject;
+use Lunarlight\Json\Limits;
 use Lunarlight\OAuth\Failure;
 use Lunarlight\OAuth\Reason;
 use Lunarlight\OAuth\Response;
@@ -118,10 +123,18 @@ final class Answer
         return $fits ? (int) $digits : null;
     }
 
+    /**
+     * `body` as one JSON object, or null where it is not one: every refusal of the strict reader,
+     * a member named twice among them, makes an answer malformed alike.
+     */
     private static function read(#[SensitiveParameter] string $body): ?JsonObject
     {
-        $read = Json::read($body, self::MOST_DEPTH);
+        try {
+            $read = Json::read($body, new Limits(depth: self::MOST_DEPTH));
+        } catch (JsonError) {
+            return null;
+        }
 
-        return $read !== null && $read[0] instanceof JsonObject ? $read[0] : null;
+        return $read instanceof JsonObject ? $read : null;
     }
 }

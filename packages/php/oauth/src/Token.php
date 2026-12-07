@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Lunarlight\OAuth;
 
+use Lunarlight\Json\JsonNumber;
+use Lunarlight\Json\JsonObject;
 use Lunarlight\OAuth\Internal\Answer;
-use Lunarlight\OAuth\Internal\JsonNumber;
-use Lunarlight\OAuth\Internal\JsonObject;
 use Lunarlight\Secret\Secret;
 use SensitiveParameter;
 

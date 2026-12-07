@@ -11,12 +11,8 @@ use Lunarlight\Clock\StoppedClock;
 use Lunarlight\OAuth\Failure;
 use Lunarlight\OAuth\Held;
 use Lunarlight\OAuth\Internal\Answer;
-use Lunarlight\OAuth\Internal\Json;
-use Lunarlight\OAuth\Internal\JsonNumber;
-use Lunarlight\OAuth\Internal\JsonObject;
 use Lunarlight\OAuth\Response;
 use Lunarlight\OAuth\Token;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class TokenTest extends TestCase
@@ -37,42 +33,6 @@ final class TokenTest extends TestCase
     private static function read(?string $body, int $status = 200, array $headers = []): Token
     {
         return Token::read(new Response($status, $headers, $body));
-    }
-
-    public function testJsonIsReadValueByValue(): void
-    {
-        self::assertSame([null], Json::read('null', 1));
-        self::assertEquals(
-            [[true, false, null, "a\"\\/\x08\x0c\n\r\t\u{e9}\u{1f600}", new JsonNumber('-1.5e+3')]],
-            Json::read(' [true, false, null, "a\"\\\\\/\b\f\n\r\té😀", -1.5e+3] ', 3),
-        );
-        self::assertSame([[]], Json::read('[]', 3));
-        self::assertEquals([new JsonObject([])], Json::read("\u{feff}{}", 3));
-        $object = Json::read('{ "a" : 1 , "b" : null }', 3)[0] ?? null;
-        self::assertInstanceOf(JsonObject::class, $object);
-        self::assertEquals(new JsonNumber('1'), $object->member('a'));
-        self::assertNull($object->member('b'));
-        self::assertNull($object->member('c'));
-        self::assertSame(["A\u{1f600}"], Json::read('"A😀"', 3));
-    }
-
-    /** @return iterable<string, array{string}> */
-    public static function notJson(): iterable
-    {
-        foreach ([
-            '', ' ', '{"a":1,"a":2}', '[{"a":{"b":1,"b":2}}]', '[[[[1]]]]', '{"a":{"b":{"c":{}}}}',
-            '"\ud800"', '"\ud800A"', '"\udc00"', '"\ud800x"', '"\x"', '"\u12"', '"a', "\"\n\"",
-            '[1,]', '[1 2]', '{"a" 1}', '{1:2}', '{"a":1,}', '01', '1.', '-', 'nul', 'true false',
-            "\u{feff}\u{feff}1", "\"\xff\"",
-        ] as $text) {
-            yield json_encode($text, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE) => [$text];
-        }
-    }
-
-    #[DataProvider('notJson')]
-    public function testJsonIsRefusedWhereItIsNotJsonIsDeeperOrNamesAMemberTwice(string $text): void
-    {
-        self::assertNull(Json::read($text, 3));
     }
 
     public function testARefusalIsNamedByACodeOAuthWouldWrite(): void
@@ -130,6 +90,9 @@ final class TokenTest extends TestCase
         self::assertSame('tokenless', $kind('{"access_token":"a b"}'));
         self::assertSame('malformed', $kind('{"access_token":1}'));
         self::assertSame('malformed', $kind('[]'));
+        self::assertSame('malformed', $kind('{"access_token":"a","access_token":"b"}'));
+        self::assertSame('malformed', $kind('{"access_token":"a","x":' . str_repeat('[', 16) . str_repeat(']', 16) . '}'));
+        self::assertNull($kind('{"access_token":"a","x":' . str_repeat('[', 15) . str_repeat(']', 15) . '}'));
         self::assertSame('malformed', $kind("\xff"));
         self::assertSame('malformed', $kind('{"error":1}'));
         self::assertSame('too_large', $kind(null));
