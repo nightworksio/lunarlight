@@ -17,6 +17,8 @@ nothing in it is an API to rely on. PHP 8.4, and no other package.
 - `Text` takes the white space of Unicode from around a text, splits a text
   into its words, cuts one in two at a separator, and quotes one as Rust's
   `{:?}` writes a string, which is how the engines quote a text in a message.
+  A value written for a log or a terminal is `Lunarlight\Shown\Shown::value`,
+  Rust's `escape_default`, unquoted and by other rules.
 
 A package takes a helper from here when a second package needs the same one,
 so that the two cannot come to answer differently.

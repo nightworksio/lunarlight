@@ -58,6 +58,9 @@ final class Text
      * format, private, unassigned, a space other than U+0020, a separator of lines or paragraphs,
      * or one that extends the grapheme before it is its escape, such as `\u{1}`. A message of a
      * package says what it refuses in the words every language says it in.
+     *
+     * It is not `Lunarlight\Shown\Shown::value`, which writes a value for a log or a terminal as
+     * Rust's `escape_default` does, unquoted and by other rules.
      */
     public static function debugQuoted(#[SensitiveParameter] string $text): string
     {
