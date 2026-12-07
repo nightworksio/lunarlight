@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/vendor/autoload.php';
 
+use Lunarlight\Tools\Package;
 use Lunarlight\Tools\Reached;
 use Lunarlight\Tools\Vector;
 
@@ -19,7 +20,13 @@ if ($component === '' || $record === '') {
 }
 
 $vectors = array_map(strval(...), array_keys(Vector::paths($component)));
-$complaints = Reached::complaints($mode, $vectors, Reached::read($record));
+$alone = [];
+foreach (Package::all() as $package) {
+    if ($package->component === $component) {
+        $alone = $package->alone();
+    }
+}
+$complaints = Reached::complaints($mode, $vectors, Reached::read($record), $alone);
 foreach ($complaints as $complaint) {
     fwrite(STDERR, "php {$component}: {$mode}: {$complaint}\n");
 }

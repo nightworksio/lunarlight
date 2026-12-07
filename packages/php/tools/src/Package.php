@@ -29,6 +29,22 @@ final readonly class Package
     }
 
     /**
+     * The directories below its component's vectors that it answers with its own code whether
+     * ext-lunarlight is loaded or not, because the extension has nothing of that part to hand
+     * over: `extra.lunarlight.alone` in its composer.json.
+     *
+     * @return list<string>
+     */
+    public function alone(): array
+    {
+        $extra = $this->manifest['extra'] ?? null;
+        $ours = \is_array($extra) ? $extra['lunarlight'] ?? null : null;
+        $alone = \is_array($ours) ? $ours['alone'] ?? null : null;
+
+        return \is_array($alone) ? array_values(array_filter($alone, \is_string(...))) : [];
+    }
+
+    /**
      * Where the classes of each namespace are, the tests among them.
      *
      * @return array<string, string>

@@ -86,6 +86,22 @@ final class ReachedTest extends TestCase
         );
     }
 
+    public function testAPartThePackageAnswersAloneIsHeldOnlyToNotReachingAnExtensionThatIsNotLoaded(): void
+    {
+        $alone = ['spelling', 'gate/'];
+        foreach ([self::watched('spelling/a', 0, 3), self::watched('gate/b', 2, 1)] as $watched) {
+            self::assertSame([], Reached::complaints('native', [$watched['vector']], [$watched], $alone));
+        }
+        self::assertSame(
+            ['spellings/a never reached the extension'],
+            Reached::complaints('native', ['spellings/a'], [self::watched('spellings/a', 0)], $alone),
+        );
+        self::assertSame(
+            ['spelling/a reached the extension 1 times, in a run without it'],
+            Reached::complaints('pure', ['spelling/a'], [self::watched('spelling/a', 1)], $alone),
+        );
+    }
+
     public function testWithoutItOrWithAnotherVersionNoVectorReachesIt(): void
     {
         foreach (['pure', 'mismatch'] as $mode) {
