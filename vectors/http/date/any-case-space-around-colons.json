@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "date/any-case-space-around-colons",
+  "input": {
+    "text": "06 NOV 1994 08 : 49 : 37 gmt"
+  },
+  "expect": {
+    "ok": 784111777
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/no-comma",
+  "input": {
+    "field": "a=1 b=2"
+  },
+  "expect": {
+    "ok": {
+      "malformed": 4
+    }
+  }
+}

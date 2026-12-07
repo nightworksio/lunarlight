@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/decimal-13-digits",
+  "input": {
+    "field": "a=1234567890123.1"
+  },
+  "expect": {
+    "ok": {
+      "malformed": 16
+    }
+  }
+}

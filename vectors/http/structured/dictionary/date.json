@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/date",
+  "input": {
+    "field": "a=@1659578233"
+  },
+  "expect": {
+    "ok": {
+      "members": [
+        [
+          "a",
+          {
+            "item": {
+              "date": 1659578233
+            },
+            "parameters": []
+          }
+        ]
+      ]
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/bytes-url-alphabet",
+  "input": {
+    "field": "a=:aGVs_G8:"
+  },
+  "expect": {
+    "ok": {
+      "malformed": 7
+    }
+  }
+}

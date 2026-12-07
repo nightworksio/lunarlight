@@ -133,7 +133,7 @@ by a key of its `input`.
 
 | Component | Its shapes are written in | A case's kind is told by |
 |-----------|---------------------------|--------------------------|
-| `activitypub` | the head of `crates/lunarlight-activitypub/tests/vectors.rs` | the directories: `id/`, `media/`, `actor/`, `key/`, `activity/`, `inbox/`, `webfinger/request/`, `webfinger/asked/`, `webfinger/read/`, `webfinger/written/`, `nodeinfo/located/`, `nodeinfo/read/`, `nodeinfo/written/`, `nodeinfo/links/`, `outbox/deliver/`, `outbox/fetch/` or `outbox/outcome/` |
+| `activitypub` | the head of `crates/lunarlight-activitypub/tests/vectors.rs` | the directories: `id/`, `media/`, `actor/`, `key/`, `activity/`, `inbox/`, `webfinger/request/`, `webfinger/asked/`, `webfinger/read/`, `nodeinfo/located/`, `nodeinfo/read/`, `outbox/deliver/`, `outbox/fetch/` or `outbox/outcome/` |
 | `aws` | [`aws/README.md`](aws/README.md) | the key of `input`: `sign`, `endpoint` or `configured` |
 | `backoff` | the head of `crates/lunarlight-backoff/tests/vectors.rs` | the directory: `wait/`, `jitter/` or `share/` |
 | `cassette` | [`cassette/README.md`](cassette/README.md) | the directory: `read/` or `replay/` |
@@ -147,7 +147,7 @@ by a key of its `input`.
 | `gateway` | the head of `crates/lunarlight-gateway/tests/vectors.rs` | the directory: `discord/` or `slack/` |
 | `glob` | the head of `crates/lunarlight-glob/tests/vectors.rs` | the directory: `match/` or `below/` |
 | `hls` | the head of `crates/lunarlight-hls/tests/vectors.rs` | the directory: `read/`, `rewrite/` or `value/` |
-| `http` | the head of `crates/lunarlight-http/tests/vectors.rs` | the directories: `template/check/`, `template/match/`, `template/fill/`, `host/read/`, `host/refused/`, `host/same/` or `resolve/` |
+| `http` | the head of `crates/lunarlight-http/tests/vectors.rs` | the directories: `template/check/`, `template/match/`, `template/fill/`, `host/read/`, `host/refused/`, `host/same/`, `resolve/`, `date/`, `retry-after/` or `structured/dictionary/` |
 | `json` | the head of `crates/lunarlight-json/tests/vectors.rs` | the directory: `parse/`, `edit/` or `canonical/` |
 | `lines` | the head of `crates/lunarlight-lines/tests/vectors.rs` | the directory: `map/`, `position/`, `offset/` or `line/` |
 | `locale` | [`locale/README.md`](locale/README.md) | the key of `input` |

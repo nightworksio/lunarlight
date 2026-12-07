@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/display-no-quote",
+  "input": {
+    "field": "a=%f"
+  },
+  "expect": {
+    "ok": {
+      "malformed": 3
+    }
+  }
+}

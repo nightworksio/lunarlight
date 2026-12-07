@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "date/obsolete-zone",
+  "input": {
+    "text": "06 Nov 1994 03:49:37 EST"
+  },
+  "expect": {
+    "ok": 784111777
+  }
+}

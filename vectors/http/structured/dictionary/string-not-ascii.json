@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/string-not-ascii",
+  "input": {
+    "field": "a=\"caf\u00e9\""
+  },
+  "expect": {
+    "ok": {
+      "malformed": 7
+    }
+  }
+}

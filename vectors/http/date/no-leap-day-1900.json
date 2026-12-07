@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "date/no-leap-day-1900",
+  "input": {
+    "text": "29 Feb 1900 08:49:37 GMT"
+  },
+  "expect": {
+    "ok": null
+  }
+}

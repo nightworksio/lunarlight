@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/parameter-space-before-semicolon",
+  "input": {
+    "field": "a=1 ;b=2"
+  },
+  "expect": {
+    "ok": {
+      "malformed": 4
+    }
+  }
+}

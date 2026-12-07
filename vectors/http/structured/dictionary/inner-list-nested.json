@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/inner-list-nested",
+  "input": {
+    "field": "a=((1))"
+  },
+  "expect": {
+    "ok": {
+      "malformed": 3
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/date-decimal",
+  "input": {
+    "field": "a=@1.5"
+  },
+  "expect": {
+    "ok": {
+      "malformed": 6
+    }
+  }
+}

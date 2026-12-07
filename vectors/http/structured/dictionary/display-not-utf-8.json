@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/display-not-utf-8",
+  "input": {
+    "field": "a=%\"%ff\""
+  },
+  "expect": {
+    "ok": {
+      "malformed": 8
+    }
+  }
+}

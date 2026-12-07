@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/string-bad-escape",
+  "input": {
+    "field": "a=\"\\n\""
+  },
+  "expect": {
+    "ok": {
+      "malformed": 5
+    }
+  }
+}

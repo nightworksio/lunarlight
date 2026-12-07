@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/bytes-one-symbol",
+  "input": {
+    "field": "a=:a:"
+  },
+  "expect": {
+    "ok": {
+      "malformed": 5
+    }
+  }
+}

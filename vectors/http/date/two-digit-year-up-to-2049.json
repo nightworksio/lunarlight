@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "date/two-digit-year-up-to-2049",
+  "input": {
+    "text": "06 Nov 49 08:49:37 GMT"
+  },
+  "expect": {
+    "ok": 2519801377
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/decimal",
+  "input": {
+    "field": "a=1.5"
+  },
+  "expect": {
+    "ok": {
+      "members": [
+        [
+          "a",
+          {
+            "item": {
+              "decimal": 1500
+            },
+            "parameters": []
+          }
+        ]
+      ]
+    }
+  }
+}

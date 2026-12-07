@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/integer-negative",
+  "input": {
+    "field": "a=-42"
+  },
+  "expect": {
+    "ok": {
+      "members": [
+        [
+          "a",
+          {
+            "item": {
+              "integer": -42
+            },
+            "parameters": []
+          }
+        ]
+      ]
+    }
+  }
+}

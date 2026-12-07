@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "date/padded-to-64-bytes",
+  "input": {
+    "text": "Sun,                                    06 Nov 1994 08:49:37 GMT"
+  },
+  "expect": {
+    "ok": 784111777
+  }
+}

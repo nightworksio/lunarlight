@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "date/zone-z",
+  "input": {
+    "text": "06 Nov 1994 08:49:37 Z"
+  },
+  "expect": {
+    "ok": 784111777
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/inner-list-no-space",
+  "input": {
+    "field": "a=(1\"x\")"
+  },
+  "expect": {
+    "ok": {
+      "malformed": 4
+    }
+  }
+}

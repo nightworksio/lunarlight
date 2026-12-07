@@ -1,0 +1,24 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/bytes-two-symbols-trailing-bits",
+  "input": {
+    "field": "a=:aB:"
+  },
+  "expect": {
+    "ok": {
+      "members": [
+        [
+          "a",
+          {
+            "item": {
+              "bytes": [
+                104
+              ]
+            },
+            "parameters": []
+          }
+        ]
+      ]
+    }
+  }
+}

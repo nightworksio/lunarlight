@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/string-open",
+  "input": {
+    "field": "a=\"open"
+  },
+  "expect": {
+    "ok": {
+      "malformed": 7
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/minus-alone",
+  "input": {
+    "field": "a=-"
+  },
+  "expect": {
+    "ok": {
+      "malformed": 3
+    }
+  }
+}

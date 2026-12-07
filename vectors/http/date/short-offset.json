@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "date/short-offset",
+  "input": {
+    "text": "06 Nov 1994 08:49:37 +01"
+  },
+  "expect": {
+    "ok": null
+  }
+}

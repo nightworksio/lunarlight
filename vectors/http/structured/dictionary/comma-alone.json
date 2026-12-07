@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/comma-alone",
+  "input": {
+    "field": ","
+  },
+  "expect": {
+    "ok": {
+      "malformed": 0
+    }
+  }
+}

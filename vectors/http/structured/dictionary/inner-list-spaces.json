@@ -1,0 +1,33 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/inner-list-spaces",
+  "input": {
+    "field": "a=(  1   2  )"
+  },
+  "expect": {
+    "ok": {
+      "members": [
+        [
+          "a",
+          {
+            "inner": [
+              {
+                "item": {
+                  "integer": 1
+                },
+                "parameters": []
+              },
+              {
+                "item": {
+                  "integer": 2
+                },
+                "parameters": []
+              }
+            ],
+            "parameters": []
+          }
+        ]
+      ]
+    }
+  }
+}

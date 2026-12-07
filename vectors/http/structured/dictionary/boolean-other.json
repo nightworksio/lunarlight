@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/boolean-other",
+  "input": {
+    "field": "a=?2"
+  },
+  "expect": {
+    "ok": {
+      "malformed": 4
+    }
+  }
+}

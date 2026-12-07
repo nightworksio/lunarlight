@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "date/empty",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "retry-after/date-against-no-date",
+  "input": {
+    "headers": [
+      [
+        "Date",
+        "yesterday"
+      ],
+      [
+        "Retry-After",
+        "Sun, 06 Nov 1994 08:51:37 GMT"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

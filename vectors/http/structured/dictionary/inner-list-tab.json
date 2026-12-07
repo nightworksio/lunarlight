@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/inner-list-tab",
+  "input": {
+    "field": "a=(1\t2)"
+  },
+  "expect": {
+    "ok": {
+      "malformed": 4
+    }
+  }
+}

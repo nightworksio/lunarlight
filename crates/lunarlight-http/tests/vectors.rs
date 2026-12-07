@@ -33,6 +33,25 @@
 //! cases of `resolve/rfc3986/` are the examples of RFC 3986 §5.4, the
 //! normal ones and the abnormal ones read strictly.
 //!
+//! A case of `date/` has `text` in its `input`, and `expect` is
+//! `{ "ok": <seconds> }`, the whole seconds since 1970 began of the moment
+//! the text names as an HTTP date, or `{ "ok": null }` where it names none.
+//!
+//! A case of `retry-after/` has `headers` in its `input`, each name and
+//! value of a response in the order they were received, and `expect` is
+//! `{ "ok": <milliseconds> }`, the whole milliseconds its `Retry-After` asks
+//! to wait, or `{ "ok": null }` where it asks for none that can be read.
+//!
+//! A case of `structured/dictionary/` has `field` in its `input`, a field
+//! read as an RFC 9651 dictionary. `expect` is `{ "ok": { "members" } }`,
+//! each key and its member in the order the keys were first written, or
+//! `{ "ok": { "malformed": <at> } }`, the byte where reading stopped. A
+//! member is `{ "item", "parameters" }` or `{ "inner", "parameters" }`,
+//! `inner` its items; `parameters` is a list of each key and its bare
+//! item. A bare item is an object of one field named by its kind:
+//! `integer`, `decimal` in thousandths, `string`, `token`, `bytes` as a
+//! list of numbers, `boolean`, `date` in seconds, or `display`.
+//!
 //! An error is its kind. A template is refused as `too_long`, `relative`,
 //! `character`, `empty_segment`, `dot_segment`, `unclosed`, `unopened`,
 //! `nested`, `name`, `repeated` or `adjacent`; it is not filled as
@@ -56,7 +75,10 @@ mod runner {
     use std::collections::BTreeMap;
 
     use lunarlight_http::reference::resolve;
-    use lunarlight_http::{HostName, PathTemplate};
+    use lunarlight_http::structured::{
+        Bare, Item, Member, Parameters, StructuredError, parse_dictionary,
+    };
+    use lunarlight_http::{Headers, HostName, PathTemplate, Response, http_date};
     use lunarlight_testkit::vectors::answer_every;
     use serde::Deserialize;
     use serde_json::{Map, Value as Json, json};
@@ -84,12 +106,43 @@ mod runner {
         values: Option<BTreeMap<String, String>>,
         base: Option<String>,
         reference: Option<String>,
+        text: Option<String>,
+        field: Option<String>,
+        headers: Option<Vec<(String, String)>>,
     }
 
     /// The answer to a vector of `case`, as a vector holds it.
     fn answer(case: &str, input: &Input) -> Json {
         if case.starts_with("host/") {
             return host(case, input);
+        }
+        if case.starts_with("date/") {
+            let text = input.text.as_deref().expect("the vector names a text");
+            return json!({ "ok": http_date(text).map(jiff::Timestamp::as_second) });
+        }
+        if case.starts_with("structured/dictionary/") {
+            let field = input.field.as_deref().expect("the vector names a field");
+            return match parse_dictionary(field) {
+                Ok(members) => {
+                    let members = members
+                        .iter()
+                        .map(|(key, member)| json!([key, member_of(member)]));
+                    json!({ "ok": { "members": members.collect::<Vec<_>>() } })
+                }
+                Err(refused) => {
+                    let StructuredError::Malformed { at } = refused else {
+                        panic!("a dictionary is refused as malformed alone")
+                    };
+                    json!({ "ok": { "malformed": at } })
+                }
+            };
+        }
+        if case.starts_with("retry-after/") {
+            let headers = input.headers.clone().expect("the vector names headers");
+            let response = Response::new(429, Headers::received(headers), "");
+            let wait = response.retry_after().map(|wait| wait.as_millis());
+            let wait = wait.map(|wait| u64::try_from(wait).expect("a wait a vector holds"));
+            return json!({ "ok": wait });
         }
         if case.starts_with("resolve/") {
             let base = input.base.as_deref().expect("the vector names a base");
@@ -132,6 +185,41 @@ mod runner {
         match answered {
             Ok(answer) => json!({ "ok": answer }),
             Err(kind) => json!({ "error": kind }),
+        }
+    }
+
+    /// A member of a dictionary, as a vector holds it.
+    fn member_of(member: &Member) -> Json {
+        match member {
+            Member::Item(item) => item_of(item),
+            Member::InnerList(list) => json!({
+                "inner": list.items.iter().map(item_of).collect::<Vec<_>>(),
+                "parameters": parameters_of(&list.parameters),
+            }),
+        }
+    }
+
+    fn item_of(item: &Item) -> Json {
+        json!({ "item": bare_of(&item.bare), "parameters": parameters_of(&item.parameters) })
+    }
+
+    fn parameters_of(parameters: &Parameters) -> Json {
+        let each = parameters
+            .iter()
+            .map(|(key, bare)| json!([key, bare_of(bare)]));
+        Json::Array(each.collect())
+    }
+
+    fn bare_of(bare: &Bare) -> Json {
+        match bare {
+            Bare::Integer(number) => json!({ "integer": number }),
+            Bare::Decimal(decimal) => json!({ "decimal": decimal.thousandths() }),
+            Bare::String(text) => json!({ "string": text }),
+            Bare::Token(token) => json!({ "token": token }),
+            Bare::Bytes(bytes) => json!({ "bytes": bytes }),
+            Bare::Boolean(flag) => json!({ "boolean": flag }),
+            Bare::Date(seconds) => json!({ "date": seconds }),
+            Bare::DisplayString(text) => json!({ "display": text }),
         }
     }
 

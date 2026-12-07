@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/nothing-after-equals",
+  "input": {
+    "field": "a="
+  },
+  "expect": {
+    "ok": {
+      "malformed": 2
+    }
+  }
+}

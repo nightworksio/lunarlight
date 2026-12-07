@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/inner-list-empty",
+  "input": {
+    "field": "a=()"
+  },
+  "expect": {
+    "ok": {
+      "members": [
+        [
+          "a",
+          {
+            "inner": [],
+            "parameters": []
+          }
+        ]
+      ]
+    }
+  }
+}

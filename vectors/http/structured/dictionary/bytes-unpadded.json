@@ -1,0 +1,28 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/bytes-unpadded",
+  "input": {
+    "field": "a=:aGVsbG8:"
+  },
+  "expect": {
+    "ok": {
+      "members": [
+        [
+          "a",
+          {
+            "item": {
+              "bytes": [
+                104,
+                101,
+                108,
+                108,
+                111
+              ]
+            },
+            "parameters": []
+          }
+        ]
+      ]
+    }
+  }
+}

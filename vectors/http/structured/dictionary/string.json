@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/string",
+  "input": {
+    "field": "a=\"hi \\\"there\\\" \\\\\""
+  },
+  "expect": {
+    "ok": {
+      "members": [
+        [
+          "a",
+          {
+            "item": {
+              "string": "hi \"there\" \\"
+            },
+            "parameters": []
+          }
+        ]
+      ]
+    }
+  }
+}

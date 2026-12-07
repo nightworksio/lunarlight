@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/key-characters",
+  "input": {
+    "field": "a_b-c.d*9=1"
+  },
+  "expect": {
+    "ok": {
+      "members": [
+        [
+          "a_b-c.d*9",
+          {
+            "item": {
+              "integer": 1
+            },
+            "parameters": []
+          }
+        ]
+      ]
+    }
+  }
+}

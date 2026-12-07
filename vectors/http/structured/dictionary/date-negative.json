@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/date-negative",
+  "input": {
+    "field": "a=@-1"
+  },
+  "expect": {
+    "ok": {
+      "members": [
+        [
+          "a",
+          {
+            "item": {
+              "date": -1
+            },
+            "parameters": []
+          }
+        ]
+      ]
+    }
+  }
+}

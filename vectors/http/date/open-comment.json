@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "date/open-comment",
+  "input": {
+    "text": "06 Nov 1994 08:49:37 GMT (open"
+  },
+  "expect": {
+    "ok": null
+  }
+}

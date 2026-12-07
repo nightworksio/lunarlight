@@ -1,0 +1,42 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/rfc-9651-inner-list",
+  "input": {
+    "field": "rating=1.5, feelings=(joy sadness)"
+  },
+  "expect": {
+    "ok": {
+      "members": [
+        [
+          "rating",
+          {
+            "item": {
+              "decimal": 1500
+            },
+            "parameters": []
+          }
+        ],
+        [
+          "feelings",
+          {
+            "inner": [
+              {
+                "item": {
+                  "token": "joy"
+                },
+                "parameters": []
+              },
+              {
+                "item": {
+                  "token": "sadness"
+                },
+                "parameters": []
+              }
+            ],
+            "parameters": []
+          }
+        ]
+      ]
+    }
+  }
+}

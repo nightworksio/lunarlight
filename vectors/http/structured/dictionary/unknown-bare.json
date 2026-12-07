@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/unknown-bare",
+  "input": {
+    "field": "a=!x"
+  },
+  "expect": {
+    "ok": {
+      "malformed": 2
+    }
+  }
+}

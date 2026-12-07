@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "date/military-j",
+  "input": {
+    "text": "06 Nov 1994 08:49:37 J"
+  },
+  "expect": {
+    "ok": null
+  }
+}

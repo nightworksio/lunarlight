@@ -1,0 +1,41 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/parameters",
+  "input": {
+    "field": "a=1;b=2;c;d=\"x\""
+  },
+  "expect": {
+    "ok": {
+      "members": [
+        [
+          "a",
+          {
+            "item": {
+              "integer": 1
+            },
+            "parameters": [
+              [
+                "b",
+                {
+                  "integer": 2
+                }
+              ],
+              [
+                "c",
+                {
+                  "boolean": true
+                }
+              ],
+              [
+                "d",
+                {
+                  "string": "x"
+                }
+              ]
+            ]
+          }
+        ]
+      ]
+    }
+  }
+}

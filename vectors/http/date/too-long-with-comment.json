@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "date/too-long-with-comment",
+  "input": {
+    "text": "Sun, 06 Nov 1994 08:49:37 GMT                                        (x)"
+  },
+  "expect": {
+    "ok": null
+  }
+}

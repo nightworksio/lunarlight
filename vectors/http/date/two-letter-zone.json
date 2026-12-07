@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "date/two-letter-zone",
+  "input": {
+    "text": "06 Nov 1994 08:49:37 GM"
+  },
+  "expect": {
+    "ok": null
+  }
+}

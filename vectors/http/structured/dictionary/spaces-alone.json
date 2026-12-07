@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/spaces-alone",
+  "input": {
+    "field": "   "
+  },
+  "expect": {
+    "ok": {
+      "members": []
+    }
+  }
+}

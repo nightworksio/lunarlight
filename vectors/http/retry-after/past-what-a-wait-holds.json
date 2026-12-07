@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "retry-after/past-what-a-wait-holds",
+  "input": {
+    "headers": [
+      [
+        "Retry-After",
+        "18446744073709551615"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

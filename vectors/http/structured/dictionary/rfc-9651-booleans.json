@@ -1,0 +1,47 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/rfc-9651-booleans",
+  "input": {
+    "field": "a=?0, b, c; foo=bar"
+  },
+  "expect": {
+    "ok": {
+      "members": [
+        [
+          "a",
+          {
+            "item": {
+              "boolean": false
+            },
+            "parameters": []
+          }
+        ],
+        [
+          "b",
+          {
+            "item": {
+              "boolean": true
+            },
+            "parameters": []
+          }
+        ],
+        [
+          "c",
+          {
+            "item": {
+              "boolean": true
+            },
+            "parameters": [
+              [
+                "foo",
+                {
+                  "token": "bar"
+                }
+              ]
+            ]
+          }
+        ]
+      ]
+    }
+  }
+}

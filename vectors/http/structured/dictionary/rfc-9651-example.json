@@ -1,0 +1,44 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/rfc-9651-example",
+  "input": {
+    "field": "en=\"Applepie\", da=:w4ZibGV0w6ZydGUK:"
+  },
+  "expect": {
+    "ok": {
+      "members": [
+        [
+          "en",
+          {
+            "item": {
+              "string": "Applepie"
+            },
+            "parameters": []
+          }
+        ],
+        [
+          "da",
+          {
+            "item": {
+              "bytes": [
+                195,
+                134,
+                98,
+                108,
+                101,
+                116,
+                195,
+                166,
+                114,
+                116,
+                101,
+                10
+              ]
+            },
+            "parameters": []
+          }
+        ]
+      ]
+    }
+  }
+}

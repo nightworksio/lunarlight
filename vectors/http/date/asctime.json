@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "date/asctime",
+  "input": {
+    "text": "Sun Nov  6 08:49:37 1994"
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/bare-key-with-parameters",
+  "input": {
+    "field": "a;b=1"
+  },
+  "expect": {
+    "ok": {
+      "members": [
+        [
+          "a",
+          {
+            "item": {
+              "boolean": true
+            },
+            "parameters": [
+              [
+                "b",
+                {
+                  "integer": 1
+                }
+              ]
+            ]
+          }
+        ]
+      ]
+    }
+  }
+}

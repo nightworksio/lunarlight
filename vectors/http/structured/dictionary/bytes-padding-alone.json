@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/bytes-padding-alone",
+  "input": {
+    "field": "a=:=:"
+  },
+  "expect": {
+    "ok": {
+      "malformed": 5
+    }
+  }
+}

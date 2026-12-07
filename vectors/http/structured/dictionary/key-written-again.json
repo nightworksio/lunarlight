@@ -1,0 +1,31 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/key-written-again",
+  "input": {
+    "field": "a=1, b=2, a=3"
+  },
+  "expect": {
+    "ok": {
+      "members": [
+        [
+          "a",
+          {
+            "item": {
+              "integer": 3
+            },
+            "parameters": []
+          }
+        ],
+        [
+          "b",
+          {
+            "item": {
+              "integer": 2
+            },
+            "parameters": []
+          }
+        ]
+      ]
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "date/comment",
+  "input": {
+    "text": "06 Nov 1994 08:49:37 GMT (the comment (nested \\) one))  "
+  },
+  "expect": {
+    "ok": 784111777
+  }
+}

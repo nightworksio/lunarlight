@@ -1,0 +1,47 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/inner-list-parameters",
+  "input": {
+    "field": "a=(1;x 2);y=?0"
+  },
+  "expect": {
+    "ok": {
+      "members": [
+        [
+          "a",
+          {
+            "inner": [
+              {
+                "item": {
+                  "integer": 1
+                },
+                "parameters": [
+                  [
+                    "x",
+                    {
+                      "boolean": true
+                    }
+                  ]
+                ]
+              },
+              {
+                "item": {
+                  "integer": 2
+                },
+                "parameters": []
+              }
+            ],
+            "parameters": [
+              [
+                "y",
+                {
+                  "boolean": false
+                }
+              ]
+            ]
+          }
+        ]
+      ]
+    }
+  }
+}

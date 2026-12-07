@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/integer-16-digits",
+  "input": {
+    "field": "a=1000000000000000"
+  },
+  "expect": {
+    "ok": {
+      "malformed": 18
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/boolean-false",
+  "input": {
+    "field": "a=?0"
+  },
+  "expect": {
+    "ok": {
+      "members": [
+        [
+          "a",
+          {
+            "item": {
+              "boolean": false
+            },
+            "parameters": []
+          }
+        ]
+      ]
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/decimal-four-digits",
+  "input": {
+    "field": "a=1.1234"
+  },
+  "expect": {
+    "ok": {
+      "malformed": 8
+    }
+  }
+}

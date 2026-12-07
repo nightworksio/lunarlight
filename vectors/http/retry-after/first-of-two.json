@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "retry-after/first-of-two",
+  "input": {
+    "headers": [
+      [
+        "Retry-After",
+        "1"
+      ],
+      [
+        "retry-after",
+        "2"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": 1000
+  }
+}

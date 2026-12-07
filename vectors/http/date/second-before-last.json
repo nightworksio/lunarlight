@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "date/second-before-last",
+  "input": {
+    "text": "30 Dec 9999 21:59:59 GMT"
+  },
+  "expect": {
+    "ok": 253402207199
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/bytes-trailing-bits",
+  "input": {
+    "field": "a=:aGVsbG9:"
+  },
+  "expect": {
+    "ok": {
+      "members": [
+        [
+          "a",
+          {
+            "item": {
+              "bytes": [
+                104,
+                101,
+                108,
+                108,
+                111
+              ]
+            },
+            "parameters": []
+          }
+        ]
+      ]
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/decimal-three-digits",
+  "input": {
+    "field": "a=-0.125"
+  },
+  "expect": {
+    "ok": {
+      "members": [
+        [
+          "a",
+          {
+            "item": {
+              "decimal": -125
+            },
+            "parameters": []
+          }
+        ]
+      ]
+    }
+  }
+}

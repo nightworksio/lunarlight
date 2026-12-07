@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "date/second-61",
+  "input": {
+    "text": "06 Nov 1994 08:49:61 GMT"
+  },
+  "expect": {
+    "ok": null
+  }
+}

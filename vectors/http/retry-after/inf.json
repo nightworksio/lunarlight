@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "retry-after/inf",
+  "input": {
+    "headers": [
+      [
+        "Retry-After",
+        "inf"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

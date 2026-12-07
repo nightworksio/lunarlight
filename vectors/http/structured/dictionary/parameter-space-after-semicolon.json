@@ -1,0 +1,29 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/parameter-space-after-semicolon",
+  "input": {
+    "field": "a=1; b=2"
+  },
+  "expect": {
+    "ok": {
+      "members": [
+        [
+          "a",
+          {
+            "item": {
+              "integer": 1
+            },
+            "parameters": [
+              [
+                "b",
+                {
+                  "integer": 2
+                }
+              ]
+            ]
+          }
+        ]
+      ]
+    }
+  }
+}

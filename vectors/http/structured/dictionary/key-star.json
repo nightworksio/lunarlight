@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/key-star",
+  "input": {
+    "field": "*a=1"
+  },
+  "expect": {
+    "ok": {
+      "members": [
+        [
+          "*a",
+          {
+            "item": {
+              "integer": 1
+            },
+            "parameters": []
+          }
+        ]
+      ]
+    }
+  }
+}

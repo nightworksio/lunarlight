@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "date/past-last-second-by-offset",
+  "input": {
+    "text": "30 Dec 9999 21:59:59 -0100"
+  },
+  "expect": {
+    "ok": null
+  }
+}

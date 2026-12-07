@@ -1,0 +1,85 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/rfc-9651-mixed",
+  "input": {
+    "field": "a=(1 2), b=3, c=4;aa=bb, d=(5 6);valid"
+  },
+  "expect": {
+    "ok": {
+      "members": [
+        [
+          "a",
+          {
+            "inner": [
+              {
+                "item": {
+                  "integer": 1
+                },
+                "parameters": []
+              },
+              {
+                "item": {
+                  "integer": 2
+                },
+                "parameters": []
+              }
+            ],
+            "parameters": []
+          }
+        ],
+        [
+          "b",
+          {
+            "item": {
+              "integer": 3
+            },
+            "parameters": []
+          }
+        ],
+        [
+          "c",
+          {
+            "item": {
+              "integer": 4
+            },
+            "parameters": [
+              [
+                "aa",
+                {
+                  "token": "bb"
+                }
+              ]
+            ]
+          }
+        ],
+        [
+          "d",
+          {
+            "inner": [
+              {
+                "item": {
+                  "integer": 5
+                },
+                "parameters": []
+              },
+              {
+                "item": {
+                  "integer": 6
+                },
+                "parameters": []
+              }
+            ],
+            "parameters": [
+              [
+                "valid",
+                {
+                  "boolean": true
+                }
+              ]
+            ]
+          }
+        ]
+      ]
+    }
+  }
+}

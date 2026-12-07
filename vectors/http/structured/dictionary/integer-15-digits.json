@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/integer-15-digits",
+  "input": {
+    "field": "a=999999999999999"
+  },
+  "expect": {
+    "ok": {
+      "members": [
+        [
+          "a",
+          {
+            "item": {
+              "integer": 999999999999999
+            },
+            "parameters": []
+          }
+        ]
+      ]
+    }
+  }
+}

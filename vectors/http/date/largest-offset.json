@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "date/largest-offset",
+  "input": {
+    "text": "06 Nov 1994 08:49:37 +2559"
+  },
+  "expect": {
+    "ok": 784018237
+  }
+}

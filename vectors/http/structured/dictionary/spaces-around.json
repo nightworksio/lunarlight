@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/spaces-around",
+  "input": {
+    "field": "  a=1  "
+  },
+  "expect": {
+    "ok": {
+      "members": [
+        [
+          "a",
+          {
+            "item": {
+              "integer": 1
+            },
+            "parameters": []
+          }
+        ]
+      ]
+    }
+  }
+}

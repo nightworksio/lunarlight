@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/integer-leading-zeros",
+  "input": {
+    "field": "a=007"
+  },
+  "expect": {
+    "ok": {
+      "members": [
+        [
+          "a",
+          {
+            "item": {
+              "integer": 7
+            },
+            "parameters": []
+          }
+        ]
+      ]
+    }
+  }
+}

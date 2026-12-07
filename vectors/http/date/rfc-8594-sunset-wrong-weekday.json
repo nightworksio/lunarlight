@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "date/rfc-8594-sunset-wrong-weekday",
+  "input": {
+    "text": "Sat, 31 Dec 2018 23:59:59 GMT"
+  },
+  "expect": {
+    "ok": 1546300799
+  }
+}

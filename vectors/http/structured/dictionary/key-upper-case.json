@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/key-upper-case",
+  "input": {
+    "field": "A=1"
+  },
+  "expect": {
+    "ok": {
+      "malformed": 0
+    }
+  }
+}

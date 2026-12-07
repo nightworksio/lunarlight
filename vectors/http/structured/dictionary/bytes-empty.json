@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/bytes-empty",
+  "input": {
+    "field": "a=::"
+  },
+  "expect": {
+    "ok": {
+      "members": [
+        [
+          "a",
+          {
+            "item": {
+              "bytes": []
+            },
+            "parameters": []
+          }
+        ]
+      ]
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/token-characters",
+  "input": {
+    "field": "a=a!#$%&'*+-.^_`|~1"
+  },
+  "expect": {
+    "ok": {
+      "members": [
+        [
+          "a",
+          {
+            "item": {
+              "token": "a!#$%&'*+-.^_`|~1"
+            },
+            "parameters": []
+          }
+        ]
+      ]
+    }
+  }
+}

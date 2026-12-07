@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/bytes-padding-then-more",
+  "input": {
+    "field": "a=:aGk=aGk=:"
+  },
+  "expect": {
+    "ok": {
+      "malformed": 12
+    }
+  }
+}

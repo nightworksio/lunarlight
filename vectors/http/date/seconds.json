@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "date/seconds",
+  "input": {
+    "text": "784111777"
+  },
+  "expect": {
+    "ok": null
+  }
+}

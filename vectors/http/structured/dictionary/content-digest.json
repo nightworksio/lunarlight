@@ -1,0 +1,55 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/content-digest",
+  "input": {
+    "field": "sha-256=:X48E9qOokqqrvdts8nOJRJN3OWDUoyWxBf7kbu9DBPE=:"
+  },
+  "expect": {
+    "ok": {
+      "members": [
+        [
+          "sha-256",
+          {
+            "item": {
+              "bytes": [
+                95,
+                143,
+                4,
+                246,
+                163,
+                168,
+                146,
+                170,
+                171,
+                189,
+                219,
+                108,
+                242,
+                115,
+                137,
+                68,
+                147,
+                119,
+                57,
+                96,
+                212,
+                163,
+                37,
+                177,
+                5,
+                254,
+                228,
+                110,
+                239,
+                67,
+                4,
+                241
+              ]
+            },
+            "parameters": []
+          }
+        ]
+      ]
+    }
+  }
+}

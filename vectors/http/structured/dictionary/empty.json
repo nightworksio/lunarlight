@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/empty",
+  "input": {
+    "field": ""
+  },
+  "expect": {
+    "ok": {
+      "members": []
+    }
+  }
+}

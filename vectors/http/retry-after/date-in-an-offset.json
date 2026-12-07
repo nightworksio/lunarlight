@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "retry-after/date-in-an-offset",
+  "input": {
+    "headers": [
+      [
+        "Date",
+        "Sun, 06 Nov 1994 08:49:37 GMT"
+      ],
+      [
+        "Retry-After",
+        "06 Nov 1994 09:51:37 +0100"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": 120000
+  }
+}

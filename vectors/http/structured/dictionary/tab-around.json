@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/tab-around",
+  "input": {
+    "field": "\ta=1"
+  },
+  "expect": {
+    "ok": {
+      "malformed": 0
+    }
+  }
+}

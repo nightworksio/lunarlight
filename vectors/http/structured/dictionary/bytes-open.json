@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/bytes-open",
+  "input": {
+    "field": "a=:aGVsbG8"
+  },
+  "expect": {
+    "ok": {
+      "malformed": 10
+    }
+  }
+}

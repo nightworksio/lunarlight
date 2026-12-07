@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/display-upper-hex",
+  "input": {
+    "field": "a=%\"f%C3%BC\""
+  },
+  "expect": {
+    "ok": {
+      "malformed": 8
+    }
+  }
+}

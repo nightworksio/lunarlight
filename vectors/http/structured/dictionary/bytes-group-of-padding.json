@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/bytes-group-of-padding",
+  "input": {
+    "field": "a=:aGVs====:"
+  },
+  "expect": {
+    "ok": {
+      "malformed": 12
+    }
+  }
+}

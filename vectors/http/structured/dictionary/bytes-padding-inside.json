@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/bytes-padding-inside",
+  "input": {
+    "field": "a=:aG=VsbG8=:"
+  },
+  "expect": {
+    "ok": {
+      "malformed": 13
+    }
+  }
+}

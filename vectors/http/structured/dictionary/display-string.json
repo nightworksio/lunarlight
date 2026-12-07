@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/display-string",
+  "input": {
+    "field": "a=%\"f%c3%bc%c3%bc\""
+  },
+  "expect": {
+    "ok": {
+      "members": [
+        [
+          "a",
+          {
+            "item": {
+              "display": "f\u00fc\u00fc"
+            },
+            "parameters": []
+          }
+        ]
+      ]
+    }
+  }
+}

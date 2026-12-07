@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/comma-last",
+  "input": {
+    "field": "a=1,"
+  },
+  "expect": {
+    "ok": {
+      "malformed": 4
+    }
+  }
+}

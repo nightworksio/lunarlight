@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "date/leap-day-2000",
+  "input": {
+    "text": "29 Feb 2000 00:00:00 GMT"
+  },
+  "expect": {
+    "ok": 951782400
+  }
+}
