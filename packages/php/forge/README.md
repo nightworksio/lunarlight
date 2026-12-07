@@ -1,0 +1,77 @@
+# nightworksio/lunarlight-forge
+
+GitHub's, GitLab's and Forgejo's REST APIs as requests and answers: issues,
+pull requests, commits and releases read page by page, and the issues, pull
+requests, releases and comments a caller makes, each asked the same way of
+every forge and answered with the same types. Nothing here sends a request:
+each call is a flow that hands over the requests and reads the answers, so
+any HTTP client sends them. It reads every answer as the Rust crate
+`lunarlight-forge` does, and the shared vectors in `vectors/forge` hold both
+to that. It needs `nightworksio/lunarlight-http`, `-json`, `-problem` and
+`-secret`.
+
+```php
+use Lunarlight\Forge\Api;
+use Lunarlight\Forge\NewIssue;
+use Lunarlight\Forge\Request;
+use Lunarlight\Forge\Token;
+use Lunarlight\Forge\Which;
+use Lunarlight\Http\Response;
+use Lunarlight\Secret\Secret;
+
+$repository = Api::github()
+    ->token(Token::access(Secret::named('GITHUB_TOKEN', $token)))
+    ->repository('acme/app');
+$send = function (Request $request): Response {
+    // Send $request->method to $request->url with each of $request->headers,
+    // their values ->expose()d, and $request->body; read at most
+    // $request->mostBytes of the answer, and hand back a null body where it
+    // is longer.
+};
+$open = $repository->issues(Which::Open)->run($send);   // ?Listed<Issue>
+$made = $repository->openIssue(new NewIssue('It broke')->body('Here is how.'))->run($send);
+```
+
+- `Api` is GitHub's, GitLab.com's or Codeberg's API, or any other at the
+  `https` base `Api::at` is given, kept as written; `Api::atAllowingHttp`
+  takes plain `http` too, for a forge on a network the caller trusts. A
+  `Token` goes with every request, as the bearer token GitHub and GitLab
+  take, as Forgejo's `token`, or as GitLab's `JOB-TOKEN` for a CI job's own,
+  and a request says it is sent by `lunarlight-forge` unless the caller
+  names another. A repository is named by its path, each name one segment of
+  the URL, and a GitLab project by its number too, with `project`.
+- A listing reads page after page by the `Link` each page names its next
+  by, and by the page's number where a forge sends none, up to its `Limits`;
+  `Listed::whole()` says whether it read every item. A next page outside the
+  API it was asked of, where the token would go along, is refused as
+  `elsewhere`. GitHub's and Forgejo's pull requests are left out of their
+  issues. A single item the forge has not, or does not show the token, is
+  null.
+- What is made is asked as each forge takes it: a GitLab merge request's
+  `source_branch`, a Forgejo issue's labels by their ids, a draft marked in
+  the title where the forge has no drafts of its own. What a forge cannot do
+  is refused before it is asked, as `unsupported`.
+- A refusal is a `ForgeError` with the `kind()` it has in every language,
+  and `reason()` as a `Kind`: a rate limit reached is told from a token
+  refused, with how long to wait where the forge says, by its
+  `Retry-After`, its reset, or on GitHub its message, and what the forge said
+  is kept, a sentence or two, with anything that reads as a credential
+  withheld. `explain()` makes it a `Problem`.
+
+Every answer is read as strictly as the Rust crate reads it: a member it
+reads written twice, of another type, or `null` where none may be, is
+`malformed`. Every time is a `Moment`, to the nanosecond, read from RFC 3339
+and its annotations and written back in UTC; `toDateTime()` gives it to the
+microsecond. A number past 2^63 − 1, which an int cannot hold, is
+`malformed`, and an issue's number less than none is refused as
+`bad_name`. A token is a `Secret`, and every header a `SecretText`, so a
+request, an `Api` and a dump of either show it redacted. This package is
+PHP alone: it reads a few kilobytes of JSON for each request, which crossing
+into an extension would cost more than.
+
+## Lunarlight
+
+One of [Lunarlight](../../../README.md)'s independent components: take it
+alone. It is source-available under the
+[Hippocratic License 3.0](../../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../../NOTICE.md) says why.

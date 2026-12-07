@@ -1,0 +1,30 @@
+{
+  "name": "nightworksio/lunarlight-forge",
+  "description": "GitHub's, GitLab's and Forgejo's REST APIs as requests and answers: issues, pull requests, commits and releases read page by page, and the ones a caller opens",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4",
+    "nightworksio/lunarlight-http": "self.version",
+    "nightworksio/lunarlight-json": "self.version",
+    "nightworksio/lunarlight-problem": "self.version",
+    "nightworksio/lunarlight-secret": "self.version"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\Forge\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\Forge\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh forge check",
+    "vectors": "../tools/run.sh forge vectors"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}

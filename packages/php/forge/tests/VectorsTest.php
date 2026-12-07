@@ -1,0 +1,414 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Forge\Tests;
+
+use Lunarlight\Forge\Account;
+use Lunarlight\Forge\Api;
+use Lunarlight\Forge\Comment;
+use Lunarlight\Forge\Commit;
+use Lunarlight\Forge\Done;
+use Lunarlight\Forge\Flow;
+use Lunarlight\Forge\Forge;
+use Lunarlight\Forge\ForgeError;
+use Lunarlight\Forge\Issue;
+use Lunarlight\Forge\Limits;
+use Lunarlight\Forge\Listed;
+use Lunarlight\Forge\Moment;
+use Lunarlight\Forge\NewIssue;
+use Lunarlight\Forge\NewPull;
+use Lunarlight\Forge\NewRelease;
+use Lunarlight\Forge\Person;
+use Lunarlight\Forge\PullRequest;
+use Lunarlight\Forge\Release;
+use Lunarlight\Forge\Repository;
+use Lunarlight\Forge\Send;
+use Lunarlight\Forge\Token;
+use Lunarlight\Forge\Which;
+use Lunarlight\Http\Response;
+use Lunarlight\Secret\Secret;
+use Lunarlight\Tools\Input;
+use Lunarlight\Tools\VectorsTestCase;
+use Override;
+use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
+
+/**
+ * Each vector of `vectors/forge/`, whose shapes are written at the head of
+ * `crates/lunarlight-forge/tests/vectors.rs`: the first directory of a case says what it does.
+ */
+final class VectorsTest extends VectorsTestCase
+{
+    protected const string COMPONENT = 'forge';
+
+    /** What a call may be named. */
+    private const array CALLS = [
+        'issues', 'pulls', 'commits', 'releases', 'issue', 'pull', 'commit', 'release', 'open_issue', 'open_pull',
+        'publish', 'comment_on_issue', 'comment_on_pull',
+    ];
+
+    /** What an input may hold. */
+    private const array INPUTS = [
+        'forge', 'api', 'http', 'path', 'project', 'repository', 'token', 'agent', 'page', 'items', 'pages', 'call',
+        'status', 'headers', 'body', 'answers',
+    ];
+
+    private string $case = '';
+
+    #[Override]
+    #[DataProvider('vectors')]
+    public function testTheVectorIsAnswered(string $path): void
+    {
+        $this->case = basename(\dirname($path));
+        parent::testTheVectorIsAnswered($path);
+    }
+
+    #[Override]
+    protected function answer(Input $input): array
+    {
+        try {
+            return ['ok' => match ($this->case) {
+                'repository' => self::repositoryUrl($input),
+                'request' => self::request($input),
+                'answer' => self::answered($input),
+                'pages' => self::pages($input),
+                default => throw new RuntimeException("no kind of case {$this->case}"),
+            }];
+        } catch (ForgeError $error) {
+            // What a refusal before it was asked for leaves unread was known, as Rust reads it all.
+            foreach (self::INPUTS as $name) {
+                $input->any($name);
+            }
+
+            return ['error' => $error->kind()];
+        }
+    }
+
+    private static function api(Input $input): Api
+    {
+        $forge = Forge::named($input->text('forge')) ?? throw new RuntimeException('no such forge');
+        $base = $input->maybe('api');
+        $plain = $input->any('http') === true;
+        $api = match (true) {
+            $base !== null && $plain => Api::atAllowingHttp($forge, $base),
+            $base !== null => Api::at($forge, $base),
+            $forge === Forge::GitHub => Api::github(),
+            $forge === Forge::GitLab => Api::gitlab(),
+            default => Api::codeberg(),
+        };
+        $limits = new Limits();
+        if ($input->has('page')) {
+            $limits = $limits->page($input->number('page'));
+        }
+        if ($input->has('items')) {
+            $limits = $limits->items($input->number('items'));
+        }
+        if ($input->has('pages')) {
+            $limits = $limits->pages($input->number('pages'));
+        }
+        $api = $api->limits($limits);
+        $agent = $input->maybe('agent');
+        if ($agent !== null) {
+            $api = $api->identified($agent);
+        }
+        if ($input->has('token')) {
+            $token = $input->object('token');
+            $access = $token->maybe('access');
+            $job = $token->maybe('job');
+            $api = $api->token($access !== null ? Token::access(Secret::of($access)) : Token::job(Secret::of($job ?? '')));
+        }
+
+        return $api;
+    }
+
+    private static function repository(Input $input, string $named): Repository
+    {
+        $api = self::api($input);
+
+        return $input->has('project')
+            ? $api->project($input->number('project'))
+            : $api->repository($input->maybe($named) ?? 'acme/app');
+    }
+
+    /** @return array{url: string} */
+    private static function repositoryUrl(Input $input): array
+    {
+        return ['url' => self::repository($input, 'path')->url()];
+    }
+
+    /** @return array<string, mixed> */
+    private static function request(Input $input): array
+    {
+        $request = self::flow(self::repository($input, 'repository'), $input->object('call'))->start();
+
+        return [
+            'method' => $request->method,
+            'url' => $request->url,
+            'headers' => array_map(static fn(array $header): string => "{$header[0]}: {$header[1]->expose()}", $request->headers),
+            'body' => $request->body === null ? null : json_decode($request->body, flags: JSON_THROW_ON_ERROR),
+        ];
+    }
+
+    private static function answered(Input $input): mixed
+    {
+        $repository = self::repository($input, 'repository');
+        $headers = array_map(self::pair(...), $input->list('headers'));
+        $response = new Response($input->number('status'), $headers, $input->maybe('body'));
+        [$found] = self::driven(self::flow($repository, $input->object('call')), [$response]);
+
+        return $found;
+    }
+
+    /** @return array<string, mixed> */
+    private static function pages(Input $input): array
+    {
+        $repository = self::repository($input, 'repository');
+        $responses = array_map(static function (Input $page): Response {
+            $link = $page->maybe('link');
+
+            return new Response($page->number('status'), $link === null ? [] : [['Link', $link]], $page->text('body'));
+        }, $input->objects('answers'));
+        [$found, $asked] = self::driven(self::flow($repository, $input->object('call')), $responses);
+        $found ??= ['found' => null, 'whole' => null];
+        if (!\is_array($found)) {
+            throw new RuntimeException('a listing found no listing');
+        }
+
+        return ['found' => $found['found'] ?? null, 'whole' => $found['whole'] ?? null, 'asked' => $asked];
+    }
+
+    /** @return array{string, string} */
+    private static function pair(mixed $pair): array
+    {
+        if (!\is_array($pair) || !\is_string($pair[0] ?? null) || !\is_string($pair[1] ?? null)) {
+            throw new RuntimeException('a header is no pair of texts');
+        }
+
+        return [$pair[0], $pair[1]];
+    }
+
+    /**
+     * What `flow` makes of `answers`, written as a vector writes it, and the URL of each request it
+     * asked for.
+     *
+     * @param Flow<mixed> $flow
+     * @param list<Response> $answers
+     *
+     * @return array{mixed, list<string>}
+     */
+    private static function driven(Flow $flow, array $answers): array
+    {
+        $asked = [$flow->start()->url];
+        foreach ($answers as $response) {
+            $step = $flow->answer($response);
+            if ($step instanceof Done) {
+                return [self::written($step->found), $asked];
+            }
+            \assert($step instanceof Send);
+            $asked[] = $step->request->url;
+        }
+        throw new RuntimeException('the flow asked for more than was answered');
+    }
+
+    /** @return Flow<mixed> */
+    private static function flow(Repository $repository, Input $call): Flow
+    {
+        $named = array_values(array_filter(self::CALLS, $call->has(...)));
+        if (\count($named) !== 1) {
+            throw new RuntimeException('a call is an object of one known key');
+        }
+
+        return match ($named[0]) {
+            'issues' => self::issues($repository, $call->object('issues')),
+            'pulls' => $repository->pulls(self::which($call->object('pulls'))),
+            'commits' => $repository->commits($call->object('commits')->maybe('reference')),
+            'releases' => self::releases($repository, $call->object('releases')),
+            'issue' => $repository->issue($call->number('issue')),
+            'pull' => $repository->pull($call->number('pull')),
+            'commit' => $repository->commit($call->text('commit')),
+            'release' => $repository->release($call->text('release')),
+            'open_issue' => self::openIssue($repository, $call->object('open_issue')),
+            'open_pull' => self::openPull($repository, $call->object('open_pull')),
+            'publish' => self::publish($repository, $call->object('publish')),
+            'comment_on_issue' => self::commented($repository, $call->object('comment_on_issue'), false),
+            default => self::commented($repository, $call->object('comment_on_pull'), true),
+        };
+    }
+
+    /** @return Flow<mixed> */
+    private static function issues(Repository $repository, Input $listing): Flow
+    {
+        $issues = $repository->issues(self::which($listing));
+        $since = $listing->maybe('since');
+
+        return $since === null ? $issues : $issues->since(Moment::parse($since) ?? throw new RuntimeException('no moment'));
+    }
+
+    /** @return Flow<mixed> */
+    private static function releases(Repository $repository, Input $listing): Flow
+    {
+        if ($listing->unread() !== []) {
+            throw new RuntimeException('a listing of releases takes nothing');
+        }
+
+        return $repository->releases();
+    }
+
+    private static function which(Input $listing): Which
+    {
+        return match ($listing->maybe('which')) {
+            'open' => Which::Open,
+            null, 'all' => Which::All,
+            default => throw new RuntimeException('no such which'),
+        };
+    }
+
+    /** @return Flow<mixed> */
+    private static function openIssue(Repository $repository, Input $opened): Flow
+    {
+        $issue = new NewIssue($opened->maybe('title') ?? '')
+            ->labels($opened->texts('labels'))
+            ->labelIds(array_map(static fn(mixed $id): int => \is_int($id) ? $id : throw new RuntimeException('no id'), $opened->list('label_ids')));
+        $body = $opened->maybe('body');
+
+        return $repository->openIssue($body === null ? $issue : $issue->body($body));
+    }
+
+    /** @return Flow<mixed> */
+    private static function openPull(Repository $repository, Input $opened): Flow
+    {
+        $pull = new NewPull($opened->maybe('title') ?? '', $opened->maybe('head') ?? '', $opened->maybe('base') ?? '');
+        $body = $opened->maybe('body');
+        $pull = $body === null ? $pull : $pull->body($body);
+
+        return $repository->openPull($opened->any('draft') === true ? $pull->draft() : $pull);
+    }
+
+    /** @return Flow<mixed> */
+    private static function publish(Repository $repository, Input $opened): Flow
+    {
+        $release = new NewRelease(
+            $opened->maybe('tag') ?? '',
+            $opened->maybe('target'),
+            $opened->maybe('name'),
+            $opened->maybe('body'),
+            $opened->any('draft') === true,
+            $opened->any('prerelease') === true,
+        );
+
+        return $repository->publish($release);
+    }
+
+    /** @return Flow<mixed> */
+    private static function commented(Repository $repository, Input $said, bool $pull): Flow
+    {
+        return $pull
+            ? $repository->commentOnPull($said->number('number'), $said->text('body'))
+            : $repository->commentOnIssue($said->number('number'), $said->text('body'));
+    }
+
+    /** What a flow found, as a vector writes it. */
+    private static function written(mixed $found): mixed
+    {
+        return match (true) {
+            $found === null => null,
+            $found instanceof Listed => self::listed($found),
+            $found instanceof Issue => self::issue($found),
+            $found instanceof PullRequest => self::pull($found),
+            $found instanceof Commit => self::commit($found),
+            $found instanceof Release => self::release($found),
+            $found instanceof Comment => self::comment($found),
+            default => throw new RuntimeException('a flow found what no vector writes'),
+        };
+    }
+
+    /**
+     * @param Listed<object> $listed
+     *
+     * @return array{found: list<int|string>, whole: bool}
+     */
+    private static function listed(Listed $listed): array
+    {
+        return [
+            'found' => array_map(static fn(object $item): int|string => match (true) {
+                $item instanceof Issue, $item instanceof PullRequest => $item->number(),
+                $item instanceof Commit => $item->sha(),
+                $item instanceof Release => $item->tag(),
+                default => throw new RuntimeException('an item no vector writes'),
+            }, $listed->items()),
+            'whole' => $listed->whole(),
+        ];
+    }
+
+    private static function time(?Moment $at): ?string
+    {
+        return $at === null ? null : (string) $at;
+    }
+
+    /** @return ?array{login: string, bot: bool} */
+    private static function account(?Account $account): ?array
+    {
+        return $account === null ? null : ['login' => $account->login(), 'bot' => $account->bot()];
+    }
+
+    /** @return ?array{name: string, email: string, at: ?string} */
+    private static function person(?Person $person): ?array
+    {
+        return $person === null ? null : ['name' => $person->name(), 'email' => $person->email(), 'at' => self::time($person->at())];
+    }
+
+    /** @return array<string, mixed> */
+    private static function issue(Issue $issue): array
+    {
+        return [
+            'number' => $issue->number(), 'title' => $issue->title(), 'body' => $issue->body(),
+            'state' => $issue->state()->name(), 'author' => self::account($issue->author()), 'labels' => $issue->labels(),
+            'url' => $issue->url(), 'created' => self::time($issue->created()), 'updated' => self::time($issue->updated()),
+            'closed' => self::time($issue->closed()), 'confidential' => $issue->confidential(), 'reason' => $issue->reason(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private static function pull(PullRequest $pull): array
+    {
+        return [
+            'number' => $pull->number(), 'title' => $pull->title(), 'body' => $pull->body(),
+            'state' => $pull->state()->name(), 'draft' => $pull->draft(), 'author' => self::account($pull->author()),
+            'base' => $pull->base(), 'head' => $pull->head(), 'head_sha' => $pull->headSha(),
+            'merged_by' => self::account($pull->mergedBy()), 'labels' => $pull->labels(), 'url' => $pull->url(),
+            'created' => self::time($pull->created()), 'updated' => self::time($pull->updated()),
+            'merged' => self::time($pull->merged()), 'closed' => self::time($pull->closed()),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private static function commit(Commit $commit): array
+    {
+        return [
+            'sha' => $commit->sha(), 'message' => $commit->message(), 'author' => self::person($commit->author()),
+            'committer' => self::person($commit->committer()), 'login' => $commit->login(),
+            'parents' => $commit->parents(), 'url' => $commit->url(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private static function release(Release $release): array
+    {
+        return [
+            'tag' => $release->tag(), 'name' => $release->name(), 'body' => $release->body(),
+            'draft' => $release->draft(), 'prerelease' => $release->prerelease(), 'upcoming' => $release->upcoming(),
+            'url' => $release->url(), 'created' => self::time($release->created()),
+            'published' => self::time($release->published()),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private static function comment(Comment $comment): array
+    {
+        return [
+            'id' => $comment->id(), 'body' => $comment->body(), 'author' => self::account($comment->author()),
+            'url' => $comment->url(), 'created' => self::time($comment->created()),
+        ];
+    }
+}
