@@ -807,4 +807,25 @@ mod tests {
         }
         assert_eq!(instant(f64::INFINITY, Timestamp::MIN), Timestamp::MAX);
     }
+
+    #[test]
+    fn a_number_is_read_and_written_to_its_last_bit() {
+        // The least number above 0, and the first a host writes with an
+        // exponent, cross the module as the host wrote them, and are
+        // written as `JSON.stringify` writes them.
+        let numbers = "[5e-324, 1e21, 0.30000000000000004]";
+        assert_eq!(
+            value(&made("{}"), numbers).unwrap(),
+            r#"{"report":{},"value":[5e-324,1e+21,0.30000000000000004]}"#
+        );
+        let alike = alike(false, &[], false);
+        assert_eq!(difference(&alike, "[5e-324]", "[0]").unwrap(), r#"["/0"]"#);
+        let written = "[1000000000000000000000]";
+        assert_eq!(difference(&alike, "[1e21]", written).unwrap(), "null");
+        let near = difference(&alike, "[0.30000000000000004]", "[0.3]").unwrap();
+        assert_eq!(near, r#"["/0"]"#);
+        let documents = (r#"{"doc": "[5e-324]"}"#, r#"{"doc": "[0]"}"#);
+        let inside = difference(&alike, documents.0, documents.1).unwrap();
+        assert_eq!(inside, r#"["/doc","/0"]"#);
+    }
 }
