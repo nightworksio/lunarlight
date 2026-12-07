@@ -29,8 +29,6 @@ const OPEN: &[&str] = &[
     // The public errors and kinds not yet shaped as SPEC 2.1 asks, each taken
     // out by the change that shapes its crate's errors.
     // The errors whose reasons or fields are not yet read through methods.
-    "crates/lunarlight-cassette/src/replay.rs:40: `Strayed` has a public field; read an error's what and where through methods, so a field can change without breaking its users",
-    "crates/lunarlight-cassette/src/replay.rs:43: `Strayed` has a public field; read an error's what and where through methods, so a field can change without breaking its users",
     "crates/lunarlight-egress/src/hosts.rs:106: `NotAHost` has a public field; read an error's what and where through methods, so a field can change without breaking its users",
     "crates/lunarlight-egress/src/origins.rs:138: `NotAnOrigin` has a public field; read an error's what and where through methods, so a field can change without breaking its users",
     "crates/lunarlight-facts/src/facts.rs:454: `Error` has a public field; read an error's what and where through methods, so a field can change without breaking its users",

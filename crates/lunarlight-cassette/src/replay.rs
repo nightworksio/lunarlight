@@ -36,14 +36,24 @@ struct Played {
 /// Where what was asked and what the cassette holds differ.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Strayed {
-    /// Each request the cassette holds no answer to, in a line.
-    pub unmatched: Vec<String>,
-    /// Each exchange nothing asked for, by its place in the cassette and in a
-    /// line.
-    pub unused: Vec<(usize, String)>,
+    unmatched: Vec<String>,
+    unused: Vec<(usize, String)>,
 }
 
 impl Strayed {
+    /// Each request the cassette holds no answer to, in a line.
+    #[must_use]
+    pub fn unmatched(&self) -> &[String] {
+        &self.unmatched
+    }
+
+    /// Each exchange nothing asked for, by its place in the cassette and in a
+    /// line.
+    #[must_use]
+    pub fn unused(&self) -> &[(usize, String)] {
+        &self.unused
+    }
+
     /// The kind of the error, in `snake_case`: the name it has in every
     /// language, whatever its message is worded as. It has one.
     #[must_use]

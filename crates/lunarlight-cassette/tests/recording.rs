@@ -206,10 +206,10 @@ mod tests {
                 .body,
             None
         );
-        assert_eq!(replay.finish().unwrap_err().unmatched, [] as [&str; 0]);
+        assert_eq!(replay.finish().unwrap_err().unmatched(), [] as [&str; 0]);
         drop(replay.send(asking()));
         assert_eq!(
-            replay.finish().unwrap_err().unused.len(),
+            replay.finish().unwrap_err().unused().len(),
             1,
             "it was not sent"
         );

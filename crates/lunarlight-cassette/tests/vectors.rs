@@ -137,7 +137,7 @@ mod runner {
             let answer = answered(replay.send(request(asked))).unwrap();
             unmatched = replay
                 .finish()
-                .map_or_else(|strayed| strayed.unmatched.len(), |()| 0);
+                .map_or_else(|strayed| strayed.unmatched().len(), |()| 0);
             answers.push(match answer {
                 Ok(response) => json!({ "status": response.status, "body": text(response) }),
                 Err(_) if unmatched > before => Value::Null,
@@ -146,7 +146,7 @@ mod runner {
         }
         let unused = replay
             .finish()
-            .map_or_else(|strayed| strayed.unused, |()| vec![]);
+            .map_or_else(|strayed| strayed.unused().to_vec(), |()| vec![]);
         let unused: Vec<usize> = unused.into_iter().map(|(index, _)| index).collect();
         json!({ "answers": answers, "unmatched": unmatched, "unused": unused })
     }
