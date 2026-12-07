@@ -83,3 +83,7 @@ the registration lands, and this notice is the attribution until then.
   MIT licence: the cases of its data release of 2022-01-17 in
   `vectors/yaml/suite/`, with the licence beside them.
   <https://github.com/yaml/yaml-test-suite>
+- **saphyr-parser** 0.4.1, Copyright (c) 2015 Chen Yuheng and Copyright
+  (c) 2023 Ethiraric, under the MIT licence: the scanner and the parser of
+  `packages/php/yaml/` and `packages/ts/yaml/` are written after its own,
+  with the licence beside each. <https://github.com/saphyr-rs/saphyr>
