@@ -15,7 +15,7 @@ use sha2::{Digest as _, Sha256};
 
 use crate::delivery::{Covered, Sent, key_bytes};
 use crate::key::Key;
-use crate::scheme::{Algorithm, Carried, Encoding, Hash, Scheme, Unit};
+use crate::scheme::{Algorithm, Carried, Encoding, Hash, Scheme, Unit, names_a_signature};
 
 /// What a delivery sends that its signature may cover.
 ///
@@ -115,6 +115,9 @@ pub enum Unsigned {
     Time,
     /// The scheme writes its signature as text, which a signature is not.
     Encoding,
+    /// The scheme names its signatures by a label that no delivery can
+    /// carry, so none it signs would be accepted.
+    Label,
 }
 
 impl Unsigned {
@@ -130,6 +133,7 @@ impl Unsigned {
             Self::NoKeyId => "no_key_id",
             Self::Time => "time",
             Self::Encoding => "encoding",
+            Self::Label => "label",
         }
     }
 }
@@ -145,6 +149,7 @@ impl fmt::Display for Unsigned {
             Self::NoKeyId => "the scheme signs the id of the key, and the key has none",
             Self::Time => "the time is before 1970",
             Self::Encoding => "the scheme writes its signature as text",
+            Self::Label => "the scheme names its signatures by a label no delivery can carry",
         })
     }
 }
@@ -291,7 +296,12 @@ fn carrying<'s>(
             (or, format!("{prefix}{signature}")),
         ],
         Carried::Labelled { header, label } => vec![(header, format!("{label}{signature}"))],
-        Carried::Stamped { header } => vec![(header, format!("t={time},v1={signature}"))],
+        Carried::Stamped { header, label } => {
+            if !names_a_signature(label) {
+                return Err(Unsigned::Label);
+            }
+            vec![(header, format!("t={time},{label}={signature}"))]
+        }
         Carried::Paired { header } => vec![(header, format!("{time};{signature}"))],
         Carried::Field(_) => return Err(Unsigned::Presented),
     })
@@ -372,6 +382,38 @@ mod tests {
         assert!(value.starts_with("t=1800000000,v1="), "{value}");
         let keys = Keys::from(Secret::new(SECRET));
         assert!(verify(&scheme, &received(&written), b"{}", &keys, at()).is_ok());
+    }
+
+    #[test]
+    fn a_stamp_may_name_its_signature_by_another_label() {
+        let scheme = Scheme::stamped_labelled("x-hub-signature", "sha256");
+        let written = signed(&scheme, &Outgoing::new(b"{}", at())).unwrap();
+        let [(name, value)] = written.headers() else {
+            panic!("{written:?}");
+        };
+        assert_eq!(name, "x-hub-signature");
+        assert!(value.starts_with("t=1800000000,sha256="), "{value}");
+        let keys = Keys::from(Secret::new(SECRET));
+        assert!(verify(&scheme, &received(&written), b"{}", &keys, at()).is_ok());
+        let as_v1 = Scheme::stamped("x-hub-signature");
+        assert!(verify(&as_v1, &received(&written), b"{}", &keys, at()).is_err());
+    }
+
+    #[test]
+    fn a_label_no_delivery_can_carry_is_not_signed_under() {
+        for label in ["", "t", "v1,v2", "v1=v2"] {
+            let scheme = Scheme::stamped_labelled("x-signature", label);
+            assert_eq!(
+                signed(&scheme, &Outgoing::new(b"{}", at())),
+                Err(Unsigned::Label),
+                "{label}"
+            );
+            assert_eq!(Unsigned::Label.kind(), "label");
+            assert_eq!(
+                Unsigned::Label.to_string(),
+                "the scheme names its signatures by a label no delivery can carry"
+            );
+        }
     }
 
     #[test]

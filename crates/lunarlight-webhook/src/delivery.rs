@@ -12,7 +12,7 @@ use sha2::{Digest as _, Sha256};
 
 use crate::key::Key;
 use crate::refused::Refused;
-use crate::scheme::{Carried, Encoding, KeyForm, Part, Scheme, Unit};
+use crate::scheme::{Carried, Encoding, KeyForm, Part, Scheme, Unit, names_a_signature};
 
 /// The most signatures of one delivery that are tried. A vendor sends one for
 /// each key it is replacing, and everything past that only costs time.
@@ -141,7 +141,7 @@ impl Delivery<'_> {
         match *carried {
             Carried::Whole { header, .. }
             | Carried::Labelled { header, .. }
-            | Carried::Stamped { header }
+            | Carried::Stamped { header, .. }
             | Carried::Paired { header } => Ok((header, one(self.headers, header)?)),
             Carried::Either { header, or, .. } => {
                 let carried = [header, or]
@@ -268,7 +268,7 @@ fn body_hash(sent: Option<Sent<'_>>) -> Option<String> {
 
 /// The time and the signatures in `text`, each as it is written. The time is
 /// empty where `carried` has none.
-fn split<'t>(carried: &Carried<'_>, text: &'t str) -> Option<(&'t str, Vec<&'t str>)> {
+fn split<'t, 'c>(carried: &Carried<'c>, text: &'t str) -> Option<(&'t str, Vec<&'t str>)> {
     match carried {
         Carried::Whole { prefix, .. } | Carried::Either { prefix, .. } => {
             Some(("", vec![text.strip_prefix(prefix)?]))
@@ -290,12 +290,16 @@ fn split<'t>(carried: &Carried<'_>, text: &'t str) -> Option<(&'t str, Vec<&'t s
             let (time, signature) = text.split_once(';')?;
             Some((time, vec![signature]))
         }
-        Carried::Stamped { .. } => {
+        Carried::Stamped { label, .. } => {
+            let label = *label;
+            if !names_a_signature(label) {
+                return None;
+            }
             let entries = || {
                 text.split(',')
                     .filter_map(|entry| entry.trim().split_once('='))
             };
-            let named = |wanted: &'static str| {
+            let named = |wanted: &'c str| {
                 entries()
                     .filter(move |(name, _)| *name == wanted)
                     .map(|(_, value)| value)
@@ -304,7 +308,7 @@ fn split<'t>(carried: &Carried<'_>, text: &'t str) -> Option<(&'t str, Vec<&'t s
             // Two times would let the one that is signed and the one that is
             // judged be different.
             match (times.next(), times.next()) {
-                (Some(time), None) => Some((time, named("v1").collect())),
+                (Some(time), None) => Some((time, named(label).collect())),
                 _ => None,
             }
         }

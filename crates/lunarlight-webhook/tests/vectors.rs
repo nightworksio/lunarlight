@@ -59,7 +59,10 @@ mod runner {
                     other => panic!("{other} is no encoding"),
                 },
             ),
-            "stamped" => Scheme::stamped(text("header")),
+            "stamped" => match own["label"].as_str() {
+                None => Scheme::stamped(text("header")),
+                Some(label) => Scheme::stamped_labelled(text("header"), label),
+            },
             "token" => Scheme::token(text("header")),
             other => panic!("{other} is no scheme"),
         }

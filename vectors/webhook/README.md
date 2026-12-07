@@ -23,7 +23,7 @@ use. Only their public halves are here, as each vector's `jwks`.
 | Key | What it holds |
 |-----|---------------|
 | `vendor` | The vendor's name in the catalogue. |
-| `scheme` | In place of `vendor`, a scheme the caller describes: `{ "kind": "body", "header", "prefix", "hash", "encoding" }`, `{ "kind": "stamped", "header" }` or `{ "kind": "token", "header" }`. |
+| `scheme` | In place of `vendor`, a scheme the caller describes: `{ "kind": "body", "header", "prefix", "hash", "encoding" }`, `{ "kind": "stamped", "header", "label" }` or `{ "kind": "token", "header" }`. A stamped scheme's `label` names its signatures, and is `v1` where it is left out. |
 | `headers` | A list of `[name, value]`, because a header may come twice. |
 | `body`, or `body_base64` | The body, as text or as bytes. |
 | `keys` | A list of `{ "secret", "id" }`. `id` may be left out. |

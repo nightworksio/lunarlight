@@ -22,6 +22,17 @@ pub struct Scheme<'a> {
     pub(crate) settings: Option<&'a str>,
 }
 
+/// What the signatures of a stamped scheme are named, where nothing else is
+/// asked: the name most of the vendors that stamp a delivery use.
+pub(crate) const STAMP_LABEL: &str = "v1";
+
+/// Whether `label` can name the signatures of a stamped delivery. An empty
+/// one would take an entry with no name for a signature, `t` would take the
+/// time, and one holding a `,` or a `=` is split apart before it is read.
+pub(crate) fn names_a_signature(label: &str) -> bool {
+    !label.is_empty() && label != "t" && !label.contains([',', '='])
+}
+
 /// How many seconds a signed time may differ from now, where the vendor
 /// documents no other number.
 pub(crate) const FIVE_MINUTES: i64 = 300;
@@ -76,9 +87,21 @@ impl<'a> Scheme<'a> {
     /// `t=<unix seconds>,v1=<hex>` over `<unix seconds>.<body>`.
     #[must_use]
     pub const fn stamped(header: &'a str) -> Self {
+        Self::stamped_labelled(header, STAMP_LABEL)
+    }
+
+    /// The same, with the signature named `label` in place of `v1`:
+    /// `t=<unix seconds>,<label>=<hex>`, as a sender that names its
+    /// signatures by their hash, `sha256=`, writes it.
+    ///
+    /// A label is a name and not a value: one that is empty, is `t`, or
+    /// holds a `,` or a `=` names no signature a delivery can carry, so
+    /// every delivery is refused under it.
+    #[must_use]
+    pub const fn stamped_labelled(header: &'a str, label: &'a str) -> Self {
         Self {
             name: header,
-            carried: Carried::Stamped { header },
+            carried: Carried::Stamped { header, label },
             ..STAMPED
         }
     }
@@ -157,9 +180,10 @@ pub(crate) enum Carried<'a> {
     /// One or more, separated by spaces, each after its version. The ones of
     /// another version are passed over.
     Labelled { header: &'a str, label: &'a str },
-    /// `t=<time>,v1=<signature>`, with further `v1`s while a key is replaced.
-    /// Every other entry is passed over, as vendors ask.
-    Stamped { header: &'a str },
+    /// `t=<time>,<label>=<signature>`, with further signatures of the label
+    /// while a key is replaced. Every other entry is passed over, as vendors
+    /// ask.
+    Stamped { header: &'a str, label: &'a str },
     /// `<time>;<signature>`.
     Paired { header: &'a str },
     /// A field of the body, which is JSON.

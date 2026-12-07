@@ -1,0 +1,27 @@
+{
+  "component": "webhook",
+  "case": "own/stamped-labelled-read-as-v1",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "scheme": {
+      "kind": "stamped",
+      "header": "X-Acme",
+      "label": "sha256"
+    },
+    "headers": [
+      [
+        "X-Acme",
+        "t=1800000000,v1=f4832d0910d5115e8a8550dd3dbbc2d0b89ba7bcf644a03e2f51a6af95fe3548"
+      ]
+    ],
+    "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

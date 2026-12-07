@@ -5,8 +5,8 @@
 //! so have no row.
 
 use crate::scheme::{
-    Algorithm, Carried, Encoding, FIVE_MINUTES, Hash, KeyForm, Part, SIGNED_BODY, STAMPED, Scheme,
-    Time, Unit,
+    Algorithm, Carried, Encoding, FIVE_MINUTES, Hash, KeyForm, Part, SIGNED_BODY, STAMP_LABEL,
+    STAMPED, Scheme, Time, Unit,
 };
 
 /// A time in Unix seconds, in a header of its own that the row names.
@@ -107,6 +107,7 @@ pub const STRIPE: Scheme<'static> = Scheme {
     name: "stripe",
     carried: Carried::Stamped {
         header: "stripe-signature",
+        label: STAMP_LABEL,
     },
     ..STAMPED
 };
@@ -182,6 +183,7 @@ pub const MAILCHIMP: Scheme<'static> = Scheme {
     name: "mailchimp",
     carried: Carried::Stamped {
         header: "x-mailchimp-signature",
+        label: STAMP_LABEL,
     },
     ..STAMPED
 };
@@ -191,6 +193,7 @@ pub const CALENDLY: Scheme<'static> = Scheme {
     name: "calendly",
     carried: Carried::Stamped {
         header: "calendly-webhook-signature",
+        label: STAMP_LABEL,
     },
     time: Some(Time {
         header: None,
