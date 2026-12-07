@@ -317,7 +317,8 @@ test('a gate, a comparison and the spellings are handed to a module', async () =
     expect(calls(() => new Alike())[1]).toBe(1);
     expect(calls(() => alike.difference({ a: [1] }, { a: [2] })?.pointers)).toEqual([['/a/0'], 1]);
     expect(calls(() => alike.difference([1], [1.0]))).toEqual([undefined, 1]);
-    expect(calls(() => spellings(new Secret(' ')))).toEqual([[], 0]);
+    // A blank value is handed over too, and the module answers it has no spelling.
+    expect(calls(() => spellings(new Secret(' ')))).toEqual([[], 1]);
 });
 
 test("a value that is no JSON the module reads is compared by the package's own code", async () => {

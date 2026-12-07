@@ -80,15 +80,15 @@ export function isBlank(text: string): boolean {
     return !/\P{White_Space}/u.test(text);
 }
 
-/** Every spelling of `secret`, once each, and in either case where `eitherCase`. */
+/**
+ * Every spelling of `secret`, once each, and in either case where `eitherCase`. The module answers
+ * none for a blank one as the package does.
+ */
 function each(secret: Secret, eitherCase: boolean): Secret[] {
     const value = secret.expose();
-    if (isBlank(value)) {
-        return [];
-    }
     const spelled =
         (wellFormed(value) ? spellingsBy(value, eitherCase) : undefined) ??
-        texts(value, eitherCase);
+        (isBlank(value) ? [] : texts(value, eitherCase));
     return spelled.map((text) => new Secret(text, secret.name));
 }
 

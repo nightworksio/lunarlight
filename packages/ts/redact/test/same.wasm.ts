@@ -133,6 +133,24 @@ async function twice<T>(work: () => T): Promise<[T, T, boolean]> {
     return [own, theirs, count.calls() > before];
 }
 
+/**
+ * Where `taken` first differs from `held`, without the module and then through it, and whether the
+ * comparison reached it. An `Alike` made while the module is in use is made in it, so it is made
+ * before the calls are counted, and what is counted is the comparison alone.
+ */
+async function differences(
+    held: unknown,
+    taken: unknown,
+): Promise<[readonly string[] | undefined, readonly string[] | undefined, boolean]> {
+    await useWasm(undefined);
+    const own = new Alike().difference(held, taken)?.pointers;
+    expect(await useWasm(count.module)).toBe(true);
+    const alike = new Alike();
+    const before = count.calls();
+    const theirs = alike.difference(held, taken)?.pointers;
+    return [own, theirs, count.calls() > before];
+}
+
 test('values as deep as the engine reads are compared by it, and deeper ones without it', async () => {
     for (const [levels, reached] of [
         [126, true],
@@ -140,9 +158,7 @@ test('values as deep as the engine reads are compared by it, and deeper ones wit
         [128, false],
         [2_000, false],
     ] as const) {
-        const [own, theirs, through] = await twice(
-            () => new Alike().difference(deep(levels), deep(levels, 2))?.pointers,
-        );
+        const [own, theirs, through] = await differences(deep(levels), deep(levels, 2));
         expect(theirs).toEqual(own);
         expect(through, String(levels)).toBe(reached);
     }
@@ -169,9 +185,7 @@ test('numbers and texts JSON writes one way are compared by the module as by the
         [Object.assign(Object.create(null) as object, { b: [1] }), { b: [1, 2] }],
     ];
     for (const [held, taken] of pairs) {
-        const [own, theirs, through] = await twice(
-            () => new Alike().difference(held, taken)?.pointers,
-        );
+        const [own, theirs, through] = await differences(held, taken);
         expect(theirs).toEqual(own);
         expect(through).toBe(true);
     }
