@@ -1,0 +1,11 @@
+{
+  "component": "oauth",
+  "case": "vendors/microsoft/endpoints/refused/empty",
+  "input": {
+    "cloud": "public",
+    "tenant": ""
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

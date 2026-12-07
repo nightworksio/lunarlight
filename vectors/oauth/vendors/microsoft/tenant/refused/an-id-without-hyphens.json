@@ -1,0 +1,10 @@
+{
+  "component": "oauth",
+  "case": "vendors/microsoft/tenant/refused/an-id-without-hyphens",
+  "input": {
+    "tenant": "3f2a1c4e8b7d4e6a9c5b1d2e3f4a5b6c"
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

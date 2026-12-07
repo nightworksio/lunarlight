@@ -1,0 +1,10 @@
+{
+  "component": "oauth",
+  "case": "vendors/microsoft/tenant/refused/a-query",
+  "input": {
+    "tenant": "contoso.com?x=1"
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

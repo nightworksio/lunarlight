@@ -1,0 +1,10 @@
+{
+  "component": "oauth",
+  "case": "vendors/microsoft/tenant/refused/an-id-short-of-a-digit",
+  "input": {
+    "tenant": "3f2a1c4e-8b7d-4e6a-9c5b-1d2e3f4a5b6"
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "oauth",
+  "case": "vendors/microsoft/tenant/a-domain-of-a-labels",
+  "input": {
+    "tenant": "xn--bcher-kva.example"
+  },
+  "expect": {
+    "ok": {
+      "kind": "domain",
+      "one": true
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "oauth",
+  "case": "vendors/microsoft/tenant/refused/a-space",
+  "input": {
+    "tenant": "con toso.com"
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

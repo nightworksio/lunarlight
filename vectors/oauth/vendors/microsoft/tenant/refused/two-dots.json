@@ -1,0 +1,10 @@
+{
+  "component": "oauth",
+  "case": "vendors/microsoft/tenant/refused/two-dots",
+  "input": {
+    "tenant": ".."
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

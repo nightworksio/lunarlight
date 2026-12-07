@@ -13,6 +13,9 @@ publish.workspace = true
 # `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
 # that taking this crate never brings in the error model.
 problem = ["dep:lunarlight-problem"]
+# Microsoft's and Google's addresses, in `vendors`. Off by default, so that
+# the engine names no service's address unless its caller asks for these.
+vendors = []
 
 [dependencies]
 # A JWT's parts, the client's Basic credentials and a PKCE verifier are

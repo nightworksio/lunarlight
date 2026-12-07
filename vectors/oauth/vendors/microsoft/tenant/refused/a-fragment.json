@@ -1,0 +1,10 @@
+{
+  "component": "oauth",
+  "case": "vendors/microsoft/tenant/refused/a-fragment",
+  "input": {
+    "tenant": "contoso.com#x"
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

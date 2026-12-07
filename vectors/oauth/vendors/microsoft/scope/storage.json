@@ -1,0 +1,10 @@
+{
+  "component": "oauth",
+  "case": "vendors/microsoft/scope/storage",
+  "input": {
+    "resource": "https://storage.azure.com/"
+  },
+  "expect": {
+    "ok": "https://storage.azure.com/.default"
+  }
+}

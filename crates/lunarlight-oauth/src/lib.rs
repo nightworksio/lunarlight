@@ -7,8 +7,8 @@
 //! which grant and proof it takes, which the caller knows; what is the same
 //! is written here once: the body, the client's proof, the answer read with
 //! a refusal named and nothing it said repeated, and the token held until
-//! shortly before it ends. Nothing here sends a request, reads a clock of
-//! its own or names a service's address: the caller hands over the
+//! shortly before it ends. The engine sends no request, reads no clock of
+//! its own and names no service's address: the caller hands over the
 //! endpoint, the clock and the client that sends.
 //!
 //! What is here:
@@ -45,6 +45,12 @@
 //! for a service on a network the caller trusts that serves no TLS. With the `problem` feature, which is off by default, an
 //! [`Error`] explains itself as a `lunarlight_problem::Problem`.
 //!
+//! With the `vendors` feature, which is off by default, `vendors` names the
+//! addresses of the services most callers ask: the Microsoft identity
+//! platform in each of Microsoft's clouds, for a tenant checked before it
+//! is written into a path, and Google. They are kept apart from the
+//! engine, which takes them like any other address.
+//!
 //! The answers are shared with any other implementation in `vectors/oauth/`.
 
 #![forbid(unsafe_code)]
@@ -66,6 +72,8 @@ mod pkce;
 #[cfg(feature = "problem")]
 mod problem;
 mod token;
+#[cfg(feature = "vendors")]
+pub mod vendors;
 
 pub use assertion::Assertion;
 pub use authorization::{Authorization, callback};

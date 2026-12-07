@@ -1,0 +1,10 @@
+{
+  "component": "oauth",
+  "case": "vendors/microsoft/tenant/refused/a-numeric-last-label",
+  "input": {
+    "tenant": "contoso.123"
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

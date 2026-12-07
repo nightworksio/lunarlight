@@ -1,0 +1,10 @@
+{
+  "component": "oauth",
+  "case": "vendors/microsoft/scope/a-slash-at-the-end",
+  "input": {
+    "resource": "https://graph.microsoft.com/"
+  },
+  "expect": {
+    "ok": "https://graph.microsoft.com/.default"
+  }
+}

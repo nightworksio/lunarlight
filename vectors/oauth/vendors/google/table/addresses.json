@@ -1,0 +1,18 @@
+{
+  "component": "oauth",
+  "case": "vendors/google/table/addresses",
+  "input": {},
+  "expect": {
+    "ok": {
+      "token_url": "https://oauth2.googleapis.com/token",
+      "issuer": "https://accounts.google.com",
+      "id_token_issuers": [
+        "https://accounts.google.com",
+        "accounts.google.com"
+      ],
+      "lifetime": 3600,
+      "sts_token_url": "https://sts.googleapis.com/v1/token",
+      "openid_configuration": "https://accounts.google.com/.well-known/openid-configuration"
+    }
+  }
+}

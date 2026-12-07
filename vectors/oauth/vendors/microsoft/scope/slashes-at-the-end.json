@@ -1,0 +1,10 @@
+{
+  "component": "oauth",
+  "case": "vendors/microsoft/scope/slashes-at-the-end",
+  "input": {
+    "resource": "api://my-api//"
+  },
+  "expect": {
+    "ok": "api://my-api/.default"
+  }
+}

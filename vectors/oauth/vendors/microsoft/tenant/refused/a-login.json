@@ -1,0 +1,10 @@
+{
+  "component": "oauth",
+  "case": "vendors/microsoft/tenant/refused/a-login",
+  "input": {
+    "tenant": "user@contoso.com"
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

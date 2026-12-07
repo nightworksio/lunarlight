@@ -1,0 +1,11 @@
+{
+  "component": "oauth",
+  "case": "vendors/microsoft/endpoints/refused/a-dot-segment",
+  "input": {
+    "cloud": "public",
+    "tenant": "../common"
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

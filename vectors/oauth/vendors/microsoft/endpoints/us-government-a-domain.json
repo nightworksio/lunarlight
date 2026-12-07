@@ -1,0 +1,18 @@
+{
+  "component": "oauth",
+  "case": "vendors/microsoft/endpoints/us-government-a-domain",
+  "input": {
+    "cloud": "us_government",
+    "tenant": "contoso.onmicrosoft.us"
+  },
+  "expect": {
+    "ok": {
+      "login": "https://login.microsoftonline.us",
+      "graph": "https://graph.microsoft.us",
+      "federation_audience": "api://AzureADTokenExchangeUSGov",
+      "token": "https://login.microsoftonline.us/contoso.onmicrosoft.us/oauth2/v2.0/token",
+      "authorize": "https://login.microsoftonline.us/contoso.onmicrosoft.us/oauth2/v2.0/authorize",
+      "openid_configuration": "https://login.microsoftonline.us/contoso.onmicrosoft.us/v2.0/.well-known/openid-configuration"
+    }
+  }
+}

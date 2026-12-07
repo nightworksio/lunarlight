@@ -52,6 +52,25 @@
 //!   "iss_parameter" } }`, the endpoints and lists named as the metadata
 //!   names them.
 //!
+//! - `vendors/…`, run with the `vendors` feature, for which
+//!   `vectors/oauth/vendors/README.md` cites each vendor's documentation.
+//!   `vendors/microsoft/endpoints/…`: `input` is
+//!   `{ "cloud", "tenant" }`, the cloud by its name: `public`,
+//!   `us_government`, `us_government_dod` or `china`. `expect` is
+//!   `{ "ok": { "login", "graph", "federation_audience", "token",
+//!   "authorize", "openid_configuration" } }`.
+//!   `vendors/microsoft/tenant/…`: `input` is `{ "tenant" }`, and `expect`
+//!   `{ "ok": { "kind", "one" } }`, the kind `id`, `domain`, `common`,
+//!   `organizations` or `consumers`, and `one` whether it names one
+//!   tenant. `vendors/microsoft/scope/…`: `input` is `{ "resource" }`, and
+//!   `expect` `{ "ok": "<the scope>" }`. `vendors/google/table/…`: `input`
+//!   is `{}`, and `expect` `{ "ok": { "token_url", "issuer",
+//!   "id_token_issuers", "lifetime", "sts_token_url",
+//!   "openid_configuration" } }`, the lifetime in seconds and the last the
+//!   URL of the issuer's discovery document. `vendors/google/audience/…`:
+//!   `input` is `{ "provider" }`, and `expect` `{ "ok": "<the audience>" }`.
+//!   A tenant that is none is refused as `bad_setting`.
+//!
 //! A published token a secret scanner would read as a credential, and
 //! every JWT, has a seam in it, `<>`, which is removed from every string
 //! before the case is run.
@@ -421,6 +440,49 @@ mod runner {
         }))
     }
 
+    #[cfg(feature = "vendors")]
+    fn vendors(case: &str, input: &Value) -> Result<Value, &'static str> {
+        use lunarlight_oauth::vendors::{google, microsoft};
+
+        let tenant =
+            || microsoft::Tenant::new(text(&input["tenant"])).map_err(|error| error.kind());
+        if case.starts_with("vendors/microsoft/endpoints/") {
+            let cloud = microsoft::Cloud::ALL
+                .into_iter()
+                .find(|cloud| cloud.name() == text(&input["cloud"]))
+                .unwrap();
+            let tenant = tenant()?;
+            Ok(json!({
+                "login": cloud.login(),
+                "graph": cloud.graph(),
+                "federation_audience": cloud.federation_audience(),
+                "token": cloud.token_url(&tenant),
+                "authorize": cloud.authorize_url(&tenant),
+                "openid_configuration": cloud.openid_configuration(&tenant),
+            }))
+        } else if case.starts_with("vendors/microsoft/tenant/") {
+            let tenant = tenant()?;
+            Ok(json!({ "kind": tenant.kind().name(), "one": tenant.is_one() }))
+        } else if case.starts_with("vendors/microsoft/scope/") {
+            Ok(json!(microsoft::default_scope(text(&input["resource"]))))
+        } else if case.starts_with("vendors/google/table/") {
+            Ok(json!({
+                "token_url": google::TOKEN_URL,
+                "issuer": google::ISSUER,
+                "id_token_issuers": google::ID_TOKEN_ISSUERS,
+                "lifetime": google::LIFETIME.as_secs(),
+                "sts_token_url": google::STS_TOKEN_URL,
+                "openid_configuration": WellKnown::OpenIdConfiguration
+                    .url(google::ISSUER)
+                    .map_err(|error| error.kind())?,
+            }))
+        } else if case.starts_with("vendors/google/audience/") {
+            Ok(json!(google::workload_audience(text(&input["provider"]))))
+        } else {
+            panic!("no kind of case {case}")
+        }
+    }
+
     fn answer(case: &str, input: &Value) -> Result<Value, &'static str> {
         let kind = case.split('/').next().unwrap();
         match kind {
@@ -434,6 +496,8 @@ mod runner {
             "callback" => returned(input),
             "discovery" if case.starts_with("discovery/url/") => discovery_url(input),
             "discovery" if case.starts_with("discovery/read/") => discovery_read(input),
+            #[cfg(feature = "vendors")]
+            "vendors" => vendors(case, input),
             other => panic!("no kind of case {other}"),
         }
     }
@@ -446,6 +510,7 @@ mod runner {
         ))
         .unwrap()
         .into_iter()
+        .filter(|(path, _)| cfg!(feature = "vendors") || !path.starts_with("vendors/"))
         .map(|(path, text)| (path.clone(), (path, text)));
         answer_every(cases, |(path, text)| {
             let vector: Value = serde_json::from_str(&text.replace("<>", "")).unwrap();

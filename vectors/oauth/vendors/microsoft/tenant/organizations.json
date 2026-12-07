@@ -1,0 +1,13 @@
+{
+  "component": "oauth",
+  "case": "vendors/microsoft/tenant/organizations",
+  "input": {
+    "tenant": "organizations"
+  },
+  "expect": {
+    "ok": {
+      "kind": "organizations",
+      "one": false
+    }
+  }
+}

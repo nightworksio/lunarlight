@@ -1,0 +1,13 @@
+{
+  "component": "oauth",
+  "case": "vendors/microsoft/tenant/a-domain",
+  "input": {
+    "tenant": "contoso.onmicrosoft.com"
+  },
+  "expect": {
+    "ok": {
+      "kind": "domain",
+      "one": true
+    }
+  }
+}

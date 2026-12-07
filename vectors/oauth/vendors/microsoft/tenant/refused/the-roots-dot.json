@@ -1,0 +1,10 @@
+{
+  "component": "oauth",
+  "case": "vendors/microsoft/tenant/refused/the-roots-dot",
+  "input": {
+    "tenant": "contoso.onmicrosoft.com."
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "oauth",
+  "case": "vendors/google/audience/a-provider",
+  "input": {
+    "provider": "projects/123456789/locations/global/workloadIdentityPools/ci/providers/github"
+  },
+  "expect": {
+    "ok": "//iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/ci/providers/github"
+  }
+}

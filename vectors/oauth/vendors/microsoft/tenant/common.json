@@ -1,0 +1,13 @@
+{
+  "component": "oauth",
+  "case": "vendors/microsoft/tenant/common",
+  "input": {
+    "tenant": "common"
+  },
+  "expect": {
+    "ok": {
+      "kind": "common",
+      "one": false
+    }
+  }
+}

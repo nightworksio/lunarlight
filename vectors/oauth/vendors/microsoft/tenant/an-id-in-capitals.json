@@ -1,0 +1,13 @@
+{
+  "component": "oauth",
+  "case": "vendors/microsoft/tenant/an-id-in-capitals",
+  "input": {
+    "tenant": "3F2A1C4E-8B7D-4E6A-9C5B-1D2E3F4A5B6C"
+  },
+  "expect": {
+    "ok": {
+      "kind": "id",
+      "one": true
+    }
+  }
+}

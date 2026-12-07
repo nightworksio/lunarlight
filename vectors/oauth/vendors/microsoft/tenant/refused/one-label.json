@@ -1,0 +1,10 @@
+{
+  "component": "oauth",
+  "case": "vendors/microsoft/tenant/refused/one-label",
+  "input": {
+    "tenant": "contoso"
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

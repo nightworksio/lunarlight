@@ -1,0 +1,10 @@
+{
+  "component": "oauth",
+  "case": "vendors/microsoft/tenant/refused/a-leading-hyphen",
+  "input": {
+    "tenant": "-contoso.com"
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

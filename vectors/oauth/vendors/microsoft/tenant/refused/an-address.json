@@ -1,0 +1,10 @@
+{
+  "component": "oauth",
+  "case": "vendors/microsoft/tenant/refused/an-address",
+  "input": {
+    "tenant": "10.0.0.1"
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

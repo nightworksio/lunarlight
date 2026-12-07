@@ -1,0 +1,18 @@
+{
+  "component": "oauth",
+  "case": "vendors/microsoft/endpoints/public-a-domain",
+  "input": {
+    "cloud": "public",
+    "tenant": "contoso.onmicrosoft.com"
+  },
+  "expect": {
+    "ok": {
+      "login": "https://login.microsoftonline.com",
+      "graph": "https://graph.microsoft.com",
+      "federation_audience": "api://AzureADTokenExchange",
+      "token": "https://login.microsoftonline.com/contoso.onmicrosoft.com/oauth2/v2.0/token",
+      "authorize": "https://login.microsoftonline.com/contoso.onmicrosoft.com/oauth2/v2.0/authorize",
+      "openid_configuration": "https://login.microsoftonline.com/contoso.onmicrosoft.com/v2.0/.well-known/openid-configuration"
+    }
+  }
+}

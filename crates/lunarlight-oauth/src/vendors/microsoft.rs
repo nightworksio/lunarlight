@@ -1,0 +1,284 @@
+//! The Microsoft identity platform (Microsoft Entra ID) in each of
+//! Microsoft's clouds, and the tenant a sign-in is made under.
+//!
+//! Every endpoint of the platform has the tenant in its path:
+//! `{login}/{tenant}/oauth2/v2.0/token` and `…/authorize`, and the
+//! discovery document at `{login}/{tenant}/v2.0/.well-known/openid-configuration`
+//! (<https://learn.microsoft.com/en-us/entra/identity-platform/v2-protocols-oidc>,
+//! where it finds an app's configuration document). The tenant is
+//! what the caller is given, often from a setting, so it is checked before
+//! it is written into a path: a tenant of `..` or with a `/` in it would
+//! send the credential to another path of the host than the token
+//! endpoint.
+//!
+//! Two things Microsoft does differently from what OAuth leads a caller to
+//! expect, each of which a caller trips on:
+//!
+//! - An app's own sign-in, the client credentials grant, is made under one
+//!   tenant, by its id or one of its domains, and never under `common`,
+//!   `organizations` or `consumers`
+//!   (<https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-client-creds-grant-flow>,
+//!   the `tenant` parameter). [`Tenant::is_one`] says which a tenant is.
+//! - The resource a token is for is named in its scope, as the resource's
+//!   address and `/.default`, and not by RFC 8707's `resource` parameter
+//!   (the same page, the `scope` parameter). [`default_scope`] writes it.
+//!
+//! The discovery document of a tenant named by a domain, or of `common`,
+//! `organizations` or `consumers`, names its issuer by a tenant id, and for
+//! `common` and `organizations` by the template `{tenantid}`, and not by
+//! the address it was asked at. [`Metadata::read`](crate::Metadata::read)
+//! takes only a document that names the issuer it was asked for (`OpenID`
+//! Connect Discovery 1.0, section 4.3), so it reads the document of a
+//! tenant named by its id.
+
+use std::fmt;
+use std::str::FromStr;
+
+use lunarlight_http::HostName;
+
+use crate::error::{Error, Reason};
+
+/// A Microsoft cloud, each with its own sign-in host, its own Microsoft
+/// Graph and its own audience for a federated credential
+/// (<https://learn.microsoft.com/en-us/entra/identity-platform/authentication-national-cloud>;
+/// <https://learn.microsoft.com/en-us/graph/deployments>). Office 365 GCC
+/// signs in and reaches Graph at the public cloud's hosts, so it is
+/// [`Public`](Self::Public).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum Cloud {
+    /// Microsoft's public, global cloud.
+    #[default]
+    Public,
+    /// Azure Government, for Office 365 GCC High (US Government L4).
+    UsGovernment,
+    /// Azure Government, for the Department of Defense's environment (US
+    /// Government L5), whose Microsoft Graph is a host of its own.
+    UsGovernmentDod,
+    /// Microsoft's cloud in China, operated by 21Vianet.
+    China,
+}
+
+impl Cloud {
+    /// Every cloud, in the order they are declared.
+    pub const ALL: [Self; 4] = [
+        Self::Public,
+        Self::UsGovernment,
+        Self::UsGovernmentDod,
+        Self::China,
+    ];
+
+    /// The cloud's name, in `snake_case`: the word a vector names it by,
+    /// the same in every language.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Public => "public",
+            Self::UsGovernment => "us_government",
+            Self::UsGovernmentDod => "us_government_dod",
+            Self::China => "china",
+        }
+    }
+
+    /// The base URL of its sign-in service, without a `/` at its end.
+    #[must_use]
+    pub const fn login(self) -> &'static str {
+        match self {
+            Self::Public => "https://login.microsoftonline.com",
+            Self::UsGovernment | Self::UsGovernmentDod => "https://login.microsoftonline.us",
+            Self::China => "https://login.chinacloudapi.cn",
+        }
+    }
+
+    /// The base URL of its Microsoft Graph, without a `/` at its end: the
+    /// resource whose [`default_scope`] a token for Graph asks for.
+    #[must_use]
+    pub const fn graph(self) -> &'static str {
+        match self {
+            Self::Public => "https://graph.microsoft.com",
+            Self::UsGovernment => "https://graph.microsoft.us",
+            Self::UsGovernmentDod => "https://dod-graph.microsoft.us",
+            Self::China => "https://microsoftgraph.chinacloudapi.cn",
+        }
+    }
+
+    /// The audience a federated identity credential expects of the token
+    /// it trusts in place of a secret, such as a CI job's, which the job
+    /// asks its own issuer for and hands over as the client's assertion
+    /// (<https://learn.microsoft.com/en-us/entra/workload-id/workload-identity-federation-create-trust>,
+    /// "audiences").
+    #[must_use]
+    pub const fn federation_audience(self) -> &'static str {
+        match self {
+            Self::Public => "api://AzureADTokenExchange",
+            Self::UsGovernment | Self::UsGovernmentDod => "api://AzureADTokenExchangeUSGov",
+            Self::China => "api://AzureADTokenExchangeChina",
+        }
+    }
+
+    /// The token endpoint of `tenant`, the v2.0 one.
+    #[must_use]
+    pub fn token_url(self, tenant: &Tenant) -> String {
+        format!("{}/{tenant}/oauth2/v2.0/token", self.login())
+    }
+
+    /// The authorization endpoint of `tenant`, the v2.0 one, which a
+    /// browser is sent to for a code.
+    #[must_use]
+    pub fn authorize_url(self, tenant: &Tenant) -> String {
+        format!("{}/{tenant}/oauth2/v2.0/authorize", self.login())
+    }
+
+    /// Where the discovery document of `tenant` is published. Its issuer
+    /// is the one asked for only where `tenant` is an id, as the module
+    /// says.
+    #[must_use]
+    pub fn openid_configuration(self, tenant: &Tenant) -> String {
+        format!(
+            "{}/{tenant}/v2.0/.well-known/openid-configuration",
+            self.login()
+        )
+    }
+}
+
+/// What a [`Tenant`] names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum TenantKind {
+    /// One tenant, by its id: a GUID.
+    Id,
+    /// One tenant, by a domain verified for it, such as
+    /// `contoso.onmicrosoft.com`.
+    Domain,
+    /// Any work or school account, or any personal Microsoft account.
+    Common,
+    /// Any work or school account.
+    Organizations,
+    /// Any personal Microsoft account.
+    Consumers,
+}
+
+impl TenantKind {
+    /// The kind's name, in `snake_case`: the word a vector names it by, the
+    /// same in every language.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Id => "id",
+            Self::Domain => "domain",
+            Self::Common => "common",
+            Self::Organizations => "organizations",
+            Self::Consumers => "consumers",
+        }
+    }
+}
+
+/// The tenant a sign-in is made under, checked to be one a path may hold.
+///
+/// It is a tenant's id, a GUID in hexadecimal of either case; a domain of
+/// it, a host name as [`HostName`] reads one, of two labels or more and
+/// without the root's dot; or one of the words `common`, `organizations`
+/// and `consumers`, in lower case
+/// (<https://learn.microsoft.com/en-us/entra/identity-platform/v2-protocols-oidc>,
+/// the `{tenant}` values). Each of these is letters, digits, `-` and `.`
+/// alone, so it is written into a path as it is and names one segment of
+/// it. It is kept as it was written.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Tenant {
+    written: String,
+    kind: TenantKind,
+}
+
+impl Tenant {
+    /// `text`, where it is a tenant.
+    ///
+    /// # Errors
+    ///
+    /// [`Reason::Setting`] where it is no tenant's id, no domain and none of
+    /// the three words.
+    pub fn new(text: &str) -> Result<Self, Error> {
+        let kind = match text {
+            "common" => TenantKind::Common,
+            "organizations" => TenantKind::Organizations,
+            "consumers" => TenantKind::Consumers,
+            _ if is_guid(text) => TenantKind::Id,
+            _ if is_domain(text) => TenantKind::Domain,
+            _ => return Err(Error::new(Reason::Setting)),
+        };
+        Ok(Self {
+            written: text.to_owned(),
+            kind,
+        })
+    }
+
+    /// The tenant as it was written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.written
+    }
+
+    /// What it names.
+    #[must_use]
+    pub const fn kind(&self) -> TenantKind {
+        self.kind
+    }
+
+    /// Whether it names one tenant, by its id or a domain, as an app's own
+    /// sign-in with the client credentials grant needs.
+    #[must_use]
+    pub const fn is_one(&self) -> bool {
+        matches!(self.kind, TenantKind::Id | TenantKind::Domain)
+    }
+}
+
+impl FromStr for Tenant {
+    type Err = Error;
+
+    fn from_str(text: &str) -> Result<Self, Error> {
+        Self::new(text)
+    }
+}
+
+impl AsRef<str> for Tenant {
+    fn as_ref(&self) -> &str {
+        &self.written
+    }
+}
+
+impl fmt::Display for Tenant {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.written)
+    }
+}
+
+/// The scope of a token for `resource`, such as [`Cloud::graph`]: its
+/// address without a `/` at its end, and `/.default`, which asks for every
+/// permission the app was granted on it.
+#[must_use]
+pub fn default_scope(resource: &str) -> String {
+    format!("{}/.default", resource.trim_end_matches('/'))
+}
+
+/// The bytes of a GUID's groups, between its four hyphens.
+const GUID_GROUPS: [usize; 5] = [8, 4, 4, 4, 12];
+
+/// Whether `text` is a GUID: five groups of hexadecimal digits of 8, 4, 4,
+/// 4 and 12, parted by hyphens.
+fn is_guid(text: &str) -> bool {
+    let mut groups = text.split('-');
+    GUID_GROUPS.iter().all(|&length| {
+        groups.next().is_some_and(|group| {
+            group.len() == length && group.bytes().all(|byte| byte.is_ascii_hexdigit())
+        })
+    }) && groups.next().is_none()
+}
+
+/// Whether `text` is a domain a tenant may have verified: a host name of
+/// two labels or more, without the root's dot, which would make it another
+/// segment than the one Microsoft knows.
+fn is_domain(text: &str) -> bool {
+    HostName::new(text).is_ok_and(|name| !name.is_rooted() && name.labels().nth(1).is_some())
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,0 +1,10 @@
+{
+  "component": "oauth",
+  "case": "vendors/microsoft/tenant/refused/a-slash",
+  "input": {
+    "tenant": "contoso.com/oauth2"
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

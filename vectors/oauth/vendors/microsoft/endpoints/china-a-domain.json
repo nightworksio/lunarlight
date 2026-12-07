@@ -1,0 +1,18 @@
+{
+  "component": "oauth",
+  "case": "vendors/microsoft/endpoints/china-a-domain",
+  "input": {
+    "cloud": "china",
+    "tenant": "contoso.partner.onmschina.cn"
+  },
+  "expect": {
+    "ok": {
+      "login": "https://login.chinacloudapi.cn",
+      "graph": "https://microsoftgraph.chinacloudapi.cn",
+      "federation_audience": "api://AzureADTokenExchangeChina",
+      "token": "https://login.chinacloudapi.cn/contoso.partner.onmschina.cn/oauth2/v2.0/token",
+      "authorize": "https://login.chinacloudapi.cn/contoso.partner.onmschina.cn/oauth2/v2.0/authorize",
+      "openid_configuration": "https://login.chinacloudapi.cn/contoso.partner.onmschina.cn/v2.0/.well-known/openid-configuration"
+    }
+  }
+}

@@ -1,0 +1,26 @@
+//! Where the services most callers ask for a token publish their endpoints,
+//! and what each expects that OAuth itself does not say.
+//!
+//! The engine names no service's address, and asks for none: the caller
+//! hands it the endpoint. Two services are asked so often that every caller
+//! would copy the same addresses, and copying them is where mistakes are
+//! made: a sovereign cloud's host, a tenant written into a path, a scope
+//! Microsoft spells its own way. They are written here once, each from the
+//! vendor's own documentation, which each item cites.
+//!
+//! - [`microsoft`]: the Microsoft identity platform in each of Microsoft's
+//!   clouds, its endpoints for a [`Tenant`](microsoft::Tenant) that is
+//!   checked before it is written into a path.
+//! - [`google`]: Google's token endpoint, its issuer, and how long it lets
+//!   a token and an assertion last.
+//!
+//! Nothing here sends a request or changes how an answer is read: the
+//! addresses are handed to [`Grant::request`](crate::Grant::request),
+//! [`Authorization::url`](crate::Authorization::url) and
+//! [`WellKnown`](crate::WellKnown) like any other. The answers of other
+//! services differ from RFC 6749 in ways the engine reads already, such as
+//! a lifetime written as a string or a refusal answered with `200`, so they
+//! have no row here.
+
+pub mod google;
+pub mod microsoft;

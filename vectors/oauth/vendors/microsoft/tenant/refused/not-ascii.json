@@ -1,0 +1,10 @@
+{
+  "component": "oauth",
+  "case": "vendors/microsoft/tenant/refused/not-ascii",
+  "input": {
+    "tenant": "bücher.example"
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

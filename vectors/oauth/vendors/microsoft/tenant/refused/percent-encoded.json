@@ -1,0 +1,10 @@
+{
+  "component": "oauth",
+  "case": "vendors/microsoft/tenant/refused/percent-encoded",
+  "input": {
+    "tenant": "contoso.com%2F.."
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

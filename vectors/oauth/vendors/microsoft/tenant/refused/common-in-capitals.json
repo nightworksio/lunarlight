@@ -1,0 +1,10 @@
+{
+  "component": "oauth",
+  "case": "vendors/microsoft/tenant/refused/common-in-capitals",
+  "input": {
+    "tenant": "Common"
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}
