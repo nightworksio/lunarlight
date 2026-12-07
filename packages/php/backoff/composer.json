@@ -1,0 +1,26 @@
+{
+  "name": "nightworksio/lunarlight-backoff",
+  "description": "How long to wait before trying again: a wait that doubles to a longest, spread between half of it and all of it, and a wait moved by a share of it either way, worked out alike in every language",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\Backoff\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\Backoff\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh backoff check",
+    "vectors": "../tools/run.sh backoff vectors"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}
