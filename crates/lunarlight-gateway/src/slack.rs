@@ -633,10 +633,12 @@ impl<R: Random> Session<R> {
             });
             self.live = Some(new);
         }
-        if let Some(live) = &mut self.live {
-            live.greeting = None;
-            live.renew = lifetime.and_then(|lifetime| renewed(now, lifetime, self.settings.renew));
-        }
+        let renew = lifetime.and_then(|lifetime| renewed(now, lifetime, self.settings.renew));
+        self.live = self.live.map(|live| Socket {
+            greeting: None,
+            renew,
+            ..live
+        });
         self.failures = 0;
         effects.push(Effect::Hello { connections });
         effects
