@@ -106,6 +106,112 @@ namespace Lunarlight\Native\Locale {
     }
 }
 
+namespace Lunarlight\Native\MessageFormat {
+    final class Number
+    {
+        /** @throws \ValueError */
+        public function __construct(#[\SensitiveParameter] string $text) {}
+
+        public function __toString(): string {}
+    }
+
+    final class Message
+    {
+        /** @throws Unreadable|\ValueError */
+        public static function parse(#[\SensitiveParameter] string $text, string $syntax = 'mf2'): self {}
+
+        /** @return array<string, array{kinds: list<string>, start: int, end: int}> */
+        public function arguments(): array {}
+
+        /**
+         * @return list<array{kind: string, name: string, start: int, end: int}>
+         *
+         * @throws \ValueError
+         */
+        public function check(string $locale): array {}
+
+        /** @return list<array{kind: string, name: string, start: int, end: int}> */
+        public function compare(Message $source): array {}
+    }
+
+    final class Formatter
+    {
+        /** @throws \ValueError|\TypeError */
+        public function __construct(string $locale, ?bool $isolate = null, ?callable $functions = null) {}
+
+        /**
+         * @param array<array-key, mixed> $arguments
+         *
+         * @throws \ValueError|\TypeError
+         */
+        public function format(Message $message, #[\SensitiveParameter] ?array $arguments = null): Formatted {}
+    }
+
+    final class Formatted
+    {
+        public function __toString(): string {}
+
+        /** @return list<string|array<string, mixed>> */
+        public function parts(): array {}
+
+        /** @return list<array{kind: string, start: int, end: int}> */
+        public function errors(): array {}
+    }
+
+    final class PluralRules
+    {
+        /** @throws \ValueError */
+        public static function cardinal(string $locale): self {}
+
+        /** @throws \ValueError */
+        public static function ordinal(string $locale): self {}
+
+        /** @throws \ValueError|\TypeError */
+        public function category(#[\SensitiveParameter] int|float|string|Number $number): string {}
+
+        /** @return array<string, string> */
+        public function categories(): array {}
+    }
+
+    final class PluralForms
+    {
+        /** @throws Unreadable */
+        public static function parse(#[\SensitiveParameter] string $value): self {}
+
+        /** @throws Unreadable */
+        public static function fromHeader(#[\SensitiveParameter] string $header): ?self {}
+
+        public function nplurals(): int {}
+
+        /** @throws Unevaluable|\ValueError */
+        public function evaluate(string $count): string {}
+
+        /** @throws \ValueError */
+        public function form(string $count): int {}
+
+        /**
+         * @return array{forms: list<list<string>>, names: list<?string>, findings: list<array<string, mixed>>, agrees: bool}
+         *
+         * @throws \ValueError
+         */
+        public function categories(string $locale): array {}
+
+        public function __toString(): string {}
+    }
+
+    final class Unreadable extends \Exception
+    {
+        /** @var mixed every error, each `['kind' => …, 'start' => …, 'end' => …]` */
+        public $errors;
+    }
+
+    final class Unevaluable extends \Exception
+    {
+        /** @var mixed `division_by_zero` or `too_deep` */
+        public $kind;
+    }
+}
+
 namespace Lunarlight\Native\Redact {
     final class Keys
     {
