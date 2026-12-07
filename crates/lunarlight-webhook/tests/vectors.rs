@@ -4,6 +4,13 @@
 //! `vectors/webhook/README.md`, for every implementation that reads them. The
 //! whole directory is read when the test runs, so a vector added since the
 //! last build is answered with the others, and none is left out of a list.
+//!
+//! The sending side is held by the same vectors: every delivery a vector
+//! accepts as signed is signed again, with each of its keys, at the time
+//! it carries, and the headers that come out are verified as the vector's
+//! own were, to the same answer. For the two schemes signed with Ed25519,
+//! whose vectors hold public keys alone, it is signed with the key of the
+//! first example of RFC 8032, and verified with its public half.
 
 #[cfg(test)]
 mod runner {
@@ -193,6 +200,184 @@ mod runner {
                         && vector["expect"].get(answer).is_some()
                 });
                 assert!(held, "{} has no vector with {answer}", vendor.name());
+            }
+        }
+    }
+
+    /// The sending side, held by the vectors that verify.
+    #[cfg(feature = "sign")]
+    mod signed {
+        use std::collections::BTreeMap;
+
+        use base64::Engine as _;
+        use base64::engine::general_purpose::STANDARD;
+        use lunarlight_crypto::PrivateKey;
+        use lunarlight_webhook::{Outgoing, SendingKey, SignedHeaders, Unsigned, sign};
+
+        use super::*;
+
+        /// The secret key and the public key of RFC 8032's first example.
+        const SEED: &str = "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60";
+        const PUBLIC: &str = "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a";
+
+        /// The schemes signed with Ed25519, whose vectors hold public keys.
+        const ED25519: [&str; 2] = ["discord", "standard_webhooks_asymmetric"];
+
+        fn hex(text: &str) -> Vec<u8> {
+            base16ct::mixed::decode_vec(text).unwrap()
+        }
+
+        /// RFC 8032's first key, as PKCS#8.
+        fn private() -> PrivateKey {
+            let mut der = hex("302e020100300506032b657004220420");
+            der.extend(hex(SEED));
+            PrivateKey::from_pkcs8(Secret::new(der)).unwrap()
+        }
+
+        /// The time a delivery's headers carry, as Unix seconds or, where
+        /// it is too large to be seconds, milliseconds: in a header of its
+        /// own, as a `t=` entry, or before a `;`.
+        fn signed_at(headers: &[(String, String)]) -> Option<Timestamp> {
+            let digits = |text: &str| -> Option<i64> {
+                (!text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit()))
+                    .then(|| text.parse().ok())
+                    .flatten()
+            };
+            let found = headers.iter().find_map(|(name, value)| {
+                if name.to_ascii_lowercase().contains("timestamp") {
+                    return digits(value);
+                }
+                value
+                    .split(',')
+                    .find_map(|entry| entry.trim().strip_prefix("t=").and_then(digits))
+                    .or_else(|| value.split_once(';').and_then(|(time, _)| digits(time)))
+            })?;
+            if found > 100_000_000_000 {
+                Timestamp::from_millisecond(found).ok()
+            } else {
+                Timestamp::from_second(found).ok()
+            }
+        }
+
+        fn headers(input: &Value) -> Vec<(String, String)> {
+            list(&input["headers"])
+                .map(|pair| {
+                    let text = |at: usize| pair[at].as_str().unwrap().to_owned();
+                    (text(0), text(1))
+                })
+                .collect()
+        }
+
+        fn body(input: &Value) -> Vec<u8> {
+            input["body"].as_str().map_or_else(
+                || {
+                    STANDARD
+                        .decode(input["body_base64"].as_str().unwrap())
+                        .unwrap()
+                },
+                |body| body.as_bytes().to_vec(),
+            )
+        }
+
+        /// The keys of a vector's input.
+        fn keys(input: &Value) -> Vec<Key> {
+            list(&input["keys"])
+                .map(|key| {
+                    let secret = Key::new(Secret::new(key["secret"].as_str().unwrap()));
+                    match key["id"].as_str() {
+                        Some(id) => secret.with_id(id),
+                        None => secret,
+                    }
+                })
+                .collect()
+        }
+
+        /// The delivery of `input` signed again, each time with the keys it
+        /// is to be verified with.
+        fn signed_again(case: &str, input: &Value) -> Vec<(SignedHeaders, Value)> {
+            let scheme = scheme(input);
+            let carried = headers(input);
+            let now: Timestamp = input["now"].as_str().unwrap().parse().unwrap();
+            let body = body(input);
+            let id = carried
+                .iter()
+                .find(|(name, _)| name.eq_ignore_ascii_case("webhook-id"))
+                .map(|(_, id)| id.as_str());
+            let mut outgoing = Outgoing::new(&body, signed_at(&carried).unwrap_or(now));
+            if let Some(id) = id {
+                outgoing = outgoing.id(id);
+            }
+            if let Some((method, url)) = input["method"].as_str().zip(input["url"].as_str()) {
+                outgoing = outgoing.sent(Sent::new(method, url));
+            }
+            if ED25519.contains(&scheme.name()) {
+                let id = list(&input["keys"]).find_map(|key| key["id"].as_str());
+                let public = if scheme.name() == "discord" {
+                    PUBLIC.to_owned()
+                } else {
+                    format!("whpk_{}", STANDARD.encode(hex(PUBLIC)))
+                };
+                let private = private();
+                let written = sign(&scheme, SendingKey::Private(&private, id), &outgoing).unwrap();
+                return vec![(written, json!([{ "secret": public, "id": id }]))];
+            }
+            keys(input)
+                .iter()
+                .filter_map(
+                    |key| match sign(&scheme, SendingKey::Shared(key), &outgoing) {
+                        Ok(written) => Some((written, input["keys"].clone())),
+                        Err(Unsigned::UnusableKey) => None,
+                        Err(unsigned) => panic!("{case}: {unsigned}"),
+                    },
+                )
+                .collect()
+        }
+
+        #[test]
+        fn every_signed_delivery_is_signed_again_to_the_same_answer() {
+            let mut signed: BTreeMap<String, usize> = BTreeMap::new();
+            let mut reproduced: BTreeMap<String, usize> = BTreeMap::new();
+            for (case, text) in vectors() {
+                let vector: Value = serde_json::from_str(&text.replace("<>", "")).unwrap();
+                let input = &vector["input"];
+                let by_key = input.get("openid").is_none() && input.get("id_token").is_none();
+                if vector["expect"]["ok"]["proof"] != "signed" || !by_key {
+                    continue;
+                }
+                let name = scheme(input).name().to_owned();
+                let carried = headers(input);
+                let again = signed_again(&case, input);
+                assert!(!again.is_empty(), "{case}: no key signs it");
+                for (written, keys) in again {
+                    let mut sent = input.clone();
+                    sent["headers"] = json!(written.headers());
+                    sent["keys"] = keys;
+                    let verified =
+                        answer(&sent).unwrap_or_else(|refused| panic!("{case}: {refused}"));
+                    let answered =
+                        json!({ "ok": { "proof": verified.proof().name(), "id": verified.id() } });
+                    assert_eq!(answered, vector["expect"], "{case}");
+                    *signed.entry(name.clone()).or_default() += 1;
+                    let same = written.headers().iter().all(|(name, value)| {
+                        carried
+                            .iter()
+                            .any(|(own, its)| own.eq_ignore_ascii_case(name) && its == value)
+                    });
+                    if same {
+                        *reproduced.entry(name.clone()).or_default() += 1;
+                    }
+                }
+            }
+            for vendor in vendors::ALL {
+                let key = Key::new(Secret::new("x"));
+                let outgoing = Outgoing::new(b"", Timestamp::UNIX_EPOCH);
+                if sign(vendor, SendingKey::Shared(&key), &outgoing) == Err(Unsigned::Presented) {
+                    continue;
+                }
+                let name = vendor.name();
+                assert!(signed.contains_key(name), "{name} is signed by no vector");
+                let exact = ED25519.contains(&name) || reproduced.contains_key(name);
+                assert!(exact, "{name} is signed as no vector carries it");
             }
         }
     }

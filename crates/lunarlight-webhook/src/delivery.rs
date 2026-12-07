@@ -178,11 +178,7 @@ impl Delivery<'_> {
 
     /// Whether the scheme's signature covers what this delivery does not say.
     pub(crate) fn unaddressed(&self, scheme: &Scheme<'_>) -> bool {
-        self.sent.is_none()
-            && scheme
-                .content
-                .iter()
-                .any(|part| matches!(part, Part::Method | Part::Url | Part::DecodedUrl))
+        self.sent.is_none() && Covered::addressed(scheme)
     }
 
     /// Whether the address names another body than the one that came.
@@ -195,28 +191,60 @@ impl Delivery<'_> {
     }
 
     fn body_hash(&self) -> Option<String> {
-        let (_, query) = self.sent?.url.split_once('?')?;
-        form_urlencoded::parse(query.as_bytes())
-            .find(|(name, _)| name == BODY_HASH)
-            .map(|(_, hash)| hash.into_owned())
+        body_hash(self.sent)
     }
 
     /// The bytes that were signed, if `key` signed them. Nothing where the
     /// signature covers the id of a key that has none.
     pub(crate) fn content(&self, scheme: &Scheme<'_>, claim: &Claim, key: &Key) -> Option<Vec<u8>> {
+        let covered = Covered {
+            sent: self.sent,
+            body: self.body,
+            time: &claim.time,
+            id: claim.id.as_deref(),
+            key: key.id.as_deref(),
+        };
+        covered.content(scheme)
+    }
+}
+
+/// What a scheme may sign of a delivery, received or sent.
+#[derive(Clone, Copy)]
+pub(crate) struct Covered<'a> {
+    pub(crate) sent: Option<Sent<'a>>,
+    pub(crate) body: &'a [u8],
+    /// The time as it is written.
+    pub(crate) time: &'a str,
+    pub(crate) id: Option<&'a str>,
+    /// The id of the key.
+    pub(crate) key: Option<&'a str>,
+}
+
+impl Covered<'_> {
+    /// Whether `scheme` signs the address a delivery is sent to.
+    pub(crate) fn addressed(scheme: &Scheme<'_>) -> bool {
+        scheme
+            .content
+            .iter()
+            .any(|part| matches!(part, Part::Method | Part::Url | Part::DecodedUrl))
+    }
+
+    /// The bytes `scheme` signs. Nothing where it signs an id, or the id
+    /// of a key, that is not there.
+    pub(crate) fn content(&self, scheme: &Scheme<'_>) -> Option<Vec<u8>> {
         let (method, url) = self.sent.map_or(("", ""), |sent| (sent.method, sent.url));
         let mut content = Vec::with_capacity(self.body.len());
         for part in scheme.content {
             match part {
                 Part::Text(text) => content.extend_from_slice(text.as_bytes()),
                 Part::Body => content.extend_from_slice(self.body),
-                Part::Time => content.extend_from_slice(claim.time.as_bytes()),
-                Part::Id => content.extend_from_slice(claim.id.as_deref()?.as_bytes()),
-                Part::KeyId => content.extend_from_slice(key.id.as_deref()?.as_bytes()),
+                Part::Time => content.extend_from_slice(self.time.as_bytes()),
+                Part::Id => content.extend_from_slice(self.id?.as_bytes()),
+                Part::KeyId => content.extend_from_slice(self.key?.as_bytes()),
                 Part::Method => content.extend_from_slice(method.as_bytes()),
                 Part::Url => content.extend_from_slice(url.as_bytes()),
                 Part::DecodedUrl => content.extend_from_slice(decoded_url(url).as_bytes()),
-                Part::Fields if self.body_hash().is_some() => {}
+                Part::Fields if body_hash(self.sent).is_some() => {}
                 Part::Fields => {
                     let fields: BTreeSet<_> = form_urlencoded::parse(self.body).collect();
                     for (name, value) in fields {
@@ -228,6 +256,14 @@ impl Delivery<'_> {
         }
         Some(content)
     }
+}
+
+/// The hash of the body the address names, for a body that is no form.
+fn body_hash(sent: Option<Sent<'_>>) -> Option<String> {
+    let (_, query) = sent?.url.split_once('?')?;
+    form_urlencoded::parse(query.as_bytes())
+        .find(|(name, _)| name == BODY_HASH)
+        .map(|(_, hash)| hash.into_owned())
 }
 
 /// The time and the signatures in `text`, each as it is written. The time is

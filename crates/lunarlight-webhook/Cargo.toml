@@ -13,6 +13,10 @@ publish.workspace = true
 # `Refused` converts into a `lunarlight_problem::Problem`. Off by default, so
 # that taking this crate never brings in the error model.
 problem = ["dep:lunarlight-problem"]
+# The sending side: a delivery signed under a scheme, as its vendor signs
+# one. Off by default, so that a receiver, a wasm module above all, carries
+# no signer.
+sign = ["dep:lunarlight-rand"]
 
 [dependencies]
 base16ct.workspace = true
@@ -30,6 +34,9 @@ lunarlight-glob.workspace = true
 lunarlight-http.workspace = true
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# The source of random bytes a signer is built with, which an Ed25519
+# signature never draws from.
+lunarlight-rand = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 serde_json.workspace = true
 sha1.workspace = true

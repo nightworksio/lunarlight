@@ -18,6 +18,10 @@
 //! - [`openid`], for the vendors that send a signed token, and for any
 //!   `OpenID` Connect ID token, held to the rules its caller states.
 //!
+//! - With the `sign` feature, which is off by default, [`sign`]: the
+//!   sending side, a delivery signed under a scheme as its vendor signs
+//!   one, which [`verify`] accepts with the same key.
+//!
 //! Nothing here reads a clock or fetches a key: the caller hands over both.
 //!
 //! The PHP and TypeScript implementations answer the same cases, in
@@ -37,6 +41,8 @@ mod problem;
 mod refused;
 mod scheme;
 mod seen;
+#[cfg(feature = "sign")]
+mod sign;
 pub mod vendors;
 mod verified;
 
@@ -46,4 +52,6 @@ pub use key::{Key, Keys};
 pub use refused::Refused;
 pub use scheme::{Encoding, Hash, Scheme};
 pub use seen::{Boxed, DynSeen, Seen, SeenError};
+#[cfg(feature = "sign")]
+pub use sign::{Outgoing, SendingKey, SignedHeaders, Unsigned, sign};
 pub use verified::{ProofKind, Verified};
