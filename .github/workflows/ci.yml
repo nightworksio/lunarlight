@@ -91,6 +91,13 @@ jobs:
       - run: cargo test --doc --workspace --all-features --locked
       - name: The architecture tests, by name
         run: cargo nextest run --all-features --locked --profile ci -p lunarlight-arch --test arch
+      # A build that takes a crate with others gives a shared dependency the
+      # features any of them asks for: ext-lunarlight turns serde_json's
+      # `preserve_order` on, and with it the order of every map the
+      # workspace writes. The crates whose bytes a map's order could change
+      # run their suites with it on too.
+      - name: The suites that write a map, with serde_json's preserve_order
+        run: cargo nextest run --all-features --locked --profile ci -p lunarlight-activitypub --features serde_json/preserve_order
 
   # The adapters whose backend is a server or a runtime run their suites
   # against the real one, in tests that are ignored unless asked for.
