@@ -1,10 +1,12 @@
 // What this package answers for a vector of `vectors/http/date/`, `retry-after/`,
-// `structured/dictionary/`, `host/` and `resolve/`, here and inside workerd, as the Rust crate's
-// `tests/vectors.rs` describes them.
+// `structured/dictionary/`, `host/`, `resolve/`, `base/` and `rate-limit/`, here and inside
+// workerd, as the Rust crate's `tests/vectors.rs` describes them.
 
 import { type Fields, fields, list, text } from '../../tools/vectors.ts';
 import {
     type Bare,
+    Base,
+    type Headers,
     HostName,
     HostNameError,
     type Item,
@@ -13,17 +15,35 @@ import {
     StructuredError,
     dictionary,
     httpDate,
+    originOf,
+    type Plain,
+    rateLimitWait,
+    rateLimited,
     resolve,
     retryAfter,
 } from '../src/index.ts';
 
 /**
- * What this package answers for `input`: a host's `name` with the `case` it is of, a `reference`
- * and its `base`, a date's `text`, a response's `headers`, or a `field`.
+ * What this package answers for `input`: a host's `name`, a base's case or a rate limit's with the
+ * `case` it is of, a `reference` and its `base`, a date's `text`, a response's `headers`, or a
+ * `field`.
  */
 export function answer(input: Fields): unknown {
     if ('name' in input) {
         return host(input);
+    }
+    const path = typeof input['case'] === 'string' ? input['case'] : '';
+    if (path.startsWith('base/')) {
+        return base(input, path);
+    }
+    if (path.startsWith('rate-limit/')) {
+        fields(input, ['case', 'status', 'headers']);
+        const status = input['status'];
+        if (typeof status !== 'number') {
+            throw new TypeError(`${JSON.stringify(status)} is no status`);
+        }
+        const response = { status, headers: headersOf(input), body: '' };
+        return { limited: rateLimited(response), wait: millis(rateLimitWait(response)) };
     }
     if ('reference' in input) {
         fields(input, ['base', 'reference']);
@@ -35,12 +55,7 @@ export function answer(input: Fields): unknown {
     }
     if ('headers' in input) {
         fields(input, ['headers']);
-        const headers = list(input['headers']).map((pair) => {
-            const [name, value] = list(pair);
-            return [text(name), text(value)] as const;
-        });
-        const wait = retryAfter(headers);
-        return wait === undefined ? null : Math.trunc(Math.round(wait * 1e9) / 1e6);
+        return millis(retryAfter(headersOf(input)));
     }
     fields(input, ['field']);
     try {
@@ -74,6 +89,46 @@ function host(input: Fields): unknown {
         }
         throw refused;
     }
+}
+
+/** What a case below `base/` asks: how a text reads, whether a URL is below a base, or an origin. */
+function base(input: Fields, path: string): unknown {
+    if (path.startsWith('base/origin/')) {
+        fields(input, ['case', 'url']);
+        return originOf(text(input['url'])) ?? null;
+    }
+    if (path.startsWith('base/below/')) {
+        fields(input, ['case', 'base', 'url']);
+        return Base.new(text(input['base']), 'allowed').holds(text(input['url']));
+    }
+    if (!path.startsWith('base/read/')) {
+        throw new TypeError(`${path} is no case of a base`);
+    }
+    fields(input, ['case', 'text', 'plain', 'endpoint']);
+    const written = text(input['plain']);
+    if (!['refused', 'loopback', 'allowed'].includes(written)) {
+        throw new TypeError(`no such plain: ${written}`);
+    }
+    const plain = written as Plain;
+    // A refusal is a `BaseError`, whose kind the runner answers with.
+    const read =
+        input['endpoint'] === true
+            ? Base.endpoint(text(input['text']), plain)
+            : Base.new(text(input['text']), plain);
+    return { origin: read.origin(), path: read.path(), query: read.query() ?? null };
+}
+
+/** The headers of a vector, each name and value. */
+function headersOf(input: Fields): Headers {
+    return list(input['headers']).map((pair) => {
+        const [name, value] = list(pair);
+        return [text(name), text(value)] as const;
+    });
+}
+
+/** A wait in seconds as a vector holds it: its whole milliseconds, as Rust's `Duration` counts them. */
+function millis(wait: number | undefined): number | null {
+    return wait === undefined ? null : Math.trunc(Math.round(wait * 1e9) / 1e6);
 }
 
 function memberOf(member: Member): unknown {
