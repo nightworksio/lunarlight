@@ -148,7 +148,7 @@ by a key of its `input`.
 | `glob` | the head of `crates/lunarlight-glob/tests/vectors.rs` | the directory: `match/` or `below/` |
 | `hls` | the head of `crates/lunarlight-hls/tests/vectors.rs` | the directory: `read/`, `rewrite/` or `value/` |
 | `http` | the head of `crates/lunarlight-http/tests/vectors.rs` | the directories: `template/check/`, `template/match/`, `template/fill/`, `host/read/`, `host/refused/`, `host/same/`, `resolve/`, `date/`, `retry-after/` or `structured/dictionary/` |
-| `json` | the head of `crates/lunarlight-json/tests/vectors.rs` | the directory: `parse/`, `edit/` or `canonical/` |
+| `json` | the head of `crates/lunarlight-json/tests/vectors.rs` | the directory: `parse/`, `edit/`, `canonical/` or `quoted/` |
 | `lines` | the head of `crates/lunarlight-lines/tests/vectors.rs` | the directory: `map/`, `position/`, `offset/` or `line/` |
 | `locale` | [`locale/README.md`](locale/README.md) | the key of `input` |
 | `mail` | the head of `crates/lunarlight-mail/tests/vectors.rs` | the directory: `address/`, `mailbox/`, `message-id/`, `header/`, `body/`, `date/`, `message/`, `attachment/`, `stuffing/`, `reply/` or `dialogue/` |

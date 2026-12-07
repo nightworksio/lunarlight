@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "quoted/slash-as-it-is",
+  "input": {
+    "quote": "a/b"
+  },
+  "expect": {
+    "ok": "\"a/b\""
+  }
+}

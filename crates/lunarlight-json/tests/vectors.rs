@@ -25,6 +25,8 @@
 //! - `canonical/…`: `input` is `{ "text", "limits", "integers" }`, and
 //!   `limits` and `integers` may be left out. `integers` is `"exact"`, the
 //!   default, or `"rounded"`. `expect` is `{ "ok": "<the canonical text>" }`.
+//! - `quoted/…`: `input` is `{ "quote" }`, a string, and `expect` is
+//!   `{ "ok": "<the string written as JSON>" }`, as `quoted` writes it.
 //!
 //! A path is a list of keys, as strings, and indexes, as numbers. A new
 //! value is written as JSON, but for a number, which is `{ "number":
@@ -70,7 +72,9 @@ mod runner {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Input {
+        #[serde(default)]
         text: String,
+        quote: Option<String>,
         limits: Option<Bounds>,
         indent: Option<Json>,
         line_end: Option<String>,
@@ -176,6 +180,9 @@ mod runner {
             parse(&input.text, &input.options()).map(|document| read(&document))
         } else if case.starts_with("edit/") {
             edited(input)
+        } else if case.starts_with("quoted/") {
+            let text = input.quote.as_deref().expect("the vector names a string");
+            Ok(Json::String(lunarlight_json::quoted(text)))
         } else if case.starts_with("canonical/") {
             parse(&input.text, &input.options())
                 .and_then(|document| document.canonical(input.integers()))

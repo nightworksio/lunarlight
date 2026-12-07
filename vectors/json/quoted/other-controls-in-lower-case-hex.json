@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "quoted/other-controls-in-lower-case-hex",
+  "input": {
+    "quote": "\u0000\u0001\u000b\u001a\u001f"
+  },
+  "expect": {
+    "ok": "\"\\u0000\\u0001\\u000b\\u001a\\u001f\""
+  }
+}

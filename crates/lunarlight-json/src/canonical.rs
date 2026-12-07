@@ -154,10 +154,34 @@ fn utf16_order(left: &str, right: &str) -> Ordering {
     left.encode_utf16().cmp(right.encode_utf16())
 }
 
-/// `text` as a JSON string, escaped as `JSON.stringify` escapes it: the
-/// quote, the backslash and the control characters, those with a short
-/// escape by it and the rest as `\u` with lower-case hex. Every other
-/// character is written as it is.
+/// `text` written as a JSON string, quotes included, as `JSON.stringify`
+/// writes one and a canonical document writes its strings: the quote, the
+/// backslash and the control characters escaped, those with a short escape
+/// by it (`\b`, `\f`, `\n`, `\r`, `\t`) and the rest as `\u` with
+/// lower-case hex. Every other character is written as it is, `/` and
+/// U+2028 included.
+///
+/// A writer of a message, a frame or a claim that needs one string in JSON
+/// takes it from here, so every language writes the same bytes.
+///
+/// ```
+/// assert_eq!(lunarlight_json::quoted("a \"b\"\n"), r#""a \"b\"\n""#);
+/// ```
+#[must_use]
+pub fn quoted(text: &str) -> String {
+    let mut out = String::with_capacity(text.len().saturating_add(2));
+    quote_into(&mut out, text);
+    out
+}
+
+/// `text` written as [`quoted`] writes it, onto the end of `out`: for a
+/// writer that holds a credential in a buffer it zeroes, and makes room for
+/// it first so that no shorter copy is left behind when it grows.
+pub fn quote_into(out: &mut String, text: &str) {
+    quote(out, text);
+}
+
+/// `text` as a JSON string, escaped as `JSON.stringify` escapes it.
 fn quote(out: &mut String, text: &str) {
     out.push('"');
     for character in text.chars() {

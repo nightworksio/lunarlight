@@ -435,3 +435,15 @@ fn a_double_halfway_between_two_shortest_decimals_is_written_with_the_even_one()
     empty.break_tie(0.0);
     assert_eq!(empty.digits, "");
 }
+
+#[test]
+fn a_string_is_quoted_as_json_stringify_writes_it() {
+    assert_eq!(
+        crate::quoted("\u{8}\u{c}\n\r\t\u{0}\u{1}\u{1f} \u{7f}\u{2028}/\u{e9}\"\\"),
+        "\"\\b\\f\\n\\r\\t\\u0000\\u0001\\u001f \u{7f}\u{2028}/\u{e9}\\\"\\\\\""
+    );
+    assert_eq!(crate::quoted(""), "\"\"");
+    let mut out = String::from("x:");
+    crate::quote_into(&mut out, "y");
+    assert_eq!(out, "x:\"y\"");
+}

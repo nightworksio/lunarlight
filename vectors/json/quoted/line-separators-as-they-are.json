@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "quoted/line-separators-as-they-are",
+  "input": {
+    "quote": "\u2028\u2029"
+  },
+  "expect": {
+    "ok": "\"\u2028\u2029\""
+  }
+}

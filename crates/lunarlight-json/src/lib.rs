@@ -27,6 +27,8 @@
 //!   author wrote has none: an object with a key twice, a number past the
 //!   largest double, and, unless [`Integers::Rounded`] is asked for, an
 //!   integer that no double holds.
+//! - [`quoted`] writes one string as JSON, as `JSON.stringify` and the
+//!   canonical form write it, for a writer that needs nothing more.
 //!
 //! Only JSON is read: no comments, no comma after the last member, no
 //! quotes but `"`. [`Limits`] bound the size and the depth of what is read,
@@ -80,7 +82,7 @@ mod problem;
 mod scan;
 mod style;
 
-pub use canonical::Integers;
+pub use canonical::{Integers, quote_into, quoted};
 pub use document::{Array, Document, Key, Node, Object, Step, Value};
 pub use edits::{Edits, Replacement};
 pub use error::{Error, Kind};

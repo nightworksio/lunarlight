@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "quoted/beyond-ascii-as-it-is",
+  "input": {
+    "quote": "caf\u00e9 \ud83d\ude00"
+  },
+  "expect": {
+    "ok": "\"caf\u00e9 \ud83d\ude00\""
+  }
+}
