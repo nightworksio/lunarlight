@@ -27,7 +27,11 @@ fn thrown(Failure { kind, message }: Failure) -> JsValue {
 
 #[cfg(feature = "redact")]
 mod redact {
+    use jiff::Timestamp;
+    use js_sys::{Date, Function, Reflect};
+    use lunarlight_clock::Clock;
     use lunarlight_redact::{Redactor as Engine, Stream as Running};
+    use send_wrapper::SendWrapper;
     use wasm_bindgen::prelude::*;
 
     use super::thrown;
@@ -143,6 +147,158 @@ mod redact {
         /// An `Error` of kind `request` where either is no JSON it reads.
         pub fn difference(&self, held: &str, taken: &str) -> Result<String, JsValue> {
             redact::difference(&self.0, held, taken).map_err(thrown)
+        }
+    }
+
+    /// Values learned while the process runs, removed by the redactor it
+    /// hands out. Every method that sets something answers with the same
+    /// values, so calls chain as they do in the package.
+    #[wasm_bindgen]
+    pub struct Learned(lunarlight_redact::Learned);
+
+    #[wasm_bindgen]
+    impl Learned {
+        /// Values learned for a redactor of `rules`, as JSON, each left alone
+        /// where it is shorter than `shortest` characters.
+        ///
+        /// # Errors
+        ///
+        /// An `Error` of kind `pattern` or `request`.
+        #[wasm_bindgen(constructor)]
+        pub fn new(rules: &str, shortest: u32) -> Result<Self, JsValue> {
+            redact::learned(rules, shortest).map(Self).map_err(thrown)
+        }
+
+        /// The same, letting go of a value by the host's `clock`, an object
+        /// whose `now()` gives a `Date`.
+        #[must_use]
+        pub fn timed(&self, clock: JsValue) -> Self {
+            Self(self.0.clone().timed(HostClock(SendWrapper::new(clock))))
+        }
+
+        /// The same, holding a value `seconds` past its expiry.
+        ///
+        /// # Errors
+        ///
+        /// An `Error` of kind `request` where `seconds` is no duration.
+        pub fn margin(&self, seconds: f64) -> Result<Self, JsValue> {
+            let margin = redact::seconds(seconds).map_err(thrown)?;
+            Ok(Self(self.0.clone().margin(margin)))
+        }
+
+        /// The same, holding a value that was only sent for `seconds`.
+        ///
+        /// # Errors
+        ///
+        /// An `Error` of kind `request` where `seconds` is no duration.
+        pub fn retained(&self, seconds: f64) -> Result<Self, JsValue> {
+            let retained = redact::seconds(seconds).map_err(thrown)?;
+            Ok(Self(self.0.clone().retained(retained)))
+        }
+
+        /// The same, taking `many` values for many.
+        ///
+        /// # Errors
+        ///
+        /// An `Error` of kind `request` where `many` is 0.
+        #[wasm_bindgen(js_name = crowdedPast)]
+        pub fn crowded_past(&self, many: u32) -> Result<Self, JsValue> {
+            let many = redact::counted(many, "how many are many").map_err(thrown)?;
+            Ok(Self(self.0.clone().crowded_past(many)))
+        }
+
+        /// The same, removing each value in every spelling as well.
+        #[must_use]
+        pub fn spelled(&self) -> Self {
+            Self(self.0.clone().spelled())
+        }
+
+        /// The secret `secret`, `{ "value", "name" }` as JSON, held for as
+        /// long as the process runs.
+        ///
+        /// # Errors
+        ///
+        /// An `Error` of kind `request` where `secret` is not of that shape.
+        pub fn keep(&self, secret: &str) -> Result<(), JsValue> {
+            self.0.keep(&redact::secret(secret).map_err(thrown)?);
+            Ok(())
+        }
+
+        /// The secret `secret`, which expires `expires` milliseconds after
+        /// the Unix epoch, held until it can no longer be valid. An invalid
+        /// date is held for as long as the process runs.
+        ///
+        /// # Errors
+        ///
+        /// An `Error` of kind `request` where `secret` is not of that shape.
+        #[wasm_bindgen(js_name = keepUntil)]
+        pub fn keep_until(&self, secret: &str, expires: f64) -> Result<(), JsValue> {
+            let secret = redact::secret(secret).map_err(thrown)?;
+            self.0
+                .keep_until(&secret, redact::instant(expires, Timestamp::MAX));
+            Ok(())
+        }
+
+        /// Every secret of the text `text` held until it can no longer be
+        /// valid: a JSON list of `{ "plain" }` and `{ "secret" }`.
+        ///
+        /// # Errors
+        ///
+        /// An `Error` of kind `request` where `text` is not of that shape.
+        pub fn sent(&self, text: &str) -> Result<(), JsValue> {
+            self.0.sent(&redact::sent(text).map_err(thrown)?);
+            Ok(())
+        }
+
+        /// How many values are held, where more are held than are many,
+        /// told once each time it becomes so.
+        #[must_use]
+        pub fn crowded(&self) -> Option<usize> {
+            self.0.crowded()
+        }
+
+        /// A redactor of the rules and every value held now.
+        ///
+        /// # Errors
+        ///
+        /// An `Error` of kind `marker` or `known`: write nothing then.
+        pub fn redactor(&self) -> Result<Redactor, JsValue> {
+            self.0
+                .redactor()
+                .map(Redactor)
+                .map_err(|error| thrown(redact::failed(error)))
+        }
+
+        /// A gate for every value held now of at least the shortest length.
+        ///
+        /// # Errors
+        ///
+        /// An `Error` of kind `known`.
+        pub fn gate(&self) -> Result<Gate, JsValue> {
+            self.0
+                .gate()
+                .map(Gate)
+                .map_err(|error| thrown(redact::failed(error)))
+        }
+    }
+
+    /// The host's clock: an object whose `now()` gives a `Date`. A clock that
+    /// cannot be read tells the first instant there is, at which no value is
+    /// let go.
+    struct HostClock(SendWrapper<JsValue>);
+
+    impl Clock for HostClock {
+        fn now(&self) -> Timestamp {
+            let clock: &JsValue = &self.0;
+            let read = Reflect::get(clock, &"now".into())
+                .ok()
+                .and_then(|now| now.dyn_into::<Function>().ok())
+                .and_then(|now| now.call0(clock).ok())
+                .and_then(|date| date.dyn_into::<Date>().ok());
+            redact::instant(
+                read.map_or(f64::NAN, |date| date.get_time()),
+                Timestamp::MIN,
+            )
         }
     }
 

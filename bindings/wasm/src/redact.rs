@@ -1,5 +1,6 @@
 //! The redactor, from rules written as JSON, and the parts of redact beside
-//! it: the gate, the spellings of a value and the matching by shape.
+//! it: the values learned while the process runs, the gate, the spellings of
+//! a value and the matching by shape.
 //!
 //! The rules are those of `lunarlight_redact::Builder`, and anything left out
 //! is what ships: the marker `[REDACTED]`, the keys of the sets `credentials`
@@ -14,11 +15,14 @@
 //! ```
 
 use std::borrow::Cow;
+use std::num::NonZeroUsize;
 
+use jiff::{SignedDuration, Timestamp};
 use lunarlight_redact::{
-    Alike, Gate, Keys, MOST_DEPTH, Redactor, Report, RuleError, Shape, Spelling, Stream,
+    Alike, Builder, Gate, Keys, Learned, MOST_DEPTH, Redactor, Report, RuleError, Shape, Spelling,
+    Stream,
 };
-use lunarlight_secret::Secret;
+use lunarlight_secret::{Secret, SecretText};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -78,6 +82,23 @@ struct Known {
     name: Option<String>,
 }
 
+/// A piece of a text that was sent: as it is, or a secret.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "snake_case")]
+enum Piece {
+    Plain(String),
+    Secret(Known),
+}
+
+impl From<Known> for Secret<String> {
+    fn from(Known { value, name }: Known) -> Self {
+        match name {
+            Some(name) => Self::named(name, value),
+            None => Self::new(value),
+        }
+    }
+}
+
 /// The redactor `rules` describe.
 ///
 /// # Errors
@@ -85,6 +106,12 @@ struct Known {
 /// A [`Failure`] of the kind of the `RuleError`, `marker` or `pattern`, or of
 /// kind `request` where `rules` is not JSON of the shape above.
 pub fn redactor(rules: &str) -> Result<Redactor, Failure> {
+    builder(rules)?.build().map_err(failed)
+}
+
+/// The rules `rules` describe, before a redactor is made of them: a marker
+/// it cannot have is refused only then.
+fn builder(rules: &str) -> Result<Builder, Failure> {
     let rules: Rules = read(rules)?;
     let mut builder = Redactor::builder();
     if let Some(marker) = &rules.marker {
@@ -97,14 +124,8 @@ pub fn redactor(rules: &str) -> Result<Redactor, Failure> {
         let shapes = patterns.into_iter().map(shape).collect::<Result<_, _>>();
         builder = builder.shapes(shapes.map_err(failed)?);
     }
-    let known = rules
-        .known
-        .into_iter()
-        .map(|Known { value, name }| match name {
-            Some(name) => Secret::named(name, value),
-            None => Secret::new(value),
-        });
-    builder.known(known.collect()).build().map_err(failed)
+    let known = rules.known.into_iter().map(Secret::from);
+    Ok(builder.known(known.collect()))
 }
 
 fn keys(given: &GivenKeys) -> Keys {
@@ -135,7 +156,8 @@ fn shape(given: GivenShape) -> Result<Shape, RuleError> {
     }
 }
 
-fn failed(error: RuleError) -> Failure {
+/// `error` as the host is told it, by its kind.
+pub(crate) fn failed(error: RuleError) -> Failure {
     Failure::new(error.kind(), error)
 }
 
@@ -335,6 +357,89 @@ pub fn difference(alike: &Alike, held: &str, taken: &str) -> Result<String, Fail
         .difference(&held, &taken)
         .map(|difference| difference.pointers().to_vec());
     Ok(written(&pointers))
+}
+
+/// Values learned for a redactor of `rules`, none of them yet, each left
+/// alone where it is shorter than `shortest` characters.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `pattern` for a shape that cannot be made, and of
+/// kind `request` where `rules` is not JSON of the shape above or `shortest`
+/// is 0. A marker the redactor cannot have is refused when one is asked for,
+/// as the engine refuses it.
+pub fn learned(rules: &str, shortest: u32) -> Result<Learned, Failure> {
+    let shortest = counted(shortest, "the shortest value")?;
+    Ok(Learned::new(builder(rules)?, shortest))
+}
+
+/// `count` as a count above 0.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` where it is 0, which says what `what` is.
+pub fn counted(count: u32, what: &str) -> Result<NonZeroUsize, Failure> {
+    usize::try_from(count)
+        .ok()
+        .and_then(NonZeroUsize::new)
+        .ok_or_else(|| Failure::new(Failure::REQUEST, format_args!("{what} is 0")))
+}
+
+/// `seconds` as a duration, to the nanosecond.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` where it is no number, or is longer than
+/// a duration can be.
+pub fn seconds(seconds: f64) -> Result<SignedDuration, Failure> {
+    SignedDuration::try_from_secs_f64(seconds)
+        .map_err(|error| Failure::new(Failure::REQUEST, error))
+}
+
+/// The instant `millis` milliseconds after the Unix epoch, as the host's
+/// `Date` gives it, or the first or the last there is where it is before or
+/// after every one. An invalid date's time, `NaN`, is `unread`: what is safe
+/// depends on what the instant is for.
+#[must_use]
+pub fn instant(millis: f64, unread: Timestamp) -> Timestamp {
+    if millis.is_nan() {
+        return unread;
+    }
+    SignedDuration::try_from_secs_f64(millis / 1000.0)
+        .ok()
+        .and_then(|since| Timestamp::UNIX_EPOCH.checked_add(since).ok())
+        .unwrap_or(if millis < 0.0 {
+            Timestamp::MIN
+        } else {
+            Timestamp::MAX
+        })
+}
+
+/// The secret `given` holds, `{ "value", "name" }` as a known value is.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` where it is not JSON of that shape. The
+/// failure quotes nothing of it.
+pub fn secret(given: &str) -> Result<Secret<String>, Failure> {
+    read::<Known>(given).map(Secret::from)
+}
+
+/// The text `given` holds as it was sent: a list of `{ "plain": text }` and
+/// `{ "secret": { "value", "name" } }`.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` where it is not JSON of that shape. The
+/// failure quotes nothing of it.
+pub fn sent(given: &str) -> Result<SecretText, Failure> {
+    let pieces: Vec<Piece> = read(given)?;
+    Ok(pieces
+        .into_iter()
+        .fold(SecretText::default(), |text, piece| match piece {
+            Piece::Plain(plain) => text.then(plain),
+            Piece::Secret(secret) => text.then_secret(secret.into()),
+        }))
 }
 
 /// `value` in the spelling named `spelling`.
@@ -634,5 +739,72 @@ mod tests {
         assert_eq!(spellings(" ", true), "[]");
         let cased: Vec<String> = serde_json::from_str(&spellings("é", true)).unwrap();
         assert!(cased.contains(&"%c3%a9".to_owned()) && cased.contains(&"%C3%A9".to_owned()));
+    }
+
+    #[test]
+    fn what_is_learned_is_removed_by_the_redactor_and_found_by_the_gate_it_hands_out() {
+        let learned = learned(r#"{ "marker": "[GONE]" }"#, 4).unwrap();
+        learned.keep(&secret(r#"{ "value": "hunter2", "name": "DB" }"#).unwrap());
+        let text_sent = r#"[{ "plain": "Bearer " }, { "secret": { "value": "tok_abcdef" } },
+            { "secret": { "value": "abc" } }]"#;
+        learned.sent(&sent(text_sent).unwrap());
+        let said = text(
+            &learned.redactor().unwrap(),
+            "hunter2 tok_abcdef abc Bearer",
+        );
+        let said: Value = serde_json::from_str(&said).unwrap();
+        assert_eq!(said["text"], "[GONE] [GONE] abc Bearer");
+        assert_eq!(said["report"], json!({ "known": 1, "known:DB": 1 }));
+        let gate = learned.gate().unwrap();
+        assert!(gate.finds(b"a tok_abcdef") && !gate.finds(b"abc Bearer"));
+    }
+
+    #[test]
+    fn what_a_learned_is_made_of_is_refused_by_its_kind_and_quoted_nowhere() {
+        let refused = learned("{}", 0).unwrap_err();
+        assert_eq!(
+            (refused.kind, refused.message.as_str()),
+            ("request", "the shortest value is 0")
+        );
+        assert_eq!(learned(r#"{ "more": 1 }"#, 1).unwrap_err().kind, "request");
+        let pattern = r#"{ "shapes": [{ "name": "a", "pattern": "(?i)a" }] }"#;
+        assert_eq!(learned(pattern, 1).unwrap_err().kind, "pattern");
+        // A marker the redactor cannot have is refused once one is asked
+        // for, as the engine refuses it.
+        let unmade = learned(r#"{ "marker": "" }"#, 1).unwrap();
+        assert_eq!(failed(unmade.redactor().unwrap_err()).kind, "marker");
+        assert_eq!(counted(3, "how many are many").unwrap().get(), 3);
+        assert_eq!(counted(0, "how many are many").unwrap_err().kind, "request");
+        let wrong = [
+            secret(r#"{ "value": "hunter2", "more": 1 }"#).map(drop),
+            secret(r#""hunter2""#).map(drop),
+            sent(r#"[{ "hidden": "hunter2" }]"#).map(drop),
+            sent(r#"[{ "secret": "hunter2" }]"#).map(drop),
+        ];
+        for refused in wrong.map(Result::unwrap_err) {
+            assert_eq!(refused.kind, "request");
+            assert!(!refused.message.contains("hunter2"), "{refused}");
+        }
+    }
+
+    #[test]
+    fn a_duration_and_an_instant_are_read_as_the_host_gives_them() {
+        assert_eq!(seconds(60.0).unwrap(), SignedDuration::from_mins(1));
+        assert_eq!(seconds(0.001).unwrap(), SignedDuration::from_millis(1));
+        assert_eq!(seconds(-1.5).unwrap(), SignedDuration::from_millis(-1_500));
+        for wrong in [f64::NAN, f64::INFINITY, 1e300] {
+            assert_eq!(seconds(wrong).unwrap_err().kind, "request", "{wrong}");
+        }
+        let at = |millis: i64| Timestamp::from_millisecond(millis).unwrap();
+        assert_eq!(instant(61_001.0, Timestamp::MIN), at(61_001));
+        assert_eq!(instant(-1.0, Timestamp::MAX), at(-1));
+        assert_eq!(instant(f64::NAN, Timestamp::MIN), Timestamp::MIN);
+        assert_eq!(instant(f64::NAN, Timestamp::MAX), Timestamp::MAX);
+        // Past the last instant there is, as a duration and as a time.
+        for (millis, clamped) in [(1e300, Timestamp::MAX), (1e15, Timestamp::MAX)] {
+            assert_eq!(instant(millis, Timestamp::MIN), clamped);
+            assert_eq!(instant(-millis, Timestamp::MAX), Timestamp::MIN);
+        }
+        assert_eq!(instant(f64::INFINITY, Timestamp::MIN), Timestamp::MAX);
     }
 }

@@ -5,7 +5,8 @@
 //! verifies webhooks carries no redactor and no statement reader (SPEC 2.3):
 //!
 //! - `redact`: a redactor made from rules, its text, value and stream, and
-//!   the gate, the spellings of a value and the matching by shape beside it;
+//!   the values learned while the process runs, the gate, the spellings of a
+//!   value and the matching by shape beside it;
 //! - `webhook`: verifying a delivery or a pushed token, checking an ID token
 //!   against the rules a caller states, accepting either once, and signing a
 //!   delivery as its vendor would;

@@ -65,6 +65,15 @@ place, the same with and without the module. A failure is an `Error` whose
   A value is read up to 1 024 lists and objects deep, deeper than the package
   ever hands one over: it writes what is more than a thousand deep as the
   marker.
+- `new Learned(rules, shortest)` holds values learned while the process
+  runs, each shorter than `shortest` characters left alone. `timed(clock)`
+  lets go of a value by the host's clock, an object whose `now()` gives a
+  `Date`, and `margin(seconds)`, `retained(seconds)`, `crowdedPast(many)` and
+  `spelled()` set the rest; each answers with the same values, so calls
+  chain. `keep(secret)` and `keepUntil(secret, expires)` take a secret as
+  JSON, `{ "value", "name" }`, and an expiry in milliseconds since the epoch,
+  `sent(text)` a JSON list of `{ "plain" }` and `{ "secret" }`, and
+  `crowded()`, `redactor()` and `gate()` answer as the engine does.
 - `new Gate(secrets)` takes the secrets as a JSON list of texts, and
   `finds(bytes)` answers whether the bytes hold one, however they are
   written in them. It is the engine's own gate, which shares no code with
@@ -102,9 +111,7 @@ in `Cargo.lock`, and the `wasm-opt` of binaryen 134. The TypeScript packages'
 
 `vectors.sh` runs every vector of each engine through its build, in Node and,
 with `--workerd`, inside workerd through Miniflare. It needs node and what
-`build.sh` needs. The values a redactor learns while a process runs are the
-TS package's code over the module's redactor, so the `learned` vectors of
-`redact` are answered by the package's own run through the module.
+`build.sh` needs.
 
 Off `wasm32-unknown-unknown` the crate has no glue, and what is left is the
 translation between JSON and the engines, which its own tests cover on the
