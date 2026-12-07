@@ -52,7 +52,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     shown: 700,
     // The parser fed in any chunks, the frame writer and the reconnect state.
     sse: 2_100,
-    statement: 1_000,
+    // Every format read by its own code, which answers where no module is, beside what it hands the
+    // wasm module.
+    statement: 18_500,
     // With what it hands the wasm module, the check of an ID token, and the signer.
     webhook: 9_500,
 };
