@@ -33,6 +33,7 @@ lunarlight-markdown = { path = "../crates/lunarlight-markdown", features = ["htm
 # writes a message through each.
 lunarlight-messageformat = { path = "../crates/lunarlight-messageformat", features = ["dates", "lists", "numbers"] }
 lunarlight-oauth = { path = "../crates/lunarlight-oauth" }
+lunarlight-oci = { path = "../crates/lunarlight-oci" }
 lunarlight-redact = { path = "../crates/lunarlight-redact" }
 lunarlight-secret = { path = "../crates/lunarlight-secret" }
 lunarlight-signature = { path = "../crates/lunarlight-signature" }
@@ -280,6 +281,15 @@ bench = false
 [[bin]]
 name = "codeowners_read"
 path = "fuzz_targets/codeowners_read.rs"
+test = false
+doc = false
+bench = false
+
+# `oci::Reference::parse`, with a digest and a platform, each read again as
+# itself.
+[[bin]]
+name = "oci_reference"
+path = "fuzz_targets/oci_reference.rs"
 test = false
 doc = false
 bench = false

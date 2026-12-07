@@ -797,6 +797,7 @@ dependencies = [
  "lunarlight-markdown",
  "lunarlight-messageformat",
  "lunarlight-oauth",
+ "lunarlight-oci",
  "lunarlight-redact",
  "lunarlight-secret",
  "lunarlight-signature",
@@ -887,6 +888,21 @@ dependencies = [
  "lunarlight-secret",
  "sha2",
  "zeroize",
+]
+
+[[package]]
+name = "lunarlight-oci"
+version = "0.0.0"
+dependencies = [
+ "base16ct",
+ "base64",
+ "lunarlight-http",
+ "lunarlight-secret",
+ "lunarlight-version",
+ "serde",
+ "serde_json",
+ "sha2",
+ "url",
 ]
 
 [[package]]
