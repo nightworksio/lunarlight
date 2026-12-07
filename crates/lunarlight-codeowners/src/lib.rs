@@ -65,6 +65,9 @@
 //! is a person's: what a caller prints is the caller's to decide. An
 //! [`Error`] holds numbers alone.
 //!
+//! With the `problem` feature, which is off by default, [`Error`] explains
+//! itself as a `lunarlight_problem::Problem`.
+//!
 //! ```
 //! use lunarlight_codeowners::{Codeowners, Forge};
 //!
@@ -101,6 +104,8 @@ mod github;
 mod gitlab;
 mod limits;
 mod owner;
+#[cfg(feature = "problem")]
+mod problem;
 mod skipped;
 
 pub use error::Error;

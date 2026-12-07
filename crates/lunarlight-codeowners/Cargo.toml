@@ -9,10 +9,16 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[features]
+# `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
+# that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
 [dependencies]
 # GitHub's and GitLab's patterns, matched in bounded time: GitLab's with
 # classes and escapes, which `fnmatch` reads and GitHub does not.
 lunarlight-glob.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
 # Forgejo's patterns are regular expressions, matched in time linear in the
 # path. Go reads `(?i)` with Unicode's case folding, which needs its table;
 # and a file's patterns are matched together, by the lazy automaton, which a

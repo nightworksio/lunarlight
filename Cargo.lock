@@ -1525,6 +1525,7 @@ name = "lunarlight-codeowners"
 version = "0.0.0"
 dependencies = [
  "lunarlight-glob",
+ "lunarlight-problem",
  "lunarlight-testkit",
  "regex",
  "serde",

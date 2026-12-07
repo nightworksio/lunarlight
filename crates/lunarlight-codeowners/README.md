@@ -67,6 +67,9 @@ here shows what the file says. An owner may be an email address, which
 is a person's: what a caller prints is the caller's to decide. An
 `Error` holds numbers alone.
 
+With the `problem` feature, which is off by default, `Error` explains
+itself as a `lunarlight_problem::Problem`.
+
 ```rust
 use lunarlight_codeowners::{Codeowners, Forge};
 
