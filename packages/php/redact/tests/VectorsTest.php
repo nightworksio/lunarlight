@@ -14,12 +14,44 @@ use Lunarlight\Redact\TooMany;
 use Lunarlight\Tools\Input;
 use Lunarlight\Tools\Vector;
 use Lunarlight\Tools\VectorsTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use stdClass;
 
 /** What an input holds, and what is checked beside the answer, is in `vectors/redact/README.md`. */
 final class VectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'redact';
+
+    /** The vectors of the size bound, which take minutes where the others take a moment. */
+    private const string SLOW = 'size/';
+
+    /** @return array<string, array{string}> every vector but the slow ones */
+    public static function vectors(): array
+    {
+        return array_filter(
+            parent::vectors(),
+            static fn(string $case): bool => !str_starts_with($case, self::SLOW),
+            ARRAY_FILTER_USE_KEY,
+        );
+    }
+
+    /** @return array<string, array{string}> */
+    public static function slow(): array
+    {
+        return array_diff_key(parent::vectors(), self::vectors());
+    }
+
+    /**
+     * The slow vectors, answered as every other is. They are a group of their own, which a
+     * run for each mutant leaves out: the bound they hold is held by `RedactorTest` too.
+     */
+    #[DataProvider('slow')]
+    #[Group('slow')]
+    public function testTheSlowVectorIsAnswered(string $path): void
+    {
+        $this->testTheVectorIsAnswered($path);
+    }
 
     protected function answer(Input $input): array
     {
