@@ -2,19 +2,27 @@ import { expect, test } from 'vitest';
 
 import { failures, fields, list, optional, text, vector } from './vectors.ts';
 
-const written = (input: object, expect: object, more = {}) =>
-    vector('a/case.json', JSON.stringify({ component: 'a', case: 'case', input, expect, ...more }));
+const written = (input: object, expect: object, more = {}, component = 'a') =>
+    vector('a/case.json', JSON.stringify({ component, case: 'case', input, expect, ...more }));
 
 class Kind extends Error {
     readonly kind = 'wrong';
 }
 
-test('a vector is read without its seams', () => {
-    expect(written({ 'a<>b': 'c<><>d' }, { ok: '<>' })).toEqual({
+test('a vector is read without its seams, of a component whose vectors have them', () => {
+    for (const component of ['oauth', 'redact', 'webhook']) {
+        expect(written({ 'a<>b': 'c<><>d' }, { ok: '<>' }, {}, component)).toEqual({
+            path: 'a/case.json',
+            input: { ab: 'cd' },
+            expect: { ok: '' },
+        });
+    }
+    expect(written({ 'a<>b': 'c<>d' }, { ok: '<>' }, {}, 'statement')).toEqual({
         path: 'a/case.json',
-        input: { ab: 'cd' },
-        expect: { ok: '' },
+        input: { 'a<>b': 'c<>d' },
+        expect: { ok: '<>' },
     });
+    expect(() => vector('a/case.json', '[]')).toThrow('is no object');
 });
 
 test('a vector with a key that is not known is refused', () => {

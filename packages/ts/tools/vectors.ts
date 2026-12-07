@@ -15,9 +15,21 @@ export type Fields = Readonly<Record<string, unknown>>;
 /** What a component answers for an input. It throws what the component throws. */
 export type Answer = (input: Fields) => unknown;
 
-/** The vector `text` is. A seam is in it to keep a secret scanner from reading it. */
+/**
+ * The components whose vectors have a seam, `<>`, in a text that may hold a credential's shape, to
+ * keep a secret scanner from reading it, as `vectors/README.md` names them. In every other
+ * component a `<>` is what it is.
+ */
+const SEAMED: ReadonlySet<unknown> = new Set(['oauth', 'redact', 'webhook']);
+
+/** The vector `text` is, without its seams where its component has them. */
 export function vector(path: string, text: string): Vector {
-    const { input, expect } = fields(JSON.parse(text.replaceAll('<>', '')), [
+    const read = JSON.parse(text) as unknown;
+    const seamed =
+        typeof read === 'object' &&
+        read !== null &&
+        SEAMED.has((read as { readonly component?: unknown }).component);
+    const { input, expect } = fields(seamed ? JSON.parse(text.replaceAll('<>', '')) : read, [
         'component',
         'case',
         'input',
