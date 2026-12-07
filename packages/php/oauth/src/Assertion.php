@@ -116,7 +116,7 @@ final readonly class Assertion
             || $this->lasts < 0 || $ends < self::FIRST || $ends > self::LAST) {
             throw new Failure(Reason::Setting);
         }
-        $header = [['alg', $algorithm->value], ['typ', 'JWT']];
+        $header = [['alg', $algorithm->jws()], ['typ', 'JWT']];
         if ($this->keyId !== null) {
             $header[] = ['kid', $this->keyId];
         }

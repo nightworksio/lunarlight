@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\OAuth\Tests;
 
 use DateTimeImmutable;
+use LogicException;
 use Lunarlight\Clock\StoppedClock;
 use Lunarlight\Crypto\Algorithm;
 use Lunarlight\Http\Response;
@@ -268,7 +269,7 @@ final class VectorsTest extends VectorsTestCase
             $claim = self::texts($claim);
             $assertion = $assertion->claim($claim[0] ?? '', $claim[1] ?? '');
         }
-        $algorithm = Algorithm::from($input->text('algorithm'));
+        $algorithm = Algorithm::fromJws($input->text('algorithm')) ?? throw new LogicException('the vector names no algorithm');
         $answer = ['signing_input' => $assertion->signingInput($algorithm)];
         $key = $input->any('key');
         if ($key === null) {

@@ -70,7 +70,7 @@ final class Ed25519
             return null;
         }
         // The kind was read from this structure, so each part of it is where it was then.
-        $info = new Der(Der::whole($key->pkcs8Der()->expose(), Der::SEQUENCE) ?? '');
+        $info = new Der(Der::whole($key->exposePkcs8()->expose(), Der::SEQUENCE) ?? '');
         $info->version();
         $info->element(Der::SEQUENCE);
         $seed = (string) Der::whole($info->element(Der::OCTET_STRING) ?? '', Der::OCTET_STRING);

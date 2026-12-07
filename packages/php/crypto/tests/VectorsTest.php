@@ -146,7 +146,7 @@ final class VectorsTest extends VectorsTestCase
             };
         }
         // The key is the same key once it is written in its armour and read again.
-        self::assertTrue(PrivateKey::fromPem($key->toPem())->pkcs8Der()->sameAs($key->pkcs8Der()));
+        self::assertTrue(PrivateKey::fromPem($key->toPem())->exposePkcs8()->sameAs($key->exposePkcs8()));
 
         return ['kind' => $key->kind()->name(), 'public' => self::half($key)->toJwk()];
     }

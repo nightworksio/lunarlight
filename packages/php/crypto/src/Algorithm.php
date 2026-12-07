@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Lunarlight\Crypto;
 
 /**
- * A signature algorithm, by the name JWS gives it (RFC 7518, section 3.1; RFC 8037, section 3.1).
+ * A signature algorithm, named as the Rust crate names it, with the names JWS (RFC 7518, section
+ * 3.1; RFC 8037, section 3.1) and HTTP Message Signatures give it read and written by
+ * {@see Algorithm::jws()} and {@see Algorithm::http()}.
  *
  * The set is what JWS and HTTP Message Signatures (RFC 9421) sign with, so a token and a signed
  * request name their algorithm in it. An ECDSA signature is `r` and `s` at the full length of the
@@ -13,49 +15,65 @@ namespace Lunarlight\Crypto;
  * the DER that OpenSSL writes. An RSA-PSS signature is salted with as many bytes as its hash has,
  * and masked with MGF1 over the same hash.
  */
-enum Algorithm: string
+enum Algorithm
 {
     /** HMAC over SHA-256. */
-    case HS256 = 'HS256';
+    case HmacSha256;
     /** HMAC over SHA-384. */
-    case HS384 = 'HS384';
+    case HmacSha384;
     /** HMAC over SHA-512. */
-    case HS512 = 'HS512';
+    case HmacSha512;
     /** RSASSA-PKCS1-v1_5 over SHA-256. */
-    case RS256 = 'RS256';
+    case RsaPkcs1Sha256;
     /** RSASSA-PKCS1-v1_5 over SHA-384. */
-    case RS384 = 'RS384';
+    case RsaPkcs1Sha384;
     /** RSASSA-PKCS1-v1_5 over SHA-512. */
-    case RS512 = 'RS512';
+    case RsaPkcs1Sha512;
     /** RSASSA-PSS over SHA-256. */
-    case PS256 = 'PS256';
+    case RsaPssSha256;
     /** RSASSA-PSS over SHA-384. */
-    case PS384 = 'PS384';
+    case RsaPssSha384;
     /** RSASSA-PSS over SHA-512. */
-    case PS512 = 'PS512';
+    case RsaPssSha512;
     /** ECDSA on P-256 over SHA-256. */
-    case ES256 = 'ES256';
+    case EcdsaP256Sha256;
     /** ECDSA on P-384 over SHA-384. */
-    case ES384 = 'ES384';
+    case EcdsaP384Sha384;
     /** Ed25519, which hashes the message itself. */
-    case EdDSA = 'EdDSA';
+    case Ed25519;
 
     /** The kind of key the algorithm signs and verifies with. */
     public function key(): KeyKind
     {
         return match ($this) {
-            self::HS256, self::HS384, self::HS512 => KeyKind::Shared,
-            self::RS256, self::RS384, self::RS512, self::PS256, self::PS384, self::PS512 => KeyKind::Rsa,
-            self::ES256 => KeyKind::EcP256,
-            self::ES384 => KeyKind::EcP384,
-            self::EdDSA => KeyKind::Ed25519,
+            self::HmacSha256, self::HmacSha384, self::HmacSha512 => KeyKind::Shared,
+            self::RsaPkcs1Sha256, self::RsaPkcs1Sha384, self::RsaPkcs1Sha512, self::RsaPssSha256, self::RsaPssSha384, self::RsaPssSha512 => KeyKind::Rsa,
+            self::EcdsaP256Sha256 => KeyKind::EcP256,
+            self::EcdsaP384Sha384 => KeyKind::EcP384,
+            self::Ed25519 => KeyKind::Ed25519,
         };
     }
 
-    /** The name JWS gives the algorithm in a header's `alg` and a JWK's `alg`. */
+    /**
+     * The name JWS gives the algorithm in a header's `alg` and a JWK's `alg` (RFC 7518, section
+     * 3.1; RFC 8037, section 3.1).
+     */
     public function jws(): string
     {
-        return $this->value;
+        return match ($this) {
+            self::HmacSha256 => 'HS256',
+            self::HmacSha384 => 'HS384',
+            self::HmacSha512 => 'HS512',
+            self::RsaPkcs1Sha256 => 'RS256',
+            self::RsaPkcs1Sha384 => 'RS384',
+            self::RsaPkcs1Sha512 => 'RS512',
+            self::RsaPssSha256 => 'PS256',
+            self::RsaPssSha384 => 'PS384',
+            self::RsaPssSha512 => 'PS512',
+            self::EcdsaP256Sha256 => 'ES256',
+            self::EcdsaP384Sha384 => 'ES384',
+            self::Ed25519 => 'EdDSA',
+        };
     }
 
     /**
@@ -67,7 +85,9 @@ enum Algorithm: string
      */
     public static function fromJws(string $name): ?self
     {
-        return $name === 'Ed25519' ? self::EdDSA : self::tryFrom($name);
+        return $name === 'Ed25519'
+            ? self::Ed25519
+            : array_find(self::cases(), static fn(self $algorithm): bool => $algorithm->jws() === $name);
     }
 
     /**
@@ -77,12 +97,12 @@ enum Algorithm: string
     public function http(): ?string
     {
         return match ($this) {
-            self::HS256 => 'hmac-sha256',
-            self::RS256 => 'rsa-v1_5-sha256',
-            self::PS512 => 'rsa-pss-sha512',
-            self::ES256 => 'ecdsa-p256-sha256',
-            self::ES384 => 'ecdsa-p384-sha384',
-            self::EdDSA => 'ed25519',
+            self::HmacSha256 => 'hmac-sha256',
+            self::RsaPkcs1Sha256 => 'rsa-v1_5-sha256',
+            self::RsaPssSha512 => 'rsa-pss-sha512',
+            self::EcdsaP256Sha256 => 'ecdsa-p256-sha256',
+            self::EcdsaP384Sha384 => 'ecdsa-p384-sha384',
+            self::Ed25519 => 'ed25519',
             default => null,
         };
     }
@@ -106,9 +126,9 @@ enum Algorithm: string
     public function hash(): string
     {
         return match ($this) {
-            self::HS256, self::RS256, self::PS256, self::ES256 => 'sha256',
-            self::HS384, self::RS384, self::PS384, self::ES384 => 'sha384',
-            self::HS512, self::RS512, self::PS512, self::EdDSA => 'sha512',
+            self::HmacSha256, self::RsaPkcs1Sha256, self::RsaPssSha256, self::EcdsaP256Sha256 => 'sha256',
+            self::HmacSha384, self::RsaPkcs1Sha384, self::RsaPssSha384, self::EcdsaP384Sha384 => 'sha384',
+            self::HmacSha512, self::RsaPkcs1Sha512, self::RsaPssSha512, self::Ed25519 => 'sha512',
         };
     }
 }

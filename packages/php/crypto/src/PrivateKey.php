@@ -173,8 +173,12 @@ final readonly class PrivateKey implements JsonSerializable, Stringable
         return $this->der->name;
     }
 
-    /** The key as PKCS#8 DER, still a secret: whatever reads the bytes says so by calling {@see Secret::expose()}. */
-    public function pkcs8Der(): Secret
+    /**
+     * The key as PKCS#8 DER, for the implementation that signs with it. A secret's bytes leave a
+     * key only through a method whose name starts with `expose`, so that every place they do is
+     * found by its name; the DER is still a {@see Secret}.
+     */
+    public function exposePkcs8(): Secret
     {
         return $this->der;
     }

@@ -52,10 +52,14 @@ final class KeyTest extends TestCase
 
     public function testAnAlgorithmIsNamedAsJwsAndHttpMessageSignaturesNameIt(): void
     {
-        self::assertSame(Algorithm::EdDSA, Algorithm::fromJws('Ed25519'));
-        self::assertSame(Algorithm::EdDSA, Algorithm::fromJws('EdDSA'));
+        self::assertSame(Algorithm::Ed25519, Algorithm::fromJws('Ed25519'));
+        self::assertSame(Algorithm::Ed25519, Algorithm::fromJws('EdDSA'));
         self::assertNull(Algorithm::fromJws('eddsa'));
-        self::assertSame('RS256', Algorithm::RS256->jws());
+        $jws = array_map(static fn(Algorithm $algorithm): string => $algorithm->jws(), Algorithm::cases());
+        self::assertSame(['HS256', 'HS384', 'HS512', 'RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512', 'ES256', 'ES384', 'EdDSA'], $jws);
+        foreach (Algorithm::cases() as $algorithm) {
+            self::assertSame($algorithm, Algorithm::fromJws($algorithm->jws()));
+        }
         $named = [];
         foreach (Algorithm::cases() as $algorithm) {
             $http = $algorithm->http();
@@ -74,8 +78,8 @@ final class KeyTest extends TestCase
         self::assertSame(['shared', 'shared', 'shared', 'rsa', 'rsa', 'rsa', 'rsa', 'rsa', 'rsa', 'ec_p256', 'ec_p384', 'ed25519'], $kinds);
         $hashes = array_map(static fn(Algorithm $algorithm): string => $algorithm->hash(), Algorithm::cases());
         self::assertSame(['sha256', 'sha384', 'sha512', 'sha256', 'sha384', 'sha512', 'sha256', 'sha384', 'sha512', 'sha256', 'sha384', 'sha512'], $hashes);
-        self::assertTrue(Algorithm::ES384->fits(KeyKind::EcP384));
-        self::assertFalse(Algorithm::ES384->fits(KeyKind::EcP256));
+        self::assertTrue(Algorithm::EcdsaP384Sha384->fits(KeyKind::EcP384));
+        self::assertFalse(Algorithm::EcdsaP384Sha384->fits(KeyKind::EcP256));
     }
 
     public function testAKindNamesItsCurve(): void
@@ -196,12 +200,12 @@ final class KeyTest extends TestCase
         self::assertSame('sig', $jwk->usage());
         self::assertNull($jwk->private());
         self::assertNull($jwk->signing());
-        self::assertTrue($jwk->fits(Algorithm::EdDSA));
-        self::assertFalse($jwk->fits(Algorithm::ES256));
-        self::assertTrue(Jwk::read(self::okp(alg: 'Ed25519'))->fits(Algorithm::EdDSA));
-        self::assertFalse(Jwk::read(self::okp(alg: 'RS256'))->fits(Algorithm::EdDSA));
-        self::assertFalse(Jwk::read(self::okp(use: 'enc'))->fits(Algorithm::EdDSA));
-        self::assertTrue(Jwk::read(self::okp())->fits(Algorithm::EdDSA));
+        self::assertTrue($jwk->fits(Algorithm::Ed25519));
+        self::assertFalse($jwk->fits(Algorithm::EcdsaP256Sha256));
+        self::assertTrue(Jwk::read(self::okp(alg: 'Ed25519'))->fits(Algorithm::Ed25519));
+        self::assertFalse(Jwk::read(self::okp(alg: 'RS256'))->fits(Algorithm::Ed25519));
+        self::assertFalse(Jwk::read(self::okp(use: 'enc'))->fits(Algorithm::Ed25519));
+        self::assertTrue(Jwk::read(self::okp())->fits(Algorithm::Ed25519));
         self::assertNull(Jwk::read(self::okp())->id());
 
         $shared = Jwk::readSecret(Secret::named('HMAC', '{"kty":"oct","k":"aHVudGVyMg"}'));
@@ -211,7 +215,7 @@ final class KeyTest extends TestCase
         self::assertSame($shared->shared(), $shared->signing());
         self::assertSame($shared->shared(), $shared->verifying());
         self::assertNull($shared->public());
-        self::assertTrue($shared->fits(Algorithm::HS384));
+        self::assertTrue($shared->fits(Algorithm::HmacSha384));
     }
 
     /** @return array<string, array{string, string}> */
@@ -475,7 +479,7 @@ final class KeyTest extends TestCase
         self::assertSame(KeyKind::Rsa, $key->kind());
         self::assertSame('RSA', $key->name());
         $pem = Pem::armour($pkcs1, 'RSA PRIVATE KEY');
-        self::assertSame($key->pkcs8Der()->expose(), PrivateKey::fromPem(Secret::of($pem))->pkcs8Der()->expose());
+        self::assertSame($key->exposePkcs8()->expose(), PrivateKey::fromPem(Secret::of($pem))->exposePkcs8()->expose());
         $openssl = '';
         self::assertTrue(openssl_pkey_export($made, $openssl));
         self::assertIsString($openssl);

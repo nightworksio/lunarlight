@@ -60,8 +60,8 @@ final readonly class JwkSigner implements Signer
         }
 
         return match ($algorithm) {
-            Algorithm::EdDSA => $this->ed25519($key, $input),
-            Algorithm::ES256, Algorithm::ES384 => $this->ecdsa($algorithm, $hash, $key, $input),
+            Algorithm::Ed25519 => $this->ed25519($key, $input),
+            Algorithm::EcdsaP256Sha256, Algorithm::EcdsaP384Sha384 => $this->ecdsa($algorithm, $hash, $key, $input),
             default => self::rsa($algorithm, $hash, $key, $input),
         };
     }
@@ -89,7 +89,8 @@ final readonly class JwkSigner implements Signer
             throw Unsigned::refused();
         }
         $signature = '';
-        $signed = str_starts_with($algorithm->value, 'RS')
+        $pkcs1 = \in_array($algorithm, [Algorithm::RsaPkcs1Sha256, Algorithm::RsaPkcs1Sha384, Algorithm::RsaPkcs1Sha512], true);
+        $signed = $pkcs1
             ? openssl_sign($input, $signature, $made, $hash)
             : openssl_private_encrypt(self::pss($hash, $input, intdiv($bits + 7, 8)), $signature, $made, OPENSSL_NO_PADDING);
 
