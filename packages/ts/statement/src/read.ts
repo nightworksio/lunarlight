@@ -1,6 +1,7 @@
 // Detecting and reading a file: by the wasm module where it is given one, which answers the same and
 // sooner, and otherwise by this package's own reader.
 
+import { debugQuoted } from '@nightworksio/lunarlight-bytes';
 import { handoff, through } from '@nightworksio/lunarlight-handoff';
 
 import { StatementError } from './error.ts';
@@ -98,7 +99,9 @@ export function detect(bytes: Uint8Array): Format | null {
  * Every statement of the file `bytes` hold, in the order of the file, and the check of each.
  *
  * @throws {@link StatementError} where the file cannot be read, and `TypeError` where `options`
- * name no format there is or are not numbers where numbers are asked for.
+ * name a format or a ceiling there is not or are not numbers where numbers are asked for. A name
+ * there is not is refused in the words every language refuses it in, quoted as Rust's `{:?}`
+ * writes a string.
  */
 export function read(bytes: Uint8Array, options: Options): Read {
     const { format, year, ceilings } = options;
@@ -106,18 +109,9 @@ export function read(bytes: Uint8Array, options: Options): Read {
     if (module === undefined) {
         return own(bytes, format, year, held(ceilings));
     }
-    const written = JSON.stringify({
-        format,
-        year,
-        ceilings: ceilings && {
-            bytes: ceilings.bytes,
-            line: ceilings.line,
-            lines: ceilings.lines,
-            field: ceilings.field,
-            entries: ceilings.entries,
-            depth: ceilings.depth,
-        },
-    });
+    // The ceilings as they were given, so that the module refuses one there is not, as this
+    // package's own reader does.
+    const written = JSON.stringify({ format, year, ceilings });
     return through(
         () => JSON.parse(module.readStatements(bytes, written)) as Read,
         (kind, said) => new StatementError(kind as Kind, said),
@@ -139,7 +133,7 @@ function own(bytes: Uint8Array, named: string | undefined, year: number, ceiling
     } else {
         const found = FORMATS.find((each) => each === named);
         if (found === undefined) {
-            throw new TypeError(`no format is named ${JSON.stringify(named)}`);
+            throw new TypeError(`there is no format ${debugQuoted(named)}`);
         }
         format = found;
     }
@@ -147,24 +141,24 @@ function own(bytes: Uint8Array, named: string | undefined, year: number, ceiling
     return { format, statements, checks: statements.map(check) };
 }
 
-/** The ceilings `given` names, and the reader's own for those it leaves out. */
+/**
+ * The ceilings `given` names, and the reader's own for those it leaves out. Each that is given is
+ * looked at in its order, its value before its name, as every language does.
+ */
 function held(given: Ceilings | undefined): Held {
-    const ceiling = (name: keyof Held): number => {
-        const value = given?.[name];
+    const told: { -readonly [Name in keyof Held]: number } = { ...DEFAULTS };
+    // What a caller written in JavaScript hands over may be anything.
+    for (const [name, value] of Object.entries(given ?? {}) as [string, unknown][]) {
         if (value === undefined) {
-            return DEFAULTS[name];
+            continue;
         }
-        if (!Number.isSafeInteger(value) || value < 0) {
+        if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
             throw new TypeError(`the ceiling ${name} is not a whole number of none or more`);
         }
-        return value;
-    };
-    return {
-        bytes: ceiling('bytes'),
-        line: ceiling('line'),
-        lines: ceiling('lines'),
-        field: ceiling('field'),
-        entries: ceiling('entries'),
-        depth: ceiling('depth'),
-    };
+        if (!Object.hasOwn(DEFAULTS, name)) {
+            throw new TypeError(`there is no ceiling ${debugQuoted(name)}`);
+        }
+        told[name as keyof Held] = value;
+    }
+    return told;
 }

@@ -95,6 +95,9 @@ importers:
 
   statement:
     dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
       '@nightworksio/lunarlight-handoff':
         specifier: workspace:^
         version: link:../handoff

@@ -51,8 +51,19 @@ test('without a module the own reader reads, and options it cannot take are a Ty
         expect(() => read(file, { year })).toThrow(TypeError);
     }
     expect(() => read(file, { year: 2026, format: 'pdf' as never })).toThrow(
-        new TypeError('no format is named "pdf"'),
+        new TypeError('there is no format "pdf"'),
     );
+    expect(() => read(file, { year: 2026, ceilings: { width: 1 } as never })).toThrow(
+        new TypeError('there is no ceiling "width"'),
+    );
+    // Its value is looked at before its name, and one that is left out is the reader's own.
+    expect(() => read(file, { year: 2026, ceilings: { width: -1 } as never })).toThrow(
+        new TypeError('the ceiling width is not a whole number of none or more'),
+    );
+    expect(
+        read(file, { year: 2026, ceilings: { width: undefined, depth: undefined } as never })
+            .format,
+    ).toBe('mt940');
     for (const ceiling of [-1, 1.5, Number.POSITIVE_INFINITY]) {
         expect(() => read(file, { year: 2026, ceilings: { depth: ceiling } })).toThrow(TypeError);
     }
@@ -82,7 +93,7 @@ test('a file is handed over with its options, and the answer read', async () => 
             {
                 format: 'coda',
                 year: 2026,
-                ceilings: { bytes: 1, line: 2, lines: 3, field: 4, entries: 5, depth: 6 },
+                ceilings: { bytes: 1, line: 2, lines: 3, field: 4, entries: 5, depth: 6, more: 7 },
             },
         ],
     ]);
@@ -105,9 +116,9 @@ test('a refusal is a StatementError of its kind, and a request that cannot be re
         name: 'StatementError',
         message: 'the file is larger than 8 bytes',
     });
-    const typed = await thrown(failed('request', 'no format is named "pdf"'));
+    const typed = await thrown(failed('request', 'there is no format "pdf"'));
     expect(typed).toBeInstanceOf(TypeError);
-    expect((typed as Error).message).toBe('no format is named "pdf"');
+    expect((typed as Error).message).toBe('there is no format "pdf"');
     const broken = new RangeError('out of memory');
     expect(await thrown(broken)).toBe(broken);
     expect(await thrown(null)).toBe(null);
