@@ -165,7 +165,9 @@ impl Scrub {
         // A blank one is in every text.
         secrets.retain(|secret| !secret.expose().trim().is_empty());
         let gate = Gate::new(&secrets).map_err(Refused::Rules)?;
-        let spelled = secrets.iter().flat_map(spelled).collect();
+        // A secret as it may be written in a text, in each of redact's
+        // spellings. What is written in another way is for the gate to find.
+        let spelled = secrets.iter().flat_map(spellings).collect();
         let redactor = self
             .redact
             .clone()
@@ -239,19 +241,6 @@ fn of_the_wire(name: &str, value: &str) -> bool {
     is("content-length")
         || is("transfer-encoding")
         || (is("content-encoding") && value.eq_ignore_ascii_case("identity"))
-}
-
-/// `secret` as it may be written in a text: in each of redact's spellings, and
-/// as a form whose spaces a client wrote as `%20`. What is written in another
-/// way is for the gate to find.
-fn spelled(secret: &Secret<String>) -> Vec<Secret<String>> {
-    let mut spelled = spellings(secret);
-    let form: String = form_urlencoded::byte_serialize(secret.expose().as_bytes()).collect();
-    let spaced = form.replace('+', "%20");
-    if !spelled.iter().any(|known| *known.expose() == spaced) {
-        spelled.push(Secret::new(spaced));
-    }
-    spelled
 }
 
 /// The credentials the headers of `cassette` carry, which may be in a body as
