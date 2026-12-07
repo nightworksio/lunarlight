@@ -1,0 +1,30 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Yaml\Internal;
+
+use SensitiveParameter;
+
+/**
+ * A value as a document keeps it: where it starts, and what it is. A sequence or a mapping is
+ * known as one when it starts, and what it holds when it ends. An alias is the very value its
+ * anchor is on.
+ *
+ * @internal
+ */
+final class Stored
+{
+    /**
+     * The value is the scalar, the items of a sequence or the members of a mapping.
+     *
+     * @param 'null'|'bool'|'integer'|'float'|'string'|'sequence'|'mapping' $kind
+     * @param bool|int|float|string|list<Stored>|list<Member>|null $value
+     */
+    public function __construct(
+        public readonly int $at,
+        public string $kind = 'null',
+        #[SensitiveParameter]
+        public bool|int|float|string|array|null $value = null,
+    ) {}
+}

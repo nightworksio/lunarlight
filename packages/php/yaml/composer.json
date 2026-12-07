@@ -1,0 +1,26 @@
+{
+  "name": "nightworksio/lunarlight-yaml",
+  "description": "YAML a stranger wrote, read within bounds into the values of the core schema, as the Rust crate reads it: the same values at the same bytes, and the same refusals",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\Yaml\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\Yaml\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh yaml check",
+    "vectors": "../tools/run.sh yaml vectors"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}

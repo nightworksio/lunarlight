@@ -1,0 +1,46 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Yaml;
+
+use InvalidArgumentException;
+
+/**
+ * What a text is read within: how many bytes, how deep and how many values.
+ *
+ * The bytes bound the text, and they bound what its values say too: a text whose values, each
+ * alias counted as the value it names, say more than this many bytes is refused, so no text reads
+ * as more than a text of the same limit could write out in full. The depth is the most sequences
+ * and mappings within each other, aliases followed: `{}` is one deep, `[{}]` two, and `1` none.
+ * The values are every scalar, sequence, mapping and key, each alias counted as the value it
+ * names. By default a mebibyte, 64 deep and a hundred thousand values, as in Rust.
+ */
+final readonly class Limits
+{
+    /** A mebibyte, the most bytes a text has by default. */
+    public const int BYTES = 1024 * 1024;
+
+    /** The deepest a text nests by default. */
+    public const int DEPTH = 64;
+
+    /**
+     * The most values a text holds by default, each alias counted as the value it names.
+     *
+     * The densest megabyte without an alias, `[a,a,a,…]`, holds half a million, and no file kept
+     * by hand comes near a hundred thousand. A text that passes it is nearly always one whose
+     * aliases multiply.
+     */
+    public const int VALUES = 100_000;
+
+    /** @throws InvalidArgumentException where any is negative */
+    public function __construct(
+        public int $bytes = self::BYTES,
+        public int $depth = self::DEPTH,
+        public int $values = self::VALUES,
+    ) {
+        if ($bytes < 0 || $depth < 0 || $values < 0) {
+            throw new InvalidArgumentException('limits are not negative');
+        }
+    }
+}
