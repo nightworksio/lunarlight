@@ -1,0 +1,30 @@
+{
+  "name": "nightworksio/lunarlight-crypto-rustcrypto",
+  "description": "Ed25519 signed and verified with sodium, as strictly as the Rust implementation of the crypto ports checks it",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4",
+    "nightworksio/lunarlight-crypto": "self.version",
+    "nightworksio/lunarlight-secret": "self.version"
+  },
+  "suggest": {
+    "ext-sodium": "To sign and to verify with Ed25519"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\CryptoRustCrypto\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\CryptoRustCrypto\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh crypto-rustcrypto check"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}
