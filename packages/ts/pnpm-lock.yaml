@@ -98,6 +98,15 @@ importers:
         specifier: workspace:^
         version: link:../secret
 
+  crypto-rustcrypto:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+      '@nightworksio/lunarlight-crypto':
+        specifier: workspace:^
+        version: link:../crypto
+
   doctor:
     dependencies:
       '@nightworksio/lunarlight-bytes':

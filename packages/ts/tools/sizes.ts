@@ -18,6 +18,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     clock: 300,
     // The DER and PEM of every key, the JWK reader with its strict JSON, and Ed25519 by WebCrypto.
     crypto: 6_000,
+    // Ed25519 checked strictly before WebCrypto is asked, and signed with a key's seed.
+    'crypto-rustcrypto': 800,
     doctor: 6_000,
     // Discord's and Slack's sessions, the WebSocket addresses and Retry-After.
     gateway: 9_500,

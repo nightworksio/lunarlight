@@ -1,0 +1,80 @@
+import { type Bytes, fromBase64 } from '@nightworksio/lunarlight-bytes';
+import { PrivateKey, PublicKey, fromBase64url } from '@nightworksio/lunarlight-crypto';
+import { describe, expect, test } from 'vitest';
+
+import { ed25519Signed, ed25519Verifies, ed25519Weak } from '../src/index.ts';
+
+/** An Ed25519 key as PKCS#8, version 0. */
+const PKCS8 = 'MC4CAQAwBQYDK2VwBCIEINTuctv5E1hK1bbY8fdp+K06/nwoy/HU++CXqI9EdVhC';
+
+const bytes = (...values: number[]): Bytes => Uint8Array.from(values);
+const decoded = (text: string): Bytes => fromBase64(text) ?? new Uint8Array();
+
+describe('Ed25519', () => {
+    test('signs and verifies strictly', async () => {
+        const key = PrivateKey.fromPkcs8(decoded(PKCS8));
+        const message = new TextEncoder().encode('the message');
+        const signature = (await ed25519Signed(key, message)) ?? new Uint8Array();
+        const pair = await crypto.subtle.importKey('pkcs8', decoded(PKCS8), 'Ed25519', true, [
+            'sign',
+        ]);
+        const x = String(((await crypto.subtle.exportKey('jwk', pair)) as { x?: string }).x);
+        const public_ = PublicKey.ed25519(fromBase64url(x) ?? new Uint8Array());
+        expect(await ed25519Verifies(public_, message, signature)).toBe(true);
+        expect(await ed25519Verifies(public_, new TextEncoder().encode('another'), signature)).toBe(
+            false,
+        );
+        expect(await ed25519Verifies(public_, message, signature.subarray(1))).toBe(false);
+        expect(await ed25519Verifies(PublicKey.rsa(bytes(1), bytes(1)), message, signature)).toBe(
+            false,
+        );
+
+        // The identity, which every signature of the identity's scalar fits.
+        const identity = Uint8Array.from([1, ...new Uint8Array(31)]);
+        expect(ed25519Weak(identity)).toBe(true);
+        expect(ed25519Weak(Uint8Array.from([1, ...new Uint8Array(30), 0x80]))).toBe(true);
+        expect(ed25519Weak(fromBase64url(x) ?? new Uint8Array())).toBe(false);
+        expect(ed25519Weak(Uint8Array.from([...identity, 0]))).toBe(false);
+        expect(
+            await ed25519Verifies(
+                PublicKey.ed25519(identity),
+                message,
+                Uint8Array.from([...identity, ...new Uint8Array(32)]),
+            ),
+        ).toBe(false);
+        expect(
+            await ed25519Verifies(
+                public_,
+                message,
+                Uint8Array.from([...identity, ...signature.subarray(32)]),
+            ),
+        ).toBe(false);
+    });
+
+    test('signs nothing with a key of another kind', async () => {
+        const ec = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, [
+            'sign',
+        ]);
+        const pkcs8 = new Uint8Array(await crypto.subtle.exportKey('pkcs8', ec.privateKey));
+        const message = new TextEncoder().encode('the message');
+        expect(await ed25519Signed(PrivateKey.fromPkcs8(pkcs8), message)).toBeUndefined();
+    });
+
+    test('signs with a key of version 1 as with one of version 0', async () => {
+        const der = decoded(PKCS8);
+        // Version 1, which carries the public key after the seed.
+        const v1 = bytes(0x30, 0x31, 0x02, 0x01, 0x01, ...der.subarray(5), 0x81, 0x01, 0x00);
+        const message = new TextEncoder().encode('the message');
+        const one = await ed25519Signed(PrivateKey.fromPkcs8(v1), message);
+        expect(one).toEqual(await ed25519Signed(PrivateKey.fromPkcs8(der), message));
+    });
+
+    test('verifies to nothing where the runtime refuses the key', async () => {
+        // A point that is not on the curve, which some runtimes refuse to import.
+        const notAPoint = Uint8Array.from([2, ...new Uint8Array(31)]);
+        const message = new TextEncoder().encode('m');
+        expect(
+            await ed25519Verifies(PublicKey.ed25519(notAPoint), message, new Uint8Array(64)),
+        ).toBe(false);
+    });
+});
