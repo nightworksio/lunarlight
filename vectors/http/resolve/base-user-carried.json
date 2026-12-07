@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "resolve/base-user-carried",
+  "input": {
+    "base": "https://u:p@a/b/c?token=t",
+    "reference": "d"
+  },
+  "expect": {
+    "ok": "https://u:p@a/b/d"
+  }
+}

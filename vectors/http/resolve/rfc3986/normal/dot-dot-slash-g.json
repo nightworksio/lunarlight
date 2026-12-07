@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "resolve/rfc3986/normal/dot-dot-slash-g",
+  "input": {
+    "base": "http://a/b/c/d;p?q",
+    "reference": "../g"
+  },
+  "expect": {
+    "ok": "http://a/b/g"
+  }
+}

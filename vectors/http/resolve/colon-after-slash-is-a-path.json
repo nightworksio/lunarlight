@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "resolve/colon-after-slash-is-a-path",
+  "input": {
+    "base": "http://a/b/",
+    "reference": "a/b:c.ts"
+  },
+  "expect": {
+    "ok": "http://a/b/a/b:c.ts"
+  }
+}

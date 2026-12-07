@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "resolve/rfc3986/normal/g-query-y-hash-s",
+  "input": {
+    "base": "http://a/b/c/d;p?q",
+    "reference": "g?y#s"
+  },
+  "expect": {
+    "ok": "http://a/b/c/g?y#s"
+  }
+}

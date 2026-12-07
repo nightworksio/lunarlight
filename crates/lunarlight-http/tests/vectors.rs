@@ -27,6 +27,12 @@
 //! - `host/same/…`: `input` adds `other`, a second host name, and `expect`
 //!   is `{ "ok": <bool> }`, whether the two name the same host.
 //!
+//! A case of `resolve/` has `base` and `reference` in its `input`, and
+//! `expect` is `{ "ok": <the reference resolved against the base> }`, or
+//! `{ "ok": null }` where the base has no scheme and so is no base. The
+//! cases of `resolve/rfc3986/` are the examples of RFC 3986 §5.4, the
+//! normal ones and the abnormal ones read strictly.
+//!
 //! An error is its kind. A template is refused as `too_long`, `relative`,
 //! `character`, `empty_segment`, `dot_segment`, `unclosed`, `unopened`,
 //! `nested`, `name`, `repeated` or `adjacent`; it is not filled as
@@ -49,6 +55,7 @@ mod directory {
 mod runner {
     use std::collections::BTreeMap;
 
+    use lunarlight_http::reference::resolve;
     use lunarlight_http::{HostName, PathTemplate};
     use lunarlight_testkit::vectors::answer_every;
     use serde::Deserialize;
@@ -76,12 +83,19 @@ mod runner {
         paths: Option<Vec<String>>,
         values: Option<BTreeMap<String, String>>,
         base: Option<String>,
+        reference: Option<String>,
     }
 
     /// The answer to a vector of `case`, as a vector holds it.
     fn answer(case: &str, input: &Input) -> Json {
         if case.starts_with("host/") {
             return host(case, input);
+        }
+        if case.starts_with("resolve/") {
+            let base = input.base.as_deref().expect("the vector names a base");
+            let reference = input.reference.as_deref();
+            let reference = reference.expect("the vector names a reference");
+            return json!({ "ok": resolve(base, reference) });
         }
         let template = input
             .template

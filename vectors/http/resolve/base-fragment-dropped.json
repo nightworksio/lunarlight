@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "resolve/base-fragment-dropped",
+  "input": {
+    "base": "http://a/b?q#f",
+    "reference": ""
+  },
+  "expect": {
+    "ok": "http://a/b?q"
+  }
+}
