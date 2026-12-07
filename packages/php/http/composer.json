@@ -1,0 +1,26 @@
+{
+  "name": "nightworksio/lunarlight-http",
+  "description": "What a response says as the Rust crate reads it: an HTTP date, the wait a Retry-After asks for, and a structured field's dictionary",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\Http\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\Http\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh http check",
+    "vectors": "../tools/run.sh http vectors"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}

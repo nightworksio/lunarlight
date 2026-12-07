@@ -1,0 +1,85 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Http\Tests;
+
+use Lunarlight\Http\Bare;
+use Lunarlight\Http\Headers;
+use Lunarlight\Http\HttpDate;
+use Lunarlight\Http\InnerList;
+use Lunarlight\Http\Item;
+use Lunarlight\Http\Structured;
+use Lunarlight\Http\StructuredError;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+final class HttpTest extends TestCase
+{
+    public function testAHeaderIsNamedInAnyCaseAndTheFirstIsRead(): void
+    {
+        $headers = [['Retry-After', '1'], ['retry-after', '2']];
+        self::assertSame('1', Headers::first($headers, 'RETRY-after'));
+        self::assertNull(Headers::first($headers, 'date'));
+    }
+
+    public function testAWaitIsTheSecondsARetryAfterNamesUpToTheMostRustHolds(): void
+    {
+        self::assertSame(1.5, Headers::retryAfter([['Retry-After', '1.5']]));
+        self::assertSame(18_446_744_073_709_550_000.0, Headers::retryAfter([['Retry-After', '18446744073709550000']]));
+        self::assertNull(Headers::retryAfter([['Retry-After', '18446744073709551616']]));
+        self::assertNull(Headers::retryAfter([['Retry-After', "\xff"]]));
+    }
+
+    public function testAWaitIsMeasuredFromTheResponseDateToTheOneItNames(): void
+    {
+        $headers = [['Date', 'Sun, 06 Nov 1994 08:49:37 GMT'], ['Retry-After', 'Sun, 06 Nov 1994 08:51:37 GMT']];
+        self::assertSame(120.0, Headers::retryAfter($headers));
+        self::assertSame(784_111_777, HttpDate::seconds('Sun, 06 Nov 1994 08:49:37 GMT'));
+    }
+
+    public function testADictionaryHoldsEachMemberByItsKeyAKeyWrittenAgainInItsFirstPlace(): void
+    {
+        $members = Structured::dictionary('b=1, a=(x "y");p=?0, b=:aGk=:;q=@5, c=%"%c3%a9", d=-0.5, e');
+        self::assertSame(['b', 'a', 'c', 'd', 'e'], array_keys($members));
+        self::assertEquals(new Item(new Bare('bytes', 'hi'), ['q' => new Bare('date', 5)]), $members['b']);
+        self::assertEquals(
+            new InnerList([new Item(new Bare('token', 'x')), new Item(new Bare('string', 'y'))], ['p' => new Bare('boolean', false)]),
+            $members['a'],
+        );
+        self::assertEquals(new Item(new Bare('display', "\u{e9}")), $members['c']);
+        self::assertEquals(new Item(new Bare('decimal', -500)), $members['d']);
+        self::assertEquals(new Item(new Bare('boolean', true)), $members['e']);
+    }
+
+    public function testABareItemIsDumpedByItsKindAlone(): void
+    {
+        $bare = new Bare('token', 'hunter2');
+        self::assertSame(['kind' => 'token'], $bare->__debugInfo());
+        self::assertStringNotContainsString('hunter2', print_r($bare, true));
+    }
+
+    /** @return iterable<string, array{string, int}> */
+    public static function refused(): iterable
+    {
+        yield 'a percent at the end' => ['a=%"%', 5];
+        yield 'one hex digit' => ['a=%"%c', 6];
+        yield 'a hex digit that is none' => ['a=%"%cz"', 7];
+        yield 'a byte of UTF-8 written whole' => ["a=%\"\u{e9}\"", 5];
+        yield 'a question mark alone' => ['a=?', 3];
+        yield 'a backslash at the end' => ['a="\\', 4];
+        yield 'a word after a member' => ['secret=hunter2 x', 15];
+    }
+
+    #[DataProvider('refused')]
+    public function testADictionaryIsRefusedAtTheByteWhereReadingStoppedAndSaysNothingOfTheField(string $field, int $at): void
+    {
+        try {
+            Structured::dictionary($field);
+            self::fail('the field is read');
+        } catch (StructuredError $error) {
+            self::assertSame(['malformed', $at], [$error->kind, $error->at]);
+            self::assertSame("the field is not written as RFC 9651 writes one, at byte {$at}", $error->getMessage());
+        }
+    }
+}
