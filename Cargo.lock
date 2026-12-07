@@ -2199,6 +2199,7 @@ dependencies = [
  "jiff",
  "js-sys",
  "lunarlight-clock",
+ "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-redact",
  "lunarlight-secret",

@@ -7,7 +7,8 @@
 //! - `redact`: a redactor made from rules, its text, value and stream, and
 //!   the gate, the spellings of a value and the matching by shape beside it;
 //! - `webhook`: verifying a delivery or a pushed token, checking an ID token
-//!   against the rules a caller states, and accepting either once;
+//!   against the rules a caller states, accepting either once, and signing a
+//!   delivery as its vendor would;
 //! - `statement`: detecting and reading a bank's export, and its self-check.
 //!
 //! What crosses into the module and out of it is JSON and bytes. A value of

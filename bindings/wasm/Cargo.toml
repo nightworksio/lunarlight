@@ -21,21 +21,33 @@ crate-type = ["cdylib", "rlib"]
 [features]
 default = ["engines"]
 engines = ["redact", "statement", "webhook"]
-redact = ["dep:lunarlight-redact", "dep:lunarlight-secret"]
+redact = [
+  # The instants and durations of the values learned, and the host's clock.
+  "dep:jiff",
+  "dep:lunarlight-clock",
+  "dep:lunarlight-redact",
+  "dep:lunarlight-secret",
+]
 statement = ["dep:lunarlight-statement"]
 webhook = [
   "dep:jiff",
   # The instants a request names are read straight into jiff's types.
   "jiff/serde",
   "dep:lunarlight-clock",
+  # The private key a delivery is signed with, read from its PEM.
+  "dep:lunarlight-crypto",
   "dep:lunarlight-http",
   "dep:lunarlight-secret",
   "dep:lunarlight-webhook",
+  # The sending side, so a sender signs with the engine as a receiver
+  # verifies with it.
+  "lunarlight-webhook/sign",
 ]
 
 [dependencies]
 jiff = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
+lunarlight-crypto = { workspace = true, optional = true }
 lunarlight-http = { workspace = true, optional = true }
 lunarlight-redact = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }

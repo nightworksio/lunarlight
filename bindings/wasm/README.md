@@ -83,7 +83,10 @@ place, the same with and without the module. A failure is an `Error` whose
   accepted. `once(verified, seen, until)` accepts a verified delivery once,
   asking `seen.insert(id, until)` of the host's store, and leaves `verified`
   to its caller. A store's failure is never quoted: what it says may hold a
-  credential.
+  credential. `sign(request, body)` writes the headers that sign a delivery
+  as its vendor would, with a shared key or the PEM of a private key, as a
+  JSON list of `[name, value]`; a refusal to sign has the kind of the
+  engine's `Unsigned`.
 - `detect(bytes)` names the format of a bank's export, and
   `readStatements(bytes, options)` reads it with its self-check.
 
