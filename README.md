@@ -32,7 +32,7 @@ in Spin.
 | base | `secret` · `clock` · `rand` · `lines` · `glob` · `port` · `shown` |
 | values | `http` · `problem` · `locale` · `xml` · `json` · `yaml` · `sse` · `version` · `backoff` · `crypto` (+ an adapter) |
 | engines | `redact` · `webhook` · `statement` · `messageformat` · `facts` · `markdown` · `aws` · `feed` · `signature` · `oauth` · `codeowners` · `hls` · `ci` · `oci` · `mail` · `gateway` · `forge` |
-| edges | `egress` (+ reqwest, Workers fetch, Spin adapters) · `pace` · `store` (+ an adapter per backend) · `files` (+ the host's file system) |
+| edges | `egress` (+ reqwest, Workers fetch, Spin adapters) · `pace` · `store` (+ an adapter per backend) · `files` (+ the host's file system) · `activitypub` |
 | proof | `testkit` · `cassette` · `doctor` |
 
 A component depends only on components in a lower layer, and a test fails
@@ -63,7 +63,7 @@ package: [vectors/README.md](vectors/README.md) is the contract.
 | `locale` | package, extension | package |
 | `statement` | extension | package, module |
 | `messageformat` | extension | |
-| `secret` · `shown` · `problem` · `cassette` · `doctor` · `mail` · `backoff` · `json` | package | package |
+| `secret` · `shown` · `problem` · `cassette` · `doctor` · `mail` · `backoff` · `json` · `activitypub` | package | package |
 
 Every other component is Rust only. [SPEC.md](SPEC.md) 2.3 says why each
 row is as it is.
