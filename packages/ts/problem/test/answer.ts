@@ -2,12 +2,15 @@
 // expects, and for a line the Rust crate answered, everything the probe in `rust/probe` writes, as a
 // digest.
 
+import { Backoff } from '@nightworksio/lunarlight-backoff';
+
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
 import {
     Code,
     type Severity,
     FAILURE,
     Problem,
+    Retry,
     Withholder,
     exitsWith,
     explained,
@@ -23,9 +26,13 @@ import {
 
 /**
  * What this package answers for `input`: a problem's document and exit code, a list of problems
- * folded, whether a declaration explains its code, or the digest of a line.
+ * folded, a retry's wait and sentence, whether a declaration explains its code, or the digest of a
+ * line.
  */
 export function answer(input: Fields): unknown {
+    if ('retry' in input) {
+        return retried(input);
+    }
     if ('line' in input) {
         return digest(canonical(answered(text(fields(input, ['line'])['line']))));
     }
@@ -53,6 +60,37 @@ export function answer(input: Fields): unknown {
         explained(text(code), status as number, text(title), text(docs)) &&
         exitsWith((exit ?? FAILURE) as number)
     );
+}
+
+/**
+ * The wait a retry asks for after `attempt` attempts and how the failure then reads. A draw outside
+ * 16 bits is refused as `out_of_range`.
+ */
+function retried(input: Fields): unknown {
+    const { retry, attempt, draw } = fields(input, ['retry', 'attempt', 'draw']);
+    const { attempts, backoff } = fields(retry, ['attempts', 'backoff']);
+    const waits =
+        backoff === undefined ? undefined : fields(backoff, ['first_ms', 'longest_ms', 'jitter']);
+    const tried = new Retry(
+        attempts as number,
+        waits === undefined
+            ? undefined
+            : new Backoff(
+                  waits['first_ms'] as number,
+                  waits['longest_ms'] as number,
+                  waits['jitter'] === true,
+              ),
+    );
+    let wait: number | undefined;
+    try {
+        wait = tried.again(attempt as number, (draw ?? undefined) as number | undefined);
+    } catch (refused) {
+        if (refused instanceof RangeError) {
+            throw Object.assign(new Error('the draw is outside 16 bits'), { kind: 'out_of_range' });
+        }
+        throw refused;
+    }
+    return { wait_ms: wait ?? null, said: tried.said(attempt as number) ?? null };
 }
 
 /** The problem a vector writes. */

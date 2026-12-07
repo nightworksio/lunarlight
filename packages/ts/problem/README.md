@@ -88,12 +88,14 @@ tried again the same way everywhere, and says nothing of one tried once.
 a `Backoff` of `@nightworksio/lunarlight-backoff`: 200 ms where none is
 given, doubled for each retry after the first, so the default three tries
 wait 200 ms and then 400 ms, and spread by a draw where the backoff is
-jittered. Nothing here waits. `s(count)` is the plural suffix of a count.
+jittered. It answers as the Rust crate's `Retry` does. Nothing here waits.
+`s(count)` is the plural suffix of a count.
 
 ## Tests
 
-`vectors/problem/` holds the documents, the folding, and which declarations
-explain a code, and `pnpm vectors` runs them.
+`vectors/problem/` holds the documents, the folding, which declarations
+explain a code, and what a `Retry` waits and says, and `pnpm vectors` runs
+them.
 
 `test/rust/expected.json` holds the digest of what the Rust crate makes of
 each line of `test/rust/inputs.ts`, ten to a line, and the tests hold this
