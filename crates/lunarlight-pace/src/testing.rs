@@ -17,12 +17,14 @@ pub(crate) fn time() -> (FakeClock, FakeTimer) {
 pub(crate) fn ran<F: Future>(timer: &FakeTimer, work: F) -> F::Output {
     let mut work = pin!(timer.run(work));
     let mut context = Context::from_waker(Waker::noop());
+    let mut answer = None;
     for _ in 0..1000 {
-        if let Poll::Ready(answer) = work.as_mut().poll(&mut context) {
-            return answer;
+        if let Poll::Ready(ready) = work.as_mut().poll(&mut context) {
+            answer = Some(ready);
+            break;
         }
     }
-    panic!("the work never ended")
+    answer.expect("the work never ended")
 }
 
 /// Every one of `works`, run side by side, with their answers in order.
