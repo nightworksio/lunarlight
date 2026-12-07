@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\OAuth;
 
+use Lunarlight\Http\Response;
 use Lunarlight\Json\JsonNumber;
 use Lunarlight\Json\JsonObject;
 use Lunarlight\OAuth\Internal\Answer;

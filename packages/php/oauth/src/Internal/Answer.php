@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\OAuth\Internal;
 
+use Lunarlight\Http\Response;
 use Lunarlight\Json\Json;
 use Lunarlight\Json\JsonError;
 use Lunarlight\Json\JsonNumber;
@@ -11,7 +12,6 @@ use Lunarlight\Json\JsonObject;
 use Lunarlight\Json\Limits;
 use Lunarlight\OAuth\Failure;
 use Lunarlight\OAuth\Reason;
-use Lunarlight\OAuth\Response;
 use Lunarlight\OAuth\Token;
 use SensitiveParameter;
 

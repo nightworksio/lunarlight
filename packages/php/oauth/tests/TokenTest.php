@@ -8,10 +8,10 @@ use Closure;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use Lunarlight\Clock\StoppedClock;
+use Lunarlight\Http\Response;
 use Lunarlight\OAuth\Failure;
 use Lunarlight\OAuth\Held;
 use Lunarlight\OAuth\Internal\Answer;
-use Lunarlight\OAuth\Response;
 use Lunarlight\OAuth\Token;
 use PHPUnit\Framework\TestCase;
 

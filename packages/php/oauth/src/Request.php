@@ -13,7 +13,7 @@ use SensitiveParameter;
  *
  * A header that carries a credential is a {@see SecretText}, and a body a {@see Secret}, so a dump
  * of a request shows neither. The client reads at most {@see Request::$mostBytes} of the answer,
- * and hands over a {@see Response} without its body where the answer is longer.
+ * and hands over a {@see \Lunarlight\Http\Response} without its body where the answer is longer.
  */
 final readonly class Request
 {

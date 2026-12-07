@@ -6,6 +6,7 @@ namespace Lunarlight\OAuth\Tests;
 
 use DateTimeImmutable;
 use Lunarlight\Clock\StoppedClock;
+use Lunarlight\Http\Response;
 use Lunarlight\OAuth\Algorithm;
 use Lunarlight\OAuth\Assertion;
 use Lunarlight\OAuth\Authorization;
@@ -16,7 +17,6 @@ use Lunarlight\OAuth\Grant;
 use Lunarlight\OAuth\Held;
 use Lunarlight\OAuth\JwkSigner;
 use Lunarlight\OAuth\Metadata;
-use Lunarlight\OAuth\Response;
 use Lunarlight\OAuth\State;
 use Lunarlight\OAuth\Token;
 use Lunarlight\OAuth\Vendors\Google;

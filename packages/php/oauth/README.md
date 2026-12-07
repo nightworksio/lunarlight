@@ -37,7 +37,7 @@ address: the caller hands over the endpoint, the clock and what sends.
   in Basic or in the body, or a JWT in its place.
 - `Assertion` is a JWT a client or a service account signs through a `Signer`.
   `JwkSigner` signs with a JWK through `hash_hmac`, OpenSSL and sodium.
-- `Token::read` reads a `Response`: each token a `Secret`, a refusal a
+- `Token::read` reads a `Response` of `nightworksio/lunarlight-http`: each token a `Secret`, a refusal a
   `Failure` that names the service's code and not its words. `Held` holds the
   access token until a margin before its end.
 - `Authorization` is the URL a browser is sent to for a code, with its `State`

@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Lunarlight\OAuth\Tests;
 
 use Closure;
+use Lunarlight\Http\Response;
 use Lunarlight\OAuth\Failure;
 use Lunarlight\OAuth\Metadata;
-use Lunarlight\OAuth\Response;
 use Lunarlight\OAuth\Token;
 use Lunarlight\OAuth\WellKnown;
 use PHPUnit\Framework\TestCase;
