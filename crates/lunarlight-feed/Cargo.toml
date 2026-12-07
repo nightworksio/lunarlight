@@ -27,7 +27,7 @@ lunarlight-problem = { workspace = true, optional = true }
 # private feed's often does.
 lunarlight-secret.workspace = true
 # The XML of RSS and Atom, with HTML's entity names, which feeds are full of.
-lunarlight-xml.workspace = true
+lunarlight-xml = { workspace = true, features = ["html"] }
 # Relative links made whole against their base, as a browser makes them.
 url.workspace = true
 
