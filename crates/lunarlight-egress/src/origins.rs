@@ -29,7 +29,7 @@ use std::fmt;
 use lunarlight_secret::SecretText;
 use url::Url;
 
-use crate::list;
+use crate::list::{self, EntryFault, Misread, Refused};
 
 /// The origins, beside its own, that a request sent with them may be
 /// redirected to, and the most redirects it follows.
@@ -65,11 +65,12 @@ impl Origins {
     /// list matching nothing while its owner believes the origin is allowed.
     /// A `*` is refused for the same reason: a URL's host may hold one, so
     /// `https://*.cdn.example` would be read as that one odd name and not as
-    /// the wildcard it was meant as.
+    /// the wildcard it was meant as. The error says which entry, what is
+    /// wrong with it and the byte it is at.
     pub fn new<S: AsRef<str>>(listed: impl IntoIterator<Item = S>) -> Result<Self, NotAnOrigin> {
         list::read(listed, form)
             .map(|listed| Self { listed, most: 1 })
-            .map_err(|place| NotAnOrigin { place })
+            .map_err(|refused| NotAnOrigin { refused })
     }
 
     /// The same origins, with a request sent with them following at most
@@ -124,28 +125,36 @@ pub(crate) fn written(url: &Url) -> String {
     url.origin().ascii_serialization()
 }
 
-/// `entry` as the origin it names, or nothing where it is more or less than
-/// one.
+/// `entry` as the origin it names, or what is wrong with it where it is
+/// more or less than one, and the byte of it the fault is at.
 ///
 /// The host is read as it is written, before the URL parser settles it, and
 /// held to the rule every list holds its hosts to: a name as DNS writes it,
 /// or an address. The rest of the entry is read by the URL parser.
-fn form(entry: &str) -> Option<String> {
-    list::host(written_host(entry)?)?;
-    let url = Url::parse(entry).ok()?;
+fn form(entry: &str) -> Result<String, Misread> {
+    let alone = (EntryFault::Origin, 0);
+    let (start, host) = written_host(entry).ok_or(alone)?;
+    // Neither sum passes the entry's length: `start` and the fault's byte
+    // are each inside it.
+    list::host(host).map_err(|(fault, at)| (fault, start.saturating_add(at)))?;
+    let url = Url::parse(entry).map_err(|_| alone)?;
     let bare = url.username().is_empty()
         && url.password().is_none()
         && url.path() == "/"
         && url.query().is_none()
         && url.fragment().is_none();
-    if bare { origin(url.as_str()) } else { None }
+    if bare {
+        origin(url.as_str()).ok_or(alone)
+    } else {
+        Err(alone)
+    }
 }
 
-/// The host of `entry` as it is written, where `entry` is written as an
-/// origin begins: `http` or `https`, `://`, and a host with no user before
-/// it. What follows the host, a port or a path, is the URL parser's to
-/// read.
-fn written_host(entry: &str) -> Option<&str> {
+/// The host of `entry` as it is written, and the byte of `entry` it begins
+/// at, where `entry` is written as an origin begins: `http` or `https`,
+/// `://`, and a host with no user before it. What follows the host, a port
+/// or a path, is the URL parser's to read.
+fn written_host(entry: &str) -> Option<(usize, &str)> {
     let (scheme, rest) = entry.split_once("://")?;
     let web = scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https");
     let authority = rest.split(['/', '?', '#', '\\']).next()?;
@@ -153,30 +162,52 @@ fn written_host(entry: &str) -> Option<&str> {
         return None;
     }
     // An IPv6 address is bracketed, so its colons are no port's.
-    match authority.find(']') {
+    let host = match authority.find(']') {
         Some(end) if authority.starts_with('[') => authority.get(..=end),
         _ => authority.split(':').next(),
-    }
+    }?;
+    Some((entry.len().saturating_sub(rest.len()), host))
 }
 
 /// An entry of a list of origins that is not an origin.
 ///
-/// It says where the entry stands and not what it says: an entry that is
+/// It says where the entry stands, what is wrong with it and the byte of
+/// the entry the fault is at, and not what the entry says: an entry that is
 /// not an origin may be a whole URL, and a URL may carry a credential.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NotAnOrigin {
-    place: usize,
+    refused: Refused,
 }
 
 impl NotAnOrigin {
     /// Where the entry stands in the list, the first being 1.
     #[must_use]
     pub const fn place(&self) -> usize {
-        self.place
+        self.refused.place
+    }
+
+    /// What is wrong with the entry: that it is no origin on its own, or
+    /// what is wrong with its host, as a host list says it. Where the host
+    /// is written as a name and is not a host name, the host name's own
+    /// fault, as `lunarlight_http::HostNameError` gives it.
+    #[must_use]
+    pub const fn reason(&self) -> EntryFault {
+        self.refused.fault
+    }
+
+    /// The byte of the entry the fault is at, the first being 0: where the
+    /// host is written as a name, the byte the host name's error is at,
+    /// counted from the start of the entry; where something else is wrong
+    /// with the host, the byte it begins at; and 0 where the entry is no
+    /// origin on its own.
+    #[must_use]
+    pub const fn at(&self) -> usize {
+        self.refused.at
     }
 
     /// The kind of the error, in `snake_case`: the name it has in every
-    /// language, whatever its message is worded as. It has one.
+    /// language, whatever its message is worded as. It has one; its
+    /// [`reason`](Self::reason) says what is wrong.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         "not_an_origin"
@@ -188,8 +219,12 @@ impl fmt::Display for NotAnOrigin {
         write!(
             f,
             "origin number {} on the list is not a scheme and a host, with any port, on their own",
-            self.place
-        )
+            self.place()
+        )?;
+        match self.reason().said(self.at()) {
+            Some(said) => write!(f, ": {said}"),
+            None => Ok(()),
+        }
     }
 }
 

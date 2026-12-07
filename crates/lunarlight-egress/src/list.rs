@@ -2,69 +2,133 @@
 //!
 //! [`Hosts`](crate::Hosts) and [`Origins`](crate::Origins) are each a set of
 //! entries in the form they are matched in. Both read the host an entry
-//! names by one rule, and both refuse the same two mistakes the same way,
-//! so the rules are here once: an entry that is not what the list holds is
-//! refused by its place, and so is a `*`.
+//! names by one rule, and both refuse an entry the same way, so the rules
+//! are here once: an entry that is not what the list holds is refused by
+//! its place, with what is wrong with it and the byte it is at, and never
+//! by what it says.
 //!
 //! A host on a list is written once by someone who means it, so it is held
 //! to the strict grammar: a name is a host name as DNS writes it, read by
 //! `lunarlight_http::HostName`, and an entry a URL parser would also take,
 //! such as `bücher.example`, `a_b.example` or `a..b`, is refused rather
-//! than read into a name its owner did not write. A host a request is sent
-//! to is read as its URL reads it, so the list and a request agree about
-//! every spelling the URL parser settles.
+//! than read into a name its owner did not write. That refuses a `*` too:
+//! a URL's host may hold one, so an entry written as a wildcard would
+//! otherwise be read as that one odd name, and sit in the list matching
+//! nothing while its owner believes it matches many. A host a request is
+//! sent to is read as its URL reads it, so the list and a request agree
+//! about every spelling the URL parser settles.
 
 use std::collections::BTreeSet;
 use std::net::Ipv6Addr;
 
 use lunarlight_http::HostName;
+use lunarlight_http::host::Fault;
 use url::Host;
 
-/// The entries of `listed`, each in the form `form` gives it, or the place
-/// of the first that has none, the first being 1.
+/// What is wrong with an entry of a list of hosts or of origins.
+///
+/// It says what is wrong and not what the entry says: an entry may be a
+/// whole URL, and a URL may carry a credential.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum EntryFault {
+    /// The host is written as a name and is not a host name as DNS writes
+    /// it, for the reason the [`Fault`] gives.
+    Name(Fault),
+    /// The host is a host name with an A-label that a URL does not decode,
+    /// or reads as another name, so no request reaches it.
+    Unreached,
+    /// The entry of a list of origins is not an origin on its own: it is
+    /// not an `http` or `https` URL with a host, or carries a user, a path,
+    /// a query or a fragment.
+    Origin,
+}
+
+impl EntryFault {
+    /// The fault's name, in `snake_case`: the word a caller matches on,
+    /// the same in every language whatever the message is worded as. A
+    /// name's fault is named as the host name's error names it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Name(fault) => fault.kind(),
+            Self::Unreached => "unreached",
+            Self::Origin => "not_an_origin",
+        }
+    }
+
+    /// What the fault at the byte `at` is, as the end of a sentence, where
+    /// it says more than that the entry is refused.
+    pub(crate) fn said(self, at: usize) -> Option<String> {
+        match self {
+            Self::Name(fault) => Some(format!(
+                "its host is not a host name ({}), at byte {at}",
+                fault.kind()
+            )),
+            Self::Unreached => Some(format!(
+                "its host, at byte {at}, has an A-label no URL reads as written"
+            )),
+            Self::Origin => None,
+        }
+    }
+}
+
+/// An entry of a list that is refused: where it stands, what is wrong with
+/// it, and the byte of the entry the fault is at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Refused {
+    pub(crate) place: usize,
+    pub(crate) fault: EntryFault,
+    pub(crate) at: usize,
+}
+
+/// What is wrong with an entry, and the byte of it the fault is at.
+pub(crate) type Misread = (EntryFault, usize);
+
+/// The entries of `listed`, each in the form `form` gives it, or the first
+/// that has none, by its place, the first being 1.
 ///
 /// An entry is refused by where it stands and not by what it says: one that
 /// is not what the list holds may be a whole URL, and a URL may carry a
 /// credential.
 pub(crate) fn read<S: AsRef<str>>(
     listed: impl IntoIterator<Item = S>,
-    form: impl Fn(&str) -> Option<String>,
-) -> Result<BTreeSet<String>, usize> {
+    form: impl Fn(&str) -> Result<String, Misread>,
+) -> Result<BTreeSet<String>, Refused> {
     listed
         .into_iter()
         .enumerate()
-        .map(|(at, given)| entry(given.as_ref(), &form).ok_or(at.saturating_add(1)))
+        .map(|(at, given)| {
+            form(given.as_ref()).map_err(|(fault, byte)| Refused {
+                place: at.saturating_add(1),
+                fault,
+                at: byte,
+            })
+        })
         .collect()
-}
-
-/// `given` in the form `form` gives it, where it is an entry of a list.
-///
-/// A `*` is refused before it is read: a URL's host may hold one, so an
-/// entry written as a wildcard would be read as that one odd name, and sit
-/// in the list matching nothing while its owner believes it matches many.
-pub(crate) fn entry(given: &str, form: impl Fn(&str) -> Option<String>) -> Option<String> {
-    if given.contains('*') {
-        return None;
-    }
-    form(given)
 }
 
 /// `host`, the host an entry names as it is written, in the form it is
 /// matched in: a host name in lower case without the dot of the root, or
-/// an address as a URL writes it. Nothing where it is neither.
-pub(crate) fn host(host: &str) -> Option<String> {
+/// an address as a URL writes it. Where it is neither, what is wrong and
+/// the byte of `host` it is at.
+pub(crate) fn host(host: &str) -> Result<String, Misread> {
     match HostName::new(host) {
         Ok(name) => {
             // The grammar takes an A-label as written; a URL decodes it. One
             // that does not decode, or reads as another name, is a name no
             // request reaches, so it is refused rather than listed.
             let folded = name.folded();
-            let reached = url_host(&folded)?.to_string();
-            (reached == folded).then_some(folded)
+            let reached = url_host(&folded).map(|reached| reached.to_string());
+            if reached.as_deref() == Some(folded.as_str()) {
+                Ok(folded)
+            } else {
+                Err((EntryFault::Unreached, 0))
+            }
         }
-        Err(_) => match url_host(host)? {
-            Host::Domain(_) => None,
-            address => Some(address.to_string()),
+        Err(refused) => match url_host(host) {
+            Some(Host::Domain(_)) | None => Err((EntryFault::Name(refused.reason()), refused.at())),
+            Some(address) => Ok(address.to_string()),
         },
     }
 }
@@ -82,8 +146,12 @@ pub(crate) fn url_host(host: &str) -> Option<Host> {
 mod tests {
     use super::*;
 
-    fn upper(given: &str) -> Option<String> {
-        (!given.is_empty()).then(|| given.to_uppercase())
+    fn upper(given: &str) -> Result<String, Misread> {
+        if given.is_empty() {
+            Err((EntryFault::Origin, 0))
+        } else {
+            Ok(given.to_uppercase())
+        }
     }
 
     #[test]
@@ -95,18 +163,15 @@ mod tests {
 
     #[test]
     fn the_first_entry_that_is_none_is_refused_by_its_place() {
-        assert_eq!(read(["", "a"], upper), Err(1));
-        assert_eq!(read(["a", "b", "", ""], upper), Err(3));
-        assert_eq!(read(["a", "*.b"], upper), Err(2));
-    }
-
-    #[test]
-    fn a_star_is_no_entry_wherever_it_stands() {
-        assert_eq!(entry("a", upper).as_deref(), Some("A"));
-        for starred in ["*", "*.a", "a.*", "a*b"] {
-            assert_eq!(entry(starred, upper), None, "{starred}");
-        }
-        assert_eq!(entry("", upper), None);
+        let refused = |place| {
+            Err(Refused {
+                place,
+                fault: EntryFault::Origin,
+                at: 0,
+            })
+        };
+        assert_eq!(read(["", "a"], upper), refused(1));
+        assert_eq!(read(["a", "b", "", ""], upper), refused(3));
     }
 
     #[test]
@@ -120,18 +185,57 @@ mod tests {
             ("[2000:0::7]", "[2000::7]"),
             ("2000::7", "[2000::7]"),
         ] {
-            assert_eq!(host(written).as_deref(), Some(form), "{written:?}");
+            assert_eq!(host(written).as_deref(), Ok(form), "{written:?}");
         }
-        for refused in [
-            "",
-            "bücher.example",
-            "a_b.example",
-            "a..b",
-            "xn--a.example",
-            "api.example:443",
-            "[2000::7",
+    }
+
+    /// A name's fault is the host name's own, at its own byte.
+    #[test]
+    fn a_host_that_is_neither_says_what_is_wrong_and_where() {
+        for (refused, fault, at) in [
+            ("", Fault::Empty, 0),
+            ("bücher.example", Fault::Character, 1),
+            ("a_b.example", Fault::Character, 1),
+            ("a..b", Fault::EmptyLabel, 2),
+            ("*.api.example", Fault::Character, 0),
+            ("api.*", Fault::Character, 4),
+            ("api.example:443", Fault::Character, 11),
+            ("-api.example", Fault::Hyphen, 0),
+            ("api.xn--", Fault::Hyphen, 7),
+            ("[2000::7", Fault::Character, 0),
         ] {
-            assert_eq!(host(refused), None, "{refused:?}");
+            assert_eq!(
+                host(refused),
+                Err((EntryFault::Name(fault), at)),
+                "{refused:?}"
+            );
+        }
+        for unreached in ["xn--a.example", "api.XN--A"] {
+            assert_eq!(
+                host(unreached),
+                Err((EntryFault::Unreached, 0)),
+                "{unreached:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn each_fault_has_a_name_and_says_what_it_is() {
+        for (fault, name, said) in [
+            (
+                EntryFault::Name(Fault::Hyphen),
+                "hyphen",
+                Some("its host is not a host name (hyphen), at byte 3"),
+            ),
+            (
+                EntryFault::Unreached,
+                "unreached",
+                Some("its host, at byte 3, has an A-label no URL reads as written"),
+            ),
+            (EntryFault::Origin, "not_an_origin", None),
+        ] {
+            assert_eq!(fault.name(), name);
+            assert_eq!(fault.said(3).as_deref(), said);
         }
     }
 }

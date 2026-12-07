@@ -5,6 +5,7 @@ use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::hosted::Unkept;
 use crate::hosts::NotAHost;
+use crate::list::EntryFault;
 use crate::origins::NotAnOrigin;
 use crate::outward::Inward;
 use crate::resolver::Unresolved;
@@ -76,10 +77,11 @@ impl Explain for Unresolved {
 /// What it means that a list was not taken.
 const UNLISTED: &str = "The list was not taken, so nothing is allowed by it.";
 
-/// The place of the entry and never the entry, as the error has it.
+/// The place of the entry and never the entry, as the error has it, and
+/// what is wrong with it as the detail where the error says more.
 impl Explain for NotAHost {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        let problem = Problem::new(
             code,
             format!(
                 "Host number {} on the list is not a name or an address on its own.",
@@ -87,22 +89,39 @@ impl Explain for NotAHost {
             ),
             UNLISTED,
             "Write it as a host name of letters, digits and hyphens, such as api.example, or as an address, without a scheme, a port, a path or a wildcard; a name in another script in its ASCII form (xn--).",
-        )
+        );
+        detailed(problem, self.reason(), self.at())
     }
 }
 
-/// The place of the entry and never the entry, as the error has it.
+/// The place of the entry and never the entry, as the error has it, and
+/// what is wrong with it as the detail where the error says more.
 impl Explain for NotAnOrigin {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        let problem = Problem::new(
             code,
             format!(
                 "Origin number {} on the list is not a scheme and a host on their own.",
                 self.place()
             ),
             UNLISTED,
-            "Write it as a URL begins, such as https://cdn.example or https://cdn.example:8443, without a user, a path or a wildcard.",
-        )
+            "Write it as a URL begins, such as https://cdn.example or https://cdn.example:8443, without a user, a path or a wildcard; a name in another script in its ASCII form (xn--).",
+        );
+        detailed(problem, self.reason(), self.at())
+    }
+}
+
+/// `problem` with what is wrong with an entry as its detail, a sentence of
+/// its own, where the fault says more than that the entry is refused.
+fn detailed(problem: Problem, fault: EntryFault, at: usize) -> Problem {
+    match fault.said(at) {
+        Some(said) => {
+            let mut letters = said.chars();
+            let first = letters.next().map(|first| first.to_uppercase().to_string());
+            let sentence = format!("{}{}.", first.unwrap_or_default(), letters.as_str());
+            problem.with_detail(&sentence)
+        }
+        None => problem,
     }
 }
 
@@ -233,7 +252,10 @@ mod tests {
             host.todo(),
             "Write it as a host name of letters, digits and hyphens, such as api.example, or as an address, without a scheme, a port, a path or a wildcard; a name in another script in its ASCII form (xn--)."
         );
-        assert_eq!(host.detail(), None);
+        assert_eq!(
+            host.detail(),
+            Some("Its host is not a host name (character), at byte 5.")
+        );
 
         let listed = std::iter::repeat_n("https://cdn.example", 11).chain(["cdn.example"]);
         let origin = Origins::new(listed).unwrap_err().explain(INWARD);
@@ -248,8 +270,16 @@ mod tests {
         );
         assert_eq!(
             origin.todo(),
-            "Write it as a URL begins, such as https://cdn.example or https://cdn.example:8443, without a user, a path or a wildcard."
+            "Write it as a URL begins, such as https://cdn.example or https://cdn.example:8443, without a user, a path or a wildcard; a name in another script in its ASCII form (xn--)."
         );
         assert_eq!(origin.detail(), None);
+
+        let named = Origins::new(["https://a_b.example"])
+            .unwrap_err()
+            .explain(INWARD);
+        assert_eq!(
+            named.detail(),
+            Some("Its host is not a host name (character), at byte 9.")
+        );
     }
 }

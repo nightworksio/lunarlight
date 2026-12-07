@@ -6,6 +6,12 @@ fn list(hosts: &[&str]) -> Hosts {
     Hosts::new(hosts).unwrap()
 }
 
+/// The place, the fault's name and the byte of the entry `Hosts` refuses.
+fn refused<S: AsRef<str>>(entries: impl IntoIterator<Item = S>) -> (usize, &'static str, usize) {
+    let refused = Hosts::new(entries).unwrap_err();
+    (refused.place(), refused.reason().name(), refused.at())
+}
+
 fn admitted(hosts: &Hosts, url: &str) -> Result<(), Inward> {
     hosts.admit(&Destination::of(&SecretText::plain(url)).unwrap())
 }
@@ -86,22 +92,26 @@ fn an_empty_list_lets_nothing_through() {
     );
 }
 
+/// Read as a name, each says which byte of which entry is wrong.
 #[test]
 fn an_entry_that_is_not_a_host_on_its_own_is_refused_by_its_place() {
-    for (entries, place) in [
-        (&["api.example", ""][..], 2),
-        (&["https://api.example"], 1),
-        (&["api.example", "cdn.example", "api.example:443"], 3),
-        (&["api.example/v1"], 1),
-        (&["ana:word@api.example"], 1),
-        (&["*.api.example"], 1),
-        (&["api.*"], 1),
-        (&[" api.example"], 1),
-        (&["[2000::7"], 1),
-        (&["2000::7]"], 1),
-        (&["api.example", "-api.example"], 2),
+    for (entries, expected) in [
+        (&["api.example", ""][..], (2, "empty", 0)),
+        (&["https://api.example"], (1, "character", 5)),
+        (
+            &["api.example", "cdn.example", "api.example:443"],
+            (3, "character", 11),
+        ),
+        (&["api.example/v1"], (1, "character", 11)),
+        (&["ana:word@api.example"], (1, "character", 3)),
+        (&["*.api.example"], (1, "character", 0)),
+        (&["api.*"], (1, "character", 4)),
+        (&[" api.example"], (1, "character", 0)),
+        (&["[2000::7"], (1, "character", 0)),
+        (&["2000::7]"], (1, "character", 4)),
+        (&["api.example", "-api.example"], (2, "hyphen", 0)),
     ] {
-        assert_eq!(Hosts::new(entries), Err(NotAHost { place }), "{entries:?}");
+        assert_eq!(refused(entries), expected, "{entries:?}");
     }
 }
 
@@ -109,20 +119,18 @@ fn an_entry_that_is_not_a_host_on_its_own_is_refused_by_its_place() {
 /// by someone who means it, as the name a resolver is asked for.
 #[test]
 fn a_name_is_listed_only_as_dns_writes_it() {
-    for entry in [
-        "bücher.example",
-        "a_b.example",
-        "a..b",
-        "api.example..",
-        "a-.example",
-        "ＡＰＩ.example",
-        &"a".repeat(64),
+    let long = "a".repeat(64);
+    for (entry, name, at) in [
+        ("bücher.example", "character", 1),
+        ("a_b.example", "character", 1),
+        ("a..b", "empty_label", 2),
+        ("api.example..", "empty_label", 12),
+        ("a-.example", "hyphen", 1),
+        ("ＡＰＩ.example", "character", 0),
+        (long.as_str(), "label_too_long", 63),
+        ("api.0x7f", "numeric", 4),
     ] {
-        assert_eq!(
-            Hosts::new(["api.example", entry]),
-            Err(NotAHost { place: 2 }),
-            "{entry:?}"
-        );
+        assert_eq!(refused(["api.example", entry]), (2, name, at), "{entry:?}");
     }
 }
 
@@ -130,8 +138,8 @@ fn a_name_is_listed_only_as_dns_writes_it() {
 /// decode is a name no request reaches.
 #[test]
 fn an_a_label_no_url_reaches_is_refused() {
-    for entry in ["xn--a.example", "api.xn--"] {
-        assert_eq!(Hosts::new([entry]), Err(NotAHost { place: 1 }), "{entry:?}");
+    for entry in ["xn--a.example", "api.XN--A"] {
+        assert_eq!(refused([entry]), (1, "unreached", 0), "{entry:?}");
     }
     assert!(Hosts::new(["xn--bcher-kva.example"]).is_ok());
 }
@@ -141,8 +149,19 @@ fn a_refused_entry_is_named_by_its_place_and_never_by_what_it_says() {
     let refused = Hosts::new(["api.example", "https://ana:word@api.example"]).unwrap_err();
     assert_eq!(refused.kind(), "not_a_host");
     assert_eq!(
+        refused.reason(),
+        EntryFault::Name(lunarlight_http::host::Fault::Character)
+    );
+    assert_eq!(
         refused.to_string(),
-        "host number 2 on the list is not a name or an address on its own"
+        "host number 2 on the list is not a name or an address on its own: \
+         its host is not a host name (character), at byte 5"
+    );
+    let unreached = Hosts::new(["xn--a.example"]).unwrap_err();
+    assert_eq!(
+        unreached.to_string(),
+        "host number 1 on the list is not a name or an address on its own: \
+         its host, at byte 0, has an A-label no URL reads as written"
     );
 }
 

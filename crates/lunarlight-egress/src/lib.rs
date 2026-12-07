@@ -18,6 +18,8 @@
 //!   and [`Hosts`], the only hosts it may lead to.
 //! - [`Origins`], the other origins one request may be redirected to, sent
 //!   through [`Egress::following`] as a [`Following`].
+//! - [`NotAHost`] and [`NotAnOrigin`], an entry of either list that is
+//!   refused, with the [`EntryFault`] that says what is wrong with it.
 //! - [`Unkept`] and [`NoResolver`], for a host that looks names up itself,
 //!   and so keeps less of a policy, with what every adapter for such a host
 //!   says alike: [`held_to_addresses`], the request it cannot send, and
@@ -58,6 +60,7 @@ mod resolver;
 pub use egress::{Egress, Following};
 pub use hosted::{NoResolver, Unkept, counted, held_to_addresses};
 pub use hosts::{Hosts, NotAHost};
+pub use list::EntryFault;
 pub use origins::{NotAnOrigin, Origins};
 pub use pin::Pin;
 pub use policy::{Outward, Policy, Proxy, Roots};

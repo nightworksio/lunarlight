@@ -30,7 +30,7 @@ use std::collections::BTreeSet;
 use std::fmt;
 
 use crate::destination::Destination;
-use crate::list;
+use crate::list::{self, EntryFault, Refused};
 use crate::outward::Inward;
 
 /// The only hosts a request may lead to, on its first request and on every
@@ -54,11 +54,12 @@ impl Hosts {
     /// matching nothing while its owner believes the host is allowed. For the
     /// same reason an A-label that a URL does not decode is refused, since no
     /// request can reach it, and so is a `*`: `*.api.example` is no host name,
-    /// and was meant as a wildcard.
+    /// and was meant as a wildcard. The error says which entry, what is
+    /// wrong with it and the byte it is at.
     pub fn new<S: AsRef<str>>(listed: impl IntoIterator<Item = S>) -> Result<Self, NotAHost> {
         list::read(listed, list::host)
             .map(Self)
-            .map_err(|place| NotAHost { place })
+            .map_err(|refused| NotAHost { refused })
     }
 
     /// Whether `host`, spelled any way a URL may spell it, is on the list.
@@ -67,7 +68,7 @@ impl Hosts {
     /// rule the policy is held to.
     #[must_use]
     pub fn lists(&self, host: &str) -> bool {
-        list::entry(host, reached_form).is_some_and(|host| self.0.contains(&host))
+        reached_form(host).is_some_and(|host| self.0.contains(&host))
     }
 
     /// Every host on the list, in the form it is matched in, in order.
@@ -99,22 +100,40 @@ fn unqualified(host: &str) -> &str {
 
 /// An entry of a host list that is not a host.
 ///
-/// It says where the entry stands and not what it says: an entry that is not
-/// a host may be a whole URL, and a URL may carry a credential.
+/// It says where the entry stands, what is wrong with it and the byte of
+/// the entry the fault is at, and not what the entry says: an entry that is
+/// not a host may be a whole URL, and a URL may carry a credential.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NotAHost {
-    place: usize,
+    refused: Refused,
 }
 
 impl NotAHost {
     /// Where the entry stands in the list, the first being 1.
     #[must_use]
     pub const fn place(&self) -> usize {
-        self.place
+        self.refused.place
+    }
+
+    /// What is wrong with the entry. Where it is written as a name and is
+    /// not a host name, the host name's own fault, as
+    /// `lunarlight_http::HostNameError` gives it.
+    #[must_use]
+    pub const fn reason(&self) -> EntryFault {
+        self.refused.fault
+    }
+
+    /// The byte of the entry the fault is at, the first being 0: where the
+    /// entry is written as a name, the byte the host name's error is at;
+    /// otherwise 0, where the host begins.
+    #[must_use]
+    pub const fn at(&self) -> usize {
+        self.refused.at
     }
 
     /// The kind of the error, in `snake_case`: the name it has in every
-    /// language, whatever its message is worded as. It has one.
+    /// language, whatever its message is worded as. It has one; its
+    /// [`reason`](Self::reason) says what is wrong.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         "not_a_host"
@@ -126,8 +145,12 @@ impl fmt::Display for NotAHost {
         write!(
             f,
             "host number {} on the list is not a name or an address on its own",
-            self.place
-        )
+            self.place()
+        )?;
+        match self.reason().said(self.at()) {
+            Some(said) => write!(f, ": {said}"),
+            None => Ok(()),
+        }
     }
 }
 

@@ -6,6 +6,12 @@ fn list(origins: &[&str]) -> Origins {
     Origins::new(origins).unwrap()
 }
 
+/// The place, the fault's name and the byte of the entry `Origins` refuses.
+fn refused<S: AsRef<str>>(entries: impl IntoIterator<Item = S>) -> (usize, &'static str, usize) {
+    let refused = Origins::new(entries).unwrap_err();
+    (refused.place(), refused.reason().name(), refused.at())
+}
+
 #[test]
 fn an_origin_is_matched_in_the_form_the_url_parser_settles() {
     let origins = list(&[
@@ -58,23 +64,28 @@ fn an_entry_that_is_not_an_origin_on_its_own_is_refused_by_its_place() {
     for entry in [
         "",
         "cdn.example",
-        "https://",
         "ftp://cdn.example",
         "file:///etc/passwd",
         "mailto:ana@cdn.example",
         "https://ana@cdn.example",
         "https://ana:word@cdn.example",
         "https://:word@cdn.example",
+        "https://@cdn.example",
         "https://cdn.example/x",
         "https://cdn.example?x",
         "https://cdn.example?",
         "https://cdn.example#x",
         "https://cdn.example/#",
-        "https://*.cdn.example",
+        "https://cdn.example/*",
+        "https://cdn.example\\x",
+        "https://cdn.example:99999",
+        "https:cdn.example",
+        "https:/cdn.example",
+        " https://cdn.example",
     ] {
         assert_eq!(
-            Origins::new(["https://api.example", entry]),
-            Err(NotAnOrigin { place: 2 }),
+            refused(["https://api.example", entry]),
+            (2, "not_an_origin", 0),
             "{entry:?}"
         );
     }
@@ -82,30 +93,27 @@ fn an_entry_that_is_not_an_origin_on_its_own_is_refused_by_its_place() {
 
 /// What a URL parser would also take as a host, a list does not: an origin
 /// is written by someone who means it, with the name a resolver is asked
-/// for.
+/// for. The fault is the host name's, at its byte of the entry.
 #[test]
 fn an_origin_s_host_is_listed_only_as_dns_writes_it() {
-    for entry in [
-        "https://bücher.example",
-        "https://a_b.example",
-        "https://a..b",
-        "https://cdn.example..",
-        "https://-cdn.example",
-        "https://ＣＤＮ.example",
-        "https://%63dn.example",
-        "https://cdn.ex\tample",
-        "https://xn--a.example",
-        "https://cdn.example\\x",
-        "https:cdn.example",
-        "https:/cdn.example",
-        "https:///cdn.example",
-        " https://cdn.example",
-        "https://@cdn.example",
-        "https://[2000::7",
+    for (entry, name, at) in [
+        ("https://", "empty", 8),
+        ("https:///cdn.example", "empty", 8),
+        ("https://bücher.example", "character", 9),
+        ("https://a_b.example", "character", 9),
+        ("http://a..b:8080", "empty_label", 9),
+        ("https://cdn.example..", "empty_label", 20),
+        ("https://-cdn.example", "hyphen", 8),
+        ("https://ＣＤＮ.example", "character", 8),
+        ("https://%63dn.example", "character", 8),
+        ("https://cdn.ex\tample", "character", 14),
+        ("https://*.cdn.example", "character", 8),
+        ("https://[2000::7", "character", 8),
+        ("https://xn--a.example", "unreached", 8),
     ] {
         assert_eq!(
-            Origins::new(["https://api.example", entry]),
-            Err(NotAnOrigin { place: 2 }),
+            refused(["https://api.example", entry]),
+            (2, name, at),
             "{entry:?}"
         );
     }
@@ -130,10 +138,18 @@ fn an_origin_listed_in_a_labels_is_reached_in_any_script() {
 fn a_refused_entry_is_named_by_its_place_and_never_shown() {
     let refused = Origins::new(["https://ana:hunter2@cdn.example"]).unwrap_err();
     assert_eq!(refused.kind(), "not_an_origin");
+    assert_eq!(refused.reason(), EntryFault::Origin);
     assert_eq!(
         refused.to_string(),
         "origin number 1 on the list is not a scheme and a host, \
          with any port, on their own"
+    );
+    let named = Origins::new(["https://a_b.example"]).unwrap_err();
+    assert_eq!(
+        named.to_string(),
+        "origin number 1 on the list is not a scheme and a host, \
+         with any port, on their own: its host is not a host name \
+         (character), at byte 9"
     );
 }
 
