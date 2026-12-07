@@ -402,3 +402,79 @@ fn parts_are_mixed_apart_and_bytes_come_at_any_length() {
     assert_eq!(masked(&masked(b"abc", b"xyz"), b"xyz"), b"abc");
     assert_eq!(masked(b"abc", b"\0\0\0"), b"abc");
 }
+
+fn box_key(byte: u8) -> BoxPrivateKey {
+    BoxPrivateKey::new(&Secret::named("BOX", vec![byte; BOX_KEY_LENGTH])).unwrap()
+}
+
+fn open_box(key: &BoxPrivateKey, sealed: &[u8]) -> Result<Vec<u8>, CryptoError> {
+    finished(FakeCrypto::new().open_box(key, sealed)).map(|opened| opened.expose().clone())
+}
+
+#[test]
+fn a_box_opens_under_the_private_half_of_its_key_alone_and_unchanged() {
+    let crypto = FakeCrypto::new();
+    let key = box_key(1);
+    let to = finished(crypto.box_public(&key)).unwrap();
+    assert_eq!(to, finished(crypto.box_public(&box_key(1))).unwrap());
+    assert_ne!(to, finished(crypto.box_public(&box_key(2))).unwrap());
+    let sealed = finished(crypto.seal_box(&to, PLAIN)).unwrap();
+    assert_eq!(sealed.len(), PLAIN.len() + BOX_SEAL_BYTES);
+    let mut first = [0; BOX_KEY_LENGTH];
+    first[BOX_KEY_LENGTH - 1] = 1;
+    assert_eq!(sealed.get(..BOX_KEY_LENGTH).unwrap(), first);
+    assert!(
+        !sealed
+            .windows(8)
+            .any(|window| PLAIN.windows(8).any(|plain| plain == window))
+    );
+    assert_eq!(open_box(&key, &sealed), Ok(PLAIN.to_vec()));
+    let again = finished(crypto.seal_box(&to, PLAIN)).unwrap();
+    assert_eq!(again.get(BOX_KEY_LENGTH - 1), Some(&2));
+    assert_eq!(open_box(&key, &again), Ok(PLAIN.to_vec()));
+
+    let refused = Err(CryptoError::Unsealed {
+        name: Some("BOX".to_owned()),
+    });
+    assert_eq!(open_box(&box_key(2), &sealed), refused);
+    for at in [0, BOX_KEY_LENGTH, BOX_SEAL_BYTES, sealed.len() - 1] {
+        let mut changed = sealed.clone();
+        changed[at] ^= 1;
+        assert_eq!(open_box(&key, &changed), refused, "{at}");
+    }
+    assert_eq!(open_box(&key, &sealed[..BOX_SEAL_BYTES - 1]), refused);
+    assert_eq!(open_box(&key, &sealed[..BOX_KEY_LENGTH - 1]), refused);
+
+    let empty = finished(crypto.seal_box(&to, b"")).unwrap();
+    assert_eq!(empty.len(), BOX_SEAL_BYTES);
+    assert_eq!(open_box(&key, &empty), Ok(Vec::new()));
+    let opened = finished(crypto.open_box(&key, &empty)).unwrap();
+    assert_eq!(opened.name(), None);
+}
+
+#[test]
+fn a_box_call_that_is_told_to_fail_fails_once_and_does_nothing() {
+    let crypto = FakeCrypto::new();
+    let key = box_key(1);
+    let told = CryptoError::Refused { name: None };
+    crypto.fail_next(told.clone());
+    assert_eq!(finished(crypto.box_public(&key)), Err(told.clone()));
+    let to = finished(crypto.box_public(&key)).unwrap();
+    crypto.fail_next(told.clone());
+    assert_eq!(finished(crypto.seal_box(&to, PLAIN)), Err(told.clone()));
+    let sealed = finished(crypto.seal_box(&to, PLAIN)).unwrap();
+    assert_eq!(
+        sealed.get(BOX_KEY_LENGTH - 1),
+        Some(&1),
+        "a seal that failed counted nothing"
+    );
+    crypto.fail_next(told.clone());
+    assert_eq!(
+        finished(crypto.open_box(&key, &sealed)).map(|opened| opened.expose().clone()),
+        Err(told)
+    );
+    assert_eq!(
+        finished(crypto.open_box(&key, &sealed)).map(|opened| opened.expose().clone()),
+        Ok(PLAIN.to_vec())
+    );
+}

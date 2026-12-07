@@ -1,8 +1,9 @@
 //! Signing, verifying and sealing with no cryptography in them.
 
 use lunarlight_crypto::{
-    Algorithm, CryptoError, KeyKind, NONCE_LENGTH, PrivateKey, PublicKey, Sealer, Sealing,
-    SharedKey, Signer, SigningKey, TAG_LENGTH, Verifier, VerifyingKey,
+    Algorithm, BOX_KEY_LENGTH, BOX_SEAL_BYTES, BoxPrivateKey, BoxPublicKey, BoxSealer, CryptoError,
+    KeyKind, NONCE_LENGTH, PrivateKey, PublicKey, Sealer, Sealing, SharedKey, Signer, SigningKey,
+    TAG_LENGTH, Verifier, VerifyingKey,
 };
 use lunarlight_secret::Secret;
 
@@ -20,7 +21,8 @@ const RSA_EXPONENT: [u8; 3] = [1, 0, 1];
 /// The first byte of an elliptic curve point written with both coordinates.
 const UNCOMPRESSED: u8 = 0x04;
 
-/// A [`Signer`], a [`Verifier`] and a [`Sealer`] that do no cryptography.
+/// A [`Signer`], a [`Verifier`], a [`Sealer`] and a [`BoxSealer`] that do
+/// no cryptography.
 ///
 /// It is for the test of what stands around a signature or a sealed value:
 /// that the right key, algorithm, message, purpose and bound data reach the
@@ -41,6 +43,11 @@ const UNCOMPRESSED: u8 = 0x04;
 ///   only under the same key, for the same purpose, bound to the same data
 ///   and unchanged. The nonce counts up from one, so two values sealed by
 ///   one fake differ, and a test knows each.
+/// - A sealed box is [`BOX_SEAL_BYTES`] longer than its value, and opens
+///   only under the private key whose public half it was sealed for, and
+///   unchanged. Its first 32 bytes count up from one as the nonce does.
+///   The public half of a box's private key is a stand-in made from its
+///   bytes, which [`BoxSealer::box_public`] answers.
 ///
 /// The public half it answers for a private key is a stand-in made from the
 /// key's bytes, not the half the key has outside a test: only this fake pairs
@@ -171,6 +178,36 @@ fn tag(key: &SharedKey, sealing: Sealing<'_>, nonce: &[u8], masked: &[u8]) -> Ve
         .bytes(TAG_LENGTH)
 }
 
+/// The stand-in for the public half of the box key `key`.
+fn box_stand_in(key: &BoxPrivateKey) -> BoxPublicKey {
+    let mut half = [0; BOX_KEY_LENGTH];
+    half.copy_from_slice(
+        &Mixed::of("box public")
+            .part(key.secret().expose())
+            .bytes(BOX_KEY_LENGTH),
+    );
+    BoxPublicKey::from(half)
+}
+
+/// The mask over a value of `length` bytes sealed in a box for `to`, whose
+/// own key is `ephemeral`.
+fn box_mask(to: &BoxPublicKey, ephemeral: &[u8], length: usize) -> Vec<u8> {
+    Mixed::of("box mask")
+        .part(to.as_bytes())
+        .part(ephemeral)
+        .bytes(length)
+}
+
+/// The tag of the `masked` bytes of a box for `to`, whose own key is
+/// `ephemeral`.
+fn box_tag(to: &BoxPublicKey, ephemeral: &[u8], masked: &[u8]) -> Vec<u8> {
+    Mixed::of("box tag")
+        .part(to.as_bytes())
+        .part(ephemeral)
+        .part(masked)
+        .bytes(BOX_SEAL_BYTES.saturating_sub(BOX_KEY_LENGTH))
+}
+
 /// `bytes` with `mask` laid over them, which taken twice gives them back.
 fn masked(bytes: &[u8], mask: &[u8]) -> Vec<u8> {
     bytes
@@ -187,7 +224,7 @@ impl FakeCrypto {
         Self::default()
     }
 
-    /// Fails the next call of any of the three ports with `error`, with
+    /// Fails the next call of any of the four ports with `error`, with
     /// nothing signed, checked, sealed or opened.
     pub fn fail_next(&self, error: CryptoError) {
         self.0.lock().fails = Some(error);
@@ -270,6 +307,49 @@ impl FakeCrypto {
     }
 }
 
+impl FakeCrypto {
+    fn sealed_box(&self, to: &BoxPublicKey, plain: &[u8]) -> Result<Vec<u8>, CryptoError> {
+        self.asked()?;
+        let count = {
+            let mut state = self.0.lock();
+            state.sealed = state.sealed.wrapping_add(1);
+            state.sealed
+        };
+        let mut sealed = vec![0; BOX_KEY_LENGTH.saturating_sub(size_of::<u64>())];
+        sealed.extend(count.to_be_bytes());
+        let hidden = masked(plain, &box_mask(to, &sealed, plain.len()));
+        let tag = box_tag(to, &sealed, &hidden);
+        sealed.extend(tag);
+        sealed.extend(hidden);
+        Ok(sealed)
+    }
+
+    fn opened_box(
+        &self,
+        key: &BoxPrivateKey,
+        sealed: &[u8],
+    ) -> Result<Secret<Vec<u8>>, CryptoError> {
+        self.asked()?;
+        let unsealed = || CryptoError::Unsealed {
+            name: named(key.name()),
+        };
+        let to = box_stand_in(key);
+        let (ephemeral, rest) = sealed
+            .split_at_checked(BOX_KEY_LENGTH)
+            .ok_or_else(unsealed)?;
+        let (closing, hidden) = rest
+            .split_at_checked(BOX_SEAL_BYTES.saturating_sub(BOX_KEY_LENGTH))
+            .ok_or_else(unsealed)?;
+        if box_tag(&to, ephemeral, hidden) != closing {
+            return Err(unsealed());
+        }
+        Ok(Secret::new(masked(
+            hidden,
+            &box_mask(&to, ephemeral, hidden.len()),
+        )))
+    }
+}
+
 impl Signer for FakeCrypto {
     async fn sign(
         &self,
@@ -314,6 +394,24 @@ impl Sealer for FakeCrypto {
         sealed: &[u8],
     ) -> Result<Secret<Vec<u8>>, CryptoError> {
         awaited(|| self.opened(key, sealing, sealed)).await
+    }
+}
+
+impl BoxSealer for FakeCrypto {
+    async fn seal_box(&self, to: &BoxPublicKey, plain: &[u8]) -> Result<Vec<u8>, CryptoError> {
+        awaited(|| self.sealed_box(to, plain)).await
+    }
+
+    async fn open_box(
+        &self,
+        key: &BoxPrivateKey,
+        sealed: &[u8],
+    ) -> Result<Secret<Vec<u8>>, CryptoError> {
+        awaited(|| self.opened_box(key, sealed)).await
+    }
+
+    async fn box_public(&self, key: &BoxPrivateKey) -> Result<BoxPublicKey, CryptoError> {
+        awaited(|| self.asked().map(|()| box_stand_in(key))).await
     }
 }
 
