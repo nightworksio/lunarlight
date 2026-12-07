@@ -36,14 +36,15 @@ final class MessageFormatVectorsTest extends VectorsTestCase
     /**
      * As every runner answers a vector, but read here: the conformance suite holds the
      * noncharacter the shared reader takes for U+0000, and no key of these vectors
-     * begins with U+0000, for which that reader stands it in.
+     * begins with U+0000, for which that reader stands it in. A `<>` in them is no seam, which
+     * only the vectors of a component that holds credentials have.
      */
     #[Override]
     #[DataProvider('vectors')]
     public function testTheVectorIsAnswered(string $path): void
     {
         $vector = json_decode(
-            str_replace('<>', '', Files::read($path)),
+            Files::read($path),
             flags: JSON_THROW_ON_ERROR | JSON_BIGINT_AS_STRING,
         );
         self::assertInstanceOf(stdClass::class, $vector);
