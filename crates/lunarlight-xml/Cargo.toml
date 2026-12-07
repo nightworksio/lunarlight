@@ -13,6 +13,12 @@ publish.workspace = true
 # `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
 # that taking this crate never brings in the error model.
 problem = ["dep:lunarlight-problem"]
+# HTML read as WHATWG's tokenizer reads it, through `Options::html`, and
+# HTML's named references, through `Entities::Html`. Off by default: the
+# tokenizer and the table of names are most of what the crate weighs, and a
+# reader of XML alone, a bank's statement in a browser most of all, carries
+# neither.
+html = []
 
 [dependencies]
 # The line an error is on, counted as every component counts lines.
