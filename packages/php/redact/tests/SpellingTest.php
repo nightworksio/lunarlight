@@ -13,11 +13,11 @@ final class SpellingTest extends TestCase
     public function testEverySpellingHasANameInTheOrderTheyAreAnsweredIn(): void
     {
         self::assertSame(
-            ['written', 'url', 'form', 'json', 'base64', 'base64_unpadded', 'base64url', 'base64url_unpadded'],
+            ['written', 'url', 'form', 'form_spaced', 'json', 'base64', 'base64_unpadded', 'base64url', 'base64url_unpadded'],
             array_map(static fn(Spelling $spelling): string => $spelling->value, Spelling::cases()),
         );
         self::assertSame(
-            ['a b~*', 'a%20b~%2A', 'a+b%7E*', 'a b~*', 'YSBifio=', 'YSBifio', 'YSBifio=', 'YSBifio'],
+            ['a b~*', 'a%20b~%2A', 'a+b%7E*', 'a%20b%7E*', 'a b~*', 'YSBifio=', 'YSBifio', 'YSBifio=', 'YSBifio'],
             array_map(static fn(Spelling $spelling): string => $spelling->of('a b~*'), Spelling::cases()),
         );
         self::assertSame('\u001f\b\f\"' . "\u{1F600}\u{2028}/\x7F", Spelling::Json->of("\x1F\x08\f\"\u{1F600}\u{2028}/\x7F"));

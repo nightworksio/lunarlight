@@ -25,6 +25,8 @@ final class Spelled
             Spelling::Url => rawurlencode($value),
             // `urlencode` writes `*` as `%2A`, and a `%2A` it writes is never part of another.
             Spelling::Form => str_replace('%2A', '*', urlencode($value)),
+            // A form writes `+` for a space alone: a `+` of the value is `%2B`.
+            Spelling::FormSpaced => str_replace(['%2A', '+'], ['*', '%20'], urlencode($value)),
             Spelling::Json => (string) preg_replace_callback(
                 '/[\x00-\x1F"\\\\]/',
                 static fn(array $sign): string => self::ESCAPES[$sign[0]] ?? \sprintf('\u%04x', \ord($sign[0])),

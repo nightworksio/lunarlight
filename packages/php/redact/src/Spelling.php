@@ -40,6 +40,13 @@ enum Spelling: string
     case Form = 'form';
 
     /**
+     * As a form carries it, but with a space as `%20` and not as `+`, as some clients write one:
+     * every byte but a letter, a digit, `*`, `-`, `.` and `_` as `%` and two upper-case
+     * hexadecimal digits.
+     */
+    case FormSpaced = 'form_spaced';
+
+    /**
      * Inside a JSON string, without its quotes: `"` and `\` escaped, a control character as `\n`,
      * `\r`, `\t`, `\b`, `\f` or `\u` and four lower-case hexadecimal digits, and nothing else
      * escaped.
