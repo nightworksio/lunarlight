@@ -13,6 +13,7 @@ use crate::outward::Inward;
 pub(crate) struct Destination {
     url: Url,
     host: String,
+    origin: String,
 }
 
 impl Destination {
@@ -23,14 +24,14 @@ impl Destination {
     /// in another script turned into the ASCII one a resolver is asked for.
     pub(crate) fn of(text: &SecretText) -> Result<Self, Inward> {
         let url = Url::parse(&text.expose()).map_err(|_| Inward::Nameless)?;
-        let host = match (url.scheme(), url.host_str()) {
-            ("http" | "https", Some(host)) => host.to_owned(),
-            _ => return Err(Inward::Nameless),
+        let (Some(origin), Some(host)) = (origins::of(&url), url.host_str()) else {
+            return Err(Inward::Nameless);
         };
         if !url.username().is_empty() || url.password().is_some() {
             return Err(Inward::Addressed);
         }
-        Ok(Self { url, host })
+        let host = host.to_owned();
+        Ok(Self { url, host, origin })
     }
 
     /// The host, as a resolver is asked for it.
@@ -49,12 +50,11 @@ impl Destination {
     /// that was read. Where a secret went in that is not known, so if the
     /// text held one, all of it is held as one.
     pub(crate) fn spelled(&self, given: SecretText) -> SecretText {
-        let origin = origins::written(&self.url);
         let plain = given
             .expose()
-            .split_at_checked(origin.len())
+            .split_at_checked(self.origin.len())
             .is_some_and(|(opening, rest)| {
-                opening.eq_ignore_ascii_case(&origin) && rest.starts_with('/')
+                opening.eq_ignore_ascii_case(&self.origin) && rest.starts_with('/')
             });
         let secret = |segment: &Segment| matches!(segment, Segment::Secret(_));
         if plain {
@@ -71,9 +71,14 @@ impl Destination {
         self.url.join(location).ok()
     }
 
+    /// The origin, as every origin is written and compared.
+    pub(crate) fn origin(&self) -> &str {
+        &self.origin
+    }
+
     /// Whether `next` is on this scheme, host and port.
     pub(crate) fn same_origin(&self, next: &Url) -> bool {
-        self.url.origin() == next.origin()
+        origins::of(next).as_deref() == Some(self.origin())
     }
 
     /// Whether this is reached over TLS.

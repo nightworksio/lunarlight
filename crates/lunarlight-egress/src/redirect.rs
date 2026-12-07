@@ -49,11 +49,11 @@ pub(crate) fn next(request: &Request, response: &Response) -> Option<Request> {
 /// an error says where it led, and the rest held as a secret, because a
 /// service signs what it redirects to.
 fn led(to: &Url) -> SecretText {
-    let origin = origins::written(to);
-    match to.as_str().strip_prefix(&origin) {
-        Some(rest) => SecretText::plain(origin).then_secret(Secret::new(rest)),
-        None => SecretText::secret(Secret::new(to.as_str())),
-    }
+    let shown = origins::of(to).and_then(|origin| {
+        let rest = to.as_str().strip_prefix(&origin)?;
+        Some(SecretText::plain(origin).then_secret(Secret::new(rest)))
+    });
+    shown.unwrap_or_else(|| SecretText::secret(Secret::new(to.as_str())))
 }
 
 /// The headers another origin may be sent: those on the list that hold no

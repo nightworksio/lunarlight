@@ -110,20 +110,21 @@ impl Origins {
 }
 
 /// The origin of `url` as it is matched, or nothing where it has none that
-/// a request can be sent to. An `http` or `https` URL always has a host:
-/// the parser refuses one without.
+/// a request can be sent to.
 pub(crate) fn origin(url: &str) -> Option<String> {
-    Url::parse(url)
-        .ok()
-        .filter(|url| matches!(url.scheme(), "http" | "https"))
-        .map(|url| written(&url))
+    Url::parse(url).ok().as_ref().and_then(of)
 }
 
-/// The origin of `url` as text: its scheme, its host in ASCII, and its port
-/// where that is not the scheme's own. Every origin this crate compares or
-/// shows is written here, so two that are the same origin are the same text.
-pub(crate) fn written(url: &Url) -> String {
-    url.origin().ascii_serialization()
+/// The origin of `url`, read already, as it is matched, or nothing where it
+/// is not an `http` or `https` URL. Such a URL always has a host: the
+/// parser refuses one without.
+///
+/// Every origin this crate compares or shows is written here, so two that
+/// are the same origin are the same text, and two that are not are not:
+/// its scheme, its host in ASCII, and its port where that is not the
+/// scheme's own.
+pub(crate) fn of(url: &Url) -> Option<String> {
+    matches!(url.scheme(), "http" | "https").then(|| url.origin().ascii_serialization())
 }
 
 /// `entry` as the origin it names, or what is wrong with it where it is
@@ -145,7 +146,7 @@ fn form(entry: &str) -> Result<String, Misread> {
         && url.query().is_none()
         && url.fragment().is_none();
     if bare {
-        origin(url.as_str()).ok_or(alone)
+        of(&url).ok_or(alone)
     } else {
         Err(alone)
     }

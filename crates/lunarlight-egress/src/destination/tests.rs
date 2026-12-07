@@ -48,3 +48,25 @@ fn a_url_that_only_begins_as_the_one_read_is_replaced() {
         assert_eq!(spelled(&given.into()), SecretText::plain(read), "{given}");
     }
 }
+
+/// The origin is written once, as every origin is compared.
+#[test]
+fn a_destination_s_origin_is_the_one_every_origin_is_compared_by() {
+    let here = Destination::of(&SecretText::plain("HTTPS://API.example:443/x")).unwrap();
+    assert_eq!(here.origin(), "https://api.example");
+    let same = Url::parse("https://api.example/y").unwrap();
+    let other = Url::parse("http://api.example/").unwrap();
+    let elsewhere = Url::parse("ftp://api.example/").unwrap();
+    assert!(here.same_origin(&same));
+    assert!(!here.same_origin(&other));
+    assert!(!here.same_origin(&elsewhere));
+    for refused in ["ftp://api.example/", "mailto:ana@api.example", "not a url"] {
+        assert!(
+            matches!(
+                Destination::of(&SecretText::plain(refused)),
+                Err(Inward::Nameless)
+            ),
+            "{refused}"
+        );
+    }
+}

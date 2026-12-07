@@ -128,3 +128,21 @@ fn where_a_redirect_led_is_shown_without_what_it_was_signed_with() {
     );
     assert_eq!(shown("https://ana:word@cdn.example/"), "[REDACTED]");
 }
+
+/// A redirect out of `http` and `https` has no origin to show, and is
+/// another origin than the one it left: it is shown as a secret whole, and
+/// sent no credential. The policy refuses to send it.
+#[test]
+fn a_redirect_to_no_web_origin_is_shown_as_a_secret_and_sent_nothing() {
+    let next = next(
+        &get("http://api.example/"),
+        &moved(302, "ftp://api.example/x"),
+    )
+    .unwrap();
+    assert_eq!(next.url.redacted(), "[REDACTED]");
+    assert_eq!(next.url.expose().as_str(), "ftp://api.example/x");
+    let mut kept = Headers::new();
+    kept.add("Accept", SecretText::plain("text/plain"));
+    kept.add("User-Agent", SecretText::plain("acme/1"));
+    assert_eq!(next.headers, kept);
+}
