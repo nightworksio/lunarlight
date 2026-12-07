@@ -18,9 +18,10 @@
 # vector reaches it, with it every vector does and none reaches the package's
 # own engine, and with an extension that says it is of another version, or
 # one built with every component but this one, the package answers alone
-# again. Where the extension cannot be built or loaded,
-# such a package fails here and says why: its own code is then all that ran,
-# and a pass would hide that.
+# again. With one built without a part of the component, as webhook-sign,
+# the whole suite passes, that part answered by the package alone. Where the
+# extension cannot be built or loaded, such a package fails here and says
+# why: its own code is then all that ran, and a pass would hide that.
 #
 # It needs PHP 8.4, Composer, and pcov or Xdebug, and for a package that
 # hands its work over, what bindings/php/library.sh needs to build the
@@ -211,6 +212,18 @@ step() {
         exit 1
       fi
       watched lacking -d "extension=${lacking}"
+      # A variant without each part of the component that a build may leave
+      # out, as webhook-sign: the whole suite passes with it, the part done
+      # by the package's own code.
+      local part without
+      for part in $(sed -n "s/^\(${component}-[a-z]*\) = .*/\1/p" "${packages}/../../bindings/php/Cargo.toml"); do
+        if ! without="$("${packages}/../../bindings/php/library.sh" --without "$part")"; then
+          echo "php ${component}: ext-lunarlight without ${part} cannot be built here (see above), so the hand-off to a variant without it is not held" >&2
+          exit 1
+        fi
+        echo "php ${component}: guard: without ${part}"
+        php -d "extension=${without}" "${tools}/vendor/bin/phpunit" --configuration="${build}/phpunit.xml" --no-progress
+      done
       ;;
     check) for each in format analyse test mutants guard; do step "$each"; done ;;
     *) echo "run.sh: there is no step ${name}" >&2; exit 2 ;;
