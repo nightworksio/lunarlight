@@ -6,6 +6,7 @@ namespace Lunarlight\Cassette\Tests;
 
 use ArrayObject;
 use Closure;
+use DateTimeImmutable;
 use Error;
 use Lunarlight\Cassette\Answered;
 use Lunarlight\Cassette\Body;
@@ -23,6 +24,7 @@ use Lunarlight\Cassette\Scrub;
 use Lunarlight\Cassette\Sent;
 use Lunarlight\Cassette\Strayed;
 use Lunarlight\Cassette\Unanswered;
+use Lunarlight\Clock\StoppedClock;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tools\Files;
 use PHPUnit\Framework\TestCase;
@@ -69,6 +71,12 @@ final class PlayTest extends TestCase
         return $error;
     }
 
+    /** A clock that stands still until it is moved. */
+    private static function stopped(): StoppedClock
+    {
+        return new StoppedClock(new DateTimeImmutable('2027-01-15T08:00:00.75Z'));
+    }
+
     private static function refusal(Recorder $recorder): Refused
     {
         $error = self::failure(static fn(): Cassette => $recorder->cassette());
@@ -89,7 +97,7 @@ final class PlayTest extends TestCase
     {
         $timedOut = new Unanswered(Failure::TimedOut, 'slow');
         $server = Server::scripted(self::answer('["' . self::KEY . '"]'), $timedOut);
-        $recorder = new Recorder($server, new Stopped())->knows(Secret::of(self::KEY));
+        $recorder = new Recorder($server, self::stopped())->knows(Secret::of(self::KEY));
         self::assertSame('["' . self::KEY . '"]', $recorder->send(self::asking())->body());
         self::assertSame($timedOut, self::failure(static fn(): Received => $recorder->send(self::asking())));
         $made = $recorder->cassette();
@@ -110,9 +118,9 @@ final class PlayTest extends TestCase
 
     public function testANameAndATimeAreWrittenWhereThatWasAskedFor(): void
     {
-        $clock = new Stopped();
+        $clock = self::stopped();
         $slow = new Server(static function () use ($clock): Received {
-            $clock->move(48);
+            $clock->advance(48);
 
             return self::answer('');
         });
@@ -145,9 +153,9 @@ final class PlayTest extends TestCase
     public function testATimeThatGoesBackOrPastWhat32BitsHoldIsNoLatency(): void
     {
         foreach ([-5 => 0, 0xFFFF_FFFF => 0xFFFF_FFFF, 0x1_0000_0000 => 0] as $step => $latency) {
-            $clock = new Stopped();
+            $clock = self::stopped();
             $moving = new Server(static function () use ($clock, $step): Received {
-                $clock->move($step);
+                $clock->advance($step);
 
                 return self::answer('');
             });
@@ -159,9 +167,9 @@ final class PlayTest extends TestCase
 
     public function testALatencyIsInWholeMilliseconds(): void
     {
-        $clock = new Stopped('2027-01-15T08:00:00.999Z');
+        $clock = new StoppedClock(new DateTimeImmutable('2027-01-15T08:00:00.999Z'));
         $recorder = new Recorder(new Server(static function () use ($clock): Received {
-            $clock->move(2);
+            $clock->advance(2);
 
             return self::answer('');
         }), $clock)->timing();
@@ -172,7 +180,7 @@ final class PlayTest extends TestCase
     public function testASecretThatSurvivesIsNotHandedOver(): void
     {
         $echoed = str_replace('-', '&#45;', self::KEY);
-        $recorder = new Recorder(Server::scripted(self::answer($echoed)), new Stopped())->knows(Secret::of(self::KEY));
+        $recorder = new Recorder(Server::scripted(self::answer($echoed)), self::stopped())->knows(Secret::of(self::KEY));
         $recorder->send(self::asking());
         $refusal = self::refusal($recorder);
         self::assertSame(['leak', ['exchange 0, in the body of the response']], [$refusal->kind, $refusal->places]);
@@ -187,7 +195,7 @@ final class PlayTest extends TestCase
     public function testARequestNobodyHasAnAnswerForYetIsNotRecordedInTheOrderItWasMade(): void
     {
         // A client that waits for one answer while it asks for another.
-        $recorder = new Recorder(Server::scripted(), new Stopped());
+        $recorder = new Recorder(Server::scripted(), self::stopped());
         $seen = new ArrayObject();
         $waiting = new Server(static function (Sent $request) use (&$recorder, $seen): Received {
             if ($request->method === 'POST') {
@@ -197,7 +205,7 @@ final class PlayTest extends TestCase
 
             return self::answer('');
         });
-        $recorder = new Recorder($waiting, new Stopped());
+        $recorder = new Recorder($waiting, self::stopped());
         $empty = $recorder->cassette();
         self::assertSame([], $empty->exchanges);
         self::assertSame('2027-01-15T08:00:00.000000', $empty->recordedAt?->format('Y-m-d\TH:i:s.u'));
@@ -223,7 +231,7 @@ final class PlayTest extends TestCase
             [new Error('wrong'), Failure::Broken],
         ];
         foreach ($kinds as [$error, $kind]) {
-            $recorder = new Recorder(Server::scripted($error), new Stopped());
+            $recorder = new Recorder(Server::scripted($error), self::stopped());
             self::assertSame(
                 $error,
                 self::failure(static fn(): Received => $recorder->send(new Sent('GET', self::NOTES))),
@@ -234,7 +242,7 @@ final class PlayTest extends TestCase
 
     public function testWhatTheClientDidNotKeepIsLeftOutAndWhatIsNoTextIsMadeText(): void
     {
-        $recorder = new Recorder(Server::scripted(new Received(200, [['Content-Type', "b\xFF"]], null)), new Stopped());
+        $recorder = new Recorder(Server::scripted(new Received(200, [['Content-Type', "b\xFF"]], null)), self::stopped());
         $recorder->send(new Sent('GET', self::NOTES . "?\xFF", [['X-A', "a\xFFb"]]));
         $exchange = $recorder->cassette()->exchanges[0];
         self::assertSame(self::NOTES . "?\u{FFFD}", $exchange->request->url());
@@ -247,14 +255,14 @@ final class PlayTest extends TestCase
 
     public function testALoginAndAFragmentAreNotRecorded(): void
     {
-        $recorder = new Recorder(Server::scripted(self::answer('')), new Stopped());
+        $recorder = new Recorder(Server::scripted(self::answer('')), self::stopped());
         $recorder->send(new Sent('GET', 'https://u:p@api.example/notes#top'));
         self::assertSame(self::NOTES, $recorder->cassette()->exchanges[0]->request->url());
     }
 
     public function testWhatNoReaderTakesIsRefused(): void
     {
-        $recorder = new Recorder(Server::scripted(self::answer('')), new Stopped())->scrubbing(new Scrub()->atMost(0));
+        $recorder = new Recorder(Server::scripted(self::answer('')), self::stopped())->scrubbing(new Scrub()->atMost(0));
         $recorder->send(new Sent('GET', 'ftp://api.example/'));
         $refusal = self::refusal($recorder);
         self::assertSame(['format', []], [$refusal->kind, $refusal->places]);
