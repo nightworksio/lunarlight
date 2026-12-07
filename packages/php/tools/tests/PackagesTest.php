@@ -119,6 +119,16 @@ final class PackagesTest extends TestCase
         yield 'a component in a higher layer' => [
             'redact', 'nightworksio/lunarlight-cassette', 'self.version', 'cassette is not in a layer below redact',
         ];
+        yield 'the component an adapter implements' => ['crypto-rustcrypto', 'nightworksio/lunarlight-crypto', 'self.version', null];
+        yield 'an adapter of a component in a lower layer' => [
+            'webhook', 'nightworksio/lunarlight-crypto-rustcrypto', 'self.version', null,
+        ];
+        yield 'an adapter of a component in its own layer' => [
+            'crypto', 'nightworksio/lunarlight-crypto-rustcrypto', 'self.version', 'crypto-rustcrypto is not in a layer below crypto',
+        ];
+        yield 'another version of the component an adapter implements' => [
+            'crypto-rustcrypto', 'nightworksio/lunarlight-crypto', '^0.1', 'a component moves with the one that needs it',
+        ];
         yield 'what no layer places' => [
             'cassette', 'nightworksio/lunarlight-tools', 'self.version', 'tools is not in a layer below cassette',
         ];
@@ -143,8 +153,12 @@ final class PackagesTest extends TestCase
         if (preg_match('/^(php|ext-(json|openssl|sodium))$/D', $needed) === 1) {
             return null;
         }
-        if (preg_match('/^nightworksio\/lunarlight-([a-z]+)$/D', $needed, $named) !== 1) {
+        if (preg_match('/^nightworksio\/lunarlight-([a-z]+(?:-[a-z]+)*)$/D', $needed, $named) !== 1) {
             return 'a package needs PHP and nothing else';
+        }
+        // An adapter is in the layer of the component it implements, and needs that component.
+        if ((self::adapters()[$component] ?? null) === $named[1]) {
+            return $version === 'self.version' ? null : 'a component moves with the one that needs it';
         }
         $layers = array_fill_keys(self::BELOW_EVERY_LAYER, -1) + self::layers();
         $layer = $layers[$named[1]] ?? \PHP_INT_MAX;
@@ -178,8 +192,30 @@ final class PackagesTest extends TestCase
             $name = $crate !== '' ? $crate : substr((string) RustConstants::in(self::LAYERS, $constant)[0], 11);
             $layers[$name] = $order[$layer];
         }
+        foreach (self::adapters() as $adapter => $component) {
+            $layers[$adapter] = $layers[$component] ?? \PHP_INT_MAX;
+        }
 
         return $layers;
+    }
+
+    /**
+     * The component each runtime adapter implements, by the adapter: the rows of the table that
+     * place a crate as an adapter of another.
+     *
+     * @return array<string, string>
+     */
+    private static function adapters(): array
+    {
+        $source = Files::read(Files::repository(self::LAYERS));
+        preg_match_all(
+            '/(?:Row::new|\badapter)\(\s*"lunarlight-([a-z-]+)",\s*Layer::\w+,\s*(?:Role::Adapter \{\s*of: )?"lunarlight-([a-z-]+)"/',
+            $source,
+            $rows,
+            PREG_SET_ORDER,
+        );
+
+        return array_column($rows, 2, 1);
     }
 
     /**
