@@ -19,7 +19,7 @@ packages.
 | `redact` | `Keys`, `Shape`, `Redactor`, `Stream`, `Report` | `nightworksio/lunarlight-redact` |
 | `webhook` | `Key`, `Sent`, `Scheme`, `Verifier`, `Verified`, `OpenId`, `Jwks`, `IdTokenRules`, `IdToken` | `nightworksio/lunarlight-webhook` |
 | `locale` | `Tag`, `Range`, `Languages`, `AcceptLanguage`, `Spelling` | `nightworksio/lunarlight-locale` |
-| `statement` | `Format`, `Options`, `Reader`, `Statement`, `Unreadable` | none |
+| `statement` | `Format`, `Options`, `Reader`, `Statement`, `Unreadable` | `nightworksio/lunarlight-statement` |
 | `messageformat` | `Message`, `Formatter`, `Formatted`, `Number`, `PluralRules`, `PluralForms`, `Unreadable`, `Unevaluable` | `nightworksio/lunarlight-messageformat` |
 
 Where a component has a package, its native classes take and give what the
@@ -32,7 +32,8 @@ a static method that takes the case, or its value, first.
 
 The classes of `statement` and `messageformat` take and give nothing of a
 package: they follow the crate's API in the style of the other packages, and
-`nightworksio/lunarlight-messageformat` holds them inside its own classes. What the engine answers in a
+`nightworksio/lunarlight-statement` and `nightworksio/lunarlight-messageformat`
+hold them inside their own classes. What the engine answers in a
 struct is an array with the names of its fields, and their exceptions are
 classes of the extension's own with public properties: `kind`, and for a
 message that cannot be read its `errors`. A statement that does not add up is
