@@ -29,7 +29,7 @@ final readonly class Statement
             return $this->own->written();
         }
         /** @var array<string, mixed> */
-        return json_decode((string) $this->native?->toJson(), true, flags: JSON_THROW_ON_ERROR);
+        return $this->native?->toArray();
     }
 
     /**
@@ -62,15 +62,7 @@ final readonly class Statement
         if ($this->own !== null) {
             return Check::of($this->own);
         }
-        $verdict = $this->native?->check();
-        if (\is_array($verdict) && \is_array($verdict['unbalanced'] ?? null)) {
-            /** @var array{minor: int, currency: string} $difference */
-            $difference = $verdict['unbalanced']['difference'];
-
-            return ['unbalanced' => ['difference' => ['minor' => $difference['minor'], 'currency' => $difference['currency']]]];
-        }
-
-        /** @var 'balanced'|array{unchecked: string} */
-        return $verdict;
+        /** @var 'balanced'|array{unchecked: string}|array{unbalanced: array{difference: array{minor: int, currency: string}}} */
+        return $this->native?->check();
     }
 }
