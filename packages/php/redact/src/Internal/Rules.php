@@ -69,7 +69,7 @@ final readonly class Rules
      * be found between every two letters.
      *
      * @param list<Shape> $shapes
-     * @param array<string> $known
+     * @param list<array{?string, string}> $known each value, and the name a report gives it
      *
      * @throws InvalidRule where the marker cannot stand for a credential
      */
@@ -89,12 +89,12 @@ final readonly class Rules
         // With no value nothing is held back for one. A byte held back or let go more there
         // is let go whole by the next piece or the end, so the answer is the same.
         $reach = /* @infection-ignore-all equivalent: the next piece or the end lets the same bytes go */ 0;
-        foreach ($known as $name => $value) {
+        foreach ($known as [$name, $value]) {
             if (Meaning::blank($value)) {
                 continue;
             }
             $values[\count($names)] = $value;
-            $names[] = \is_string($name) ? "known:{$name}" : 'known';
+            $names[] = $name === null ? 'known' : "known:{$name}";
             // With shapes or keys, a stream lets go at the end of a line, and only a value
             // of several lines can lie across one.
             if (!$this->byLine || strpbrk($value, Scan::BREAK) !== false) {

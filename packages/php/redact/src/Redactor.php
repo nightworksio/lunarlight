@@ -11,6 +11,7 @@ use Lunarlight\Native\Redact\Redactor as NativeRedactor;
 use Lunarlight\Native\Redact\Report as NativeReport;
 use Lunarlight\Redact\Internal\Meaning;
 use Lunarlight\Redact\Internal\Rules;
+use Lunarlight\Secret\Secret;
 use SensitiveParameter;
 use SensitiveParameterValue;
 use stdClass;
@@ -38,9 +39,10 @@ use ValueError;
  * not at all.
  *
  * Where ext-lunarlight of this version is loaded, the extension redacts, by the same rules,
- * and the code here holds none. The one redactor it is not handed is one whose marker, known
- * value or known value's name is not UTF-8: the extension's rules are text, and the code here
- * looks for bytes.
+ * and the code here holds none. The redactors it is not handed are one whose marker, known
+ * value or known value's name is not UTF-8, since the extension's rules are text and the code
+ * here looks for bytes, and one with two known values of one name, or a name PHP keys an array
+ * by as a number, since the extension takes one value for each name.
  */
 final readonly class Redactor
 {
@@ -73,11 +75,14 @@ final readonly class Redactor
      *                       the log was scrubbed.
      * @param ?Keys $keys the keys whose values are removed, and no others, in JSON and in text
      * @param ?list<Shape> $shapes the shapes that are removed, and no others
-     * @param array<string> $known exact values to remove wherever they are written, by the
-     *                             name a report gives them. Hand over credentials and nothing
-     *                             beside them: an account's provider is not a secret, and
-     *                             looking for it takes an ordinary word out of every line. A
-     *                             blank value is left out.
+     * @param array<string|Secret> $known exact values to remove wherever they are written, by
+     *                                    the name a report gives them: a text by its key where
+     *                                    that is a name, and a {@see Secret} by its own, so that
+     *                                    one name may have several values, as the
+     *                                    {@see Spelling}s of one secret do. Hand over credentials
+     *                                    and nothing beside them: an account's provider is not
+     *                                    a secret, and looking for it takes an ordinary word out
+     *                                    of every line. A blank value is left out.
      *
      * @throws InvalidRule where the marker cannot stand for a credential
      */
@@ -88,14 +93,16 @@ final readonly class Redactor
         #[SensitiveParameter]
         array $known = [],
     ) {
+        $named = self::named($known);
         $nativeKeys = $keys?->native();
-        if (Extension::answers('redact') && ($keys === null || $nativeKeys !== null) && self::isText($marker, $known)) {
+        $byName = self::byName($named);
+        if (Extension::answers('redact') && ($keys === null || $nativeKeys !== null) && $byName !== null && self::isText($marker, $named)) {
             $this->rules = null;
             $this->native = new NativeRedactor(
                 $marker,
                 $nativeKeys,
                 $shapes === null ? null : array_map(static fn(Shape $shape) => $shape->native(), $shapes),
-                $known,
+                $byName,
             );
 
             return;
@@ -105,7 +112,7 @@ final readonly class Redactor
             $marker,
             $keys ?? Keys::credentials()->and(Keys::privateContent()),
             $shapes === null ? Shape::standard() : array_map(static fn(Shape $shape) => $shape->own(), $shapes),
-            $known,
+            $named,
         )));
     }
 
@@ -312,14 +319,56 @@ final readonly class Redactor
     }
 
     /**
+     * Each known value, and the name it has: its key where that is a name, or a secret's own.
+     *
+     * @param array<string|Secret> $known
+     *
+     * @return list<array{?string, string}>
+     */
+    private static function named(#[SensitiveParameter] array $known): array
+    {
+        $named = [];
+        foreach ($known as $key => $value) {
+            $named[] = $value instanceof Secret ? [$value->name, $value->expose()] : [\is_string($key) ? $key : null, $value];
+        }
+
+        return $named;
+    }
+
+    /**
+     * The known values keyed by their names, as the extension takes them, or nothing where two
+     * have one name, or a name is one PHP keys an array by as a number, which the extension
+     * would read as no name: its rules are a map of one value to a name.
+     *
+     * @param list<array{?string, string}> $named
+     *
+     * @return ?array<string>
+     */
+    private static function byName(#[SensitiveParameter] array $named): ?array
+    {
+        $byName = [];
+        foreach ($named as [$name, $value]) {
+            if ($name === null) {
+                $byName[] = $value;
+            } elseif (\array_key_exists($name, $byName) || \is_int(array_key_first([$name => true]))) {
+                return null;
+            } else {
+                $byName[$name] = $value;
+            }
+        }
+
+        return $byName;
+    }
+
+    /**
      * Whether the marker, every known value and every name of one is UTF-8, which is all the
      * extension takes.
      *
-     * @param array<string> $known
+     * @param list<array{?string, string}> $named
      */
-    private static function isText(string $marker, #[SensitiveParameter] array $known): bool
+    private static function isText(string $marker, #[SensitiveParameter] array $named): bool
     {
-        foreach ([$marker, ...array_keys($known), ...array_values($known)] as $written) {
+        foreach ([$marker, ...array_merge([], ...$named)] as $written) {
             if (!Utf8::is((string) $written)) {
                 return false;
             }

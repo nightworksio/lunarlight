@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Redact\Tests;
 
+use Lunarlight\Redact\Gate;
 use Lunarlight\Redact\Internal\Fields;
 use Lunarlight\Redact\Internal\Flags;
 use Lunarlight\Redact\Internal\KeyLines;
@@ -58,6 +59,7 @@ final class RustSourceTest extends TestCase
         yield 'run' => ['block.rs RUN', KeyLines::RUN];
         yield 'random' => ['shape.rs RANDOM', Shape::RANDOM];
         yield 'readings' => ['rules.rs READINGS', 8];
+        yield 'layers' => ['gate.rs MOST_LAYERS', Gate::MOST_LAYERS];
     }
 
     /** @param list<string|int>|string|int $expected */

@@ -14,6 +14,7 @@ use Lunarlight\Redact\Keys;
 use Lunarlight\Redact\Redactor;
 use Lunarlight\Redact\Report;
 use Lunarlight\Redact\Shape;
+use Lunarlight\Secret\Secret;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use stdClass;
@@ -29,6 +30,26 @@ final class RedactorTest extends TestCase
         self::assertSame('Authorization: <gone> abc, <gone>://u:p@h', $only->text($text));
         self::assertSame(['pin' => '<gone>', 'token' => 2], $only->value(['pin' => 1, 'token' => 2]));
         self::assertSame(['original_filename' => '[REDACTED]'], new Redactor()->value(['original_filename' => 'x']));
+    }
+
+    public function testASecretIsKnownByItsOwnNameAndOneNameMayHaveSeveralValues(): void
+    {
+        $redactor = new Redactor(known: [
+            'x' => Secret::named('KEY', 'first-line'),
+            Secret::named('KEY', 'second-line'),
+            Secret::of('unnamed-one'),
+            Secret::named('7', 'numbered-one'),
+            'DB' => 'database-password',
+        ]);
+        $report = new Report();
+        self::assertSame(
+            '[REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED]',
+            $redactor->text('first-line second-line unnamed-one numbered-one database-password', $report),
+        );
+        self::assertSame(['known' => 1, 'known:7' => 1, 'known:DB' => 1, 'known:KEY' => 2], (array) $report->jsonSerialize());
+        $one = new Report();
+        new Redactor(known: [Secret::named('7', 'numbered-one')])->text('numbered-one', $one);
+        self::assertSame(['known:7' => 1], (array) $one->jsonSerialize());
     }
 
     public function testWhatIsUnderAKeyGoesWhole(): void

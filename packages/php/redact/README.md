@@ -3,8 +3,8 @@
 Removes credentials from text, from JSON and from streams: by the key they
 are under, by their shape, and by their known value. It answers as the Rust
 crate `lunarlight-redact` does, and the shared vectors in `vectors/redact`
-hold both to that. PHP 8.4 and `nightworksio/lunarlight-bytes`, the helpers
-the Lunarlight packages share.
+hold both to that. PHP 8.4, `nightworksio/lunarlight-bytes`, the helpers
+the Lunarlight packages share, and `nightworksio/lunarlight-secret`.
 
 ```php
 use Lunarlight\Redact\Redactor;
@@ -42,6 +42,62 @@ they are the caller's.
   is refused with `TooMany`: an array held in many places is read in each of
   them, which is more reading than its size says.
 
+A known value may also be a `Lunarlight\Secret\Secret` of
+`nightworksio/lunarlight-secret`, which a report names by its own name, so
+that one name may have several values. The extension takes one value for
+each name, so a redactor with several is answered by the code here.
+
+## Beside the redactor
+
+```php
+use Lunarlight\Redact\Alike;
+use Lunarlight\Redact\Gate;
+use Lunarlight\Redact\Learned;
+use Lunarlight\Redact\Spelling;
+use Lunarlight\Secret\Secret;
+use Lunarlight\Secret\SecretText;
+
+$token = Secret::named('TOKEN', $minted);
+$checked = new Gate($token)->redacted($redactor, $line); // a Checked, or throws Leak
+
+Spelling::spellings($token); // as written, for a URL, a form, a JSON string and Base64
+
+$learned = new Learned(shortest: 8)->timed($clock);
+$learned->keepUntil($token, $expires);
+$learned->sent(SecretText::of('Bearer ')->thenSecret($token));
+$learned->redactor()->text($line);
+
+new Alike()->difference($recorded, $taken)?->pointers; // ['/body/id'], or null
+```
+
+- `Gate` looks for the secrets it is given in a text as it is, and as JSON,
+  URLs, forms, XML, Base64 and hexadecimal write one, `Gate::MOST_LAYERS` (3)
+  deep. It shares no code with the redactor, so a fault in one is not hidden
+  by the other. `check` and `redacted` hand back a `Checked` text, which
+  nothing but a gate makes, or throw a `Leak`, which says neither which
+  secret nor where.
+- `Spelling::spellings` and `Spelling::spellingsInEitherCase` write a secret
+  in every `Spelling`, each a value of its own to hand a redactor, under the
+  secret's name. The case is changed for `A` to `Z` alone.
+- `Learned` holds values learned while the process runs, for a redactor of the
+  rules it is made with: `keep` for good, `keepUntil` until `margin`
+  (`Learned::MARGIN`, 600 seconds) past an expiry, and `sent` for `retained`
+  (`Learned::RETAINED`, a day) after a text carried them, each with its
+  lines. Through a `Clock`, which a PSR-20 clock can be, a value is let go
+  once it can no longer be valid, and never before; without one every value
+  is held for good. Past `crowdedPast` (`Learned::CROWDED`, 4 096) values,
+  `crowded()` says how many once. A time past the last one the Rust crate's
+  clock holds, the year 9999, is for good.
+- `Alike` says whether a recorded JSON value, as `json_decode` answers it,
+  holds what is taken again, holding a UUID, 32 hexadecimal digits and an RFC
+  3339 moment to their shapes, also in a string that holds JSON, and names the
+  first `Difference` as JSON Pointers. A string holds a document only where the
+  Rust crate reads one: no more than 127 deep, and every number finite.
+
+The gate, the spellings and the matching by shape are the code here whether
+the extension is loaded or not, which is what `extra.lunarlight.alone` in
+`composer.json` tells the guard of the hand-off.
+
 ## With `ext-lunarlight`
 
 The extension is the Rust engine compiled, and is only faster. Where it is
@@ -49,7 +105,9 @@ loaded and says it is of this package's version, the same classes hand
 their work to it, and they answer as they do without it: nothing in the
 code that uses them changes, and the vectors are run both ways. A redactor
 whose marker, known value or known value's name is not UTF-8 is answered by
-the code here, because the engine's rules are text.
+the code here, because the engine's rules are text, and so is one with two
+known values of one name, or a name PHP keys an array by as a number, because
+the extension takes one value for each name.
 
 ## Monolog and Laravel
 

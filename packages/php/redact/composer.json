@@ -5,7 +5,8 @@
   "license": "LicenseRef-Hippocratic-3.0",
   "require": {
     "php": "^8.4",
-    "nightworksio/lunarlight-bytes": "self.version"
+    "nightworksio/lunarlight-bytes": "self.version",
+    "nightworksio/lunarlight-secret": "self.version"
   },
   "suggest": {
     "illuminate/log": "To redact a Laravel log channel",
@@ -19,6 +20,15 @@
   "autoload-dev": {
     "psr-4": {
       "Lunarlight\\Redact\\Tests\\": "tests/"
+    }
+  },
+  "extra": {
+    "lunarlight": {
+      "alone": [
+        "alike",
+        "gate",
+        "spelling"
+      ]
     }
   },
   "scripts": {

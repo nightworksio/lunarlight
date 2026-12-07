@@ -4,13 +4,21 @@ declare(strict_types=1);
 
 namespace Lunarlight\Redact\Tests;
 
+use DateTimeImmutable;
+use Lunarlight\Redact\Alike;
+use Lunarlight\Redact\Gate;
 use Lunarlight\Redact\InvalidRule;
 use Lunarlight\Redact\Keys;
+use Lunarlight\Redact\Leak;
+use Lunarlight\Redact\Learned;
 use Lunarlight\Redact\Redactor;
 use Lunarlight\Redact\Report;
 use Lunarlight\Redact\Shape;
+use Lunarlight\Redact\Spelling;
 use Lunarlight\Redact\Stream;
 use Lunarlight\Redact\TooMany;
+use Lunarlight\Secret\Secret;
+use Lunarlight\Secret\SecretText;
 use Lunarlight\Tools\Input;
 use Lunarlight\Tools\Vector;
 use Lunarlight\Tools\VectorsTestCase;
@@ -55,16 +63,178 @@ final class VectorsTest extends VectorsTestCase
 
     protected function answer(Input $input): array
     {
+        try {
+            return match (true) {
+                $input->has('spell') => ['ok' => self::spelled($input->text('spell'))],
+                $input->has('gate') => ['ok' => self::gated($input)],
+                $input->has('alike') => ['ok' => self::compared($input->object('alike'))],
+                $input->has('learned') => ['ok' => self::learning($input)],
+                default => $this->redacted($input),
+            };
+        } catch (InvalidRule $refused) {
+            return ['error' => $refused->kind];
+        } catch (Leak) {
+            return ['error' => Leak::KIND];
+        }
+    }
+
+    /** @return array<string, list<string>> every spelling of a value, as it is and in either case */
+    private static function spelled(string $value): array
+    {
+        return [
+            'spellings' => self::exposed(Spelling::spellings(Secret::of($value))),
+            'either_case' => self::exposed(Spelling::spellingsInEitherCase(Secret::of($value))),
+        ];
+    }
+
+    /**
+     * @param list<Secret> $secrets
+     *
+     * @return list<string>
+     */
+    private static function exposed(array $secrets): array
+    {
+        return array_map(static fn(Secret $secret): string => $secret->expose(), $secrets);
+    }
+
+    /**
+     * What a gate of the secrets `input` gives answers.
+     *
+     * @throws InvalidRule
+     * @throws Leak
+     */
+    private static function gated(Input $input): mixed
+    {
+        $gate = new Gate(...array_map(Secret::of(...), $input->texts('gate')));
+        $finds = $input->maybe('finds');
+        $checked = $input->maybe('checked');
+        $redacted = $input->maybe('redacted');
+        if ($finds !== null) {
+            return $gate->finds($finds);
+        }
+        $checked = $checked === null
+            ? $gate->redacted(self::redactor($input->object('rules')), $redacted ?? self::fail('there is nothing to check'))
+            : $gate->check($checked);
+        self::assertSame(json_encode($checked->text), json_encode($checked));
+        self::assertSame($checked->text, (string) $checked);
+
+        return ['text' => $checked->text];
+    }
+
+    /** @return array{difference: ?list<string>} the first difference of two values, as `given` compares them */
+    private static function compared(Input $given): array
+    {
+        $alike = new Alike();
+        if ($given->has('fresh')) {
+            $fresh = $given->object('fresh');
+            $alike = Alike::exact();
+            $alike = $fresh->any('uuids') === false ? $alike : $alike->uuids();
+            $alike = $fresh->any('moments') === false ? $alike : $alike->moments();
+            $hex = $fresh->has('hex') ? $fresh->list('hex') : [32];
+            foreach ($hex as $digits) {
+                self::assertIsInt($digits);
+                $alike = $alike->hex($digits);
+            }
+        }
+
+        return ['difference' => $alike->difference($given->any('held'), $given->any('taken'))?->pointers];
+    }
+
+    private static function secret(Input $given): Secret
+    {
+        $name = $given->maybe('name');
+
+        return $name === null ? Secret::of($given->text('value')) : Secret::named($name, $given->text('value'));
+    }
+
+    /**
+     * The answer of each step to values learned as `input` says.
+     *
+     * @return list<mixed>
+     *
+     * @throws InvalidRule
+     */
+    private static function learning(Input $input): array
+    {
+        $rules = $input->object('rules');
+        [$marker, $keys, $shapes, $known] = self::rules($rules);
+        $given = $input->object('learned');
+        $learned = new Learned($given->number('shortest'), $marker, $keys, $shapes, $known);
+        $clock = null;
+        if ($given->has('timed')) {
+            $clock = new StoppedClock(new DateTimeImmutable($given->text('timed')));
+            $learned->timed($clock);
+        }
+        if ($given->has('many')) {
+            $learned->crowdedPast($given->number('many'));
+        }
+        if ($given->has('margin')) {
+            $learned->margin($given->number('margin'));
+        }
+        if ($given->has('retained')) {
+            $learned->retained($given->number('retained'));
+        }
+        if ($given->any('spelled') === true) {
+            $learned->spelled();
+        }
+        return array_map(
+            static fn(Input $step): mixed => self::step($learned, $clock, $step),
+            $input->objects('steps'),
+        );
+    }
+
+    /**
+     * What one step answers.
+     *
+     * @throws InvalidRule
+     */
+    private static function step(Learned $learned, ?StoppedClock $clock, Input $step): mixed
+    {
+        if ($step->has('keep')) {
+            $learned->keep(self::secret($step->object('keep')));
+        } elseif ($step->has('keep_until')) {
+            $until = $step->object('keep_until');
+            $learned->keepUntil(self::secret($until), new DateTimeImmutable($until->text('expires')));
+        } elseif ($step->has('sent')) {
+            $learned->sent(array_reduce(
+                $step->objects('sent'),
+                static fn(SecretText $text, Input $piece): SecretText => $piece->has('plain')
+                    ? $text->then($piece->text('plain'))
+                    : $text->thenSecret(self::secret($piece->object('secret'))),
+                SecretText::empty(),
+            ));
+        } elseif ($step->has('at')) {
+            ($clock ?? self::fail('a clock is set where there is none'))->set(new DateTimeImmutable($step->text('at')));
+        } elseif ($step->has('crowded')) {
+            // The step holds nothing but its name.
+            self::assertNull($step->any('crowded'));
+
+            return $learned->crowded();
+        } else {
+            // Read before the redactor is asked for, which may be refused.
+            $text = $step->text('text');
+
+            return self::text($learned->redactor(), $text);
+        }
+
+        return null;
+    }
+
+    /**
+     * What the redactor answers.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws InvalidRule
+     */
+    private function redacted(Input $input): array
+    {
         $text = $input->maybe('text');
         $value = $input->any('value');
         $pieces = $input->texts('pieces');
         $longest = $input->has('longest_line') ? $input->number('longest_line') : Redactor::LONGEST_LINE;
         $lines = $input->texts('lines');
-        try {
-            $redactor = self::redactor($input->object('rules'));
-        } catch (InvalidRule $refused) {
-            return ['error' => $refused->kind];
-        }
+        $redactor = self::redactor($input->object('rules'));
         try {
             return ['ok' => match (true) {
                 $text !== null => self::text($redactor, $text),
@@ -207,7 +377,20 @@ final class VectorsTest extends VectorsTestCase
         ];
     }
 
+    /** @throws InvalidRule */
     private static function redactor(Input $rules): Redactor
+    {
+        return new Redactor(...self::rules($rules));
+    }
+
+    /**
+     * What a redactor is made of: its marker, keys, shapes and known values.
+     *
+     * @return array{string, ?Keys, ?list<Shape>, array<string>}
+     *
+     * @throws InvalidRule
+     */
+    private static function rules(Input $rules): array
     {
         $keys = $rules->has('keys') ? self::keys($rules->object('keys')) : null;
         $marker = $rules->maybe('marker') ?? '[REDACTED]';
@@ -229,7 +412,7 @@ final class VectorsTest extends VectorsTestCase
             $rules->objects('shapes'),
         );
 
-        return new Redactor($marker, $keys, $rules->has('shapes') ? $shapes : null, $known);
+        return [$marker, $keys, $rules->has('shapes') ? $shapes : null, $known];
     }
 
     private static function keys(Input $given): Keys
