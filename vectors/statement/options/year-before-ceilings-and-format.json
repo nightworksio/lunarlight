@@ -1,0 +1,6 @@
+{
+  "component": "statement",
+  "case": "options/year-before-ceilings-and-format",
+  "input": { "op": "options", "format": "pdf", "year": 40000, "ceilings": { "bytes": -1 } },
+  "expect": { "ok": "the year is outside what a reader reads" }
+}

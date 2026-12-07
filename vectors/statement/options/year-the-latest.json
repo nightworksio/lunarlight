@@ -1,0 +1,6 @@
+{
+  "component": "statement",
+  "case": "options/year-the-latest",
+  "input": { "op": "options", "year": 32767 },
+  "expect": { "ok": null }
+}

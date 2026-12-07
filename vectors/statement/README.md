@@ -16,8 +16,8 @@ bank.
 | `op` | What is asked: `detect`, `read` or `check` about the file, or `options` about the options alone. |
 | `file` | The file to read, relative to the vector's own directory. `options` takes none. Its bytes are the input as they are, line endings, byte order mark and encoding included. A runner reads them as bytes and never as text. |
 | `format` | The format to read the file as: `camt052`, `camt053`, `camt054`, `mt940`, `coda`, `paypal-csv`, `asn-csv`, `ing-nl-csv`, `n26-csv` or `revolut-csv`. `detect` takes none. A `read` or a `check` may leave it out, and the file is then read as the format it is detected to be. |
-| `year` | The year the file is read in, which settles a two-digit year. `detect` takes none. |
-| `ceilings` | May be left out. It names only the ceilings a case lowers, of `bytes`, `line`, `lines`, `field`, `entries` and `depth`, and every other ceiling keeps its default. An `options` case may name one there is not. |
+| `year` | The year the file is read in, which settles a two-digit year. `detect` takes none. An `options` case may give one a reader does not read in. |
+| `ceilings` | May be left out. It names only the ceilings a case lowers, of `bytes`, `line`, `lines`, `field`, `entries` and `depth`, and every other ceiling keeps its default. An `options` case may name one there is not, or give one a limit that is no whole number of zero or more. |
 
 One file may be the input of several vectors, and every file that is not a
 `.json` or this page is the input of at least one. A runner fails on a file
@@ -105,7 +105,11 @@ it has one, and otherwise its `amount`.
 ### `options`
 
 `{ "ok": "<message>" }`, the message the options are refused with before
-anything is read, or `{ "ok": null }` where they are taken. A ceiling there
+anything is read, or `{ "ok": null }` where they are taken. A year a reader
+does not read in, any but a whole number from -32768 to 32767, is refused as
+`the year is outside what a reader reads`. A ceiling's limit that is no
+whole number of zero or more, or is past the 64-bit signed numbers, is
+refused as `a ceiling is a whole number of zero or more`. A ceiling there
 is not is refused as `there is no ceiling "<name>"`, and a format there is
 not as `there is no format "<name>"`, the name quoted as Rust's `{:?}`
 writes a string. A `"` is written `\"` and a `\` is `\\`; a tab, a line
@@ -113,9 +117,12 @@ feed, a carriage return and U+0000 are `\t`, `\n`, `\r` and `\0`; every
 other character that is a control, a format character, private,
 unassigned, a space other than U+0020, a separator of lines or paragraphs,
 or one that extends the grapheme before it is `\u{…}`, in small
-hexadecimal digits; and the rest is written as it is. Each case names one
-thing that is wrong, so the order in which a reader looks at its options is
-not part of a vector.
+hexadecimal digits; and the rest is written as it is.
+
+A reader looks at the year first, then at the ceilings, the limit of each
+before its name, and at the format last, and refuses the first thing that is
+wrong. Which of two ceilings it looks at first is not part of a vector, so
+no case names two that are wrong.
 
 A reader that takes its options with the file is handed an empty one. The
 runner answers the message where the options are refused as the caller's

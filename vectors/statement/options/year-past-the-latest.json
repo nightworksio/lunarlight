@@ -1,0 +1,6 @@
+{
+  "component": "statement",
+  "case": "options/year-past-the-latest",
+  "input": { "op": "options", "year": 32768 },
+  "expect": { "ok": "the year is outside what a reader reads" }
+}

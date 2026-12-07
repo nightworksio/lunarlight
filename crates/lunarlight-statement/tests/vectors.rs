@@ -30,10 +30,13 @@
 //! format it is detected to be.
 //!
 //! `options` asks about the options alone and takes no `file`: `expect` is
-//! `{ "ok": "<message>" }`, the message a ceiling or a format there is not
-//! is refused with, the name quoted as Rust's `{:?}` writes a string, or
-//! `{ "ok": null }` where the options are taken. Its `ceilings` may name any
-//! ceiling, so that one there is not can be asked about.
+//! `{ "ok": "<message>" }`, the message a year, a ceiling or a format is
+//! refused with, a name there is not quoted as Rust's `{:?}` writes a
+//! string, or `{ "ok": null }` where the options are taken. Its `year` may be
+//! one no reader reads in, and its `ceilings` may name any ceiling with any
+//! value, so that each refusal can be asked about. They are taken as
+//! `Options::in_given_year` and `Ceilings::limit` take what a binding is
+//! handed.
 //!
 //! For `detect`, which takes only `file`, `expect` is `{ "ok": "<format>" }`
 //! or `{ "ok": null }` for a file of no format.
@@ -90,9 +93,9 @@ mod runner {
         format: Option<String>,
         file: Option<String>,
         #[serde(default)]
-        year: i16,
+        year: i64,
         #[serde(default)]
-        ceilings: BTreeMap<String, usize>,
+        ceilings: BTreeMap<String, Value>,
     }
 
     /// What is asked about the file.
@@ -109,16 +112,17 @@ mod runner {
         /// The options the case reads its file with, or the message they
         /// are refused with.
         fn options(&self) -> Result<Options, String> {
-            let mut ceilings = Ceilings::default();
+            let mut options =
+                Options::in_given_year(Some(self.year)).map_err(|refused| refused.to_string())?;
             for (name, limit) in &self.ceilings {
-                ceilings
-                    .set(name, *limit)
+                let limit =
+                    Ceilings::limit(limit.as_i64()).map_err(|refused| refused.to_string())?;
+                options
+                    .ceilings
+                    .set(name, limit)
                     .map_err(|refused| refused.to_string())?;
             }
-            Ok(Options {
-                ceilings,
-                year: self.year,
-            })
+            Ok(options)
         }
     }
 

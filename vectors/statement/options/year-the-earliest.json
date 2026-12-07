@@ -1,0 +1,6 @@
+{
+  "component": "statement",
+  "case": "options/year-the-earliest",
+  "input": { "op": "options", "year": -32768 },
+  "expect": { "ok": null }
+}
