@@ -18,6 +18,9 @@ pub enum Error {
     /// A URL is not the address of a host over HTTP or HTTPS, or a base URL
     /// has a query or a fragment, after which no path can be added.
     Url,
+    /// A presigned URL is asked to hold for no time, or for longer than the
+    /// seven days AWS honours one for.
+    Expires,
 }
 
 impl Error {
@@ -28,6 +31,7 @@ impl Error {
         match self {
             Self::Name => "bad_name",
             Self::Url => "bad_url",
+            Self::Expires => "bad_expires",
         }
     }
 }
@@ -40,6 +44,9 @@ impl fmt::Display for Error {
             }
             Self::Url => {
                 "the URL is not the address of a host over HTTP or HTTPS, or a base URL has a query or a fragment"
+            }
+            Self::Expires => {
+                "a presigned URL holds for at least a second and at most seven days"
             }
         })
     }
@@ -66,6 +73,11 @@ mod tests {
     fn each_kind_has_its_name_and_its_sentence() {
         assert_eq!(Error::Name.kind(), "bad_name");
         assert_eq!(Error::Url.kind(), "bad_url");
+        assert_eq!(Error::Expires.kind(), "bad_expires");
+        assert_eq!(
+            Error::Expires.to_string(),
+            "a presigned URL holds for at least a second and at most seven days"
+        );
         assert_eq!(
             Error::Name.to_string(),
             "a region or a service is not named with ASCII letters, digits and `-` alone"

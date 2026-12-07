@@ -1,0 +1,34 @@
+{
+  "component": "aws",
+  "case": "presign/s3/put-with-a-query",
+  "input": {
+    "presign": {
+      "method": "PUT",
+      "url": "https://bucket.s3.eu-west-1.amazonaws.com/a//b/../c%20d.txt?versionId=1&acl",
+      "headers": [],
+      "body": "",
+      "credentials": {
+        "access_key_id": "AKIDEXAMPLE",
+        "secret_access_key": "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY"
+      },
+      "region": "eu-west-1",
+      "service": "s3",
+      "now": "2026-11-05T23:00:00Z",
+      "rules": {
+        "path": "as_written",
+        "escaping": "once",
+        "payload": "sent",
+        "session": "signed"
+      },
+      "expires": 900,
+      "hash": "unsigned"
+    }
+  },
+  "expect": {
+    "ok": {
+      "canonical_request": "PUT\n/a//b/../c%20d.txt\nX-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIDEXAMPLE%2F20261105%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261105T230000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&acl=&versionId=1\nhost:bucket.s3.eu-west-1.amazonaws.com\n\nhost\nUNSIGNED-PAYLOAD",
+      "string_to_sign": "AWS4-HMAC-SHA256\n20261105T230000Z\n20261105/eu-west-1/s3/aws4_request\ne0e26f230ec2cd5f32a74c8b0638e09d8d9863aa1f03b8c40b2c8955190324a2",
+      "url": "https://bucket.s3.eu-west-1.amazonaws.com/a//b/../c%20d.txt?versionId=1&acl&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIDEXAMPLE%2F20261105%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261105T230000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=98cec012a1233092f64d2eb719280e4d80754260671625ace09e9cb09a4594ef"
+    }
+  }
+}

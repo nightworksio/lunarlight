@@ -1,0 +1,34 @@
+{
+  "component": "aws",
+  "case": "presign/suite/get-slash-pointless-dot-unnormalized",
+  "input": {
+    "presign": {
+      "method": "GET",
+      "url": "https://example.amazonaws.com/./example",
+      "headers": [],
+      "body": "",
+      "credentials": {
+        "access_key_id": "AKIDEXAMPLE",
+        "secret_access_key": "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY"
+      },
+      "region": "us-east-1",
+      "service": "service",
+      "now": "2015-08-30T12:36:00Z",
+      "rules": {
+        "path": "as_written",
+        "escaping": "once",
+        "payload": "signed",
+        "session": "signed"
+      },
+      "expires": 3600,
+      "hash": "hashed"
+    }
+  },
+  "expect": {
+    "ok": {
+      "canonical_request": "GET\n/./example\nX-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIDEXAMPLE%2F20150830%2Fus-east-1%2Fservice%2Faws4_request&X-Amz-Date=20150830T123600Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host\nhost:example.amazonaws.com\n\nhost\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "string_to_sign": "AWS4-HMAC-SHA256\n20150830T123600Z\n20150830/us-east-1/service/aws4_request\ncb23444939471187ac1f0fb25d437337af0d5f48b5ae0ede5baa3727c8c6af92",
+      "url": "https://example.amazonaws.com/./example?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIDEXAMPLE%2F20150830%2Fus-east-1%2Fservice%2Faws4_request&X-Amz-Date=20150830T123600Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Signature=72b11f16d9530b18204bfb71f2d6ab085894c0ed8d352730a6e76234c58b5e10"
+    }
+  }
+}

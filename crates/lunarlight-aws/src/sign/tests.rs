@@ -365,3 +365,211 @@ fn the_hmac_of_a_message_is_the_one_rfc_4231_gives() {
         "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7"
     );
 }
+
+fn presign(seconds: u32) -> Presign {
+    Presign::new(seconds).unwrap()
+}
+
+/// The parameters of every presigned URL of AWS's test suite before its
+/// signed headers.
+const PRESIGNED: &str = "X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIDEXAMPLE%2F20150830%2Fus-east-1%2Fservice%2Faws4_request&X-Amz-Date=20150830T123600Z&X-Amz-Expires=3600";
+
+#[test]
+fn a_url_carries_the_signature_aws_publishes_for_it() {
+    let get = request(Method::Get, "https://example.amazonaws.com/");
+    let presigned = signer(None)
+        .presign(get.clone(), then(), presign(3600))
+        .unwrap();
+    assert_eq!(
+        presigned.url.expose().as_str(),
+        format!(
+            "https://example.amazonaws.com/?{PRESIGNED}&X-Amz-SignedHeaders=host&X-Amz-Signature=e93c787ed7f371d5c6b165c1b38ede9550f4dce4144713e844b25b7192d3865d"
+        )
+    );
+    assert_eq!(presigned.headers, get.headers, "no header is written");
+    let signature = signer(None)
+        .presigned_signature(&get, then(), presign(3600))
+        .unwrap();
+    assert_eq!(signature.signed_headers(), "host");
+    assert_eq!(signature.date(), "20150830T123600Z");
+    assert_eq!(
+        signature.payload_hash(),
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    );
+}
+
+#[test]
+fn a_session_token_is_signed_in_the_query_or_added_after() {
+    let token = SUITE_SESSION.concat();
+    let get = || request(Method::Get, "https://example.amazonaws.com/");
+    let presigned = signer(Some(&token))
+        .presign(get(), then(), presign(3600))
+        .unwrap();
+    assert_eq!(
+        presigned.url.expose().as_str(),
+        format!(
+            "https://example.amazonaws.com/?{PRESIGNED}&X-Amz-Security-Token={token}&X-Amz-SignedHeaders=host&X-Amz-Signature=7ff2b50b376cb4d151970630573d6291dc128cc5c2a12ffb237f73cc53f67b6c"
+        )
+    );
+    let sts = SUITE_STS_SESSION.concat();
+    let post = request(Method::Post, "https://example.amazonaws.com/");
+    let presigned = signer(Some(&sts))
+        .presign(post, then(), presign(3600))
+        .unwrap();
+    let url = presigned.url.expose();
+    assert!(
+        url.ends_with(
+            "&X-Amz-Signature=46c2e3c63c1dbe7d39f8ada16fe7f001c1f56c5791441565323677f96308871c"
+        ),
+        "{}",
+        url.as_str()
+    );
+    // The token's slashes are escaped in the query.
+    let escaped = SUITE_STS_SESSION[0].replace('/', "%2F");
+    assert!(url.contains(&format!("&{}={escaped}", "X-Amz-Security-Token")));
+
+    let after = Rules {
+        session: TokenPlace::Added,
+        ..Rules::STANDARD
+    };
+    let added = signer(Some(&token))
+        .with_rules(after)
+        .presign(get(), then(), presign(3600))
+        .unwrap();
+    assert_eq!(
+        added.url.expose().as_str(),
+        format!(
+            "https://example.amazonaws.com/?{PRESIGNED}&X-Amz-SignedHeaders=host&X-Amz-Signature=e93c787ed7f371d5c6b165c1b38ede9550f4dce4144713e844b25b7192d3865d&X-Amz-Security-Token={token}"
+        )
+    );
+}
+
+#[test]
+fn a_presigned_url_shows_none_of_its_secrets() {
+    let token = SUITE_SESSION.concat();
+    let get = request(Method::Get, "https://example.amazonaws.com/");
+    let presigned = signer(Some(&token))
+        .presign(get, then(), presign(3600))
+        .unwrap();
+    let shown = format!("{presigned:?} {}", presigned.url);
+    for secret in ["AKIDEXAMPLE", token.as_str(), "7ff2b50b376cb4d1"] {
+        assert!(!shown.contains(secret), "{shown}");
+    }
+    assert!(
+        shown.contains("X-Amz-Algorithm=AWS4-HMAC-SHA256"),
+        "{shown}"
+    );
+    assert!(
+        shown.contains("%2F20150830%2Fus-east-1%2Fservice%2Faws4_request"),
+        "{shown}"
+    );
+}
+
+#[test]
+fn s3_presigns_with_its_payload_unsigned_as_aws_documents() {
+    let documented = Credentials::new(
+        Secret::new(["AKIAIOSFODNN7", "EXAMPLE"].concat()),
+        Secret::new(["wJalrXUtnFEMI", "K7MDENG", "bPxRfiCYEXAMPLEKEY"].join("/")),
+    );
+    let s3 = Signer::new(documented, "us-east-1", "s3")
+        .unwrap()
+        .with_rules(Rules::S3);
+    let get = request(
+        Method::Get,
+        "https://examplebucket.s3.amazonaws.com/test.txt",
+    );
+    let unsigned = presign(86_400).unsigned_payload();
+    assert!(!unsigned.signs_payload());
+    assert!(presign(1).signs_payload());
+    assert_eq!(unsigned.expires(), 86_400);
+    let at = "2013-05-24T00:00:00Z".parse().unwrap();
+    let signature = s3.presigned_signature(&get, at, unsigned).unwrap();
+    assert_eq!(signature.payload_hash(), UNSIGNED_PAYLOAD);
+    assert_eq!(
+        signature.value().expose(),
+        "aeeed9bbccd4d02ee5c0109b86d86835f995330da4c265957d157751f604d404"
+    );
+    let url = s3.presign(get, at, unsigned).unwrap().url.expose();
+    assert!(url.starts_with("https://examplebucket.s3.amazonaws.com/test.txt?X-Amz-Algorithm="));
+    assert!(!url.contains("Content-Sha256"));
+}
+
+#[test]
+fn a_query_the_url_has_is_kept_and_signed_before_the_parameters() {
+    let presigned = |url: &str| {
+        let presigned = signer(None)
+            .presign(request(Method::Get, url), then(), presign(60))
+            .unwrap();
+        presigned.url.expose().to_string()
+    };
+    assert!(
+        presigned("https://example.amazonaws.com/?a=1")
+            .starts_with("https://example.amazonaws.com/?a=1&X-Amz-Algorithm=")
+    );
+    assert!(
+        presigned("https://example.amazonaws.com/?a=1&")
+            .starts_with("https://example.amazonaws.com/?a=1&X-Amz-Algorithm=")
+    );
+    assert!(
+        presigned("https://example.amazonaws.com/?")
+            .starts_with("https://example.amazonaws.com/?X-Amz-Algorithm=")
+    );
+    assert!(
+        presigned("https://example.amazonaws.com")
+            .starts_with("https://example.amazonaws.com?X-Amz-Algorithm=")
+    );
+    let signature = signer(None)
+        .presigned_signature(
+            &request(Method::Get, "https://example.amazonaws.com/?b=2&a=1"),
+            then(),
+            presign(60),
+        )
+        .unwrap();
+    let canonical = signature.canonical_request().expose();
+    assert!(
+        canonical.starts_with("GET\n/\nX-Amz-Algorithm=AWS4-HMAC-SHA256&"),
+        "{canonical}"
+    );
+    assert!(
+        canonical.contains("&X-Amz-SignedHeaders=host&a=1&b=2\n"),
+        "{canonical}"
+    );
+}
+
+#[test]
+fn a_presigned_request_signs_its_headers_but_writes_none() {
+    let get = request(Method::Get, "https://example.amazonaws.com/")
+        .header("X-Amz-Meta-Owner", SecretText::plain("team"))
+        .header("User-Agent", SecretText::plain("client/1"))
+        .header("X-Amz-Date", SecretText::plain("20000101T000000Z"));
+    let s3 = signer(None).with_rules(Rules::S3);
+    let signature = s3.presigned_signature(&get, then(), presign(60)).unwrap();
+    assert_eq!(signature.signed_headers(), "host;x-amz-meta-owner");
+    let presigned = s3.presign(get.clone(), then(), presign(60)).unwrap();
+    assert_eq!(presigned.headers, get.headers);
+    assert!(
+        presigned
+            .url
+            .expose()
+            .contains("X-Amz-SignedHeaders=host%3Bx-amz-meta-owner&")
+    );
+}
+
+#[test]
+fn a_url_is_presigned_for_a_second_to_seven_days_and_without_a_fragment() {
+    assert_eq!(Presign::new(0), Err(Error::Expires));
+    assert_eq!(Presign::new(MOST_EXPIRES + 1), Err(Error::Expires));
+    assert_eq!(Presign::new(MOST_EXPIRES).unwrap().expires(), 604_800);
+    assert_eq!(Presign::new(1).unwrap().expires(), 1);
+    let fragment = request(Method::Get, "https://example.amazonaws.com/#top");
+    assert_eq!(
+        signer(None).presign(fragment.clone(), then(), presign(60)),
+        Err(Error::Url)
+    );
+    assert!(signer(None).sign(fragment, then()).is_ok());
+    let nowhere = request(Method::Get, "mailto:a@example.com");
+    assert_eq!(
+        signer(None).presign(nowhere, then(), presign(60)),
+        Err(Error::Url)
+    );
+}

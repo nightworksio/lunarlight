@@ -18,8 +18,8 @@ mod runner {
     use std::collections::BTreeMap;
 
     use lunarlight_aws::{
-        Credentials, Endpoint, Error, Escaping, PathForm, Payload, Rules, Signer, TokenPlace,
-        configured,
+        Credentials, Endpoint, Error, Escaping, PathForm, Payload, Presign, Rules, Signer,
+        TokenPlace, configured,
     };
     use lunarlight_http::{Method, Request};
     use lunarlight_secret::{Secret, SecretText};
@@ -39,11 +39,12 @@ mod runner {
         expect: Json,
     }
 
-    /// What a vector asks: one of three things.
+    /// What a vector asks: one of four things.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields, rename_all = "snake_case")]
     enum Input {
         Sign(Box<Signing>),
+        Presign(Box<Presigning>),
         Endpoint(Reached),
         Configured(Named),
     }
@@ -60,6 +61,22 @@ mod runner {
         service: String,
         now: String,
         rules: Ruled,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Presigning {
+        method: String,
+        url: String,
+        headers: Vec<(String, String)>,
+        body: String,
+        credentials: Keys,
+        region: String,
+        service: String,
+        now: String,
+        rules: Ruled,
+        expires: u32,
+        hash: String,
     }
 
     #[derive(Deserialize)]
@@ -138,8 +155,7 @@ mod runner {
         .unwrap_or_else(|| panic!("no method is {name}"))
     }
 
-    fn signed(signing: &Signing) -> Result<Json, Error> {
-        let keys = &signing.credentials;
+    fn signer(keys: &Keys, region: &str, service: &str, rules: &Ruled) -> Result<Signer, Error> {
         let mut credentials = Credentials::new(
             Secret::new(keys.access_key_id.as_str()),
             Secret::new(keys.secret_access_key.as_str()),
@@ -147,13 +163,63 @@ mod runner {
         if let Some(token) = &keys.session_token {
             credentials = credentials.with_session_token(Secret::new(token.as_str()));
         }
-        let signer = Signer::new(credentials, &signing.region, &signing.service)?
-            .with_rules(signing.rules.rules());
-        let url = SecretText::plain(signing.url.as_str());
-        let mut request = Request::new(method(&signing.method), url).body(signing.body.as_str());
-        for (name, value) in &signing.headers {
+        Ok(Signer::new(credentials, region, service)?.with_rules(rules.rules()))
+    }
+
+    fn request(method_name: &str, url: &str, headers: &[(String, String)], body: &str) -> Request {
+        let url = SecretText::plain(url);
+        let mut request = Request::new(method(method_name), url).body(body);
+        for (name, value) in headers {
             request = request.header(name, SecretText::plain(value.as_str()));
         }
+        request
+    }
+
+    fn presigned(asked: &Presigning) -> Result<Json, Error> {
+        let signer = signer(
+            &asked.credentials,
+            &asked.region,
+            &asked.service,
+            &asked.rules,
+        )?;
+        let request = request(&asked.method, &asked.url, &asked.headers, &asked.body);
+        let mut presign = Presign::new(asked.expires)?;
+        match asked.hash.as_str() {
+            "hashed" => {}
+            "unsigned" => presign = presign.unsigned_payload(),
+            other => panic!("no hash of a body is {other}"),
+        }
+        let now = asked.now.parse().unwrap();
+        let signature = signer.presigned_signature(&request, now, presign)?;
+        let presigned = signer.presign(request.clone(), now, presign)?;
+        // The URL is all that changes, and it shows none of its secrets.
+        assert_eq!(presigned.headers, request.headers);
+        assert_eq!(presigned.body, request.body);
+        let shown = presigned.url.to_string();
+        assert!(
+            !shown.contains(signature.value().expose().as_str()),
+            "{shown}"
+        );
+        Ok(json!({
+            "canonical_request": signature.canonical_request().expose(),
+            "string_to_sign": signature.string_to_sign(),
+            "url": presigned.url.expose().as_str(),
+        }))
+    }
+
+    fn signed(signing: &Signing) -> Result<Json, Error> {
+        let signer = signer(
+            &signing.credentials,
+            &signing.region,
+            &signing.service,
+            &signing.rules,
+        )?;
+        let request = request(
+            &signing.method,
+            &signing.url,
+            &signing.headers,
+            &signing.body,
+        );
         let now = signing.now.parse().unwrap();
         let signature = signer.signature(&request, now)?;
         let request = signer.sign(request, now)?;
@@ -172,6 +238,7 @@ mod runner {
     fn answer(input: &Input) -> Json {
         let answered = match input {
             Input::Sign(signing) => signed(signing),
+            Input::Presign(asked) => presigned(asked),
             Input::Endpoint(reached) => {
                 let given = reached.given.as_deref();
                 Endpoint::resolved(&reached.prefix, &reached.region, given)
@@ -200,6 +267,9 @@ mod runner {
             (vector.expect, answer(&vector.input))
         })
         .unwrap();
-        assert!(answered >= 36, "AWS's own suite has 36 cases here");
+        assert!(
+            answered >= 72,
+            "AWS's own suite has 36 cases here, each signed twice"
+        );
     }
 }

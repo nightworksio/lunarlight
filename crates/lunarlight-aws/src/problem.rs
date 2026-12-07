@@ -18,6 +18,10 @@ impl Explain for Error {
                 "The AWS endpoint is not a URL this can reach.",
                 "Set the endpoint to an http or https URL of a host, without a login, a query or a fragment.",
             ),
+            Self::Expires => (
+                "A presigned AWS URL is asked to hold for a time AWS does not honour.",
+                "Ask for a URL that holds for at least a second and at most seven days.",
+            ),
         };
         Problem::new(
             code,
@@ -49,6 +53,11 @@ mod tests {
                 Error::Url,
                 "The AWS endpoint is not a URL this can reach.",
                 "Set the endpoint to an http or https URL of a host, without a login, a query or a fragment.",
+            ),
+            (
+                Error::Expires,
+                "A presigned AWS URL is asked to hold for a time AWS does not honour.",
+                "Ask for a URL that holds for at least a second and at most seven days.",
             ),
         ] {
             let problem = error.explain(AWS);

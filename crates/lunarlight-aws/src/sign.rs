@@ -7,7 +7,7 @@ use lunarlight_secret::{Secret, SecretText};
 use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
 
-use crate::canonical::{self, target};
+use crate::canonical::{self, encoded, target};
 use crate::credentials::Credentials;
 use crate::error::{Error, named};
 
@@ -121,6 +121,71 @@ pub enum TokenPlace {
     Added,
 }
 
+/// The longest a presigned URL holds, in seconds: seven days, which is as
+/// long as AWS honours one.
+pub const MOST_EXPIRES: u32 = 604_800;
+
+/// What the payload of a presigned request is signed as.
+pub const UNSIGNED_PAYLOAD: &str = "UNSIGNED-PAYLOAD";
+
+/// How long a presigned URL holds, and whether its body is signed.
+///
+/// A presigned URL is handed to someone who sends it without the keys, a
+/// browser that uploads a file or a service that fetches one, so it is
+/// signed for a time and then refused. S3 signs no body in one, because the
+/// body is not known when the URL is made: [`Presign::unsigned_payload`]
+/// says so. Every other service hashes the body, empty where there is none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Presign {
+    expires: u32,
+    signed_payload: bool,
+}
+
+impl Presign {
+    /// A URL that holds for `seconds`, with its body hashed.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Expires`] where `seconds` is 0 or more than
+    /// [`MOST_EXPIRES`]: AWS refuses either.
+    pub const fn new(seconds: u32) -> Result<Self, Error> {
+        if seconds == 0 || seconds > MOST_EXPIRES {
+            return Err(Error::Expires);
+        }
+        Ok(Self {
+            expires: seconds,
+            signed_payload: true,
+        })
+    }
+
+    /// The same, with its payload signed as [`UNSIGNED_PAYLOAD`], as S3
+    /// presigns a request.
+    #[must_use]
+    pub const fn unsigned_payload(mut self) -> Self {
+        self.signed_payload = false;
+        self
+    }
+
+    /// How many seconds the URL holds, as `X-Amz-Expires` writes it.
+    #[must_use]
+    pub const fn expires(self) -> u32 {
+        self.expires
+    }
+
+    /// Whether the body's hash is signed, rather than [`UNSIGNED_PAYLOAD`].
+    #[must_use]
+    pub const fn signs_payload(self) -> bool {
+        self.signed_payload
+    }
+}
+
+/// How a signature is carried: in the headers, or in the URL's query.
+#[derive(Debug, Clone, Copy)]
+enum Carried {
+    Headers,
+    Query(Presign),
+}
+
 /// What signs requests to one service in one region.
 ///
 /// It reads no clock: the time a request is signed at is handed to it, so a
@@ -218,11 +283,114 @@ impl Signer {
     ///
     /// As [`sign`](Self::sign).
     pub fn signature(&self, request: &Request, now: Timestamp) -> Result<Signature, Error> {
+        self.made(request, now, Carried::Headers)
+    }
+
+    /// `request`'s URL, presigned at `now`: a URL anyone who holds it can
+    /// send the request to until it expires, with no keys.
+    ///
+    /// The signature and what it is made with are parameters of the query,
+    /// after any the URL has: `X-Amz-Algorithm`, `X-Amz-Credential`,
+    /// `X-Amz-Date`, `X-Amz-Expires`, `X-Amz-Security-Token` where there is
+    /// a token, `X-Amz-SignedHeaders`, and `X-Amz-Signature` last. The
+    /// request's headers are signed as [`sign`](Self::sign) signs them, so
+    /// the one who sends the URL sends each of them as it is; `Host` alone
+    /// is usual. A session token that the rules add after the signature is
+    /// in the URL and not signed.
+    ///
+    /// The URL is a credential until it expires, so the key's id, the token
+    /// and the signature are its secrets, and the request shows none of
+    /// them. The rest of the request is as it was.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Url`] when the request's URL is not one of a host over HTTP
+    /// or HTTPS, or has a fragment, after which no query can be added.
+    pub fn presign(
+        &self,
+        request: Request,
+        now: Timestamp,
+        presign: Presign,
+    ) -> Result<Request, Error> {
+        let signature = self.presigned_signature(&request, now, presign)?;
+        let url = request.url.expose();
+        let separator = match url.find('?') {
+            None => "?",
+            Some(_) if url.ends_with(['?', '&']) => "",
+            Some(_) => "&",
+        };
+        let token = self.keys.session_token.as_ref();
+        let mut query = request
+            .url
+            .clone()
+            .then(separator)
+            .then(format!("X-Amz-Algorithm={ALGORITHM}&X-Amz-Credential="))
+            .then_secret(Secret::new(encoded(
+                self.keys.access_key_id.expose().as_bytes(),
+            )))
+            .then(format!(
+                "{}&X-Amz-Date={}&X-Amz-Expires={}",
+                encoded(format!("/{}", signature.scope).as_bytes()),
+                signature.date,
+                presign.expires
+            ));
+        if let Some(token) = token.filter(|_| self.rules.session == TokenPlace::Signed) {
+            query = query
+                .then("&X-Amz-Security-Token=")
+                .then_secret(Secret::new(encoded(token.expose().as_bytes())));
+        }
+        query = query
+            .then(format!(
+                "&X-Amz-SignedHeaders={}&X-Amz-Signature=",
+                encoded(signature.signed_headers.as_bytes())
+            ))
+            .then_secret(signature.value.clone());
+        if let Some(token) = token.filter(|_| self.rules.session == TokenPlace::Added) {
+            query = query
+                .then("&X-Amz-Security-Token=")
+                .then_secret(Secret::new(encoded(token.expose().as_bytes())));
+        }
+        drop(url);
+        let mut request = request;
+        request.url = query;
+        Ok(request)
+    }
+
+    /// The signature `request`'s URL has, presigned at `now`, with each step
+    /// it is made from, as [`presign`](Self::presign) makes it.
+    ///
+    /// # Errors
+    ///
+    /// As [`presign`](Self::presign).
+    pub fn presigned_signature(
+        &self,
+        request: &Request,
+        now: Timestamp,
+        presign: Presign,
+    ) -> Result<Signature, Error> {
+        self.made(request, now, Carried::Query(presign))
+    }
+
+    /// The signature of `request` at `now`, carried as `carried` says.
+    fn made(
+        &self,
+        request: &Request,
+        now: Timestamp,
+        carried: Carried,
+    ) -> Result<Signature, Error> {
         let url = request.url.expose();
         let target = target(&url)?;
+        let presign = match carried {
+            Carried::Headers => None,
+            Carried::Query(_) if url.contains('#') => return Err(Error::Url),
+            Carried::Query(presign) => Some(presign),
+        };
         let date = now.strftime("%Y%m%dT%H%M%SZ").to_string();
         let day = date.get(..8).unwrap_or_default();
-        let payload = base16ct::lower::encode_string(&Sha256::digest(&request.body));
+        let payload = match presign {
+            Some(presign) if !presign.signed_payload => UNSIGNED_PAYLOAD.to_owned(),
+            _ => base16ct::lower::encode_string(&Sha256::digest(&request.body)),
+        };
 
         let mut headers: Vec<(String, Zeroizing<String>)> = Vec::new();
         for (name, value) in &request.headers {
@@ -235,12 +403,17 @@ impl Signer {
         if !headers.iter().any(|(name, _)| name == "host") {
             headers.push(("host".to_owned(), Zeroizing::new(target.host)));
         }
-        headers.push((DATE.to_owned(), Zeroizing::new(date.clone())));
-        if self.rules.payload == Payload::Sent {
+        // A presigned request carries its date, its token and its hash in the
+        // query, and none of them in its headers.
+        if presign.is_none() {
+            headers.push((DATE.to_owned(), Zeroizing::new(date.clone())));
+        }
+        if presign.is_none() && self.rules.payload == Payload::Sent {
             headers.push((CONTENT.to_owned(), Zeroizing::new(payload.clone())));
         }
         if let Some(token) = &self.keys.session_token
             && self.rules.session == TokenPlace::Signed
+            && presign.is_none()
         {
             let token = Zeroizing::new(canonical::value(token.expose()));
             headers.push((TOKEN.to_owned(), token));
@@ -254,11 +427,24 @@ impl Signer {
             self.rules.path == PathForm::Normalized,
             self.rules.escaping == Escaping::Twice,
         );
-        let mut canonical = format!(
-            "{}\n{path}\n{}\n",
-            request.method.as_str(),
-            canonical::query(target.query)
-        );
+        let scope = format!("{day}/{}/{}/aws4_request", self.region, self.service);
+        let mut names: Vec<&str> = headers.iter().map(|(name, _)| name.as_str()).collect();
+        names.dedup();
+        let signed_headers = names.join(";");
+        let query = match presign {
+            None => canonical::query(target.query),
+            Some(presign) => {
+                let query = Zeroizing::new(self.presigned_query(
+                    target.query,
+                    &scope,
+                    &date,
+                    presign,
+                    &signed_headers,
+                ));
+                canonical::query(&query)
+            }
+        };
+        let mut canonical = format!("{}\n{path}\n{query}\n", request.method.as_str());
         let mut names: Vec<&str> = Vec::new();
         for (name, value) in &headers {
             if names.last() == Some(&name.as_str()) {
@@ -272,10 +458,8 @@ impl Signer {
             }
             canonical.push_str(value);
         }
-        let signed_headers = names.join(";");
         canonical.extend(["\n\n", &signed_headers, "\n", &payload]);
 
-        let scope = format!("{day}/{}/{}/aws4_request", self.region, self.service);
         let hashed = base16ct::lower::encode_string(&Sha256::digest(&canonical));
         let string_to_sign = format!("{ALGORITHM}\n{date}\n{scope}\n{hashed}");
         let key = signing_key(
@@ -295,6 +479,38 @@ impl Signer {
             signed_headers,
             value: Secret::new(signature),
         })
+    }
+}
+
+impl Signer {
+    /// The query `raw` with the parameters a presigned URL is signed with
+    /// after it, each written as AWS writes it, for the canonical query to
+    /// sort with the rest. The session token is among them where the rules
+    /// sign it.
+    fn presigned_query(
+        &self,
+        raw: &str,
+        scope: &str,
+        date: &str,
+        presign: Presign,
+        signed_headers: &str,
+    ) -> String {
+        let credential = Zeroizing::new(format!("{}/{scope}", self.keys.access_key_id.expose()));
+        let mut query = format!(
+            "{raw}&X-Amz-Algorithm={ALGORITHM}&X-Amz-Credential={}&X-Amz-Date={date}&X-Amz-Expires={}&X-Amz-SignedHeaders={}",
+            encoded(credential.as_bytes()),
+            presign.expires,
+            encoded(signed_headers.as_bytes()),
+        );
+        if let Some(token) = &self.keys.session_token
+            && self.rules.session == TokenPlace::Signed
+        {
+            query.extend([
+                "&X-Amz-Security-Token=",
+                &encoded(token.expose().as_bytes()),
+            ]);
+        }
+        query
     }
 }
 
