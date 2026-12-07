@@ -51,6 +51,11 @@ final class HandOffTest extends TestCase
                 ['stamped' => 't=' . self::NOW . ',v1=' . hash_hmac('sha256', $stamp, self::SECRET)],
                 null,
             ],
+            'labelled:' . hash('sha256', $stamp) => [
+                Scheme::stamped('labelled', 'sha256'),
+                ['labelled' => 't=' . self::NOW . ',sha256=' . hash_hmac('sha256', $stamp, self::SECRET)],
+                null,
+            ],
             '' => [Scheme::token('token'), ['token' => self::SECRET], null],
             'twilio:' . hash('sha256', $url) => [
                 Vendor::Twilio,

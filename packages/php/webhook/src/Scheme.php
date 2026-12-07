@@ -21,6 +21,9 @@ use SensitiveParameter;
  */
 final readonly class Scheme
 {
+    /** What the signatures of a stamped scheme are named, where nothing else is asked. */
+    private const string STAMP_LABEL = 'v1';
+
     /**
      * Left out, the scheme is an HMAC-SHA256 of the body in hex.
      *
@@ -33,6 +36,10 @@ final readonly class Scheme
         public string $name,
         /** The header the proof is in, or the field of the body. */
         public string $header,
+        /**
+         * What a signature is written after, or, where the proof is {@see Carried::Stamped}, the
+         * label its signatures are named by.
+         */
         public string $prefix = '',
         public Carried $carried = Carried::Whole,
         public Encoding $encoding = Encoding::Hex,
@@ -74,12 +81,16 @@ final readonly class Scheme
     }
 
     /**
-     * An HMAC-SHA256 of the time and the body, written in `header` as `t=<unix seconds>,v1=<hex>`
-     * over `<unix seconds>.<body>`.
+     * An HMAC-SHA256 of the time and the body, written in `header` as `t=<unix seconds>,<label>=<hex>`
+     * over `<unix seconds>.<body>`: `v1=`, or `sha256=` as a sender that names its signatures by
+     * their hash writes it.
+     *
+     * A label is a name and not a value: one that is empty, is `t`, or holds a `,` or a `=` names no
+     * signature a delivery can carry, so every delivery is refused under it.
      */
-    public static function stamped(string $header): self
+    public static function stamped(string $header, string $label = self::STAMP_LABEL): self
     {
-        return self::timed($header, $header);
+        return self::timed($header, $header, label: $label);
     }
 
     /**
@@ -99,8 +110,16 @@ final readonly class Scheme
         string $header,
         Carried $carried = Carried::Stamped,
         Time $time = new Time(),
+        string $label = self::STAMP_LABEL,
     ): self {
-        return new self($name, $header, carried: $carried, content: [Part::Time, '.', Part::Body], time: $time);
+        return new self(
+            $name,
+            $header,
+            $carried === Carried::Stamped ? $label : '',
+            $carried,
+            content: [Part::Time, '.', Part::Body],
+            time: $time,
+        );
     }
 
     /** @internal */
@@ -149,8 +168,8 @@ final readonly class Scheme
         if ($vendor !== null && $this->is($vendor->scheme())) {
             return NativeScheme::vendor($vendor);
         }
-        if ($this->is(self::stamped($this->header))) {
-            return NativeScheme::stamped($this->header);
+        if ($this->is(self::stamped($this->header, $this->prefix))) {
+            return NativeScheme::stamped($this->header, $this->prefix);
         }
         if ($this->is(self::token($this->header))) {
             return NativeScheme::token($this->header);

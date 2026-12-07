@@ -118,7 +118,9 @@ final class VectorsTest extends VectorsTestCase
                 Hash::from($scheme->text('hash')),
                 Encoding::from($scheme->text('encoding')),
             ),
-            'stamped' => Scheme::stamped($header),
+            'stamped' => $scheme->has('label')
+                ? Scheme::stamped($header, $scheme->text('label'))
+                : Scheme::stamped($header),
             'token' => Scheme::token($header),
             default => self::fail('that is no scheme'),
         };

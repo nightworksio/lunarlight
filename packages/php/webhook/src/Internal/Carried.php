@@ -33,8 +33,8 @@ enum Carried
     case Labelled;
 
     /**
-     * `t=<time>,v1=<signature>`, with further `v1`s while a key is replaced. Every other entry is
-     * passed over, as vendors ask.
+     * `t=<time>,<label>=<signature>`, the label the scheme's prefix, with further signatures of the
+     * label while a key is replaced. Every other entry is passed over, as vendors ask.
      */
     case Stamped;
 

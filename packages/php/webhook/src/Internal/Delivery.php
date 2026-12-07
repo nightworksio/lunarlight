@@ -169,7 +169,7 @@ final readonly class Delivery
             Carried::Several => ['', self::after($prefix, self::entries($text))],
             Carried::Labelled => ['', self::after($prefix, explode(' ', $text))],
             Carried::Paired => self::paired(Text::cut($text, ';')),
-            Carried::Stamped => self::stamped($text),
+            Carried::Stamped => self::stamped($text, $prefix),
         };
     }
 
@@ -190,13 +190,25 @@ final readonly class Delivery
     }
 
     /** @return ?array{string, list<string>} */
-    private static function stamped(#[SensitiveParameter] string $text): ?array
+    private static function stamped(#[SensitiveParameter] string $text, string $label): ?array
     {
         $entries = self::entries($text);
         $times = self::after('t=', $entries);
 
         // Two times would let the one that is signed and the one that is judged be different.
-        return \count($times) === 1 ? [$times[0], self::after('v1=', $entries)] : null;
+        return \count($times) === 1 && self::namesASignature($label)
+            ? [$times[0], self::after("{$label}=", $entries)]
+            : null;
+    }
+
+    /**
+     * Whether `label` can name the signatures of a stamped delivery. An empty one would take an
+     * entry with no name for a signature, `t` would take the time, and one holding a `,` or a `=` is
+     * split apart before it is read.
+     */
+    private static function namesASignature(string $label): bool
+    {
+        return $label !== '' && $label !== 't' && strpbrk($label, ',=') === false;
     }
 
     /**

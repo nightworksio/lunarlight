@@ -67,6 +67,30 @@ final class VerifierTest extends TestCase
         );
     }
 
+    public function testAStampedSchemeNamesItsSignaturesByTheLabelItIsGiven(): void
+    {
+        $time = (string) time();
+        $signature = hash_hmac('sha256', "{$time}.body", self::SECRET);
+        $labelled = new Verifier(Scheme::stamped('X-Acme', 'sha256'), self::secret());
+        self::assertSame(
+            Proof::Signed,
+            $labelled->verify(['X-Acme' => "t={$time},sha256={$signature}"], 'body')->proof,
+        );
+        self::assertRefused(
+            Reason::Malformed,
+            static fn(): Verified => $labelled->verify(self::stamped($time), 'body'),
+            'X-Acme',
+        );
+        foreach (['', 't', 'v1,v2', 'v1=v2'] as $label) {
+            $verifier = new Verifier(Scheme::stamped('X-Acme', $label), self::secret());
+            self::assertRefused(
+                Reason::Malformed,
+                static fn(): Verified => $verifier->verify(['X-Acme' => "t={$time},{$label}={$signature}"], 'body'),
+                'X-Acme',
+            );
+        }
+    }
+
     /** @return iterable<string, array{string, string, bool}> */
     public static function times(): iterable
     {
