@@ -8,7 +8,7 @@ use DateTimeImmutable;
 use DateTimeInterface;
 use Lunarlight\Bytes\Extension;
 use Lunarlight\Bytes\Utf8;
-use Lunarlight\Crypto\Ed25519;
+use Lunarlight\CryptoRustCrypto\Ed25519;
 use Lunarlight\Native\Webhook\Key as NativeKey;
 use Lunarlight\Native\Webhook\PrivateKey as NativePrivateKey;
 use Lunarlight\Native\Webhook\Sent as NativeSent;
