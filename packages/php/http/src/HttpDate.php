@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http;
 
+use Lunarlight\Http\Internal\Calendar;
 use SensitiveParameter;
 
 /**
@@ -33,9 +34,6 @@ final class HttpDate
         'ut' => 0, 'gmt' => 0, 'z' => 0, 'est' => -5, 'edt' => -4, 'cst' => -6, 'cdt' => -5,
         'mst' => -7, 'mdt' => -6, 'pst' => -8, 'pdt' => -7,
     ];
-
-    /** The last second a moment may be, as the Rust crate's timestamps hold one: 9999-12-30T22:00:00Z. */
-    private const int LAST = 253_402_207_200;
 
     /** What RFC 5322 reads as space between the parts of a date: ASCII's space characters. */
     private const string SPACE = " \t\n\f\r";
@@ -76,13 +74,13 @@ final class HttpDate
         [$day, $hour, $minute] = [(int) $found['day'], (int) $found['hour'], (int) $found['minute']];
         $second = min((int) $found['second'], 59);
         $year = self::year($found['year']);
-        if ($month === null || $offset === null || $day < 1 || $day > self::longest($year, $month)
+        if ($month === null || $offset === null || $day < 1 || $day > Calendar::longest($year, $month)
             || $hour > 23 || $minute > 59 || (int) $found['second'] > 60) {
             return null;
         }
-        $at = self::days($year, $month, $day) * 86_400 + $hour * 3600 + $minute * 60 + $second - $offset;
+        $at = Calendar::days($year, $month, $day) * 86_400 + $hour * 3600 + $minute * 60 + $second - $offset;
 
-        return $at <= self::LAST ? $at : null;
+        return $at <= Calendar::LAST ? $at : null;
     }
 
     /**
@@ -148,25 +146,5 @@ final class HttpDate
         }
 
         return $depth === 0 && ltrim(substr($rest, $at), self::SPACE) === '';
-    }
-
-    /** How many days the month `month` of `year` has. The year 0 is one, as the proleptic calendar has it. */
-    private static function longest(int $year, int $month): int
-    {
-        $leap = $year % 4 === 0 && ($year % 100 !== 0 || $year % 400 === 0);
-
-        return [31, $leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][$month - 1];
-    }
-
-    /** The days from 1970-01-01 to the date, by the proleptic Gregorian calendar. */
-    private static function days(int $year, int $month, int $day): int
-    {
-        $year -= $month <= 2 ? 1 : 0;
-        $era = intdiv($year - ($year < 0 ? 399 : 0), 400);
-        $ofEra = $year - $era * 400;
-        $ofYear = intdiv(153 * ($month + ($month > 2 ? -3 : 9)) + 2, 5) + $day - 1;
-        $ofEra = $ofEra * 365 + intdiv($ofEra, 4) - intdiv($ofEra, 100) + $ofYear;
-
-        return $era * 146_097 + $ofEra - 719_468;
     }
 }
