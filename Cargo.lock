@@ -1671,7 +1671,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-secret",
  "url",
- "wasip2",
+ "wasip2 2.0.2+wasi-0.2.12",
 ]
 
 [[package]]
@@ -2134,8 +2134,8 @@ dependencies = [
  "lunarlight-rand",
  "lunarlight-store",
  "lunarlight-testkit",
- "wasip2",
- "wit-bindgen",
+ "wasip2 2.0.2+wasi-0.2.12",
+ "wit-bindgen 0.57.1",
 ]
 
 [[package]]
@@ -3925,7 +3925,7 @@ version = "0.14.7+wasi-0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "883478de20367e224c0090af9cf5f9fa85bed63a95c1abf3afc5c083ebc06e8c"
 dependencies = [
- "wasip2",
+ "wasip2 1.0.4+wasi-0.2.12",
 ]
 
 [[package]]
@@ -3934,7 +3934,16 @@ version = "1.0.4+wasi-0.2.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b67efb37e106e55ce722a510d6b5f9c17f083e5fc79afc2badeb12cc313d9487"
 dependencies = [
- "wit-bindgen",
+ "wit-bindgen 0.57.1",
+]
+
+[[package]]
+name = "wasip2"
+version = "2.0.2+wasi-0.2.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ad7eb71e168b7ad03817c21e86a33b3a30f776f9d4ec9a5ca8eceb6546026d63"
+dependencies = [
+ "wit-bindgen 0.64.0",
 ]
 
 [[package]]
@@ -4169,6 +4178,12 @@ checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
 dependencies = [
  "wit-bindgen-rust-macro",
 ]
+
+[[package]]
+name = "wit-bindgen"
+version = "0.64.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d21697886cf446ab875ae73f86177a988995a70b3b64f630564bcfb5a332f8e1"
 
 [[package]]
 name = "wit-bindgen-core"

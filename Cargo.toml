@@ -99,7 +99,7 @@ wasm-bindgen-futures = { version = "0.4", default-features = false, features = [
 # The host of a component: its `wasi:http`, for `lunarlight-egress-spin`. On
 # 1.0, which is beneath `getrandom`. Its bindings are generated, so there is no
 # `unsafe` here.
-wasip2 = { version = "1.0", default-features = false, features = ["std"] }
+wasip2 = { version = "2.0", default-features = false, features = ["std"] }
 # The bindings to an interface of a component's host that `wasip2` has none
 # for: WASI's key-value store, for `lunarlight-store-spin`. On the version
 # beneath `wasip2`. Its macro writes the calls, so there is no `unsafe` here.
