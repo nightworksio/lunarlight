@@ -262,7 +262,7 @@ syn = { version = "3", default-features = false, features = ["full", "parsing", 
 # arena, its tree, the walk over it, and the kinds of source. Without default
 # features, so it does not read inside a regular expression.
 oxc_allocator = "=0.137.0"
-oxc_ast = "=0.137.0"
+oxc_ast = "=0.146.0"
 oxc_ast_visit = "=0.137.0"
 oxc_parser = { version = "=0.137.0", default-features = false }
 oxc_span = "=0.137.0"
