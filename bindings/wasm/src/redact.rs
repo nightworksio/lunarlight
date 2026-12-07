@@ -390,10 +390,15 @@ pub fn counted(count: u32, what: &str) -> Result<NonZeroUsize, Failure> {
 /// # Errors
 ///
 /// A [`Failure`] of kind `request` where it is no number, or is longer than
-/// a duration can be.
+/// a duration can be. The message is the module's own: saying jiff's would
+/// carry the words of every error jiff has into the module.
 pub fn seconds(seconds: f64) -> Result<SignedDuration, Failure> {
-    SignedDuration::try_from_secs_f64(seconds)
-        .map_err(|error| Failure::new(Failure::REQUEST, error))
+    SignedDuration::try_from_secs_f64(seconds).map_err(|_| {
+        Failure::new(
+            Failure::REQUEST,
+            "the seconds are no duration: not a number, or past what one holds",
+        )
+    })
 }
 
 /// The instant `millis` milliseconds after the Unix epoch, as the host's
@@ -793,7 +798,12 @@ mod tests {
         assert_eq!(seconds(0.001).unwrap(), SignedDuration::from_millis(1));
         assert_eq!(seconds(-1.5).unwrap(), SignedDuration::from_millis(-1_500));
         for wrong in [f64::NAN, f64::INFINITY, 1e300] {
-            assert_eq!(seconds(wrong).unwrap_err().kind, "request", "{wrong}");
+            let refused = seconds(wrong).unwrap_err();
+            assert_eq!(refused.kind, "request", "{wrong}");
+            assert_eq!(
+                refused.message,
+                "the seconds are no duration: not a number, or past what one holds"
+            );
         }
         let at = |millis: i64| Timestamp::from_millisecond(millis).unwrap();
         assert_eq!(instant(61_001.0, Timestamp::MIN), at(61_001));
