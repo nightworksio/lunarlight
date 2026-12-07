@@ -15,6 +15,7 @@ cargo-fuzz = true
 # A delivery is several fields at once, and the fuzzer mutates them as one
 # input when they are derived from its bytes.
 libfuzzer-sys = { version = "0.4", features = ["arbitrary-derive"] }
+lunarlight-activitypub = { path = "../crates/lunarlight-activitypub" }
 # The time a signature is held to, which the signature targets tell.
 lunarlight-clock = { path = "../crates/lunarlight-clock" }
 lunarlight-codeowners = { path = "../crates/lunarlight-codeowners" }
@@ -330,6 +331,15 @@ bench = false
 [[bin]]
 name = "mail_address"
 path = "fuzz_targets/mail_address.rs"
+test = false
+doc = false
+bench = false
+
+# An actor's, a key's and an activity's documents, a WebFinger answer and
+# NodeInfo, read from whatever a server sends.
+[[bin]]
+name = "activitypub_read"
+path = "fuzz_targets/activitypub_read.rs"
 test = false
 doc = false
 bench = false
