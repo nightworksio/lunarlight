@@ -188,6 +188,22 @@ export class PrivateKey {
         return this.#der.slice();
     }
 
+    /**
+     * The 32 bytes of seed an Ed25519 key is, for the code that signs with it, and nothing where it
+     * is a key of another kind. It leaves the key through a method whose name starts with `expose`,
+     * as the DER does, and is a copy, which the caller may wipe once it has signed.
+     */
+    exposeEd25519Seed(): Bytes | undefined {
+        if (this.#kind !== 'ed25519') {
+            return undefined;
+        }
+        // The kind was read from this structure, so each part of it is where it was then.
+        const info = new Reader(whole(this.#der, SEQUENCE));
+        info.version();
+        info.element(SEQUENCE);
+        return whole(info.element(OCTET_STRING), OCTET_STRING)?.slice();
+    }
+
     /** The key as a `PRIVATE KEY` PEM block, a secret named as the key is. */
     toPem(): Secret {
         return new Secret(armour(this.#der, PRIVATE_KEY), this.#name);

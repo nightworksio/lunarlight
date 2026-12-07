@@ -55,7 +55,8 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
   exponent above 1 and at most 2^33 - 1, as every implementation takes one
   (`takesFrom` moves the floor).
 - `PrivateKey` is read from PKCS#8, PKCS#1, SEC1 or PEM, or from a JWK, and
-  held as PKCS#8; `exposePkcs8` hands out a copy. A key that cannot be read
+  held as PKCS#8; `exposePkcs8` hands out a copy, and `exposeEd25519Seed` a
+  copy of an Ed25519 key's seed alone. A key that cannot be read
   is refused when it is made. `String`, `JSON.stringify` and Node's
   `inspect` show the secret's name and never the key; `SharedKey`, the
   secret of an HMAC, is shown the same way.

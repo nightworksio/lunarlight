@@ -792,6 +792,25 @@ test('an ECDSA signature is written in both forms', () => {
 });
 
 describe('Ed25519', () => {
+    test('exposes the seed of an Ed25519 key alone, as a copy', async () => {
+        const der = decoded(PKCS8);
+        const key = PrivateKey.fromPkcs8(der);
+        const seed = key.exposeEd25519Seed() ?? new Uint8Array();
+        expect(seed).toEqual(der.subarray(-32));
+        seed.fill(0);
+        expect(key.exposeEd25519Seed()).toEqual(der.subarray(-32));
+
+        // Version 1, which carries the public key after the seed.
+        const v1 = write(0x30, bytes(0x02, 0x01, 0x01), der.subarray(5), bytes(0x81, 0x01, 0x00));
+        expect(PrivateKey.fromPkcs8(v1).exposeEd25519Seed()).toEqual(der.subarray(-32));
+
+        const ec = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, [
+            'sign',
+        ]);
+        const pkcs8 = new Uint8Array(await crypto.subtle.exportKey('pkcs8', ec.privateKey));
+        expect(PrivateKey.fromPkcs8(pkcs8).exposeEd25519Seed()).toBeUndefined();
+    });
+
     test('signs and verifies strictly', async () => {
         const key = PrivateKey.fromPkcs8(decoded(PKCS8));
         const message = new TextEncoder().encode('the message');
