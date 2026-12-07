@@ -17,7 +17,8 @@ use crate::retry::{Retry, Wait};
 /// pass, as a [`Retry`] says.
 ///
 /// Only a request that [`repeats`](Request::repeats) is sent again: a
-/// `GET`, or one the caller said is [`repeatable`](Request::repeatable).
+/// `GET` or a `HEAD`, or one the caller said is
+/// [`repeatable`](Request::repeatable).
 /// Any other is sent once, because sending it twice may do twice what it
 /// asks.
 ///
