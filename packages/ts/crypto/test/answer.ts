@@ -1,9 +1,8 @@
-// What this package answers for a vector of `vectors/crypto/algorithm/`, `key/`, `ecdsa/` and the
-// Ed25519 cases of `verify/`, here and inside workerd, as the Rust crate's `tests/vectors.rs`
-// describes them. Where a private key is read, its public half is worked out by WebCrypto, as the
+// What this package answers for a vector of `vectors/crypto/algorithm/`, `key/` and `ecdsa/`, here
+// and inside workerd, as the Rust crate's `tests/vectors.rs` describes them. Where a private key is read, its public half is worked out by WebCrypto, as the
 // Rust runner has the implementation of the ports work it out.
 
-import { type Bytes, base64, fromBase64, hex, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, base64, fromBase64, hex } from '@nightworksio/lunarlight-bytes';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, text } from '../../tools/vectors.ts';
@@ -12,8 +11,6 @@ import {
     Jwk,
     PrivateKey,
     PublicKey,
-    ed25519Verifies,
-    fits,
     fromBase64url,
     fromHttp,
     fromJws,
@@ -23,11 +20,6 @@ import {
     signatureFromDer,
     signatureToDer,
 } from '../src/index.ts';
-
-/** A key handed to an algorithm that does not take its kind, as the port refuses it. */
-class WrongKey extends Error {
-    readonly kind = 'wrong_key';
-}
 
 /** What this package answers for `input`, whose `case` says what it asks. */
 export async function answer(input: Fields): Promise<unknown> {
@@ -56,19 +48,9 @@ export async function answer(input: Fields): Promise<unknown> {
         const fixed = signatureFromDer(curve(input), unhex(text(input['der'])));
         return fixed === undefined ? null : hex(fixed);
     }
-    if (path.startsWith('ecdsa/to-der/')) {
-        fields(input, ['case', 'curve', 'fixed']);
-        const der = signatureToDer(curve(input), unhex(text(input['fixed'])));
-        return der === undefined ? null : hex(der);
-    }
-    fields(input, ['case', 'algorithm', 'key', 'message', 'text', 'signature']);
-    const algorithm = fromJws(text(input['algorithm']));
-    const key = Jwk.read(JSON.stringify(input['key']));
-    if (algorithm === undefined || !fits(algorithm, key.kind())) {
-        throw new WrongKey();
-    }
-    const message = 'text' in input ? utf8(text(input['text'])) : bytes(input['message']);
-    return ed25519Verifies(key.public() ?? never(), message, bytes(input['signature']));
+    fields(input, ['case', 'curve', 'fixed']);
+    const der = signatureToDer(curve(input), unhex(text(input['fixed'])));
+    return der === undefined ? null : hex(der);
 }
 
 function publicKey(form: string, written: unknown): unknown {

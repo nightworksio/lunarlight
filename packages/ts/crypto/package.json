@@ -1,6 +1,6 @@
 {
   "name": "@nightworksio/lunarlight-crypto",
-  "description": "The keys a signature is made and checked with, read as the Rust crate reads them: JWKs, PEM, PKCS#8, PKCS#1, SEC1 and SubjectPublicKeyInfo, the JWS algorithms, and Ed25519 checked strictly",
+  "description": "The keys a signature is made and checked with, read as the Rust crate reads them: JWKs, PEM, PKCS#8, PKCS#1, SEC1 and SubjectPublicKeyInfo, and the JWS algorithms",
   "version": "0.0.0",
   "private": true,
   "license": "SEE LICENSE IN LICENSE.md",

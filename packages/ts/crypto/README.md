@@ -4,20 +4,21 @@ The keys a signature is made and checked with, read as the Rust crate
 `lunarlight-crypto` reads them, and the algorithms by the names JWS and
 HTTP Message Signatures give them. It depends on
 `@nightworksio/lunarlight-bytes` and `@nightworksio/lunarlight-secret`, and
-on nothing of Node's: Ed25519 is WebCrypto's, so it runs in a Worker as it
-does in Node.
+on nothing of Node's, so it runs in a Worker as it does in Node.
+`@nightworksio/lunarlight-crypto-rustcrypto` signs and verifies with
+Ed25519 with the keys it reads, as the Rust adapter is beside the core
+crate.
 
 ```ts
 import {
     Jwk,
     PrivateKey,
     PublicKey,
-    ed25519Signed,
-    ed25519Verifies,
     fromHttp,
     fromJws,
     keyOf,
 } from '@nightworksio/lunarlight-crypto';
+import { ed25519Signed, ed25519Verifies } from '@nightworksio/lunarlight-crypto-rustcrypto';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 const jwk = Jwk.readSecret(Secret.named('SIGNING_JWK', json));
@@ -62,10 +63,6 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
   secret of an HMAC, is shown the same way.
 - `signatureFromDer` and `signatureToDer` turn an ECDSA signature between
   DER and the fixed length JWS and WebCrypto write.
-- `ed25519Verifies` refuses what a strict verifier refuses, before WebCrypto
-  is asked: a key or a signature's point of small order, and a coordinate
-  that is not reduced (`ed25519Weak`). `ed25519Signed` signs with a private
-  key's seed, and wipes the copy it signed with.
 - `KeyError` says why a key is refused, by the kind every language names it
   with: `armour`, `encoding`, `json`, `unsupported`, `invalid` or
   `too_large`. It names the secret, never the key.
@@ -76,8 +73,8 @@ A secret's bytes leave a key only through a method whose name starts with
 Every reader is bounded, as the crate's is: a key is read from at most
 32 KiB of DER or 64 KiB of text, and an RSA modulus is at most 16384 bits.
 
-The answers are those of `vectors/crypto/algorithm/`, `key/`, `ecdsa/` and
-the Ed25519 cases of `verify/`. Signing and checking with RSA, ECDSA and
+The answers are those of `vectors/crypto/algorithm/`, `key/` and `ecdsa/`;
+the Ed25519 cases of `verify/` are the adapter's. Signing and checking with RSA, ECDSA and
 HMAC, sealing and the sealed box are the ports of the crate, whose
 implementations are Rust's and the runtime's.
 
