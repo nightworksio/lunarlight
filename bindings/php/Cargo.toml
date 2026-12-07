@@ -63,12 +63,14 @@ crate-type = ["cdylib"]
 test = false
 doctest = false
 
-# One feature per component, and one per layer that turns on the components
-# of that layer it carries (SPEC 2.3, ADR-0011). The default is all of them,
-# so a release carries every component, and the suite and clippy read every
-# line. A variant is `just ext redact,webhook` or `just ext engines`.
+# One feature per component, one per layer that turns on the components of
+# that layer it carries (SPEC 2.3, ADR-0011), and one per part of a component
+# that a build may leave out, named `<component>-<part>` after the
+# component's own feature. The default is all of them, so a release carries
+# every component, and the suite and clippy read every line. A variant is
+# `just ext redact,webhook` or `just ext engines`.
 [features]
-default = ["engines", "values"]
+default = ["engines", "values", "webhook-sign"]
 values = ["locale"]
 engines = ["messageformat", "redact", "statement", "webhook"]
 locale = ["dep:lunarlight-locale"]
@@ -78,15 +80,20 @@ statement = ["dep:lunarlight-statement", "dep:serde_json"]
 webhook = [
   "dep:jiff",
   "dep:lunarlight-clock",
-  # The private key a delivery is signed with, read from its PEM.
-  "dep:lunarlight-crypto",
   "dep:lunarlight-http",
   "dep:lunarlight-secret",
   "dep:lunarlight-webhook",
-  # The sending side, which the package's `Signer` hands its work to.
-  "lunarlight-webhook/sign",
   "dep:send_wrapper",
   "dep:serde_json",
+]
+# The sending side of webhook, which the package's `Signer` hands its work
+# to. A build without it carries no signer, and the package signs with its
+# own code.
+webhook-sign = [
+  "webhook",
+  # The private key a delivery is signed with, read from its PEM.
+  "dep:lunarlight-crypto",
+  "lunarlight-webhook/sign",
 ]
 # A build for the tests that prove a package reached the extension: it counts
 # every call into a class under `Lunarlight\`, and reads the setting

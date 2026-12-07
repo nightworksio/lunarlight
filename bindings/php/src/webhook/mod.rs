@@ -2,14 +2,16 @@
 //! `nightworksio/lunarlight-webhook`, over `lunarlight-webhook`.
 //!
 //! `Key`, `Sent`, `Scheme`, `Verifier`, `Verified`, `OpenId`, `Jwks`,
-//! `IdTokenRules`, `IdToken`, `PrivateKey` and `Signer` take and give what
-//! the package's classes of the same names do. Where the
+//! `IdTokenRules`, `IdToken`, and in a build with `webhook-sign`
+//! `PrivateKey` and `Signer`, take and give what the package's classes of
+//! the same names do. Where the
 //! package takes one of its enums, `Vendor`, `Hash` or `Encoding`, the native
 //! class takes the case or its value; `Verified::$proof` is the package's
 //! `Proof`. A refusal is the package's `Refused`, of the same reason, and a
 //! refusal to sign its `Unsigned`.
 
 mod id_token;
+#[cfg(feature = "webhook-sign")]
 mod sign;
 mod time;
 mod verified;
@@ -27,9 +29,9 @@ use crate::{failure, php};
 pub(crate) use id_token::{IdToken, IdTokenRules};
 pub(crate) use verified::Verified;
 
-/// The classes of the component.
+/// The classes of the component, and of signing where the build carries it.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
-    module
+    let module = module
         .class::<Key>()
         .class::<Sent>()
         .class::<Scheme>()
@@ -38,9 +40,10 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<OpenId>()
         .class::<Jwks>()
         .class::<IdTokenRules>()
-        .class::<IdToken>()
-        .class::<sign::PrivateKey>()
-        .class::<sign::Signer>()
+        .class::<IdToken>();
+    #[cfg(feature = "webhook-sign")]
+    let module = module.class::<sign::PrivateKey>().class::<sign::Signer>();
+    module
 }
 
 /// The package's `Refused` for `refused`. Where the store threw, it is the

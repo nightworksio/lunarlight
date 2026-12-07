@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Builds ext-lunarlight against the PHP on the PATH, through library.sh, and
 # checks what it registers: that PHP loads it under its name, and that each
-# component it carries has its version, the main workspace's, which every
-# component's manifest takes. Then it runs the tests under `tests/` with the
-# extension loaded: the vectors of the components without a Composer
-# package, answered by their native classes, and that nothing the extension
-# holds can be printed.
+# component it carries, and each part of one such as webhook-sign, has its
+# version, the main workspace's, which every component's manifest takes.
+# Then it runs the tests under `tests/` with the extension loaded: the
+# vectors of the components without a Composer package, answered by their
+# native classes, and that nothing the extension holds can be printed.
 #
 # It needs what library.sh needs: PHP 8.4 or later with php-config, and
 # libclang.
@@ -19,17 +19,26 @@ library="$(bindings/php/library.sh)"
 
 version="$(awk -F'"' '/^\[workspace.package\]/ { found = 1 } found && /^version/ { print $2; exit }' Cargo.toml)"
 failed=0
+# The parts of a component that a build may leave out, each registered with a
+# version of its own beside the component's.
+parts() {
+  case "$1" in
+    webhook) echo webhook-sign ;;
+  esac
+}
 for component in locale messageformat redact statement webhook; do
   if ! grep -q '^version.workspace = true' "crates/lunarlight-${component}/Cargo.toml"; then
     echo "php: crates/lunarlight-${component} has a version of its own, and the extension registers the workspace's" >&2
     failed=1
   fi
-  constant="LUNARLIGHT_$(echo "$component" | tr '[:lower:]' '[:upper:]')_VERSION"
-  registered="$(php -n -d "extension=${library}" -r "echo extension_loaded('lunarlight') && defined('${constant}') ? constant('${constant}') : 'nothing';")"
-  if [[ "$registered" != "$version" ]]; then
-    echo "php: ${constant} is ${registered}, and the workspace is at ${version}" >&2
-    failed=1
-  fi
+  for registered_as in "$component" $(parts "$component"); do
+    constant="LUNARLIGHT_$(echo "$registered_as" | tr '[:lower:]' '[:upper:]' | tr - _)_VERSION"
+    registered="$(php -n -d "extension=${library}" -r "echo extension_loaded('lunarlight') && defined('${constant}') ? constant('${constant}') : 'nothing';")"
+    if [[ "$registered" != "$version" ]]; then
+      echo "php: ${constant} is ${registered}, and the workspace is at ${version}" >&2
+      failed=1
+    fi
+  done
 done
 [[ "$failed" == 0 ]] || exit "$failed"
 

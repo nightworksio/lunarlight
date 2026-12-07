@@ -5,6 +5,7 @@
 //!
 //! - `redact`: keys, shapes, a redactor, its stream and its report;
 //! - `webhook`: verifying a delivery or a pushed token, and accepting it once;
+//! - `webhook-sign`: `webhook`, and signing a delivery as its vendor would;
 //! - `statement`: detecting and reading a bank's export, and its self-check;
 //! - `locale`: language tags, ranges, `Accept-Language` and spellings;
 //! - `messageformat`: reading, checking and writing translated messages.
@@ -14,7 +15,8 @@
 //! loaded beside the extension and falls back to its own code where the
 //! extension is missing or of another version. Each component registers its
 //! version as `LUNARLIGHT_<COMPONENT>_VERSION`, which the package compares
-//! with its own before it hands anything over.
+//! with its own before it hands anything over, and a part of one that a build
+//! may leave out its own beside it, as `LUNARLIGHT_WEBHOOK_SIGN_VERSION`.
 //!
 //! The enums and exceptions the extension takes and gives are the packages'
 //! own: a refusal is the same `Lunarlight\Webhook\Refused`, with the same

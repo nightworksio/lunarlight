@@ -18,8 +18,10 @@
 # where a copy of it is, beside the library cargo writes, which the next
 # build of the whole extension replaces. A package's guard run loads it to
 # show that the package answers alone where its component is not built in.
+# `--without <component>-<part>`, as `--without webhook-sign`, leaves out
+# that part of a component alone, and the package does that part itself.
 #
-# usage: library.sh [--without <component>]
+# usage: library.sh [--without <component>|<component>-<part>]
 set -euo pipefail
 
 without=""
@@ -48,17 +50,21 @@ fi
 
 features=(--features guard)
 if [[ -n "$without" ]]; then
-  # The components are what the layers' features turn on, so the next
-  # component the extension carries is left in without a list here.
+  # The components are what the layers' features turn on, and their parts
+  # the features named after one of them, so the next component or part the
+  # extension carries is left in without a list here.
   others="$(cargo metadata --locked --no-deps --format-version 1 --manifest-path "${here}/Cargo.toml" |
     python3 -c '
 import json, sys
 features = json.load(sys.stdin)["packages"][0]["features"]
 layers = ["base", "values", "engines", "edges", "proof"]
 carried = sorted({c for layer in layers for c in features.get(layer, [])})
-if sys.argv[1] not in carried:
-    sys.exit("php: the extension carries no component " + sys.argv[1] + "; it carries " + " ".join(carried))
-print(",".join(["guard"] + [c for c in carried if c != sys.argv[1]]))
+parts = sorted(f for f in features if f not in carried and any(f.startswith(c + "-") for c in carried))
+left = sys.argv[1]
+if left not in carried and left not in parts:
+    sys.exit("php: the extension carries no component or part " + left + "; it carries " + " ".join(carried + parts))
+kept = [c for c in carried if c != left] + [p for p in parts if p != left and not p.startswith(left + "-")]
+print(",".join(["guard"] + kept))
 ' "$without")"
   features=(--no-default-features --features "$others")
 fi

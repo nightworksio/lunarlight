@@ -19,6 +19,10 @@ const COMPONENTS: &[&str] = &[
     "STATEMENT",
     #[cfg(feature = "webhook")]
     "WEBHOOK",
+    // A part of a component that a build may leave out is registered beside
+    // it, so the package hands it over only where the build carries it.
+    #[cfg(feature = "webhook-sign")]
+    "WEBHOOK_SIGN",
 ];
 
 /// The version of every component. The components are released in
