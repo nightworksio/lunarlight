@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-tag-escape-of-two-bytes",
+  "input": {
+    "text": "!a%C3%A9 b"
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

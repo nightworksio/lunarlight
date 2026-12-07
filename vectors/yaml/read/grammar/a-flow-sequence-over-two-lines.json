@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-flow-sequence-over-two-lines",
+  "input": {
+    "text": "a: [b\n c]"
+  },
+  "expect": {
+    "ok": {
+      "a": [
+        "b c"
+      ]
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-double-quoted-scalar-with-a-document-marker",
+  "input": {
+    "text": "a: \"x\n---\""
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

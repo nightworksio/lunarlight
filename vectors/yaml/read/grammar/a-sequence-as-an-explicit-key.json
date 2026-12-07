@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-sequence-as-an-explicit-key",
+  "input": {
+    "text": "? - a\n: b"
+  },
+  "expect": {
+    "error": "key"
+  }
+}

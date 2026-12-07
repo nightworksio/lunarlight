@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/an-explicit-flow-key-with-a-value-that-says-nothing-then-an-item",
+  "input": {
+    "text": "[? a: ,b]"
+  },
+  "expect": {
+    "ok": [
+      {
+        "a": null
+      },
+      "b"
+    ]
+  }
+}

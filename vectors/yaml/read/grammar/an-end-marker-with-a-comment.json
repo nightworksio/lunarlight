@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/an-end-marker-with-a-comment",
+  "input": {
+    "text": "--- |\n x\n... #c\n"
+  },
+  "expect": {
+    "ok": "x\n"
+  }
+}

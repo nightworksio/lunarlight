@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/an-explicit-flow-key-with-a-space-before-the-colon",
+  "input": {
+    "text": "[? a :]"
+  },
+  "expect": {
+    "ok": [
+      {
+        "a": null
+      }
+    ]
+  }
+}

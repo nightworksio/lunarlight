@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-literal-block-with-an-indentation",
+  "input": {
+    "text": "a: |2-\n   x\n"
+  },
+  "expect": {
+    "ok": {
+      "a": " x"
+    }
+  }
+}

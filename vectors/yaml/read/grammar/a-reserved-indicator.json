@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-reserved-indicator",
+  "input": {
+    "text": "@a"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

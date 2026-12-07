@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-tab-after-a-colon",
+  "input": {
+    "text": "key: \ta"
+  },
+  "expect": {
+    "ok": {
+      "key": "a"
+    }
+  }
+}

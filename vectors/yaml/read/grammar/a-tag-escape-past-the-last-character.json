@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-tag-escape-past-the-last-character",
+  "input": {
+    "text": "!a%F4%90%80%80 b"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

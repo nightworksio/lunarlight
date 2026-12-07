@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/an-anchor-alone-before-a-sequence",
+  "input": {
+    "text": "&x\n- b"
+  },
+  "expect": {
+    "ok": [
+      "b"
+    ]
+  }
+}

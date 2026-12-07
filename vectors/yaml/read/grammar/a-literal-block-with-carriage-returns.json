@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-literal-block-with-carriage-returns",
+  "input": {
+    "text": "a: |\r\n  x\r\n"
+  },
+  "expect": {
+    "ok": {
+      "a": "x\n"
+    }
+  }
+}

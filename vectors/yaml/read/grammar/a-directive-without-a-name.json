@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-directive-without-a-name",
+  "input": {
+    "text": "% \n--- a\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

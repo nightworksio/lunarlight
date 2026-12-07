@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-mapping-indented-under-an-entry",
+  "input": {
+    "text": "- a\n b: c"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

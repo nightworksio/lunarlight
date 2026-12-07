@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/every-escape-of-a-character",
+  "input": {
+    "text": "a: \"\\N\\_\\L\\P\\e\\a\\b\\v\\0\\/\\ \\\"\\U0001F600\""
+  },
+  "expect": {
+    "ok": {
+      "a": "   \u001b\u0007\b\u000b\u0000/ \"😀"
+    }
+  }
+}

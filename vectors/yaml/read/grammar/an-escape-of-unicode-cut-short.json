@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/an-escape-of-unicode-cut-short",
+  "input": {
+    "text": "\"\\u00\""
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

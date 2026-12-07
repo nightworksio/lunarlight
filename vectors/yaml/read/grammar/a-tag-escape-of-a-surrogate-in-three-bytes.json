@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-tag-escape-of-a-surrogate-in-three-bytes",
+  "input": {
+    "text": "!a%ED%A0%80 b"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

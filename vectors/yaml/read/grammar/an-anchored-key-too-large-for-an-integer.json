@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/an-anchored-key-too-large-for-an-integer",
+  "input": {
+    "text": "&a 99999999999999999999: 1"
+  },
+  "expect": {
+    "error": "overflow"
+  }
+}

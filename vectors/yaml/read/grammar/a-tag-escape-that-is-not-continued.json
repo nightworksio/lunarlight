@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-tag-escape-that-is-not-continued",
+  "input": {
+    "text": "!a%C3%41 b"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

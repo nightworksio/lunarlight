@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-single-quoted-scalar-that-looks-like-an-entry",
+  "input": {
+    "text": "- 'x\n- y'"
+  },
+  "expect": {
+    "ok": [
+      "x - y"
+    ]
+  }
+}

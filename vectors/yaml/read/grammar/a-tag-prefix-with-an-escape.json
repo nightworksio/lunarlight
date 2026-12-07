@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-tag-prefix-with-an-escape",
+  "input": {
+    "text": "%TAG ! tag:%41\n--- a\n"
+  },
+  "expect": {
+    "ok": "a"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/byte-order-marks-before-an-end-marker",
+  "input": {
+    "text": "a\n﻿﻿...\n"
+  },
+  "expect": {
+    "ok": "a"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/an-entry-of-dots",
+  "input": {
+    "text": "- ..."
+  },
+  "expect": {
+    "ok": [
+      "..."
+    ]
+  }
+}

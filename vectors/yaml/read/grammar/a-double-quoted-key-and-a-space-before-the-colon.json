@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-double-quoted-key-and-a-space-before-the-colon",
+  "input": {
+    "text": "\"a\" : b"
+  },
+  "expect": {
+    "ok": {
+      "a": "b"
+    }
+  }
+}

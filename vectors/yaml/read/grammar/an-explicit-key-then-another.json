@@ -1,0 +1,13 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/an-explicit-key-then-another",
+  "input": {
+    "text": "?\n? b\n"
+  },
+  "expect": {
+    "ok": {
+      "": null,
+      "b": null
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-carriage-return-in-a-flow-sequence",
+  "input": {
+    "text": "[a,\rb]"
+  },
+  "expect": {
+    "ok": [
+      "a",
+      "b"
+    ]
+  }
+}

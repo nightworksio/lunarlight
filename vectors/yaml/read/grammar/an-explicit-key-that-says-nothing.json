@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/an-explicit-key-that-says-nothing",
+  "input": {
+    "text": "? \n: x\n"
+  },
+  "expect": {
+    "ok": {
+      "": "x"
+    }
+  }
+}

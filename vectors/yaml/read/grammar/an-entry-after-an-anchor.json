@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/an-entry-after-an-anchor",
+  "input": {
+    "text": "&a - b"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

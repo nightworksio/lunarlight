@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-tag-escape-that-is-not-hexadecimal",
+  "input": {
+    "text": "!a%4g b"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

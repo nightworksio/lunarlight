@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/an-explicit-key-in-a-flow-mapping",
+  "input": {
+    "text": "{? a: b}"
+  },
+  "expect": {
+    "ok": {
+      "a": "b"
+    }
+  }
+}

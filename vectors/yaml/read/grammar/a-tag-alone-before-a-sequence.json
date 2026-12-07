@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-tag-alone-before-a-sequence",
+  "input": {
+    "text": "!!str\n- b"
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

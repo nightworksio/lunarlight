@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-plain-scalar-going-on-into-a-bracket",
+  "input": {
+    "text": "a:\n  b\n  ["
+  },
+  "expect": {
+    "ok": {
+      "a": "b ["
+    }
+  }
+}

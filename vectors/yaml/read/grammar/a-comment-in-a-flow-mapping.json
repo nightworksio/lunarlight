@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-comment-in-a-flow-mapping",
+  "input": {
+    "text": "{a: b\n#c\n}"
+  },
+  "expect": {
+    "ok": {
+      "a": "b"
+    }
+  }
+}

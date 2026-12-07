@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-key-past-the-values-allowed",
+  "input": {
+    "text": "a: 1",
+    "limits": {
+      "bytes": 1048576,
+      "depth": 64,
+      "values": 1
+    }
+  },
+  "expect": {
+    "error": "too_many"
+  }
+}

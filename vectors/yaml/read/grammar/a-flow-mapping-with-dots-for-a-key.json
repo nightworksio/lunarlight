@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-flow-mapping-with-dots-for-a-key",
+  "input": {
+    "text": "{...}"
+  },
+  "expect": {
+    "ok": {
+      "...": null
+    }
+  }
+}

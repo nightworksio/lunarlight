@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/an-explicit-key-alone-in-a-nested-mapping",
+  "input": {
+    "text": "a:\n  ?\nb: c\n"
+  },
+  "expect": {
+    "ok": {
+      "a": {
+        "": null
+      },
+      "b": "c"
+    }
+  }
+}

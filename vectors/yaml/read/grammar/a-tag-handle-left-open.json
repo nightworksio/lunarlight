@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-tag-handle-left-open",
+  "input": {
+    "text": "%TAG !a b\n--- a\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

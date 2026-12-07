@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-tag-on-nothing-in-a-value",
+  "input": {
+    "text": "a: !!str\n"
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

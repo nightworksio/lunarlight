@@ -1,0 +1,13 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/carriage-returns-ending-entries",
+  "input": {
+    "text": "- a\r\n- b\r"
+  },
+  "expect": {
+    "ok": [
+      "a",
+      "b"
+    ]
+  }
+}

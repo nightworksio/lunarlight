@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-single-quoted-scalar-with-an-empty-line",
+  "input": {
+    "text": "a: 'x\n\n  y'"
+  },
+  "expect": {
+    "ok": {
+      "a": "x\ny"
+    }
+  }
+}

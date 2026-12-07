@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-tag-with-an-escape",
+  "input": {
+    "text": "!a%41 b"
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

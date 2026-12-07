@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-version-without-a-minor-number",
+  "input": {
+    "text": "%YAML 1\n--- a\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

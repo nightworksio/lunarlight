@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/an-end-marker-in-a-flow-sequence",
+  "input": {
+    "text": "[a\n...]"
+  },
+  "expect": {
+    "ok": [
+      "a ..."
+    ]
+  }
+}

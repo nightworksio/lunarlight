@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-directive-without-a-document-marker",
+  "input": {
+    "text": "%YAML 1.2\na\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

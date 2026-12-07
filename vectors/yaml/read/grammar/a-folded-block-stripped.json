@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-folded-block-stripped",
+  "input": {
+    "text": "a: >-\n  x\n\n"
+  },
+  "expect": {
+    "ok": {
+      "a": "x"
+    }
+  }
+}

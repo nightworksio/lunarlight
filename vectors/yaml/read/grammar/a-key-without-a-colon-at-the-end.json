@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-key-without-a-colon-at-the-end",
+  "input": {
+    "text": "a: 1\nb"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

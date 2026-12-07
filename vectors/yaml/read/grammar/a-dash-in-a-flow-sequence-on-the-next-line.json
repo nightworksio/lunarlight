@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-dash-in-a-flow-sequence-on-the-next-line",
+  "input": {
+    "text": "[a\n- b]"
+  },
+  "expect": {
+    "ok": [
+      "a - b"
+    ]
+  }
+}

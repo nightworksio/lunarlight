@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-single-quoted-key-in-a-flow-mapping",
+  "input": {
+    "text": "{'a':b}"
+  },
+  "expect": {
+    "ok": {
+      "a": "b"
+    }
+  }
+}

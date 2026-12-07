@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-folded-block-with-more-indented-lines",
+  "input": {
+    "text": "a: >\n  x\n\n  y\n   z\n"
+  },
+  "expect": {
+    "ok": {
+      "a": "x\ny\n z\n"
+    }
+  }
+}

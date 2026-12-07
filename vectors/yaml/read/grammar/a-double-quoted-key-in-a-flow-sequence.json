@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-double-quoted-key-in-a-flow-sequence",
+  "input": {
+    "text": "[\"a\":b]"
+  },
+  "expect": {
+    "ok": [
+      {
+        "a": "b"
+      }
+    ]
+  }
+}

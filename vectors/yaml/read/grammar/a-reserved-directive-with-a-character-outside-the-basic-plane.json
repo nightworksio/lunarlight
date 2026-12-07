@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-reserved-directive-with-a-character-outside-the-basic-plane",
+  "input": {
+    "text": "%FOO 😀 b\n--- a\n"
+  },
+  "expect": {
+    "ok": "a"
+  }
+}

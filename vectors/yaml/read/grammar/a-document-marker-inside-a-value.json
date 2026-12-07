@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-document-marker-inside-a-value",
+  "input": {
+    "text": "a: --- b"
+  },
+  "expect": {
+    "ok": {
+      "a": "--- b"
+    }
+  }
+}

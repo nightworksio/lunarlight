@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-comma-after-a-quoted-key-in-a-block",
+  "input": {
+    "text": "a: 1\n'b' ,"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

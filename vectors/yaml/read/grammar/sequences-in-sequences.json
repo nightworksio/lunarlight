@@ -1,0 +1,18 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/sequences-in-sequences",
+  "input": {
+    "text": "- - - a\n  - b\n- c"
+  },
+  "expect": {
+    "ok": [
+      [
+        [
+          "a"
+        ],
+        "b"
+      ],
+      "c"
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/an-anchor-without-a-name",
+  "input": {
+    "text": "& a"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

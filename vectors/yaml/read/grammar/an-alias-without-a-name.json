@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/an-alias-without-a-name",
+  "input": {
+    "text": "* a"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

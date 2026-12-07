@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-tag-prefix-that-starts-with-a-bracket",
+  "input": {
+    "text": "%TAG ! [\n--- a\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

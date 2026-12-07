@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-local-tag-prefix",
+  "input": {
+    "text": "%TAG ! !a\n--- a\n"
+  },
+  "expect": {
+    "ok": "a"
+  }
+}

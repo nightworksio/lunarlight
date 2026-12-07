@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-colon-before-a-bracket-after-a-quoted-key",
+  "input": {
+    "text": "{\"a\":[b]}"
+  },
+  "expect": {
+    "ok": {
+      "a": [
+        "b"
+      ]
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-byte-order-mark-in-a-flow-sequence",
+  "input": {
+    "text": "[﻿]"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

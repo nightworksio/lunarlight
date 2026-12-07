@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/an-entry-that-says-nothing",
+  "input": {
+    "text": "a:\n-\n- b\n"
+  },
+  "expect": {
+    "ok": {
+      "a": [
+        null,
+        "b"
+      ]
+    }
+  }
+}

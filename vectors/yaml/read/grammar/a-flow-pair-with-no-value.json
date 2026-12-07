@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-flow-pair-with-no-value",
+  "input": {
+    "text": "[a: ]"
+  },
+  "expect": {
+    "ok": [
+      {
+        "a": null
+      }
+    ]
+  }
+}

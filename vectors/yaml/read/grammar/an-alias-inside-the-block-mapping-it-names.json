@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/an-alias-inside-the-block-mapping-it-names",
+  "input": {
+    "text": "a: &b\n  c: *b\n"
+  },
+  "expect": {
+    "error": "alias"
+  }
+}

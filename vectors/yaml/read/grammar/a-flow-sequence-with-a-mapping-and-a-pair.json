@@ -1,0 +1,18 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-flow-sequence-with-a-mapping-and-a-pair",
+  "input": {
+    "text": "[a, {b: c}, d: e]"
+  },
+  "expect": {
+    "ok": [
+      "a",
+      {
+        "b": "c"
+      },
+      {
+        "d": "e"
+      }
+    ]
+  }
+}

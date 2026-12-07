@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-byte-order-mark-after-a-directive",
+  "input": {
+    "text": "%YAML 1.2\n﻿--- a\n"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

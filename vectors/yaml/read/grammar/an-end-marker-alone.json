@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/an-end-marker-alone",
+  "input": {
+    "text": "...\n"
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

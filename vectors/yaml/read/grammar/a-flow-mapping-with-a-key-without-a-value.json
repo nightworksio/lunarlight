@@ -1,0 +1,13 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-flow-mapping-with-a-key-without-a-value",
+  "input": {
+    "text": "{a, b: c}"
+  },
+  "expect": {
+    "ok": {
+      "a": null,
+      "b": "c"
+    }
+  }
+}

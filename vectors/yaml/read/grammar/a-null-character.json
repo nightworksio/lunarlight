@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-null-character",
+  "input": {
+    "text": "a: \u0000"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}
