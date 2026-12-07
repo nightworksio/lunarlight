@@ -9,12 +9,15 @@ Rust crate `lunarlight-backoff` does, and the shared vectors in
 Node's: it runs in a Worker as it does in Node.
 
 ```ts
-import { Backoff, Jitter, draw } from '@nightworksio/lunarlight-backoff';
+import { Backoff, Jitter } from '@nightworksio/lunarlight-backoff';
 
-const wait = Backoff.STANDARD.wait(failures, draw());
+const [high = 0, low = 0] = crypto.getRandomValues(new Uint8Array(2));
+const drawn = (high << 8) | low;
+
+const wait = Backoff.STANDARD.wait(failures, drawn);
 await new Promise((resolve) => setTimeout(resolve, wait));
 
-const spread = Jitter.TENTH.spread(4000, draw() ?? 32_768);
+const spread = Jitter.TENTH.spread(4000, drawn);
 ```
 
 - `Backoff` is a wait that doubles from its `first` to its `longest`, in
@@ -22,9 +25,9 @@ const spread = Jitter.TENTH.spread(4000, draw() ?? 32_768);
   Where it is jittered, each wait falls between half of it and all of it.
 - `Jitter` moves a wait by a share of it either way, a tenth with `TENTH`,
   for a wait the client chose rather than one a service named.
-- `draw()` is two random bytes read as a big-endian number, the draw every
-  spread is worked out from, from the host's own source or a `Random`
-  given, and nothing where none can be made: a wait is then not moved.
+- A draw is the caller's: two random bytes read as a big-endian number,
+  from whatever source it has, so the rule needs none of its own. Where
+  none can be made, `wait` is given none and does not move the wait.
   `share()` is the part of a wait a draw is.
 
 Every wait is worked out in whole milliseconds from a draw of 16 bits, so

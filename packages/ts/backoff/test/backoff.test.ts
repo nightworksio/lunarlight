@@ -1,21 +1,8 @@
 import { expect, test } from 'vitest';
 
-import { Backoff, Jitter, MOST_FAILURES, MOST_WAIT, draw, share } from '../src/index.ts';
+import { Backoff, Jitter, MOST_FAILURES, MOST_WAIT, share } from '../src/index.ts';
 
 const most = MOST_WAIT;
-
-/** A source of random bytes that gives `bytes` in turn, and throws once they run out. */
-function source(...bytes: number[]) {
-    return (into: Uint8Array) => {
-        for (let at = 0; at < into.length; at++) {
-            const next = bytes.shift();
-            if (next === undefined) {
-                throw new Error('no more bytes');
-            }
-            into[at] = next;
-        }
-    };
-}
 
 test('the standard waits a second to a minute, jittered', () => {
     expect([Backoff.STANDARD.first, Backoff.STANDARD.longest, Backoff.STANDARD.jitter]).toEqual([
@@ -28,14 +15,6 @@ test('the standard waits a second to a minute, jittered', () => {
     expect(Backoff.STANDARD.wait(1, 32_768)).toBe(1500);
     expect(Backoff.STANDARD.wait(2, 32_768)).toBe(3000);
     expect(Backoff.STANDARD.wait(2)).toBe(4000);
-});
-
-test('a draw is two bytes big-endian, or none where the host has none', () => {
-    expect(draw(source(0x12, 0x34))).toBe(0x1234);
-    expect(draw(source(0x12))).toBeUndefined();
-    const drawn = draw();
-    expect(drawn).toBeGreaterThanOrEqual(0);
-    expect(drawn).toBeLessThanOrEqual(0xffff);
 });
 
 test('the longest waits are worked out exactly', () => {

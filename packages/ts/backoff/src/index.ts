@@ -11,8 +11,8 @@
  * - {@link Backoff}, a wait that doubles from a first to a longest, spread, where it is jittered,
  *   between half of it and all of it.
  * - {@link Jitter}, a wait moved by a share of it either way.
- * - {@link draw}, two random bytes read as a big-endian number, the draw every spread is worked
- *   out from, and {@link share}, the part of a wait a draw is.
+ * - {@link share}, the part of a wait a draw is. The draw is the caller's: two random bytes read
+ *   as a big-endian number, so the rule needs no source of its own.
  */
 
-export { Backoff, Jitter, MOST_FAILURES, MOST_WAIT, type Random, draw, share } from './backoff.ts';
+export { Backoff, Jitter, MOST_FAILURES, MOST_WAIT, share } from './backoff.ts';

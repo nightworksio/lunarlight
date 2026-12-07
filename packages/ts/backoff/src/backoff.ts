@@ -13,29 +13,6 @@ export const MOST_FAILURES = 0xffff_ffff;
 /** The most a draw is: two bytes, read as a number. */
 const MOST_DRAW = 0xffff;
 
-/** Fills its bytes with random ones, or throws where it has none to give. */
-export type Random = (bytes: Uint8Array<ArrayBuffer>) => void;
-
-/** The host's source of random bytes. */
-const HOST: Random = (bytes) => {
-    crypto.getRandomValues(bytes);
-};
-
-/**
- * Two random bytes from `random`, the host's own where none is given, read as a big-endian number
- * from 0 to 65,535; or nothing where it has none to give: a draw only spreads a wait, so a caller
- * that cannot draw waits all of it rather than stopping.
- */
-export function draw(random: Random = HOST): number | undefined {
-    const bytes = new Uint8Array(2);
-    try {
-        random(bytes);
-    } catch {
-        return undefined;
-    }
-    return ((bytes[0] ?? 0) << 8) | (bytes[1] ?? 0);
-}
-
 /**
  * The share of `whole` milliseconds that `drawn` is of 65,536, rounded down: from nothing for a
  * draw of 0 to just short of all of it for one of 65,535.
