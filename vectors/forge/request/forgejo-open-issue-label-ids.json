@@ -1,0 +1,36 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-open-issue-label-ids",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "open_issue": {
+        "title": "Crash",
+        "body": "It crashes.",
+        "label_ids": [
+          3,
+          14
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://codeberg.org/api/v1/repos/acme/app/issues",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "title": "Crash",
+        "body": "It crashes.",
+        "labels": [
+          3,
+          14
+        ]
+      }
+    }
+  }
+}

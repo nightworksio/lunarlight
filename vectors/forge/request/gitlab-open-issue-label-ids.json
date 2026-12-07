@@ -1,0 +1,18 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-open-issue-label-ids",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "open_issue": {
+        "title": "Crash",
+        "label_ids": [
+          3
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

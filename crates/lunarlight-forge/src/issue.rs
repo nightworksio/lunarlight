@@ -115,6 +115,7 @@ pub struct NewIssue {
     title: String,
     body: Option<String>,
     labels: Vec<String>,
+    label_ids: Vec<u64>,
 }
 
 impl NewIssue {
@@ -125,6 +126,7 @@ impl NewIssue {
             title: title.to_owned(),
             body: None,
             labels: Vec::new(),
+            label_ids: Vec::new(),
         }
     }
 
@@ -142,6 +144,15 @@ impl NewIssue {
             .into_iter()
             .map(|name| name.as_ref().to_owned())
             .collect();
+        self
+    }
+
+    /// The same issue, labelled with each of the labels `ids` names, as
+    /// Forgejo's API takes them: a label is named there by its id, which
+    /// its labels' listing gives, and not by its name.
+    #[must_use]
+    pub fn label_ids(mut self, ids: impl IntoIterator<Item = u64>) -> Self {
+        self.label_ids = ids.into_iter().collect();
         self
     }
 }
@@ -313,9 +324,10 @@ impl Repository {
     /// # Errors
     ///
     /// [`Kind::Empty`] where its title is blank, and
-    /// [`Kind::Unsupported`] where it is labelled on Forgejo, whose API
-    /// takes labels by their ids and not their names, or on GitLab with a
-    /// name holding `,`, which GitLab's list of names is parted by.
+    /// [`Kind::Unsupported`] where it is labelled by name on Forgejo, whose
+    /// API takes labels by their ids, by id on GitHub or GitLab, whose APIs
+    /// take them by name, or on GitLab with a name holding `,`, which
+    /// GitLab's list of names is parted by.
     pub fn open_issue(&self, issue: &NewIssue) -> Result<Create<Issue>, Error> {
         if blank(&issue.title) {
             return Err(Error::new(Kind::Empty));
@@ -339,6 +351,12 @@ impl Repository {
                 Forge::GitLab | Forge::Forgejo => return Err(Error::new(Kind::Unsupported)),
             };
             body.insert("labels".to_owned(), labels);
+        }
+        if !issue.label_ids.is_empty() {
+            if forge != Forge::Forgejo {
+                return Err(Error::new(Kind::Unsupported));
+            }
+            body.insert("labels".to_owned(), Value::from(issue.label_ids.clone()));
         }
         let request = self.send(Method::Post, "/issues", &Value::Object(body));
         Ok(Create::new(forge, request, one))

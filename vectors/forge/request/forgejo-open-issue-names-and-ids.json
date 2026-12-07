@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-open-issue-names-and-ids",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "open_issue": {
+        "title": "Crash",
+        "labels": [
+          "bug"
+        ],
+        "label_ids": [
+          3
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

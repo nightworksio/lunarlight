@@ -36,7 +36,7 @@
 //!   `open` or `all` and `since` a time; `commits` `{ "reference" }`;
 //!   `releases` `{}`. Each key inside may be left out.
 //! - `issue`, `pull`: a number. `commit`: a sha. `release`: a tag.
-//! - `open_issue` `{ "title", "body", "labels" }`; `open_pull` `{ "title",
+//! - `open_issue` `{ "title", "body", "labels", "label_ids" }`; `open_pull` `{ "title",
 //!   "head", "base", "body", "draft" }`; `publish` `{ "tag", "target",
 //!   "name", "body", "draft", "prerelease" }`; `comment_on_issue` and
 //!   `comment_on_pull` `{ "number", "body" }`.
@@ -139,6 +139,8 @@ mod runner {
         #[serde(default)]
         labels: Vec<String>,
         #[serde(default)]
+        label_ids: Vec<u64>,
+        #[serde(default)]
         draft: bool,
         #[serde(default)]
         prerelease: bool,
@@ -216,7 +218,9 @@ mod runner {
             Call::Commit(sha) => Flowing::Commit(repository.commit(&sha)?),
             Call::Release(tag) => Flowing::Release(repository.release(&tag)?),
             Call::OpenIssue(opened) => {
-                let mut issue = NewIssue::new(text(opened.title.as_ref())).labels(&opened.labels);
+                let mut issue = NewIssue::new(text(opened.title.as_ref()))
+                    .labels(&opened.labels)
+                    .label_ids(opened.label_ids.iter().copied());
                 if let Some(body) = &opened.body {
                     issue = issue.body(body);
                 }

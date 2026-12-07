@@ -222,6 +222,16 @@ fn an_issue_is_opened_as_each_forge_takes_one() {
         shown(&forgejo.open_issue(&NewIssue::new("Crash")).unwrap().start()).1,
         serde_json::json!({"title": "Crash"})
     );
+    let by_id = NewIssue::new("Crash")
+        .body("It crashes.")
+        .label_ids([3, 14]);
+    assert_eq!(
+        shown(&forgejo.open_issue(&by_id).unwrap().start()),
+        (
+            "https://codeberg.org/api/v1/repos/a/b/issues".to_owned(),
+            serde_json::json!({"body": "It crashes.", "labels": [3, 14], "title": "Crash"})
+        )
+    );
     let opened = found(
         github.open_issue(&issue).unwrap(),
         response(201, GITHUB_ISSUE),
@@ -238,6 +248,14 @@ fn an_issue_the_forge_cannot_take_is_refused_before_it_is_sent() {
         forgejo.open_issue(&labelled).unwrap_err().reason(),
         Kind::Unsupported
     );
+    let by_id = NewIssue::new("t").label_ids([3]);
+    for api in [Api::github(), Api::gitlab()] {
+        let repository = api.repository("a/b").unwrap();
+        assert_eq!(
+            repository.open_issue(&by_id).unwrap_err().reason(),
+            Kind::Unsupported
+        );
+    }
     let gitlab = Api::gitlab().repository("a/b").unwrap();
     let comma = NewIssue::new("t").labels(["a,b"]);
     assert_eq!(
