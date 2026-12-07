@@ -1,0 +1,49 @@
+{
+  "component": "codeowners",
+  "case": "owners/forgejo/a-branch-starting-later",
+  "input": {
+    "forge": "forgejo",
+    "file": "x|(?m)^b @x\n",
+    "paths": [
+      "a\nb",
+      "a\nbc",
+      "ab",
+      "xa"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "paths": [
+        {
+          "lines": [
+            1
+          ],
+          "owners": [
+            "@x"
+          ],
+          "path": "a\nb"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "a\nbc"
+        },
+        {
+          "lines": [],
+          "owners": [],
+          "path": "ab"
+        },
+        {
+          "lines": [
+            1
+          ],
+          "owners": [
+            "@x"
+          ],
+          "path": "xa"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}
