@@ -18,6 +18,7 @@ use Lunarlight\Gateway\Limits;
 use Lunarlight\Gateway\Request;
 use Lunarlight\Gateway\Unanswered;
 use Lunarlight\Http\Response;
+use Lunarlight\Json\Json;
 use Lunarlight\Json\Node;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
@@ -299,7 +300,7 @@ final class Session
             $carried = ',"payload":' . Frame::trimmed($payload);
         }
 
-        return [Effect::send($live->link, SecretText::of('{"envelope_id":' . Frame::quoted($id) . "{$carried}}"))];
+        return [Effect::send($live->link, SecretText::of('{"envelope_id":' . Json::quoted($id) . "{$carried}}"))];
     }
 
     /**

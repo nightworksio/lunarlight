@@ -14,6 +14,7 @@ use Lunarlight\Gateway\Internal\Frame;
 use Lunarlight\Gateway\Internal\Time;
 use Lunarlight\Gateway\Kind;
 use Lunarlight\Http\Url;
+use Lunarlight\Json\Json;
 use Lunarlight\Json\Node;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
@@ -620,7 +621,7 @@ final class Session
     /** `secret` written as a JSON string, kept a secret of the same name. */
     private static function quotedSecret(#[SensitiveParameter] Secret $secret): Secret
     {
-        $quoted = Frame::quoted($secret->expose());
+        $quoted = Json::quoted($secret->expose());
 
         return $secret->name === null ? Secret::of($quoted) : Secret::named($secret->name, $quoted);
     }

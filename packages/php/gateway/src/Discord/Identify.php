@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Gateway\Discord;
 
-use Lunarlight\Gateway\Internal\Frame;
+use Lunarlight\Json\Json;
 use SensitiveParameter;
 use ValueError;
 
@@ -76,8 +76,8 @@ final readonly class Identify
     {
         $shard = $this->shard === null ? '' : ",\"shard\":[{$this->shard[0]},{$this->shard[1]}]";
 
-        return ",\"intents\":{$this->intents},\"properties\":{\"os\":" . Frame::quoted($this->os)
-            . ',"browser":' . Frame::quoted($this->browser) . ',"device":' . Frame::quoted($this->device) . "}{$shard}}}";
+        return ",\"intents\":{$this->intents},\"properties\":{\"os\":" . Json::quoted($this->os)
+            . ',"browser":' . Json::quoted($this->browser) . ',"device":' . Json::quoted($this->device) . "}{$shard}}}";
     }
 
     /** The operating system PHP runs on, by the name Rust gives it. */

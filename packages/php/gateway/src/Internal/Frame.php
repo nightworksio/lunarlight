@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Lunarlight\Gateway\Internal;
 
-use Lunarlight\Bytes\Pcre;
-use Lunarlight\Bytes\Utf8;
 use Lunarlight\Gateway\GatewayError;
 use Lunarlight\Gateway\Kind;
 use Lunarlight\Gateway\Limits;
@@ -140,29 +138,6 @@ final class Frame
     public static function raw(#[SensitiveParameter] string $text, ?Node $node): string
     {
         return $node === null ? 'null' : substr($text, $node->span[0], $node->span[1] - $node->span[0]);
-    }
-
-    /**
-     * `text`, written as a JSON string, quotes included: a quote, a backslash and a control
-     * character escaped, as RFC 8259 asks, and everything else as it is. A piece that is not UTF-8,
-     * which Rust's text cannot hold, is written as U+FFFD, so the frame stays JSON.
-     */
-    public static function quoted(#[SensitiveParameter] string $text): string
-    {
-        return '"' . Pcre::replacedBy('/["\\\\\x00-\x1f]/', self::escape(...), Utf8::lossy($text)) . '"';
-    }
-
-    /** @param array<int|string, string> $found */
-    private static function escape(#[SensitiveParameter] array $found): string
-    {
-        return match ($found[0]) {
-            '"' => '\"',
-            '\\' => '\\\\',
-            "\n" => '\n',
-            "\r" => '\r',
-            "\t" => '\t',
-            default => \sprintf('\u%04x', \ord($found[0])),
-        };
     }
 
     /** `text` without JSON's space at either end. */

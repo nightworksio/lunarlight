@@ -123,14 +123,8 @@ final class FrameTest extends TestCase
         return $at === false ? throw new RuntimeException("no {$written}") : $at + \strlen($written);
     }
 
-    public function testAStringIsWrittenAsJsonWritesIt(): void
+    public function testJsonSpaceIsTrimmedFromEitherEnd(): void
     {
-        self::assertSame('"plain"', Frame::quoted('plain'));
-        self::assertSame(
-            "\"a\\\"b\\\\c\\nd\\re\\tf\\u0001g\\u001fh\u{7f}é\"",
-            Frame::quoted("a\"b\\c\nd\re\tf\u{1}g\u{1f}h\u{7f}é"),
-        );
-        self::assertSame("\"\u{fffd}\"", Frame::quoted("\xff"));
         self::assertSame('{}', Frame::trimmed(" \t\n\r{}\r\n\t "));
     }
 
