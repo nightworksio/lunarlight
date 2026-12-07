@@ -6,7 +6,7 @@ use lunarlight_rand::SystemRandom;
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_store::Kv as _;
 use lunarlight_store_dynamodb::{Credentials, DynamoDb, Table};
-use lunarlight_testkit::conformance::kv_conformance;
+use lunarlight_testkit::conformance::{kv_conformance, lease_conformance};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpStream;
 
@@ -94,6 +94,7 @@ async fn a_table_passes_the_suite() {
     let http = Plain(host.as_str().into());
     let kv = DynamoDb::new(table, credentials, http, SystemClock, SystemRandom).unwrap();
     kv_conformance().run(&kv).await.unwrap();
+    lease_conformance().run(&kv).await.unwrap();
 
     // More than one page of a query, which is 1 MB.
     let large = |n: u8| ["large".to_owned(), n.to_string()];

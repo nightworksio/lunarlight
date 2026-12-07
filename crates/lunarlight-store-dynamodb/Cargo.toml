@@ -22,7 +22,7 @@ lunarlight-store.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
-lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "http", "lease", "rand"] }
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt"] }
 
 [lints]
