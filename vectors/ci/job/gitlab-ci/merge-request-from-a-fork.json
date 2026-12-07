@@ -1,0 +1,45 @@
+{
+  "component": "ci",
+  "case": "job/gitlab-ci/merge-request-from-a-fork",
+  "input": {
+    "variables": {
+      "GITLAB_CI": "true",
+      "CI": "true",
+      "CI_PROJECT_PATH": "acme/group/app",
+      "CI_COMMIT_SHA": "fedcba9876543210fedcba9876543210fedcba98",
+      "CI_DEFAULT_BRANCH": "main",
+      "CI_PIPELINE_URL": "https://gitlab.example/acme/group/app/-/pipelines/77",
+      "CI_PIPELINE_NAME": "nightly",
+      "CI_JOB_TOKEN": "an-invented-job-token",
+      "CI_COMMIT_REF_NAME": "feature",
+      "CI_MERGE_REQUEST_IID": "31",
+      "CI_MERGE_REQUEST_TARGET_BRANCH_NAME": "main",
+      "CI_MERGE_REQUEST_PROJECT_ID": "100",
+      "CI_MERGE_REQUEST_SOURCE_PROJECT_ID": "200"
+    }
+  },
+  "expect": {
+    "ok": {
+      "in_ci": true,
+      "job": {
+        "branch": "feature",
+        "ci": "gitlab_ci",
+        "commit": "fedcba9876543210fedcba9876543210fedcba98",
+        "default_branch": "main",
+        "environment_file": null,
+        "output_file": null,
+        "pipeline": "nightly",
+        "pull_request": {
+          "fork": true,
+          "number": 31,
+          "target": "main"
+        },
+        "ref": "refs/heads/feature",
+        "repository": "acme/group/app",
+        "summary_file": null,
+        "tag": null,
+        "url": "https://gitlab.example/acme/group/app/-/pipelines/77"
+      }
+    }
+  }
+}

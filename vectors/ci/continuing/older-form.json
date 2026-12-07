@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "continuing/older-form",
+  "input": {
+    "line": "#",
+    "text": "#[error]x"
+  },
+  "expect": {
+    "ok": "\n#[error]x"
+  }
+}

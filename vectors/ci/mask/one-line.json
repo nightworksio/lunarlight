@@ -1,0 +1,12 @@
+{
+  "component": "ci",
+  "case": "mask/one-line",
+  "input": {
+    "secret": "invented-value-1"
+  },
+  "expect": {
+    "ok": [
+      "::add-mask::invented-value-1"
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "inline/www-in-any-case",
+  "input": {
+    "text": "WwW.a www.b awww.c www ww.a .www.é.www."
+  },
+  "expect": {
+    "ok": "WwW&#46;a www&#46;b awww&#46;c www ww.a .www&#46;é.www&#46;"
+  }
+}

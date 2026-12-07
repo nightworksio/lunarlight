@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "continuing/would-start-a-command",
+  "input": {
+    "line": ":",
+    "text": ":error::x"
+  },
+  "expect": {
+    "ok": "\n:error::x"
+  }
+}

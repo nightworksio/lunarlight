@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "inert/at-the-start",
+  "input": {
+    "text": "::error::injected"
+  },
+  "expect": {
+    "ok": "\\::error::injected"
+  }
+}

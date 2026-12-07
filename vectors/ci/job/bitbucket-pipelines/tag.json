@@ -1,0 +1,33 @@
+{
+  "component": "ci",
+  "case": "job/bitbucket-pipelines/tag",
+  "input": {
+    "variables": {
+      "BITBUCKET_BUILD_NUMBER": "88",
+      "CI": "true",
+      "BITBUCKET_REPO_FULL_NAME": "acme/app",
+      "BITBUCKET_COMMIT": "4444444444444444444444444444444444444444",
+      "BITBUCKET_TAG": "v5"
+    }
+  },
+  "expect": {
+    "ok": {
+      "in_ci": true,
+      "job": {
+        "branch": null,
+        "ci": "bitbucket_pipelines",
+        "commit": "4444444444444444444444444444444444444444",
+        "default_branch": null,
+        "environment_file": null,
+        "output_file": null,
+        "pipeline": null,
+        "pull_request": null,
+        "ref": "refs/tags/v5",
+        "repository": "acme/app",
+        "summary_file": null,
+        "tag": "v5",
+        "url": "https://bitbucket.org/acme/app/pipelines/results/88"
+      }
+    }
+  }
+}

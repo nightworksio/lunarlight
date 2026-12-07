@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "inline/several-lines",
+  "input": {
+    "text": "first\r\nsecond\n- item\n"
+  },
+  "expect": {
+    "ok": "first<br>second<br>- item<br>"
+  }
+}

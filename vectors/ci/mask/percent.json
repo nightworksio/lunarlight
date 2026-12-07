@@ -1,0 +1,12 @@
+{
+  "component": "ci",
+  "case": "mask/percent",
+  "input": {
+    "secret": "a%0Ab"
+  },
+  "expect": {
+    "ok": [
+      "::add-mask::a%250Ab"
+    ]
+  }
+}

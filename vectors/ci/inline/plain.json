@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "inline/plain",
+  "input": {
+    "text": "naïve café ✓"
+  },
+  "expect": {
+    "ok": "naïve café ✓"
+  }
+}

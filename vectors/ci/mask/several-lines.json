@@ -1,0 +1,16 @@
+{
+  "component": "ci",
+  "case": "mask/several-lines",
+  "input": {
+    "secret": "-----BEGIN KEY-----\r\nabc\n\ndef\n-----END KEY-----\n"
+  },
+  "expect": {
+    "ok": [
+      "::add-mask::-----BEGIN KEY-----%0D%0Aabc%0A%0Adef%0A-----END KEY-----%0A",
+      "::add-mask::-----BEGIN KEY-----",
+      "::add-mask::abc",
+      "::add-mask::def",
+      "::add-mask::-----END KEY-----"
+    ]
+  }
+}

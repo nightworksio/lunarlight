@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "continuing/new-line",
+  "input": {
+    "line": "",
+    "text": "::x"
+  },
+  "expect": {
+    "ok": "\\::x"
+  }
+}

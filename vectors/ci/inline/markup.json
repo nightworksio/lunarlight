@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "inline/markup",
+  "input": {
+    "text": "# heading <img src=x onerror=alert(1)> [link](https://evil.example) ![i](x) *em* _em_ ~~s~~ `code` | cell | @someone $x$ :smile: \\ &amp; www.evil.example"
+  },
+  "expect": {
+    "ok": "&#35; heading &lt;img src=x onerror=alert(1)&gt; &#91;link&#93;(https&#58;//evil.example) &#33;&#91;i&#93;(x) &#42;em&#42; &#95;em&#95; &#126;&#126;s&#126;&#126; &#96;code&#96; &#124; cell &#124; &#64;someone &#36;x&#36; &#58;smile&#58; &#92; &amp;amp; www&#46;evil.example"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "inline/invisible",
+  "input": {
+    "text": "user‮nimda\u001b[2J​"
+  },
+  "expect": {
+    "ok": "user&#92;u{202e}nimda&#92;u{1b}&#91;2J&#92;u{200b}"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "ci",
+  "case": "job/none/developer-machine",
+  "input": {
+    "variables": {
+      "HOME": "/home/dev",
+      "PATH": "/usr/bin"
+    }
+  },
+  "expect": {
+    "ok": {
+      "in_ci": false,
+      "job": null
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "inline/lone-carriage-return",
+  "input": {
+    "text": "a\rb"
+  },
+  "expect": {
+    "ok": "a&#92;rb"
+  }
+}

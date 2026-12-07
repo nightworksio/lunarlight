@@ -1,0 +1,13 @@
+{
+  "component": "ci",
+  "case": "annotation/warning-on-a-line",
+  "input": {
+    "level": "warning",
+    "message": "deprecated",
+    "file": "lib/a.php",
+    "line": 10
+  },
+  "expect": {
+    "ok": "::warning file=lib/a.php,line=10::deprecated"
+  }
+}

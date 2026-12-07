@@ -1,0 +1,12 @@
+{
+  "component": "ci",
+  "case": "output/several-lines",
+  "input": {
+    "name": "notes",
+    "value": "a\nb=c\n::error::x",
+    "delimiter": "ghadelimiter_0f1e2d3c"
+  },
+  "expect": {
+    "ok": "notes<<ghadelimiter_0f1e2d3c\na\nb=c\n::error::x\nghadelimiter_0f1e2d3c\n"
+  }
+}

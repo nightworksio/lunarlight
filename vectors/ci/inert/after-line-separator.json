@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "inert/after-line-separator",
+  "input": {
+    "text": " 　::error::x"
+  },
+  "expect": {
+    "ok": " 　\\::error::x"
+  }
+}

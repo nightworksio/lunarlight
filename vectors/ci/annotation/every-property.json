@@ -1,0 +1,17 @@
+{
+  "component": "ci",
+  "case": "annotation/every-property",
+  "input": {
+    "level": "error",
+    "message": "x is never read",
+    "title": "lint",
+    "file": "src/app.rs",
+    "line": 3,
+    "end_line": 4,
+    "column": 5,
+    "end_column": 9
+  },
+  "expect": {
+    "ok": "::error title=lint,file=src/app.rs,line=3,endLine=4,col=5,endColumn=9::x is never read"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "component": "ci",
+  "case": "job/bitbucket-pipelines/pull-request",
+  "input": {
+    "variables": {
+      "BITBUCKET_BUILD_NUMBER": "88",
+      "CI": "true",
+      "BITBUCKET_REPO_FULL_NAME": "acme/app",
+      "BITBUCKET_COMMIT": "4444444444444444444444444444444444444444",
+      "BITBUCKET_BRANCH": "feature",
+      "BITBUCKET_PR_ID": "17",
+      "BITBUCKET_PR_DESTINATION_BRANCH": "main"
+    }
+  },
+  "expect": {
+    "ok": {
+      "in_ci": true,
+      "job": {
+        "branch": "feature",
+        "ci": "bitbucket_pipelines",
+        "commit": "4444444444444444444444444444444444444444",
+        "default_branch": null,
+        "environment_file": null,
+        "output_file": null,
+        "pipeline": null,
+        "pull_request": {
+          "fork": null,
+          "number": 17,
+          "target": "main"
+        },
+        "ref": "refs/heads/feature",
+        "repository": "acme/app",
+        "summary_file": null,
+        "tag": null,
+        "url": "https://bitbucket.org/acme/app/pipelines/results/88"
+      }
+    }
+  }
+}

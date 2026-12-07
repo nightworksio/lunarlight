@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "inert/azure-in-capitals",
+  "input": {
+    "text": "x ##VSO[task.complete]"
+  },
+  "expect": {
+    "ok": "x ##VSO [task.complete]"
+  }
+}

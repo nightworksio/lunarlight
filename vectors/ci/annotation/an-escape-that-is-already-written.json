@@ -1,0 +1,12 @@
+{
+  "component": "ci",
+  "case": "annotation/an-escape-that-is-already-written",
+  "input": {
+    "level": "error",
+    "message": "%0A::error::x",
+    "title": "%3A"
+  },
+  "expect": {
+    "ok": "::error title=%253A::%250A::error::x"
+  }
+}

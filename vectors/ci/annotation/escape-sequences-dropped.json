@@ -1,0 +1,12 @@
+{
+  "component": "ci",
+  "case": "annotation/escape-sequences-dropped",
+  "input": {
+    "level": "warning",
+    "message": "a\u001b[2Jb\u0007c‮d\te",
+    "title": "t​x"
+  },
+  "expect": {
+    "ok": "::warning title=tx::a[2Jbcd\te"
+  }
+}

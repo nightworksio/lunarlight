@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "annotation/message-alone",
+  "input": {
+    "level": "notice",
+    "message": "All 12 checks passed."
+  },
+  "expect": {
+    "ok": "::notice::All 12 checks passed."
+  }
+}

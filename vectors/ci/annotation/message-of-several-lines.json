@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "annotation/message-of-several-lines",
+  "input": {
+    "level": "error",
+    "message": "first\r\nsecond\n::error::forged\n100%"
+  },
+  "expect": {
+    "ok": "::error::first%0D%0Asecond%0A::error::forged%0A100%25"
+  }
+}

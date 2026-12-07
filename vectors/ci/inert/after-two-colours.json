@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "inert/after-two-colours",
+  "input": {
+    "text": "  \u001b[1m\u001b[37;41m::error::x"
+  },
+  "expect": {
+    "ok": "  \u001b[1m\u001b[37;41m\\::error::x"
+  }
+}

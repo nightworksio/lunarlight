@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "inert/kept",
+  "input": {
+    "text": "src/Money.php:7  LessThan  survived\n    Reproduce: a::b, c:d\n{\"a\": \"::x\"}"
+  },
+  "expect": {
+    "ok": "src/Money.php:7  LessThan  survived\n    Reproduce: a::b, c:d\n{\"a\": \"::x\"}"
+  }
+}

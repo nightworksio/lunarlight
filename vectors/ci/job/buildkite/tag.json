@@ -1,0 +1,39 @@
+{
+  "component": "ci",
+  "case": "job/buildkite/tag",
+  "input": {
+    "variables": {
+      "BUILDKITE": "true",
+      "CI": "true",
+      "BUILDKITE_ORGANIZATION_SLUG": "acme",
+      "BUILDKITE_PIPELINE_SLUG": "app",
+      "BUILDKITE_COMMIT": "1111111111111111111111111111111111111111",
+      "BUILDKITE_PIPELINE_DEFAULT_BRANCH": "main",
+      "BUILDKITE_BUILD_URL": "https://buildkite.com/acme/app/builds/9",
+      "BUILDKITE_PIPELINE_NAME": "App",
+      "BUILDKITE_BRANCH": "v1",
+      "BUILDKITE_TAG": "v1",
+      "BUILDKITE_PULL_REQUEST": "false"
+    }
+  },
+  "expect": {
+    "ok": {
+      "in_ci": true,
+      "job": {
+        "branch": null,
+        "ci": "buildkite",
+        "commit": "1111111111111111111111111111111111111111",
+        "default_branch": "main",
+        "environment_file": null,
+        "output_file": null,
+        "pipeline": "App",
+        "pull_request": null,
+        "ref": "refs/tags/v1",
+        "repository": "acme/app",
+        "summary_file": null,
+        "tag": "v1",
+        "url": "https://buildkite.com/acme/app/builds/9"
+      }
+    }
+  }
+}

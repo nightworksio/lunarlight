@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "inert/not-a-colour",
+  "input": {
+    "text": "\u001b[1;2::x"
+  },
+  "expect": {
+    "ok": "\u001b[1;2::x"
+  }
+}

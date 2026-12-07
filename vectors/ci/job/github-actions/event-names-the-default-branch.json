@@ -1,0 +1,42 @@
+{
+  "component": "ci",
+  "case": "job/github-actions/event-names-the-default-branch",
+  "input": {
+    "variables": {
+      "GITHUB_ACTIONS": "true",
+      "CI": "true",
+      "GITHUB_REPOSITORY": "acme/app",
+      "GITHUB_SHA": "0123456789abcdef0123456789abcdef01234567",
+      "GITHUB_RUN_ID": "1001",
+      "GITHUB_WORKFLOW": "ci",
+      "GITHUB_SERVER_URL": "https://github.com",
+      "GITHUB_OUTPUT": "/home/runner/work/_temp/_runner_file_commands/set_output_1",
+      "GITHUB_ENV": "/home/runner/work/_temp/_runner_file_commands/set_env_1",
+      "GITHUB_STEP_SUMMARY": "/home/runner/work/_temp/_runner_file_commands/step_summary_1",
+      "GITHUB_TOKEN": "an-invented-token",
+      "GITHUB_EVENT_NAME": "push",
+      "GITHUB_REF": "refs/heads/main"
+    },
+    "event": "{\"ref\": \"refs/heads/main\", \"repository\": {\"default_branch\": \"main\"}}"
+  },
+  "expect": {
+    "ok": {
+      "in_ci": true,
+      "job": {
+        "branch": "main",
+        "ci": "github_actions",
+        "commit": "0123456789abcdef0123456789abcdef01234567",
+        "default_branch": "main",
+        "environment_file": "/home/runner/work/_temp/_runner_file_commands/set_env_1",
+        "output_file": "/home/runner/work/_temp/_runner_file_commands/set_output_1",
+        "pipeline": "ci",
+        "pull_request": null,
+        "ref": "refs/heads/main",
+        "repository": "acme/app",
+        "summary_file": "/home/runner/work/_temp/_runner_file_commands/step_summary_1",
+        "tag": null,
+        "url": "https://github.com/acme/app/actions/runs/1001"
+      }
+    }
+  }
+}

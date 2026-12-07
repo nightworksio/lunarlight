@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "inert/after-crlf",
+  "input": {
+    "text": "x\r\n::error::y"
+  },
+  "expect": {
+    "ok": "x\r\n\\::error::y"
+  }
+}

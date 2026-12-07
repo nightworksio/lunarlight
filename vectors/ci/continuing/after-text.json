@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "continuing/after-text",
+  "input": {
+    "line": "built ",
+    "text": "::x"
+  },
+  "expect": {
+    "ok": "\n\\::x"
+  }
+}

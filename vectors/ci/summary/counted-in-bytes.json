@@ -1,0 +1,16 @@
+{
+  "component": "ci",
+  "case": "summary/counted-in-bytes",
+  "input": {
+    "head": "## é\n",
+    "sections": [
+      "\n- ✓\n",
+      "\n- ✓✓\n"
+    ],
+    "within": 22,
+    "left_out": "\n{left} left.\n"
+  },
+  "expect": {
+    "ok": "## é\n\n- ✓\n\n1 left.\n"
+  }
+}

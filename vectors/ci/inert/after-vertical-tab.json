@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "inert/after-vertical-tab",
+  "input": {
+    "text": "\u000b\f::error::x"
+  },
+  "expect": {
+    "ok": "\\::error::x"
+  }
+}

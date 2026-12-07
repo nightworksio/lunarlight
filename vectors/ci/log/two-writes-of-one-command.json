@@ -1,0 +1,37 @@
+{
+  "component": "ci",
+  "case": "log/two-writes-of-one-command",
+  "input": {
+    "writes": [
+      [
+        "  ",
+        false
+      ],
+      [
+        ":",
+        false
+      ],
+      [
+        ":error::x",
+        false
+      ],
+      [
+        "done",
+        true
+      ],
+      [
+        "::y",
+        true
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      "  ",
+      ":",
+      "\n:error::x",
+      "done",
+      "\\::y"
+    ]
+  }
+}

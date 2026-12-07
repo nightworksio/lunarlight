@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "inline/empty",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "ok": ""
+  }
+}

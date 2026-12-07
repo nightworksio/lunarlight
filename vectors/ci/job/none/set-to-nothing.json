@@ -1,0 +1,19 @@
+{
+  "component": "ci",
+  "case": "job/none/set-to-nothing",
+  "input": {
+    "variables": {
+      "GITHUB_ACTIONS": "",
+      "GITLAB_CI": "",
+      "TF_BUILD": "",
+      "BUILD_TAG": "",
+      "CI": ""
+    }
+  },
+  "expect": {
+    "ok": {
+      "in_ci": false,
+      "job": null
+    }
+  }
+}

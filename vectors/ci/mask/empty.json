@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "mask/empty",
+  "input": {
+    "secret": ""
+  },
+  "expect": {
+    "ok": []
+  }
+}

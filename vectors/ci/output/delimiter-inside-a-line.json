@@ -1,0 +1,12 @@
+{
+  "component": "ci",
+  "case": "output/delimiter-inside-a-line",
+  "input": {
+    "name": "a",
+    "value": "xEOFy",
+    "delimiter": "EOF"
+  },
+  "expect": {
+    "error": "delimiter_in_value"
+  }
+}

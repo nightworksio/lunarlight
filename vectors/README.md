@@ -135,6 +135,7 @@ by a key of its `input`.
 |-----------|---------------------------|--------------------------|
 | `aws` | [`aws/README.md`](aws/README.md) | the key of `input`: `sign`, `endpoint` or `configured` |
 | `cassette` | [`cassette/README.md`](cassette/README.md) | the directory: `read/` or `replay/` |
+| `ci` | the head of `crates/lunarlight-ci/tests/vectors.rs` | the directory: `job/`, `annotation/`, `mask/`, `output/`, `inert/`, `continuing/`, `log/`, `inline/` or `summary/` |
 | `codeowners` | [`codeowners/README.md`](codeowners/README.md) | the directory: `read/`, `compiled/` or `owners/` |
 | `doctor` | the head of `crates/lunarlight-doctor/tests/vectors.rs` | the key of `input`: `shown`, `shown_lines`, or else a report |
 | `facts` | the head of `crates/lunarlight-facts/tests/vectors.rs` | `input.language` |

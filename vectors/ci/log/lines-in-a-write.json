@@ -1,0 +1,32 @@
+{
+  "component": "ci",
+  "case": "log/lines-in-a-write",
+  "input": {
+    "writes": [
+      [
+        "a\n:",
+        false
+      ],
+      [
+        ":x\r\nb",
+        false
+      ],
+      [
+        "\r",
+        false
+      ],
+      [
+        "::z",
+        false
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      "a\n:",
+      "\n:x\r\nb",
+      "\r",
+      "\\::z"
+    ]
+  }
+}

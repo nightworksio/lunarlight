@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "inert/encoded",
+  "input": {
+    "text": "%0A::error::x"
+  },
+  "expect": {
+    "ok": "%0A::error::x"
+  }
+}

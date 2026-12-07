@@ -23,10 +23,10 @@ pub enum Layer {
     /// `sse`, `version`.
     Values,
     /// L2: `redact`, `webhook`, `statement`, `messageformat`, `facts`,
-    /// `markdown`, `aws`, `feed`, `signature`, `oauth`, `codeowners`, `hls`.
-    /// These are the engines, and they answer the shared vectors. All but
-    /// `facts`, `markdown`, `aws`, `feed`, `signature`, `oauth`, `codeowners`
-    /// and `hls` also exist in PHP and TypeScript.
+    /// `markdown`, `aws`, `feed`, `signature`, `oauth`, `codeowners`, `hls`,
+    /// `ci`. These are the engines, and they answer the shared vectors. All
+    /// but `facts`, `markdown`, `aws`, `feed`, `signature`, `oauth`,
+    /// `codeowners`, `hls` and `ci` also exist in PHP and TypeScript.
     Engines,
     /// L3: `egress`, `pace`, `store` and `files`, and the runtime adapters
     /// of `egress`, `store` and `files`.
@@ -195,6 +195,8 @@ pub const COMPONENTS: &[Component] = &[
     // HLS playlists read, their addresses resolved and rewritten, over
     // `lines` and `secret`.
     core("lunarlight-hls", Layer::Engines),
+    // Which CI a job runs in, and what it writes to the CI's log.
+    core("lunarlight-ci", Layer::Engines),
     core("lunarlight-egress", Layer::Edges),
     adapter(
         "lunarlight-egress-reqwest",
@@ -546,7 +548,7 @@ mod tests {
     #[test]
     fn the_core_crates_are_every_component_but_the_adapters_and_the_tooling() {
         let core: Vec<&str> = core_crates().collect();
-        assert_eq!(core.len(), 34);
+        assert_eq!(core.len(), 35);
         assert!(core.contains(&"lunarlight-egress"));
         assert!(
             !core
@@ -573,7 +575,8 @@ mod tests {
                 "lunarlight-signature",
                 "lunarlight-oauth",
                 "lunarlight-codeowners",
-                "lunarlight-hls"
+                "lunarlight-hls",
+                "lunarlight-ci"
             ]
         );
     }

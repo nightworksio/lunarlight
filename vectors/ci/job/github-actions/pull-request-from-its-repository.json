@@ -1,0 +1,48 @@
+{
+  "component": "ci",
+  "case": "job/github-actions/pull-request-from-its-repository",
+  "input": {
+    "variables": {
+      "GITHUB_ACTIONS": "true",
+      "CI": "true",
+      "GITHUB_REPOSITORY": "acme/app",
+      "GITHUB_SHA": "0123456789abcdef0123456789abcdef01234567",
+      "GITHUB_RUN_ID": "1001",
+      "GITHUB_WORKFLOW": "ci",
+      "GITHUB_SERVER_URL": "https://github.com",
+      "GITHUB_OUTPUT": "/home/runner/work/_temp/_runner_file_commands/set_output_1",
+      "GITHUB_ENV": "/home/runner/work/_temp/_runner_file_commands/set_env_1",
+      "GITHUB_STEP_SUMMARY": "/home/runner/work/_temp/_runner_file_commands/step_summary_1",
+      "GITHUB_TOKEN": "an-invented-token",
+      "GITHUB_EVENT_NAME": "pull_request",
+      "GITHUB_REF": "refs/pull/7/merge",
+      "GITHUB_BASE_REF": "main",
+      "GITHUB_HEAD_REF": "feature"
+    },
+    "event": "{\"action\": \"opened\", \"number\": 7, \"repository\": {\"full_name\": \"acme/app\", \"default_branch\": \"trunk\"}, \"pull_request\": {\"number\": 7, \"base\": {\"ref\": \"main\", \"repo\": {\"full_name\": \"acme/app\"}}, \"head\": {\"ref\": \"feature\", \"repo\": {\"full_name\": \"acme/app\"}}}}"
+  },
+  "expect": {
+    "ok": {
+      "in_ci": true,
+      "job": {
+        "branch": null,
+        "ci": "github_actions",
+        "commit": "0123456789abcdef0123456789abcdef01234567",
+        "default_branch": "trunk",
+        "environment_file": "/home/runner/work/_temp/_runner_file_commands/set_env_1",
+        "output_file": "/home/runner/work/_temp/_runner_file_commands/set_output_1",
+        "pipeline": "ci",
+        "pull_request": {
+          "fork": false,
+          "number": 7,
+          "target": "main"
+        },
+        "ref": "refs/pull/7/merge",
+        "repository": "acme/app",
+        "summary_file": "/home/runner/work/_temp/_runner_file_commands/step_summary_1",
+        "tag": null,
+        "url": "https://github.com/acme/app/actions/runs/1001"
+      }
+    }
+  }
+}

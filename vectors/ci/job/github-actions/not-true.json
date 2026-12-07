@@ -1,0 +1,16 @@
+{
+  "component": "ci",
+  "case": "job/github-actions/not-true",
+  "input": {
+    "variables": {
+      "GITHUB_ACTIONS": "True",
+      "CI": "true"
+    }
+  },
+  "expect": {
+    "ok": {
+      "in_ci": true,
+      "job": null
+    }
+  }
+}

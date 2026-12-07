@@ -1,0 +1,27 @@
+[package]
+name = "lunarlight-ci"
+description = "Which CI a job runs in, read from a map of its variables, and what a job writes to its CI's log and step summary, with nothing in it read as a command or as markup"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+# A line ends where every component counts one, for the text a summary
+# and a terminal show line by line.
+lunarlight-lines.workspace = true
+# A value to mask is a secret, and so is the command that masks it.
+lunarlight-secret.workspace = true
+# The event a GitHub-style runner hands a job, which names the default
+# branch and the repository a pull request comes from.
+serde_json.workspace = true
+
+[dev-dependencies]
+# Every vector answered, and every wrong answer named at once.
+lunarlight-testkit.workspace = true
+
+[lints]
+workspace = true

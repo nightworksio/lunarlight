@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "inert/colour-kept-others-dropped",
+  "input": {
+    "text": "\u001b[32mpassed\u001b[39m\u00072K‮󠁁؀"
+  },
+  "expect": {
+    "ok": "\u001b[32mpassed\u001b[39m2K"
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "component": "ci",
+  "case": "job/azure-pipelines/tag",
+  "input": {
+    "variables": {
+      "TF_BUILD": "True",
+      "SYSTEM_COLLECTIONURI": "https://dev.azure.com/acme/",
+      "SYSTEM_TEAMPROJECT": "My Project",
+      "BUILD_BUILDID": "321",
+      "BUILD_REPOSITORY_NAME": "acme/app",
+      "BUILD_SOURCEVERSION": "3333333333333333333333333333333333333333",
+      "BUILD_DEFINITIONNAME": "app-ci",
+      "BUILD_REASON": "IndividualCI",
+      "BUILD_SOURCEBRANCH": "refs/tags/v4"
+    }
+  },
+  "expect": {
+    "ok": {
+      "in_ci": true,
+      "job": {
+        "branch": null,
+        "ci": "azure_pipelines",
+        "commit": "3333333333333333333333333333333333333333",
+        "default_branch": null,
+        "environment_file": null,
+        "output_file": null,
+        "pipeline": "app-ci",
+        "pull_request": null,
+        "ref": "refs/tags/v4",
+        "repository": "acme/app",
+        "summary_file": null,
+        "tag": "v4",
+        "url": "https://dev.azure.com/acme/My%20Project/_build/results?buildId=321"
+      }
+    }
+  }
+}

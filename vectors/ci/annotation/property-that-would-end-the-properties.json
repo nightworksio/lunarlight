@@ -1,0 +1,13 @@
+{
+  "component": "ci",
+  "case": "annotation/property-that-would-end-the-properties",
+  "input": {
+    "level": "notice",
+    "message": "what",
+    "title": "a, b: c",
+    "file": "a,line=1,title=forged::error 50%\r\n.toml"
+  },
+  "expect": {
+    "ok": "::notice title=a%2C b%3A c,file=a%2Cline=1%2Ctitle=forged%3A%3Aerror 50%25%0D%0A.toml::what"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "continuing/azure",
+  "input": {
+    "line": "##v",
+    "text": "so[x]"
+  },
+  "expect": {
+    "ok": "\nso[x]"
+  }
+}

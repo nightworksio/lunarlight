@@ -1,0 +1,12 @@
+{
+  "component": "ci",
+  "case": "output/name-with-line-break",
+  "input": {
+    "name": "a\nb",
+    "value": "x",
+    "delimiter": "EOF"
+  },
+  "expect": {
+    "error": "name"
+  }
+}

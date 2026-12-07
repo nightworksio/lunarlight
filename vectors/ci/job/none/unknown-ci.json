@@ -1,0 +1,16 @@
+{
+  "component": "ci",
+  "case": "job/none/unknown-ci",
+  "input": {
+    "variables": {
+      "CI": "true",
+      "DRONE": "true"
+    }
+  },
+  "expect": {
+    "ok": {
+      "in_ci": true,
+      "job": null
+    }
+  }
+}

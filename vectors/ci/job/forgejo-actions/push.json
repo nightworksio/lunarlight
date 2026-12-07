@@ -1,0 +1,43 @@
+{
+  "component": "ci",
+  "case": "job/forgejo-actions/push",
+  "input": {
+    "variables": {
+      "GITHUB_ACTIONS": "true",
+      "GITEA_ACTIONS": "true",
+      "FORGEJO_ACTIONS": "true",
+      "CI": "true",
+      "GITHUB_SERVER_URL": "https://codeberg.example",
+      "GITHUB_REPOSITORY": "acme/app",
+      "GITHUB_SHA": "89abcdef0123456789abcdef0123456789abcdef",
+      "GITHUB_RUN_ID": "55",
+      "GITHUB_RUN_NUMBER": "3",
+      "GITHUB_WORKFLOW": "ci.yml",
+      "GITHUB_OUTPUT": "/tmp/output",
+      "GITHUB_ENV": "/tmp/env",
+      "GITHUB_STEP_SUMMARY": "/tmp/summary",
+      "GITHUB_EVENT_NAME": "push",
+      "GITHUB_REF": "refs/heads/main"
+    }
+  },
+  "expect": {
+    "ok": {
+      "in_ci": true,
+      "job": {
+        "branch": "main",
+        "ci": "forgejo_actions",
+        "commit": "89abcdef0123456789abcdef0123456789abcdef",
+        "default_branch": null,
+        "environment_file": "/tmp/env",
+        "output_file": "/tmp/output",
+        "pipeline": "ci.yml",
+        "pull_request": null,
+        "ref": "refs/heads/main",
+        "repository": "acme/app",
+        "summary_file": "/tmp/summary",
+        "tag": null,
+        "url": null
+      }
+    }
+  }
+}

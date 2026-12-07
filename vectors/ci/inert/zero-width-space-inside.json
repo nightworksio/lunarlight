@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "inert/zero-width-space-inside",
+  "input": {
+    "text": "#​#[error]x"
+  },
+  "expect": {
+    "ok": "## [error]x"
+  }
+}

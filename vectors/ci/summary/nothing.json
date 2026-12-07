@@ -1,0 +1,17 @@
+{
+  "component": "ci",
+  "case": "summary/nothing",
+  "input": {
+    "head": "## doctor: fail\n\n1 failed, 1 warned, 1 ok, 0 skipped\n",
+    "sections": [
+      "\n### fail: one\n\n- what: a\n",
+      "\n### warn: two\n\n- what: b\n",
+      "\n### ok: three\n\n- what: c\n"
+    ],
+    "within": 0,
+    "left_out": "\nLeft out to fit in {limit} bytes: {left} of {total} checks.\n"
+  },
+  "expect": {
+    "ok": ""
+  }
+}

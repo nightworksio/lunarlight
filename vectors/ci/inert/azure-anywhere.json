@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "inert/azure-anywhere",
+  "input": {
+    "text": "x ##vso[task.setvariable variable=a]b"
+  },
+  "expect": {
+    "ok": "x ##vso [task.setvariable variable=a]b"
+  }
+}

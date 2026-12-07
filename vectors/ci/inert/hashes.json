@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "inert/hashes",
+  "input": {
+    "text": "###[x] ####vso[y] ##vs[z]"
+  },
+  "expect": {
+    "ok": "### [x] ####vso [y] ##vs[z]"
+  }
+}

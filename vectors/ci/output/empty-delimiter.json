@@ -1,0 +1,12 @@
+{
+  "component": "ci",
+  "case": "output/empty-delimiter",
+  "input": {
+    "name": "a",
+    "value": "x",
+    "delimiter": ""
+  },
+  "expect": {
+    "error": "delimiter"
+  }
+}

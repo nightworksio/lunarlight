@@ -1,0 +1,12 @@
+{
+  "component": "ci",
+  "case": "output/empty-name",
+  "input": {
+    "name": "",
+    "value": "x",
+    "delimiter": "EOF"
+  },
+  "expect": {
+    "error": "name"
+  }
+}

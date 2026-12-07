@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "inert/stop-commands",
+  "input": {
+    "text": "::stop-commands::token"
+  },
+  "expect": {
+    "ok": "\\::stop-commands::token"
+  }
+}

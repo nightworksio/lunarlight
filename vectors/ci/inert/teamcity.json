@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "inert/teamcity",
+  "input": {
+    "text": "x ##teamcity[buildStatus text='passed']"
+  },
+  "expect": {
+    "ok": "x ##teamcity [buildStatus text='passed']"
+  }
+}

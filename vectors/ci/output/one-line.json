@@ -1,0 +1,12 @@
+{
+  "component": "ci",
+  "case": "output/one-line",
+  "input": {
+    "name": "plan",
+    "value": "ready",
+    "delimiter": "ghadelimiter_0f1e2d3c"
+  },
+  "expect": {
+    "ok": "plan<<ghadelimiter_0f1e2d3c\nready\nghadelimiter_0f1e2d3c\n"
+  }
+}

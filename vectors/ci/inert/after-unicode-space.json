@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "inert/after-unicode-space",
+  "input": {
+    "text": "  ::notice::x"
+  },
+  "expect": {
+    "ok": "  \\::notice::x"
+  }
+}

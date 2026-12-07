@@ -1,0 +1,14 @@
+{
+  "component": "ci",
+  "case": "mask/blank-lines-between",
+  "input": {
+    "secret": "one\n   \ntwo"
+  },
+  "expect": {
+    "ok": [
+      "::add-mask::one%0A   %0Atwo",
+      "::add-mask::one",
+      "::add-mask::two"
+    ]
+  }
+}

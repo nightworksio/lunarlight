@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "inert/older-form-anywhere",
+  "input": {
+    "text": "text ##[error]injected"
+  },
+  "expect": {
+    "ok": "text ## [error]injected"
+  }
+}

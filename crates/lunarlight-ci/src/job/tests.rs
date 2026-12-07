@@ -1,0 +1,437 @@
+use super::*;
+
+fn variables(pairs: &[(&str, &str)]) -> Variables {
+    pairs.iter().copied().collect()
+}
+
+fn job(pairs: &[(&str, &str)]) -> Job {
+    Job::read(&variables(pairs)).unwrap()
+}
+
+#[test]
+fn a_variable_set_to_nothing_is_not_set() {
+    let variables = variables(&[("A", ""), ("B", "x"), ("T", "true"), ("F", "True")]);
+    assert_eq!(variables.get("A"), None);
+    assert_eq!(variables.get("B"), Some("x"));
+    assert_eq!(variables.get("C"), None);
+    assert!(variables.says("T"));
+    assert!(!variables.says("F"));
+    assert!(!variables.says("B"));
+}
+
+#[test]
+fn no_value_of_a_variable_is_printed() {
+    let variables = variables(&[("GITHUB_TOKEN", "ghs_hunter2"), ("CI", "true")]);
+    let printed = format!("{variables:?}");
+    assert!(printed.contains("GITHUB_TOKEN"), "{printed}");
+    assert!(!printed.contains("hunter2"), "{printed}");
+}
+
+#[test]
+fn a_run_is_in_ci_where_ci_or_tf_build_is_set() {
+    assert!(variables(&[("CI", "true")]).in_ci());
+    assert!(variables(&[("CI", "1")]).in_ci());
+    assert!(variables(&[("TF_BUILD", "True")]).in_ci());
+    assert!(!variables(&[("CI", "")]).in_ci());
+    assert!(!Variables::default().in_ci());
+}
+
+#[test]
+fn each_ci_is_told_by_its_own_variable() {
+    for (pairs, ci) in [
+        (&[("GITHUB_ACTIONS", "true")][..], Ci::GithubActions),
+        (
+            &[("GITHUB_ACTIONS", "true"), ("GITEA_ACTIONS", "true")],
+            Ci::GiteaActions,
+        ),
+        (
+            &[
+                ("GITHUB_ACTIONS", "true"),
+                ("GITEA_ACTIONS", "true"),
+                ("FORGEJO_ACTIONS", "true"),
+            ],
+            Ci::ForgejoActions,
+        ),
+        (&[("GITLAB_CI", "true")], Ci::GitlabCi),
+        (&[("BUILDKITE", "true")], Ci::Buildkite),
+        (&[("CIRCLECI", "true")], Ci::Circleci),
+        (&[("TF_BUILD", "True")], Ci::AzurePipelines),
+        (&[("BITBUCKET_BUILD_NUMBER", "4")], Ci::BitbucketPipelines),
+        (&[("BUILD_TAG", "jenkins-a-1")], Ci::Jenkins),
+    ] {
+        assert_eq!(Ci::detect(&variables(pairs)), Some(ci), "{pairs:?}");
+    }
+    for pairs in [
+        &[("GITHUB_ACTIONS", "1")][..],
+        &[("GITLAB_CI", "")],
+        &[("CI", "true")],
+        &[],
+    ] {
+        assert_eq!(Job::read(&variables(pairs)), None, "{pairs:?}");
+    }
+}
+
+#[test]
+fn every_ci_has_a_name_of_its_own() {
+    let mut names: Vec<&str> = Ci::ALL.iter().map(|ci| ci.name()).collect();
+    names.sort_unstable();
+    names.dedup();
+    assert_eq!(names.len(), Ci::ALL.len());
+    let github: Vec<Ci> = Ci::ALL
+        .into_iter()
+        .filter(|ci| ci.speaks_github())
+        .collect();
+    assert_eq!(
+        github,
+        [Ci::ForgejoActions, Ci::GiteaActions, Ci::GithubActions]
+    );
+}
+
+#[test]
+fn a_github_job_names_its_run_and_its_files() {
+    let job = job(&[
+        ("GITHUB_ACTIONS", "true"),
+        ("GITHUB_REPOSITORY", "acme/app"),
+        ("GITHUB_REF", "refs/heads/main"),
+        ("GITHUB_SHA", "abc"),
+        ("GITHUB_RUN_ID", "42"),
+        ("GITHUB_WORKFLOW", "ci"),
+        ("GITHUB_OUTPUT", "/o"),
+        ("GITHUB_ENV", "/e"),
+        ("GITHUB_STEP_SUMMARY", "/s"),
+    ]);
+    assert_eq!(job.repository(), Some("acme/app"));
+    assert_eq!(job.branch(), Some("main"));
+    assert_eq!(job.tag(), None);
+    assert_eq!(job.commit(), Some("abc"));
+    assert_eq!(
+        job.url(),
+        Some("https://github.com/acme/app/actions/runs/42")
+    );
+    assert_eq!(job.pipeline(), Some("ci"));
+    assert_eq!(job.output_file(), Some("/o"));
+    assert_eq!(job.environment_file(), Some("/e"));
+    assert_eq!(job.summary_file(), Some("/s"));
+    assert_eq!(job.pull_request(), None);
+    assert_eq!(job.default_branch(), None);
+}
+
+#[test]
+fn a_pull_request_on_github_is_read_from_its_merge_ref() {
+    let read = |event: &str, reference: &str| {
+        job(&[
+            ("GITHUB_ACTIONS", "true"),
+            ("GITHUB_EVENT_NAME", event),
+            ("GITHUB_REF", reference),
+            ("GITHUB_BASE_REF", "main"),
+        ])
+        .pull_request()
+        .cloned()
+    };
+    let pull = read("pull_request", "refs/pull/7/merge").unwrap();
+    assert_eq!(
+        (pull.number(), pull.target(), pull.fork()),
+        (7, Some("main"), None)
+    );
+    assert_eq!(read("pull_request_target", "refs/pull/7/merge"), None);
+    assert_eq!(read("pull_request", "refs/heads/7"), None);
+    assert_eq!(read("pull_request", "refs/pull/7"), None);
+    assert_eq!(read("pull_request", "refs/pull/07/merge"), None);
+    assert_eq!(read("pull_request", "refs/pull/0/merge"), None);
+    assert_eq!(read("pull_request", "refs/pull/+7/merge"), None);
+}
+
+#[test]
+fn a_number_is_read_up_to_the_largest_every_language_holds() {
+    assert_eq!(
+        pull(Some("9007199254740991"), None, None).map(|pull| pull.number()),
+        Some(MOST_NUMBER)
+    );
+    assert_eq!(pull(Some("9007199254740992"), None, None), None);
+    assert_eq!(pull(Some("99999999999999999999999"), None, None), None);
+    assert_eq!(pull(Some(""), None, None), None);
+    assert_eq!(
+        pull(Some("1"), None, None).map(|pull| pull.number()),
+        Some(1)
+    );
+}
+
+#[test]
+fn the_event_names_the_default_branch_and_the_fork() {
+    let base = job(&[
+        ("GITHUB_ACTIONS", "true"),
+        ("GITHUB_EVENT_NAME", "pull_request"),
+        ("GITHUB_REF", "refs/pull/7/merge"),
+        ("GITHUB_BASE_REF", "dev"),
+    ]);
+    let event = r#"{"repository": {"default_branch": "trunk"},
+        "pull_request": {"number": 7, "base": {"ref": "main", "repo": {"full_name": "acme/app"}},
+                         "head": {"repo": {"full_name": "someone/app"}}}}"#;
+    let read = base.clone().with_event(event);
+    assert_eq!(read.default_branch(), Some("trunk"));
+    let pull = read.pull_request().unwrap();
+    assert_eq!(
+        (pull.number(), pull.target(), pull.fork()),
+        (7, Some("main"), Some(true))
+    );
+    assert_eq!(base.clone().with_event("not json"), base);
+    assert_eq!(base.clone().with_event("{}"), base);
+}
+
+#[test]
+fn a_pull_request_from_its_own_repository_is_no_fork() {
+    let event = |head: &str, base: &str| {
+        format!(
+            r#"{{"pull_request": {{"number": 3, "base": {{"repo": {base}}}, "head": {head}}}}}"#
+        )
+    };
+    let fork = |head: &str, base: &str| {
+        job(&[("GITHUB_ACTIONS", "true")])
+            .with_event(&event(head, base))
+            .pull_request()
+            .and_then(PullRequest::fork)
+    };
+    let own = r#"{"full_name": "acme/app"}"#;
+    assert_eq!(fork(&format!(r#"{{"repo": {own}}}"#), own), Some(false));
+    assert_eq!(fork(r#"{"repo": {"full_name": "x/app"}}"#, own), Some(true));
+    assert_eq!(fork(r#"{"repo": null}"#, own), Some(true));
+    assert_eq!(fork(r#"{"repo": {"full_name": 1}}"#, own), Some(true));
+    assert_eq!(fork(&format!(r#"{{"repo": {own}}}"#), "{}"), Some(true));
+    assert_eq!(fork("{}", own), Some(false));
+    assert_eq!(fork("null", own), Some(false));
+}
+
+#[test]
+fn an_event_whose_pull_request_has_no_number_keeps_the_one_the_ref_names() {
+    let base = job(&[
+        ("GITEA_ACTIONS", "true"),
+        ("GITHUB_EVENT_NAME", "pull_request"),
+        ("GITHUB_REF", "refs/pull/9/head"),
+        ("GITHUB_BASE_REF", "dev"),
+    ]);
+    for number in ["0", "-1", "\"9\"", "9007199254740992", "null"] {
+        let read = base
+            .clone()
+            .with_event(&format!(r#"{{"pull_request": {{"number": {number}}}}}"#));
+        let pull = read.pull_request().unwrap();
+        assert_eq!(
+            (pull.number(), pull.target(), pull.fork()),
+            (9, Some("dev"), Some(false)),
+            "{number}"
+        );
+    }
+    let none =
+        job(&[("GITHUB_ACTIONS", "true")]).with_event(r#"{"pull_request": {"number": "x"}}"#);
+    assert_eq!(none.pull_request(), None);
+    let named = job(&[("GITHUB_ACTIONS", "true")])
+        .with_event(r#"{"pull_request": {"number": 4}, "repository": {"default_branch": ""}}"#);
+    assert_eq!(named.pull_request().map(PullRequest::number), Some(4));
+    assert_eq!(named.pull_request().and_then(PullRequest::target), None);
+    assert_eq!(named.default_branch(), None);
+}
+
+#[test]
+fn a_ci_that_does_not_speak_github_is_handed_no_event() {
+    let base = job(&[("GITLAB_CI", "true"), ("CI_DEFAULT_BRANCH", "main")]);
+    let read = base
+        .clone()
+        .with_event(r#"{"repository": {"default_branch": "trunk"}}"#);
+    assert_eq!(read, base);
+}
+
+#[test]
+fn forgejo_and_gitea_link_no_run() {
+    for marker in ["FORGEJO_ACTIONS", "GITEA_ACTIONS"] {
+        let job = job(&[
+            ("GITHUB_ACTIONS", "true"),
+            (marker, "true"),
+            ("GITHUB_REPOSITORY", "acme/app"),
+            ("GITHUB_RUN_ID", "42"),
+            ("GITHUB_SERVER_URL", "https://forge.example"),
+        ]);
+        assert_eq!(job.url(), None);
+        assert_eq!(job.repository(), Some("acme/app"));
+    }
+    let github = job(&[
+        ("GITHUB_ACTIONS", "true"),
+        ("GITHUB_REPOSITORY", "acme/app"),
+        ("GITHUB_RUN_ID", "42"),
+        ("GITHUB_SERVER_URL", "https://ghe.example"),
+    ]);
+    assert_eq!(
+        github.url(),
+        Some("https://ghe.example/acme/app/actions/runs/42")
+    );
+    assert_eq!(
+        job(&[("GITHUB_ACTIONS", "true"), ("GITHUB_RUN_ID", "1")]).url(),
+        None
+    );
+}
+
+#[test]
+fn a_merge_request_on_gitlab_says_whether_it_is_from_a_fork() {
+    let fork = |source: &str, target: &str| {
+        job(&[
+            ("GITLAB_CI", "true"),
+            ("CI_MERGE_REQUEST_IID", "3"),
+            ("CI_MERGE_REQUEST_SOURCE_PROJECT_ID", source),
+            ("CI_MERGE_REQUEST_PROJECT_ID", target),
+        ])
+        .pull_request()
+        .and_then(PullRequest::fork)
+    };
+    assert_eq!(fork("1", "1"), Some(false));
+    assert_eq!(fork("2", "1"), Some(true));
+    assert_eq!(fork("", "1"), None);
+    let tagged = job(&[
+        ("GITLAB_CI", "true"),
+        ("CI_COMMIT_TAG", "v1"),
+        ("CI_COMMIT_REF_NAME", "v1"),
+    ]);
+    assert_eq!(tagged.tag(), Some("v1"));
+    assert_eq!(tagged.branch(), None);
+    assert_eq!(job(&[("GITLAB_CI", "true")]).reference(), None);
+    assert_eq!(job(&[("GITLAB_CI", "true")]).branch(), None);
+    assert_eq!(job(&[("GITLAB_CI", "true")]).tag(), None);
+}
+
+#[test]
+fn buildkite_says_false_for_no_pull_request() {
+    let read = |number: &str| {
+        job(&[("BUILDKITE", "true"), ("BUILDKITE_PULL_REQUEST", number)])
+            .pull_request()
+            .map(PullRequest::number)
+    };
+    assert_eq!(read("false"), None);
+    assert_eq!(read(""), None);
+    assert_eq!(read("12"), Some(12));
+    let named = job(&[
+        ("BUILDKITE", "true"),
+        ("BUILDKITE_ORGANIZATION_SLUG", "acme"),
+        ("BUILDKITE_PIPELINE_SLUG", "app"),
+    ]);
+    assert_eq!(named.repository(), Some("acme/app"));
+    assert_eq!(
+        job(&[("BUILDKITE", "true"), ("BUILDKITE_PIPELINE_SLUG", "app")]).repository(),
+        None
+    );
+}
+
+#[test]
+fn circleci_names_a_pull_request_by_its_link() {
+    let read = |url: &str| {
+        job(&[("CIRCLECI", "true"), ("CIRCLE_PULL_REQUEST", url)])
+            .pull_request()
+            .map(PullRequest::number)
+    };
+    assert_eq!(read("https://github.com/acme/app/pull/12"), Some(12));
+    assert_eq!(read("https://github.com/acme/app/pull/12/files"), None);
+    assert_eq!(read("https://github.com/acme/app/issues/12"), None);
+}
+
+#[test]
+fn azure_names_a_pull_request_only_for_one() {
+    let base = [
+        ("TF_BUILD", "True"),
+        ("SYSTEM_PULLREQUEST_PULLREQUESTID", "900"),
+        ("SYSTEM_PULLREQUEST_TARGETBRANCH", "refs/heads/main"),
+        ("SYSTEM_PULLREQUEST_ISFORK", "False"),
+    ];
+    assert_eq!(job(&base).pull_request(), None);
+    let mut asked = base.to_vec();
+    asked.push(("BUILD_REASON", "PullRequest"));
+    let pull = job(&asked).pull_request().cloned().unwrap();
+    assert_eq!(
+        (pull.number(), pull.target(), pull.fork()),
+        (900, Some("main"), Some(false))
+    );
+    asked.push(("SYSTEM_PULLREQUEST_PULLREQUESTNUMBER", "12"));
+    asked.push(("SYSTEM_PULLREQUEST_ISFORK", "TRUE"));
+    let pull = job(&asked).pull_request().cloned().unwrap();
+    assert_eq!((pull.number(), pull.fork()), (12, Some(true)));
+    asked.push(("SYSTEM_PULLREQUEST_ISFORK", "maybe"));
+    asked.push(("SYSTEM_PULLREQUEST_TARGETBRANCH", "develop"));
+    let pull = job(&asked).pull_request().cloned().unwrap();
+    assert_eq!((pull.target(), pull.fork()), (Some("develop"), None));
+}
+
+#[test]
+fn azure_links_its_run_with_the_project_encoded() {
+    let linked = job(&[
+        ("TF_BUILD", "True"),
+        ("SYSTEM_COLLECTIONURI", "https://dev.azure.com/acme/"),
+        ("SYSTEM_TEAMPROJECT", "My App/é~"),
+        ("BUILD_BUILDID", "5"),
+    ]);
+    assert_eq!(
+        linked.url(),
+        Some("https://dev.azure.com/acme/My%20App%2F%C3%A9~/_build/results?buildId=5")
+    );
+    assert_eq!(
+        job(&[("TF_BUILD", "True"), ("BUILD_BUILDID", "5")]).url(),
+        None
+    );
+}
+
+#[test]
+fn bitbucket_links_its_run_by_the_repository_and_number() {
+    let linked = job(&[
+        ("BITBUCKET_BUILD_NUMBER", "8"),
+        ("BITBUCKET_REPO_FULL_NAME", "acme/app"),
+    ]);
+    assert_eq!(
+        linked.url(),
+        Some("https://bitbucket.org/acme/app/pipelines/results/8")
+    );
+    assert_eq!(job(&[("BITBUCKET_BUILD_NUMBER", "8")]).url(), None);
+}
+
+#[test]
+fn jenkins_reads_its_repository_from_the_remote() {
+    for (remote, repository) in [
+        ("https://github.com/acme/app.git", "acme/app"),
+        ("https://github.com/acme/app.git/", "acme/app"),
+        ("https://github.com/acme/app/", "acme/app"),
+        ("git@github.com:acme/app.git", "acme/app"),
+        ("ssh://git@host:22/acme/app", "acme/app"),
+        ("acme/app", "acme/app"),
+        ("acme/.git", "acme/.git"),
+        ("app", "app"),
+        ("/app", "/app"),
+        ("a/b:c", "a/b:c"),
+        ("host:/app", "host:/app"),
+    ] {
+        let job = job(&[("BUILD_TAG", "jenkins-a-1"), ("GIT_URL", remote)]);
+        assert_eq!(job.repository(), Some(repository), "{remote}");
+    }
+    assert_eq!(job(&[("BUILD_TAG", "x")]).repository(), None);
+}
+
+#[test]
+fn jenkins_builds_a_tag_else_the_branch_a_change_comes_from_else_its_branch() {
+    let reference = |pairs: &[(&str, &str)]| {
+        let mut all = vec![("BUILD_TAG", "x")];
+        all.extend_from_slice(pairs);
+        job(&all).reference().map(str::to_owned)
+    };
+    assert_eq!(
+        reference(&[("TAG_NAME", "v1"), ("BRANCH_NAME", "PR-3")]).as_deref(),
+        Some("refs/tags/v1")
+    );
+    assert_eq!(
+        reference(&[("CHANGE_BRANCH", "feature"), ("BRANCH_NAME", "PR-3")]).as_deref(),
+        Some("refs/heads/feature")
+    );
+    assert_eq!(
+        reference(&[("BRANCH_NAME", "main")]).as_deref(),
+        Some("refs/heads/main")
+    );
+    assert_eq!(reference(&[]), None);
+    let fork = |pairs: &[(&str, &str)]| {
+        let mut all = vec![("BUILD_TAG", "x"), ("CHANGE_ID", "3")];
+        all.extend_from_slice(pairs);
+        job(&all).pull_request().and_then(PullRequest::fork)
+    };
+    assert_eq!(fork(&[("CHANGE_FORK", "someone")]), Some(true));
+    assert_eq!(fork(&[]), None);
+}

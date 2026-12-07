@@ -1,0 +1,36 @@
+{
+  "component": "ci",
+  "case": "job/jenkins/tag",
+  "input": {
+    "variables": {
+      "BUILD_TAG": "jenkins-app-5",
+      "CI": "true",
+      "GIT_URL": "https://github.com/acme/app.git",
+      "GIT_COMMIT": "5555555555555555555555555555555555555555",
+      "BUILD_URL": "https://jenkins.example/job/app/5/",
+      "JOB_NAME": "app",
+      "BRANCH_NAME": "v6",
+      "TAG_NAME": "v6"
+    }
+  },
+  "expect": {
+    "ok": {
+      "in_ci": true,
+      "job": {
+        "branch": null,
+        "ci": "jenkins",
+        "commit": "5555555555555555555555555555555555555555",
+        "default_branch": null,
+        "environment_file": null,
+        "output_file": null,
+        "pipeline": "app",
+        "pull_request": null,
+        "ref": "refs/tags/v6",
+        "repository": "acme/app",
+        "summary_file": null,
+        "tag": "v6",
+        "url": "https://jenkins.example/job/app/5/"
+      }
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "component": "ci",
+  "case": "job/jenkins/remote-over-ssh",
+  "input": {
+    "variables": {
+      "BUILD_TAG": "jenkins-app-5",
+      "CI": "true",
+      "GIT_URL": "git@github.com:acme/app.git",
+      "GIT_COMMIT": "5555555555555555555555555555555555555555",
+      "BUILD_URL": "https://jenkins.example/job/app/5/",
+      "JOB_NAME": "app",
+      "BRANCH_NAME": "main"
+    }
+  },
+  "expect": {
+    "ok": {
+      "in_ci": true,
+      "job": {
+        "branch": "main",
+        "ci": "jenkins",
+        "commit": "5555555555555555555555555555555555555555",
+        "default_branch": null,
+        "environment_file": null,
+        "output_file": null,
+        "pipeline": "app",
+        "pull_request": null,
+        "ref": "refs/heads/main",
+        "repository": "acme/app",
+        "summary_file": null,
+        "tag": null,
+        "url": "https://jenkins.example/job/app/5/"
+      }
+    }
+  }
+}

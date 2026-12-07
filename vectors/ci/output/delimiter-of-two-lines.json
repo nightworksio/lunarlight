@@ -1,0 +1,12 @@
+{
+  "component": "ci",
+  "case": "output/delimiter-of-two-lines",
+  "input": {
+    "name": "a",
+    "value": "x",
+    "delimiter": "E\nOF"
+  },
+  "expect": {
+    "error": "delimiter"
+  }
+}

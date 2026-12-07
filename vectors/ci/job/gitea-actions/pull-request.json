@@ -1,0 +1,47 @@
+{
+  "component": "ci",
+  "case": "job/gitea-actions/pull-request",
+  "input": {
+    "variables": {
+      "GITHUB_ACTIONS": "true",
+      "GITEA_ACTIONS": "true",
+      "CI": "true",
+      "GITHUB_SERVER_URL": "https://codeberg.example",
+      "GITHUB_REPOSITORY": "acme/app",
+      "GITHUB_SHA": "89abcdef0123456789abcdef0123456789abcdef",
+      "GITHUB_RUN_ID": "55",
+      "GITHUB_RUN_NUMBER": "3",
+      "GITHUB_WORKFLOW": "ci.yml",
+      "GITHUB_OUTPUT": "/tmp/output",
+      "GITHUB_ENV": "/tmp/env",
+      "GITHUB_STEP_SUMMARY": "/tmp/summary",
+      "GITHUB_EVENT_NAME": "pull_request",
+      "GITHUB_REF": "refs/pull/12/head",
+      "GITHUB_BASE_REF": "main"
+    }
+  },
+  "expect": {
+    "ok": {
+      "in_ci": true,
+      "job": {
+        "branch": null,
+        "ci": "gitea_actions",
+        "commit": "89abcdef0123456789abcdef0123456789abcdef",
+        "default_branch": null,
+        "environment_file": "/tmp/env",
+        "output_file": "/tmp/output",
+        "pipeline": "ci.yml",
+        "pull_request": {
+          "fork": null,
+          "number": 12,
+          "target": "main"
+        },
+        "ref": "refs/pull/12/head",
+        "repository": "acme/app",
+        "summary_file": "/tmp/summary",
+        "tag": null,
+        "url": null
+      }
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "inert/indented",
+  "input": {
+    "text": "    Why: no\n  \t::warning::x"
+  },
+  "expect": {
+    "ok": "    Why: no\n  \t\\::warning::x"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "component": "ci",
+  "case": "job/circleci/pull-request",
+  "input": {
+    "variables": {
+      "CIRCLECI": "true",
+      "CI": "true",
+      "CIRCLE_PROJECT_USERNAME": "acme",
+      "CIRCLE_PROJECT_REPONAME": "app",
+      "CIRCLE_SHA1": "2222222222222222222222222222222222222222",
+      "CIRCLE_BUILD_URL": "https://circleci.com/gh/acme/app/12",
+      "CIRCLE_JOB": "test",
+      "CIRCLE_BRANCH": "feature",
+      "CIRCLE_PULL_REQUEST": "https://github.com/acme/app/pull/15"
+    }
+  },
+  "expect": {
+    "ok": {
+      "in_ci": true,
+      "job": {
+        "branch": "feature",
+        "ci": "circleci",
+        "commit": "2222222222222222222222222222222222222222",
+        "default_branch": null,
+        "environment_file": null,
+        "output_file": null,
+        "pipeline": "test",
+        "pull_request": {
+          "fork": null,
+          "number": 15,
+          "target": null
+        },
+        "ref": "refs/heads/feature",
+        "repository": "acme/app",
+        "summary_file": null,
+        "tag": null,
+        "url": "https://circleci.com/gh/acme/app/12"
+      }
+    }
+  }
+}

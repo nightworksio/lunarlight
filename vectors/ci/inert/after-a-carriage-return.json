@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "inert/after-a-carriage-return",
+  "input": {
+    "text": "x\r::add-mask::s"
+  },
+  "expect": {
+    "ok": "x\r\\::add-mask::s"
+  }
+}
