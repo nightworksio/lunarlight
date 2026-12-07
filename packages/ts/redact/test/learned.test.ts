@@ -1,24 +1,12 @@
 import { inspect } from 'node:util';
 
+import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
-import { type Clock, Learned, Redactor, RuleError } from '../src/index.ts';
+import { Learned, Redactor, RuleError } from '../src/index.ts';
 
 const SECRET = 'hunter2hunter2';
-
-/** A clock that says what it was last told. */
-class Stopped implements Clock {
-    at: Date;
-
-    constructor(at: string) {
-        this.at = new Date(at);
-    }
-
-    now(): Date {
-        return this.at;
-    }
-}
 
 test('what is learned is removed by the redactor it hands out, made once until it changes', () => {
     const learned = new Learned(8);
@@ -65,25 +53,25 @@ test('rules no redactor is made of are refused when a redactor is asked for', ()
 });
 
 test('a time past the last there is holds a value for as long as the process runs', () => {
-    const clock = new Stopped('9999-12-30T00:00:00Z');
+    const clock = new StoppedClock(new Date('9999-12-30T00:00:00Z'));
     const learned = new Learned(8).timed(clock).margin(10 * 24 * 60 * 60);
     learned.keepUntil(new Secret(SECRET), clock.now());
     learned.keepUntil(new Secret('another value'), new Date(Number.NaN));
-    clock.at = new Date('+100000-01-01T00:00:00Z');
+    clock.set(new Date('+100000-01-01T00:00:00Z'));
     expect(learned.redactor().text(`${SECRET} another value`)).toBe('[REDACTED] [REDACTED]');
 });
 
 test('a value is let go after its time, and then no longer crowds', () => {
-    const clock = new Stopped('1970-01-01T00:00:00Z');
+    const clock = new StoppedClock(new Date('1970-01-01T00:00:00Z'));
     const learned = new Learned(8).timed(clock).retained(1).crowdedPast(1);
     learned.sent(SecretText.of('Bearer ').thenSecret(new Secret(SECRET)));
     learned.keep(new Secret('another value'));
     learned.keepUntil(new Secret('a third value'), new Date('1970-01-01T00:00:00Z'));
     expect(learned.crowded()).toBe(3);
     expect(learned.crowded()).toBeUndefined();
-    clock.at = new Date('1970-01-01T00:00:01Z');
+    clock.set(new Date('1970-01-01T00:00:01Z'));
     expect(learned.redactor().text(SECRET)).toBe('[REDACTED]');
-    clock.at = new Date('1970-01-01T00:20:00Z');
+    clock.set(new Date('1970-01-01T00:20:00Z'));
     expect(learned.redactor().text(`${SECRET} a third value`)).toBe(`${SECRET} a third value`);
     expect(learned.crowded()).toBeUndefined();
 });

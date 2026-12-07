@@ -86,6 +86,9 @@ importers:
       '@nightworksio/lunarlight-bytes':
         specifier: workspace:^
         version: link:../bytes
+      '@nightworksio/lunarlight-clock':
+        specifier: workspace:^
+        version: link:../clock
       '@nightworksio/lunarlight-handoff':
         specifier: workspace:^
         version: link:../handoff

@@ -42,7 +42,8 @@ export { MOST_DEPTH, MOST_VALUES, type Options, type Stream } from './engine.ts'
 export { RuleError, TooMany } from './error.ts';
 export { Checked, Gate, Leak, MOST_LAYERS } from './gate.ts';
 export type { KeySet, Keys } from './keys.ts';
-export { type Clock, Learned } from './learned.ts';
+export type { Clock } from '@nightworksio/lunarlight-clock';
+export { Learned } from './learned.ts';
 export { Redactor } from './redactor.ts';
 export type { Report } from './report.ts';
 export type { Known } from './rules.ts';

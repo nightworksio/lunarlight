@@ -1,5 +1,6 @@
 import { described, nest, nesting, repeat, repeated, same } from '../../tools/nesting.ts';
 import { type Fields, fields, list, optional, sorted, text } from '../../tools/vectors.ts';
+import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import {
@@ -266,19 +267,6 @@ function compared(given: unknown): unknown {
     return { difference: alike.difference(held, taken)?.pointers ?? null };
 }
 
-/** A clock that says what it was last told. */
-class Stopped {
-    at: Date;
-
-    constructor(at: Date) {
-        this.at = at;
-    }
-
-    now(): Date {
-        return this.at;
-    }
-}
-
 function secretOf(given: unknown): Secret {
     const { value, name } = fields(given, ['value', 'name', 'expires']);
     return new Secret(text(value), optional(name));
@@ -297,7 +285,7 @@ function learning(input: Fields): unknown {
     ]);
     const learned = new Learned(given['shortest'] as number, rules(fields(input['rules'] ?? {})));
     const clock =
-        given['timed'] === undefined ? undefined : new Stopped(new Date(text(given['timed'])));
+        given['timed'] === undefined ? undefined : new StoppedClock(new Date(text(given['timed'])));
     if (clock !== undefined) {
         learned.timed(clock);
     }
@@ -336,7 +324,7 @@ function learning(input: Fields): unknown {
                 if (clock === undefined) {
                     throw new TypeError('a clock is set where there is none');
                 }
-                clock.at = new Date(text(held));
+                clock.set(new Date(text(held)));
                 return null;
             case 'crowded':
                 return learned.crowded() ?? null;

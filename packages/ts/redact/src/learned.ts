@@ -9,17 +9,13 @@
 // time: a value forgotten to save memory is a value that is written. Past a count the caller
 // chose, that is said once instead.
 
+import type { Clock } from '@nightworksio/lunarlight-clock';
 import { Secret, type SecretText } from '@nightworksio/lunarlight-secret';
 
 import type { Options } from './engine.ts';
 import { Gate } from './gate.ts';
 import { Redactor } from './redactor.ts';
 import { isBlank, spellings } from './spelling.ts';
-
-/** What tells the time. */
-export interface Clock {
-    now(): Date;
-}
 
 /**
  * The first and the last time there is, in milliseconds since 1970: those the Rust crate's clock
