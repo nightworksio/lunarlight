@@ -431,6 +431,25 @@ in the order below, side by side where their files are disjoint.
       delivery before anything reads it; and a delivery, a fetch and a
       discovery as requests sent by the caller's client, with vectors.
       Under way.
+- [ ] **P8.27 Everything by default, a variant on request.** (agent:
+      `lunarlight-architect`, M, ADR-0011) The `lunarlight` crate
+      re-exports every component behind a feature of its short name, with
+      one per layer and every adapter, all on by default; it builds for
+      both wasm32 targets by its layers and by default. `lunarlight-arch`
+      places it above the layers and fails a component it leaves out, a
+      dependency that is not a component, and a component a binding
+      carries but leaves out of its default or its layer's feature.
+      `ext-lunarlight` and the module have layer features, `just ext` and
+      `just wasm` build a variant and say where it is, and the release
+      workflow attaches the default of each. The PHP guard run loads a
+      variant without the package's component, and each single-engine
+      module is refused by the other engines' TypeScript packages.
+- [ ] **P8.28 A binding's twins land in its default.** (agent:
+      `lunarlight-bindings`, S) Each component a binding gains, such as
+      `locale` and `messageformat` in the module, is a feature in its
+      default and in its layer's feature in the same commit, which the
+      architecture test holds; the guard and the refusals of P8.27 cover
+      it without a list being edited.
 
 ---
 
