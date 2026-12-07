@@ -2,6 +2,7 @@
 // a `Retry-After` asks for, and a structured field's dictionary.
 
 export { httpDate } from './date.ts';
+export { type HttpResponse, headerOf, retryAfterOf, succeeded } from './response.ts';
 export { type Headers, header, retryAfter } from './retry.ts';
 export {
     type Bare,

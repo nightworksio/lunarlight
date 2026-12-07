@@ -1,6 +1,15 @@
 import { describe, expect, test } from 'vitest';
 
-import { StructuredError, dictionary, header, httpDate, retryAfter } from '../src/index.ts';
+import {
+    StructuredError,
+    dictionary,
+    header,
+    headerOf,
+    httpDate,
+    retryAfter,
+    retryAfterOf,
+    succeeded,
+} from '../src/index.ts';
 
 describe('a header', () => {
     test('is named in any case, and the first sent is read', () => {
@@ -11,6 +20,19 @@ describe('a header', () => {
         expect(header(headers, 'RETRY-after')).toBe('1');
         expect(header(headers, 'date')).toBeUndefined();
         expect(header([['K', 'x']], 'k')).toBeUndefined();
+    });
+});
+
+describe('a response', () => {
+    test('answers from its headers, and succeeded where its status is 2xx', () => {
+        const response = { status: 429, headers: [['Retry-After', '7']] as const, body: null };
+        expect([headerOf(response, 'retry-after'), retryAfterOf(response)]).toEqual(['7', 7]);
+        expect([199, 200, 299, 300].map((status) => succeeded({ ...response, status }))).toEqual([
+            false,
+            true,
+            true,
+            false,
+        ]);
     });
 });
 

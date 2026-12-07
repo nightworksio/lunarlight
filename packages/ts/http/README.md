@@ -29,6 +29,10 @@ dictionary('sha-256=:X48E9qOokqqrvdts8nOJRJN3OWDUoyWxBf7kbu9DBPE=:').get('sha-25
   service writes one, or the time from the response's `Date` to the date it
   names. No sign, exponent or word is read as a number. `header` is the first
   value of a header, its name in any case.
+- `HttpResponse` is what a request came to, as the caller's client received
+  it: the status, the headers in order, and the body, or `null` where it was
+  longer than the client reads. `headerOf`, `retryAfterOf` and `succeeded`
+  read one.
 - `dictionary` reads a field as an RFC 9651 dictionary: each member an item
   or an inner list, with its parameters, in the order its key was first
   written. A text that is not wholly a dictionary is refused whole, a
