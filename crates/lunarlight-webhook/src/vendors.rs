@@ -436,10 +436,10 @@ mod tests {
                 "x-forgejo-signature",
             ),
         ] {
-            let Some(Refused::Malformed { what: named }) = refused(headers) else {
-                panic!("{headers:?} is refused as malformed");
-            };
-            assert_eq!(named, read);
+            let malformed = Some(Refused::Malformed {
+                what: read.to_owned(),
+            });
+            assert_eq!(refused(headers), malformed, "{headers:?}");
         }
     }
 }

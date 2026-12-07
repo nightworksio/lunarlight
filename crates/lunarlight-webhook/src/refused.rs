@@ -230,9 +230,7 @@ mod tests {
                 assert!(shown.contains("db.example"), "the rest is kept: {shown}");
             }
             assert_eq!(refused.kind(), "unkept");
-            if let Refused::Unkept { reason } = refused {
-                assert_eq!(reason.kind(), "unkept");
-            }
+            assert!(matches!(refused, Refused::Unkept { reason } if reason.kind() == "unkept"));
         }
     }
 }
