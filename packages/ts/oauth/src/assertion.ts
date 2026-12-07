@@ -1,6 +1,7 @@
 // A JWT a client signs to assert who it is, or for whom it acts (RFC 7523).
 
 import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { quoted } from '@nightworksio/lunarlight-json';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { Failure } from './failure.ts';
@@ -156,24 +157,10 @@ export class Assertion {
 }
 
 /**
- * A JSON object of `members`, written member by member with no space, its strings escaped as
- * `JSON.stringify` escapes them: `"` and `\` with a backslash, a control character as `\b`, `\t`,
- * `\n`, `\f`, `\r` or `\u00XX` in lower case, and every other character as it is.
+ * A JSON object of `members`, written member by member with no space, its strings written by
+ * `quoted` as `JSON.stringify` writes them.
  */
 function object(members: readonly (readonly [string, string | number])[]): string {
-    const quoted = (text: string) =>
-        `"${text.replace(/["\\\u0000-\u001f]/g, (found) => {
-            const named: Readonly<Record<string, string>> = {
-                '"': '\\"',
-                '\\': '\\\\',
-                '\b': '\\b',
-                '\t': '\\t',
-                '\n': '\\n',
-                '\f': '\\f',
-                '\r': '\\r',
-            };
-            return named[found] ?? `\\u${found.charCodeAt(0).toString(16).padStart(4, '0')}`;
-        })}"`;
     const written = members.map(
         ([name, value]) =>
             `${quoted(name)}:${typeof value === 'number' ? `${value}` : quoted(value)}`,
