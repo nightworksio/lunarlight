@@ -43,17 +43,11 @@ fn unevaluable(error: EvaluationError) -> PhpException {
     }
 }
 
-/// The count `text` writes: a whole number from zero, in decimal, of 64
-/// bits at the most.
+/// The count `text` writes, or the `ValueError` that refuses it in the
+/// words every language refuses it in.
 fn count(text: &str) -> PhpResult<u64> {
-    text.parse()
-        .ok()
-        .filter(|_| text.bytes().all(|digit| digit.is_ascii_digit()))
-        .ok_or_else(|| {
-            value_error(format!(
-                "{text:?} is no count: a count is a whole number from 0 to 18446744073709551615, in decimal"
-            ))
-        })
+    lunarlight_messageformat::PluralForms::count(text)
+        .map_err(|refused| value_error(refused.to_string()))
 }
 
 /// What a `Plural-Forms` field says: how many forms a language has, and
