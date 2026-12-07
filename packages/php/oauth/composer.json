@@ -1,0 +1,31 @@
+{
+  "name": "nightworksio/lunarlight-oauth",
+  "description": "OAuth 2.0 token requests as values and their answers read: client credentials, refresh, JWT-bearer, token exchange, the authorization code with PKCE, and discovery",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4",
+    "ext-openssl": "*",
+    "ext-sodium": "*",
+    "nightworksio/lunarlight-bytes": "self.version",
+    "nightworksio/lunarlight-clock": "self.version",
+    "nightworksio/lunarlight-secret": "self.version"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\OAuth\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\OAuth\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh oauth check",
+    "vectors": "../tools/run.sh oauth vectors"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}

@@ -1,0 +1,331 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\OAuth\Tests;
+
+use Closure;
+use DateTimeImmutable;
+use InvalidArgumentException;
+use Lunarlight\OAuth\Algorithm;
+use Lunarlight\OAuth\Assertion;
+use Lunarlight\OAuth\Failure;
+use Lunarlight\OAuth\JwkSigner;
+use Lunarlight\OAuth\Signer;
+use Lunarlight\OAuth\Unsigned;
+use Lunarlight\Secret\Secret;
+use OpenSSLAsymmetricKey;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use RuntimeException;
+use SensitiveParameter;
+use Throwable;
+
+final class SignerTest extends TestCase
+{
+    private const string INPUT = "\x01\x02\x03";
+
+    private static function b64(string $bytes): string
+    {
+        return rtrim(strtr(base64_encode($bytes), '+/', '-_'), '=');
+    }
+
+    private static function unb64(string $text): string
+    {
+        return (string) base64_decode(strtr($text, '-_', '+/'), true);
+    }
+
+    /** @return array<mixed> */
+    private static function details(OpenSSLAsymmetricKey $key): array
+    {
+        $details = openssl_pkey_get_details($key);
+        self::assertIsArray($details);
+
+        return $details;
+    }
+
+    /** The public half of `key`. */
+    private static function public(OpenSSLAsymmetricKey $key): OpenSSLAsymmetricKey
+    {
+        $pem = self::details($key)['key'];
+        self::assertIsString($pem);
+        $public = openssl_pkey_get_public($pem);
+        self::assertInstanceOf(OpenSSLAsymmetricKey::class, $public);
+
+        return $public;
+    }
+
+    /** @return array{array<string, string>, OpenSSLAsymmetricKey} a fresh RSA key of `bits`, as a JWK, and the key */
+    private static function rsa(int $bits): array
+    {
+        $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => $bits]);
+        self::assertInstanceOf(OpenSSLAsymmetricKey::class, $key);
+        $numbers = self::details($key)['rsa'];
+        self::assertIsArray($numbers);
+        $jwk = ['kty' => 'RSA'];
+        foreach (['n' => 'n', 'e' => 'e', 'd' => 'd', 'p' => 'p', 'q' => 'q', 'dp' => 'dmp1', 'dq' => 'dmq1', 'qi' => 'iqmp'] as $name => $called) {
+            self::assertIsString($numbers[$called]);
+            $jwk[$name] = self::b64($numbers[$called]);
+        }
+
+        return [$jwk, self::public($key)];
+    }
+
+    /** @return array{array<string, string>, OpenSSLAsymmetricKey} a fresh key of the curve `crv`, as a JWK, and the key */
+    private static function ec(string $crv): array
+    {
+        [$name, $length] = ['P-256' => ['prime256v1', 32], 'P-384' => ['secp384r1', 48]][$crv];
+        $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => $name]);
+        self::assertInstanceOf(OpenSSLAsymmetricKey::class, $key);
+        $numbers = self::details($key)['ec'];
+        self::assertIsArray($numbers);
+        $jwk = ['kty' => 'EC', 'crv' => $crv];
+        foreach (['x', 'y', 'd'] as $member) {
+            self::assertIsString($numbers[$member]);
+            $jwk[$member] = self::b64(str_pad($numbers[$member], $length, "\0", STR_PAD_LEFT));
+        }
+
+        return [$jwk, self::public($key)];
+    }
+
+    /** @return array{array<string, string>, non-empty-string} a fresh Ed25519 key, as a JWK, and its secret key as sodium writes it */
+    private static function ed25519(): array
+    {
+        $pair = sodium_crypto_sign_seed_keypair(random_bytes(32));
+        $secret = sodium_crypto_sign_secretkey($pair);
+
+        return [[
+            'kty' => 'OKP', 'crv' => 'Ed25519',
+            'x' => self::b64(sodium_crypto_sign_publickey($pair)),
+            'd' => self::b64(substr($secret, 0, 32)),
+        ], $secret];
+    }
+
+    /** @param array<string, string> $jwk */
+    private static function signer(array $jwk): JwkSigner
+    {
+        return JwkSigner::of(Secret::of(json_encode($jwk, JSON_THROW_ON_ERROR)));
+    }
+
+    /** Whether the RSASSA-PSS `signature` of `input` verifies under `key` (RFC 8017, section 9.1.2). */
+    private static function pss(OpenSSLAsymmetricKey $key, string $hash, string $input, string $signature): bool
+    {
+        openssl_public_decrypt($signature, $em, $key, OPENSSL_NO_PADDING);
+        self::assertIsString($em);
+        $length = \strlen(hash($hash, '', true));
+        $db = substr($em, 0, -$length - 1);
+        $h = substr($em, -$length - 1, $length);
+        $mask = '';
+        for ($counter = 0; \strlen($mask) < \strlen($db); ++$counter) {
+            $mask .= hash($hash, $h . pack('N', $counter), true);
+        }
+        $db = $db ^ substr($mask, 0, \strlen($db));
+        $db[0] = \chr(\ord($db[0]) & 0x7F);
+        $salt = substr($db, -$length);
+
+        return $em[-1] === "\xbc" && $db[-$length - 1] === "\x01"
+            && hash_equals($h, hash($hash, str_repeat("\0", 8) . hash($hash, $input, true) . $salt, true));
+    }
+
+    /** `raw`, the two numbers of an ECDSA signature side by side, as DER. */
+    private static function der(string $raw): string
+    {
+        $integers = '';
+        foreach (str_split($raw, max(1, intdiv(\strlen($raw), 2))) as $number) {
+            $number = ltrim($number, "\0");
+            $number = \ord($number[0]) >= 0x80 ? "\0{$number}" : $number;
+            $integers .= "\x02" . \chr(\strlen($number)) . $number;
+        }
+
+        return "\x30" . \chr(\strlen($integers)) . $integers;
+    }
+
+    public function testItSignsWithEachAlgorithm(): void
+    {
+        $secret = 'secret-key-of-thirty-two-bytes!!';
+        [$rsa, $rsaKey] = self::rsa(2048);
+        [$p256, $p384] = [self::ec('P-256'), self::ec('P-384')];
+        [$ed, $edSecret] = self::ed25519();
+        foreach (Algorithm::cases() as $algorithm) {
+            $kind = substr($algorithm->value, 0, 2);
+            $hash = $algorithm->hash();
+            if ($kind === 'HS') {
+                $signature = self::signer(['kty' => 'oct', 'k' => self::b64($secret)])->sign($algorithm, self::INPUT);
+                self::assertSame(hash_hmac($hash, self::INPUT, $secret, true), $signature);
+            } elseif ($kind === 'RS') {
+                $signature = self::signer($rsa)->sign($algorithm, self::INPUT);
+                self::assertSame(1, openssl_verify(self::INPUT, $signature, $rsaKey, $hash), $algorithm->value);
+            } elseif ($kind === 'PS') {
+                $signature = self::signer($rsa)->sign($algorithm, self::INPUT);
+                self::assertTrue(self::pss($rsaKey, $hash, self::INPUT, $signature), $algorithm->value);
+            } elseif ($kind === 'ES') {
+                [$jwk, $key] = $algorithm === Algorithm::ES256 ? $p256 : $p384;
+                $signature = self::signer($jwk)->sign($algorithm, self::INPUT);
+                self::assertSame($algorithm === Algorithm::ES256 ? 64 : 96, \strlen($signature));
+                self::assertSame(1, openssl_verify(self::INPUT, self::der($signature), $key, $hash), $algorithm->value);
+            } else {
+                $signature = self::signer($ed)->sign($algorithm, self::INPUT);
+                // Ed25519 signs one way alone, so the signature is the one sodium makes with the key.
+                self::assertSame(sodium_crypto_sign_detached(self::INPUT, $edSecret), $signature);
+            }
+        }
+    }
+
+    public function testAnEcdsaSignatureKeepsEachNumberAtTheCurvesLength(): void
+    {
+        [$jwk, $key] = self::ec('P-256');
+        $signer = self::signer($jwk);
+        // Each number is below 2^248 once in 256 signatures, and one of 200 runs has one so.
+        for ($run = 0; $run < 200; ++$run) {
+            $signature = $signer->sign(Algorithm::ES256, (string) $run);
+            self::assertSame(1, openssl_verify((string) $run, self::der($signature), $key, 'sha256'));
+        }
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function notJwks(): iterable
+    {
+        foreach (['', 'null', '[]', '{}', '{"kty":1}', '{"kty":"oct"}', '{"kty":"oct","k":1}', '{"kty":"no","k":"a"}'] as $written) {
+            yield "JWK {$written}" => [$written];
+        }
+    }
+
+    #[DataProvider('notJwks')]
+    public function testItIsMadeOfAJwkAlone(string $written): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        JwkSigner::of(Secret::of($written));
+    }
+
+    private static function refusal(Closure $signing): ?string
+    {
+        try {
+            $signing();
+        } catch (Unsigned $unsigned) {
+            return $unsigned->kind;
+        }
+
+        return null;
+    }
+
+    public function testItRefusesAKeyOfAnotherKindThanTheAlgorithmTakes(): void
+    {
+        $oct = self::signer(['kty' => 'oct', 'k' => 'a2V5', 'use' => 'sig']);
+        self::assertSame('wrong_key', self::refusal(static fn() => $oct->sign(Algorithm::RS256, self::INPUT)));
+        $p256 = self::signer(self::ec('P-256')[0]);
+        self::assertSame('wrong_key', self::refusal(static fn() => $p256->sign(Algorithm::ES384, self::INPUT)));
+        self::assertSame('wrong_key', self::refusal(static fn() => $p256->sign(Algorithm::EdDSA, self::INPUT)));
+        self::assertSame('no signature of RS256 is made here', Unsigned::unsupported(Algorithm::RS256)->getMessage());
+        self::assertSame(Unsigned::UNSUPPORTED, Unsigned::unsupported(Algorithm::RS256)->kind);
+    }
+
+    /** @param array<string, string> $jwk */
+    private static function refusedWith(array $jwk, Algorithm $algorithm): ?string
+    {
+        return self::refusal(static fn() => self::signer($jwk)->sign($algorithm, self::INPUT));
+    }
+
+    public function testItRefusesAKeyThatIsOfTheKindAndIsNotOneItSignsWith(): void
+    {
+        self::assertSame('refused', self::refusedWith(self::rsa(1024)[0], Algorithm::RS256));
+        self::assertSame('refused', self::refusedWith(self::rsa(4104)[0], Algorithm::PS256));
+        self::assertSame('refused', self::refusedWith(['kty' => 'RSA', 'n' => 'AQ', 'e' => 'AQAB', 'd' => 'AQ'], Algorithm::RS256));
+        self::assertSame('refused', self::refusedWith(['kty' => 'RSA', 'n' => 'A', 'e' => 'AQAB', 'd' => 'AQ'], Algorithm::RS256));
+        self::assertSame('refused', self::refusedWith(['kty' => 'oct', 'k' => '!'], Algorithm::HS256));
+        $one = self::ec('P-256')[0];
+        $other = self::ec('P-256')[0];
+        self::assertSame('refused', self::refusedWith([...$one, 'x' => $other['x'], 'y' => $other['y']], Algorithm::ES256));
+        self::assertSame('refused', self::refusedWith([...$one, 'x' => self::b64(str_repeat("\1", 32))], Algorithm::ES256));
+        self::assertSame('refused', self::refusedWith([...$one, 'd' => 'AQ'], Algorithm::ES256));
+        [$ed] = self::ed25519();
+        self::assertSame('refused', self::refusedWith([...$ed, 'x' => self::ed25519()[0]['x']], Algorithm::EdDSA));
+        self::assertSame('refused', self::refusedWith([...$ed, 'd' => 'AQ'], Algorithm::EdDSA));
+    }
+
+    private static function at(string $when): DateTimeImmutable
+    {
+        return new DateTimeImmutable($when);
+    }
+
+    private static function decoded(string $input, int $part): string
+    {
+        return self::unb64(explode('.', $input)[$part] ?? '');
+    }
+
+    public function testAnAssertionIsWrittenInOneOrderWithNoSpace(): void
+    {
+        $made = Assertion::of('app', 'app', 'https://login.example/token', self::at('2027-01-15T08:00:00.9Z'), 300);
+        $input = $made->id('j1')->keyId('k1')->claim('scope', "a \"b\"\\\n\x01\u{e9}")->claim('x', "\x08\t\f\r")->signingInput(Algorithm::RS256);
+        self::assertSame('{"alg":"RS256","typ":"JWT","kid":"k1"}', self::decoded($input, 0));
+        self::assertSame(
+            '{"iss":"app","sub":"app","aud":"https://login.example/token","iat":1800000000,"exp":1800000300,'
+            . '"jti":"j1","scope":"a \"b\"\\\\\n\u0001' . "\u{e9}" . '","x":"\b\t\f\r"}',
+            self::decoded($input, 1),
+        );
+        self::assertSame('{"alg":"HS256","typ":"JWT"}', self::decoded($made->signingInput(Algorithm::HS256), 0));
+    }
+
+    public function testAnAssertionCountsItsSecondsTowards1970(): void
+    {
+        $claims = static fn(string $when): string => self::decoded(Assertion::of('a', 'b', 'c', self::at($when), 0)->signingInput(Algorithm::HS256), 1);
+        self::assertStringContainsString('"iat":-1,', $claims('1969-12-31T23:59:58.5Z'));
+        self::assertStringContainsString('"iat":0,', $claims('1969-12-31T23:59:59.5Z'));
+        self::assertStringContainsString('"iat":-1,', $claims('1969-12-31T23:59:59Z'));
+    }
+
+    public function testAnAssertionIsRefusedWhereItCannotBeWritten(): void
+    {
+        $kind = static function (Assertion $assertion): ?string {
+            try {
+                $assertion->signingInput(Algorithm::HS256);
+            } catch (Failure $failed) {
+                return $failed->kind;
+            }
+
+            return null;
+        };
+        $at = self::at('2027-01-15T08:00:00Z');
+        $of = static fn(string $issuer, int $lasts, ?DateTimeImmutable $when = null): Assertion => Assertion::of($issuer, 'b', 'c', $when ?? $at, $lasts);
+        self::assertSame('bad_setting', $kind($of('', 1)));
+        self::assertSame('bad_setting', $kind(Assertion::of('a', '', 'c', $at, 1)));
+        self::assertSame('bad_setting', $kind(Assertion::of('a', 'b', '', $at, 1)));
+        self::assertSame('bad_setting', $kind($of('a', 1)->claim('exp', '1')));
+        self::assertSame('bad_setting', $kind($of('a', 1)->claim('x', '1')->claim('x', '2')));
+        self::assertSame('bad_setting', $kind($of('a', -1)));
+        self::assertSame('bad_setting', $kind($of("\xff", 1)));
+        self::assertSame('bad_setting', $kind($of('a', 1)->claim('x', "\xff")));
+        self::assertSame('bad_setting', $kind($of('a', 1, self::at('@253402207200'))));
+        self::assertNull($kind($of('a', 0, self::at('@253402207200'))));
+        self::assertSame('bad_setting', $kind($of('a', 0, self::at('@-377705023202'))));
+        self::assertNull($kind($of('a', 1, self::at('@-377705023202'))));
+    }
+
+    public function testAnAssertionIsSignedOrNamesWhyItIsNot(): void
+    {
+        $made = Assertion::of('app', 'app', 'https://login.example/token', self::at('2027-01-15T08:00:00Z'), 300);
+        $signed = $made->sign(self::signer(['kty' => 'oct', 'k' => 'a2V5']), Algorithm::HS256);
+        self::assertCount(3, explode('.', $signed->expose()));
+        self::assertSame('[REDACTED]', (string) $signed);
+        $throwing = static fn(Throwable $thrown): Signer => new class ($thrown) implements Signer {
+            public function __construct(private readonly Throwable $thrown) {}
+
+            public function sign(Algorithm $algorithm, #[SensitiveParameter] string $input): string
+            {
+                throw $this->thrown;
+            }
+        };
+        try {
+            $made->sign($throwing(Unsigned::wrongKey(Algorithm::HS256)), Algorithm::HS256);
+            self::fail('it was signed');
+        } catch (Failure $failed) {
+            self::assertSame(['unsigned', 'wrong_key'], [$failed->kind, $failed->crypto]);
+        }
+        try {
+            $made->sign($throwing(new RuntimeException('the store at https://user:hunter2@keys.example said no')), Algorithm::HS256);
+            self::fail('it was signed');
+        } catch (Failure $failed) {
+            self::assertSame(['unsigned', null], [$failed->kind, $failed->crypto]);
+            self::assertStringNotContainsString('hunter2', $failed->getMessage() . $failed->getPrevious()?->getMessage());
+        }
+    }
+}
