@@ -14,7 +14,7 @@ import { expect, test } from 'vitest';
 import { Held } from '../src/index.ts';
 
 import { pieces } from '../src/body.ts';
-import { formEncoded, formPairs, hexValue } from '../src/bytes.ts';
+import { formEncoded, formPairs } from '../src/bytes.ts';
 import { type Recording, address, over, sameExchange, shown } from '../src/cassette.ts';
 import { carries, held, masked } from '../src/credentials.ts';
 import { Given, Ids } from '../src/ids.ts';
@@ -80,12 +80,6 @@ test('bytes are UTF-8, Base64 and a form as every writer writes them', () => {
         ['e', 'A%zz%4'],
         ['', 'f'],
         ['g', at(0xfffd)],
-    ]);
-    expect([hexValue(0x2f), hexValue(0x41), hexValue(0x66), hexValue(0x67)]).toEqual([
-        undefined,
-        10,
-        15,
-        undefined,
     ]);
 });
 

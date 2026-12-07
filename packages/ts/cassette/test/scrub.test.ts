@@ -1,11 +1,12 @@
-import { base64, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
+import { textOf, utf8 } from '@nightworksio/lunarlight-bytes';
+import { Gate } from '@nightworksio/lunarlight-redact';
+import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { expect, test } from 'vitest';
 
 import { Cassette, Held, Ids, type Recording, Refused, Scrub } from '../src/index.ts';
-import { formEncoded } from '../src/bytes.ts';
 import { type Rewrite, rewritten } from '../src/json.ts';
-import { Gate } from '../src/leak.ts';
+import { leaks } from '../src/leak.ts';
 import { answered, answeredWith, asked, askedWith, exchange, exposed, headers } from './make.ts';
 
 const URL = 'https://api.example/';
@@ -81,89 +82,11 @@ test('a value is taken for the name beside it', () => {
 const SECRET = ['hunt/er+2&', '"é <\'\\\n=x'].join('');
 
 function gate(): Gate {
-    return new Gate([SECRET, 'long'.repeat(9)]);
-}
-
-function finds(text: string): boolean {
-    return gate().finds(utf8(`<${text}>`));
+    return new Gate([new Secret(SECRET), new Secret('long'.repeat(9))]);
 }
 
 /** `text` as JSON writes it. */
 const escaped = (text: string): string => JSON.stringify(text);
-
-/** `text` in Base64 for a URL, unpadded. */
-const urlSafe = (text: string): string =>
-    base64(utf8(text), false).replaceAll('+', '-').replaceAll('/', '_');
-
-test('a secret is found however it is written', () => {
-    const hex = Array.from(utf8(SECRET), (byte) => byte.toString(16).padStart(2, '0')).join('');
-    const form = formEncoded(SECRET);
-    const lines = base64(utf8(`a longer text with ${SECRET} in it`));
-    const xml = 'hunt&#x2F;er&#43;2&amp;&quot;é &lt;&apos;\\\n=x';
-    for (const text of [
-        SECRET,
-        escaped(SECRET),
-        escaped(SECRET).replace('/', '\\/').replace('é', '\\u00E9'),
-        form,
-        form.replaceAll('+', '%20').replace('%2B', '+'),
-        escaped(base64(utf8(escaped(SECRET)))),
-        xml,
-        xml.replace('&#x2F;', '&#X2f;').replace('=x', '=x&gt;'),
-        xml.replace('&#43;', '&#+43;'),
-        `/path/${urlSafe(SECRET)}`,
-        `/pat/${urlSafe(SECRET)}`,
-        `/pa/${urlSafe(SECRET)}`,
-        `/p/${urlSafe(SECRET)}`,
-        `${lines.slice(0, 30)}\r\n${lines.slice(30)}`,
-        `${urlSafe(`${SECRET}.`)}a`,
-        hex,
-        `a${hex.toUpperCase()}`,
-        escaped(SECRET).replace('\\n', '\\u000a'),
-        escaped(SECRET).replace('<', '\\u003c').replace('\\n', '\\n'),
-    ]) {
-        expect(finds(text), text).toBe(true);
-    }
-    for (const text of [
-        '',
-        'hunter2',
-        '\\',
-        '\\u12',
-        '\\ud800',
-        '%',
-        '%zz',
-        '&',
-        '&#;',
-        '&no;',
-        '&#x110000;',
-        '&#xd800;',
-        '&#-5;',
-        '&#x;',
-        '&amp',
-    ]) {
-        expect(gate().finds(utf8(text)), text).toBe(false);
-    }
-    expect(new Gate([]).finds(utf8('text'))).toBe(false);
-    expect(new Gate(['abc']).finds(utf8('xabcx'))).toBe(true);
-});
-
-test('a secret of whitespace and controls is read as JSON writes it', () => {
-    expect(new Gate(['a\tb\rc']).finds(utf8('a\\tb\\rc'))).toBe(true);
-    expect(new Gate(['a\tb\rc']).finds(utf8('a\\u0009b\\rc'))).toBe(true);
-    expect(new Gate(['a"b/c']).finds(utf8('a\\"b\\/c'))).toBe(true);
-    expect(new Gate(['abc']).finds(utf8('a\\bc'))).toBe(true);
-    expect(new Gate(['a&b']).finds(utf8('a&#38;b'))).toBe(true);
-    expect(new Gate(['a&b']).finds(utf8('a&#x;b'))).toBe(false);
-    expect(new Gate(['a b']).finds(utf8('a+b'))).toBe(true);
-    expect(new Gate(['a\u0000b']).finds(utf8('a&#x;b'))).toBe(true);
-    expect(new Gate(['abcd']).finds(utf8('6162636'))).toBe(false);
-    expect(new Gate(['abcd']).finds(utf8('x61626364'))).toBe(true);
-    expect(new Gate(['abcd']).finds(utf8('YWJjZA'))).toBe(true);
-    expect(new Gate(['abcd']).finds(utf8('xYWJjZA'))).toBe(true);
-    expect(new Gate(['abcd']).finds(utf8('YW Jj ZA'))).toBe(false);
-    expect(new Gate(['abcdefgh']).finds(utf8('YWJj'))).toBe(false);
-    expect(new Gate(['é']).finds(Uint8Array.of(0xc3, 0xa9))).toBe(true);
-    expect(new Gate(['é']).finds(utf8('%C3%A9'))).toBe(true);
-});
 
 test('each place is named and nothing is quoted', () => {
     const request = askedWith(
@@ -178,29 +101,29 @@ test('each place is named and nothing is quoted', () => {
     });
     const quiet = exchange(asked(URL), answered(200, '[1]'));
     const recording: Recording = { exchanges: [quiet, exchange(request, response)] };
-    expect(gate().check(recording)).toEqual([
+    expect(leaks(gate(), recording)).toEqual([
         'exchange 1, in the URL',
         'exchange 1, in a header of the request: Authorization',
         'exchange 1, in a header of the response: X-Echo',
         'exchange 1, in the body of the response',
     ]);
-    expect(gate().check({ exchanges: [quiet, { request: asked(URL), answer: 'broken' }] })).toEqual(
-        [],
-    );
     expect(
-        gate().check({ exchanges: [quiet, exchange(asked(URL), answered(200, SECRET))] }),
+        leaks(gate(), { exchanges: [quiet, { request: asked(URL), answer: 'broken' }] }),
+    ).toEqual([]);
+    expect(
+        leaks(gate(), { exchanges: [quiet, exchange(asked(URL), answered(200, SECRET))] }),
     ).toEqual(['exchange 1, in the body of the response']);
     const sent = askedWith(asked(URL), { body: new Held(utf8(SECRET)) });
-    expect(gate().check({ exchanges: [{ request: sent, answer: 'broken' }] })).toEqual([
+    expect(leaks(gate(), { exchanges: [{ request: sent, answer: 'broken' }] })).toEqual([
         'exchange 0, in the body of the request',
     ]);
     expect(
-        gate().check({
+        leaks(gate(), {
             exchanges: [exchange(asked(URL, headers('Cookie: [REDACTED]')), answered(200, ''))],
         }),
     ).toEqual([]);
     expect(
-        gate().check({
+        leaks(gate(), {
             exchanges: [
                 exchange(
                     asked(URL),

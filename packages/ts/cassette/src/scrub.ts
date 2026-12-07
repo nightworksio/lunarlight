@@ -1,6 +1,12 @@
-import { base64, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
-
-import { type Options, Redactor, type RuleError } from '@nightworksio/lunarlight-redact';
+import { textOf, utf8 } from '@nightworksio/lunarlight-bytes';
+import {
+    Gate,
+    type Options,
+    Redactor,
+    type RuleError,
+    spellings,
+} from '@nightworksio/lunarlight-redact';
+import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { type Body, Held, bytesOf } from './body.ts';
 import { formEncoded } from './bytes.ts';
@@ -9,7 +15,7 @@ import { carries, held, masked } from './credentials.ts';
 import { Cassette } from './file.ts';
 import { Given, type Ids } from './ids.ts';
 import { type Rewrite, rewritten as rewrittenJson } from './json.ts';
-import { Gate } from './leak.ts';
+import { leaks } from './leak.ts';
 import { REDACTED, alone, outside } from './marker.ts';
 import { parsed } from './parse.ts';
 import { sameName, trim } from './text.ts';
@@ -172,13 +178,14 @@ export class Scrub {
         const secrets = [...this.#secrets, ...credentialsIn(recording)].filter(
             (secret) => trim(secret) !== '',
         );
-        const gate = new Gate(secrets);
+        let gate: Gate;
         let redactor: Redactor;
         try {
+            gate = new Gate(secrets.map((secret) => new Secret(secret)));
             redactor = new Redactor({
                 ...this.#redact,
                 marker: REDACTED,
-                known: secrets.flatMap(spellings).map((value) => ({ value })),
+                known: secrets.flatMap(spelled).map((value) => ({ value })),
             });
         } catch (error) {
             throw new Refused('rules', (error as RuleError).message);
@@ -244,7 +251,7 @@ export class Scrub {
 
 /** Throws where `gate` finds a credential in `recording`. */
 function passes(gate: Gate, recording: Recording): void {
-    const places = gate.check(recording);
+    const places = leaks(gate, recording);
     if (places.length > 0) {
         throw Refused.leak(places);
     }
@@ -260,12 +267,15 @@ function ofTheWire([name, value]: Header): boolean {
 }
 
 /**
- * `secret` as it may be written in a text that is not JSON: as it is, in a form, in a URL and in
- * Base64. What is written in another way is for the gate to find.
+ * `secret` as it may be written in a text: in each of redact's spellings, and as a form whose spaces
+ * a client wrote as `%20`. What is written in another way is for the gate to find. A text that is
+ * there twice is looked for once all the same.
  */
-function spellings(secret: string): string[] {
-    const form = formEncoded(secret);
-    return [secret, form.replaceAll('+', '%20'), form, base64(utf8(secret), false)];
+function spelled(secret: string): string[] {
+    return [
+        ...spellings(new Secret(secret)).map((spelling) => spelling.expose()),
+        formEncoded(secret).replaceAll('+', '%20'),
+    ];
 }
 
 /** The credentials the headers of `recording` carry, which may be in a body as well. */

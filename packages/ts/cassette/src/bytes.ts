@@ -1,4 +1,4 @@
-// The ways a cassette writes bytes that are its own: the encoding of a form, and a hexadecimal digit.
+// The way a cassette writes bytes that is its own: the encoding of a form.
 
 import { lossy, utf8 } from '@nightworksio/lunarlight-bytes';
 
@@ -58,14 +58,8 @@ function formDecoded(text: string): string {
  * `out` with `bytes` after what it holds. One at a time, since spreading a run as long as a body
  * into one call takes more arguments than a call can.
  */
-export function append(out: number[], bytes: Uint8Array): void {
+function append(out: number[], bytes: Uint8Array): void {
     for (const byte of bytes) {
         out.push(byte);
     }
-}
-
-/** The value of the hexadecimal digit `byte`, or nothing where it is none. */
-export function hexValue(byte: number): number | undefined {
-    const value = Number.parseInt(String.fromCharCode(byte), 16);
-    return Number.isNaN(value) ? undefined : value;
 }
