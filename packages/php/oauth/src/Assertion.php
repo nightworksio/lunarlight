@@ -6,6 +6,7 @@ namespace Lunarlight\OAuth;
 
 use DateTimeImmutable;
 use Lunarlight\Bytes\Utf8;
+use Lunarlight\Json\Json;
 use Lunarlight\OAuth\Internal\Base64Url;
 use Lunarlight\Secret\Secret;
 use SensitiveParameter;
@@ -151,36 +152,16 @@ final readonly class Assertion
 
     /**
      * A JSON object of `members`, each a name and a text or an integer, written member by member
-     * with no space, its strings escaped as `JSON.stringify` escapes them: `"` and `\` with a
-     * backslash, a control character as `\b`, `\t`, `\n`, `\f`, `\r` or `\u00XX` in lower case, and
-     * every other character as it is.
+     * with no space, its strings written by {@see Json::quoted()} as `JSON.stringify` writes them.
      *
      * @param list<array{string, string|int}> $members
      */
     private static function object(#[SensitiveParameter] array $members): string
     {
         return '{' . implode(',', array_map(
-            static fn(array $member): string => self::quoted($member[0]) . ':'
-                . (\is_int($member[1]) ? (string) $member[1] : self::quoted($member[1])),
+            static fn(array $member): string => Json::quoted($member[0]) . ':'
+                . (\is_int($member[1]) ? (string) $member[1] : Json::quoted($member[1])),
             $members,
         )) . '}';
-    }
-
-    private static function quoted(#[SensitiveParameter] string $text): string
-    {
-        return '"' . preg_replace_callback(
-            '/["\\\\\x00-\x1f]/',
-            static fn(array $found): string => match ($found[0]) {
-                '"' => '\\"',
-                '\\' => '\\\\',
-                "\x08" => '\\b',
-                "\t" => '\\t',
-                "\n" => '\\n',
-                "\f" => '\\f',
-                "\r" => '\\r',
-                default => \sprintf('\\u%04x', \ord($found[0])),
-            },
-            $text,
-        ) . '"';
     }
 }
