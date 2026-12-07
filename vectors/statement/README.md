@@ -15,7 +15,7 @@ bank.
 |-----|---------------|
 | `op` | What is asked: `detect`, `read` or `check` about the file, or `options` about the options alone. |
 | `file` | The file to read, relative to the vector's own directory. `options` takes none. Its bytes are the input as they are, line endings, byte order mark and encoding included. A runner reads them as bytes and never as text. |
-| `format` | The format to read the file as: `camt052`, `camt053`, `camt054`, `mt940`, `coda`, `paypal-csv`, `asn-csv`, `ing-nl-csv`, `n26-csv` or `revolut-csv`. `detect` takes none. A `read` or a `check` may leave it out, and the file is then read as the format it is detected to be. |
+| `format` | The format to read the file as: `camt052`, `camt053`, `camt054`, `mt940`, `coda`, `paypal-csv`, `asn-csv`, `ing-nl-csv`, `n26-csv` or `revolut-csv`. `detect` takes none. A `read` or a `check` may leave it out or give `null`, and the file is then read as the format it is detected to be. |
 | `year` | The year the file is read in, which settles a two-digit year. `detect` takes none. An `options` case may give one a reader does not read in. |
 | `ceilings` | May be left out. It names only the ceilings a case lowers, of `bytes`, `line`, `lines`, `field`, `entries` and `depth`, and every other ceiling keeps its default. An `options` case may name one there is not, or give one a limit that is no whole number of zero or more. |
 

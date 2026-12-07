@@ -1,0 +1,83 @@
+{
+  "component": "statement",
+  "case": "mt940/paged-read-with-a-format-of-null",
+  "input": {
+    "op": "read",
+    "format": null,
+    "file": "paged.mt940",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": {
+          "currency": null,
+          "number": "NL45LUNA0000000001"
+        },
+        "closing": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 8500
+          },
+          "date": "2026-06-03"
+        },
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -1000
+            },
+            "bank_reference": null,
+            "booked": "2026-06-02",
+            "counterparty": null,
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "NTRF",
+            "raw": {
+              "customer_reference": "NONREF",
+              "narrative": "Eerste blad",
+              "status": "D"
+            },
+            "remittance": "Eerste blad",
+            "settled": null,
+            "value_date": "2026-06-02"
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -500
+            },
+            "bank_reference": null,
+            "booked": "2026-06-03",
+            "counterparty": null,
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "NTRF",
+            "raw": {
+              "customer_reference": "NONREF",
+              "narrative": "Tweede blad",
+              "status": "D"
+            },
+            "remittance": "Tweede blad",
+            "settled": null,
+            "value_date": "2026-06-03"
+          }
+        ],
+        "id": "PAGED",
+        "opening": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 10000
+          },
+          "date": "2026-06-01"
+        },
+        "period": {
+          "from": "2026-06-01",
+          "to": "2026-06-03"
+        },
+        "remarks": [],
+        "sequence": "9/1"
+      }
+    ]
+  }
+}

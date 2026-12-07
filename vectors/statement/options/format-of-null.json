@@ -1,0 +1,6 @@
+{
+  "component": "statement",
+  "case": "options/format-of-null",
+  "input": { "op": "options", "format": null, "year": 2026 },
+  "expect": { "ok": null }
+}
