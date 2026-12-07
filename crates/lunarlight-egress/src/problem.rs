@@ -86,7 +86,7 @@ impl Explain for NotAHost {
                 self.place()
             ),
             UNLISTED,
-            "Write it as a URL writes its host, such as api.example, without a scheme, a port, a path or a wildcard.",
+            "Write it as a host name of letters, digits and hyphens, such as api.example, or as an address, without a scheme, a port, a path or a wildcard; a name in another script in its ASCII form (xn--).",
         )
     }
 }
@@ -231,7 +231,7 @@ mod tests {
         );
         assert_eq!(
             host.todo(),
-            "Write it as a URL writes its host, such as api.example, without a scheme, a port, a path or a wildcard."
+            "Write it as a host name of letters, digits and hyphens, such as api.example, or as an address, without a scheme, a port, a path or a wildcard; a name in another script in its ASCII form (xn--)."
         );
         assert_eq!(host.detail(), None);
 

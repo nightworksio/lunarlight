@@ -12,7 +12,7 @@ fn admitted(hosts: &Hosts, url: &str) -> Result<(), Inward> {
 
 #[test]
 fn a_host_is_matched_by_the_name_a_resolver_is_asked_for() {
-    let hosts = list(&["API.Example", "bücher.example", "cdn.example."]);
+    let hosts = list(&["API.Example", "XN--BCHER-KVA.example", "cdn.example."]);
     assert_eq!(
         hosts.iter().collect::<Vec<_>>(),
         ["api.example", "cdn.example", "xn--bcher-kva.example"]
@@ -99,9 +99,41 @@ fn an_entry_that_is_not_a_host_on_its_own_is_refused_by_its_place() {
         (&[" api.example"], 1),
         (&["[2000::7"], 1),
         (&["2000::7]"], 1),
+        (&["api.example", "-api.example"], 2),
     ] {
         assert_eq!(Hosts::new(entries), Err(NotAHost { place }), "{entries:?}");
     }
+}
+
+/// What a URL parser would also take, a list does not: an entry is written
+/// by someone who means it, as the name a resolver is asked for.
+#[test]
+fn a_name_is_listed_only_as_dns_writes_it() {
+    for entry in [
+        "bücher.example",
+        "a_b.example",
+        "a..b",
+        "api.example..",
+        "a-.example",
+        "ＡＰＩ.example",
+        &"a".repeat(64),
+    ] {
+        assert_eq!(
+            Hosts::new(["api.example", entry]),
+            Err(NotAHost { place: 2 }),
+            "{entry:?}"
+        );
+    }
+}
+
+/// An A-label is taken as written, and a URL decodes it: one that does not
+/// decode is a name no request reaches.
+#[test]
+fn an_a_label_no_url_reaches_is_refused() {
+    for entry in ["xn--a.example", "api.xn--"] {
+        assert_eq!(Hosts::new([entry]), Err(NotAHost { place: 1 }), "{entry:?}");
+    }
+    assert!(Hosts::new(["xn--bcher-kva.example"]).is_ok());
 }
 
 #[test]
@@ -116,8 +148,15 @@ fn a_refused_entry_is_named_by_its_place_and_never_by_what_it_says() {
 
 #[test]
 fn a_host_is_looked_up_on_the_list_by_the_same_rule() {
-    let hosts = list(&["api.example", "192.88.99.10"]);
-    for listed in ["api.example", "API.example.", "192.88.99.10", "0xc058630a"] {
+    let hosts = list(&["api.example", "192.88.99.10", "xn--bcher-kva.example"]);
+    for listed in [
+        "api.example",
+        "API.example.",
+        "192.88.99.10",
+        "0xc058630a",
+        "bücher.example",
+        "BÜCHER.example.",
+    ] {
         assert!(hosts.lists(listed), "{listed}");
     }
     for unlisted in ["www.api.example", "*.example", "", "api.example:443"] {
