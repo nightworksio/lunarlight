@@ -1,0 +1,27 @@
+{
+  "name": "nightworksio/lunarlight-statement",
+  "description": "Reading the statement files banks export: CAMT, MT940, CODA, PayPal and bank CSV",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4",
+    "nightworksio/lunarlight-bytes": "self.version"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\Statement\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\Statement\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh statement check",
+    "vectors": "../tools/run.sh statement vectors"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}
