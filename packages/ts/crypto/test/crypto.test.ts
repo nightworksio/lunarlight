@@ -20,6 +20,7 @@ import {
     oid,
     write,
 } from '../src/der.ts';
+import { naming } from '../src/error.ts';
 import {
     ALGORITHMS,
     FEWEST_RSA_BITS,
@@ -169,6 +170,16 @@ test('an error says why and names the secret but never the key', () => {
         expect((refusal as KeyError).secretName).toBe('SIGNING_KEY');
         expect(String(refusal)).not.toContain('no key');
     }
+});
+
+test('only a refusal of the key is named after its secret, and any other error is thrown as it is', () => {
+    const other = new RangeError('not about the key');
+    expect(() =>
+        naming('SIGNING_KEY', () => {
+            throw other;
+        }),
+    ).toThrow(other);
+    expect(naming('SIGNING_KEY', () => 1)).toBe(1);
 });
 
 describe('secrets', () => {
