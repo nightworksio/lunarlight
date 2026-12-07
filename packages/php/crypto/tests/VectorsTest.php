@@ -6,11 +6,11 @@ namespace Lunarlight\Crypto\Tests;
 
 use Lunarlight\Crypto\Algorithm;
 use Lunarlight\Crypto\Curve;
-use Lunarlight\Crypto\Ed25519;
 use Lunarlight\Crypto\Jwk;
 use Lunarlight\Crypto\KeyError;
 use Lunarlight\Crypto\PrivateKey;
 use Lunarlight\Crypto\PublicKey;
+use Lunarlight\CryptoRustCrypto\Ed25519;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tools\Input;
 use Lunarlight\Tools\Vector;
@@ -22,7 +22,8 @@ use RuntimeException;
 /**
  * Each vector of `vectors/crypto/algorithm/`, `key/`, `ecdsa/` and the Ed25519 cases of `verify/`, answered as the
  * Rust crate's `tests/vectors.rs` describes them. Signing, sealing and every other check of a
- * signature are the ports', whose implementations are Rust's.
+ * signature are the ports', whose implementations are Rust's. The Ed25519 cases are answered by
+ * `nightworksio/lunarlight-crypto-rustcrypto`, as the Rust runner answers them with the adapter.
  *
  * Where a private key is read, its public half is worked out by OpenSSL, as the Rust runner has
  * the implementation of the ports work it out, and is written as this package writes a public key.

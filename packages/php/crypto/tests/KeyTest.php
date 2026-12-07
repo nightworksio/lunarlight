@@ -8,7 +8,6 @@ use LogicException;
 use Lunarlight\Crypto\Algorithm;
 use Lunarlight\Crypto\Base64Url;
 use Lunarlight\Crypto\Curve;
-use Lunarlight\Crypto\Ed25519;
 use Lunarlight\Crypto\Internal\Der;
 use Lunarlight\Crypto\Internal\Pem;
 use Lunarlight\Crypto\Jwk;
@@ -581,31 +580,6 @@ final class KeyTest extends TestCase
         self::assertSame($seed, PrivateKey::fromPkcs8(Secret::of($v1))->exposeEd25519Seed()?->expose());
 
         self::assertNull((Jwk::readSecret(Secret::of(self::ecJwk()))->private() ?? throw new RuntimeException('no key'))->exposeEd25519Seed());
-    }
-
-    public function testEd25519SignsAndVerifiesStrictly(): void
-    {
-        $key = PrivateKey::fromPkcs8(Secret::of((string) base64_decode(self::PKCS8, true)));
-        $signature = Ed25519::signed($key, 'the message');
-        self::assertIsString($signature);
-        $seed = substr((string) base64_decode(self::PKCS8, true), -32);
-        self::assertNotSame('', $seed);
-        $pair = sodium_crypto_sign_seed_keypair($seed);
-        $public = PublicKey::ed25519(sodium_crypto_sign_publickey($pair));
-        self::assertTrue(Ed25519::verifies($public, 'the message', $signature));
-        self::assertFalse(Ed25519::verifies($public, 'another message', $signature));
-        self::assertFalse(Ed25519::verifies($public, 'the message', substr($signature, 1)));
-        self::assertFalse(Ed25519::verifies(PublicKey::rsa("\1", "\1"), 'the message', $signature));
-        self::assertNull(Ed25519::signed(Jwk::readSecret(Secret::of(self::ecJwk()))->private() ?? throw new RuntimeException('no key'), 'the message'));
-
-        // The identity, which every signature of the identity's scalar fits.
-        $identity = "\1" . str_repeat("\0", 31);
-        self::assertTrue(Ed25519::weak($identity));
-        self::assertTrue(Ed25519::weak("\1" . str_repeat("\0", 30) . "\x80"));
-        self::assertFalse(Ed25519::weak(sodium_crypto_sign_publickey($pair)));
-        self::assertFalse(Ed25519::weak($identity . "\0"));
-        self::assertFalse(Ed25519::verifies(PublicKey::ed25519($identity), 'the message', $identity . str_repeat("\0", 32)));
-        self::assertFalse(Ed25519::verifies($public, 'the message', $identity . substr($signature, 32)));
     }
 
     private static function ecJwk(): string

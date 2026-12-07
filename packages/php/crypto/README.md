@@ -2,15 +2,17 @@
 
 The keys a signature is made and checked with, read as the Rust crate
 `lunarlight-crypto` reads them, and the algorithms by the names JWS and
-HTTP Message Signatures give them. PHP 8.4 with `nightworksio/lunarlight-secret`;
-ext-sodium to sign and verify with Ed25519.
+HTTP Message Signatures give them. PHP 8.4 with
+`nightworksio/lunarlight-secret`. `nightworksio/lunarlight-crypto-rustcrypto`
+signs and verifies with Ed25519 with the keys it reads, as the Rust
+adapter is beside the core crate.
 
 ```php
 use Lunarlight\Crypto\Algorithm;
-use Lunarlight\Crypto\Ed25519;
 use Lunarlight\Crypto\Jwk;
 use Lunarlight\Crypto\PrivateKey;
 use Lunarlight\Crypto\PublicKey;
+use Lunarlight\CryptoRustCrypto\Ed25519;
 use Lunarlight\Secret\Secret;
 
 $jwk = Jwk::readSecret(Secret::named('SIGNING_JWK', $json));
@@ -54,9 +56,6 @@ Algorithm::fromHttp('rsa-pss-sha512')?->key(); // KeyKind::Rsa
   same way.
 - `Curve::signatureFromDer` and `signatureToDer` turn an ECDSA signature
   between the DER that OpenSSL writes and the fixed length JWS writes.
-- `Ed25519::verifies` refuses what a strict verifier refuses, before sodium
-  is asked: a key or a signature's point of small order, and a coordinate
-  that is not reduced. `Ed25519::signed` signs with a private key's seed.
 - `KeyError` says why a key is refused, by the kind every language names
   it with: `armour`, `encoding`, `json`, `unsupported`, `invalid` or
   `too_large`. It names the secret, never the key.
@@ -67,10 +66,10 @@ A secret's bytes leave a key only through a method whose name starts with
 Every reader is bounded, as the crate's is: a key is read from at most
 32 KiB of DER or 64 KiB of text, and an RSA modulus is at most 16384 bits.
 
-The answers are those of `vectors/crypto/algorithm/`, `key/`, `ecdsa/` and
-the Ed25519 cases of `verify/`. Signing and checking with RSA, ECDSA and
-HMAC, sealing and the sealed box are the ports of the crate, whose
-implementations are Rust's.
+The answers are those of `vectors/crypto/algorithm/`, `key/` and `ecdsa/`,
+and of the Ed25519 cases of `verify/` with the adapter. Signing and
+checking with RSA, ECDSA and HMAC, sealing and the sealed box are the ports
+of the crate, whose implementations are Rust's.
 
 ## Lunarlight
 
