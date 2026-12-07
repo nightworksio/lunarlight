@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\ActivityPub\WebFinger;
 
 use Lunarlight\ActivityPub\ActivityPubError;
-use Lunarlight\ActivityPub\Internal\Url;
+use Lunarlight\Http\HostName;
 
 /** An account: a user at a host, as `acct:` URIs (RFC 7565) write one. */
 final readonly class Account
@@ -59,6 +59,6 @@ final readonly class Account
         $name = $colon === false ? $host : substr($host, 0, $colon);
         $port = $colon === false ? null : substr($host, $colon + 1);
 
-        return ($port === null || preg_match('/^[0-9]{1,5}$/D', $port) === 1) && Url::hostName($name);
+        return ($port === null || preg_match('/^[0-9]{1,5}$/D', $port) === 1) && HostName::is($name);
     }
 }

@@ -3,8 +3,8 @@
 ActivityPub's documents and deliveries read and checked as a stranger's, as in
 the Rust crate `lunarlight-activitypub`: actors and their keys, activities, a
 delivery's signature and digests, the outbox's signed requests, WebFinger and
-NodeInfo. PHP 8.4 with OpenSSL and sodium, and Lunarlight's `bytes`, `clock`
-and `secret`.
+NodeInfo. PHP 8.4 with OpenSSL and sodium, and Lunarlight's `bytes`, `clock`,
+`http`, `json` and `secret`.
 
 ```php
 use Lunarlight\ActivityPub\Actor;
@@ -43,12 +43,12 @@ so what sends it should reach only public addresses. A refusal is an
 
 Where it differs from the Rust crate:
 
-- A host in an id whose labels are Punycode is read as Punycode, and its
-  Unicode is not held to the tables of UTS 46.
-- A WebFinger resource that is a URL is taken only where its host is ASCII.
-- `Outbox::sign` signs a request only where its URL is one an id may be, with
-  plain HTTP and a port taken; the Rust crate signs one to any host, and writes
-  its URL as the parser writes it back first.
+- A host beyond ASCII, or a label in IDNA's ASCII form, is held to the tables
+  of UTS 46 only where ext-intl is loaded, as `lunarlight-http` reads one; where
+  it is not, such a name is refused and such a label taken where its Punycode
+  decodes.
+- `Outbox::sign` signs a request to an `http` or `https` URL alone; the Rust
+  crate signs one to any URL with a host.
 
 The answers are those of `vectors/activitypub/`, which every implementation
 passes.

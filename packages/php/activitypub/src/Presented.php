@@ -6,10 +6,10 @@ namespace Lunarlight\ActivityPub;
 
 use Lunarlight\ActivityPub\Internal\Date;
 use Lunarlight\ActivityPub\Internal\Der;
-use Lunarlight\ActivityPub\Internal\Url;
 use Lunarlight\Bytes\Text;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Http\Headers;
+use Lunarlight\Http\Reference;
 
 /**
  * What one signature says of itself, and its bytes: the `Signature` header of the draft RFC 9421
@@ -337,7 +337,8 @@ final readonly class Presented
     /** The value `(request-target)` covers: the method in lower case, a space, and the path and the query as they were sent. */
     private static function requestTarget(string $method, string $target): string
     {
-        [$scheme, $authority, $path, $query] = Url::split($target);
+        $split = Reference::split($target);
+        [$scheme, $authority, $path, $query] = [$split->scheme, $split->authority, $split->path, $split->query];
         $held = $authority ?? '';
         $colon = strrpos($held, ':');
         $bracket = strrpos($held, ']');

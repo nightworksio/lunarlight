@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\ActivityPub;
 
-use Lunarlight\ActivityPub\Internal\Url;
+use Lunarlight\Http\Url;
 
 /**
  * What an ActivityPub id may be, and the origin it is on: an HTTPS URL with no port by default,
@@ -14,7 +14,7 @@ use Lunarlight\ActivityPub\Internal\Url;
  * compared as they are written. Were two spellings of one URL taken, a check that an id is on an
  * origin could pass for one spelling while the fetch reached another. So an id is taken only where
  * it is written exactly as the WHATWG URL parser writes it back: its scheme and host in lower
- * case, no dot segment, no default port, and a host in ASCII. Its host is a name, never an
+ * case, no dot segment, and no default port. Its host is a name, never an
  * address, and has no empty label, and it carries no user or password, which would be sent to
  * whoever serves the id.
  */
@@ -47,9 +47,25 @@ final readonly class Ids
     /** The origin of `id`, its scheme, its host and any port, where `id` is one these rules take. */
     public function origin(string $id): ?string
     {
-        $split = Url::canonical($id, $this->http, $this->ports);
+        $url = $this->url($id);
 
-        return $split === null ? null : "{$split[0]}://" . self::authority($split);
+        return $url === null ? null : "{$url->scheme}://" . self::authorityOf($url);
+    }
+
+    /** `id` read as the URL parser reads it, where these rules take it. */
+    private function url(string $id): ?Url
+    {
+        $url = Url::parse($id);
+        $sound = $url !== null
+            && ($url->scheme === 'https' || ($this->http && $url->scheme === 'http'))
+            && $url->named
+            && $url->href() === $id
+            && ($this->ports || $url->port === null)
+            && $url->user === ''
+            && $url->password === ''
+            && !\in_array('', explode('.', $url->host), true);
+
+        return $sound ? $url : null;
     }
 
     /** Whether `one` and `other` are both ids these rules take, on one origin. */
@@ -61,16 +77,13 @@ final readonly class Ids
     }
 
     /**
-     * The host and any port of an id split as {@see Url::canonical} splits it, as its `Host`
-     * header names it.
-     *
-     * @param array{string, string, ?string} $split
+     * The host and any port of `url`, as its `Host` header names it.
      *
      * @internal
      */
-    public static function authority(array $split): string
+    public static function authorityOf(Url $url): string
     {
-        return $split[2] === null ? $split[1] : "{$split[1]}:{$split[2]}";
+        return $url->port === null ? $url->host : "{$url->host}:{$url->port}";
     }
 
     /** The document `id` is read from: the id without its fragment. A key's id is most often its actor's id and `#main-key`. */

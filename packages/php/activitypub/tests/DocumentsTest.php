@@ -7,8 +7,8 @@ namespace Lunarlight\ActivityPub\Tests;
 use Closure;
 use DateTimeImmutable;
 use Lunarlight\ActivityPub\ActivityPubError;
+use Lunarlight\ActivityPub\Ids;
 use Lunarlight\ActivityPub\Internal\Date;
-use Lunarlight\ActivityPub\Internal\Url;
 use Lunarlight\ActivityPub\Limits;
 use Lunarlight\ActivityPub\Media;
 use Lunarlight\ActivityPub\NodeInfo\Located;
@@ -147,16 +147,22 @@ final class DocumentsTest extends TestCase
 
     public function testAnIdIsTakenOnlyAsTheUrlParserWritesItAndAHostOnlyAsAName(): void
     {
-        self::assertSame(['https', 'xn--caf-dma.example', null], Url::canonical('https://xn--caf-dma.example/a?b=c#d', false, false));
-        $wrongs = ['https://0x7f.1/', 'https://a..b/', 'https://A.example/', 'https://a.example:443/', 'https://a.example/%2E/', 'https://a.example/a b', 'https://a.example'];
+        $ids = new Ids();
+        self::assertSame('https://xn--caf-dma.example', $ids->origin('https://xn--caf-dma.example/a?b=c#d'));
+        $any = new Ids(true, true);
+        self::assertSame('http://a.example:8080', $any->origin('http://a.example:8080/'));
+        self::assertNull($ids->origin('https://a.example:8443/'));
+        self::assertNull($ids->origin('http://a.example/'));
+        $wrongs = ['https://0x7f.1/', 'https://a..b/', 'https://A.example/', 'https://a.example:443/', 'https://a.example/%2E/', 'https://a.example/a b', 'https://a.example', 'https://ana@a.example/', 'wss://a.example/', 'https://10.0.0.1/', 'https://a.example./'];
         foreach ($wrongs as $wrong) {
-            self::assertNull(Url::canonical($wrong, true, true), $wrong);
+            self::assertNull($any->origin($wrong), $wrong);
         }
-        self::assertSame('a.example', Url::hostOf('https://%41.example:0443/'));
-        self::assertSame('a.example:8080', Url::hostOf('http://a.example:8080'));
-        self::assertNull(Url::hostOf('ftp://a.example/'));
-        self::assertTrue(Url::hostName('a-b.example.'));
-        self::assertFalse(Url::hostName('a.123'));
-        self::assertSame([null, 'a', '/b', 'c'], Url::split('//a/b?c'));
+        self::assertTrue($ids->sameOrigin('https://a.example/1', 'https://a.example/2'));
+        self::assertFalse($ids->sameOrigin('https://a.example/1', 'https://b.example/2'));
+        self::assertFalse($ids->sameOrigin('https://A.example/1', 'https://A.example/1'));
+        self::assertSame('a.example', Resource::parse('https://%41.example:0443/')->host);
+        self::assertSame('a.example:8080', Resource::parse('http://a.example:8080')->host);
+        self::assertSame('a-b.example.', Account::parse('ana@a-b.example.')->host);
+        self::assertSame('bad_resource', self::kind(static fn() => Account::parse('ana@a.123')));
     }
 }

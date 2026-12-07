@@ -6,9 +6,9 @@ namespace Lunarlight\ActivityPub;
 
 use Lunarlight\ActivityPub\Internal\Date;
 use Lunarlight\ActivityPub\Internal\Digest;
-use Lunarlight\ActivityPub\Internal\Url;
 use Lunarlight\Clock\Clock;
 use Lunarlight\Http\Response;
+use Lunarlight\Http\Url;
 
 /**
  * An activity delivered to an inbox, as a signed request, and what the inbox's answer means.
@@ -59,7 +59,10 @@ final class Outbox
     public static function sign(Request $request, string $keyId, SigningKey $key, Clock $clock): Request
     {
         $now = $clock->now();
-        $split = Url::canonical($request->url, true, true) ?? throw new ActivityPubError('bad_id');
+        $url = Url::parse($request->url);
+        if ($url === null || $url->host === '') {
+            throw new ActivityPubError('bad_id');
+        }
         $name = $key->kind() === 'rsa' ? 'rsa-sha256' : 'hs2019';
         $dated = $request->replacing('Date', Date::written($now));
         $covered = ['(request-target)', 'host', 'date'];
@@ -70,10 +73,10 @@ final class Outbox
                 $covered[] = 'content-type';
             }
         }
-        $signing = $dated->replacing('Host', Ids::authority($split))->headers;
+        $signing = $dated->replacing('Host', Ids::authorityOf($url))->headers;
         // A header that cannot be written is found before anything is signed.
         Presented::header($keyId, $name, $covered, '');
-        $signature = $key->sign(Presented::stringOf($covered, $name, $dated->method, $dated->url, $signing));
+        $signature = $key->sign(Presented::stringOf($covered, $name, $dated->method, $url->href(), $signing));
 
         return $dated->replacing('Signature', Presented::header($keyId, $name, $covered, $signature));
     }

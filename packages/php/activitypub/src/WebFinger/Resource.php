@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\ActivityPub\WebFinger;
 
 use Lunarlight\ActivityPub\ActivityPubError;
-use Lunarlight\ActivityPub\Internal\Url;
+use Lunarlight\Http\Url;
 
 /** What WebFinger is asked about: an account, or a URL such as an actor's id, and its host. */
 final readonly class Resource
@@ -44,9 +44,13 @@ final readonly class Resource
         // The URL parser reads `https:///x` as `https://x/`, so a host is taken only where it is
         // written where a host goes.
         $rest = substr($text, \strlen($scheme));
-        $host = str_starts_with($rest, '/') || str_starts_with($rest, '\\') ? null : Url::hostOf($text);
+        $url = str_starts_with($rest, '/') || str_starts_with($rest, '\\') ? null : Url::parse($text);
+        if ($url === null || !$url->named || $url->user !== '' || $url->password !== '') {
+            throw new ActivityPubError('bad_resource');
+        }
+        $host = $url->port === null ? $url->host : "{$url->host}:{$url->port}";
 
-        return $host === null ? throw new ActivityPubError('bad_resource') : new self(null, $text, $host, $text);
+        return new self(null, $text, $host, $text);
     }
 
     /** The URI a JRD names it by. */
