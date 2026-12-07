@@ -210,7 +210,7 @@ webhook = [
   "dep:lunarlight-webhook",
   "lunarlight-webhook/sign",
 ]
-xml = ["dep:lunarlight-xml"]
+xml = ["dep:lunarlight-xml", "lunarlight-xml/html"]
 yaml = ["dep:lunarlight-yaml"]
 
 [dependencies]
