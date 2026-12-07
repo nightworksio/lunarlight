@@ -84,6 +84,8 @@ importers:
 
   handoff: {}
 
+  json: {}
+
   locale: {}
 
   mail:

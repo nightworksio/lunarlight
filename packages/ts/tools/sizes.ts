@@ -15,6 +15,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     clock: 300,
     doctor: 6_000,
     handoff: 600,
+    // The whole reader, each value with its span and each key written twice, and no other package.
+    json: 2_400,
     locale: 9_000,
     // The writer of a message and its attachments, and the SMTP dialogue, all of them its own code.
     mail: 9_000,
