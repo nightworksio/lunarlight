@@ -375,9 +375,8 @@ mod tests {
     fn a_stamped_delivery_carries_its_time_and_is_accepted() {
         let scheme = Scheme::stamped("x-signature");
         let written = signed(&scheme, &Outgoing::new(b"{}", at())).unwrap();
-        let [(name, value)] = written.headers() else {
-            panic!("{written:?}");
-        };
+        assert_eq!(written.headers().len(), 1, "{written:?}");
+        let (name, value) = &written.headers()[0];
         assert_eq!(name, "x-signature");
         assert!(value.starts_with("t=1800000000,v1="), "{value}");
         let keys = Keys::from(Secret::new(SECRET));
@@ -388,9 +387,8 @@ mod tests {
     fn a_stamp_may_name_its_signature_by_another_label() {
         let scheme = Scheme::stamped_labelled("x-hub-signature", "sha256");
         let written = signed(&scheme, &Outgoing::new(b"{}", at())).unwrap();
-        let [(name, value)] = written.headers() else {
-            panic!("{written:?}");
-        };
+        assert_eq!(written.headers().len(), 1, "{written:?}");
+        let (name, value) = &written.headers()[0];
         assert_eq!(name, "x-hub-signature");
         assert!(value.starts_with("t=1800000000,sha256="), "{value}");
         let keys = Keys::from(Secret::new(SECRET));
@@ -413,7 +411,23 @@ mod tests {
                 Unsigned::Label.to_string(),
                 "the scheme names its signatures by a label no delivery can carry"
             );
+            let keys = Keys::from(Secret::new(SECRET));
+            let headers = Headers::received([("x-signature", "t=1800000000,t=00")]);
+            let refused = verify(&scheme, &headers, b"{}", &keys, at()).unwrap_err();
+            assert_eq!(refused.kind(), "malformed", "{label}");
         }
+    }
+
+    #[test]
+    fn a_signature_carried_in_the_body_is_not_signed() {
+        let scheme = Scheme {
+            carried: Carried::Field("signature"),
+            ..Scheme::stamped("x-signature")
+        };
+        assert_eq!(
+            signed(&scheme, &Outgoing::new(b"{}", at())),
+            Err(Unsigned::Presented)
+        );
     }
 
     #[test]
