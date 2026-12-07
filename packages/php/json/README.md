@@ -28,6 +28,9 @@ $answer->member('expires_in'); // a JsonNumber, as it is written: "3600"
   `end`, `unexpected`, `number`, `escape`, `surrogate`, `control`,
   `trailing`, `too_large`, `too_deep` or `repeated`, with the byte and the
   line it is at. It never quotes the text.
+- `Json::quoted` writes a string as JSON, as `JSON.stringify` and the Rust
+  crate's canonical form write one: the quote, the backslash and the control
+  characters escaped, the rest as it is.
 - `Limits` bound the bytes and the depth read: a megabyte and 128 unless
   told otherwise.
 

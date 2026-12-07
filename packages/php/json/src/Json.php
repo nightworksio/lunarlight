@@ -20,6 +20,10 @@ use SensitiveParameter;
  */
 final class Json
 {
+    /** How `json_encode` writes a string as `JSON.stringify` does: nothing escaped that it leaves. */
+    private const int WRITTEN = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_LINE_TERMINATORS
+        | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR;
+
     /** What an escape after a backslash stands for, but `\u`. */
     private const array ESCAPES = [
         '"' => '"', '\\' => '\\', '/' => '/', 'b' => "\x08", 'f' => "\x0C", 'n' => "\n", 'r' => "\r", 't' => "\t",
@@ -71,6 +75,18 @@ final class Json
         }
 
         return $reader->document();
+    }
+
+    /**
+     * `text` written as a JSON string, quotes included, as `JSON.stringify` writes one and the
+     * Rust crate writes a canonical document's: the quote, the backslash and the control
+     * characters escaped, those with a short escape by it and the rest as `\u` with lower-case
+     * hex, and every other character as it is. A byte that is no part of a UTF-8 character is
+     * written as U+FFFD, so the string stays JSON.
+     */
+    public static function quoted(#[SensitiveParameter] string $text): string
+    {
+        return json_encode($text, self::WRITTEN);
     }
 
     /**

@@ -124,4 +124,13 @@ final class JsonTest extends TestCase
             self::assertNotSame('', $reason->says(0));
         }
     }
+
+    public function testAStringIsQuotedAsJsonStringifyWritesIt(): void
+    {
+        self::assertSame(
+            '"\b\f\n\r\t\u0001\u001f ' . "\x7f\u{2028}/\u{e9}" . '\"\\\\' . "\u{fffd}" . '"',
+            Json::quoted("\x08\x0c\n\r\t\x01\x1f \x7f\u{2028}/\u{e9}\"\\\xff"),
+        );
+        self::assertSame('""', Json::quoted(''));
+    }
 }
