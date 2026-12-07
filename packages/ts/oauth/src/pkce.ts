@@ -1,10 +1,9 @@
 // The secrets a client keeps while a browser is away: the PKCE verifier and the state.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { sha256, utf8 } from '@nightworksio/lunarlight-bytes';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { Failure } from './failure.ts';
-import { sha256 } from './sha256.ts';
 import { base64url } from './text.ts';
 
 /**
