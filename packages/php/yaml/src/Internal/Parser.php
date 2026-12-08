@@ -398,7 +398,10 @@ final class Parser
         if ($token->kind !== TokenKind::FlowMappingEnd) {
             if (!$first) {
                 if ($token->kind !== TokenKind::FlowEntry) {
-                    throw new ScanError($token->start, "while parsing a flow mapping, did not find expected ',' or '}'");
+                    throw new ScanError(
+                        $token->start,
+                        "while parsing a flow mapping, did not find expected ',' or '}'",
+                    );
                 }
                 $this->skip();
             }

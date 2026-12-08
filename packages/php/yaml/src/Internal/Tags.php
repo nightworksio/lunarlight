@@ -198,8 +198,12 @@ final class Tags
         return $tag;
     }
 
-    private static function scanTagShorthandSuffix(Cursor $cursor, #[SensitiveParameter] string $head, Marker $mark): string
-    {
+    private static function scanTagShorthandSuffix(
+        Cursor $cursor,
+        #[SensitiveParameter]
+        string $head,
+        Marker $mark,
+    ): string {
         // The head's bytes count, and its `!` is not copied.
         $length = \strlen($head);
         $suffix = $length > 1 ? substr($head, 1) : '';

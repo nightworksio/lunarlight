@@ -153,12 +153,14 @@ final class Scanner
             $c === '?' && $ends => $this->fetchKey(),
             $c === ':' && $ends => $this->fetchValue(),
             $c === ':' && $this->flowLevel > 0
-                && (Characters::isFlow($nc) || $this->cursor->index === $this->adjacentValueAllowedAt) => $this->fetchFlowValue(),
+                && (Characters::isFlow($nc) || $this->cursor->index === $this->adjacentValueAllowedAt)
+                => $this->fetchFlowValue(),
             $c === '*' || $c === '&' => $this->fetchAnchor($c === '*'),
             $c === '!' => $this->fetchTag(),
             ($c === '|' || $c === '>') && $this->flowLevel === 0 => $this->fetchBlockScalar($c === '|'),
             $c === "'" || $c === '"' => $this->fetchFlowScalar($c === "'"),
-            $c === '%' || $c === '@' || $c === '`' => throw new ScanError($this->cursor->mark(), 'unexpected character'),
+            $c === '%' || $c === '@'
+                || $c === '`' => throw new ScanError($this->cursor->mark(), 'unexpected character'),
             default => $this->fetchPlainScalar(),
         };
     }
@@ -207,11 +209,19 @@ final class Scanner
         $input = $this->cursor->input;
         for (;;) {
             $c = $input->peek();
-            if ($c === "\t" && $this->isWithinBlock() && $this->cursor->leadingWhitespace && $this->cursor->col < $this->indent) {
+            if (
+                $c === "\t"
+                && $this->isWithinBlock()
+                && $this->cursor->leadingWhitespace
+                && $this->cursor->col < $this->indent
+            ) {
                 // A tab is no indentation: a line that has one there holds nothing else.
                 $this->cursor->skipWsToEol(true);
                 if (!$input->nextIsBreakz()) {
-                    throw new ScanError($this->cursor->mark(), 'tabs disallowed within this context (block indentation)');
+                    throw new ScanError(
+                        $this->cursor->mark(),
+                        'tabs disallowed within this context (block indentation)',
+                    );
                 }
             } elseif ($c === "\t" || $c === ' ') {
                 $this->cursor->skipBlank();
@@ -402,7 +412,11 @@ final class Scanner
         $this->cursor->skipNonBlank();
         $this->rollIndent($mark->col, null, TokenKind::BlockSequenceStart, $mark);
         $foundTabs = $this->cursor->skipWsToEol(true)['tabs'];
-        if ($foundTabs && $this->cursor->input->peek() === '-' && Characters::isBlankOrBreakz($this->cursor->input->peekNth(1))) {
+        if (
+            $foundTabs
+            && $this->cursor->input->peek() === '-'
+            && Characters::isBlankOrBreakz($this->cursor->input->peekNth(1))
+        ) {
             throw new ScanError($this->cursor->mark(), "'-' must be followed by a valid YAML whitespace");
         }
         $this->cursor->skipWsToEol(false);
@@ -525,7 +539,11 @@ final class Scanner
         // Only a flow node may follow tabs, so a block sequence is refused here, and a block
         // mapping kept from starting on this line below.
         $tabSeparated = $this->cursor->input->peek() === "\t" && !$this->cursor->skipWsToEol(true)['spaces'];
-        if ($tabSeparated && $this->cursor->input->peek() === '-' && Characters::isBlankOrBreakz($this->cursor->input->peekNth(1))) {
+        if (
+            $tabSeparated
+            && $this->cursor->input->peek() === '-'
+            && Characters::isBlankOrBreakz($this->cursor->input->peekNth(1))
+        ) {
             throw new ScanError($this->cursor->mark(), "':' must be followed by a valid YAML whitespace");
         }
         if ($sk->possible) {
@@ -624,8 +642,14 @@ final class Scanner
             return;
         }
         $last = end($this->indents);
-        $required = $this->flowLevel === 0 && $this->indent === $this->cursor->col && $last !== false && $last->needsBlockEnd;
-        $this->simpleKey = new SimpleKey(true, $required, $this->tokensParsed + \count($this->tokens), $this->cursor->mark());
+        $required = $this->flowLevel === 0 && $this->indent === $this->cursor->col && $last !== false
+            && $last->needsBlockEnd;
+        $this->simpleKey = new SimpleKey(
+            true,
+            $required,
+            $this->tokensParsed + \count($this->tokens),
+            $this->cursor->mark(),
+        );
     }
 
     private function removeSimpleKey(): void

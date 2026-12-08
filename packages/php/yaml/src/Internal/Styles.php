@@ -135,8 +135,12 @@ final class Styles
     }
 
     /** Skips a block scalar's indentation and its empty lines, each kept in `trailing`. */
-    private static function skipBlockScalarIndent(Cursor $cursor, int $indent, #[SensitiveParameter] string &$trailing): void
-    {
+    private static function skipBlockScalarIndent(
+        Cursor $cursor,
+        int $indent,
+        #[SensitiveParameter]
+        string &$trailing,
+    ): void {
         for (;;) {
             // Tabs are no indentation.
             while ($cursor->col < $indent && $cursor->input->peek() === ' ') {
@@ -154,8 +158,12 @@ final class Styles
      * The indentation of a block scalar, from its first lines: the longest of the lines of white
      * space before its first content, and at least one more than the block it is in.
      */
-    private static function skipBlockScalarFirstLineIndent(Cursor $cursor, int $blockIndent, #[SensitiveParameter] string &$trailing): int
-    {
+    private static function skipBlockScalarFirstLineIndent(
+        Cursor $cursor,
+        int $blockIndent,
+        #[SensitiveParameter]
+        string &$trailing,
+    ): int {
         $most = 0;
         for (;;) {
             while ($cursor->input->peek() === ' ') {
@@ -246,7 +254,13 @@ final class Styles
             throw new ScanError($cursor->mark(), 'invalid trailing content after double-quoted scalar');
         }
 
-        return new Token(TokenKind::Scalar, $start, $cursor->mark(), $text, style: $single ? Style::Single : Style::Double);
+        return new Token(
+            TokenKind::Scalar,
+            $start,
+            $cursor->mark(),
+            $text,
+            style: $single ? Style::Single : Style::Double,
+        );
     }
 
     /**

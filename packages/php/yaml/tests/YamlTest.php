@@ -119,7 +119,14 @@ final class YamlTest extends TestCase
         $root = $document->root();
         $mapping = $root->value();
         self::assertInstanceOf(Mapping::class, $mapping);
-        $shown = [$document, $root, $root->get('jobs')?->item(0), $mapping, $root->get('jobs')?->value(), $mapping->members()[0][0]];
+        $shown = [
+            $document,
+            $root,
+            $root->get('jobs')?->item(0),
+            $mapping,
+            $root->get('jobs')?->value(),
+            $mapping->members()[0][0],
+        ];
         foreach ($shown as $one) {
             ob_start();
             var_dump($one, (array) $one);
@@ -141,7 +148,10 @@ final class YamlTest extends TestCase
     {
         self::assertSame(
             ['a', 'b'],
-            array_map(static fn(Document $document): ?string => $document->root()->asString(), Yaml::readAll("a\n---\nb\n")),
+            array_map(
+                static fn(Document $document): ?string => $document->root()->asString(),
+                Yaml::readAll("a\n---\nb\n"),
+            ),
         );
         self::assertSame([], Yaml::readAll("# nothing\n"));
     }
