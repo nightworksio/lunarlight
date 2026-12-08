@@ -30,10 +30,10 @@ final class PackagesTest extends TestCase
      */
     private const array WRITTEN_BY_A_PROGRAMMER = [
         'algorithm', 'algorithms', 'audience', 'audiences', 'byte', 'code', 'codes', 'commands', 'component', 'docs',
-        'endings', 'entries', 'extension', 'file', 'header', 'index', 'issuer', 'issuers', 'keyPrefix', 'kind', 'marker', 'means',
-        'message', 'name', 'names', 'optional', 'or', 'party', 'pattern', 'prefix', 'proof', 'reason', 'refusals', 'required',
-        'retired', 'rule', 'separator', 'settings', 'shapes', 'spans', 'title', 'todo', 'type', 'unread', 'what', 'word',
-        'words',
+        'endings', 'entries', 'extension', 'file', 'header', 'index', 'issuer', 'issuers', 'keyPrefix', 'kind',
+        'marker', 'means', 'message', 'name', 'names', 'optional', 'or', 'party', 'pattern', 'prefix', 'proof',
+        'reason', 'refusals', 'required', 'retired', 'rule', 'separator', 'settings', 'shapes', 'spans', 'title',
+        'todo', 'type', 'unread', 'what', 'word', 'words',
     ];
 
     /**
@@ -119,15 +119,19 @@ final class PackagesTest extends TestCase
         yield 'a component in a higher layer' => [
             'redact', 'nightworksio/lunarlight-cassette', 'self.version', 'cassette is not in a layer below redact',
         ];
-        yield 'the component an adapter implements' => ['crypto-rustcrypto', 'nightworksio/lunarlight-crypto', 'self.version', null];
+        yield 'the component an adapter implements' => [
+            'crypto-rustcrypto', 'nightworksio/lunarlight-crypto', 'self.version', null,
+        ];
         yield 'an adapter of a component in a lower layer' => [
             'webhook', 'nightworksio/lunarlight-crypto-rustcrypto', 'self.version', null,
         ];
         yield 'an adapter of a component in its own layer' => [
-            'crypto', 'nightworksio/lunarlight-crypto-rustcrypto', 'self.version', 'crypto-rustcrypto is not in a layer below crypto',
+            'crypto', 'nightworksio/lunarlight-crypto-rustcrypto', 'self.version',
+            'crypto-rustcrypto is not in a layer below crypto',
         ];
         yield 'another version of the component an adapter implements' => [
-            'crypto-rustcrypto', 'nightworksio/lunarlight-crypto', '^0.1', 'a component moves with the one that needs it',
+            'crypto-rustcrypto', 'nightworksio/lunarlight-crypto', '^0.1',
+            'a component moves with the one that needs it',
         ];
         yield 'what no layer places' => [
             'cassette', 'nightworksio/lunarlight-tools', 'self.version', 'tools is not in a layer below cassette',
@@ -209,7 +213,8 @@ final class PackagesTest extends TestCase
     {
         $source = Files::read(Files::repository(self::LAYERS));
         preg_match_all(
-            '/(?:Row::new|\badapter)\(\s*"lunarlight-([a-z-]+)",\s*Layer::\w+,\s*(?:Role::Adapter \{\s*of: )?"lunarlight-([a-z-]+)"/',
+            '/(?:Row::new|\badapter)\(\s*"lunarlight-([a-z-]+)",\s*Layer::\w+,\s*(?:Role::Adapter \{\s*of: '
+                . ')?"lunarlight-([a-z-]+)"/',
             $source,
             $rows,
             PREG_SET_ORDER,
@@ -226,7 +231,10 @@ final class PackagesTest extends TestCase
     #[DataProvider('packages')]
     public function testThePackageAsksTheExtensionForItsOwnComponent(Package $package): void
     {
-        self::assertFileDoesNotExist("{$package->directory}/src/Internal/Extension.php", 'the check is the one of bytes');
+        self::assertFileDoesNotExist(
+            "{$package->directory}/src/Internal/Extension.php",
+            'the check is the one of bytes',
+        );
         $asked = [];
         $files = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator("{$package->directory}/src", FilesystemIterator::SKIP_DOTS),
@@ -304,7 +312,11 @@ final class PackagesTest extends TestCase
             }
         }
 
-        self::assertSame([], $bare, 'write `@infection-ignore-all equivalent: ` and why no test can tell, in that comment');
+        self::assertSame(
+            [],
+            $bare,
+            'write `@infection-ignore-all equivalent: ` and why no test can tell, in that comment',
+        );
     }
 
     /** @return iterable<string, array{string, bool}> */
@@ -313,11 +325,17 @@ final class PackagesTest extends TestCase
         yield 'a reason within the line' => [
             '$end = /* @infection-ignore-all equivalent: the groups are a list already */ array_values($end);', true,
         ];
-        yield 'a reason on a line of its own' => ['// @infection-ignore-all equivalent: no span starts at a break', true];
+        yield 'a reason on a line of its own' => [
+            '// @infection-ignore-all equivalent: no span starts at a break',
+            true,
+        ];
         yield 'nothing' => ['$reach = /* @infection-ignore-all */ 0;', false];
         yield 'nothing, on a line of its own' => ['        // @infection-ignore-all', false];
         yield 'a reason in the comment before it' => ['// The keys are a list. @infection-ignore-all', false];
-        yield 'a reason after the comment' => ['$a = /* @infection-ignore-all */ 0; // equivalent: it reads the same', false];
+        yield 'a reason after the comment' => [
+            '$a = /* @infection-ignore-all */ 0; // equivalent: it reads the same',
+            false,
+        ];
         yield 'a reason of two words' => ['// @infection-ignore-all equivalent: it is', false];
         yield 'no word for what it is' => ['// @infection-ignore-all the groups are a list already', false];
         yield 'the other marker' => ['// @infection-ignore equivalent: the groups are a list already', false];

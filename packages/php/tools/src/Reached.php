@@ -103,7 +103,10 @@ final class Reached
     public static function read(string $path): array
     {
         $watched = [];
-        foreach (array_filter(explode("\n", Files::read($path)), static fn(string $line): bool => $line !== '') as $line) {
+        foreach (array_filter(
+            explode("\n", Files::read($path)),
+            static fn(string $line): bool => $line !== '',
+        ) as $line) {
             $one = json_decode($line, true, 4, JSON_THROW_ON_ERROR);
             if (
                 !\is_array($one) || !\is_string($one['vector'] ?? null)

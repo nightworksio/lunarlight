@@ -30,6 +30,9 @@ final class Watched extends TestCase
 
     public function testThisAnswersNoVector(): void
     {
-        self::assertSame(['native' => 1, 'own' => 0], Reached::between('Tools', [], ['Lunarlight\\Native\\Tools\\Any::thing' => 1]));
+        self::assertSame(
+            ['native' => 1, 'own' => 0],
+            Reached::between('Tools', [], ['Lunarlight\\Native\\Tools\\Any::thing' => 1]),
+        );
     }
 }

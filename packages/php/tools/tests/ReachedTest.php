@@ -148,7 +148,13 @@ final class ReachedTest extends TestCase
             XML);
         try {
             $run = proc_open(
-                [PHP_BINARY, "{$tools}/vendor/bin/phpunit", '--configuration', $configuration, __DIR__ . '/guard/Watched.php'],
+                [
+                    PHP_BINARY,
+                    "{$tools}/vendor/bin/phpunit",
+                    '--configuration',
+                    $configuration,
+                    __DIR__ . '/guard/Watched.php',
+                ],
                 [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
                 $pipes,
             );

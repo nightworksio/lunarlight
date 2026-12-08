@@ -29,7 +29,9 @@ final class VectorTest extends TestCase
     public function testAVectorIsReadWithoutItsSeamsWhereItsComponentHasThem(): void
     {
         foreach (Vector::SEAMED as $component) {
-            $vector = self::vector('{"component": "' . $component . '", "input": {"a<>b": "c<>d"}, "expect": {"ok": "<>"}}');
+            $vector = self::vector(
+                '{"component": "' . $component . '", "input": {"a<>b": "c<>d"}, "expect": {"ok": "<>"}}',
+            );
             self::assertSame('cd', $vector->input->text('ab'));
             self::assertSame('{"ok":""}', json_encode($vector->expect));
         }
@@ -52,7 +54,10 @@ final class VectorTest extends TestCase
         self::assertSame("\0", $vector->input->maybe('c'));
         self::assertSame(Vector::json($vector->expect), Vector::json(['ok' => ["\0k" => "\0"]]));
         self::assertNotSame(Vector::json($vector->expect), Vector::json(['ok' => ['k' => "\0"]]));
-        self::assertRefused('stands for U+0000', static fn(): Vector => self::vector('{"input": {"a": "\\udBFF\\udffd"}}'));
+        self::assertRefused(
+            'stands for U+0000',
+            static fn(): Vector => self::vector('{"input": {"a": "\\udBFF\\udffd"}}'),
+        );
         self::assertRefused(
             'stands for U+0000',
             static fn(): Vector => self::vector("{\"input\": {\"a\": \"\u{10FFFD}\"}}"),
