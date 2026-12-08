@@ -20,7 +20,7 @@ export function worst(one: Status, other: Status): Status {
     return RANK[other] > RANK[one] ? other : one;
 }
 
-const LARGEST = 0xffff_ffff;
+const LARGEST = 0xff_ff_ff_ff;
 
 /** `count` as a line or a column, where zero is none. */
 function counted(count: number, what: string): number | undefined {
@@ -138,6 +138,9 @@ export class Evidence {
     }
 }
 
+/** What a finding may tell beside what was found, each given where it is known. */
+type Told = 'means' | 'todo' | 'location' | 'evidence';
+
 /**
  * What one check found: how it came out, what was found, what that means and what to do about it.
  *
@@ -154,11 +157,7 @@ export class Finding {
     readonly location: Location | undefined;
     readonly evidence: readonly Evidence[];
 
-    private constructor(
-        status: Status,
-        what: string,
-        more: Partial<Pick<Finding, 'means' | 'todo' | 'location' | 'evidence'>> = {},
-    ) {
+    private constructor(status: Status, what: string, more: Partial<Pick<Finding, Told>> = {}) {
         this.status = status;
         this.what = what;
         this.means = more.means;

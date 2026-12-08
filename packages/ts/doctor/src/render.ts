@@ -7,6 +7,8 @@ import type { Checked, Report } from './report.ts';
 
 /** What a line begins with when it continues the value of the line above. */
 const CONTINUED = '  | ';
+/** A line break in a value, and what begins the line after it. */
+const CONTINUED_BREAK = `\n${CONTINUED}`;
 
 /** `status` as a line begins with it, padded so what follows lines up. */
 function tag(status: Status): string {
@@ -25,7 +27,7 @@ function tag(status: Status): string {
  * recolour the terminal, or read as another value than it is.
  */
 function lines(lead: string, text: string): string {
-    return `${lead}${shownLines(text).replaceAll('\n', `\n${CONTINUED}`)}\n`;
+    return `${lead}${shownLines(text).replaceAll('\n', CONTINUED_BREAK)}\n`;
 }
 
 /**
@@ -85,7 +87,8 @@ export function github(report: Report): string {
 
 /** The title of the annotation of `checked`, and where it points. */
 function properties(name: string, { title, finding: { location } }: Checked): string {
-    let properties = `title=${property(`${name}: ${title}`)}`;
+    const titled = `${name}: ${title}`;
+    let properties = `title=${property(titled)}`;
     if (location !== undefined) {
         properties += `,file=${property(location.file)}`;
         if (location.line !== undefined) {

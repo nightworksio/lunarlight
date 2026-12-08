@@ -37,7 +37,7 @@ export function inert(text: string): string {
         .split('\n')
         .map((line) =>
             line
-                .replace(SYNTAX, (one) => NAMED.get(one) ?? `&#${one.charCodeAt(0)};`)
+                .replace(SYNTAX, (one) => NAMED.get(one) ?? `&#${Number(one.codePointAt(0))};`)
                 .replace(/(?<=www)\./gi, '&#46;'),
         )
         .join('<br>');
@@ -137,15 +137,31 @@ const ROOT = '%SRCROOT%';
  * against: each part as a file is written, with a drive's `:` kept, and a `/` at the end.
  */
 function rooted(directory: string): string {
-    const path = directory.replaceAll('\\', '/').replace(/^\/+|\/+$/g, '');
+    const path = withoutSlashes(directory.replaceAll('\\', '/'));
     return path === '' ? 'file:///' : `file:///${uri(path).replaceAll('%3A', ':')}/`;
+}
+
+/**
+ * `path` without the slashes at either end, each end read a character at a time, where a pattern
+ * anchored at the end would be tried again from every slash of a long run.
+ */
+function withoutSlashes(path: string): string {
+    let start = 0;
+    while (path.charAt(start) === '/') {
+        start += 1;
+    }
+    let end = path.length;
+    while (path.charAt(end - 1) === '/') {
+        end -= 1;
+    }
+    return path.slice(start, end);
 }
 
 /** `file` as a URI reference: every byte outside RFC 3986's unreserved characters and `/` as `%XX`. */
 function uri(file: string): string {
     let uri = '';
     for (const byte of encoder.encode(file)) {
-        const character = String.fromCharCode(byte);
+        const character = String.fromCodePoint(byte);
         uri += /[\w\-.~/]/.test(character)
             ? character
             : `%${byte.toString(16).toUpperCase().padStart(2, '0')}`;
@@ -213,7 +229,7 @@ export function sarif(
                 ruleIndex,
                 kind: grade[0],
                 level: grade[1],
-                message: { text: message(checked).replace(/[\\[\]]/g, '\\$&') },
+                message: { text: message(checked).replace(/[\\[\]]/g, String.raw`\$&`) },
                 ...locations,
                 partialFingerprints: { primaryLocationLineHash: printed[at] },
             },

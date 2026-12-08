@@ -102,8 +102,14 @@ export class Report {
 
     /** The exit code the report calls for, as `codes` gives one to a warning and a failure. */
     exitCode(codes: ExitCodes): number {
-        const status = this.status;
-        return status === 'warn' ? codes.warn : status === 'fail' ? codes.fail : 0;
+        switch (this.status) {
+            case 'warn':
+                return codes.warn;
+            case 'fail':
+                return codes.fail;
+            default:
+                return 0;
+        }
     }
 
     /** The report as lines for a person to read. */
