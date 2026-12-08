@@ -52,7 +52,11 @@ final class VerifierTest extends TestCase
 
     public function testASchemeThatIsDescribedIsHexOfSha256UnlessItSaysOtherwise(): void
     {
-        $verifier = new Verifier(Scheme::body('X-Acme', 'v=', Hash::Sha1, Encoding::Base64), Secret::of('old'), self::secret());
+        $verifier = new Verifier(
+            Scheme::body('X-Acme', 'v=', Hash::Sha1, Encoding::Base64),
+            Secret::of('old'),
+            self::secret(),
+        );
         $signature = base64_encode(hash_hmac('sha1', 'body', self::SECRET, true));
         self::assertSame(Proof::Signed, $verifier->verify(['X-Acme' => "v={$signature}"], 'body')->proof);
     }
@@ -225,7 +229,9 @@ final class VerifierTest extends TestCase
                 static fn(mixed $one): array => (array) $one,
                 (array) $value,
             ), true)],
-            'json_encode' => [static fn(mixed $value): string => (string) json_encode($value, JSON_PARTIAL_OUTPUT_ON_ERROR)],
+            'json_encode' => [
+                static fn(mixed $value): string => (string) json_encode($value, JSON_PARTIAL_OUTPUT_ON_ERROR),
+            ],
             'serialize' => [static function (mixed $value): string {
                 try {
                     return serialize($value);
@@ -255,7 +261,11 @@ final class VerifierTest extends TestCase
     public function testAKeyIsNotWrittenAnywhere(): void
     {
         $key = new Key(self::secret(), 'id');
-        foreach ([new Sent('POST', 'https://example.com/the-url-token'), $key, new Verifier(Vendor::Stripe, $key)] as $holder) {
+        foreach ([
+            new Sent('POST', 'https://example.com/the-url-token'),
+            $key,
+            new Verifier(Vendor::Stripe, $key),
+        ] as $holder) {
             try {
                 serialize($holder);
                 self::fail('it is not written anywhere');
@@ -326,7 +336,8 @@ final class VerifierTest extends TestCase
         $before = $refused->getPrevious();
         self::assertInstanceOf(RuntimeException::class, $before);
         self::assertSame(
-            'RuntimeException: could not connect to postgres://[REDACTED]@db.internal/webhooks: password=[REDACTED] refused',
+            'RuntimeException: could not connect to postgres://[REDACTED]@db.internal/webhooks: password=[REDACTED] '
+                . 'refused',
             $before->getMessage(),
             'what the store said, without the credentials in it',
         );
@@ -337,7 +348,11 @@ final class VerifierTest extends TestCase
             print_r(self::arguments($refused), true),
             print_r(self::arguments($before), true),
         ];
-        self::assertStringContainsString('SensitiveParameterValue', $shown[2], 'the store is hidden with what it holds');
+        self::assertStringContainsString(
+            'SensitiveParameterValue',
+            $shown[2],
+            'the store is hidden with what it holds',
+        );
         foreach ($shown as $shown) {
             self::assertIsString($shown);
             self::assertStringNotContainsString('hunter2', $shown);
@@ -359,7 +374,10 @@ final class VerifierTest extends TestCase
         );
         self::assertRefused(
             Reason::Malformed,
-            static fn(): Verified => $verifier->verify(['X-Forgejo-Signature' => 'z', 'X-Gitea-Signature' => '00'], 'body'),
+            static fn(): Verified => $verifier->verify(
+                ['X-Forgejo-Signature' => 'z', 'X-Gitea-Signature' => '00'],
+                'body',
+            ),
             'x-forgejo-signature',
         );
         $signature = hash_hmac('sha256', 'body', self::SECRET);

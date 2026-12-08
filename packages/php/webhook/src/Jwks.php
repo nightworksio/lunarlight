@@ -26,7 +26,11 @@ final readonly class Jwks
      *                                 are in: the package reads it only once it has to check a
      *                                 token itself
      */
-    private function __construct(#[SensitiveParameter] private array|string $keys, private ?NativeJwks $native = null) {}
+    private function __construct(
+        #[SensitiveParameter]
+        private array|string $keys,
+        private ?NativeJwks $native = null,
+    ) {}
 
     /**
      * The keys in `json`, as the issuer publishes them.

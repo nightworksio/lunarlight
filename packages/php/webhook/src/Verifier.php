@@ -42,9 +42,9 @@ final readonly class Verifier
 
     /**
      * @param Key|Secret ...$keys the keys that are active now, each a secret as the vendor shows
-     *                            it, or a {@see Key} where the vendor tells its keys apart. More than one, because a key is
-     *                            replaced without refusing a delivery only when the old and the new
-     *                            one are both accepted for a while.
+     *                            it, or a {@see Key} where the vendor tells its keys apart. More
+     *                            than one, because a key is replaced without refusing a delivery
+     *                            only when the old and the new one are both accepted for a while.
      */
     public function __construct(Vendor|Scheme $vendor, Key|Secret ...$keys)
     {

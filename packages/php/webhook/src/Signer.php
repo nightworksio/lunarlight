@@ -73,7 +73,9 @@ final readonly class Signer
 
         return new NativeSigner(
             $scheme,
-            $key instanceof PrivateKey ? new NativePrivateKey($key->expose(), $key->id) : new NativeKey($key->expose(), $key->id),
+            $key instanceof PrivateKey
+                ? new NativePrivateKey($key->expose(), $key->id)
+                : new NativeKey($key->expose(), $key->id),
         );
     }
 

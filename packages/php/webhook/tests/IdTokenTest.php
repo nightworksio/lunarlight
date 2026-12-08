@@ -59,7 +59,12 @@ final class IdTokenTest extends TestCase
         // A key made from a seed for these tests alone, so no private key is written down.
         $pair = sodium_crypto_sign_seed_keypair(str_repeat("\x07", SODIUM_CRYPTO_SIGN_SEEDBYTES));
         self::$ed = sodium_crypto_sign_secretkey($pair);
-        self::$edKey = ['kty' => 'OKP', 'crv' => 'Ed25519', 'x' => self::part(sodium_crypto_sign_publickey($pair)), 'kid' => 'ed'];
+        self::$edKey = [
+            'kty' => 'OKP',
+            'crv' => 'Ed25519',
+            'x' => self::part(sodium_crypto_sign_publickey($pair)),
+            'kid' => 'ed',
+        ];
         $rsa = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
         self::assertInstanceOf(OpenSSLAsymmetricKey::class, $rsa);
         self::$rsa = $rsa;
@@ -108,11 +113,20 @@ final class IdTokenTest extends TestCase
                 self::assertNull($taken->claim('steps'));
                 self::assertNull($taken->claim("\xFF"));
                 self::assertSame(Proof::Presented, $taken->verified->proof);
-                self::assertSame('openid:' . hash('sha256', substr($token, 0, (int) strrpos($token, '.'))), $taken->verified->id);
+                self::assertSame(
+                    'openid:' . hash('sha256', substr($token, 0, (int) strrpos($token, '.'))),
+                    $taken->verified->id,
+                );
                 self::assertEquals(new DateTimeImmutable('@' . (self::NOW + 360)), $taken->verified->until);
                 $seen = new FakeSeen();
-                self::assertSame($taken->verified, $taken->verified->once($seen, new DateTimeImmutable('@' . self::NOW)));
-                self::assertEquals([$taken->verified->id => new DateTimeImmutable('@' . (self::NOW + 360))], $seen->until);
+                self::assertSame(
+                    $taken->verified,
+                    $taken->verified->once($seen, new DateTimeImmutable('@' . self::NOW)),
+                );
+                self::assertEquals(
+                    [$taken->verified->id => new DateTimeImmutable('@' . (self::NOW + 360))],
+                    $seen->until,
+                );
             }
         }
     }
@@ -133,7 +147,13 @@ final class IdTokenTest extends TestCase
         ob_start();
         var_dump($taken);
         $dumped = (string) ob_get_clean();
-        foreach ([$dumped, print_r($taken, true), var_export($taken, true), print_r((array) $taken, true), (string) json_encode($taken, JSON_UNESCAPED_SLASHES)] as $shown) {
+        foreach ([
+            $dumped,
+            print_r($taken, true),
+            var_export($taken, true),
+            print_r((array) $taken, true),
+            (string) json_encode($taken, JSON_UNESCAPED_SLASHES),
+        ] as $shown) {
             self::assertStringContainsString(self::ISSUER, $shown);
             self::assertStringNotContainsString('org/plugin', $shown);
             self::assertStringNotContainsString('refs/heads', $shown);
@@ -300,7 +320,11 @@ final class IdTokenTest extends TestCase
         yield 'an object' => [['aud' => (object) ['0' => self::AUDIENCE]], [], false];
         yield 'a number among them' => [['aud' => [self::AUDIENCE, 1]], [], false];
         yield 'another' => [['aud' => 'https://other.example'], [], false];
-        yield 'one not accepted among several' => [['aud' => [self::AUDIENCE, $second], 'azp' => self::AUDIENCE], [], false];
+        yield 'one not accepted among several' => [
+            ['aud' => [self::AUDIENCE, $second], 'azp' => self::AUDIENCE],
+            [],
+            false,
+        ];
         yield 'several, and the party' => [['aud' => [self::AUDIENCE, $second], 'azp' => self::AUDIENCE], $both, true];
         yield 'several, and no party' => [['aud' => [self::AUDIENCE, $second]], $both, false];
         yield 'a party among them' => [['azp' => self::AUDIENCE], [], true];
@@ -388,7 +412,13 @@ final class IdTokenTest extends TestCase
     public function testASignInIsAcceptedForAsLongAsItsMaxAgeAndTheLeeway(): void
     {
         $recent = ['maxAge' => 600];
-        foreach ([[null, false], ['then', false], [self::NOW - 660, true], [self::NOW - 661, false], [self::NOW, true]] as [$at, $accepted]) {
+        foreach ([
+            [null, false],
+            ['then', false],
+            [self::NOW - 660, true],
+            [self::NOW - 661, false],
+            [self::NOW, true],
+        ] as [$at, $accepted]) {
             self::assertAccepted($accepted, Reason::StaleSignIn, self::signed(['auth_time' => $at]), $recent);
         }
         self::assertSame(self::ISSUER, self::check(self::signed(['auth_time' => 0]))->issuer);
@@ -397,7 +427,14 @@ final class IdTokenTest extends TestCase
     public function testANonceThatIsAskedForHasToBeTheOne(): void
     {
         $asked = ['nonce' => 'n-0S6_WzA2Mj'];
-        foreach ([['n-0S6_WzA2Mj', true], ['n-0S6_WzA2Mk', false], ['n-0S6_WzA2Mj2', false], ['', false], [1, false], [null, false]] as [$nonce, $accepted]) {
+        foreach ([
+            ['n-0S6_WzA2Mj', true],
+            ['n-0S6_WzA2Mk', false],
+            ['n-0S6_WzA2Mj2', false],
+            ['', false],
+            [1, false],
+            [null, false],
+        ] as [$nonce, $accepted]) {
             self::assertAccepted($accepted, Reason::WrongNonce, self::signed(['nonce' => $nonce]), $asked);
         }
         self::assertSame(self::ISSUER, self::check(self::signed(['nonce' => '']), ['nonce' => ''])->issuer);
@@ -408,7 +445,10 @@ final class IdTokenTest extends TestCase
     {
         $token = self::signed();
         self::assertSame(self::ISSUER, self::check($token, ['claims' => ['repository' => 'org/*']])->issuer);
-        self::assertSame(self::ISSUER, self::check($token, ['claims' => ['repository_id' => '4?', 'ref_protected' => 'true']])->issuer);
+        self::assertSame(
+            self::ISSUER,
+            self::check($token, ['claims' => ['repository_id' => '4?', 'ref_protected' => 'true']])->issuer,
+        );
         foreach ([
             [['repository' => 'org'], 'repository'],
             [['repository' => 'other/*'], 'repository'],

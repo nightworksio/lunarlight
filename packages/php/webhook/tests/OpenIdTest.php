@@ -61,7 +61,10 @@ final class OpenIdTest extends TestCase
         $expected = new OpenId(["\xFF"], 'us', 'a@b');
         VerifierTest::assertRefused(
             Reason::WrongIssuer,
-            static fn(): Verified => $expected->verify(['Authorization' => 'Bearer ' . self::token()], self::jwks(self::$numbers)),
+            static fn(): Verified => $expected->verify(
+                ['Authorization' => 'Bearer ' . self::token()],
+                self::jwks(self::$numbers),
+            ),
         );
     }
 
@@ -85,7 +88,9 @@ final class OpenIdTest extends TestCase
     {
         $details = openssl_pkey_get_details(self::$key);
         self::assertIsArray($details);
-        $written = static fn(string $modulus, string $exponent): string => Jwks::rsa(['n' => Base64Url::encoded($modulus), 'e' => Base64Url::encoded($exponent)]);
+        $written = static fn(string $modulus, string $exponent): string => Jwks::rsa(
+            ['n' => Base64Url::encoded($modulus), 'e' => Base64Url::encoded($exponent)],
+        );
         self::assertSame($details['key'], $written(self::$numbers['n'], self::$numbers['e']));
         foreach (["\x7F", "\x81", "\x01\xFF\xFF\xFF\xFF"] as $exponent) {
             // A modulus whose first bit is not set, which DER writes with no zero before it.

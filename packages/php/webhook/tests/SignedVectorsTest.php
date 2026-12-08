@@ -113,7 +113,11 @@ final class SignedVectorsTest extends TestCase
             }
             self::assertArrayHasKey($vendor->value, $signed, "{$vendor->value} is signed by no vector");
             if (!\in_array($vendor, self::ED25519, true)) {
-                self::assertArrayHasKey($vendor->value, $reproduced, "{$vendor->value} is signed as no vector carries it");
+                self::assertArrayHasKey(
+                    $vendor->value,
+                    $reproduced,
+                    "{$vendor->value} is signed as no vector carries it",
+                );
             }
         }
     }

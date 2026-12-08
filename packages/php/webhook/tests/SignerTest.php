@@ -81,17 +81,25 @@ final class SignerTest extends TestCase
         // over: the package signs, and the verifier still hands its work to the extension.
         if (Extension::answers('webhook') && !Extension::answers('webhook_sign')) {
             self::assertFalse(class_exists('Lunarlight\\Native\\Webhook\\Signer', false));
-            $verifier = new ReflectionProperty(Verifier::class, 'native')->getValue(new Verifier($scheme, Secret::of(self::SECRET)));
+            $verifier = new ReflectionProperty(Verifier::class, 'native')->getValue(
+                new Verifier($scheme, Secret::of(self::SECRET)),
+            );
             self::assertNotNull($verifier);
         }
         $headers = $signer->sign('{}', self::at());
-        self::assertSame(Proof::Signed, new Verifier($scheme, Secret::of(self::SECRET))->verify($headers, '{}', now: self::at())->proof);
+        self::assertSame(
+            Proof::Signed,
+            new Verifier($scheme, Secret::of(self::SECRET))->verify($headers, '{}', now: self::at())->proof,
+        );
     }
 
     public function testAStampedDeliveryCarriesItsTimeAndIsAccepted(): void
     {
         $scheme = Scheme::stamped('x-signature');
-        foreach (self::both(self::shared($scheme), static fn(Signer $signer): array => $signer->sign('{}', self::at())) as $headers) {
+        foreach (self::both(
+            self::shared($scheme),
+            static fn(Signer $signer): array => $signer->sign('{}', self::at()),
+        ) as $headers) {
             self::assertSame(['x-signature'], array_keys($headers));
             self::assertMatchesRegularExpression('/^t=1800000000,v1=[0-9a-f]{64}$/D', $headers['x-signature']);
             $verified = new Verifier($scheme, Secret::of(self::SECRET))->verify($headers, '{}', now: self::at());
@@ -102,10 +110,16 @@ final class SignerTest extends TestCase
     public function testAStampMayNameItsSignatureByAnotherLabel(): void
     {
         $scheme = Scheme::stamped('x-hub-signature', 'sha256');
-        [$native, $own] = self::both(self::shared($scheme), static fn(Signer $signer): array => $signer->sign('{}', self::at()));
+        [$native, $own] = self::both(
+            self::shared($scheme),
+            static fn(Signer $signer): array => $signer->sign('{}', self::at()),
+        );
         self::assertSame($native, $own);
         self::assertStringStartsWith('t=1800000000,sha256=', $own['x-hub-signature']);
-        self::assertSame(Proof::Signed, new Verifier($scheme, Secret::of(self::SECRET))->verify($own, '{}', now: self::at())->proof);
+        self::assertSame(
+            Proof::Signed,
+            new Verifier($scheme, Secret::of(self::SECRET))->verify($own, '{}', now: self::at())->proof,
+        );
     }
 
     public function testALabelNoDeliveryCanCarryIsNotSignedUnder(): void
@@ -121,7 +135,10 @@ final class SignerTest extends TestCase
 
     public function testForgejoWritesGiteasHeaderBesideItsOwn(): void
     {
-        foreach (self::both(self::shared(Vendor::ForgejoGitea), static fn(Signer $signer): array => $signer->sign('{}', self::at())) as $headers) {
+        foreach (self::both(
+            self::shared(Vendor::ForgejoGitea),
+            static fn(Signer $signer): array => $signer->sign('{}', self::at()),
+        ) as $headers) {
             self::assertSame(['x-forgejo-signature', 'x-gitea-signature'], array_keys($headers));
             self::assertSame($headers['x-forgejo-signature'], $headers['x-gitea-signature']);
         }
@@ -130,7 +147,11 @@ final class SignerTest extends TestCase
     public function testASchemeThatSignsNothingIsNotSigned(): void
     {
         foreach ([Vendor::GitLabToken, Vendor::GoogleAds, Vendor::MatrixAppservice] as $vendor) {
-            self::refused(UnsignedReason::Presented, self::shared($vendor), static fn(Signer $signer): array => $signer->sign('{}', self::at()));
+            self::refused(
+                UnsignedReason::Presented,
+                self::shared($vendor),
+                static fn(Signer $signer): array => $signer->sign('{}', self::at()),
+            );
         }
     }
 
@@ -189,7 +210,11 @@ final class SignerTest extends TestCase
         self::assertNotFalse($ec);
         self::assertTrue(openssl_pkey_export($ec, $other));
         self::assertIsString($other);
-        self::refused(UnsignedReason::UnusableKey, self::shared(Vendor::Discord, new PrivateKey(Secret::of($other))), $sign);
+        self::refused(
+            UnsignedReason::UnusableKey,
+            self::shared(Vendor::Discord, new PrivateKey(Secret::of($other))),
+            $sign,
+        );
         $spaced = "\n  " . str_replace("\n", "\n\t", trim($pem)) . "\r\n";
         [$native, $own] = self::both(self::shared(Vendor::Discord, new PrivateKey(Secret::of($spaced))), $sign);
         self::assertSame($native, $own);
@@ -224,15 +249,28 @@ final class SignerTest extends TestCase
             self::assertSame('msg_1', $written['webhook-id']);
         }
         // A scheme that signs no id writes none.
-        self::assertSame(['x-hub-signature-256'], array_keys(new Signer(Vendor::GitHub, Secret::of('k'))->sign('', self::at(), 'msg_1')));
+        self::assertSame(
+            ['x-hub-signature-256'],
+            array_keys(new Signer(Vendor::GitHub, Secret::of('k'))->sign('', self::at(), 'msg_1')),
+        );
     }
 
     public function testASchemeThatSignsTheAddressNeedsIt(): void
     {
-        self::refused(UnsignedReason::Unaddressed, self::shared(Vendor::Twilio), static fn(Signer $signer): array => $signer->sign('a=1', self::at()));
+        self::refused(
+            UnsignedReason::Unaddressed,
+            self::shared(Vendor::Twilio),
+            static fn(Signer $signer): array => $signer->sign('a=1', self::at()),
+        );
         $sent = new Sent('POST', 'https://hooks.example/sms');
-        foreach (self::both(self::shared(Vendor::Twilio), static fn(Signer $signer): array => $signer->sign('a=1', self::at(), sent: $sent)) as $headers) {
-            $verified = new Verifier(Vendor::Twilio, Secret::of(self::SECRET))->verify($headers, 'a=1', $sent, self::at());
+        foreach (self::both(
+            self::shared(Vendor::Twilio),
+            static fn(Signer $signer): array => $signer->sign('a=1', self::at(), sent: $sent),
+        ) as $headers) {
+            $verified = new Verifier(
+                Vendor::Twilio,
+                Secret::of(self::SECRET),
+            )->verify($headers, 'a=1', $sent, self::at());
             self::assertSame(Proof::Signed, $verified->proof);
         }
     }
@@ -241,9 +279,18 @@ final class SignerTest extends TestCase
     {
         $key = new Key(Secret::of(self::SECRET), 'webhooks_sharedkey_1');
         $sent = new Sent('POST', 'https://hooks.example/sms');
-        foreach (self::both(self::shared(Vendor::Twilio, $key), static fn(Signer $signer): array => $signer->sign('a=1', self::at(), sent: $sent)) as $headers) {
-            self::assertSame('key=webhooks_sharedkey_1,algorithm=HMAC_SHA256', $headers['x-twilio-webhooks-signature-settings']);
-            self::assertSame(Proof::Signed, new Verifier(Vendor::Twilio, $key)->verify($headers, 'a=1', $sent, self::at())->proof);
+        foreach (self::both(
+            self::shared(Vendor::Twilio, $key),
+            static fn(Signer $signer): array => $signer->sign('a=1', self::at(), sent: $sent),
+        ) as $headers) {
+            self::assertSame(
+                'key=webhooks_sharedkey_1,algorithm=HMAC_SHA256',
+                $headers['x-twilio-webhooks-signature-settings'],
+            );
+            self::assertSame(
+                Proof::Signed,
+                new Verifier(Vendor::Twilio, $key)->verify($headers, 'a=1', $sent, self::at())->proof,
+            );
         }
     }
 
@@ -251,14 +298,32 @@ final class SignerTest extends TestCase
     {
         $before = static fn(Signer $signer): array => $signer->sign('', new DateTimeImmutable('@-1'));
         self::refused(UnsignedReason::Time, self::shared(Vendor::Stripe), $before);
-        self::refused(UnsignedReason::Time, self::shared(Vendor::HubSpot), static fn(Signer $signer): array => $signer->sign('', new DateTimeImmutable('@-0.001'), sent: new Sent('POST', 'https://a.example/')));
+        self::refused(
+            UnsignedReason::Time,
+            self::shared(Vendor::HubSpot),
+            static fn(Signer $signer): array => $signer->sign(
+                '',
+                new DateTimeImmutable('@-0.001'),
+                sent: new Sent('POST', 'https://a.example/'),
+            ),
+        );
         self::assertCount(1, new Signer(Vendor::GitHub, Secret::of('k'))->sign('', new DateTimeImmutable('@-1')));
         // Half a second before 1970 is second 0, and a millisecond is not rounded.
-        foreach (self::both(self::shared(Vendor::Stripe), static fn(Signer $signer): array => $signer->sign('', new DateTimeImmutable('@-0.5'))) as $headers) {
+        foreach (self::both(
+            self::shared(Vendor::Stripe),
+            static fn(Signer $signer): array => $signer->sign('', new DateTimeImmutable('@-0.5')),
+        ) as $headers) {
             self::assertStringStartsWith('t=0,v1=', $headers['stripe-signature']);
         }
         $sent = new Sent('POST', 'https://a.example/');
-        foreach (self::both(self::shared(Vendor::HubSpot), static fn(Signer $signer): array => $signer->sign('', new DateTimeImmutable('@1800000000.9999'), sent: $sent)) as $headers) {
+        foreach (self::both(
+            self::shared(Vendor::HubSpot),
+            static fn(Signer $signer): array => $signer->sign(
+                '',
+                new DateTimeImmutable('@1800000000.9999'),
+                sent: $sent,
+            ),
+        ) as $headers) {
             self::assertSame('1800000000999', $headers['x-hubspot-request-timestamp']);
         }
         // Left out, the time is this moment.
@@ -281,7 +346,12 @@ final class SignerTest extends TestCase
     public function testNothingShowsTheKey(): void
     {
         $private = new PrivateKey(Secret::of(SignedVectorsTest::pem()), 'ep_1');
-        foreach ([print_r($private, true), var_export($private, true), json_encode($private), serialize($private->pem->name)] as $shown) {
+        foreach ([
+            print_r($private, true),
+            var_export($private, true),
+            json_encode($private),
+            serialize($private->pem->name),
+        ] as $shown) {
             self::assertIsString($shown);
             self::assertStringNotContainsString('PRIVATE', $shown);
         }

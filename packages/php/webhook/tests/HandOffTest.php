@@ -74,7 +74,10 @@ final class HandOffTest extends TestCase
             $now = new DateTimeImmutable('@' . self::NOW);
             $new = static fn(): Verifier => new Verifier($scheme, Secret::of(self::SECRET));
             $other = static fn(): Verifier => new Verifier($scheme, Secret::of('another key'));
-            foreach ([[$new(), $other()], Extension::without(static fn(): array => [$new(), $other()])] as [$verifier, $wrong]) {
+            foreach ([
+                [$new(), $other()],
+                Extension::without(static fn(): array => [$new(), $other()]),
+            ] as [$verifier, $wrong]) {
                 $verified = $verifier->verify($headers, $body, $sent, $now);
                 self::assertSame($id === '' ? null : $id, $verified->id);
                 self::assertSame($id === '' ? Proof::Presented : Proof::Signed, $verified->proof);
@@ -115,15 +118,24 @@ final class HandOffTest extends TestCase
 
             $seen->fails = true;
             $seen->says = 'no route to redis://:hunter2@cache.internal';
-            $refused = VerifierTest::assertRefused(Reason::Unkept, static fn(): Verified => $verified->once($seen, $until));
+            $refused = VerifierTest::assertRefused(
+                Reason::Unkept,
+                static fn(): Verified => $verified->once($seen, $until),
+            );
             self::assertSame(
                 'RuntimeException: no route to redis://[REDACTED]@cache.internal',
                 $refused->getPrevious()?->getMessage(),
             );
             self::assertNull($refused->getPrevious()->getPrevious());
 
-            $token = new Verifier(Scheme::token('token'), Secret::of(self::SECRET))->verify(['token' => self::SECRET], '');
-            VerifierTest::assertRefused(Reason::Unidentified, static fn(): Verified => $token->once(new FakeSeen(), $until));
+            $token = new Verifier(
+                Scheme::token('token'),
+                Secret::of(self::SECRET),
+            )->verify(['token' => self::SECRET], '');
+            VerifierTest::assertRefused(
+                Reason::Unidentified,
+                static fn(): Verified => $token->once(new FakeSeen(), $until),
+            );
         }
     }
 
