@@ -48,8 +48,10 @@ on this server and by the other on the next.
 
 5. **An engine change brings its vectors in the same change.** CI fails a
    pull request, and a push to `main`, that changes an engine's `src/` and
-   not its vectors, unless a commit says `Vectors: unchanged, <why>`. `just
-   ci` holds the same against `origin/main`.
+   not its vectors, unless a commit names it in a line
+   `Vectors: unchanged (<component>[, <component>...]), <why>`, which
+   waives those components and no other. `just ci` holds the same against
+   `origin/main`.
 
 6. **The format is held once, in Rust,** by `lunarlight-arch`, before any
    implementation reads a file.

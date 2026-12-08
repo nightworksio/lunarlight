@@ -279,5 +279,7 @@ against the commit `main` was at before it, and `just vectors-touched`
 runs the same before a push. Which implementations a component has does not
 matter here: one that exists only in Rust is held to its vectors by its
 Rust runner alone. A change that cannot alter an answer, such as a comment
-or a rename inside the crate, says so with a `Vectors: unchanged, <why>`
-line in one of the commit messages of the push.
+or a rename inside the crate, says so with a line
+`Vectors: unchanged (<component>[, <component>...]), <why>` in one of the
+commit messages of the push. It waives the components it names and no
+other; a line of another form waives nothing, and the step reports it.
