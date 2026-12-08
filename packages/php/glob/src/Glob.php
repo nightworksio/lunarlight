@@ -263,7 +263,7 @@ final readonly class Glob implements Stringable
      *
      * @return array<int, array<int, int>>
      */
-    private static function closures(#[SensitiveParameter] array $tokens, array $leaps): array
+    private static function closures(#[SensitiveParameter] array $tokens, #[SensitiveParameter] array $leaps): array
     {
         $closures = [];
         for ($at = \count($tokens); $at >= 0; --$at) {
@@ -282,8 +282,15 @@ final readonly class Glob implements Stringable
      *
      * @return array<int, int>
      */
-    private static function reach(int|string|null $token, int $at, array $after, array $leaps): array
-    {
+    private static function reach(
+        #[SensitiveParameter]
+        int|string|null $token,
+        int $at,
+        #[SensitiveParameter]
+        array $after,
+        #[SensitiveParameter]
+        array $leaps,
+    ): array {
         return match ($token) {
             self::SKIP => $after[$leaps[$at]] + $after[$at + 1],
             self::STAR, self::REST => [$at => $at] + $after[$at + 1],
@@ -338,7 +345,7 @@ final readonly class Glob implements Stringable
     }
 
     /** Whether `token` is a character, which takes itself, rather than a kind of step. */
-    private static function character(int|string $token): bool
+    private static function character(#[SensitiveParameter] int|string $token): bool
     {
         return \is_string($token);
     }
