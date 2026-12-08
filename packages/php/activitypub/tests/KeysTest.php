@@ -179,6 +179,22 @@ final class KeysTest extends TestCase
         self::assertSame('bad_key', self::refusal('{"kty":"RSA"}', jwk: true));
     }
 
+    public function testWhatOpenSslNotesOfAKeyIsLeftForNoOneToRead(): void
+    {
+        while (openssl_error_string() !== false) {
+            // What an earlier test left.
+        }
+        // A key of a private number of zero and a point not on the curve, which OpenSSL notes it opens no key of.
+        $zero = hex2bin('30770201010420') . str_repeat("\0", 32) . hex2bin('a00a06082a8648ce3d030107a144034200')
+            . "\x04" . str_repeat("\x01", 64);
+        self::assertSame('bad_key', self::refusal(self::pem('EC PRIVATE KEY', $zero)));
+        self::assertFalse(openssl_error_string());
+        // A public key of a point not on P-256, which OpenSSL notes it opens no key of.
+        $offCurve = hex2bin('3059301306072a8648ce3d020106082a8648ce3d030107034200') . "\x04" . str_repeat("\x01", 64);
+        self::assertFalse(PublicKey::fromPem(self::pem('PUBLIC KEY', $offCurve))->verifies('a', "\x30\x06\x02\x01\x01\x02\x01\x01"));
+        self::assertFalse(openssl_error_string());
+    }
+
     public function testAKeyCannotBeSerialisedOrPrinted(): void
     {
         [, , $jwk] = self::pair('ed25519');

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\ActivityPub;
 
+use Closure;
 use Lunarlight\Crypto\Jwk;
 use Lunarlight\Crypto\KeyError;
 use Lunarlight\Crypto\KeyKind;
@@ -71,17 +72,18 @@ final class SigningKey
      */
     public function sign(string $message): string
     {
-        if ($this->opened === null) {
-            return Ed25519::signed($this->key, $message)
-                ?? throw ActivityPubError::signature('crypto', 'the implementation refused the key');
+        $opened = $this->opened;
+        if ($opened === null) {
+            return Ed25519::signed($this->key, $message) ?? self::refused();
         }
         $hash = $this->key->kind() === KeyKind::EcP384 ? OPENSSL_ALGO_SHA384 : OPENSSL_ALGO_SHA256;
-        $signed = openssl_sign($message, $signature, $this->opened, $hash);
-        self::forgotten();
 
-        return $signed && \is_string($signature)
-            ? $signature
-            : throw ActivityPubError::signature('crypto', 'the implementation refused the key');
+        return self::quietly(static function () use ($message, $opened, $hash): ?string {
+            // A signature is written only where one is made.
+            openssl_sign($message, $signature, $opened, $hash);
+
+            return \is_string($signature) ? $signature : null;
+        }) ?? self::refused();
     }
 
     /** @return array{kind: string} */
@@ -108,13 +110,12 @@ final class SigningKey
         if ($kind === KeyKind::Ed25519) {
             return new self($key, null);
         }
-        $opened = openssl_pkey_get_private($key->toPem()->expose());
-        self::forgotten();
+        $opened = self::quietly(static fn(): OpenSSLAsymmetricKey|false => openssl_pkey_get_private($key->toPem()->expose()));
         if ($opened === false) {
             throw new ActivityPubError('bad_key');
         }
         if ($kind === KeyKind::Rsa && !self::taken($opened)) {
-            throw ActivityPubError::signature('crypto', 'the implementation refused the key');
+            self::refused();
         }
 
         return new self($key, $opened);
@@ -134,11 +135,30 @@ final class SigningKey
         return Key::rsa(\is_string($modulus) ? $modulus : '', \is_string($exponent) ? $exponent : '')->takes();
     }
 
-    /** Drops what OpenSSL noted, which is of the key and no one else's to read. */
-    private static function forgotten(): void
+    /**
+     * What `run`, a call to OpenSSL, gives, with what OpenSSL noted while it ran dropped: a note
+     * is of the key, and no one else's to read.
+     *
+     * @template T
+     *
+     * @param Closure(): T $run
+     *
+     * @return T
+     */
+    private static function quietly(Closure $run): mixed
     {
-        while (openssl_error_string() !== false) {
-            // Each call takes one note off the queue.
+        try {
+            return $run();
+        } finally {
+            while (openssl_error_string() !== false) {
+                // Each call takes one note off the queue.
+            }
         }
+    }
+
+    /** Refuses the key as the implementation does, the one way a key it signs with is refused. */
+    private static function refused(): never
+    {
+        throw ActivityPubError::signature('crypto', 'the implementation refused the key');
     }
 }
