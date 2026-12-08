@@ -9,6 +9,7 @@
 //! under, and [`unlisted`] names a workspace on disk the table leaves out.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::ffi::OsStr;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
@@ -410,7 +411,7 @@ fn unlisted_by(listed: &[&str], file: &str, root: &Path) -> Result<Vec<String>, 
 
 /// Every directory at or under `directory` whose manifest opens a workspace.
 fn workspaces(directory: &Path, found: &mut Vec<PathBuf>) -> Result<(), ReadError> {
-    let name = directory.file_name().and_then(|name| name.to_str());
+    let name = directory.file_name().and_then(OsStr::to_str);
     if name.is_none_or(|name| name.starts_with('.') || NOT_OURS.contains(&name)) {
         return Ok(());
     }

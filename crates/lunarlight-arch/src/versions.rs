@@ -10,6 +10,7 @@
 //! [`stated`] finds every such place, and [`check`] names each that says
 //! another version than the root's.
 
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 use crate::workspace::{NOT_OURS, ReadError, entries};
@@ -117,8 +118,8 @@ pub fn stated(root: &Path) -> Result<Vec<Stated>, ReadError> {
     }
     let mut found = Vec::new();
     for path in files {
-        let name = path.file_name().and_then(|name| name.to_str());
-        let extension = path.extension().and_then(|extension| extension.to_str());
+        let name = path.file_name().and_then(OsStr::to_str);
+        let extension = path.extension().and_then(OsStr::to_str);
         let kind = match (name, extension) {
             (Some("Cargo.toml"), _) => Kind::Manifest,
             (Some("package.json" | "composer.json"), _) => Kind::Json,
@@ -172,7 +173,7 @@ fn walk(path: &Path, files: &mut Vec<PathBuf>) -> Result<(), ReadError> {
         files.push(path.to_path_buf());
         return Ok(());
     }
-    let name = path.file_name().and_then(|name| name.to_str());
+    let name = path.file_name().and_then(OsStr::to_str);
     if name.is_none_or(|name| name.starts_with('.') || NOT_OURS.contains(&name)) {
         return Ok(());
     }
