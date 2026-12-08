@@ -89,6 +89,9 @@ final class Timestamp
      */
     private static function offset(#[SensitiveParameter] array $found): ?int
     {
+        // PHP compares and multiplies a numeric text as the number it writes, and a part left out,
+        // which is null, as 0, so the numbers are read only to say what they are.
+        // @infection-ignore-all equivalent: PHP reads a numeric text and a null as their numbers here
         [$hours, $minutes, $seconds] = array_map(intval(...), [$found[11], $found[13], $found[14]]);
         if ($hours > 25 || $minutes > 59 || $seconds > 59) {
             return null;
