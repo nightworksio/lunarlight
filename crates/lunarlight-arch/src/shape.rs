@@ -338,56 +338,65 @@ fn errors(items: &[Item], closed: &[&str]) -> Vec<Finding> {
         .iter()
         .filter(|item| item.keyword == "struct" || item.keyword == "enum")
         .collect();
-    let is_error = |item: &Item| {
-        item.name.ends_with("Error")
-            || impls.iter().any(|(_, implemented)| {
-                implemented.trait_name.as_deref() == Some("Error")
-                    && implemented.self_name == item.name
-            })
-    };
     // The public enums of the crate that are no error: what an error's
     // reasons are, when it holds one.
     let reason_enums: Vec<String> = types
         .iter()
-        .filter(|item| item.public && item.keyword == "enum" && !is_error(item))
+        .filter(|item| item.public && item.keyword == "enum" && !is_error(item, &impls))
         .map(|item| item.name.clone())
         .collect();
-    let mut found = Vec::new();
-    for item in types.iter().filter(|item| item.public) {
+    let crate_items = Crate {
+        impls: &impls,
+        types: &types,
+        reason_enums: &reason_enums,
+        closed,
+    };
+    types
+        .iter()
+        .filter(|item| item.public)
+        .flat_map(|item| crate_items.errors_of(item))
+        .collect()
+}
+
+/// Whether `item` is an error type: its name ends in `Error`, or the crate
+/// implements a trait named `Error` for it.
+fn is_error(item: &Item, impls: &[(&Item, Implemented)]) -> bool {
+    item.name.ends_with("Error")
+        || impls.iter().any(|(_, implemented)| {
+            implemented.trait_name.as_deref() == Some("Error") && implemented.self_name == item.name
+        })
+}
+
+/// What [`errors`] reads one public type against: the crate's `impl`s and
+/// types, the enums its errors may hold their reasons in, and the error
+/// enums that may leave out `#[non_exhaustive]`.
+struct Crate<'a> {
+    impls: &'a [(&'a Item, Implemented)],
+    types: &'a [&'a Item],
+    reason_enums: &'a [String],
+    closed: &'a [&'a str],
+}
+
+impl Crate<'_> {
+    /// What is wrong with one public struct or enum, as an error or a kind.
+    fn errors_of(&self, item: &Item) -> Vec<Finding> {
         let enumerated = item.keyword == "enum";
-        let error = is_error(item);
+        let error = is_error(item, self.impls);
         let kind = enumerated && item.name.ends_with("Kind");
-        let alone = types.iter().filter(|other| other.name == item.name).count() == 1;
-        let answers = |method: &str| {
-            impls.iter().any(|(at, implemented)| {
-                implemented.self_name == item.name
-                    && (alone || at.file == item.file)
-                    && implemented
-                        .body
-                        .iter()
-                        .any(|inner| answers_a_word(inner, method))
-            })
-        };
         let name = &item.name;
         let what = if error { "error" } else { "kind" };
-        if enumerated && (error || kind) && !item.non_exhaustive && !closed.contains(&name.as_str())
+        let mut found = Vec::new();
+        if enumerated
+            && (error || kind)
+            && !item.non_exhaustive
+            && !self.closed.contains(&name.as_str())
         {
             found.push(item.finding(Rule::Errors, format!(
                 "`{name}` is a public {what} enum without `#[non_exhaustive]`; a variant added later would break every match on it outside its crate"
             )));
         }
-        let has = |method: &str| {
-            impls.iter().any(|(at, implemented)| {
-                implemented.self_name == item.name
-                    && (alone || at.file == item.file)
-                    && implemented
-                        .body
-                        .iter()
-                        .any(|inner| inner.keyword == "fn" && inner.name == method)
-            })
-        };
-        if error && !answers("kind") {
-            let what = if has("kind") {
+        if error && !self.answers(item, "kind") {
+            let what = if self.has(item, "kind") {
                 format!(
                     "`{name}::kind` does not answer a `&'static str`; answer the word its vectors expect from `kind()`, and an enum of its reasons from `reason()`"
                 )
@@ -398,17 +407,32 @@ fn errors(items: &[Item], closed: &[&str]) -> Vec<Finding> {
             };
             found.push(item.finding(Rule::Errors, what));
         }
-        let body = if enumerated || !error {
-            Vec::new()
-        } else {
-            fields(item)
-        };
+        if error && !enumerated {
+            found.extend(self.fields_of(item));
+        }
+        if kind && !self.answers(item, "name") {
+            found.push(item.finding(Rule::Errors, format!(
+                "`{name}` is a public kind without `fn name(self) -> &'static str`; answer its word, in `snake_case`, which its error's `kind()` answers"
+            )));
+        }
+        found
+    }
+
+    /// What is wrong with the fields of an error struct: reasons held in an
+    /// enum of the crate that no `reason()` answers, and a public field.
+    fn fields_of(&self, item: &Item) -> Vec<Finding> {
+        let name = &item.name;
+        let body = fields(item);
+        let mut found = Vec::new();
         let reasons = body.iter().find_map(|tree| match tree {
-            TokenTree::Ident(ident) => reason_enums.iter().find(|reason| ident == reason.as_str()),
+            TokenTree::Ident(ident) => self
+                .reason_enums
+                .iter()
+                .find(|reason| ident == reason.as_str()),
             _ => None,
         });
         if let Some(reason) = reasons
-            && !has("reason")
+            && !self.has(item, "reason")
         {
             found.push(item.finding(Rule::Errors, format!(
                 "`{name}` holds its reasons as `{reason}`; answer it from `fn reason(&self) -> {reason}`, beside `kind()`"
@@ -423,13 +447,38 @@ fn errors(items: &[Item], closed: &[&str]) -> Vec<Finding> {
                 )));
             }
         }
-        if kind && !answers("name") {
-            found.push(item.finding(Rule::Errors, format!(
-                "`{name}` is a public kind without `fn name(self) -> &'static str`; answer its word, in `snake_case`, which its error's `kind()` answers"
-            )));
-        }
+        found
     }
-    found
+
+    /// The items of every `impl` that `item`'s methods are read from: each
+    /// whose type has its last name, and only those in its own file when
+    /// another type of the crate shares the name.
+    fn methods<'a>(&'a self, item: &'a Item) -> impl Iterator<Item = &'a Item> {
+        let alone = self
+            .types
+            .iter()
+            .filter(|other| other.name == item.name)
+            .count()
+            == 1;
+        self.impls
+            .iter()
+            .filter(move |(at, implemented)| {
+                implemented.self_name == item.name && (alone || at.file == item.file)
+            })
+            .flat_map(|(_, implemented)| implemented.body.iter())
+    }
+
+    /// Whether `item` has a method `method` that answers a `&'static str`.
+    fn answers(&self, item: &Item, method: &str) -> bool {
+        self.methods(item)
+            .any(|inner| answers_a_word(inner, method))
+    }
+
+    /// Whether `item` has a method named `method`.
+    fn has(&self, item: &Item, method: &str) -> bool {
+        self.methods(item)
+            .any(|inner| inner.keyword == "fn" && inner.name == method)
+    }
 }
 
 /// The top level of a struct's fields: what is between its braces, or
