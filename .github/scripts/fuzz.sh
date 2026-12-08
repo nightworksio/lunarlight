@@ -20,6 +20,12 @@ cd "$(dirname "$0")/../.."
 seconds="${1:-60}"
 slowest=30
 
+# cargo-fuzz builds for the target it was itself built for unless it is
+# told another, and the release CI installs is built for musl, whose
+# statically linked libc the sanitizer cannot run beside. The targets are
+# built for the compiler's own host instead.
+host="$(rustc +nightly -vV | sed -n 's/^host: //p')"
+
 targets="$(cargo +nightly fuzz list --fuzz-dir fuzz)"
 if [[ -z "$targets" ]]; then
   echo "fuzz: cargo fuzz named no target, so nothing would be run" >&2
@@ -34,7 +40,7 @@ while IFS= read -r target; do
     options+=("-dict=${dictionary}")
   fi
   echo "fuzz: ${target} for ${seconds} s"
-  cargo +nightly fuzz run --fuzz-dir fuzz "$target" -- "${options[@]}" || failed+=("$target")
+  cargo +nightly fuzz run --fuzz-dir fuzz --target "$host" "$target" -- "${options[@]}" || failed+=("$target")
 done <<<"$targets"
 
 if [[ "${#failed[@]}" -gt 0 ]]; then
