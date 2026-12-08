@@ -71,7 +71,7 @@ class Marks {
 /** The tag whose `<` is before `text`, if it is one. */
 function tag(text: string, part: Text): Mark | undefined {
     const close = text.startsWith('/');
-    const name = (close ? text.slice(1) : text).replace(/[^A-Za-z0-9-][\s\S]*$/, '');
+    const name = (close ? text.slice(1) : text).replace(/[^A-Za-z0-9-][\s\S]*/, '');
     return /^[A-Za-z]/.test(name)
         ? [close ? 'close' : 'open', name, part.start, part.end]
         : undefined;

@@ -2,9 +2,8 @@
 import { Tag } from '@nightworksio/lunarlight-locale';
 
 import { nfc, whole } from './chars.ts';
-import type { Decimal } from './decimal.ts';
 import type { MessageError } from './error.ts';
-import { Bridge, type Functions, type Value, given } from './function.ts';
+import { Bridge, type Functions, type Held, type Value, given } from './function.ts';
 import { type Message, treeOf } from './message.ts';
 import { type FormattedPart, MOST, Writing } from './writing.ts';
 
@@ -98,7 +97,7 @@ export class Formatter {
      * @throws whatever the functions threw, once the message is written
      */
     format(message: Message, values: Readonly<Record<string, Value>> = {}): Formatted {
-        const named = new Map<string, string | Decimal | readonly string[]>();
+        const named = new Map<string, Held>();
         for (const [name, value] of Object.entries(values)) {
             named.set(nfc(whole(name)), given(value));
         }

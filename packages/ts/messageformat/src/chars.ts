@@ -1,6 +1,8 @@
 // The characters of a message, and what each is to it. A message is read as its bytes of UTF-8,
 // as the Rust crate reads it, so that every place is the same byte in every language.
 
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+
 /** How many bytes the character that starts with `lead` has. */
 export function width(lead: number): number {
     if (lead < 0xc0) {
@@ -24,7 +26,8 @@ export function point(bytes: Uint8Array, at: number): number {
     if (wide === 1) {
         return lead;
     }
-    let code = lead & (wide === 2 ? 0x1f : wide === 3 ? 0x0f : 0x07);
+    // A lead byte holds as many bits of the code as are left after its `wide` ones and a zero.
+    let code = lead & (0xff >> (wide + 1));
     for (let next = 1; next < wide; next++) {
         code = (code << 6) | (item(bytes, at + next, 0) & 0x3f);
     }
@@ -142,9 +145,17 @@ export function whole(text: string): string {
 
 /** How many bytes `text` has in UTF-8. */
 export function byteLength(text: string): number {
-    let length = 0;
-    for (const code of points(text)) {
-        length += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
+    return utf8(text).length;
+}
+
+/**
+ * `text` without the run of `character` at its end, read a character at a time from the end, where
+ * a pattern anchored at the end would be tried again from every character of a long run.
+ */
+export function trimmedEnd(text: string, character: string): string {
+    let end = text.length;
+    while (text.charAt(end - 1) === character) {
+        end -= 1;
     }
-    return length;
+    return text.slice(0, end);
 }

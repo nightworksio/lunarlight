@@ -3,7 +3,7 @@
 // which the Rust engine uses, so that each language writes the same digits.
 //
 // Positions are powers of ten: 0 is the ones, -1 the tenths.
-import { item } from './chars.ts';
+import { item, trimmedEnd } from './chars.ts';
 
 export type Mode =
     | 'halfExpand'
@@ -31,7 +31,7 @@ const MOST = 32767;
 /** The largest 128-bit signed integer, which the Rust engine adds numbers in. */
 const I128 = (1n << 127n) - 1n;
 
-const NUMBER = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?$/;
+const NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][-+]?\d+)?$/;
 
 /** -1, 0 or 1, as `a` is below, at or above `b`. */
 function compare(a: number, b: number): number {
@@ -88,7 +88,7 @@ export class Decimal {
         const whole = digits.replace(/^-?0*/, '');
         number.#upper = Math.max(whole.length - 1, 0);
         number.#magnitude = number.#upper;
-        number.#digits = Array.from(whole.replace(/0+$/, ''), Number);
+        number.#digits = Array.from(trimmedEnd(whole, '0'), Number);
         return number;
     }
 
@@ -103,7 +103,7 @@ export class Decimal {
         // The fewest digits that are read back as the float, which are the digits nearest to it.
         const [mantissa = '', exponent = ''] = Math.abs(number).toExponential().split('e');
         const negative = number < 0 || Object.is(number, -0);
-        const digits = mantissa.replace('.', '').replace(/0+$/, '');
+        const digits = trimmedEnd(mantissa.replace('.', ''), '0');
         const point = Number(exponent) + 1;
         let plain: string;
         if (digits === '') {
@@ -143,7 +143,7 @@ export class Decimal {
         if (first < 0) {
             return exponent === undefined ? number : undefined;
         }
-        number.#digits = Array.from(all.slice(first).replace(/0+$/, ''), Number);
+        number.#digits = Array.from(trimmedEnd(all.slice(first), '0'), Number);
         number.#magnitude = whole.length - 1 - first;
         if (exponent !== undefined) {
             const power = Number(exponent);
@@ -418,24 +418,12 @@ export class Decimal {
             case 5:
                 digits[last] = at(last) < 5 ? 5 : 10;
                 break;
-            case 25: {
-                if (digits.length === 1) {
-                    this.#digits = [2, 5];
-                    this.#magnitude++;
-                    this.#upper = Math.max(this.#upper, this.#magnitude);
+            case 25:
+                if (this.#quarterUp(digits)) {
                     return;
                 }
-                const both = at(last - 1) * 10 + at(last);
-                if (both < 75) {
-                    [digits[last - 1], digits[last]] =
-                        both < 25 ? [2, 5] : both < 50 ? [5, 0] : [7, 5];
-                    this.#digits = trimmed(digits);
-                    return;
-                }
-                [digits[last - 1], digits[last]] = [10, 0];
                 last--;
                 break;
-            }
             default:
                 digits[last] = at(last) + 1;
                 break;
@@ -455,6 +443,28 @@ export class Decimal {
             return;
         }
         this.#digits = trimmed(digits);
+    }
+
+    /**
+     * Raises the last two of `digits` to the quarter above them, and says whether that is the
+     * number: not where they carry into the digit before, as 0.80 does into 1.00.
+     */
+    #quarterUp(digits: number[]): boolean {
+        if (digits.length === 1) {
+            this.#digits = [2, 5];
+            this.#magnitude++;
+            this.#upper = Math.max(this.#upper, this.#magnitude);
+            return true;
+        }
+        const last = digits.length - 1;
+        const both = item(digits, last - 1, 0) * 10 + item(digits, last, 0);
+        if (both < 75) {
+            [digits[last - 1], digits[last]] = quarter(Math.floor(both / 25) + 1);
+            this.#digits = trimmed(digits);
+            return true;
+        }
+        [digits[last - 1], digits[last]] = [10, 0];
+        return false;
     }
 
     /** Rounds toward zero. */
@@ -477,13 +487,7 @@ export class Decimal {
         } else if (increment === 5) {
             digits[last] = at(last) < 5 ? 0 : 5;
         } else if (increment === 25) {
-            if (digits.length === 1) {
-                digits[last] = 0;
-            } else {
-                const both = at(last - 1) * 10 + at(last);
-                [digits[last - 1], digits[last]] =
-                    both < 25 ? [0, 0] : both < 50 ? [2, 5] : both < 75 ? [5, 0] : [7, 5];
-            }
+            quarterDown(digits);
         }
         this.#digits = trimmed(digits);
         if (this.#digits.length === 0) {
@@ -503,7 +507,11 @@ export class Decimal {
                 this.sign = '';
                 break;
             case 'exceptZero':
-                this.sign = zero ? '' : negative ? '-' : '+';
+                if (zero) {
+                    this.sign = '';
+                } else {
+                    this.sign = negative ? '-' : '+';
+                }
                 break;
             case 'negative':
                 this.sign = negative && !zero ? '-' : '';
@@ -524,6 +532,23 @@ export class Decimal {
 }
 
 /** The digits without the zeros at their end. */
+/** The two digits of `quarters` quarters of a hundred: 00, 25, 50 or 75. */
+function quarter(quarters: number): [number, number] {
+    const value = quarters * 25;
+    return [Math.floor(value / 10), value % 10];
+}
+
+/** `digits` with their last two lowered to the quarter below them, or the one digit to zero. */
+function quarterDown(digits: number[]): void {
+    const last = digits.length - 1;
+    if (last === 0) {
+        digits[0] = 0;
+        return;
+    }
+    const both = item(digits, last - 1, 0) * 10 + item(digits, last, 0);
+    [digits[last - 1], digits[last]] = quarter(Math.floor(both / 25));
+}
+
 function trimmed(digits: number[]): number[] {
     let end = digits.length;
     while (end > 0 && digits[end - 1] === 0) {

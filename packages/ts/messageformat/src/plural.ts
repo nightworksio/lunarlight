@@ -4,6 +4,7 @@
 import type { Tag } from '@nightworksio/lunarlight-locale';
 import { lower } from '@nightworksio/lunarlight-bytes';
 
+import { trimmedEnd } from './chars.ts';
 import { LOCALES } from './data.ts';
 import type { Decimal } from './decimal.ts';
 
@@ -105,7 +106,7 @@ export class Plural {
             i: digits(whole),
             v: fraction.length,
             f: digits(fraction),
-            t: digits(fraction.replace(/0+$/, '')),
+            t: digits(trimmedEnd(fraction, '0')),
         };
         for (const [category, , rule] of this.#rules) {
             if (fits(operands, rule)) {
@@ -141,7 +142,7 @@ function holds(operands: Operands, comparison: string): boolean {
     const left = comparison.slice(0, equals);
     const right = comparison.slice(equals + 1);
     const differs = left.endsWith('!');
-    const [operand = '', modulus = '0'] = left.replace(/!+$/, '').split('%');
+    const [operand = '', modulus = '0'] = trimmedEnd(left, '!').split('%');
     let value = 0;
     if (operand === 'n' || operand === 'i') {
         value = operands.i;

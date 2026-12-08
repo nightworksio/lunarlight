@@ -70,10 +70,13 @@ export interface Answer {
  */
 export type Functions = (name: string, call: Call) => Answer | FunctionErrorKind | null | undefined;
 
+/** A value as a message holds it once it is given: text, a number, or a list. */
+export type Held = string | Decimal | readonly string[];
+
 /** A value, and what it is as a part of a message. */
 export interface Resolved {
     /** The value another function is given: text, a number, or a list. */
-    readonly value: string | Decimal | readonly string[];
+    readonly value: Held;
     /** How it is written, or nothing where it only chooses. */
     readonly text: string;
     /** The error of a value that cannot be written. */
@@ -103,17 +106,24 @@ export function listed(items: readonly string[]): string {
     return items.join(', ');
 }
 
+/** A number no decimal holds, as Rust writes it: `NaN`, `inf` or `-inf`. */
+function unread(value: number): string {
+    if (Number.isNaN(value)) {
+        return 'NaN';
+    }
+    return value > 0 ? 'inf' : '-inf';
+}
+
 /**
  * A value as a message is given it.
  *
  * @throws TypeError|RangeError where it is none a message takes
  */
-export function given(value: unknown): string | Decimal | readonly string[] {
+export function given(value: unknown): Held {
     if (typeof value === 'number') {
         const number = Decimal.float(value);
         if (number === undefined) {
-            const named = Number.isNaN(value) ? 'NaN' : value > 0 ? 'inf' : '-inf';
-            throw new RangeError(`${named} is not a number a message is given`);
+            throw new RangeError(`${unread(value)} is not a number a message is given`);
         }
         return number;
     }

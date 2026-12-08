@@ -75,8 +75,8 @@ class Mf2 {
                 } else {
                     throw reader.expected('a declaration, or a pattern in {{ and }}');
                 }
-            } catch (thrown) {
-                reader.fail(mistaken(thrown));
+            } catch (error) {
+                reader.fail(mistaken(error));
                 reader.resume(STATEMENTS);
                 if (reader.peek() === undefined) {
                     return [declarations, []];
@@ -144,8 +144,8 @@ class Mf2 {
         for (;;) {
             try {
                 variants.push(this.variant());
-            } catch (thrown) {
-                reader.fail(mistaken(thrown));
+            } catch (error) {
+                reader.fail(mistaken(error));
                 reader.resume(['{{']);
                 if (reader.eat('{{')) {
                     this.pattern(true);
@@ -190,20 +190,14 @@ class Mf2 {
             }
             const next = reader.next();
             if (next === 0x7b) {
-                try {
-                    pattern.push(this.placeholder(start));
-                } catch (thrown) {
-                    reader.fail(mistaken(thrown));
-                    reader.resume(['{', '}']);
-                    reader.eat('}');
-                }
+                this.#placeholderOf(pattern, start);
             } else if (next !== undefined) {
                 reader.errors.push(
                     new MessageError(
                         'syntax_error',
                         start,
                         reader.at,
-                        'a \\ before this character, or another character',
+                        String.raw`a \ before this character, or another character`,
                     ),
                 );
             } else {
@@ -212,6 +206,18 @@ class Mf2 {
                 }
                 return pattern;
             }
+        }
+    }
+
+    /** Adds the placeholder after a `{` at `start` to `pattern`, or goes on past a mistake in it. */
+    #placeholderOf(pattern: Part[], start: number): void {
+        const reader = this.#reader;
+        try {
+            pattern.push(this.placeholder(start));
+        } catch (error) {
+            reader.fail(mistaken(error));
+            reader.resume(['{', '}']);
+            reader.eat('}');
         }
     }
 
@@ -241,7 +247,7 @@ class Mf2 {
             return undefined;
         }
         reader.at += 2;
-        return String.fromCharCode(next);
+        return String.fromCodePoint(next);
     }
 
     /** What is after a `{`, with its `}`. */
@@ -277,12 +283,12 @@ class Mf2 {
     expression(start: number): Expression {
         const reader = this.#reader;
         const next = reader.peek();
-        const operand: Operand | undefined =
-            next === 0x3a
-                ? undefined
-                : next === 0x24
-                  ? this.variable()
-                  : { value: this.literal(), variable: false };
+        let operand: Operand | undefined;
+        if (next === 0x24) {
+            operand = this.variable();
+        } else if (next !== 0x3a) {
+            operand = { value: this.literal(), variable: false };
+        }
         let annotation = undefined;
         if (operand === undefined || this.afterSpace((code) => code === 0x3a)) {
             reader.need(':', 'a function');

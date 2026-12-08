@@ -78,14 +78,12 @@ export class PluralForms {
      * @throws RangeError where it is none
      */
     static count(count: bigint | string): bigint {
-        const read =
-            typeof count === 'bigint'
-                ? count >= 0n && count <= U64
-                    ? count
-                    : undefined
-                : /^[0-9]+$/.test(count)
-                  ? u64(count)
-                  : undefined;
+        let read: bigint | undefined;
+        if (typeof count === 'bigint') {
+            read = count >= 0n && count <= U64 ? count : undefined;
+        } else {
+            read = /^\d+$/.test(count) ? u64(count) : undefined;
+        }
         if (read === undefined) {
             throw new RangeError(
                 `${debugQuoted(String(count))} is no count: a count is a whole number from 0 to 18446744073709551615, in decimal`,

@@ -265,7 +265,7 @@ class Parser {
     /** Whether `wanted` is next. */
     #sees(wanted: string): boolean {
         for (let at = 0; at < wanted.length; at++) {
-            if (this.#text[this.#at + at] !== wanted.charCodeAt(at)) {
+            if (this.#text[this.#at + at] !== wanted.codePointAt(at)) {
                 return false;
             }
         }
@@ -544,7 +544,7 @@ export class Forms {
         const rules = Plural.cardinal(locale);
         const counts: number[] = Array.from({ length: COUNTED + 1 }, (_, count) => count);
         for (const [, first] of rules.categories()) {
-            if (/^[0-9]+$/.test(first)) {
+            if (/^\d+$/.test(first)) {
                 counts.push(Number(first));
             }
         }

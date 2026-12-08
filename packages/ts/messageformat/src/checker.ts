@@ -152,9 +152,10 @@ class Checker {
         }
         const select = called.options.find((option) => option.name === 'select')?.value;
         const how = select !== undefined && !select.variable ? select.value : undefined;
-        const rules =
-            how === 'exact' ? undefined : how === 'ordinal' ? this.#ordinal : this.#cardinal;
-        return [rules, whole];
+        if (how === 'exact') {
+            return [undefined, whole];
+        }
+        return [how === 'ordinal' ? this.#ordinal : this.#cardinal, whole];
     }
 
     pattern(pattern: Pattern): void {

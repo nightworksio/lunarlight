@@ -10,6 +10,7 @@ import {
     type Called,
     type Direction,
     type FunctionErrorKind,
+    type Held,
     type Resolved,
     listed,
 } from './function.ts';
@@ -20,10 +21,11 @@ import type { Annotation, Expression, Markup, Pattern, Setting, Tree, Variant } 
 /** How many bytes of values are written before the rest are left out. A short message can use a long value very often. */
 export const MOST = 1_048_576;
 
-const LTR = '⁦';
-const RTL = '⁧';
-const FIRST_STRONG = '⁨';
-const POP = '⁩';
+// The isolates of Unicode's bidirectional algorithm, written as escapes so that a reader sees them.
+const LTR = '\u2066';
+const RTL = '\u2067';
+const FIRST_STRONG = '\u2068';
+const POP = '\u2069';
 
 /**
  * A part of a message that was written that is not text: one of `value`, `isolate`, `fallback`,
@@ -108,7 +110,7 @@ function source(expression: Expression): string {
     }
     return operand.variable
         ? `$${operand.value}`
-        : `|${operand.value.replaceAll('\\', '\\\\').replaceAll('|', '\\|')}|`;
+        : `|${operand.value.replaceAll('\\', String.raw`\\`).replaceAll('|', String.raw`\|`)}|`;
 }
 
 export class Writing {
@@ -123,13 +125,13 @@ export class Writing {
     #used = 0;
     readonly #rtl: boolean;
     readonly #locale: Tag;
-    readonly #arguments: ReadonlyMap<string, string | Decimal | readonly string[]>;
+    readonly #arguments: ReadonlyMap<string, Held>;
     readonly #functions: Bridge | undefined;
     readonly #isolate: boolean;
 
     private constructor(
         locale: Tag,
-        values: ReadonlyMap<string, string | Decimal | readonly string[]>,
+        values: ReadonlyMap<string, Held>,
         functions: Bridge | undefined,
         isolate: boolean,
     ) {
@@ -148,7 +150,7 @@ export class Writing {
     static format(
         message: Tree,
         locale: Tag,
-        values: ReadonlyMap<string, string | Decimal | readonly string[]>,
+        values: ReadonlyMap<string, Held>,
         isolate: boolean | undefined,
         functions: Bridge | undefined,
     ): Writing {
@@ -202,14 +204,12 @@ export class Writing {
         direction: Direction | undefined,
         always: boolean,
     ): void {
-        const mark =
-            direction === 'ltr'
-                ? this.#rtl || always
-                    ? LTR
-                    : undefined
-                : direction === 'rtl'
-                  ? RTL
-                  : FIRST_STRONG;
+        let mark: string | undefined = FIRST_STRONG;
+        if (direction === 'ltr') {
+            mark = this.#rtl || always ? LTR : undefined;
+        } else if (direction === 'rtl') {
+            mark = RTL;
+        }
         if (!this.#isolate || mark === undefined) {
             this.parts.push(part);
             this.text += text;
@@ -258,22 +258,7 @@ export class Writing {
         let best: Pattern = [];
         let bestRanks: number[] | undefined;
         for (const variant of variants) {
-            const ranks: (number | undefined)[] = [];
-            // As many keys as both have, as Rust zips them.
-            for (const [at, [chooses, number]] of keys.slice(0, variant.keys.length).entries()) {
-                const key = variant.keys[at];
-                if (key === undefined) {
-                    ranks.push(Number.MAX_SAFE_INTEGER);
-                    continue;
-                }
-                if (number && !Decimal.isNumber(key) && !isCategory(key)) {
-                    this.errors.push(
-                        new MessageError('bad_variant_key', variant.start, variant.end),
-                    );
-                }
-                const rank = chooses.indexOf(key);
-                ranks.push(rank < 0 ? undefined : rank);
-            }
+            const ranks = this.#ranks(keys, variant);
             if (ranks.includes(undefined)) {
                 continue;
             }
@@ -284,6 +269,31 @@ export class Writing {
             }
         }
         return best;
+    }
+
+    /**
+     * Where each key of `variant` stands among those its selector chooses, best first: nothing for
+     * one that is not chosen, and a key that matches anything after every one that is chosen.
+     */
+    #ranks(
+        keys: readonly [readonly string[], boolean][],
+        variant: Variant,
+    ): (number | undefined)[] {
+        const ranks: (number | undefined)[] = [];
+        // As many keys as both have, as Rust zips them.
+        for (const [at, [chooses, number]] of keys.slice(0, variant.keys.length).entries()) {
+            const key = variant.keys[at];
+            if (key === undefined) {
+                ranks.push(Number.MAX_SAFE_INTEGER);
+                continue;
+            }
+            if (number && !Decimal.isNumber(key) && !isCategory(key)) {
+                this.errors.push(new MessageError('bad_variant_key', variant.start, variant.end));
+            }
+            const rank = chooses.indexOf(key);
+            ranks.push(rank < 0 ? undefined : rank);
+        }
+        return ranks;
     }
 
     #resolve(expression: Expression): Found {
@@ -327,7 +337,7 @@ export class Writing {
     }
 
     /** A value the message was given, as it is when no function says how. */
-    #given(value: string | Decimal | readonly string[]): Resolved {
+    #given(value: Held): Resolved {
         if (typeof value === 'string') {
             return { value, text: value };
         }

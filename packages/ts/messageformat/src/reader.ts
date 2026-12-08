@@ -33,7 +33,7 @@ export class Reader {
     /** Whether `wanted`, which is ASCII, is next. */
     sees(wanted: string): boolean {
         for (let at = 0; at < wanted.length; at++) {
-            if (this.bytes[this.at + at] !== wanted.charCodeAt(at)) {
+            if (this.bytes[this.at + at] !== wanted.codePointAt(at)) {
                 return false;
             }
         }

@@ -152,8 +152,8 @@ class Mf1 {
             if (reader.eat('{')) {
                 try {
                     pattern.push(this.argument(start, depth));
-                } catch (thrown) {
-                    reader.fail(mistaken(thrown));
+                } catch (error) {
+                    reader.fail(mistaken(error));
                     this.leave();
                 }
             } else if (hash !== undefined && reader.eat('#')) {
@@ -203,7 +203,11 @@ class Mf1 {
             if (next === undefined) {
                 return;
             }
-            within += next === 0x7b ? 1 : next === 0x7d ? -1 : 0;
+            if (next === 0x7b) {
+                within += 1;
+            } else if (next === 0x7d) {
+                within -= 1;
+            }
         }
     }
 
@@ -327,7 +331,10 @@ class Mf1 {
         reader.need('{', 'a message in { and }');
         const pattern = this.message(depth + 1, hash);
         reader.need('}', '}');
-        const keys = selectors === 1 ? [key] : exact ? [key, undefined] : [undefined, key];
+        let keys = [key];
+        if (selectors !== 1) {
+            keys = exact ? [key, undefined] : [undefined, key];
+        }
         return { keys, pattern, start, end: reader.at };
     }
 }

@@ -12,8 +12,8 @@ import {
     type Value,
 } from '../src/index.ts';
 
-const FSI = '⁨';
-const PDI = '⁩';
+const FSI = '\u2068';
+const PDI = '\u2069';
 
 function written(
     formatter: Formatter,
@@ -115,18 +115,18 @@ test('markup has its id and options, and no direction', () => {
 test('a direction is asked of a value, or is the locale’s', () => {
     const formatter = new Formatter('ar');
     expect(formatter.format(Message.parse('{|x| :string u:dir=ltr u:id=v}')).parts()).toEqual([
-        { isolate: '⁦' },
+        { isolate: '\u2066' },
         { direction: 'ltr', id: 'v', value: 'x' },
         { isolate: PDI },
     ]);
     expect(written(formatter, '{|x| :string u:dir=auto}')).toBe(`${FSI}x${PDI}`);
-    expect(written(formatter, '{|x| :string u:dir=rtl}')).toBe(`⁧x${PDI}`);
+    expect(written(formatter, '{|x| :string u:dir=rtl}')).toBe(`\u2067x${PDI}`);
     expect(places(formatter, '{|x| :string u:dir=up}')).toEqual([['bad_option', 0, 22]]);
     expect(written(formatter, '{|x| :string u:dir=inherit}')).toBe(`${FSI}x${PDI}`);
-    expect(written(formatter, '{$n}', { n: 5 })).toBe(`⁧5${PDI}`);
+    expect(written(formatter, '{$n}', { n: 5 })).toBe(`\u{2067}5${PDI}`);
     expect(written(new Formatter('en'), '{$n}', { n: 5 })).toBe('5');
     expect(written(new Formatter('ar-Latn'), '{$n}', { n: 5 })).toBe('5');
-    expect(written(new Formatter('he-IL'), '{$n}', { n: 5 })).toBe(`⁧5${PDI}`);
+    expect(written(new Formatter('he-IL'), '{$n}', { n: 5 })).toBe(`\u{2067}5${PDI}`);
 });
 
 describe('a value a message takes not is refused', () => {

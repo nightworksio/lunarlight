@@ -1,7 +1,7 @@
 // The functions for numbers: `:number`, `:integer`, `:offset` and `:percent`.
 import type { Tag } from '@nightworksio/lunarlight-locale';
 
-import { byBytes } from './chars.ts';
+import { byBytes, trimmedEnd } from './chars.ts';
 import { Decimal, type Mode, type SignDisplay } from './decimal.ts';
 import type { Called, Direction, FunctionErrorKind, Resolved } from './function.ts';
 import { Plural, find, isRtl } from './plural.ts';
@@ -186,17 +186,18 @@ export function numeric(name: string, call: Called): Resolved | FunctionErrorKin
     };
 }
 
+/** The options a function of numbers does not know, by its name, where there are any. */
+const UNKNOWN: ReadonlyMap<string, readonly string[]> = new Map([
+    ['integer', ['maximumFractionDigits', 'minimumFractionDigits', 'minimumSignificantDigits']],
+    ['percent', ['minimumIntegerDigits', 'roundingIncrement', 'select']],
+]);
+
 /**
  * The options a number is asked for with, its own before those of the function before it. And
  * whether nothing can be chosen by it.
  */
 function askedOf(name: string, operand: Resolved, call: Called): [Asked, boolean] {
-    const unknown =
-        name === 'integer'
-            ? ['maximumFractionDigits', 'minimumFractionDigits', 'minimumSignificantDigits']
-            : name === 'percent'
-              ? ['minimumIntegerDigits', 'roundingIncrement', 'select']
-              : [];
+    const unknown = UNKNOWN.get(name) ?? [];
     const asked = new Asked();
     // An option no function has is left out, or a long row of declarations would have ever more
     // of them.
@@ -302,7 +303,7 @@ function offset(number: Decimal, call: Called): Decimal | FunctionErrorKind {
 
 /** A number from 0 to 99, written without anything around it. */
 function small(text: string): number | undefined {
-    return /^(?:0|[1-9][0-9]?)$/.test(text) ? Number(text) : undefined;
+    return /^(?:0|[1-9]\d?)$/.test(text) ? Number(text) : undefined;
 }
 
 /** An increment, and the zeros after it. */
@@ -310,5 +311,5 @@ function increments(text: string): readonly [readonly [number, number]] | undefi
     if (!INCREMENTS.has(text)) {
         return undefined;
     }
-    return [[Number(text.replace(/0+$/, '')), text.split('0').length - 1]];
+    return [[Number(trimmedEnd(text, '0')), text.split('0').length - 1]];
 }
