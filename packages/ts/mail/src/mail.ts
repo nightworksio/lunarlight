@@ -67,13 +67,7 @@ export function quotedPrintable(text: string): string {
         let width = 0;
         bytes.forEach((byte, at) => {
             const last = at === bytes.length - 1;
-            const literal =
-                byte === 0x3d
-                    ? false
-                    : byte === 0x20 || byte === 0x09
-                      ? !last
-                      : byte >= 0x21 && byte <= 0x7e;
-            const encoded = literal ? String.fromCharCode(byte) : `=${hex(byte)}`;
+            const encoded = literal(byte, last) ? String.fromCodePoint(byte) : `=${hex(byte)}`;
             const room = last ? MOST_QUOTED_LINE : MOST_QUOTED_LINE - 1;
             if (width + encoded.length > room) {
                 written += '=\r\n';
@@ -87,10 +81,24 @@ export function quotedPrintable(text: string): string {
     return written;
 }
 
+/**
+ * Whether quoted-printable writes `byte` as itself: printable ASCII but `=`, and a space or a tab
+ * that does not end its line.
+ */
+function literal(byte: number, last: boolean): boolean {
+    if (byte === 0x3d) {
+        return false;
+    }
+    if (byte === 0x20 || byte === 0x09) {
+        return !last;
+    }
+    return byte >= 0x21 && byte <= 0x7e;
+}
+
 /** The lines of `text`, each ended by CR LF, LF or CR or by the end of the text; a text ending in a line break ends with the line it ends. */
 function lines(text: string): string[] {
     const split = text.split(/\r\n|\r|\n/);
-    if (split.length > 1 && split[split.length - 1] === '') {
+    if (split.length > 1 && split.at(-1) === '') {
         split.pop();
     }
     return split;

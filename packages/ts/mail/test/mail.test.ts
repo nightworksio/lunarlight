@@ -112,9 +112,9 @@ test('the length of an attachment is known before it is written', () => {
             'application/octet-stream',
             new Uint8Array(length),
         );
-        expect(attachment.length).toBe(attachment.part().length);
+        expect(attachment).toHaveLength(attachment.part().length);
         const inline = attachment.inline('a@example.org');
-        expect(inline.length).toBe(inline.part().length);
+        expect(inline).toHaveLength(inline.part().length);
     }
 });
 
@@ -140,7 +140,7 @@ test('a message with inline parts is held to its bound before it is encoded', ()
             Attachment.of('big.png', 'image/png', new Uint8Array(10_000)).inline('big@example.org'),
         );
     const length = message.written(Infinity).text.length;
-    expect(message.written(length).text.length).toBe(length);
+    expect(message.written(length).text).toHaveLength(length);
     expect(() => message.written(length - 1)).toThrow(MailError);
 });
 

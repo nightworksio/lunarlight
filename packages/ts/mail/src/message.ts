@@ -18,7 +18,7 @@ export const BOUNDARY = '=_alternative';
  * that each stands once. A field whose name starts with `Content-` is refused too: a part's fields
  * are the writer's.
  */
-const RESERVED = [
+const RESERVED: ReadonlySet<string> = new Set([
     'bcc',
     'cc',
     'date',
@@ -31,7 +31,7 @@ const RESERVED = [
     'sender',
     'subject',
     'to',
-];
+]);
 
 /** One of a message's lists of recipients, by the name a vector writes it with. */
 export type List = 'to' | 'cc' | 'bcc';
@@ -183,7 +183,7 @@ export class Message {
             text: '',
             id,
             references: [],
-            date: new Date(date.getTime()),
+            date: new Date(date),
             blind: false,
             fields: [],
             attachments: [],
@@ -240,7 +240,7 @@ export class Message {
         }
         const lowered = lower(name);
         if (
-            RESERVED.includes(lowered) ||
+            RESERVED.has(lowered) ||
             lowered.startsWith('content-') ||
             this.#parts.fields.some(([added]) => lower(added) === lowered)
         ) {
@@ -368,10 +368,7 @@ export class Message {
         }
         // The length is worked out first, so a message over its bound is refused before its
         // attachments are written in base64. Every piece of the body is ASCII.
-        const length = body.reduce(
-            (length, piece) => length + (typeof piece === 'string' ? piece.length : piece.length),
-            bytesOf(message),
-        );
+        const length = body.reduce((length, piece) => length + piece.length, bytesOf(message));
         if (length > most) {
             throw new MailError('too_large', { sizes: [length, most] });
         }

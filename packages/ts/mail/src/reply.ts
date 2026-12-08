@@ -61,7 +61,7 @@ export class Replies {
             }
             const line = lossy(this.#buffered.subarray(0, end));
             this.#buffered = this.#buffered.slice(end + 2);
-            const parsed = /^([0-9]{3})([ -]|$)/.exec(line);
+            const parsed = /^(\d{3})([ -]|$)/.exec(line);
             const code = Number(parsed?.[1]);
             if (parsed === null || code < 200 || code > 599) {
                 throw new MailError('unreadable_reply');
@@ -106,5 +106,5 @@ function lineEnd(bytes: Uint8Array): number {
  */
 function enhanced(text: string): string | undefined {
     const code = String(text.split(' ', 1)[0]);
-    return /^[245]\.[0-9]{1,3}\.[0-9]{1,3}$/.test(code) ? code : undefined;
+    return /^[245]\.\d{1,3}\.\d{1,3}$/.test(code) ? code : undefined;
 }

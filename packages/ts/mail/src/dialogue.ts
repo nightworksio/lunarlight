@@ -198,11 +198,16 @@ export class Dialogue {
         return this.#ehlo();
     }
 
+    /** What follows `reply` to a step of signing in. */
+    #signed(reply: Reply, { signing, auth }: Signing): Step {
+        return signing === 'authenticating'
+            ? this.#authenticated(reply, auth)
+            : this.#loggedIn(reply, auth);
+    }
+
     #next(reply: Reply, awaiting: Awaiting): Step {
         if (typeof awaiting === 'object') {
-            return awaiting.signing === 'authenticating'
-                ? this.#authenticated(reply, awaiting.auth)
-                : this.#loggedIn(reply, awaiting.auth);
+            return this.#signed(reply, awaiting);
         }
         switch (awaiting) {
             case 'greeting':
@@ -282,9 +287,9 @@ export class Dialogue {
             if (words[0] !== 'SIZE') {
                 continue;
             }
-            const digits = /^\+?([0-9]+)$/.exec(words[1] ?? '')?.[1]?.replace(/^0+/, '') ?? '';
+            const digits = /^\+?(\d+)$/.exec(words[1] ?? '')?.[1]?.replace(/^0+/, '') ?? '';
             // Zero names no bound, and beyond 64 bits a bound is no number the Rust crate reads.
-            if (digits === '' || BigInt(digits) > 0xffff_ffff_ffff_ffffn) {
+            if (digits === '' || BigInt(digits) > 0xff_ff_ff_ff_ff_ff_ff_ffn) {
                 continue;
             }
             return Math.min(Number(digits), Number.MAX_SAFE_INTEGER);
@@ -352,10 +357,8 @@ export class Dialogue {
             return { next: 'quit', outcome: new MailError('no_smtputf8', { stage: 'hello' }) };
         }
         this.#awaiting = 'mail';
-        return send(
-            `MAIL FROM:<${envelope.from.toString()}>${utf8 ? ' SMTPUTF8' : ''}` +
-                `${most === undefined ? '' : ` SIZE=${this.#length}`}\r\n`,
-        );
+        const size = most === undefined ? '' : ` SIZE=${this.#length}`;
+        return send(`MAIL FROM:<${envelope.from.toString()}>${utf8 ? ' SMTPUTF8' : ''}${size}\r\n`);
     }
 
     #to(index: number): Step {

@@ -124,7 +124,9 @@ export class Attachment {
         }
         let url = 'cid:';
         for (const character of this.contentId) {
-            url += URL_CHARACTERS.test(character) ? character : `%${hex(character.charCodeAt(0))}`;
+            url += URL_CHARACTERS.test(character)
+                ? character
+                : `%${hex(Number(character.codePointAt(0)))}`;
         }
         return url;
     }
@@ -236,7 +238,7 @@ function extended(filename: string): string[] {
 function percentEncoded(character: string): string {
     let written = '';
     for (const byte of utf8(character)) {
-        const text = String.fromCharCode(byte);
+        const text = String.fromCodePoint(byte);
         written += /^[A-Za-z0-9!#$&+.^_`|~-]$/.test(text) ? text : `%${hex(byte)}`;
     }
     return written;

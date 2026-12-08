@@ -160,7 +160,7 @@ export class Head {
 function qEncoded(character: string): string {
     let written = '';
     for (const byte of utf8(character)) {
-        const text = String.fromCharCode(byte);
+        const text = String.fromCodePoint(byte);
         if (/^[A-Za-z0-9!*+/-]$/.test(text)) {
             written += text;
         } else if (byte === 0x20) {

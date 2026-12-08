@@ -27,9 +27,21 @@ export function whitespace(text: string): boolean {
     return /\p{White_Space}/u.test(text);
 }
 
-/** `text` without the white space of Unicode around it, which `String.prototype.trim` is not. */
+/**
+ * `text` without the white space of Unicode around it, which `String.prototype.trim` is not. Each
+ * end is read a character at a time, where a pattern anchored at the end would be tried again from
+ * every character of a long run.
+ */
 export function trimmed(text: string): string {
-    return text.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '');
+    let start = 0;
+    while (whitespace(text.charAt(start))) {
+        start += 1;
+    }
+    let end = text.length;
+    while (whitespace(text.charAt(end - 1))) {
+        end -= 1;
+    }
+    return text.slice(start, end);
 }
 
 /** Whether `character` is a letter or a digit of ASCII. */
