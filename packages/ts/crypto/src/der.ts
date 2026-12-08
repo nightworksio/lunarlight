@@ -197,13 +197,30 @@ export function armour(der: Bytes, label: string): string {
 }
 
 /**
+ * `text` without the white space around it, as Unicode's `White_Space` names it, which is what
+ * Rust's `trim` takes away. Each end is read a character at a time, where a pattern anchored at
+ * the end would be tried again from every character of a long run.
+ */
+function withoutSpace(text: string): string {
+    let start = 0;
+    while (/\p{White_Space}/u.test(text.charAt(start))) {
+        start += 1;
+    }
+    let end = text.length;
+    while (/\p{White_Space}/u.test(text.charAt(end - 1))) {
+        end -= 1;
+    }
+    return text.slice(start, end);
+}
+
+/**
  * The label and the DER of the one PEM block that is the whole of `text`, with only white space
  * around it. Text before or after the block is refused, and so is a second block: either would let
  * a file hold another key than the one that is read. A block with headers, which is how an
  * encrypted key is written, is refused for its colon.
  */
 export function unarmour(text: string): [string, Bytes] | undefined {
-    const trimmed = text.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '');
+    const trimmed = withoutSpace(text);
     const opened = trimmed.startsWith('-----BEGIN ') ? trimmed.slice('-----BEGIN '.length) : '';
     const at = opened.indexOf('-----');
     const after = opened.slice(at + 5);

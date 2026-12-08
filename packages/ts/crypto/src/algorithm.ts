@@ -112,5 +112,12 @@ export function kindOf(curve: Curve): KeyKind {
 
 /** The curve of an elliptic curve key of the kind `kind`, and nothing for a key of another kind. */
 export function curveOf(kind: KeyKind): Curve | undefined {
-    return kind === 'ec_p256' ? 'P-256' : kind === 'ec_p384' ? 'P-384' : undefined;
+    switch (kind) {
+        case 'ec_p256':
+            return 'P-256';
+        case 'ec_p384':
+            return 'P-384';
+        default:
+            return undefined;
+    }
 }

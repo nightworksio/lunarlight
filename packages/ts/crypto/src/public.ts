@@ -290,18 +290,21 @@ export class PublicKey {
     /** The key as a DER `SubjectPublicKeyInfo`. */
     toSpki(): Bytes {
         const [first = new Uint8Array()] = this.#numbers;
-        const curve = curveOf(this.#kind);
-        const [algorithm, key] =
-            this.#kind === 'rsa'
-                ? [[oid(RSA_ENCRYPTION), write(NULL)], this.#pkcs1()]
-                : curve === undefined
-                  ? [[oid(ED25519)], first]
-                  : [[oid(EC_PUBLIC_KEY), oid(oidOf(curve))], first];
+        const key = this.#kind === 'rsa' ? this.#pkcs1() : first;
         return write(
             SEQUENCE,
-            write(SEQUENCE, ...algorithm),
+            write(SEQUENCE, ...this.#algorithm()),
             write(BIT_STRING, Uint8Array.of(0), key),
         );
+    }
+
+    /** The parts of the `AlgorithmIdentifier` of the key's kind. */
+    #algorithm(): Bytes[] {
+        if (this.#kind === 'rsa') {
+            return [oid(RSA_ENCRYPTION), write(NULL)];
+        }
+        const curve = curveOf(this.#kind);
+        return curve === undefined ? [oid(ED25519)] : [oid(EC_PUBLIC_KEY), oid(oidOf(curve))];
     }
 
     /** An RSA key as a DER PKCS#1 `RSAPublicKey`, and nothing for a key of another kind, which has no such form. */

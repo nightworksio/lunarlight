@@ -26,9 +26,7 @@ export class KeyError extends TypeError {
     readonly secretName: string | undefined;
 
     constructor(kind: Reason, secretName?: string) {
-        super(
-            `${secretName === undefined ? 'the key' : `the key ${secretName}`} cannot be read: ${SAYS[kind]}`,
-        );
+        super(`${theKey(secretName)} cannot be read: ${SAYS[kind]}`);
         this.kind = kind;
         this.secretName = secretName;
     }
@@ -46,4 +44,9 @@ export function naming<T>(name: string | undefined, read: () => T): T {
     } catch (error) {
         throw error instanceof KeyError ? error.named(name) : error;
     }
+}
+
+/** The key as a message names it: by the secret it was read from, where that has a name. */
+function theKey(secretName: string | undefined): string {
+    return secretName === undefined ? 'the key' : `the key ${secretName}`;
 }
