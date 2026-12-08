@@ -27,6 +27,13 @@ const paths = {
     response.on("drain", more);
     more();
   },
+  // Without end as well, but a chunk a millisecond at most, so that no reader, however fast, comes
+  // near the most a policy lets it read within the time the suite gives it.
+  torrent(_, response) {
+    const chunk = "a".repeat(65_536);
+    const flow = setInterval(() => response.writableNeedDrain || response.write(chunk), 1);
+    response.on("close", () => clearInterval(flow));
+  },
   left: (_, response) => response.end(String(left)),
   silent: () => {},
   dripping(_, response) {

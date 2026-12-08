@@ -136,7 +136,7 @@ impl<H: Http, C: Fn(Policy) -> Result<H, Unkept>> Suite<'_, C> {
         };
         self.sent(client, head.at_most(1), "200 ").await;
         let endless = self.get("endless");
-        let much = endless.clone().at_most(1 << 20);
+        let much = endless.at_most(1 << 20);
         self.sent(client, much, "200 [too long]").await;
 
         let within = |total| Policy {
@@ -151,9 +151,11 @@ impl<H: Http, C: Fn(Policy) -> Result<H, Unkept>> Suite<'_, C> {
         // Asked after the time the others took, so that the service has
         // noticed that the endless body was given up.
         self.sent(client, self.get("left"), "200 1").await;
-        // It always has more to read, and is given up all the same.
+        // It always has more to read, and is given up all the same. It comes
+        // at a pace that cannot reach the ceiling within the time, so that
+        // what ends it is the time, on a host of any speed.
         let brief = (self.client)(within(BRIEF / 4))?;
-        let torrent = endless.at_most(Policy::BODY_CEILING);
+        let torrent = self.get("torrent").at_most(Policy::BODY_CEILING);
         self.sent(&brief, torrent, "timed_out").await;
         Ok(())
     }
