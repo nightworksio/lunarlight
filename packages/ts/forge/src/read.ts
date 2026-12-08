@@ -44,7 +44,8 @@ export function members(node: Node, known: readonly string[]): Members {
     }
     const found = new Map<string, Node>();
     for (const member of node.children) {
-        const name = member.key?.name ?? '';
+        // The reader gives every member of an object its key.
+        const name = String(member.key?.name);
         if (member.shadowed && known.includes(name)) {
             throw malformed();
         }

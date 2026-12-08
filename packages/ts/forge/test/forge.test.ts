@@ -643,3 +643,58 @@ describe('a listing', () => {
         expect(forgejo.answer(response(404))).toEqual({ act: 'done', found: undefined });
     });
 });
+
+describe('what is made and read of a pull request and a commit', () => {
+    const MERGE_REQUEST = {
+        id: 1000,
+        iid: 4,
+        title: 'Refactor',
+        description: 'Text',
+        state: 'opened',
+        web_url: 'https://gitlab.com/acme/app/-/merge_requests/4',
+        author: { username: 'dev' },
+        draft: false,
+        created_at: '2026-01-01T00:00:00Z',
+        source_branch: 'refactor',
+        target_branch: 'main',
+        sha: 'ccc',
+        labels: [],
+    };
+
+    test('a pull request opened is read from the answer', () => {
+        const body =
+            '{"number":12,"title":"Bump","body":null,"state":"open","html_url":"https://github.com/acme/app/pull/12","user":{"login":"dev","type":"User"},"draft":false,"created_at":"2026-01-01T00:00:00Z","base":{"ref":"main","sha":"aaa"},"head":{"ref":"deps","sha":"bbb"},"labels":[]}';
+        const step = Api.github()
+            .repository('acme/app')
+            .openPull(new NewPull('Bump', 'deps', 'main'))
+            .answer(response(201, body));
+        expect(step.act === 'done' ? step.found.number() : undefined).toBe(12);
+    });
+
+    test('a merge request opened is open, and one whose number is written as text is refused', () => {
+        const pull = Api.gitlab().repository('acme/app').pull(4);
+        const step = pull.answer(response(200, JSON.stringify(MERGE_REQUEST)));
+        expect(step.act === 'done' ? step.found?.state() : undefined).toBe('open');
+        const texted = JSON.stringify({ ...MERGE_REQUEST, iid: '4' });
+        expect(kindOf(() => pull.answer(response(200, texted)))).toBe('malformed');
+    });
+
+    test('a commit on GitLab names whom it can of its author', () => {
+        const commit = Api.gitlab().repository('acme/app').commit('def456');
+        for (const [named, name, email] of [
+            [{ author_name: 'Ada' }, 'Ada', ''],
+            [{ author_email: 'ada@example.com' }, '', 'ada@example.com'],
+        ] as const) {
+            const body = JSON.stringify({
+                id: 'def456',
+                message: 'Fix',
+                parent_ids: [],
+                web_url: 'https://gitlab.com/acme/app/-/commit/def456',
+                ...named,
+            });
+            const step = commit.answer(response(200, body));
+            const author = step.act === 'done' ? step.found?.author() : undefined;
+            expect([author?.name(), author?.email()]).toEqual([name, email]);
+        }
+    });
+});

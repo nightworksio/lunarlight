@@ -57,7 +57,7 @@ export class Moment {
             .map((part) => String(part).padStart(2, '0'));
         const fraction = String(this.nanos).padStart(9, '0').replace(/0+$/, '');
         return (
-            `${date}-${time[0] ?? ''}-${time[1] ?? ''}T${time[2] ?? ''}:${time[3] ?? ''}:${time[4] ?? ''}` +
+            `${date}-${time.slice(0, 2).join('-')}T${time.slice(2).join(':')}` +
             `${fraction === '' ? '' : `.${fraction}`}Z`
         );
     }

@@ -27,7 +27,8 @@ export function compact(node: Node): string {
         case 'string':
             return quoted(textIn(node));
         case 'number':
-            return numberWritten(typeof node.said === 'string' ? node.said : '');
+            // A number is said as it is written.
+            return numberWritten(String(node.said));
         case 'array':
             return `[${node.children.map(compact).join(',')}]`;
         case 'object':
@@ -38,7 +39,8 @@ export function compact(node: Node): string {
 function object(node: Node): string {
     const found = new Map<string, Node>();
     for (const member of node.children) {
-        found.set(member.key?.name ?? '', member);
+        // The reader gives every member of an object its key.
+        found.set(String(member.key?.name), member);
     }
     const written = [...found]
         .sort(([one], [other]) => byBytes(one, other))
@@ -48,9 +50,11 @@ function object(node: Node): string {
 
 /** The order of `one` and `other` by their bytes of UTF-8, which is the order of their code points. */
 export function byBytes(one: string, other: string): number {
-    const [a, b] = [Array.from(one), Array.from(other)];
+    const points = (text: string): number[] =>
+        Array.from(text, (character) => Number(character.codePointAt(0)));
+    const [a, b] = [points(one), points(other)];
     for (let at = 0; at < Math.min(a.length, b.length); at++) {
-        const differs = (a[at]?.codePointAt(0) ?? 0) - (b[at]?.codePointAt(0) ?? 0);
+        const differs = Number(a[at]) - Number(b[at]);
         if (differs !== 0) {
             return differs;
         }
@@ -61,7 +65,7 @@ export function byBytes(one: string, other: string): number {
 function numberWritten(written: string): string {
     const whole = /^(-?)([0-9]+)$/.exec(written);
     if (whole !== null) {
-        const digits = whole[2] ?? '';
+        const digits = String(whole[2]);
         const most = whole[1] === '-' ? MOST_NEGATIVE : MOST_UNSIGNED;
         const fits =
             digits.length < most.length || (digits.length === most.length && digits <= most);
