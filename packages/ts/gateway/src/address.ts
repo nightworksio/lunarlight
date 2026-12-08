@@ -42,7 +42,7 @@ export function wss(text: string): URL {
 
 /** The query of `url`, empty where it ends with a bare `?`, and nothing where it has none. */
 export function queryOf(url: URL): string | undefined {
-    const before = url.href.replace(/#[^]*$/, '');
+    const before = url.href.replace(/#[^]*/, '');
     const mark = before.indexOf('?');
     return mark < 0 ? undefined : before.slice(mark + 1);
 }
@@ -66,12 +66,24 @@ export function under(url: URL, domains: readonly string[]): boolean {
     const { hostname } = url;
     // A URL parser writes an IPv6 address in brackets, and reads a host whose last label is a
     // number as an IPv4 address, which it writes as four numbers.
-    if (hostname.startsWith('[') || /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/.test(hostname)) {
+    if (hostname.startsWith('[') || /^\d+\.\d+\.\d+\.\d+$/.test(hostname)) {
         return false;
     }
-    const host = hostname.replace(/\.+$/, '');
+    const host = undotted(hostname);
     return domains.some((domain) => {
-        const name = domain.replace(/\.+$/, '');
+        const name = undotted(domain);
         return host === name || host.endsWith(`.${name}`);
     });
+}
+
+/**
+ * `name` without the dots at its end, read a character at a time from the end, where a pattern
+ * anchored at the end would be tried again from every dot of a long run.
+ */
+function undotted(name: string): string {
+    let end = name.length;
+    while (name.charAt(end - 1) === '.') {
+        end -= 1;
+    }
+    return name.slice(0, end);
 }

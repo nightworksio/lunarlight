@@ -27,6 +27,7 @@ import {
     raw,
     read,
     textOf,
+    unspaced,
 } from './frame.ts';
 import {
     type HttpRequest,
@@ -88,7 +89,7 @@ const LINK_DISABLED = 'link_disabled';
  * The error codes with which Slack refuses the token itself, or what it is allowed to do: asking
  * again with the same token is refused again.
  */
-const REFUSED: readonly string[] = [
+const REFUSED: ReadonlySet<string> = new Set([
     'invalid_auth',
     'not_authed',
     'account_inactive',
@@ -97,13 +98,13 @@ const REFUSED: readonly string[] = [
     'not_allowed_token_type',
     'missing_scope',
     'no_permission',
-];
+]);
 
 /** A refusal named the way Slack names one: a short word of lower-case letters and `_`. */
 const CODE = /^[a-z_]{1,64}$/;
 
 /** The most a count of 32 bits is, as Rust's `u32`. */
-const MOST_U32 = 0xffff_ffff;
+const MOST_U32 = 0xff_ff_ff_ff;
 
 /** The settings a session reads. */
 interface Held {
@@ -510,7 +511,7 @@ export class Session {
                 const { offset = 0 } = error as GatewayError;
                 throw new GatewayError('bad_payload', { offset });
             }
-            carried = `,"payload":${payload.replace(/^[ \t\n\r]+|[ \t\n\r]+$/g, '')}`;
+            carried = `,"payload":${unspaced(payload)}`;
         }
         return [
             {
@@ -670,16 +671,7 @@ export class Session {
             return { again: undefined };
         }
         if (boolOf(member(root, 'ok')) !== true) {
-            const code = textOf(member(root, 'error'));
-            if (code !== undefined && CODE.test(code)) {
-                if (REFUSED.includes(code)) {
-                    return { stop: new GatewayError('refused', { status, said: code }) };
-                }
-                if (code === 'ratelimited') {
-                    return { again: retryAfter(answer) };
-                }
-            }
-            return { again: undefined };
+            return notOpened(answer, root);
         }
         const address = textOf(member(root, 'url'));
         if (address === undefined) {
@@ -695,6 +687,23 @@ export class Session {
             ? { at: ticketed(address) }
             : { stop: new GatewayError('outside') };
     }
+}
+
+/**
+ * What `answer`, whose body `root` says it is not `ok`, says of the connection asked for: the token
+ * refused, a wait the rate limit asks for, or another try.
+ */
+function notOpened(answer: HttpResponse, root: Node): Opened {
+    const code = textOf(member(root, 'error'));
+    if (code !== undefined && CODE.test(code)) {
+        if (REFUSED.has(code)) {
+            return { stop: new GatewayError('refused', { status: answer.status, said: code }) };
+        }
+        if (code === 'ratelimited') {
+            return { again: retryAfter(answer) };
+        }
+    }
+    return { again: undefined };
 }
 
 /** The envelope `root` is, of `kind`, by `id`. */

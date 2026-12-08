@@ -30,6 +30,7 @@ import {
     raw,
     read,
     textOf,
+    unspaced,
 } from './frame.ts';
 import { instant, later, millis } from './time.ts';
 
@@ -105,12 +106,12 @@ const AFRESH_SPREAD = 4000;
  * The close codes after which reconnecting cannot help: the token was refused, the shard or the API
  * version is wrong, or the intents are not allowed.
  */
-const FATAL: readonly number[] = [4004, 4010, 4011, 4012, 4013, 4014];
+const FATAL: ReadonlySet<number> = new Set([4004, 4010, 4011, 4012, 4013, 4014]);
 /** The close codes after which the session cannot be taken up again: a wrong sequence, or a timeout. */
-const UNRESUMABLE: readonly number[] = [4007, 4009];
+const UNRESUMABLE: ReadonlySet<number> = new Set([4007, 4009]);
 
 /** The most a count of 32 bits is, as Rust's `u32`. */
-const MOST_U32 = 0xffff_ffff;
+const MOST_U32 = 0xff_ff_ff_ff;
 
 /** The settings a session reads. */
 interface Held {
@@ -625,11 +626,11 @@ export class Session {
         if (!this.#connected()) {
             return [];
         }
-        if (code !== undefined && FATAL.includes(code)) {
+        if (code !== undefined && FATAL.has(code)) {
             this.#state = { at: 'stopped' };
             return [{ act: 'stop', error: new GatewayError('closed', { closeCode: code }) }];
         }
-        return this.#reconnect(at, code === undefined || !UNRESUMABLE.includes(code), undefined, 0);
+        return this.#reconnect(at, code === undefined || !UNRESUMABLE.has(code), undefined, 0);
     }
 
     /**
@@ -693,7 +694,7 @@ export class Session {
                 ? new GatewayError('oversized')
                 : new GatewayError('bad_payload', { offset });
         }
-        const written = `{"op":${op},"d":${data.replace(/^[ \t\n\r]+|[ \t\n\r]+$/g, '')}}`;
+        const written = `{"op":${op},"d":${unspaced(data)}}`;
         if (utf8(written).length > MOST_PAYLOAD_BYTES) {
             throw new GatewayError('oversized');
         }

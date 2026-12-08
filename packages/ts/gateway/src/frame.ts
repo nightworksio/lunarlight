@@ -108,11 +108,28 @@ export function optional<T>(
  */
 export function count(node: Node | undefined): number | undefined {
     const written = node?.kind === 'number' ? node.said : undefined;
-    if (typeof written !== 'string' || !/^[0-9]+$/.test(written)) {
+    if (typeof written !== 'string' || !/^\d+$/.test(written)) {
         return undefined;
     }
     const read = Number(written);
     return Number.isSafeInteger(read) ? read : undefined;
+}
+
+/**
+ * `text`, which is JSON, without the spaces JSON allows around a value. Each end is read a
+ * character at a time, where a pattern anchored at the end would be tried again from every
+ * character of a long run.
+ */
+export function unspaced(text: string): string {
+    let start = 0;
+    while (/[ \t\n\r]/.test(text.charAt(start))) {
+        start += 1;
+    }
+    let end = text.length;
+    while (/[ \t\n\r]/.test(text.charAt(end - 1))) {
+        end -= 1;
+    }
+    return text.slice(start, end);
 }
 
 /** What `node` says, where it is a string. */
