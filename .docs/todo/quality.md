@@ -587,4 +587,38 @@ Every **(owner)** item below is decided; take it as written here.
       rule in the profile, from a list with the reason for each. No
       `NOSONAR`, for the reason there is no `#[allow]` in `src/`. These
       are the defaults taken while the owner's answer is out; the profile
-      is the owner's to change.
+      is the owner's to change. The rules the code is right to break,
+      for the owner to deactivate:
+      - php:S1808: the layout is `@PER-CS`'s, `for (;;)` among it.
+      - php:S101: a class is named as its standard spells it (`Base64`,
+        `Ed25519`, `Mt940`, `Utf8`, `Mf1`, `U64`), several of them public
+        and named so in Rust and TS too.
+      - typescript:S9382: an `await` in a loop where the order is the
+        point: an inbox's digests checked in order so the first refusal is
+        the one told (`activitypub/src/inbox.ts`), a doctor's checks run
+        one after another (`doctor/src/report.ts`), the tools' engines and
+        workerd cases run one at a time.
+      - typescript:S2301: a flag that is the PHP twin's (`json(indented)`
+        in `doctor`) or that each caller works out from precedence
+        (`within(parenthesised)` in `messageformat/src/forms.ts`).
+      - typescript:S1940: `!(a <= b)` in `webhook/src/id-token.ts`, so a
+        claim that is not a number is refused.
+      - typescript:S2871: subtags sorted by code unit in
+        `locale/src/likely.ts` and `locale/src/tag.ts`, which is the Rust
+        crate's byte order; `localeCompare` is not.
+      - typescript:S7758: UTF-16 units read as such where that is the
+        point: a lead surrogate (`cassette/src/matching.ts`), UTF-16
+        reordered into UTF-8 order (`redact/src/comparison.ts`), a lone
+        surrogate counted as two bytes (`statement/src/own/text.ts`).
+      - typescript:S4144: `Get` and `Create` in `forge/src/flow.ts` are
+        alike by design, and a shared base would be public API.
+      - typescript:S6564: `Day` in `statement/src/own/date.ts` names the
+        `YYYY-MM-DD` form at each of its uses.
+      - typescript:S5332: NodeInfo's schema relation is an identifier the
+        protocol writes with `http:`, compared and never fetched.
+      - pythonsecurity:S8707: `regenerate-cldr.py` reads the CLDR
+        directory its maintainer names.
+      - typescript:S7739, `then` on `SecretText` in `secret/src/text.ts`,
+        is not on this list: it is the name the Rust and PHP twins use,
+        and it makes a `SecretText` look like a promise, so
+        `await secret` never settles. Its name is the owner's to choose.
