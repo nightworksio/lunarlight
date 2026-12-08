@@ -81,6 +81,9 @@ final class Address
         // does, and an IPv6 address is written in brackets.
         $host = rtrim($url->host, '.');
 
-        return array_any($domains, static fn(string $domain): bool => $host === $domain || str_ends_with($host, ".{$domain}"));
+        return array_any(
+            $domains,
+            static fn(string $domain): bool => $host === $domain || str_ends_with($host, ".{$domain}"),
+        );
     }
 }

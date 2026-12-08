@@ -17,17 +17,32 @@ final class RustSourceTest extends TestCase
     private const string CRATE = 'crates/lunarlight-gateway/src/';
 
     /** What a millisecond is of each unit a Rust `Duration` is written in. */
-    private const array UNITS = ['Duration::from_millis' => 1, 'Duration::from_secs' => 1000, 'Duration::from_mins' => 60_000];
+    private const array UNITS = [
+        'Duration::from_millis' => 1,
+        'Duration::from_secs' => 1000,
+        'Duration::from_mins' => 60_000,
+    ];
 
     /** @return iterable<string, array{string, string, class-string, string}> */
     public static function constants(): iterable
     {
-        foreach (['GATEWAY', 'DOMAIN', 'MOST_SENT', 'RATE_WINDOW', 'MOST_PAYLOAD_BYTES', 'RESUMING_CLOSE', 'ENDING_CLOSE',
+        foreach ([
+            'GATEWAY',
+            'DOMAIN',
+            'MOST_SENT',
+            'RATE_WINDOW',
+            'MOST_PAYLOAD_BYTES',
+            'RESUMING_CLOSE',
+            'ENDING_CLOSE',
             'DISPATCH', 'HEARTBEAT', 'IDENTIFY', 'RESUME', 'RECONNECT', 'INVALID_SESSION', 'HELLO', 'HEARTBEAT_ACK',
-            'HELLO_WITHIN', 'BEAT', 'SHORTEST_BEAT', 'AFRESH_FROM', 'AFRESH_SPREAD', 'FATAL', 'UNRESUMABLE'] as $name) {
+            'HELLO_WITHIN', 'BEAT', 'SHORTEST_BEAT', 'AFRESH_FROM', 'AFRESH_SPREAD', 'FATAL', 'UNRESUMABLE',
+        ] as $name) {
             yield "discord {$name}" => ['discord.rs', $name, Discord\Session::class, $name];
         }
-        foreach (['API', 'DOMAIN', 'OPEN', 'MOST_ANSWER_BYTES', 'CLOSE', 'HELLO_WITHIN', 'RENEW_BEFORE', 'LINK_DISABLED', 'REFUSED'] as $name) {
+        foreach ([
+            'API', 'DOMAIN', 'OPEN', 'MOST_ANSWER_BYTES', 'CLOSE', 'HELLO_WITHIN', 'RENEW_BEFORE', 'LINK_DISABLED',
+            'REFUSED',
+        ] as $name) {
             yield "slack {$name}" => ['slack.rs', $name, Slack\Session::class, $name];
         }
     }
@@ -36,7 +51,10 @@ final class RustSourceTest extends TestCase
     #[DataProvider('constants')]
     public function testTheConstantIsTheRustCrates(string $file, string $rust, string $class, string $php): void
     {
-        self::assertSame(self::value(RustConstants::in(self::CRATE . $file, $rust)), new ReflectionClassConstant($class, $php)->getValue());
+        self::assertSame(
+            self::value(RustConstants::in(self::CRATE . $file, $rust)),
+            new ReflectionClassConstant($class, $php)->getValue(),
+        );
     }
 
     public function testTheShortestLifetimeIsTheRustCratesInMicroseconds(): void
@@ -52,7 +70,10 @@ final class RustSourceTest extends TestCase
     public function testARefusalIsAsLongAsTheRustCratesLongest(): void
     {
         [$most] = RustConstants::in(self::CRATE . 'slack.rs', 'MOST_CODE');
-        self::assertSame("/^[a-z_]{1,{$most}}$/D", new ReflectionClassConstant(Slack\Session::class, 'CODE')->getValue());
+        self::assertSame(
+            "/^[a-z_]{1,{$most}}$/D",
+            new ReflectionClassConstant(Slack\Session::class, 'CODE')->getValue(),
+        );
     }
 
     /**

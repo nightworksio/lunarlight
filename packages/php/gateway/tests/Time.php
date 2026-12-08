@@ -12,6 +12,8 @@ final class Time
     /** The instant `milliseconds` after 1970 began. */
     public static function at(int $milliseconds): DateTimeImmutable
     {
-        return DateTimeImmutable::createFromTimestamp(intdiv($milliseconds, 1000))->setMicrosecond($milliseconds % 1000 * 1000);
+        return DateTimeImmutable::createFromTimestamp(
+            intdiv($milliseconds, 1000),
+        )->setMicrosecond($milliseconds % 1000 * 1000);
     }
 }

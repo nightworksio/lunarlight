@@ -49,8 +49,14 @@ final readonly class Identify
      * The same, naming the operating system, the library and the device as the caller says:
      * Discord shows none of them to anyone, and reads them for its own statistics.
      */
-    public function properties(#[SensitiveParameter] string $os, #[SensitiveParameter] string $browser, #[SensitiveParameter] string $device): self
-    {
+    public function properties(
+        #[SensitiveParameter]
+        string $os,
+        #[SensitiveParameter]
+        string $browser,
+        #[SensitiveParameter]
+        string $device,
+    ): self {
         return new self($this->intents, $os, $browser, $device, $this->shard);
     }
 

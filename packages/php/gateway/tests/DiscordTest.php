@@ -99,7 +99,15 @@ final class DiscordTest extends TestCase
             new ReflectionClassConstant(Identify::class, 'SYSTEMS')->getValue(),
         );
         self::assertSame(
-            ['op' => 2, 'd' => ['token' => 't', 'intents' => 1, 'properties' => ['os' => $system, 'browser' => 'lunarlight', 'device' => 'lunarlight'], 'shard' => [0, 2]]],
+            [
+                'op' => 2,
+                'd' => [
+                    'token' => 't',
+                    'intents' => 1,
+                    'properties' => ['os' => $system, 'browser' => 'lunarlight', 'device' => 'lunarlight'],
+                    'shard' => [0, 2],
+                ],
+            ],
             self::sent($greeted),
         );
         self::assertStringContainsString('"token":[REDACTED]', (string) $greeted[0]->frame);
@@ -114,7 +122,10 @@ final class DiscordTest extends TestCase
         $greeted = $session->received(self::at(0), '{"op":10}');
         self::assertStringContainsString('[REDACTED:BOT]', (string) $greeted[0]->frame);
         self::assertEquals(self::at(41_250), $session->deadline());
-        self::assertSame(['token' => '[REDACTED:BOT]', 'state' => 'open', 'sequence' => null, 'sessionId' => 'none'], $session->__debugInfo());
+        self::assertSame(
+            ['token' => '[REDACTED:BOT]', 'state' => 'open', 'sequence' => null, 'sessionId' => 'none'],
+            $session->__debugInfo(),
+        );
         self::assertStringNotContainsString('sekrit', print_r($session, true));
     }
 
@@ -135,7 +146,9 @@ final class DiscordTest extends TestCase
         } catch (ValueError $error) {
             self::assertSame('"a..b" is not a host name', $error->getMessage());
         }
-        $this->expectExceptionObject(new ValueError('the wait for a greeting is a count of milliseconds to 9007199254740991, not -1'));
+        $this->expectExceptionObject(
+            new ValueError('the wait for a greeting is a count of milliseconds to 9007199254740991, not -1'),
+        );
         $settings->helloWithin(-1);
     }
 
@@ -173,16 +186,29 @@ final class DiscordTest extends TestCase
         self::assertSame('session', $session->sessionId()?->expose());
         self::assertSame(1, $session->sequence());
         self::assertSame('wss://resume.discord.gg/', $resumable->url());
-        self::assertSame('Resumable { sessionId: [REDACTED], sequence: 1, url: wss://resume.discord.gg/ }', (string) $resumable);
-        self::assertSame('{"sessionId":"[REDACTED]","sequence":1,"url":"wss://resume.discord.gg/"}', json_encode($resumable, JSON_UNESCAPED_SLASHES));
+        self::assertSame(
+            'Resumable { sessionId: [REDACTED], sequence: 1, url: wss://resume.discord.gg/ }',
+            (string) $resumable,
+        );
+        self::assertSame(
+            '{"sessionId":"[REDACTED]","sequence":1,"url":"wss://resume.discord.gg/"}',
+            json_encode($resumable, JSON_UNESCAPED_SLASHES),
+        );
         self::assertStringNotContainsString('session"', print_r($resumable, true));
         self::assertStringNotContainsString("'session'", var_export($resumable->__debugInfo(), true));
         $bare = new Resumable(Secret::of('s'), 2);
         self::assertSame(
-            [null, '{"sessionId":"[REDACTED]","sequence":2,"url":null}', 'Resumable { sessionId: [REDACTED], sequence: 2, url: none }'],
+            [
+                null,
+                '{"sessionId":"[REDACTED]","sequence":2,"url":null}',
+                'Resumable { sessionId: [REDACTED], sequence: 2, url: none }',
+            ],
             [$bare->url(), json_encode($bare), (string) $bare],
         );
-        self::assertSame('bad_url', self::kindOf(static fn() => new Resumable(Secret::of('s'), 2, 'https://a.example')));
+        self::assertSame(
+            'bad_url',
+            self::kindOf(static fn() => new Resumable(Secret::of('s'), 2, 'https://a.example')),
+        );
         try {
             serialize($resumable);
             self::fail('a resumable session was serialised');
@@ -205,7 +231,10 @@ final class DiscordTest extends TestCase
         $session = Session::resumeFrom(Secret::of('t'), self::identify(), new Settings(), self::none(), $left);
         self::assertEquals([Effect::connect(Session::GATEWAY)], $session->start(self::at(0)));
         self::assertSame([], $session->start(self::at(1)));
-        self::assertSame(['op' => 6, 'd' => ['token' => 't', 'session_id' => 's', 'seq' => 7]], self::sent($session->received(self::at(0), '{"op":10}')));
+        self::assertSame(
+            ['op' => 6, 'd' => ['token' => 't', 'session_id' => 's', 'seq' => 7]],
+            self::sent($session->received(self::at(0), '{"op":10}')),
+        );
         $inside = new Resumable(Secret::named('ID', 's'), 7, 'wss://resume.discord.gg/?v=6');
         $resumed = Session::resumeFrom(Secret::of('t'), self::identify(), new Settings(), self::none(), $inside);
         self::assertSame('wss://resume.discord.gg/?v=10&encoding=json', $resumed->url());
@@ -219,10 +248,16 @@ final class DiscordTest extends TestCase
         $event = self::held()->received(self::at(20), '{"op":0,"t":"MESSAGE_CREATE","d":{"token":"é"}}');
         $dispatch = $event[0]->dispatch ?? throw new RuntimeException('no dispatch');
         self::assertSame(Act::Dispatch, $event[0]->act);
-        self::assertSame(['MESSAGE_CREATE', null, '{"token":"é"}'], [$dispatch->name(), $dispatch->sequence(), $dispatch->data()]);
+        self::assertSame(
+            ['MESSAGE_CREATE', null, '{"token":"é"}'],
+            [$dispatch->name(), $dispatch->sequence(), $dispatch->data()],
+        );
         self::assertSame('Dispatch { name: "MESSAGE_CREATE", sequence: none, data: 14 bytes }', (string) $dispatch);
         self::assertSame('{"name":"MESSAGE_CREATE","sequence":null,"data":"14 bytes"}', json_encode($dispatch));
-        self::assertSame(['name' => 'MESSAGE_CREATE', 'sequence' => null, 'data' => '14 bytes'], $dispatch->__debugInfo());
+        self::assertSame(
+            ['name' => 'MESSAGE_CREATE', 'sequence' => null, 'data' => '14 bytes'],
+            $dispatch->__debugInfo(),
+        );
         $ready = self::held()->received(self::at(20), '{"op":0,"s":5,"t":"READY"}');
         self::assertSame('{"name":"READY","sequence":5,"data":"4 bytes"}', json_encode($ready[0]->dispatch));
         self::assertSame('Dispatch { name: "R", sequence: 5, data: 4 bytes }', (string) new Dispatch('R', 5, 'null'));
@@ -231,7 +266,10 @@ final class DiscordTest extends TestCase
     public function testItDoesNotFollowAResumeAddressThatIsNotAWssUrl(): void
     {
         $session = self::held();
-        $session->received(self::at(20), '{"op":0,"t":"READY","d":{"session_id":"x","resume_gateway_url":"https://discord.gg"}}');
+        $session->received(
+            self::at(20),
+            '{"op":0,"t":"READY","d":{"session_id":"x","resume_gateway_url":"https://discord.gg"}}',
+        );
         self::assertNull($session->resumable()?->url());
         $session->received(self::at(20), '{"op":0,"t":"READY","d":{"session_id":"x","resume_gateway_url":1}}');
         self::assertNull($session->resumable()?->url());
@@ -276,8 +314,14 @@ final class DiscordTest extends TestCase
     {
         $session = self::held(self::always(0));
         self::assertSame('bad_payload', self::kindOf(static fn() => $session->send(self::at(20), 3, '{')));
-        self::assertSame('oversized', self::kindOf(static fn() => $session->send(self::at(20), 3, '"' . str_repeat('x', 5000) . '"')));
-        self::assertSame('oversized', self::kindOf(static fn() => $session->send(self::at(20), 3, '"' . str_repeat('x', 4090) . '"')));
+        self::assertSame(
+            'oversized',
+            self::kindOf(static fn() => $session->send(self::at(20), 3, '"' . str_repeat('x', 5000) . '"')),
+        );
+        self::assertSame(
+            'oversized',
+            self::kindOf(static fn() => $session->send(self::at(20), 3, '"' . str_repeat('x', 4090) . '"')),
+        );
         self::assertSame('reserved', self::kindOf(static fn() => $session->send(self::at(20), 1, '{}')));
         self::assertSame('reserved', self::kindOf(static fn() => $session->send(self::at(20), 2, '{}')));
         self::assertSame('reserved', self::kindOf(static fn() => $session->send(self::at(20), 6, '{}')));
@@ -333,7 +377,10 @@ final class DiscordTest extends TestCase
     public function testItStopsOnACloseCodeReconnectingCannotHelp(): void
     {
         $stop = self::held()->closed(self::at(20), 4014);
-        self::assertSame([Act::Stop, 'closed', 4014], [$stop[0]->act, $stop[0]->error?->kind(), $stop[0]->error?->closeCode]);
+        self::assertSame(
+            [Act::Stop, 'closed', 4014],
+            [$stop[0]->act, $stop[0]->error?->kind(), $stop[0]->error?->closeCode],
+        );
     }
 
     public function testItWaitsAsItsBackoffSays(): void

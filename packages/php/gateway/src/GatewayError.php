@@ -47,8 +47,15 @@ final class GatewayError extends RuntimeException
     }
 
     /** The kind's sentence, then what the error holds, each where it holds it. */
-    private static function sentence(Kind $kind, ?int $offset, ?int $closeCode, ?int $status, #[SensitiveParameter] ?string $said, ?int $wait): string
-    {
+    private static function sentence(
+        Kind $kind,
+        ?int $offset,
+        ?int $closeCode,
+        ?int $status,
+        #[SensitiveParameter]
+        ?string $said,
+        ?int $wait,
+    ): string {
         $says = $kind->says();
         if ($offset !== null) {
             $says .= ", at byte {$offset}";

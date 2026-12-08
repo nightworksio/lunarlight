@@ -83,7 +83,8 @@ final class FrameTest extends TestCase
 
     public function testItsMembersAreReadWhereTheyAreOfTheirTypeAndNoneWhereMissingOrNull(): void
     {
-        $text = '{"s": 7, "t": null, "n": -1, "f": 1.5, "x": "a\"b", "big": 9223372036854775808, "most": 9223372036854775807, "far": 99999999999999999999, "zero": 0, "yes": true, "list": [1]}';
+        $text = '{"s": 7, "t": null, "n": -1, "f": 1.5, "x": "a\"b", "big": 9223372036854775808, "most": '
+            . '9223372036854775807, "far": 99999999999999999999, "zero": 0, "yes": true, "list": [1]}';
         $root = self::read($text);
         self::assertSame(7, Frame::optional($root, 's', Frame::count(...)));
         self::assertNull(Frame::optional($root, 't', Frame::count(...)));
@@ -134,12 +135,21 @@ final class FrameTest extends TestCase
         self::assertCount(16, array_unique($sentences));
         $error = new GatewayError(Kind::Refused, 7, 4004, 200, 'invalid_auth', 1500);
         self::assertSame(
-            'the platform refused the token or the request for a connection, at byte 7, with close code 4004, with status 200, saying invalid_auth, for 1500 ms more',
+            'the platform refused the token or the request for a connection, at byte 7, with close code 4004, with '
+                . 'status 200, saying invalid_auth, for 1500 ms more',
             $error->getMessage(),
         );
         self::assertSame(
             ['refused', Kind::Refused, 7, 4004, 200, 'invalid_auth', 1500],
-            [$error->kind(), $error->kind, $error->offset, $error->closeCode, $error->status, $error->said, $error->wait],
+            [
+                $error->kind(),
+                $error->kind,
+                $error->offset,
+                $error->closeCode,
+                $error->status,
+                $error->said,
+                $error->wait,
+            ],
         );
         self::assertSame('there is no connection ready to send on', new GatewayError(Kind::NotReady)->getMessage());
     }

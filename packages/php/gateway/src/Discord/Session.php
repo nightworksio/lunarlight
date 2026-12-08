@@ -307,7 +307,8 @@ final class Session
                     return $this->reconnect($at, true, self::RESUMING_CLOSE);
                 }
                 $drawn = Drawn::of($this->random);
-                $afresh = self::AFRESH_FROM + ($drawn === null ? self::AFRESH_SPREAD : Draw::share(self::AFRESH_SPREAD, $drawn));
+                $afresh = self::AFRESH_FROM
+                    + ($drawn === null ? self::AFRESH_SPREAD : Draw::share(self::AFRESH_SPREAD, $drawn));
 
                 return $this->reconnect($at, false, self::ENDING_CLOSE, $afresh);
             case self::DISPATCH:
@@ -577,7 +578,10 @@ final class Session
     /** The beat, carrying the last sequence number Discord gave. */
     private function beat(int $at): Effect
     {
-        return $this->sending($at, SecretText::of('{"op":' . self::HEARTBEAT . ',"d":' . ($this->sequence ?? 'null') . '}'));
+        return $this->sending(
+            $at,
+            SecretText::of('{"op":' . self::HEARTBEAT . ',"d":' . ($this->sequence ?? 'null') . '}'),
+        );
     }
 
     /**
@@ -586,7 +590,8 @@ final class Session
      */
     private function sending(int $at, SecretText $frame): Effect
     {
-        // @infection-ignore-all equivalent: the limit reads no further back than a window holds, so any longer list reads alike; this bounds what is kept
+        // @infection-ignore-all equivalent: the limit reads no further back than a window holds, so
+        // any longer list reads alike; this bounds what is kept
         if (\count($this->sent) >= self::MOST_SENT) {
             array_shift($this->sent);
         }

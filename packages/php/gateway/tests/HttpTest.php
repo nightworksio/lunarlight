@@ -19,7 +19,9 @@ final class HttpTest extends TestCase
 
     public function testItAsksToWaitTheSecondsItNamesInMicroseconds(): void
     {
-        $wait = static fn(?string $after): ?int => Answer::retryAfter(new Response(429, $after === null ? [] : [['Retry-After', $after]], ''));
+        $wait = static fn(?string $after): ?int => Answer::retryAfter(
+            new Response(429, $after === null ? [] : [['Retry-After', $after]], ''),
+        );
         self::assertNull($wait(null));
         self::assertSame(120_000_000, $wait(" 120\u{a0}"));
         self::assertSame(1_500_000, $wait('1.5'));
@@ -35,7 +37,9 @@ final class HttpTest extends TestCase
     public function testItAsksToWaitUntilTheDateItNamesFromItsOwn(): void
     {
         $date = ['Date', 'Sun, 06 Nov 1994 08:49:37 GMT'];
-        $wait = static fn(string $after, bool $dated = true): ?int => Answer::retryAfter(new Response(503, [['Retry-After', $after], ...($dated ? [$date] : [])], ''));
+        $wait = static fn(string $after, bool $dated = true): ?int => Answer::retryAfter(
+            new Response(503, [['Retry-After', $after], ...($dated ? [$date] : [])], ''),
+        );
         self::assertSame(120_000_000, $wait('Sun, 06 Nov 1994 08:51:37 GMT'));
         self::assertSame(0, $wait('Sun, 06 Nov 1994 08:49:37 GMT'));
         self::assertNull($wait('Sun, 06 Nov 1994 08:48:37 GMT'));

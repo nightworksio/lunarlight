@@ -58,13 +58,20 @@ final class VectorsTest extends VectorsTestCase
         return \is_int($value) ? $value : throw new RuntimeException('a draw is no number');
     }
 
-    /** @return array{Backoff, Limits} the backoff and the limits the settings name, each the default where they name none */
+    /**
+     * @return array{Backoff, Limits} the backoff and the limits the settings name, each the default
+     *                                where they name none
+     */
     private static function common(Input $settings): array
     {
         $backoff = Backoff::standard();
         if ($settings->has('backoff')) {
             $waits = $settings->object('backoff');
-            $backoff = new Backoff($waits->number('first_ms'), $waits->number('longest_ms'), $waits->any('jitter') === true);
+            $backoff = new Backoff(
+                $waits->number('first_ms'),
+                $waits->number('longest_ms'),
+                $waits->any('jitter') === true,
+            );
         }
         $limits = new Limits();
         if ($settings->has('limits')) {
@@ -152,7 +159,11 @@ final class VectorsTest extends VectorsTestCase
         $token = Secret::of($settings->maybe('token') ?? 'discord-bot-token');
         if ($settings->has('resume_from')) {
             $from = $settings->object('resume_from');
-            $left = new Discord\Resumable(Secret::of($from->text('session_id')), $from->number('sequence'), $from->maybe('url'));
+            $left = new Discord\Resumable(
+                Secret::of($from->text('session_id')),
+                $from->number('sequence'),
+                $from->maybe('url'),
+            );
             $session = Discord\Session::resumeFrom($token, $identify, $chosen, $random, $left);
         } else {
             $session = new Discord\Session($token, $identify, $chosen, $random);
@@ -169,7 +180,10 @@ final class VectorsTest extends VectorsTestCase
                     $step->any('stop') === true => $session->stop(),
                     $step->any('suspend') === true => $session->suspend(),
                     $step->has('frame') => $session->received($at, $step->text('frame')),
-                    $step->has('closed') => $session->closed($at, $step->any('closed') === null ? null : $step->number('closed')),
+                    $step->has('closed') => $session->closed(
+                        $at,
+                        $step->any('closed') === null ? null : $step->number('closed'),
+                    ),
                     $step->has('send') => self::sent($session, $at, $step->object('send')),
                     default => throw new RuntimeException('a Discord step this runner does not know'),
                 };
@@ -192,7 +206,9 @@ final class VectorsTest extends VectorsTestCase
                         'sequence' => $effect->dispatch?->sequence(),
                         'data' => self::json($effect->dispatch?->data() ?? ''),
                     ]],
-                    Discord\Act::Stop => self::stopped($effect->error ?? throw new RuntimeException('a stop without its error')),
+                    Discord\Act::Stop => self::stopped(
+                        $effect->error ?? throw new RuntimeException('a stop without its error'),
+                    ),
                 }, $effects);
             },
         );
@@ -201,7 +217,11 @@ final class VectorsTest extends VectorsTestCase
     /** @return list<Discord\Effect> */
     private static function sent(Discord\Session $session, DateTimeImmutable $at, Input $send): array
     {
-        return $session->send($at, $send->number('op'), json_encode($send->any('d'), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        return $session->send(
+            $at,
+            $send->number('op'),
+            json_encode($send->any('d'), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+        );
     }
 
     /** What the request for a connection came to, as a step writes it. */
@@ -276,8 +296,12 @@ final class VectorsTest extends VectorsTestCase
                             $effect->request->headers ?? [],
                         ),
                     ]],
-                    Slack\Act::Connect => ['connect' => ['link' => $effect->link, 'url' => $effect->address?->expose()]],
-                    Slack\Act::Send => ['send' => ['link' => $effect->link, 'frame' => self::json($effect->frame?->expose() ?? '')]],
+                    Slack\Act::Connect => [
+                        'connect' => ['link' => $effect->link, 'url' => $effect->address?->expose()],
+                    ],
+                    Slack\Act::Send => [
+                        'send' => ['link' => $effect->link, 'frame' => self::json($effect->frame?->expose() ?? '')],
+                    ],
                     Slack\Act::Close => ['close' => ['link' => $effect->link, 'code' => $effect->code]],
                     Slack\Act::Hello => ['hello' => ['connections' => $effect->connections]],
                     Slack\Act::Envelope => ['envelope' => [
@@ -288,7 +312,9 @@ final class VectorsTest extends VectorsTestCase
                         'retry_attempt' => $effect->envelope?->retryAttempt(),
                         'retry_reason' => $effect->envelope?->retryReason(),
                     ]],
-                    Slack\Act::Stop => self::stopped($effect->error ?? throw new RuntimeException('a stop without its error')),
+                    Slack\Act::Stop => self::stopped(
+                        $effect->error ?? throw new RuntimeException('a stop without its error'),
+                    ),
                 }, $effects);
             },
         );
@@ -302,7 +328,9 @@ final class VectorsTest extends VectorsTestCase
         // A payload of `null` is none, as Rust reads an `Option` of JSON.
         return $session->acknowledge(
             $acknowledge->text('envelope_id'),
-            $payload === null ? null : json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+            $payload === null
+                ? null
+                : json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
         );
     }
 }

@@ -65,7 +65,9 @@ final class AddressTest extends TestCase
         self::assertFalse($under('wss://192.0.2.1/'));
         self::assertFalse($under('wss://0x7f.1/'));
         self::assertFalse($under('wss://[2001:db8::1]/'));
-        self::assertTrue(Address::under(Address::wss('wss://wss-primary.slack.com/link'), Address::hostNames(['Slack.com.'])));
+        self::assertTrue(
+            Address::under(Address::wss('wss://wss-primary.slack.com/link'), Address::hostNames(['Slack.com.'])),
+        );
         self::assertFalse(Address::under(Address::wss('wss://wss-primary.slack.com/'), []));
     }
 
@@ -76,7 +78,19 @@ final class AddressTest extends TestCase
             Address::hostNames(['API.example.', 'localhost', 'xn--bcher-kva.example', 'api.0xg']),
         );
         self::assertCount(1, Address::hostNames([str_repeat('a.', 126) . 'a']));
-        foreach (['', '.', 'a..b', '-a.example', 'a-.example', 'a_b.example', str_repeat('a', 64) . '.example', str_repeat('a.', 126) . 'ab', '10.1', 'api.0x7f', 'api.0X'] as $name) {
+        foreach ([
+            '',
+            '.',
+            'a..b',
+            '-a.example',
+            'a-.example',
+            'a_b.example',
+            str_repeat('a', 64) . '.example',
+            str_repeat('a.', 126) . 'ab',
+            '10.1',
+            'api.0x7f',
+            'api.0X',
+        ] as $name) {
             try {
                 Address::hostNames([$name]);
                 self::fail("{$name} was taken");
@@ -112,7 +126,9 @@ final class AddressTest extends TestCase
 
     public function testAWaitAMillisecondTooLongIsRefused(): void
     {
-        $this->expectExceptionObject(new ValueError('it is a count of milliseconds to 9007199254740991, not 9007199254740992'));
+        $this->expectExceptionObject(
+            new ValueError('it is a count of milliseconds to 9007199254740991, not 9007199254740992'),
+        );
         Time::chosen(9_007_199_254_740_992, 'it');
     }
 }

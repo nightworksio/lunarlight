@@ -75,7 +75,8 @@ final readonly class Resumable implements JsonSerializable, Stringable
     /** It with its session id redacted. */
     public function __toString(): string
     {
-        return "Resumable { sessionId: {$this->sessionId->redacted()}, sequence: {$this->sequence}, url: " . ($this->url() ?? 'none') . ' }';
+        return "Resumable { sessionId: {$this->sessionId->redacted()}, sequence: {$this->sequence}, url: "
+            . ($this->url() ?? 'none') . ' }';
     }
 
     /**

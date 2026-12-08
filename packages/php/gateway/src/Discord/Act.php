@@ -9,7 +9,10 @@ enum Act: string
 {
     /** Open a WebSocket at {@see Effect::$url}. What it receives goes to `received`, and its end to `closed`. */
     case Connect = 'connect';
-    /** Send the text frame {@see Effect::$frame}. An identification and a resumption carry the token, which it redacts. */
+    /**
+     * Send the text frame {@see Effect::$frame}. An identification and a resumption carry the
+     * token, which it redacts.
+     */
     case Send = 'send';
     /** Close the WebSocket with {@see Effect::$code}. The session does not wait to be told it closed. */
     case Close = 'close';

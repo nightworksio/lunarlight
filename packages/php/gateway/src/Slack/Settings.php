@@ -42,7 +42,10 @@ final class Settings
         $this->limits = new Limits();
     }
 
-    /** The same, asking for a connection of the Web API at `api`, as where a proxy or a test server stands in for Slack's. */
+    /**
+     * The same, asking for a connection of the Web API at `api`, as where a proxy or a test server
+     * stands in for Slack's.
+     */
     public function api(#[SensitiveParameter] string $api): self
     {
         $settings = clone $this;

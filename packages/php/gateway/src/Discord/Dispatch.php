@@ -49,7 +49,8 @@ final readonly class Dispatch implements JsonSerializable, Stringable
     {
         $sequence = $this->sequence ?? 'none';
 
-        return 'Dispatch { name: ' . Text::debugQuoted($this->name) . ", sequence: {$sequence}, data: " . \strlen($this->data) . ' bytes }';
+        return 'Dispatch { name: ' . Text::debugQuoted($this->name) . ", sequence: {$sequence}, data: "
+            . \strlen($this->data) . ' bytes }';
     }
 
     /**

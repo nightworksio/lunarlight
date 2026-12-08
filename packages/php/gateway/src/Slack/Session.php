@@ -55,7 +55,10 @@ final class Session
     /** The domain Socket Mode's addresses are under, the only one a session connects to unless it is told others. */
     public const string DOMAIN = 'slack.com';
 
-    /** The most bytes of the answer to the request for a connection that are read: a small object with one address in it. */
+    /**
+     * The most bytes of the answer to the request for a connection that are read: a small object
+     * with one address in it.
+     */
     public const int MOST_ANSWER_BYTES = 64 * 1024;
 
     /** The close code a session closes with: Slack keeps nothing of a connection once it is gone. */
@@ -162,7 +165,10 @@ final class Session
         return $this->state === self::IDLE ? [$this->ask()] : [];
     }
 
-    /** The request that asks Slack for a connection: a `POST` to `apps.connections.open`, with the app-level token as its bearer. */
+    /**
+     * The request that asks Slack for a connection: a `POST` to `apps.connections.open`, with the
+     * app-level token as its bearer.
+     */
     public function opening(): Request
     {
         return new Request(
@@ -453,7 +459,10 @@ final class Session
         return $effects;
     }
 
-    /** Waits before asking again: as long as Slack `named`, in microseconds, where that is longer than the session's own wait. */
+    /**
+     * Waits before asking again: as long as Slack `named`, in microseconds, where that is longer
+     * than the session's own wait.
+     */
     private function wait(int $at, ?int $named): void
     {
         $own = $this->settings->backoff->wait($this->failures, Drawn::of($this->random)) * 1000;
@@ -509,7 +518,9 @@ final class Session
             return null;
         }
 
-        return Address::under($url, $this->settings->domains) ? self::ticketed($address) : new GatewayError(Kind::Outside);
+        return Address::under($url, $this->settings->domains)
+            ? self::ticketed($address)
+            : new GatewayError(Kind::Outside);
     }
 
     /**
@@ -519,12 +530,20 @@ final class Session
      */
     private function renewed(int $at, int $lasts): ?int
     {
-        return $lasts < self::SHORTEST_LIFETIME ? null : Time::later($at, $lasts - min($this->settings->renew, intdiv($lasts, 2)));
+        return $lasts < self::SHORTEST_LIFETIME
+            ? null
+            : Time::later($at, $lasts - min($this->settings->renew, intdiv($lasts, 2)));
     }
 
     /** The envelope `root` is, of `kind`, by `id`. */
-    private static function enveloped(#[SensitiveParameter] string $frame, Node $root, string $kind, #[SensitiveParameter] string $id): Envelope
-    {
+    private static function enveloped(
+        #[SensitiveParameter]
+        string $frame,
+        Node $root,
+        string $kind,
+        #[SensitiveParameter]
+        string $id,
+    ): Envelope {
         $accepts = Frame::optional($root, 'accepts_response_payload', Frame::bool(...));
         $attempt = Frame::optional($root, 'retry_attempt', Frame::count(...));
         $reason = Frame::optional($root, 'retry_reason', Frame::text(...));
@@ -549,7 +568,17 @@ final class Session
     {
         $seconds = Frame::count(Frame::member(Frame::member($root, 'debug_info'), 'approximate_connection_time'));
 
-        return $seconds === null ? null : min($seconds, intdiv(PHP_INT_MAX, /* @infection-ignore-all equivalent: a lifetime this long ends past the last instant from any time a session holds */ 1_000_000)) * 1_000_000;
+        return $seconds === null
+            ? null
+            : min(
+                $seconds,
+                intdiv(
+                    PHP_INT_MAX,
+                    // @infection-ignore-all equivalent: a lifetime this long ends past the last instant
+                    // from any time a session holds
+                    1_000_000,
+                ),
+            ) * 1_000_000;
     }
 
     /** `address` with its query, which holds the connection's ticket, kept as a secret. */

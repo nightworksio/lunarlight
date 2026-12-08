@@ -42,12 +42,18 @@ final class SlackTest extends TestCase
     public function testItAsksForAConnectionWithItsTokenAsABearer(): void
     {
         $request = new Session(Secret::of('xapp-1'), new Settings()->api('https://proxy.example/api'))->opening();
-        self::assertSame(['POST', 'https://proxy.example/api/apps.connections.open', 65_536], [$request->method, $request->url, $request->mostBytes]);
+        self::assertSame(
+            ['POST', 'https://proxy.example/api/apps.connections.open', 65_536],
+            [$request->method, $request->url, $request->mostBytes],
+        );
         self::assertSame(
             [['Content-Type', 'application/x-www-form-urlencoded'], ['Authorization', 'Bearer [REDACTED]']],
             array_map(static fn(array $header): array => [$header[0], (string) $header[1]], $request->headers),
         );
-        self::assertSame('https://p.example/apps.connections.open', new Session(Secret::of('x'), new Settings()->api('https://p.example/'))->opening()->url);
+        self::assertSame(
+            'https://p.example/apps.connections.open',
+            new Session(Secret::of('x'), new Settings()->api('https://p.example/'))->opening()->url,
+        );
         self::assertSame(Session::API . 'apps.connections.open', new Session(Secret::of('x'))->opening()->url);
     }
 
@@ -66,7 +72,9 @@ final class SlackTest extends TestCase
         } catch (ValueError $error) {
             self::assertSame('"10.1" is not a host name', $error->getMessage());
         }
-        $this->expectExceptionObject(new ValueError('the wait for a greeting is a count of milliseconds to 9007199254740991, not -2'));
+        $this->expectExceptionObject(
+            new ValueError('the wait for a greeting is a count of milliseconds to 9007199254740991, not -2'),
+        );
         $settings->helloWithin(-2);
     }
 
@@ -74,7 +82,10 @@ final class SlackTest extends TestCase
     {
         $session = new Session(Secret::of('xapp-1'), null, DiscordTest::none());
         self::assertEquals([Effect::open($session->opening())], $session->start());
-        $effects = $session->answered(Time::at(0), new Response(200, [], '{"ok":true,"url":"wss://a.slack.com/link?ticket=t"}'));
+        $effects = $session->answered(
+            Time::at(0),
+            new Response(200, [], '{"ok":true,"url":"wss://a.slack.com/link?ticket=t"}'),
+        );
         self::assertSame(
             [Act::Connect, 1, 'wss://a.slack.com/link?[REDACTED]', 'wss://a.slack.com/link?ticket=t'],
             [$effects[0]->act, $effects[0]->link, (string) $effects[0]->address, $effects[0]->address?->expose()],
@@ -83,7 +94,10 @@ final class SlackTest extends TestCase
         $plain->start();
         $bare = $plain->answered(Time::at(0), new Response(200, [], '{"ok":true,"url":"wss://a.slack.com/link"}'));
         self::assertSame('wss://a.slack.com/link', (string) $bare[0]->address);
-        self::assertSame(['token' => '[REDACTED]', 'state' => 'settled', 'live' => 1, 'fresh' => null], $plain->__debugInfo());
+        self::assertSame(
+            ['token' => '[REDACTED]', 'state' => 'settled', 'live' => 1, 'fresh' => null],
+            $plain->__debugInfo(),
+        );
     }
 
     /** @return iterable<string, array{Response|Unanswered}> */
@@ -107,7 +121,9 @@ final class SlackTest extends TestCase
         yield 'a refusal of another kind' => [new Response(200, [], '{"ok":false,"error":"fatal_error"}')];
         yield 'a refusal that is no text' => [new Response(200, [], '{"ok":false,"error":2}')];
         yield 'a refusal too long' => [new Response(200, [], '{"ok":false,"error":"' . str_repeat('a', 65) . '"}')];
-        yield 'a refusal as long as one is' => [new Response(200, [], '{"ok":false,"error":"' . str_repeat('a', 64) . '"}')];
+        yield 'a refusal as long as one is' => [
+            new Response(200, [], '{"ok":false,"error":"' . str_repeat('a', 64) . '"}'),
+        ];
         yield 'rate limited, saying not how long' => [new Response(200, [], '{"ok":false,"error":"ratelimited"}')];
     }
 
@@ -131,16 +147,25 @@ final class SlackTest extends TestCase
     public function testItStopsWhereSlackRefusesAndWaitsAsLongAsSlackSays(): void
     {
         [$effects] = self::again(new Response(403, [], ''));
-        self::assertSame([Act::Stop, 'refused', 403, null], [$effects[0]->act, $effects[0]->error?->kind(), $effects[0]->error?->status, $effects[0]->error?->said]);
+        self::assertSame(
+            [Act::Stop, 'refused', 403, null],
+            [$effects[0]->act, $effects[0]->error?->kind(), $effects[0]->error?->status, $effects[0]->error?->said],
+        );
         [$effects] = self::again(new Response(401, [], ''));
         self::assertSame(401, $effects[0]->error?->status);
         [$effects] = self::again(new Response(200, [], '{"ok":false,"error":"token_revoked"}'));
-        self::assertSame(['refused', 200, 'token_revoked'], [$effects[0]->error?->kind(), $effects[0]->error?->status, $effects[0]->error?->said]);
+        self::assertSame(
+            ['refused', 200, 'token_revoked'],
+            [$effects[0]->error?->kind(), $effects[0]->error?->status, $effects[0]->error?->said],
+        );
         [$effects] = self::again(Unanswered::Refused);
         self::assertSame('unreachable', $effects[0]->error?->kind());
         [$effects] = self::again(new Response(200, [], '{"ok":true,"url":"wss://slack.com.evil.example/"}'));
         self::assertSame('outside', $effects[0]->error?->kind());
-        self::assertSame(5000, self::again(new Response(200, [['Retry-After', '5']], '{"ok":false,"error":"ratelimited"}'))[1]);
+        self::assertSame(
+            5000,
+            self::again(new Response(200, [['Retry-After', '5']], '{"ok":false,"error":"ratelimited"}'))[1],
+        );
         self::assertSame(7000, self::again(new Response(429, [['Retry-After', '7']], ''))[1]);
         self::assertSame(1000, self::again(new Response(429, [['Retry-After', '0.5']], ''))[1]);
     }
@@ -152,7 +177,10 @@ final class SlackTest extends TestCase
         self::assertSame([], $session->received(Time::at(1), 9, '{'));
         self::assertSame([], $session->received(Time::at(1), 1, '{"type":"events_api"}'));
         self::assertSame([], $session->received(Time::at(1), 1, '{"envelope_id":"e"}'));
-        self::assertSame('malformed', DiscordTest::kindOf(static fn() => $session->received(Time::at(1), 1, '{"type":1}')));
+        self::assertSame(
+            'malformed',
+            DiscordTest::kindOf(static fn() => $session->received(Time::at(1), 1, '{"type":1}')),
+        );
         self::assertSame([], $session->closed(Time::at(1), 9));
         self::assertSame([], $session->start());
         self::assertEquals(Time::at(10_000), $session->deadline());
@@ -165,40 +193,67 @@ final class SlackTest extends TestCase
         $delivered = $session->received(
             Time::at(5),
             1,
-            '{"type":"events_api","envelope_id":"e-1","payload":{"a":"é"},"retry_attempt":2,"retry_reason":"timeout","accepts_response_payload":true}',
+            '{"type":"events_api","envelope_id":"e-1","payload":{"a":"é"},"retry_attempt":2,"retry_reason":"timeout","'
+                . 'accepts_response_payload":true}',
         );
         $envelope = $delivered[0]->envelope ?? throw new RuntimeException('no envelope');
         self::assertSame(
             ['e-1', 'events_api', '{"a":"é"}', true, 2, 'timeout'],
-            [$envelope->id(), $envelope->kind(), $envelope->payload(), $envelope->acceptsResponsePayload(), $envelope->retryAttempt(), $envelope->retryReason()],
+            [
+                $envelope->id(),
+                $envelope->kind(),
+                $envelope->payload(),
+                $envelope->acceptsResponsePayload(),
+                $envelope->retryAttempt(),
+                $envelope->retryReason(),
+            ],
         );
         self::assertSame(
-            'Envelope { id: "e-1", kind: "events_api", payload: 10 bytes, accepts_response_payload: true, retry_attempt: 2, retry_reason: "timeout" }',
+            'Envelope { id: "e-1", kind: "events_api", payload: 10 bytes, accepts_response_payload: true, '
+                . 'retry_attempt: 2, retry_reason: "timeout" }',
             (string) $envelope,
         );
-        $shown = '{"id":"e-1","kind":"events_api","payload":"10 bytes","acceptsResponsePayload":true,"retryAttempt":2,"retryReason":"timeout"}';
+        $shown = '{"id":"e-1","kind":"events_api","payload":"10 '
+            . 'bytes","acceptsResponsePayload":true,"retryAttempt":2,"retryReason":"timeout"}';
         self::assertSame($shown, json_encode($envelope));
         self::assertSame($shown, json_encode($envelope->__debugInfo()));
         $plain = $session->received(Time::at(5), 1, '{"type":"x","envelope_id":"e-2","retry_reason":""}');
         self::assertSame(
-            '{"id":"e-2","kind":"x","payload":"4 bytes","acceptsResponsePayload":false,"retryAttempt":0,"retryReason":null}',
+            '{"id":"e-2","kind":"x","payload":"4 '
+                . 'bytes","acceptsResponsePayload":false,"retryAttempt":0,"retryReason":null}',
             json_encode($plain[0]->envelope),
         );
         self::assertSame(
-            'Envelope { id: "e-2", kind: "x", payload: 4 bytes, accepts_response_payload: false, retry_attempt: 0, retry_reason: none }',
+            'Envelope { id: "e-2", kind: "x", payload: 4 bytes, accepts_response_payload: false, retry_attempt: 0, '
+                . 'retry_reason: none }',
             (string) $plain[0]->envelope,
         );
-        self::assertSame('malformed', DiscordTest::kindOf(static fn() => $session->received(Time::at(5), 1, '{"type":"x","envelope_id":"e","accepts_response_payload":1}')));
+        self::assertSame(
+            'malformed',
+            DiscordTest::kindOf(
+                static fn() => $session->received(
+                    Time::at(5),
+                    1,
+                    '{"type":"x","envelope_id":"e","accepts_response_payload":1}',
+                ),
+            ),
+        );
     }
 
     public function testItRefusesAnAcknowledgementThatCarriesWhatIsNotJson(): void
     {
         $session = self::opened();
         self::assertSame('bad_payload', DiscordTest::kindOf(static fn() => $session->acknowledge('e', '{')));
-        self::assertSame('bad_payload', DiscordTest::kindOf(static fn() => $session->acknowledge('e', '"' . str_repeat('x', 70_000) . '"')));
+        self::assertSame(
+            'bad_payload',
+            DiscordTest::kindOf(static fn() => $session->acknowledge('e', '"' . str_repeat('x', 70_000) . '"')),
+        );
         $shallow = self::opened(new Settings()->limits(new Limits(100, 1)));
         self::assertSame('bad_payload', DiscordTest::kindOf(static fn() => $shallow->acknowledge('e', '[[]]')));
-        self::assertEquals([Effect::send(1, SecretText::of('{"envelope_id":"e","payload":{"text":"hi"}}'))], $session->acknowledge('e', ' {"text":"hi"} '));
+        self::assertEquals(
+            [Effect::send(1, SecretText::of('{"envelope_id":"e","payload":{"text":"hi"}}'))],
+            $session->acknowledge('e', ' {"text":"hi"} '),
+        );
         self::assertSame('{"envelope_id":"e\"1"}', $session->acknowledge('e"1')[0]->frame?->expose());
     }
 
@@ -214,11 +269,19 @@ final class SlackTest extends TestCase
         $near = self::opened(new Settings()->renewBefore(60_000));
         self::assertEquals(
             [Effect::hello(3)],
-            $near->received(Time::at(10), 1, '{"type":"hello","num_connections":3,"debug_info":{"approximate_connection_time":3600}}'),
+            $near->received(
+                Time::at(10),
+                1,
+                '{"type":"hello","num_connections":3,"debug_info":{"approximate_connection_time":3600}}',
+            ),
         );
         self::assertEquals(Time::at(3_540_010), $near->deadline());
         $endless = self::opened();
-        $endless->received(Time::at(10), 1, '{"type":"hello","debug_info":{"approximate_connection_time":9223372036854775807}}');
+        $endless->received(
+            Time::at(10),
+            1,
+            '{"type":"hello","debug_info":{"approximate_connection_time":9223372036854775807}}',
+        );
         self::assertSame('253402207200999', $endless->deadline()?->format('Uv'));
     }
 
@@ -238,7 +301,10 @@ final class SlackTest extends TestCase
         // The envelope the old connection carried is acknowledged over the new one.
         self::assertSame(2, $session->acknowledge('old')[0]->link);
         self::assertNull($session->deadline());
-        self::assertEquals([Effect::close(2, 1000)], $session->received(Time::at(300_050), 2, '{"type":"disconnect","reason":"refresh_requested"}'));
+        self::assertEquals(
+            [Effect::close(2, 1000)],
+            $session->received(Time::at(300_050), 2, '{"type":"disconnect","reason":"refresh_requested"}'),
+        );
         self::assertEquals(Time::at(301_050), $session->deadline());
     }
 

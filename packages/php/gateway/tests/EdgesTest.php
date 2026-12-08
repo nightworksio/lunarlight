@@ -50,8 +50,14 @@ final class EdgesTest extends TestCase
     {
         // `{"op":3,"d":` and `}` around the data make 13 bytes.
         $longest = '"' . str_repeat('x', DiscordSession::MOST_PAYLOAD_BYTES - 15) . '"';
-        self::assertSame(DiscordSession::MOST_PAYLOAD_BYTES, \strlen((string) self::held()->send(Time::at(20), 3, $longest)[0]->frame?->expose()));
-        self::assertSame('oversized', DiscordTest::kindOf(static fn() => self::held()->send(Time::at(20), 3, '"x' . substr($longest, 1))));
+        self::assertSame(
+            DiscordSession::MOST_PAYLOAD_BYTES,
+            \strlen((string) self::held()->send(Time::at(20), 3, $longest)[0]->frame?->expose()),
+        );
+        self::assertSame(
+            'oversized',
+            DiscordTest::kindOf(static fn() => self::held()->send(Time::at(20), 3, '"x' . substr($longest, 1))),
+        );
     }
 
     public function testTheDiscordRateLimitWaitsForTheFrameThatMustLeaveTheWindow(): void
@@ -92,7 +98,10 @@ final class EdgesTest extends TestCase
         $session = self::held();
         $session->closed(Time::at(20));
         $session->tick(self::deadline($session));
-        self::assertEquals([DiscordEffect::close(DiscordSession::RESUMING_CLOSE)], $session->tick(self::deadline($session)));
+        self::assertEquals(
+            [DiscordEffect::close(DiscordSession::RESUMING_CLOSE)],
+            $session->tick(self::deadline($session)),
+        );
         $session->tick(self::deadline($session));
         $frame = $session->received(self::deadline($session), '{"op":10}')[0]->frame?->expose();
         self::assertStringStartsWith('{"op":6,', (string) $frame);
@@ -102,7 +111,13 @@ final class EdgesTest extends TestCase
     {
         $left = new Resumable(Secret::of('s'), 0, 'wss://resume.discord.gg/');
         self::assertSame(0, $left->sequence());
-        $session = DiscordSession::resumeFrom(Secret::of('t'), self::identify(), new DiscordSettings(), DiscordTest::none(), $left);
+        $session = DiscordSession::resumeFrom(
+            Secret::of('t'),
+            self::identify(),
+            new DiscordSettings(),
+            DiscordTest::none(),
+            $left,
+        );
         self::assertSame('wss://resume.discord.gg/?v=10&encoding=json', $session->url());
         $session->start(Time::at(0));
         $session->received(Time::at(1), '{"op":10}');
@@ -133,7 +148,10 @@ final class EdgesTest extends TestCase
     public function testAnInvalidSessionThatSaysNothingIsStartedAfresh(): void
     {
         $session = self::held();
-        self::assertEquals([DiscordEffect::close(DiscordSession::ENDING_CLOSE)], $session->received(Time::at(20), '{"op":9}'));
+        self::assertEquals(
+            [DiscordEffect::close(DiscordSession::ENDING_CLOSE)],
+            $session->received(Time::at(20), '{"op":9}'),
+        );
         self::assertNull($session->resumable());
     }
 
@@ -142,7 +160,10 @@ final class EdgesTest extends TestCase
         $settings = new DiscordSettings()->gateway('wss://gateway.discord.gg/?v=9');
         self::assertSame('v=9', $settings->query);
         $left = new Resumable(Secret::of('s'), 1, 'wss://resume.discord.gg/');
-        self::assertSame('wss://resume.discord.gg/?v=9', DiscordSession::resumeFrom(Secret::of('t'), self::identify(), $settings, null, $left)->url());
+        self::assertSame(
+            'wss://resume.discord.gg/?v=9',
+            DiscordSession::resumeFrom(Secret::of('t'), self::identify(), $settings, null, $left)->url(),
+        );
     }
 
     public function testSettingsAreNewEachTimeAndLeaveTheOldAsTheyWere(): void
@@ -151,19 +172,26 @@ final class EdgesTest extends TestCase
         $backoff = new Backoff(1, 2, false);
         $limits = new Limits(1, 1);
         foreach ([
-            $discord->domains(['example.com']), $discord->backoff($backoff), $discord->helloWithin(5), $discord->limits($limits),
+            $discord->domains(
+                ['example.com'],
+            ), $discord->backoff($backoff), $discord->helloWithin(5), $discord->limits($limits),
         ] as $changed) {
             self::assertNotSame($discord, $changed);
         }
         self::assertSame([['discord.gg'], DiscordSession::HELLO_WITHIN * 1000], [$discord->domains, $discord->hello]);
         $slack = new SlackSettings();
         foreach ([
-            $slack->api('https://p.example'), $slack->domains(['example.com']), $slack->backoff($backoff), $slack->helloWithin(5),
+            $slack->api(
+                'https://p.example',
+            ), $slack->domains(['example.com']), $slack->backoff($backoff), $slack->helloWithin(5),
             $slack->renewBefore(5), $slack->limits($limits),
         ] as $changed) {
             self::assertNotSame($slack, $changed);
         }
-        self::assertSame([SlackSession::API, ['slack.com'], SlackSession::RENEW_BEFORE * 1000], [$slack->api, $slack->domains, $slack->renew]);
+        self::assertSame(
+            [SlackSession::API, ['slack.com'], SlackSession::RENEW_BEFORE * 1000],
+            [$slack->api, $slack->domains, $slack->renew],
+        );
         self::assertSame([0, 0], [new Limits(0, 0)->bytes, new Limits(0, 0)->depth]);
     }
 
@@ -171,7 +199,10 @@ final class EdgesTest extends TestCase
     {
         $farthest = 8_640_000_000_000;
         self::assertSame($farthest * 1_000_000, Instants::micros(DateTimeImmutable::createFromTimestamp($farthest)));
-        self::assertSame(-$farthest * 1_000_000 + 5, Instants::micros(DateTimeImmutable::createFromTimestamp(-$farthest)->setMicrosecond(5)));
+        self::assertSame(
+            -$farthest * 1_000_000 + 5,
+            Instants::micros(DateTimeImmutable::createFromTimestamp(-$farthest)->setMicrosecond(5)),
+        );
         self::assertSame(Instants::LAST, Instants::later(Instants::LAST - 10, 20));
         self::assertSame(Instants::LAST - 10, Instants::later(Instants::LAST - 30, 20));
         self::assertSame(Instants::LAST, Instants::later(PHP_INT_MAX - 5, 10));
@@ -192,8 +223,12 @@ final class EdgesTest extends TestCase
     {
         self::assertNull(self::askedAgain(new Response(299, [], self::OPENED)));
         self::assertSame(1000, self::askedAgain(new Response(500, [], self::OPENED)));
-        self::assertSame(1000, self::askedAgain(new Response(200, [], '{"ok":false,"error":"fatal_error","url":"wss://a.slack.com/"}')));
-        $nested = static fn(int $depth): string => '{"ok":true,"url":"wss://a.slack.com/","n":' . str_repeat('[', $depth - 1) . str_repeat(']', $depth - 1) . '}';
+        self::assertSame(
+            1000,
+            self::askedAgain(new Response(200, [], '{"ok":false,"error":"fatal_error","url":"wss://a.slack.com/"}')),
+        );
+        $nested = static fn(int $depth): string => '{"ok":true,"url":"wss://a.slack.com/","n":'
+            . str_repeat('[', $depth - 1) . str_repeat(']', $depth - 1) . '}';
         self::assertNull(self::askedAgain(new Response(200, [], $nested(16))));
         self::assertSame(1000, self::askedAgain(new Response(200, [], $nested(17))));
     }
@@ -204,7 +239,10 @@ final class EdgesTest extends TestCase
         $session->tick(Time::at(300_010));
         $session->answered(Time::at(300_020), new Response(200, [], '{"ok":true,"url":"wss://b.slack.com/"}'));
         self::assertEquals([SlackEffect::hello(null)], $session->received(Time::at(300_030), 1, '{"type":"hello"}'));
-        self::assertSame(['live' => 1, 'fresh' => 2], array_intersect_key($session->__debugInfo(), ['live' => 0, 'fresh' => 0]));
+        self::assertSame(
+            ['live' => 1, 'fresh' => 2],
+            array_intersect_key($session->__debugInfo(), ['live' => 0, 'fresh' => 0]),
+        );
     }
 
     public function testASlackSessionAsksForTheNextConnectionOnce(): void
@@ -213,15 +251,25 @@ final class EdgesTest extends TestCase
         self::assertCount(1, $session->tick(Time::at(300_010)));
         self::assertNull($session->deadline());
         self::assertSame([], $session->tick(Time::at(400_000)));
-        self::assertSame(['token' => '[REDACTED]', 'state' => 'idle', 'live' => null, 'fresh' => null], new SlackSession(Secret::of('x'))->__debugInfo());
+        self::assertSame(
+            ['token' => '[REDACTED]', 'state' => 'idle', 'live' => null, 'fresh' => null],
+            new SlackSession(Secret::of('x'))->__debugInfo(),
+        );
     }
 
     public function testASlackConnectionNotGreetedIsClosedAndAskedForAgainAtOnceWithNoWait(): void
     {
-        $session = new SlackSession(Secret::of('x'), new SlackSettings()->backoff(new Backoff(0, 0, false)), DiscordTest::none());
+        $session = new SlackSession(
+            Secret::of('x'),
+            new SlackSettings()->backoff(new Backoff(0, 0, false)),
+            DiscordTest::none(),
+        );
         $session->start();
         $session->answered(Time::at(0), new Response(200, [], self::OPENED));
-        self::assertEquals([SlackEffect::close(1, SlackSession::CLOSE), SlackEffect::open($session->opening())], $session->tick(Time::at(10_000)));
+        self::assertEquals(
+            [SlackEffect::close(1, SlackSession::CLOSE), SlackEffect::open($session->opening())],
+            $session->tick(Time::at(10_000)),
+        );
     }
 
     public function testASlackConnectionIsRenewedNoSoonerThanHalfwayThroughItsLifetime(): void

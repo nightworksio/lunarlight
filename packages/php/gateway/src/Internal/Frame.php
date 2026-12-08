@@ -27,7 +27,8 @@ final class Frame
      * `text` read as one JSON value within `bytes` bytes and `depth` arrays and objects inside each
      * other.
      *
-     * @throws GatewayError {@see Kind::TooLarge}, {@see Kind::TooDeep} or {@see Kind::Unreadable}, at the byte where it is wrong
+     * @throws GatewayError {@see Kind::TooLarge}, {@see Kind::TooDeep} or {@see Kind::Unreadable},
+     *                      at the byte where it is wrong
      */
     public static function parse(#[SensitiveParameter] string $text, int $bytes, int $depth): Document
     {
@@ -51,7 +52,8 @@ final class Frame
      * A member named twice is read as the first by some readers and the last by others, so a frame
      * that has one means two things, and is refused.
      *
-     * @throws GatewayError where it is not JSON, is larger or deeper than `limits`, names a member twice, or is no object
+     * @throws GatewayError where it is not JSON, is larger or deeper than `limits`, names a member
+     *                      twice, or is no object
      */
     public static function read(#[SensitiveParameter] string $text, Limits $limits): Node
     {
@@ -73,7 +75,9 @@ final class Frame
     {
         $found = null;
         foreach ($object?->kind === 'object' ? $object->children : [] as $member) {
-            if ($key === /* @infection-ignore-all equivalent: every member of an object has a key */ $member->key?->name) {
+            if (
+                $key === /* @infection-ignore-all equivalent: every member of an object has a key */ $member->key?->name
+            ) {
                 $found = $member;
             }
         }
@@ -115,7 +119,10 @@ final class Frame
         }
         // JSON writes a number with no zero before its first digit, but for zero itself.
         $most = (string) PHP_INT_MAX;
-        if (\strlen($written) > \strlen($most) || (\strlen($written) === \strlen($most) && strcmp($written, $most) > 0)) {
+        if (
+            \strlen($written) > \strlen($most)
+            || (\strlen($written) === \strlen($most) && strcmp($written, $most) > 0)
+        ) {
             return null;
         }
 

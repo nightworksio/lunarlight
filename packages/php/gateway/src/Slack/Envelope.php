@@ -74,7 +74,8 @@ final readonly class Envelope implements JsonSerializable, Stringable
     public function __toString(): string
     {
         return 'Envelope { id: ' . Text::debugQuoted($this->id) . ', kind: ' . Text::debugQuoted($this->kind)
-            . ', payload: ' . \strlen($this->payload) . ' bytes, accepts_response_payload: ' . ($this->accepts ? 'true' : 'false')
+            . ', payload: ' . \strlen($this->payload) . ' bytes, accepts_response_payload: '
+            . ($this->accepts ? 'true' : 'false')
             . ", retry_attempt: {$this->attempt}, retry_reason: "
             . ($this->reason === null ? 'none' : Text::debugQuoted($this->reason)) . ' }';
     }
@@ -82,7 +83,14 @@ final readonly class Envelope implements JsonSerializable, Stringable
     /**
      * It with its payload shown by its length.
      *
-     * @return array{id: string, kind: string, payload: string, acceptsResponsePayload: bool, retryAttempt: int, retryReason: ?string}
+     * @return array{
+     *     id: string,
+     *     kind: string,
+     *     payload: string,
+     *     acceptsResponsePayload: bool,
+     *     retryAttempt: int,
+     *     retryReason: ?string,
+     * }
      */
     public function jsonSerialize(): array
     {
@@ -99,7 +107,14 @@ final readonly class Envelope implements JsonSerializable, Stringable
     /**
      * It with its payload shown by its length.
      *
-     * @return array{id: string, kind: string, payload: string, acceptsResponsePayload: bool, retryAttempt: int, retryReason: ?string}
+     * @return array{
+     *     id: string,
+     *     kind: string,
+     *     payload: string,
+     *     acceptsResponsePayload: bool,
+     *     retryAttempt: int,
+     *     retryReason: ?string,
+     * }
      */
     public function __debugInfo(): array
     {
