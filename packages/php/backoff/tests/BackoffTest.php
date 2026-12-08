@@ -64,16 +64,37 @@ final class BackoffTest extends TestCase
     /** @return iterable<string, array{callable(): mixed, string}> */
     public static function refused(): iterable
     {
-        yield 'a negative first' => [static fn(): Backoff => new Backoff(-1, 1, false), 'the first wait is a count of milliseconds from 0 to 9007199254740991, not -1'];
-        yield 'a longest past the most' => [static fn(): Backoff => new Backoff(1, Backoff::MOST + 1, false), 'the longest wait is a count of milliseconds from 0 to 9007199254740991, not 9007199254740992'];
-        yield 'negative failures' => [static fn(): int => Backoff::standard()->wait(-1, null), 'the failures in a row are a count from 0 to 4294967295, not -1'];
-        yield 'failures past 32 bits' => [static fn(): int => Backoff::standard()->wait(Backoff::MOST_FAILURES + 1, null), 'not 4294967296'];
-        yield 'a draw past 16 bits' => [static fn(): int => Backoff::standard()->wait(0, 0x1_0000), 'a draw is a number from 0 to 65535, not 65536'];
-        yield 'a draw past 16 bits with no jitter' => [static fn(): int => (new Backoff(1, 1, false))->wait(0, 0x1_0000), 'not 65536'];
+        yield 'a negative first' => [
+            static fn(): Backoff => new Backoff(-1, 1, false),
+            'the first wait is a count of milliseconds from 0 to 9007199254740991, not -1',
+        ];
+        yield 'a longest past the most' => [
+            static fn(): Backoff => new Backoff(1, Backoff::MOST + 1, false),
+            'the longest wait is a count of milliseconds from 0 to 9007199254740991, not 9007199254740992',
+        ];
+        yield 'negative failures' => [
+            static fn(): int => Backoff::standard()->wait(-1, null),
+            'the failures in a row are a count from 0 to 4294967295, not -1',
+        ];
+        yield 'failures past 32 bits' => [
+            static fn(): int => Backoff::standard()->wait(Backoff::MOST_FAILURES + 1, null),
+            'not 4294967296',
+        ];
+        yield 'a draw past 16 bits' => [
+            static fn(): int => Backoff::standard()->wait(0, 0x1_0000),
+            'a draw is a number from 0 to 65535, not 65536',
+        ];
+        yield 'a draw past 16 bits with no jitter' => [
+            static fn(): int => (new Backoff(1, 1, false))->wait(0, 0x1_0000),
+            'not 65536',
+        ];
         yield 'a negative draw' => [static fn(): int => Draw::share(1, -1), 'not -1'];
         yield 'a negative whole' => [static fn(): int => Draw::share(-1, 0), 'the whole is a count'];
         yield 'a negative wait' => [static fn(): int => Jitter::tenth()->spread(-1, 0), 'the wait is a count'];
-        yield 'a wait past the most' => [static fn(): int => Jitter::tenth()->spread(Backoff::MOST + 1, 0), 'not 9007199254740992'];
+        yield 'a wait past the most' => [
+            static fn(): int => Jitter::tenth()->spread(Backoff::MOST + 1, 0),
+            'not 9007199254740992',
+        ];
         yield 'a jitter draw past 16 bits' => [static fn(): int => Jitter::tenth()->spread(1, 0x1_0000), 'not 65536'];
     }
 

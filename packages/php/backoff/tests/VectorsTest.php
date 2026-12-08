@@ -40,7 +40,11 @@ final class VectorsTest extends VectorsTestCase
     /** @return array<string, mixed> */
     private static function waited(Input $input): array
     {
-        $backoff = new Backoff($input->number('first_ms'), $input->number('longest_ms'), $input->any('jitter') === true);
+        $backoff = new Backoff(
+            $input->number('first_ms'),
+            $input->number('longest_ms'),
+            $input->any('jitter') === true,
+        );
         $draw = $input->any('draw');
         $failures = $input->number('failures');
 
