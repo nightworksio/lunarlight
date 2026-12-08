@@ -108,11 +108,10 @@ export function streams(body: Body, given: Rules): JsonObject {
     const root = object(body, given.limits);
     const context = root.member('@context');
     const named = (node: Json | undefined): boolean => node === STREAMS || node === STREAMS_HTTP;
-    const holds = !root.has('@context')
-        ? given.context === 'assumed'
-        : Array.isArray(context)
-          ? context.some(named)
-          : named(context);
+    let holds = given.context === 'assumed';
+    if (root.has('@context')) {
+        holds = Array.isArray(context) ? context.some(named) : named(context);
+    }
     if (!holds) {
         throw refused('context');
     }

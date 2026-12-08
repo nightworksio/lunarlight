@@ -2,7 +2,7 @@
 
 import { lower } from '@nightworksio/lunarlight-bytes';
 
-import { trim } from './request.ts';
+import { trim, trimmed } from './request.ts';
 
 /** The media type an activity is sent as and a document is served and asked for as. */
 export const ACTIVITY_JSON = 'application/activity+json';
@@ -45,11 +45,7 @@ export function isActivityJson(contentType: string | undefined): boolean {
                 const profile = trim(parameter);
                 return (
                     profile.startsWith('profile=') &&
-                    profile
-                        .slice('profile='.length)
-                        .replace(/^"+|"+$/g, '')
-                        .split(' ')
-                        .includes(STREAMS)
+                    trimmed(profile.slice('profile='.length), /"/).split(' ').includes(STREAMS)
                 );
             });
         default:

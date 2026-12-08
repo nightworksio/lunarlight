@@ -38,11 +38,8 @@ const JSON_TYPE = 'application/json';
  */
 function version(rel: string): string | undefined {
     const secure = SCHEMA.replace('http:', 'https:');
-    const rest = rel.startsWith(SCHEMA)
-        ? rel.slice(SCHEMA.length)
-        : rel.startsWith(secure)
-          ? rel.slice(secure.length)
-          : undefined;
+    const schema = [SCHEMA, secure].find((one) => rel.startsWith(one));
+    const rest = schema === undefined ? undefined : rel.slice(schema.length);
     return VERSIONS.find((one) => one === rest);
 }
 

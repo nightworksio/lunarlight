@@ -235,6 +235,28 @@ export class Claimed {
 export type Found = Owned | Claimed;
 
 /**
+ * The key `root` is the own document of, served at its id where `named` says so, which names its
+ * owner: an actor on the same origin, who must list the key in its own document.
+ */
+function ownKey(root: JsonObject, named: boolean, keyId: string, rules: Rules): Claimed {
+    if (!named) {
+        throw refused('misnamed');
+    }
+    const owner = reference(root, 'owner');
+    if (owner === undefined) {
+        throw refused('no_key');
+    }
+    if (!rules.ids.sameOrigin(owner, keyId)) {
+        throw refused('misnamed');
+    }
+    const pem = text(root, 'publicKeyPem');
+    if (pem === undefined) {
+        throw refused('no_key');
+    }
+    return new Claimed(keyId, owner, PublicKey.fromPem(pem));
+}
+
+/**
  * What `body`, the document `keyId` names, fetched from {@link documentOf} it, says of the key,
  * read within `rules`.
  */
@@ -249,22 +271,7 @@ export function key(body: Body, keyId: string, rules: Rules): Found {
         throw refused('misnamed');
     }
     if (member(root, 'publicKey') === undefined) {
-        // The key's own document, naming its owner.
-        if (id !== fetched) {
-            throw refused('misnamed');
-        }
-        const owner = reference(root, 'owner');
-        if (owner === undefined) {
-            throw refused('no_key');
-        }
-        if (!rules.ids.sameOrigin(owner, keyId)) {
-            throw refused('misnamed');
-        }
-        const pem = text(root, 'publicKeyPem');
-        if (pem === undefined) {
-            throw refused('no_key');
-        }
-        return new Claimed(keyId, owner, PublicKey.fromPem(pem));
+        return ownKey(root, id === fetched, keyId, rules);
     }
     if (!acting(root)) {
         throw refused('not_actor');

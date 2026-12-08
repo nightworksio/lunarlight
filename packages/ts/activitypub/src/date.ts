@@ -19,6 +19,12 @@ const ZONES: ReadonlyMap<string, number> = new Map([
     ['pdt', -7],
 ]);
 
+/** Ends the reading of a text that is no date, which {@link rfc2822} answers with nothing. */
+function refuse(): never {
+    // Stryker disable next-line StringLiteral: the error is caught where the date is read, and its words are read by no one.
+    throw new RangeError('not a date as RFC 2822 writes one');
+}
+
 /** A reader of a date, from its start, that throws where the text is not one. */
 class Cursor {
     at = 0;
@@ -44,7 +50,7 @@ class Cursor {
     /** White space, which must be there. */
     needSpace(): void {
         if (!this.space()) {
-            throw new RangeError();
+            refuse();
         }
     }
 
@@ -53,8 +59,8 @@ class Cursor {
         const digits = this.rest.slice(0, count);
         this.at += count;
         const value = Number(digits);
-        if (!new RegExp(`^\\d{${count}}$`).test(digits) || value < least || value > most) {
-            throw new RangeError();
+        if (!new RegExp(String.raw`^\d{${count}}$`).test(digits) || value < least || value > most) {
+            refuse();
         }
         return value;
     }
@@ -63,7 +69,7 @@ class Cursor {
     name(names: readonly string[]): number {
         const found = names.indexOf(lower(this.rest.slice(0, 3)));
         if (found < 0 || !/^[a-zA-Z]{3}/.test(this.rest)) {
-            throw new RangeError();
+            refuse();
         }
         this.at += 3;
         return found;
@@ -71,7 +77,7 @@ class Cursor {
 
     expect(character: string): void {
         if (!this.rest.startsWith(character)) {
-            throw new RangeError();
+            refuse();
         }
         this.at += 1;
     }
@@ -93,34 +99,23 @@ export function rfc2822(text: string): number | undefined {
 
 function read(cursor: Cursor): number {
     if (cursor.rest === '') {
-        throw new RangeError();
+        refuse();
     }
     cursor.space();
-    let weekday: number | undefined;
-    if (!/^\d/.test(cursor.rest)) {
-        if (cursor.rest.length < 4) {
-            throw new RangeError();
-        }
-        weekday = cursor.name(WEEKDAYS);
-        cursor.space();
-        cursor.expect(',');
-        cursor.space();
-    }
+    const weekday = weekdayOf(cursor);
     const day = cursor.number(/^\d\d/.test(cursor.rest) ? 2 : 1, 1, 31);
     cursor.needSpace();
     if (cursor.rest.length < 3) {
-        throw new RangeError();
+        refuse();
     }
     const month = cursor.name(MONTHS);
     cursor.needSpace();
     // The digits written, as far as four: up to the first character that is none, or the end.
     const digits = Math.min(cursor.rest.search(/\D|$/), 4);
     if (digits < 2) {
-        throw new RangeError();
+        refuse();
     }
-    const written = cursor.number(digits, 0, 9999);
-    const year =
-        digits === 4 ? written : digits === 2 && written <= 49 ? written + 2000 : written + 1900;
+    const year = yearOf(cursor.number(digits, 0, 9999), digits);
     cursor.needSpace();
     const hour = cursor.number(2, 0, 23);
     cursor.space();
@@ -135,21 +130,44 @@ function read(cursor: Cursor): number {
         second = Math.min(cursor.number(2, 0, 60), 59);
         cursor.needSpace();
     } else if (!spaced) {
-        throw new RangeError();
+        refuse();
     }
     const date = new Date(0);
     date.setUTCFullYear(year, month, day);
     date.setUTCHours(hour, minute, second, 0);
     if (date.getUTCDate() !== day || (weekday !== undefined && date.getUTCDay() !== weekday)) {
-        throw new RangeError();
+        refuse();
     }
     const offset = zone(cursor);
     cursor.space();
     comment(cursor);
     if (cursor.rest !== '') {
-        throw new RangeError();
+        refuse();
     }
     return date.getTime() - offset * 60_000;
+}
+
+/** The weekday written before the date, followed by a comma, where one is written. */
+function weekdayOf(cursor: Cursor): number | undefined {
+    if (/^\d/.test(cursor.rest)) {
+        return undefined;
+    }
+    if (cursor.rest.length < 4) {
+        refuse();
+    }
+    const weekday = cursor.name(WEEKDAYS);
+    cursor.space();
+    cursor.expect(',');
+    cursor.space();
+    return weekday;
+}
+
+/** The year `written` names in `digits` digits: two are 2000 to 2049 or 1950 to 1999. */
+function yearOf(written: number, digits: number): number {
+    if (digits === 4) {
+        return written;
+    }
+    return digits === 2 && written <= 49 ? written + 2000 : written + 1900;
 }
 
 /** The zone's offset from UTC, in minutes. */
@@ -162,7 +180,7 @@ function zone(cursor: Cursor): number {
         return (sign === '-' ? -1 : 1) * (hours * 60 + minutes);
     }
     // At most five characters, up to the first white space.
-    const name = lower(cursor.rest.slice(0, 5).replace(/[ \t\n\f\r][^]*$/, ''));
+    const name = lower(cursor.rest.slice(0, 5).replace(/[ \t\n\f\r][^]*/, ''));
     cursor.at += name.length;
     const hours = ZONES.get(name);
     if (hours !== undefined) {
@@ -172,7 +190,7 @@ function zone(cursor: Cursor): number {
     if (/^(?:[a-ik-z]|[a-z]{3,})$/.test(name)) {
         return 0;
     }
-    throw new RangeError();
+    refuse();
 }
 
 /** Passes over a comment, in parentheses that may nest, and the space after it. */
@@ -199,7 +217,7 @@ function comment(cursor: Cursor): void {
         }
     }
     if (depth > 0) {
-        throw new RangeError();
+        refuse();
     }
     cursor.space();
 }

@@ -74,7 +74,12 @@ export class Inbox {
 
     /** The inbox, demanding that a signature covers `covered`, names in any case, in place of {@link COVERED}, and a digest still where a delivery has a body. */
     covering(covered: readonly string[]): Inbox {
-        return new Inbox(this.#host, covered.map(lower), this.#window, this.#bounds);
+        return new Inbox(
+            this.#host,
+            covered.map((name) => lower(name)),
+            this.#window,
+            this.#bounds,
+        );
     }
 
     /** The inbox, taking a delivery signed within `milliseconds` of now either way. */

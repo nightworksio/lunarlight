@@ -59,14 +59,7 @@ export class ActivityPubError extends Error {
     readonly status: number | undefined;
 
     constructor(reason: Reason, status?: number, refused?: Refusal) {
-        const sentence = SENTENCES[reason];
-        super(
-            refused === undefined
-                ? status === undefined
-                    ? sentence
-                    : `${sentence} (${status})`
-                : `${sentence}: ${refused.sentence}`,
-        );
+        super(said(SENTENCES[reason], status, refused));
         this.reason = reason;
         this.kind = refused?.kind ?? reason;
         this.status = status;
@@ -82,6 +75,17 @@ export class ActivityPubError extends Error {
 interface Refusal {
     readonly kind: string;
     readonly sentence: string;
+}
+
+/**
+ * The message of an error whose reason says `sentence`: with the signature's own refusal where
+ * there is one, or else with the status the server answered where there is one.
+ */
+function said(sentence: string, status?: number, refused?: Refusal): string {
+    if (refused !== undefined) {
+        return `${sentence}: ${refused.sentence}`;
+    }
+    return status === undefined ? sentence : `${sentence} (${status})`;
 }
 
 /** An error of `reason`, to be thrown. */

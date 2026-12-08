@@ -7,7 +7,7 @@ import { type Bytes, base64, fromBase64, lower } from '@nightworksio/lunarlight-
 
 import { rfc2822 } from './date.ts';
 import { ActivityPubError } from './error.ts';
-import { type Headers, all, trim } from './request.ts';
+import { type Headers, all, trim, trimmed, trimmedEnd } from './request.ts';
 import { split } from '@nightworksio/lunarlight-http';
 
 const SENTENCES = {
@@ -139,11 +139,12 @@ export class Presented {
         if (expires !== undefined && expires < now - skew) {
             throw refusal('expired');
         }
-        const signed = this.covers('(created)')
-            ? created
-            : this.covers('date')
-              ? dated(request.headers)
-              : undefined;
+        let signed: number | undefined;
+        if (this.covers('(created)')) {
+            signed = created;
+        } else if (this.covers('date')) {
+            signed = dated(request.headers);
+        }
         if (signed === undefined) {
             throw refusal('undated');
         }
@@ -169,7 +170,8 @@ function dated(headers: Headers): number {
     return at;
 }
 
-const SPACE = /^[ \t]+|[ \t]+$/g;
+/** The white space around a parameter and a header's value. */
+const SPACE = /[ \t]/;
 
 /** The signature `value` writes, read within `bounds`. */
 function read(value: string, bounds: Bounds): Presented {
@@ -196,7 +198,7 @@ function read(value: string, bounds: Bounds): Presented {
     if (names.length > bounds.covered) {
         throw refusal('too_many');
     }
-    const covered = names.map(lower);
+    const covered = names.map((one) => lower(one));
     if (covered.length === 0) {
         throw refusal('nothing');
     }
@@ -223,32 +225,19 @@ function stamp(written: string | undefined): Stamp | undefined {
 /** The parameters of `header`, each a name and its value without its quotes; nothing where it is not a list of them, or names one twice. */
 function parametersOf(header: string): Map<string, string> | undefined {
     const found = new Map<string, string>();
-    let rest = header.replace(SPACE, '');
+    let rest = trimmed(header, SPACE);
     while (rest !== '') {
         const at = rest.indexOf('=');
-        const key = rest.slice(0, Math.max(at, 0)).replace(/[ \t]+$/, '');
+        const key = trimmedEnd(rest.slice(0, Math.max(at, 0)), SPACE);
         if (at < 0 || !/^[a-zA-Z0-9]+$/.test(key) || found.has(key)) {
             return undefined;
         }
-        let after = rest.slice(at + 1).replace(/^[ \t]+/, '');
-        let value: string;
-        if (after.startsWith('"')) {
-            const close = after.indexOf('"', 1);
-            if (close < 0) {
-                return undefined;
-            }
-            value = after.slice(1, close);
-            after = after.slice(close + 1);
-        } else {
-            const end = after.includes(',') ? after.indexOf(',') : after.length;
-            value = after.slice(0, end).replace(/[ \t]+$/, '');
-            after = after.slice(end);
-            if (value === '' || /["= \t]/.test(value)) {
-                return undefined;
-            }
+        const read = valueOf(rest.slice(at + 1).replace(/^[ \t]+/, ''));
+        if (read === undefined) {
+            return undefined;
         }
-        found.set(key, value);
-        rest = after.replace(/^[ \t]+/, '');
+        found.set(key, read.value);
+        rest = read.after.replace(/^[ \t]+/, '');
         if (rest.startsWith(',')) {
             rest = rest.slice(1).replace(/^[ \t]+/, '');
         } else if (rest !== '') {
@@ -256,6 +245,22 @@ function parametersOf(header: string): Map<string, string> | undefined {
         }
     }
     return found.size === 0 ? undefined : found;
+}
+
+/**
+ * The value of a parameter at the start of `text`, quoted or a token, and what follows it; nothing
+ * where it is neither.
+ */
+function valueOf(text: string): { value: string; after: string } | undefined {
+    if (text.startsWith('"')) {
+        const close = text.indexOf('"', 1);
+        return close < 0
+            ? undefined
+            : { value: text.slice(1, close), after: text.slice(close + 1) };
+    }
+    const end = text.includes(',') ? text.indexOf(',') : text.length;
+    const value = trimmedEnd(text.slice(0, end), SPACE);
+    return value === '' || /["= \t]/.test(value) ? undefined : { value, after: text.slice(end) };
 }
 
 /** What `name` names: one of the three in parentheses, or a header by its name. */
@@ -294,14 +299,20 @@ export function signingString(
             return given.written;
         };
         coveredOf(name);
-        const value =
-            name === '(request-target)'
-                ? requestTarget(request)
-                : name === '(created)'
-                  ? stamped(created)
-                  : name === '(expires)'
-                    ? stamped(expires)
-                    : joined(request.headers, name);
+        let value: string;
+        switch (name) {
+            case '(request-target)':
+                value = requestTarget(request);
+                break;
+            case '(created)':
+                value = stamped(created);
+                break;
+            case '(expires)':
+                value = stamped(expires);
+                break;
+            default:
+                value = joined(request.headers, name);
+        }
         if (/[\r\n]/.test(value)) {
             throw refusal('broken');
         }
@@ -335,7 +346,7 @@ function requestTarget(request: Target): string {
 
 /** Every value of the header `name`, each trimmed and with its folded lines made one, joined by `, `. */
 function joined(headers: Headers, name: string): string {
-    const values = all(headers, name).map((value) => unfolded(value.replace(SPACE, '')));
+    const values = all(headers, name).map((value) => unfolded(trimmed(value, SPACE)));
     if (values.length === 0) {
         throw refusal('missing');
     }
@@ -355,7 +366,7 @@ function unfolded(value: string): string {
         if (fold[0] === '\r' || !/^[ \t]/.test(next)) {
             return out + rest;
         }
-        out += `${rest.slice(0, fold.index).replace(/[ \t]+$/, '')} `;
+        out += `${trimmedEnd(rest.slice(0, fold.index), SPACE)} `;
         rest = next.replace(/^[ \t]+/, '');
     }
 }

@@ -4,6 +4,7 @@
 import { type Bytes, base64, fromBase64, lower, same, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { type Reason } from './error.ts';
+import { trimmed } from './request.ts';
 import { type Dictionary, dictionary } from '@nightworksio/lunarlight-http';
 
 /** An algorithm a digest an attacker may choose the body of is checked by: its key, and WebCrypto's name. */
@@ -39,15 +40,15 @@ export async function checkDigest(
         return 'digest_too_long';
     }
     let checked = false;
-    for (const entry of field.split(',')) {
-        const trimmed = entry.replace(/^[ \t]+|[ \t]+$/g, '');
-        const at = trimmed.indexOf('=');
+    for (const written of field.split(',')) {
+        const entry = trimmed(written, /[ \t]/);
+        const at = entry.indexOf('=');
         if (at < 0) {
             return 'digest_malformed';
         }
-        const hash = lower(trimmed.slice(0, at));
+        const hash = lower(entry.slice(0, at));
         if (Object.hasOwn(HASHES, hash)) {
-            const wrong = await differs(hash as Hash, fromBase64(trimmed.slice(at + 1)), body);
+            const wrong = await differs(hash as Hash, fromBase64(entry.slice(at + 1)), body);
             if (wrong !== undefined) {
                 return wrong;
             }

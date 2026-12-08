@@ -49,11 +49,8 @@ export class Account {
         if (utf8(text).length > MOST_RESOURCE) {
             throw refused('bad_resource');
         }
-        const bare = text.startsWith('acct:')
-            ? text.slice('acct:'.length)
-            : text.startsWith('@')
-              ? text.slice(1)
-              : text;
+        const prefix = ['acct:', '@'].find((one) => text.startsWith(one)) ?? '';
+        const bare = text.slice(prefix.length);
         const at = bare.lastIndexOf('@');
         const user = bare.slice(0, Math.max(at, 0));
         const host = bare.slice(at + 1);
@@ -138,25 +135,26 @@ export class Resource {
 /** `text` as a form writes it in a query: each byte but a letter, a digit and `*-._` escaped, and a space as `+`. */
 function formed(text: string): string {
     return Array.from(utf8(text), (byte) => {
-        const character = String.fromCharCode(byte);
-        return /[A-Za-z0-9*\-._]/.test(character)
-            ? character
-            : byte === 0x20
-              ? '+'
-              : `%${byte.toString(16).toUpperCase().padStart(2, '0')}`;
+        const character = String.fromCodePoint(byte);
+        if (/[A-Za-z0-9*\-._]/.test(character)) {
+            return character;
+        }
+        return byte === 0x20 ? '+' : `%${byte.toString(16).toUpperCase().padStart(2, '0')}`;
     }).join('');
 }
 
 /** `text` as a form's query is read: a `+` is a space, an escape its byte, and bytes that are no UTF-8 as U+FFFD. */
 function unformed(text: string): string {
     // Each byte is held as the character of its value, so an escape is read where it stands.
-    const bytes = Array.from(utf8(text.replace(/\+/g, ' ')), (byte) => String.fromCharCode(byte));
+    const bytes = Array.from(utf8(text.replaceAll('+', ' ')), (byte) => String.fromCodePoint(byte));
     const unescaped = bytes
         .join('')
         .replace(/%([0-9a-fA-F]{2})/g, (_, escaped: string) =>
-            String.fromCharCode(parseInt(escaped, 16)),
+            String.fromCodePoint(Number.parseInt(escaped, 16)),
         );
-    return new TextDecoder().decode(Uint8Array.from(unescaped, (one) => one.charCodeAt(0)));
+    return new TextDecoder().decode(
+        Uint8Array.from(unescaped, (one) => Number(one.codePointAt(0))),
+    );
 }
 
 /**
