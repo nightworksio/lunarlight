@@ -74,7 +74,8 @@ fi
 # is given added to it.
 mkdir -p "$build"
 configured() {
-  cat > "$1" <<XML
+  local file="$1" more="${2:-}"
+  cat > "$file" <<XML
 <?xml version="1.0" encoding="UTF-8"?>
 <phpunit bootstrap="${tools}/bootstrap.php" cacheDirectory="${build}/phpunit"
          beStrictAboutOutputDuringTests="true" failOnEmptyTestSuite="true" failOnRisky="true"
@@ -89,7 +90,7 @@ configured() {
   <testsuites>
     <testsuite name="${component}"><directory>${package}/tests</directory></testsuite>
   </testsuites>
-  <source><include><directory>${package}/src</directory></include></source>${2:-}
+  <source><include><directory>${package}/src</directory></include></source>${more}
 </phpunit>
 XML
 }
@@ -220,6 +221,8 @@ step() {
             echo "php ${component}: ${BASE} is not a commit of this history, so every mutant is taken"
           fi
           ;;
+        # Any other run, a weekly or a local one, takes every mutant.
+        *) ;;
       esac
       rm -f "${build}/mutants.txt" "${build}/mutants.json"
       if [[ -n "$from" ]]; then
