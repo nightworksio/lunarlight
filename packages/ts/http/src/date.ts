@@ -59,13 +59,18 @@ export function httpDate(text: string): number | undefined {
 
 function read(text: string): number | undefined {
     const found = DATE.exec(text);
-    if (found === null || !commentAlone(found[8] ?? '')) {
+    if (found === null) {
         return undefined;
     }
-    const [day, month, written, hour, minute, second = '0', zone = ''] = found.slice(1, 8);
-    const months = MONTHS.indexOf((month ?? '').toLowerCase());
+    // Every group but the seconds' is in each date that is read.
+    const [, day, month = '', written = '', hour, minute, second = '0', zone = '', rest = ''] =
+        found;
+    if (!commentAlone(rest)) {
+        return undefined;
+    }
+    const months = MONTHS.indexOf(month.toLowerCase());
     const offset = offsetOf(zone);
-    const year = yearOf(written ?? '');
+    const year = yearOf(written);
     const [d, h, m, s] = [day, hour, minute, second].map(Number) as [
         number,
         number,

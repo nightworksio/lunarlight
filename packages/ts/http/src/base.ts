@@ -149,7 +149,8 @@ export class Base {
 
     /** Its origin, in the form origins are compared in, as {@link originOf} writes it. */
     origin(): string {
-        return originOf(this.#text) ?? '';
+        // A base is HTTP's, with a host, so it has an origin.
+        return String(originOf(this.#text));
     }
 
     /**

@@ -293,7 +293,8 @@ class Reader {
         if (read === null) {
             throw new LinkError('malformed');
         }
-        const value = (read[1] ?? '').replace(/\\(.)/gsu, '$1');
+        const [, inner = ''] = read;
+        const value = inner.replace(/\\(.)/gsu, '$1');
         if (/[^\P{Cc}\t]/u.test(value)) {
             throw new LinkError('malformed');
         }

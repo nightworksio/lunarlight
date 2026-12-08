@@ -82,7 +82,7 @@ export class HostName {
             }
             start += label.length + 1;
         }
-        const last = labels.at(-1) ?? '';
+        const last = name.slice(name.lastIndexOf('.') + 1);
         if (numeric(last)) {
             throw new HostNameError('numeric', name.length - last.length);
         }
@@ -143,7 +143,8 @@ function labelFault(label: string): readonly [HostNameFault, number] | undefined
     if (label.startsWith('-')) {
         return ['hyphen', 0];
     }
-    const run = /^[A-Za-z0-9-]*/.exec(label)?.[0].length ?? 0;
+    // How many characters of a label there are before the first that is none, or the end.
+    const run = label.search(/[^A-Za-z0-9-]|$/);
     if (run < label.length && run < MOST_LABEL_BYTES) {
         return ['character', run];
     }
