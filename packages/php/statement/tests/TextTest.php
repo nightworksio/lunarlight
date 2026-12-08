@@ -32,6 +32,7 @@ final class TextTest extends TestCase
             'sigmas in words' => ["\u{C0}\u{C9} \u{3A3}\u{391}\u{3A3}.", "\u{E0}\u{E9} \u{3C3}\u{3B1}\u{3C2}."],
             'a capital I with a dot' => ["\u{130}", "i\u{307}"],
             'the Kelvin sign' => ["\u{212A}", 'k'],
+            'a capital Unicode 17 gave a small letter' => ["\u{A7CE}\u{16EA0}", "\u{A7CF}\u{16EBB}"],
             'the last that has a small letter' => ["\u{1E921}", "\u{1E943}"],
         ];
     }
@@ -42,19 +43,33 @@ final class TextTest extends TestCase
         self::assertSame($lowered, Text::lower($text));
     }
 
+    /**
+     * The table follows the Unicode version of the Rust engine, which its first line names, and
+     * mbstring that of its PHP: 17.0 from PHP 8.5, and 16.0 in PHP 8.4. Where mbstring is of
+     * Unicode 16, the two differ by the characters Unicode 17 gave a small letter, and by nothing
+     * else.
+     */
     public function testEveryCharacterIsPutInSmallLettersAsMbstringDoesWhereItIsLoaded(): void
     {
+        $table = file_get_contents(\dirname(__DIR__) . '/data/lower.txt');
+        self::assertIsString($table);
+        self::assertStringStartsWith("unicode;17.0.0\n", $table, 'the characters of a newer Unicode are named below');
+        if (!\function_exists('mb_strtolower')) {
+            self::assertSame("\u{A7CF}", Text::lower("\u{A7CE}"));
+
+            return;
+        }
         $differ = [];
-        if (\function_exists('mb_strtolower')) {
-            for ($point = 0x80; $point <= 0x10FFFF; ++$point) {
-                $character = Text::chr($point);
-                if (($point < 0xD800 || $point >= 0xE000) && $point !== 0x3A3 && Text::lower($character) !== mb_strtolower($character, 'UTF-8')) {
-                    $differ[] = dechex($point);
-                }
+        for ($point = 0x80; $point <= 0x10FFFF; ++$point) {
+            $character = Text::chr($point);
+            if (($point < 0xD800 || $point >= 0xE000) && $point !== 0x3A3 && Text::lower($character) !== mb_strtolower($character, 'UTF-8')) {
+                $differ[] = dechex($point);
             }
         }
+        $older = mb_strtolower("\u{A7CE}", 'UTF-8') === "\u{A7CE}";
+        $newer = ['a7ce', 'a7d2', 'a7d4', ...array_map(dechex(...), range(0x16EA0, 0x16EB8))];
 
-        self::assertSame([], $differ);
+        self::assertSame($older ? $newer : [], $differ);
     }
 
     /** @return array<string, array{string, ?string}> */
