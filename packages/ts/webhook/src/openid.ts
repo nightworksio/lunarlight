@@ -109,12 +109,12 @@ export function typed(
     id: string | undefined,
     algorithm: TokenAlgorithm,
 ): unknown {
-    const key =
-        id === undefined
-            ? keys.length === 1
-                ? keys[0]
-                : undefined
-            : keys.find((key) => field(key, 'kid') === id);
+    let key: unknown;
+    if (id === undefined) {
+        key = keys.length === 1 ? keys[0] : undefined;
+    } else {
+        key = keys.find((one) => field(one, 'kid') === id);
+    }
     if (key === undefined) {
         throw new Refused('unknown_key');
     }

@@ -172,7 +172,7 @@ export async function sign(
 
 /** The refusal to sign of the package's own code for the module's of `kind`. */
 function unsigned(kind: string): Unsigned | undefined {
-    return UNSIGNED_KINDS.some((one) => one === kind)
+    return (UNSIGNED_KINDS as readonly string[]).includes(kind)
         ? new Unsigned(kind as UnsignedKind)
         : undefined;
 }
@@ -289,17 +289,18 @@ function bytes(body: unknown): Uint8Array {
 
 /** A scheme of one's own, with the fields of its kind and no others. */
 function described(scheme: Scheme): object {
-    return scheme.kind === 'body'
-        ? {
-              kind: scheme.kind,
-              header: scheme.header,
-              prefix: scheme.prefix,
-              hash: scheme.hash,
-              encoding: scheme.encoding,
-          }
-        : scheme.kind === 'stamped' && scheme.label !== undefined
-          ? { kind: scheme.kind, header: scheme.header, label: scheme.label }
-          : { kind: scheme.kind, header: scheme.header };
+    if (scheme.kind === 'body') {
+        return {
+            kind: scheme.kind,
+            header: scheme.header,
+            prefix: scheme.prefix,
+            hash: scheme.hash,
+            encoding: scheme.encoding,
+        };
+    }
+    return scheme.kind === 'stamped' && scheme.label !== undefined
+        ? { kind: scheme.kind, header: scheme.header, label: scheme.label }
+        : { kind: scheme.kind, header: scheme.header };
 }
 
 /** `now` as the module reads it, and as the package's own code does: see {@link instant}. */
@@ -325,7 +326,7 @@ function through<T>(call: () => T): T {
 
 /** The refusal of the package's own code for the module's of `kind`, which says `said`. */
 function refusal(kind: string, said: string): Refused | undefined {
-    if (!KINDS.some((one) => one === kind)) {
+    if (!(KINDS as readonly string[]).includes(kind)) {
         return undefined;
     }
     // The header a refusal names, which the package's own words put in their own place.

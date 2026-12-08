@@ -278,7 +278,7 @@ test('an ID token is handed over with its keys and its rules, and read back', as
     // Rules that cannot be read are refused before the module is asked.
     const before = asked.length;
     await expect(checkIdToken({ ...check, jwks: null, issuers: [] })).rejects.toThrow(TypeError);
-    expect(asked.length).toBe(before);
+    expect(asked).toHaveLength(before);
 });
 
 test('a refusal of an ID token by the module names the claim as the package does', async () => {
@@ -321,7 +321,7 @@ test('a refusal of the module is one of the package, in its words', async () => 
     expect((typed as Error).message).toBe('the request cannot be read, at line 1 column 2');
     const broken = new RangeError('out of memory');
     expect(await refused(broken)).toBe(broken);
-    expect(await refused(null)).toBe(null);
+    expect(await refused(null)).toBeNull();
     expect(await refused(failed('other', 'x'))).toMatchObject({ kind: 'other' });
 });
 
@@ -353,10 +353,10 @@ test('once hands the module its own delivery, and accepts any other itself', asy
     const own: Verified = { proof: 'signed', id: 'acme:2', until: null };
     const before = asked.length;
     expect(await once(own, { insert: () => Promise.resolve(true) }, NOW)).toBe(own);
-    expect(asked.length).toBe(before);
+    expect(asked).toHaveLength(before);
     await useWasm(undefined);
     expect(await once(verified, { insert: () => Promise.resolve(true) }, NOW)).toBe(verified);
-    expect(asked.length).toBe(before);
+    expect(asked).toHaveLength(before);
 });
 
 test('a delivery is remembered until a time, through a module or not', async () => {

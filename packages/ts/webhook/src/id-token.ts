@@ -175,7 +175,7 @@ export function rulesOf(check: IdTokenCheck): Rules {
         leeway: seconds(check.leeway) ?? LEEWAY,
         maxAge: seconds(check.maxAge),
         lifetime: seconds(check.lifetime),
-        claims: claims.sort(([one], [other]) => bytewise(utf8(one), utf8(other))),
+        claims: claims.toSorted(([one], [other]) => bytewise(utf8(one), utf8(other))),
     };
 }
 
@@ -309,11 +309,14 @@ function meant(claims: Readonly<Record<string, unknown>>, rules: Rules): void {
     // A token for several audiences says which of them asked for it, and a party that is wanted
     // has to be the one that did.
     const party = held(claims, 'azp');
-    const issuedTo =
-        party === undefined
-            ? rules.party === undefined && named.length === 1
-            : typeof party === 'string' &&
-              (rules.party === undefined ? accepted(party) : party === rules.party);
+    let issuedTo: boolean;
+    if (party === undefined) {
+        issuedTo = rules.party === undefined && named.length === 1;
+    } else {
+        issuedTo =
+            typeof party === 'string' &&
+            (rules.party === undefined ? accepted(party) : party === rules.party);
+    }
     if (!issuedTo) {
         throw new Refused('wrong_audience');
     }
