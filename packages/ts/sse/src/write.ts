@@ -149,5 +149,5 @@ function pieces(text: string): string[] {
  * starts with a space keeps it. An empty value is written with no space.
  */
 function written(value: string): string {
-    return `${value === '' ? '' : ` ${value}`}\n`;
+    return value === '' ? '\n' : ` ${value}\n`;
 }
