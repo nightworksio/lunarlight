@@ -1,0 +1,15 @@
+{
+  "component": "mail",
+  "case": "header/quoted-name-one-too-long",
+  "input": {
+    "name": "To",
+    "mailboxes": [
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx <a@example.org>"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "field": "To: =?UTF-8?Q?xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx?=\r\n =?UTF-8?Q?xxxxxxxxxxxxxxxx?= <a@example.org>\r\n"
+    }
+  }
+}

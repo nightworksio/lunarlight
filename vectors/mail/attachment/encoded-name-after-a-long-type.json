@@ -1,0 +1,14 @@
+{
+  "component": "mail",
+  "case": "attachment/encoded-name-after-a-long-type",
+  "input": {
+    "filename": "é.txt",
+    "type": "application/vnd.example.a-long-type",
+    "content_base64": "eA=="
+  },
+  "expect": {
+    "ok": {
+      "part": "Content-Type: application/vnd.example.a-long-type;\r\n name=\"=?UTF-8?Q?=C3=A9=2Etxt?=\"\r\nContent-Disposition: attachment; filename*=UTF-8''%C3%A9.txt\r\nContent-Transfer-Encoding: base64\r\n\r\neA==\r\n"
+    }
+  }
+}

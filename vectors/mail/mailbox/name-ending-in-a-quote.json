@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "mailbox/name-ending-in-a-quote",
+  "input": {
+    "text": "a\" <a@example.org>"
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

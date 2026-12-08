@@ -1,0 +1,35 @@
+{
+  "component": "mail",
+  "case": "dialogue/rfc1870-size-before-text",
+  "input": {
+    "hello": "client.example.org",
+    "opening": "tls",
+    "envelope": {
+      "from": "a@example.org",
+      "to": [
+        "b@example.org"
+      ]
+    },
+    "message": "Subject: hi\r\n\r\nbody\r\n",
+    "server": [
+      "220 smtp.example.org ESMTP\r\n",
+      "250-smtp.example.org\r\n250 SIZE 10x\r\n",
+      "552 no\r\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "said": [
+        "EHLO client.example.org\r\n",
+        "MAIL FROM:<a@example.org>\r\n"
+      ],
+      "ended": "quit",
+      "last": null,
+      "error": "refused",
+      "stage": "mail",
+      "code": 552,
+      "enhanced": null,
+      "recipient": null
+    }
+  }
+}

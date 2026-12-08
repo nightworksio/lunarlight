@@ -1,0 +1,15 @@
+{
+  "component": "mail",
+  "case": "mailbox/utf8-local-of-bytes-that-are-spaces-alone",
+  "input": {
+    "text": "ąĠ@example.org",
+    "utf8": true
+  },
+  "expect": {
+    "ok": {
+      "name": null,
+      "address": "ąĠ@example.org",
+      "written": "ąĠ@example.org"
+    }
+  }
+}

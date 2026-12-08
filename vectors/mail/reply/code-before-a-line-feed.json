@@ -1,0 +1,12 @@
+{
+  "component": "mail",
+  "case": "reply/code-before-a-line-feed",
+  "input": {
+    "received": [
+      "250\n\r\n"
+    ]
+  },
+  "expect": {
+    "error": "unreadable_reply"
+  }
+}

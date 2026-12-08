@@ -1,0 +1,23 @@
+{
+  "component": "mail",
+  "case": "dialogue/greeting-refused-with-more-after-it",
+  "input": {
+    "hello": "client.example.org",
+    "opening": "tls",
+    "server": [
+      "554 no\r\n250 more\r\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "said": [],
+      "ended": "quit",
+      "last": null,
+      "error": "refused",
+      "stage": "greeting",
+      "code": 554,
+      "enhanced": null,
+      "recipient": null
+    }
+  }
+}

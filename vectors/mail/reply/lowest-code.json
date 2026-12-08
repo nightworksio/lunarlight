@@ -1,0 +1,23 @@
+{
+  "component": "mail",
+  "case": "reply/lowest-code",
+  "input": {
+    "received": [
+      "200 ok\r\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "replies": [
+        {
+          "code": 200,
+          "enhanced": null,
+          "lines": [
+            "ok"
+          ]
+        }
+      ],
+      "pending": false
+    }
+  }
+}

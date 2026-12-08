@@ -1,0 +1,23 @@
+{
+  "component": "mail",
+  "case": "reply/highest-code",
+  "input": {
+    "received": [
+      "599 no\r\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "replies": [
+        {
+          "code": 599,
+          "enhanced": null,
+          "lines": [
+            "no"
+          ]
+        }
+      ],
+      "pending": false
+    }
+  }
+}

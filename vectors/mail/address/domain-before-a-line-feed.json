@@ -1,0 +1,10 @@
+{
+  "component": "mail",
+  "case": "address/domain-before-a-line-feed",
+  "input": {
+    "text": "a@example.org\n"
+  },
+  "expect": {
+    "error": "bad_domain"
+  }
+}

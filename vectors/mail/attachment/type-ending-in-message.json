@@ -1,0 +1,14 @@
+{
+  "component": "mail",
+  "case": "attachment/type-ending-in-message",
+  "input": {
+    "filename": "a.txt",
+    "type": "xmessage/plain",
+    "content_base64": "eA=="
+  },
+  "expect": {
+    "ok": {
+      "part": "Content-Type: xmessage/plain; name=\"a.txt\"\r\nContent-Disposition: attachment; filename=\"a.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\neA==\r\n"
+    }
+  }
+}

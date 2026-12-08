@@ -1,0 +1,31 @@
+{
+  "component": "mail",
+  "case": "dialogue/auth-named-inside-another-keyword",
+  "input": {
+    "hello": "client.example.org",
+    "opening": "tls",
+    "auth": {
+      "mechanism": "plain",
+      "username": "user",
+      "password": "hunter2"
+    },
+    "server": [
+      "220 smtp.example.org ESMTP\r\n",
+      "250-smtp.example.org\r\n250 X-AUTH PLAIN\r\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "said": [
+        "EHLO client.example.org\r\n"
+      ],
+      "ended": "quit",
+      "last": null,
+      "error": "no_mechanism",
+      "stage": "hello",
+      "code": null,
+      "enhanced": null,
+      "recipient": null
+    }
+  }
+}

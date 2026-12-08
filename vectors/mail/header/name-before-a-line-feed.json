@@ -1,0 +1,11 @@
+{
+  "component": "mail",
+  "case": "header/name-before-a-line-feed",
+  "input": {
+    "name": "Subject\n",
+    "text": "hi"
+  },
+  "expect": {
+    "error": "bad_field_name"
+  }
+}

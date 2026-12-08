@@ -1,0 +1,12 @@
+{
+  "component": "mail",
+  "case": "body/printable-edges",
+  "input": {
+    "text": "!~"
+  },
+  "expect": {
+    "ok": {
+      "encoded": "!~\r\n"
+    }
+  }
+}

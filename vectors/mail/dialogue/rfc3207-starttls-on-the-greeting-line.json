@@ -1,0 +1,26 @@
+{
+  "component": "mail",
+  "case": "dialogue/rfc3207-starttls-on-the-greeting-line",
+  "input": {
+    "hello": "client.example.org",
+    "opening": "starttls",
+    "server": [
+      "220 smtp.example.org ESMTP\r\n",
+      "250 STARTTLS\r\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "said": [
+        "EHLO client.example.org\r\n"
+      ],
+      "ended": "quit",
+      "last": null,
+      "error": "no_starttls",
+      "stage": "hello",
+      "code": null,
+      "enhanced": null,
+      "recipient": null
+    }
+  }
+}

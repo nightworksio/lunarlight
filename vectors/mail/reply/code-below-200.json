@@ -1,0 +1,12 @@
+{
+  "component": "mail",
+  "case": "reply/code-below-200",
+  "input": {
+    "received": [
+      "199 x\r\n"
+    ]
+  },
+  "expect": {
+    "error": "unreadable_reply"
+  }
+}

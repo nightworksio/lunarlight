@@ -1,0 +1,12 @@
+{
+  "component": "mail",
+  "case": "body/tab-inside-a-line",
+  "input": {
+    "text": "a\tb"
+  },
+  "expect": {
+    "ok": {
+      "encoded": "a\tb\r\n"
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "component": "mail",
+  "case": "dialogue/rfc5321-recipient-forwarded",
+  "input": {
+    "hello": "client.example.org",
+    "opening": "tls",
+    "envelope": {
+      "from": "a@example.org",
+      "to": [
+        "b@example.org"
+      ]
+    },
+    "message": "Subject: hi\r\n\r\nbody\r\n",
+    "server": [
+      "220 smtp.example.org ESMTP\r\n",
+      "250 smtp.example.org\r\n",
+      "250 ok\r\n",
+      "251 forwarded\r\n",
+      "354 go ahead\r\n",
+      "250 queued\r\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "said": [
+        "EHLO client.example.org\r\n",
+        "MAIL FROM:<a@example.org>\r\n",
+        "RCPT TO:<b@example.org>\r\n",
+        "DATA\r\n",
+        "Subject: hi\r\n\r\nbody\r\n.\r\n"
+      ],
+      "ended": "quit",
+      "last": 250,
+      "error": null,
+      "stage": null,
+      "code": null,
+      "enhanced": null,
+      "recipient": null
+    }
+  }
+}

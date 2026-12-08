@@ -1,0 +1,23 @@
+{
+  "component": "mail",
+  "case": "reply/enhanced-before-a-line-feed",
+  "input": {
+    "received": [
+      "550 5.1.1\n\r\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "replies": [
+        {
+          "code": 550,
+          "enhanced": null,
+          "lines": [
+            "5.1.1\n"
+          ]
+        }
+      ],
+      "pending": false
+    }
+  }
+}

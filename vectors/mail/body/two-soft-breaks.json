@@ -1,0 +1,12 @@
+{
+  "component": "mail",
+  "case": "body/two-soft-breaks",
+  "input": {
+    "text": "oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+  },
+  "expect": {
+    "ok": {
+      "encoded": "ooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo=\r\nooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo=\r\noooooooooo\r\n"
+    }
+  }
+}

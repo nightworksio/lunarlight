@@ -1,0 +1,31 @@
+{
+  "component": "mail",
+  "case": "dialogue/keywords-in-any-case",
+  "input": {
+    "hello": "client.example.org",
+    "opening": "starttls",
+    "server": [
+      "220 smtp.example.org ESMTP\r\n",
+      "250-smtp.example.org\r\n250 starttls\r\n",
+      "220 go ahead\r\n",
+      "250 smtp.example.org\r\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "said": [
+        "EHLO client.example.org\r\n",
+        "STARTTLS\r\n",
+        "[tls]",
+        "EHLO client.example.org\r\n"
+      ],
+      "ended": "quit",
+      "last": 250,
+      "error": null,
+      "stage": null,
+      "code": null,
+      "enhanced": null,
+      "recipient": null
+    }
+  }
+}

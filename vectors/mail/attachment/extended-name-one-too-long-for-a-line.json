@@ -1,0 +1,14 @@
+{
+  "component": "mail",
+  "case": "attachment/extended-name-one-too-long-for-a-line",
+  "input": {
+    "filename": "énnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+    "type": "text/plain",
+    "content_base64": "eA=="
+  },
+  "expect": {
+    "ok": {
+      "part": "Content-Type: text/plain; name=\"=?UTF-8?Q?=C3=A9nnnnnnnnnnnnnnnnnnnnnnnnn?=\r\n =?UTF-8?Q?nnnnnnnnnnnnnnnnnnnnnnnnnnnnnn?=\"\r\nContent-Disposition: attachment;\r\n filename*0*=UTF-8''%C3%A9nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn;\r\n filename*1*=nnnn\r\nContent-Transfer-Encoding: base64\r\n\r\neA==\r\n"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "mail",
+  "case": "dialogue/hello-name-before-a-line-feed",
+  "input": {
+    "hello": "client.example.org\n",
+    "opening": "tls",
+    "server": []
+  },
+  "expect": {
+    "error": "bad_hello"
+  }
+}

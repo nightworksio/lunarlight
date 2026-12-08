@@ -1,0 +1,16 @@
+{
+  "component": "mail",
+  "case": "header/after-an-encoded-word",
+  "input": {
+    "name": "To",
+    "mailboxes": [
+      "é <aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.org>",
+      "bbbbbbb@example.org"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "field": "To: =?UTF-8?Q?=C3=A9?=\r\n <aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.org>, <bbbbbbb@example.org>\r\n"
+    }
+  }
+}

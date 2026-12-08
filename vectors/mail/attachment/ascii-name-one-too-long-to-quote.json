@@ -1,0 +1,14 @@
+{
+  "component": "mail",
+  "case": "attachment/ascii-name-one-too-long-to-quote",
+  "input": {
+    "filename": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+    "type": "text/plain",
+    "content_base64": "eA=="
+  },
+  "expect": {
+    "ok": {
+      "part": "Content-Type: text/plain; name=\"=?UTF-8?Q?nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn?=\r\n =?UTF-8?Q?nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn?=\"\r\nContent-Disposition: attachment;\r\n filename*0*=UTF-8''nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn;\r\n filename*1*=nnnnnnnnnnnnnn\r\nContent-Transfer-Encoding: base64\r\n\r\neA==\r\n"
+    }
+  }
+}

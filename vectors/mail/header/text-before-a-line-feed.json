@@ -1,0 +1,13 @@
+{
+  "component": "mail",
+  "case": "header/text-before-a-line-feed",
+  "input": {
+    "name": "Subject",
+    "text": "hi\n"
+  },
+  "expect": {
+    "ok": {
+      "field": "Subject: =?UTF-8?Q?hi=0A?=\r\n"
+    }
+  }
+}
