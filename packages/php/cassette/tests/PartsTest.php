@@ -66,7 +66,21 @@ final class PartsTest extends TestCase
             self::assertNull(Bytes::fromBase64($wrong), $wrong);
         }
         self::assertSame(
-            ["\0", "\x7F", "\u{80}", 'A', 'é', '€', "\u{FFFF}", "\u{1F600}", "\u{1F601}", "\u{10FFFF}", "\u{7FF}", "\u{800}", "\u{10000}"],
+            [
+                "\0",
+                "\x7F",
+                "\u{80}",
+                'A',
+                'é',
+                '€',
+                "\u{FFFF}",
+                "\u{1F600}",
+                "\u{1F601}",
+                "\u{10FFFF}",
+                "\u{7FF}",
+                "\u{800}",
+                "\u{10000}",
+            ],
             array_map(
                 Bytes::character(...),
                 [0, 0x7F, 0x80, 0x41, 0xE9, 0x20AC, 0xFFFF, 0x1F600, 0x1F601, 0x10FFFF, 0x7FF, 0x800, 0x10000],
@@ -99,7 +113,13 @@ final class PartsTest extends TestCase
         );
         self::assertSame(
             ['', '', 'a', 'a', 'a'],
-            [Text::trimEnd(' '), Text::trimEnd("\u{A0}"), Text::trimEnd("a\u{A0}"), Text::trimEnd("a\u{85}\u{3000}"), Text::trimEnd('a')],
+            [
+                Text::trimEnd(' '),
+                Text::trimEnd("\u{A0}"),
+                Text::trimEnd("a\u{A0}"),
+                Text::trimEnd("a\u{85}\u{3000}"),
+                Text::trimEnd('a'),
+            ],
             'from the end, a space of each length',
         );
         self::assertTrue(Text::sameName('X-Key', 'x-KEY'));
@@ -180,7 +200,11 @@ final class PartsTest extends TestCase
         self::assertCount(0, Marked::of('[REDACTED:' . str_repeat("\u{1F600}", 129) . ']')->named());
         self::assertCount(1, Marked::of('[REDACTED:' . str_repeat('é€', 64) . ']')->named());
         self::assertCount(1, Marked::of('[REDACTED:' . str_repeat("\u{800}", 128) . ']')->named());
-        self::assertCount(1, Marked::of('[REDACTED:' . str_repeat("\xC0\x80", 128) . ']')->named(), 'as its first byte says');
+        self::assertCount(
+            1,
+            Marked::of('[REDACTED:' . str_repeat("\xC0\x80", 128) . ']')->named(),
+            'as its first byte says',
+        );
         self::assertCount(0, Marked::of("[REDACTED:a\u{3000}]")->named());
         self::assertSame(['x[REDACTED', 'y'], Marked::of('x[REDACTED[REDACTED]y')->around);
         self::assertSame(['[REDACTED:a]', '[REDACTED:c]'], Marked::of('[REDACTED:a]b[REDACTED:c]')->markers);
@@ -314,9 +338,19 @@ final class PartsTest extends TestCase
         self::assertStringContainsString('[0] => Set-Cookie', $shown);
         self::assertSame(
             [
-                ['method' => 'GET', 'url' => 'https://[REDACTED]@a.example/', 'headers' => ['Authorization'], 'body' => $request->body()],
+                [
+                    'method' => 'GET',
+                    'url' => 'https://[REDACTED]@a.example/',
+                    'headers' => ['Authorization'],
+                    'body' => $request->body(),
+                ],
                 ['status' => 200, 'headers' => ['Set-Cookie'], 'body' => $response->body()],
-                ['method' => 'GET', 'url' => 'https://[REDACTED]@a.example/', 'headers' => ['Authorization'], 'body' => '7 bytes'],
+                [
+                    'method' => 'GET',
+                    'url' => 'https://[REDACTED]@a.example/',
+                    'headers' => ['Authorization'],
+                    'body' => '7 bytes',
+                ],
                 ['status' => 200, 'headers' => ['Set-Cookie'], 'body' => '7 bytes'],
                 ['body' => '7 bytes'],
             ],

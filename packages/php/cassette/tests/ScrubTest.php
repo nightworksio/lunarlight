@@ -354,8 +354,15 @@ final class ScrubTest extends TestCase
         self::assertInstanceOf(Answered::class, $echoed->exchanges[0]->answer);
         self::assertSame('x [REDACTED]', $echoed->exchanges[0]->answer->body()->bytes());
         $both = new Scrub()->scrubbed(new Cassette([Make::exchange(
-            Make::asked(self::URL, Make::headers('Authorization: Bearer 0123456789abcdef', 'Cookie: a=fedcba9876543210')),
-            Make::answered(200, '0123456789abcdef fedcba9876543210 0011223344556677', Make::headers('Set-Cookie: b=0011223344556677')),
+            Make::asked(
+                self::URL,
+                Make::headers('Authorization: Bearer 0123456789abcdef', 'Cookie: a=fedcba9876543210'),
+            ),
+            Make::answered(
+                200,
+                '0123456789abcdef fedcba9876543210 0011223344556677',
+                Make::headers('Set-Cookie: b=0011223344556677'),
+            ),
         )]));
         self::assertInstanceOf(Answered::class, $both->exchanges[0]->answer);
         self::assertSame(

@@ -31,9 +31,12 @@ final class Clients
             && ($parts['path'] ?? '') !== ''
             && $plain($request->url())
             && preg_match('/\A[A-Z]+\z/', $request->method) === 1
-            && array_all($request->headers(), static fn(array $header): bool => preg_match('/\A[A-Za-z0-9-]+\z/', $header[0]) === 1
+            && array_all(
+                $request->headers(),
+                static fn(array $header): bool => preg_match('/\A[A-Za-z0-9-]+\z/', $header[0]) === 1
                 && preg_match('/\A[\x21-\x7E]([\x20-\x7E]*[\x21-\x7E])?\z/', $header[1]) === 1
-                && !\in_array(strtolower($header[0]), ['host', 'content-length', 'transfer-encoding'], true));
+                && !\in_array(strtolower($header[0]), ['host', 'content-length', 'transfer-encoding'], true),
+            );
     }
 
     /**

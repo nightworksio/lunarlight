@@ -35,7 +35,9 @@ final class ClientsTest extends TestCase
         $factory = new Psr17Factory();
         $client = new Psr18\Client($replay, $factory, $factory);
 
-        $response = $client->sendRequest(new Request('POST', self::URL, ['Content-Type' => 'application/json'], '{"id":1}'));
+        $response = $client->sendRequest(
+            new Request('POST', self::URL, ['Content-Type' => 'application/json'], '{"id":1}'),
+        );
         self::assertSame(201, $response->getStatusCode());
         self::assertSame(['a=1', 'b=2'], $response->getHeader('Set-Cookie'));
         self::assertSame('text/plain', $response->getHeaderLine('content-type'));
@@ -105,13 +107,19 @@ final class ClientsTest extends TestCase
         $replay = new Replay(self::cassette())->repeating();
         $client = new Symfony\Client($replay);
         $headers = ['Content-Type' => 'application/json'];
-        self::assertSame('made', $client->request('POST', self::URL, ['headers' => $headers, 'body' => $pieces()])->getContent());
+        self::assertSame(
+            'made',
+            $client->request('POST', self::URL, ['headers' => $headers, 'body' => $pieces()])->getContent(),
+        );
 
         $file = fopen('php://memory', 'w+');
         self::assertIsResource($file);
         fwrite($file, '{"id":1}');
         rewind($file);
-        self::assertSame('made', $client->request('POST', self::URL, ['headers' => $headers, 'body' => $file])->getContent());
+        self::assertSame(
+            'made',
+            $client->request('POST', self::URL, ['headers' => $headers, 'body' => $file])->getContent(),
+        );
 
         $this->expectException(Symfony\Unreachable::class);
         $client->request('POST', self::URL, ['headers' => $headers, 'body' => '{"id":2}']);
@@ -121,7 +129,9 @@ final class ClientsTest extends TestCase
     {
         $replay = new Replay(self::cassette())->repeating();
         $client = new Symfony\Client($replay);
-        $scoped = $client->withOptions(['base_uri' => 'https://api.example/', 'headers' => ['Content-Type' => 'application/json']]);
+        $scoped = $client->withOptions(
+            ['base_uri' => 'https://api.example/', 'headers' => ['Content-Type' => 'application/json']],
+        );
         self::assertNotSame($client, $scoped);
 
         $response = $scoped->request('POST', 'orders?page=2', ['body' => '{"id":1}']);
@@ -142,7 +152,9 @@ final class ClientsTest extends TestCase
             return new Received(204, [], '');
         });
         $factory = new Psr17Factory();
-        new Psr18\Client($server, $factory, $factory)->sendRequest(new Request('GET', self::URL, ['1' => 'a', 'X-At' => '12:30']));
+        new Psr18\Client($server, $factory, $factory)->sendRequest(
+            new Request('GET', self::URL, ['1' => 'a', 'X-At' => '12:30']),
+        );
         new Symfony\Client($server)->request('GET', self::URL, ['headers' => ['X-At' => '12:30']])->getStatusCode();
         self::assertSame([['1', 'a'], ['X-At', '12:30']], \array_slice($sent[0], -2));
         self::assertContains(['X-At', '12:30'], $sent[1]);
@@ -153,7 +165,11 @@ final class ClientsTest extends TestCase
         return new Cassette([
             new Exchange(
                 new Asked('POST', self::URL, Make::headers('Content-Type: application/json'), Body::of('{"id":1}')),
-                Make::answered(201, 'made', Make::headers('Set-Cookie: a=1', 'Set-Cookie: b=2', 'Content-Type: text/plain')),
+                Make::answered(
+                    201,
+                    'made',
+                    Make::headers('Set-Cookie: a=1', 'Set-Cookie: b=2', 'Content-Type: text/plain'),
+                ),
             ),
             new Exchange(Make::asked('https://api.example/slow'), Failure::TimedOut),
             new Exchange(

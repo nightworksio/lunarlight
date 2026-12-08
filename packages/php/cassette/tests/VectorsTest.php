@@ -134,8 +134,13 @@ final class VectorsTest extends VectorsTestCase
      *
      * @return array<string, mixed>
      */
-    private static function replayed(Cassette $cassette, array $requests, Matching $matching, bool $repeating, bool $inOrder): array
-    {
+    private static function replayed(
+        Cassette $cassette,
+        array $requests,
+        Matching $matching,
+        bool $repeating,
+        bool $inOrder,
+    ): array {
         $sent = [];
         foreach ($requests as $asked) {
             $headers = array_map(
@@ -157,7 +162,11 @@ final class VectorsTest extends VectorsTestCase
 
             return $inOrder ? $replay->inOrder() : $replay;
         };
-        $own = self::answers($replay(), $sent, static fn(Replay $replay, Sent $request): array => self::received($replay->send($request)));
+        $own = self::answers(
+            $replay(),
+            $sent,
+            static fn(Replay $replay, Sent $request): array => self::received($replay->send($request)),
+        );
         foreach ([Clients::psr18(...), Clients::symfony(...)] as $client) {
             if (array_all($sent, Clients::says(...))) {
                 self::assertSame(

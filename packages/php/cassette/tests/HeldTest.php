@@ -39,7 +39,10 @@ final class HeldTest extends TestCase
         $asked = new Asked('POST', self::URL, $headers, Body::of('password=' . self::KEY));
         $answered = new Answered(200, $headers, Body::of('{"token":"' . self::KEY . '"}'));
         $exchange = new Exchange($asked, $answered);
-        $recorder = new Recorder(Server::scripted($received), new StoppedClock(new DateTimeImmutable('2027-01-15T08:00:00.75Z')));
+        $recorder = new Recorder(
+            Server::scripted($received),
+            new StoppedClock(new DateTimeImmutable('2027-01-15T08:00:00.75Z')),
+        );
         $recorder->send($sent);
         yield 'a request sent' => [$sent];
         yield 'a response received' => [$received];

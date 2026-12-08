@@ -36,7 +36,8 @@ final class PathTemplateTest extends TestCase
         try {
             $template = PathTemplate::of($text);
             $answer = ['ok' => $vector->input->has('paths') ? array_map(
-                static fn(string $path): ?object => ($values = $template->matches($path)) === null ? null : (object) $values,
+                static fn(string $path): ?object
+                    => ($values = $template->matches($path)) === null ? null : (object) $values,
                 $paths,
             ) : ['parameters' => $template->parameters()]];
         } catch (NotATemplate $refused) {

@@ -48,7 +48,8 @@ final class Client implements HttpClientInterface
     public function __construct(Http $http)
     {
         $this->client = new MockHttpClient(
-            static fn(string $method, string $url, array $options): MockResponse => self::answered($http, $method, $url, $options),
+            static fn(string $method, string $url, array $options): MockResponse
+                => self::answered($http, $method, $url, $options),
         );
     }
 
@@ -98,7 +99,8 @@ final class Client implements HttpClientInterface
         $headers = [];
         // Symfony holds the headers of each name as a list of the lines they are sent as,
         // `Name: value`, which the casts say to PHPStan.
-        $names = /* @infection-ignore-all equivalent: Symfony makes it a list */ (array) ($options['normalized_headers'] ?? []);
+        // @infection-ignore-all equivalent: Symfony makes it a list
+        $names = (array) ($options['normalized_headers'] ?? []);
         foreach ($names as $lines) {
             foreach (/* @infection-ignore-all equivalent: Symfony makes it a list */ (array) $lines as $line) {
                 [$name, $value] = explode(':', \is_string($line) ? $line : '', 2);

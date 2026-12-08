@@ -23,8 +23,8 @@ final class Text
         . '|\xE2\x81\x9F|\xE3\x80\x80)';
 
     /** A character of Unicode's White_Space, as the bytes of its UTF-8 from the last to the first. */
-    private const string SPACE_BACKWARDS = '(?:[\x09-\x0D\x20]|[\x85\xA0]\xC2|\x80\x9A\xE1|[\x80-\x8A\xA8\xA9\xAF]\x80\xE2'
-        . '|\x9F\x81\xE2|\x80\x80\xE3)';
+    private const string SPACE_BACKWARDS = '(?:[\x09-\x0D\x20]|[\x85\xA0]\xC2|\x80\x9A\xE1'
+        . '|[\x80-\x8A\xA8\xA9\xAF]\x80\xE2|\x9F\x81\xE2|\x80\x80\xE3)';
 
     /** How many bytes the space at `at` in `text` takes, or 0 where there is none. */
     public static function spaceAt(#[SensitiveParameter] string $text, int $at): int

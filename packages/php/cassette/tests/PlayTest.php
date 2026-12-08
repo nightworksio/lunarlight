@@ -180,7 +180,10 @@ final class PlayTest extends TestCase
     public function testASecretThatSurvivesIsNotHandedOver(): void
     {
         $echoed = str_replace('-', '&#45;', self::KEY);
-        $recorder = new Recorder(Server::scripted(self::answer($echoed)), self::stopped())->knows(Secret::of(self::KEY));
+        $recorder = new Recorder(
+            Server::scripted(self::answer($echoed)),
+            self::stopped(),
+        )->knows(Secret::of(self::KEY));
         $recorder->send(self::asking());
         $refusal = self::refusal($recorder);
         self::assertSame(['leak', ['exchange 0, in the body of the response']], [$refusal->kind, $refusal->places]);
@@ -272,7 +275,10 @@ final class PlayTest extends TestCase
 
     public function testWhatTheClientDidNotKeepIsLeftOutAndWhatIsNoTextIsMadeText(): void
     {
-        $recorder = new Recorder(Server::scripted(new Received(200, [['Content-Type', "b\xFF"]], null)), self::stopped());
+        $recorder = new Recorder(
+            Server::scripted(new Received(200, [['Content-Type', "b\xFF"]], null)),
+            self::stopped(),
+        );
         $recorder->send(new Sent('GET', self::NOTES . "?\xFF", [['X-A', "a\xFFb"]]));
         $exchange = $recorder->cassette()->exchanges[0];
         self::assertSame(self::NOTES . "?\u{FFFD}", $exchange->request->url());
@@ -292,7 +298,10 @@ final class PlayTest extends TestCase
 
     public function testWhatNoReaderTakesIsRefused(): void
     {
-        $recorder = new Recorder(Server::scripted(self::answer('')), self::stopped())->scrubbing(new Scrub()->atMost(0));
+        $recorder = new Recorder(
+            Server::scripted(self::answer('')),
+            self::stopped(),
+        )->scrubbing(new Scrub()->atMost(0));
         $recorder->send(new Sent('GET', 'ftp://api.example/'));
         $refusal = self::refusal($recorder);
         self::assertSame(['format', []], [$refusal->kind, $refusal->places]);
