@@ -189,17 +189,19 @@ function replaced(id: Id): Id | undefined {
     }
     const [typed, replacement] = matched;
     const has = (field: Field) => typed.some(([named]) => named === field);
-    const choices = replacement.split(',');
+    const choices = replacement.split(',') as [string, ...string[]];
     const likelyOne = choices.length > 1 ? likelyRegion(id) : undefined;
     // A region that was split takes the one where the language is most likely spoken, when it is
     // one of them (the Territory Exception), and the first otherwise.
     const territory = `und-${likelyOne ?? ''}`;
-    const chosen = choices.reduce((first, choice) => (choice === territory ? choice : first));
+    const chosen = choices.includes(territory) ? territory : choices[0];
     const by = partsOf(Tag.parse(chosen));
     const field = (named: Field, source: string | undefined, other: string | undefined) =>
         has(named) ? other : (source ?? other);
-    const removed = typed.filter(([named]) => named === 'variant').map(([, subtag]) => subtag);
-    let variants = id.variants.filter((variant) => !removed.includes(variant));
+    const removed = new Set(
+        typed.filter(([named]) => named === 'variant').map(([, subtag]) => subtag),
+    );
+    let variants = id.variants.filter((variant) => !removed.has(variant));
     if (has('variant') || variants.length === 0) {
         variants = [...variants, ...by.variants];
     }

@@ -118,16 +118,16 @@ export function three(language: string): string | undefined {
     }
     let at = 0;
     for (const letter of language) {
-        at = at * 26 + letter.charCodeAt(0) - 97;
+        at = at * 26 + Number(letter.codePointAt(0)) - 97;
     }
     const digit = Math.floor(at / 4);
-    const own = parseInt(BITMAP.charAt(digit), 16);
+    const own = Number.parseInt(BITMAP.charAt(digit), 16);
     if ((own & (8 >> (at % 4))) === 0) {
         return undefined;
     }
     let before = ones(own >> (4 - (at % 4)));
     for (const each of BITMAP.slice(0, digit)) {
-        before += ones(parseInt(each, 16));
+        before += ones(Number.parseInt(each, 16));
     }
     return LANGUAGES.slice(before * WIDTH, (before + 1) * WIDTH);
 }

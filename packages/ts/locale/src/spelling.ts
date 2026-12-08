@@ -101,13 +101,7 @@ export class Spelling {
         if (tooLong(text)) {
             throw new TagError('too_long');
         }
-        const hyphens =
-            this.system === 'posix'
-                ? posix(text)
-                : this.system === 'android'
-                  ? android(text)
-                  : hyphenated(text, '_');
-        const tag = Tag.parse(hyphens);
+        const tag = Tag.parse(hyphensOf(this.system, text));
         // A text that reads as a tag this system cannot write would not come back: `zh@hakka`
         // reads as the grandfathered `zh-hakka`, whose parts mean nothing apart.
         this.write(tag);
@@ -136,6 +130,17 @@ export class Spelling {
     }
 }
 
+/** `text`, spelled as `system` spells a language, as a tag spells it, with hyphens. */
+function hyphensOf(system: System, text: string): string {
+    if (system === 'posix') {
+        return posix(text);
+    }
+    if (system === 'android') {
+        return android(text);
+    }
+    return hyphenated(text, '_');
+}
+
 /** `text` cut at the first `separator`, or whole with nothing after it. */
 function cut(text: string, separator: string): [string, string | undefined] {
     const at = text.indexOf(separator);
@@ -162,28 +167,29 @@ function posix(text: string): string {
     if (codeset !== undefined && !utf8(codeset)) {
         throw unspellable(codeset);
     }
-    const subtags = [language];
-    let variant: string | undefined;
-    // gettext's modifier names a script, which follows the language, or a variant, which follows
-    // the rest.
-    if (modifier !== undefined) {
-        const script = SCRIPTS.find(([, named]) => named === lowered(modifier));
-        if (script !== undefined) {
-            subtags.push(script[0]);
-        } else if (isVariant(modifier)) {
-            variant = modifier;
-        } else if (alphanumeric(modifier) && modifier !== '') {
-            throw unspellable(modifier);
-        } else {
-            throw malformed(modifier);
-        }
+    const [script, variant] =
+        modifier === undefined ? [undefined, undefined] : modifierOf(modifier);
+    return [language, script, territory, variant]
+        .filter((subtag) => subtag !== undefined)
+        .join('-');
+}
+
+/**
+ * What gettext's modifier names: a script, which follows the language, or a variant, which follows
+ * the rest.
+ */
+function modifierOf(modifier: string): [script: string | undefined, variant: string | undefined] {
+    const script = SCRIPTS.find(([, named]) => named === lowered(modifier));
+    if (script !== undefined) {
+        return [script[0], undefined];
     }
-    for (const subtag of [territory, variant]) {
-        if (subtag !== undefined) {
-            subtags.push(subtag);
-        }
+    if (isVariant(modifier)) {
+        return [undefined, modifier];
     }
-    return subtags.join('-');
+    if (alphanumeric(modifier) && modifier !== '') {
+        throw unspellable(modifier);
+    }
+    throw malformed(modifier);
 }
 
 /**
@@ -215,7 +221,8 @@ function writePosix(tag: Tag): string {
         modifier = variant;
     }
     const region = tag.region === undefined ? '' : `_${tag.region}`;
-    return `${language}${region}${modifier === '' ? '' : `@${modifier}`}`;
+    const modified = modifier === '' ? '' : `@${modifier}`;
+    return `${language}${region}${modified}`;
 }
 
 /** The tag an Android qualifier spells, with hyphens. */

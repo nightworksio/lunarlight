@@ -98,15 +98,30 @@ function entry(text: string): [Range, number] | undefined {
 
 /** The weight in `q=0.8`: from 0 to 1, with no more than three decimals. */
 function weighed(parameter: string): number | undefined {
-    const found = /^[qQ]=([01])(?:\.([0-9]{0,3}))?$/.exec(parameter);
+    const found = /^[qQ]=([01])(?:\.(\d{0,3}))?$/.exec(parameter);
     if (found === null) {
         return undefined;
     }
     const thousandths = Number((found[2] ?? '').padEnd(3, '0'));
-    return found[1] === '0' ? thousandths : thousandths === 0 ? 1000 : undefined;
+    if (found[1] === '0') {
+        return thousandths;
+    }
+    return thousandths === 0 ? 1000 : undefined;
 }
 
-/** Without the spaces and tabs a header may have around an entry. */
+/**
+ * Without the spaces and tabs a header may have around an entry. Each end is read a character at
+ * a time, where a pattern anchored at the end would be tried again from every character of a long
+ * run.
+ */
 function trimmed(text: string): string {
-    return text.replace(/^[ \t]+|[ \t]+$/g, '');
+    let start = 0;
+    while (/[ \t]/.test(text.charAt(start))) {
+        start += 1;
+    }
+    let end = text.length;
+    while (/[ \t]/.test(text.charAt(end - 1))) {
+        end -= 1;
+    }
+    return text.slice(start, end);
 }

@@ -312,12 +312,12 @@ export function letters(subtag: string): boolean {
 
 /** Whether `subtag` is a region: two letters, or three digits. */
 export function isRegion(subtag: string): boolean {
-    return /^(?:[A-Za-z]{2}|[0-9]{3})$/.test(subtag);
+    return /^(?:[A-Za-z]{2}|\d{3})$/.test(subtag);
 }
 
 /** Whether `subtag` is a variant: five to eight letters and digits, or four that open with a digit. */
 export function isVariant(subtag: string): boolean {
-    return /^(?:[0-9][A-Za-z0-9]{3}|[A-Za-z0-9]{5,8})$/.test(subtag);
+    return /^(?:\d[A-Za-z0-9]{3}|[A-Za-z0-9]{5,8})$/.test(subtag);
 }
 
 function isPrivate(subtag: string): boolean {
@@ -332,6 +332,20 @@ export function singleton(subtag: string): boolean {
 }
 
 /**
+ * How many letters of `subtag` RFC 5646 writes as capitals, where it is `placed` after the
+ * language and before any extension: a region's two, and a script's first.
+ */
+function capitalsOf(subtag: string, placed: boolean): number {
+    if (!placed) {
+        return 0;
+    }
+    if (subtag.length === 2) {
+        return 2;
+    }
+    return subtag.length === 4 ? 1 : 0;
+}
+
+/**
  * `text` in the case RFC 5646 (2.1.1) recommends: a script as `Latn`, a region as `NL`, and the
  * rest in lower case. What follows the letter of an extension is in lower case whatever it is.
  */
@@ -341,12 +355,7 @@ export function cased(text: string): string {
         .split('-')
         .map((subtag, at) => {
             opened ||= singleton(subtag);
-            const capitals =
-                at > 0 && !opened && subtag.length === 2
-                    ? 2
-                    : at > 0 && !opened && subtag.length === 4
-                      ? 1
-                      : 0;
+            const capitals = capitalsOf(subtag, at > 0 && !opened);
             return raised(subtag.slice(0, capitals)) + lowered(subtag.slice(capitals));
         })
         .join('-');

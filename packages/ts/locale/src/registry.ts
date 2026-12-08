@@ -49,8 +49,8 @@ export function isRegistered(kind: string, subtag: string): boolean {
 function holds(bitmap: string, word: string): boolean {
     let at = 0;
     for (const letter of word) {
-        at = at * 26 + letter.charCodeAt(0) - 97;
+        at = at * 26 + Number(letter.codePointAt(0)) - 97;
     }
-    const digit = parseInt(bitmap.charAt(at >> 2), 16);
+    const digit = Number.parseInt(bitmap.charAt(at >> 2), 16);
     return (digit & (8 >> (at & 3))) !== 0;
 }
