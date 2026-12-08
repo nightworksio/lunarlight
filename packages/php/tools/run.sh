@@ -207,7 +207,10 @@ step() {
       ;;
     # Every mutant that lived, escaped or not reached, is printed from the
     # log after the run, whether the run passed or not, and the log is kept
-    # in the build directory, as text and as JSON.
+    # in the build directory, as text and as JSON. A run with no mutant to
+    # take passes, as where a diff touches the source but adds or changes no
+    # line that can be mutated, such as one that gives a parameter an
+    # attribute: Infection would call that a score of 0 against the 100 asked.
     mutants)
       local from="" scope=()
       case "${EVENT:-}" in
@@ -235,7 +238,7 @@ step() {
       covered
       local status=0
       "${tools}/vendor/bin/infection" --configuration="${build}/infection.json5" --threads=2 \
-        --no-progress --no-interaction --show-mutations=0 ${scope[@]+"${scope[@]}"} \
+        --no-progress --no-interaction --show-mutations=0 --ignore-msi-with-no-mutations ${scope[@]+"${scope[@]}"} \
         --coverage="${build}/coverage" --skip-initial-tests || status=$?
       if [[ -f "${build}/mutants.txt" ]]; then
         echo "php ${component}: the mutants that lived"
