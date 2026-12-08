@@ -66,6 +66,8 @@ final class RateLimitTest extends TestCase
         self::assertNull(self::wait([['RateLimit-Reset', "0{$longest}"]]));
         self::assertNull(self::wait([['X-RateLimit-Reset-After', "0{$longest}"]]));
         self::assertNull(self::wait([['X-RateLimit-Reset-After', '1' . str_repeat('0', 40)]]));
+        self::assertNull(self::wait([['X-RateLimit-Reset-After', '18446744073709551616']]));
+        self::assertNull(self::wait([['X-RateLimit-Reset-After', "5\n"]]));
         foreach (['', ' ', '-1', '+1', '1e3', 'inf', 'NaN', '.5', '5.', '1.2.3', '1 2', '1,5', 'soon'] as $unread) {
             self::assertNull(self::wait([['X-RateLimit-Reset-After', $unread]]), $unread);
         }
@@ -76,6 +78,11 @@ final class RateLimitTest extends TestCase
         $reset = static fn(string $value): ?float => self::wait([self::SENT, ['X-RateLimit-Reset', $value]]);
         self::assertSame(300.0, $reset('1794175500'));
         self::assertSame(300.5, $reset('1794175500.5'));
+        // The fraction a 64-bit float holds of `.001` and `.0001` past the moment, each rounded to
+        // the nearest nanosecond, the one up and the other down.
+        self::assertSame(999_928 / 1e9, $reset('1794175200.001'));
+        self::assertSame(99_897 / 1e9, $reset('1794175200.0001'));
+        self::assertNull($reset('1794175199.5'));
         self::assertSame(300.0, self::wait([self::SENT, ['RateLimit-Reset', '1794175500']]));
         self::assertSame(300.0, $reset('Sun, 08 Nov 2026 22:05:00 GMT'));
         self::assertSame(0.0, $reset('1794175200'));

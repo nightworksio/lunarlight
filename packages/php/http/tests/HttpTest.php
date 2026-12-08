@@ -41,6 +41,12 @@ final class HttpTest extends TestCase
         self::assertSame(18_446_744_073_709_550_000.0, Headers::retryAfter([['Retry-After', '18446744073709550000']]));
         self::assertNull(Headers::retryAfter([['Retry-After', '18446744073709551616']]));
         self::assertNull(Headers::retryAfter([['Retry-After', "\xff"]]));
+        $longest = str_repeat('0', 63) . '1';
+        self::assertSame(1.0, Headers::retryAfter([['Retry-After', "\n{$longest}\n"]]));
+        self::assertNull(Headers::retryAfter([['Retry-After', "0{$longest}"]]));
+        foreach (['in 5', '5 s', '-5', '5e3'] as $unread) {
+            self::assertNull(Headers::retryAfter([['Retry-After', $unread]]), $unread);
+        }
     }
 
     public function testAWaitIsMeasuredFromTheResponseDateToTheOneItNames(): void
