@@ -371,7 +371,8 @@ fn escaped(text: &str, kept: &[u8]) -> String {
 fn unlinked(message: &str) -> String {
     let mut text = String::with_capacity(message.len());
     for character in message.chars() {
-        if matches!(character, '\\' | '[' | ']') {
+        // `[`, `\` and `]` follow each other in ASCII.
+        if matches!(character, '['..=']') {
             text.push('\\');
         }
         text.push(character);
