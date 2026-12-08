@@ -24,66 +24,117 @@ export function cell(row: Row, index: number): string {
 
 /** The rows of `text`, its cells cut at `delimiter`, held to the ceilings. */
 export function rows(text: string, delimiter: string, ceilings: Held): Row[] {
-    const found: Row[] = [];
-    let row: Row = { line: 1, cells: [] };
-    let cell = '';
-    // Whether the reader is inside quotes, and whether this cell opened with one.
-    let [quoted, opened] = [false, false];
-    let [line, length, held] = [1, 0, 0];
+    const cutter = new Cutter(delimiter, ceilings);
     const glyphs = Array.from(text);
-    for (let at = 0; at < glyphs.length; at++) {
-        const glyph = String(glyphs[at]);
-        length += bytesOf(glyph);
+    let at = 0;
+    while (at < glyphs.length) {
+        // A doubled quote inside quotes is read at once, both of its glyphs.
+        at += cutter.read(String(glyphs[at]), glyphs[at + 1]) ? 2 : 1;
+        cutter.held();
+    }
+    return cutter.ended();
+}
+
+/** What reads a delimited text a glyph at a time, into rows of cells. */
+class Cutter {
+    readonly #delimiter: string;
+    readonly #ceilings: Held;
+    readonly #found: Row[] = [];
+    #row: Row = { line: 1, cells: [] };
+    #cell = '';
+    /** Whether the reader is inside quotes. */
+    #quoted = false;
+    /** Whether this cell opened with a quote. */
+    #opened = false;
+    #line = 1;
+    /** The bytes of the line so far. */
+    #length = 0;
+    /** The bytes of the cell so far. */
+    #held = 0;
+
+    constructor(delimiter: string, ceilings: Held) {
+        this.#delimiter = delimiter;
+        this.#ceilings = ceilings;
+    }
+
+    /** Reads `glyph`, which `next` follows, and says whether `next` was read with it. */
+    read(glyph: string, next: string | undefined): boolean {
+        this.#length += bytesOf(glyph);
         if (glyph === '\n') {
-            line++;
+            this.#line++;
         }
-        if (quoted) {
-            if (glyph === '"' && glyphs[at + 1] === '"') {
-                cell += '"';
-                held++;
-                at++;
-            } else if (glyph === '"') {
-                quoted = false;
-            } else {
-                cell += glyph;
-                held += bytesOf(glyph);
-            }
-        } else if (glyph === '"' && cell === '' && !opened) {
-            [quoted, opened] = [true, true];
-        } else if (glyph === delimiter || glyph === '\n') {
-            if (glyph === '\n' && cell.endsWith('\r')) {
-                cell = cell.slice(0, -1);
-            }
-            row.cells.push(cell);
-            [cell, held, opened] = ['', 0, false];
-            if (glyph === '\n') {
-                found.push(row);
-                row = { line, cells: [] };
-                length = 0;
-            }
+        if (this.#quoted) {
+            return this.#inQuotes(glyph, next);
+        }
+        if (glyph === '"' && this.#cell === '' && !this.#opened) {
+            [this.#quoted, this.#opened] = [true, true];
+        } else if (glyph === this.#delimiter || glyph === '\n') {
+            this.#cut(glyph === '\n');
         } else {
-            cell += glyph;
-            held += bytesOf(glyph);
+            this.#add(glyph);
         }
-        if (found.length > ceilings.lines) {
-            throw tooManyLines(ceilings.lines);
+        return false;
+    }
+
+    /** Throws where what is read so far passes a ceiling. */
+    held(): void {
+        if (this.#found.length > this.#ceilings.lines) {
+            throw tooManyLines(this.#ceilings.lines);
         }
-        if (length > ceilings.line) {
-            throw lineTooLong(row.line, ceilings.line);
+        if (this.#length > this.#ceilings.line) {
+            throw lineTooLong(this.#row.line, this.#ceilings.line);
         }
-        if (held > ceilings.field) {
-            throw fieldTooLong(row.line, ceilings.field);
+        if (this.#held > this.#ceilings.field) {
+            throw fieldTooLong(this.#row.line, this.#ceilings.field);
         }
     }
-    if (quoted) {
-        throw malformed(row.line);
+
+    /** The rows, once the text has ended: a quote left open is malformed. */
+    ended(): Row[] {
+        if (this.#quoted) {
+            throw malformed(this.#row.line);
+        }
+        if (this.#cell !== '' || this.#row.cells.length > 0 || this.#opened) {
+            this.#row.cells.push(this.#cell);
+            this.#found.push(this.#row);
+        }
+        if (this.#found.length > this.#ceilings.lines) {
+            throw tooManyLines(this.#ceilings.lines);
+        }
+        return this.#found;
     }
-    if (cell !== '' || row.cells.length > 0 || opened) {
-        row.cells.push(cell);
-        found.push(row);
+
+    /** Reads `glyph` inside quotes, and says whether `next` was read with it, as a doubled quote. */
+    #inQuotes(glyph: string, next: string | undefined): boolean {
+        if (glyph === '"' && next === '"') {
+            this.#cell += '"';
+            this.#held++;
+            return true;
+        }
+        if (glyph === '"') {
+            this.#quoted = false;
+        } else {
+            this.#add(glyph);
+        }
+        return false;
     }
-    if (found.length > ceilings.lines) {
-        throw tooManyLines(ceilings.lines);
+
+    #add(glyph: string): void {
+        this.#cell += glyph;
+        this.#held += bytesOf(glyph);
     }
-    return found;
+
+    /** Ends the cell, and the row with it where the line `ends`. */
+    #cut(ends: boolean): void {
+        if (ends && this.#cell.endsWith('\r')) {
+            this.#cell = this.#cell.slice(0, -1);
+        }
+        this.#row.cells.push(this.#cell);
+        [this.#cell, this.#held, this.#opened] = ['', 0, false];
+        if (ends) {
+            this.#found.push(this.#row);
+            this.#row = { line: this.#line, cells: [] };
+            this.#length = 0;
+        }
+    }
 }

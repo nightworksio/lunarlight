@@ -33,13 +33,17 @@ import { type Element, Reader, type Refusal, child, ownText } from '../xml.ts';
 import { Context, read as entries, stated } from './entry.ts';
 
 /** The element each kind of message is in, under `Document`. */
-const MESSAGES = ['BkToCstmrStmt', 'BkToCstmrAcctRpt', 'BkToCstmrDbtCdtNtfctn'];
+const MESSAGES: ReadonlySet<string> = new Set([
+    'BkToCstmrStmt',
+    'BkToCstmrAcctRpt',
+    'BkToCstmrDbtCdtNtfctn',
+]);
 
 /** The element that holds one account's statement, report or notification. */
-const STATEMENTS = ['Stmt', 'Rpt', 'Ntfctn'];
+const STATEMENTS: ReadonlySet<string> = new Set(['Stmt', 'Rpt', 'Ntfctn']);
 
 /** The codes of a balance that opens a statement: the opening booked balance, and the closing balance of the statement before. */
-const OPENING = ['OPBD', 'PRCD'];
+const OPENING: ReadonlySet<string> = new Set(['OPBD', 'PRCD']);
 
 /** The code of the closing booked balance. */
 const CLOSING = 'CLBD';
@@ -211,7 +215,7 @@ class Reading {
                 break;
             case 'Bal': {
                 const [code, balance] = this.balance(node);
-                if (OPENING.includes(code ?? '')) {
+                if (OPENING.has(code ?? '')) {
                     open.opening ??= balance;
                 }
                 if (code === CLOSING) {
@@ -252,6 +256,30 @@ class Reading {
 }
 
 /**
+ * How many of `Document` and its message element are open once `start` opens, `depth` of them
+ * open before it: in the message, a statement is read whole, and its header for the message's id.
+ */
+function opened(reading: Reading, start: Element, depth: number): number {
+    const name = start.local;
+    if (depth === 0 && name === 'Document') {
+        return 1;
+    }
+    if (depth === 1 && MESSAGES.has(name)) {
+        return 2;
+    }
+    if (depth < 2) {
+        throw notThisFormat();
+    }
+    if (STATEMENTS.has(name)) {
+        reading.statement();
+    } else {
+        const header = reading.tree(start);
+        reading.message ??= stated(header, ['MsgId']);
+    }
+    return depth;
+}
+
+/**
  * Reads a CAMT.052, CAMT.053 or CAMT.054 document into its statements, in the order of the file.
  *
  * It refuses with `not_text` when the bytes are not UTF-8, `not_this_format` when they are not XML or
@@ -276,24 +304,10 @@ export function read(bytes: Uint8Array, { ceilings }: Told): Open[] {
     for (let event = reading.next(); !('eof' in event); event = reading.next()) {
         if ('end' in event) {
             depth = Math.max(depth - 1, 0);
-            continue;
-        }
-        if (!('start' in event)) {
-            continue;
-        }
-        const name = event.start.local;
-        if (depth === 0 && name === 'Document') {
-            depth = 1;
-        } else if (depth === 1 && MESSAGES.includes(name)) {
-            depth = 2;
-            found = true;
-        } else if (depth < 2) {
-            throw notThisFormat();
-        } else if (STATEMENTS.includes(name)) {
-            reading.statement();
-        } else {
-            const header = reading.tree(event.start);
-            reading.message ??= stated(header, ['MsgId']);
+        } else if ('start' in event) {
+            depth = opened(reading, event.start, depth);
+            // Only the message element opens a depth of two.
+            found ||= depth === 2;
         }
     }
     if (!found) {

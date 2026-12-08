@@ -230,36 +230,13 @@ export class Reader {
         const names = new Set<string>();
         for (;;) {
             const spaced = SPACE.test(text.charAt(place));
-            while (SPACE.test(text.charAt(place))) {
-                place++;
-            }
+            place = spaceEnd(text, place);
             if (text.startsWith('/>', place) || text.charAt(place) === '>') {
                 break;
             }
-            const attribute = spaced ? nameAt(text, place) : undefined;
-            if (attribute === undefined || names.has(attribute)) {
-                throw new Refusal('malformed', place);
-            }
-            names.add(attribute);
-            place += attribute.length;
-            while (SPACE.test(text.charAt(place))) {
-                place++;
-            }
-            if (text.charAt(place) !== '=') {
-                throw new Refusal('malformed', place);
-            }
-            place++;
-            while (SPACE.test(text.charAt(place))) {
-                place++;
-            }
-            const quote = text.charAt(place);
-            const closing = quote === '"' || quote === "'" ? text.indexOf(quote, place + 1) : -1;
-            const raw = closing < 0 ? '<' : text.slice(place + 1, closing);
-            if (raw.includes('<')) {
-                throw new Refusal('malformed', place);
-            }
-            attributes.push({ local: local(attribute), value: decoded(raw, place + 1, true) });
-            place = closing + 1;
+            const [attribute, next] = attributeAt(text, place, spaced, names);
+            attributes.push(attribute);
+            place = next;
         }
         const empty = text.startsWith('/>', place);
         this.#at = place + (empty ? 2 : 1);
@@ -270,6 +247,44 @@ export class Reader {
     }
 }
 
+/** Where the white space at `place` of `text` ends. */
+function spaceEnd(text: string, place: number): number {
+    let end = place;
+    while (SPACE.test(text.charAt(end))) {
+        end++;
+    }
+    return end;
+}
+
+/**
+ * The attribute at `start` of `text`, whose name `names` does not hold yet and is added to them,
+ * and where it ends. One with no white space before it, as `spaced` says, is none.
+ */
+function attributeAt(
+    text: string,
+    start: number,
+    spaced: boolean,
+    names: Set<string>,
+): [Attribute, number] {
+    const name = spaced ? nameAt(text, start) : undefined;
+    if (name === undefined || names.has(name)) {
+        throw new Refusal('malformed', start);
+    }
+    names.add(name);
+    let place = spaceEnd(text, start + name.length);
+    if (text.charAt(place) !== '=') {
+        throw new Refusal('malformed', place);
+    }
+    place = spaceEnd(text, place + 1);
+    const quote = text.charAt(place);
+    const closing = quote === '"' || quote === "'" ? text.indexOf(quote, place + 1) : -1;
+    const raw = closing < 0 ? '<' : text.slice(place + 1, closing);
+    if (raw.includes('<')) {
+        throw new Refusal('malformed', place);
+    }
+    return [{ local: local(name), value: decoded(raw, place + 1, true) }, closing + 1];
+}
+
 /**
  * What `raw`, which starts at `at`, says: its references resolved, and its line ends one `\n`. In an
  * attribute, a tab and a line end are a space, as XML normalises a value.
@@ -277,39 +292,48 @@ export class Reader {
 function decoded(raw: string, at: number, attribute: boolean): string {
     let said = '';
     for (let place = 0; place < raw.length;) {
-        const glyph = raw.charAt(place);
-        if (glyph === '\r') {
-            said += attribute ? ' ' : '\n';
-            place += raw.charAt(place + 1) === '\n' ? 2 : 1;
-            continue;
-        }
-        if (glyph !== '&') {
-            said += attribute && (glyph === '\n' || glyph === '\t') ? ' ' : glyph;
-            place++;
+        if (raw.charAt(place) !== '&') {
+            const [glyph, width] = plainAt(raw, place, attribute);
+            said += glyph;
+            place += width;
             continue;
         }
         const end = raw.indexOf(';', place);
-        const name = end < 0 ? '' : raw.slice(place + 1, end);
-        const numbered = /^#(?:[0-9]+|x[0-9A-Fa-f]+)$/.test(name);
-        if (numbered) {
-            const point = name.startsWith('#x')
-                ? Number.parseInt(name.slice(2), 16)
-                : Number(name.slice(1));
-            const character = point <= 0x10ffff ? String.fromCodePoint(point) : '\u0000';
-            if (UNALLOWED.test(character) || (point >= 0xd800 && point < 0xe000)) {
-                throw new Refusal('malformed', at + place);
-            }
-            said += character;
-        } else if (NAMED[name] !== undefined) {
-            said += NAMED[name];
-        } else if (nameAt(name, 0) === name) {
-            throw new Refusal('entity', at + place);
-        } else {
-            throw new Refusal('malformed', at + place);
-        }
+        said += referenced(end < 0 ? '' : raw.slice(place + 1, end), at + place);
         place = end + 1;
     }
     return said;
+}
+
+/**
+ * The character at `place` of `raw`, which is no reference, as it is said, and how many units it
+ * takes: a line end is one `\n`, and in an attribute it, a tab and a line feed are a space.
+ */
+function plainAt(raw: string, place: number, attribute: boolean): [string, number] {
+    const glyph = raw.charAt(place);
+    if (glyph === '\r') {
+        return [attribute ? ' ' : '\n', raw.charAt(place + 1) === '\n' ? 2 : 1];
+    }
+    return [attribute && (glyph === '\n' || glyph === '\t') ? ' ' : glyph, 1];
+}
+
+/** The character the reference `&name;` names, which is at `at`. */
+function referenced(name: string, at: number): string {
+    if (/^#(?:\d+|x[\dA-Fa-f]+)$/.test(name)) {
+        const point = name.startsWith('#x')
+            ? Number.parseInt(name.slice(2), 16)
+            : Number(name.slice(1));
+        const character = point <= 0x10ffff ? String.fromCodePoint(point) : '\u0000';
+        if (UNALLOWED.test(character) || (point >= 0xd800 && point < 0xe000)) {
+            throw new Refusal('malformed', at);
+        }
+        return character;
+    }
+    const named = NAMED[name];
+    if (named !== undefined) {
+        return named;
+    }
+    throw new Refusal(nameAt(name, 0) === name ? 'entity' : 'malformed', at);
 }
 
 /** The first element in `element` of the name `name`. */

@@ -225,6 +225,21 @@ class Rollup {
         return this.columns.figure(row, language.fee);
     }
 
+    /** The amounts of `conversions`, and the lines of those whose amount cannot be read. */
+    #legs(conversions: readonly Line[]): [Money[], number[]] {
+        const legs: Money[] = [];
+        const lost: number[] = [];
+        for (const leg of conversions) {
+            const read = this.columns.gross(leg.row);
+            if (read === undefined) {
+                lost.push(leg.row.line);
+            } else {
+                legs.push(read);
+            }
+        }
+        return [legs, lost];
+    }
+
     /** The entries of `line`, the payment at `index`, or nothing where it cannot be read. */
     entries(index: number, line: Line, wallet: string | undefined): Building[] | undefined {
         const { language } = this.columns;
@@ -241,16 +256,7 @@ class Rollup {
         }
         const native = gross.currency;
         const conversions = this.conversions(index, line);
-        const legs: Money[] = [];
-        const lost: number[] = [];
-        for (const leg of conversions) {
-            const read = this.columns.gross(leg.row);
-            if (read === undefined) {
-                lost.push(leg.row.line);
-            } else {
-                legs.push(read);
-            }
-        }
+        const [legs, lost] = this.#legs(conversions);
         // The payment's own conversion says most, and the rest of the file speaks where it does
         // not. Where neither does, nothing is assumed.
         const held = Rollup.wallet(native, legs) ?? wallet;

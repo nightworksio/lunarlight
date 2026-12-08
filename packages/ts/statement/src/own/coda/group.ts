@@ -4,7 +4,7 @@ import { type Building, note } from '../model.ts';
 import { collapse, digits, splitAtBytes, stated, trimEnd } from '../text.ts';
 
 /** The structured communications that are the Belgian payment reference. */
-const PAYMENT_REFERENCE = ['101', '102'];
+const PAYMENT_REFERENCE: ReadonlySet<string> = new Set(['101', '102']);
 
 /** The structured communication that is the creditor reference of ISO 11649. */
 const CREDITOR_REFERENCE = '100';
@@ -29,7 +29,7 @@ function booked(movement: Movement): Building {
     if (movement.structured) {
         const [kind, rest] = splitAtBytes(communication, 3) ?? [communication, ''];
         const twelve = Array.from(rest).slice(0, 12).join('');
-        if (PAYMENT_REFERENCE.includes(kind) && twelve.length === 12 && digits(twelve)) {
+        if (PAYMENT_REFERENCE.has(kind) && twelve.length === 12 && digits(twelve)) {
             entry.remittance = `+++${twelve.slice(0, 3)}/${twelve.slice(3, 7)}/${twelve.slice(7)}+++`;
         }
         if (kind === CREDITOR_REFERENCE && rest.startsWith('RF')) {
@@ -74,9 +74,15 @@ export function entries(group: Group): Building[] {
     return [booked(group.total)];
 }
 
+/** The kinds of the transactions a total gathers, by the total's kind. */
+const GATHERED: ReadonlyMap<string, readonly string[]> = new Map([
+    ['1', ['5']],
+    ['2', ['6', '7']],
+]);
+
 /** The transactions a total of `total`'s kind gathers out of `parts`, where it gathers any. */
 function transactions(total: string, parts: readonly Movement[]): Movement[] | undefined {
-    const own = total === '1' ? ['5'] : total === '2' ? ['6', '7'] : undefined;
+    const own = GATHERED.get(total);
     // A total with nothing after it gathers nothing that could be booked in its place.
     if (own === undefined || parts.length === 0) {
         return undefined;

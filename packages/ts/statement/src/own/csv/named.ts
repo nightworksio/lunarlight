@@ -68,6 +68,10 @@ class Columns {
         this.names = names;
     }
 
+    has(name: string): boolean {
+        return this.find(name) !== undefined;
+    }
+
     find(name: string): number | undefined {
         const at = this.names.indexOf(normal(name));
         return at < 0 ? undefined : at;
@@ -221,10 +225,7 @@ class Layout {
 /** Whether `header` is the header of an export of `profile`. */
 export function recognises(profile: Named, header: Row): boolean {
     const columns = new Columns(header.cells.map(normal));
-    return (
-        profile.signature.length > 0 &&
-        profile.signature.every((name) => columns.find(name) !== undefined)
-    );
+    return profile.signature.length > 0 && profile.signature.every((name) => columns.has(name));
 }
 
 /** Every statement of the CSV `bytes`, read by `profile`. */
@@ -236,7 +237,7 @@ export function read(profile: Named, bytes: Uint8Array, { ceilings }: Told): Ope
         throw notThisFormat();
     }
     const columns = new Columns(header.cells.map(normal));
-    if (!profile.signature.every((name) => columns.find(name) !== undefined)) {
+    if (!profile.signature.every((name) => columns.has(name))) {
         throw notThisFormat();
     }
     if (columns.doubled()) {

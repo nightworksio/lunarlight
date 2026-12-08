@@ -15,7 +15,7 @@ import { collapse, lineOf, reference, stated as said, trim } from '../text.ts';
 import { type Element, child, children, ownText, path } from '../xml.ts';
 
 /** The statuses of an entry that is not on the account yet: pending, and for information only. */
-const NOT_BOOKED = ['PDNG', 'INFO'];
+const NOT_BOOKED: ReadonlySet<string> = new Set(['PDNG', 'INFO']);
 
 /**
  * The text of the element `names` lead to from `element`, or nothing when there is no such element
@@ -199,7 +199,7 @@ function split(base: Building, found: readonly Share[], context: Context): Build
  */
 export function read(node: Element, context: Context): Building[] | undefined {
     const stage = status(node);
-    if (stage !== undefined && NOT_BOOKED.includes(stage)) {
+    if (stage !== undefined && NOT_BOOKED.has(stage)) {
         return undefined;
     }
     const line = context.line(node);

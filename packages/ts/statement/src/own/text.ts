@@ -3,11 +3,9 @@
 // JavaScript's `trim` takes off as well.
 
 /** The white space of Unicode, as a class of a regular expression. */
-const SPACE =
-    '\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000';
-const AROUND = new RegExp(`^[${SPACE}]+|[${SPACE}]+$`, 'g');
+const SPACE = String.raw`\t\n\v\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000`;
+const ONE_SPACE = new RegExp(`[${SPACE}]`);
 const LEADING = new RegExp(`^[${SPACE}]+`);
-const TRAILING = new RegExp(`[${SPACE}]+$`);
 const RUNS = new RegExp(`[${SPACE}]+`);
 
 /** The byte order mark some exports open with. It is not part of the first field. */
@@ -21,9 +19,22 @@ const WINDOWS_1252 = '€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f' + '\
 
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
-export const trim = (text: string): string => text.replace(AROUND, '');
 export const trimStart = (text: string): string => text.replace(LEADING, '');
-export const trimEnd = (text: string): string => text.replace(TRAILING, '');
+export const trimEnd = (text: string): string => trimmedEnd(text, ONE_SPACE);
+export const trim = (text: string): string => trimEnd(trimStart(text));
+
+/**
+ * `text` without the characters `one` matches at its end. `one` matches a single character, and is
+ * neither global nor sticky. The end is read a character at a time, where a pattern anchored at
+ * the end would be tried again from every character of a long run.
+ */
+export function trimmedEnd(text: string, one: RegExp): string {
+    let end = text.length;
+    while (one.test(text.charAt(end - 1))) {
+        end -= 1;
+    }
+    return text.slice(0, end);
+}
 
 /** The words of `text`, between its runs of white space. */
 export function words(text: string): string[] {
@@ -59,7 +70,7 @@ export function decode(bytes: Uint8Array): string {
         decoded +=
             byte >= 0x80 && byte < 0xa0
                 ? WINDOWS_1252.charAt(byte - 0x80)
-                : String.fromCharCode(byte);
+                : String.fromCodePoint(byte);
     }
     return decoded;
 }
@@ -96,11 +107,17 @@ export function splitAtBytes(text: string, count: number): [string, string] | un
 export function bytesOf(text: string): number {
     let count = 0;
     for (let at = 0; at < text.length; at++) {
-        const unit = text.charCodeAt(at);
-        // A pair of surrogates is four bytes, two for each half.
-        count += unit < 0x80 ? 1 : unit < 0x800 || (unit >= 0xd800 && unit < 0xe000) ? 2 : 3;
+        count += unitBytes(text.charCodeAt(at));
     }
     return count;
+}
+
+/** How many bytes of UTF-8 the unit of UTF-16 `unit` stands for: a pair of surrogates is four, two for each half. */
+function unitBytes(unit: number): number {
+    if (unit < 0x80) {
+        return 1;
+    }
+    return unit < 0x800 || (unit >= 0xd800 && unit < 0xe000) ? 2 : 3;
 }
 
 /**
@@ -130,17 +147,17 @@ export function lineOf(text: string, offset: number): number {
 }
 
 /** What a bank writes in a reference field that carries no reference. */
-const NO_REFERENCE = ['NOTPROVIDED', 'NONREF'];
+const NO_REFERENCE: ReadonlySet<string> = new Set(['NOTPROVIDED', 'NONREF']);
 
 /** `candidate` when it is a reference, and nothing when it is blank or a placeholder for none. */
 export function reference(candidate: string | undefined): string | undefined {
     const given = candidate === undefined ? undefined : stated(candidate);
-    return given === undefined || NO_REFERENCE.includes(given.toUpperCase()) ? undefined : given;
+    return given === undefined || NO_REFERENCE.has(given.toUpperCase()) ? undefined : given;
 }
 
 /** Whether every character of `text` is an ASCII digit, which the empty text is. */
 export function digits(text: string): boolean {
-    return /^[0-9]*$/.test(text);
+    return /^\d*$/.test(text);
 }
 
 /** `text` with its ASCII letters small, and every other character as it is. */

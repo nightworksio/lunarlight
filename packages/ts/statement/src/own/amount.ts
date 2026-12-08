@@ -15,10 +15,10 @@ import { digits, trim } from './text.ts';
  * The glyphs a figure carries where a hyphen-minus belongs once it has been through a spreadsheet
  * or a PDF. Dropped as decoration, each would turn a debit into a credit.
  */
-const MINUS_GLYPHS = ['−', '–', '—', '﹣', '－'];
+const MINUS_GLYPHS: ReadonlySet<string> = new Set(['−', '–', '—', '﹣', '－']);
 
 /** What surrounds a figure without being part of it. */
-const DECORATION = [' ', '\u00a0', '\u202f', '€', '$', '£', '¥'];
+const DECORATION: ReadonlySet<string> = new Set([' ', '\u00a0', '\u202f', '€', '$', '£', '¥']);
 
 /**
  * `whole` and `fraction` counted into minor units of `currency`. A fraction shorter than the
@@ -144,8 +144,8 @@ export function loose(cell: string, decimal: string, currency: string): Money | 
     const inner = bracketed ? trimmed.slice(1, -1) : trimmed;
     let plain = '';
     for (const glyph of inner) {
-        if (!DECORATION.includes(glyph)) {
-            plain += MINUS_GLYPHS.includes(glyph) ? '-' : glyph;
+        if (!DECORATION.has(glyph)) {
+            plain += MINUS_GLYPHS.has(glyph) ? '-' : glyph;
         }
     }
     const [minus, unsigned] = signed(plain);

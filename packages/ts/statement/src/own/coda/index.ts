@@ -304,12 +304,14 @@ class Reading {
     }
 
     information(record: Written, article: string): void {
-        const text =
-            article === '1'
-                ? record.field(41, 113)
-                : article === '2'
-                  ? record.field(11, 115)
-                  : record.field(11, 100);
+        let text: string;
+        if (article === '1') {
+            text = record.field(41, 113);
+        } else if (article === '2') {
+            text = record.field(11, 115);
+        } else {
+            text = record.field(11, 100);
+        }
         this.last(record).information += text;
     }
 
@@ -336,7 +338,7 @@ class Reading {
         }
         this.open = undefined;
         const count = record.field(17, 22);
-        if (!/^[0-9]+$/.test(count)) {
+        if (!/^\d+$/.test(count)) {
             throw malformed(line);
         }
         const debit = BigInt(record.figure(23, open.currency).minor);

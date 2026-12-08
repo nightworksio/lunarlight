@@ -136,7 +136,7 @@ test('a refusal is a StatementError of its kind, and a request that cannot be re
     expect((typed as Error).message).toBe('there is no format "pdf"');
     const broken = new RangeError('out of memory');
     expect(await thrown(broken)).toBe(broken);
-    expect(await thrown(null)).toBe(null);
+    expect(await thrown(null)).toBeNull();
 });
 
 test('a module that does not match is refused, and the last one given decides', async () => {

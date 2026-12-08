@@ -59,7 +59,10 @@ export function century(twoDigits: number, around: number): number {
  */
 export function entryYearOffset(entryMonth: number, valueMonth: number): number {
     const gap = entryMonth - valueMonth;
-    return gap > HALF_A_YEAR ? -1 : gap < -HALF_A_YEAR ? 1 : 0;
+    if (gap > HALF_A_YEAR) {
+        return -1;
+    }
+    return gap < -HALF_A_YEAR ? 1 : 0;
 }
 
 /** Two digits, as a number. */
@@ -111,7 +114,7 @@ export function patterned(pattern: string, text: string): Day | Flaw {
     for (const [at, wanted] of expected.entries()) {
         // As many characters were found as the pattern has.
         const glyph = String(found[at]);
-        const digit = /^[0-9]$/.test(glyph);
+        const digit = /^\d$/.test(glyph);
         if (wanted === 'Y' || wanted === 'M' || wanted === 'D') {
             if (!digit) {
                 return Flaw.DATE;
