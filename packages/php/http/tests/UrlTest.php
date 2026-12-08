@@ -62,6 +62,10 @@ final class UrlTest extends TestCase
         yield 'an IPv6 address with the first longest run' => ['wss://[1:0:0:2:0:0:3:4]/', 'wss://[1::2:0:0:3:4]/'];
         yield 'an IPv6 address with one zero' => ['wss://[1:0:2:3:4:5:6:7]/', 'wss://[1:0:2:3:4:5:6:7]/'];
         yield 'an IPv6 address ending in zeros' => ['wss://[1::]/', 'wss://[1::]/'];
+        yield 'an IPv6 address opening with zeros' => ['wss://[0:0:1:2:3:4:5:6]/', 'wss://[::1:2:3:4:5:6]/'];
+        yield 'an IPv6 address opening with one zero' => ['wss://[0:1:2:3:4:5:6:7]/', 'wss://[0:1:2:3:4:5:6:7]/'];
+        yield 'an IPv6 address with a longer run after a shorter' => ['wss://[1:0:0:2:0:0:0:3]/', 'wss://[1:0:0:2::3]/'];
+        yield 'an IPv6 address with a run between two groups' => ['wss://[1:2:0:0:0:3:4:5]/', 'wss://[1:2::3:4:5]/'];
         yield 'a label of Punycode' => ['wss://xn--bcher-kva.example/', 'wss://xn--bcher-kva.example/'];
         yield 'a label of Punycode in capitals' => ['wss://XN--BCHER-KVA.example/', 'wss://xn--bcher-kva.example/'];
         yield 'a label that is no number' => ['wss://a.09x/', 'wss://a.09x/'];

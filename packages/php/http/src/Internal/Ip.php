@@ -108,14 +108,12 @@ final class Ip
      */
     public static function v6Written(#[SensitiveParameter] array $groups): string
     {
-        [$start, $length] = [null, 1];
-        foreach (array_keys($groups) as $at) {
-            $run = 0;
-            while (($groups[$at + $run] ?? null) === 0) {
-                ++$run;
-            }
+        // The run of zeros that ends at each group, kept where it is longer than every run before.
+        [$start, $length, $run] = [null, 1, 0];
+        foreach ($groups as $at => $group) {
+            $run = $group === 0 ? $run + 1 : 0;
             if ($run > $length) {
-                [$start, $length] = [$at, $run];
+                [$start, $length] = [$at + 1 - $run, $run];
             }
         }
         $hex = array_map(dechex(...), $groups);
@@ -163,14 +161,10 @@ final class Ip
         if (preg_match('/\A(?:(?:0|[1-9][0-9]{0,2})\.){3}(?:0|[1-9][0-9]{0,2})\z/', $text) !== 1) {
             return null;
         }
-        $address = 0;
-        foreach (array_map(intval(...), explode('.', $text)) as $number) {
-            if ($number > 255) {
-                return null;
-            }
-            $address = $address << 8 | $number;
-        }
+        // The pattern refuses a leading zero, which some systems' ip2long reads, and ip2long refuses
+        // a number past 255.
+        $address = ip2long($text);
 
-        return $address;
+        return $address === false ? null : $address;
     }
 }
