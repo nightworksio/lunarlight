@@ -111,6 +111,19 @@ final class UrlTest extends TestCase
         yield 'an IPv6 address with IPv4 with a zero' => ['wss://[::1.2.3.04]/', null];
         yield 'an IPv6 address with IPv4 before the run' => ['wss://[1.2.3.4::]/', null];
         yield 'an IPv6 address with an empty group' => ['wss://[:1::]/', null];
+        yield 'an IPv6 address of eight groups and two runs' => ['wss://[1:2:3:4:5:6:7:8::1::]/', null];
+        yield 'an IPv6 address with a run of one zero' => ['wss://[1:2:3:4:5:6::8]/', 'wss://[1:2:3:4:5:6:0:8]/'];
+        yield 'an IPv6 address with IPv4 after a letter' => ['wss://[::a1.2.3.4]/', null];
+        yield 'an IPv6 address with the last IPv4' => ['wss://[::255.255.255.255]/', 'wss://[::ffff:ffff]/'];
+        yield 'an IPv4 address of five numbers' => ['wss://1.2.3.4.0/', null];
+        yield 'the last IPv4 address' => ['wss://255.255.255.255/', 'wss://255.255.255.255/'];
+        yield 'an IPv4 number with leading zeros' => ['wss://0x0000000000001/', 'wss://0.0.0.1/'];
+        yield 'an IPv4 address and a dot' => ['wss://1.2.3.4./', 'wss://1.2.3.4/'];
+        yield 'a name that ends in a number and a dot' => ['wss://a.1./', null];
+        yield 'a scheme after a digit' => ['1wss://a.example/', null];
+        yield 'a login before a host of one letter' => ['wss://u@a/', 'wss://u@a/'];
+        yield 'a port after many zeros' => ['wss://a.example:0000000080/', 'wss://a.example:80/'];
+        yield 'the last control of ASCII' => ["wss://a.example/a\x7Fb", 'wss://a.example/a%7Fb'];
     }
 
     /**
@@ -212,6 +225,8 @@ final class UrlTest extends TestCase
     {
         self::assertSame(1 << 32, Ip::number('9999999999999'));
         self::assertSame(0, Ip::number('0'));
+        self::assertSame(999_999_999_999, Ip::number('999999999999'));
+        self::assertSame(8, Ip::number('010'));
         self::assertNull(Ip::number('0x0g'));
     }
 
