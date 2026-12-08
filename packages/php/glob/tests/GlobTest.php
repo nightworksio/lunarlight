@@ -96,9 +96,21 @@ final class GlobTest extends TestCase
     {
         foreach ([
             ['org/*', 'org/x', true], ['org/*', 'org/', true], ['org/*', 'org/a/b', false], ['org/*', 'org', false],
-            ['org/*', 'org/x/', false], ['refs/tags/v?.*', 'refs/tags/v1.2', true], ['refs/tags/v?.*', 'refs/tags/v12.2', false],
-            ['*', 'a/b', false], ['*/*', 'a/b', true], ['**', 'abc', true], ['**', 'a/b', false], ['org/**', 'org/a/b', false],
-            ['*.*.*', '2.11.7', true], ['*.*.*', 'latest', false], ['*.*.*', '..', true], ['', '', true], ['', '1', false],
+            ['org/*', 'org/x/', false], ['refs/tags/v?.*', 'refs/tags/v1.2', true], [
+                'refs/tags/v?.*',
+                'refs/tags/v12.2',
+                false,
+            ],
+            ['*', 'a/b', false], ['*/*', 'a/b', true], ['**', 'abc', true], ['**', 'a/b', false], [
+                'org/**',
+                'org/a/b',
+                false,
+            ],
+            ['*.*.*', '2.11.7', true], [
+                '*.*.*',
+                'latest',
+                false,
+            ], ['*.*.*', '..', true], ['', '', true], ['', '1', false],
             ['*a*', 'aa', true], ['*a*', 'bbb', false], ['a*b*c', 'aXXbYc', true], ['a*b*c', 'aXXcYb', false],
         ] as [$glob, $path, $matched]) {
             yield "{$glob} {$path}" => [$glob, $path, $matched];
@@ -106,8 +118,11 @@ final class GlobTest extends TestCase
     }
 
     #[DataProvider('flat')]
-    public function testWithoutDeepSegmentsAPathHasAsManySegmentsAsTheGlob(string $glob, string $path, bool $matched): void
-    {
+    public function testWithoutDeepSegmentsAPathHasAsManySegmentsAsTheGlob(
+        string $glob,
+        string $path,
+        bool $matched,
+    ): void {
         self::assertSame($matched, self::within($glob, $path));
     }
 
@@ -163,15 +178,27 @@ final class GlobTest extends TestCase
     }
 
     #[DataProvider('bases')]
-    public function testAGlobKnowsTheDirectoryItsPathsAreInAndHowDeepTheyGo(string $glob, Options $options, string $base, ?int $depth): void
-    {
+    public function testAGlobKnowsTheDirectoryItsPathsAreInAndHowDeepTheyGo(
+        string $glob,
+        Options $options,
+        string $base,
+        ?int $depth,
+    ): void {
         $read = Glob::with($glob, $options);
         self::assertSame([$base, $depth], [$read->base(), $read->depth()]);
     }
 
     public function testAGlobWithoutWildcardsIsLiteral(): void
     {
-        foreach (['a/b' => true, '' => true, 'a/*' => false, '?' => false, '**' => false, '[a]' => true, 'a\*' => false] as $glob => $literal) {
+        foreach ([
+            'a/b' => true,
+            '' => true,
+            'a/*' => false,
+            '?' => false,
+            '**' => false,
+            '[a]' => true,
+            'a\*' => false,
+        ] as $glob => $literal) {
             self::assertSame($literal, Glob::new($glob)->isLiteral(), $glob);
         }
         $both = Options::new()->classes(true)->escapes(true);
@@ -194,7 +221,10 @@ final class GlobTest extends TestCase
         self::assertFalse($glob->matches(''));
         self::assertFalse($glob->matches('ab'));
         self::assertEquals(Options::new(), Options::new()->classes(false)->escapes(false)->confined(false)->deep(true));
-        self::assertEquals(new Options(false, true, true, true), Options::new()->deep(false)->confined(true)->classes(true)->escapes(true));
+        self::assertEquals(
+            new Options(false, true, true, true),
+            Options::new()->deep(false)->confined(true)->classes(true)->escapes(true),
+        );
     }
 
     /** @return iterable<string, array{string, string, string}> */
@@ -203,7 +233,11 @@ final class GlobTest extends TestCase
         foreach ([
             ['x[a-c]', 'xb', 'xd'], ['x[a-c]', 'xa', 'x-'], ['x[a-c]', 'xc', 'x`'], ['x[!a-c]', 'xd', 'xb'],
             ['x[^a-c]', 'xd', 'xa'], ['[]a]', ']', 'b'], ['[!]a]', 'b', ']'], ['[^]]', 'a', ']'], ['[a-]', '-', 'b'],
-            ['[-a]', '-', 'b'], ['[.]env', '.env', 'xenv'], ['[é-ê]', 'ê', 'e'], ['[a-a]', 'a', 'b'], ['[*?]', '*', 'a'],
+            ['[-a]', '-', 'b'], [
+                '[.]env',
+                '.env',
+                'xenv',
+            ], ['[é-ê]', 'ê', 'e'], ['[a-a]', 'a', 'b'], ['[*?]', '*', 'a'],
             ['[!!]', 'a', '!'], ['[a!]', '!', 'b'], ['[a^]', '^', 'b'], ['[!z-a]', 'q', '/'],
         ] as [$glob, $taken, $refused]) {
             yield "{$glob} {$taken} {$refused}" => [$glob, $taken, $refused];
@@ -211,8 +245,11 @@ final class GlobTest extends TestCase
     }
 
     #[DataProvider('members')]
-    public function testAClassTakesItsMembersAndRangesOrWithANegationEveryOther(string $glob, string $taken, string $refused): void
-    {
+    public function testAClassTakesItsMembersAndRangesOrWithANegationEveryOther(
+        string $glob,
+        string $taken,
+        string $refused,
+    ): void {
         self::assertTrue(self::classes($glob, $taken));
         self::assertFalse(self::classes($glob, $refused));
     }
@@ -237,11 +274,23 @@ final class GlobTest extends TestCase
     {
         self::assertTrue(self::path('a\*', 'a\x'));
         self::assertFalse(self::path('a\*', 'a*'));
-        foreach ([['a\*', 'a*', 'ax'], ['a\?', 'a?', 'ab'], ['a\\', 'a\\', 'a'], ['\**', '*x', 'x'], ['\**/x', '*/x', 'a/b/x']] as [$glob, $taken, $refused]) {
+        foreach ([
+            ['a\*', 'a*', 'ax'],
+            ['a\?', 'a?', 'ab'],
+            ['a\\', 'a\\', 'a'],
+            ['\**', '*x', 'x'],
+            ['\**/x', '*/x', 'a/b/x'],
+        ] as [$glob, $taken, $refused]) {
             self::assertTrue(self::escapes($glob, $taken), $glob);
             self::assertFalse(self::escapes($glob, $refused), $glob);
         }
-        foreach ([['\a\b', 'ab'], ['a\\\\', 'a\\'], ['a\/b', 'a\/b'], ['a\ b', 'a b'], ['[ab]', '[ab]']] as [$glob, $path]) {
+        foreach ([
+            ['\a\b', 'ab'],
+            ['a\\\\', 'a\\'],
+            ['a\/b', 'a\/b'],
+            ['a\ b', 'a b'],
+            ['[ab]', '[ab]'],
+        ] as [$glob, $path]) {
             self::assertTrue(self::escapes($glob, $path), $glob);
         }
     }
@@ -283,7 +332,10 @@ final class GlobTest extends TestCase
     public static function below(): iterable
     {
         foreach ([
-            ['a/b', null], ['', null], ['./a//b/', null], ['..a/b..', null], ['...', null], ['ab:c', null], ['1:b', null],
+            ['a/b', null], ['', null], [
+                './a//b/',
+                null,
+            ], ['..a/b..', null], ['...', null], ['ab:c', null], ['1:b', null],
             ['a:b', Reason::Absolute], ['/etc', Reason::Absolute], ['\server\share', Reason::Absolute],
             ['C:/x', Reason::Absolute], ['c:x', Reason::Absolute], ['a\b', Reason::Backslash], ['..', Reason::Parent],
             ['a/../b', Reason::Parent], ['a/..', Reason::Parent], ['../a\b', Reason::Backslash],
@@ -318,7 +370,11 @@ final class GlobTest extends TestCase
     public function testAConfinedGlobIsRefusedWhereItLeavesAndMatchesNoPathThatDoes(): void
     {
         $confined = Options::new()->confined(true);
-        foreach (['../x/*' => Reason::Parent, '/x/*' => Reason::Absolute, 'x\*' => Reason::Backslash] as $glob => $reason) {
+        foreach ([
+            '../x/*' => Reason::Parent,
+            '/x/*' => Reason::Absolute,
+            'x\*' => Reason::Backslash,
+        ] as $glob => $reason) {
             try {
                 Glob::with($glob, $confined);
                 self::fail("{$glob} leaves its root");

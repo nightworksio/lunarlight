@@ -66,7 +66,8 @@ final readonly class Glob implements Stringable
     /**
      * @param list<int|string> $tokens each a character, which takes itself, or a kind of step
      * @param array<int, Bracket> $classes by the place of each {@see Glob::BRACKET}, its class
-     * @param array<int, array<int, int>> $closures by each place, the places reached from it by taking nothing, each by itself
+     * @param array<int, array<int, int>> $closures by each place, the places reached from it by
+     *                                              taking nothing, each by itself
      */
     private function __construct(
         #[SensitiveParameter]
@@ -146,7 +147,15 @@ final readonly class Glob implements Stringable
             }
         }
 
-        return new self($pattern, $tokens, $classes, self::closures($tokens, $leaps), implode('/', $literal), $deep ? null : \count($segments), $options->confined);
+        return new self(
+            $pattern,
+            $tokens,
+            $classes,
+            self::closures($tokens, $leaps),
+            implode('/', $literal),
+            $deep ? null : \count($segments),
+            $options->confined,
+        );
     }
 
     /**
