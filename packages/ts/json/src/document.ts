@@ -119,8 +119,9 @@ export function valueOf(node: Node): Json {
         case 'array':
             return node.children.map(valueOf);
         case 'object':
+            // The reader gives every member of an object its key.
             return new JsonObject(
-                new Map(node.children.map((member) => [member.key?.name ?? '', valueOf(member)])),
+                new Map(node.children.map((member) => [String(member.key?.name), valueOf(member)])),
             );
         case 'number':
             return new JsonNumber(node.said as string);
