@@ -45,7 +45,7 @@ final class LinkTest extends TestCase
                 self::assertSame([$fault, $fault->value, $says], [$error->fault, $error->kind, $error->getMessage()]);
             }
         }
-        foreach (["<a\u{a0}b>", "<\xff>", "<a>; t=\"\xff\""] as $text) {
+        foreach (["<a\u{a0}b>", "<\xff>", "<a>; t=\"\xff\"", 'ab>', '<', "<a>; t=\"\u{85}\"", "<a>; t=\"\\\n\""] as $text) {
             try {
                 Link::parse($text);
                 self::fail($text);
@@ -53,6 +53,18 @@ final class LinkTest extends TestCase
                 self::assertSame('malformed', $error->kind, $text);
             }
         }
+    }
+
+    public function testSpacesStandAroundAParametersEqualsSignAndAfterALink(): void
+    {
+        [$link, $next] = Link::parse('<a> ; x = 1 ;y= "2", <>');
+        self::assertSame([['x', '1'], ['y', '2']], array_map(static fn(array $parameter): array => [$parameter[0], $parameter[1]->expose()], $link->parameters()));
+        self::assertSame('', $next->target()->expose());
+    }
+
+    public function testAQuotedValueHoldsAnyCharacterButAControlOne(): void
+    {
+        self::assertSame("\u{20ac}\t\"", Link::parse("<a>; title=\"\u{20ac}\t\\\"\"")[0]->parameter('title')?->expose());
     }
 
     public function testAResponsesLinksAreAllItsLinkFieldsAsOneList(): void
