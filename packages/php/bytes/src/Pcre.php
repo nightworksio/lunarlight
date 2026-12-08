@@ -36,8 +36,12 @@ final class Pcre
      *
      * @throws PcreFailed
      */
-    public static function replacedBy(string $pattern, callable $replacement, #[SensitiveParameter] string $text): string
-    {
+    public static function replacedBy(
+        string $pattern,
+        callable $replacement,
+        #[SensitiveParameter]
+        string $text,
+    ): string {
         return preg_replace_callback($pattern, $replacement, $text) ?? self::gaveUp();
     }
 

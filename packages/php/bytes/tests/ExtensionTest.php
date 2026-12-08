@@ -20,7 +20,11 @@ final class ExtensionTest extends TestCase
         self::assertTrue(Extension::answers('redact', 'json'));
         self::assertFalse(Extension::answers('redact', 'pcre'), 'it has another version');
         self::assertFalse(Extension::answers('redact', 'nobody'), 'it is not loaded');
-        self::assertSame(\extension_loaded('lunarlight'), Extension::answers('redact'), 'the extension of this version answers where it is loaded');
+        self::assertSame(
+            \extension_loaded('lunarlight'),
+            Extension::answers('redact'),
+            'the extension of this version answers where it is loaded',
+        );
     }
 
     public function testNoExtensionIsAskedWhileThePackageMakesItsOwn(): void

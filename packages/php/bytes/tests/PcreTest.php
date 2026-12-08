@@ -20,7 +20,10 @@ final class PcreTest extends TestCase
         self::assertSame('x-x-c', Pcre::replaced('/[ab]/', 'x', 'a-b-c'));
         self::assertSame('abc', Pcre::replaced('/[xy]/', 'x', 'abc'));
         self::assertSame('', Pcre::replaced('/.+/', '', 'abc'), 'an empty answer is an answer');
-        self::assertSame('[a]-[b]-c', Pcre::replacedBy('/[ab]/', static fn(array $found): string => "[{$found[0]}]", 'a-b-c'));
+        self::assertSame(
+            '[a]-[b]-c',
+            Pcre::replacedBy('/[ab]/', static fn(array $found): string => "[{$found[0]}]", 'a-b-c'),
+        );
         self::assertSame('', Pcre::replacedBy('/.+/', static fn(): string => '', 'abc'));
     }
 
@@ -36,7 +39,9 @@ final class PcreTest extends TestCase
     {
         return [
             'replaced' => [static fn(string $text): mixed => Pcre::replaced(self::SLOW, '', $text)],
-            'replaced by' => [static fn(string $text): mixed => Pcre::replacedBy(self::SLOW, static fn(): string => '', $text)],
+            'replaced by' => [
+                static fn(string $text): mixed => Pcre::replacedBy(self::SLOW, static fn(): string => '', $text),
+            ],
             'pieces' => [static fn(string $text): mixed => Pcre::pieces(self::SLOW, $text)],
         ];
     }

@@ -68,7 +68,21 @@ final class Utf8Test extends TestCase
 
     public function testACharacterHasACodePoint(): void
     {
-        foreach ([0x00, 0x41, 0x7F, 0x80, 0xE9, 0x7FF, 0x800, 0x20AC, 0xFFFD, 0xFFFF, 0x10000, 0x1F600, 0x10FFFF] as $point) {
+        foreach ([
+            0x00,
+            0x41,
+            0x7F,
+            0x80,
+            0xE9,
+            0x7FF,
+            0x800,
+            0x20AC,
+            0xFFFD,
+            0xFFFF,
+            0x10000,
+            0x1F600,
+            0x10FFFF,
+        ] as $point) {
             self::assertSame($point, Utf8::ord(mb_chr($point, 'UTF-8')), dechex($point));
         }
     }

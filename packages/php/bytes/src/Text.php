@@ -15,7 +15,8 @@ use SensitiveParameter;
 final class Text
 {
     /** What Rust's `{:?}` writes as an escape in a string. */
-    private const string ESCAPED = '/["\\\\\\p{Cc}\\p{Cf}\\p{Co}\\p{Cn}\\p{Zl}\\p{Zp}\\p{Grapheme_Extend}]|(?! )\\p{Zs}/u';
+    private const string ESCAPED = '/["\\\\\\p{Cc}\\p{Cf}\\p{Co}\\p{Cn}\\p{Zl}\\p{Zp}\\p{Grapheme_Extend}]|(?! '
+        . ')\\p{Zs}/u';
 
     /**
      * `text`, which is UTF-8, without the white space of Unicode around it.

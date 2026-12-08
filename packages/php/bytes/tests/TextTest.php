@@ -70,13 +70,20 @@ final class TextTest extends TestCase
     {
         self::assertSame('"width"', Text::debugQuoted('width'));
         self::assertSame('""', Text::debugQuoted(''));
-        self::assertSame('"a\\"\\\\\\t\\n\\r\\0\\u{1}\\u{85}' . "\u{E9}\"", Text::debugQuoted("a\"\\\t\n\r\0\x01\u{85}\u{E9}"));
+        self::assertSame(
+            '"a\\"\\\\\\t\\n\\r\\0\\u{1}\\u{85}' . "\u{E9}\"",
+            Text::debugQuoted("a\"\\\t\n\r\0\x01\u{85}\u{E9}"),
+        );
         self::assertSame("\"\u{FFFD}1\u{FFFD}\"", Text::debugQuoted("\xFF1\xC3"), 'a piece that is no UTF-8 is U+FFFD');
         self::assertSame(
             '"\\u{301}x\\u{301} \\u{a0}\\u{200b}\\u{e000}\\u{2028}\\u{2029}\\u{feff}\\u{7f}\\u{3000}"',
             Text::debugQuoted("\u{301}x\u{301} \u{A0}\u{200B}\u{E000}\u{2028}\u{2029}\u{FEFF}\x7F\u{3000}"),
             'what shows as nothing, or as a space that is not U+0020, is its escape',
         );
-        self::assertSame("\"'\u{1F600}\u{4E2D}\"", Text::debugQuoted("'\u{1F600}\u{4E2D}"), 'what prints is written as it is');
+        self::assertSame(
+            "\"'\u{1F600}\u{4E2D}\"",
+            Text::debugQuoted("'\u{1F600}\u{4E2D}"),
+            'what prints is written as it is',
+        );
     }
 }
