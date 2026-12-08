@@ -67,7 +67,8 @@ function invisible(point: number): boolean {
 /** The code point of `character`, where it is one character, or -1. */
 function one(character: string): number {
     const point = character.codePointAt(0) ?? -1;
-    return character.length === (point > 0xffff ? 2 : 1) ? point : -1;
+    const units = point > 0xffff ? 2 : 1;
+    return character.length === units ? point : -1;
 }
 
 /**
@@ -80,8 +81,8 @@ function one(character: string): number {
  * keeps the line separators, which a runner reads as white space; {@link isInvisible} adds them.
  *
  * ```ts
- * isFormat('‮'); // true
- * isFormat(' '); // false
+ * isFormat('\u202e'); // true
+ * isFormat('\u2028'); // false
  * ```
  */
 export function isFormat(character: string): boolean {
@@ -107,13 +108,13 @@ export function escaped(point: number): boolean {
 function escape(character: string, point: number): string {
     switch (character) {
         case '\t':
-            return '\\t';
+            return String.raw`\t`;
         case '\n':
-            return '\\n';
+            return String.raw`\n`;
         case '\r':
-            return '\\r';
+            return String.raw`\r`;
         default:
-            return `\\u{${point.toString(16)}}`;
+            return String.raw`\u{${point.toString(16)}}`;
     }
 }
 
@@ -141,7 +142,7 @@ function escape(character: string, point: number): string {
  * `@nightworksio/lunarlight-bytes` instead, which is Rust's `{:?}`, quoted, by other rules.
  *
  * ```ts
- * shown('invoice‮fdp.exe\n'); // 'invoice\\u{202e}fdp.exe\\n'
+ * shown('invoice\u202efdp.exe\n'); // 'invoice\\u{202e}fdp.exe\\n'
  * ```
  */
 export function shown(value: string): string {
@@ -164,7 +165,7 @@ export function shown(value: string): string {
  * breaks of what this returns are the text's own and nothing else.
  *
  * ```ts
- * shownLines('first\r\nsecond\rthird​\n'); // 'first\nsecond\\rthird\\u{200b}\n'
+ * shownLines('first\r\nsecond\rthird\u200b\n'); // 'first\nsecond\\rthird\\u{200b}\n'
  * ```
  */
 export function shownLines(text: string): string {
