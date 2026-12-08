@@ -161,8 +161,8 @@ final readonly class Reference
             } elseif ($input === '.' || $input === '..') {
                 $input = '';
             } else {
-                $from = str_starts_with($input, '/') ? 1 : 0;
-                $end = $from + strcspn($input, '/', $from);
+                // The segment runs to the next `/` after its first byte, which is its own `/` or none.
+                $end = 1 + strcspn($input, '/', 1);
                 $output .= substr($input, 0, $end);
                 $input = substr($input, $end);
             }

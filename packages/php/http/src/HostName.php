@@ -80,9 +80,9 @@ final readonly class HostName implements Stringable
     }
 
     /** Whether `label`, the last of a host, is a number as a URL parser reads one. */
-    public static function numeric(#[SensitiveParameter] string $label): bool
+    private static function numeric(#[SensitiveParameter] string $label): bool
     {
-        return preg_match('/^(?:[0-9]*|0[xX][0-9a-fA-F]*)$/D', $label) === 1;
+        return preg_match('/\A(?:[0-9]*|0[xX][0-9a-fA-F]*)\z/', $label) === 1;
     }
 
     /** The name as it was written, with its root's dot where it has one. */
