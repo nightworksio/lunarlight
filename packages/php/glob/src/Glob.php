@@ -40,9 +40,6 @@ final readonly class Glob implements Stringable
      */
     public const int MOST_BYTES = 4096;
 
-    /** The character itself. */
-    private const int CHARACTER = 0;
-
     /** Any one character but `/`. */
     private const int ONE = 1;
 
@@ -50,25 +47,26 @@ final readonly class Glob implements Stringable
     private const int STAR = 2;
 
     /**
-     * Nothing, or a leap past the tokens before the place it names. A `**` `/` before more of the
-     * glob is this leap, then {@see Glob::REST} and a `/`: no segment at all, or any run of them,
-     * each with the `/` after it.
+     * Nothing, or a leap past the tokens before the place the glob's leaps name for it. A `**`
+     * `/` before more of the glob is this leap, then {@see Glob::REST} and a `/`: no segment at
+     * all, or any run of them, each with the `/` after it. No place a path reaches is one of
+     * these: what is reached from it by taking nothing is reached in its stead.
      */
     private const int SKIP = 3;
 
     /** Anything at all, `/` included: `**` as the last segment, and the segments of a `**` `/`. */
     private const int REST = 4;
 
-    /** Any one character but `/` that the class of this place in the glob's classes takes. */
+    /** Any one character but `/` that the class the glob's classes hold for this place takes. */
     private const int BRACKET = 5;
 
     /** The segment that stands for any number of segments. */
     private const string DEEP = '**';
 
     /**
-     * @param list<array{int, int|string}> $tokens each a kind of step and what it holds
-     * @param list<Bracket> $classes the classes its {@see Glob::BRACKET} tokens name, in the order written
-     * @param array<int, array<int, true>> $closures by each place, the places reached from it by taking nothing
+     * @param list<int|string> $tokens each a character, which takes itself, or a kind of step
+     * @param array<int, Bracket> $classes by the place of each {@see Glob::BRACKET}, its class
+     * @param array<int, array<int, int>> $closures by each place, the places reached from it by taking nothing, each by itself
      */
     private function __construct(
         #[SensitiveParameter]
@@ -114,6 +112,7 @@ final readonly class Glob implements Stringable
         $last = \count($segments) - 1;
         $tokens = [];
         $classes = [];
+        $leaps = [];
         $literal = [];
         $wild = false;
         $deep = false;
@@ -122,7 +121,7 @@ final readonly class Glob implements Stringable
             $before = $directories;
             // The `/` before this segment, unless the `**/` before it took it.
             if ($at > 0 && !$before) {
-                $tokens[] = [self::CHARACTER, '/'];
+                $tokens[] = '/';
             }
             $whole = $options->deep && $written === self::DEEP;
             $directories = $whole && $at !== $last;
@@ -130,32 +129,24 @@ final readonly class Glob implements Stringable
                 $deep = true;
                 $wild = true;
                 if ($directories && !$before) {
-                    $past = \count($tokens) + 3;
-                    array_push($tokens, [self::SKIP, $past], [self::REST, 0], [self::CHARACTER, '/']);
+                    $leaps[\count($tokens)] = \count($tokens) + 3;
+                    array_push($tokens, self::SKIP, self::REST, '/');
                 } elseif (!$directories) {
-                    $tokens[] = [self::REST, 0];
+                    $tokens[] = self::REST;
                 }
 
                 continue;
             }
             $from = \count($tokens);
             self::segment($written, $options, $tokens, $classes);
-            $spelt = '';
             $read = \array_slice($tokens, $from);
-            foreach ($read as [$kind, $character]) {
-                if ($kind !== self::CHARACTER) {
-                    $wild = true;
-
-                    break;
-                }
-                $spelt .= $character;
-            }
+            $wild = $wild || !array_all($read, self::character(...));
             if (!$wild) {
-                $literal[] = $spelt;
+                $literal[] = implode('', $read);
             }
         }
 
-        return new self($pattern, $tokens, $classes, self::closures($tokens), implode('/', $literal), $deep ? null : \count($segments), $options->confined);
+        return new self($pattern, $tokens, $classes, self::closures($tokens, $leaps), implode('/', $literal), $deep ? null : \count($segments), $options->confined);
     }
 
     /**
@@ -196,7 +187,7 @@ final readonly class Glob implements Stringable
      */
     public function isLiteral(): bool
     {
-        return array_all($this->tokens, static fn(array $token): bool => $token[0] === self::CHARACTER);
+        return array_all($this->tokens, self::character(...));
     }
 
     /**
@@ -238,25 +229,22 @@ final readonly class Glob implements Stringable
         foreach (Pcre::pieces('//u', $path) as $character) {
             $next = [];
             $other = $character !== '/';
-            foreach (array_keys($reached) as $at) {
-                [$kind, $holds] = $this->tokens[$at] ?? [self::SKIP, 0];
-                [$stay, $on] = match ($kind) {
-                    self::CHARACTER => [false, $holds === $character],
-                    self::ONE => [false, $other],
-                    self::BRACKET => [false, $this->classes[(int) $holds]->takes($character)],
-                    self::STAR => [$other, false],
-                    self::REST => [true, false],
-                    default => [false, false],
+            foreach ($reached as $at) {
+                $token = $this->tokens[$at] ?? null;
+                // The place the path is at once the token here takes the character: past the
+                // token, still at it for a run, or none where it does not take it.
+                $to = match (true) {
+                    \is_string($token) => $token === $character ? $at + 1 : null,
+                    $token === self::ONE => $other ? $at + 1 : null,
+                    $token === self::BRACKET => $this->classes[$at]->takes($character) ? $at + 1 : null,
+                    $token === self::STAR => $other ? $at : null,
+                    $token === self::REST => $at,
+                    // The end, which takes nothing more.
+                    default => null,
                 };
-                if ($stay) {
-                    $next += $this->closures[$at];
+                if ($to !== null) {
+                    $next += $this->closures[$to];
                 }
-                if ($on) {
-                    $next += $this->closures[$at + 1];
-                }
-            }
-            if ($next === []) {
-                return false;
             }
             $reached = $next;
         }
@@ -266,37 +254,49 @@ final readonly class Glob implements Stringable
 
     /**
      * By each place of `tokens`, the end among them, the places reached from it by taking
-     * nothing: past a token that may take nothing, and a leap's place. Each such token leads
-     * only to places after it, so they are worked out from the end.
+     * nothing: itself, past a token that may take nothing, and the place a leap names in
+     * `leaps`, in the stead of the leap. Each such token leads only to places after it, so they
+     * are worked out from the end.
      *
-     * @param list<array{int, int|string}> $tokens
+     * @param list<int|string> $tokens
+     * @param array<int, int> $leaps
      *
-     * @return array<int, array<int, true>>
+     * @return array<int, array<int, int>>
      */
-    private static function closures(#[SensitiveParameter] array $tokens): array
+    private static function closures(#[SensitiveParameter] array $tokens, array $leaps): array
     {
         $closures = [];
         for ($at = \count($tokens); $at >= 0; --$at) {
-            $reach = [$at => true];
-            [$kind, $holds] = $tokens[$at] ?? [self::CHARACTER, ''];
-            if ($kind === self::SKIP) {
-                $reach += $closures[(int) $holds] ?? [];
-            }
-            if (\in_array($kind, [self::SKIP, self::STAR, self::REST], true)) {
-                $reach += $closures[$at + 1] ?? [];
-            }
-            $closures[$at] = $reach;
+            $closures[$at] = self::reach($tokens[$at] ?? null, $at, $closures, $leaps);
         }
 
         return $closures;
     }
 
     /**
+     * The places reached by taking nothing from place `at`, which holds `token`, or is the end
+     * where that is null, from those of the places after it.
+     *
+     * @param array<int, array<int, int>> $after
+     * @param array<int, int> $leaps
+     *
+     * @return array<int, int>
+     */
+    private static function reach(int|string|null $token, int $at, array $after, array $leaps): array
+    {
+        return match ($token) {
+            self::SKIP => $after[$leaps[$at]] + $after[$at + 1],
+            self::STAR, self::REST => [$at => $at] + $after[$at + 1],
+            default => [$at => $at],
+        };
+    }
+
+    /**
      * The tokens of one segment, read as `options` say, added to `tokens`, each class added to
      * `classes`.
      *
-     * @param list<array{int, int|string}> $tokens
-     * @param list<Bracket> $classes
+     * @param list<int|string> $tokens
+     * @param array<int, Bracket> $classes
      */
     private static function segment(
         #[SensitiveParameter]
@@ -312,27 +312,35 @@ final readonly class Glob implements Stringable
         while (isset($characters[$at])) {
             $written = $characters[$at++];
             $token = match (true) {
-                $written === '*' => [self::STAR, 0],
-                $written === '?' => [self::ONE, 0],
-                $written === '\\' && $options->escapes => [self::CHARACTER, $characters[$at++] ?? '\\'],
+                $written === '*' => self::STAR,
+                $written === '?' => self::ONE,
+                $written === '\\' && $options->escapes => $characters[$at++] ?? '\\',
                 $written === '[' && $options->classes => null,
-                default => [self::CHARACTER, $written],
+                default => $written,
             };
             if ($token === null) {
                 $read = Bracket::read($characters, $at, $options->escapes);
                 if ($read === null) {
-                    $token = [self::CHARACTER, '['];
+                    $token = '[';
                 } else {
-                    [$classes[], $at] = $read;
-                    $token = [self::BRACKET, \count($classes) - 1];
+                    [$classes[\count($tokens)], $at] = $read;
+                    $token = self::BRACKET;
                 }
             }
-            // A run of stars is one star: both take the same runs.
-            $previous = $tokens[array_key_last($tokens) ?? 0][0] ?? null;
-            if ($token[0] !== self::STAR || $previous !== self::STAR) {
+            // A run of stars is one star: both take the same runs, and one keeps the places, and
+            // the places each reaches, few.
+            // @infection-ignore-all equivalent: a run of stars takes what one star takes
+            $again = $token === self::STAR && end($tokens) === self::STAR;
+            if (!$again) {
                 $tokens[] = $token;
             }
         }
+    }
+
+    /** Whether `token` is a character, which takes itself, rather than a kind of step. */
+    private static function character(int|string $token): bool
+    {
+        return \is_string($token);
     }
 
     /** Why `path` leaves the directory it is read from, or null where it stays below it. */
