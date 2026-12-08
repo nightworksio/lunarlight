@@ -74,7 +74,11 @@ final class Likely
         $left = self::ROUNDS;
         while (
             ($next = self::replaced($id)) !== null
-            && /* @infection-ignore-all equivalent: CLDR's rules end before the bound, which is there for other data */ $left-- > 0
+            && (
+                // @infection-ignore-all equivalent: CLDR's rules end before the bound, which is there
+                // for other data
+                $left-- > 0
+            )
         ) {
             $id = $next;
         }
@@ -109,7 +113,10 @@ final class Likely
         $language = $id->language ?? 'und';
         $found = null;
         foreach ([[$script, $region], [$script], [$region], []] as $lookup) {
-            $key = implode('-', array_filter([$language, ...$lookup], static fn(?string $part): bool => $part !== null));
+            $key = implode(
+                '-',
+                array_filter([$language, ...$lookup], static fn(?string $part): bool => $part !== null),
+            );
             $found = Cldr::likely($key);
             if ($found !== null) {
                 break;

@@ -67,7 +67,11 @@ final class TagTest extends TestCase
         );
         $repeated = self::refused('de-1996-1996');
         self::assertSame([Fault::Repeated, '1996', '"1996" is in the language tag twice'], $repeated);
-        self::assertSame([Fault::Repeated, 'fonipa'], \array_slice(self::refused('de-fonipa-FONIPA'), 0, 2), 'in any case');
+        self::assertSame(
+            [Fault::Repeated, 'fonipa'],
+            \array_slice(self::refused('de-fonipa-FONIPA'), 0, 2),
+            'in any case',
+        );
         self::assertSame([Fault::Repeated, 'a'], \array_slice(self::refused('en-a-bb-A-cc'), 0, 2));
         self::assertSame([Fault::NotUtf8, null, 'the language tag is not UTF-8'], self::refused("\xFF"));
         self::assertSame(Fault::NotUtf8, self::refused("nl-\xFFBE")[0]);
@@ -202,7 +206,11 @@ final class TagTest extends TestCase
         self::assertSame(['a-b-c'], Languages::shortened('a-b-c'));
         self::assertSame(['x-a'], Languages::shortened('x-a'));
         self::assertSame(['-', ''], Languages::shortened('-'));
-        self::assertSame(["\xFF-b-cd", "\xFF"], Languages::shortened("\xFF-b-cd"), 'bytes that are no text, the same way');
+        self::assertSame(
+            ["\xFF-b-cd", "\xFF"],
+            Languages::shortened("\xFF-b-cd"),
+            'bytes that are no text, the same way',
+        );
         self::assertSame(['nl', 'en'], array_map(strval(...), Languages::fallbacks($tags('nl', 'en', 'nl'))));
         self::assertContainsOnlyInstancesOf(Tag::class, Languages::fallbacks($tags('nl-BE')));
         $available = $tags('en', 'nl-BE', 'nl');
@@ -235,7 +243,11 @@ final class TagTest extends TestCase
         self::assertSame([], $order('a;q=1.5'));
         self::assertSame([], $order('a;xq=1'), 'a weight is the whole parameter');
         self::assertSame([], $order("a;q=1\n"), 'a weight is the whole parameter');
-        self::assertSame(['nl', 'en'], $order("nl, \xFF\xFE, en;q=0.5, \xC3(, e\xFF"), 'bytes that are no text are passed over');
+        self::assertSame(
+            ['nl', 'en'],
+            $order("nl, \xFF\xFE, en;q=0.5, \xC3(, e\xFF"),
+            'bytes that are no text are passed over',
+        );
         self::assertSame(
             '',
             (string) AcceptLanguage::read('de-DE-1996, de, *-DE;q=0')->lookup([Tag::parse('de-DE')]),

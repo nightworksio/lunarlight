@@ -76,7 +76,10 @@ final class LikelyTest extends TestCase
 
     public function testOnlyARuleOfVariantsPutsVariantsIn(): void
     {
-        $variant = static fn(string $subtag): bool => preg_match('/^(?:[0-9][a-z0-9]{3}|[a-z0-9]{5,8})$/Di', $subtag) === 1;
+        $variant = static fn(string $subtag): bool => preg_match(
+            '/^(?:[0-9][a-z0-9]{3}|[a-z0-9]{5,8})$/Di',
+            $subtag,
+        ) === 1;
         foreach (explode(' ', Cldr::line('aliases', 'rules')) as $word) {
             [$type, $replacements] = explode('=', $word, 2);
             $hasVariant = \count(array_filter(\array_slice(explode('-', $type), 1), $variant)) > 0;
@@ -251,7 +254,10 @@ final class LikelyTest extends TestCase
      */
     public function testALikelyTagComesBackTheSame(): void
     {
-        $keys = array_map(static fn(string $word): string => explode('=', $word)[0], explode(' ', Cldr::line('likely', 'tags')));
+        $keys = array_map(
+            static fn(string $word): string => explode('=', $word)[0],
+            explode(' ', Cldr::line('likely', 'tags')),
+        );
         foreach (range(0, 26 ** 3 - 1, 25) as $at) {
             $word = \chr(97 + intdiv($at, 676)) . \chr(97 + intdiv($at, 26) % 26) . \chr(97 + $at % 26);
             if (Cldr::three($word) !== null) {

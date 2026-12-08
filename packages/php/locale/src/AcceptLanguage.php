@@ -40,7 +40,9 @@ final readonly class AcceptLanguage
      */
     public static function read(string $header): self
     {
-        return Extension::answers('locale') ? self::fromNative(NativeAcceptLanguage::read($header)) : self::own($header);
+        return Extension::answers('locale')
+            ? self::fromNative(NativeAcceptLanguage::read($header))
+            : self::own($header);
     }
 
     /** The header the extension read, which answers for it. */
@@ -108,7 +110,10 @@ final readonly class AcceptLanguage
     public function lookup(#[SensitiveParameter] array $available): ?Tag
     {
         if ($this->native === null) {
-            return Languages::lookup($this->ranges, array_filter($available, fn(Tag $tag): bool => !$this->refuses($tag)));
+            return Languages::lookup(
+                $this->ranges,
+                array_filter($available, fn(Tag $tag): bool => !$this->refuses($tag)),
+            );
         }
         $chosen = $this->native->lookup(Languages::tags($available));
 

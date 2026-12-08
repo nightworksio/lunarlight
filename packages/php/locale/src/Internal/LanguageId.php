@@ -98,7 +98,11 @@ final readonly class LanguageId
     public function subtags(): array
     {
         $subtags = [];
-        foreach (['language' => $this->language, 'script' => $this->script, 'region' => $this->region] as $field => $subtag) {
+        foreach ([
+            'language' => $this->language,
+            'script' => $this->script,
+            'region' => $this->region,
+        ] as $field => $subtag) {
             if ($subtag !== null) {
                 $subtags[] = [$field, $subtag];
             }

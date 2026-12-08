@@ -122,7 +122,9 @@ final class VectorsTest extends VectorsTestCase
             self::assertSame((string) $max, (string) $min->maximize(), $text);
             self::assertSame((string) $min, (string) $max->minimize(), $text);
         }
-        $answer = static fn(Tag|TagError $one): mixed => $one instanceof Tag ? (string) $one : ['error' => $one->fault->value];
+        $answer = static fn(Tag|TagError $one): mixed => $one instanceof Tag ? (string) $one : [
+            'error' => $one->fault->value,
+        ];
 
         return ['maximize' => $answer($max), 'minimize' => $answer($min)];
     }
