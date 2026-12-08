@@ -198,7 +198,13 @@ step() {
   local name="$1"
   echo "php ${component}: ${name}"
   case "$name" in
-    format) "${tools}/vendor/bin/php-cs-fixer" check --config="${tools}/format.php" --diff "${sources[@]}" ;;
+    # php-cs-fixer leaves the length of a line alone, and SonarCloud fails a
+    # line over 120 characters (php:S103), so width.php holds every PHP file
+    # of the package to that, its data/ among them, before a push reaches it.
+    format)
+      "${tools}/vendor/bin/php-cs-fixer" check --config="${tools}/format.php" --diff "${sources[@]}"
+      php "${tools}/width.php" "$package"
+      ;;
     fix) "${tools}/vendor/bin/php-cs-fixer" fix --config="${tools}/format.php" "${sources[@]}" ;;
     analyse) "${tools}/vendor/bin/phpstan" analyse --configuration="${tools}/phpstan.neon" --memory-limit=1G --no-progress "${analysed[@]}" ;;
     test)
