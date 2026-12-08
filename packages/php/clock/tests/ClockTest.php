@@ -45,6 +45,8 @@ final class ClockTest extends TestCase
         self::assertSame('1969-12-31T23:59:59.250000', $clock->now()->format('Y-m-d\TH:i:s.u'));
         $clock->advance(-250);
         self::assertSame('1969-12-31T23:59:59.000000', $clock->now()->format('Y-m-d\TH:i:s.u'));
+        $clock->advance(-1250);
+        self::assertSame('1969-12-31T23:59:57.750000', $clock->now()->format('Y-m-d\TH:i:s.u'));
         $clock->set(new DateTimeImmutable('+100000-01-01T00:00:00Z'));
         self::assertSame('100000-01-01', $clock->now()->format('Y-m-d'));
     }

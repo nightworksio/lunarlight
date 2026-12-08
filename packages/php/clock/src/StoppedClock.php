@@ -28,19 +28,17 @@ final class StoppedClock implements Clock
 
     public function now(): DateTimeImmutable
     {
-        // Whole seconds below the time, so that the fraction is never below zero before 1970.
-        $micro = $this->at % self::MICROSECONDS;
-        $micro += $micro < 0 ? self::MICROSECONDS : 0;
-        $seconds = intdiv($this->at - $micro, self::MICROSECONDS);
+        // `@-1.25` is a quarter of a second before `@-1`, so the fraction is added on its own,
+        // with its sign: before 1970 it takes the time back from the whole second.
+        $seconds = intdiv($this->at, self::MICROSECONDS);
 
-        // `@-1.25` is a quarter of a second before `@-1`, so the fraction is added on its own.
-        return new DateTimeImmutable("@{$seconds}")->modify("+{$micro} usec");
+        return new DateTimeImmutable("@{$seconds}")->modify(sprintf('%+d usec', $this->at % self::MICROSECONDS));
     }
 
     /** It tells `at` from now on, forwards or back, as a host does that sets its own clock. */
     public function set(DateTimeInterface $at): void
     {
-        $this->at = (int) $at->format('U') * self::MICROSECONDS + (int) $at->format('u');
+        $this->at = $at->getTimestamp() * self::MICROSECONDS + $at->getMicrosecond();
     }
 
     /** It tells the time `milliseconds` later, or earlier where that is below zero. */
