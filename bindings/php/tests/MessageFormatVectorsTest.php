@@ -71,30 +71,42 @@ final class MessageFormatVectorsTest extends VectorsTestCase
             })];
         }
         if ($input->has('arguments')) {
-            return ['ok' => self::texts($input->texts('arguments'), static fn(string $text): object => (object) array_map(
-                static fn(array $argument): array => [$argument['kinds'], $argument['start'], $argument['end']],
-                $read($text)->arguments(),
-            ))];
+            return ['ok' => self::texts(
+                $input->texts('arguments'),
+                static fn(string $text): object => (object) array_map(
+                    static fn(array $argument): array => [$argument['kinds'], $argument['start'], $argument['end']],
+                    $read($text)->arguments(),
+                ),
+            )];
         }
         if ($input->has('check')) {
-            return ['ok' => self::each($input->any('check'), static fn(string $locale, array $messages): object => self::texts(
-                $messages,
-                static fn(string $text): array => self::findings($read($text)->check($locale)),
-            ))];
+            return ['ok' => self::each(
+                $input->any('check'),
+                static fn(string $locale, array $messages): object => self::texts(
+                    $messages,
+                    static fn(string $text): array => self::findings($read($text)->check($locale)),
+                ),
+            )];
         }
         if ($input->has('compare')) {
-            return ['ok' => self::each($input->any('compare'), static fn(string $source, array $messages): object => self::texts(
-                $messages,
-                static fn(string $text): array => self::findings($read($text)->compare($read($source))),
-            ))];
+            return ['ok' => self::each(
+                $input->any('compare'),
+                static fn(string $source, array $messages): object => self::texts(
+                    $messages,
+                    static fn(string $text): array => self::findings($read($text)->compare($read($source))),
+                ),
+            )];
         }
         foreach (['cardinal', 'ordinal'] as $kind) {
             if ($input->has($kind)) {
-                return ['ok' => self::each($input->any($kind), static function (string $locale, array $numbers) use ($kind): object {
-                    $rules = $kind === 'cardinal' ? PluralRules::cardinal($locale) : PluralRules::ordinal($locale);
+                return ['ok' => self::each(
+                    $input->any($kind),
+                    static function (string $locale, array $numbers) use ($kind): object {
+                        $rules = $kind === 'cardinal' ? PluralRules::cardinal($locale) : PluralRules::ordinal($locale);
 
-                    return self::texts($numbers, $rules->category(...));
-                })];
+                        return self::texts($numbers, $rules->category(...));
+                    },
+                )];
             }
         }
         $read = static function (string $text, bool $header): PluralForms|array|null {
@@ -106,48 +118,61 @@ final class MessageFormatVectorsTest extends VectorsTestCase
         };
         foreach (['plural_forms' => false, 'plural_header' => true] as $asked => $header) {
             if ($input->has($asked)) {
-                return ['ok' => self::texts($input->texts($asked), static function (string $text) use ($read, $header): mixed {
-                    $forms = $read($text, $header);
-                    if (!$forms instanceof PluralForms) {
-                        return $forms;
-                    }
-                    self::assertSame((string) $forms, (string) PluralForms::parse((string) $forms), 'it reads back as the same');
+                return ['ok' => self::texts(
+                    $input->texts($asked),
+                    static function (string $text) use ($read, $header): mixed {
+                        $forms = $read($text, $header);
+                        if (!$forms instanceof PluralForms) {
+                            return $forms;
+                        }
+                        self::assertSame(
+                            (string) $forms,
+                            (string) PluralForms::parse((string) $forms),
+                            'it reads back as the same',
+                        );
 
-                    return (string) $forms;
-                })];
+                        return (string) $forms;
+                    },
+                )];
             }
         }
         if ($input->has('plural_evaluate')) {
-            return ['ok' => self::each($input->any('plural_evaluate'), static function (string $value, array $counts): object {
-                $forms = PluralForms::parse($value);
+            return ['ok' => self::each(
+                $input->any('plural_evaluate'),
+                static function (string $value, array $counts): object {
+                    $forms = PluralForms::parse($value);
 
-                return self::texts($counts, static function (string $count) use ($forms): array|string {
-                    try {
-                        return [$forms->evaluate($count), $forms->form($count)];
-                    } catch (Unevaluable $none) {
-                        return [$none->kind, $forms->form($count)];
-                    } catch (ValueError $refused) {
-                        return $refused->getMessage();
-                    }
-                });
-            })];
+                    return self::texts($counts, static function (string $count) use ($forms): array|string {
+                        try {
+                            return [$forms->evaluate($count), $forms->form($count)];
+                        } catch (Unevaluable $none) {
+                            return [$none->kind, $forms->form($count)];
+                        } catch (ValueError $refused) {
+                            return $refused->getMessage();
+                        }
+                    });
+                },
+            )];
         }
         if ($input->has('plural_categories')) {
-            return ['ok' => self::each($input->any('plural_categories'), static fn(string $locale, array $values): object => self::texts(
-                $values,
-                static function (string $value) use ($locale): array {
-                    $forms = PluralForms::parse($value);
-                    $mapping = $forms->categories($locale);
-                    self::assertCount($forms->nplurals(), $mapping['forms']);
-                    self::assertSame($mapping['findings'] === [], $mapping['agrees']);
+            return ['ok' => self::each(
+                $input->any('plural_categories'),
+                static fn(string $locale, array $values): object => self::texts(
+                    $values,
+                    static function (string $value) use ($locale): array {
+                        $forms = PluralForms::parse($value);
+                        $mapping = $forms->categories($locale);
+                        self::assertCount($forms->nplurals(), $mapping['forms']);
+                        self::assertSame($mapping['findings'] === [], $mapping['agrees']);
 
-                    return [
-                        'forms' => $mapping['forms'],
-                        'names' => $mapping['names'],
-                        'findings' => array_map(self::finding(...), $mapping['findings']),
-                    ];
-                },
-            ))];
+                        return [
+                            'forms' => $mapping['forms'],
+                            'names' => $mapping['names'],
+                            'findings' => array_map(self::finding(...), $mapping['findings']),
+                        ];
+                    },
+                ),
+            )];
         }
         $expected = $this->expected instanceof stdClass ? $this->expected->ok : [];
         self::assertIsArray($expected);
@@ -166,7 +191,11 @@ final class MessageFormatVectorsTest extends VectorsTestCase
     {
         $asked->maybe('needs');
         $isolate = $asked->any('isolate');
-        $formatter = new Formatter($asked->maybe('locale') ?? 'en', \is_bool($isolate) ? $isolate : null, self::tested(...));
+        $formatter = new Formatter(
+            $asked->maybe('locale') ?? 'en',
+            \is_bool($isolate) ? $isolate : null,
+            self::tested(...),
+        );
         $arguments = [];
         foreach ((array) ($asked->any('arguments') ?? []) as $name => $value) {
             $arguments[(string) $name] = $value;
@@ -183,7 +212,10 @@ final class MessageFormatVectorsTest extends VectorsTestCase
         foreach ((array) $expected as $question => $answer) {
             $answers[$question] = match ($question) {
                 'text' => $written,
-                'parts' => array_map(static fn(mixed $part): mixed => \is_array($part) ? (object) $part : $part, $parts),
+                'parts' => array_map(
+                    static fn(mixed $part): mixed => \is_array($part) ? (object) $part : $part,
+                    $parts,
+                ),
                 'errors' => self::errors($errors),
                 'an_error' => array_intersect((array) $answer, $kinds) !== [] ? $answer : $kinds,
                 default => self::fail("{$question} is nothing to ask"),
@@ -314,7 +346,12 @@ final class MessageFormatVectorsTest extends VectorsTestCase
     private static function findings(array $findings): array
     {
         return array_map(
-            static fn(array $finding): array => [$finding['kind'], $finding['name'], $finding['start'], $finding['end']],
+            static fn(array $finding): array => [
+                $finding['kind'],
+                $finding['name'],
+                $finding['start'],
+                $finding['end'],
+            ],
             $findings,
         );
     }

@@ -14,7 +14,8 @@ return static function (ReflectionClass $class): array {
             continue;
         }
         $methods[$method->name] = [$method->isStatic(), array_map(
-            static fn(ReflectionParameter $parameter): string => ($parameter->isOptional() ? '?' : '') . $parameter->name,
+            static fn(ReflectionParameter $parameter): string => ($parameter->isOptional() ? '?' : '')
+                . $parameter->name,
             $method->getParameters(),
         )];
     }

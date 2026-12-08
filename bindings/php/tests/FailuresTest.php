@@ -50,7 +50,10 @@ final class FailuresTest extends TestCase
     /** Read lossily it would be looked for as another value, and stay in every line. */
     public function testAKnownValueThatIsNoTextIsNotLookedForAsAnother(): void
     {
-        foreach ([[["\xFF secret"], 'a known value'], [["\xFF" => 'secret'], 'the name of a known value']] as [$known, $what]) {
+        foreach ([
+            [["\xFF secret"], 'a known value'],
+            [["\xFF" => 'secret'], 'the name of a known value'],
+        ] as [$known, $what]) {
             try {
                 new Redactor(known: $known);
                 self::fail("{$what} was taken");
@@ -109,13 +112,19 @@ final class FailuresTest extends TestCase
         $most = array_fill(0, 999_999, 1);
         self::assertSame($most, $redactor->value($most), 'the list and each of its items is as many as are read');
         $held = array_fill(0, 999_998, 1);
-        self::assertSame(['password' => '[X]', 'kept' => $held], $redactor->value(['password' => [1, 2, 3], 'kept' => $held]));
+        self::assertSame(
+            ['password' => '[X]', 'kept' => $held],
+            $redactor->value(['password' => [1, 2, 3], 'kept' => $held]),
+        );
         foreach ([[...$most, 1], ['kept' => $held, 'one' => 1], ['kept' => $held, 'one' => '[X]']] as $more) {
             try {
                 $redactor->value($more);
                 self::fail('one more than are read was read');
             } catch (TooMany $refused) {
-                self::assertSame('the value holds more than 1000000 values, which is more than is read', $refused->getMessage());
+                self::assertSame(
+                    'the value holds more than 1000000 values, which is more than is read',
+                    $refused->getMessage(),
+                );
             }
         }
         self::assertSame(
@@ -144,7 +153,11 @@ final class FailuresTest extends TestCase
             [['algorithms' => ['EdDSA', 'none']], ValueError::class, 'a token is signed with RS256 or EdDSA'],
             [['within' => ['leeway' => -1]], ValueError::class, 'a duration is a number of seconds, from zero'],
             [['within' => ['maxAge' => -1]], ValueError::class, 'a duration is a number of seconds, from zero'],
-            [['within' => ['lifetime' => PHP_INT_MIN]], ValueError::class, 'a duration is a number of seconds, from zero'],
+            [
+                ['within' => ['lifetime' => PHP_INT_MIN]],
+                ValueError::class,
+                'a duration is a number of seconds, from zero',
+            ],
             [['within' => ['leeway' => 'soon']], TypeError::class, 'a duration is a whole number of seconds'],
             [['claims' => ['repository' => 1]], TypeError::class, 'a claim is held to a pattern that is a text'],
         ];
@@ -199,7 +212,10 @@ final class FailuresTest extends TestCase
     public function testACountThatIsNoneIsNotReadAsAnother(): void
     {
         $forms = PluralForms::parse('nplurals=2; plural=n / (n - 2);');
-        self::assertSame('18446744073709551615', PluralForms::parse('nplurals=2; plural=n;')->evaluate('18446744073709551615'));
+        self::assertSame(
+            '18446744073709551615',
+            PluralForms::parse('nplurals=2; plural=n;')->evaluate('18446744073709551615'),
+        );
         self::assertSame('0', $forms->evaluate('0'));
         self::assertSame(0, $forms->form('2'), 'gettext takes the first form where there is no value');
         foreach (['', '-1', '+1', ' 1', '1.5', '0x1', '18446744073709551616'] as $count) {

@@ -190,7 +190,12 @@ namespace Lunarlight\Native\MessageFormat {
         public function form(string $count): int {}
 
         /**
-         * @return array{forms: list<list<string>>, names: list<?string>, findings: list<array<string, mixed>>, agrees: bool}
+         * @return array{
+         *     forms: list<list<string>>,
+         *     names: list<?string>,
+         *     findings: list<array<string, mixed>>,
+         *     agrees: bool,
+         * }
          *
          * @throws \ValueError
          */
@@ -259,7 +264,7 @@ namespace Lunarlight\Native\Redact {
         /**
          * @param ?list<Shape> $shapes
          * @param ?array<string|list<string>> $known a value under a key that is a number has no
-         *                                          name, and a list of values is named by its key
+         *                                           name, and a list of values is named by its key
          */
         public function __construct(
             string $marker = '[REDACTED]',
@@ -344,7 +349,12 @@ namespace Lunarlight\Native\Statement {
          *
          * @throws Unreadable|\ValueError
          */
-        public static function read(#[\SensitiveParameter] string $bytes, Options $options, ?string $format = null): array {}
+        public static function read(
+            #[\SensitiveParameter]
+            string $bytes,
+            Options $options,
+            ?string $format = null,
+        ): array {}
     }
 
     final class Statement
@@ -477,7 +487,12 @@ namespace Lunarlight\Native\Webhook {
          *
          * @throws \Lunarlight\Webhook\Refused
          */
-        public function verify(#[\SensitiveParameter] array $headers, Jwks $keys, ?\DateTimeInterface $now = null): Verified {}
+        public function verify(
+            #[\SensitiveParameter]
+            array $headers,
+            Jwks $keys,
+            ?\DateTimeInterface $now = null,
+        ): Verified {}
     }
 
     final class Jwks
@@ -508,7 +523,12 @@ namespace Lunarlight\Native\Webhook {
         ) {}
 
         /** @throws \Lunarlight\Webhook\Refused */
-        public function check(#[\SensitiveParameter] string $token, Jwks $keys, ?\DateTimeInterface $now = null): IdToken {}
+        public function check(
+            #[\SensitiveParameter]
+            string $token,
+            Jwks $keys,
+            ?\DateTimeInterface $now = null,
+        ): IdToken {}
     }
 
     final class IdToken

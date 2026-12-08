@@ -57,7 +57,12 @@ final class StatementVectorsTest extends VectorsTestCase
             self::assertSame($format, Format::detect($bytes), "a file that reads as {$format} is detected as it");
         }
         if ($op === 'read') {
-            return ['ok' => array_map(static fn(Statement $statement): mixed => json_decode($statement->toJson()), $statements)];
+            return [
+                'ok' => array_map(
+                    static fn(Statement $statement): mixed => json_decode($statement->toJson()),
+                    $statements,
+                ),
+            ];
         }
 
         return ['ok' => array_map(static fn(Statement $statement): mixed => $statement->check(), $statements)];
