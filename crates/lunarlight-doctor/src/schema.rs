@@ -105,25 +105,8 @@ fn broken(root: &Value, schema: &Value, value: &Value, at: &str, found: &mut Vec
                     found.push(format!("{at} is below {rule}"));
                 }
             }
-            "required" => {
-                // A value that is no object is refused by `type`, once.
-                let keys = value
-                    .as_object()
-                    .into_iter()
-                    .flat_map(|_| rule.as_array().unwrap());
-                for key in keys {
-                    if value.get(key.as_str().unwrap()).is_none() {
-                        found.push(format!("{at} has no {key}"));
-                    }
-                }
-            }
-            "properties" => {
-                for (key, part) in rule.as_object().unwrap() {
-                    if let Some(inner) = value.get(key) {
-                        broken(root, part, inner, &format!("{at}.{key}"), found);
-                    }
-                }
-            }
+            "required" => absent(rule, value, at, found),
+            "properties" => properties(root, rule, value, at, found),
             "items" => {
                 for (index, item) in value.as_array().into_iter().flatten().enumerate() {
                     broken(root, rule, item, &format!("{at}[{index}]"), found);
@@ -155,6 +138,30 @@ fn broken(root: &Value, schema: &Value, value: &Value, at: &str, found: &mut Vec
                 }
             }
             unknown => panic!("the validator does not know the keyword {unknown}"),
+        }
+    }
+}
+
+/// Every key of `required` that `value`, found at `at`, lacks.
+fn absent(required: &Value, value: &Value, at: &str, found: &mut Vec<String>) {
+    // A value that is no object is refused by `type`, once.
+    let keys = value
+        .as_object()
+        .into_iter()
+        .flat_map(|_| required.as_array().unwrap());
+    for key in keys {
+        if value.get(key.as_str().unwrap()).is_none() {
+            found.push(format!("{at} has no {key}"));
+        }
+    }
+}
+
+/// Every way a member of `value`, found at `at`, breaks the schema
+/// `properties` gives for its key.
+fn properties(root: &Value, properties: &Value, value: &Value, at: &str, found: &mut Vec<String>) {
+    for (key, part) in properties.as_object().unwrap() {
+        if let Some(inner) = value.get(key) {
+            broken(root, part, inner, &format!("{at}.{key}"), found);
         }
     }
 }
