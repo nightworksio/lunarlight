@@ -27,7 +27,7 @@ pub struct Reconnect {
 
 impl Reconnect {
     /// The header a reconnection sends the last event id in.
-    pub const HEADER: &'static str = "Last-Event-ID";
+    pub const HEADER: &str = "Last-Event-ID";
 
     /// No event id seen and no wait asked for: a first connection.
     #[must_use]
