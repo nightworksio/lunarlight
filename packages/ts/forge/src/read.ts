@@ -103,7 +103,7 @@ export function maybeText(found: Members, name: string): string | undefined {
 export function number(found: Members, name: string): number {
     const member = needed(found, name);
     const written = member.kind === 'number' && typeof member.said === 'string' ? member.said : '';
-    if (!/^(?:0|[1-9][0-9]*)$/.test(written) || Number(written) > Number.MAX_SAFE_INTEGER) {
+    if (!/^(?:0|[1-9]\d*)$/.test(written) || Number(written) > Number.MAX_SAFE_INTEGER) {
         throw malformed();
     }
     return Number(written);

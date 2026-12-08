@@ -63,7 +63,7 @@ export function byBytes(one: string, other: string): number {
 }
 
 function numberWritten(written: string): string {
-    const whole = /^(-?)([0-9]+)$/.exec(written);
+    const whole = /^(-?)(\d+)$/.exec(written);
     if (whole !== null) {
         const digits = String(whole[2]);
         const most = whole[1] === '-' ? MOST_NEGATIVE : MOST_UNSIGNED;

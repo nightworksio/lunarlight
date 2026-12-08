@@ -42,7 +42,12 @@ export function refused(forge: Forge, response: HttpResponse): ForgeError {
     if (limited(forge, response, said)) {
         return new ForgeError('rate_limited', { status, wait: rateLimitWait(response), said });
     }
-    const kind: Kind = status === 401 ? 'unauthorized' : status === 403 ? 'forbidden' : 'answered';
+    let kind: Kind = 'answered';
+    if (status === 401) {
+        kind = 'unauthorized';
+    } else if (status === 403) {
+        kind = 'forbidden';
+    }
     return new ForgeError(kind, { status, said });
 }
 

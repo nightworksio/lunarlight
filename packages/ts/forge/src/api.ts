@@ -22,6 +22,7 @@ import { Create, Get } from './flow.ts';
 import { Comment, Commit, Issue, Release } from './items.ts';
 import { PullRequest } from './pull.ts';
 import { Listing } from './listing.ts';
+import { trimmedEnd } from './moment.ts';
 
 /** The JSON the forges other than GitHub answer in, and every body is sent as. */
 const JSON_MEDIA = 'application/json';
@@ -128,7 +129,7 @@ export class Api {
             // A `BaseError`, which is all `Base.new` throws.
             throw new ForgeError('bad_url');
         }
-        return new Api(forge, read.asStr().replace(/\/+$/, ''));
+        return new Api(forge, trimmedEnd(read.asStr(), '/'));
     }
 
     /** The same API, each request carrying `token`. */
@@ -518,8 +519,12 @@ export class Repository {
         }
         const forge = this.forge();
         const gitlab = forge === 'gitlab';
-        const marked =
-            draft && gitlab ? GITLAB_DRAFT : draft && forge === 'forgejo' ? FORGEJO_DRAFT : '';
+        let marked = '';
+        if (draft && gitlab) {
+            marked = GITLAB_DRAFT;
+        } else if (draft && forge === 'forgejo') {
+            marked = FORGEJO_DRAFT;
+        }
         const sent: Record<string, Sent> = {
             title: marked + title,
             [gitlab ? 'source_branch' : 'head']: head,
@@ -692,7 +697,8 @@ function written(members: Readonly<Record<string, Sent>>): string {
         return `[${held.map(value).join(',')}]`;
     };
     const sorted = Object.entries(members).sort(([one], [other]) => byBytes(one, other));
-    return `{${sorted.map(([name, held]) => `${quoted(name)}:${value(held)}`).join(',')}}`;
+    const written = sorted.map(([name, held]) => `${quoted(name)}:${value(held)}`);
+    return `{${written.join(',')}}`;
 }
 
 /**
@@ -717,7 +723,7 @@ function blank(text: string): boolean {
 function percentEncoded(text: string, kept: RegExp): string {
     let encoded = '';
     for (const byte of ENCODER.encode(text)) {
-        const character = String.fromCharCode(byte);
+        const character = String.fromCodePoint(byte);
         encoded += kept.test(character)
             ? character
             : `%${byte.toString(16).toUpperCase().padStart(2, '0')}`;
