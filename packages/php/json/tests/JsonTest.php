@@ -39,6 +39,59 @@ final class JsonTest extends TestCase
         self::assertSame([], Json::read('[]'));
         self::assertSame('', Json::read('""'));
         self::assertSame("\0", Json::read('"\u0000"'));
+        self::assertSame("\u{e9}a\u{e9}", Json::read('"\u00e9a\u00E9"'));
+    }
+
+    public function testAMarkAtTheStartIsPassedOverAndNothingElse(): void
+    {
+        self::assertSame([3, 5], Json::parse("\u{feff}[]")->root()->span);
+        self::assertEquals(new JsonNumber('7'), Json::read("\u{feff}7"));
+    }
+
+    public function testEachValueStandsAtItsBytesInTheOrderItStarts(): void
+    {
+        $document = Json::parse('[{"a": 1}, "b"]');
+        self::assertSame(
+            [[0, 15], [1, 9], [7, 8], [11, 14]],
+            array_map(static fn($node): array => $node->span, $document->values),
+        );
+    }
+
+    public function testAnExponentIsReadWithOrWithoutItsSign(): void
+    {
+        self::assertEquals([new JsonNumber('1e5'), new JsonNumber('2E-7')], Json::read('[1e5, 2E-7]'));
+    }
+
+    public function testASurrogateIsReadOnlyInItsPair(): void
+    {
+        self::assertSame("\u{10000}\u{10ffff}", Json::read('"\ud800\udc00\udbff\udfff"'));
+        self::assertSame("\u{d7ff}\u{e000}", Json::read('"\ud7ff\ue000"'));
+        foreach (['"\udc00\udc00"', '"\ud800\ue000"', '"\ud800\udbff"', '"\udfff"'] as $text) {
+            self::assertSame(['surrogate', 1], [self::error($text)->kind, self::error($text)->at]);
+        }
+    }
+
+    public function testAnObjectOpensOneLevelAsAnArrayDoes(): void
+    {
+        self::assertEquals(new JsonObject(['a' => new JsonObject([])]), Json::read('{"a": {}}', new Limits(64, 2)));
+        self::assertSame('too_deep', self::error('{"a": {"b": {}}}', new Limits(64, 2))->kind);
+    }
+
+    public function testTheKeysWrittenTwiceAreListedInTheOrderOfTheLaterKey(): void
+    {
+        $document = Json::parse('{"a": 1, "a": {"b": 1, "b": {"c": 1, "c": 2}}}');
+        self::assertSame([[[1, 4], [9, 12]], [[15, 18], [23, 26]], [[29, 32], [37, 40]]], $document->duplicates);
+        // Each is found once its later value is read, the outer last, and the earlier value of
+        // one stands before the later value of the one listed before it.
+        $document = Json::parse('{"b":{"b":1,"b":{"b":1,"b":1}},"b":1}');
+        self::assertSame([[[6, 9], [12, 15]], [[17, 20], [23, 26]], [[1, 4], [31, 34]]], $document->duplicates);
+    }
+
+    public function testALineIsCountedFromTheFirstByteToTheByteRefused(): void
+    {
+        self::assertSame(2, self::error("\n")->textLine);
+        self::assertSame(2, self::error("[\r\n")->textLine);
+        self::assertSame(3, self::error("[\r\n\n")->textLine);
     }
 
     public function testAKeyWrittenTwiceIsNoticedAndItsValueIsNotGiven(): void
@@ -73,6 +126,8 @@ final class JsonTest extends TestCase
         yield 'a byte no character has' => ["[\"a\xffb\"]", 'unexpected', 3];
         yield 'half a character at the end' => ["\"\xc3", 'unexpected', 1];
         yield 'an escape cut short' => ['"\u12', 'end', 5];
+        yield 'an escape cut short by a digit' => ['"\u123', 'end', 6];
+        yield 'an escape with three digits' => ['"\u123x"', 'escape', 1];
         yield 'a backslash at the end' => ['"\\', 'end', 2];
         yield 'a high half then no escape' => ['"\ud800x"', 'surrogate', 1];
         yield 'a high half then a cut escape' => ['"\ud800\u00', 'end', 11];
@@ -110,6 +165,12 @@ final class JsonTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
         new Limits(0, -1);
+    }
+
+    public function testALimitOfNothingIsALimit(): void
+    {
+        self::assertSame([0, 0], [new Limits(0, 0)->bytes, new Limits(0, 0)->depth]);
+        self::assertSame('too_large', self::error('1', new Limits(0, 0))->kind);
     }
 
     public function testABytesLimitIsNotNegative(): void
