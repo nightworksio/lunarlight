@@ -9,5 +9,10 @@ use SensitiveParameter;
 /** @internal */
 final readonly class XmlAttribute
 {
-    public function __construct(#[SensitiveParameter] public string $local, #[SensitiveParameter] public string $value) {}
+    public function __construct(
+        #[SensitiveParameter]
+        public string $local,
+        #[SensitiveParameter]
+        public string $value,
+    ) {}
 }

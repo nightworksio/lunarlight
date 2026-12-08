@@ -32,7 +32,12 @@ final class CodaGroup
     public function entries(): array
     {
         $made = $this->transactions();
-        if ($made !== null && Total::of(array_map(static fn(CodaMovement $part): int => $part->entry->amount->minor, $made))->is($this->total->entry->amount->minor)) {
+        if (
+            $made !== null
+            && Total::of(
+                array_map(static fn(CodaMovement $part): int => $part->entry->amount->minor, $made),
+            )->is($this->total->entry->amount->minor)
+        ) {
             return array_map(static fn(CodaMovement $part): Entry => $part->booked(), $made);
         }
         $this->total->details = \count($this->parts);

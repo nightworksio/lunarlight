@@ -97,7 +97,11 @@ final class Day
     /** The `DDMMYY` of CODA, its century the one around `around`. */
     public static function coda(#[SensitiveParameter] string $text, int $around): string|Flaw
     {
-        [$date, $month, $year] = [self::two(substr($text, 0, 2)), self::two(substr($text, 2, 2)), self::two(substr($text, 4))];
+        [$date, $month, $year] = [
+            self::two(substr($text, 0, 2)),
+            self::two(substr($text, 2, 2)),
+            self::two(substr($text, 4)),
+        ];
         if (\strlen($text) < 4 || $date instanceof Flaw || $month instanceof Flaw || $year instanceof Flaw) {
             return Flaw::Date;
         }

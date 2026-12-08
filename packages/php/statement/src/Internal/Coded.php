@@ -30,14 +30,28 @@ use SensitiveParameter;
 final class Coded
 {
     /** The code words closed by a slash, in the one order they come in. */
-    private const array ORDERED = ['RTRN', 'CREF', 'EREF', 'PREF', 'IREF', 'MARF', 'CSID', 'CNTP', 'REMI', 'PURP', 'ULTC', 'ULTD', 'EXCH', 'CHGS'];
+    private const array ORDERED = [
+        'RTRN', 'CREF', 'EREF', 'PREF', 'IREF', 'MARF', 'CSID', 'CNTP', 'REMI', 'PURP', 'ULTC', 'ULTD', 'EXCH', 'CHGS',
+    ];
 
     /** The code words in running text, as they are written there, and the name each is kept under. */
     private const array RUNNING = [
-        ['/ultd//name/', 'ULTD'], ['/ordp//id/', 'ORDP'], ['/benm//id/', 'BENM'], ['/trtp/', 'TRTP'], ['/rtyp/', 'RTYP'],
-        ['/csid/', 'CSID'], ['/name/', 'NAME'], ['/marf/', 'MARF'], ['/remi/', 'REMI'], ['/iban/', 'IBAN'], ['/bic/', 'BIC'],
-        ['/eref/', 'EREF'], ['/rtrn/', 'RTRN'], ['/pref/', 'PREF'], ['/nrtx/', 'NRTX'], ['/pind/', 'PIND'], ['/addr/', 'ADDR'],
-        ['/bban/', 'BBAN'], ['/iref/', 'IREF'], ['/isdt/', 'ISDT'], ['/svcl/', 'SVCL'], ['/swoc/', 'SWOC'], ['/swod/', 'SWOD'],
+        [
+            '/ultd//name/',
+            'ULTD',
+        ], ['/ordp//id/', 'ORDP'], ['/benm//id/', 'BENM'], ['/trtp/', 'TRTP'], ['/rtyp/', 'RTYP'],
+        [
+            '/csid/',
+            'CSID',
+        ], ['/name/', 'NAME'], ['/marf/', 'MARF'], ['/remi/', 'REMI'], ['/iban/', 'IBAN'], ['/bic/', 'BIC'],
+        [
+            '/eref/',
+            'EREF',
+        ], ['/rtrn/', 'RTRN'], ['/pref/', 'PREF'], ['/nrtx/', 'NRTX'], ['/pind/', 'PIND'], ['/addr/', 'ADDR'],
+        [
+            '/bban/',
+            'BBAN',
+        ], ['/iref/', 'IREF'], ['/isdt/', 'ISDT'], ['/svcl/', 'SVCL'], ['/swoc/', 'SWOC'], ['/swod/', 'SWOD'],
         ['/sha1/', 'SHA1'],
     ];
 

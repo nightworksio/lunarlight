@@ -16,7 +16,9 @@ final class Check
      * Whether the opening balance and what every entry moved the account by give the closing one:
      * `balanced`, `['unchecked' => why]`, or `['unbalanced' => ['difference' => money]]`.
      *
-     * @return 'balanced'|array{unchecked: string}|array{unbalanced: array{difference: array{minor: int, currency: string}}}
+     * @return 'balanced'|array{unchecked: string}|array{
+     *     unbalanced: array{difference: array{minor: int, currency: string}},
+     * }
      */
     public static function of(Open $statement): string|array
     {
@@ -29,7 +31,11 @@ final class Check
         }
         $currency = $opening->amount->currency;
         $net = new Total();
-        $amounts = [...array_map(static fn(Entry $entry): Money => $entry->moved(), $statement->entries), $closing->amount->negated(), $opening->amount];
+        $amounts = [
+            ...array_map(static fn(Entry $entry): Money => $entry->moved(), $statement->entries),
+            $closing->amount->negated(),
+            $opening->amount,
+        ];
         foreach ($amounts as $amount) {
             if ($amount->currency !== $currency) {
                 return ['unchecked' => 'currencies'];
@@ -42,6 +48,8 @@ final class Check
             return ['unchecked' => 'out_of_range'];
         }
 
-        return $difference === 0 ? 'balanced' : ['unbalanced' => ['difference' => ['minor' => -$difference, 'currency' => $currency]]];
+        return $difference === 0
+            ? 'balanced'
+            : ['unbalanced' => ['difference' => ['minor' => -$difference, 'currency' => $currency]]];
     }
 }

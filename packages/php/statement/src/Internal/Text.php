@@ -49,7 +49,8 @@ final class Text
      * A capital sigma that ends a word, which is small `ς` where every other is `σ`: one after a
      * cased letter, and not before one, with what case ignores between them.
      */
-    private const string FINAL_SIGMA = '/([^\P{Cased}\p{Case_Ignorable}]\p{Case_Ignorable}*)\x{3A3}(?!\p{Case_Ignorable}*[^\P{Cased}\p{Case_Ignorable}])/u';
+    private const string FINAL_SIGMA = '/([^\P{Cased}\p{Case_Ignorable}]\p{Case_Ignorable}*)\x{3A3}'
+        . '(?!\p{Case_Ignorable}*[^\P{Cased}\p{Case_Ignorable}])/u';
 
     /** @var ?array<string, string> each character past ASCII that has a small letter, and that letter */
     private static ?array $small = null;
@@ -159,7 +160,8 @@ final class Text
         return match (true) {
             $point < 0x80 => \chr($point),
             $point < 0x800 => \chr(0xC0 | $point >> 6) . \chr(0x80 | $point & 0x3F),
-            $point < 0x10000 => \chr(0xE0 | $point >> 12) . \chr(0x80 | $point >> 6 & 0x3F) . \chr(0x80 | $point & 0x3F),
+            $point < 0x10000 => \chr(0xE0 | $point >> 12) . \chr(0x80 | $point >> 6 & 0x3F)
+                . \chr(0x80 | $point & 0x3F),
             default => \chr(0xF0 | $point >> 18) . \chr(0x80 | $point >> 12 & 0x3F) . \chr(0x80 | $point >> 6 & 0x3F)
                 . \chr(0x80 | $point & 0x3F),
         };
@@ -197,7 +199,10 @@ final class Text
     {
         $given = $candidate === null ? null : self::stated($candidate);
 
-        return $given === null || \in_array(strtoupper(strtr($given, self::CAPITALS_IN_ASCII)), self::NO_REFERENCE, true) ? null : $given;
+        return $given === null
+            || \in_array(strtoupper(strtr($given, self::CAPITALS_IN_ASCII)), self::NO_REFERENCE, true)
+            ? null
+            : $given;
     }
 
     /** Whether every character of `text` is an ASCII digit, which the empty text is. */
@@ -236,7 +241,10 @@ final class Text
         foreach (explode("\n", rtrim($text, "\n")) as $line) {
             $fields = explode(';', $line);
             if ($fields[0] === 'm') {
-                $small[self::chr($point($fields[1]))] = implode('', array_map(static fn(string $one): string => self::chr($point($one)), explode(' ', $fields[2])));
+                $small[self::chr($point($fields[1]))] = implode(
+                    '',
+                    array_map(static fn(string $one): string => self::chr($point($one)), explode(' ', $fields[2])),
+                );
             } elseif ($fields[0] === 'r') {
                 for ($at = $point($fields[1]); $at <= $point($fields[2]); $at += (int) $fields[3]) {
                     $small[self::chr($at)] = self::chr($at + (int) $fields[4]);

@@ -48,9 +48,17 @@ final class Entry
      *
      * @return ?array{name: ?string, account: ?string, bic: ?string}
      */
-    public static function party(#[SensitiveParameter] ?string $name, #[SensitiveParameter] ?string $account, #[SensitiveParameter] ?string $bic): ?array
-    {
-        return $name === null && $account === null && $bic === null ? null : ['name' => $name, 'account' => $account, 'bic' => $bic];
+    public static function party(
+        #[SensitiveParameter]
+        ?string $name,
+        #[SensitiveParameter]
+        ?string $account,
+        #[SensitiveParameter]
+        ?string $bic,
+    ): ?array {
+        return $name === null && $account === null && $bic === null
+            ? null
+            : ['name' => $name, 'account' => $account, 'bic' => $bic];
     }
 
     /** Keeps `value` in `raw` under `name`, trimmed, where it holds anything. */

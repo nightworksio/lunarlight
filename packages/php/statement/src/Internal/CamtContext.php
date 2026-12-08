@@ -14,7 +14,12 @@ use SensitiveParameter;
  */
 final readonly class CamtContext
 {
-    public function __construct(#[SensitiveParameter] public string $text, #[SensitiveParameter] public ?string $message) {}
+    public function __construct(
+        #[SensitiveParameter]
+        public string $text,
+        #[SensitiveParameter]
+        public ?string $message,
+    ) {}
 
     /** The line `node` opens on. */
     public function line(XmlElement $node): int

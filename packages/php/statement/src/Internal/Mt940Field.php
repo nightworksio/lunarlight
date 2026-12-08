@@ -18,7 +18,13 @@ use SensitiveParameter;
  */
 final class Mt940Field
 {
-    private function __construct(#[SensitiveParameter] public readonly string $tag, #[SensitiveParameter] public string $content, public readonly int $line) {}
+    private function __construct(
+        #[SensitiveParameter]
+        public readonly string $tag,
+        #[SensitiveParameter]
+        public string $content,
+        public readonly int $line,
+    ) {}
 
     /**
      * The fields of `text`, each held to the ceilings.

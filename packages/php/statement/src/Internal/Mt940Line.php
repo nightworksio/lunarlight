@@ -46,11 +46,17 @@ final readonly class Mt940Line
     ) {}
 
     /** The line `content` writes, its amount in `currency` and its years around `around`. */
-    public static function parse(#[SensitiveParameter] string $content, #[SensitiveParameter] string $currency, int $around): self|Flaw|string
-    {
+    public static function parse(
+        #[SensitiveParameter]
+        string $content,
+        #[SensitiveParameter]
+        string $currency,
+        int $around,
+    ): self|Flaw|string {
         $rest = new Mt940Rest(Text::trim($content));
         $digit = static fn(string $glyph): bool => \strlen($glyph) === 1 && strspn($glyph, '0123456789') === 1;
-        $capital = static fn(string $glyph): bool => \strlen($glyph) === 1 && strspn($glyph, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') === 1;
+        $capital = static fn(string $glyph): bool => \strlen($glyph) === 1
+            && strspn($glyph, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') === 1;
         $valueDigits = $rest->exactly(6, $digit);
         if ($valueDigits === null) {
             return self::SHAPE;
@@ -68,9 +74,18 @@ final readonly class Mt940Line
             return self::SHAPE;
         }
         $type = self::kind($rest, $digit, $capital);
-        $customer = $rest->upTo(self::CUSTOMER_REFERENCE, static fn(string $glyph): bool => $glyph !== '/' && $glyph !== "\n");
-        $bank = $rest->skip('//') ? $rest->upTo(self::BANK_REFERENCE, static fn(string $glyph): bool => $glyph !== "\n") : '';
-        $supplementary = $rest->skip("\n") ? $rest->upTo(self::SUPPLEMENTARY, static fn(string $glyph): bool => $glyph !== "\n") : '';
+        $customer = $rest->upTo(
+            self::CUSTOMER_REFERENCE,
+            static fn(string $glyph): bool => $glyph !== '/' && $glyph !== "\n",
+        );
+        $bank = $rest->skip('//') ? $rest->upTo(
+            self::BANK_REFERENCE,
+            static fn(string $glyph): bool => $glyph !== "\n",
+        ) : '';
+        $supplementary = $rest->skip("\n") ? $rest->upTo(
+            self::SUPPLEMENTARY,
+            static fn(string $glyph): bool => $glyph !== "\n",
+        ) : '';
         if (!$rest->done()) {
             return self::SHAPE;
         }
@@ -127,7 +142,12 @@ final readonly class Mt940Line
         if ($ahead->exactly(1, $capital) === null) {
             return null;
         }
-        if ($ahead->exactly(3, static fn(string $glyph): bool => $capital($glyph) || $digit($glyph) || $glyph === ' ') === null) {
+        if (
+            $ahead->exactly(
+                3,
+                static fn(string $glyph): bool => $capital($glyph) || $digit($glyph) || $glyph === ' ',
+            ) === null
+        ) {
             return null;
         }
 
@@ -135,8 +155,12 @@ final readonly class Mt940Line
     }
 
     /** The entry date `MMDD`, in the year that puts it nearest its value date. */
-    private static function entryDate(#[SensitiveParameter] string $digits, #[SensitiveParameter] string $value): string|Flaw
-    {
+    private static function entryDate(
+        #[SensitiveParameter]
+        string $digits,
+        #[SensitiveParameter]
+        string $value,
+    ): string|Flaw {
         [$month, $day] = [(int) substr($digits, 0, 2), (int) substr($digits, 2)];
         [$year, $valueMonth] = Day::parts($value);
 

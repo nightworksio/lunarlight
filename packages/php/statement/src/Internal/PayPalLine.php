@@ -13,5 +13,12 @@ use SensitiveParameter;
  */
 final readonly class PayPalLine
 {
-    public function __construct(public Row $row, public bool $conversion, #[SensitiveParameter] public ?string $id, #[SensitiveParameter] public ?string $reference) {}
+    public function __construct(
+        public Row $row,
+        public bool $conversion,
+        #[SensitiveParameter]
+        public ?string $id,
+        #[SensitiveParameter]
+        public ?string $reference,
+    ) {}
 }

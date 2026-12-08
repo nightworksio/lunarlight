@@ -55,7 +55,9 @@ final class VectorsTest extends VectorsTestCase
             $input->any('ceilings');
         }
         $files = [];
-        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(Files::repository('vectors/statement'), FilesystemIterator::SKIP_DOTS)) as $file) {
+        foreach (new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator(Files::repository('vectors/statement'), FilesystemIterator::SKIP_DOTS),
+        ) as $file) {
             \assert($file instanceof SplFileInfo);
             if (!\in_array($file->getFilename(), ['README.md'], true) && $file->getExtension() !== 'json') {
                 $files[] = $file->getRealPath();
@@ -86,10 +88,19 @@ final class VectorsTest extends VectorsTestCase
             return ['error' => $error->kind];
         }
         if ($format !== null) {
-            self::assertSame($format, Format::detect($bytes), "a file that reads as {$format->value} is detected as it");
+            self::assertSame(
+                $format,
+                Format::detect($bytes),
+                "a file that reads as {$format->value} is detected as it",
+            );
         }
         if ($op === 'read') {
-            return ['ok' => array_map(static fn(Statement $statement): mixed => json_decode($statement->toJson()), $statements)];
+            return [
+                'ok' => array_map(
+                    static fn(Statement $statement): mixed => json_decode($statement->toJson()),
+                    $statements,
+                ),
+            ];
         }
 
         return ['ok' => array_map(static fn(Statement $statement): string|array => $statement->check(), $statements)];

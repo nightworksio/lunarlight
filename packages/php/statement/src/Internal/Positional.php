@@ -49,7 +49,24 @@ final readonly class Positional
 
     public static function asn(): self
     {
-        return new self(',', ['Datum', 'Je rekening'], [19, 20], 'DD-MM-YYYY', 0, 12, 1, 2, 3, 9, 'EUR', 10, '.', 15, [16, 17], "'");
+        return new self(
+            ',',
+            ['Datum', 'Je rekening'],
+            [19, 20],
+            'DD-MM-YYYY',
+            0,
+            12,
+            1,
+            2,
+            3,
+            9,
+            'EUR',
+            10,
+            '.',
+            15,
+            [16, 17],
+            "'",
+        );
     }
 
     /** Whether `first` is the first row of an export of this profile. */
@@ -57,7 +74,8 @@ final readonly class Positional
     {
         $day = Day::patterned($this->datePattern, Text::trim($first->cell($this->booked)));
         $figure = Amount::exact($first->cell($this->amount), $this->decimal, $this->fallback);
-        $row = \in_array(\count($first->cells), $this->widths, true) && !$day instanceof Flaw && !$figure instanceof Flaw;
+        $row = \in_array(\count($first->cells), $this->widths, true) && !$day instanceof Flaw
+            && !$figure instanceof Flaw;
 
         return $this->headed($first) || $row;
     }
@@ -70,7 +88,12 @@ final readonly class Positional
     public function read(#[SensitiveParameter] string $bytes, Ceilings $ceilings): array
     {
         $ceilings->admit($bytes);
-        $found = array_values(array_filter(Row::all(Text::decode($bytes), $this->delimiter, $ceilings), static fn(Row $row): bool => !$row->blank()));
+        $found = array_values(
+            array_filter(
+                Row::all(Text::decode($bytes), $this->delimiter, $ceilings),
+                static fn(Row $row): bool => !$row->blank(),
+            ),
+        );
         $headed = $found !== [] && $this->headed($found[0]);
         $body = $headed ? \array_slice($found, 1) : $found;
         $wide = $body !== [] && \in_array(\count($body[0]->cells), $this->widths, true);
@@ -95,7 +118,8 @@ final readonly class Positional
         $trimmed = Text::trim($written);
         $wrapper = $this->wrapper;
 
-        return $wrapper !== null && \strlen($trimmed) >= 2 * \strlen($wrapper) && str_starts_with($trimmed, $wrapper) && str_ends_with($trimmed, $wrapper)
+        return $wrapper !== null && \strlen($trimmed) >= 2 * \strlen($wrapper) && str_starts_with($trimmed, $wrapper)
+            && str_ends_with($trimmed, $wrapper)
             ? substr($trimmed, \strlen($wrapper), -\strlen($wrapper))
             : $trimmed;
     }
@@ -127,7 +151,8 @@ final readonly class Positional
         };
         $on = $day($this->booked) ?? throw Refused::noDate($line);
         $written = $told($this->currency);
-        $currency = ($written === null ? $this->fallback : Money::currency($written)) ?? throw Refused::badCurrency($line);
+        $currency = ($written === null ? $this->fallback : Money::currency($written))
+            ?? throw Refused::badCurrency($line);
         $made = new Entry($on, Flaw::sure(Amount::exact($row->cell($this->amount), $this->decimal, $currency), $line));
         $made->valueDate = $this->valueDate === null ? null : $day($this->valueDate);
         $made->counterparty = Entry::party($told($this->name), $told($this->account), null);

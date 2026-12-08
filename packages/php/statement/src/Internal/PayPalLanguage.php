@@ -87,6 +87,9 @@ final readonly class PayPalLanguage
     {
         $dutch = self::dutch();
 
-        return array_all($dutch->signature, static fn(string $name): bool => \in_array($name, $headers, true)) ? $dutch : null;
+        return array_all(
+            $dutch->signature,
+            static fn(string $name): bool => \in_array($name, $headers, true),
+        ) ? $dutch : null;
     }
 }

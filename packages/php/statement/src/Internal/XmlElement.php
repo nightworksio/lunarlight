@@ -20,7 +20,13 @@ final class XmlElement
      * @param list<XmlAttribute> $attributes
      * @param int $start the byte where its start tag starts
      */
-    public function __construct(#[SensitiveParameter] public readonly string $local, #[SensitiveParameter] public readonly array $attributes, public readonly int $start) {}
+    public function __construct(
+        #[SensitiveParameter]
+        public readonly string $local,
+        #[SensitiveParameter]
+        public readonly array $attributes,
+        public readonly int $start,
+    ) {}
 
     /** The first element in it of the name `name`. */
     public function child(string $name): ?self

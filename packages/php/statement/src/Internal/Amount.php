@@ -29,8 +29,14 @@ final class Amount
     private const array DECORATION = [' ', "\u{A0}", "\u{202F}", "\u{20AC}", '$', "\u{A3}", "\u{A5}"];
 
     /** The strict notation of a machine-written export: an optional sign, and `point` exactly. */
-    public static function exact(#[SensitiveParameter] string $raw, #[SensitiveParameter] string $point, #[SensitiveParameter] string $currency): Money|Flaw
-    {
+    public static function exact(
+        #[SensitiveParameter]
+        string $raw,
+        #[SensitiveParameter]
+        string $point,
+        #[SensitiveParameter]
+        string $currency,
+    ): Money|Flaw {
         [$negative, $unsigned] = self::signed(Text::trim($raw));
 
         return self::fixed($negative, $unsigned, $point, $currency);
@@ -41,8 +47,12 @@ final class Amount
      * groups thousands in the locale PayPal renders, taken out only of a figure that groups in
      * threes.
      */
-    public static function grouped(#[SensitiveParameter] string $raw, #[SensitiveParameter] string $currency): Money|Flaw
-    {
+    public static function grouped(
+        #[SensitiveParameter]
+        string $raw,
+        #[SensitiveParameter]
+        string $currency,
+    ): Money|Flaw {
         [$negative, $unsigned] = self::signed(Text::trim($raw));
         $parts = self::cut($unsigned, ',');
         $whole = self::ungrouped($parts[0] ?? $unsigned, '.');
@@ -75,8 +85,12 @@ final class Amount
     }
 
     /** The fifteen digits of a CODA amount: twelve whole and three decimals, whatever the currency. */
-    public static function thousandths(#[SensitiveParameter] string $raw, #[SensitiveParameter] string $currency): Money|Flaw
-    {
+    public static function thousandths(
+        #[SensitiveParameter]
+        string $raw,
+        #[SensitiveParameter]
+        string $currency,
+    ): Money|Flaw {
         if (\strlen($raw) !== 15) {
             return Flaw::Amount;
         }
@@ -91,8 +105,14 @@ final class Amount
      * currency glyph and the spaces of a locale. A fraction longer than the currency's is rounded
      * half up.
      */
-    public static function loose(#[SensitiveParameter] string $cell, #[SensitiveParameter] string $decimal, #[SensitiveParameter] string $currency): Money|Flaw
-    {
+    public static function loose(
+        #[SensitiveParameter]
+        string $cell,
+        #[SensitiveParameter]
+        string $decimal,
+        #[SensitiveParameter]
+        string $currency,
+    ): Money|Flaw {
         $trimmed = Text::trim($cell);
         $bracketed = \strlen($trimmed) >= 2 && str_starts_with($trimmed, '(') && str_ends_with($trimmed, ')');
         $inner = $bracketed ? substr($trimmed, 1, -1) : $trimmed;
@@ -209,8 +229,15 @@ final class Amount
      * An unsigned figure with exactly as many digits after `point` as the currency has decimals,
      * and no point at all for a currency without any.
      */
-    private static function fixed(bool $negative, #[SensitiveParameter] string $unsigned, #[SensitiveParameter] string $point, #[SensitiveParameter] string $currency): Money|Flaw
-    {
+    private static function fixed(
+        bool $negative,
+        #[SensitiveParameter]
+        string $unsigned,
+        #[SensitiveParameter]
+        string $point,
+        #[SensitiveParameter]
+        string $currency,
+    ): Money|Flaw {
         $scale = Money::exponent($currency);
         $parts = self::cut($unsigned, $point);
         if ($parts !== null && \strlen($parts[1]) === $scale && $parts[1] !== '') {

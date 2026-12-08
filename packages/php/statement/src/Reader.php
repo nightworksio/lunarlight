@@ -37,12 +37,19 @@ final class Reader
     {
         if (Extension::answers('statement')) {
             try {
-                $read = NativeReader::read($bytes, new NativeOptions($options->year, $options->ceilings), $format?->value);
+                $read = NativeReader::read(
+                    $bytes,
+                    new NativeOptions($options->year, $options->ceilings),
+                    $format?->value,
+                );
             } catch (NativeUnreadable $unreadable) {
                 throw new Unreadable($unreadable->getMessage(), \is_string($unreadable->kind) ? $unreadable->kind : '');
             }
 
-            return array_map(static fn(NativeStatement $statement): Statement => new Statement(null, $statement), $read);
+            return array_map(
+                static fn(NativeStatement $statement): Statement => new Statement(null, $statement),
+                $read,
+            );
         }
         $named = ($format === null ? Formats::detect($bytes) : $format->value) ?? throw Refused::notThisFormat();
         $ceilings = new Ceilings(...$options->ceilings);

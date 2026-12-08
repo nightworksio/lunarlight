@@ -40,8 +40,12 @@ final readonly class NamedLayout
     private ?int $state;
 
     /** @param list<string> $headers */
-    public function __construct(private Named $profile, #[SensitiveParameter] private array $headers, NamedColumns $columns)
-    {
+    public function __construct(
+        private Named $profile,
+        #[SensitiveParameter]
+        private array $headers,
+        NamedColumns $columns,
+    ) {
         $amounts = $profile->amounts;
         $this->figures = match (true) {
             isset($amounts['signed']) => ['signed' => $columns->index($amounts['signed'])],
@@ -87,8 +91,11 @@ final readonly class NamedLayout
         };
         $on = $day($this->date) ?? throw Refused::noDate($line);
         $denomination = $this->profile->currency;
-        $currency = (isset($denomination['fixed']) ? $denomination['fixed'] : Money::currency($told($this->currency) ?? ''))
-            ?? throw Refused::badCurrency($line);
+        $currency = (
+            isset($denomination['fixed'])
+                ? $denomination['fixed']
+                : Money::currency($told($this->currency) ?? '')
+        ) ?? throw Refused::badCurrency($line);
         $figure = $this->amount($row, $currency);
         $made = new Entry($on, $figure);
         $made->valueDate = $this->valueDate === null ? null : $day($this->valueDate);
@@ -122,7 +129,10 @@ final readonly class NamedLayout
     {
         $line = $row->line;
         $decimal = $this->profile->decimal;
-        $figure = static fn(int $column): Money => Flaw::sure(Amount::loose($row->cell($column), $decimal, $currency), $line);
+        $figure = static fn(int $column): Money => Flaw::sure(
+            Amount::loose($row->cell($column), $decimal, $currency),
+            $line,
+        );
         $figures = $this->figures;
         if (isset($figures['signed'])) {
             return $figure($figures['signed']);

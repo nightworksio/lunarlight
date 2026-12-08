@@ -27,8 +27,13 @@ final class Row
      *
      * @return list<self>
      */
-    public static function all(#[SensitiveParameter] string $text, #[SensitiveParameter] string $delimiter, Ceilings $ceilings): array
-    {
+    public static function all(
+        #[SensitiveParameter]
+        string $text,
+        #[SensitiveParameter]
+        string $delimiter,
+        Ceilings $ceilings,
+    ): array {
         $found = [];
         $row = new self(1);
         $cell = '';

@@ -69,7 +69,8 @@ final class Coda
     /** Whether `line` heads a CODA file of the version this reader reads. */
     public static function heads(#[SensitiveParameter] string $line): bool
     {
-        return str_starts_with($line, '0') && str_ends_with($line, self::RELEASE) && \count(Text::characters($line)) === self::WIDTH;
+        return str_starts_with($line, '0') && str_ends_with($line, self::RELEASE)
+            && \count(Text::characters($line)) === self::WIDTH;
     }
 
     /**
@@ -118,7 +119,9 @@ final class Coda
     private static function account(#[SensitiveParameter] string $zone, #[SensitiveParameter] string $structure): ?array
     {
         $glyphs = Text::characters($zone);
-        $cut = static fn(int $from, int $to): ?string => Text::stated(implode('', \array_slice($glyphs, $from, $to - $from)));
+        $cut = static fn(int $from, int $to): ?string => Text::stated(
+            implode('', \array_slice($glyphs, $from, $to - $from)),
+        );
 
         return match ($structure) {
             // A Belgian number of twelve digits, and its currency after a blank.
@@ -199,7 +202,13 @@ final class Coda
         $opened->sequence = $record->numbered(126, 128) ?? $record->numbered(3, 5);
         $opened->opening = new Balance($amount, $date);
         $this->open = $opened;
-        [$this->structure, $this->number, $this->currency, $this->groups, $this->records] = [$structure, $number, $currency, [], 1];
+        [
+            $this->structure,
+            $this->number,
+            $this->currency,
+            $this->groups,
+            $this->records,
+        ] = [$structure, $number, $currency, [], 1];
         [$this->debit, $this->credit] = [new Total(), new Total()];
     }
 
@@ -310,7 +319,9 @@ final class Coda
         if ((int) $count !== $this->records || !$this->debit->is($debit) || !$this->credit->is($credit)) {
             throw Refused::badTotal($line);
         }
-        $open->entries = array_merge(...array_map(static fn(CodaGroup $group): array => $group->entries(), $this->groups));
+        $open->entries = array_merge(
+            ...array_map(static fn(CodaGroup $group): array => $group->entries(), $this->groups),
+        );
         $open->spanned();
         $this->done[] = $open;
     }

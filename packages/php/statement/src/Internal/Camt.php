@@ -31,7 +31,10 @@ final class Camt
     /** The element that holds one account's statement, report or notification. */
     private const array STATEMENTS = ['Stmt', 'Rpt', 'Ntfctn'];
 
-    /** The codes of a balance that opens a statement: the opening booked balance, and the closing balance of the statement before. */
+    /**
+     * The codes of a balance that opens a statement: the opening booked balance, and the closing
+     * balance of the statement before.
+     */
     private const array OPENING = ['OPBD', 'PRCD'];
 
     /** The code of the closing booked balance. */
@@ -44,7 +47,12 @@ final class Camt
     /** @var list<Open> */
     private array $done = [];
 
-    private function __construct(private readonly Ceilings $ceilings, #[SensitiveParameter] private readonly string $text, private readonly Xml $source) {}
+    private function __construct(
+        private readonly Ceilings $ceilings,
+        #[SensitiveParameter]
+        private readonly string $text,
+        private readonly Xml $source,
+    ) {}
 
     /**
      * Reads a CAMT.052, CAMT.053 or CAMT.054 document into its statements, in the order of the
@@ -118,7 +126,8 @@ final class Camt
         $written = $node->child('Ccy');
         $code = null;
         if ($written !== null) {
-            $code = Money::currency(Text::trim($written->ownText())) ?? throw Refused::badCurrency($this->context()->line($written));
+            $code = Money::currency(Text::trim($written->ownText()))
+                ?? throw Refused::badCurrency($this->context()->line($written));
         }
 
         return $number === null ? null : ['number' => $number, 'currency' => $code];

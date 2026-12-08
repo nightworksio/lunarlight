@@ -26,7 +26,11 @@ for ($point = 0x80; $point <= 0x10FFFF; ++$point) {
     if (count($characters) === 1) {
         $single[$point] = mb_ord($lower, 'UTF-8') - $point;
     } else {
-        $lines[] = sprintf('m;%x;%s', $point, implode(' ', array_map(static fn(string $one): string => dechex(mb_ord($one, 'UTF-8')), $characters)));
+        $lines[] = sprintf(
+            'm;%x;%s',
+            $point,
+            implode(' ', array_map(static fn(string $one): string => dechex(mb_ord($one, 'UTF-8')), $characters)),
+        );
     }
 }
 

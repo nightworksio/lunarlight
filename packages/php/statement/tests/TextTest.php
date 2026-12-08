@@ -62,7 +62,11 @@ final class TextTest extends TestCase
         $differ = [];
         for ($point = 0x80; $point <= 0x10FFFF; ++$point) {
             $character = Text::chr($point);
-            if (($point < 0xD800 || $point >= 0xE000) && $point !== 0x3A3 && Text::lower($character) !== mb_strtolower($character, 'UTF-8')) {
+            if (
+                ($point < 0xD800 || $point >= 0xE000)
+                && $point !== 0x3A3
+                && Text::lower($character) !== mb_strtolower($character, 'UTF-8')
+            ) {
                 $differ[] = dechex($point);
             }
         }

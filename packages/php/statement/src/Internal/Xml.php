@@ -199,7 +199,12 @@ final class Xml
         $end = strpos($text, '>', $at);
         if (
             $name === null || $end === false
-            || strspn($text, " \t\n\r", $at + 2 + \strlen($name), $end - $at - 2 - \strlen($name)) !== $end - $at - 2 - \strlen($name)
+            || strspn(
+                $text,
+                " \t\n\r",
+                $at + 2 + \strlen($name),
+                $end - $at - 2 - \strlen($name),
+            ) !== $end - $at - 2 - \strlen($name)
         ) {
             throw new XmlRefusal('malformed', $at);
         }

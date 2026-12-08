@@ -41,7 +41,10 @@ final readonly class Statement
         if ($this->native !== null) {
             return $this->native->toJson();
         }
-        return json_encode($this->own?->written(true), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_LINE_TERMINATORS);
+        return json_encode(
+            $this->own?->written(true),
+            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_LINE_TERMINATORS,
+        );
     }
 
     /**
@@ -55,14 +58,20 @@ final readonly class Statement
      * otherwise its `amount`. A statement that does not add up is an answer and no failure: the
      * file was read whole, and one statement of it may be unbalanced beside others that are not.
      *
-     * @return 'balanced'|array{unchecked: string}|array{unbalanced: array{difference: array{minor: int, currency: string}}}
+     * @return 'balanced'|array{unchecked: string}|array{
+     *     unbalanced: array{difference: array{minor: int, currency: string}},
+     * }
      */
     public function check(): string|array
     {
         if ($this->own !== null) {
             return Check::of($this->own);
         }
-        /** @var 'balanced'|array{unchecked: string}|array{unbalanced: array{difference: array{minor: int, currency: string}}} */
+        /**
+         * @var 'balanced'|array{unchecked: string}|array{
+         *     unbalanced: array{difference: array{minor: int, currency: string}},
+         * }
+         */
         return $this->native?->check();
     }
 }

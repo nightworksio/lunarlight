@@ -70,7 +70,10 @@ final class CamtEntry
             return [$base];
         }
         $found = self::shares($details, $whole, $debit, $context);
-        if ($found !== null && Total::of(array_map(static fn(array $share): int => $share[1]->minor, $found))->is($whole->minor)) {
+        if (
+            $found !== null
+            && Total::of(array_map(static fn(array $share): int => $share[1]->minor, $found))->is($whole->minor)
+        ) {
             return self::split($base, $found, $context);
         }
         $base->note('transactions', (string) \count($details));
@@ -86,7 +89,11 @@ final class CamtEntry
             return null;
         }
         $parts = array_filter(
-            [$code->stated('Domn', 'Cd'), $code->stated('Domn', 'Fmly', 'Cd'), $code->stated('Domn', 'Fmly', 'SubFmlyCd')],
+            [
+                $code->stated('Domn', 'Cd'),
+                $code->stated('Domn', 'Fmly', 'Cd'),
+                $code->stated('Domn', 'Fmly', 'SubFmlyCd'),
+            ],
             static fn(?string $part): bool => $part !== null,
         );
 
@@ -115,8 +122,10 @@ final class CamtEntry
         // Reading the IBAN alone leaves those without an account.
         return Entry::party(
             $name($role) ?? $name("Ultmt{$role}"),
-            $detail->stated('RltdPties', $account, 'Id', 'IBAN') ?? $detail->stated('RltdPties', $account, 'Id', 'Othr', 'Id'),
-            $detail->stated('RltdAgts', $agent, 'FinInstnId', 'BICFI') ?? $detail->stated('RltdAgts', $agent, 'FinInstnId', 'BIC'),
+            $detail->stated('RltdPties', $account, 'Id', 'IBAN')
+                ?? $detail->stated('RltdPties', $account, 'Id', 'Othr', 'Id'),
+            $detail->stated('RltdAgts', $agent, 'FinInstnId', 'BICFI')
+                ?? $detail->stated('RltdAgts', $agent, 'FinInstnId', 'BIC'),
         );
     }
 
@@ -149,8 +158,13 @@ final class CamtEntry
      *
      * @return ?list<array{XmlElement, Money, bool}>
      */
-    private static function shares(#[SensitiveParameter] array $details, Money $whole, bool $debit, CamtContext $context): ?array
-    {
+    private static function shares(
+        #[SensitiveParameter]
+        array $details,
+        Money $whole,
+        bool $debit,
+        CamtContext $context,
+    ): ?array {
         $found = [];
         foreach ($details as $detail) {
             $amount = $detail->child('Amt') ?? $detail->path('AmtDtls', 'TxAmt', 'Amt');

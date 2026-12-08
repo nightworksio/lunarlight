@@ -48,7 +48,11 @@ final class Mt940Rest
     public function upTo(int $most, Closure $wanted): string
     {
         $taken = '';
-        for ($count = 0; $count < $most && isset($this->glyphs[$this->at]) && $wanted($this->glyphs[$this->at]); ++$count) {
+        for (
+            $count = 0;
+            $count < $most && isset($this->glyphs[$this->at]) && $wanted($this->glyphs[$this->at]);
+            ++$count
+        ) {
             $taken .= $this->glyphs[$this->at];
             ++$this->at;
         }

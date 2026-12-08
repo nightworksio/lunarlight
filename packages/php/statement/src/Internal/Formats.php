@@ -64,8 +64,14 @@ final class Formats
      *
      * @throws Unreadable
      */
-    public static function read(#[SensitiveParameter] string $format, #[SensitiveParameter] string $bytes, Ceilings $ceilings, int $year): array
-    {
+    public static function read(
+        #[SensitiveParameter]
+        string $format,
+        #[SensitiveParameter]
+        string $bytes,
+        Ceilings $ceilings,
+        int $year,
+    ): array {
         return match ($format) {
             'camt052', 'camt053', 'camt054' => Camt::read($bytes, $ceilings),
             'mt940' => Mt940::read($bytes, $ceilings, $year),
@@ -78,7 +84,10 @@ final class Formats
         };
     }
 
-    /** Which CAMT message an XML document is: by the namespace it declares, or by its message element where a bank left the namespace out. */
+    /**
+     * Which CAMT message an XML document is: by the namespace it declares, or by its message
+     * element where a bank left the namespace out.
+     */
     private static function camt(#[SensitiveParameter] string $head): ?string
     {
         foreach ([0, 1] as $mark) {

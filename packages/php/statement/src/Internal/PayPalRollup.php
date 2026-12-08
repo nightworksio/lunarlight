@@ -29,8 +29,11 @@ final class PayPalRollup
     private array $folded = [];
 
     /** @param list<PayPalLine> $lines */
-    public function __construct(private readonly PayPalColumns $columns, #[SensitiveParameter] private readonly array $lines)
-    {
+    public function __construct(
+        private readonly PayPalColumns $columns,
+        #[SensitiveParameter]
+        private readonly array $lines,
+    ) {
         foreach ($lines as $index => $line) {
             if (!$line->conversion && $line->id !== null) {
                 $this->payments[$line->id] = ($this->payments[$line->id] ?? 0) + 1;
@@ -54,10 +57,16 @@ final class PayPalRollup
     public static function wallet(#[SensitiveParameter] string $native, #[SensitiveParameter] array $legs): ?string
     {
         $restated = array_any($legs, static fn(Money $leg): bool => $leg->currency === $native);
-        $others = array_values(array_filter(array_map(static fn(Money $leg): string => $leg->currency, $legs), static fn(string $other): bool => $other !== $native));
+        $others = array_values(
+            array_filter(
+                array_map(static fn(Money $leg): string => $leg->currency, $legs),
+                static fn(string $other): bool => $other !== $native,
+            ),
+        );
         $first = $others[0] ?? null;
 
-        return $restated && $first !== null && array_all($others, static fn(string $other): bool => $other === $first) ? $first : null;
+        return $restated && $first !== null
+            && array_all($others, static fn(string $other): bool => $other === $first) ? $first : null;
     }
 
     /** The one statement of the export, with `held` rows not booked. */
@@ -109,7 +118,8 @@ final class PayPalRollup
     /** Whether more payments than one have the reference conversion rows name. */
     private function contested(PayPalLine $line): bool
     {
-        return !$line->conversion && $line->id !== null && isset($this->folded[$line->id]) && $this->payments[$line->id] > 1;
+        return !$line->conversion && $line->id !== null && isset($this->folded[$line->id])
+            && $this->payments[$line->id] > 1;
     }
 
     /**
@@ -201,7 +211,9 @@ final class PayPalRollup
         $home = array_values(array_filter($legs, static fn(Money $leg): bool => $leg->currency === $held));
         $away = array_values(array_filter($legs, static fn(Money $leg): bool => $leg->currency !== $held));
         // Only a single leg says what one payment came to.
-        $single = static fn(Money ...$legs): ?Money => \count($legs) === 1 ? $legs[0]->directed($gross->minor < 0) : null;
+        $single = static fn(Money ...$legs): ?Money => \count($legs) === 1 ? $legs[0]->directed(
+            $gross->minor < 0,
+        ) : null;
 
         $contested = $this->contested($line);
         $made = new Entry($booked, $gross);
@@ -229,7 +241,12 @@ final class PayPalRollup
                 $made->note($header, $line->row->cells[$at]);
             }
         }
-        $ids = array_values(array_filter(array_map(static fn(PayPalLine $leg): ?string => $leg->id, $conversions), static fn(?string $id): bool => $id !== null));
+        $ids = array_values(
+            array_filter(
+                array_map(static fn(PayPalLine $leg): ?string => $leg->id, $conversions),
+                static fn(?string $id): bool => $id !== null,
+            ),
+        );
         $made->note('conversion_ids', implode(' ', $ids));
         $booking = [$made];
         if ($fee !== null && $fee->minor !== 0) {

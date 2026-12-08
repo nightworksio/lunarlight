@@ -48,12 +48,17 @@ final class PayPal
     public static function read(#[SensitiveParameter] string $bytes, Ceilings $ceilings): array
     {
         $ceilings->admit($bytes);
-        $found = array_values(array_filter(Row::all(Text::decode($bytes), ',', $ceilings), static fn(Row $row): bool => !$row->blank()));
+        $found = array_values(
+            array_filter(Row::all(Text::decode($bytes), ',', $ceilings), static fn(Row $row): bool => !$row->blank()),
+        );
         $header = array_shift($found) ?? throw Refused::notThisFormat();
         // PayPal pads some headers with a space, and not the same ones in every export.
         $headers = array_map(Text::trim(...), $header->cells);
-        $spoken = PayPalLanguage::of($headers)
-            ?? throw (\in_array(PayPalLanguage::REFERENCE, $headers, true) ? Refused::unsupportedLanguage() : Refused::notThisFormat());
+        $spoken = PayPalLanguage::of($headers) ?? throw (
+            \in_array(PayPalLanguage::REFERENCE, $headers, true)
+                ? Refused::unsupportedLanguage()
+                : Refused::notThisFormat()
+        );
         $columns = new PayPalColumns($spoken, $headers);
         $lines = [];
         $held = 0;
@@ -75,7 +80,12 @@ final class PayPal
             if (!$conversion && !\in_array($event, $spoken->payments, true)) {
                 throw Refused::unknownEvent($row->line);
             }
-            $lines[] = new PayPalLine($row, $conversion, $columns->told($row, $spoken->id), $columns->told($row, PayPalLanguage::REFERENCE));
+            $lines[] = new PayPalLine(
+                $row,
+                $conversion,
+                $columns->told($row, $spoken->id),
+                $columns->told($row, PayPalLanguage::REFERENCE),
+            );
         }
 
         return [new PayPalRollup($columns, $lines)->statement($held)];

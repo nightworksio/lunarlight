@@ -49,7 +49,8 @@ final class CodaMovement
             [$kind, $rest] = Text::splitAtBytes($communication, 3) ?? [$communication, ''];
             $twelve = implode('', \array_slice(Text::characters($rest), 0, 12));
             if (\in_array($kind, self::PAYMENT_REFERENCE, true) && \strlen($twelve) === 12 && Text::digits($twelve)) {
-                $entry->remittance = '+++' . substr($twelve, 0, 3) . '/' . substr($twelve, 3, 4) . '/' . substr($twelve, 7) . '+++';
+                $entry->remittance = '+++' . substr($twelve, 0, 3) . '/' . substr($twelve, 3, 4) . '/'
+                    . substr($twelve, 7) . '+++';
             }
             if ($kind === self::CREDITOR_REFERENCE && str_starts_with($rest, 'RF')) {
                 $entry->remittance = Text::stated($rest);

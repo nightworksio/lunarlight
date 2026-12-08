@@ -15,8 +15,12 @@ final readonly class Named
 {
     /**
      * @param list<string> $signature the columns whose names tell this export from another
-     * @param array{signed: string}|array{amount: string, indicator: string, out: string, into: ?string} $amounts
-     *                                                                                                            one column, signed; or one column, unsigned, and one that says which way it went
+     * @param array{signed: string}|array{
+     *     amount: string,
+     *     indicator: string,
+     *     out: string,
+     *     into: ?string,
+     * } $amounts one column, signed; or one column, unsigned, and one that says which way it went
      * @param array{fixed: string}|array{column: string} $currency the currency of every row, or
      *                                                             the column that names it
      * @param list<string> $description
@@ -104,7 +108,8 @@ final readonly class Named
     {
         $columns = new NamedColumns(array_map(NamedColumns::normal(...), $header->cells));
 
-        return $this->signature !== [] && array_all($this->signature, static fn(string $name): bool => $columns->find($name) !== null);
+        return $this->signature !== []
+            && array_all($this->signature, static fn(string $name): bool => $columns->find($name) !== null);
     }
 
     /**
@@ -115,7 +120,12 @@ final readonly class Named
     public function read(#[SensitiveParameter] string $bytes, Ceilings $ceilings): array
     {
         $ceilings->admit($bytes);
-        $found = array_values(array_filter(Row::all(Text::decode($bytes), $this->delimiter, $ceilings), static fn(Row $row): bool => !$row->blank()));
+        $found = array_values(
+            array_filter(
+                Row::all(Text::decode($bytes), $this->delimiter, $ceilings),
+                static fn(Row $row): bool => !$row->blank(),
+            ),
+        );
         $header = array_shift($found) ?? throw Refused::notThisFormat();
         $columns = new NamedColumns(array_map(NamedColumns::normal(...), $header->cells));
         if (!array_all($this->signature, static fn(string $name): bool => $columns->find($name) !== null)) {

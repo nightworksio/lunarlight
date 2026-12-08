@@ -19,7 +19,9 @@ use SensitiveParameter;
 final class Narrative
 {
     /** The SEPA keywords of a purpose, in the order an entry's `raw` lists them. */
-    private const array KEYWORDS = ['EREF', 'MREF', 'CRED', 'SVWZ', 'KREF', 'PURP', 'IBAN', 'ABWA', 'MDAT', 'COAM', 'OAMT'];
+    private const array KEYWORDS = [
+        'EREF', 'MREF', 'CRED', 'SVWZ', 'KREF', 'PURP', 'IBAN', 'ABWA', 'MDAT', 'COAM', 'OAMT',
+    ];
 
     /** What stands before a BIC in a purpose. */
     private const string BIC = 'BIC ';
@@ -76,7 +78,8 @@ final class Narrative
         );
         $narrative->account ??= $narrative->keyword('IBAN');
         $named = $narrative->keyword('SVWZ');
-        $narrative->description = ($named === null ? null : Text::stated($named)) ?? Text::stated(self::unmarked($purpose));
+        $narrative->description = ($named === null ? null : Text::stated($named))
+            ?? Text::stated(self::unmarked($purpose));
 
         return $narrative;
     }
@@ -180,7 +183,14 @@ final class Narrative
                 break;
             }
         }
-        usort($found, static fn(array $one, array $other): int => array_search($one[0], self::KEYWORDS, true) <=> array_search($other[0], self::KEYWORDS, true));
+        usort(
+            $found,
+            static fn(array $one, array $other): int => array_search($one[0], self::KEYWORDS, true) <=> array_search(
+                $other[0],
+                self::KEYWORDS,
+                true,
+            ),
+        );
         if ($bic !== null) {
             $found[] = ['BIC', $bic];
         }
