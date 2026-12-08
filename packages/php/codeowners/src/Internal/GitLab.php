@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Codeowners\Internal;
 
+use Lunarlight\Bytes\Pcre;
 use Lunarlight\Codeowners\Limits;
 use Lunarlight\Codeowners\Reason;
 use Lunarlight\Codeowners\Rule;
@@ -32,6 +33,15 @@ final class GitLab
     /** The characters Ruby's `\s` takes, which GitLab splits an entry and reads a heading by. */
     private const string SPACES = " \t\n\x0B\x0C\r";
 
+    /** What GitLab strips from both ends of a line: Ruby's `strip` takes a NUL as well. */
+    private const string STRIPPED = self::SPACES . "\0";
+
+    /** What a heading's approvals count may hold before its `]`. */
+    private const string COUNTED = '0123456789' . self::SPACES;
+
+    /** What a heading's default owners may be written with. */
+    private const string DEFAULTS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789@_./-' . self::SPACES;
+
     /** The most approvals a heading's count holds, past which it is that number. */
     private const int MOST_APPROVALS = 0xFFFF_FFFF;
 
@@ -51,7 +61,7 @@ final class GitLab
 
                 continue;
             }
-            $line = trim($written, self::SPACES . "\0");
+            $line = trim($written, self::STRIPPED);
             if (Lines::blank($line) || str_starts_with($line, '#')) {
                 continue;
             }
@@ -66,7 +76,7 @@ final class GitLab
                 if ($entry instanceof Reason) {
                     $skipped[] = new Skipped($number, $entry);
                 } else {
-                    self::keep($sections, $entries, $skipped, $entry, $number);
+                    self::keep($sections[$section], $entries, $skipped, $entry, $number);
                 }
             }
         }
@@ -129,36 +139,22 @@ final class GitLab
         $approvals = 0;
         if (str_starts_with($after, '[')) {
             $counted = substr($after, 1);
-            $count = ltrim($counted, '0123456789' . self::SPACES);
+            $count = ltrim($counted, self::COUNTED);
             if (str_starts_with($count, ']')) {
-                $approvals = self::number(substr($counted, 0, \strlen($counted) - \strlen($count)));
+                // The number Ruby's `to_i` reads, as PHP's cast reads it: the leading spaces
+                // skipped, then as many digits as follow. A number past what a count holds is
+                // the most it holds.
+                $approvals = min((int) $counted, self::MOST_APPROVALS);
                 $after = substr($count, 1);
             }
         }
-        preg_match('~^[A-Za-z0-9@_./ \t\n\x0B\x0C\r-]*~', $after, $defaults);
-        $defaults = trim($defaults[0] ?? '', self::SPACES . "\0");
+        $defaults = trim(substr($after, 0, strspn($after, self::DEFAULTS)), self::SPACES);
         $owners = \count(References::owners($defaults));
         if ($owners > $limits->mostOwners()) {
             return new Reason(Skip::TooManyOwners, $owners);
         }
 
         return [$name, $optional, $approvals, $defaults];
-    }
-
-    /**
-     * The number Ruby's `to_i` reads at the start of `written`: its leading spaces skipped, then
-     * as many digits as follow, 0 where none do. A number past what a count holds is the most it
-     * holds.
-     */
-    private static function number(#[SensitiveParameter] string $written): int
-    {
-        preg_match('/^[0-9]*/', ltrim($written, self::SPACES), $digits);
-        $number = 0;
-        foreach (str_split($digits[0] ?? '') as $digit) {
-            $number = min($number * 10 + (int) $digit, self::MOST_APPROVALS);
-        }
-
-        return $number;
     }
 
     /**
@@ -216,47 +212,38 @@ final class GitLab
      */
     public static function split(#[SensitiveParameter] string $line): array
     {
-        for ($at = 0; $at < \strlen($line); ++$at) {
-            if (str_contains(self::SPACES, $line[$at]) && ($at === 0 || $line[$at - 1] !== '\\')) {
-                return [substr($line, 0, $at), ltrim(substr($line, $at), self::SPACES)];
-            }
-        }
-
-        return [$line, ''];
+        // A line holds no `\n`, which is all `.` does not take.
+        return preg_match('/\A(.*?)(?<!\\\\)[ \t\n\x0B\x0C\r]+(.*)\z/', $line, $parts) === 1 ? [$parts[1], $parts[2]] : [$line, ''];
     }
 
     /**
      * The pattern GitLab keeps an entry by and matches a path with, as its `normalize_pattern`
-     * writes it: `*` alone is every path, a leading `\#` is `#`, a `\` before spaces is one space,
-     * a pattern not starting with `/` is matched at any depth, and one ending in `/` takes
-     * everything within.
+     * writes it: a leading `\#` is `#`, a `\` before spaces is one space, a pattern not starting
+     * with `/` is matched at any depth, so that `*` alone is every path, and one ending in `/`
+     * takes everything within.
      */
     public static function normalized(#[SensitiveParameter] string $pattern): string
     {
-        if ($pattern === '*') {
-            return '/**/*';
-        }
         if (str_starts_with($pattern, '\#')) {
             $pattern = substr($pattern, 1);
         }
-        $spaced = (string) preg_replace('/\\\\[ \t\n\x0B\x0C\r]+/', ' ', $pattern);
+        $spaced = Pcre::replaced('/\\\\[ \t\n\x0B\x0C\r]+/', ' ', $pattern);
         $normal = str_starts_with($spaced, '/') ? $spaced : "/**/{$spaced}";
 
         return str_ends_with($normal, '/') ? "{$normal}**/*" : $normal;
     }
 
     /**
-     * Keeps `entry` in its section, in place of an entry of the same pattern before it, which is
-     * then skipped as replaced.
+     * Keeps `entry` in its section, `kept`, in place of an entry of the same pattern before it,
+     * which is then skipped as replaced. The replaced entry stays in the section's order, and is
+     * passed over as it is gathered.
      *
-     * @param non-empty-list<Kept> $sections
      * @param list<array{Rule, list<Glob>|null}|null> $entries
      * @param list<Skipped> $skipped
      * @param array{string, Rule, list<Glob>|null} $entry
      */
     private static function keep(
-        #[SensitiveParameter]
-        array $sections,
+        Kept $kept,
         #[SensitiveParameter]
         array &$entries,
         #[SensitiveParameter]
@@ -266,13 +253,10 @@ final class GitLab
         int $number,
     ): void {
         [$pattern, $rule, $matcher] = $entry;
-        // An entry's section is one the reader opened before it, so it is there.
-        $kept = $sections[$rule->section() ?? 0];
         $at = \count($entries);
         $before = $kept->patterns[$pattern] ?? null;
         $kept->patterns[$pattern] = $at;
         if ($before !== null) {
-            $kept->order = array_values(array_filter($kept->order, static fn(int $entry): bool => $entry !== $before));
             $replaced = $entries[$before];
             if ($replaced !== null) {
                 $skipped[] = new Skipped($replaced[0]->line(), new Reason(Skip::Replaced, $number));
@@ -308,7 +292,12 @@ final class GitLab
             }
         }
         foreach ($sections as $kept) {
-            $order = array_values(array_map(static fn(int $at): int => $moved[$at], array_filter($kept->order, static fn(int $at): bool => isset($moved[$at]))));
+            $order = [];
+            foreach ($kept->order as $at) {
+                if (isset($moved[$at])) {
+                    $order[] = $moved[$at];
+                }
+            }
             $optional = $order !== [] && array_all($order, static fn(int $at): bool => $parts->rules[$at]->optional());
             $parts->sections[] = new Section($kept->name, $optional);
             $parts->sectioned[] = $order;

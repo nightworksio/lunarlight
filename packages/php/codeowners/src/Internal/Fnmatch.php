@@ -141,11 +141,7 @@ final class Fnmatch
         }
         $members = [];
         while (true) {
-            $character = $characters[$at] ?? null;
-            if ($character === null) {
-                return null;
-            }
-            if ($character === ']') {
+            if (($characters[$at] ?? null) === ']') {
                 return [$negated, $members, $at + 1];
             }
             $low = self::member($characters, $at);
@@ -154,10 +150,8 @@ final class Fnmatch
             }
             if ($characters[$at] === '-' && ($characters[$at + 1] ?? null) !== ']') {
                 ++$at;
-                $high = self::member($characters, $at);
-                if ($high === null) {
-                    return null;
-                }
+                // Where the range has no end the class never closes, which the next member finds.
+                $high = self::member($characters, $at) ?? $low;
                 $members[] = [$low, $high];
             } else {
                 $members[] = [$low, $low];

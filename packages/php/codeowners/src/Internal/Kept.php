@@ -12,7 +12,10 @@ namespace Lunarlight\Codeowners\Internal;
  */
 final class Kept
 {
-    /** @var list<int> its entries, as indices into what is read, in the order GitLab asks them */
+    /**
+     * @var list<int> its entries, as indices into what is read, in the order GitLab asks them,
+     *                those a later entry replaced among them
+     */
     public array $order = [];
 
     /** @var array<string, int> its entries by their pattern as GitLab writes it */

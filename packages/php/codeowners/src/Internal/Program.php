@@ -59,9 +59,6 @@ final class Program
 
     private int $start = 0;
 
-    /** Whether it matches only from the start of a path, so that it is not tried from anywhere else. */
-    private bool $anchored = false;
-
     private function __construct(private readonly int $most) {}
 
     /**
@@ -70,13 +67,12 @@ final class Program
      */
     public static function compile(Node $root, int $most): ?self
     {
-        $program = new self(intdiv(max($most, 0), self::BYTES));
+        $program = new self(intdiv($most, self::BYTES));
         try {
             $program->start = $program->emitted($root, 0);
         } catch (TooBig) {
             return null;
         }
-        $program->anchored = $program->onlyAtTheStart();
 
         return $program;
     }
@@ -102,18 +98,14 @@ final class Program
         foreach ($points as $at => $point) {
             $next = [];
             $seen = [];
-            foreach (array_keys($current) as $pc) {
+            foreach ($current as $pc) {
                 [, $test, $after] = $this->instructions[$pc];
                 if ($this->tests[$test]->takes($point) && $this->follow($next, $seen, $after, $at + 1, $points)) {
                     return true;
                 }
             }
-            if (!$this->anchored && $this->follow($next, $seen, $this->start, $at + 1, $points)) {
+            if ($this->follow($next, $seen, $this->start, $at + 1, $points)) {
                 return true;
-            }
-            if ($next === [] && $this->anchored) {
-                // No way is left open, and none opens later.
-                return false;
             }
             $current = $next;
         }
@@ -125,8 +117,8 @@ final class Program
      * Adds to `steps` each step reached from `pc` at `at` of the path without taking a
      * character, and answers whether the expression matches there.
      *
-     * @param array<int, true> $steps
-     * @param array<int, true> $seen
+     * @param array<int, int> $steps each step, keyed by itself
+     * @param array<int, int> $seen each instruction reached, keyed by itself
      * @param list<int> $points
      */
     private function follow(
@@ -145,13 +137,13 @@ final class Program
             if (isset($seen[$pc])) {
                 continue;
             }
-            $seen[$pc] = true;
+            $seen[$pc] = $pc;
             [$operation, $first, $second] = $this->instructions[$pc];
             if ($operation === self::MATCH) {
                 return true;
             }
             if ($operation === self::STEP) {
-                $steps[$pc] = true;
+                $steps[$pc] = $pc;
             } elseif ($operation === self::SPLIT) {
                 array_push($pending, $second, $first);
             } elseif (self::holds($first, $at, $points)) {
@@ -183,39 +175,14 @@ final class Program
         };
     }
 
-    /** Whether `point` is an ASCII word character, as Rust's ASCII word boundary reads one. */
+    /**
+     * Whether `point` is an ASCII word character, as Rust's ASCII word boundary reads one; the
+     * place before the first character or after the last, where there is none, holds none.
+     */
     private static function word(?int $point): bool
     {
-        return $point !== null && ($point === 0x5F || ($point >= 0x30 && $point <= 0x39)
-            || ($point >= 0x41 && $point <= 0x5A) || ($point >= 0x61 && $point <= 0x7A));
-    }
-
-    /**
-     * Whether every way from the start reaches a step or the end only past the start of the
-     * path, so that the expression can match from there alone.
-     */
-    private function onlyAtTheStart(): bool
-    {
-        $pending = [$this->start];
-        $seen = [];
-        while ($pending !== []) {
-            $pc = array_pop($pending);
-            if (isset($seen[$pc])) {
-                continue;
-            }
-            $seen[$pc] = true;
-            [$operation, $first, $second] = $this->instructions[$pc];
-            if ($operation === self::MATCH || $operation === self::STEP) {
-                return false;
-            }
-            if ($operation === self::SPLIT) {
-                array_push($pending, $first, $second);
-            } elseif ($first !== self::START) {
-                $pending[] = $second;
-            }
-        }
-
-        return true;
+        return $point === null ? false : $point === 0x5F || ($point >= 0x30 && $point <= 0x39)
+            || ($point >= 0x41 && $point <= 0x5A) || ($point >= 0x61 && $point <= 0x7A);
     }
 
     /**
@@ -227,7 +194,8 @@ final class Program
     {
         switch ($node->kind) {
             case Node::STEP:
-                $this->tests[] = $node->test ?? Test::any(true);
+                \assert($node->test !== null);
+                $this->tests[] = $node->test;
 
                 return $this->emit(self::STEP, \count($this->tests) - 1, $next);
 
@@ -235,8 +203,6 @@ final class Program
                 return $this->emit(self::LOOK, $node->look, $next);
 
             case Node::GROUP:
-                return $this->emitted($node->children[0], $next);
-
             case Node::CONCAT:
                 foreach (array_reverse($node->children) as $child) {
                     $next = $this->emitted($child, $next);
@@ -247,7 +213,7 @@ final class Program
             case Node::ALTERNATION:
                 $entries = array_map(fn(Node $child): int => $this->emitted($child, $next), $node->children);
                 $entry = array_pop($entries) ?? $next;
-                foreach (array_reverse($entries) as $first) {
+                foreach ($entries as $first) {
                     $entry = $this->emit(self::SPLIT, $first, $entry);
                 }
 
@@ -271,7 +237,7 @@ final class Program
     {
         $child = $node->children[0];
         if ($node->most === null) {
-            $tail = $this->emit(self::SPLIT, 0, $next);
+            $tail = $this->emit(self::SPLIT, $next, $next);
             $this->instructions[$tail][1] = $this->emitted($child, $tail);
         } else {
             $tail = $next;

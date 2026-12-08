@@ -30,6 +30,9 @@ final class References
     /** The most parents a group's path names before its last part. */
     private const int MOST_PARENTS = 20;
 
+    /** The characters Ruby's `\w` takes. */
+    private const string WORD = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_';
+
     /** The roles GitLab reads after `@@`. */
     private const array ROLES = ['developer', 'maintainer', 'owner'];
 
@@ -65,6 +68,7 @@ final class References
     /**
      * Each `@name` of `characters`, without its `@`, as GitLab's `NAME_REGEXP` finds it: an `@`
      * no word character or `@` stands before, and the longest path of a group or person after it.
+     * A path holds no `@`, so no name starts within another.
      *
      * @param list<string> $characters
      *
@@ -73,18 +77,13 @@ final class References
     public static function names(#[SensitiveParameter] array $characters): array
     {
         $names = [];
-        $at = 0;
-        while (($character = $characters[$at] ?? null) !== null) {
+        foreach ($characters as $at => $character) {
             if ($character === '@' && self::opens($characters, $at)) {
                 $length = self::path(\array_slice($characters, $at + 1));
                 if ($length !== null) {
                     $names[] = implode('', \array_slice($characters, $at + 1, $length));
-                    $at += 1 + $length;
-
-                    continue;
                 }
             }
-            ++$at;
         }
 
         return $names;
@@ -93,7 +92,7 @@ final class References
     /**
      * Each `@@role` of `characters`, without its `@@`, as GitLab's `ROLE_REGEXP` finds it:
      * `developer`, `maintainer` or `owner` in any case, an `s` after it or not, and then a space
-     * or the end.
+     * or the end. A role and the space after it hold no `@`, so no role starts within another.
      *
      * @param list<string> $characters
      *
@@ -102,19 +101,13 @@ final class References
     public static function roles(#[SensitiveParameter] array $characters): array
     {
         $roles = [];
-        $at = 0;
-        while (($character = $characters[$at] ?? null) !== null) {
+        foreach ($characters as $at => $character) {
             if ($character === '@' && ($characters[$at + 1] ?? null) === '@' && self::opens($characters, $at)) {
                 $length = self::role(\array_slice($characters, $at + 2));
                 if ($length !== null) {
                     $roles[] = implode('', \array_slice($characters, $at + 2, $length));
-                    // The space after a role is part of its match.
-                    $at += 2 + $length + 1;
-
-                    continue;
                 }
             }
-            ++$at;
         }
 
         return $roles;
@@ -132,15 +125,10 @@ final class References
     public static function emails(#[SensitiveParameter] array $characters): array
     {
         $emails = [];
-        $from = 0;
-        while ($from < \count($characters)) {
-            $found = self::email($characters, $from);
-            if ($found === null) {
-                break;
-            }
+        while (($found = self::email($characters)) !== null) {
             [$start, $end] = $found;
             $emails[] = implode('', \array_slice($characters, $start, $end - $start));
-            $from = $end;
+            $characters = \array_slice($characters, $end);
         }
 
         return $emails;
@@ -149,7 +137,7 @@ final class References
     /** Whether Ruby's `\w` takes `character`. */
     private static function word(#[SensitiveParameter] ?string $character): bool
     {
-        return $character !== null && preg_match('/^[A-Za-z0-9_]$/D', $character) === 1;
+        return $character !== null && str_contains(self::WORD, $character);
     }
 
     /** Whether Ruby's `\s` takes `character`. */
@@ -197,8 +185,9 @@ final class References
         }
         // The parts before the last that stand whole, as each must, being followed by its `/`.
         $whole = 0;
-        foreach (\array_slice($parts, 0, self::MOST_PARENTS) as [$from, $run]) {
-            if (\count($parts) <= 1 || self::part($characters, $from, $run) !== $run) {
+        // The last part is counted too where it stands whole, and passed over as a parent below.
+        foreach ($parts as [$from, $run]) {
+            if (self::part($characters, $from, $run) !== $run) {
                 break;
             }
             ++$whole;
@@ -273,22 +262,24 @@ final class References
     }
 
     /**
-     * Where the leftmost email address at or after `from` starts and ends.
+     * Where the leftmost email address of `characters` starts and ends.
      *
      * @param list<string> $characters
      *
      * @return ?array{int, int}
      */
-    private static function email(#[SensitiveParameter] array $characters, int $from): ?array
+    private static function email(#[SensitiveParameter] array $characters): ?array
     {
         $free = static fn(?string $character): bool => $character !== null && $character !== '@' && !self::space($character);
-        for ($start = $from; $start < \count($characters); ++$start) {
+        foreach (array_keys($characters) as $start) {
+            // A local part longer than the most read is no `@` away from here, and is read from
+            // a later start.
             $local = 0;
-            while ($local <= self::MOST_LOCAL && $free($characters[$start + $local] ?? null)) {
+            while ($local < self::MOST_LOCAL && $free($characters[$start + $local] ?? null)) {
                 ++$local;
             }
             $at = $start + $local;
-            if ($local === 0 || $local > self::MOST_LOCAL || ($characters[$at] ?? null) !== '@') {
+            if ($local === 0 || ($characters[$at] ?? null) !== '@') {
                 continue;
             }
             $run = 0;

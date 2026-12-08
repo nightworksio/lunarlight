@@ -72,6 +72,9 @@ final class Go
         'w' => [[0x30, 0x39], [0x41, 0x5A], [0x61, 0x7A], [0x5F, 0x5F]],
     ];
 
+    /** The repetition operators, each with the least and the most times it repeats. */
+    private const array REPEATS = ['*' => [0, null], '+' => [1, null], '?' => [0, 1]];
+
     /** The flags Go reads, each with what it sets. */
     private const array FLAGS = ['i' => self::FOLDED, 'm' => self::LINES, 's' => self::NEWLINES, 'U' => 0];
 
@@ -113,7 +116,7 @@ final class Go
     /** @var list<Frame> the groups the innermost is in, the whole expression first */
     private array $outer = [];
 
-    /** @var array<string, true> the names of the groups so far */
+    /** @var array<string, string> the names of the groups so far, each keyed by itself */
     private array $names = [];
 
     /** What Rust refuses first in what Go reads, said where Go refuses nothing. */
@@ -122,7 +125,7 @@ final class Go
     /** @param list<string> $characters */
     private function __construct(#[SensitiveParameter] private readonly array $characters)
     {
-        $this->frame = new Frame(0);
+        $this->frame = new Frame($this->flags);
     }
 
     /**
@@ -158,9 +161,9 @@ final class Go
                 ')' => $this->close(),
                 '^' => $this->item(Node::look($this->set(self::LINES) ? Program::LINE_START : Program::START)),
                 '$' => $this->item(Node::look($this->set(self::LINES) ? Program::LINE_END : Program::END)),
-                '.' => $this->item(Node::step(Test::any($this->set(self::NEWLINES)))),
+                '.' => $this->item(Node::step(Test::any($this->set(self::NEWLINES), $this->set(self::FOLDED)))),
                 '[' => $this->class(),
-                '*', '+', '?' => $this->repeat($this->at + 1),
+                '*', '+', '?' => $this->repeat($this->at + 1, ...self::REPEATS[$character]),
                 '{' => $this->brace(),
                 '\\' => $this->escape(),
                 default => $this->item($this->literal(Utf8::ord($character))),
@@ -180,10 +183,10 @@ final class Go
         return ($this->flags & $flag) !== 0;
     }
 
-    /** The characters from `from` to `to`, as Go quotes them in an error. */
+    /** The characters from `from` to `to`, or to the end where it is before `to`, as Go quotes them in an error. */
     private function quoted(int $from, int $to): string
     {
-        return implode('', \array_slice($this->characters, $from, max(min($to, \count($this->characters)) - $from, 0)));
+        return implode('', \array_slice($this->characters, $from, $to - $from));
     }
 
     /** Adds `node` to the branch that is open, and steps past what it is written with, to `to` or one character. */
@@ -245,7 +248,9 @@ final class Go
         }
         --$this->open;
         $closed = $this->frame;
-        $this->frame = array_pop($this->outer) ?? new Frame(0);
+        $outer = array_pop($this->outer);
+        \assert($outer !== null);
+        $this->frame = $outer;
         $this->flags = $closed->flags;
         $this->item(Node::group($closed->node()));
     }
@@ -268,28 +273,22 @@ final class Go
      */
     private function brace(): void
     {
-        $after = $this->counted();
-        if ($after === null) {
+        $count = $this->counted();
+        if ($count === null) {
             $this->item($this->literal(0x7B));
         } else {
-            $this->repeat($after);
+            $this->repeat($count[2], $count[0], $count[1]);
         }
     }
 
     /**
      * A repetition operator, from the place read up to `after`, and the `?` after it that makes
-     * it lazy.
+     * it lazy: at least `least` times, and at most `most`, or any number where it is null.
      *
      * @throws Refused
      */
-    private function repeat(int $after): void
+    private function repeat(int $after, int $least, ?int $most): void
     {
-        [$least, $most] = match ($this->characters[$this->at]) {
-            '*' => [0, null],
-            '+' => [1, null],
-            '?' => [0, 1],
-            default => \array_slice($this->count() ?? [0, null], 0, 2),
-        };
         if (($this->characters[$after] ?? null) === '?') {
             ++$after;
         }
@@ -312,75 +311,50 @@ final class Go
     }
 
     /**
-     * Where a counted repetition at the place read, `{n}`, `{n,}` or `{n,m}`, ends, as Go's
-     * `parseRepeat` reads one; null where the `{` opens none and is a character.
+     * The counted repetition at the place read, `{n}`, `{n,}` or `{n,m}`, as Go's `parseRepeat`
+     * reads one: its least, its most where it has one, and where it ends; null where the `{`
+     * opens none and is a character.
+     *
+     * @return ?array{int, ?int, int}
      *
      * @throws Refused where it repeats more than a thousand times, or its most is below its
      *                 least, which Go refuses
      */
-    private function counted(): ?int
+    private function counted(): ?array
     {
         $count = $this->count();
-        if ($count === null) {
-            return null;
-        }
-        [$least, $most, $after] = $count;
-        if ($least > self::MOST_REPEAT || ($most !== null && ($most > self::MOST_REPEAT || $most < $least))) {
-            throw new Refused("invalid repeat count: `{$this->quoted($this->at, $after)}`");
+        if ($count !== null) {
+            [$least, $most, $after] = $count;
+            if ($least > self::MOST_REPEAT || ($most !== null && ($most > self::MOST_REPEAT || $most < $least))) {
+                throw new Refused("invalid repeat count: `{$this->quoted($this->at, $after)}`");
+            }
         }
 
-        return $after;
+        return $count;
     }
 
     /**
-     * A counted repetition's least, its most where it has one, and where it ends.
+     * A counted repetition's least, its most where it has one, and where it ends. Each number is
+     * decimal, at most what Rust's counts hold, and starts with a `0` only where that is all of
+     * it, as Go reads no leading zero.
      *
      * @return ?array{int, ?int, int}
      */
     private function count(): ?array
     {
-        $least = $this->integer($this->at + 1);
-        if ($least === null) {
+        $rest = implode('', \array_slice($this->characters, $this->at));
+        if (preg_match('/\A\{(0|[1-9][0-9]*)(?:(,)(0|[1-9][0-9]*)?)?\}/', $rest, $count, PREG_UNMATCHED_AS_NULL) !== 1) {
             return null;
         }
-        [$least, $at] = $least;
-        $most = $least;
-        if (($this->characters[$at] ?? null) === ',') {
-            ++$at;
-            $most = null;
-            if (($this->characters[$at] ?? null) !== '}') {
-                $read = $this->integer($at);
-                if ($read === null) {
-                    return null;
-                }
-                [$most, $at] = $read;
-            }
+        [$written, $least, $comma, $most] = $count;
+        $least = min((int) $least, self::MOST_COUNT);
+        if ($comma === null) {
+            $most = $least;
+        } elseif ($most !== null) {
+            $most = min((int) $most, self::MOST_COUNT);
         }
 
-        return ($this->characters[$at] ?? null) === '}' ? [$least, $most, $at + 1] : null;
-    }
-
-    /**
-     * The decimal number at `at`, at most what Rust's counts hold, and where it ends; null where
-     * there is none, or it starts with a `0` that is not all of it, as Go reads no leading zero.
-     *
-     * @return ?array{int, int}
-     */
-    private function integer(int $at): ?array
-    {
-        $digits = '';
-        while (ctype_digit($this->characters[$at + \strlen($digits)] ?? '')) {
-            $digits .= $this->characters[$at + \strlen($digits)];
-        }
-        if ($digits === '' || (\strlen($digits) > 1 && $digits[0] === '0')) {
-            return null;
-        }
-        $value = 0;
-        foreach (str_split($digits) as $digit) {
-            $value = min($value * 10 + (int) $digit, self::MOST_COUNT);
-        }
-
-        return [$value, $at + \strlen($digits)];
+        return [$least, $most, $this->at + \strlen($written)];
     }
 
     /**
@@ -427,7 +401,7 @@ final class Go
         } elseif (isset($this->names[$name])) {
             $this->rust ??= 'duplicate capture group name';
         }
-        $this->names[$name] = true;
+        $this->names[$name] = $name;
         $this->open($this->flags, $end);
     }
 
@@ -439,37 +413,35 @@ final class Go
      */
     private function flagged(): void
     {
+        // Each flag set or cleared, with what it sets: those set are set first, and then those
+        // cleared are cleared, as Go reads them in order and clears after the `-`.
         $set = [];
         $cleared = [];
         $clearing = false;
-        $flagged = false;
         $at = $this->at + 2;
         $character = null;
         for (; ; ++$at) {
             $character = $this->characters[$at] ?? null;
             if ($character !== null && isset(self::FLAGS[$character])) {
                 if ($clearing) {
-                    $cleared[$character] = true;
+                    $cleared[$character] = self::FLAGS[$character];
                 } else {
-                    $set[$character] = true;
+                    $set[$character] = self::FLAGS[$character];
                 }
-                $flagged = true;
             } elseif ($character === '-' && !$clearing) {
                 $clearing = true;
-                $flagged = false;
-            } elseif (($character === ':' || $character === ')') && (!$clearing || $flagged)) {
+            } elseif (($character === ':' || $character === ')') && (!$clearing || $cleared !== [])) {
                 break;
             } else {
                 throw new Refused("invalid or unsupported Perl syntax: `{$this->quoted($this->at, $at + 1)}`");
             }
         }
-        $set = array_diff_key($set, $cleared);
         $flags = $this->flags;
-        foreach (array_keys($set) as $flag) {
-            $flags |= self::FLAGS[$flag];
+        foreach ($set as $flag) {
+            $flags |= $flag;
         }
-        foreach (array_keys($cleared) as $flag) {
-            $flags &= ~self::FLAGS[$flag];
+        foreach ($cleared as $flag) {
+            $flags &= ~$flag;
         }
         if ($character === ':') {
             $this->open($flags, $at + 1);
@@ -500,7 +472,6 @@ final class Go
             // Rust is given `(?-u:\b)`: a group, one deeper.
             'b' => $this->item(Node::look(Program::WORD, 1), $after),
             'B' => $this->item(Node::look(Program::NOT_WORD, 1), $after),
-            'C' => throw new Refused('invalid escape sequence: `\C`'),
             'Q' => $this->quote($after),
             'p', 'P' => throw new Refused(self::unicode($this->quoted($from, $after))),
             'd', 'D', 's', 'S', 'w', 'W' => $this->item(self::perl($next, $this->set(self::FOLDED)), $after),
@@ -518,7 +489,8 @@ final class Go
 
                 break;
             }
-            $this->item($this->literal(Utf8::ord($character)), $at + 1);
+            $this->add($this->literal(Utf8::ord($character)));
+            $this->last = self::ITEM;
             ++$at;
         }
         if ($this->last === self::REPEAT) {
@@ -554,14 +526,12 @@ final class Go
         }
         $at = $from + 2;
         $invalid = fn(int $to): Refused => new Refused("invalid escape sequence: `{$this->quoted($from, $to)}`");
-        $octal = fn(int $at): ?int => preg_match('/^[0-7]$/D', $this->characters[$at] ?? '') === 1
-            ? (int) $this->characters[$at] : null;
-        if (preg_match('/^[0-7]$/D', $written) === 1) {
-            if ($written !== '0' && $octal($at) === null) {
+        if (str_contains(self::OCTAL, $written)) {
+            if ($written !== '0' && $this->octal($at) === null) {
                 throw $invalid($at);
             }
             $value = (int) $written;
-            for ($digits = 0; $digits < 2 && ($digit = $octal($at)) !== null; ++$digits) {
+            for ($digits = 0; $digits < 2 && ($digit = $this->octal($at)) !== null; ++$digits) {
                 $value = $value * 8 + $digit;
                 ++$at;
             }
@@ -570,16 +540,29 @@ final class Go
             [$value, $at] = $hex;
         } elseif (isset(self::CONTROLS[$written])) {
             $value = self::CONTROLS[$written];
-        } elseif (\strlen($written) === 1 && \ord($written) < 0x80 && !ctype_alnum($written)) {
+        } elseif (\strlen($written) === 1 && !ctype_alnum($written)) {
+            // A character of one byte is ASCII.
             $value = \ord($written);
         } else {
             throw $invalid($at);
         }
-        if ($value > 0x10FFFF || ($value >= 0xD800 && $value <= 0xDFFF)) {
+        // What is read is at most `10FFFF`, and a surrogate is no character.
+        if ($value >= 0xD800 && $value <= 0xDFFF) {
             throw $invalid($at);
         }
 
         return [$value, $at];
+    }
+
+    /** The octal digits. */
+    private const string OCTAL = '01234567';
+
+    /** The octal digit at `at`, or null where there is none. */
+    private function octal(int $at): ?int
+    {
+        $character = $this->characters[$at] ?? null;
+
+        return $character !== null && str_contains(self::OCTAL, $character) ? (int) $character : null;
     }
 
     /** The escapes of a control character Go reads, each with the character it stands for. */
@@ -596,22 +579,19 @@ final class Go
         if (($this->characters[$at] ?? null) !== '{') {
             $digits = ($this->characters[$at] ?? '') . ($this->characters[$at + 1] ?? '');
 
-            return \strlen($digits) === 2 && ctype_xdigit($digits) ? [(int) hexdec($digits), $at + 2] : null;
+            return \strlen($digits) === 2 && ctype_xdigit($digits) ? [\intval($digits, 16), $at + 2] : null;
         }
-        $value = 0;
-        for ($at = $at + 1, $digits = 0; ; ++$at, ++$digits) {
-            $character = $this->characters[$at] ?? null;
-            if ($character === '}') {
-                return $digits > 0 ? [$value, $at + 1] : null;
-            }
-            if ($character === null || \strlen($character) !== 1 || !ctype_xdigit($character)) {
+        // A number grows with each digit, so it is past `10FFFF` at its end where it is anywhere.
+        $digits = '';
+        for ($end = $at + 1; ($character = $this->characters[$end] ?? null) !== '}'; ++$end) {
+            if ($character === null || !ctype_xdigit($character)) {
                 return null;
             }
-            $value = $value * 16 + (int) hexdec($character);
-            if ($value > 0x10FFFF) {
-                return null;
-            }
+            $digits .= $character;
         }
+        $value = \intval($digits, 16);
+
+        return $digits !== '' && $value <= 0x10FFFF ? [$value, $end + 1] : null;
     }
 
     /**

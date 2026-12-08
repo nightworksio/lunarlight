@@ -14,9 +14,6 @@ use SensitiveParameter;
  */
 final readonly class Node
 {
-    /** Matches nothing but the empty text: an empty group or branch. */
-    public const int EMPTY = 0;
-
     /** One character that its test takes. */
     public const int STEP = 1;
 
@@ -32,7 +29,7 @@ final readonly class Node
     /** Its one child, repeated from its least to its most times. */
     public const int REPEAT = 5;
 
-    /** Its children, one after the other: two or more. */
+    /** Its children, one after the other: none, or two or more. */
     public const int CONCAT = 6;
 
     /** Any one of its children: two or more. */
@@ -47,16 +44,11 @@ final readonly class Node
         #[SensitiveParameter]
         public array $children = [],
         public ?Test $test = null,
-        public int $look = 0,
-        public int $least = 0,
+        public int $look = /* @infection-ignore-all equivalent: only a look's look is read */ 0,
+        public int $least = /* @infection-ignore-all equivalent: only a repetition's least is read */ 0,
         public ?int $most = null,
         private int $holds = 0,
     ) {}
-
-    public static function empty(): self
-    {
-        return new self(self::EMPTY);
-    }
 
     public static function flags(): self
     {
@@ -99,14 +91,15 @@ final readonly class Node
         return \count($branches) === 1 ? $branches[0] : new self(self::ALTERNATION, $branches);
     }
 
-    /** @param list<self> $parts */
+    /**
+     * The parts of a branch, one after the other: one part alone is itself, and none matches
+     * nothing but the empty text, an empty group or branch.
+     *
+     * @param list<self> $parts
+     */
     private static function concat(#[SensitiveParameter] array $parts): self
     {
-        return match (\count($parts)) {
-            0 => self::empty(),
-            1 => $parts[0],
-            default => new self(self::CONCAT, $parts),
-        };
+        return \count($parts) === 1 ? $parts[0] : new self(self::CONCAT, $parts);
     }
 
     /**

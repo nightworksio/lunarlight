@@ -151,7 +151,13 @@ final class Forgejo
         if ($program === null) {
             return new Reason(Skip::Compiled, $limits->mostCompiledLine());
         }
-        $owners = array_values(array_filter(array_map(self::owner(...), $named)));
+        $owners = [];
+        foreach ($named as $word) {
+            $owner = self::owner($word);
+            if ($owner !== null) {
+                $owners[] = $owner;
+            }
+        }
         if ($owners === []) {
             return new Reason(Skip::NoOwner);
         }

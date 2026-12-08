@@ -107,14 +107,14 @@ final class GitHub
         }
         $owners = [];
         foreach ($named as $word) {
-            $owners[] = self::owner($word) ?? new Reason(Skip::NotAnOwner, said: $word);
-        }
-        $refused = array_find($owners, static fn(Owner|Reason $owner): bool => $owner instanceof Reason);
-        if ($refused instanceof Reason) {
-            return $refused;
+            $owner = self::owner($word);
+            if ($owner === null) {
+                return new Reason(Skip::NotAnOwner, said: $word);
+            }
+            $owners[] = $owner;
         }
 
-        return [$pattern, array_values(array_filter($owners, static fn(Owner|Reason $owner): bool => $owner instanceof Owner)), $globs];
+        return [$pattern, $owners, $globs];
     }
 
     /**
@@ -159,15 +159,14 @@ final class GitHub
         }
     }
 
-    /** Whether `word` is an email address: something, an `@`, and a domain, with no `/`. */
+    /**
+     * Whether `word`, which starts with no `@`, is an email address: something, an `@`, and a
+     * domain, with no other `@` and no `/`.
+     */
     private static function email(#[SensitiveParameter] string $word): bool
     {
-        $at = strpos($word, '@');
-        if ($at === false) {
-            return false;
-        }
-        $domain = substr($word, $at + 1);
+        $parts = explode('@', $word);
 
-        return $at > 0 && $domain !== '' && !str_contains($domain, '@') && !str_contains($word, '/');
+        return \count($parts) === 2 && $parts[1] !== '' && !str_contains($word, '/');
     }
 }
