@@ -161,6 +161,10 @@ final class GoTest extends TestCase
         self::assertTrue(self::anywhere('a$', 'ba'));
         self::assertFalse(self::anywhere('a$', "a\n"));
         self::assertTrue(self::anywhere('(?m)a$', "a\n"));
+        // A match of no characters, which starts past the first where alone its look holds.
+        self::assertTrue(self::anywhere('\b', ' a'));
+        self::assertFalse(self::anywhere('\b', '  '));
+        self::assertTrue(self::anywhere('$', 'ab'));
     }
 
     public function testAnOrbitHoldsEveryCaseOfACharacter(): void
