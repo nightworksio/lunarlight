@@ -68,7 +68,7 @@ class Tools(unittest.TestCase):
         script = (pins.ROOT / ".github/scripts/install-tool.sh").read_text()
         manifest = json.loads((pins.ROOT / "packages/ts/package.json").read_text())
         pinned = {pin.name: pin.version for pin in pins.tools(script)}
-        self.assertEqual(f"pnpm@{pinned['pnpm']}", manifest["packageManager"])
+        self.assertEqual(manifest["packageManager"], f"pnpm@{pinned['pnpm']}")
 
 
 class Downloads(unittest.TestCase):
@@ -144,8 +144,10 @@ class DataFiles(unittest.TestCase):
 
     def test_a_file_whose_first_line_names_no_source_is_refused(self):
         for first in ["language aa ab", "date 2026-11", "cldr", "cldr 49 and more", ""]:
-            with self.subTest(first), self.assertRaises(ValueError):
-                pins.data(self.tree({"crates/a/data/subtags.txt": first + "\n"}))
+            with self.subTest(first):
+                root = self.tree({"crates/a/data/subtags.txt": first + "\n"})
+                with self.assertRaises(ValueError):
+                    pins.data(root)
 
     def test_the_crates_own_data_files_are_read(self):
         found = pins.data(pins.ROOT)
