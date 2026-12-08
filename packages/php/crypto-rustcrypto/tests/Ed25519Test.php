@@ -35,6 +35,12 @@ final class Ed25519Test extends TestCase
         self::assertTrue(Ed25519::weak("\1" . str_repeat("\0", 30) . "\x80"));
         self::assertFalse(Ed25519::weak(sodium_crypto_sign_publickey($pair)));
         self::assertFalse(Ed25519::weak($identity . "\0"));
+        self::assertFalse(Ed25519::weak(substr($identity, 0, 31)));
+        // A point of order 8, its sign set: the sign is the top bit of the last byte alone.
+        $eighth = (string) hex2bin('26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05');
+        self::assertTrue(Ed25519::weak($eighth));
+        $eighth[31] = "\x85";
+        self::assertTrue(Ed25519::weak($eighth));
         self::assertFalse(Ed25519::verifies(PublicKey::ed25519($identity), 'the message', $identity . str_repeat("\0", 32)));
         self::assertFalse(Ed25519::verifies($public, 'the message', $identity . substr($signature, 32)));
     }
