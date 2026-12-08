@@ -34,7 +34,12 @@ final class RustSourceTest extends TestCase
     {
         $source = Files::read(Files::repository(self::SOURCE));
         self::assertSame(1, preg_match("/^const {$name}: [^=]+= (.*?);$/ms", $source, $declared));
-        preg_match_all("/'\\\\u\\{([0-9a-f]+)\\}'\\.\\.='\\\\u\\{([0-9a-f]+)\\}'/", $declared[1], $ranges, PREG_SET_ORDER);
+        preg_match_all(
+            "/'\\\\u\\{([0-9a-f]+)\\}'\\.\\.='\\\\u\\{([0-9a-f]+)\\}'/",
+            $declared[1],
+            $ranges,
+            PREG_SET_ORDER,
+        );
 
         return array_map(static fn(array $range): array => [(int) hexdec($range[1]), (int) hexdec($range[2])], $ranges);
     }
@@ -46,7 +51,12 @@ final class RustSourceTest extends TestCase
      */
     private static function php(string $class): array
     {
-        preg_match_all('/\\\\x\{([0-9a-f]+)\}(?:-\\\\x\{([0-9a-f]+)\})?/', $class, $ranges, PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL);
+        preg_match_all(
+            '/\\\\x\{([0-9a-f]+)\}(?:-\\\\x\{([0-9a-f]+)\})?/',
+            $class,
+            $ranges,
+            PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL,
+        );
         self::assertSame(
             $class,
             implode('', array_map(static fn(array $range): string => (string) $range[0], $ranges)),
@@ -54,7 +64,10 @@ final class RustSourceTest extends TestCase
         );
 
         return array_map(
-            static fn(array $range): array => [(int) hexdec((string) $range[1]), (int) hexdec($range[2] ?? (string) $range[1])],
+            static fn(array $range): array => [
+                (int) hexdec((string) $range[1]),
+                (int) hexdec($range[2] ?? (string) $range[1]),
+            ],
             $ranges,
         );
     }
