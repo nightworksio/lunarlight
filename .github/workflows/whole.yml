@@ -1,0 +1,155 @@
+# Every mutant of the workspace and of every PHP package, weekly and when
+# started by hand. ci.yml mutates what each pull request and each push
+# brought; this run takes the rest, which no run of the gate can test within
+# its time. `just mutants` and `just php <package>` run the same.
+name: whole
+
+on:
+  schedule:
+    - cron: "41 3 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A run takes about a day, and one started while another runs waits for it,
+# so the two never share the runners.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  # The PHP packages, as php-whole is handed them: one name for each
+  # directory of packages/php with a composer.json, the tools among them.
+  php-packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      packages: ${{ steps.list.outputs.packages }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - id: list
+        run: |
+          packages="$(for manifest in packages/php/*/composer.json; do
+            basename "$(dirname "$manifest")"
+          done | jq --raw-input --slurp --compact-output 'split("\n") | map(select(. != ""))')"
+          echo "packages=${packages}" >> "$GITHUB_OUTPUT"
+
+  # Every PHP package checked whole, every mutant of it among the rest: a
+  # job for each package on each PHP, so that none holds more than one
+  # package's mutants within its time. Its steps are those of ci.yml's php
+  # job, and each package's mutant log is kept as an artifact.
+  php-whole:
+    name: php whole ${{ matrix.package }} ${{ matrix.php }}
+    needs: php-packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.php-packages.outputs.packages) }}
+        php: ["8.4", "8.5"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            bindings/php/target
+          key: php-ext-${{ matrix.php }}-${{ hashFiles('rust-toolchain.toml', 'bindings/php/Cargo.lock') }}
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: simplexml, sodium, openssl, intl
+          coverage: pcov
+          tools: composer:v2, php-config
+          # PHP turns assertions on only from its ini, and PHPUnit fails a
+          # run whose configuration asks for them where it cannot.
+          ini-values: zend.assertions=1
+      # ext-php-rs reads PHP's headers through libclang, which the runner
+      # image does not carry.
+      - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends libclang-dev
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: packages/php/tools/vendor
+          key: php-tools-${{ hashFiles('packages/php/tools/composer.lock') }}
+      - env:
+          PACKAGE: ${{ matrix.package }}
+        run: packages/php/tools/run.sh "$PACKAGE" check
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: php-mutants-${{ matrix.package }}-${{ matrix.php }}
+          path: |
+            packages/php/tools/build/${{ matrix.package }}/mutants.txt
+            packages/php/tools/build/${{ matrix.package }}/mutants.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Every mutant of the workspace, about seventeen thousand. One takes a
+  # minute or two to build and test, so they are dealt over 128 shards of
+  # about 135 each, a shard given nearly the six hours a hosted job may run.
+  # Twenty jobs run at once, so the whole takes about a day. A shard is
+  # ci.yml's mutants-shard, on a disk cleared the same way, and any missed
+  # mutant fails it.
+  mutants-whole:
+    name: mutants whole ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [
+          0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+          16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
+          32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
+          48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63,
+          64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79,
+          80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95,
+          96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111,
+          112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127,
+        ]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+          key: mutants-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - name: Free the disk of the toolchains no step here uses
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/share/powershell
+          df -h /
+      - run: .github/scripts/install-tool.sh cargo-nextest
+      - run: .github/scripts/install-tool.sh cargo-mutants
+      # The run is ended well before the job is, so that what it found is
+      # uploaded either way.
+      - timeout-minutes: 340
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
+        run: .github/scripts/mutants.sh --in-place --shard "${SHARD}/${SHARDS}" --sharding round-robin
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: mutants-${{ matrix.shard }}
+          path: mutants.out
+          retention-days: 7

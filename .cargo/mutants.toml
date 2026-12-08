@@ -1,7 +1,7 @@
 # cargo-mutants, for `just mutants` and the `mutants` jobs in
-# .github/workflows/ci.yml. Every crate of the workspace is mutated, the
-# architecture tooling included, and a mutant no test notices fails the run.
-# So does one whose tests time out.
+# .github/workflows/ci.yml and whole.yml. Every crate of the workspace is
+# mutated, the architecture tooling included, and a mutant no test notices
+# fails the run. So does one whose tests time out.
 #
 # Every skip is written here with its reason beside it.
 #
