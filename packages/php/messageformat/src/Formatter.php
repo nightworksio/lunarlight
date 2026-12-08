@@ -38,7 +38,10 @@ use ValueError;
  */
 final readonly class Formatter
 {
-    /** How many bytes of values are written before the rest are left out. A short message can use a long value very often. */
+    /**
+     * How many bytes of values are written before the rest are left out. A short message can use a
+     * long value very often.
+     */
     public const int MOST = 1_048_576;
 
     private ?Tag $tag;
@@ -57,15 +60,23 @@ final readonly class Formatter
      *
      * @throws ValueError where `locale` is no language tag
      */
-    public function __construct(#[SensitiveParameter] string $locale, private ?bool $isolate = null, ?callable $functions = null)
-    {
+    public function __construct(
+        #[SensitiveParameter]
+        string $locale,
+        private ?bool $isolate = null,
+        ?callable $functions = null,
+    ) {
         $this->functions = $functions === null ? null : $functions(...);
         if (Extension::answers('messageformat')) {
             if (!Utf8::is($locale)) {
                 Language::tag($locale);
             }
             $this->tag = null;
-            $this->native = new NativeFormatter($locale, $isolate, $this->functions === null ? null : self::bridged($this->functions));
+            $this->native = new NativeFormatter(
+                $locale,
+                $isolate,
+                $this->functions === null ? null : self::bridged($this->functions),
+            );
 
             return;
         }
@@ -95,7 +106,10 @@ final readonly class Formatter
     public function format(Message $message, #[SensitiveParameter] array $arguments = []): Formatted
     {
         if ($this->native !== null) {
-            $given = array_map(static fn(mixed $value): mixed => $value instanceof Number ? $value->native() : $value, $arguments);
+            $given = array_map(
+                static fn(mixed $value): mixed => $value instanceof Number ? $value->native() : $value,
+                $arguments,
+            );
 
             return Formatted::fromNative($this->native->format($message->native(), $given));
         }

@@ -29,7 +29,8 @@ final class Given
             return Decimal::integer($value);
         }
         if (\is_float($value)) {
-            return Decimal::float($value) ?? throw new ValueError(self::float($value) . ' is not a number a message is given');
+            return Decimal::float($value)
+                ?? throw new ValueError(self::float($value) . ' is not a number a message is given');
         }
         if (\is_string($value) && Utf8::is($value)) {
             return $value;

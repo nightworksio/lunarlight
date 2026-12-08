@@ -14,7 +14,10 @@ use Lunarlight\Locale\Tag;
  */
 final class Locales
 {
-    /** What the first line of this `kind` that is about the locale says of it. One about its region goes before one about its language. */
+    /**
+     * What the first line of this `kind` that is about the locale says of it. One about its region
+     * goes before one about its language.
+     */
     public static function find(string $kind, Tag $locale): ?string
     {
         foreach (self::candidates($locale->canonical()) as $tag) {

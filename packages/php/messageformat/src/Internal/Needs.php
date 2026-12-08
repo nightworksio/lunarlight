@@ -41,8 +41,15 @@ final class Needs
         ksort($needs->found, SORT_STRING);
         $found = [];
         foreach ($needs->found as $argument) {
-            $kinds = array_values(array_filter(self::KINDS, static fn(string $kind): bool => isset($argument['kinds'][$kind])));
-            $found[] = ['name' => $argument['name'], 'kinds' => $kinds, 'start' => $argument['start'], 'end' => $argument['end']];
+            $kinds = array_values(
+                array_filter(self::KINDS, static fn(string $kind): bool => isset($argument['kinds'][$kind])),
+            );
+            $found[] = [
+                'name' => $argument['name'],
+                'kinds' => $kinds,
+                'start' => $argument['start'],
+                'end' => $argument['end'],
+            ];
         }
 
         return $found;
@@ -98,7 +105,12 @@ final class Needs
     private function expression(Expression $expression): void
     {
         if ($expression->operand !== null) {
-            $this->operand($expression->operand, self::kind($expression->function), $expression->start, $expression->end);
+            $this->operand(
+                $expression->operand,
+                self::kind($expression->function),
+                $expression->start,
+                $expression->end,
+            );
         }
         $this->options($expression->function->options ?? []);
     }

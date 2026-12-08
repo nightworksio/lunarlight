@@ -224,7 +224,9 @@ final class Mf2
     {
         $text = '';
         while (true) {
-            $text .= $this->reader->take(static fn(int $next): bool => !\in_array($next, [0x00, 0x5C, 0x7B, 0x7D], true));
+            $text .= $this->reader->take(
+                static fn(int $next): bool => !\in_array($next, [0x00, 0x5C, 0x7B, 0x7D], true),
+            );
             $escaped = $this->escaped();
             if ($escaped === null) {
                 return $text;

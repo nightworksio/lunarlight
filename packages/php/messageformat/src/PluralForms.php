@@ -132,7 +132,10 @@ final readonly class PluralForms implements Stringable
             try {
                 return $this->native->evaluate(self::digits($count));
             } catch (NativeUnevaluable $unevaluable) {
-                throw new Unevaluable($unevaluable->getMessage(), \is_string($unevaluable->kind) ? $unevaluable->kind : '');
+                throw new Unevaluable(
+                    $unevaluable->getMessage(),
+                    \is_string($unevaluable->kind) ? $unevaluable->kind : '',
+                );
             } catch (ValueError) {
                 throw self::noCount($count);
             }
@@ -181,7 +184,12 @@ final readonly class PluralForms implements Stringable
      * first count and its value, `unused_form` with the form, `shared_form` with the form and its
      * categories, and `split_category` with the category and its forms, in that order.
      *
-     * @return array{agrees: bool, findings: list<array<string, mixed>>, forms: list<list<string>>, names: list<?string>}
+     * @return array{
+     *     agrees: bool,
+     *     findings: list<array<string, mixed>>,
+     *     forms: list<list<string>>,
+     *     names: list<?string>,
+     * }
      *
      * @throws ValueError where `locale` is no language tag
      */
@@ -193,7 +201,14 @@ final readonly class PluralForms implements Stringable
             $mapping['findings'] = Message::sorted($mapping['findings']);
             ksort($mapping, SORT_STRING);
 
-            /** @var array{agrees: bool, findings: list<array<string, mixed>>, forms: list<list<string>>, names: list<?string>} */
+            /**
+             * @var array{
+             *     agrees: bool,
+             *     findings: list<array<string, mixed>>,
+             *     forms: list<list<string>>,
+             *     names: list<?string>,
+             * }
+             */
             return $mapping;
         }
         $mapping = $this->own()->categories(Language::tag($locale));
@@ -243,12 +258,18 @@ final readonly class PluralForms implements Stringable
 
     private static function noCount(#[SensitiveParameter] string $text): ValueError
     {
-        return new ValueError(Text::debugQuoted($text) . ' is no count: a count is a whole number from 0 to 18446744073709551615, in decimal');
+        return new ValueError(
+            Text::debugQuoted($text)
+                . ' is no count: a count is a whole number from 0 to 18446744073709551615, in decimal',
+        );
     }
 
     private static function unreadable(FormsMistake $error): Unreadable
     {
-        return new Unreadable($error->getMessage(), [['end' => $error->end, 'kind' => $error->kind, 'start' => $error->start]]);
+        return new Unreadable(
+            $error->getMessage(),
+            [['end' => $error->end, 'kind' => $error->kind, 'start' => $error->start]],
+        );
     }
 
     private function own(): Forms

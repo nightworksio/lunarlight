@@ -63,7 +63,10 @@ final readonly class Message
         }
         $tree = Tree::parse($text, $syntax === 'mf2');
         if (\is_array($tree)) {
-            throw new Unreadable($tree[0]->getMessage(), array_map(static fn(Mistake $error): array => $error->written(), $tree));
+            throw new Unreadable(
+                $tree[0]->getMessage(),
+                array_map(static fn(Mistake $error): array => $error->written(), $tree),
+            );
         }
 
         return new self($text, $syntax, $tree, null);
@@ -115,7 +118,11 @@ final readonly class Message
         }
         $arguments = [];
         foreach (Needs::of($this->tree()) as $argument) {
-            $arguments[$argument['name']] = ['end' => $argument['end'], 'kinds' => $argument['kinds'], 'start' => $argument['start']];
+            $arguments[$argument['name']] = [
+                'end' => $argument['end'],
+                'kinds' => $argument['kinds'],
+                'start' => $argument['start'],
+            ];
         }
 
         return $arguments;

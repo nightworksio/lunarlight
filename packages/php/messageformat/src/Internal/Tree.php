@@ -24,7 +24,12 @@ final readonly class Tree
      * @param list<Declaration> $declarations
      * @param list<Text|Expression|Markup|Select> $pattern
      */
-    private function __construct(public bool $mf2, #[SensitiveParameter] public array $declarations, public array $pattern) {}
+    private function __construct(
+        public bool $mf2,
+        #[SensitiveParameter]
+        public array $declarations,
+        public array $pattern,
+    ) {}
 
     /**
      * Reads a message, in MF2 or else MF1.

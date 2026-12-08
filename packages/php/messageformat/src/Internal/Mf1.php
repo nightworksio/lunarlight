@@ -46,8 +46,13 @@ final class Mf1
     }
 
     /** What formats a value of this type in this style. */
-    private static function formatted(string $kind, #[SensitiveParameter] string $style, int $start, int $end): Annotation
-    {
+    private static function formatted(
+        string $kind,
+        #[SensitiveParameter]
+        string $style,
+        int $start,
+        int $end,
+    ): Annotation {
         [$name, $options] = match ("{$kind},{$style}") {
             'number,' => ['number', []],
             'number,integer' => ['integer', []],
@@ -65,8 +70,13 @@ final class Mf1
     }
 
     /** @param array<string, string> $options */
-    private static function annotation(string $name, #[SensitiveParameter] array $options, int $start, int $end): Annotation
-    {
+    private static function annotation(
+        string $name,
+        #[SensitiveParameter]
+        array $options,
+        int $start,
+        int $end,
+    ): Annotation {
         $settings = [];
         foreach ($options as $option => $value) {
             $settings[] = new Setting($option, new Operand($value, false), $start, $end);
@@ -100,7 +110,10 @@ final class Mf1
         $subtract = ['subtract' => (string) $offset];
 
         return [
-            [self::by($name, 'number', ['select' => 'exact'], $start, $end), self::by($name, 'offset', $subtract + $ordinal, $start, $end)],
+            [
+                self::by($name, 'number', ['select' => 'exact'], $start, $end),
+                self::by($name, 'offset', $subtract + $ordinal, $start, $end),
+            ],
             self::by($name, 'offset', $subtract, $start, $end),
         ];
     }
@@ -110,8 +123,15 @@ final class Mf1
      *
      * @param array<string, string> $options
      */
-    private static function by(string $name, #[SensitiveParameter] string $called, #[SensitiveParameter] array $options, int $start, int $end): Expression
-    {
+    private static function by(
+        string $name,
+        #[SensitiveParameter]
+        string $called,
+        #[SensitiveParameter]
+        array $options,
+        int $start,
+        int $end,
+    ): Expression {
         return self::expression($name, self::annotation($called, $options, $start, $end), $start, $end);
     }
 
@@ -305,7 +325,9 @@ final class Mf1
         $exact = $numeric && $reader->eat('=');
         if ($exact) {
             $error = $reader->expected('a number');
-            $number = $reader->take(static fn(int $next): bool => Chars::isDigit($next) || $next === 0x2D || $next === 0x2E);
+            $number = $reader->take(
+                static fn(int $next): bool => Chars::isDigit($next) || $next === 0x2D || $next === 0x2E,
+            );
             $key = (Decimal::number($number) ?? throw $error)->shortest();
             $this->blank();
         } else {

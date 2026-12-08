@@ -19,7 +19,10 @@ use SensitiveParameter;
  */
 final class Writing
 {
-    /** How many bytes of values are written before the rest are left out. A short message can use a long value very often. */
+    /**
+     * How many bytes of values are written before the rest are left out. A short message can use a
+     * long value very often.
+     */
     public const int MOST = 1_048_576;
 
     private const string LTR = "\u{2066}";
@@ -69,8 +72,14 @@ final class Writing
      *                       direction from moving the text around it; where it is null they are,
      *                       in MF2 and not in MF1
      */
-    public static function format(Tree $message, Tag $locale, #[SensitiveParameter] array $arguments, ?bool $isolate, ?Bridge $functions): self
-    {
+    public static function format(
+        Tree $message,
+        Tag $locale,
+        #[SensitiveParameter]
+        array $arguments,
+        ?bool $isolate,
+        ?Bridge $functions,
+    ): self {
         $writing = new self($locale, $arguments, $functions, $isolate ?? $message->mf2);
         foreach ($message->declarations as $declaration) {
             $writing->declared[$declaration->name] = $writing->resolve($declaration->value);
@@ -130,8 +139,15 @@ final class Writing
      * @param array<string, mixed> $part
      * @param string $text how it is written
      */
-    private function isolated(#[SensitiveParameter] array $part, #[SensitiveParameter] string $text, #[SensitiveParameter] ?string $direction, bool $always): void
-    {
+    private function isolated(
+        #[SensitiveParameter]
+        array $part,
+        #[SensitiveParameter]
+        string $text,
+        #[SensitiveParameter]
+        ?string $direction,
+        bool $always,
+    ): void {
         $mark = match ($direction) {
             'ltr' => $this->rtl || $always ? self::LTR : null,
             'rtl' => self::RTL,
@@ -288,7 +304,11 @@ final class Writing
         $id = $options['u:id'] ?? null;
         $asked = $options['u:dir'] ?? null;
         unset($options['u:id'], $options['u:dir']);
-        $answer = Builtin::call($function->name, new Call($this->locale, $found->value, $options, $variable), $this->functions);
+        $answer = Builtin::call(
+            $function->name,
+            new Call($this->locale, $found->value, $options, $variable),
+            $this->functions,
+        );
         $errors = [];
         $found->id = $id;
         if ($answer instanceof Resolved) {

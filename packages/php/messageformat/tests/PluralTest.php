@@ -39,15 +39,24 @@ final class PluralTest extends TestCase
     public function testTheCategoriesHaveTheirFirstNumbers(): void
     {
         self::assertSame(['one' => '1', 'other' => '0'], PluralRules::cardinal('en')->categories());
-        self::assertSame(['one' => '1', 'two' => '2', 'few' => '3', 'other' => '0'], PluralRules::ordinal('en')->categories());
+        self::assertSame(
+            ['one' => '1', 'two' => '2', 'few' => '3', 'other' => '0'],
+            PluralRules::ordinal('en')->categories(),
+        );
         self::assertSame(['other' => '0'], PluralRules::cardinal('tlh')->categories());
     }
 
     public function testWhatIsNoNumberIsRefused(): void
     {
         $rules = PluralRules::cardinal('en');
-        self::assertSame('01 is not a number', self::thrown(static fn(): string => $rules->category('01'), ValueError::class)->getMessage());
-        self::assertSame('inf is not a number a message is given', self::thrown(static fn(): string => $rules->category(INF), ValueError::class)->getMessage());
+        self::assertSame(
+            '01 is not a number',
+            self::thrown(static fn(): string => $rules->category('01'), ValueError::class)->getMessage(),
+        );
+        self::assertSame(
+            'inf is not a number a message is given',
+            self::thrown(static fn(): string => $rules->category(INF), ValueError::class)->getMessage(),
+        );
         self::thrown(static fn(): string => $rules->category("\xFF"), TypeError::class);
         self::thrown(static fn(): PluralRules => PluralRules::cardinal(''), ValueError::class);
         self::thrown(static fn(): PluralRules => PluralRules::ordinal('-'), ValueError::class);
@@ -78,12 +87,18 @@ final class PluralTest extends TestCase
         self::assertSame(1, $forms->form('2'));
         foreach (['', '-1', '1.0', '+1', ' 1', "1\n", '18446744073709551616', "\xFF"] as $count) {
             $refused = self::thrown(static fn(): string => $forms->evaluate($count), ValueError::class);
-            self::assertStringEndsWith(' is no count: a count is a whole number from 0 to 18446744073709551615, in decimal', $refused->getMessage());
+            self::assertStringEndsWith(
+                ' is no count: a count is a whole number from 0 to 18446744073709551615, in decimal',
+                $refused->getMessage(),
+            );
             self::thrown(static fn(): int => $forms->form($count), ValueError::class);
         }
         self::assertSame(
             '"18446744073709551616" is no count: a count is a whole number from 0 to 18446744073709551615, in decimal',
-            self::thrown(static fn(): string => $forms->evaluate('18446744073709551616'), ValueError::class)->getMessage(),
+            self::thrown(
+                static fn(): string => $forms->evaluate('18446744073709551616'),
+                ValueError::class,
+            )->getMessage(),
         );
     }
 
@@ -94,7 +109,10 @@ final class PluralTest extends TestCase
         self::assertSame('division_by_zero', $unevaluable->kind);
         self::assertSame(0, $divides->form('1'));
         $remainder = PluralForms::parse('nplurals=2; plural=n % 0;');
-        self::assertSame('division_by_zero', self::thrown(static fn(): string => $remainder->evaluate('1'), Unevaluable::class)->kind);
+        self::assertSame(
+            'division_by_zero',
+            self::thrown(static fn(): string => $remainder->evaluate('1'), Unevaluable::class)->kind,
+        );
         $deep = PluralForms::parse('nplurals=2; plural=' . str_repeat('n + ', 100) . 'n;');
         $tooDeep = self::thrown(static fn(): string => $deep->evaluate('1'), Unevaluable::class);
         self::assertSame('too_deep', $tooDeep->kind);
@@ -103,9 +121,15 @@ final class PluralTest extends TestCase
 
     public function testFormsThatCannotBeReadAreRefused(): void
     {
-        $unreadable = self::thrown(static fn(): PluralForms => PluralForms::parse('nplurals=7; plural=n;'), Unreadable::class);
+        $unreadable = self::thrown(
+            static fn(): PluralForms => PluralForms::parse('nplurals=7; plural=n;'),
+            Unreadable::class,
+        );
         self::assertSame([['end' => 10, 'kind' => 'forms_out_of_range', 'start' => 9]], $unreadable->errors);
-        $refused = self::thrown(static fn(): PluralForms => PluralForms::parse("nplurals=2; plural=\xFF;"), ValueError::class);
+        $refused = self::thrown(
+            static fn(): PluralForms => PluralForms::parse("nplurals=2; plural=\xFF;"),
+            ValueError::class,
+        );
         self::assertSame('the plural forms are not UTF-8', $refused->getMessage());
     }
 
@@ -115,7 +139,13 @@ final class PluralTest extends TestCase
         $forms = PluralForms::fromHeader("Language: fr\nplural-forms: nplurals=2; plural=n > 1;\n");
         self::assertSame('nplurals=2; plural=n > 1;', (string) $forms);
         $twice = "Plural-Forms: nplurals=1; plural=0;\nPlural-Forms: nplurals=1; plural=0;\n";
-        self::assertSame('duplicate_field', self::thrown(static fn(): ?PluralForms => PluralForms::fromHeader($twice), Unreadable::class)->errors[0]['kind']);
+        self::assertSame(
+            'duplicate_field',
+            self::thrown(
+                static fn(): ?PluralForms => PluralForms::fromHeader($twice),
+                Unreadable::class,
+            )->errors[0]['kind'],
+        );
         self::thrown(static fn(): ?PluralForms => PluralForms::fromHeader("\xFF"), ValueError::class);
     }
 

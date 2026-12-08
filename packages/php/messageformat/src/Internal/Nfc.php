@@ -132,8 +132,14 @@ final class Nfc
     /** What `first` and `second` compose to, if anything. */
     private static function pair(int $first, int $second): ?int
     {
-        if ($first >= self::LEADS && $first < self::LEADS + 19 && $second >= self::VOWELS && $second < self::VOWELS + self::VOWEL_COUNT) {
-            return self::HANGUL + (($first - self::LEADS) * self::VOWEL_COUNT + $second - self::VOWELS) * self::TRAIL_COUNT;
+        if (
+            $first >= self::LEADS
+            && $first < self::LEADS + 19
+            && $second >= self::VOWELS
+            && $second < self::VOWELS + self::VOWEL_COUNT
+        ) {
+            return self::HANGUL
+                + (($first - self::LEADS) * self::VOWEL_COUNT + $second - self::VOWELS) * self::TRAIL_COUNT;
         }
         $index = $first - self::HANGUL;
         if (

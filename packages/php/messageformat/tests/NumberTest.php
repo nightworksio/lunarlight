@@ -25,7 +25,14 @@ final class NumberTest extends TestCase
 
     public function testWhatIsNoNumberIsRefused(): void
     {
-        foreach (['01' => '01', '.5' => '.5', '+1' => '+1', '' => '', "1\xFF" => "1\u{FFFD}", '1e400' => '1e400'] as $text => $said) {
+        foreach ([
+            '01' => '01',
+            '.5' => '.5',
+            '+1' => '+1',
+            '' => '',
+            "1\xFF" => "1\u{FFFD}",
+            '1e400' => '1e400',
+        ] as $text => $said) {
             try {
                 Number::of($text);
                 self::fail("{$said} was taken");

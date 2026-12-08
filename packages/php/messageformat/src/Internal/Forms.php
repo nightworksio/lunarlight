@@ -115,8 +115,13 @@ final readonly class Forms
      *
      * @throws FormsMistake
      */
-    private static function field(#[SensitiveParameter] string $field, int $base, #[SensitiveParameter] array &$fields): void
-    {
+    private static function field(
+        #[SensitiveParameter]
+        string $field,
+        int $base,
+        #[SensitiveParameter]
+        array &$fields,
+    ): void {
         $expected = static fn(string $expected, int $at): FormsMistake => new FormsMistake(
             'syntax_error',
             $base + $at,
@@ -183,7 +188,10 @@ final readonly class Forms
         return \is_int($value) && U64::compare($value, $this->nplurals) < 0 ? $value : 0;
     }
 
-    /** The value of the field, with a space after each `;`, and the expression with the parentheses C needs and no others. */
+    /**
+     * The value of the field, with a space after each `;`, and the expression with the parentheses
+     * C needs and no others.
+     */
     public function __toString(): string
     {
         return "nplurals={$this->nplurals}; plural={$this->plural};";
@@ -199,7 +207,12 @@ final readonly class Forms
      * gettext chooses for it and has the category CLDR gives it, and so the form is for that
      * category. A count is whole, so a category for fractions alone is the category of no form.
      *
-     * @return array{forms: list<list<string>>, names: list<?string>, findings: list<array<string, mixed>>, agrees: bool}
+     * @return array{
+     *     forms: list<list<string>>,
+     *     names: list<?string>,
+     *     findings: list<array<string, mixed>>,
+     *     agrees: bool,
+     * }
      */
     public function categories(Tag $locale): array
     {

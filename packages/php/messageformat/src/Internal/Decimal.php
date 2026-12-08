@@ -351,7 +351,10 @@ final class Decimal
         return $position - 1 <=> $this->end();
     }
 
-    /** Whether the number is below half an increment past its multiple at `position` (-1), at it (0) or above it (1). */
+    /**
+     * Whether the number is below half an increment past its multiple at `position` (-1), at it (0)
+     * or above it (1).
+     */
     private function half(int $position, int $increment): int
     {
         $digit = $this->digit($position);
@@ -392,7 +395,8 @@ final class Decimal
             return \in_array($this->digit($position + 1) * 10 + $this->digit($position), [25, 75], true);
         }
 
-        return $position < $end || ($increment === 2 ? ($this->digit($position) & 1) === 0 : $this->digit($position) === 5);
+        return $position < $end
+            || ($increment === 2 ? ($this->digit($position) & 1) === 0 : $this->digit($position) === 5);
     }
 
     /** Rounds away from zero. */

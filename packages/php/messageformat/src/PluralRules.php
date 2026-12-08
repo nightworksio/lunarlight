@@ -70,7 +70,9 @@ final readonly class PluralRules
             $value = Decimal::number($value) ?? throw new ValueError("{$value} is not a number");
         }
 
-        return $this->own()->category($value instanceof Decimal ? $value : throw new TypeError('a number was expected'));
+        return $this->own()->category(
+            $value instanceof Decimal ? $value : throw new TypeError('a number was expected'),
+        );
     }
 
     /**

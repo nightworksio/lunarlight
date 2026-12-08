@@ -57,7 +57,11 @@ final class EngineTest extends TestCase
 
     public function testMf1StylesAreWhatTheyAsk(): void
     {
-        $message = Message::parse('{a, number, integer } {b, number, percent} {c, date, short} {d, date, long} {e, date, full} {f, time} {g, time, short} {h, spellout, {x}} {i, number, \'{\'0}', 'mf1');
+        $message = Message::parse(
+            '{a, number, integer } {b, number, percent} {c, date, short} {d, date, long} {e, date, full} {f, time} {g, '
+                . 'time, short} {h, spellout, {x}} {i, number, \'{\'0}',
+            'mf1',
+        );
         $kinds = array_map(static fn(array $argument): array => $argument['kinds'], $message->arguments());
         self::assertSame([
             'a' => ['number'], 'b' => ['number'], 'c' => ['date_time'], 'd' => ['date_time'], 'e' => ['date_time'],
@@ -78,8 +82,12 @@ final class EngineTest extends TestCase
 
     public function testMf1MessagesAreReadWithin32OfEachOther(): void
     {
-        $nested = static fn(int $depth): string => str_repeat('{a, select, other {', $depth) . 'x' . str_repeat('}}', $depth);
-        self::assertSame('x', (string) new Formatter('en')->format(Message::parse($nested(Message::DEEPEST), 'mf1'), ['a' => 'b']));
+        $nested = static fn(int $depth): string => str_repeat('{a, select, other {', $depth) . 'x'
+            . str_repeat('}}', $depth);
+        self::assertSame(
+            'x',
+            (string) new Formatter('en')->format(Message::parse($nested(Message::DEEPEST), 'mf1'), ['a' => 'b']),
+        );
         try {
             Message::parse($nested(Message::DEEPEST + 1), 'mf1');
             self::fail('the message was read');

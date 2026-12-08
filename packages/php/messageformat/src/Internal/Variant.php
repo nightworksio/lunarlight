@@ -18,5 +18,11 @@ final readonly class Variant
      *                            every value (`*`, or the `other` of MF1)
      * @param list<Text|Expression|Markup|Select> $pattern
      */
-    public function __construct(#[SensitiveParameter] public array $keys, public array $pattern, public int $start, public int $end) {}
+    public function __construct(
+        #[SensitiveParameter]
+        public array $keys,
+        public array $pattern,
+        public int $start,
+        public int $end,
+    ) {}
 }

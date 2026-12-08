@@ -17,5 +17,12 @@ final readonly class Select
      * @param list<Expression> $selectors
      * @param list<Variant> $variants
      */
-    public function __construct(#[SensitiveParameter] public array $selectors, #[SensitiveParameter] public array $variants, public int $start, public int $end) {}
+    public function __construct(
+        #[SensitiveParameter]
+        public array $selectors,
+        #[SensitiveParameter]
+        public array $variants,
+        public int $start,
+        public int $end,
+    ) {}
 }

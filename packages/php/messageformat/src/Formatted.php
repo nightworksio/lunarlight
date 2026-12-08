@@ -38,8 +38,14 @@ final readonly class Formatted implements Stringable
      * @param list<string|array<string, mixed>> $parts
      * @param list<Mistake> $errors
      */
-    public static function written(#[SensitiveParameter] string $text, #[SensitiveParameter] array $parts, #[SensitiveParameter] array $errors): self
-    {
+    public static function written(
+        #[SensitiveParameter]
+        string $text,
+        #[SensitiveParameter]
+        array $parts,
+        #[SensitiveParameter]
+        array $errors,
+    ): self {
         return new self($text, $parts, array_map(static fn(Mistake $error): array => $error->written(), $errors), null);
     }
 

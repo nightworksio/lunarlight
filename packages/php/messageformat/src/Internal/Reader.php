@@ -106,7 +106,10 @@ final class Reader
         }
     }
 
-    /** Adds an error, unless it is the last one again: a message that ends too soon ends too soon for all that was open. */
+    /**
+     * Adds an error, unless it is the last one again: a message that ends too soon ends too soon
+     * for all that was open.
+     */
     public function fail(Mistake $error): void
     {
         if ($this->errors === [] || !$this->errors[\count($this->errors) - 1]->same($error)) {

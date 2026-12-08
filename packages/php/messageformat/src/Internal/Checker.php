@@ -239,8 +239,13 @@ final class Checker
      *
      * @param array<array-key, true> $seen
      */
-    private static function covers(Plural $rules, #[SensitiveParameter] string $category, #[SensitiveParameter] array $seen): bool
-    {
+    private static function covers(
+        Plural $rules,
+        #[SensitiveParameter]
+        string $category,
+        #[SensitiveParameter]
+        array $seen,
+    ): bool {
         for ($number = 0; $number < 200; ++$number) {
             if ($rules->category(Decimal::integer($number)) === $category && !isset($seen[$number])) {
                 return false;

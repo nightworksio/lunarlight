@@ -60,7 +60,10 @@ final class MessageTest extends TestCase
             Message::parse(str_repeat('a', Message::LONGEST + 1));
             self::fail('the message was read');
         } catch (Unreadable $unreadable) {
-            self::assertSame([['end' => Message::LONGEST + 1, 'kind' => 'too_long', 'start' => 0]], $unreadable->errors);
+            self::assertSame(
+                [['end' => Message::LONGEST + 1, 'kind' => 'too_long', 'start' => 0]],
+                $unreadable->errors,
+            );
         }
     }
 
@@ -83,7 +86,10 @@ final class MessageTest extends TestCase
             self::assertSame(['end', 'kind', 'name', 'start'], array_keys($finding));
             self::assertSame('missing_category', $finding['kind']);
         }
-        self::assertSame('"" cannot be where it is in a language tag', self::refused(static fn(): array => $message->check(''))->getMessage());
+        self::assertSame(
+            '"" cannot be where it is in a language tag',
+            self::refused(static fn(): array => $message->check(''))->getMessage(),
+        );
     }
 
     public function testATranslationIsComparedToItsSource(): void

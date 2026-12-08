@@ -118,7 +118,9 @@ final class Bridge
         if ($direction !== null && $direction !== 'ltr' && $direction !== 'rtl') {
             throw new ValueError("{$direction} is no direction; it is ltr or rtl");
         }
-        $errors = \is_array($answer['errors'] ?? null) ? array_map(self::kind(...), self::texts($answer['errors'])) : [];
+        $errors = \is_array($answer['errors'] ?? null)
+            ? array_map(self::kind(...), self::texts($answer['errors']))
+            : [];
 
         // The value is read last, as the extension reads it, so that each says the same of an answer with two faults.
         return new Resolved(Given::value($value), $text ?? '', $error, $options, $chooses, $direction, $errors);
@@ -138,7 +140,8 @@ final class Bridge
     private static function texts(#[SensitiveParameter] array $list): array
     {
         return array_values(array_map(
-            static fn(mixed $text): string => self::text($text) ?? throw new TypeError('a list of strings was expected'),
+            static fn(mixed $text): string => self::text($text)
+                ?? throw new TypeError('a list of strings was expected'),
             $list,
         ));
     }

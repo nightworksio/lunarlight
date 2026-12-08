@@ -18,12 +18,14 @@ use PHPUnit\Framework\TestCase;
  */
 final class HandOffTest extends TestCase
 {
-    private const array MODES = ['ceil', 'floor', 'expand', 'trunc', 'halfCeil', 'halfFloor', 'halfExpand', 'halfTrunc', 'halfEven'];
+    private const array MODES = [
+        'ceil', 'floor', 'expand', 'trunc', 'halfCeil', 'halfFloor', 'halfExpand', 'halfTrunc', 'halfEven',
+    ];
 
     private const array NUMBERS = [
-        '0', '-0', '0.007', '0.07', '0.1', '0.125', '0.25', '0.375', '1.1', '1.125', '1.2', '1.23', '1.25', '1.3', '1.35',
-        '1.375', '1.4', '1.45', '1.5', '1.6', '1.625', '1.75', '1.8', '1.875', '1.95', '1.99', '2.5', '9.8', '9.99', '-1.25',
-        '-1.375', '-1.6', '-9.99', '1234.5678', '0.0005', '-0.0005', '99.875',
+        '0', '-0', '0.007', '0.07', '0.1', '0.125', '0.25', '0.375', '1.1', '1.125', '1.2', '1.23', '1.25', '1.3',
+        '1.35', '1.375', '1.4', '1.45', '1.5', '1.6', '1.625', '1.75', '1.8', '1.875', '1.95', '1.99', '2.5', '9.8',
+        '9.99', '-1.25', '-1.375', '-1.6', '-9.99', '1234.5678', '0.0005', '-0.0005', '99.875',
     ];
 
     public function testEitherEngineRoundsANumberAlike(): void
@@ -32,7 +34,8 @@ final class HandOffTest extends TestCase
         foreach (['1', '2', '5', '25', '50', '250', '10'] as $increment) {
             foreach (self::MODES as $mode) {
                 foreach ([0, 1, 2, 3] as $digits) {
-                    $rounding[] = "{\$x :number useGrouping=never roundingIncrement={$increment} maximumFractionDigits={$digits} roundingMode={$mode}}";
+                    $rounding[] = "{\$x :number useGrouping=never roundingIncrement={$increment}"
+                        . " maximumFractionDigits={$digits} roundingMode={$mode}}";
                 }
             }
         }
@@ -50,11 +53,12 @@ final class HandOffTest extends TestCase
     public function testEitherEngineWritesTheDigitsAlike(): void
     {
         $options = [
-            'minimumIntegerDigits=3', 'minimumFractionDigits=2', 'maximumSignificantDigits=2', 'minimumSignificantDigits=4',
+            'minimumIntegerDigits=3', 'minimumFractionDigits=2', 'maximumSignificantDigits=2',
+            'minimumSignificantDigits=4',
             'maximumSignificantDigits=2 maximumFractionDigits=3 roundingPriority=morePrecision',
             'maximumSignificantDigits=2 maximumFractionDigits=3 roundingPriority=lessPrecision',
-            'trailingZeroDisplay=stripIfInteger minimumFractionDigits=2', 'signDisplay=always', 'signDisplay=exceptZero',
-            'signDisplay=negative', 'signDisplay=never',
+            'trailingZeroDisplay=stripIfInteger minimumFractionDigits=2', 'signDisplay=always',
+            'signDisplay=exceptZero', 'signDisplay=negative', 'signDisplay=never',
         ];
         $message = Message::parse(implode(' ', array_map(
             static fn(string $option): string => "{\$x :number useGrouping=never {$option}}",
@@ -88,7 +92,9 @@ final class HandOffTest extends TestCase
     public function testEitherEngineAnswersPluralsAlike(): void
     {
         $answers = static function (): array {
-            $forms = PluralForms::parse('nplurals=3; plural=n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2;');
+            $forms = PluralForms::parse(
+                'nplurals=3; plural=n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2;',
+            );
 
             return [
                 PluralRules::cardinal('pl')->categories(),

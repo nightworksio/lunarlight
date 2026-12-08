@@ -55,6 +55,9 @@ final class Asked
      */
     public function pick(string $name, #[SensitiveParameter] array $known): ?array
     {
-        return $this->take($name, static fn(string $value): ?array => \array_key_exists($value, $known) ? [$known[$value]] : null);
+        return $this->take(
+            $name,
+            static fn(string $value): ?array => \array_key_exists($value, $known) ? [$known[$value]] : null,
+        );
     }
 }

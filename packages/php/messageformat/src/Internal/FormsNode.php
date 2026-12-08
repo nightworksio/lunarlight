@@ -38,7 +38,12 @@ final readonly class FormsNode
      * @param int $number the number, as the 64 bits of an integer
      * @param list<self> $operands
      */
-    public function __construct(public string $kind, public int $number = 0, #[SensitiveParameter] public array $operands = []) {}
+    public function __construct(
+        public string $kind,
+        public int $number = 0,
+        #[SensitiveParameter]
+        public array $operands = [],
+    ) {}
 
     /** How tightly it binds, which says where it needs parentheses. */
     public function level(): int

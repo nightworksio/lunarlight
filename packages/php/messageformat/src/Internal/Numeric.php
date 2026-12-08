@@ -143,7 +143,11 @@ final class Numeric
     /** An option that is a small number of digits. */
     private static function digits(Asked $asked, string $name): ?int
     {
-        return $asked->take($name, static fn(string $value): ?array => self::small($value) === null ? null : [self::small($value)])[0] ?? null;
+        return $asked->take(
+            $name,
+            static fn(string $value): ?array => self::small($value) === null ? null : [self::small($value)],
+        )[0]
+            ?? null;
     }
 
     /** Rounds a number to what is written of it, zeros included. */
@@ -164,7 +168,10 @@ final class Numeric
                 $first - $leastSignificant,
             ];
         }
-        $priority = $asked->pick('roundingPriority', ['auto' => null, 'morePrecision' => true, 'lessPrecision' => false]);
+        $priority = $asked->pick(
+            'roundingPriority',
+            ['auto' => null, 'morePrecision' => true, 'lessPrecision' => false],
+        );
         [$end, $zeros] = match (true) {
             $bySignificant === null => $byFraction,
             ($priority[0] ?? null) === null => $bySignificant,

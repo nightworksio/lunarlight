@@ -28,7 +28,10 @@ final class U64
     public static function read(#[SensitiveParameter] string $digits): ?int
     {
         $digits = ltrim($digits, '0');
-        if (\strlen($digits) > \strlen(self::MOST) || (\strlen($digits) === \strlen(self::MOST) && strcmp($digits, self::MOST) > 0)) {
+        if (
+            \strlen($digits) > \strlen(self::MOST)
+            || (\strlen($digits) === \strlen(self::MOST) && strcmp($digits, self::MOST) > 0)
+        ) {
             return null;
         }
         $number = 0;

@@ -122,7 +122,12 @@ final class Valid
             $known[$keys] = $variant->keys;
             $this->pattern($variant->pattern);
         }
-        if (!array_any($known, static fn(array $keys): bool => array_all($keys, static fn(?string $key): bool => $key === null))) {
+        if (
+            !array_any(
+                $known,
+                static fn(array $keys): bool => array_all($keys, static fn(?string $key): bool => $key === null),
+            )
+        ) {
             $this->errors[] = new Mistake('missing_fallback_variant', $select->start, $select->end);
         }
     }

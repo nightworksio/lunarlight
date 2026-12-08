@@ -35,7 +35,10 @@ final readonly class Plural
         return new self(Locales::find('ordinal', $locale) ?? 'other 0');
     }
 
-    /** The form that goes with `number`. How it is written matters: some languages have another one for 1.0 than for 1. */
+    /**
+     * The form that goes with `number`. How it is written matters: some languages have another one
+     * for 1.0 than for 1.
+     */
     public function category(Decimal $number): string
     {
         $written = ltrim((string) $number, '-');

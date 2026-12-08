@@ -89,8 +89,13 @@ final class DecimalTest extends TestCase
     }
 
     #[DataProvider('rounding')]
-    public function testANumberIsRoundedAsIcu4xRoundsIt(string $number, int $position, int $mode, int $increment, string $rounded): void
-    {
+    public function testANumberIsRoundedAsIcu4xRoundsIt(
+        string $number,
+        int $position,
+        int $mode,
+        int $increment,
+        string $rounded,
+    ): void {
         $decimal = Decimal::number($number);
         self::assertNotNull($decimal);
         $decimal->round($position, $mode, $increment);
