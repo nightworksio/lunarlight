@@ -70,7 +70,12 @@ final class RustSourceTest extends TestCase
         $display = substr($source, $start, $end - $start);
         // Each arm, by its variant's name, and the text up to the next arm; the last arm, `_`,
         // is the one of `Unasked`.
-        preg_match_all('/(?:Self::(\w+)|(_)) =>(.*?)(?=(?:Self::\w+|_|dialogue) =>|\z)/s', $display, $arms, PREG_SET_ORDER);
+        preg_match_all(
+            '/(?:Self::(\w+)|(_)) =>(.*?)(?=(?:Self::\w+|_|dialogue) =>|\z)/s',
+            $display,
+            $arms,
+            PREG_SET_ORDER,
+        );
         $bounds = [
             'MOST_LOCAL' => Address::MOST_LOCAL,
             'MOST_LABEL' => Address::MOST_LABEL,

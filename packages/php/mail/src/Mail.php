@@ -121,7 +121,10 @@ final class Mail
         return $utc->format('D, d M Y H:i:s') . ' +0000';
     }
 
-    /** `text` as one line: every run of whitespace one space, every other control character removed, no space at either end. */
+    /**
+     * `text` as one line: every run of whitespace one space, every other control character removed,
+     * no space at either end.
+     */
     public static function oneLine(#[SensitiveParameter] string $text): string
     {
         $words = [];

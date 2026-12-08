@@ -25,7 +25,10 @@ final readonly class Attachment
     /** The most bytes of an attachment's name: what a file's name holds on the file systems a reader saves it to. */
     public const int MOST_FILENAME = 255;
 
-    /** The most bytes of a media type: a type and a subtype of at most 127 characters each and the slash between them (RFC 6838 §4.2). */
+    /**
+     * The most bytes of a media type: a type and a subtype of at most 127 characters each and the
+     * slash between them (RFC 6838 §4.2).
+     */
     public const int MOST_MEDIA_TYPE = 255;
 
     /** The most attachments one message carries, its inline parts among them. */
@@ -42,7 +45,10 @@ final readonly class Attachment
      */
     public const string MIXED_BOUNDARY = '=_mixed';
 
-    /** The boundary between a message's HTML and the inline parts it shows (RFC 2387 §3), held to the same rules as {@see self::MIXED_BOUNDARY}. */
+    /**
+     * The boundary between a message's HTML and the inline parts it shows (RFC 2387 §3), held to
+     * the same rules as {@see self::MIXED_BOUNDARY}.
+     */
     public const string RELATED_BOUNDARY = '=_related';
 
     /** What starts a name in RFC 2231's extended form: its charset and an empty language. */
@@ -87,8 +93,14 @@ final readonly class Attachment
      *                   digits and `!#$&-^_.+`, each started by a letter or a digit, or is a `multipart` or
      *                   `message` type, which a part in base64 is not (RFC 2045 §6.4)
      */
-    public static function of(#[SensitiveParameter] string $filename, #[SensitiveParameter] string $mediaType, #[SensitiveParameter] string $content): self
-    {
+    public static function of(
+        #[SensitiveParameter]
+        string $filename,
+        #[SensitiveParameter]
+        string $mediaType,
+        #[SensitiveParameter]
+        string $content,
+    ): self {
         $filename = Characters::text($filename);
         if (!self::named($filename)) {
             throw new MailError(Kind::BadFilename);
@@ -134,7 +146,9 @@ final readonly class Attachment
         }
         $url = 'cid:';
         foreach (str_split($this->contentId) as $byte) {
-            $url .= ctype_alnum($byte) || str_contains(self::URL_CHARACTERS, $byte) ? $byte : \sprintf('%%%02X', \ord($byte));
+            $url .= ctype_alnum($byte) || str_contains(self::URL_CHARACTERS, $byte)
+                ? $byte
+                : \sprintf('%%%02X', \ord($byte));
         }
 
         return $url;

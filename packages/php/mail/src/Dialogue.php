@@ -65,8 +65,14 @@ final class Dialogue
      * @throws MailError {@see Kind::BadHello} where `hello` is neither a host name nor an address
      *                   literal, and why `message` cannot be sent, as {@see Mail::stuffed()} says
      */
-    public static function sending(#[SensitiveParameter] string $hello, Opening $opening, Envelope $envelope, #[SensitiveParameter] string $message): self
-    {
+    public static function sending(
+        #[SensitiveParameter]
+        string $hello,
+        Opening $opening,
+        Envelope $envelope,
+        #[SensitiveParameter]
+        string $message,
+    ): self {
         $data = Mail::stuffed($message);
         $dialogue = self::probing($hello, $opening);
         $dialogue->envelope = $envelope;
@@ -277,7 +283,11 @@ final class Dialogue
             }
             $number = preg_match('/^\+?([0-9]+)$/D', $words[1] ?? '', $digits) === 1 ? ltrim($digits[1], '0') : '';
             // Zero names no bound, and beyond 64 bits a bound is no number the Rust crate reads.
-            if ($number === '' || \strlen($number) > 20 || (\strlen($number) === 20 && strcmp($number, '18446744073709551615') > 0)) {
+            if (
+                $number === ''
+                || \strlen($number) > 20
+                || (\strlen($number) === 20 && strcmp($number, '18446744073709551615') > 0)
+            ) {
                 continue;
             }
 
@@ -387,7 +397,10 @@ final class Dialogue
         return Step::quit(($step->error ?? new MailError(Kind::Unasked))->recipientAt($this->recipient));
     }
 
-    /** Ends the session for `reply`, not the one asked for at `stage`: a transient failure where it is one, a refusal else. */
+    /**
+     * Ends the session for `reply`, not the one asked for at `stage`: a transient failure where it
+     * is one, a refusal else.
+     */
     private static function failed(Reply $reply, Stage $stage): Step
     {
         $kind = $reply->transient() ? Kind::Transient : Kind::Refused;

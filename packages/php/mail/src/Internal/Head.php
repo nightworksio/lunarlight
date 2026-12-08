@@ -47,7 +47,10 @@ final class Head
 
     private bool $encoded = false;
 
-    /** `name`, where it is a field's name: printable ASCII but the colon (RFC 5322 §2.2), of at most {@see self::MOST_FIELD_NAME} bytes. */
+    /**
+     * `name`, where it is a field's name: printable ASCII but the colon (RFC 5322 §2.2), of at most
+     * {@see self::MOST_FIELD_NAME} bytes.
+     */
     public static function named(string $name): bool
     {
         return preg_match('/^[\x21-\x39\x3B-\x7E]{1,77}$/D', $name) === 1;
@@ -102,8 +105,14 @@ final class Head
      * `text`, which is UTF-8, as encoded-words, `before` written ahead of the first of them and
      * `after` behind the last, each word sized so that the line it stands on holds it with both.
      */
-    public function encoded(#[SensitiveParameter] string $text, #[SensitiveParameter] string $before = '', #[SensitiveParameter] string $after = ''): void
-    {
+    public function encoded(
+        #[SensitiveParameter]
+        string $text,
+        #[SensitiveParameter]
+        string $before = '',
+        #[SensitiveParameter]
+        string $after = '',
+    ): void {
         $characters = Characters::of($text);
         $ahead = $before;
         $at = 0;

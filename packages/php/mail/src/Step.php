@@ -48,6 +48,8 @@ final readonly class Step
     /** @internal */
     public static function quit(Reply|MailError $outcome): self
     {
-        return $outcome instanceof Reply ? new self(Next::Quit, reply: $outcome) : new self(Next::Quit, error: $outcome);
+        return $outcome instanceof Reply
+            ? new self(Next::Quit, reply: $outcome)
+            : new self(Next::Quit, error: $outcome);
     }
 }

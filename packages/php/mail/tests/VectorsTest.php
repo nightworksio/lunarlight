@@ -66,7 +66,9 @@ final class VectorsTest extends VectorsTestCase
     /** @return array<string, mixed> */
     private static function address(Input $input): array
     {
-        $address = $input->any('utf8') === true ? Address::parseUtf8($input->text('text')) : Address::parse($input->text('text'));
+        $address = $input->any('utf8') === true
+            ? Address::parseUtf8($input->text('text'))
+            : Address::parse($input->text('text'));
 
         return ['local' => $address->local, 'domain' => $address->domain, 'ascii' => $address->isAscii()];
     }
@@ -108,7 +110,11 @@ final class VectorsTest extends VectorsTestCase
     private static function attachment(Input $input): Attachment
     {
         $content = base64_decode($input->text('content_base64'), true);
-        $attachment = Attachment::of($input->text('filename'), $input->text('type'), $content === false ? throw new RuntimeException('no base64') : $content);
+        $attachment = Attachment::of(
+            $input->text('filename'),
+            $input->text('type'),
+            $content === false ? throw new RuntimeException('no base64') : $content,
+        );
         $contentId = $input->maybe('content_id');
 
         return $contentId === null ? $attachment : $attachment->inline($contentId);

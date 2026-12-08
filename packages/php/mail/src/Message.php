@@ -63,7 +63,10 @@ final readonly class Message
         private array $attachments,
     ) {}
 
-    /** A message from `from` to `recipients`, known by `id` and dated `date`, with no subject and an empty plain-text body. */
+    /**
+     * A message from `from` to `recipients`, known by `id` and dated `date`, with no subject and an
+     * empty plain-text body.
+     */
     public static function of(Mailbox $from, Recipients $recipients, MessageId $id, DateTimeInterface $date): self
     {
         return new self(
@@ -89,7 +92,10 @@ final readonly class Message
         return $this->with(replyTo: $mailbox);
     }
 
-    /** The same message, its subject `subject` made one line ({@see Mail::oneLine()}): a subject is one line of a list of messages. */
+    /**
+     * The same message, its subject `subject` made one line ({@see Mail::oneLine()}): a subject is
+     * one line of a list of messages.
+     */
     public function subject(#[SensitiveParameter] string $subject): self
     {
         return $this->with(subject: Mail::oneLine($subject));
@@ -101,7 +107,10 @@ final readonly class Message
         return $this->with(text: Characters::text($text));
     }
 
-    /** The same message, with `html` as the alternative to its plain text (RFC 2046 §5.1.4), written after it as the one a reader prefers. */
+    /**
+     * The same message, with `html` as the alternative to its plain text (RFC 2046 §5.1.4), written
+     * after it as the one a reader prefers.
+     */
     public function html(#[SensitiveParameter] string $html): self
     {
         return $this->with(html: Characters::text($html));
@@ -268,7 +277,11 @@ final readonly class Message
         $message = $head->text();
         $body = $this->body($inline);
         if ($attached !== []) {
-            $body = self::multipart('multipart/mixed', Attachment::MIXED_BOUNDARY, [$body, ...array_map(static fn(Attachment $part): array => [$part], $attached)]);
+            $body = self::multipart(
+                'multipart/mixed',
+                Attachment::MIXED_BOUNDARY,
+                [$body, ...array_map(static fn(Attachment $part): array => [$part], $attached)],
+            );
         }
         // The length is worked out first, so a message over its bound is refused before its
         // attachments are written in base64.
@@ -306,7 +319,11 @@ final readonly class Message
         }
         $shown = [self::part('text/html', $this->html)];
         if ($inline !== []) {
-            $shown = self::multipart('multipart/related; type="text/html"', Attachment::RELATED_BOUNDARY, [$shown, ...array_map(static fn(Attachment $part): array => [$part], $inline)]);
+            $shown = self::multipart(
+                'multipart/related; type="text/html"',
+                Attachment::RELATED_BOUNDARY,
+                [$shown, ...array_map(static fn(Attachment $part): array => [$part], $inline)],
+            );
         }
 
         return self::multipart('multipart/alternative', self::BOUNDARY, [[$plain], $shown]);
@@ -321,8 +338,14 @@ final readonly class Message
      *
      * @return list<string|Attachment>
      */
-    private static function multipart(#[SensitiveParameter] string $media, #[SensitiveParameter] string $boundary, #[SensitiveParameter] array $parts): array
-    {
+    private static function multipart(
+        #[SensitiveParameter]
+        string $media,
+        #[SensitiveParameter]
+        string $boundary,
+        #[SensitiveParameter]
+        array $parts,
+    ): array {
         $pieces = ["Content-Type: {$media}; boundary=\"{$boundary}\"\r\n\r\n"];
         foreach ($parts as $part) {
             $pieces = [...$pieces, "--{$boundary}\r\n", ...$part, "\r\n"];

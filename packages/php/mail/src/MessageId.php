@@ -59,14 +59,19 @@ final readonly class MessageId implements Stringable
         return $at === false ? null : self::identity(substr($inside, 0, $at), substr($inside, $at + 1));
     }
 
-    /** The id `left@domain`, where `left` is a dot-atom of ASCII, `domain` a host name, and the two at most {@see self::MOST} bytes. */
+    /**
+     * The id `left@domain`, where `left` is a dot-atom of ASCII, `domain` a host name, and the two
+     * at most {@see self::MOST} bytes.
+     */
     private static function identity(#[SensitiveParameter] string $left, #[SensitiveParameter] string $domain): ?string
     {
         $left = Characters::text($left);
         $domain = Characters::text($domain);
         $id = "{$left}@{$domain}";
 
-        return Characters::dotAtom($left, false) && Characters::hostName($domain) && \strlen($id) <= self::MOST ? $id : null;
+        return Characters::dotAtom($left, false) && Characters::hostName($domain) && \strlen($id) <= self::MOST
+            ? $id
+            : null;
     }
 
     public function __toString(): string

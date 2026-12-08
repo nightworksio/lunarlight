@@ -29,7 +29,10 @@ use Lunarlight\Mail\Step;
 use Lunarlight\Secret\Secret;
 use PHPUnit\Framework\TestCase;
 
-/** What the vectors do not ask: the words of an error, what a dump shows, and a dialogue handed what it did not ask for. */
+/**
+ * What the vectors do not ask: the words of an error, what a dump shows, and a dialogue handed what
+ * it did not ask for.
+ */
 final class MailTest extends TestCase
 {
     public function testEveryKindHasASentenceOfItsOwn(): void
@@ -65,7 +68,10 @@ final class MailTest extends TestCase
 
     public function testAnOpeningHasItsPort(): void
     {
-        self::assertSame([465, 587, 25], array_map(static fn(Opening $opening): int => $opening->port(), Opening::cases()));
+        self::assertSame(
+            [465, 587, 25],
+            array_map(static fn(Opening $opening): int => $opening->port(), Opening::cases()),
+        );
     }
 
     public function testARecipientIsNamedByItsPlace(): void
@@ -168,7 +174,9 @@ final class MailTest extends TestCase
             Recipients::of([Mailbox::parse('to@example.org')]),
             MessageId::of('x', 'example.org'),
             new DateTimeImmutable('2026-11-28T08:04:11Z'),
-        )->html('<p>Hi</p>')->attach(Attachment::of('big.png', 'image/png', str_repeat("\0", 10_000))->inline('big@example.org'));
+        )->html('<p>Hi</p>')->attach(
+            Attachment::of('big.png', 'image/png', str_repeat("\0", 10_000))->inline('big@example.org'),
+        );
         $length = \strlen($message->written(PHP_INT_MAX)->text);
         self::assertSame($length, \strlen($message->written($length)->text));
         try {
@@ -183,7 +191,11 @@ final class MailTest extends TestCase
     public function testNoDumpOfASignInShowsItsCredential(): void
     {
         $password = Secret::named('PASSWORD', 'hunter2');
-        foreach ([Auth::plain('user', $password), Auth::login('user', $password), Auth::xoauth2('user', $password)] as $auth) {
+        foreach ([
+            Auth::plain('user', $password),
+            Auth::login('user', $password),
+            Auth::xoauth2('user', $password),
+        ] as $auth) {
             $dumped = print_r($auth, true) . var_export($auth->__debugInfo(), true);
             self::assertStringNotContainsString('hunter2', $dumped);
             self::assertStringNotContainsString(base64_encode('hunter2'), (string) $auth->first());
@@ -246,7 +258,12 @@ final class MailTest extends TestCase
     {
         $dialogue = Dialogue::probing('client.example.org', Opening::Tls)
             ->signingIn(Auth::login('user', Secret::of('hunter2')));
-        $named = self::after($dialogue, "220 ready\r\n", "250-mx.example.org\r\n250 AUTH LOGIN\r\n", "334 VXNlcm5hbWU6\r\n");
+        $named = self::after(
+            $dialogue,
+            "220 ready\r\n",
+            "250-mx.example.org\r\n250 AUTH LOGIN\r\n",
+            "334 VXNlcm5hbWU6\r\n",
+        );
         self::assertSame(base64_encode('user') . "\r\n", $named->line?->expose());
         self::assertSame(Stage::Auth, self::after($dialogue, "535 no\r\n")->error?->stage);
     }
@@ -277,7 +294,12 @@ final class MailTest extends TestCase
         } catch (MailError $error) {
             self::assertSame(Kind::BadFieldName, $error->kind);
         }
-        $message = Message::of($mailbox, Recipients::of([$mailbox]), MessageId::of('x', 'example.org'), new DateTimeImmutable('2026-11-28T08:04:11Z'));
+        $message = Message::of(
+            $mailbox,
+            Recipients::of([$mailbox]),
+            MessageId::of('x', 'example.org'),
+            new DateTimeImmutable('2026-11-28T08:04:11Z'),
+        );
         $this->expectExceptionObject(new MailError(Kind::BadFieldName));
         $message->field('Bad Name', 'value');
     }
@@ -349,7 +371,10 @@ final class MailTest extends TestCase
 
     public function testRecipientsAreCountedWhereTheyAreMade(): void
     {
-        $most = array_map(static fn(int $at): Mailbox => Mailbox::parse("r{$at}@example.org"), range(1, Recipients::MOST));
+        $most = array_map(
+            static fn(int $at): Mailbox => Mailbox::parse("r{$at}@example.org"),
+            range(1, Recipients::MOST),
+        );
         self::assertCount(Recipients::MOST, Recipients::of($most)->envelope());
         $this->expectExceptionObject(new MailError(Kind::NoRecipient));
         Recipients::of([]);
@@ -374,7 +399,10 @@ final class MailTest extends TestCase
     public function testEveryFieldAMessageWritesItselfIsRefusedAndEveryOtherIsWrittenInTurn(): void
     {
         $message = self::message();
-        foreach (['Bcc', 'Cc', 'Date', 'From', 'In-Reply-To', 'MIME-Version', 'Message-ID', 'References', 'Reply-To', 'Sender', 'Subject', 'To', 'content-x'] as $name) {
+        foreach ([
+            'Bcc', 'Cc', 'Date', 'From', 'In-Reply-To', 'MIME-Version', 'Message-ID', 'References', 'Reply-To',
+            'Sender', 'Subject', 'To', 'content-x',
+        ] as $name) {
             try {
                 $message->field($name, 'x');
                 self::fail("{$name} was taken");
@@ -404,7 +432,8 @@ final class MailTest extends TestCase
         self::assertStringContainsString('<p>two</p>', $text);
         self::assertStringNotContainsString('<p>one</p>', $text);
         self::assertStringContainsString(
-            "In-Reply-To: <second@example.org>\r\nReferences: <earlier@example.org> <first@example.org> <second@example.org>\r\n",
+            "In-Reply-To: <second@example.org>\r\nReferences: <earlier@example.org> <first@example.org> "
+                . "<second@example.org>\r\n",
             $text,
         );
     }

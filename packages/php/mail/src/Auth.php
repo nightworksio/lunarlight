@@ -29,7 +29,8 @@ final readonly class Auth
     /**
      * `AUTH PLAIN` as `username` with `password` (RFC 4616).
      *
-     * @throws MailError {@see Kind::BadCredentials} where either holds a NUL, which parts them in the mechanism's message
+     * @throws MailError {@see Kind::BadCredentials} where either holds a NUL, which parts them in
+     *                   the mechanism's message
      */
     public static function plain(#[SensitiveParameter] string $username, Secret $password): self
     {
@@ -69,7 +70,10 @@ final readonly class Auth
         return new self(Mechanism::Xoauth2, $username, $token);
     }
 
-    /** @internal The `AUTH` line it starts with, its credential in an initial response where it sends one there (RFC 4954 §4). */
+    /**
+     * @internal The `AUTH` line it starts with, its credential in an initial response where it
+     *     sends one there (RFC 4954 §4).
+     */
     public function first(): SecretText
     {
         return match ($this->mechanism) {
@@ -78,7 +82,9 @@ final readonly class Auth
                 ->then("\r\n"),
             Mechanism::Login => SecretText::of("AUTH LOGIN\r\n"),
             Mechanism::Xoauth2 => SecretText::of('AUTH XOAUTH2 ')
-                ->thenSecret($this->encoded("user={$this->username}\x01auth=Bearer {$this->credential->expose()}\x01\x01"))
+                ->thenSecret(
+                    $this->encoded("user={$this->username}\x01auth=Bearer {$this->credential->expose()}\x01\x01"),
+                )
                 ->then("\r\n"),
         };
     }
@@ -110,6 +116,8 @@ final readonly class Auth
     {
         $encoded = base64_encode($value);
 
-        return $this->credential->name === null ? Secret::of($encoded) : Secret::named($this->credential->name, $encoded);
+        return $this->credential->name === null
+            ? Secret::of($encoded)
+            : Secret::named($this->credential->name, $encoded);
     }
 }

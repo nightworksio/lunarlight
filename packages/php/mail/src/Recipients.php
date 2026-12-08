@@ -17,7 +17,14 @@ final readonly class Recipients
      * @param list<Mailbox> $cc those written in the `Cc` field
      * @param list<Mailbox> $bcc those the message goes to unnamed in it
      */
-    private function __construct(#[SensitiveParameter] public array $to, #[SensitiveParameter] public array $cc, #[SensitiveParameter] public array $bcc) {}
+    private function __construct(
+        #[SensitiveParameter]
+        public array $to,
+        #[SensitiveParameter]
+        public array $cc,
+        #[SensitiveParameter]
+        public array $bcc,
+    ) {}
 
     /**
      * The recipients in `to`, `cc` and `bcc`.
@@ -30,8 +37,14 @@ final readonly class Recipients
      *                   where they name more than {@see self::MOST}, and {@see Kind::RepeatedRecipient} where they
      *                   name one address twice, in any case of its domain
      */
-    public static function of(#[SensitiveParameter] array $to, #[SensitiveParameter] array $cc = [], #[SensitiveParameter] array $bcc = []): self
-    {
+    public static function of(
+        #[SensitiveParameter]
+        array $to,
+        #[SensitiveParameter]
+        array $cc = [],
+        #[SensitiveParameter]
+        array $bcc = [],
+    ): self {
         $recipients = new self($to, $cc, $bcc);
         self::counted($recipients->envelope());
 
@@ -68,7 +81,10 @@ final readonly class Recipients
      */
     public function envelope(): array
     {
-        return array_map(static fn(Mailbox $mailbox): Address => $mailbox->address, [...$this->to, ...$this->cc, ...$this->bcc]);
+        return array_map(
+            static fn(Mailbox $mailbox): Address => $mailbox->address,
+            [...$this->to, ...$this->cc, ...$this->bcc],
+        );
     }
 
     /**

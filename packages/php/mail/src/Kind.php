@@ -32,7 +32,10 @@ enum Kind: string
     /** The address is longer than {@see Address::MOST_ADDRESS} bytes. */
     case TooLong = 'too_long';
 
-    /** The display name holds a character that is not written in one, or is longer than {@see Mailbox::MOST_NAME} bytes. */
+    /**
+     * The display name holds a character that is not written in one, or is longer than
+     * {@see Mailbox::MOST_NAME} bytes.
+     */
     case BadName = 'bad_name';
 
     /** A message id is not a dot-atom, `@` and a domain. */
@@ -62,7 +65,10 @@ enum Kind: string
     /** A message carries more than {@see Attachment::MOST} attachments. */
     case TooManyAttachments = 'too_many_attachments';
 
-    /** An inline part's content id is not a dot-atom, `@` and a domain, or is longer than {@see MessageId::MOST} bytes. */
+    /**
+     * An inline part's content id is not a dot-atom, `@` and a domain, or is longer than
+     * {@see MessageId::MOST} bytes.
+     */
     case BadContentId = 'bad_content_id';
 
     /** A message carries two inline parts of one content id. */
@@ -119,7 +125,10 @@ enum Kind: string
     /** The server does not offer SMTPUTF8, which an address beyond ASCII needs. */
     case NoSmtpUtf8 = 'no_smtputf8';
 
-    /** The dialogue was handed what it did not ask for: bytes while it waits for TLS, or after it ended, or a TLS it did not ask for. */
+    /**
+     * The dialogue was handed what it did not ask for: bytes while it waits for TLS, or after it
+     * ended, or a TLS it did not ask for.
+     */
     case Unasked = 'unasked';
 
     /** What it says, in the words the Rust crate says it in. */
@@ -142,7 +151,8 @@ enum Kind: string
             self::TooManyRecipients => 'the message names more than the ' . Recipients::MOST
                 . ' recipients every mail server takes in one message',
             self::RepeatedRecipient => 'the message names one address twice',
-            self::BadFieldName => "the header field's name is not printable ASCII without a colon, of a length a line holds",
+            self::BadFieldName => "the header field's name is not printable ASCII without a colon, "
+                . 'of a length a line holds',
             self::ReservedField => 'the header field is one the message writes itself from its own parts',
             self::BadFilename => "the attachment's name is empty, . or .., longer than " . Attachment::MOST_FILENAME
                 . ' bytes, or holds a control character, a line separator, a quote, a slash, a backslash or a '
@@ -171,7 +181,8 @@ enum Kind: string
             self::OutOfTurn => 'the SMTP server sent a reply nothing asked for',
             self::NoMechanism => 'the SMTP server does not offer the mechanism the dialogue signs in by',
             self::Cleartext => 'the connection is not secured, and a credential is not sent over it',
-            self::NoSmtpUtf8 => 'the SMTP server does not offer SMTPUTF8, which an address beyond ASCII needs (RFC 6531)',
+            self::NoSmtpUtf8 => 'the SMTP server does not offer SMTPUTF8, '
+                . 'which an address beyond ASCII needs (RFC 6531)',
             self::Unasked => 'the dialogue was handed what it did not ask for',
         };
     }
