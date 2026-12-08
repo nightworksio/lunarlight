@@ -9,7 +9,10 @@ enum LinkFault: string
 {
     /** The field is longer than {@see Link::MOST_BYTES}. */
     case TooLong = 'too_long';
-    /** It holds more than {@see Link::MOST_LINKS} links, or a link more than {@see Link::MOST_PARAMETERS} parameters. */
+    /**
+     * It holds more than {@see Link::MOST_LINKS} links, or a link more than
+     * {@see Link::MOST_PARAMETERS} parameters.
+     */
     case TooMany = 'too_many';
     /** It is not written as RFC 8288 says. */
     case Malformed = 'malformed';

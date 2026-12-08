@@ -70,7 +70,10 @@ final readonly class Request
         return [
             'method' => $this->method,
             'url' => \strlen($this->url) . ' bytes',
-            'headers' => array_map(static fn(array $header): string => "{$header[0]}: {$header[1]->redacted()}", $this->headers),
+            'headers' => array_map(
+                static fn(array $header): string => "{$header[0]}: {$header[1]->redacted()}",
+                $this->headers,
+            ),
             'body' => $this->body === null ? 'none' : \strlen($this->body) . ' bytes',
         ];
     }

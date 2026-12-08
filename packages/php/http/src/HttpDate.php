@@ -64,7 +64,8 @@ final class HttpDate
             . '(?<month>[A-Za-z]{3})[' . self::SPACE . ']+'
             . '(?<year>[0-9]{2,4})[' . self::SPACE . ']+'
             . '(?<hour>[0-9]{2})[' . self::SPACE . ']*:[' . self::SPACE . ']*(?<minute>[0-9]{2})'
-            . '(?:[' . self::SPACE . ']*:[' . self::SPACE . ']*(?<second>[0-9]{2})[' . self::SPACE . ']+|[' . self::SPACE . ']+)'
+            . '(?:[' . self::SPACE . ']*:[' . self::SPACE . ']*(?<second>[0-9]{2})[' . self::SPACE . ']+|['
+            . self::SPACE . ']+)'
             . '(?:(?<sign>[+-])(?<hours>[0-9]{2})(?<minutes>[0-9]{2})|(?<name>[^' . self::SPACE . ']{1,5}))'
             . '(?<rest>.*)$/sD';
         if (preg_match($pattern, $text, $found, PREG_UNMATCHED_AS_NULL) !== 1 || !self::commentAlone($found['rest'])) {
@@ -72,7 +73,10 @@ final class HttpDate
         }
         $month = self::MONTHS[strtolower($found['month'])] ?? null;
         $offset = self::offset($found['sign'], $found['hours'], $found['minutes'], $found['name'] ?? '');
-        [$day, $hour, $minute, $second] = array_map(intval(...), [$found['day'], $found['hour'], $found['minute'], $found['second']]);
+        [$day, $hour, $minute, $second] = array_map(
+            intval(...),
+            [$found['day'], $found['hour'], $found['minute'], $found['second']],
+        );
         $year = self::year($found['year']);
         if ($month === null || $offset === null || $day < 1 || $day > Calendar::longest($year, $month)
             || $hour > 23 || $minute > 59 || $second > 60) {

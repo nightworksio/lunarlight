@@ -33,12 +33,24 @@ final class RateLimitTest extends TestCase
         self::assertFalse(self::limited(403, [['X-RateLimit-Remaining', '0'], ['RateLimit-Remaining', '6']]));
         self::assertTrue(self::limited(403, [['RateLimit-Remaining', 'none'], ['X-RateLimit-Remaining', '0']]));
         self::assertTrue(self::limited(403, [['ratelimit-remaining', " 000\t"]]));
-        self::assertFalse(self::limited(403, [['RateLimit-Remaining', '18446744073709551615'], ['X-RateLimit-Remaining', '0']]));
-        self::assertTrue(self::limited(403, [['RateLimit-Remaining', '18446744073709551616'], ['X-RateLimit-Remaining', '0']]));
-        self::assertTrue(self::limited(403, [['RateLimit-Remaining', '184467440737095516150'], ['X-RateLimit-Remaining', '0']]));
-        self::assertFalse(self::limited(403, [['RateLimit-Remaining', '00018446744073709551615'], ['X-RateLimit-Remaining', '0']]));
-        self::assertTrue(self::limited(403, [['RateLimit-Remaining', '99999999999999999999'], ['X-RateLimit-Remaining', '0']]));
-        self::assertFalse(self::limited(403, [['RateLimit-Remaining', '9999999999999999999'], ['X-RateLimit-Remaining', '0']]));
+        self::assertFalse(
+            self::limited(403, [['RateLimit-Remaining', '18446744073709551615'], ['X-RateLimit-Remaining', '0']]),
+        );
+        self::assertTrue(
+            self::limited(403, [['RateLimit-Remaining', '18446744073709551616'], ['X-RateLimit-Remaining', '0']]),
+        );
+        self::assertTrue(
+            self::limited(403, [['RateLimit-Remaining', '184467440737095516150'], ['X-RateLimit-Remaining', '0']]),
+        );
+        self::assertFalse(
+            self::limited(403, [['RateLimit-Remaining', '00018446744073709551615'], ['X-RateLimit-Remaining', '0']]),
+        );
+        self::assertTrue(
+            self::limited(403, [['RateLimit-Remaining', '99999999999999999999'], ['X-RateLimit-Remaining', '0']]),
+        );
+        self::assertFalse(
+            self::limited(403, [['RateLimit-Remaining', '9999999999999999999'], ['X-RateLimit-Remaining', '0']]),
+        );
         foreach (['', ' ', '+0', '-0', '0.0', 'ten'] as $unread) {
             self::assertFalse(self::limited(403, [['X-RateLimit-Remaining', $unread]]), $unread);
         }
@@ -141,7 +153,10 @@ final class RateLimitTest extends TestCase
         self::assertSame(4_500_000.0, $reset('2026-12-31T00:00:00Z'));
         self::assertSame(4_586_400.0, $reset('2027-01-01T00:00:00Z'));
         self::assertNotNull($reset('2028-02-29T00:00:00Z'));
-        self::assertSame(86_400.0 * 365 + 300, self::wait([['Date', 'Sat, 08 Nov 2025 22:00:00 GMT'], ['RateLimit-Reset', '2026-11-08T22:05:00Z']]));
+        self::assertSame(
+            86_400.0 * 365 + 300,
+            self::wait([['Date', 'Sat, 08 Nov 2025 22:00:00 GMT'], ['RateLimit-Reset', '2026-11-08T22:05:00Z']]),
+        );
         foreach ([
             '2026-11-08T22:05:00',
             '2026-11-08',
@@ -232,9 +247,16 @@ final class RateLimitTest extends TestCase
 
     public function testAMomentIsHeldToTheYearsRustHolds(): void
     {
-        self::assertSame(1.0, self::wait([['Date', 'Sat, 01 Jan 0000 00:00:00 GMT'], ['RateLimit-Reset', '+000000-01-01T00:00:01Z']]));
-        self::assertNull(self::wait([['Date', 'Sat, 01 Jan 0000 00:00:00 GMT'], ['RateLimit-Reset', '-000000-01-01T00:00:01Z']]));
-        $at = static fn(string $date, string $value): ?float => self::wait([['Date', $date], ['RateLimit-Reset', $value]]);
+        self::assertSame(
+            1.0,
+            self::wait([['Date', 'Sat, 01 Jan 0000 00:00:00 GMT'], ['RateLimit-Reset', '+000000-01-01T00:00:01Z']]),
+        );
+        self::assertNull(
+            self::wait([['Date', 'Sat, 01 Jan 0000 00:00:00 GMT'], ['RateLimit-Reset', '-000000-01-01T00:00:01Z']]),
+        );
+        $at = static fn(string $date, string $value): ?float => self::wait(
+            [['Date', $date], ['RateLimit-Reset', $value]],
+        );
         self::assertSame(0.0, $at('Thu, 30 Dec 9999 22:00:00 GMT', '9999-12-30T22:00:00Z'));
         self::assertNull($at('Thu, 30 Dec 9999 22:00:00 GMT', '9999-12-30T22:00:01Z'));
         self::assertSame(0.0, $at('Thu, 30 Dec 9999 22:00:00 GMT', '9999-12-31T00:00:01+02:00:00.5'));

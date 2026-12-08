@@ -27,11 +27,21 @@ final class HttpTest extends TestCase
     public function testAResponseAnswersFromItsHeadersAndIsDumpedWithoutWhatItCarries(): void
     {
         $response = new Response(429, [['Retry-After', '7'], ['Set-Cookie', 'hunter2']], 'token=hunter2');
-        self::assertSame(['7', 7.0, false], [$response->header('retry-after'), $response->retryAfter(), $response->succeeded()]);
+        self::assertSame(
+            ['7', 7.0, false],
+            [$response->header('retry-after'), $response->retryAfter(), $response->succeeded()],
+        );
         self::assertSame(['status' => 429, 'headers' => 2, 'body' => '13 bytes'], $response->__debugInfo());
         self::assertStringNotContainsString('hunter2', print_r($response, true));
         self::assertSame('longer than was read', new Response(200, [], null)->__debugInfo()['body']);
-        self::assertSame([true, true, false], [new Response(200, [], '')->succeeded(), new Response(299, [], '')->succeeded(), new Response(300, [], '')->succeeded()]);
+        self::assertSame(
+            [true, true, false],
+            [
+                new Response(200, [], '')->succeeded(),
+                new Response(299, [], '')->succeeded(),
+                new Response(300, [], '')->succeeded(),
+            ],
+        );
         self::assertFalse(new Response(199, [], '')->succeeded());
     }
 
@@ -62,7 +72,10 @@ final class HttpTest extends TestCase
         self::assertSame(['b', 'a', 'c', 'd', 'e'], array_keys($members));
         self::assertEquals(new Item(new Bare('bytes', 'hi'), ['q' => new Bare('date', 5)]), $members['b']);
         self::assertEquals(
-            new InnerList([new Item(new Bare('token', 'x')), new Item(new Bare('string', 'y'))], ['p' => new Bare('boolean', false)]),
+            new InnerList(
+                [new Item(new Bare('token', 'x')), new Item(new Bare('string', 'y'))],
+                ['p' => new Bare('boolean', false)],
+            ),
             $members['a'],
         );
         self::assertEquals(new Item(new Bare('display', "\u{e9}")), $members['c']);
@@ -90,8 +103,10 @@ final class HttpTest extends TestCase
     }
 
     #[DataProvider('refused')]
-    public function testADictionaryIsRefusedAtTheByteWhereReadingStoppedAndSaysNothingOfTheField(string $field, int $at): void
-    {
+    public function testADictionaryIsRefusedAtTheByteWhereReadingStoppedAndSaysNothingOfTheField(
+        string $field,
+        int $at,
+    ): void {
         try {
             Structured::dictionary($field);
             self::fail('the field is read');

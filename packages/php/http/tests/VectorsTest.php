@@ -176,7 +176,10 @@ final class VectorsTest extends VectorsTestCase
         return ['ok' => array_map(static fn(Link $link): array => [
             'target' => $link->target()->expose(),
             'relations' => $link->relations(),
-            'parameters' => array_map(static fn(array $parameter): array => [$parameter[0], $parameter[1]->expose()], $link->parameters()),
+            'parameters' => array_map(
+                static fn(array $parameter): array => [$parameter[0], $parameter[1]->expose()],
+                $link->parameters(),
+            ),
         ], $links)];
     }
 
@@ -210,7 +213,10 @@ final class VectorsTest extends VectorsTestCase
     {
         return $member instanceof Item
             ? self::item($member)
-            : ['inner' => array_map(self::item(...), $member->items), 'parameters' => self::parameters($member->parameters)];
+            : [
+                'inner' => array_map(self::item(...), $member->items),
+                'parameters' => self::parameters($member->parameters),
+            ];
     }
 
     /** @return array<string, mixed> */

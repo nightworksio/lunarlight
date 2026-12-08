@@ -34,8 +34,16 @@ final class LinkTest extends TestCase
     {
         foreach ([
             ['<' . str_repeat('a', Link::MOST_BYTES) . '>', LinkFault::TooLong, 'its links are longer than are read'],
-            [implode(',', array_fill(0, Link::MOST_LINKS + 1, '<a>')), LinkFault::TooMany, 'it has more links, or parameters on a link, than are read'],
-            ['<a>' . str_repeat('; x', Link::MOST_PARAMETERS + 1), LinkFault::TooMany, 'it has more links, or parameters on a link, than are read'],
+            [
+                implode(',', array_fill(0, Link::MOST_LINKS + 1, '<a>')),
+                LinkFault::TooMany,
+                'it has more links, or parameters on a link, than are read',
+            ],
+            [
+                '<a>' . str_repeat('; x', Link::MOST_PARAMETERS + 1),
+                LinkFault::TooMany,
+                'it has more links, or parameters on a link, than are read',
+            ],
             ['<secret', LinkFault::Malformed, 'its links are not written as RFC 8288 says'],
         ] as [$text, $fault, $says]) {
             try {
@@ -45,7 +53,15 @@ final class LinkTest extends TestCase
                 self::assertSame([$fault, $fault->value, $says], [$error->fault, $error->kind, $error->getMessage()]);
             }
         }
-        foreach (["<a\u{a0}b>", "<\xff>", "<a>; t=\"\xff\"", 'ab>', '<', "<a>; t=\"\u{85}\"", "<a>; t=\"\\\n\""] as $text) {
+        foreach ([
+            "<a\u{a0}b>",
+            "<\xff>",
+            "<a>; t=\"\xff\"",
+            'ab>',
+            '<',
+            "<a>; t=\"\u{85}\"",
+            "<a>; t=\"\\\n\"",
+        ] as $text) {
             try {
                 Link::parse($text);
                 self::fail($text);
@@ -58,13 +74,22 @@ final class LinkTest extends TestCase
     public function testSpacesStandAroundAParametersEqualsSignAndAfterALink(): void
     {
         [$link, $next] = Link::parse('<a> ; x = 1 ;y= "2", <>');
-        self::assertSame([['x', '1'], ['y', '2']], array_map(static fn(array $parameter): array => [$parameter[0], $parameter[1]->expose()], $link->parameters()));
+        self::assertSame(
+            [['x', '1'], ['y', '2']],
+            array_map(
+                static fn(array $parameter): array => [$parameter[0], $parameter[1]->expose()],
+                $link->parameters(),
+            ),
+        );
         self::assertSame('', $next->target()->expose());
     }
 
     public function testAQuotedValueHoldsAnyCharacterButAControlOne(): void
     {
-        self::assertSame("\u{20ac}\t\"", Link::parse("<a>; title=\"\u{20ac}\t\\\"\"")[0]->parameter('title')?->expose());
+        self::assertSame(
+            "\u{20ac}\t\"",
+            Link::parse("<a>; title=\"\u{20ac}\t\\\"\"")[0]->parameter('title')?->expose(),
+        );
     }
 
     public function testAResponsesLinksAreAllItsLinkFieldsAsOneList(): void

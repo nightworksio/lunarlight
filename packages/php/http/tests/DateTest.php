@@ -21,7 +21,9 @@ final class DateTest extends TestCase
     /** The seconds since 1970 at the start of the day, as PHP's calendar counts them. */
     private static function midnight(int $year, int $month, int $day): int
     {
-        return new DateTimeImmutable('@0')->setTimezone(new DateTimeZone('UTC'))->setDate($year, $month, $day)->getTimestamp();
+        return new DateTimeImmutable('@0')->setTimezone(
+            new DateTimeZone('UTC'),
+        )->setDate($year, $month, $day)->getTimestamp();
     }
 
     private static function written(int $year, int $month, int $day): string
@@ -39,9 +41,17 @@ final class DateTest extends TestCase
                 $month = $index + 1;
                 $last = (int) new DateTimeImmutable(\sprintf('%04d-%02d-01', $year, $month))->format('t');
                 $case = "{$year}-{$month}";
-                self::assertSame([self::midnight($year, $month, $last), 0], Timestamp::parse(self::written($year, $month, $last)), $case);
+                self::assertSame(
+                    [self::midnight($year, $month, $last), 0],
+                    Timestamp::parse(self::written($year, $month, $last)),
+                    $case,
+                );
                 self::assertNull(Timestamp::parse(self::written($year, $month, $last + 1)), $case);
-                self::assertSame(self::midnight($year, $month, $last), HttpDate::seconds("{$last} {$name} {$year} 00:00:00 GMT"), $case);
+                self::assertSame(
+                    self::midnight($year, $month, $last),
+                    HttpDate::seconds("{$last} {$name} {$year} 00:00:00 GMT"),
+                    $case,
+                );
                 self::assertNull(HttpDate::seconds(($last + 1) . " {$name} {$year} 00:00:00 GMT"), $case);
             }
         }
@@ -54,7 +64,11 @@ final class DateTest extends TestCase
             [-401, 3, 1], [1600, 3, 1], [2100, 3, 1], [2101, 1, 1], [2101, 3, 1], [2199, 12, 31], [2400, 2, 29],
         ];
         foreach ($dates as [$year, $month, $day]) {
-            self::assertSame([self::midnight($year, $month, $day), 0], Timestamp::parse(self::written($year, $month, $day)), self::written($year, $month, $day));
+            self::assertSame(
+                [self::midnight($year, $month, $day), 0],
+                Timestamp::parse(self::written($year, $month, $day)),
+                self::written($year, $month, $day),
+            );
         }
     }
 

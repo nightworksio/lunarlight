@@ -14,7 +14,10 @@ final class HostNameTest extends TestCase
     public function testANameIsKeptAsWrittenAndComparedFolded(): void
     {
         $name = HostName::of('API.Example.');
-        self::assertSame(['API.Example.', true, ['API', 'Example'], 'api.example'], [(string) $name, $name->rooted(), $name->labels(), $name->folded()]);
+        self::assertSame(
+            ['API.Example.', true, ['API', 'Example'], 'api.example'],
+            [(string) $name, $name->rooted(), $name->labels(), $name->folded()],
+        );
         self::assertTrue($name->same(HostName::of('api.example')));
         self::assertFalse($name->same(HostName::of('api.example.org')));
         self::assertFalse(HostName::of('localhost')->rooted());

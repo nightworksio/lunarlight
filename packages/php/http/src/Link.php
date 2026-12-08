@@ -228,7 +228,10 @@ final readonly class Link
             }
         }
 
-        return [$name, \in_array($name, self::SHOWN, true) ? SecretText::of($value) : SecretText::of(Secret::of($value))];
+        return [
+            $name,
+            \in_array($name, self::SHOWN, true) ? SecretText::of($value) : SecretText::of(Secret::of($value)),
+        ];
     }
 
     /**

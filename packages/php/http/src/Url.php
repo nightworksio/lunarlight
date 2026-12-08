@@ -122,7 +122,9 @@ final readonly class Url
         $fragment = $hash === false ? null : self::escaped(substr($rest, $hash + 1), self::FRAGMENT);
         $before = $hash === false ? $rest : substr($rest, 0, $hash);
         $ask = strpos($before, '?');
-        $query = $ask === false ? null : self::escaped(substr($before, $ask + 1), $special ? self::QUERY : self::OPAQUE_QUERY);
+        $query = $ask === false
+            ? null
+            : self::escaped(substr($before, $ask + 1), $special ? self::QUERY : self::OPAQUE_QUERY);
         $path = self::path($ask === false ? $before : substr($before, 0, $ask), $special);
 
         return new self(

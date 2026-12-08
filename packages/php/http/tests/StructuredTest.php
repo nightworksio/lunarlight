@@ -41,7 +41,10 @@ final class StructuredTest extends TestCase
     {
         self::assertSame([], Structured::dictionary(''));
         self::assertSame([], Structured::dictionary('   '));
-        self::assertEquals(['a' => new Item(new Bare('boolean', true)), 'b' => new Item(new Bare('integer', 2))], Structured::dictionary('  a, b=2  '));
+        self::assertEquals(
+            ['a' => new Item(new Bare('boolean', true)), 'b' => new Item(new Bare('integer', 2))],
+            Structured::dictionary('  a, b=2  '),
+        );
     }
 
     /** @return iterable<string, array{string, int}> */

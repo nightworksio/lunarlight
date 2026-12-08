@@ -16,7 +16,10 @@ final class BaseTest extends TestCase
 {
     public function testHttpsIsABaseWhereverItPoints(): void
     {
-        foreach (['https://api.example', 'https://api.example/', 'https://Git.Example:443/api/v4/', 'https://[::1]:8443/x', 'https://10.0.0.1'] as $text) {
+        foreach ([
+            'https://api.example', 'https://api.example/', 'https://Git.Example:443/api/v4/', 'https://[::1]:8443/x',
+            'https://10.0.0.1',
+        ] as $text) {
             foreach (Plain::cases() as $plain) {
                 $base = Base::new($text, $plain);
                 self::assertSame($text, (string) $base);
@@ -28,8 +31,14 @@ final class BaseTest extends TestCase
 
     public function testPlainHttpGoesOnlyWhereItIsAllowed(): void
     {
-        $loopback = ['http://localhost:8080/realms/test', 'http://LOCALHOST/token', 'http://127.0.0.1/token', 'http://[::1]:9000/token'];
-        $elsewhere = ['http://server.example.com/token', 'http://localhost.example.com/token', 'http://127.0.0.2/token', 'http://keycloak:8080/realms/test'];
+        $loopback = [
+            'http://localhost:8080/realms/test', 'http://LOCALHOST/token', 'http://127.0.0.1/token',
+            'http://[::1]:9000/token',
+        ];
+        $elsewhere = [
+            'http://server.example.com/token', 'http://localhost.example.com/token', 'http://127.0.0.2/token',
+            'http://keycloak:8080/realms/test',
+        ];
         foreach ($loopback as $text) {
             self::assertSame(BaseFault::Plain, self::fault($text, Plain::Refused), $text);
             self::assertTrue(Base::new($text, Plain::Loopback)->isPlain());
@@ -156,7 +165,10 @@ final class BaseTest extends TestCase
             self::assertStringStartsWith('the URL ', $fault->says());
             self::assertSame($fault->value, new BaseError($fault)->kind);
         }
-        self::assertSame(['plain' => true, 'origin' => 'http://localhost'], Base::endpoint('http://localhost/x?', Plain::Loopback)->__debugInfo());
+        self::assertSame(
+            ['plain' => true, 'origin' => 'http://localhost'],
+            Base::endpoint('http://localhost/x?', Plain::Loopback)->__debugInfo(),
+        );
         self::assertSame(
             ['scheme' => 'https', 'authority' => 11, 'path' => 2, 'query' => null, 'fragment' => 0],
             Reference::split('https://u:hunter2@a/x#')->__debugInfo(),

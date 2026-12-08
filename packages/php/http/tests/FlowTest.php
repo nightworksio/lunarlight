@@ -49,24 +49,50 @@ final class FlowTest extends TestCase
         $found = Flows::run($pages, static function (Request $request) use (&$asked): Response {
             $asked[] = $request->url;
 
-            return new Response(200, \count($asked) < 3 ? [['Link', '<https://api.example/items?page=' . (\count($asked) + 1) . '>; rel=next']] : [], '');
+            return new Response(
+                200,
+                \count($asked) < 3
+                    ? [['Link', '<https://api.example/items?page=' . (\count($asked) + 1) . '>; rel=next']]
+                    : [],
+                '',
+            );
         });
         self::assertSame(3, $found);
-        self::assertSame(['https://api.example/items', 'https://api.example/items?page=2', 'https://api.example/items?page=3'], $asked);
+        self::assertSame(
+            ['https://api.example/items', 'https://api.example/items?page=2', 'https://api.example/items?page=3'],
+            $asked,
+        );
     }
 
     public function testARequestIsAValueThatShowsNothingItCarries(): void
     {
-        $request = new Request('POST', 'https://api.example/a', [['Authorization', SecretText::of('Bearer ')->thenSecret(Secret::of('t'))], ['authorization', SecretText::of('x')]], '{}', 10);
+        $request = new Request(
+            'POST',
+            'https://api.example/a',
+            [
+                ['Authorization', SecretText::of('Bearer ')->thenSecret(Secret::of('t'))],
+                ['authorization', SecretText::of('x')],
+            ],
+            '{}',
+            10,
+        );
         self::assertSame('Bearer t', $request->header('AUTHORIZATION')?->expose());
         self::assertNull($request->header('accept'));
         self::assertFalse($request->repeats());
         self::assertSame(
-            ['method' => 'POST', 'url' => '21 bytes', 'headers' => ['Authorization: Bearer [REDACTED]', 'authorization: x'], 'body' => '2 bytes'],
+            [
+                'method' => 'POST',
+                'url' => '21 bytes',
+                'headers' => ['Authorization: Bearer [REDACTED]', 'authorization: x'],
+                'body' => '2 bytes',
+            ],
             $request->__debugInfo(),
         );
         $plain = new Request('GET', 'https://api.example');
-        self::assertSame([[], null, Request::MOST, 32 << 20], [$plain->headers, $plain->body, $plain->mostBytes, Request::MOST]);
+        self::assertSame(
+            [[], null, Request::MOST, 32 << 20],
+            [$plain->headers, $plain->body, $plain->mostBytes, Request::MOST],
+        );
         self::assertSame('none', $plain->__debugInfo()['body']);
         self::assertTrue($plain->repeats());
         self::assertTrue(new Request('HEAD', 'https://api.example')->repeats());

@@ -64,7 +64,10 @@ final class Timestamp
         if ($found[1] === '-000000') {
             return null;
         }
-        [$year, $month, $day, $hour, $minute, $second] = array_map(intval(...), [$found[1], $found[3], $found[4], $found[5], $found[7], $found[8]]);
+        [$year, $month, $day, $hour, $minute, $second] = array_map(
+            intval(...),
+            [$found[1], $found[3], $found[4], $found[5], $found[7], $found[8]],
+        );
         if ($month < 1 || $month > 12 || $day < 1
             || $day > Calendar::longest($year, $month) || $hour > 23 || $minute > 59 || $second > 60) {
             return null;

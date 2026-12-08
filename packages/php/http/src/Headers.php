@@ -13,7 +13,8 @@ use SensitiveParameter;
 final class Headers
 {
     /** The characters Rust's `str::trim` takes from either end: Unicode's white space. */
-    private const string WHITE_SPACE = '[\x{9}-\x{d}\x{20}\x{85}\x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}]';
+    private const string WHITE_SPACE = '[\x{9}-\x{d}\x{20}\x{85}\x{a0}\x{1680}\x{2000}-\x{200a}'
+        . '\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}]';
 
     /** The longest count of seconds read: anything longer is no wait. */
     private const int MOST = 64;

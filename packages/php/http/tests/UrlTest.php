@@ -36,7 +36,10 @@ final class UrlTest extends TestCase
         yield 'a user and a password' => ['https://user:pa ss@A.example:443/x', 'https://user:pa%20ss@a.example/x'];
         yield 'a user' => ['wss://user@a.example/', 'wss://user@a.example/'];
         yield 'a password' => ['wss://:pass@a.example/', 'wss://:pass@a.example/'];
-        yield 'what a login escapes' => ['wss://u%40;=[|]:p:q@@a.example/', 'wss://u%40%3B%3D%5B%7C%5D:p%3Aq%40@a.example/'];
+        yield 'what a login escapes' => [
+            'wss://u%40;=[|]:p:q@@a.example/',
+            'wss://u%40%3B%3D%5B%7C%5D:p%3Aq%40@a.example/',
+        ];
         yield 'a port' => ['wss://a.example:8443/', 'wss://a.example:8443/'];
         yield 'its own port' => ['wss://a.example:443/', 'wss://a.example/'];
         yield 'its own port with zeros' => ['wss://a.example:00443/', 'wss://a.example/'];
@@ -46,7 +49,10 @@ final class UrlTest extends TestCase
         yield 'dots in the path' => ['wss://a.example/b/./c/../d/%2e%2E/e/.', 'wss://a.example/b/e/'];
         yield 'two dots last' => ['wss://a.example/b/c/..', 'wss://a.example/b/'];
         yield 'two dots past the root' => ['wss://a.example/../b', 'wss://a.example/b'];
-        yield 'what a path escapes' => ["wss://a.example/ \"<>`{}é%41^|", 'wss://a.example/%20%22%3C%3E%60%7B%7D%C3%A9%41%5E|'];
+        yield 'what a path escapes' => [
+            "wss://a.example/ \"<>`{}é%41^|",
+            'wss://a.example/%20%22%3C%3E%60%7B%7D%C3%A9%41%5E|',
+        ];
         yield 'what a query escapes' => ["wss://a.example/? \"<>'`{}é", 'wss://a.example/?%20%22%3C%3E%27`{}%C3%A9'];
         yield 'a fragment' => ["wss://a.example/?q#f \"<>`'?#", 'wss://a.example/?q#f%20%22%3C%3E%60\'?#'];
         yield 'an empty query' => ['wss://a.example/?', 'wss://a.example/?'];
@@ -64,14 +70,20 @@ final class UrlTest extends TestCase
         yield 'an IPv6 address ending in zeros' => ['wss://[1::]/', 'wss://[1::]/'];
         yield 'an IPv6 address opening with zeros' => ['wss://[0:0:1:2:3:4:5:6]/', 'wss://[::1:2:3:4:5:6]/'];
         yield 'an IPv6 address opening with one zero' => ['wss://[0:1:2:3:4:5:6:7]/', 'wss://[0:1:2:3:4:5:6:7]/'];
-        yield 'an IPv6 address with a longer run after a shorter' => ['wss://[1:0:0:2:0:0:0:3]/', 'wss://[1:0:0:2::3]/'];
+        yield 'an IPv6 address with a longer run after a shorter' => [
+            'wss://[1:0:0:2:0:0:0:3]/',
+            'wss://[1:0:0:2::3]/',
+        ];
         yield 'an IPv6 address with a run between two groups' => ['wss://[1:2:0:0:0:3:4:5]/', 'wss://[1:2::3:4:5]/'];
         yield 'a label of Punycode' => ['wss://xn--bcher-kva.example/', 'wss://xn--bcher-kva.example/'];
         yield 'a label of Punycode in capitals' => ['wss://XN--BCHER-KVA.example/', 'wss://xn--bcher-kva.example/'];
         yield 'a label that is no number' => ['wss://a.09x/', 'wss://a.09x/'];
         yield 'ftp' => ['FTP://A.example:21/b', 'ftp://a.example/b'];
         yield 'ftp on another port' => ['ftp://a.example:8021', 'ftp://a.example:8021/'];
-        yield 'another scheme with a host' => ['Foo://A.Example:21/b/./c/../d?e f\'#g', 'foo://A.Example:21/b/d?e%20f\'#g'];
+        yield 'another scheme with a host' => [
+            'Foo://A.Example:21/b/./c/../d?e f\'#g',
+            'foo://A.Example:21/b/d?e%20f\'#g',
+        ];
         yield 'another scheme with no path' => ['foo://a.example', 'foo://a.example'];
         yield 'another scheme with a backslash in its path' => ['foo://a.example/b\\c', 'foo://a.example/b\\c'];
         yield 'another scheme with an empty host' => ['foo:///b', 'foo:///b'];
@@ -148,7 +160,11 @@ final class UrlTest extends TestCase
         // The parser holds a name to no length and no place of a hyphen, which ICU checks.
         yield 'an empty label' => ["wss://\u{E9}..example/", 'wss://xn--9ca..example/', null];
         $long = str_repeat('a', 63);
-        yield 'a label longer than DNS takes' => ["wss://\u{E9}{$long}.example/", "wss://xn--{$long}-9qf.example/", null];
+        yield 'a label longer than DNS takes' => [
+            "wss://\u{E9}{$long}.example/",
+            "wss://xn--{$long}-9qf.example/",
+            null,
+        ];
         $labels = implode('.', str_split(str_repeat('a', 242), 60));
         yield 'a name longer than DNS takes' => ["wss://\u{E9}.{$labels}/", "wss://xn--9ca.{$labels}/", null];
         yield 'a hyphen first' => ["wss://-\u{E9}.example/", 'wss://xn----bga.example/', null];
@@ -169,8 +185,11 @@ final class UrlTest extends TestCase
     }
 
     #[DataProvider('mapped')]
-    public function testAHostTheTablesDecideIsTheParsersWithExtIntlAndRefusedWithout(string $text, ?string $with, ?string $without): void
-    {
+    public function testAHostTheTablesDecideIsTheParsersWithExtIntlAndRefusedWithout(
+        string $text,
+        ?string $with,
+        ?string $without,
+    ): void {
         self::assertSame($with, Url::read($text, self::icu())?->href());
         self::assertSame($with, Url::parse($text)?->href());
         self::assertSame($without, Url::read($text, null)?->href());
@@ -181,7 +200,10 @@ final class UrlTest extends TestCase
         $long = str_repeat('é.', 127) . 'example';
         self::assertNull(Url::read("wss://{$long}/", self::icu()));
         self::assertNull(Domain::ascii('', self::icu()));
-        self::assertSame(str_repeat('a.', 127) . 'example', Url::read('wss://' . str_repeat('A.', 127) . 'example/', self::icu())?->host);
+        self::assertSame(
+            str_repeat('a.', 127) . 'example',
+            Url::read('wss://' . str_repeat('A.', 127) . 'example/', self::icu())?->host,
+        );
     }
 
     public function testItsPartsAreReadAsTheyAreWritten(): void
@@ -189,7 +211,17 @@ final class UrlTest extends TestCase
         $url = Url::parse('HTTPS://u%41:p@Api.Example:8443/a/b?c=d#e') ?? self::fail('the URL was refused');
         self::assertSame(
             ['https', 'u%41', 'p', 'api.example', true, 8443, '/a/b', 'c=d', 'e'],
-            [$url->scheme, $url->user, $url->password, $url->host, $url->named, $url->port, $url->path, $url->query, $url->fragment],
+            [
+                $url->scheme,
+                $url->user,
+                $url->password,
+                $url->host,
+                $url->named,
+                $url->port,
+                $url->path,
+                $url->query,
+                $url->fragment,
+            ],
         );
         self::assertFalse(Url::parse('wss://[::1]/')?->named);
         self::assertFalse(Url::parse('wss://10.0.0.1/')?->named);
@@ -206,16 +238,28 @@ final class UrlTest extends TestCase
     public function testItsQueryIsReplacedAsTheParserWritesIt(): void
     {
         $url = static fn(string $text): Url => Url::parse($text) ?? self::fail("{$text} was refused");
-        self::assertSame('wss://u:p@a.example:1/?d%20e#c', $url('wss://u:p@a.example:1/?b#c')->withQuery('d e')->href());
+        self::assertSame(
+            'wss://u:p@a.example:1/?d%20e#c',
+            $url('wss://u:p@a.example:1/?b#c')->withQuery('d e')->href(),
+        );
         self::assertSame('wss://a.example/?', $url('wss://a.example/?b')->withQuery('')->href());
         self::assertSame('https://a.example/', $url('https://a.example/?b')->withQuery(null)->href());
     }
 
     public function testADumpShowsNeitherTheLoginNorWhatThePathHolds(): void
     {
-        $url = Url::parse('wss://user:hunter2@a.example:8443/hunter2?hunter2#hunter2') ?? self::fail('the URL was refused');
+        $url = Url::parse('wss://user:hunter2@a.example:8443/hunter2?hunter2#hunter2')
+            ?? self::fail('the URL was refused');
         self::assertSame(
-            ['scheme' => 'wss', 'login' => true, 'host' => 'a.example', 'port' => 8443, 'path' => 8, 'query' => 7, 'fragment' => 7],
+            [
+                'scheme' => 'wss',
+                'login' => true,
+                'host' => 'a.example',
+                'port' => 8443,
+                'path' => 8,
+                'query' => 7,
+                'fragment' => 7,
+            ],
             $url->__debugInfo(),
         );
         self::assertStringNotContainsString('hunter2', print_r($url, true));
@@ -243,6 +287,7 @@ final class UrlTest extends TestCase
      */
     private static function icu(): Closure
     {
-        return Domain::idna() ?? self::fail('ext-intl is not loaded, which the parser\'s answer for a name beyond ASCII needs');
+        return Domain::idna()
+            ?? self::fail('ext-intl is not loaded, which the parser\'s answer for a name beyond ASCII needs');
     }
 }
