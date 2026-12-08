@@ -232,29 +232,39 @@ function scanTagShorthandSuffix(cursor: Cursor, head: string, mark: Marker): str
     return suffix;
 }
 
+/** The byte the `%` escape at the cursor writes. */
+function escapedByte(cursor: Cursor, mark: Marker): number {
+    const input = cursor.input;
+    const c = input.peekNth(1);
+    const nc = input.peekNth(2);
+    if (!(input.peek() === '%' && isHex(c) && isHex(nc))) {
+        throw new ScanError(mark, 'while parsing a tag, found an invalid escape sequence');
+    }
+    return asHex(c) * 16 + asHex(nc);
+}
+
+/** How many bytes the UTF-8 character `byte` leads is: none, where it leads none. */
+function leadWidth(byte: number): number {
+    if ((byte & 0x80) === 0) {
+        return 1;
+    }
+    if ((byte & 0xe0) === 0xc0) {
+        return 2;
+    }
+    if ((byte & 0xf0) === 0xe0) {
+        return 3;
+    }
+    return (byte & 0xf8) === 0xf0 ? 4 : 0;
+}
+
 /** One character written as the `%` escapes of its UTF-8. */
 function scanUriEscapes(cursor: Cursor, mark: Marker): string {
     let width = 0;
     let code = 0;
-    const input = cursor.input;
     do {
-        const c = input.peekNth(1);
-        const nc = input.peekNth(2);
-        if (!(input.peek() === '%' && isHex(c) && isHex(nc))) {
-            throw new ScanError(mark, 'while parsing a tag, found an invalid escape sequence');
-        }
-        const byte = asHex(c) * 16 + asHex(nc);
+        const byte = escapedByte(cursor, mark);
         if (width === 0) {
-            width =
-                (byte & 0x80) === 0
-                    ? 1
-                    : (byte & 0xe0) === 0xc0
-                      ? 2
-                      : (byte & 0xf0) === 0xe0
-                        ? 3
-                        : (byte & 0xf8) === 0xf0
-                          ? 4
-                          : 0;
+            width = leadWidth(byte);
             if (width === 0) {
                 throw new ScanError(
                     mark,

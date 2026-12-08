@@ -34,7 +34,7 @@ describe('a document', () => {
     const root = document.root();
 
     test('holds its values, an alias writing none', () => {
-        expect(document.length).toBe(11);
+        expect(document).toHaveLength(11);
         expect(root.kind).toBe('mapping');
         expect(root.at).toBe(0);
     });
@@ -72,7 +72,7 @@ describe('a document', () => {
         const jobs = root.get('jobs')?.value();
         expect(jobs).toBeInstanceOf(Sequence);
         const sequence = jobs as Sequence;
-        expect(sequence.length).toBe(1);
+        expect(sequence).toHaveLength(1);
         expect(sequence.items().map((item) => item.kind)).toEqual(['mapping']);
         expect(sequence.get(0)?.kind).toBe('mapping');
         expect(sequence.get(1)).toBeUndefined();
@@ -82,7 +82,7 @@ describe('a document', () => {
     test('walks a mapping, each key with where it starts', () => {
         const mapping = root.value() as Mapping;
         expect(mapping).toBeInstanceOf(Mapping);
-        expect(mapping.length).toBe(8);
+        expect(mapping).toHaveLength(8);
         const [first] = mapping.members();
         expect(first?.[0]).toBeInstanceOf(Key);
         expect(first?.[0].name()).toBe('name');

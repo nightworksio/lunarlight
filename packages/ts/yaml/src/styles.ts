@@ -82,12 +82,11 @@ export function scanBlockScalar(cursor: Cursor, literal: boolean, blockIndent: n
         // The line break that ends the header is no content, so with no content line there
         // is nothing to strip or clip. Kept, the breaks after the header stay, and a last
         // line of white space alone is a line.
-        const contents =
-            chomping !== 'keep'
-                ? ''
-                : trailing.breaks === '' && cursor.mark.line > start.line && cursor.mark.col > 0
-                  ? '\n'
-                  : trailing.breaks;
+        let contents = '';
+        if (chomping === 'keep') {
+            const blank = trailing.breaks === '' && cursor.mark.line > start.line;
+            contents = blank && cursor.mark.col > 0 ? '\n' : trailing.breaks;
+        }
         return {
             span: { start, end: cursor.mark },
             type: { kind: 'Scalar', style, text: contents },

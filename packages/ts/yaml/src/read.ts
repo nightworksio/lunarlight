@@ -204,15 +204,22 @@ class Reading {
     }
 
     error(reason: Reason, at: number): YamlError {
-        const limit =
-            reason === 'too_large' || reason === 'too_long'
-                ? this.#bytes
-                : reason === 'too_deep'
-                  ? this.#depth
-                  : reason === 'too_many'
-                    ? this.#values
-                    : undefined;
-        return new YamlError(reason, this.#text, at, limit);
+        return new YamlError(reason, this.#text, at, this.#limitOf(reason));
+    }
+
+    /** The bound `reason` says was passed, where it names one. */
+    #limitOf(reason: Reason): number | undefined {
+        switch (reason) {
+            case 'too_large':
+            case 'too_long':
+                return this.#bytes;
+            case 'too_deep':
+                return this.#depth;
+            case 'too_many':
+                return this.#values;
+            default:
+                return undefined;
+        }
     }
 
     /** The byte the character `index` starts at: the end of the text for one past it. */
@@ -272,20 +279,8 @@ class Reading {
                     return 'key';
                 }
                 return this.#open(event.anchor, at, event.kind === 'SequenceStart');
-            case 'Alias': {
-                if (mapping !== undefined) {
-                    return 'key';
-                }
-                const anchored = document.anchored(event.anchor);
-                if (typeof anchored === 'string') {
-                    return anchored;
-                }
-                const refused = this.#reach(anchored.spread);
-                if (refused === undefined) {
-                    document.put(anchored.node);
-                }
-                return refused;
-            }
+            case 'Alias':
+                return mapping === undefined ? this.#alias(event.anchor) : 'key';
             case 'SequenceEnd':
             case 'MappingEnd':
                 // An end has the collection it ends open.
@@ -296,6 +291,20 @@ class Reading {
             default:
                 return undefined;
         }
+    }
+
+    /** Takes in the node `anchor` names again, where it may be put here. */
+    #alias(anchor: number): Reason | undefined {
+        const document = this.#document;
+        const anchored = document.anchored(anchor);
+        if (typeof anchored === 'string') {
+            return anchored;
+        }
+        const refused = this.#reach(anchored.spread);
+        if (refused === undefined) {
+            document.put(anchored.node);
+        }
+        return refused;
     }
 
     /** Counts a value of `spread` where the text stands, and refuses the first that passes a bound. */

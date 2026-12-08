@@ -62,10 +62,10 @@ function number(text: string): Plain | typeof OVERFLOW {
     if (unsigned === '.inf' || unsigned === '.Inf' || unsigned === '.INF') {
         return text.startsWith('-') ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY;
     }
-    if (/^[0-9]+$/u.test(unsigned)) {
+    if (/^\d+$/u.test(unsigned)) {
         return within(BigInt(text));
     }
-    if (/^(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][-+]?[0-9]+)?$/u.test(unsigned)) {
+    if (/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?$/u.test(unsigned)) {
         return Number(text);
     }
     return undefined;

@@ -106,80 +106,125 @@ export class Scanner {
             this.#fetchStreamEnd();
             return;
         }
+        if (this.#fetchedAtLineStart()) {
+            return;
+        }
+        if (this.#cursor.mark.col < this.#indent) {
+            throw new ScanError(this.#cursor.mark, 'invalid indentation');
+        }
+        this.#fetchIndicated(input.peek(), input.peekNth(1));
+    }
+
+    /**
+     * Fetches what only the start of a line may hold, a byte order mark, a directive or a document
+     * marker, and says whether it did.
+     */
+    #fetchedAtLineStart(): boolean {
+        const input = this.#cursor.input;
         // Only the parser knows whether a byte order mark at the start of a line is between
         // documents. Anywhere else, it is inside one.
         if (input.peek() === BOM) {
             if (this.#cursor.mark.col === 0 && this.#flowLevel === 0) {
                 this.#fetchByteOrderMark();
-                return;
+                return true;
             }
             throw new ScanError(
                 this.#cursor.mark,
                 'a byte order mark must not appear inside a document',
             );
         }
-        if (this.#cursor.mark.col === 0) {
-            if (input.peek() === '%') {
-                this.#fetchDirective();
-                return;
-            }
-            if (input.nextIsDocumentStart()) {
-                this.#fetchDocumentIndicator({ kind: 'DocumentStart' });
-                return;
-            }
-            if (input.nextIsDocumentEnd()) {
-                this.#fetchDocumentIndicator({ kind: 'DocumentEnd' });
-                this.#cursor.skipWsToEol('yes');
-                if (!input.nextIsBreakz()) {
-                    throw new ScanError(
-                        this.#cursor.mark,
-                        'invalid content after document end marker',
-                    );
-                }
-                return;
-            }
+        if (this.#cursor.mark.col !== 0) {
+            return false;
         }
-        if (this.#cursor.mark.col < this.#indent) {
-            throw new ScanError(this.#cursor.mark, 'invalid indentation');
+        if (input.peek() === '%') {
+            this.#fetchDirective();
+            return true;
         }
-        const c = input.peek();
-        const nc = input.peekNth(1);
+        if (input.nextIsDocumentStart()) {
+            this.#fetchDocumentIndicator({ kind: 'DocumentStart' });
+            return true;
+        }
+        if (!input.nextIsDocumentEnd()) {
+            return false;
+        }
+        this.#fetchDocumentIndicator({ kind: 'DocumentEnd' });
+        this.#cursor.skipWsToEol('yes');
+        if (!input.nextIsBreakz()) {
+            throw new ScanError(this.#cursor.mark, 'invalid content after document end marker');
+        }
+        return true;
+    }
+
+    /** Fetches the token the indicator `c` starts, which `nc` follows, or else a plain scalar. */
+    #fetchIndicated(c: string, nc: string): void {
         const ends = isBlankOrBreakz(nc);
-        if (c === '[') {
-            this.#fetchFlowCollectionStart({ kind: 'FlowSequenceStart' });
-        } else if (c === '{') {
-            this.#fetchFlowCollectionStart({ kind: 'FlowMappingStart' });
-        } else if (c === ']') {
-            this.#fetchFlowCollectionEnd({ kind: 'FlowSequenceEnd' });
-        } else if (c === '}') {
-            this.#fetchFlowCollectionEnd({ kind: 'FlowMappingEnd' });
-        } else if (c === ',') {
-            this.#fetchFlowEntry();
-        } else if (c === '-' && ends) {
-            this.#fetchBlockEntry();
-        } else if (c === '?' && ends) {
-            this.#fetchKey();
-        } else if (c === ':' && ends) {
-            this.#fetchValue();
-        } else if (
-            c === ':' &&
-            this.#flowLevel > 0 &&
-            (isFlow(nc) || this.#cursor.mark.index === this.#adjacentValueAllowedAt)
-        ) {
-            this.#fetchFlowValue();
-        } else if (c === '*' || c === '&') {
-            this.#fetchAnchor(c === '*');
-        } else if (c === '!') {
-            this.#fetchTag();
-        } else if ((c === '|' || c === '>') && this.#flowLevel === 0) {
-            this.#fetchBlockScalar(c === '|');
-        } else if (c === "'" || c === '"') {
-            this.#fetchFlowScalar(c === "'");
-        } else if (c === '%' || c === '@' || c === '`') {
-            throw new ScanError(this.#cursor.mark, `unexpected character: \`${c}'`);
-        } else {
-            this.#fetchPlainScalar();
+        switch (c) {
+            case '[':
+                this.#fetchFlowCollectionStart({ kind: 'FlowSequenceStart' });
+                return;
+            case '{':
+                this.#fetchFlowCollectionStart({ kind: 'FlowMappingStart' });
+                return;
+            case ']':
+                this.#fetchFlowCollectionEnd({ kind: 'FlowSequenceEnd' });
+                return;
+            case '}':
+                this.#fetchFlowCollectionEnd({ kind: 'FlowMappingEnd' });
+                return;
+            case ',':
+                this.#fetchFlowEntry();
+                return;
+            case '-':
+                if (ends) {
+                    this.#fetchBlockEntry();
+                    return;
+                }
+                break;
+            case '?':
+                if (ends) {
+                    this.#fetchKey();
+                    return;
+                }
+                break;
+            case ':':
+                if (ends) {
+                    this.#fetchValue();
+                    return;
+                }
+                if (
+                    this.#flowLevel > 0 &&
+                    (isFlow(nc) || this.#cursor.mark.index === this.#adjacentValueAllowedAt)
+                ) {
+                    this.#fetchFlowValue();
+                    return;
+                }
+                break;
+            case '*':
+            case '&':
+                this.#fetchAnchor(c === '*');
+                return;
+            case '!':
+                this.#fetchTag();
+                return;
+            case '|':
+            case '>':
+                if (this.#flowLevel === 0) {
+                    this.#fetchBlockScalar(c === '|');
+                    return;
+                }
+                break;
+            case "'":
+            case '"':
+                this.#fetchFlowScalar(c === "'");
+                return;
+            case '%':
+            case '@':
+            case '`':
+                throw new ScanError(this.#cursor.mark, `unexpected character: \`${c}'`);
+            default:
+                break;
         }
+        this.#fetchPlainScalar();
     }
 
     /** Reads on until the first token held can be handed out, and gives it. */
@@ -250,7 +295,12 @@ export class Scanner {
                 break;
             }
         }
-        // A plain scalar a comment cut off may not go on, in a block, on the very next line.
+        this.#refuseInterruptedPlain();
+    }
+
+    /** Refuses a plain scalar a comment cut off that goes on, in a block, on the very next line. */
+    #refuseInterruptedPlain(): void {
+        const input = this.#cursor.input;
         const interrupted = this.#interruptedPlainByComment;
         this.#interruptedPlainByComment = undefined;
         if (
@@ -570,24 +620,8 @@ export class Scanner {
             );
         }
         if (sk.possible) {
-            const at = sk.tokenNumber - this.#tokensParsed;
-            this.#tokens.splice(at, 0, {
-                span: { start: sk.mark, end: sk.mark },
-                type: { kind: 'Key' },
-            });
-            if (isImplicitFlowMapping) {
-                if (sk.mark.line < start.line) {
-                    throw new ScanError(start, "illegal placement of ':' indicator");
-                }
-                this.#tokens.splice(at, 0, {
-                    span: { start: sk.mark, end: sk.mark },
-                    type: { kind: 'FlowMappingStart' },
-                });
-            }
-            this.#rollIndent(sk.mark.col, sk.tokenNumber, { kind: 'BlockMappingStart' }, sk.mark);
-            this.#rollOneColIndent();
+            this.#keyBefore(sk, start, isImplicitFlowMapping);
             key.possible = false;
-            this.#simpleKeyAllowed = false;
         } else {
             if (isImplicitFlowMapping) {
                 this.#push({ start, end: start }, { kind: 'FlowMappingStart' });
@@ -603,6 +637,30 @@ export class Scanner {
             this.#simpleKeyAllowed = this.#flowLevel === 0 && !tabSeparated;
         }
         this.#push({ start, end: start }, { kind: 'Value' });
+    }
+
+    /**
+     * Puts a `Key` in front of the token the simple key `sk` was, which the `:` at `start` follows,
+     * with a `FlowMappingStart` before it where the key opens an implicit flow mapping.
+     */
+    #keyBefore(sk: SimpleKey, start: Marker, isImplicitFlowMapping: boolean): void {
+        const at = sk.tokenNumber - this.#tokensParsed;
+        this.#tokens.splice(at, 0, {
+            span: { start: sk.mark, end: sk.mark },
+            type: { kind: 'Key' },
+        });
+        if (isImplicitFlowMapping) {
+            if (sk.mark.line < start.line) {
+                throw new ScanError(start, "illegal placement of ':' indicator");
+            }
+            this.#tokens.splice(at, 0, {
+                span: { start: sk.mark, end: sk.mark },
+                type: { kind: 'FlowMappingStart' },
+            });
+        }
+        this.#rollIndent(sk.mark.col, sk.tokenNumber, { kind: 'BlockMappingStart' }, sk.mark);
+        this.#rollOneColIndent();
+        this.#simpleKeyAllowed = false;
     }
 
     /** Opens a level of indentation at `col`, with its token, where it is deeper than the last. */

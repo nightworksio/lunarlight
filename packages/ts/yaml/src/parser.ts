@@ -3,7 +3,14 @@
 // its refusals included. Its licence is in `LICENSE-saphyr-parser.txt`.
 
 import { Scanner } from './scanner.ts';
-import { type Marker, type ScalarStyle, ScanError, type Span, type Token } from './tokens.ts';
+import {
+    type Marker,
+    type ScalarStyle,
+    ScanError,
+    type Span,
+    type Token,
+    type TokenType,
+} from './tokens.ts';
 
 /** What the parser says a text holds, one event at a time. */
 export type Event =
@@ -304,10 +311,7 @@ export class Parser {
     }
 
     #parseNode(block: boolean, indentlessSequence: boolean): Parsed {
-        let anchor = 0;
-        let tagged = false;
         const start = this.#peekToken().span.start;
-        let end = start;
         const first = this.#peekToken();
         if (first.type.kind === 'Alias') {
             this.#popState();
@@ -318,6 +322,51 @@ export class Parser {
             }
             return [{ kind: 'Alias', anchor: id }, first.span];
         }
+        const [anchor, tagged, held] = this.#properties(first, start);
+        const token = this.#peekToken();
+        const type = token.type;
+        if (type.kind === 'Scalar') {
+            this.#popState();
+            this.#fetchToken();
+            const event: Event = {
+                kind: 'Scalar',
+                text: type.text,
+                style: type.style,
+                anchor,
+                tagged,
+            };
+            return [event, { start, end: token.span.end }];
+        }
+        const opened = collectionStart(type.kind, block, indentlessSequence);
+        if (opened !== undefined) {
+            this.#state = opened[0];
+            return [
+                { kind: opened[1], anchor, tagged },
+                { start, end: token.span.end },
+            ];
+        }
+        if (tagged || anchor > 0) {
+            // An empty scalar may follow a tag or an anchor.
+            this.#popState();
+            return [
+                { kind: 'Scalar', text: '', style: 'plain', anchor, tagged },
+                { start, end: held },
+            ];
+        }
+        throw new ScanError(
+            token.span.start,
+            'while parsing a node, did not find expected node content',
+        );
+    }
+
+    /**
+     * The anchor and the tag `first` starts a node's properties with, in either order, and where
+     * they end: `start`, where there are none.
+     */
+    #properties(first: Token, start: Marker): [anchor: number, tagged: boolean, end: Marker] {
+        let anchor = 0;
+        let tagged = false;
+        let end = start;
         if (first.type.kind === 'Anchor') {
             this.#fetchToken();
             anchor = this.#registerAnchor(first.type.name);
@@ -341,45 +390,7 @@ export class Parser {
                 end = named.span.end;
             }
         }
-        const token = this.#peekToken();
-        const type = token.type;
-        let event: Event;
-        if (type.kind === 'BlockEntry' && indentlessSequence) {
-            this.#state = 'IndentlessSequenceEntry';
-            event = { kind: 'SequenceStart', anchor, tagged };
-            end = token.span.end;
-        } else if (type.kind === 'Scalar') {
-            this.#popState();
-            this.#fetchToken();
-            event = { kind: 'Scalar', text: type.text, style: type.style, anchor, tagged };
-            end = token.span.end;
-        } else if (type.kind === 'FlowSequenceStart') {
-            this.#state = 'FlowSequenceFirstEntry';
-            event = { kind: 'SequenceStart', anchor, tagged };
-            end = token.span.end;
-        } else if (type.kind === 'FlowMappingStart') {
-            this.#state = 'FlowMappingFirstKey';
-            event = { kind: 'MappingStart', anchor, tagged };
-            end = token.span.end;
-        } else if (type.kind === 'BlockSequenceStart' && block) {
-            this.#state = 'BlockSequenceFirstEntry';
-            event = { kind: 'SequenceStart', anchor, tagged };
-            end = token.span.end;
-        } else if (type.kind === 'BlockMappingStart' && block) {
-            this.#state = 'BlockMappingFirstKey';
-            event = { kind: 'MappingStart', anchor, tagged };
-            end = token.span.end;
-        } else if (tagged || anchor > 0) {
-            // An empty scalar may follow a tag or an anchor.
-            this.#popState();
-            event = { kind: 'Scalar', text: '', style: 'plain', anchor, tagged };
-        } else {
-            throw new ScanError(
-                token.span.start,
-                'while parsing a node, did not find expected node content',
-            );
-        }
-        return [event, { start, end }];
+        return [anchor, tagged, end];
     }
 
     #blockMappingKey(first: boolean): Parsed {
@@ -438,44 +449,56 @@ export class Parser {
         }
         const token = this.#peekToken();
         if (token.type.kind !== 'FlowMappingEnd') {
-            if (!first) {
-                if (token.type.kind !== 'FlowEntry') {
-                    throw new ScanError(
-                        token.span.start,
-                        "while parsing a flow mapping, did not find expected ',' or '}'",
-                    );
-                }
-                this.#skip();
-            }
-            const next = this.#peekToken();
-            const kind = next.type.kind;
-            if (kind === 'Key') {
-                this.#skip();
-                const after = this.#peekToken();
-                const following = after.type.kind;
-                if (
-                    following === 'Value' ||
-                    following === 'FlowEntry' ||
-                    following === 'FlowMappingEnd'
-                ) {
-                    this.#state = 'FlowMappingValue';
-                    return [EMPTY, after.span];
-                }
-                this.#states.push('FlowMappingValue');
-                return this.#parseNode(false, false);
-            }
-            if (kind === 'Value') {
-                this.#state = 'FlowMappingValue';
-                return [EMPTY, next.span];
-            }
-            if (kind !== 'FlowMappingEnd') {
-                this.#states.push('FlowMappingEmptyValue');
-                return this.#parseNode(false, false);
+            const entry = this.#flowMappingEntry(first, token);
+            if (entry !== undefined) {
+                return entry;
             }
         }
         this.#popState();
         this.#skip();
         return [{ kind: 'MappingEnd' }, token.span];
+    }
+
+    /**
+     * The next entry of a flow mapping, after the `,` that `token` is where it is not the `first`:
+     * nothing where a `}` follows that comma.
+     */
+    #flowMappingEntry(first: boolean, token: Token): Parsed | undefined {
+        if (!first) {
+            if (token.type.kind !== 'FlowEntry') {
+                throw new ScanError(
+                    token.span.start,
+                    "while parsing a flow mapping, did not find expected ',' or '}'",
+                );
+            }
+            this.#skip();
+        }
+        const next = this.#peekToken();
+        const kind = next.type.kind;
+        if (kind === 'Key') {
+            this.#skip();
+            const after = this.#peekToken();
+            const following = after.type.kind;
+            if (
+                following === 'Value' ||
+                following === 'FlowEntry' ||
+                following === 'FlowMappingEnd'
+            ) {
+                this.#state = 'FlowMappingValue';
+                return [EMPTY, after.span];
+            }
+            this.#states.push('FlowMappingValue');
+            return this.#parseNode(false, false);
+        }
+        if (kind === 'Value') {
+            this.#state = 'FlowMappingValue';
+            return [EMPTY, next.span];
+        }
+        if (kind !== 'FlowMappingEnd') {
+            this.#states.push('FlowMappingEmptyValue');
+            return this.#parseNode(false, false);
+        }
+        return undefined;
     }
 
     #flowMappingValue(isEmpty: boolean): Parsed {
@@ -615,4 +638,32 @@ export class Parser {
             throw new ScanError(span.start, "the handle wasn't declared");
         }
     }
+}
+
+/**
+ * The state the start of a collection, a token of `kind`, leads to and the event it is, where it
+ * starts one here: a block collection only in a `block`, and an entry of a sequence without
+ * indentation only where `indentlessSequence` says one may be.
+ */
+function collectionStart(
+    kind: TokenType['kind'],
+    block: boolean,
+    indentlessSequence: boolean,
+): [State, 'SequenceStart' | 'MappingStart'] | undefined {
+    if (kind === 'BlockEntry' && indentlessSequence) {
+        return ['IndentlessSequenceEntry', 'SequenceStart'];
+    }
+    if (kind === 'FlowSequenceStart') {
+        return ['FlowSequenceFirstEntry', 'SequenceStart'];
+    }
+    if (kind === 'FlowMappingStart') {
+        return ['FlowMappingFirstKey', 'MappingStart'];
+    }
+    if (kind === 'BlockSequenceStart' && block) {
+        return ['BlockSequenceFirstEntry', 'SequenceStart'];
+    }
+    if (kind === 'BlockMappingStart' && block) {
+        return ['BlockMappingFirstKey', 'MappingStart'];
+    }
+    return undefined;
 }

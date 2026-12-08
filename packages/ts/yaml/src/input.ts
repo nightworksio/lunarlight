@@ -217,6 +217,12 @@ export class Input {
 /** How many bytes of UTF-8 the character `c` takes. */
 export function utf8Length(c: string): number {
     // A character past the basic plane is two code units, and four bytes.
-    const unit = c.charCodeAt(0);
-    return c.length > 1 ? 4 : unit < 0x80 ? 1 : unit < 0x800 ? 2 : 3;
+    if (c.length > 1) {
+        return 4;
+    }
+    const unit = Number(c.codePointAt(0));
+    if (unit < 0x80) {
+        return 1;
+    }
+    return unit < 0x800 ? 2 : 3;
 }
