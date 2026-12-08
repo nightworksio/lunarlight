@@ -39,11 +39,14 @@ const WORDS: readonly (readonly [number, string, Kind, boolean | undefined])[] =
 
 const DECODER = new TextDecoder();
 
+/** A step of a path: a member's key, or an element's index. */
+type Step = string | number;
+
 /** A value being read, before its span and its children are known. */
 interface Slot {
     kind: Kind;
     span: [number, number];
-    readonly path: readonly (string | number)[];
+    readonly path: readonly Step[];
     readonly key: Key | undefined;
     readonly said: string | boolean | undefined;
     /** Where it is among the values, in the order they start. */
@@ -135,7 +138,7 @@ class Reader {
     }
 
     /** The value here, at `path`, the value of `key` where it is a member's, inside `open` arrays and objects. */
-    #value(path: readonly (string | number)[], key: Key | undefined, open: number): Slot {
+    #value(path: readonly Step[], key: Key | undefined, open: number): Slot {
         this.#space();
         const start = this.#at;
         const byte = this.#byte();
@@ -176,7 +179,7 @@ class Reader {
     #slot(
         kind: Kind,
         start: number,
-        path: readonly (string | number)[],
+        path: readonly Step[],
         key: Key | undefined,
         said: string | boolean | undefined,
     ): Slot {
@@ -193,7 +196,7 @@ class Reader {
     }
 
     /** The members of the object `slot`, whose brace is passed. */
-    #object(slot: Slot, path: readonly (string | number)[], open: number): void {
+    #object(slot: Slot, path: readonly Step[], open: number): void {
         const seen = new Map<string, [Slot, readonly [number, number]]>();
         const { children } = slot;
         while (this.#more(0x7d, children.length === 0)) {
@@ -220,7 +223,7 @@ class Reader {
     }
 
     /** The items of the array `slot`, whose bracket is passed. */
-    #array(slot: Slot, path: readonly (string | number)[], open: number): void {
+    #array(slot: Slot, path: readonly Step[], open: number): void {
         const { children } = slot;
         while (this.#more(0x5d, children.length === 0)) {
             children.push(this.#value([...path, children.length], undefined, open));
@@ -256,7 +259,7 @@ class Reader {
         }
         const [, written, kind, meant] = word;
         for (let offset = 0; offset < written.length; offset++) {
-            if (this.#byte(this.#at + offset) !== written.charCodeAt(offset)) {
+            if (this.#byte(this.#at + offset) !== written.codePointAt(offset)) {
                 throw this.#wrong('unexpected', this.#at);
             }
         }
@@ -344,7 +347,7 @@ class Reader {
         }
         if (high < 0xd800 || high >= 0xdc00) {
             this.#at = start + 6;
-            return String.fromCharCode(high);
+            return String.fromCodePoint(high);
         }
         if (this.#byte(start + 6) !== 0x5c || this.#byte(start + 7) !== 0x75) {
             throw this.#wrong('surrogate', start);
@@ -354,7 +357,7 @@ class Reader {
             throw this.#wrong('surrogate', start);
         }
         this.#at = start + 12;
-        return String.fromCharCode(high, low);
+        return String.fromCodePoint(high, low);
     }
 
     /** The four hexadecimal digits of the `\u` escape at `at`. */
@@ -365,7 +368,7 @@ class Reader {
             if (byte === undefined) {
                 throw this.#wrong('end', this.#bytes.length);
             }
-            const digit = Number.parseInt(String.fromCharCode(byte), 16);
+            const digit = Number.parseInt(String.fromCodePoint(byte), 16);
             if (Number.isNaN(digit)) {
                 throw this.#wrong('escape', at);
             }
