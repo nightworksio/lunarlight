@@ -9,8 +9,32 @@
 # comes with a vector.
 #
 # A change that cannot alter an answer says so in a commit message since the
-# base, with a line `Vectors: unchanged, <why>`.
+# base, with a line `Vectors: unchanged (<component>[, <component>...]),
+# <why>`, which waives the components it names and no other. A line of
+# another form, such as one that names none, waives nothing and is reported.
+#
+#   vectors-touched.sh <base commit>
+#   vectors-touched.sh --waivers < messages   # the components messages waive
 set -euo pipefail
+
+# The components the commit messages on stdin waive, one to a line; each
+# `Vectors:` line of another form is reported, and waives nothing.
+waivers() {
+  local line form='^Vectors: unchanged \(([a-z0-9-]+(, [a-z0-9-]+)*)\), .+'
+  while IFS= read -r line; do
+    [[ "$line" == Vectors:* ]] || continue
+    if [[ "$line" =~ $form ]]; then
+      printf '%s\n' "${BASH_REMATCH[1]//, /$'\n'}"
+    else
+      echo "vectors-touched: \"${line}\" waives nothing: a waiver names what it covers, as \`Vectors: unchanged (<component>[, <component>...]), <why>\`" >&2
+    fi
+  done
+}
+
+if [[ "${1:-}" == --waivers ]]; then
+  waivers
+  exit
+fi
 
 base="${1:?usage: vectors-touched.sh <base commit>}"
 cd "$(dirname "$0")/../.."
@@ -33,18 +57,18 @@ done
 # Uncommitted and untracked changes count, so the check can be run before
 # the commit as well as on a pull request.
 changed="$(git diff --name-only "$base" --; git ls-files --others --exclude-standard)"
-waived="$(git log --format=%B "${base}..HEAD" | grep -E '^Vectors: unchanged, .+' || true)"
+waived="$(git log --format=%B "${base}..HEAD" | waivers)"
 
 missing=0
 while IFS= read -r crate; do
   component="${crate#lunarlight-}"
   grep -q "^crates/${crate}/src/" <<<"$changed" || continue
   grep -q "^vectors/${component}/" <<<"$changed" && continue
-  if [[ -n "$waived" ]]; then
-    echo "vectors-touched: ${crate} changed without its vectors, and a commit says: ${waived}"
+  if grep -qx "$component" <<<"$waived"; then
+    echo "vectors-touched: ${crate} changed without its vectors, which a commit says leaves them unchanged"
     continue
   fi
-  echo "vectors-touched: crates/${crate}/src changed since ${base} and vectors/${component}/ did not; add or update a vector, or say \`Vectors: unchanged, <why>\` in a commit message" >&2
+  echo "vectors-touched: crates/${crate}/src changed since ${base} and vectors/${component}/ did not; add or update a vector, or say \`Vectors: unchanged (${component}), <why>\` in a commit message" >&2
   missing=1
 done <<<"$held"
 exit "$missing"
