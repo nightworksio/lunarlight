@@ -17,11 +17,12 @@ import sys
 from itertools import product
 from pathlib import Path
 
-# The parts of a unicode_language_id (UTS #35, 3.1), each as a pattern.
+# The parts of a unicode_language_id (UTS #35, 3.1), each as a pattern. A digit is an ASCII
+# one, as UTS #35 has it, where Python's `\d` would take any of Unicode's.
 LANGUAGE = re.compile(r"[a-z]{2,3}|[a-z]{5,8}")
 SCRIPT = re.compile(r"[a-z]{4}")
-REGION = re.compile(r"[a-z]{2}|[0-9]{3}")
-VARIANT = re.compile(r"[a-z0-9]{5,8}|[0-9][a-z0-9]{3}")
+REGION = re.compile(r"[a-z]{2}|\d{3}", re.ASCII)
+VARIANT = re.compile(r"[a-z\d]{5,8}|\d[a-z\d]{3}", re.ASCII)
 
 # The most subtags the type of a rule may have. The readers enumerate the subtags of a tag
 # up to this many, so a rule with more would never be found.
