@@ -360,20 +360,21 @@ function unfolded(value: string): string {
     }
 }
 
-/** The `Signature` header of a signature by `keyId` named `algorithm`, covering `covered`, whose bytes are `signature`. */
-export function header(
-    keyId: string,
-    algorithm: Named,
-    covered: readonly string[],
-    signature: Bytes,
-): string {
+/**
+ * The `Signature` header of a signature by `keyId` named `algorithm`, covering `covered`, up to its
+ * bytes, which `signed` adds once they are made: so a key id that cannot be written in a header is
+ * refused before anything is signed.
+ */
+export function header(keyId: string, algorithm: Named, covered: readonly string[]): string {
     if (keyId === '' || !/^[ -!#-~]+$/.test(keyId)) {
         throw refusal('key_id');
     }
-    return [
-        `keyId="${keyId}"`,
-        `algorithm="${algorithm}"`,
-        `headers="${covered.join(' ')}"`,
-        `signature="${base64(signature)}"`,
-    ].join(',');
+    return [`keyId="${keyId}"`, `algorithm="${algorithm}"`, `headers="${covered.join(' ')}"`].join(
+        ',',
+    );
+}
+
+/** The `Signature` header `header` begins, ended by the bytes `signature`. */
+export function signed(header: string, signature: Bytes): string {
+    return `${header},signature="${base64(signature)}"`;
 }

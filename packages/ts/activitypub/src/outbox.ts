@@ -11,12 +11,12 @@
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import { type HttpResponse, retryAfterOf, succeeded } from '@nightworksio/lunarlight-http';
 
-import { type Named, type Target, header, signingString } from './cavage.ts';
+import { type Named, type Target, header, signed, signingString } from './cavage.ts';
 import { written } from './date.ts';
 import { digestField } from './digest.ts';
 import { refused } from './error.ts';
 import { type Ids, parsed } from './id.ts';
-import { type Signing, sign as signed } from './keys.ts';
+import { type Signing, sign as signedBy } from './keys.ts';
 import { ACTIVITY_JSON } from './media.ts';
 import { type Body, bytesOf } from './read.ts';
 import { Request } from './request.ts';
@@ -81,9 +81,9 @@ export async function sign(
         headers: dated.replacing('Host', url.host).headers,
     };
     // A header that cannot be written is found before anything is signed.
-    header(keyId, name, covered, new Uint8Array());
-    const signature = await signed(key, signingString(covered, name, target));
-    return dated.replacing('Signature', header(keyId, name, covered, signature));
+    const begun = header(keyId, name, covered);
+    const signature = await signedBy(key, signingString(covered, name, target));
+    return dated.replacing('Signature', signed(begun, signature));
 }
 
 /** What an inbox's answer to a delivery means. */
