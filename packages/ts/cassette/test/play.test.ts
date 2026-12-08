@@ -395,6 +395,18 @@ test('a url and a body are compared by what they say', () => {
             }),
         ),
     ).toBe(false);
+    // Parameters side by side take a character each at least.
+    const adjacent = new Matching().path('/notes/{a}{b}{c}');
+    const three = asked('https://api.example/notes/abc');
+    for (const [id, matches] of [
+        ['123', true],
+        ['12', false],
+        ['1', false],
+    ] as const) {
+        expect(adjacent.matches(three, request(`https://api.example/notes/${id}`)), id).toBe(
+            matches,
+        );
+    }
     const valued = askedWith(asked(NOTES), { body: new Held(utf8('{"a":1,"b":null}')) });
     expect(new Matching().matches(valued, request(NOTES, '{"b":null,"a":1}'))).toBe(true);
     expect(new Matching().matches(valued, request(NOTES, '{"b":false,"a":1}'))).toBe(false);
