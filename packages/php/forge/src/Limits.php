@@ -33,7 +33,10 @@ final readonly class Limits
         $this->answer = max($answer, 0);
     }
 
-    /** The same limits, asking for `items` on each page of a listing: at least one, and at most {@see Api::MOST_PAGE}. */
+    /**
+     * The same limits, asking for `items` on each page of a listing: at least one, and at most
+     * {@see Api::MOST_PAGE}.
+     */
     public function page(int $items): self
     {
         return new self($items, $this->items, $this->pages, $this->answer);

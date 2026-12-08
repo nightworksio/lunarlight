@@ -50,7 +50,10 @@ final readonly class Moment implements Stringable
     /** The moment, in UTC, to the microsecond: any nanoseconds after it are left out. */
     public function toDateTime(): DateTimeImmutable
     {
-        return new DateTimeImmutable('@' . $this->seconds, new DateTimeZone('UTC'))->setMicrosecond(intdiv($this->nanos, 1_000));
+        return new DateTimeImmutable(
+            '@' . $this->seconds,
+            new DateTimeZone('UTC'),
+        )->setMicrosecond(intdiv($this->nanos, 1_000));
     }
 
     /**

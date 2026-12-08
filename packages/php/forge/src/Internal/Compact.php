@@ -23,7 +23,10 @@ final class Compact
 
     private const string MOST_NEGATIVE = '9223372036854775808';
 
-    /** @throws \Lunarlight\Forge\ForgeError {@see \Lunarlight\Forge\Kind::Malformed} where a number is too large for a double */
+    /**
+     * @throws \Lunarlight\Forge\ForgeError {@see \Lunarlight\Forge\Kind::Malformed} where a number
+     *                                      is too large for a double
+     */
     public static function written(Node $node): string
     {
         return match ($node->kind) {
@@ -55,7 +58,8 @@ final class Compact
     {
         if (preg_match('/^(-?)([0-9]+)\z/', $written, $whole) === 1) {
             $most = $whole[1] === '-' ? self::MOST_NEGATIVE : self::MOST_UNSIGNED;
-            $fits = \strlen($whole[2]) < \strlen($most) || (\strlen($whole[2]) === \strlen($most) && strcmp($whole[2], $most) <= 0);
+            $fits = \strlen($whole[2]) < \strlen($most)
+                || (\strlen($whole[2]) === \strlen($most) && strcmp($whole[2], $most) <= 0);
             // A negative zero is no integer to the Rust crate: it is the double -0.0.
             if ($fits && $written !== '-0') {
                 return $written;

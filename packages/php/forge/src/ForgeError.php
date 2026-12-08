@@ -83,12 +83,14 @@ final class ForgeError extends RuntimeException implements Explain
             Kind::BadUrl, Kind::BadRepository, Kind::BadName, Kind::Empty => [
                 'The forge, the repository or what was asked of it is not written as the forge reads it.',
                 self::UNASKED,
-                'Name the API by its HTTPS URL, the repository as `owner/name` or a GitLab project\'s full path, and give each title, branch and tag.',
+                'Name the API by its HTTPS URL, the repository as `owner/name` or a GitLab project\'s full path, and '
+                    . 'give each title, branch and tag.',
             ],
             Kind::Unsupported => [
                 "The forge's API cannot do what was asked.",
                 self::UNASKED,
-                'Ask it another way the forge takes, such as without labels by name on Forgejo or without a draft on GitLab.',
+                'Ask it another way the forge takes, such as without labels by name on Forgejo or without a draft on '
+                    . 'GitLab.',
             ],
             Kind::Unauthorized, Kind::Forbidden => [
                 'The forge refuses the token, or what it may do.',

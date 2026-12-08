@@ -41,7 +41,10 @@ final readonly class Account
         $members = Read::members($node, ['login', 'type']);
         $login = Read::text($members, 'login');
 
-        return new self($login, Read::maybeText($members, 'type') === self::BOT || str_ends_with($login, self::BOT_SUFFIX));
+        return new self(
+            $login,
+            Read::maybeText($members, 'type') === self::BOT || str_ends_with($login, self::BOT_SUFFIX),
+        );
     }
 
     /**

@@ -42,7 +42,18 @@ final readonly class Commit
     {
         if ($forge === Forge::GitLab) {
             $members = Read::members($node, self::LAB);
-            [$sha, $message, $authorName, $authorEmail, $authored, $committerName, $committerEmail, $committed, $parents, $url] = [
+            [
+                $sha,
+                $message,
+                $authorName,
+                $authorEmail,
+                $authored,
+                $committerName,
+                $committerEmail,
+                $committed,
+                $parents,
+                $url,
+            ] = [
                 Read::text($members, 'id'),
                 Read::text($members, 'message'),
                 Read::maybeText($members, 'author_name'),
@@ -159,12 +170,22 @@ final readonly class Commit
         }
         $members = Read::members($node, ['name', 'email', 'date']);
 
-        return new Person(Read::text($members, 'name'), Read::text($members, 'email'), Read::atAny(Read::maybeText($members, 'date')));
+        return new Person(
+            Read::text($members, 'name'),
+            Read::text($members, 'email'),
+            Read::atAny(Read::maybeText($members, 'date')),
+        );
     }
 
     /** Someone git recorded, from GitLab's three fields, where it names them. */
-    private static function person(#[SensitiveParameter] ?string $name, #[SensitiveParameter] ?string $email, #[SensitiveParameter] ?string $date): ?Person
-    {
+    private static function person(
+        #[SensitiveParameter]
+        ?string $name,
+        #[SensitiveParameter]
+        ?string $email,
+        #[SensitiveParameter]
+        ?string $date,
+    ): ?Person {
         $at = Read::atAny($date);
 
         return $name === null && $email === null ? null : new Person($name ?? '', $email ?? '', $at);

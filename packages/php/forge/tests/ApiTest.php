@@ -54,7 +54,10 @@ final class ApiTest extends TestCase
             self::assertSame(Kind::BadUrl, self::refused(static fn() => Api::at(Forge::GitLab, $plain)));
             self::assertSame($plain, Api::atAllowingHttp(Forge::GitLab, $plain)->base());
         }
-        foreach (['HTTPS://git.example', 'ftp://git.example', 'https://user@git.example', 'https://git.example/api?x', 'https://git.example/api#x', 'not a url'] as $refused) {
+        foreach ([
+            'HTTPS://git.example', 'ftp://git.example', 'https://user@git.example', 'https://git.example/api?x',
+            'https://git.example/api#x', 'not a url',
+        ] as $refused) {
             self::assertSame(Kind::BadUrl, self::refused(static fn() => Api::atAllowingHttp(Forge::GitLab, $refused)));
         }
     }
@@ -64,9 +67,15 @@ final class ApiTest extends TestCase
         $limits = new Limits();
         self::assertSame(100, $limits->pageOn(Forge::GitHub));
         self::assertSame(50, $limits->pageOn(Forge::Forgejo));
-        self::assertSame([Api::MOST_ITEMS, Api::MOST_PAGES, Api::MOST_ANSWER], [$limits->mostItems(), $limits->mostPages(), $limits->mostAnswer()]);
+        self::assertSame(
+            [Api::MOST_ITEMS, Api::MOST_PAGES, Api::MOST_ANSWER],
+            [$limits->mostItems(), $limits->mostPages(), $limits->mostAnswer()],
+        );
         $set = $limits->page(500)->items(0)->pages(0)->answer(9);
-        self::assertSame([100, 1, 1, 9], [$set->pageOn(Forge::Forgejo), $set->mostItems(), $set->mostPages(), $set->mostAnswer()]);
+        self::assertSame(
+            [100, 1, 1, 9],
+            [$set->pageOn(Forge::Forgejo), $set->mostItems(), $set->mostPages(), $set->mostAnswer()],
+        );
         self::assertSame(1, $limits->page(0)->pageOn(Forge::GitLab));
         self::assertSame(0, $limits->answer(-1)->mostAnswer());
         self::assertSame($set, Api::github()->limits($set)->readWithin());
@@ -83,12 +92,18 @@ final class ApiTest extends TestCase
         ], self::shown($request));
         self::assertSame(7, $request->mostBytes);
         self::assertTrue($request->repeats());
-        self::assertContains('Authorization: Bearer t0ken', self::shown(Api::github()->token(Token::job($token))->request('GET', 'u')));
+        self::assertContains(
+            'Authorization: Bearer t0ken',
+            self::shown(Api::github()->token(Token::job($token))->request('GET', 'u')),
+        );
         self::assertSame(
             ['Accept: application/json', 'User-Agent: bot/1', 'Authorization: Bearer t0ken'],
             self::shown(Api::gitlab()->identified('bot/1')->token(Token::access($token))->request('GET', 'u')),
         );
-        self::assertSame('JOB-TOKEN: t0ken', self::shown(Api::gitlab()->token(Token::job($token))->request('GET', 'u'))[2]);
+        self::assertSame(
+            'JOB-TOKEN: t0ken',
+            self::shown(Api::gitlab()->token(Token::job($token))->request('GET', 'u'))[2],
+        );
         foreach ([Token::access($token), Token::job($token)] as $given) {
             $forgejo = Api::codeberg()->token($given);
             self::assertSame('Authorization: token t0ken', self::shown($forgejo->request('GET', 'u'))[2]);
@@ -110,14 +125,29 @@ final class ApiTest extends TestCase
     {
         $github = Api::github()->repository('acme/app.rs');
         self::assertSame('https://api.github.com/repos/acme/app.rs', $github->url());
-        self::assertSame(['acme/app.rs', Forge::GitHub, Api::GITHUB_API], [$github->path(), $github->forge(), $github->api()->base()]);
-        self::assertSame('https://codeberg.org/api/v1/repos/a%20b/c%25d', Api::codeberg()->repository('a b/c%d')->url());
-        self::assertSame('https://gitlab.com/api/v4/projects/group%2Fsub%2Fapp', Api::gitlab()->repository('group/sub/app')->url());
+        self::assertSame(
+            ['acme/app.rs', Forge::GitHub, Api::GITHUB_API],
+            [$github->path(), $github->forge(), $github->api()->base()],
+        );
+        self::assertSame(
+            'https://codeberg.org/api/v1/repos/a%20b/c%25d',
+            Api::codeberg()->repository('a b/c%d')->url(),
+        );
+        self::assertSame(
+            'https://gitlab.com/api/v4/projects/group%2Fsub%2Fapp',
+            Api::gitlab()->repository('group/sub/app')->url(),
+        );
         $project = Api::gitlab()->project(42);
         self::assertSame(['https://gitlab.com/api/v4/projects/42', '42'], [$project->url(), $project->path()]);
         self::assertSame(Kind::Unsupported, self::refused(static fn() => Api::github()->project(42)));
         self::assertSame(Kind::BadRepository, self::refused(static fn() => Api::gitlab()->project(-1)));
-        foreach ([[Api::github(), 'acme'], [Api::codeberg(), './app'], [Api::gitlab(), 'group//app'], [Api::gitlab(), implode('/', array_fill(0, 23, 'g'))], [Api::github(), 'a/' . str_repeat('b', 1024)]] as [$api, $path]) {
+        foreach ([
+            [Api::github(), 'acme'],
+            [Api::codeberg(), './app'],
+            [Api::gitlab(), 'group//app'],
+            [Api::gitlab(), implode('/', array_fill(0, 23, 'g'))],
+            [Api::github(), 'a/' . str_repeat('b', 1024)],
+        ] as [$api, $path]) {
             self::assertSame(Kind::BadRepository, self::refused(static fn() => $api->repository($path)));
         }
     }
@@ -132,12 +162,30 @@ final class ApiTest extends TestCase
         self::assertSame(Kind::Empty, self::refused(static fn() => $github->openPull(new NewPull('t', '', 'b'))));
         self::assertSame(Kind::Empty, self::refused(static fn() => $github->publish(new NewRelease(''))));
         self::assertSame(Kind::Empty, self::refused(static fn() => $github->commentOnPull(1, "\n")));
-        self::assertSame(Kind::Unsupported, self::refused(static fn() => $forgejo->openIssue(new NewIssue('t')->labels(['bug']))));
-        self::assertSame(Kind::Unsupported, self::refused(static fn() => $gitlab->openIssue(new NewIssue('t')->labels(['a,b']))));
-        self::assertSame(Kind::Unsupported, self::refused(static fn() => $github->openIssue(new NewIssue('t')->labelIds([1]))));
-        self::assertSame(Kind::Unsupported, self::refused(static fn() => $gitlab->publish(new NewRelease('v1')->prerelease())));
-        self::assertSame(Kind::Unsupported, self::refused(static fn() => $gitlab->publish(new NewRelease('v1')->draft())));
-        self::assertSame(Kind::Unsupported, self::refused(static fn() => $github->pulls(Which::All)->since(new DateTimeImmutable())));
+        self::assertSame(
+            Kind::Unsupported,
+            self::refused(static fn() => $forgejo->openIssue(new NewIssue('t')->labels(['bug']))),
+        );
+        self::assertSame(
+            Kind::Unsupported,
+            self::refused(static fn() => $gitlab->openIssue(new NewIssue('t')->labels(['a,b']))),
+        );
+        self::assertSame(
+            Kind::Unsupported,
+            self::refused(static fn() => $github->openIssue(new NewIssue('t')->labelIds([1]))),
+        );
+        self::assertSame(
+            Kind::Unsupported,
+            self::refused(static fn() => $gitlab->publish(new NewRelease('v1')->prerelease())),
+        );
+        self::assertSame(
+            Kind::Unsupported,
+            self::refused(static fn() => $gitlab->publish(new NewRelease('v1')->draft())),
+        );
+        self::assertSame(
+            Kind::Unsupported,
+            self::refused(static fn() => $github->pulls(Which::All)->since(new DateTimeImmutable())),
+        );
         foreach (['', '.', '..', str_repeat('a', 1025)] as $name) {
             self::assertSame(Kind::BadName, self::refused(static fn() => $github->commit($name)));
             self::assertSame(Kind::BadName, self::refused(static fn() => $github->release($name)));
@@ -157,13 +205,19 @@ final class ApiTest extends TestCase
             $github->publish($release)->start()->body,
         );
         $pull = new NewPull('t', 'h', 'b')->body('x')->draft();
-        self::assertSame('{"base":"b","body":"x","draft":true,"head":"h","title":"t"}', $github->openPull($pull)->start()->body);
+        self::assertSame(
+            '{"base":"b","body":"x","draft":true,"head":"h","title":"t"}',
+            $github->openPull($pull)->start()->body,
+        );
         self::assertSame(
             '{"labels":[3,4],"title":"t"}',
             Api::codeberg()->repository('a/b')->openIssue(new NewIssue('t')->labelIds([3, 4]))->start()->body,
         );
         self::assertStringEndsWith('/issues/1/comments', $github->commentOnIssue(1, 'hi')->start()->url);
-        self::assertStringEndsWith('/merge_requests/1/notes', Api::gitlab()->repository('a/b')->commentOnPull(1, 'hi')->start()->url);
+        self::assertStringEndsWith(
+            '/merge_requests/1/notes',
+            Api::gitlab()->repository('a/b')->commentOnPull(1, 'hi')->start()->url,
+        );
     }
 
     /** @return list<string> */

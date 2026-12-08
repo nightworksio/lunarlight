@@ -62,11 +62,16 @@ final class AnswerTest extends TestCase
 
     public function testAMessageThatIsNoTextIsWrittenAsTheRustCrateWritesIt(): void
     {
-        $said = static fn(string $message): ?string => self::refusal(Forge::GitHub, new Response(422, [], "{\"message\":{$message}}"))->said;
+        $said = static fn(string $message): ?string => self::refusal(
+            Forge::GitHub,
+            new Response(422, [], "{\"message\":{$message}}"),
+        )->said;
         foreach ([
             '{"b":1,"a":[true,false,null],"b":2}' => '{"a":[true,false,null],"b":2}',
-            '[18446744073709551615,-9223372036854775808,18446744073709551616,-9223372036854775809]' => '[18446744073709551615,-9223372036854775808,1.8446744073709552e+19,-9.223372036854776e+18]',
-            '[-0,0,1.0,1e2,0.1,1.5e-7,0.00001,1e16,1e15,123456789012345678e-3,-2.5,1e-400]' => '[-0.0,0,1.0,100.0,0.1,1.5e-7,0.00001,1e+16,1000000000000000.0,123456789012345.67,-2.5,0.0]',
+            '[18446744073709551615,-9223372036854775808,18446744073709551616,-9223372036854775809]' => '[1844674407370'
+                . '9551615,-9223372036854775808,1.8446744073709552e+19,-9.223372036854776e+18]',
+            '[-0,0,1.0,1e2,0.1,1.5e-7,0.00001,1e16,1e15,123456789012345678e-3,-2.5,1e-400]' => '[-0.0,0,1.0,100.0,0.1,'
+                . '1.5e-7,0.00001,1e+16,1000000000000000.0,123456789012345.67,-2.5,0.0]',
             '["\u0001"]' => '["\u0001"]',
             '{"ab":1,"a":2,"é":3,"z":4}' => '{"a":2,"ab":1,"z":4,"é":3}',
         ] as $message => $written) {
@@ -81,12 +86,15 @@ final class AnswerTest extends TestCase
         self::assertSame(Kind::TooLong, self::kindOf(static fn() => $issue->answer(new Response(200, [], null))));
         self::assertSame(Kind::Malformed, self::kindOf(static fn() => $issue->answer(new Response(200, [], '{'))));
         $create = Api::github()->repository('a/b')->openIssue(new \Lunarlight\Forge\NewIssue('t'));
-        $pull = '{"number":1,"title":"t","html_url":"u","state":"open","created_at":"2026-01-01T00:00:00Z","pull_request":{}}';
+        $pull = '{"number":1,"title":"t","html_url":"u","state":"open","created_at":"2026-01-01T00:00:00Z","pull_reque'
+            . 'st":{}}';
         self::assertSame(Kind::Malformed, self::kindOf(static fn() => $create->answer(new Response(201, [], $pull))));
         $step = $issue->answer(new Response(404, [], ''));
         self::assertInstanceOf(Done::class, $step);
         self::assertNull($step->found);
-        $release = Api::github()->repository('a/b')->release('v1')->run(static fn() => new Response(200, [], '{"tag_name":"v1","html_url":"u"}'));
+        $release = Api::github()->repository('a/b')->release('v1')->run(
+            static fn() => new Response(200, [], '{"tag_name":"v1","html_url":"u"}'),
+        );
         self::assertInstanceOf(Release::class, $release);
         self::assertSame(['v1', null, null, false, false, null, 'u', null, null], [
             $release->tag(), $release->name(), $release->body(), $release->draft(), $release->prerelease(),
@@ -96,12 +104,16 @@ final class AnswerTest extends TestCase
 
     public function testAnAnswerIsReadAsStrictlyAsRustReadsIt(): void
     {
-        $issue = static fn(string $members): mixed => Issue::one(Forge::GitHub, '{"number":1,"title":"t","html_url":"u","state":"open","created_at":"2026-01-01T00:00:00Z"' . $members . '}');
+        $issue = static fn(string $members): mixed => Issue::one(
+            Forge::GitHub,
+            '{"number":1,"title":"t","html_url":"u","state":"open","created_at":"2026-01-01T00:00:00Z"' . $members
+                . '}',
+        );
         self::assertInstanceOf(Issue::class, $issue(',"labels":[{"name":"a","color":1}],"other":1,"other":2'));
         foreach ([
             ',"title":"again"', ',"labels":null', ',"labels":[{"name":1}]', ',"number":-1', ',"number":1.0',
-            ',"number":"1"', ',"number":99999999999999999999', ',"number":9007199254740992', ',"body":1', ',"user":{"login":null}', ',"user":1',
-            ',"updated_at":"yesterday"', ',"labels":{}',
+            ',"number":"1"', ',"number":99999999999999999999', ',"number":9007199254740992', ',"body":1',
+            ',"user":{"login":null}', ',"user":1', ',"updated_at":"yesterday"', ',"labels":{}',
         ] as $members) {
             self::assertSame(Kind::Malformed, self::kindOf(static fn() => $issue($members)), $members);
         }
@@ -109,11 +121,17 @@ final class AnswerTest extends TestCase
         self::assertSame(Kind::Malformed, self::kindOf(static fn() => Issue::page(Forge::GitHub, '{}')));
         $nested = str_repeat('[', 127) . str_repeat(']', 127);
         self::assertSame(Kind::Malformed, self::kindOf(static fn() => Issue::page(Forge::GitHub, "[{$nested}]")));
-        $release = static fn(string $members): mixed => Release::one(Forge::GitLab, '{"tag_name":"v1","_links":{"self":"u"}' . $members . '}');
+        $release = static fn(string $members): mixed => Release::one(
+            Forge::GitLab,
+            '{"tag_name":"v1","_links":{"self":"u"}' . $members . '}',
+        );
         self::assertTrue($release(',"upcoming_release":true')->upcoming());
         self::assertNull($release(',"upcoming_release":null')->upcoming());
         self::assertSame(Kind::Malformed, self::kindOf(static fn() => $release(',"upcoming_release":"yes"')));
-        self::assertSame(Kind::Malformed, self::kindOf(static fn() => Release::one(Forge::GitHub, '{"tag_name":"v1","html_url":"u","draft":null}')));
+        self::assertSame(
+            Kind::Malformed,
+            self::kindOf(static fn() => Release::one(Forge::GitHub, '{"tag_name":"v1","html_url":"u","draft":null}')),
+        );
     }
 
     public function testAnErrorSaysWhatWentWrongAndExplainsItself(): void
@@ -123,11 +141,26 @@ final class AnswerTest extends TestCase
             $error = new ForgeError($kind);
             self::assertSame($kind->value, $error->kind());
             $sentences[$kind->says()] = true;
-            $problem = $error->explain(Code::declare('https://acme.example/errors', 'ACME-8', 502, 'Forge', 'Look at the forge.'));
+            $problem = $error->explain(
+                Code::declare('https://acme.example/errors', 'ACME-8', 502, 'Forge', 'Look at the forge.'),
+            );
             self::assertNotSame('', $problem->what);
             self::assertSame($error->getMessage(), $problem->detail);
         }
         self::assertCount(\count(Kind::cases()), $sentences);
+        $todo = static fn(Kind $kind): string => new ForgeError($kind)->explain(
+            Code::declare('https://acme.example/errors', 'ACME-8', 502, 'Forge', 'Look at the forge.'),
+        )->todo;
+        self::assertSame(
+            'Name the API by its HTTPS URL, the repository as `owner/name` or a GitLab project\'s full path, and give '
+                . 'each title, branch and tag.',
+            $todo(Kind::BadUrl),
+        );
+        self::assertSame(
+            'Ask it another way the forge takes, such as without labels by name on Forgejo or without a draft on '
+                . 'GitLab.',
+            $todo(Kind::Unsupported),
+        );
         $elsewhere = new ForgeError(Kind::Elsewhere, origin: 'https://other.example');
         self::assertStringEndsWith(' at https://other.example', $elsewhere->getMessage());
         $unanswered = ForgeError::unanswered(Unanswered::TimedOut);

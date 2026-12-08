@@ -92,7 +92,12 @@ final readonly class Repository
             Forge::Forgejo => "/issues?state={$state}&type=issues&limit={$size}",
         };
 
-        return new Listing($this, $this->url . $tail, Issue::page(...), $forge === Forge::GitLab ? 'updated_after' : 'since');
+        return new Listing(
+            $this,
+            $this->url . $tail,
+            Issue::page(...),
+            $forge === Forge::GitLab ? 'updated_after' : 'since',
+        );
     }
 
     /**
@@ -132,7 +137,11 @@ final readonly class Repository
         if ($issue->labels !== []) {
             $body['labels'] = match (true) {
                 $forge === Forge::GitHub => $issue->labels,
-                $forge === Forge::GitLab && !array_any($issue->labels, static fn(string $label): bool => str_contains($label, ',')) => implode(',', $issue->labels),
+                $forge === Forge::GitLab
+                    && !array_any(
+                        $issue->labels,
+                        static fn(string $label): bool => str_contains($label, ','),
+                    ) => implode(',', $issue->labels),
                 default => throw new ForgeError(Kind::Unsupported),
             };
         }
@@ -355,8 +364,13 @@ final readonly class Repository
      *
      * @return Create<Comment>
      */
-    private function comment(#[SensitiveParameter] string $notes, int $number, #[SensitiveParameter] string $text): Create
-    {
+    private function comment(
+        #[SensitiveParameter]
+        string $notes,
+        int $number,
+        #[SensitiveParameter]
+        string $text,
+    ): Create {
         if (self::blank($text)) {
             throw new ForgeError(Kind::Empty);
         }
@@ -401,7 +415,8 @@ final readonly class Repository
     /**
      * `name`, a tag, a branch or a commit, as one segment of a path.
      *
-     * @throws ForgeError {@see Kind::BadName} where it is empty, `.` or `..`, or longer than {@see Repository::MOST_NAME}
+     * @throws ForgeError {@see Kind::BadName} where it is empty, `.` or `..`, or longer than
+     *                    {@see Repository::MOST_NAME}
      */
     private static function segment(#[SensitiveParameter] string $name): string
     {

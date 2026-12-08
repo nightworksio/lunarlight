@@ -25,13 +25,22 @@ final readonly class Api
      */
     public const string GITHUB_API = 'https://api.github.com';
 
-    /** GitLab.com's REST API. A self-managed GitLab's is at `https://<host>/api/v4`, under any relative root it is served at. */
+    /**
+     * GitLab.com's REST API. A self-managed GitLab's is at `https://<host>/api/v4`, under any
+     * relative root it is served at.
+     */
     public const string GITLAB_API = 'https://gitlab.com/api/v4';
 
-    /** Codeberg's API, the Forgejo most projects are on. Another Forgejo's, or a Gitea's, is at `https://<host>/api/v1`. */
+    /**
+     * Codeberg's API, the Forgejo most projects are on. Another Forgejo's, or a Gitea's, is at
+     * `https://<host>/api/v1`.
+     */
     public const string CODEBERG_API = 'https://codeberg.org/api/v1';
 
-    /** The version of GitHub's REST API the requests are written against, which each names, so that GitHub answers them as that version does. */
+    /**
+     * The version of GitHub's REST API the requests are written against, which each names, so that
+     * GitHub answers them as that version does.
+     */
     public const string GITHUB_VERSION = '2022-11-28';
 
     /** The media type GitHub's REST API answers JSON in. */
@@ -62,7 +71,10 @@ final readonly class Api
      */
     public const int MOST_PAGES = 100;
 
-    /** The most bytes of an answer read, where the caller sets no other. A page of a hundred pull requests runs to a megabyte or two. */
+    /**
+     * The most bytes of an answer read, where the caller sets no other. A page of a hundred pull
+     * requests runs to a megabyte or two.
+     */
     public const int MOST_ANSWER = 8 << 20;
 
     /** The JSON the forges other than GitHub answer in, and every body is sent as. */
@@ -223,16 +235,29 @@ final readonly class Api
      *
      * @internal
      */
-    public function request(#[SensitiveParameter] string $method, #[SensitiveParameter] string $url, #[SensitiveParameter] ?string $body = null): Request
-    {
+    public function request(
+        #[SensitiveParameter]
+        string $method,
+        #[SensitiveParameter]
+        string $url,
+        #[SensitiveParameter]
+        ?string $body = null,
+    ): Request {
         $headers = $this->forge === Forge::GitHub
-            ? [['Accept', SecretText::of(self::GITHUB_MEDIA)], ['X-GitHub-Api-Version', SecretText::of(self::GITHUB_VERSION)]]
+            ? [
+                ['Accept', SecretText::of(self::GITHUB_MEDIA)],
+                ['X-GitHub-Api-Version', SecretText::of(self::GITHUB_VERSION)],
+            ]
             : [['Accept', SecretText::of(self::JSON)]];
         $headers[] = ['User-Agent', SecretText::of($this->agent)];
         if ($this->access !== null) {
             $headers[] = match (true) {
-                $this->access->job && $this->forge === Forge::GitLab => ['JOB-TOKEN', SecretText::of($this->access->secret)],
-                $this->forge === Forge::Forgejo => ['Authorization', SecretText::of('token ')->thenSecret($this->access->secret)],
+                $this->access->job
+                    && $this->forge === Forge::GitLab => ['JOB-TOKEN', SecretText::of($this->access->secret)],
+                $this->forge === Forge::Forgejo => [
+                    'Authorization',
+                    SecretText::of('token ')->thenSecret($this->access->secret),
+                ],
                 default => ['Authorization', SecretText::of('Bearer ')->thenSecret($this->access->secret)],
             };
         }
@@ -249,7 +274,9 @@ final readonly class Api
         return [
             'forge' => $this->forge->value,
             'base' => $this->base,
-            'token' => $this->access === null ? 'none' : ($this->access->job ? 'job' : 'access') . ' ' . $this->access->secret->redacted(),
+            'token' => $this->access === null
+                ? 'none'
+                : ($this->access->job ? 'job' : 'access') . ' ' . $this->access->secret->redacted(),
             'agent' => $this->agent,
         ];
     }

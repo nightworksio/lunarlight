@@ -148,7 +148,10 @@ final readonly class Issue
         return self::read($forge, Read::root($body));
     }
 
-    /** Its number in the repository: GitHub's and Forgejo's `number`, GitLab's `iid`, and never GitLab's `id`, which is the instance's. */
+    /**
+     * Its number in the repository: GitHub's and Forgejo's `number`, GitLab's `iid`, and never
+     * GitLab's `id`, which is the instance's.
+     */
     public function number(): int
     {
         return $this->number;
@@ -208,7 +211,10 @@ final readonly class Issue
         return $this->closed;
     }
 
-    /** Whether GitLab keeps it confidential, to those who may see it. Never on GitHub and Forgejo, which have no such issue. */
+    /**
+     * Whether GitLab keeps it confidential, to those who may see it. Never on GitHub and Forgejo,
+     * which have no such issue.
+     */
     public function confidential(): bool
     {
         return $this->confidential;

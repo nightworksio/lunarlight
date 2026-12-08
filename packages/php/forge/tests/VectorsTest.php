@@ -116,7 +116,9 @@ final class VectorsTest extends VectorsTestCase
             $token = $input->object('token');
             $access = $token->maybe('access');
             $job = $token->maybe('job');
-            $api = $api->token($access !== null ? Token::access(Secret::of($access)) : Token::job(Secret::of($job ?? '')));
+            $api = $api->token(
+                $access !== null ? Token::access(Secret::of($access)) : Token::job(Secret::of($job ?? '')),
+            );
         }
 
         return $api;
@@ -145,7 +147,10 @@ final class VectorsTest extends VectorsTestCase
         return [
             'method' => $request->method,
             'url' => $request->url,
-            'headers' => array_map(static fn(array $header): string => "{$header[0]}: {$header[1]->expose()}", $request->headers),
+            'headers' => array_map(
+                static fn(array $header): string => "{$header[0]}: {$header[1]->expose()}",
+                $request->headers,
+            ),
             'body' => $request->body === null ? null : json_decode($request->body, flags: JSON_THROW_ON_ERROR),
         ];
     }
@@ -242,7 +247,9 @@ final class VectorsTest extends VectorsTestCase
         $issues = $repository->issues(self::which($listing));
         $since = $listing->maybe('since');
 
-        return $since === null ? $issues : $issues->since(Moment::parse($since) ?? throw new RuntimeException('no moment'));
+        return $since === null
+            ? $issues
+            : $issues->since(Moment::parse($since) ?? throw new RuntimeException('no moment'));
     }
 
     /** @return Flow<mixed> */
@@ -269,7 +276,12 @@ final class VectorsTest extends VectorsTestCase
     {
         $issue = new NewIssue($opened->maybe('title') ?? '')
             ->labels($opened->texts('labels'))
-            ->labelIds(array_map(static fn(mixed $id): int => \is_int($id) ? $id : throw new RuntimeException('no id'), $opened->list('label_ids')));
+            ->labelIds(
+                array_map(
+                    static fn(mixed $id): int => \is_int($id) ? $id : throw new RuntimeException('no id'),
+                    $opened->list('label_ids'),
+                ),
+            );
         $body = $opened->maybe('body');
 
         return $repository->openIssue($body === null ? $issue : $issue->body($body));
@@ -355,7 +367,9 @@ final class VectorsTest extends VectorsTestCase
     /** @return ?array{name: string, email: string, at: ?string} */
     private static function person(?Person $person): ?array
     {
-        return $person === null ? null : ['name' => $person->name(), 'email' => $person->email(), 'at' => self::time($person->at())];
+        return $person === null
+            ? null
+            : ['name' => $person->name(), 'email' => $person->email(), 'at' => self::time($person->at())];
     }
 
     /** @return array<string, mixed> */
@@ -363,9 +377,15 @@ final class VectorsTest extends VectorsTestCase
     {
         return [
             'number' => $issue->number(), 'title' => $issue->title(), 'body' => $issue->body(),
-            'state' => $issue->state()->name(), 'author' => self::account($issue->author()), 'labels' => $issue->labels(),
-            'url' => $issue->url(), 'created' => self::time($issue->created()), 'updated' => self::time($issue->updated()),
-            'closed' => self::time($issue->closed()), 'confidential' => $issue->confidential(), 'reason' => $issue->reason(),
+            'state' => $issue->state()->name(), 'author' => self::account(
+                $issue->author(),
+            ), 'labels' => $issue->labels(),
+            'url' => $issue->url(), 'created' => self::time(
+                $issue->created(),
+            ), 'updated' => self::time($issue->updated()),
+            'closed' => self::time(
+                $issue->closed(),
+            ), 'confidential' => $issue->confidential(), 'reason' => $issue->reason(),
         ];
     }
 

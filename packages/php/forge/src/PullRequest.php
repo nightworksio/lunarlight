@@ -11,13 +11,16 @@ use SensitiveParameter;
 /** A pull request, or a GitLab merge request, as any of the forges describes it. */
 final readonly class PullRequest
 {
-    /** What Forgejo's and Gitea's title of a work in progress starts with, in any case, which is how they mark a draft. */
+    /**
+     * What Forgejo's and Gitea's title of a work in progress starts with, in any case, which is how
+     * they mark a draft.
+     */
     private const array FORGEJO_DRAFTS = ['WIP:', '[WIP]'];
 
     /** What GitHub and Forgejo write of a pull request that is read. */
     private const array HUB = [
-        'number', 'title', 'body', 'html_url', 'state', 'user', 'draft', 'merged', 'merged_at', 'merged_by', 'closed_at',
-        'created_at', 'updated_at', 'base', 'head', 'labels',
+        'number', 'title', 'body', 'html_url', 'state', 'user', 'draft', 'merged', 'merged_at', 'merged_by',
+        'closed_at', 'created_at', 'updated_at', 'base', 'head', 'labels',
     ];
 
     /** What GitLab writes of a merge request that is read. */
@@ -109,7 +112,10 @@ final readonly class PullRequest
         return $this->state;
     }
 
-    /** Whether it is a draft: as GitHub and GitLab say, and on Forgejo also where its title marks it a work in progress. */
+    /**
+     * Whether it is a draft: as GitHub and GitLab say, and on Forgejo also where its title marks it
+     * a work in progress.
+     */
     public function draft(): bool
     {
         return $this->draft;
@@ -186,7 +192,22 @@ final readonly class PullRequest
         $members = Read::members($node, self::HUB);
         $base = self::branch(Read::maybe($members, 'base'));
         $head = self::branch(Read::maybe($members, 'head'));
-        [$number, $title, $body, $url, $state, $author, $draft, $merged, $mergedAt, $mergedBy, $closed, $created, $updated, $labels] = [
+        [
+            $number,
+            $title,
+            $body,
+            $url,
+            $state,
+            $author,
+            $draft,
+            $merged,
+            $mergedAt,
+            $mergedBy,
+            $closed,
+            $created,
+            $updated,
+            $labels,
+        ] = [
             Read::number($members, 'number'),
             Read::text($members, 'title'),
             Read::maybeText($members, 'body'),
@@ -210,7 +231,8 @@ final readonly class PullRequest
             default => throw Read::malformed(),
         };
         $upper = strtoupper($title);
-        $marked = $forge === Forge::Forgejo && array_any(self::FORGEJO_DRAFTS, static fn(string $mark): bool => str_starts_with($upper, $mark));
+        $marked = $forge === Forge::Forgejo
+            && array_any(self::FORGEJO_DRAFTS, static fn(string $mark): bool => str_starts_with($upper, $mark));
 
         return new self(
             $number,
@@ -237,7 +259,24 @@ final readonly class PullRequest
         $members = Read::members($node, self::LAB);
         $mergeUser = Account::maybe(Forge::GitLab, Read::maybe($members, 'merge_user'));
         $mergedBy = Account::maybe(Forge::GitLab, Read::maybe($members, 'merged_by'));
-        [$number, $title, $body, $url, $state, $author, $draft, $wip, $mergedAt, $closed, $created, $updated, $head, $base, $sha, $labels] = [
+        [
+            $number,
+            $title,
+            $body,
+            $url,
+            $state,
+            $author,
+            $draft,
+            $wip,
+            $mergedAt,
+            $closed,
+            $created,
+            $updated,
+            $head,
+            $base,
+            $sha,
+            $labels,
+        ] = [
             Read::number($members, 'iid'),
             Read::text($members, 'title'),
             Read::maybeText($members, 'description'),

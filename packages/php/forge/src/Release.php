@@ -12,10 +12,14 @@ use SensitiveParameter;
 final readonly class Release
 {
     /** What GitHub and Forgejo write of a release that is read. */
-    private const array HUB = ['tag_name', 'name', 'body', 'draft', 'prerelease', 'html_url', 'created_at', 'published_at'];
+    private const array HUB = [
+        'tag_name', 'name', 'body', 'draft', 'prerelease', 'html_url', 'created_at', 'published_at',
+    ];
 
     /** What GitLab writes of a release that is read. */
-    private const array LAB = ['tag_name', 'name', 'description', 'created_at', 'released_at', 'upcoming_release', '_links'];
+    private const array LAB = [
+        'tag_name', 'name', 'description', 'created_at', 'released_at', 'upcoming_release', '_links',
+    ];
 
     private function __construct(
         #[SensitiveParameter]
@@ -49,7 +53,17 @@ final readonly class Release
                 Read::text(Read::members(Read::needed($members, '_links'), ['self']), 'self'),
             ];
 
-            return new self($tag, $name, $body, false, null, $upcoming, $url, Read::atAny($created), Read::atAny($released));
+            return new self(
+                $tag,
+                $name,
+                $body,
+                false,
+                null,
+                $upcoming,
+                $url,
+                Read::atAny($created),
+                Read::atAny($released),
+            );
         }
         $members = Read::members($node, self::HUB);
         [$tag, $name, $body, $draft, $prerelease, $url, $created, $published] = [
@@ -63,7 +77,17 @@ final readonly class Release
             Read::maybeText($members, 'published_at'),
         ];
 
-        return new self($tag, $name, $body, $draft, $prerelease, null, $url, Read::atAny($created), Read::atAny($published));
+        return new self(
+            $tag,
+            $name,
+            $body,
+            $draft,
+            $prerelease,
+            null,
+            $url,
+            Read::atAny($created),
+            Read::atAny($published),
+        );
     }
 
     /**
@@ -114,7 +138,10 @@ final readonly class Release
         return $this->draft;
     }
 
-    /** Whether it is marked a pre-release, on GitHub and Forgejo; null on GitLab, which marks none, and leaves it to the tag to say. */
+    /**
+     * Whether it is marked a pre-release, on GitHub and Forgejo; null on GitLab, which marks none,
+     * and leaves it to the tag to say.
+     */
     public function prerelease(): ?bool
     {
         return $this->prerelease;
@@ -142,7 +169,10 @@ final readonly class Release
         return $this->created;
     }
 
-    /** When it was published: GitHub's and Forgejo's `published_at`, none for a draft; GitLab's `released_at`, which may be to come. */
+    /**
+     * When it was published: GitHub's and Forgejo's `published_at`, none for a draft; GitLab's
+     * `released_at`, which may be to come.
+     */
     public function published(): ?Moment
     {
         return $this->published;

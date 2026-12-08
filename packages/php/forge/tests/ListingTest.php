@@ -31,14 +31,21 @@ final class ListingTest extends TestCase
         $next = $listing->answer(new Response(200, [['Link', '<releases?per_page=1&page=2>; rel=next']], $page));
         self::assertInstanceOf(Send::class, $next);
         self::assertSame('https://ghe.example/api/v3/repos/a/b/releases?per_page=1&page=2', $next->request->url);
-        self::assertSame(Kind::BadLink, self::refused(static fn() => $listing->answer(new Response(200, [['Link', '<http://[>; rel=next']], $page)))?->reason());
+        self::assertSame(
+            Kind::BadLink,
+            self::refused(
+                static fn() => $listing->answer(new Response(200, [['Link', '<http://[>; rel=next']], $page)),
+            )?->reason(),
+        );
         foreach ([
             'https://other.example/api/v3/x' => 'https://other.example',
             '/api/v4/x' => 'https://ghe.example',
             'mailto:a@b' => null,
         ] as $link => $origin) {
             $listing->start();
-            $error = self::refused(static fn() => $listing->answer(new Response(200, [['Link', "<{$link}>; rel=next"]], $page)));
+            $error = self::refused(
+                static fn() => $listing->answer(new Response(200, [['Link', "<{$link}>; rel=next"]], $page)),
+            );
             self::assertSame([Kind::Elsewhere, $origin], [$error?->reason(), $error?->origin], $link);
         }
         $listing->start();
@@ -49,13 +56,19 @@ final class ListingTest extends TestCase
         self::assertInstanceOf(Listed::class, $stopped->found);
         self::assertSame([3, false], [\count($stopped->found->items()), $stopped->found->whole()]);
         $listing->start();
-        self::assertSame(Kind::Answered, self::refused(static fn() => $listing->answer(new Response(500, [], '')))?->reason());
+        self::assertSame(
+            Kind::Answered,
+            self::refused(static fn() => $listing->answer(new Response(500, [], '')))?->reason(),
+        );
         $forgejo = Api::codeberg()->repository('a/b')->releases();
         $forgejo->start();
         $next = $forgejo->answer(new Response(200, [], $page));
         self::assertInstanceOf(Send::class, $next);
         self::assertSame('https://codeberg.org/api/v1/repos/a/b/releases?limit=50&page=2', $next->request->url);
-        self::assertSame(Kind::Answered, self::refused(static fn() => $forgejo->answer(new Response(404, [], '')))?->reason());
+        self::assertSame(
+            Kind::Answered,
+            self::refused(static fn() => $forgejo->answer(new Response(404, [], '')))?->reason(),
+        );
         $forgejo->start();
         $done = $forgejo->answer(new Response(404, [], ''));
         self::assertInstanceOf(Done::class, $done);
@@ -65,7 +78,8 @@ final class ListingTest extends TestCase
     public function testAFlowIsRunWithAnyClient(): void
     {
         $asked = [];
-        $listed = Api::github()->limits(new Limits(1))->repository('a/b')->releases()->run(static function (Request $request) use (&$asked): Response {
+        $releases = Api::github()->limits(new Limits(1))->repository('a/b')->releases();
+        $listed = $releases->run(static function (Request $request) use (&$asked): Response {
             $asked[] = $request->url;
 
             return new Response(200, [], \count($asked) < 3 ? '[{"tag_name":"v","html_url":"u"}]' : '[]');
@@ -79,12 +93,19 @@ final class ListingTest extends TestCase
         self::assertSame([7, '', null, null], [$made->id(), $made->body(), $made->url(), $made->author()]);
         $merge = static fn(string $state): PullRequest => PullRequest::one(
             \Lunarlight\Forge\Forge::GitLab,
-            "{\"iid\":1,\"title\":\"t\",\"web_url\":\"u\",\"state\":\"{$state}\",\"created_at\":\"2026-01-01T00:00:00Z\",\"work_in_progress\":true,\"merged_by\":{\"username\":\"a\"},\"merge_user\":{\"username\":\"b-bot\"}}",
+            "{\"iid\":1,\"title\":\"t\",\"web_url\":\"u\",\"state\":\"{$state}\","
+                . '"created_at":"2026-01-01T00:00:00Z","work_in_progress":true,"merged_by":{"username":"a"},'
+                . '"merge_user":{"username":"b-bot"}}',
         );
         self::assertSame([\Lunarlight\Forge\State::Open, true], [$merge('locked')->state(), $merge('locked')->draft()]);
-        self::assertSame(['b-bot', true], [$merge('merged')->mergedBy()?->login(), $merge('merged')->mergedBy()?->bot()]);
+        self::assertSame(
+            ['b-bot', true],
+            [$merge('merged')->mergedBy()?->login(), $merge('merged')->mergedBy()?->bot()],
+        );
         $this->expectExceptionObject(ForgeError::unanswered(Unanswered::TimedOut));
-        Api::github()->repository('a/b')->issue(1)->run(static fn(): never => throw ForgeError::unanswered(Unanswered::TimedOut));
+        Api::github()->repository('a/b')->issue(1)->run(
+            static fn(): never => throw ForgeError::unanswered(Unanswered::TimedOut),
+        );
     }
 
     public function testANumberIsNoneOrMore(): void
@@ -93,18 +114,37 @@ final class ListingTest extends TestCase
         self::assertSame(Kind::BadName, self::refused(static fn() => $github->issue(-1))?->reason());
         self::assertSame(Kind::BadName, self::refused(static fn() => $github->pull(-1))?->reason());
         self::assertSame(Kind::BadName, self::refused(static fn() => $github->commentOnIssue(-1, 'hi'))?->reason());
-        self::assertSame(Kind::BadName, self::refused(static fn() => Api::gitlab()->repository('a/b')->commentOnPull(-1, 'hi'))?->reason());
+        self::assertSame(
+            Kind::BadName,
+            self::refused(static fn() => Api::gitlab()->repository('a/b')->commentOnPull(-1, 'hi'))?->reason(),
+        );
         self::assertStringEndsWith('/merge_requests/0', Api::gitlab()->repository('a/b')->pull(0)->start()->url);
         $most = \Lunarlight\Forge\Repository::MOST_NUMBER;
         self::assertStringEndsWith("/issues/{$most}", $github->issue($most)->start()->url);
         self::assertSame(Kind::BadName, self::refused(static fn() => $github->issue($most + 1))?->reason());
         $forgejo = Api::codeberg()->repository('a/b');
-        self::assertSame("{\"labels\":[{$most}],\"title\":\"t\"}", $forgejo->openIssue(new \Lunarlight\Forge\NewIssue('t')->labelIds([$most]))->start()->body);
+        self::assertSame(
+            "{\"labels\":[{$most}],\"title\":\"t\"}",
+            $forgejo->openIssue(new \Lunarlight\Forge\NewIssue('t')->labelIds([$most]))->start()->body,
+        );
         foreach ([-1, $most + 1] as $id) {
-            self::assertSame(Kind::BadName, self::refused(static fn() => $forgejo->openIssue(new \Lunarlight\Forge\NewIssue('t')->labelIds([$id])))?->reason());
-            self::assertSame(Kind::Unsupported, self::refused(static fn() => $github->openIssue(new \Lunarlight\Forge\NewIssue('t')->labelIds([$id])))?->reason());
+            self::assertSame(
+                Kind::BadName,
+                self::refused(
+                    static fn() => $forgejo->openIssue(new \Lunarlight\Forge\NewIssue('t')->labelIds([$id])),
+                )?->reason(),
+            );
+            self::assertSame(
+                Kind::Unsupported,
+                self::refused(
+                    static fn() => $github->openIssue(new \Lunarlight\Forge\NewIssue('t')->labelIds([$id])),
+                )?->reason(),
+            );
         }
-        self::assertSame(Kind::BadRepository, self::refused(static fn() => Api::gitlab()->project($most + 1))?->reason());
+        self::assertSame(
+            Kind::BadRepository,
+            self::refused(static fn() => Api::gitlab()->project($most + 1))?->reason(),
+        );
         self::assertStringEndsWith("/projects/{$most}", Api::gitlab()->project($most)->url());
     }
 
