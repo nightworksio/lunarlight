@@ -86,8 +86,8 @@ final readonly class Link
             if (\count($links) === self::MOST_LINKS) {
                 throw new LinkError(LinkFault::TooMany);
             }
+            // A link is read up to the spaces after it, and past them.
             $links[] = self::link($text, $at);
-            $at += strspn($text, " \t", $at);
             if ($at < $end) {
                 if ($text[$at] !== ',') {
                     throw new LinkError(LinkFault::Malformed);
@@ -159,13 +159,13 @@ final readonly class Link
         return $this->parameters;
     }
 
-    /** `<target>` and its parameters, from `at`, which is moved past them. */
+    /** `<target>` and its parameters, from `at`, which is moved past them and the spaces after them. */
     private static function link(#[SensitiveParameter] string $text, int &$at): self
     {
         if ($text[$at] !== '<') {
             throw new LinkError(LinkFault::Malformed);
         }
-        $close = strpos($text, '>', $at + 1);
+        $close = strpos($text, '>', $at);
         if ($close === false) {
             throw new LinkError(LinkFault::Malformed);
         }
@@ -238,7 +238,8 @@ final readonly class Link
      */
     private static function quoted(#[SensitiveParameter] string $text, int &$at): string
     {
-        if (preg_match('/\G((?:[^"\\\\]|\\\\.)*)"/su', $text, $found, 0, $at) !== 1) {
+        // A newline, escaped or not, is a control character, and refused whichever way it is read.
+        if (preg_match('/\G((?:[^"\\\\]|\\\\.)*)"/u', $text, $found, 0, $at) !== 1) {
             throw new LinkError(LinkFault::Malformed);
         }
         $value = preg_replace('/\\\\(.)/su', '$1', $found[1]) ?? '';
