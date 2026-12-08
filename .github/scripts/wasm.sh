@@ -18,9 +18,15 @@ if [[ "${#packages[@]}" -eq 0 ]]; then
   exit 1
 fi
 
+# Every build is refused on a warning. The calls of lunarlight-arch are not
+# builds for a target, so they are left with the flags of the host.
+build() {
+  RUSTFLAGS="-D warnings" cargo build --locked "$@"
+}
+
 for target in wasm32-unknown-unknown wasm32-wasip2; do
   echo "wasm: ${target}"
-  RUSTFLAGS="-D warnings" cargo build --locked --target "$target" "${packages[@]}"
+  build --target "$target" "${packages[@]}"
 done
 
 # The `lunarlight` crate is no core crate, since its adapters reach a
@@ -29,9 +35,9 @@ done
 # adapters no wasm32 target has (ADR-0011).
 for target in wasm32-unknown-unknown wasm32-wasip2; do
   echo "wasm: ${target}, the lunarlight crate by its layers and by default"
-  RUSTFLAGS="-D warnings" cargo build --locked --target "$target" -p lunarlight \
+  build --target "$target" -p lunarlight \
     --no-default-features --features base,values,engines,edges,proof
-  RUSTFLAGS="-D warnings" cargo build --locked --target "$target" -p lunarlight
+  build --target "$target" -p lunarlight
 done
 
 # A `js` feature is what a core crate is on wasm32-unknown-unknown beside a
@@ -48,7 +54,7 @@ if [[ "${#js[@]}" -eq 0 ]]; then
   echo "wasm: no core crate declares a js feature"
 else
   echo "wasm: wasm32-unknown-unknown with js: ${js[*]}"
-  RUSTFLAGS="-D warnings" cargo build --locked --target wasm32-unknown-unknown "${js[@]}"
+  build --target wasm32-unknown-unknown "${js[@]}"
 fi
 echo "wasm: wasm32-unknown-unknown, the lunarlight crate with js"
-RUSTFLAGS="-D warnings" cargo build --locked --target wasm32-unknown-unknown -p lunarlight --features js
+build --target wasm32-unknown-unknown -p lunarlight --features js
