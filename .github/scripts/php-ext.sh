@@ -27,7 +27,12 @@ step() {
   local name="$1"
   echo "php-ext: ${name}"
   case "$name" in
-    fmt) cargo fmt --check "${manifest[@]}" ;;
+    # The extension's PHP, its stub and its tests, held to the length of a
+    # line the packages are held to (packages/php/tools/width.php).
+    fmt)
+      cargo fmt --check "${manifest[@]}"
+      php packages/php/tools/width.php bindings/php
+      ;;
     # The default features, which are every component, and all of them, the
     # guard among them.
     clippy)
