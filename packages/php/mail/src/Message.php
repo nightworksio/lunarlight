@@ -211,8 +211,14 @@ final readonly class Message
      */
     public function written(int $most): Written
     {
-        $inline = array_values(array_filter($this->attachments, static fn(Attachment $part): bool => $part->contentId !== null));
-        $attached = array_values(array_filter($this->attachments, static fn(Attachment $part): bool => $part->contentId === null));
+        $inline = $attached = [];
+        foreach ($this->attachments as $part) {
+            if ($part->contentId === null) {
+                $attached[] = $part;
+            } else {
+                $inline[] = $part;
+            }
+        }
         if ($this->html === null && $inline !== []) {
             throw new MailError(Kind::InlineWithoutHtml);
         }

@@ -19,6 +19,9 @@ final class Characters
     /** The printable ASCII an atom holds besides letters and digits (RFC 5322 §3.2.3, `atext`). */
     public const string ATEXT = "!#$%&'*+-/=?^_`{|}~";
 
+    /** What an atom of ASCII holds: letters, digits and {@see self::ATEXT}. */
+    private const string ATOM = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789' . self::ATEXT;
+
     /** `text` as UTF-8, each piece that is none replaced by U+FFFD. */
     public static function text(#[SensitiveParameter] string $text): string
     {
@@ -49,12 +52,6 @@ final class Characters
         return preg_match('/\p{White_Space}/u', $text) === 1;
     }
 
-    /** Whether `character` is a letter or a digit of ASCII. */
-    public static function alphanumeric(#[SensitiveParameter] string $character): bool
-    {
-        return preg_match('/^[A-Za-z0-9]$/D', $character) === 1;
-    }
-
     /**
      * Whether `character` is a format character that hides or reorders text, so that what is
      * written reads as something it is not, such as a right-to-left override that shows
@@ -74,7 +71,7 @@ final class Characters
     }
 
     /** Whether `text` is printable ASCII, a space among it. */
-    public static function printable(#[SensitiveParameter] string $text): bool
+    private static function printable(#[SensitiveParameter] string $text): bool
     {
         return preg_match('/^[\x20-\x7E]*$/D', $text) === 1;
     }
@@ -115,8 +112,8 @@ final class Characters
                 return false;
             }
             foreach (self::of($run) as $character) {
-                $allowed = self::alphanumeric($character)
-                    || (\strlen($character) === 1 && str_contains(self::ATEXT, $character))
+                // A character beyond ASCII is in neither list, which hold ASCII alone.
+                $allowed = str_contains(self::ATOM, $character)
                     || ($utf8 && self::beyondAscii($character));
                 if (!$allowed) {
                     return false;

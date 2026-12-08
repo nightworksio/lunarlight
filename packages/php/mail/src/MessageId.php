@@ -51,7 +51,7 @@ final readonly class MessageId implements Stringable
      */
     public static function identified(#[SensitiveParameter] string $text): ?string
     {
-        $inside = \strlen($text) >= 2 && str_starts_with($text, '<') && str_ends_with($text, '>')
+        $inside = str_starts_with($text, '<') && str_ends_with($text, '>')
             ? substr($text, 1, -1)
             : $text;
         $at = strrpos($inside, '@');

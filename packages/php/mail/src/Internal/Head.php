@@ -32,6 +32,9 @@ final class Head
 
     private const string CLOSE = '?=';
 
+    /** What a Q-encoded word in a phrase holds as itself: letters, digits and `!*+-/` (RFC 2047 §5(3)). */
+    private const string Q_LITERAL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!*+-/';
+
     /**
      * The most characters an encoded-word of one character takes after its space: its space,
      * its delimiters, and four bytes of UTF-8, each written `=XX`.
@@ -188,17 +191,12 @@ final class Head
      */
     private static function qEncoded(#[SensitiveParameter] string $character): string
     {
-        $written = '';
-        foreach (str_split($character) as $byte) {
-            if (preg_match('~^[A-Za-z0-9!*+/-]$~D', $byte) === 1) {
-                $written .= $byte;
-            } elseif ($byte === ' ') {
-                $written .= '_';
-            } else {
-                $written .= \sprintf('=%02X', \ord($byte));
-            }
-        }
-
-        return $written;
+        // A character beyond ASCII is not in the list, which holds ASCII alone, so each of its
+        // bytes is written `=XX`.
+        return match (true) {
+            $character === ' ' => '_',
+            str_contains(self::Q_LITERAL, $character) => $character,
+            default => '=' . implode('=', str_split(strtoupper(bin2hex($character)), 2)),
+        };
     }
 }

@@ -88,7 +88,7 @@ final readonly class Address implements Stringable
     /** Whether it is ASCII alone, as every address is without SMTPUTF8. */
     public function isAscii(): bool
     {
-        return preg_match('/^[\x00-\x7F]*$/D', $this->local) === 1;
+        return preg_match('/[\x80-\xFF]/', $this->local) !== 1;
     }
 
     /** Whether `other` names the same mailbox: the local part as written, the domain in any case (RFC 5321 §2.4). */

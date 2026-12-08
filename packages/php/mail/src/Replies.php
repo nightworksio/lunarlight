@@ -66,11 +66,11 @@ final class Replies
             }
             $line = Utf8::lossy(substr($this->buffered, 0, $end));
             $this->buffered = substr($this->buffered, $end + 2);
-            if (preg_match('/^([0-9]{3})([ -]|$)/D', $line, $parsed) !== 1
-                || (int) $parsed[1] < 200 || (int) $parsed[1] > 599) {
+            // A code from 200 to 599, then a space, a hyphen before a line that follows, or nothing.
+            if (preg_match('/^[2-5][0-9]{2}(?=[ -]|$)/D', $line, $parsed) !== 1) {
                 throw new MailError(Kind::UnreadableReply);
             }
-            $code = (int) $parsed[1];
+            $code = (int) $parsed[0];
             if ($this->code !== null && $this->code !== $code) {
                 throw new MailError(Kind::UnreadableReply);
             }
@@ -80,7 +80,7 @@ final class Replies
             if ($this->bytes > self::MOST_REPLY || \count($this->lines) > self::MOST_LINES) {
                 throw new MailError(Kind::ReplyTooLong);
             }
-            if ($parsed[2] !== '-') {
+            if (substr($line, 3, 1) !== '-') {
                 $this->code = null;
                 $this->bytes = 0;
                 $lines = $this->lines;

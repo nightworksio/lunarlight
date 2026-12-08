@@ -11,6 +11,7 @@ use Lunarlight\Mail\Attachment;
 use Lunarlight\Mail\Auth;
 use Lunarlight\Mail\Dialogue;
 use Lunarlight\Mail\Envelope;
+use Lunarlight\Mail\Internal\Characters;
 use Lunarlight\Mail\Kind;
 use Lunarlight\Mail\Listed;
 use Lunarlight\Mail\Mail;
@@ -310,6 +311,142 @@ final class MailTest extends TestCase
     {
         $this->expectExceptionObject(new MailError(Kind::BadFilename));
         Attachment::of("a\u{061C}b.txt", 'text/plain', '');
+    }
+
+    public function testAFormatCharacterIsToldFromItsNeighbours(): void
+    {
+        $hiding = [
+            0xAD, 0x61C, 0x180E, 0x200B, 0x200F, 0x202A, 0x202E, 0x2060, 0x206F, 0xFEFF,
+            0xFFF9, 0xFFFB, 0xE0000, 0xE007F,
+        ];
+        $showing = [
+            0xAC, 0xAE, 0x61B, 0x61D, 0x180D, 0x180F, 0x200A, 0x2010, 0x2029, 0x202F, 0x205F,
+            0x2070, 0xFEFE, 0xFF00, 0xFFF8, 0xFFFC, 0xDFFFF, 0xE0080,
+        ];
+        foreach ($hiding as $point) {
+            self::assertTrue(Characters::hides(mb_chr($point, 'UTF-8')), dechex($point));
+        }
+        foreach ($showing as $point) {
+            self::assertFalse(Characters::hides(mb_chr($point, 'UTF-8')), dechex($point));
+        }
+    }
+
+    public function testAMailboxIsMadeOfANameAndAnAddress(): void
+    {
+        $address = Address::parse('a@example.org');
+        self::assertSame('Ann <a@example.org>', Mailbox::of(' Ann ', $address)->written());
+        self::assertNull(Mailbox::of(" \t", $address)->name);
+        self::assertNull(Mailbox::of(null, $address)->name);
+        $this->expectExceptionObject(new MailError(Kind::BadName));
+        Mailbox::of('a"b', $address);
+    }
+
+    public function testAMessageIdOfNoDotAtomIsRefused(): void
+    {
+        $this->expectExceptionObject(new MailError(Kind::BadMessageId));
+        MessageId::of('a b', 'example.org');
+    }
+
+    public function testRecipientsAreCountedWhereTheyAreMade(): void
+    {
+        $most = array_map(static fn(int $at): Mailbox => Mailbox::parse("r{$at}@example.org"), range(1, Recipients::MOST));
+        self::assertCount(Recipients::MOST, Recipients::of($most)->envelope());
+        $this->expectExceptionObject(new MailError(Kind::NoRecipient));
+        Recipients::of([]);
+    }
+
+    public function testAReplyIsTransientForEveryCodeOfFourHundred(): void
+    {
+        self::assertTrue((new Reply(400, null, []))->transient());
+        self::assertTrue((new Reply(499, null, []))->transient());
+        self::assertFalse((new Reply(399, null, []))->transient());
+        self::assertFalse((new Reply(500, null, []))->transient());
+    }
+
+    public function testASignInIsDumpedWithItsCredentialRedacted(): void
+    {
+        self::assertSame(
+            ['mechanism' => 'LOGIN', 'username' => 'user', 'credential' => '[REDACTED:PASSWORD]'],
+            Auth::login('user', Secret::named('PASSWORD', 'hunter2'))->__debugInfo(),
+        );
+    }
+
+    public function testEveryFieldAMessageWritesItselfIsRefusedAndEveryOtherIsWrittenInTurn(): void
+    {
+        $message = self::message();
+        foreach (['Bcc', 'Cc', 'Date', 'From', 'In-Reply-To', 'MIME-Version', 'Message-ID', 'References', 'Reply-To', 'Sender', 'Subject', 'To', 'content-x'] as $name) {
+            try {
+                $message->field($name, 'x');
+                self::fail("{$name} was taken");
+            } catch (MailError $error) {
+                self::assertSame(Kind::ReservedField, $error->kind, $name);
+            }
+        }
+        $text = $message->field('Contents', 'a')->field('X-B', "\x01b\x7F")->written(PHP_INT_MAX)->text;
+        self::assertStringContainsString("Contents: a\r\nX-B: b\r\n", $text);
+    }
+
+    public function testWhatIsGivenTwiceIsWrittenAsItWasGivenLast(): void
+    {
+        $first = MessageId::of('first', 'example.org');
+        $second = MessageId::of('second', 'example.org');
+        $earlier = MessageId::of('earlier', 'example.org');
+        $text = self::message()
+            ->replyTo(Mailbox::parse('one@example.org'))
+            ->replyTo(Mailbox::parse('two@example.org'))
+            ->html('<p>one</p>')
+            ->html('<p>two</p>')
+            ->inReplyTo($first)
+            ->inReplyTo($second, [$earlier, $first])
+            ->written(PHP_INT_MAX)
+            ->text;
+        self::assertStringContainsString("Reply-To: <two@example.org>\r\n", $text);
+        self::assertStringContainsString('<p>two</p>', $text);
+        self::assertStringNotContainsString('<p>one</p>', $text);
+        self::assertStringContainsString(
+            "In-Reply-To: <second@example.org>\r\nReferences: <earlier@example.org> <first@example.org> <second@example.org>\r\n",
+            $text,
+        );
+    }
+
+    public function testTlsIsBegunOnceAndNotAfterWhatWasInjected(): void
+    {
+        $dialogue = Dialogue::probing('client.example.org', Opening::StartTls);
+        self::after($dialogue, "220 ready\r\n", "250-mx.example.org\r\n250 STARTTLS\r\n", "220 go ahead\r\n");
+        self::assertSame("EHLO client.example.org\r\n", $dialogue->secured()->line?->expose());
+        foreach ([$dialogue, self::injected()] as $done) {
+            try {
+                $done->secured();
+                self::fail('TLS was begun again');
+            } catch (MailError $error) {
+                self::assertSame(Kind::Unasked, $error->kind);
+            }
+        }
+    }
+
+    /** A dialogue that was handed more after its answer to STARTTLS. */
+    private static function injected(): Dialogue
+    {
+        $dialogue = Dialogue::probing('client.example.org', Opening::StartTls);
+        self::after($dialogue, "220 ready\r\n", "250-mx.example.org\r\n250 STARTTLS\r\n");
+        try {
+            $dialogue->receive("220 go ahead\r\n250 more\r\n");
+            self::fail('what was injected was read');
+        } catch (MailError $error) {
+            self::assertSame(Kind::Injected, $error->kind);
+        }
+
+        return $dialogue;
+    }
+
+    private static function message(): Message
+    {
+        return Message::of(
+            Mailbox::parse('a@example.org'),
+            Recipients::of([Mailbox::parse('b@example.org')]),
+            MessageId::of('x', 'example.org'),
+            new DateTimeImmutable('2026-11-28T08:04:11Z'),
+        );
     }
 
     /** Where `dialogue` stopped, after reading each reply of `replies` in turn. */

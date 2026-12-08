@@ -80,10 +80,8 @@ final readonly class Mailbox
         if (Characters::control($text)) {
             throw new MailError(Kind::Control);
         }
+        // A text of nothing but white space is read as the address it is not, which is empty.
         $text = Text::trimmed($text);
-        if ($text === '') {
-            throw new MailError(Kind::Empty);
-        }
         if (!str_ends_with($text, '>')) {
             if (strpbrk($text, '<>') !== false || Characters::whitespace($text)) {
                 throw new MailError(Kind::Unaddressed);

@@ -7,6 +7,7 @@ namespace Lunarlight\Mail;
 use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
+use Lunarlight\Bytes\Pcre;
 use Lunarlight\Bytes\Text;
 use Lunarlight\Mail\Internal\Characters;
 use Lunarlight\Mail\Internal\Head;
@@ -125,7 +126,7 @@ final class Mail
     {
         $words = [];
         foreach (Text::words(Characters::text($text)) as $word) {
-            $word = (string) preg_replace('/\p{Cc}/u', '', $word);
+            $word = Pcre::replaced('/\p{Cc}/u', '', $word);
             if ($word !== '') {
                 $words[] = $word;
             }
@@ -148,16 +149,16 @@ final class Mail
         $message = Characters::text($message);
         $out = '';
         $lines = explode("\r\n", $message);
-        $last = array_key_last($lines);
-        foreach ($lines as $at => $line) {
+        // A message that ends its last line leaves an empty piece after it, which is no line.
+        if (end($lines) === '') {
+            array_pop($lines);
+        }
+        foreach ($lines as $line) {
             if (strpbrk($line, "\r\n") !== false) {
                 throw new MailError(Kind::BareLineEnd);
             }
             if (\strlen($line) > self::MOST_LINE) {
                 throw new MailError(Kind::LineTooLong);
-            }
-            if ($at === $last && $line === '') {
-                break;
             }
             $out .= (str_starts_with($line, '.') ? '.' : '') . $line . "\r\n";
         }
@@ -173,8 +174,7 @@ final class Mail
      */
     private static function lines(#[SensitiveParameter] string $text): array
     {
-        $lines = preg_split('/\r\n|\r|\n/', $text);
-        $lines = $lines === false ? [$text] : $lines;
+        $lines = explode("\n", Pcre::replaced('/\r\n?/', "\n", $text));
         if (\count($lines) > 1 && end($lines) === '') {
             array_pop($lines);
         }

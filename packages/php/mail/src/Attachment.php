@@ -48,6 +48,12 @@ final readonly class Attachment
     /** What starts a name in RFC 2231's extended form: its charset and an empty language. */
     private const string EXTENDED = "UTF-8''";
 
+    /** The bytes one line of base64 writes: each four characters write three. */
+    private const int LINE_BYTES = self::MOST_BASE64_LINE / 4 * 3;
+
+    /** What RFC 5987 writes as itself in an extended name (`attr-char`). */
+    private const string ATTR_CHAR = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!#$&+-.^_`|~';
+
     /**
      * The characters a `cid:` URL holds as themselves besides letters and digits: RFC 3986's
      * unreserved ones and the `@`. Every other byte of a content id is written `%XX` (RFC 2392 §2),
@@ -150,7 +156,7 @@ final readonly class Attachment
     public function length(): int
     {
         $characters = intdiv(\strlen($this->content) + 2, 3) * 4;
-        $lines = intdiv($characters + self::MOST_BASE64_LINE - 1, self::MOST_BASE64_LINE);
+        $lines = intdiv(\strlen($this->content) + self::LINE_BYTES - 1, self::LINE_BYTES);
 
         return \strlen($this->fields()) + $characters + 2 * $lines;
     }
@@ -261,19 +267,18 @@ final readonly class Attachment
     /** `character` in UTF-8, each byte but an `attr-char` written `%XX`. */
     private static function percentEncoded(#[SensitiveParameter] string $character): string
     {
-        $written = '';
-        foreach (str_split($character) as $byte) {
-            $written .= preg_match('/^[A-Za-z0-9!#$&+.^_`|~-]$/D', $byte) === 1 ? $byte : \sprintf('%%%02X', \ord($byte));
-        }
-
-        return $written;
+        // A character beyond ASCII is not in the list, which holds ASCII alone, so each of its
+        // bytes is written `%XX`.
+        return str_contains(self::ATTR_CHAR, $character)
+            ? $character
+            : '%' . implode('%', str_split(strtoupper(bin2hex($character)), 2));
     }
 
     /** `bytes` in base64 (RFC 2045 §6.8), in lines of {@see self::MOST_BASE64_LINE} characters, each ended by CRLF. */
     private static function base64(#[SensitiveParameter] string $bytes): string
     {
         $written = '';
-        foreach (str_split($bytes, 57) as $line) {
+        foreach (str_split($bytes, self::LINE_BYTES) as $line) {
             if ($line !== '') {
                 $written .= base64_encode($line) . "\r\n";
             }

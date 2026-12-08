@@ -280,11 +280,9 @@ final class Dialogue
             if ($number === '' || \strlen($number) > 20 || (\strlen($number) === 20 && strcmp($number, '18446744073709551615') > 0)) {
                 continue;
             }
-            if (\strlen($number) < 19 || (\strlen($number) === 19 && strcmp($number, (string) PHP_INT_MAX) <= 0)) {
-                return (int) $number;
-            }
 
-            return PHP_INT_MAX;
+            // PHP reads a number beyond what it counts to as the most it counts to.
+            return (int) $number;
         }
 
         return null;
@@ -308,14 +306,16 @@ final class Dialogue
 
     private function authenticated(Reply $reply): Step
     {
-        $mechanism = $this->auth?->mechanism;
+        $auth = $this->auth;
+        \assert($auth !== null, 'only a session that signs in waits for an answer to it');
         if ($reply->code === 235) {
             return $this->mail();
         }
-        if ($this->auth !== null && $mechanism === Mechanism::Login && $reply->code === 334) {
+        $mechanism = $auth->mechanism;
+        if ($mechanism === Mechanism::Login && $reply->code === 334) {
             $this->awaiting = Awaiting::LoggingIn;
 
-            return Step::send($this->auth->usernameLine());
+            return Step::send($auth->usernameLine());
         }
         // A server that refuses a token answers 334 with what it refused, and waits for an
         // empty line before its 535.
@@ -330,10 +330,12 @@ final class Dialogue
 
     private function loggedIn(Reply $reply): Step
     {
-        if ($this->auth !== null && $reply->code === 334) {
+        $auth = $this->auth;
+        \assert($auth !== null, 'only a session that signs in waits for an answer to it');
+        if ($reply->code === 334) {
             $this->awaiting = Awaiting::Proving;
 
-            return Step::send($this->auth->passwordLine());
+            return Step::send($auth->passwordLine());
         }
 
         return self::failed($reply, Stage::Auth);
@@ -361,7 +363,9 @@ final class Dialogue
 
     private function recipient(int $index): Step
     {
-        $to = $this->envelope?->to[$index] ?? null;
+        $envelope = $this->envelope;
+        \assert($envelope !== null, 'only a session that sends a message names its recipients');
+        $to = $envelope->to[$index] ?? null;
         if ($to !== null) {
             $this->recipient = $index;
             $this->awaiting = Awaiting::Recipient;
