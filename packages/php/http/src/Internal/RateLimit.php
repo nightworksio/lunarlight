@@ -111,9 +111,9 @@ final class RateLimit
         // `.001` after a billion is the nearest number a 64-bit float holds, a little less. From a
         // billion on, the fraction is at most 1 - 2^-23 and rounds to fewer than a billion
         // nanoseconds.
-        $seconds = (int) floor($number);
+        $seconds = intval($number);
 
-        return self::until($headers, [$seconds, (int) round(($number - $seconds) * 1e9)]);
+        return self::until($headers, [$seconds, intval(round(($number - $seconds) * 1e9))]);
     }
 
     /**

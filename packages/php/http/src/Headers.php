@@ -61,8 +61,8 @@ final class Headers
         if ($after === null) {
             return null;
         }
-        $after = trim($after, " \t");
-        if (\strlen($after) <= self::MOST && preg_match('/^[0-9]+(?:\.[0-9]+)?$/D', $after) === 1) {
+        // White space is taken from either end, so no newline stands at the end of what is left.
+        if (\strlen($after) <= self::MOST && preg_match('/\A[0-9]+(?:\.[0-9]+)?\z/', $after) === 1) {
             $seconds = (float) $after;
 
             return $seconds < self::LONGEST ? $seconds : null;
@@ -73,6 +73,6 @@ final class Headers
             return null;
         }
 
-        return (float) ($at - $date);
+        return $at - $date;
     }
 }
