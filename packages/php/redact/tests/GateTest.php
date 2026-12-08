@@ -63,7 +63,10 @@ final class GateTest extends TestCase
     public function testWhatARedactorWritesIsChecked(): void
     {
         $gate = self::gate();
-        self::assertSame('a [REDACTED] b', $gate->redacted(new Redactor(known: [self::SECRET]), 'a ' . self::SECRET . ' b')->text);
+        self::assertSame(
+            'a [REDACTED] b',
+            $gate->redacted(new Redactor(known: [self::SECRET]), 'a ' . self::SECRET . ' b')->text,
+        );
         $this->expectException(Leak::class);
         $gate->redacted(new Redactor(), 'a ' . self::SECRET . ' b');
     }
@@ -97,7 +100,9 @@ final class GateTest extends TestCase
 
     public function testATextIsReadThreeLayersDeepAndNoDeeper(): void
     {
-        self::assertFalse(self::gate()->finds(base64_encode(base64_encode(base64_encode(base64_encode(self::SECRET))))));
+        self::assertFalse(
+            self::gate()->finds(base64_encode(base64_encode(base64_encode(base64_encode(self::SECRET))))),
+        );
     }
 
     /**

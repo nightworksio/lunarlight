@@ -174,7 +174,11 @@ final readonly class Stream
         $unread = [];
         // `until` is where a line ends, or all that is held does. So a look at it finds an
         // empty line, which is not too long, and a look past it ends at the same break.
-        for ($start = 0; /* @infection-ignore-all equivalent: the line at until is empty */ $start < $until; $start = $end + 1) {
+        for (
+            $start = 0;
+            /* @infection-ignore-all equivalent: the line at until is empty */ $start < $until;
+            $start = $end + 1
+        ) {
             $end = $start + strcspn(
                 $held->text,
                 Scan::BREAK,

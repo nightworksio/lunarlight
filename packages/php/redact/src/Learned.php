@@ -221,7 +221,12 @@ final class Learned
     {
         $this->prune();
 
-        return $this->built ??= new Redactor($this->marker, $this->keys, $this->shapes, [...$this->known, ...$this->learned()]);
+        return $this->built ??= new Redactor(
+            $this->marker,
+            $this->keys,
+            $this->shapes,
+            [...$this->known, ...$this->learned()],
+        );
     }
 
     /** A gate for every value held now of at least the shortest length. */
@@ -365,7 +370,10 @@ final class Learned
         }
 
         return array_map(
-            static fn(string $part): Secret => $secret->name === null ? Secret::of($part) : Secret::named($secret->name, $part),
+            static fn(string $part): Secret => $secret->name === null ? Secret::of($part) : Secret::named(
+                $secret->name,
+                $part,
+            ),
             $parts,
         );
     }
@@ -392,6 +400,8 @@ final class Learned
     {
         $at = $from + $by;
 
-        return $at < self::FIRST * self::MICROSECONDS || $at > self::LAST * self::MICROSECONDS + 999_999 ? self::EVER : $at;
+        return $at < self::FIRST * self::MICROSECONDS || $at > self::LAST * self::MICROSECONDS + 999_999
+            ? self::EVER
+            : $at;
     }
 }

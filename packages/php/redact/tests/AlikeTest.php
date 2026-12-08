@@ -40,7 +40,9 @@ final class AlikeTest extends TestCase
     /** @return iterable<string, array{string, bool}> */
     public static function moments(): iterable
     {
-        foreach (['2000-02-29T00:00:00Z', '2024-04-30T00:00:00z', '2024-12-31t00:00:00-01:00', '2024-01-01T23:59:60.5+23:59'] as $moment) {
+        foreach ([
+            '2000-02-29T00:00:00Z', '2024-04-30T00:00:00z', '2024-12-31t00:00:00-01:00', '2024-01-01T23:59:60.5+23:59',
+        ] as $moment) {
             yield $moment => [$moment, true];
         }
         foreach ([
@@ -115,6 +117,9 @@ final class AlikeTest extends TestCase
         };
         self::assertNull($alike->difference($deep(128, 1), $deep(128, 1)));
         self::assertNull($alike->difference($deep(129, 1), $deep(129, 1.0)));
-        self::assertSame(['/' . implode('/', array_fill(0, 129, '0'))], $alike->difference($deep(129, 1), $deep(129, 2))?->pointers);
+        self::assertSame(
+            ['/' . implode('/', array_fill(0, 129, '0'))],
+            $alike->difference($deep(129, 1), $deep(129, 2))?->pointers,
+        );
     }
 }

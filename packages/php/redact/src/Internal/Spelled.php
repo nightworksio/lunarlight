@@ -15,7 +15,15 @@ use SensitiveParameter;
 final class Spelled
 {
     /** How JSON escapes a character below U+0020 that has an escape of its own, and `"` and `\`. */
-    private const array ESCAPES = ['"' => '\"', '\\' => '\\\\', "\n" => '\n', "\r" => '\r', "\t" => '\t', "\x08" => '\b', "\f" => '\f'];
+    private const array ESCAPES = [
+        '"' => '\"',
+        '\\' => '\\\\',
+        "\n" => '\n',
+        "\r" => '\r',
+        "\t" => '\t',
+        "\x08" => '\b',
+        "\f" => '\f',
+    ];
 
     /** `value` in `spelling`. */
     public static function of(Spelling $spelling, #[SensitiveParameter] string $value): string

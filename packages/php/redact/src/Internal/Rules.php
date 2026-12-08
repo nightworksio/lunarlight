@@ -291,7 +291,11 @@ final readonly class Rules
         // over none of them: they are its own.
         $floor = $from;
         // What starts at `until` is a line that is empty, which carries what it was given.
-        for ($start = $from; /* @infection-ignore-all equivalent: the line at until is empty */ $start <= $until; $start = $end + 1) {
+        for (
+            $start = $from;
+            /* @infection-ignore-all equivalent: the line at until is empty */ $start <= $until;
+            $start = $end + 1
+        ) {
             $end = $start + strcspn($text, Scan::BREAK, $start, $until - $start);
             $line = substr($text, $start, $end - $start);
             // A line within a key goes with its break, or a stream could not let go of the

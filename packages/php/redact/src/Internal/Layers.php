@@ -30,8 +30,14 @@ final class Layers
      *
      * @param list<string> $secrets
      */
-    public static function within(#[SensitiveParameter] array $secrets, int $shortest, #[SensitiveParameter] string $text, int $depth): bool
-    {
+    public static function within(
+        #[SensitiveParameter]
+        array $secrets,
+        int $shortest,
+        #[SensitiveParameter]
+        string $text,
+        int $depth,
+    ): bool {
         foreach ($secrets as $secret) {
             if (str_contains($text, $secret)) {
                 return true;

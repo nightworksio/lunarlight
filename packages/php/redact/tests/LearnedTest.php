@@ -64,7 +64,10 @@ final class LearnedTest extends TestCase
                 'shortest' => 8,
                 'many' => 4096,
                 'timed' => true,
-                'values' => [['value' => '[REDACTED:B]', 'until' => 'ever'], ['value' => '[REDACTED]', 'until' => 601_000_000]],
+                'values' => [
+                    ['value' => '[REDACTED:B]', 'until' => 'ever'],
+                    ['value' => '[REDACTED]', 'until' => 601_000_000],
+                ],
             ],
             $learned->__debugInfo(),
         );
@@ -134,6 +137,9 @@ final class LearnedTest extends TestCase
         $learned = new Learned(1);
         $learned->keep(Secret::named('KEY', "first\r\nsecond\rthird\n"));
         $learned->keep(Secret::of("ends\r"));
-        self::assertSame('[REDACTED]|[REDACTED]|x|[REDACTED]', $learned->redactor()->text("first|second\rthird|x|ends\r"));
+        self::assertSame(
+            '[REDACTED]|[REDACTED]|x|[REDACTED]',
+            $learned->redactor()->text("first|second\rthird|x|ends\r"),
+        );
     }
 }

@@ -114,7 +114,10 @@ final class VectorsTest extends VectorsTestCase
             return $gate->finds($finds);
         }
         $checked = $checked === null
-            ? $gate->redacted(self::redactor($input->object('rules')), $redacted ?? self::fail('there is nothing to check'))
+            ? $gate->redacted(
+                self::redactor($input->object('rules')),
+                $redacted ?? self::fail('there is nothing to check'),
+            )
             : $gate->check($checked);
         self::assertSame(json_encode($checked->text), json_encode($checked));
         self::assertSame($checked->text, (string) $checked);
@@ -357,12 +360,18 @@ final class VectorsTest extends VectorsTestCase
         }
         $levels = 0;
         $key = $within === 'list' ? 0 : 'a';
-        while (($within === 'list' ? \is_array($value) : $value instanceof stdClass) && array_keys((array) $value) === [$key]) {
+        while (
+            ($within === 'list' ? \is_array($value) : $value instanceof stdClass)
+            && array_keys((array) $value) === [$key]
+        ) {
             ++$levels;
             $value = ((array) $value)[$key];
         }
 
-        return ['nested' => $described + ['levels' => $levels, 'within' => $within, 'value' => $value], 'report' => $answer['report']];
+        return [
+            'nested' => $described + ['levels' => $levels, 'within' => $within, 'value' => $value],
+            'report' => $answer['report'],
+        ];
     }
 
     /**

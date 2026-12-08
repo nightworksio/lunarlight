@@ -46,7 +46,10 @@ final class RedactorTest extends TestCase
             '[REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED]',
             $redactor->text('first-line second-line unnamed-one numbered-one database-password', $report),
         );
-        self::assertSame(['known' => 1, 'known:7' => 1, 'known:DB' => 1, 'known:KEY' => 2], (array) $report->jsonSerialize());
+        self::assertSame(
+            ['known' => 1, 'known:7' => 1, 'known:DB' => 1, 'known:KEY' => 2],
+            (array) $report->jsonSerialize(),
+        );
         $one = new Report();
         new Redactor(known: [Secret::named('7', 'numbered-one')])->text('numbered-one', $one);
         self::assertSame(['known:7' => 1], (array) $one->jsonSerialize());
@@ -82,7 +85,9 @@ final class RedactorTest extends TestCase
             self::assertSame('[REDACTED]', $redactor->text('key-two', $report));
             self::assertSame([$between->name === null ? 'known' : 'known:b' => 1], $report->toArray());
         }
-        $together = new Redactor(known: [Secret::named('a', 'other'), Secret::named('a', 'key-two'), Secret::named('b', 'key')]);
+        $together = new Redactor(
+            known: [Secret::named('a', 'other'), Secret::named('a', 'key-two'), Secret::named('b', 'key')],
+        );
         $report = new Report();
         self::assertSame('[REDACTED]', $together->text('key-two', $report));
         self::assertSame(['known:a' => 1], $report->toArray());

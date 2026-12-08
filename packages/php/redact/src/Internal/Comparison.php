@@ -21,7 +21,8 @@ final readonly class Comparison
 
     private const string UUID = '/^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$/D';
 
-    private const string MOMENT = '/^(\d{4})-(\d\d)-(\d\d)[Tt](\d\d):(\d\d):(\d\d)(?:\.\d+)?(?:[Zz]|[+-](\d\d):(\d\d))$/D';
+    private const string MOMENT = '/^(\d{4})-(\d\d)-(\d\d)[Tt](\d\d):(\d\d):(\d\d)(?:\.\d+)?'
+        . '(?:[Zz]|[+-](\d\d):(\d\d))$/D';
 
     /** @param list<int> $hex the lengths of the runs of hexadecimal digits that are held to their shape */
     public function __construct(private bool $uuids, #[SensitiveParameter] private array $hex, private bool $moments) {}
@@ -117,7 +118,8 @@ final readonly class Comparison
     {
         return match (true) {
             $this->uuids && preg_match(self::UUID, $text) === 1 => 'uuid',
-            \in_array(\strlen($text), $this->hex, true) && ($text === '' || ctype_xdigit($text)) => 'hex:' . \strlen($text),
+            \in_array(\strlen($text), $this->hex, true)
+                && ($text === '' || ctype_xdigit($text)) => 'hex:' . \strlen($text),
             $this->moments && self::moment($text) => 'moment',
             default => null,
         };

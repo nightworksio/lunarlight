@@ -125,7 +125,10 @@ enum Spelling: string
             : Spelled::all($value, $eitherCase);
 
         return array_map(
-            static fn(string $text): Secret => $secret->name === null ? Secret::of($text) : Secret::named($secret->name, $text),
+            static fn(string $text): Secret => $secret->name === null ? Secret::of($text) : Secret::named(
+                $secret->name,
+                $text,
+            ),
             $texts,
         );
     }

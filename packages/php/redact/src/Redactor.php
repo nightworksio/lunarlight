@@ -98,7 +98,12 @@ final readonly class Redactor
         $named = self::named($known);
         $nativeKeys = $keys?->native();
         $byName = self::byName($named);
-        if (Extension::answers('redact') && ($keys === null || $nativeKeys !== null) && $byName !== null && self::isText($marker, $named)) {
+        if (
+            Extension::answers('redact')
+            && ($keys === null || $nativeKeys !== null)
+            && $byName !== null
+            && self::isText($marker, $named)
+        ) {
             $this->rules = null;
             $this->native = new NativeRedactor(
                 $marker,
@@ -195,8 +200,14 @@ final readonly class Redactor
      *
      * @throws TooMany
      */
-    private function redacted(Rules $rules, #[SensitiveParameter] mixed $value, Report $report, int $depth, int &$read): mixed
-    {
+    private function redacted(
+        Rules $rules,
+        #[SensitiveParameter]
+        mixed $value,
+        Report $report,
+        int $depth,
+        int &$read,
+    ): mixed {
         if (\is_string($value)) {
             return $this->text($value, $report);
         }
@@ -270,8 +281,14 @@ final readonly class Redactor
      *
      * @throws TooMany
      */
-    private function fields(Rules $rules, #[SensitiveParameter] array $fields, Report $report, int $depth, int &$read): array
-    {
+    private function fields(
+        Rules $rules,
+        #[SensitiveParameter]
+        array $fields,
+        Report $report,
+        int $depth,
+        int &$read,
+    ): array {
         $redacted = [];
         foreach ($fields as $name => $value) {
             $name = (string) $name;
@@ -331,7 +348,9 @@ final readonly class Redactor
     {
         $named = [];
         foreach ($known as $key => $value) {
-            $named[] = $value instanceof Secret ? [$value->name, $value->expose()] : [\is_string($key) ? $key : null, $value];
+            $named[] = $value instanceof Secret
+                ? [$value->name, $value->expose()]
+                : [\is_string($key) ? $key : null, $value];
         }
 
         return $named;

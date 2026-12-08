@@ -36,8 +36,12 @@ final readonly class Alike
     private ?NativeAlike $native;
 
     /** @param list<int> $hex */
-    public function __construct(private bool $uuids = true, #[SensitiveParameter] array $hex = [32], private bool $moments = true)
-    {
+    public function __construct(
+        private bool $uuids = true,
+        #[SensitiveParameter]
+        array $hex = [32],
+        private bool $moments = true,
+    ) {
         $this->hex = $hex;
         $this->native = Extension::answers('redact') ? new NativeAlike($uuids, $hex, $moments) : null;
     }
