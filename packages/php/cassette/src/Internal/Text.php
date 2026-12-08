@@ -22,6 +22,10 @@ final class Text
     private const string SPACE = '(?:[\x09-\x0D\x20]|\xC2[\x85\xA0]|\xE1\x9A\x80|\xE2\x80[\x80-\x8A\xA8\xA9\xAF]'
         . '|\xE2\x81\x9F|\xE3\x80\x80)';
 
+    /** A character of Unicode's White_Space, as the bytes of its UTF-8 from the last to the first. */
+    private const string SPACE_BACKWARDS = '(?:[\x09-\x0D\x20]|[\x85\xA0]\xC2|\x80\x9A\xE1|[\x80-\x8A\xA8\xA9\xAF]\x80\xE2'
+        . '|\x9F\x81\xE2|\x80\x80\xE3)';
+
     /** How many bytes the space at `at` in `text` takes, or 0 where there is none. */
     public static function spaceAt(#[SensitiveParameter] string $text, int $at): int
     {
@@ -35,17 +39,13 @@ final class Text
     }
 
     /**
-     * `text` without the spaces after it. Read from the end, because a pattern that is anchored
-     * there is tried at every place a run of spaces starts.
+     * `text` without the spaces after it. Read from the end, as the text backwards, because a
+     * pattern that is anchored at the end is tried at every place a run of spaces starts. At each
+     * place, a space of one byte is taken before one of two, and that before one of three.
      */
     public static function trimEnd(#[SensitiveParameter] string $text): string
     {
-        $end = \strlen($text);
-        while (($length = self::spaceBefore($text, $end)) > 0) {
-            $end -= $length;
-        }
-
-        return substr($text, 0, $end);
+        return strrev(Pcre::replaced('/\A' . self::SPACE_BACKWARDS . '++/', '', strrev($text)));
     }
 
     /** `text` without the spaces around it. */
@@ -58,17 +58,5 @@ final class Text
     public static function sameName(#[SensitiveParameter] string $one, #[SensitiveParameter] string $other): bool
     {
         return strtolower($one) === strtolower($other);
-    }
-
-    /** How many bytes the space that ends at `end` takes, or 0 where none does. */
-    private static function spaceBefore(#[SensitiveParameter] string $text, int $end): int
-    {
-        foreach ([1, 2, 3] as $length) {
-            if ($end >= $length && self::spaceAt(substr($text, $end - $length, $length), 0) === $length) {
-                return $length;
-            }
-        }
-
-        return 0;
     }
 }
