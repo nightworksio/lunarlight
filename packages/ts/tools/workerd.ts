@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 
 import { components, repository, vectorsOf } from './files.ts';
-import type { Vector } from './vectors.ts';
+import { sent, type Vector } from './vectors.ts';
 
 interface Worker {
     dispatchFetch(url: string, init: { method: string; body: string }): Promise<Response>;
@@ -41,7 +41,7 @@ for (const [at, component] of chosen.entries()) {
     try {
         const response = await worker.dispatchFetch('https://vectors.example/', {
             method: 'POST',
-            body: JSON.stringify(vectors),
+            body: sent(vectors),
         });
         const failed = (await response.json()) as string[];
         console.log(`workerd ${component}: ${vectors.length - failed.length} of ${vectors.length}`);
@@ -60,10 +60,10 @@ async function bundled(component: string): Promise<string | undefined> {
         stdin: {
             contents: `
                 import { answer } from './${component}/test/answer.ts';
-                import { failures } from './tools/vectors.ts';
+                import { failures, received } from './tools/vectors.ts';
                 export default {
                     async fetch(request) {
-                        return Response.json(await failures(await request.json(), answer));
+                        return Response.json(await failures(received(await request.text()), answer));
                     },
                 };`,
             resolveDir: join(import.meta.dirname, '..'),

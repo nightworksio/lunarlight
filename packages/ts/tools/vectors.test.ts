@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { failures, fields, list, optional, text, vector } from './vectors.ts';
+import { failures, fields, list, optional, received, sent, text, vector } from './vectors.ts';
 
 const written = (input: object, expect: object, more = {}, component = 'a') =>
     vector('a/case.json', JSON.stringify({ component, case: 'case', input, expect, ...more }));
@@ -66,4 +66,20 @@ test('an answer is its value or the kind of its error, in any order of fields', 
         'a/case.json\n  expected {"ok":2}\n  answered {"ok":1}',
         'a/case.json\n  expected {"error":"wrong"}\n  answered {"thrown":"TypeError: broken"}',
     ]);
+});
+
+test('vectors sent to another runtime are received as they are, a negative zero among them', () => {
+    const vectors = [
+        { path: 'a', input: { n: -0, m: [0, -0], text: 'negative zero' }, expect: { ok: '-0' } },
+        { path: 'b', input: { text: 'negative zero!' }, expect: { ok: -0 } },
+    ];
+    const back = received(sent(vectors));
+    expect(back).toEqual(vectors);
+    expect(Object.is(back[0]?.input['n'], -0)).toBe(true);
+    expect((back[0]?.input['m'] as number[]).map((n) => Object.is(n, -0))).toEqual([false, true]);
+    expect(back[0]?.input['text']).toBe('negative zero');
+    expect(back[1]?.input['text']).toBe('negative zero!');
+    expect(Object.is((back[1]?.expect as { ok: number }).ok, -0)).toBe(true);
+    expect(JSON.parse(sent(vectors))).toHaveProperty('zero', 'negative zero!!');
+    expect(received(sent([]))).toEqual([]);
 });

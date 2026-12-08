@@ -95,6 +95,31 @@ async function outcome(answer: Answer, input: Fields): Promise<unknown> {
     }
 }
 
+/**
+ * `vectors` as a text that `received` reads back as they are, to hand them to a runtime that reads
+ * no file. JSON writes a negative zero as `0`, and a vector may ask what `-0` answers, so each one is
+ * written as a text that no text of the vectors is, and the text names it.
+ */
+export function sent(vectors: readonly Vector[]): string {
+    const plain = JSON.stringify(vectors);
+    let zero = 'negative zero';
+    while (plain.includes(JSON.stringify(zero))) {
+        zero += '!';
+    }
+    return JSON.stringify({ zero, vectors }, (_, held: unknown) =>
+        Object.is(held, -0) ? zero : held,
+    );
+}
+
+/** The vectors `sent` wrote in `text`, each negative zero among them read back as one. */
+export function received(text: string): Vector[] {
+    const { zero } = JSON.parse(text) as { readonly zero: string };
+    const { vectors } = JSON.parse(text, (_, held: unknown) => (held === zero ? -0 : held)) as {
+        readonly vectors: Vector[];
+    };
+    return vectors;
+}
+
 /** `value` as JSON whose fields are in one order, since theirs says nothing. */
 export function sorted(value: unknown): string {
     return JSON.stringify(value, (_, held: unknown) =>
