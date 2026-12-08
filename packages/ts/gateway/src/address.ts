@@ -42,7 +42,7 @@ export function wss(text: string): URL {
 
 /** The query of `url`, empty where it ends with a bare `?`, and nothing where it has none. */
 export function queryOf(url: URL): string | undefined {
-    const before = url.href.split('#', 1)[0] ?? '';
+    const before = url.href.replace(/#[^]*$/, '');
     const mark = before.indexOf('?');
     return mark < 0 ? undefined : before.slice(mark + 1);
 }

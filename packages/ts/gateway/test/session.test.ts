@@ -211,6 +211,15 @@ describe('a Discord session', () => {
         expect(session.deadline()).toBeUndefined();
     });
 
+    test('hands on an event that comes before the greeting, and refuses one that names no type', () => {
+        const early = new discord.Session(Secret.of('t'), identify, undefined, none);
+        early.start(at(0));
+        const [ready] = early.received(at(1), '{"op":0,"s":1,"t":"READY","d":{}}');
+        expect(ready?.act === 'dispatch' && ready.dispatch.name()).toBe('READY');
+        expect(kindOf(() => early.send(at(2), 3, '{}'))).toBe('not_ready');
+        expect(kindOf(() => held().received(at(20), '{"op":0,"s":2,"d":{}}'))).toBe('malformed');
+    });
+
     test('refuses what the caller sends that is not JSON, too long, or past the rate limit', () => {
         const session = held(always(0));
         expect(kindOf(() => session.send(at(20), 3, '{'))).toBe('bad_payload');
@@ -365,6 +374,7 @@ describe('a Slack session', () => {
             { status: 429, headers: [], body: '' },
             { status: 200, headers: [], body: null },
             { status: 200, headers: [], body: new Uint8Array([0xff]) },
+            { status: 200, headers: [], body: '{' },
             { status: 200, headers: [], body: '{"ok":true}' },
             { status: 200, headers: [], body: '{"ok":true,"url":1}' },
             { status: 200, headers: [], body: '{"ok":true,"url":"https://a.slack.com/"}' },
@@ -436,6 +446,9 @@ describe('a Slack session', () => {
         );
         expect(plain?.act === 'envelope' && JSON.stringify(plain.envelope)).toBe(
             '{"id":"e-2","kind":"x","payload":"4 bytes","acceptsResponsePayload":false,"retryAttempt":0,"retryReason":null}',
+        );
+        expect(plain?.act === 'envelope' && String(plain.envelope)).toBe(
+            'Envelope { id: "e-2", kind: "x", payload: 4 bytes, accepts_response_payload: false, retry_attempt: 0, retry_reason: null }',
         );
         expect(
             kindOf(() =>

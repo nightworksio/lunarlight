@@ -409,7 +409,7 @@ export class Session {
             this.#state.at === 'waiting' ? this.#state.until : undefined,
             this.#live?.greeting,
             this.#fresh?.greeting,
-            this.#renewal(),
+            this.#renewing()?.renew,
         ].filter((at) => at !== undefined);
         return instant(soonest.length === 0 ? undefined : Math.min(...soonest));
     }
@@ -457,11 +457,11 @@ export class Session {
      */
     received(now: Date, link: number, frame: string): Effect[] {
         const at = millis(now);
-        let fresh: boolean;
+        let socket: Socket;
         if (this.#live?.link === link) {
-            fresh = false;
+            socket = this.#live;
         } else if (this.#fresh?.link === link) {
-            fresh = true;
+            socket = this.#fresh;
         } else {
             return [];
         }
@@ -470,7 +470,7 @@ export class Session {
         const id = optional(root, 'envelope_id', textOf);
         if (kind === 'hello') {
             const connections = optional(root, 'num_connections', count);
-            return this.#greeted(at, fresh, lifetime(root), connections);
+            return this.#greeted(at, socket, lifetime(root), connections);
         }
         if (kind === 'disconnect') {
             const reason = optional(root, 'reason', textOf);
@@ -506,8 +506,9 @@ export class Session {
             try {
                 parse(payload, MOST_ANSWER_BYTES, this.#settings.limits.depth);
             } catch (error) {
-                const { offset } = error as GatewayError;
-                throw new GatewayError('bad_payload', offset === undefined ? {} : { offset });
+                // What is not read is refused at the byte it is wrong at.
+                const { offset = 0 } = error as GatewayError;
+                throw new GatewayError('bad_payload', { offset });
             }
             carried = `,"payload":${payload.replace(/^[ \t\n\r]+|[ \t\n\r]+$/g, '')}`;
         }
@@ -545,11 +546,9 @@ export class Session {
                 effects.push({ act: 'close', link: socket.link, code: CLOSE });
             }
         }
-        const renewal = this.#renewal();
-        if (renewal !== undefined && renewal <= at) {
-            if (this.#live !== undefined) {
-                this.#live.renew = undefined;
-            }
+        const renewing = this.#renewing();
+        if (renewing?.renew !== undefined && renewing.renew <= at) {
+            renewing.renew = undefined;
             effects.push(...this.#ask());
         }
         if (this.#state.at === 'waiting' && this.#state.until <= at) {
@@ -570,36 +569,32 @@ export class Session {
     }
 
     /**
-     * When the session asks for the connection that is to take over from the one it holds: where
-     * Slack said how long that one lasts, and the session is after no other.
+     * The connection the session holds, where the session is after no other: its `renew` is when
+     * the session asks for the one that is to take over from it, where Slack said how long it lasts.
      */
-    #renewal(): number | undefined {
-        return this.#state.at === 'settled' && this.#fresh === undefined
-            ? this.#live?.renew
-            : undefined;
+    #renewing(): Socket | undefined {
+        return this.#state.at === 'settled' && this.#fresh === undefined ? this.#live : undefined;
     }
 
     /**
-     * Slack greeted the connection the session holds, or the one that is to take over from it, at
-     * `at`, saying it lasts about `lasts`. The one it took over from is closed.
+     * Slack greeted `socket`, the connection the session holds or the one that is to take over from
+     * it, at `at`, saying it lasts about `lasts`. The one it took over from is closed, and `socket`
+     * is the one the session holds.
      */
     #greeted(
         at: number,
-        fresh: boolean,
+        socket: Socket,
         lasts: number | undefined,
         connections: number | undefined,
     ): Effect[] {
         const effects: Effect[] = [];
-        if (fresh && this.#live !== undefined && this.#fresh !== undefined) {
+        if (socket === this.#fresh && this.#live !== undefined) {
             effects.push({ act: 'close', link: this.#live.link, code: CLOSE });
-            this.#live = this.#fresh;
+            this.#live = socket;
             this.#fresh = undefined;
         }
-        if (this.#live !== undefined) {
-            this.#live.greeting = undefined;
-            this.#live.renew =
-                lasts === undefined ? undefined : renewed(at, lasts, this.#settings.renew);
-        }
+        socket.greeting = undefined;
+        socket.renew = lasts === undefined ? undefined : renewed(at, lasts, this.#settings.renew);
         this.#failures = 0;
         effects.push({ act: 'hello', connections });
         return effects;

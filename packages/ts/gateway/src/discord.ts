@@ -604,7 +604,8 @@ export class Session {
                 return this.#reconnect(at, false, ENDING_CLOSE, afresh);
             }
             case DISPATCH:
-                return this.#dispatched(frame, name ?? '', sequence, data);
+                // A dispatch names its type, as was checked before anything changed.
+                return this.#dispatched(frame, String(name), sequence, data);
             default:
                 return [];
         }
@@ -686,10 +687,11 @@ export class Session {
         try {
             parse(data, MOST_PAYLOAD_BYTES, this.#settings.limits.depth);
         } catch (error) {
-            const { kind, offset } = error as GatewayError;
+            // What is not read is refused at the byte it is wrong at.
+            const { kind, offset = 0 } = error as GatewayError;
             throw kind === 'too_large'
                 ? new GatewayError('oversized')
-                : new GatewayError('bad_payload', offset === undefined ? {} : { offset });
+                : new GatewayError('bad_payload', { offset });
         }
         const written = `{"op":${op},"d":${data.replace(/^[ \t\n\r]+|[ \t\n\r]+$/g, '')}}`;
         if (utf8(written).length > MOST_PAYLOAD_BYTES) {
@@ -698,8 +700,10 @@ export class Session {
         const reserved = heldForBeats(state.beat.every);
         this.#forgetSent(at);
         if (this.#sent.length + reserved >= MOST_SENT) {
-            const opened =
-                this.#sent[Math.max(this.#sent.length - (MOST_SENT - reserved), 0)] ?? at;
+            // The beats held back are fewer than the frames the window holds, so one was sent.
+            const [opened = at] = this.#sent.slice(
+                Math.max(this.#sent.length - (MOST_SENT - reserved), 0),
+            );
             throw new GatewayError('limited', { wait: Math.abs(later(opened, RATE_WINDOW) - at) });
         }
         return [this.#sending(at, SecretText.of(written))];
@@ -835,9 +839,8 @@ export class Session {
 
     /** Forgets the frames sent longer ago than the rate limit's window. */
     #forgetSent(at: number): void {
-        while (this.#sent.length > 0 && later(this.#sent[0] ?? at, RATE_WINDOW) <= at) {
-            this.#sent.shift();
-        }
+        const kept = this.#sent.findIndex((sent) => later(sent, RATE_WINDOW) > at);
+        this.#sent.splice(0, kept < 0 ? this.#sent.length : kept);
     }
 
     /**

@@ -20,5 +20,5 @@ export function draw(random: Random = HOST): number | undefined {
     } catch {
         return undefined;
     }
-    return ((bytes[0] ?? 0) << 8) | (bytes[1] ?? 0);
+    return new DataView(bytes.buffer).getUint16(0);
 }
