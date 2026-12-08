@@ -245,6 +245,12 @@ final class SignatureTest extends TestCase
         self::assertSame('digest_malformed', Digest::check("{$right}, SHA-512", $body, 1024));
         self::assertSame('digest_malformed', Digest::check('SHA-256=!', $body, 1024));
         self::assertSame('digest_unknown', Digest::check('MD5=AAEC', $body, 1024));
+        self::assertNull(Digest::check($right, $body, \strlen($right)));
+        self::assertSame('digest_mismatch', Digest::check("{$right}, SHA-256=" . base64_encode(hash('sha256', 'another', true)), $body, 1024));
+        $content = 'sha-256=:' . base64_encode(hash('sha256', $body, true)) . ':';
+        self::assertNull(Digest::checkContent($content, $body, \strlen($content)));
+        self::assertSame('digest_too_long', Digest::checkContent($content, $body, \strlen($content) - 1));
+        self::assertSame('digest_malformed', Digest::checkContent('sha-256=abc', $body, 1024));
     }
 
     public function testAKeyOfAnActorReadsItsPemAndAClaimedKeyAsksForItsOwner(): void

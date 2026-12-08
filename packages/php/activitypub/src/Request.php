@@ -32,10 +32,11 @@ final readonly class Request
     /** The request with the header `name` set to `value` alone, after the headers it keeps. */
     public function replacing(string $name, #[SensitiveParameter] string $value): self
     {
-        $kept = array_values(array_filter(
+        // The headers kept are numbered again where they are spread below.
+        $kept = array_filter(
             $this->headers,
             static fn(array $header): bool => strcasecmp($header[0], $name) !== 0,
-        ));
+        );
 
         return new self($this->method, $this->url, [...$kept, [$name, $value]], $this->body, $this->most);
     }
