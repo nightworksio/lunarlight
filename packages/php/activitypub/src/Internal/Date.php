@@ -82,16 +82,27 @@ final class Date
         }
     }
 
-    /** The number the next `count` characters write, from `least` to `most`. */
-    private function number(int $count, int $least, int $most): int
+    /** The number the next `count` characters write, all of them digits. */
+    private function digits(int $count): int
     {
         $digits = substr($this->text, $this->at, $count);
         $this->at += $count;
-        if (\strlen($digits) !== $count || !ctype_digit($digits) || (int) $digits < $least || (int) $digits > $most) {
+        if (\strlen($digits) !== $count || !ctype_digit($digits)) {
             throw new RangeException();
         }
 
         return (int) $digits;
+    }
+
+    /** The number the next `count` characters write, at most `most`. */
+    private function number(int $count, int $most): int
+    {
+        $number = $this->digits($count);
+        if ($number > $most) {
+            throw new RangeException();
+        }
+
+        return $number;
     }
 
     /**
@@ -102,8 +113,9 @@ final class Date
     private function name(array $names): int
     {
         $three = substr($this->text, $this->at, 3);
+        // strtolower changes ASCII letters alone, so a name found is three letters as written.
         $found = array_search(strtolower($three), $names, true);
-        if ($found === false || preg_match('/^[a-zA-Z]{3}$/D', $three) !== 1) {
+        if ($found === false) {
             throw new RangeException();
         }
         $this->at += 3;
@@ -119,51 +131,47 @@ final class Date
         ++$this->at;
     }
 
+    /**
+     * The date, read from its start. A text too short for a part is refused where that part is
+     * read, and a number out of its range where the date it would make is checked: a day of 0 or
+     * past the month's last, or an hour past 23, moves the date to another day.
+     */
     private function read(): int
     {
-        if ($this->text === '') {
-            throw new RangeException();
-        }
         $this->space();
         $weekday = null;
         if (preg_match('/^[0-9]/', $this->rest()) !== 1) {
-            if (\strlen($this->rest()) < 4) {
-                throw new RangeException();
-            }
             $weekday = $this->name(self::WEEKDAYS);
             $this->space();
             $this->expect(',');
             $this->space();
         }
-        $day = $this->number(preg_match('/^[0-9]{2}/', $this->rest()) === 1 ? 2 : 1, 1, 31);
+        $day = $this->digits(preg_match('/^[0-9]{2}/', $this->rest()) === 1 ? 2 : 1);
         $this->needSpace();
-        if (\strlen($this->rest()) < 3) {
-            throw new RangeException();
-        }
         $month = $this->name(self::MONTHS);
         $this->needSpace();
         $digits = strspn($this->text, '0123456789', $this->at, 4);
         if ($digits < 2) {
             throw new RangeException();
         }
-        $written = $this->number($digits, 0, 9999);
+        $written = $this->digits($digits);
         $year = match (true) {
             $digits === 4 => $written,
             $digits === 2 && $written <= 49 => $written + 2000,
             default => $written + 1900,
         };
         $this->needSpace();
-        $hour = $this->number(2, 0, 23);
+        $hour = $this->digits(2);
         $this->space();
         $this->expect(':');
         $this->space();
-        $minute = $this->number(2, 0, 59);
+        $minute = $this->number(2, 59);
         $second = 0;
         $spaced = $this->space();
         if (str_starts_with($this->rest(), ':')) {
             $this->expect(':');
             $this->space();
-            $second = min($this->number(2, 0, 60), 59);
+            $second = min($this->number(2, 60), 59);
             $this->needSpace();
         } elseif (!$spaced) {
             throw new RangeException();
@@ -188,8 +196,8 @@ final class Date
         $sign = $this->text[$this->at] ?? '';
         if ($sign === '+' || $sign === '-') {
             ++$this->at;
-            $hours = $this->number(2, 0, 25);
-            $minutes = $this->number(2, 0, 59);
+            $hours = $this->number(2, 25);
+            $minutes = $this->number(2, 59);
 
             return ($sign === '-' ? -1 : 1) * ($hours * 60 + $minutes);
         }
@@ -199,7 +207,7 @@ final class Date
             return self::ZONES[$name] * 60;
         }
         // A military zone, or any other name of letters, is read as UTC, as RFC 2822 asks.
-        if (preg_match('/^(?:[a-ik-z]|[a-z]{3,})$/D', $name) === 1) {
+        if (preg_match('/^(?:[a-ik-z]|[a-z]{3,})\z/', $name) === 1) {
             return 0;
         }
 
