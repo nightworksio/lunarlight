@@ -55,14 +55,13 @@ final class Structured
     {
         $reader = new self($text);
         $members = [];
-        while (!$reader->done()) {
+        $ends = $reader->done();
+        while (!$ends) {
             $key = $reader->key();
             $members[$key] = $reader->eat('=')
                 ? $reader->member()
                 : new Item(new Bare('boolean', true), $reader->parameters());
-            if ($reader->listEnds()) {
-                break;
-            }
+            $ends = $reader->listEnds();
         }
 
         return $members;
@@ -192,10 +191,10 @@ final class Structured
     private function bare(): Bare
     {
         $byte = $this->peek();
-        if ($byte === '-' || ($byte !== '' && ctype_digit($byte))) {
+        if ($byte === '-' || ctype_digit($byte)) {
             return $this->number();
         }
-        if ($byte === '*' || ($byte !== '' && ctype_alpha($byte))) {
+        if ($byte === '*' || ctype_alpha($byte)) {
             ++$this->at;
 
             return new Bare('token', $byte . $this->run(self::TOKEN));
@@ -216,7 +215,7 @@ final class Structured
     {
         $sign = $this->eat('-') ? -1 : 1;
         $first = $this->peek();
-        if ($first === '' || !ctype_digit($first)) {
+        if (!ctype_digit($first)) {
             throw $this->malformed();
         }
         $whole = $this->run(self::DIGITS);
@@ -270,7 +269,7 @@ final class Structured
             throw $this->malformed();
         }
         $bytes = self::lenient($written);
-        if ($bytes === null) {
+        if ($bytes === false) {
             throw $this->malformed();
         }
 
@@ -321,14 +320,13 @@ final class Structured
                 return new Bare('display', $bytes);
             }
             if ($byte === '%') {
-                $high = $this->peek();
-                $this->at = min($this->at + 1, $this->end);
-                $low = $this->peek();
-                $this->at = min($this->at + 1, $this->end);
-                if (\strlen($high . $low) !== 2 || strspn($high . $low, '0123456789abcdef') !== 2) {
+                // The two bytes after the `%` are taken, but never past the end of the field.
+                $hex = substr($this->text, $this->at, 2);
+                $this->at = min($this->at + 2, $this->end);
+                if (strspn($hex, '0123456789abcdef') !== 2) {
                     throw $this->malformed();
                 }
-                $bytes .= \chr((int) hexdec($high . $low));
+                $bytes .= \chr(intval($hex, 16));
             } elseif ($byte < ' ' || $byte > '~') {
                 throw $this->malformed();
             } else {
@@ -347,23 +345,21 @@ final class Structured
      * The bytes the base64 `written` holds, as RFC 9651 asks a reader to take them: padded or not,
      * and with bits after the last byte that are not zero, since writers differ on both and the
      * bytes are the same. Padding stands only at the end of the last group, after two symbols at
-     * least.
+     * least. False where they are not so written.
      */
-    private static function lenient(#[SensitiveParameter] string $written): ?string
+    private static function lenient(#[SensitiveParameter] string $written): string|false
     {
         $remainder = \strlen($written) % 4;
-        $cut = $remainder === 0 ? max(\strlen($written) - 4, 0) : \strlen($written) - $remainder;
+        $cut = \strlen($written) - ($remainder === 0 ? 4 : $remainder);
         $head = substr($written, 0, $cut);
         $last = rtrim(substr($written, $cut), '=');
         if (str_contains($head, '=') || str_contains($last, '=') || ($written !== '' && \strlen($last) < 2)) {
-            return null;
+            return false;
         }
-        $symbols = $head . $last;
-        $padded = $symbols . str_repeat('A', (4 - \strlen($symbols) % 4) % 4);
-        // Whole groups of base64's own symbols, which always decode.
-        $bytes = (string) base64_decode($padded, true);
 
-        // The `A`s added stand for bits that are no byte: what the symbols hold is cut to whole bytes.
-        return substr($bytes, 0, intdiv(\strlen($symbols) * 6, 8));
+        // Base64's own symbols, two or more in the last group, which always decode: the bits after
+        // the last whole byte are dropped, whatever they are.
+        // @infection-ignore-all equivalent: base64's own symbols decode alike, read strictly or not
+        return base64_decode($head . $last, true);
     }
 }
