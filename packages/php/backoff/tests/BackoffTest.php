@@ -52,6 +52,15 @@ final class BackoffTest extends TestCase
         self::assertSame(1000, self::percent(0)->spread(1000, 0xFFFF));
     }
 
+    public function testASpreadIsWorkedOutInEveryOneOfItsBits(): void
+    {
+        // A spread of 100,000 has multiples of 32,768 and a part left of them; one of 1 is odd.
+        self::assertSame(1_000_000, Jitter::tenth()->spread(1_000_000, 0x8000));
+        self::assertSame(1_099_996, Jitter::tenth()->spread(1_000_000, 0xFFFF));
+        self::assertSame(10, Jitter::tenth()->spread(10, 0xFFFF));
+        self::assertSame(9, Jitter::tenth()->spread(10, 0));
+    }
+
     /** @return iterable<string, array{callable(): mixed, string}> */
     public static function refused(): iterable
     {
@@ -60,6 +69,7 @@ final class BackoffTest extends TestCase
         yield 'negative failures' => [static fn(): int => Backoff::standard()->wait(-1, null), 'the failures in a row are a count from 0 to 4294967295, not -1'];
         yield 'failures past 32 bits' => [static fn(): int => Backoff::standard()->wait(Backoff::MOST_FAILURES + 1, null), 'not 4294967296'];
         yield 'a draw past 16 bits' => [static fn(): int => Backoff::standard()->wait(0, 0x1_0000), 'a draw is a number from 0 to 65535, not 65536'];
+        yield 'a draw past 16 bits with no jitter' => [static fn(): int => (new Backoff(1, 1, false))->wait(0, 0x1_0000), 'not 65536'];
         yield 'a negative draw' => [static fn(): int => Draw::share(1, -1), 'not -1'];
         yield 'a negative whole' => [static fn(): int => Draw::share(-1, 0), 'the whole is a count'];
         yield 'a negative wait' => [static fn(): int => Jitter::tenth()->spread(-1, 0), 'the wait is a count'];
