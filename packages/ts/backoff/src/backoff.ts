@@ -8,7 +8,7 @@
 export const MOST_WAIT: number = Number.MAX_SAFE_INTEGER;
 
 /** The most failures in a row a wait is asked for: what 32 bits hold, as in Rust. */
-export const MOST_FAILURES = 0xffff_ffff;
+export const MOST_FAILURES = 0xff_ff_ff_ff;
 
 /** The most a draw is: two bytes, read as a number. */
 const MOST_DRAW = 0xffff;
