@@ -46,6 +46,15 @@ final class PathTemplateTest extends TestCase
         self::assertSame([], $vector->input->unread());
     }
 
+    /** A parameter takes one character at the least, the first of them, and so before any other. */
+    public function testAParameterLeftNothingTakesNoPath(): void
+    {
+        self::assertNull(PathTemplate::of('/{x}-{y}')->matches('/'));
+        self::assertNull(PathTemplate::of('/{x}-{y}-{z}')->matches('/a-'));
+        self::assertNull(PathTemplate::of('/{x}-{y}-{z}')->matches('/a-b'));
+        self::assertSame(['x' => 'a', 'y' => 'b', 'z' => 'c'], PathTemplate::of('/{x}-{y}-{z}')->matches('/a-b-c'));
+    }
+
     public function testThereAreVectorsOfBothKinds(): void
     {
         $cases = implode(' ', array_keys(self::vectors()));
