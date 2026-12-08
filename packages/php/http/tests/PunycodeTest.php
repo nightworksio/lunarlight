@@ -28,6 +28,16 @@ final class PunycodeTest extends TestCase
         self::assertSame([0x61, 0x7F, 0xE9], Punycode::decode("a\x7F-cja"));
     }
 
+    public function testALongLabelIsRefusedOnlyOnceItsCodePointPassesTheLast(): void
+    {
+        // After 2000 letters the step to U+10FFFF is (0x10FFFF - 0x80) * 2001, past 2^31: a reader
+        // of 32-bit numbers refuses it, and this one reads it, as the code point is one there is.
+        $letters = str_repeat('a', 2000);
+        self::assertSame([...array_fill(0, 2000, 0x61), 0x10_FFFF], Punycode::decode("{$letters}-x027703p"));
+        // The same step one code point further names U+110000, which is none.
+        self::assertNull(Punycode::decode("{$letters}-3n47703p"));
+    }
+
     /**
      * The samples of RFC 3492, section 7.1, with what each spells.
      *
