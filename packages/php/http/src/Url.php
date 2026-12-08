@@ -93,7 +93,7 @@ final readonly class Url
     public static function read(#[SensitiveParameter] string $text, ?Closure $idna): ?self
     {
         $text = str_replace(["\t", "\n", "\r"], '', trim($text, "\x00..\x20"));
-        if (preg_match('/^([A-Za-z][A-Za-z0-9+.-]*):[\/\\\\]*/', $text, $start) !== 1) {
+        if (preg_match('/\A([A-Za-z][A-Za-z0-9+.-]*):[\/\\\\]*/', $text, $start) !== 1) {
             return null;
         }
         $scheme = strtolower($start[1]);
@@ -108,7 +108,7 @@ final readonly class Url
         $authority = substr($rest, 0, $end);
         $rest = substr($rest, $end);
         $at = strrpos($authority, '@');
-        [$user, $password] = $at === false ? ['', ''] : array_pad(explode(':', substr($authority, 0, $at), 2), 2, '');
+        [$user, $password] = $at === false ? ['', ''] : [...explode(':', substr($authority, 0, $at), 2), ''];
         $split = self::port($at === false ? $authority : substr($authority, $at + 1), $own);
         $host = match (true) {
             $split === null, $at !== false && substr($authority, $at + 1) === '' => null,
@@ -209,10 +209,10 @@ final readonly class Url
             return null;
         }
         $digits = ltrim($digits, '0');
-        if (\strlen($digits) > 5 || (int) $digits > 65_535) {
+        $port = (int) $digits;
+        if (\strlen($digits) > 5 || $port > 65_535) {
             return null;
         }
-        $port = (int) $digits;
 
         return [$host, $port === $own ? null : $port];
     }
@@ -227,10 +227,7 @@ final readonly class Url
     private static function host(#[SensitiveParameter] string $written, ?Closure $idna): ?array
     {
         if (str_starts_with($written, '[')) {
-            if (!str_ends_with($written, ']')) {
-                return null;
-            }
-            $groups = Ip::v6(substr($written, 1, -1));
+            $groups = str_ends_with($written, ']') ? Ip::v6(substr($written, 1, -1)) : null;
 
             return $groups === null ? null : ['[' . Ip::v6Written($groups) . ']', false];
         }
@@ -238,9 +235,9 @@ final readonly class Url
         if ($name === null || $name === '' || preg_match(self::FORBIDDEN, $name) === 1) {
             return null;
         }
-        $labels = explode('.', $name);
-        $count = \count($labels);
-        $last = $labels[$count - 1] === '' && $count > 1 ? $labels[$count - 2] : $labels[$count - 1];
+        // The last label, where one empty label after it is taken off as the parser takes it off.
+        $labels = explode('.', str_ends_with($name, '.') ? substr($name, 0, -1) : $name);
+        $last = end($labels);
         if ($last !== '' && (ctype_digit($last) || Ip::number($last) !== null)) {
             $address = Ip::v4($name);
 

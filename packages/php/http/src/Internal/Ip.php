@@ -21,10 +21,8 @@ final class Ip
      */
     public static function v4(#[SensitiveParameter] string $host): ?int
     {
-        $parts = explode('.', $host);
-        if (\count($parts) > 1 && $parts[\count($parts) - 1] === '') {
-            array_pop($parts);
-        }
+        // One empty part after the last is taken off, as the parser takes it off.
+        $parts = explode('.', str_ends_with($host, '.') ? substr($host, 0, -1) : $host);
         if (\count($parts) > 4) {
             return null;
         }
@@ -61,7 +59,8 @@ final class Ip
     {
         [$digits, $base, $pattern] = match (true) {
             str_starts_with($part, '0x') || str_starts_with($part, '0X') => [substr($part, 2), 16, '/^[0-9a-fA-F]*$/D'],
-            \strlen($part) > 1 && $part[0] === '0' => [substr($part, 1), 8, '/^[0-7]*$/D'],
+            // A zero of its own is the same number read either way.
+            str_starts_with($part, '0') => [$part, 8, '/^[0-7]*$/D'],
             default => [$part, 10, '/^[0-9]*$/D'],
         };
         if (preg_match($pattern, $digits) !== 1) {
@@ -98,7 +97,7 @@ final class Ip
             return null;
         }
 
-        return [...$front, ...array_fill(0, $missing, 0), ...$back];
+        return [...array_pad($front, 8 - \count($back), 0), ...$back];
     }
 
     /**
@@ -109,10 +108,10 @@ final class Ip
      */
     public static function v6Written(#[SensitiveParameter] array $groups): string
     {
-        [$start, $length] = [-1, 1];
-        for ($at = 0; $at < 8; ++$at) {
+        [$start, $length] = [null, 1];
+        foreach (array_keys($groups) as $at) {
             $run = 0;
-            while ($at + $run < 8 && $groups[$at + $run] === 0) {
+            while (($groups[$at + $run] ?? null) === 0) {
                 ++$run;
             }
             if ($run > $length) {
@@ -120,7 +119,7 @@ final class Ip
             }
         }
         $hex = array_map(dechex(...), $groups);
-        if ($start < 0) {
+        if ($start === null) {
             return implode(':', $hex);
         }
 
@@ -148,8 +147,8 @@ final class Ip
                 }
                 $groups[] = $four >> 16;
                 $groups[] = $four & 0xFFFF;
-            } elseif (preg_match('/^[0-9a-fA-F]{1,4}$/D', $piece) === 1) {
-                $groups[] = (int) hexdec($piece);
+            } elseif (\strlen($piece) <= 4 && ctype_xdigit($piece)) {
+                $groups[] = intval($piece, 16);
             } else {
                 return null;
             }
@@ -161,15 +160,15 @@ final class Ip
     /** An IPv4 address within an IPv6 one: four decimal numbers to 255, none with a leading zero. */
     private static function dotted(#[SensitiveParameter] string $text): ?int
     {
-        if (preg_match('/^(?:(?:0|[1-9][0-9]{0,2})\.){3}(?:0|[1-9][0-9]{0,2})$/D', $text) !== 1) {
+        if (preg_match('/\A(?:(?:0|[1-9][0-9]{0,2})\.){3}(?:0|[1-9][0-9]{0,2})\z/', $text) !== 1) {
             return null;
         }
         $address = 0;
-        foreach (explode('.', $text) as $number) {
-            if ((int) $number > 255) {
+        foreach (array_map(intval(...), explode('.', $text)) as $number) {
+            if ($number > 255) {
                 return null;
             }
-            $address = $address << 8 | (int) $number;
+            $address = $address << 8 | $number;
         }
 
         return $address;
