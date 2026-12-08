@@ -9,7 +9,7 @@
 
 import { Secret } from '@nightworksio/lunarlight-secret';
 
-import { SPELLINGS, texts, written } from './spelled.ts';
+import { texts, written } from './spelled.ts';
 import { spelledBy, spellingsBy } from './wasm.ts';
 
 /**
@@ -41,7 +41,7 @@ export type Spelling =
     | 'base64url_unpadded';
 
 /** Every spelling, in the order {@link spellings} answers them in. */
-export { SPELLINGS };
+export { SPELLINGS } from './spelled.ts';
 
 /**
  * `value` as `spelling` writes it.

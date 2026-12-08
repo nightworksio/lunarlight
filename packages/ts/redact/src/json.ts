@@ -166,7 +166,10 @@ function another(reading: Reading): void {
 function standIn(value: unknown): unknown {
     switch (typeof value) {
         case 'number':
-            return Number.isFinite(value) ? value : value > 0 ? 1 : -1;
+            if (Number.isFinite(value)) {
+                return value;
+            }
+            return value > 0 ? 1 : -1;
         case 'bigint':
             return value >= 0n ? 1 : -1;
         case 'boolean':

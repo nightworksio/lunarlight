@@ -45,7 +45,7 @@ export class Layers implements Finds {
 function binary(bytes: Uint8Array): string {
     let text = '';
     for (let at = 0; at < bytes.length; at += 0x8000) {
-        text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
+        text += String.fromCodePoint(...bytes.subarray(at, at + 0x8000));
     }
     return text;
 }
@@ -118,7 +118,7 @@ function escape(text: string, at: number): Escaped {
 function percent(text: string, at: number): Escaped {
     const digits = text.slice(at + 1, at + 3);
     const byte = digits.length === 2 ? hex(digits) : undefined;
-    return byte === undefined ? undefined : [String.fromCharCode(byte), 3];
+    return byte === undefined ? undefined : [String.fromCodePoint(byte), 3];
 }
 
 /** What each entity XML and HTML write by a name stands for. */
@@ -147,7 +147,7 @@ function numbered(name: string): string | undefined {
     if (/^#[xX][0-9A-Fa-f]*$/.test(name)) {
         return character(Number.parseInt(`0${name.slice(2)}`, 16));
     }
-    return /^#\+?[0-9]+$/.test(name) ? character(Number(name.slice(1))) : undefined;
+    return /^#\+?\d+$/.test(name) ? character(Number(name.slice(1))) : undefined;
 }
 
 /**
@@ -176,7 +176,7 @@ function fromHex(text: string, shortest: number, skip: number): string {
     for (const run of text.split(/[^0-9A-Fa-f]/)) {
         if (run.length >= shortest) {
             for (let at = skip; at + 2 <= run.length; at += 2) {
-                out += String.fromCharCode(Number.parseInt(run.slice(at, at + 2), 16));
+                out += String.fromCodePoint(Number.parseInt(run.slice(at, at + 2), 16));
             }
         }
     }

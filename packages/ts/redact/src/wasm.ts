@@ -229,11 +229,10 @@ function added(report: Report, fired: Record<string, number>): boolean {
  * which is the caller's mistake.
  */
 function through<T>(call: () => T): T {
-    return handed(call, (kind, said) =>
-        kind === 'marker' || kind === 'pattern' || kind === 'known'
-            ? new RuleError(kind, said)
-            : kind === 'too_many'
-              ? new TooMany()
-              : undefined,
-    );
+    return handed(call, (kind, said) => {
+        if (kind === 'marker' || kind === 'pattern' || kind === 'known') {
+            return new RuleError(kind, said);
+        }
+        return kind === 'too_many' ? new TooMany() : undefined;
+    });
 }

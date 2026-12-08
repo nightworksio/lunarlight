@@ -175,7 +175,7 @@ test('what a module refuses is refused as the package refuses it', async () => {
     expect(known).toMatchObject({ kind: 'known', message: 'too many' });
     const broken = new RangeError('out of memory');
     expect(await thrown(broken)).toBe(broken);
-    expect(await thrown(null)).toBe(null);
+    expect(await thrown(null)).toBeNull();
     expect(await thrown(failed('other', 'x'))).toMatchObject({ kind: 'other' });
 });
 

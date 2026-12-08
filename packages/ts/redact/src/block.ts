@@ -41,7 +41,8 @@ export const WITHIN: string = String.raw`^(?:\\+[nr/]|[A-Za-z0-9+/=]+|[ \t]+[A-Z
  * certificate and a public key begin otherwise, as no version follows their first sequence. It begins
  * a word, as Base64 is never cut within one.
  */
-export const BODY_START: string = String.raw`(?:^|[^A-Za-z0-9+/=])((?:MII[A-Za-z0-9+/]{3}IBA(?:D|A[JK])|MI[GH][A-Za-z0-9+/]AgE(?:AM|BB)|M[A-Za-z0-9+/]{2}CAQ(?:Aw|EE)|b3BlbnNzaC1rZXktdjE)[A-Za-z0-9+/=]*)`;
+export const BODY_START =
+    '(?:^|[^A-Za-z0-9+/=])((?:MII[A-Za-z0-9+/]{3}IBA(?:D|A[JK])|MI[GH][A-Za-z0-9+/]AgE(?:AM|BB)|M[A-Za-z0-9+/]{2}CAQ(?:Aw|EE)|b3BlbnNzaC1rZXktdjE)[A-Za-z0-9+/=]*)';
 
 /**
  * The most lines an end with no beginning runs back over: the body of a key of 8192 bits is a

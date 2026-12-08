@@ -26,13 +26,13 @@ const FORM_KEPT = '*-._';
 
 /** How JSON escapes a character below U+0020 that has an escape of its own, and `"` and `\`. */
 const ESCAPES: Readonly<Record<string, string>> = {
-    '"': '\\"',
-    '\\': '\\\\',
-    '\n': '\\n',
-    '\r': '\\r',
-    '\t': '\\t',
-    '\b': '\\b',
-    '\f': '\\f',
+    '"': String.raw`\"`,
+    '\\': String.raw`\\`,
+    '\n': String.raw`\n`,
+    '\r': String.raw`\r`,
+    '\t': String.raw`\t`,
+    '\b': String.raw`\b`,
+    '\f': String.raw`\f`,
 };
 
 /**
@@ -56,7 +56,9 @@ export function written(value: string, spelling: Spelling): string {
         case 'json':
             return value.replace(
                 /[\u0000-\u001f"\\]/g,
-                (sign) => ESCAPES[sign] ?? `\\u${sign.charCodeAt(0).toString(16).padStart(4, '0')}`,
+                (sign) =>
+                    ESCAPES[sign] ??
+                    String.raw`\u${Number(sign.codePointAt(0)).toString(16).padStart(4, '0')}`,
             );
         case 'base64':
             return base64(utf8(value));
@@ -91,7 +93,7 @@ export function texts(value: string, eitherCase: boolean): string[] {
 function percent(bytes: Uint8Array, kept: string): string {
     let out = '';
     for (const byte of bytes) {
-        const sign = String.fromCharCode(byte);
+        const sign = String.fromCodePoint(byte);
         out +=
             /^[A-Za-z0-9]$/.test(sign) || kept.includes(sign)
                 ? sign

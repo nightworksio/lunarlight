@@ -61,11 +61,13 @@ export class Pattern {
     search(text: Uint8Array, from = 0): Found | undefined {
         let ways: Way[] = [];
         let found: Found | undefined;
-        for (let at = from; ways.length > 0 || (!found && at <= text.length); at++) {
+        let at = from;
+        while (ways.length > 0 || (!found && at <= text.length)) {
             if (!found) {
                 at = this.#start(ways, text, at);
             }
             [ways, found] = this.#read(ways, text, at, found);
+            at++;
         }
         this.#places += text.length + 2;
         return found;

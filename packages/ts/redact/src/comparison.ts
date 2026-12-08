@@ -40,22 +40,9 @@ export class Comparison {
                     return [at, ...within];
                 }
             } else if (Array.isArray(held) && Array.isArray(taken)) {
-                if (held.length !== taken.length) {
-                    unread.push({ at: `${at}/${Math.min(held.length, taken.length)}` });
-                }
-                const items = held.slice(0, taken.length);
-                for (let index = items.length - 1; index >= 0; index--) {
-                    unread.push({ held: held[index], taken: taken[index], at: `${at}/${index}` });
-                }
+                items(unread, held, taken, at);
             } else if (isObject(held) && isObject(taken)) {
-                for (const name of names(held, taken).reverse()) {
-                    const place = `${at}/${name.replaceAll('~', '~0').replaceAll('/', '~1')}`;
-                    unread.push(
-                        Object.hasOwn(held, name) && Object.hasOwn(taken, name)
-                            ? { held: held[name], taken: taken[name], at: place }
-                            : { at: place },
-                    );
-                }
+                members(unread, held, taken, at);
             } else if (held !== taken) {
                 // Equal as numbers, so that `-0` is `0`, as every language has it.
                 return [at];
@@ -90,6 +77,45 @@ export class Comparison {
 type Step =
     | { readonly held: unknown; readonly taken: unknown; readonly at: string }
     | { readonly at: string };
+
+/**
+ * Adds to `unread` the comparisons of two lists at `at`, item by item with the first on top, under
+ * the difference in their lengths where there is one, which is found after every item they share.
+ */
+function items(
+    unread: Step[],
+    held: readonly unknown[],
+    taken: readonly unknown[],
+    at: string,
+): void {
+    if (held.length !== taken.length) {
+        unread.push({ at: `${at}/${Math.min(held.length, taken.length)}` });
+    }
+    const shared = held.slice(0, taken.length);
+    for (let index = shared.length - 1; index >= 0; index--) {
+        unread.push({ held: held[index], taken: taken[index], at: `${at}/${index}` });
+    }
+}
+
+/**
+ * Adds to `unread` the comparisons of two objects at `at`, member by member in the order of their
+ * names' bytes with the first on top: a difference where only one of them has the member.
+ */
+function members(
+    unread: Step[],
+    held: Readonly<Record<string, unknown>>,
+    taken: Readonly<Record<string, unknown>>,
+    at: string,
+): void {
+    for (const name of names(held, taken).reverse()) {
+        const place = `${at}/${name.replaceAll('~', '~0').replaceAll('/', '~1')}`;
+        unread.push(
+            Object.hasOwn(held, name) && Object.hasOwn(taken, name)
+                ? { held: held[name], taken: taken[name], at: place }
+                : { at: place },
+        );
+    }
+}
 
 function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
