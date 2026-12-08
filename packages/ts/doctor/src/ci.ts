@@ -10,25 +10,15 @@ import { message } from './render.ts';
 /** The most bytes one step's summary may hold on GitHub Actions. */
 export const STEP_SUMMARY = 1_048_576;
 
-/** Each character Markdown or HTML would read as syntax, and the reference that shows it. */
-const REFERENCES: Readonly<Record<string, string>> = {
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '!': '&#33;',
-    '#': '&#35;',
-    $: '&#36;',
-    '*': '&#42;',
-    ':': '&#58;',
-    '@': '&#64;',
-    '[': '&#91;',
-    '\\': '&#92;',
-    ']': '&#93;',
-    _: '&#95;',
-    '`': '&#96;',
-    '|': '&#124;',
-    '~': '&#126;',
-};
+/** Each character Markdown or HTML would read as syntax. */
+const SYNTAX = /[&<>!#$*:@[\\\]_`|~]/g;
+
+/** The characters of {@link SYNTAX} HTML names; every other is shown by its number. */
+const NAMED: ReadonlyMap<string, string> = new Map([
+    ['&', '&amp;'],
+    ['<', '&lt;'],
+    ['>', '&gt;'],
+]);
 
 const encoder = new TextEncoder();
 
@@ -47,7 +37,7 @@ export function inert(text: string): string {
         .split('\n')
         .map((line) =>
             line
-                .replace(/[&<>!#$*:@[\\\]_`|~]/g, (one) => REFERENCES[one] ?? one)
+                .replace(SYNTAX, (one) => NAMED.get(one) ?? `&#${one.charCodeAt(0)};`)
                 .replace(/(?<=www)\./gi, '&#46;'),
         )
         .join('<br>');
@@ -87,17 +77,20 @@ export function markdown(report: Report, within: number): string {
     const sections = ORDER.flatMap((status) =>
         report.checks.filter(({ finding }) => finding.status === status).map(section),
     );
-    const sizes = [bytes(head)];
+    // How many bytes the head and the first `kept` sections are, for each `kept` from none.
+    let size = bytes(head);
+    const sizes = [size];
     for (const one of sections) {
-        sizes.push((sizes.at(-1) ?? 0) + bytes(one));
+        size += bytes(one);
+        sizes.push(size);
     }
-    for (let kept = sections.length; kept >= 0; kept--) {
+    for (const [kept, upTo] of [...sizes.entries()].reverse()) {
         const left = sections.length - kept;
         const omitted =
             left === 0
                 ? ''
                 : `\nLeft out to fit in ${within} bytes: ${left} of ${sections.length} checks.\n`;
-        if ((sizes[kept] ?? 0) + bytes(omitted) <= within) {
+        if (upTo + bytes(omitted) <= within) {
             return head + sections.slice(0, kept).join('') + omitted;
         }
     }

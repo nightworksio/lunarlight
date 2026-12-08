@@ -66,3 +66,15 @@ test('no credential is in a rendering for a CI', () => {
     expect(one.sarif()).toContain('key: \\\\[REDACTED\\\\]');
     expect(one.codeQuality('doctor.toml')).toContain('key: [REDACTED]');
 });
+
+test('a root that is the whole file system is the URI of its root', () => {
+    expect(JSON.parse(report().sarif(undefined, '/'))).toMatchObject({
+        runs: [{ originalUriBaseIds: { '%SRCROOT%': { uri: 'file:///' } } }],
+    });
+});
+
+test('each character Markdown or HTML reads as syntax is written as its reference', () => {
+    expect(inert('&<>!#$*:@[\\]_`|~a')).toBe(
+        '&amp;&lt;&gt;&#33;&#35;&#36;&#42;&#58;&#64;&#91;&#92;&#93;&#95;&#96;&#124;&#126;a',
+    );
+});
