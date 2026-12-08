@@ -49,7 +49,7 @@ export function same(one: Uint8Array, other: Uint8Array): boolean {
  * Kelvin sign is no `k`.
  */
 export function lower(text: string): string {
-    return text.replace(/[A-Z]/g, (capital) => String.fromCharCode(capital.charCodeAt(0) + 32));
+    return text.replace(/[A-Z]/g, (capital) => capital.toLowerCase());
 }
 
 // A character that Rust's `{:?}` writes as an escape, as `debugQuoted` says.
@@ -76,18 +76,18 @@ export function debugQuoted(text: string): string {
 function escape(character: string): string {
     switch (character) {
         case '"':
-            return '\\"';
+            return String.raw`\"`;
         case '\\':
             return '\\\\';
         case '\t':
-            return '\\t';
+            return String.raw`\t`;
         case '\n':
-            return '\\n';
+            return String.raw`\n`;
         case '\r':
-            return '\\r';
+            return String.raw`\r`;
         case '\0':
-            return '\\0';
+            return String.raw`\0`;
         default:
-            return `\\u{${Number(character.codePointAt(0)).toString(16)}}`;
+            return String.raw`\u{${Number(character.codePointAt(0)).toString(16)}}`;
     }
 }

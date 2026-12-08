@@ -35,7 +35,7 @@ export function sha256(bytes: Uint8Array): Uint8Array {
     padded.set(bytes);
     padded[bytes.length] = 0x80;
     const view = new DataView(padded.buffer);
-    view.setUint32(padded.length - 8, Math.floor(bytes.length / 0x2000_0000));
+    view.setUint32(padded.length - 8, Math.floor(bytes.length / 0x20_00_00_00));
     view.setUint32(padded.length - 4, (bytes.length * 8) >>> 0);
     // The hash and the message schedule are held as big-endian words, as the digest writes them,
     // and every word written is taken modulo 2^32.

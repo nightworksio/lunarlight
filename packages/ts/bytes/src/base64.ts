@@ -16,7 +16,7 @@ export function base64(bytes: Uint8Array, padded = true): string {
             written += index < characters ? ALPHABET.charAt((group >> (18 - 6 * index)) & 63) : '=';
         }
     }
-    return padded ? written : written.replace(/=+$/u, '');
+    return padded ? written : written.replaceAll('=', '');
 }
 
 /**
