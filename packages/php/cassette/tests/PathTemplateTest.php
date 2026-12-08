@@ -58,7 +58,7 @@ final class PathTemplateTest extends TestCase
         $kinds = [
             '/a/{id' => 'unclosed', '/a/id}' => 'unopened', 'a' => 'relative', '/{a}{b}' => 'adjacent',
             '/{a}/x{a}' => 'repeated', '/{a}-{a}' => 'repeated', '/{{a}}' => 'nested', '/{1}' => 'name',
-            '/{}' => 'name', '/a b' => 'character', '/%2e' => 'character', "/\u{E9}" => 'character',
+            '/{}' => 'name', "/{a\n}" => 'name', '/a b' => 'character', '/%2e' => 'character', "/\u{E9}" => 'character',
             '//a' => 'empty_segment', '/a/./b' => 'dot_segment', '/..' => 'dot_segment',
             '/' . str_repeat('a', PathTemplate::MOST_BYTES) => 'too_long',
         ];
@@ -71,6 +71,16 @@ final class PathTemplateTest extends TestCase
             }
         }
         self::assertSame([], PathTemplate::of('/' . str_repeat('a', PathTemplate::MOST_BYTES - 1))->parameters());
+        try {
+            new Matching()->path('/a b');
+            self::fail('it is a template');
+        } catch (NotATemplate $refused) {
+            self::assertSame(
+                'a path template holds, outside its parameters, only what a path segment holds as it is:'
+                    . ' no whitespace, `?`, `#`, `%`, backslash or control character',
+                $refused->getMessage(),
+            );
+        }
     }
 
     public function testAParameterTakesACharacterOrMoreAndAsLittleAsTheRestAllows(): void

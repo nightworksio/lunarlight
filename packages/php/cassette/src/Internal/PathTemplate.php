@@ -152,15 +152,12 @@ final readonly class PathTemplate
         }
         $rest = substr($rest, 0, \strlen($rest) - \strlen($last));
         $values = [];
+        $final = array_pop($names);
         foreach ($names as $at => $name) {
             if ($rest === '') {
                 return null;
             }
             $after = $texts[$at + 1];
-            if ($at + 1 === \count($names)) {
-                $values[$name] = $rest;
-                break;
-            }
             // One character at the least: the text after it is looked for past the first byte,
             // which is past the first character too, as that text is ASCII and no byte within
             // a character is.
@@ -171,6 +168,10 @@ final readonly class PathTemplate
             $values[$name] = substr($rest, 0, $found);
             $rest = substr($rest, $found + \strlen($after));
         }
+        if ($rest === '') {
+            return null;
+        }
+        $values[$final] = $rest;
 
         return $values;
     }

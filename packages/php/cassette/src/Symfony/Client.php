@@ -40,6 +40,9 @@ use Symfony\Contracts\HttpClient\ResponseStreamInterface;
  */
 final class Client implements HttpClientInterface
 {
+    /** How much of a body Symfony's own clients ask for at a time. Any size reads the whole. */
+    private const int PIECE = 16372;
+
     private MockHttpClient $client;
 
     public function __construct(Http $http)
@@ -93,10 +96,12 @@ final class Client implements HttpClientInterface
         array $options,
     ): MockResponse {
         $headers = [];
-        foreach ((array) ($options['normalized_headers'] ?? []) as $lines) {
-            foreach ((array) $lines as $line) {
-                // Symfony holds a header as the line it is sent as.
-                [$name, $value] = explode(':', \is_string($line) ? $line : '', 2) + [1 => ''];
+        // Symfony holds the headers of each name as a list of the lines they are sent as,
+        // `Name: value`, which the casts say to PHPStan.
+        $names = /* @infection-ignore-all equivalent: Symfony makes it a list */ (array) ($options['normalized_headers'] ?? []);
+        foreach ($names as $lines) {
+            foreach (/* @infection-ignore-all equivalent: Symfony makes it a list */ (array) $lines as $line) {
+                [$name, $value] = explode(':', \is_string($line) ? $line : '', 2);
                 $headers[] = [$name, ltrim($value, ' ')];
             }
         }
@@ -122,7 +127,7 @@ final class Client implements HttpClientInterface
             $body = stream_get_contents($body);
         }
         $whole = \is_string($body) ? $body : '';
-        while ($body instanceof Closure && \is_string($piece = $body(16372)) && $piece !== '') {
+        while ($body instanceof Closure && \is_string($piece = $body(self::PIECE)) && $piece !== '') {
             $whole .= $piece;
         }
 

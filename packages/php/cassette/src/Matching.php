@@ -66,7 +66,7 @@ final class Matching
     public function query(#[SensitiveParameter] array $keys): self
     {
         $matching = clone $this;
-        $matching->query = array_values($keys);
+        $matching->query = $keys;
 
         return $matching;
     }
@@ -134,13 +134,11 @@ final class Matching
     {
         $mark = strpos($url, '?');
         [$whole, $query] = $mark === false ? [$url, ''] : [substr($url, 0, $mark), substr($url, $mark + 1)];
-        $scheme = strpos($whole, '://');
-        $host = $scheme === false ? 0 : $scheme + 3;
-        $slash = strpos($whole, '/', $host);
-        $at = $slash === false ? \strlen($whole) : $slash;
-        $path = substr($whole, $at);
+        // `https:`, nothing, the host, and the path without its first `/`. A URL without a host
+        // is never one that was recorded, whatever its parts are taken for.
+        $parts = explode('/', $whole, 4);
 
-        return [substr($whole, 0, $at), $path === '' ? '/' : $path, $query];
+        return [implode('/', \array_slice($parts, 0, 3)), '/' . ($parts[3] ?? ''), $query];
     }
 
     /**

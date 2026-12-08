@@ -65,21 +65,13 @@ final class PartsTest extends TestCase
         foreach (['Zg', 'Zh==', 'Zg=', 'Z===', 'Zm9v Zg==', 'Zg==Zg==', '====', 'Zm-v', "Zg==\n"] as $wrong) {
             self::assertNull(Bytes::fromBase64($wrong), $wrong);
         }
-        self::assertSame([0, 10, 255, null, null], [
-            Bytes::hex(''),
-            Bytes::hex('a'),
-            Bytes::hex('fF'),
-            Bytes::hex('g'),
-            Bytes::hex('1 '),
-        ]);
         self::assertSame(
-            ["\0", 'A', 'é', '€', "\u{FFFF}", "\u{1F600}", "\u{10FFFF}", "\u{7FF}", "\u{800}", "\u{10000}"],
-            array_map(Bytes::character(...), [0, 0x41, 0xE9, 0x20AC, 0xFFFF, 0x1F600, 0x10FFFF, 0x7FF, 0x800, 0x10000]),
+            ["\0", "\x7F", "\u{80}", 'A', 'é', '€', "\u{FFFF}", "\u{1F600}", "\u{1F601}", "\u{10FFFF}", "\u{7FF}", "\u{800}", "\u{10000}"],
+            array_map(
+                Bytes::character(...),
+                [0, 0x7F, 0x80, 0x41, 0xE9, 0x20AC, 0xFFFF, 0x1F600, 0x1F601, 0x10FFFF, 0x7FF, 0x800, 0x10000],
+            ),
         );
-        self::assertSame([null, null, null, null, null], array_map(
-            Bytes::character(...),
-            [null, -1, 0xD800, 0xDFFF, 0x110000],
-        ));
         self::assertSame("\u{D7FF}\u{E000}", Bytes::character(0xD7FF) . Bytes::character(0xE000));
     }
 
@@ -87,12 +79,12 @@ final class PartsTest extends TestCase
     {
         $spaces = [0x09, 0x0A, 0x0D, 0x20, 0x85, 0xA0, 0x1680, 0x2000, 0x200A, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000];
         foreach ($spaces as $point) {
-            $space = (string) Bytes::character($point);
+            $space = Bytes::character($point);
             self::assertSame(\strlen($space), Text::spaceAt("a{$space}", 1), dechex($point));
             self::assertSame('', Text::trim($space), dechex($point));
         }
         foreach ([0x08, 0x0E, 0x1F, 0x21, 0x84, 0x86, 0x200B, 0x2030, 0xFEFF, 0x3001, 0x1681] as $point) {
-            $other = (string) Bytes::character($point);
+            $other = Bytes::character($point);
             self::assertSame(0, Text::spaceAt($other, 0), dechex($point));
             self::assertSame($other, Text::trim($other), dechex($point));
         }
@@ -104,6 +96,11 @@ final class PartsTest extends TestCase
         self::assertSame(
             ['', '', "\xFF", "\x85"],
             [Text::trim(" \t "), Text::trimStart(''), Text::trim(" \xFF "), Text::trimEnd("\x85")],
+        );
+        self::assertSame(
+            ['', '', 'a', 'a', 'a'],
+            [Text::trimEnd(' '), Text::trimEnd("\u{A0}"), Text::trimEnd("a\u{A0}"), Text::trimEnd("a\u{85}\u{3000}"), Text::trimEnd('a')],
+            'from the end, a space of each length',
         );
         self::assertTrue(Text::sameName('X-Key', 'x-KEY'));
         self::assertFalse(Text::sameName("\u{212A}ey", 'key'));
@@ -129,6 +126,7 @@ final class PartsTest extends TestCase
         self::assertNull(Json::string('"a'));
         self::assertNull(Json::string('["a"]'));
         self::assertSame('"a\"/\u0000é"', Json::quoted("a\"/\0é"));
+        self::assertSame("\"a\u{FFFD}\"", Json::quoted("a\xFF"), 'a byte that is no UTF-8 is a replacement character');
         foreach (['1', ' -0.5e+3 ', "\t2\n", '1E9'] as $number) {
             self::assertTrue(Json::isNumber($number), $number);
         }
@@ -159,6 +157,10 @@ final class PartsTest extends TestCase
             $every .= Bytes::character($code);
         }
         self::assertNull(Json::decoded("{\"\\u0000\":\"{$every}\"}"));
+        $last = Json::decoded("{\"\\u0000\":\"" . substr($every, 0, -3) . '"}');
+        self::assertNotNull($last, 'the last noncharacter stands in where the text holds every other');
+        self::assertInstanceOf(stdClass::class, $last[0]);
+        self::assertSame(["\u{FDEF}"], array_keys(get_object_vars($last[0])));
         self::assertNull(Json::decoded('{"\u0000":1e999}'));
     }
 
@@ -177,6 +179,8 @@ final class PartsTest extends TestCase
         self::assertCount(1, Marked::of('[REDACTED:' . str_repeat("\u{1F600}", 128) . ']')->named());
         self::assertCount(0, Marked::of('[REDACTED:' . str_repeat("\u{1F600}", 129) . ']')->named());
         self::assertCount(1, Marked::of('[REDACTED:' . str_repeat('é€', 64) . ']')->named());
+        self::assertCount(1, Marked::of('[REDACTED:' . str_repeat("\u{800}", 128) . ']')->named());
+        self::assertCount(1, Marked::of('[REDACTED:' . str_repeat("\xC0\x80", 128) . ']')->named(), 'as its first byte says');
         self::assertCount(0, Marked::of("[REDACTED:a\u{3000}]")->named());
         self::assertSame(['x[REDACTED', 'y'], Marked::of('x[REDACTED[REDACTED]y')->around);
         self::assertSame(['[REDACTED:a]', '[REDACTED:c]'], Marked::of('[REDACTED:a]b[REDACTED:c]')->markers);
@@ -204,6 +208,7 @@ final class PartsTest extends TestCase
         yield 'a piece once for twice' => ['[REDACTED]b[REDACTED]b[REDACTED]', 'abc', false];
         yield 'a piece twice' => ['[REDACTED]b[REDACTED]b[REDACTED]', 'abbc', true];
         yield 'markers alone' => ['[REDACTED][REDACTED]', 'abc', true];
+        yield 'a piece that is the end' => ['x[REDACTED]y[REDACTED]y', 'xy', false];
     }
 
     #[DataProvider('covered')]
@@ -223,6 +228,7 @@ final class PartsTest extends TestCase
         foreach ([
             ['Authorization', 'Bearer a b', 'Bearer [REDACTED]'],
             ['proxy-authorization', 'a', '[REDACTED]'],
+            ['Proxy-Authorization', 'Basic a', 'Basic [REDACTED]'],
             ['Authorization', 'Bot [REDACTED:KEY]', 'Bot [REDACTED:KEY]'],
             ['Authorization', 'Bearer ', 'Bearer '],
             ['Set-Cookie', 'a=b=c; Path=/', 'a=[REDACTED]; Path=/'],
@@ -241,6 +247,8 @@ final class PartsTest extends TestCase
         self::assertSame([], Credentials::held('Cookie', 'b=0123456789abcde'));
         self::assertSame([str_repeat('é', 8)], Credentials::held('Cookie', 'b=' . str_repeat('é', 8)));
         self::assertSame([$long], Credentials::held('Authorization', "Bearer {$long}"));
+        $other = 'fedcba9876543210';
+        self::assertSame([$long, $other], Credentials::held('Cookie', "a={$long}; b={$other}"));
     }
 
     public function testAnIdIsTheSameNumberWhereverItIs(): void
@@ -304,6 +312,23 @@ final class PartsTest extends TestCase
         self::assertStringContainsString('[body] => too_long', $shown);
         self::assertStringContainsString('[0] => Authorization', $shown);
         self::assertStringContainsString('[0] => Set-Cookie', $shown);
+        self::assertSame(
+            [
+                ['method' => 'GET', 'url' => 'https://[REDACTED]@a.example/', 'headers' => ['Authorization'], 'body' => $request->body()],
+                ['status' => 200, 'headers' => ['Set-Cookie'], 'body' => $response->body()],
+                ['method' => 'GET', 'url' => 'https://[REDACTED]@a.example/', 'headers' => ['Authorization'], 'body' => '7 bytes'],
+                ['status' => 200, 'headers' => ['Set-Cookie'], 'body' => '7 bytes'],
+                ['body' => '7 bytes'],
+            ],
+            [
+                $request->__debugInfo(),
+                $response->__debugInfo(),
+                $sent->__debugInfo(),
+                $received->__debugInfo(),
+                $request->body()->__debugInfo(),
+            ],
+        );
+        self::assertFalse(Body::omitted(Omission::TooLong)->scrubbed);
         self::assertSame('GET', $sent->method);
         self::assertSame(['GET', 'PATCH', 'M-SEARCH', 'search'], [
             new Sent('gEt', '/')->method,

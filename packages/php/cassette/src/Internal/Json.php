@@ -57,10 +57,7 @@ final class Json
     {
         $core = Text::trim($raw);
         // A list or an object is no string, and is not read through to learn that.
-        if (!str_starts_with($core, '"')) {
-            return null;
-        }
-        $value = json_decode($core);
+        $value = str_starts_with($core, '"') ? json_decode($core) : null;
 
         return \is_string($value) ? $value : null;
     }
@@ -88,7 +85,7 @@ final class Json
     private static function withNul(#[SensitiveParameter] string $text): ?array
     {
         foreach (range(0xFDD0, 0xFDEF) as $code) {
-            $stand = (string) Bytes::character($code);
+            $stand = Bytes::character($code);
             if (!str_contains($text, $stand) && stripos($text, \sprintf('\\u%04x', $code)) === false) {
                 $written = Pcre::replaced(self::ESCAPED_NUL, \sprintf('$1\\\\u%04x', $code), $text);
                 $decoded = self::decoded($written);

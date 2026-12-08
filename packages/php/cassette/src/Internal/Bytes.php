@@ -7,8 +7,7 @@ namespace Lunarlight\Cassette\Internal;
 use SensitiveParameter;
 
 /**
- * Bytes, and the ways a cassette writes them: Base64, a hexadecimal number, and a character
- * as UTF-8.
+ * Bytes, and the ways a cassette writes them: Base64, and a character as UTF-8.
  *
  * @internal
  */
@@ -26,23 +25,16 @@ final class Bytes
         return $bytes !== false && base64_encode($bytes) === $text ? $bytes : null;
     }
 
-    /** The character `code` as UTF-8, or null where it is none. */
-    public static function character(?int $code): ?string
+    /** The character `code`, a Unicode scalar value, as UTF-8. */
+    public static function character(int $code): string
     {
         return match (true) {
-            $code === null, $code < 0, $code > 0x10FFFF, $code >= 0xD800 && $code <= 0xDFFF => null,
             $code < 0x80 => \chr($code),
             $code < 0x800 => \chr(0xC0 | ($code >> 6)) . self::continued($code, 0),
             $code < 0x10000 => \chr(0xE0 | ($code >> 12)) . self::continued($code, 6) . self::continued($code, 0),
             default => \chr(0xF0 | ($code >> 18)) . self::continued($code, 12) . self::continued($code, 6)
                 . self::continued($code, 0),
         };
-    }
-
-    /** The number the hexadecimal `digits` write, or null where one is no digit. */
-    public static function hex(#[SensitiveParameter] string $digits): ?int
-    {
-        return preg_match('/\A[0-9A-Fa-f]*\z/', $digits) === 1 ? (int) hexdec('0' . $digits) : null;
     }
 
     /** The byte that carries the six bits of `code` from `shift` on, after the first. */

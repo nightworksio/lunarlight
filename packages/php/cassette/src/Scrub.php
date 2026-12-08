@@ -101,6 +101,7 @@ final class Scrub
      */
     public function knowing(#[SensitiveParameter] string ...$secrets): self
     {
+        // A secret given by name is one more, and not one in place of another of that name.
         $known = [...$this->secrets(), ...array_values($secrets)];
 
         return $this->with(static function (self $scrub) use ($known): void {
@@ -154,11 +155,8 @@ final class Scrub
      */
     public function scrubbed(Cassette $recording): Cassette
     {
-        // A blank one is in every text.
-        $secrets = array_values(array_filter(
-            [...$this->secrets(), ...self::credentialsIn($recording)],
-            static fn(string $secret): bool => Text::trim($secret) !== '',
-        ));
+        // A blank one, which is in every text, the gate and redact leave out.
+        $secrets = [...$this->secrets(), ...self::credentialsIn($recording)];
         $gate = new Gate(...array_map(Secret::of(...), $secrets));
         $known = array_merge(...array_map(self::spellings(...), $secrets));
         $redact = new Redact(new Redactor(Cassette::REDACTED, $this->keys, $this->shapes, $known));
@@ -281,14 +279,11 @@ final class Scrub
      * `secret` as it may be written in a text, in each of redact's spellings. What is written in
      * another way is for the gate to find.
      *
-     * @return list<string>
+     * @return list<Secret>
      */
     private static function spellings(#[SensitiveParameter] string $secret): array
     {
-        return array_map(
-            static fn(Secret $spelling): string => $spelling->expose(),
-            Spelling::spellings(Secret::of($secret)),
-        );
+        return Spelling::spellings(Secret::of($secret));
     }
 
     /**

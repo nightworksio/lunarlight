@@ -60,11 +60,11 @@ final class Given
      */
     private static function encoded(#[SensitiveParameter] string $before, #[SensitiveParameter] string $from): string
     {
-        $length = match (true) {
-            str_ends_with($before, '%') => 2,
-            preg_match('/%[0-9A-Fa-f]\z/', $before) === 1 => 1,
-            default => 0,
-        };
+        // An escape is `%` and two digits, so as many as are left of it follow what is before.
+        if (preg_match('/%[0-9A-Fa-f]?\z/', $before, $opened) !== 1) {
+            return '';
+        }
+        $length = 3 - \strlen($opened[0]);
         $part = substr($from, 0, $length);
 
         return \strlen($part) === $length && preg_match('/\A[\x00-\x7F]*\z/', $part) === 1 ? $part : '';

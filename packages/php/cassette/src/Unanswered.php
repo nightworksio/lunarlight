@@ -22,6 +22,6 @@ final class Unanswered extends RuntimeException
         #[SensitiveParameter]
         ?Throwable $previous = null,
     ) {
-        parent::__construct($reason, 0, $previous);
+        parent::__construct($reason, previous: $previous);
     }
 }

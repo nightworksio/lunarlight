@@ -41,11 +41,7 @@ final class Text
     public static function trimEnd(#[SensitiveParameter] string $text): string
     {
         $end = \strlen($text);
-        while ($end > 0) {
-            $length = self::spaceBefore($text, $end);
-            if ($length === 0) {
-                break;
-            }
+        while (($length = self::spaceBefore($text, $end)) > 0) {
             $end -= $length;
         }
 

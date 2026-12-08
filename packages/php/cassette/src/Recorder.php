@@ -88,6 +88,7 @@ final class Recorder implements Http
     /** The recorder, knowing `secrets` as what the code under test sends and nothing may keep. */
     public function knows(Secret ...$secrets): self
     {
+        // A secret given by name is one more, and not one in place of another of that name.
         $this->secrets = [...$this->secrets, ...array_values($secrets)];
 
         return $this;
@@ -150,14 +151,14 @@ final class Recorder implements Http
     {
         $ended = $this->clock->now();
         $took = intdiv(self::microseconds($ended) - self::microseconds($began), 1000);
-        $latency = $took >= 0 && $took <= self::LONGEST ? $took : 0;
+        $latency = $took <= self::LONGEST ? max($took, 0) : 0;
 
         return new Exchange($request, $answer, $this->timing ? $latency : null);
     }
 
     private static function microseconds(DateTimeImmutable $time): int
     {
-        return (int) $time->format('U') * 1_000_000 + (int) $time->format('u');
+        return $time->getTimestamp() * 1_000_000 + $time->getMicrosecond();
     }
 
     /** `request` as the cassette keeps it, with a marker for each secret it carries. */

@@ -190,6 +190,36 @@ final class PlayTest extends TestCase
         );
         self::assertStringNotContainsString(self::KEY, print_r($recorder, true));
         self::assertStringNotContainsString(self::KEY, var_export($recorder, true));
+        $server = Server::scripted();
+        self::assertSame(['inner' => $server], new Recorder($server)->__debugInfo());
+    }
+
+    public function testASecretGivenByNameIsOneMore(): void
+    {
+        $other = 'other-other-other';
+        $recorder = new Recorder(Server::scripted(self::answer(self::KEY . $other)), self::stopped())
+            ->knows(secret: Secret::of(self::KEY))
+            ->knows(secret: Secret::of($other));
+        $recorder->send(new Sent('GET', self::NOTES));
+        $answer = $recorder->cassette()->exchanges[0]->answer;
+        self::assertInstanceOf(Answered::class, $answer);
+        self::assertSame('[REDACTED][REDACTED]', $answer->body()->bytes());
+    }
+
+    public function testACassetteIsOfWhenItsFirstRequestWasMade(): void
+    {
+        $clock = self::stopped();
+        $began = $clock->now();
+        $slow = new Server(static function () use ($clock): Received {
+            $clock->advance(5000);
+
+            return self::answer('');
+        });
+        $recorder = new Recorder($slow, $clock);
+        $recorder->send(new Sent('GET', self::NOTES));
+        $recorder->send(new Sent('GET', self::NOTES));
+        $clock->advance(5000);
+        self::assertEquals($began->setTime(8, 0), $recorder->cassette()->recordedAt);
     }
 
     public function testARequestNobodyHasAnAnswerForYetIsNotRecordedInTheOrderItWasMade(): void
@@ -526,6 +556,9 @@ final class PlayTest extends TestCase
     {
         $matching = new Matching();
         $matching->path('/a/{id}')->header('x')->query([])->body(static fn(): bool => false);
+        $matching->header('x');
+        $matching->query([]);
+        $matching->body(static fn(): bool => false);
         self::assertEquals(new Matching(), $matching);
     }
 }

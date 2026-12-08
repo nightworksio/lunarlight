@@ -40,11 +40,12 @@ final class Document
 
     private static function value(#[SensitiveParameter] string $raw, Rewrite $by): string
     {
+        // A value of a document that opens as an object or a list is one, and closes as it.
         $core = Text::trim($raw);
         $inner = substr($core, 1, -1);
-        if (self::within($core, '{', '}')) {
+        if (str_starts_with($core, '{')) {
             $written = '{' . self::members($inner, $by) . '}';
-        } elseif (self::within($core, '[', ']')) {
+        } elseif (str_starts_with($core, '[')) {
             $written = '[' . self::items($inner, $by) . ']';
         } elseif (($text = Json::string($core)) !== null) {
             $written = self::changed($core, $text, $by->text($text));
@@ -55,17 +56,6 @@ final class Document
         }
 
         return self::inPlace($raw, $written);
-    }
-
-    private static function within(
-        #[SensitiveParameter]
-        string $core,
-        #[SensitiveParameter]
-        string $open,
-        #[SensitiveParameter]
-        string $close,
-    ): bool {
-        return \strlen($core) >= 2 && str_starts_with($core, $open) && str_ends_with($core, $close);
     }
 
     /** `raw`, which says `text`, or `next` where that is something else. */
@@ -113,7 +103,8 @@ final class Document
         foreach (self::apart($inner, ',') as $member) {
             $raw = self::apart($member, ':')[0];
             $name = Json::string($raw);
-            if (($member[\strlen($raw)] ?? '') === ':' && $name !== null) {
+            // Every member of a document is a name and a value, and an empty object has none.
+            if ($name !== null) {
                 $found[] = [$raw, $name, substr($member, \strlen($raw) + 1)];
             }
         }
@@ -165,8 +156,9 @@ final class Document
         $parts = [];
         $from = 0;
         $length = \strlen($inner);
+        $signs = self::SIGNS;
         for ($index = 0; $index < $length; ++$index) {
-            $skipped = strcspn($inner, self::SIGNS . $at, $index);
+            $skipped = strcspn($inner, "{$signs}{$at}", $index);
             if ($skipped > 0) {
                 $index += $skipped - 1;
                 $escaped = false;
@@ -181,7 +173,7 @@ final class Document
             if (!$quoted && ($character === '{' || $character === '[')) {
                 ++$depth;
             } elseif (!$quoted && ($character === '}' || $character === ']')) {
-                $depth = max($depth - 1, 0);
+                --$depth;
             } else {
                 $quoted = $quoted !== ($character === '"' && !$escaped);
             }

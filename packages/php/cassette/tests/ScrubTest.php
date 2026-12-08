@@ -216,6 +216,11 @@ final class ScrubTest extends TestCase
         yield 'null' => ['{"token":null}', '{"token":"[REDACTED]"}'];
         yield 'a name that is a number' => ['{"0":"hunter2"}', '{"0":"[REDACTED]"}'];
         yield 'nothing' => ['', ''];
+        yield 'a document of lines in a string' => [
+            '{"body":"{\n \"token\": 1\n}"}',
+            '{"body":"{\n \"token\": \"[REDACTED]\"\n}"}',
+        ];
+        yield 'a quote that is escaped' => ['["a\",1",{"token":1}]', '["a\",1",{"token":"[REDACTED]"}]'];
     }
 
     #[DataProvider('bodies')]
@@ -230,6 +235,18 @@ final class ScrubTest extends TestCase
             '[REDACTED] [REDACTED] [REDACTED] [REDACTED]',
             self::scrubbed(self::knowing('hunt er/2'), 'hunt er/2 hunt%20er%2F2 hunt+er%2F2 aHVudCBlci8y'),
         );
+    }
+
+    public function testASecretKnownLaterOrByNameIsOneMore(): void
+    {
+        $scrub = new Scrub()->knowing(secret: 'hunter2')->knowing(secret: 'other-secret');
+        self::assertSame('[REDACTED] [REDACTED]', self::scrubbed($scrub, 'hunter2 other-secret'));
+    }
+
+    public function testANameIsReplacedInADocumentAsTheDocumentWritesIt(): void
+    {
+        $scrub = new Scrub()->replacing('Jane', 'Jane "J" Doe');
+        self::assertSame('{"a":"Jane \\"J\\" Doe"}', self::scrubbed($scrub, '{"a":"Jane"}'));
     }
 
     public function testASecretWrittenOtherwiseIsRefused(): void
@@ -336,6 +353,16 @@ final class ScrubTest extends TestCase
         )]));
         self::assertInstanceOf(Answered::class, $echoed->exchanges[0]->answer);
         self::assertSame('x [REDACTED]', $echoed->exchanges[0]->answer->body()->bytes());
+        $both = new Scrub()->scrubbed(new Cassette([Make::exchange(
+            Make::asked(self::URL, Make::headers('Authorization: Bearer 0123456789abcdef', 'Cookie: a=fedcba9876543210')),
+            Make::answered(200, '0123456789abcdef fedcba9876543210 0011223344556677', Make::headers('Set-Cookie: b=0011223344556677')),
+        )]));
+        self::assertInstanceOf(Answered::class, $both->exchanges[0]->answer);
+        self::assertSame(
+            '[REDACTED] [REDACTED] [REDACTED]',
+            $both->exchanges[0]->answer->body()->bytes(),
+            'the credential of every header',
+        );
     }
 
     /** @return iterable<string, array{string, string, Body}> */
@@ -398,11 +425,11 @@ final class ScrubTest extends TestCase
             [Scrub::KEPT, Scrub::LONGEST_BODY],
             [$scrub->__debugInfo()['headers'], $scrub->__debugInfo()['longest']],
         );
-        self::assertSame(
-            'hunter2',
-            self::scrubbed(new Scrub(), 'hunter2'),
-            'a scrub is not changed by another made of it',
-        );
+        $base = new Scrub();
+        $base->knowing('hunter2');
+        $base->keeping('X-Kept');
+        self::assertSame('hunter2', self::scrubbed($base, 'hunter2'), 'a scrub is not changed by another made of it');
+        self::assertSame(Scrub::KEPT, $base->__debugInfo()['headers']);
     }
 
     public function testAMarkerInARecordingIsKept(): void

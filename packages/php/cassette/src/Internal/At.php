@@ -28,7 +28,7 @@ final readonly class At
         throw ReadError::invalid($this->path, $wanted);
     }
 
-    public function fields(): stdClass
+    private function fields(): stdClass
     {
         return $this->value instanceof stdClass ? $this->value : $this->wrong('an object');
     }
@@ -60,7 +60,8 @@ final readonly class At
             $this->wrong('a list');
         }
         $read = [];
-        foreach (array_values($this->value) as $index => $one) {
+        // JSON's list is read as a list.
+        foreach ($this->value as $index => $one) {
             $read[] = $item(new self($one, "{$this->path}[{$index}]"));
         }
 
@@ -96,7 +97,8 @@ final readonly class At
             return $value >= 0 && $value <= $most ? $value : null;
         }
         // A negative zero is none: it is no number of the kind Rust reads.
-        $whole = \is_float($value) && fdiv(1.0, $value) > 0 && $value <= $most && floor($value) === $value;
+        $whole = \is_float($value) && !str_starts_with((string) $value, '-') && $value <= $most
+            && (float) (int) $value === $value;
 
         return $whole ? (int) $value : null;
     }

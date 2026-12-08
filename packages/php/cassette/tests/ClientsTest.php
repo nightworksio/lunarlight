@@ -12,7 +12,9 @@ use Lunarlight\Cassette\Exchange;
 use Lunarlight\Cassette\Failure;
 use Lunarlight\Cassette\Omission;
 use Lunarlight\Cassette\Psr18;
+use Lunarlight\Cassette\Received;
 use Lunarlight\Cassette\Replay;
+use Lunarlight\Cassette\Sent;
 use Lunarlight\Cassette\Symfony;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7\Request;
@@ -129,6 +131,21 @@ final class ClientsTest extends TestCase
         }
         self::assertSame('made', $streamed);
 
+    }
+
+    public function testEitherClientSendsEachHeaderAsItIsWritten(): void
+    {
+        $sent = [];
+        $server = new Server(static function (Sent $request) use (&$sent): Received {
+            $sent[] = $request->headers();
+
+            return new Received(204, [], '');
+        });
+        $factory = new Psr17Factory();
+        new Psr18\Client($server, $factory, $factory)->sendRequest(new Request('GET', self::URL, ['1' => 'a', 'X-At' => '12:30']));
+        new Symfony\Client($server)->request('GET', self::URL, ['headers' => ['X-At' => '12:30']])->getStatusCode();
+        self::assertSame([['1', 'a'], ['X-At', '12:30']], \array_slice($sent[0], -2));
+        self::assertContains(['X-At', '12:30'], $sent[1]);
     }
 
     private static function cassette(): Cassette

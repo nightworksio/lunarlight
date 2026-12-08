@@ -25,7 +25,7 @@ final readonly class Marked
     public const int LONGEST = 128;
 
     /**
-     * @param list<string> $around what is around the markers: one more than there are markers
+     * @param non-empty-list<string> $around what is around the markers: one more than there are markers
      * @param list<string> $markers
      */
     private function __construct(
@@ -99,7 +99,7 @@ final readonly class Marked
     {
         $between = self::of($recorded)->around;
         // The pieces around the markers are one more than the markers, so there is a first.
-        $first = (string) array_shift($between);
+        $first = array_shift($between);
         $last = array_pop($between);
         if ($last === null) {
             return $first === $asked;

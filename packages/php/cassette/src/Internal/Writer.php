@@ -63,8 +63,7 @@ final class Writer
     public static function pieces(#[SensitiveParameter] string $text): array
     {
         $json = str_starts_with($text, '{') || str_starts_with($text, '[');
-        $quoted = false;
-        $escaped = false;
+        $quoted = $escaped = false;
         $found = [];
         $from = 0;
         $length = \strlen($text);
@@ -135,7 +134,9 @@ final class Writer
     {
         $bytes = $body->bytes();
         if ($bytes === null) {
-            return ['omitted' => $body->omitted?->value];
+            \assert($body->omitted !== null, 'a body that is not in the cassette says why');
+
+            return ['omitted' => $body->omitted->value];
         }
         $form = Utf8::is($bytes) ? ['text' => self::pieces($bytes)] : ['base64' => base64_encode($bytes)];
 

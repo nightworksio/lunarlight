@@ -133,6 +133,10 @@ final class FileTest extends TestCase
         $answer = $status->exchanges[0]->answer;
         self::assertInstanceOf(Answered::class, $answer);
         self::assertSame(200, $answer->status);
+        $encoded = Cassette::fromJson(self::responding(
+            '{"status":200,"headers":["Content-Encoding: gzip"],"body":{"omitted":"secret"}}',
+        ));
+        self::assertCount(1, $encoded->exchanges, 'a body left out is no text, which an encoding cannot have');
     }
 
     public function testATimeIsWrittenInUtcAndWholeSecondsAndReadOnlySo(): void
@@ -233,6 +237,11 @@ final class FileTest extends TestCase
         ];
         yield 'a status past 999' => [
             '{"status":1000,"headers":[],"body":{"text":[]}}',
+            $status,
+            'a final status code',
+        ];
+        yield 'the last status of 16 bits' => [
+            '{"status":65535,"headers":[],"body":{"text":[]}}',
             $status,
             'a final status code',
         ];
@@ -402,6 +411,8 @@ final class FileTest extends TestCase
         yield 'no host before a path' => ['https:///b', false];
         yield 'no host before a query' => ['https://?b', false];
         yield 'a login' => ['https://u@a.example', false];
+        yield 'a login without TLS' => ['http://u@a.example', false];
+        yield 'no host without TLS' => ['http:///b', false];
         yield 'an @ in the path' => ['https://a.example/@b', true];
         yield 'a fragment' => ['https://a.example/#b', false];
         yield 'a space' => ['https://a.example/ b', false];

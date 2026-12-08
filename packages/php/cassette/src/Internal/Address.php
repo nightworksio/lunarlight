@@ -16,7 +16,7 @@ final class Address
     /** `url` without a login, which is a credential, and without a fragment, which is not sent. */
     public static function of(#[SensitiveParameter] string $url): string
     {
-        $url = explode('#', $url, 2)[0];
+        $url = explode('#', $url)[0];
         $scheme = strpos($url, '://');
         if ($scheme === false) {
             return $url;

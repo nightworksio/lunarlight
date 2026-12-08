@@ -29,7 +29,12 @@ final class Redact implements Message
     /** A string may hold a document of its own. A marker is put into one as JSON, which text is not. */
     public function text(#[SensitiveParameter] string $text): string
     {
-        return $this->texts["#{$text}"] ??= Document::rewritten($text, $this) ?? $this->redacted($text);
+        $key = "#{$text}";
+        if (!isset($this->texts[$key])) {
+            $this->texts[$key] = Document::rewritten($text, $this) ?? $this->redacted($text);
+        }
+
+        return $this->texts[$key];
     }
 
     /**
@@ -38,12 +43,17 @@ final class Redact implements Message
      */
     public function takes(string $name, #[SensitiveParameter] string $raw): bool
     {
-        return $this->announces($name) && $this->under($name, (Json::decoded($raw) ?? [null])[0]);
+        return $this->announces($name) && $this->under($name, self::value($raw));
     }
 
     public function announces(string $name): bool
     {
-        return $this->names["#{$name}"] ??= Credentials::carries($name) || $this->under($name, 'a value');
+        $key = "#{$name}";
+        if (!isset($this->names[$key])) {
+            $this->names[$key] = Credentials::carries($name) || $this->under($name, 'a value');
+        }
+
+        return $this->names[$key];
     }
 
     public function line(#[SensitiveParameter] string $text): string
@@ -68,6 +78,15 @@ final class Redact implements Message
         $member = $this->redactor->value((object) [$name => $value]);
 
         return \in_array(Cassette::REDACTED, (array) $member, true);
+    }
+
+    /** The value the JSON `raw` writes: one of a document, or a text written as one. */
+    private static function value(#[SensitiveParameter] string $raw): mixed
+    {
+        $value = Json::decoded($raw);
+        \assert($value !== null, 'what is under a name is JSON');
+
+        return $value[0];
     }
 
     /** `text`, which is no JSON document. A line of it may hold one, as in a stream of events. */

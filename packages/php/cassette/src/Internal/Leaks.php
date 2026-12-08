@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Lunarlight\Cassette\Internal;
 
-use Lunarlight\Bytes\Utf8;
 use Lunarlight\Cassette\Answered;
 use Lunarlight\Cassette\Cassette;
 use Lunarlight\Redact\Gate;
@@ -60,9 +59,7 @@ final class Leaks
     /** Whether `body` is JSON that tells of a header and holds its credential: `{"name": "Cookie", …}`. */
     private static function inClear(#[SensitiveParameter] string $body): bool
     {
-        if (!Utf8::is($body)) {
-            return false;
-        }
+        // A text that is no UTF-8 is no JSON either.
         $told = Document::rewritten($body, new Told());
 
         return $told !== null && $told !== $body;
