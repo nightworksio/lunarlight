@@ -217,19 +217,34 @@ final readonly class Presented
         if ($written === null) {
             return null;
         }
-        $sound = preg_match('/^([0-9]+)(?:\.[0-9]+)?$/D', $written, $parts) === 1
-            && \strlen(ltrim($parts[1], '0')) <= 12
-            && (int) $parts[1] <= self::LATEST;
+        $sound = preg_match('/^(?<seconds>[0-9]+)(?:\.[0-9]+)?$/D', $written, $parts) === 1
+            && \strlen(ltrim($parts['seconds'], '0')) <= 12;
         if (!$sound) {
             throw self::refusal('malformed');
         }
 
-        return [$written, (int) $parts[1] * 1000];
+        return self::moment($written, (int) $parts['seconds']);
+    }
+
+    /**
+     * `written`, which says `seconds` since 1970, and when that is in milliseconds; refused past
+     * the latest moment the Rust crate holds.
+     *
+     * @return array{string, int}
+     */
+    private static function moment(#[SensitiveParameter] string $written, int $seconds): array
+    {
+        if ($seconds > self::LATEST) {
+            throw self::refusal('malformed');
+        }
+
+        return [$written, $seconds * 1000];
     }
 
     /**
      * The parameters of `header`, each a name and its value without its quotes; nothing where it
-     * is not a list of them, or names one twice.
+     * is not a list of them, or names one twice. A header of space alone names none, and is
+     * refused where its `keyId` is asked for.
      *
      * @return ?array<string, string>
      */
@@ -239,8 +254,11 @@ final readonly class Presented
         $rest = trim($header, " \t");
         while ($rest !== '') {
             $at = strpos($rest, '=');
-            $key = rtrim(substr($rest, 0, $at === false ? 0 : $at), " \t");
-            if ($at === false || preg_match('/^[a-zA-Z0-9]+$/D', $key) !== 1 || isset($found["k{$key}"])) {
+            if ($at === false) {
+                return null;
+            }
+            $key = rtrim(substr($rest, 0, $at), " \t");
+            if (preg_match('/^[a-zA-Z0-9]+$/D', $key) !== 1 || isset($found["k{$key}"])) {
                 return null;
             }
             $after = ltrim(substr($rest, $at + 1), " \t");
@@ -266,9 +284,6 @@ final readonly class Presented
             } elseif ($rest !== '') {
                 return null;
             }
-        }
-        if ($found === []) {
-            return null;
         }
         $named = [];
         foreach ($found as $key => $value) {
@@ -352,15 +367,16 @@ final readonly class Presented
         $split = Reference::split($target);
         [$scheme, $authority, $path, $query] = [$split->scheme, $split->authority, $split->path, $split->query];
         $held = $authority ?? '';
-        $colon = strrpos($held, ':');
-        $bracket = strrpos($held, ']');
-        $ported = $colon !== false && ($bracket === false || $colon > $bracket);
-        $host = $ported ? substr($held, 0, $colon) : $held;
-        $port = $ported ? substr($held, $colon + 1) : '';
+        // A port follows the last colon after the last `]`, which closes an IPv6 literal, and the
+        // host before it is not empty: it is where that colon is not the first character.
+        $tail = substr($held, (int) strrpos($held, ']'));
+        $colon = strrpos($tail, ':');
+        $port = $colon === false ? '' : substr($tail, $colon + 1);
         $sound = preg_match('/^[a-zA-Z][a-zA-Z0-9+\-.]*$/D', $scheme ?? '') === 1
             && $authority !== null
             && !str_contains($held, '@')
-            && $host !== ''
+            && $held !== ''
+            && $colon !== 0
             && preg_match('/^[0-9]*$/D', $port) === 1;
         if (!$sound) {
             throw self::refusal('target');
@@ -392,14 +408,15 @@ final readonly class Presented
     }
 
     /**
-     * The `Signature` header of a signature by `keyId` named `algorithm`, covering `covered`,
-     * whose bytes are `signature`.
+     * The `Signature` header of a signature by `keyId` named `algorithm`, covering `covered`, up
+     * to its bytes, which `signature` adds once they are made: so a key id that cannot be written
+     * in a header is refused before anything is signed.
      *
      * @param list<string> $covered
      *
      * @internal
      */
-    public static function header(#[SensitiveParameter] string $keyId, string $algorithm, #[SensitiveParameter] array $covered, #[SensitiveParameter] string $signature): string
+    public static function header(#[SensitiveParameter] string $keyId, string $algorithm, #[SensitiveParameter] array $covered): string
     {
         if (preg_match('/^[ !#-~]+$/D', $keyId) !== 1) {
             throw self::refusal('key_id');
@@ -409,7 +426,16 @@ final readonly class Presented
             "keyId=\"{$keyId}\"",
             "algorithm=\"{$algorithm}\"",
             'headers="' . implode(' ', $covered) . '"',
-            'signature="' . base64_encode($signature) . '"',
         ]);
+    }
+
+    /**
+     * The `Signature` header `header` begins, ended by the bytes `signature`.
+     *
+     * @internal
+     */
+    public static function signed(#[SensitiveParameter] string $header, #[SensitiveParameter] string $signature): string
+    {
+        return "{$header},signature=\"" . base64_encode($signature) . '"';
     }
 }

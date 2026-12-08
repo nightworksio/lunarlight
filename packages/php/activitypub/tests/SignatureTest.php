@@ -149,6 +149,93 @@ final class SignatureTest extends TestCase
         self::assertSame("x-a: a b, c\n(request-target): get /", Presented::stringOf(['x-a', '(request-target)'], null, 'GET', 'https://inbox.example', [['X-A', " a\n\tb "], ['x-a', 'c']]));
     }
 
+    /** @return iterable<string, array{string, string}> */
+    public static function parameters(): iterable
+    {
+        $tail = ',signature="AAEC"';
+        yield 'space before the header' => [" \t" . self::KEY . $tail, 'ok'];
+        yield 'space before an equals sign' => ['keyId ="k"' . $tail, 'ok'];
+        yield 'space after an equals sign' => ['keyId= "k"' . $tail, 'ok'];
+        yield 'space after a bare value' => [self::KEY . ',created=1800000000 ' . $tail, 'ok'];
+        yield 'space before a comma' => [self::KEY . ' ' . $tail, 'ok'];
+        yield 'space after a comma' => [self::KEY . ', signature="AAEC"', 'ok'];
+        yield 'a name that is not read' => [self::KEY . ',a1="x"' . $tail, 'ok'];
+        yield 'a name with a dash' => [self::KEY . ',a-b="x"' . $tail, 'malformed'];
+        yield 'a name and a line break' => [self::KEY . ",a\n=\"x\"" . $tail, 'malformed'];
+        yield 'a name and no equals sign at the end' => [self::KEY . $tail . ',a', 'malformed'];
+        yield 'a name twice' => [self::KEY . ',keyId="k"' . $tail, 'malformed'];
+        yield 'an empty bare value of a name not read' => [self::KEY . ',a=' . $tail, 'malformed'];
+        yield 'a quote left open at the end' => [self::KEY . $tail . ',a="', 'malformed'];
+        yield 'a created of 12 digits' => [self::KEY . ',created=100000000000.5' . $tail, 'ok'];
+        yield 'a created of zeros before 12 digits' => [self::KEY . ',created=0000100000000000' . $tail, 'ok'];
+        yield 'a created of 13 digits' => [self::KEY . ',created=1000000000000' . $tail, 'malformed'];
+        yield 'the latest created' => [self::KEY . ',created=253402207200' . $tail, 'ok'];
+        yield 'a created past the latest' => [self::KEY . ',created=253402207201' . $tail, 'malformed'];
+        yield 'a created after a letter' => [self::KEY . ',created=a1' . $tail, 'malformed'];
+        yield 'a created before a letter' => [self::KEY . ',created=1a' . $tail, 'malformed'];
+        yield 'a created and a line break' => [self::KEY . ",created=\"1\n\"" . $tail, 'malformed'];
+        yield 'a name covered and a line break' => [self::KEY . ",headers=\"host\n\"" . $tail, 'malformed'];
+        yield 'as many names as are read' => [self::KEY . ',headers="' . implode(' ', array_fill(0, 16, 'host')) . '"' . $tail, 'ok'];
+    }
+
+    #[DataProvider('parameters')]
+    public function testEachParameterIsReadInItsForm(string $signature, string $kind): void
+    {
+        self::assertSame($kind, self::kind(static fn() => self::found($signature)));
+    }
+
+    public function testAHeaderIsReadWithinItsBytesAndItsNamesAsTheyAreWritten(): void
+    {
+        $signature = self::KEY . ',headers="  Host  (Created) date",created=1,signature="AAEC"';
+        self::assertSame('ok', self::kind(static fn() => Presented::find(self::headers($signature), \strlen($signature), 16)));
+        self::assertSame(['host', '(created)', 'date'], self::found($signature)->covered);
+        self::assertSame(['(created)'], self::found(self::KEY . ',created=1,signature="AAEC"')->covered);
+        self::assertSame(['date'], self::found(self::KEY . ',signature="AAEC"')->covered);
+        self::assertSame(
+            "the delivery's signature is refused: the signature was made later than now",
+            Presented::refusal('early')->getMessage(),
+        );
+    }
+
+    public function testASignatureMadeLaterThanNowIsRefusedThoughItIsDatedByItsDate(): void
+    {
+        $presented = self::found(self::KEY . ',created=' . (self::NOW + 61) . ',headers="host date",signature="AAEC"');
+        self::assertSame('early', self::kind(static fn() => $presented->meets(['host'], 60_000, self::headers(), self::NOW * 1000)));
+        $dated = self::found(self::KEY . ',headers="host date",signature="AAEC"');
+        self::assertSame('missing', self::kind(static fn() => $dated->meets(['host'], 60_000, [['Host', 'inbox.example']], self::NOW * 1000)));
+        self::assertSame('malformed', self::kind(static fn() => $dated->meets(['host'], 60_000, [['Date', 'soon']], self::NOW * 1000)));
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function targets(): iterable
+    {
+        yield 'a port' => ['https://a:80/', 'ok'];
+        yield 'an IPv6 host' => ['https://[::1]/', 'ok'];
+        yield 'an IPv6 host and a port' => ['https://[::1]:8443/', 'ok'];
+        yield 'an IPv6 host and a port that is no number' => ['https://[::1]:x/', 'target'];
+        yield 'a port and no host' => ['https://:80/', 'target'];
+        yield 'an empty authority' => ['https:///', 'target'];
+        yield 'a port and a line break' => ["https://inbox.example:80\n/", 'target'];
+        yield 'no scheme' => ['//inbox.example/', 'target'];
+        yield 'a scheme that starts with a digit' => ['1a://inbox.example/', 'target'];
+        yield 'a scheme that ends with no letter' => ['a_://inbox.example/', 'target'];
+        yield 'a scheme and a line break' => ["a\n://inbox.example/", 'target'];
+    }
+
+    #[DataProvider('targets')]
+    public function testATargetIsSignedOnlyWhereItIsAnAbsoluteUriWithAHost(string $target, string $kind): void
+    {
+        self::assertSame($kind, self::kind(static fn() => Presented::stringOf(['(request-target)'], null, 'POST', $target, [])));
+    }
+
+    public function testAStringChecksEachNameAndTheAlgorithmItIsGiven(): void
+    {
+        self::assertSame('component', self::kind(static fn() => Presented::stringOf(['(method)'], null, 'POST', 'https://inbox.example/', [['(method)', 'post']])));
+        self::assertSame('(created): 1', Presented::stringOf(['(created)'], 'another', 'POST', 'https://inbox.example/', [], ['1', 1000]));
+        self::assertSame('key_id', self::kind(static fn() => Presented::header("k\n", 'hs2019', ['host'])));
+        self::assertSame('keyId="k",algorithm="hs2019",headers="host date",signature="AAEC"', Presented::signed(Presented::header('k', 'hs2019', ['host', 'date']), "\0\1\2"));
+    }
+
     public function testADigestThatCannotBeReadIsRefused(): void
     {
         $body = 'a body';

@@ -75,11 +75,10 @@ final class Outbox
             }
         }
         $signing = $dated->replacing('Host', Ids::authorityOf($url))->headers;
-        // A header that cannot be written is found before anything is signed.
-        Presented::header($keyId, $name, $covered, '');
+        $header = Presented::header($keyId, $name, $covered);
         $signature = $key->sign(Presented::stringOf($covered, $name, $dated->method, $url->href(), $signing));
 
-        return $dated->replacing('Signature', Presented::header($keyId, $name, $covered, $signature));
+        return $dated->replacing('Signature', Presented::signed($header, $signature));
     }
 
     /**
