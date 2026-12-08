@@ -36,9 +36,9 @@ final class Timestamp
      * before the fraction, and an offset to the hour or the second; and after it, any RFC 9557
      * annotations, which {@see Timestamp::annotated()} reads.
      */
-    private const string WRITTEN = '/^(?:([+-])([0-9]{6})|([0-9]{4}))(-?)([0-9]{2})\4([0-9]{2})[Tt ]'
-        . '([0-9]{2})(?:(:?)([0-9]{2})(?:\8([0-9]{2})(?:[.,]([0-9]{1,9}))?)?)?'
-        . '(?:([Zz])|([+-])([0-9]{2})(?:(:?)([0-9]{2})(?:\15([0-9]{2})(?:[.,]([0-9]{1,9}))?)?)?)(\[.*)?$/D';
+    private const string WRITTEN = '/^([+-][0-9]{6}|[0-9]{4})(-?)([0-9]{2})\2([0-9]{2})[Tt ]'
+        . '([0-9]{2})(?:(:?)([0-9]{2})(?:\6([0-9]{2})(?:[.,]([0-9]{1,9}))?)?)?'
+        . '(?:[Zz]|([+-])([0-9]{2})(?:(:?)([0-9]{2})(?:\12([0-9]{2})(?:[.,]([0-9]{1,9}))?)?)?)(\[.*)?$/D';
 
     /** A part of a time zone's name in an annotation, as RFC 9557 writes one. */
     private const string ZONE_PART = '[_.A-Za-z][_.+\-0-9A-Za-z]*';
@@ -57,19 +57,14 @@ final class Timestamp
     public static function parse(#[SensitiveParameter] string $text): ?array
     {
         if (preg_match(self::WRITTEN, $text, $found, PREG_UNMATCHED_AS_NULL) !== 1
-            || !self::annotated($found[19] ?? '')) {
+            || !self::annotated($found[16] ?? '')) {
             return null;
         }
-        $year = $found[1] === null ? (int) $found[3] : (int) $found[2];
-        if ($found[1] === '-') {
-            // A year with a sign is written in six digits, and none of them is a year less than zero.
-            if ($year === 0) {
-                return null;
-            }
-            $year = -$year;
+        // A year with a sign is written in six digits, and no year less than zero is all zeros.
+        if ($found[1] === '-000000') {
+            return null;
         }
-        [$month, $day, $hour] = [(int) $found[5], (int) $found[6], (int) $found[7]];
-        [$minute, $second] = [(int) ($found[9] ?? 0), (int) ($found[10] ?? 0)];
+        [$year, $month, $day, $hour, $minute, $second] = array_map(intval(...), [$found[1], $found[3], $found[4], $found[5], $found[7], $found[8]]);
         if ($month < 1 || $month > 12 || $day < 1
             || $day > Calendar::longest($year, $month) || $hour > 23 || $minute > 59 || $second > 60) {
             return null;
@@ -83,27 +78,24 @@ final class Timestamp
 
         // A year of six digits may be far past either end, and is not read: the Rust crate holds no
         // such moment.
-        return $seconds < self::EARLIEST || $seconds > self::LATEST ? null : [$seconds, self::nanos($found[11])];
+        return $seconds < self::EARLIEST || $seconds > self::LATEST ? null : [$seconds, self::nanos($found[9])];
     }
 
     /**
      * The offset a timestamp's parts name, in seconds east, its fraction of a second rounded: null
-     * where it is more than 25:59:59.
+     * where it is more than 25:59:59. A `Z` leaves every part of it out, and is no offset at all.
      *
      * @param array<int, ?string> $found
      */
     private static function offset(#[SensitiveParameter] array $found): ?int
     {
-        if ($found[12] !== null) {
-            return 0;
-        }
-        [$hours, $minutes, $seconds] = [(int) $found[14], (int) ($found[16] ?? 0), (int) ($found[17] ?? 0)];
+        [$hours, $minutes, $seconds] = array_map(intval(...), [$found[11], $found[13], $found[14]]);
         if ($hours > 25 || $minutes > 59 || $seconds > 59) {
             return null;
         }
-        $offset = $hours * 3600 + $minutes * 60 + $seconds + (self::nanos($found[18]) >= 500_000_000 ? 1 : 0);
+        $offset = $hours * 3600 + $minutes * 60 + $seconds + (self::nanos($found[15]) >= 500_000_000 ? 1 : 0);
 
-        return $offset > self::MOST_OFFSET ? null : ($found[13] === '-' ? -$offset : $offset);
+        return $offset > self::MOST_OFFSET ? null : ($found[10] === '-' ? -$offset : $offset);
     }
 
     /**
@@ -118,9 +110,9 @@ final class Timestamp
         if ($rest === '') {
             return true;
         }
-        if (preg_match('/^\[!?[+-]/', $rest) === 1) {
-            if (preg_match('/^\[!?[+-]([0-9]{2})(?::([0-9]{2})|([0-9]{2}))?\]/', $rest, $zone, PREG_UNMATCHED_AS_NULL) !== 1
-                || (int) $zone[1] > 25 || (int) ($zone[2] ?? $zone[3] ?? 0) > 59) {
+        if (preg_match('/\A\[!?[+-]/', $rest) === 1) {
+            if (preg_match('/\A\[!?[+-]([0-9]{2})(?::?([0-9]{2}))?\]/', $rest, $zone, PREG_UNMATCHED_AS_NULL) !== 1
+                || intval($zone[1]) > 25 || intval($zone[2]) > 59) {
                 return false;
             }
             $at = \strlen($zone[0]);
@@ -132,9 +124,8 @@ final class Timestamp
                 }
                 $at = \strlen($zone[0]);
             }
-        } else {
-            return false;
         }
+        // Anything else that opens with a bracket is read as a key, and refused as none.
         while ($at < \strlen($rest)) {
             if (preg_match(self::ANNOTATION, substr($rest, $at), $annotation) !== 1 || $annotation[1] === '!') {
                 return false;

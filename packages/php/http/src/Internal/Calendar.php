@@ -26,7 +26,8 @@ final class Calendar
     public static function days(int $year, int $month, int $day): int
     {
         $year -= $month <= 2 ? 1 : 0;
-        $era = intdiv($year - ($year < 0 ? 399 : 0), 400);
+        // The era is the year divided by 400 and rounded down, before the year 0 as after it.
+        $era = (int) floor($year / 400);
         $ofEra = $year - $era * 400;
         $ofYear = intdiv(153 * ($month + ($month > 2 ? -3 : 9)) + 2, 5) + $day - 1;
         $ofEra = $ofEra * 365 + intdiv($ofEra, 4) - intdiv($ofEra, 100) + $ofYear;

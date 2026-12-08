@@ -45,13 +45,14 @@ final class HttpDate
         if (\strlen($text) > self::MOST) {
             return null;
         }
+        // The space after the weekday is read as the space before the day.
         $comma = strpos($text, ',');
         if ($comma !== false) {
             $date = substr($text, $comma + 1);
             if (!\in_array(substr($text, 0, $comma), self::WEEKDAYS, true) || str_contains($date, ',')) {
                 return null;
             }
-            $text = ltrim($date, " \t");
+            $text = $date;
         }
 
         return self::read($text);
@@ -64,21 +65,20 @@ final class HttpDate
             . '(?<year>[0-9]{2,4})[' . self::SPACE . ']+'
             . '(?<hour>[0-9]{2})[' . self::SPACE . ']*:[' . self::SPACE . ']*(?<minute>[0-9]{2})'
             . '(?:[' . self::SPACE . ']*:[' . self::SPACE . ']*(?<second>[0-9]{2})[' . self::SPACE . ']+|[' . self::SPACE . ']+)'
-            . '(?<zone>[+-][0-9]{4}|[^' . self::SPACE . ']{1,5})'
+            . '(?:(?<sign>[+-])(?<hours>[0-9]{2})(?<minutes>[0-9]{2})|(?<name>[^' . self::SPACE . ']{1,5}))'
             . '(?<rest>.*)$/sD';
-        if (preg_match($pattern, $text, $found) !== 1 || !self::commentAlone($found['rest'])) {
+        if (preg_match($pattern, $text, $found, PREG_UNMATCHED_AS_NULL) !== 1 || !self::commentAlone($found['rest'])) {
             return null;
         }
         $month = self::MONTHS[strtolower($found['month'])] ?? null;
-        $offset = self::offset($found['zone']);
-        [$day, $hour, $minute] = [(int) $found['day'], (int) $found['hour'], (int) $found['minute']];
-        $second = min((int) $found['second'], 59);
+        $offset = self::offset($found['sign'], $found['hours'], $found['minutes'], $found['name'] ?? '');
+        [$day, $hour, $minute, $second] = array_map(intval(...), [$found['day'], $found['hour'], $found['minute'], $found['second']]);
         $year = self::year($found['year']);
         if ($month === null || $offset === null || $day < 1 || $day > Calendar::longest($year, $month)
-            || $hour > 23 || $minute > 59 || (int) $found['second'] > 60) {
+            || $hour > 23 || $minute > 59 || $second > 60) {
             return null;
         }
-        $at = Calendar::days($year, $month, $day) * 86_400 + $hour * 3600 + $minute * 60 + $second - $offset;
+        $at = Calendar::days($year, $month, $day) * 86_400 + $hour * 3600 + $minute * 60 + min($second, 59) - $offset;
 
         return $at <= Calendar::LAST ? $at : null;
     }
@@ -98,25 +98,28 @@ final class HttpDate
         };
     }
 
-    /** The offset `zone` names, in seconds, or null where it names none. */
-    private static function offset(#[SensitiveParameter] string $zone): ?int
+    /**
+     * The offset a zone names, in seconds, or null where it names none: by its `sign`, `hours` and
+     * `minutes` where it is written in numbers, and by its `name` where it is not.
+     */
+    private static function offset(?string $sign, ?string $hours, ?string $minutes, #[SensitiveParameter] string $name): ?int
     {
-        if (preg_match('/^([+-])([0-9]{2})([0-9]{2})$/D', $zone, $parts) === 1) {
-            [$hours, $minutes] = [(int) $parts[2], (int) $parts[3]];
+        if ($sign !== null) {
+            [$hours, $minutes] = [intval($hours), intval($minutes)];
             if ($hours > 25 || $minutes > 59) {
                 return null;
             }
 
-            return ($parts[1] === '-' ? -1 : 1) * ($hours * 3600 + $minutes * 60);
+            return ($sign === '-' ? -1 : 1) * ($hours * 3600 + $minutes * 60);
         }
-        $name = strtolower($zone);
+        $name = strtolower($name);
         if (isset(self::ZONES[$name])) {
             return self::ZONES[$name] * 3600;
         }
 
         // A military zone of one letter, and a name of three letters or more that is not known,
         // are each read as `-0000`, as RFC 5322 asks in section 4.3.
-        return preg_match('/^(?:[a-ik-z]|[a-z]{3,})$/D', $name) === 1 ? 0 : null;
+        return preg_match('/\A(?:[a-ik-z]|[a-z]{3,})\z/', $name) === 1 ? 0 : null;
     }
 
     /** Whether `rest`, what follows the zone, is space and at most one comment. */
