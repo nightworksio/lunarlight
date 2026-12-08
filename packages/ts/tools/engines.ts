@@ -261,7 +261,7 @@ function compared(Made: NonNullable<Engines['Alike']>, given: unknown): unknown 
 
 /** The bytes of base64 `written`. */
 function decoded(written: string): Uint8Array {
-    return Uint8Array.from(atob(written), (byte) => byte.charCodeAt(0));
+    return Uint8Array.from(atob(written), (byte) => Number(byte.codePointAt(0)));
 }
 
 /**
@@ -334,19 +334,18 @@ async function webhook(engines: Engines, input: Fields): Promise<unknown> {
         'openid',
         'id_token',
     ]);
-    const verified =
-        id_token !== undefined
-            ? present(engines.checkIdToken)(JSON.stringify({ ...fields(id_token), now })).verified()
-            : openid === undefined
-              ? present(engines.verify)(
-                    JSON.stringify({ ...rest, now }),
-                    body === undefined
-                        ? decoded(text(body_base64))
-                        : new TextEncoder().encode(text(body)),
-                )
-              : present(engines.verifyToken)(
-                    JSON.stringify({ headers: rest['headers'], now, ...fields(openid) }),
-                );
+    let verified: Verified;
+    if (id_token !== undefined) {
+        const request = JSON.stringify({ ...fields(id_token), now });
+        verified = present(engines.checkIdToken)(request).verified();
+    } else if (openid === undefined) {
+        const bytes =
+            body === undefined ? decoded(text(body_base64)) : new TextEncoder().encode(text(body));
+        verified = present(engines.verify)(JSON.stringify({ ...rest, now }), bytes);
+    } else {
+        const request = JSON.stringify({ headers: rest['headers'], now, ...fields(openid) });
+        verified = present(engines.verifyToken)(request);
+    }
     if (seen === undefined) {
         return proven(verified);
     }

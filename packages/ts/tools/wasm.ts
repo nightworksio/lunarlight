@@ -20,7 +20,7 @@ interface Worker {
 }
 
 const [engine, given, flag, miniflare] = process.argv.slice(2);
-if (!ENGINES.some((known) => known === engine) || given === undefined) {
+if (!(ENGINES as readonly unknown[]).includes(engine) || given === undefined) {
     throw new TypeError(`usage: node tools/wasm.ts <${ENGINES.join('|')}> <directory>`);
 }
 const name = engine as Engine;
