@@ -89,12 +89,18 @@ final readonly class Range implements Stringable
      */
     public function matches(Tag $tag): bool
     {
-        if ($this->native !== null) {
-            $native = $tag->native();
-            \assert($native !== null, 'a range of the extension is only ever handed its tags');
-
-            return $this->native->matches($native);
+        if ($this->native === null) {
+            return $this->filters($tag);
         }
+        $native = $tag->native();
+        \assert($native !== null, 'a range of the extension is only ever handed its tags');
+
+        return $this->native->matches($native);
+    }
+
+    /** What {@see Range::matches()} answers, by the package's own code. */
+    private function filters(Tag $tag): bool
+    {
         $subtags = explode('-', (string) $tag);
         $wanted = explode('-', $this->text);
         $language = array_shift($wanted);

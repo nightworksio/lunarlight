@@ -30,11 +30,24 @@ final class Languages
      */
     public static function filter(#[SensitiveParameter] array $ranges, #[SensitiveParameter] array $available): array
     {
-        if (Extension::answers('locale')) {
-            $chosen = NativeLanguages::filter(self::ranges($ranges), self::tags($available));
-
-            return array_map(static fn(NativeTag $tag): Tag => self::handed($tag, $available), $chosen);
+        if (!Extension::answers('locale')) {
+            return self::matched($ranges, $available);
         }
+        $chosen = NativeLanguages::filter(self::ranges($ranges), self::tags($available));
+
+        return array_map(static fn(NativeTag $tag): Tag => self::handed($tag, $available), $chosen);
+    }
+
+    /**
+     * What {@see Languages::filter()} answers, by the package's own code.
+     *
+     * @param list<Range> $ranges
+     * @param list<Tag> $available
+     *
+     * @return list<Tag>
+     */
+    private static function matched(#[SensitiveParameter] array $ranges, #[SensitiveParameter] array $available): array
+    {
         $matched = [];
         foreach ($ranges as $range) {
             foreach ($available as $at => $tag) {
@@ -62,11 +75,22 @@ final class Languages
      */
     public static function lookup(#[SensitiveParameter] array $ranges, #[SensitiveParameter] array $available): ?Tag
     {
-        if (Extension::answers('locale')) {
-            $chosen = NativeLanguages::lookup(self::ranges($ranges), self::tags($available));
-
-            return $chosen === null ? null : self::handed($chosen, $available);
+        if (!Extension::answers('locale')) {
+            return self::nearestOf($ranges, $available);
         }
+        $chosen = NativeLanguages::lookup(self::ranges($ranges), self::tags($available));
+
+        return $chosen === null ? null : self::handed($chosen, $available);
+    }
+
+    /**
+     * What {@see Languages::lookup()} answers, by the package's own code.
+     *
+     * @param list<Range> $ranges
+     * @param array<Tag> $available
+     */
+    private static function nearestOf(#[SensitiveParameter] array $ranges, #[SensitiveParameter] array $available): ?Tag
+    {
         // The canonical form goes first, because it is the more specific of the two: `zh-yue-HK`
         // is `yue-HK`. As it is written it may still find `zh`.
         $canonical = array_map(static fn(Tag $tag): string => (string) $tag->canonical(), $available);
@@ -95,9 +119,20 @@ final class Languages
      */
     public static function fallbacks(#[SensitiveParameter] array $tags): array
     {
-        if (Extension::answers('locale')) {
-            return array_map(Tag::fromNative(...), NativeLanguages::fallbacks(self::tags($tags)));
-        }
+        return Extension::answers('locale')
+            ? array_map(Tag::fromNative(...), NativeLanguages::fallbacks(self::tags($tags)))
+            : self::shorterTags($tags);
+    }
+
+    /**
+     * What {@see Languages::fallbacks()} answers, by the package's own code.
+     *
+     * @param list<Tag> $tags
+     *
+     * @return list<Tag>
+     */
+    private static function shorterTags(#[SensitiveParameter] array $tags): array
+    {
         $fallbacks = [];
         foreach ($tags as $tag) {
             // What is left of a tag is a tag: a subtag is dropped whole, and what would end in
@@ -148,20 +183,22 @@ final class Languages
     }
 
     /**
-     * @internal The ranges of the extension that `ranges` are.
+     * The ranges of the extension that `ranges` are.
      *
      * @param array<Range> $ranges
      *
      * @return list<NativeRange>
      */
-    public static function ranges(#[SensitiveParameter] array $ranges): array
+    private static function ranges(#[SensitiveParameter] array $ranges): array
     {
-        return array_values(array_map(static function (Range $range): NativeRange {
+        $natives = [];
+        foreach ($ranges as $range) {
             $native = $range->native();
             \assert($native !== null, 'the extension is only ever handed its own ranges');
+            $natives[] = $native;
+        }
 
-            return $native;
-        }, $ranges));
+        return $natives;
     }
 
     /**
@@ -173,12 +210,14 @@ final class Languages
      */
     public static function tags(#[SensitiveParameter] array $tags): array
     {
-        return array_values(array_map(static function (Tag $tag): NativeTag {
+        $natives = [];
+        foreach ($tags as $tag) {
             $native = $tag->native();
             \assert($native !== null, 'the extension is only ever handed its own tags');
+            $natives[] = $native;
+        }
 
-            return $native;
-        }, $tags));
+        return $natives;
     }
 
     /**

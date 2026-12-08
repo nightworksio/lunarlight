@@ -78,13 +78,12 @@ final class Subtags
         $cased = [];
         foreach (explode('-', $text) as $at => $subtag) {
             $opened = $opened || self::singleton($subtag);
-            $capitals = match (true) {
-                $at === 0 || $opened => 0,
-                \strlen($subtag) === 2 => 2,
-                \strlen($subtag) === 4 => 1,
-                default => 0,
+            $cased[] = match (true) {
+                $at === 0 || $opened => strtolower($subtag),
+                \strlen($subtag) === 2 => strtoupper($subtag),
+                \strlen($subtag) === 4 => ucfirst(strtolower($subtag)),
+                default => strtolower($subtag),
             };
-            $cased[] = strtoupper(substr($subtag, 0, $capitals)) . strtolower(substr($subtag, $capitals));
         }
 
         return implode('-', $cased);
@@ -173,6 +172,6 @@ final class Subtags
 
     private function next(): ?string
     {
-        return $this->at > \strlen($this->text) ? null : explode('-', substr($this->text, $this->at), 2)[0];
+        return $this->at > \strlen($this->text) ? null : explode('-', substr($this->text, $this->at))[0];
     }
 }

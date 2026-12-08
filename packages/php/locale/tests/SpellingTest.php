@@ -103,7 +103,7 @@ final class SpellingTest extends TestCase
         $android = [
             'car' => 'car', 'CAR-rVE' => 'CAR', 'p' => 'p', 'abcd' => 'abcd', 'pt-BR' => 'BR', 'pt-rB' => 'rB',
             'pt-rBRA' => 'rBRA', 'pt-r12' => 'r12', 'es-r419' => 'r419', 'pt-rBR-x' => 'rBR-x', 'pt-' => '',
-            'b+pt-BR' => 'pt-BR', 'b+' => '',
+            'b+pt-BR' => 'pt-BR', 'b+' => '', 'pt-xrBR' => 'xrBR', "pt-rBR\n" => "rBR\n",
         ];
         foreach ($android as $text => $subtag) {
             yield [Spelling::Android, $text, Fault::Malformed, $subtag];
@@ -145,6 +145,9 @@ final class SpellingTest extends TestCase
             'de-u-co-phonebk' => 'u-co-phonebk', 'en-x-ours' => 'x-ours', 'x-klingon' => 'x-klingon',
             'i-klingon' => 'i-klingon', 'zh-yue-HK' => 'yue', 'abcde' => 'abcde', 'xx-latin' => 'latin',
             'xx-cyrillic' => 'cyrillic', 'xx-arabic' => 'arabic',
+            // The first part with no place is named, in the order the tag has them.
+            'zh-yue-1996-fonipa' => 'yue', 'de-1996-fonipa-u-co-phonebk' => 'fonipa',
+            'de-u-co-phonebk-x-ours' => 'u-co-phonebk',
         ];
         foreach ($posix as $tag => $part) {
             yield [Spelling::Posix, $tag, $part];

@@ -44,6 +44,8 @@ final class TagTest extends TestCase
             $tag->privateUse(),
         ]);
         self::assertSame('x-ours', Tag::parse('X-Ours')->privateUse());
+        self::assertSame('de-CH-1901-fonipa-a-bb-x-cc', (string) Tag::parse('DE-ch-1901-FONIPA-A-BB-X-CC'));
+        self::assertSame('ja-alalc97', (string) Tag::parse('JA-HEPLOC')->canonical());
         self::assertNull(Tag::parse('i-klingon')->privateUse());
         // What only this package's own reading has, which the extension's tag needs not.
         self::assertNull(Tag::read('ZH-hant-tw')->rest());
@@ -65,6 +67,8 @@ final class TagTest extends TestCase
         );
         $repeated = self::refused('de-1996-1996');
         self::assertSame([Fault::Repeated, '1996', '"1996" is in the language tag twice'], $repeated);
+        self::assertSame([Fault::Repeated, 'fonipa'], \array_slice(self::refused('de-fonipa-FONIPA'), 0, 2), 'in any case');
+        self::assertSame([Fault::Repeated, 'a'], \array_slice(self::refused('en-a-bb-A-cc'), 0, 2));
         self::assertSame([Fault::NotUtf8, null, 'the language tag is not UTF-8'], self::refused("\xFF"));
         self::assertSame(Fault::NotUtf8, self::refused("nl-\xFFBE")[0]);
         self::assertSame(Fault::NotUtf8, self::refused(str_repeat("\xFF", Tag::LONGEST))[0]);
@@ -79,6 +83,22 @@ final class TagTest extends TestCase
                 [$error->fault, $error->subtag, $error->getMessage()],
             );
         }
+    }
+
+    /** @return iterable<array{string, string}> */
+    public static function endedByALineFeed(): iterable
+    {
+        yield ["en-US\n", "US\n"];
+        yield ["de-1996\n", "1996\n"];
+        yield ["en-a\n-bcd", "a\n"];
+        yield ["en-a-bc\n", 'a'];
+        yield ["en-x-bc\n", 'x'];
+    }
+
+    #[DataProvider('endedByALineFeed')]
+    public function testALineFeedAfterASubtagIsNoPartOfIt(string $text, string $subtag): void
+    {
+        self::assertSame([Fault::Malformed, $subtag], \array_slice(self::refused($text), 0, 2));
     }
 
     /** @return iterable<array{string, string}> */
@@ -154,6 +174,7 @@ final class TagTest extends TestCase
         self::assertSame([Fault::Malformed, ''], self::rangeRefused('de--DE'));
         self::assertSame([Fault::Malformed, 'aaaaaaaaa'], self::rangeRefused('de-aaaaaaaaa'));
         self::assertSame([Fault::Malformed, '1'], self::rangeRefused('1'));
+        self::assertSame([Fault::Malformed, "DE\n"], self::rangeRefused("de-DE\n"));
         self::assertSame('de-aaaaaaaa', (string) Range::parse('de-aaaaaaaa'));
     }
 
@@ -183,6 +204,10 @@ final class TagTest extends TestCase
         self::assertSame(['-', ''], Languages::shortened('-'));
         self::assertSame(["\xFF-b-cd", "\xFF"], Languages::shortened("\xFF-b-cd"), 'bytes that are no text, the same way');
         self::assertSame(['nl', 'en'], array_map(strval(...), Languages::fallbacks($tags('nl', 'en', 'nl'))));
+        self::assertContainsOnlyInstancesOf(Tag::class, Languages::fallbacks($tags('nl-BE')));
+        $available = $tags('en', 'nl-BE', 'nl');
+        self::assertSame([$available[1], $available[2]], Languages::filter($ranges('nl'), $available), 'the very tags');
+        self::assertSame($available[2], Languages::lookup($ranges('nl-NL'), $available));
         $left = static fn(string $tag): array => array_map(strval(...), Languages::fallbacks([Tag::parse($tag)]));
         self::assertSame(['i-klingon'], $left('i-klingon'), 'what is left of a tag is a tag');
         self::assertSame(['zh-min-nan', 'zh-min', 'zh'], $left('zh-min-nan'));
@@ -195,6 +220,7 @@ final class TagTest extends TestCase
         $accept = AcceptLanguage::read("nl-BE;q=0.5, en;Q=1., fr;q=0, *;q=0, de\t;q=0.25 ");
         self::assertSame(['en', 'nl-BE', 'de'], array_map(strval(...), $accept->ranges()));
         self::assertSame(['fr'], array_map(strval(...), $accept->refused()));
+        self::assertContainsOnlyInstancesOf(Range::class, [...$accept->ranges(), ...$accept->refused()]);
         self::assertSame('en', (string) $accept->lookup([Tag::parse('fr'), Tag::parse('en')]));
         self::assertNull(AcceptLanguage::read('fr;q=0, fr-CA')->lookup([Tag::parse('fr')]));
         $french = [Tag::parse('fr'), Tag::parse('fr-CA')];

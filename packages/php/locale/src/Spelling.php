@@ -115,10 +115,13 @@ enum Spelling: string
     public function write(Tag $tag): string
     {
         $native = $tag->native();
-        if ($native !== null) {
-            return NativeSpelling::write($this->value, $native);
-        }
 
+        return $native === null ? $this->own($tag) : NativeSpelling::write($this->value, $native);
+    }
+
+    /** What {@see Spelling::write()} answers, by the package's own code. */
+    private function own(Tag $tag): string
+    {
         return match ($this) {
             self::Posix => self::writePosix($tag),
             self::Android => self::writeAndroid($tag),
@@ -266,7 +269,7 @@ enum Spelling: string
      */
     private static function short(#[SensitiveParameter] string $subtag): bool
     {
-        return preg_match('/^[A-Za-z]{2,3}$/D', $subtag) === 1;
+        return preg_match('/^[A-Za-z]{2,3}\z/', $subtag) === 1;
     }
 
     /**

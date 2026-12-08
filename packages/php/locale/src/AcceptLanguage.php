@@ -40,12 +40,22 @@ final readonly class AcceptLanguage
      */
     public static function read(string $header): self
     {
-        if (Extension::answers('locale')) {
-            $native = NativeAcceptLanguage::read($header);
-            $ranges = array_map(Range::fromNative(...), $native->ranges());
+        return Extension::answers('locale') ? self::fromNative(NativeAcceptLanguage::read($header)) : self::own($header);
+    }
 
-            return new self($ranges, array_map(Range::fromNative(...), $native->refused()), $native);
-        }
+    /** The header the extension read, which answers for it. */
+    private static function fromNative(NativeAcceptLanguage $native): self
+    {
+        return new self(
+            array_map(Range::fromNative(...), $native->ranges()),
+            array_map(Range::fromNative(...), $native->refused()),
+            $native,
+        );
+    }
+
+    /** What {@see AcceptLanguage::read()} answers, by the package's own code. */
+    private static function own(string $header): self
+    {
         $entries = [];
         foreach (\array_slice(explode(',', $header), 0, self::MOST) as $text) {
             $entry = self::entry($text);
@@ -97,13 +107,12 @@ final readonly class AcceptLanguage
      */
     public function lookup(#[SensitiveParameter] array $available): ?Tag
     {
-        if ($this->native !== null) {
-            $chosen = $this->native->lookup(Languages::tags($available));
-
-            return $chosen === null ? null : Languages::handed($chosen, $available);
+        if ($this->native === null) {
+            return Languages::lookup($this->ranges, array_filter($available, fn(Tag $tag): bool => !$this->refuses($tag)));
         }
+        $chosen = $this->native->lookup(Languages::tags($available));
 
-        return Languages::lookup($this->ranges, array_filter($available, fn(Tag $tag): bool => !$this->refuses($tag)));
+        return $chosen === null ? null : Languages::handed($chosen, $available);
     }
 
     /**

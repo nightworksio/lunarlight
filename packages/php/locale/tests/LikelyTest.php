@@ -35,28 +35,56 @@ final class LikelyTest extends TestCase
     public function testEveryKeyIsFoundAndNothingBetweenThem(string $name, string $kind): void
     {
         $words = Cldr::line($name, $kind);
-        $keys = [];
+        $values = [];
         foreach (explode(' ', $words) as $word) {
             [$key, $value] = explode('=', $word, 2);
+            $values[$key] = $value;
+        }
+        foreach ($values as $key => $value) {
             self::assertSame($value, Cldr::find($words, $key), $key);
             self::assertNull(Cldr::find($words, "{$key}0"), $key);
-            self::assertNull(Cldr::find($words, "{$key}~"), $key);
-            $keys[] = $key;
+            $tail = substr($key, 1);
+            self::assertSame($values[$tail] ?? null, Cldr::find($words, $tail), "{$key}, without its first letter");
         }
-        $sorted = $keys;
-        sort($sorted, SORT_STRING);
-        self::assertSame($sorted, $keys, 'halving needs the keys in the order of their bytes');
-        self::assertGreaterThan(20, \count($keys));
+        self::assertGreaterThan(20, \count($values));
         self::assertNull(Cldr::find($words, ''));
         self::assertNull(Cldr::find($words, '~'));
     }
 
-    public function testAShortTableIsHalvedToo(): void
+    public function testAKeyIsFoundWholeInAShortTableToo(): void
     {
         self::assertNull(Cldr::find('', 'en'));
         self::assertSame('en-Latn-US', Cldr::find('en=en-Latn-US', 'en'));
-        self::assertSame('b', Cldr::find('a=a b=b', 'b'));
-        self::assertNull(Cldr::find('a=a b=b', 'c'));
+        self::assertSame('1', Cldr::find('a=1 b=2', 'a'));
+        self::assertSame('2', Cldr::find('a=1 b=2', 'b'));
+        self::assertSame('2', Cldr::find('ab=1 b=2', 'b'));
+        self::assertNull(Cldr::find('ab=1 b=2', 'a'));
+        self::assertNull(Cldr::find('a=b', 'b'));
+        self::assertNull(Cldr::find('a=1 b=2', 'c'));
+    }
+
+    public function testTheLikelyLanguageOfAKeyIsItsOwn(): void
+    {
+        foreach (explode(' ', Cldr::line('likely', 'tags')) as $word) {
+            [$key, $value] = explode('=', $word, 2);
+            $language = explode('-', $key)[0];
+            $found = explode('-', $value)[0];
+            self::assertSame($language === 'und' ? $found : $language, $found, $key);
+            self::assertSame($found === 'und' ? null : $found, Cldr::likely($key)[0] ?? null, $key);
+        }
+    }
+
+    public function testOnlyARuleOfVariantsPutsVariantsIn(): void
+    {
+        $variant = static fn(string $subtag): bool => preg_match('/^(?:[0-9][a-z0-9]{3}|[a-z0-9]{5,8})$/Di', $subtag) === 1;
+        foreach (explode(' ', Cldr::line('aliases', 'rules')) as $word) {
+            [$type, $replacements] = explode('=', $word, 2);
+            $hasVariant = \count(array_filter(\array_slice(explode('-', $type), 1), $variant)) > 0;
+            foreach (explode(',', $replacements) as $replacement) {
+                $putsVariant = \count(array_filter(\array_slice(explode('-', $replacement), 1), $variant)) > 0;
+                self::assertTrue($hasVariant || !$putsVariant, $word);
+            }
+        }
     }
 
     public function testNoRuleHasMoreThanTwoSubtags(): void
@@ -91,7 +119,8 @@ final class LikelyTest extends TestCase
 
     public function testWhatIsLikelyIsFoundInEitherTable(): void
     {
-        self::assertSame(['und', 'Cpmn', 'CY'], Cldr::likely('und-Cpmn'));
+        self::assertSame([null, 'Cpmn', 'CY'], Cldr::likely('und-Cpmn'));
+        self::assertSame(['es', 'Latn', '419'], Cldr::likely('und-419'));
         self::assertSame(['en', 'Latn', 'US'], Cldr::likely('und'));
         self::assertSame(['aaf', 'Mlym', 'IN'], Cldr::likely('aaf'));
         self::assertSame(['avk', 'Latn', '001'], Cldr::likely('avk'));
@@ -150,6 +179,15 @@ final class LikelyTest extends TestCase
         yield ['x-ours', 'und-x-ours'];
         yield ['Hant-TW', 'und-Hant-TW'];
         yield ['latn', 'und-Latn'];
+        yield ['en-GB-oed', 'en-GB-oxendict'];
+        yield ['ku-Cyrl-172', 'ku-Cyrl-AM'];
+        yield ['und-Armn-172', 'und-Armn-AM'];
+        yield ['ug-Cyrl-172', 'ug-Cyrl-KZ'];
+        // Fourteen rounds, a rule for each subtag.
+        yield [
+            'sh-Qaai-SU-aaland-arevela-arevmda-bokmal-hakka-heploc-lojban-nynorsk-polytoni-saaho-xiang',
+            'sr-Zinh-RU-alalc97-polyton',
+        ];
     }
 
     #[DataProvider('canonical')]

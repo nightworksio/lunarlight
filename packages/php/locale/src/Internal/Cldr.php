@@ -10,8 +10,8 @@ use SensitiveParameter;
  * What CLDR says of likely subtags and of aliases, from two files in `data/`.
  *
  * The files are read where they lie, and nothing in them is taken apart before it is asked
- * for: a word among sorted `key=value` words is found by halving, comparing the bytes of the
- * keys, and a language of three letters by its bit in a bitmap.
+ * for: a word among `key=value` words is found by searching its line for the key, and a
+ * language of three letters by its bit in a bitmap.
  *
  * @internal
  */
@@ -27,9 +27,9 @@ final class Cldr
      * What CLDR finds likely for `key`: `und` or a language, with a script, a region or both,
      * in the case RFC 5646 recommends.
      *
-     * @return array{string, string, string}|null the language, which is `und` where CLDR knows
-     *                                            the script but not the language, the script
-     *                                            and the region
+     * @return array{?string, string, string}|null the language, which is null where CLDR knows
+     *                                             the script but not the language (`und`), the
+     *                                             script and the region
      */
     public static function likely(#[SensitiveParameter] string $key): ?array
     {
@@ -43,7 +43,7 @@ final class Cldr
         }
         $parts = explode('-', $found);
 
-        return \count($parts) === 3 ? $parts : null;
+        return \count($parts) === 3 ? [$parts[0] === 'und' ? null : $parts[0], $parts[1], $parts[2]] : null;
     }
 
     /** What replaces a whole tag that is no languageId, such as `i-klingon`, asked in lower case. */
@@ -75,35 +75,17 @@ final class Cldr
         return self::$lines["{$name} {$kind}"];
     }
 
-    /**
-     * The value of `key` among `key=value` words with spaces between them, sorted by the bytes
-     * of their keys: halving the words left, from the word in the middle of them.
-     */
+    /** The value of `key` among `key=value` words with spaces between them. */
     public static function find(string $words, #[SensitiveParameter] string $key): ?string
     {
-        [$low, $high] = [0, \strlen($words)];
-        while ($low < $high) {
-            $middle = intdiv($low + $high, 2);
-            // The last space before the middle, which a negative offset searches back from.
-            $space = $middle === 0 ? false : strrpos($words, ' ', $middle - \strlen($words) - 1);
-            // Where there is none, the middle is in the first of the words left.
-            $start = $space === false ? $low : $space + 1;
-            $end = strpos($words, ' ', $start);
-            $end = $end === false ? \strlen($words) : $end;
-            $word = substr($words, $start, $end - $start);
-            $equals = (int) strpos($word, '=');
-            $compared = strcmp(substr($word, 0, $equals), $key);
-            if ($compared === 0) {
-                return substr($word, $equals + 1);
-            }
-            if ($compared < 0) {
-                $low = $end + 1;
-            } else {
-                $high = $start;
-            }
+        // Every word follows a space once one is put before the first, so a key is found whole.
+        $at = strpos(" {$words}", " {$key}=");
+        if ($at === false) {
+            return null;
         }
+        $value = $at + \strlen($key) + 1;
 
-        return null;
+        return substr($words, $value, strcspn($words, ' ', $value));
     }
 
     /**
@@ -125,7 +107,7 @@ final class Cldr
             $at = $at * 26 + \ord($letter) - \ord('a');
         }
         $bitmap = self::line('likely', 'languages-3');
-        $own = (int) hexdec($bitmap[intdiv($at, 4)]);
+        $own = hexdec($bitmap[intdiv($at, 4)]);
         if (($own & (8 >> $at % 4)) === 0) {
             return null;
         }

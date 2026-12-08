@@ -29,6 +29,12 @@ final readonly class Tag implements Stringable
     public const int LONGEST = 128;
 
     /**
+     * Where the parts of a tag start that is all rest: a grandfathered one, read whole, and the
+     * extension's, which is never read here.
+     */
+    private const array ALL_REST = [0, 0, 0, 0, 0, 0];
+
+    /**
      * @param array{int, int, int, int, int, int} $starts where the extended language, the
      *                                                    script, the region, the variants, the
      *                                                    extensions and the rest start: one past
@@ -60,7 +66,7 @@ final readonly class Tag implements Stringable
      */
     public static function fromNative(NativeTag $tag): self
     {
-        return new self((string) $tag, [0, 0, 0, 0, 0, 0], $tag);
+        return new self((string) $tag, self::ALL_REST, $tag);
     }
 
     /**
@@ -84,7 +90,7 @@ final readonly class Tag implements Stringable
         if (!Utf8::is($text)) {
             throw new TagError(Fault::NotUtf8);
         }
-        $starts = Registry::isGrandfathered(strtolower($text)) ? [0, 0, 0, 0, 0, 0] : Subtags::starts($text);
+        $starts = Registry::isGrandfathered(strtolower($text)) ? self::ALL_REST : Subtags::starts($text);
 
         return new self(Subtags::cased($text), $starts);
     }
@@ -205,9 +211,18 @@ final readonly class Tag implements Stringable
     {
         if ($this->native !== null) {
             $this->native->validate();
-
-            return;
+        } else {
+            $this->registered();
         }
+    }
+
+    /**
+     * What {@see Tag::validate()} asks, by the package's own code.
+     *
+     * @throws TagError of {@see Fault::Unregistered}, with the first subtag that does not exist
+     */
+    private function registered(): void
+    {
         $subtags = [['language', $this->language()], ['script', $this->script()], ['region', $this->region()]];
         foreach ($this->variants() as $variant) {
             $subtags[] = ['variant', $variant];
@@ -243,11 +258,7 @@ final readonly class Tag implements Stringable
      */
     public function maximize(): self
     {
-        if ($this->native !== null) {
-            return self::fromNative($this->native->maximize());
-        }
-
-        return Likely::maximize($this);
+        return $this->native === null ? Likely::maximize($this) : self::fromNative($this->native->maximize());
     }
 
     /**
@@ -262,11 +273,7 @@ final readonly class Tag implements Stringable
      */
     public function minimize(): self
     {
-        if ($this->native !== null) {
-            return self::fromNative($this->native->minimize());
-        }
-
-        return Likely::minimize($this);
+        return $this->native === null ? Likely::minimize($this) : self::fromNative($this->native->minimize());
     }
 
     /**
@@ -305,9 +312,10 @@ final readonly class Tag implements Stringable
         if ($language !== null && $extlang !== null && Registry::extends($language, $extlang)) {
             [$language, $extlang] = [$extlang, null];
         }
+        // A variant is written in lower case already.
         $variants = [];
         foreach ($this->variants() as $variant) {
-            $variant = self::current('variant', strtolower($variant));
+            $variant = self::current('variant', $variant);
             if (!\in_array($variant, $variants, true)) {
                 $variants[] = $variant;
             }

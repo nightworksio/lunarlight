@@ -39,13 +39,13 @@ final class Registry
      *
      * @return array<string, string>
      */
-    public static function replacements(string $kind): array
+    private static function replacements(string $kind): array
     {
         if (!isset(self::$replacements[$kind])) {
             $replacements = [];
             foreach (self::words('canonical', $kind) as $word) {
-                $at = (int) strpos($word, '=');
-                $replacements[substr($word, 0, $at)] = substr($word, $at + 1);
+                [$subtag, $replacement] = explode('=', $word);
+                $replacements[$subtag] = $replacement;
             }
             self::$replacements[$kind] = $replacements;
         }

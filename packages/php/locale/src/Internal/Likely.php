@@ -23,8 +23,9 @@ use SensitiveParameter;
 final class Likely
 {
     /**
-     * The most times rules are applied to one tag. CLDR's rules end well before it, and a test
-     * holds that: it is there so that no data can make a tag loop.
+     * The most times rules are applied to one tag. CLDR's rules end before it: a tag that a rule
+     * matches in every subtag it can have takes fourteen, which a test holds. It is there so that
+     * no data can make a tag loop.
      */
     private const int ROUNDS = 16;
 
@@ -41,12 +42,7 @@ final class Likely
         foreach ([[null, null], [null, $max->region], [$max->script, null]] as [$script, $region]) {
             $trial = new LanguageId($max->language, $script, $region);
             // A part of a canonical tag is canonical, so the trial is only looked up.
-            try {
-                $found = self::maximized($trial);
-            } catch (TagError) {
-                continue;
-            }
-            if ($found->same($max)) {
+            if (self::filled($trial)?->same($max) === true) {
                 return $trial->with($max->variants, $max->rest)->tag();
             }
         }
@@ -75,11 +71,11 @@ final class Likely
             $tag = Tag::read("und-{$tag}");
         }
         $id = LanguageId::of($tag);
-        for ($round = 0; $round < self::ROUNDS; ++$round) {
-            $next = self::replaced($id);
-            if ($next === null) {
-                break;
-            }
+        $left = self::ROUNDS;
+        while (
+            ($next = self::replaced($id)) !== null
+            && /* @infection-ignore-all equivalent: CLDR's rules end before the bound, which is there for other data */ $left-- > 0
+        ) {
             $id = $next;
         }
 
@@ -87,13 +83,23 @@ final class Likely
     }
 
     /**
-     * `id`, which is canonical, with the subtags it leaves out filled in from the first of its
-     * language with its script and region, with its script, with its region, and alone, that
-     * CLDR has.
+     * `id`, which is canonical, with the subtags it leaves out filled in.
      *
      * @throws TagError of {@see Fault::NoLikelySubtags} where CLDR has none of them
      */
-    public static function maximized(LanguageId $id): LanguageId
+    private static function maximized(LanguageId $id): LanguageId
+    {
+        return self::filled($id) ?? throw new TagError(Fault::NoLikelySubtags, $id->language ?? 'und');
+    }
+
+    /**
+     * `id`, which is canonical, with the subtags it leaves out filled in from the first of its
+     * language with its script and region, with its script, with its region, and alone, that
+     * CLDR has, or null where it has none of them.
+     *
+     * CLDR's likely language for a key is the key's own, except where the key's is `und`.
+     */
+    private static function filled(LanguageId $id): ?LanguageId
     {
         $script = $id->script === 'Zzzz' ? null : $id->script;
         $region = $id->region === 'ZZ' ? null : $id->region;
@@ -102,7 +108,7 @@ final class Likely
         }
         $language = $id->language ?? 'und';
         $found = null;
-        foreach ([[$script, $region], [$script, null], [null, $region], [null, null]] as $lookup) {
+        foreach ([[$script, $region], [$script], [$region], []] as $lookup) {
             $key = implode('-', array_filter([$language, ...$lookup], static fn(?string $part): bool => $part !== null));
             $found = Cldr::likely($key);
             if ($found !== null) {
@@ -110,11 +116,11 @@ final class Likely
             }
         }
         if ($found === null) {
-            throw new TagError(Fault::NoLikelySubtags, $language);
+            return null;
         }
 
         return new LanguageId(
-            $id->language ?? ($found[0] === 'und' ? null : $found[0]),
+            $found[0],
             $script ?? $found[1],
             $region ?? $found[2],
             $id->variants,
@@ -132,25 +138,17 @@ final class Likely
         [$typed, $replacement] = $rule;
         $fields = array_column($typed, 0);
         $choices = explode(',', $replacement);
-        $chosen = $choices[0];
-        $likely = \count($choices) > 1 ? self::likelyRegion($id) : null;
         // A region that was split takes the one where the language is most likely spoken, when
         // it is one of them (the Territory Exception).
-        if ($likely !== null && \in_array("und-{$likely}", $choices, true)) {
-            $chosen = "und-{$likely}";
-        }
-        $with = LanguageId::of(Tag::read($chosen));
+        $likely = 'und-' . self::likelyRegion($id);
+        $with = LanguageId::of(Tag::read(\in_array($likely, $choices, true) ? $likely : $choices[0]));
         $field = static fn(string $field, ?string $source, ?string $with): ?string => \in_array($field, $fields, true)
             ? $with
             : $source ?? $with;
-        $variants = array_values(array_diff($id->variants, array_column(array_filter(
-            $typed,
-            static fn(array $subtag): bool => $subtag[0] === 'variant',
-        ), 1)));
-        if (\in_array('variant', $fields, true) || $variants === []) {
-            $variants = [...$variants, ...$with->variants];
-        }
-        $variants = array_values(array_unique($variants));
+        // A variant is never spelled as a language, a script or a region is, so the variants
+        // the rule matched are those of its subtags the tag's variants hold. Only a rule of
+        // variants puts variants in, which a test holds.
+        $variants = array_unique([...array_diff($id->variants, array_column($typed, 1)), ...$with->variants]);
         sort($variants, SORT_STRING);
 
         return new LanguageId(
@@ -176,11 +174,12 @@ final class Likely
     private static function first(LanguageId $id): ?array
     {
         $subtags = $id->subtags();
-        $count = \count($subtags);
         $chosen = [];
-        for ($one = 0; $one < $count; ++$one) {
-            for ($other = $one + 1; $other < $count; ++$other) {
-                $chosen[] = [$subtags[$one], $subtags[$other]];
+        $others = $subtags;
+        while ($others !== []) {
+            $one = array_shift($others);
+            foreach ($others as $other) {
+                $chosen[] = [$one, $other];
             }
         }
         foreach ($subtags as $subtag) {
@@ -200,7 +199,7 @@ final class Likely
         return null;
     }
 
-    /** The region CLDR finds likely for the language and script of `id`. */
+    /** The region CLDR finds likely for the language and script of `id`, or none. */
     private static function likelyRegion(#[SensitiveParameter] LanguageId $id): ?string
     {
         $language = $id->language ?? 'und';
