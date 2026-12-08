@@ -110,7 +110,9 @@ final class SigningKey
         if ($kind === KeyKind::Ed25519) {
             return new self($key, null);
         }
-        $opened = self::quietly(static fn(): OpenSSLAsymmetricKey|false => openssl_pkey_get_private($key->toPem()->expose()));
+        $opened = self::quietly(
+            static fn(): OpenSSLAsymmetricKey|false => openssl_pkey_get_private($key->toPem()->expose()),
+        );
         if ($opened === false) {
             throw new ActivityPubError('bad_key');
         }

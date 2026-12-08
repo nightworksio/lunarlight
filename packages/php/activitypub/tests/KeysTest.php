@@ -59,12 +59,19 @@ final class KeysTest extends TestCase
             return [
                 self::pem('PRIVATE KEY', hex2bin('302e020100300506032b657004220420') . $seed),
                 self::pem('PUBLIC KEY', hex2bin('302a300506032b6570032100') . $public),
-                (string) json_encode(['kty' => 'OKP', 'crv' => 'Ed25519', 'd' => self::url($seed), 'x' => self::url($public)]),
+                (string) json_encode(
+                    ['kty' => 'OKP', 'crv' => 'Ed25519', 'd' => self::url($seed), 'x' => self::url($public)],
+                ),
             ];
         }
         $key = $kind === 'rsa'
             ? self::made(['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => $bits])
-            : self::made(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => $kind === 'ec_p256' ? 'prime256v1' : 'secp384r1']);
+            : self::made(
+                [
+                    'private_key_type' => OPENSSL_KEYTYPE_EC,
+                    'curve_name' => $kind === 'ec_p256' ? 'prime256v1' : 'secp384r1',
+                ],
+            );
         self::assertTrue(openssl_pkey_export($key, $private));
         self::assertIsString($private);
         $details = openssl_pkey_get_details($key);
@@ -74,7 +81,16 @@ final class KeysTest extends TestCase
             $numbers = $details['rsa'];
             self::assertIsArray($numbers);
             $jwk = ['kty' => 'RSA'];
-            foreach (['n' => 'n', 'e' => 'e', 'd' => 'd', 'p' => 'p', 'q' => 'q', 'dp' => 'dmp1', 'dq' => 'dmq1', 'qi' => 'iqmp'] as $name => $held) {
+            foreach ([
+                'n' => 'n',
+                'e' => 'e',
+                'd' => 'd',
+                'p' => 'p',
+                'q' => 'q',
+                'dp' => 'dmp1',
+                'dq' => 'dmq1',
+                'qi' => 'iqmp',
+            ] as $name => $held) {
                 self::assertIsString($numbers[$held]);
                 $jwk[$name] = self::url($numbers[$held]);
             }
@@ -142,7 +158,10 @@ final class KeysTest extends TestCase
         $pkcs8 = base64_decode(implode('', \array_slice(explode("\n", trim($private)), 1, -1)), true);
         self::assertIsString($pkcs8);
         // The PKCS #8 of a 2048-bit key holds its PKCS #1 key after 26 bytes of header.
-        self::assertSame('rsa', SigningKey::fromPem(Secret::of(self::pem('RSA PRIVATE KEY', substr($pkcs8, 26))))->kind());
+        self::assertSame(
+            'rsa',
+            SigningKey::fromPem(Secret::of(self::pem('RSA PRIVATE KEY', substr($pkcs8, 26))))->kind(),
+        );
 
         $ec = self::made(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
         $numbers = openssl_pkey_get_details($ec)['ec'] ?? null;
@@ -191,7 +210,9 @@ final class KeysTest extends TestCase
         self::assertFalse(openssl_error_string());
         // A public key of a point not on P-256, which OpenSSL notes it opens no key of.
         $offCurve = hex2bin('3059301306072a8648ce3d020106082a8648ce3d030107034200') . "\x04" . str_repeat("\x01", 64);
-        self::assertFalse(PublicKey::fromPem(self::pem('PUBLIC KEY', $offCurve))->verifies('a', "\x30\x06\x02\x01\x01\x02\x01\x01"));
+        self::assertFalse(
+            PublicKey::fromPem(self::pem('PUBLIC KEY', $offCurve))->verifies('a', "\x30\x06\x02\x01\x01\x02\x01\x01"),
+        );
         self::assertFalse(openssl_error_string());
     }
 

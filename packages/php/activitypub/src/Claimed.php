@@ -7,7 +7,10 @@ namespace Lunarlight\ActivityPub;
 use Lunarlight\ActivityPub\Internal\Read;
 use SensitiveParameter;
 
-/** A key whose document names its owner, which the owner's own document must list before the owner is taken to hold it. */
+/**
+ * A key whose document names its owner, which the owner's own document must list before the owner
+ * is taken to hold it.
+ */
 final readonly class Claimed
 {
     public function __construct(

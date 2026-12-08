@@ -21,7 +21,10 @@ final readonly class PublicKey
 {
     private function __construct(private Key $key) {}
 
-    /** The key the PEM `PUBLIC KEY` or `RSA PUBLIC KEY` block `pem` holds; refused as `bad_key` where it holds none that is read. */
+    /**
+     * The key the PEM `PUBLIC KEY` or `RSA PUBLIC KEY` block `pem` holds; refused as `bad_key`
+     * where it holds none that is read.
+     */
     public static function fromPem(#[SensitiveParameter] string $pem): self
     {
         try {
@@ -67,7 +70,11 @@ final readonly class PublicKey
                 $der = $fixed === null ? null : $curve->signatureToDer($fixed);
 
                 return $der !== null
-                    && $this->checked($message, $der, $curve === Curve::P256 ? OPENSSL_ALGO_SHA256 : OPENSSL_ALGO_SHA384);
+                    && $this->checked(
+                        $message,
+                        $der,
+                        $curve === Curve::P256 ? OPENSSL_ALGO_SHA256 : OPENSSL_ALGO_SHA384,
+                    );
         }
     }
 

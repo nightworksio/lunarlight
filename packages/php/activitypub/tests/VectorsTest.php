@@ -193,7 +193,12 @@ final class VectorsTest extends VectorsTestCase
         $rules = self::rules($input);
         $window = $input->any('window') ?? 300;
         self::assertIsInt($window);
-        $delivery = new Delivery($input->text('method'), $input->text('path'), self::headers($input), $input->text('body'));
+        $delivery = new Delivery(
+            $input->text('method'),
+            $input->text('path'),
+            self::headers($input),
+            $input->text('body'),
+        );
         $host = $input->text('host');
         $now = new StoppedClock(new DateTimeImmutable($input->text('now')));
         $document = $input->text('key_document');

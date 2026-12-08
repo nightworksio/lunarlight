@@ -26,7 +26,8 @@ use PHPUnit\Framework\TestCase;
 
 final class DocumentsTest extends TestCase
 {
-    private const string PEM = "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\n-----END PUBLIC KEY-----\n";
+    private const string PEM = "-----BEGIN PUBLIC "
+        . "KEY-----\nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\n-----END PUBLIC KEY-----\n";
 
     /** The kind of the refusal `run` meets, or `ok` where it meets none. */
     private static function kind(Closure $run): string
@@ -47,7 +48,15 @@ final class DocumentsTest extends TestCase
             ['Ana', 'social.example:8443', 'acct:Ana@social.example:8443'],
             [$account->user, $account->host, $account->uri()],
         );
-        foreach (['ana', '@social.example', 'a b@social.example', 'ana@10.0.0.1', 'ana@x:123456', 'ana@-x', str_pad('a@', 2100, 'x')] as $wrong) {
+        foreach ([
+            'ana',
+            '@social.example',
+            'a b@social.example',
+            'ana@10.0.0.1',
+            'ana@x:123456',
+            'ana@-x',
+            str_pad('a@', 2100, 'x'),
+        ] as $wrong) {
             self::assertSame('bad_resource', self::kind(static fn() => Account::parse($wrong)), $wrong);
         }
         $url = Resource::parse('HTTPS://Social.Example:443/users/ana');
@@ -55,43 +64,72 @@ final class DocumentsTest extends TestCase
             ['social.example', 'HTTPS://Social.Example:443/users/ana', 'HTTPS://Social.Example:443/users/ana', null],
             [$url->host, $url->uri(), $url->url, $url->account],
         );
-        foreach (['https:///x', 'https:\\\\x', 'https://user@x.example/', 'https://10.0.0.1/', str_repeat('x', 2049)] as $wrong) {
+        foreach ([
+            'https:///x',
+            'https:\\\\x',
+            'https://user@x.example/',
+            'https://10.0.0.1/',
+            str_repeat('x', 2049),
+        ] as $wrong) {
             self::assertSame('bad_resource', self::kind(static fn() => Resource::parse($wrong)), $wrong);
         }
     }
 
     public function testAWebFingerRequestAsksForItsResourceAndRelationsAndAQueryIsReadAsAForm(): void
     {
-        $request = WebFinger::request(Resource::parse('acct:anab@social.example'), ['self', "a b/\u{e9}*~"], 'tester/1.0', new Limits(10));
+        $request = WebFinger::request(
+            Resource::parse('acct:anab@social.example'),
+            ['self', "a b/\u{e9}*~"],
+            'tester/1.0',
+            new Limits(10),
+        );
         self::assertSame(
-            'https://social.example/.well-known/webfinger?resource=acct%3Aanab%40social.example&rel=self&rel=a+b%2F%C3%A9*%7E',
+            'https://social.example/.well-known/webfinger?resource=acct%3Aanab%40social.example&rel=self&rel=a+b%2F%C3'
+                . '%A9*%7E',
             $request->url,
         );
         self::assertSame(['application/jrd+json', 10], [$request->header('accept'), $request->most]);
-        [$resource, $rels] = WebFinger::asked('&rel=a+b%2F%C3%A9&resource=acct%3Aana%40x.example&other=1&bare&rel=%zz%');
+        [$resource, $rels] = WebFinger::asked(
+            '&rel=a+b%2F%C3%A9&resource=acct%3Aana%40x.example&other=1&bare&rel=%zz%',
+        );
         self::assertSame(['acct:ana@x.example', ["a b/\u{e9}", '%zz%']], [$resource->uri(), $rels]);
         self::assertSame(["\u{fffd}"], WebFinger::asked('resource=acct:ana@x.example&rel=%FF')[1]);
         self::assertSame('missing', self::kind(static fn() => WebFinger::asked('rel=self')));
-        self::assertSame('bad_resource', self::kind(static fn() => WebFinger::asked('resource=a@x.example&resource=a@x.example')));
+        self::assertSame(
+            'bad_resource',
+            self::kind(static fn() => WebFinger::asked('resource=a@x.example&resource=a@x.example')),
+        );
     }
 
     public function testAJrdIsReadAskedForItsActorAndWhatItNamesAndWrittenWithItsKeysInOrder(): void
     {
         $account = Account::parse('ana@social.example');
         $jrd = Jrd::ofActor($account, 'https://social.example/users/ana')
-            ->link(new Link('http://ostatus.org/schema/1.0/subscribe')->templated('https://social.example/follow?u={uri}'));
+            ->link(
+                new Link('http://ostatus.org/schema/1.0/subscribe')->templated('https://social.example/follow?u={uri}'),
+            );
         self::assertSame('https://social.example/users/ana', $jrd->actor());
         self::assertTrue($jrd->names(Resource::ofAccount(Account::parse('ANA@social.example'))));
         self::assertFalse($jrd->names(Resource::parse('https://social.example/users/ANA')));
         self::assertSame(
-            '{"subject":"acct:ana@social.example","aliases":["https://social.example/users/ana"],"links":[{"rel":"self","type":"application/activity+json","href":"https://social.example/users/ana"},{"rel":"http://ostatus.org/schema/1.0/subscribe","template":"https://social.example/follow?u={uri}"}]}',
+            '{"subject":"acct:ana@social.example","aliases":["https://social.example/users/ana"],"links":[{"rel":"self'
+                . '","type":"application/activity+json","href":"https://social.example/users/ana"},{"rel":"http://osta'
+                . 'tus.org/schema/1.0/subscribe","template":"https://social.example/follow?u={uri}"}]}',
             $jrd->toJson(),
         );
         self::assertSame('{"links":[]}', new Jrd()->toJson());
         self::assertEquals($jrd, Jrd::read($jrd->toJson()));
-        self::assertSame('no_actor', self::kind(static fn() => new Jrd(null, [], [new Link('self')->to('x')])->actor()));
-        self::assertSame('no_actor', self::kind(static fn() => new Jrd(null, [], [new Link('self')->typed(Media::ACTIVITY_JSON)])->actor()));
-        foreach (['{"links":{}}', '{"links":[1]}', '{"links":[{}]}', '{"aliases":"x"}', '{"aliases":[1]}', '{"subject":1}'] as $wrong) {
+        self::assertSame(
+            'no_actor',
+            self::kind(static fn() => new Jrd(null, [], [new Link('self')->to('x')])->actor()),
+        );
+        self::assertSame(
+            'no_actor',
+            self::kind(static fn() => new Jrd(null, [], [new Link('self')->typed(Media::ACTIVITY_JSON)])->actor()),
+        );
+        foreach ([
+            '{"links":{}}', '{"links":[1]}', '{"links":[{}]}', '{"aliases":"x"}', '{"aliases":[1]}', '{"subject":1}',
+        ] as $wrong) {
             self::assertNotSame('ok', self::kind(static fn() => Jrd::read($wrong)), $wrong);
         }
     }
@@ -104,19 +142,39 @@ final class DocumentsTest extends TestCase
             [$discovered->url, $discovered->header('accept')],
         );
         $located = Located::read(NodeInfo::links('https://social.example/nodeinfo/2.1'));
-        self::assertSame(['2.1', 'https://social.example/nodeinfo/2.1'], [$located->version, $located->fetch('a')->url]);
-        $https = '{"links":[{"rel":"https://nodeinfo.diaspora.software/ns/schema/2.0","href":"x"},{"rel":"other"},{"href":"y"}]}';
+        self::assertSame(
+            ['2.1', 'https://social.example/nodeinfo/2.1'],
+            [$located->version, $located->fetch('a')->url],
+        );
+        $https = '{"links":[{"rel":"https://nodeinfo.diaspora.software/ns/schema/2.0","href":"x"},{"rel":"other"},{"hr'
+            . 'ef":"y"}]}';
         self::assertSame('2.0', Located::read($https)->version);
-        foreach (['{}' => 'no_schema', '{"links":{}}' => 'shape', '{"links":[1]}' => 'shape', '{"links":[{"rel":"other","href":"x"}]}' => 'no_schema'] as $wrong => $why) {
+        foreach ([
+            '{}' => 'no_schema',
+            '{"links":{}}' => 'shape',
+            '{"links":[1]}' => 'shape',
+            '{"links":[{"rel":"other","href":"x"}]}' => 'no_schema',
+        ] as $wrong => $why) {
             self::assertSame($why, self::kind(static fn() => Located::read($wrong)), $wrong);
         }
-        $info = NodeInfo::read('{"version":"1.0","software":{"name":"x","homepage":"https://x.example"},"protocols":{"inbound":["a","b"],"outbound":["b","c"]},"usage":{"users":{"total":1},"localPosts":2},"metadata":"none"}');
-        self::assertSame([['a', 'b', 'c'], null, 1, 2], [$info->protocols, $info->nodeName, $info->usage->users, $info->usage->localPosts]);
+        $info = NodeInfo::read(
+            '{"version":"1.0","software":{"name":"x","homepage":"https://x.example"},"protocols":{"inbound":["a","b"],'
+                . '"outbound":["b","c"]},"usage":{"users":{"total":1},"localPosts":2},"metadata":"none"}',
+        );
         self::assertSame(
-            '{"version":"2.1","software":{"name":"x","homepage":"https://x.example"},"protocols":["a","b","c"],"services":{"inbound":[],"outbound":[]},"openRegistrations":false,"usage":{"users":{"total":1},"localPosts":2},"metadata":{}}',
+            [['a', 'b', 'c'], null, 1, 2],
+            [$info->protocols, $info->nodeName, $info->usage->users, $info->usage->localPosts],
+        );
+        self::assertSame(
+            '{"version":"2.1","software":{"name":"x","homepage":"https://x.example"},"protocols":["a","b","c"],"servic'
+                . 'es":{"inbound":[],"outbound":[]},"openRegistrations":false,"usage":{"users":{"total":1},"localPosts'
+                . '":2},"metadata":{}}',
             $info->toJson(),
         );
-        foreach (['{"version":"2.1","software":{"name":"x"},"protocols":{"inbound":"a"}}', '{"version":"2.1","software":{"name":"x"},"protocols":1}'] as $wrong) {
+        foreach ([
+            '{"version":"2.1","software":{"name":"x"},"protocols":{"inbound":"a"}}',
+            '{"version":"2.1","software":{"name":"x"},"protocols":1}',
+        ] as $wrong) {
             self::assertSame('shape', self::kind(static fn() => NodeInfo::read($wrong)), $wrong);
         }
     }
@@ -124,7 +182,18 @@ final class DocumentsTest extends TestCase
     public function testADocumentIsReadAsJsonWithinItsLimitsAsTheRustCrateReadsIt(): void
     {
         self::assertSame('ok', self::kind(static fn() => Jrd::read("\u{feff}" . '{"links":[]}')));
-        $wrongs = ['', '{', '{"links":[1,]}', '{"a" 1}', '"\ud800"', '{"a":"\x"}', "{\"a\":\"\x01\"}", '{"a":01}', "{\"a\":\"\xff\"}", '{} x'];
+        $wrongs = [
+            '',
+            '{',
+            '{"links":[1,]}',
+            '{"a" 1}',
+            '"\ud800"',
+            '{"a":"\x"}',
+            "{\"a\":\"\x01\"}",
+            '{"a":01}',
+            "{\"a\":\"\xff\"}",
+            '{} x',
+        ];
         foreach ($wrongs as $wrong) {
             self::assertSame('not_json', self::kind(static fn() => Jrd::read($wrong)), $wrong);
         }
@@ -142,11 +211,19 @@ final class DocumentsTest extends TestCase
         $streams = '"@context":["https://example.org/a","https://www.w3.org/ns/activitystreams"]';
         $follow = '"type":"Follow","actor":"https://a.example/ana"';
         self::assertSame('ok', self::kind(static fn() => Activity::read("{{$streams},{$follow}}")));
-        self::assertSame('context', self::kind(static fn() => Activity::read('{"@context":["https://example.org/a"],' . $follow . '}')));
-        self::assertSame('shape', self::kind(static fn() => Activity::read("{{$streams},{$follow},\"object\":{\"actor\":5}}")));
+        self::assertSame(
+            'context',
+            self::kind(static fn() => Activity::read('{"@context":["https://example.org/a"],' . $follow . '}')),
+        );
+        self::assertSame(
+            'shape',
+            self::kind(static fn() => Activity::read("{{$streams},{$follow},\"object\":{\"actor\":5}}")),
+        );
         self::assertSame('too_large', self::kind(static fn() => Jrd::read('', new Limits(bytes: -1))));
         self::assertSame([256 * 1024, 32], [new Limits()->bytes, new Limits()->depth]);
-        $usage = static fn(string $total): NodeInfo => NodeInfo::read('{"version":"2.1","software":{"name":"x"},"protocols":[],"usage":{"users":{"total":' . $total . '}}}');
+        $usage = static fn(string $total): NodeInfo => NodeInfo::read(
+            '{"version":"2.1","software":{"name":"x"},"protocols":[],"usage":{"users":{"total":' . $total . '}}}',
+        );
         self::assertSame(Rules::MOST_COUNT, $usage((string) Rules::MOST_COUNT)->usage->users);
         foreach (['1.5', '9007199254740992', '12345678901234567'] as $wrong) {
             self::assertSame('shape', self::kind(static fn() => $usage($wrong)), $wrong);
@@ -159,13 +236,19 @@ final class DocumentsTest extends TestCase
     {
         $context = '"@context":"https://www.w3.org/ns/activitystreams"';
         $actor = Actor::read(
-            "{{$context},\"id\":\"https://a.example/ana\",\"type\":\"Person\",\"inbox\":\"https://a.example/ana/inbox\","
+            "{{$context},\"id\":\"https://a.example/ana\",\"type\":\"Person\","
+            . '"inbox":"https://a.example/ana/inbox",'
             . '"sharedInbox":"https://a.example/root","endpoints":{"sharedInbox":"https://a.example/shared"}}',
             'https://a.example/ana',
         );
         self::assertSame('https://a.example/shared', $actor->delivered());
         $key = '"publicKey":{"id":"https://a.example/ana#main-key","publicKeyPem":' . json_encode(self::PEM) . '}';
-        self::assertSame('misnamed', self::kind(static fn() => Actor::key("{{$context},\"type\":\"Person\",{$key}}", 'https://a.example/ana#main-key')));
+        self::assertSame(
+            'misnamed',
+            self::kind(
+                static fn() => Actor::key("{{$context},\"type\":\"Person\",{$key}}", 'https://a.example/ana#main-key'),
+            ),
+        );
         self::assertSame('no_key', self::kind(static fn() => Actor::key(
             "{{$context},\"id\":\"https://a.example/ana\",\"type\":\"Person\",{$key}}",
             'https://a.example/ana#other-key',
@@ -180,7 +263,10 @@ final class DocumentsTest extends TestCase
         self::assertSame('missing', self::kind(static fn() => Jrd::read('{"links":[{}]}')));
         $request = WebFinger::request(Resource::parse('acct:ana@social.example'), [], 'tester/1.0');
         self::assertSame([['Accept', 'application/jrd+json'], ['User-Agent', 'tester/1.0']], $request->headers);
-        self::assertSame([['Accept', 'application/json'], ['User-Agent', 'tester/1.0']], NodeInfo::discover('social.example', 'tester/1.0')->headers);
+        self::assertSame(
+            [['Accept', 'application/json'], ['User-Agent', 'tester/1.0']],
+            NodeInfo::discover('social.example', 'tester/1.0')->headers,
+        );
     }
 
     public function testAnAccountOrAResourceIsReadUpToItsMostBytesAndNoLineBreak(): void
@@ -203,19 +289,26 @@ final class DocumentsTest extends TestCase
         self::assertSame($at, Date::rfc2822('Fri, 15 Jan 2027 08:00:00 GMT'));
         self::assertSame($at, Date::rfc2822('15 jan 27 09:00 +0100 (a (nested) comment)'));
         self::assertSame($at + 59_000, Date::rfc2822('Fri, 15 Jan 2027 03:00:60 EST'));
-        self::assertSame(new DateTimeImmutable('1999-01-15T08:00:00Z')->getTimestamp() * 1000, Date::rfc2822('15 Jan 1999 08:00:00 A'));
+        self::assertSame(
+            new DateTimeImmutable('1999-01-15T08:00:00Z')->getTimestamp() * 1000,
+            Date::rfc2822('15 Jan 1999 08:00:00 A'),
+        );
         // A year of three digits is one past 1900, as RFC 2822 reads an obsolete one.
         self::assertSame($at, Date::rfc2822('15 Jan 127 08:00 GMT'));
         self::assertSame($at, Date::rfc2822('15 Jan 2027 08:00 GMT (an \\) escaped)'));
         $wrongs = [
-            '', 'Sat, 15 Jan 2027 08:00:00 GMT', '32 Jan 2027 08:00:00 GMT', '15 Jam 2027 08:00:00 GMT', '15 Jan 2027 08:00:00 GMT x',
-            '15 Jan 7 08:00 GMT', '15 Jan 2027 24:00 GMT', 'Fri', '15 Jan 2027 08:00 +2600', '15Jan 2027 08:00 GMT', 'Fri 15 Jan 2027 08:00 GMT',
-            '15 Ja', '15 Jan 2027 08:00GMT', '15 Jan 2027 08:00 1', '15 Jan 2027 08:00 GMT (left open',
+            '', 'Sat, 15 Jan 2027 08:00:00 GMT', '32 Jan 2027 08:00:00 GMT', '15 Jam 2027 08:00:00 GMT',
+            '15 Jan 2027 08:00:00 GMT x', '15 Jan 7 08:00 GMT', '15 Jan 2027 24:00 GMT', 'Fri',
+            '15 Jan 2027 08:00 +2600', '15Jan 2027 08:00 GMT', 'Fri 15 Jan 2027 08:00 GMT', '15 Ja',
+            '15 Jan 2027 08:00GMT', '15 Jan 2027 08:00 1', '15 Jan 2027 08:00 GMT (left open',
         ];
         foreach ($wrongs as $wrong) {
             self::assertNull(Date::rfc2822($wrong), $wrong);
         }
-        self::assertSame('Fri, 15 Jan 2027 08:00:00 GMT', Date::written(new DateTimeImmutable('2027-01-15T09:00:00+01:00')));
+        self::assertSame(
+            'Fri, 15 Jan 2027 08:00:00 GMT',
+            Date::written(new DateTimeImmutable('2027-01-15T09:00:00+01:00')),
+        );
     }
 
     public function testAnIdIsTakenOnlyAsTheUrlParserWritesItAndAHostOnlyAsAName(): void
@@ -226,7 +319,11 @@ final class DocumentsTest extends TestCase
         self::assertSame('http://a.example:8080', $any->origin('http://a.example:8080/'));
         self::assertNull($ids->origin('https://a.example:8443/'));
         self::assertNull($ids->origin('http://a.example/'));
-        $wrongs = ['https://0x7f.1/', 'https://a..b/', 'https://A.example/', 'https://a.example:443/', 'https://a.example/%2E/', 'https://a.example/a b', 'https://a.example', 'https://ana@a.example/', 'wss://a.example/', 'https://10.0.0.1/', 'https://a.example./'];
+        $wrongs = [
+            'https://0x7f.1/', 'https://a..b/', 'https://A.example/', 'https://a.example:443/',
+            'https://a.example/%2E/', 'https://a.example/a b', 'https://a.example', 'https://ana@a.example/',
+            'wss://a.example/', 'https://10.0.0.1/', 'https://a.example./',
+        ];
         foreach ($wrongs as $wrong) {
             self::assertNull($any->origin($wrong), $wrong);
         }

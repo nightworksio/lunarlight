@@ -32,8 +32,14 @@ final class WebFinger
      *
      * @param list<string> $rels
      */
-    public static function request(Resource $resource, #[SensitiveParameter] array $rels, #[SensitiveParameter] string $agent, Limits $limits = new Limits()): Request
-    {
+    public static function request(
+        Resource $resource,
+        #[SensitiveParameter]
+        array $rels,
+        #[SensitiveParameter]
+        string $agent,
+        Limits $limits = new Limits(),
+    ): Request {
         $query = implode('&', [
             'resource=' . self::formed($resource->uri()),
             ...array_map(static fn(string $rel): string => 'rel=' . self::formed($rel), $rels),
@@ -75,7 +81,10 @@ final class WebFinger
         };
     }
 
-    /** `text` as a form writes it in a query: each byte but a letter, a digit and `*-._` escaped, and a space as `+`. */
+    /**
+     * `text` as a form writes it in a query: each byte but a letter, a digit and `*-._` escaped,
+     * and a space as `+`.
+     */
     private static function formed(#[SensitiveParameter] string $text): string
     {
         return str_replace('%2A', '*', urlencode($text));

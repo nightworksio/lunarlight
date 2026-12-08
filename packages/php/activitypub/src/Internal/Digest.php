@@ -34,8 +34,13 @@ final class Digest
      * nothing where it does: it holds at most `most` bytes, at least one digest by an algorithm
      * that is checked, whose name is read in any case, and every such digest is the body's.
      */
-    public static function check(#[SensitiveParameter] string $field, #[SensitiveParameter] string $body, int $most): ?string
-    {
+    public static function check(
+        #[SensitiveParameter]
+        string $field,
+        #[SensitiveParameter]
+        string $body,
+        int $most,
+    ): ?string {
         if (\strlen($field) > $most) {
             return 'digest_too_long';
         }
@@ -64,8 +69,13 @@ final class Digest
      * or nothing where it does: it is a dictionary of at most `most` bytes, with at least one
      * digest by an algorithm that is checked, and every such digest is the body's.
      */
-    public static function checkContent(#[SensitiveParameter] string $field, #[SensitiveParameter] string $body, int $most): ?string
-    {
+    public static function checkContent(
+        #[SensitiveParameter]
+        string $field,
+        #[SensitiveParameter]
+        string $body,
+        int $most,
+    ): ?string {
         if (\strlen($field) > $most) {
             return 'digest_too_long';
         }
@@ -90,8 +100,14 @@ final class Digest
     }
 
     /** Why `written`, a digest by `hash` or nothing where it cannot be read, is not `body`'s. */
-    private static function differs(#[SensitiveParameter] string $hash, #[SensitiveParameter] ?string $written, #[SensitiveParameter] string $body): ?string
-    {
+    private static function differs(
+        #[SensitiveParameter]
+        string $hash,
+        #[SensitiveParameter]
+        ?string $written,
+        #[SensitiveParameter]
+        string $body,
+    ): ?string {
         if ($written === null) {
             return 'digest_malformed';
         }

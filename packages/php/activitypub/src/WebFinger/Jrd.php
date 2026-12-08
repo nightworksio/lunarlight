@@ -104,7 +104,10 @@ final readonly class Jrd
         $account = $resource->account !== null;
         $named = $this->subject === null ? $this->aliases : [$this->subject, ...$this->aliases];
 
-        return array_any($named, static fn(string $one): bool => $one === $uri || ($account && strcasecmp($one, $uri) === 0));
+        return array_any(
+            $named,
+            static fn(string $one): bool => $one === $uri || ($account && strcasecmp($one, $uri) === 0),
+        );
     }
 
     /**

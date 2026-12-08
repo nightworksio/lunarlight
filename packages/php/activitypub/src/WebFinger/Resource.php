@@ -41,7 +41,9 @@ final readonly class Resource
             throw new ActivityPubError('bad_resource');
         }
         $lower = strtolower($text);
-        $scheme = str_starts_with($lower, 'https://') ? 'https://' : (str_starts_with($lower, 'http://') ? 'http://' : null);
+        $scheme = str_starts_with($lower, 'https://')
+            ? 'https://'
+            : (str_starts_with($lower, 'http://') ? 'http://' : null);
         if ($scheme === null) {
             return self::ofAccount(Account::parse($text));
         }

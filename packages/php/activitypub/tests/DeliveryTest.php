@@ -27,12 +27,16 @@ use PHPUnit\Framework\TestCase;
 final class DeliveryTest extends TestCase
 {
     // The Ed25519 key of RFC 8037, as a JWK and as an actor publishes it.
-    private const string JWK = '{"kty":"OKP","crv":"Ed25519","d":"nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A","x":"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"}';
-    private const string PEM = "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\n-----END PUBLIC KEY-----\n";
+    private const string JWK = '{"kty":"OKP","crv":"Ed25519","d":"nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A","x":"11'
+        . 'qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"}';
+    private const string PEM = "-----BEGIN PUBLIC "
+        . "KEY-----\nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\n-----END PUBLIC KEY-----\n";
     private const string KEY = 'https://social.example/users/ana#main-key';
     private const string ACTOR = 'https://social.example/users/ana';
     private const string NOW = '2027-01-15T08:00:00Z';
-    private const string FOLLOW = '{"@context":"https://www.w3.org/ns/activitystreams","id":"https://social.example/users/ana#follows/1","type":"Follow","actor":"https://social.example/users/ana","object":"https://inbox.example/users/bo"}';
+    private const string FOLLOW = '{"@context":"https://www.w3.org/ns/activitystreams","id":"https://social.example/us'
+        . 'ers/ana#follows/1","type":"Follow","actor":"https://social.example/users/ana","object":"https://inbox.examp'
+        . 'le/users/bo"}';
 
     private static function clock(int $seconds = 0): StoppedClock
     {
@@ -99,20 +103,34 @@ final class DeliveryTest extends TestCase
         $delivery = self::received(self::delivered());
         $inbox = new Inbox('inbox.example');
         self::assertSame('uncovered', self::refusal(
-            static fn() => $inbox->covering(['(Request-Target)', 'Host', 'Date', 'Accept'])->check($delivery, self::clock()),
+            static fn() => $inbox->covering(
+                ['(Request-Target)', 'Host', 'Date', 'Accept'],
+            )->check($delivery, self::clock()),
         ));
         self::assertSame('stale', self::refusal(static fn() => $inbox->check($delivery, self::clock(600))));
         self::assertSame(self::KEY, $inbox->within(-900_000)->check($delivery, self::clock(600))->keyId());
-        self::assertSame('too_long', self::refusal(static fn() => $inbox->bounded(64, 16)->check($delivery, self::clock())));
-        self::assertSame('misdirected', self::refusal(static fn() => new Inbox('other.example')->check($delivery, self::clock())));
+        self::assertSame(
+            'too_long',
+            self::refusal(static fn() => $inbox->bounded(64, 16)->check($delivery, self::clock())),
+        );
+        self::assertSame(
+            'misdirected',
+            self::refusal(static fn() => new Inbox('other.example')->check($delivery, self::clock())),
+        );
         $hostless = new Delivery(
             $delivery->method,
             $delivery->path,
             array_values(array_filter($delivery->headers, static fn(array $header): bool => $header[0] !== 'Host')),
             $delivery->body,
         );
-        self::assertSame('missing', self::refusal(static fn() => $inbox->covering(['date'])->check($hostless, self::clock())));
-        $hmac = self::received(self::delivered(), static fn(string $value): string => str_replace('hs2019', 'hmac-sha256', $value));
+        self::assertSame(
+            'missing',
+            self::refusal(static fn() => $inbox->covering(['date'])->check($hostless, self::clock())),
+        );
+        $hmac = self::received(
+            self::delivered(),
+            static fn(string $value): string => str_replace('hs2019', 'hmac-sha256', $value),
+        );
         self::assertSame('algorithm', self::refusal(static fn() => $inbox->check($hmac, self::clock())));
     }
 
@@ -120,12 +138,21 @@ final class DeliveryTest extends TestCase
     {
         $inbox = new Inbox('inbox.example');
         $signed = $inbox->check(self::received(self::delivered()), self::clock());
-        self::assertSame('misnamed', self::refusal(static fn() => $signed->verify(self::owned(self::ACTOR . '#other'))));
+        self::assertSame(
+            'misnamed',
+            self::refusal(static fn() => $signed->verify(self::owned(self::ACTOR . '#other'))),
+        );
         self::assertSame('impersonated', self::refusal(
             static fn() => $signed->verify(self::owned(actor: 'https://social.example/users/bo')),
         ));
-        $renamed = self::received(self::delivered(), static fn(string $value): string => str_replace('hs2019', 'rsa-sha256', $value));
-        self::assertSame('algorithm', self::refusal(static fn() => $inbox->check($renamed, self::clock())->verify(self::owned())));
+        $renamed = self::received(
+            self::delivered(),
+            static fn(string $value): string => str_replace('hs2019', 'rsa-sha256', $value),
+        );
+        self::assertSame(
+            'algorithm',
+            self::refusal(static fn() => $inbox->check($renamed, self::clock())->verify(self::owned())),
+        );
         $elsewhere = self::delivered(str_replace(self::ACTOR . '#follows/1', 'https://other.example/1', self::FOLLOW));
         self::assertSame('impersonated', self::refusal(
             static fn() => $inbox->check(self::received($elsewhere), self::clock())->verify(self::owned()),
@@ -138,7 +165,10 @@ final class DeliveryTest extends TestCase
 
             return substr_replace($value, $value[$at] === 'A' ? 'B' : 'A', $at, 1);
         });
-        self::assertSame('forged', self::refusal(static fn() => $inbox->check($forged, self::clock())->verify(self::owned())));
+        self::assertSame(
+            'forged',
+            self::refusal(static fn() => $inbox->check($forged, self::clock())->verify(self::owned())),
+        );
     }
 
     public function testAnInboxTakesADeliveryDatedAsLongAgoAsItsWindowToTheMillisecond(): void
@@ -147,19 +177,31 @@ final class DeliveryTest extends TestCase
         $inbox = new Inbox('inbox.example');
         $at = static fn(string $moment): StoppedClock => new StoppedClock(new DateTimeImmutable($moment));
         self::assertSame(self::KEY, $inbox->check($delivery, $at('2027-01-15T08:05:00.000999Z'))->keyId());
-        self::assertSame('stale', self::refusal(static fn() => $inbox->check($delivery, $at('2027-01-15T08:05:00.001Z'))));
-        self::assertSame('stale', self::refusal(static fn() => $inbox->check($delivery, $at('2027-01-15T08:05:00.001999Z'))));
+        self::assertSame(
+            'stale',
+            self::refusal(static fn() => $inbox->check($delivery, $at('2027-01-15T08:05:00.001Z'))),
+        );
+        self::assertSame(
+            'stale',
+            self::refusal(static fn() => $inbox->check($delivery, $at('2027-01-15T08:05:00.001999Z'))),
+        );
     }
 
     public function testAnInboxReadsTheNamesItDemandsAndItsHostInAnyCaseAndSpace(): void
     {
         $delivery = self::received(self::delivered());
         $inbox = new Inbox('inbox.example');
-        self::assertSame(self::KEY, $inbox->covering(['(Request-Target)', 'HOST', 'Date'])->check($delivery, self::clock())->keyId());
+        self::assertSame(
+            self::KEY,
+            $inbox->covering(['(Request-Target)', 'HOST', 'Date'])->check($delivery, self::clock())->keyId(),
+        );
         $spaced = new Delivery(
             $delivery->method,
             $delivery->path,
-            array_map(static fn(array $header): array => $header[0] === 'Host' ? ['Host', " inbox.example\t"] : $header, $delivery->headers),
+            array_map(
+                static fn(array $header): array => $header[0] === 'Host' ? ['Host', " inbox.example\t"] : $header,
+                $delivery->headers,
+            ),
             $delivery->body,
         );
         self::assertSame(self::KEY, $inbox->check($spaced, self::clock())->keyId());
@@ -169,12 +211,26 @@ final class DeliveryTest extends TestCase
     {
         $inbox = new Inbox('inbox.example');
         $body = '{}';
-        $signature = 'keyId="' . self::KEY . '",algorithm="hs2019",headers="(request-target) host date x-a digest",signature="AAEC"';
-        $headers = [['Host', 'inbox.example'], ['Date', 'Fri, 15 Jan 2027 08:00:00 GMT'], ['X-A', "a\nb"], ['Signature', $signature]];
+        $signature = 'keyId="' . self::KEY
+            . '",algorithm="hs2019",headers="(request-target) host date x-a digest",signature="AAEC"';
+        $headers = [
+            ['Host', 'inbox.example'],
+            ['Date', 'Fri, 15 Jan 2027 08:00:00 GMT'],
+            ['X-A', "a\nb"],
+            ['Signature', $signature],
+        ];
         $digested = [...$headers, ['Digest', 'SHA-256=' . base64_encode(hash('sha256', $body, true))]];
-        self::assertSame('broken', self::refusal(static fn() => $inbox->check(new Delivery('POST', '/inbox', $digested, $body), self::clock())));
+        self::assertSame(
+            'broken',
+            self::refusal(
+                static fn() => $inbox->check(new Delivery('POST', '/inbox', $digested, $body), self::clock()),
+            ),
+        );
         // A body with no digest at all is refused for that, before any value is read.
-        self::assertSame('missing', self::refusal(static fn() => $inbox->check(new Delivery('POST', '/inbox', $headers, $body), self::clock())));
+        self::assertSame(
+            'missing',
+            self::refusal(static fn() => $inbox->check(new Delivery('POST', '/inbox', $headers, $body), self::clock())),
+        );
     }
 
     public function testAnEcdsaSignatureIsVerifiedOnlyWithAP256Key(): void
@@ -199,9 +255,18 @@ final class DeliveryTest extends TestCase
         );
         $inbox = new Inbox('inbox.example');
         self::assertSame(self::ACTOR, $inbox->check($named('ecdsa-sha256'), self::clock())->verify($p256)->actor);
-        self::assertSame('algorithm', self::refusal(static fn() => $inbox->check($named('rsa-sha256'), self::clock())->verify($p256)));
-        $ed25519 = self::received(self::delivered(), static fn(string $value): string => str_replace('hs2019', 'ecdsa-sha256', $value));
-        self::assertSame('algorithm', self::refusal(static fn() => $inbox->check($ed25519, self::clock())->verify(self::owned())));
+        self::assertSame(
+            'algorithm',
+            self::refusal(static fn() => $inbox->check($named('rsa-sha256'), self::clock())->verify($p256)),
+        );
+        $ed25519 = self::received(
+            self::delivered(),
+            static fn(string $value): string => str_replace('hs2019', 'ecdsa-sha256', $value),
+        );
+        self::assertSame(
+            'algorithm',
+            self::refusal(static fn() => $inbox->check($ed25519, self::clock())->verify(self::owned())),
+        );
     }
 
     public function testAFetchIsSignedWithNoDigestAndARequestThatNamesNoIdIsNotSigned(): void
@@ -215,17 +280,36 @@ final class DeliveryTest extends TestCase
             'headers="(request-target) host date digest"',
             (string) Outbox::sign($untyped, self::KEY, self::key(), self::clock())->header('signature'),
         );
-        $other = Outbox::sign(new Request('POST', 'foo://Social.Example:8443/in/../inbox', [], "\x01", 1), self::KEY, self::key(), self::clock());
-        self::assertStringContainsString('headers="(request-target) host date digest"', (string) $other->header('signature'));
+        $other = Outbox::sign(
+            new Request('POST', 'foo://Social.Example:8443/in/../inbox', [], "\x01", 1),
+            self::KEY,
+            self::key(),
+            self::clock(),
+        );
+        self::assertStringContainsString(
+            'headers="(request-target) host date digest"',
+            (string) $other->header('signature'),
+        );
         self::assertSame('foo://Social.Example:8443/in/../inbox', $other->url);
         foreach (['mailto:ana@social.example', 'not a url', 'foo:///inbox'] as $url) {
             self::assertSame('bad_id', self::refusal(
-                static fn() => Outbox::sign(new Request('POST', $url, [], '', 1), self::KEY, self::key(), self::clock()),
+                static fn() => Outbox::sign(
+                    new Request('POST', $url, [], '', 1),
+                    self::KEY,
+                    self::key(),
+                    self::clock(),
+                ),
             ));
         }
-        self::assertSame('bad_id', self::refusal(static fn() => Outbox::delivery('http://inbox.example/inbox', '{}', new Ids(), 'a')));
+        self::assertSame(
+            'bad_id',
+            self::refusal(static fn() => Outbox::delivery('http://inbox.example/inbox', '{}', new Ids(), 'a')),
+        );
         self::assertSame(new Rules()->limits->bytes, Fetch::request(self::ACTOR, new Rules(), 'a')->most);
-        self::assertSame(Outbox::MOST_ANSWER, Outbox::delivery('https://inbox.example/inbox', '{}', new Ids(), 'a')->most);
+        self::assertSame(
+            Outbox::MOST_ANSWER,
+            Outbox::delivery('https://inbox.example/inbox', '{}', new Ids(), 'a')->most,
+        );
     }
 
     /** @param list<array{string, string}> $headers */
@@ -242,7 +326,10 @@ final class DeliveryTest extends TestCase
         self::assertEquals(Outcome::refused(404), self::answer(404));
         self::assertEquals(Outcome::later(null), self::answer(429, [['Retry-After', str_repeat('1', 65)]]));
         self::assertEquals(Outcome::later(null), self::answer(429, [['Retry-After', str_repeat('1', 25)]]));
-        self::assertEquals(Outcome::later(1111111111111111111.0), self::answer(429, [['Retry-After', str_repeat('1', 19)]]));
+        self::assertEquals(
+            Outcome::later(1111111111111111111.0),
+            self::answer(429, [['Retry-After', str_repeat('1', 19)]]),
+        );
         self::assertEquals(Outcome::later(120.0), self::answer(503, [['retry-after', '120']]));
     }
 
@@ -257,7 +344,10 @@ final class DeliveryTest extends TestCase
             self::assertSame(['status', 410], [$refused->kind, $refused->status]);
             self::assertStringContainsString('(410)', $refused->getMessage());
         }
-        self::assertSame('not_activity_json', self::refusal(static fn() => Fetch::answered(new Response(200, [], '{}'))));
+        self::assertSame(
+            'not_activity_json',
+            self::refusal(static fn() => Fetch::answered(new Response(200, [], '{}'))),
+        );
         self::assertSame('too_large', self::refusal(static fn() => Fetch::answered(new Response(200, $typed, null))));
         $request = new Request('GET', 'https://a.example/', [['Accept', 'x'], ['accept', 'y']], '', 1);
         self::assertSame([['ACCEPT', 'z']], $request->replacing('ACCEPT', 'z')->headers);

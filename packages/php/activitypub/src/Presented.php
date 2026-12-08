@@ -42,11 +42,17 @@ final readonly class Presented
         'undated' => 'the signature covers no time it was made at',
         'early' => 'the signature was made later than now',
         'expired' => 'the signature has expired',
-        'stale' => "the signature was made too long ago, so it is taken for a replay; check that the sender's clock and the receiver's are set right",
+        'stale' => "the signature was made too long ago, so it is taken for a replay; check that the sender's clock "
+            . "and the receiver's are set right",
     ];
 
     /** The names the draft's registry gives an algorithm, and whether each says which algorithm it is. */
-    private const array NAMED = ['hs2019' => false, 'rsa-sha256' => true, 'hmac-sha256' => true, 'ecdsa-sha256' => true];
+    private const array NAMED = [
+        'hs2019' => false,
+        'rsa-sha256' => true,
+        'hmac-sha256' => true,
+        'ecdsa-sha256' => true,
+    ];
 
     /** The latest moment the Rust crate holds, in seconds since 1970. */
     private const int LATEST = 253_402_207_200;
@@ -114,9 +120,23 @@ final readonly class Presented
      *
      * @internal
      */
-    public function signingString(#[SensitiveParameter] string $method, #[SensitiveParameter] string $target, #[SensitiveParameter] array $headers): string
-    {
-        return self::stringOf($this->covered, $this->algorithm, $method, $target, $headers, $this->created, $this->expires);
+    public function signingString(
+        #[SensitiveParameter]
+        string $method,
+        #[SensitiveParameter]
+        string $target,
+        #[SensitiveParameter]
+        array $headers,
+    ): string {
+        return self::stringOf(
+            $this->covered,
+            $this->algorithm,
+            $method,
+            $target,
+            $headers,
+            $this->created,
+            $this->expires,
+        );
     }
 
     /**
@@ -130,8 +150,14 @@ final readonly class Presented
      *
      * @internal
      */
-    public function meets(#[SensitiveParameter] array $covered, int $skew, #[SensitiveParameter] array $headers, int $now): void
-    {
+    public function meets(
+        #[SensitiveParameter]
+        array $covered,
+        int $skew,
+        #[SensitiveParameter]
+        array $headers,
+        int $now,
+    ): void {
         if (!array_all($covered, $this->covers(...))) {
             throw self::refusal('uncovered');
         }
@@ -361,9 +387,16 @@ final readonly class Presented
         return implode("\n", $lines);
     }
 
-    /** The value `(request-target)` covers: the method in lower case, a space, and the path and the query as they were sent. */
-    private static function requestTarget(#[SensitiveParameter] string $method, #[SensitiveParameter] string $target): string
-    {
+    /**
+     * The value `(request-target)` covers: the method in lower case, a space, and the path and the
+     * query as they were sent.
+     */
+    private static function requestTarget(
+        #[SensitiveParameter]
+        string $method,
+        #[SensitiveParameter]
+        string $target,
+    ): string {
         $split = Reference::split($target);
         [$scheme, $authority, $path, $query] = [$split->scheme, $split->authority, $split->path, $split->query];
         $held = $authority ?? '';
@@ -416,8 +449,13 @@ final readonly class Presented
      *
      * @internal
      */
-    public static function header(#[SensitiveParameter] string $keyId, string $algorithm, #[SensitiveParameter] array $covered): string
-    {
+    public static function header(
+        #[SensitiveParameter]
+        string $keyId,
+        string $algorithm,
+        #[SensitiveParameter]
+        array $covered,
+    ): string {
         if (preg_match('/^[ !#-~]+$/D', $keyId) !== 1) {
             throw self::refusal('key_id');
         }

@@ -8,7 +8,10 @@ use Lunarlight\ActivityPub\Internal\Read;
 use Lunarlight\Json\JsonObject;
 use SensitiveParameter;
 
-/** What an activity is about: an id alone, or an object it carries, read one level deep, as an `Undo` carries the `Follow` it undoes. */
+/**
+ * What an activity is about: an id alone, or an object it carries, read one level deep, as an
+ * `Undo` carries the `Follow` it undoes.
+ */
 final readonly class ActivityObject
 {
     public function __construct(

@@ -92,7 +92,10 @@ final readonly class Ids
         return $url->port === null ? $url->host : "{$url->host}:{$url->port}";
     }
 
-    /** The document `id` is read from: the id without its fragment. A key's id is most often its actor's id and `#main-key`. */
+    /**
+     * The document `id` is read from: the id without its fragment. A key's id is most often its
+     * actor's id and `#main-key`.
+     */
     public static function documentOf(#[SensitiveParameter] string $id): string
     {
         $at = strpos($id, '#');

@@ -69,7 +69,13 @@ final readonly class Inbox
      */
     public function covering(#[SensitiveParameter] array $covered): self
     {
-        return new self($this->host, array_map(strtolower(...), $covered), $this->window, $this->most, $this->mostCovered);
+        return new self(
+            $this->host,
+            array_map(strtolower(...), $covered),
+            $this->window,
+            $this->most,
+            $this->mostCovered,
+        );
     }
 
     /** The inbox, taking a delivery signed within `milliseconds` of now either way. */

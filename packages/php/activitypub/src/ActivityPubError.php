@@ -36,13 +36,15 @@ final class ActivityPubError extends RuntimeException
         'not_activity_json' => 'the server did not answer the document as ActivityPub JSON',
         'status' => 'the server did not answer with a success',
         'misdirected' => 'the delivery was signed for another host',
-        'algorithm' => "the signature names an algorithm no actor's key is used with, or the key is of a kind no delivery is signed with",
+        'algorithm' => "the signature names an algorithm no actor's key is used with, or the key is of a kind no "
+            . "delivery is signed with",
         'digest_mismatch' => "the delivery's digest does not name its body: a digest is not the body's",
         'digest_unknown' => "the delivery's digest does not name its body: it names no algorithm that is checked",
         'digest_too_long' => "the delivery's digest does not name its body: it is longer than is read",
         'digest_malformed' => "the delivery's digest does not name its body: it is not in its form",
         'forged' => "the delivery's signature is not the key's",
-        'impersonated' => 'the activity names an actor other than the owner of the key that signed it, or has its id on another origin',
+        'impersonated' => 'the activity names an actor other than the owner of the key that signed it, or has its id '
+            . 'on another origin',
         'signature' => "the delivery's signature is refused",
         'bad_resource' => 'the resource is neither an account nor a URL that is read',
         'no_actor' => 'the WebFinger answer names no ActivityPub actor',

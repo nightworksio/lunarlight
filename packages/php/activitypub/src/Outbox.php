@@ -33,8 +33,15 @@ final class Outbox
      * refused as `bad_id`, so that nothing is delivered to an inbox a follower's document could
      * not have named.
      */
-    public static function delivery(#[SensitiveParameter] string $inbox, #[SensitiveParameter] string $activity, Ids $ids, #[SensitiveParameter] string $agent): Request
-    {
+    public static function delivery(
+        #[SensitiveParameter]
+        string $inbox,
+        #[SensitiveParameter]
+        string $activity,
+        Ids $ids,
+        #[SensitiveParameter]
+        string $agent,
+    ): Request {
         if ($ids->origin($inbox) === null) {
             throw new ActivityPubError('bad_id');
         }
@@ -57,8 +64,13 @@ final class Outbox
      * answers only signed fetches asks. A request whose URL is not one an id may be, with plain
      * HTTP and a port taken, is refused as `bad_id`.
      */
-    public static function sign(Request $request, #[SensitiveParameter] string $keyId, SigningKey $key, Clock $clock): Request
-    {
+    public static function sign(
+        Request $request,
+        #[SensitiveParameter]
+        string $keyId,
+        SigningKey $key,
+        Clock $clock,
+    ): Request {
         $now = $clock->now();
         $url = Url::parse($request->url);
         if ($url === null || $url->host === '') {
@@ -93,7 +105,8 @@ final class Outbox
         return match (true) {
             $response->succeeded() => Outcome::delivered(),
             $status === 410 => Outcome::gone(),
-            \in_array($status, [408, 425, 429], true) || ($status >= 500 && $status <= 599) => Outcome::later($response->retryAfter()),
+            \in_array($status, [408, 425, 429], true)
+                || ($status >= 500 && $status <= 599) => Outcome::later($response->retryAfter()),
             default => Outcome::refused($status),
         };
     }

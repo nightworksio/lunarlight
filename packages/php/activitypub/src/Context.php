@@ -13,6 +13,9 @@ enum Context
      */
     case Required;
 
-    /** It is read as if it named Activity Streams, as Activity Streams 2.0 asks of a document served as `application/activity+json`. */
+    /**
+     * It is read as if it named Activity Streams, as Activity Streams 2.0 asks of a document served
+     * as `application/activity+json`.
+     */
     case Assumed;
 }

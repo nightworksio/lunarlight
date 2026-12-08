@@ -65,8 +65,13 @@ final readonly class Actor
      * `endpoints.sharedInbox` or, as some servers write it, from `sharedInbox`. A key it lists
      * without an id or a PEM is passed over.
      */
-    public static function read(#[SensitiveParameter] string $body, #[SensitiveParameter] string $id, Rules $rules = new Rules()): self
-    {
+    public static function read(
+        #[SensitiveParameter]
+        string $body,
+        #[SensitiveParameter]
+        string $id,
+        Rules $rules = new Rules(),
+    ): self {
         $root = Read::streams($body, $rules);
         if ($rules->ids->origin($id) === null) {
             throw new ActivityPubError('bad_id');
@@ -78,7 +83,8 @@ final readonly class Actor
         if (!\in_array($kind, self::TYPES, true)) {
             throw new ActivityPubError('not_actor');
         }
-        $own = static fn(?string $found): ?string => $found !== null && $rules->ids->sameOrigin($found, $id) ? $found : null;
+        $own = static fn(?string $found): ?string => $found !== null
+            && $rules->ids->sameOrigin($found, $id) ? $found : null;
         $inbox = $own(Read::text($root, 'inbox')) ?? throw new ActivityPubError('no_inbox');
         $endpoints = Read::member($root, 'endpoints');
         if ($endpoints !== null && !$endpoints instanceof JsonObject) {
@@ -119,8 +125,13 @@ final readonly class Actor
      * the key, read within `rules`: held by the actor whose document it is, or claimed by an owner
      * who must confirm it.
      */
-    public static function key(#[SensitiveParameter] string $body, #[SensitiveParameter] string $keyId, Rules $rules = new Rules()): Owned|Claimed
-    {
+    public static function key(
+        #[SensitiveParameter]
+        string $body,
+        #[SensitiveParameter]
+        string $keyId,
+        Rules $rules = new Rules(),
+    ): Owned|Claimed {
         $root = Read::streams($body, $rules);
         if ($rules->ids->origin($keyId) === null) {
             throw new ActivityPubError('bad_id');

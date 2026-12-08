@@ -48,13 +48,24 @@ final readonly class NodeInfo
         public ?string $nodeName = null,
     ) {}
 
-    /** The request for `host`'s discovery document, saying it is sent by `agent`, reading no more of the answer than `limits` read. */
-    public static function discover(#[SensitiveParameter] string $host, #[SensitiveParameter] string $agent, Limits $limits = new Limits()): Request
-    {
+    /**
+     * The request for `host`'s discovery document, saying it is sent by `agent`, reading no more of
+     * the answer than `limits` read.
+     */
+    public static function discover(
+        #[SensitiveParameter]
+        string $host,
+        #[SensitiveParameter]
+        string $agent,
+        Limits $limits = new Limits(),
+    ): Request {
         return self::asking("https://{$host}" . self::WELL_KNOWN, $agent, $limits);
     }
 
-    /** The discovery document of a server whose NodeInfo document, in schema 2.1, is at `href`, to be served at {@see NodeInfo::WELL_KNOWN}. */
+    /**
+     * The discovery document of a server whose NodeInfo document, in schema 2.1, is at `href`, to
+     * be served at {@see NodeInfo::WELL_KNOWN}.
+     */
     public static function links(#[SensitiveParameter] string $href): string
     {
         $link = Write::object([['rel', Write::string(self::SCHEMA . '2.1')], ['href', Write::string($href)]]);
@@ -159,8 +170,13 @@ final readonly class NodeInfo
      *
      * @internal
      */
-    public static function asking(#[SensitiveParameter] string $url, #[SensitiveParameter] string $agent, Limits $limits): Request
-    {
+    public static function asking(
+        #[SensitiveParameter]
+        string $url,
+        #[SensitiveParameter]
+        string $agent,
+        Limits $limits,
+    ): Request {
         return new Request('GET', $url, [['Accept', 'application/json'], ['User-Agent', $agent]], '', $limits->bytes);
     }
 
