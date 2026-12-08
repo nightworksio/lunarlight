@@ -143,8 +143,9 @@ final readonly class Actor
         if (!self::acting($root)) {
             throw new ActivityPubError('not_actor');
         }
-        $found = array_find(self::listed($root), static fn(mixed $one): bool => self::keyIdOf($one) === $keyId)
-            ?? throw new ActivityPubError('no_key');
+        // A key it does not list is found as nothing, which has no PEM, and is refused as `no_key`
+        // with a key it lists without one.
+        $found = array_find(self::listed($root), static fn(mixed $one): bool => self::keyIdOf($one) === $keyId);
         $owner = self::ownerOf($found);
         if ($owner !== null && $owner !== $id) {
             throw new ActivityPubError('misnamed');

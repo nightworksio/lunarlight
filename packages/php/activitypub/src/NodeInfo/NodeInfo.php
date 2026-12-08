@@ -73,7 +73,8 @@ final readonly class NodeInfo
     public static function read(#[SensitiveParameter] string $body, Limits $limits = new Limits()): self
     {
         $root = Read::object($body, $limits);
-        $found = Read::member($root, 'software') ?? throw new ActivityPubError('missing');
+        // Software that is not there names no name, and is refused as `missing` for that.
+        $found = Read::member($root, 'software');
         $software = new Software(
             Read::required($found, 'name'),
             Read::text($found, 'version'),

@@ -67,7 +67,10 @@ final readonly class Jrd
         if (!\is_array($links)) {
             throw new ActivityPubError('shape');
         }
-        $read = array_map(Link::read(...), array_values($links));
+        $read = [];
+        foreach ($links as $link) {
+            $read[] = Link::read($link);
+        }
         $subject = Read::text($root, 'subject');
         $aliases = Read::strings(Read::member($root, 'aliases') ?? []);
 

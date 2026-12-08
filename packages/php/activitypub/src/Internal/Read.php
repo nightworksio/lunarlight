@@ -36,17 +36,15 @@ final class Read
     /** `body` read as a JSON object within `limits`, with no key written twice. */
     public static function object(#[SensitiveParameter] string $body, Limits $limits): JsonObject
     {
+        // The bytes are held here, where a bound below zero holds no text too, so the JSON reader
+        // never finds a text longer than its bound.
         if (\strlen($body) > $limits->bytes) {
             throw new ActivityPubError('too_large');
         }
         try {
-            $document = Json::parse($body, new JsonLimits(max(0, $limits->bytes), max(0, $limits->depth)));
+            $document = Json::parse($body, new JsonLimits($limits->bytes, max(0, $limits->depth)));
         } catch (JsonError $refused) {
-            throw new ActivityPubError(match ($refused->reason) {
-                Reason::TooLarge => 'too_large',
-                Reason::TooDeep => 'too_deep',
-                default => 'not_json',
-            });
+            throw new ActivityPubError($refused->reason === Reason::TooDeep ? 'too_deep' : 'not_json');
         }
         if ($document->duplicates !== []) {
             throw new ActivityPubError('repeated');
@@ -122,9 +120,9 @@ final class Read
         }
         $raw = $found instanceof JsonNumber ? $found->written : '';
         // Digits alone, and no more of them than the largest count has, before they are compared.
-        $sound = preg_match('/^[0-9]{1,16}$/D', $raw) === 1 && (int) $raw <= Rules::MOST_COUNT;
+        $count = preg_match('/^[0-9]{1,16}\z/', $raw) === 1 ? (int) $raw : null;
 
-        return $sound ? (int) $raw : throw new ActivityPubError('shape');
+        return $count !== null && $count <= Rules::MOST_COUNT ? $count : throw new ActivityPubError('shape');
     }
 
     /**

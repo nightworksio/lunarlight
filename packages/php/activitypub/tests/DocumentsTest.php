@@ -6,22 +6,28 @@ namespace Lunarlight\ActivityPub\Tests;
 
 use Closure;
 use DateTimeImmutable;
+use Lunarlight\ActivityPub\Activity;
 use Lunarlight\ActivityPub\ActivityPubError;
+use Lunarlight\ActivityPub\Actor;
 use Lunarlight\ActivityPub\Ids;
 use Lunarlight\ActivityPub\Internal\Date;
 use Lunarlight\ActivityPub\Limits;
 use Lunarlight\ActivityPub\Media;
 use Lunarlight\ActivityPub\NodeInfo\Located;
 use Lunarlight\ActivityPub\NodeInfo\NodeInfo;
+use Lunarlight\ActivityPub\Rules;
 use Lunarlight\ActivityPub\WebFinger\Account;
 use Lunarlight\ActivityPub\WebFinger\Jrd;
 use Lunarlight\ActivityPub\WebFinger\Link;
 use Lunarlight\ActivityPub\WebFinger\Resource;
 use Lunarlight\ActivityPub\WebFinger\WebFinger;
+use Lunarlight\Json\JsonObject;
 use PHPUnit\Framework\TestCase;
 
 final class DocumentsTest extends TestCase
 {
+    private const string PEM = "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\n-----END PUBLIC KEY-----\n";
+
     /** The kind of the refusal `run` meets, or `ok` where it meets none. */
     private static function kind(Closure $run): string
     {
@@ -129,6 +135,66 @@ final class DocumentsTest extends TestCase
         self::assertSame('too_deep', self::kind(static fn() => Jrd::read('{}', new Limits(depth: -1))));
         self::assertSame('too_large', self::kind(static fn() => Jrd::read('{}', new Limits(bytes: 1))));
         self::assertSame('ok', self::kind(static fn() => Jrd::read('{}', new Limits(bytes: 2))));
+    }
+
+    public function testADocumentNamesItsContextAndHoldsItsMembersInTheirTypes(): void
+    {
+        $streams = '"@context":["https://example.org/a","https://www.w3.org/ns/activitystreams"]';
+        $follow = '"type":"Follow","actor":"https://a.example/ana"';
+        self::assertSame('ok', self::kind(static fn() => Activity::read("{{$streams},{$follow}}")));
+        self::assertSame('context', self::kind(static fn() => Activity::read('{"@context":["https://example.org/a"],' . $follow . '}')));
+        self::assertSame('shape', self::kind(static fn() => Activity::read("{{$streams},{$follow},\"object\":{\"actor\":5}}")));
+        self::assertSame('too_large', self::kind(static fn() => Jrd::read('', new Limits(bytes: -1))));
+        self::assertSame([256 * 1024, 32], [new Limits()->bytes, new Limits()->depth]);
+        $usage = static fn(string $total): NodeInfo => NodeInfo::read('{"version":"2.1","software":{"name":"x"},"protocols":[],"usage":{"users":{"total":' . $total . '}}}');
+        self::assertSame(Rules::MOST_COUNT, $usage((string) Rules::MOST_COUNT)->usage->users);
+        foreach (['1.5', '9007199254740992', '12345678901234567'] as $wrong) {
+            self::assertSame('shape', self::kind(static fn() => $usage($wrong)), $wrong);
+        }
+        self::assertSame('missing', self::kind(static fn() => NodeInfo::read('{"version":"2.1","protocols":[]}')));
+        self::assertTrue(Media::isActivityJson('application/ld+json; profile=https://www.w3.org/ns/activitystreams'));
+    }
+
+    public function testAnActorsSharedInboxAndKeysAreReadWhereEachIsWritten(): void
+    {
+        $context = '"@context":"https://www.w3.org/ns/activitystreams"';
+        $actor = Actor::read(
+            "{{$context},\"id\":\"https://a.example/ana\",\"type\":\"Person\",\"inbox\":\"https://a.example/ana/inbox\","
+            . '"sharedInbox":"https://a.example/root","endpoints":{"sharedInbox":"https://a.example/shared"}}',
+            'https://a.example/ana',
+        );
+        self::assertSame('https://a.example/shared', $actor->delivered());
+        $key = '"publicKey":{"id":"https://a.example/ana#main-key","publicKeyPem":' . json_encode(self::PEM) . '}';
+        self::assertSame('misnamed', self::kind(static fn() => Actor::key("{{$context},\"type\":\"Person\",{$key}}", 'https://a.example/ana#main-key')));
+        self::assertSame('no_key', self::kind(static fn() => Actor::key(
+            "{{$context},\"id\":\"https://a.example/ana\",\"type\":\"Person\",{$key}}",
+            'https://a.example/ana#other-key',
+        )));
+        self::assertSame(['a', 'b'], Actor::listed(new JsonObject(['publicKey' => [1 => 'a', 3 => 'b']])));
+    }
+
+    public function testAJrdHoldsEachAliasAndLinkItIsGivenAndAWebFingerOrNodeInfoRequestSaysWhoSendsIt(): void
+    {
+        self::assertSame(['a', 'b'], new Jrd()->alias('a')->alias('b')->aliases);
+        self::assertSame('shape', self::kind(static fn() => Jrd::read('{"links":[1]}')));
+        self::assertSame('missing', self::kind(static fn() => Jrd::read('{"links":[{}]}')));
+        $request = WebFinger::request(Resource::parse('acct:ana@social.example'), [], 'tester/1.0');
+        self::assertSame([['Accept', 'application/jrd+json'], ['User-Agent', 'tester/1.0']], $request->headers);
+        self::assertSame([['Accept', 'application/json'], ['User-Agent', 'tester/1.0']], NodeInfo::discover('social.example', 'tester/1.0')->headers);
+    }
+
+    public function testAnAccountOrAResourceIsReadUpToItsMostBytesAndNoLineBreak(): void
+    {
+        $host = '@social.example';
+        $account = str_repeat('a', Account::MOST_RESOURCE - \strlen($host)) . $host;
+        self::assertSame('ok', self::kind(static fn() => Account::parse($account)));
+        self::assertSame('bad_resource', self::kind(static fn() => Account::parse("a{$account}")));
+        self::assertSame('bad_resource', self::kind(static fn() => Account::parse("ana\n@social.example")));
+        self::assertSame('bad_resource', self::kind(static fn() => Account::parse("ana@social.example:80\n")));
+        $url = 'https://social.example/';
+        $long = $url . str_repeat('a', Account::MOST_RESOURCE - \strlen($url));
+        self::assertSame('ok', self::kind(static fn() => Resource::parse($long)));
+        self::assertSame('bad_resource', self::kind(static fn() => Resource::parse("{$long}a")));
     }
 
     public function testARequestsDateIsReadAsRfc2822AndWrittenAsHttpWritesIt(): void
