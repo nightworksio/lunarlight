@@ -61,7 +61,8 @@ final class Ed25519
             return false;
         }
 
-        // @infection-ignore-all equivalent: sodium from 1.0.16 refuses these points as well, and this holds a build with an older one to the same answer
+        // @infection-ignore-all equivalent: sodium from 1.0.16 refuses these points as well, and
+        // this holds a build with an older one to the same answer
         if (self::weak($material['key']) || self::weak(substr($signature, 0, 32))) {
             return false;
         }

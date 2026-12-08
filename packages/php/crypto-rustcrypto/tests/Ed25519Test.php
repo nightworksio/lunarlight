@@ -41,7 +41,9 @@ final class Ed25519Test extends TestCase
         self::assertTrue(Ed25519::weak($eighth));
         $eighth[31] = "\x85";
         self::assertTrue(Ed25519::weak($eighth));
-        self::assertFalse(Ed25519::verifies(PublicKey::ed25519($identity), 'the message', $identity . str_repeat("\0", 32)));
+        self::assertFalse(
+            Ed25519::verifies(PublicKey::ed25519($identity), 'the message', $identity . str_repeat("\0", 32)),
+        );
         self::assertFalse(Ed25519::verifies($public, 'the message', $identity . substr($signature, 32)));
     }
 
