@@ -29,11 +29,12 @@ final class JsonError extends RuntimeException
         string $text,
         /** The byte it is at, from the start of the text. */
         public readonly int $at,
-        int $limit = 0,
+        ?int $limit = null,
     ) {
         $this->kind = $reason->value;
         $before = substr($text, 0, $at);
-        $this->textLine = 1 + substr_count(str_replace("\r\n", "\n", $before), "\n")
+        // A `\r\n` is counted by its `\n`, so the `\r`s counted are those that end a line alone.
+        $this->textLine = 1 + substr_count($before, "\n")
             + substr_count(str_replace("\r\n", '', $before), "\r");
         parent::__construct("line {$this->textLine}: {$reason->says($limit)}");
     }

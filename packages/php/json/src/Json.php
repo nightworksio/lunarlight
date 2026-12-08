@@ -118,6 +118,7 @@ final class Json
             $this->slots[$earlier]['shadowed'] = true;
         }
         usort($this->repeats, static fn(array $one, array $other): int => $one[1] <=> $other[1]);
+        // A value's node holds its children's, which start after it, so the last is made first.
         $nodes = [];
         for ($index = \count($this->slots) - 1; $index >= 0; --$index) {
             $slot = $this->slots[$index];
@@ -131,10 +132,11 @@ final class Json
                 $slot['shadowed'],
             );
         }
-        ksort($nodes);
         $duplicates = array_map(static fn(array $repeat): array => [$repeat[2], $repeat[3]], $this->repeats);
 
-        return new Document($this->text, array_values($nodes), $duplicates);
+        $values = array_map(static fn(int $index): Node => $nodes[$index], array_keys($this->slots));
+
+        return new Document($this->text, $values, $duplicates);
     }
 
     private function space(): void
@@ -165,7 +167,7 @@ final class Json
             if ($open >= $this->depth) {
                 throw new JsonError(Reason::TooDeep, $this->text, $start, $this->depth);
             }
-            $slot = $this->slot($byte === '{' ? 'object' : 'array', $start, $path, $key, null);
+            $slot = $this->slot($byte === '{' ? 'object' : 'array', $start, $start, $path, $key, null);
             ++$this->at;
             $byte === '{' ? $this->object($slot, $path, $open + 1) : $this->array($slot, $path, $open + 1);
             $this->slots[$slot]['span'][1] = $this->at;
@@ -180,20 +182,20 @@ final class Json
             $byte === 'n' => ['null', $this->word('null', null)],
             default => throw $this->unexpected(),
         };
-        $slot = $this->slot($kind, $start, $path, $key, $said);
-        $this->slots[$slot]['span'][1] = $this->at;
-
-        return $slot;
+        return $this->slot($kind, $start, $this->at, $path, $key, $said);
     }
 
     /**
+     * A slot for the value from `start` to `end`, which an array or an object moves once its
+     * last item is read.
+     *
      * @param 'null'|'bool'|'number'|'string'|'array'|'object' $kind
      * @param list<int|string> $path
      */
-    private function slot(string $kind, int $start, #[SensitiveParameter] array $path, ?Key $key, #[SensitiveParameter] string|bool|null $said): int
+    private function slot(string $kind, int $start, int $end, #[SensitiveParameter] array $path, ?Key $key, #[SensitiveParameter] string|bool|null $said): int
     {
         $this->slots[] = [
-            'kind' => $kind, 'span' => [$start, $start], 'path' => $path, 'key' => $key, 'said' => $said,
+            'kind' => $kind, 'span' => [$start, $end], 'path' => $path, 'key' => $key, 'said' => $said,
             'children' => [], 'shadowed' => false,
         ];
 
@@ -390,14 +392,12 @@ final class Json
     private function hex(int $at): int
     {
         $digits = substr($this->text, $at + 2, 4);
-        for ($offset = 0; $offset < 4; ++$offset) {
-            $digit = $digits[$offset] ?? '';
-            if ($digit === '') {
-                throw new JsonError(Reason::End, $this->text, \strlen($this->text));
-            }
-            if (!ctype_xdigit($digit)) {
-                throw new JsonError(Reason::Escape, $this->text, $at);
-            }
+        $read = strspn($digits, '0123456789abcdefABCDEF');
+        if ($read < 4) {
+            // The first that is no digit is past the end of the text, or a byte that is no digit.
+            throw $read === \strlen($digits)
+                ? new JsonError(Reason::End, $this->text, \strlen($this->text))
+                : new JsonError(Reason::Escape, $this->text, $at);
         }
 
         return (int) hexdec($digits);

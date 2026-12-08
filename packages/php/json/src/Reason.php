@@ -29,7 +29,7 @@ enum Reason: string
     case Repeated = 'repeated';
 
     /** What it means, as the end of a sentence, with the limit it went past where it has one. */
-    public function says(int $limit): string
+    public function says(?int $limit): string
     {
         return match ($this) {
             self::End => 'the text ends before the value does',
