@@ -18,7 +18,10 @@ use stdClass;
  */
 final readonly class Jwk
 {
-    /** The most lists and objects one may be within, as the Rust crate reads JSON, and one more, as `json_decode` counts. */
+    /**
+     * The most lists and objects one may be within, as the Rust crate reads JSON, and one more, as
+     * `json_decode` counts.
+     */
     private const int DEPTH = 128;
 
     private function __construct(
@@ -78,7 +81,10 @@ final readonly class Jwk
         return $this->key instanceof PublicKey ? $this->key->kind() : KeyKind::Shared;
     }
 
-    /** The public key, of a key that has one: the key a JWK of public members is, and the public half of a private one. */
+    /**
+     * The public key, of a key that has one: the key a JWK of public members is, and the public
+     * half of a private one.
+     */
     public function public(): ?PublicKey
     {
         return $this->key instanceof PublicKey ? $this->key : null;
@@ -135,7 +141,9 @@ final readonly class Jwk
             }
             $object = json_decode($json, false, self::DEPTH);
 
-            return $object instanceof stdClass ? self::object((array) $object, $name) : throw new KeyError(Reason::Json);
+            return $object instanceof stdClass
+                ? self::object((array) $object, $name)
+                : throw new KeyError(Reason::Json);
         } catch (KeyError $error) {
             throw $error->named($name);
         }

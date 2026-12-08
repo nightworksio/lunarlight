@@ -55,7 +55,13 @@ final class KeyTest extends TestCase
         self::assertSame(Algorithm::Ed25519, Algorithm::fromJws('EdDSA'));
         self::assertNull(Algorithm::fromJws('eddsa'));
         $jws = array_map(static fn(Algorithm $algorithm): string => $algorithm->jws(), Algorithm::cases());
-        self::assertSame(['HS256', 'HS384', 'HS512', 'RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512', 'ES256', 'ES384', 'EdDSA'], $jws);
+        self::assertSame(
+            [
+                'HS256', 'HS384', 'HS512', 'RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512', 'ES256', 'ES384',
+                'EdDSA',
+            ],
+            $jws,
+        );
         foreach (Algorithm::cases() as $algorithm) {
             self::assertSame($algorithm, Algorithm::fromJws($algorithm->jws()));
         }
@@ -67,16 +73,28 @@ final class KeyTest extends TestCase
                 $named[] = $http;
             }
         }
-        self::assertSame(['hmac-sha256', 'rsa-v1_5-sha256', 'rsa-pss-sha512', 'ecdsa-p256-sha256', 'ecdsa-p384-sha384', 'ed25519'], $named);
+        self::assertSame(
+            ['hmac-sha256', 'rsa-v1_5-sha256', 'rsa-pss-sha512', 'ecdsa-p256-sha256', 'ecdsa-p384-sha384', 'ed25519'],
+            $named,
+        );
         self::assertNull(Algorithm::fromHttp('rsa-pss-sha256'));
     }
 
     public function testAnAlgorithmTakesOneKindOfKeyAndHashesWithOneHash(): void
     {
         $kinds = array_map(static fn(Algorithm $algorithm): string => $algorithm->key()->name(), Algorithm::cases());
-        self::assertSame(['shared', 'shared', 'shared', 'rsa', 'rsa', 'rsa', 'rsa', 'rsa', 'rsa', 'ec_p256', 'ec_p384', 'ed25519'], $kinds);
+        self::assertSame(
+            ['shared', 'shared', 'shared', 'rsa', 'rsa', 'rsa', 'rsa', 'rsa', 'rsa', 'ec_p256', 'ec_p384', 'ed25519'],
+            $kinds,
+        );
         $hashes = array_map(static fn(Algorithm $algorithm): string => $algorithm->hash(), Algorithm::cases());
-        self::assertSame(['sha256', 'sha384', 'sha512', 'sha256', 'sha384', 'sha512', 'sha256', 'sha384', 'sha512', 'sha256', 'sha384', 'sha512'], $hashes);
+        self::assertSame(
+            [
+                'sha256', 'sha384', 'sha512', 'sha256', 'sha384', 'sha512', 'sha256', 'sha384', 'sha512', 'sha256',
+                'sha384', 'sha512',
+            ],
+            $hashes,
+        );
         self::assertTrue(Algorithm::EcdsaP384Sha384->fits(KeyKind::EcP384));
         self::assertFalse(Algorithm::EcdsaP384Sha384->fits(KeyKind::EcP256));
     }
@@ -89,7 +107,10 @@ final class KeyTest extends TestCase
         self::assertSame(Curve::P256, KeyKind::EcP256->curve());
         self::assertNull(KeyKind::Rsa->curve());
         $described = array_map(static fn(KeyKind $kind): string => $kind->described(), KeyKind::cases());
-        self::assertSame(['a shared secret', 'an RSA key', 'an EC key on P-256', 'an EC key on P-384', 'an Ed25519 key'], $described);
+        self::assertSame(
+            ['a shared secret', 'an RSA key', 'an EC key on P-256', 'an EC key on P-384', 'an Ed25519 key'],
+            $described,
+        );
         self::assertSame('P-384', Curve::P384->jwk());
         self::assertSame(96, Curve::P384->signatureLength());
     }
@@ -109,11 +130,21 @@ final class KeyTest extends TestCase
         $error = new KeyError(Reason::Armour, 'SIGNING_KEY');
         self::assertSame('armour', $error->kind);
         self::assertSame(Reason::Armour, $error->reason);
-        self::assertSame('the key SIGNING_KEY cannot be read: it is not one PEM block of a key, with nothing around it but whitespace', $error->getMessage());
-        self::assertSame('the key cannot be read: it is larger than a key is read', new KeyError(Reason::TooLarge)->getMessage());
+        self::assertSame(
+            'the key SIGNING_KEY cannot be read: it is not one PEM block of a key, with nothing around it but '
+                . 'whitespace',
+            $error->getMessage(),
+        );
+        self::assertSame(
+            'the key cannot be read: it is larger than a key is read',
+            new KeyError(Reason::TooLarge)->getMessage(),
+        );
         $says = array_map(static fn(Reason $reason): string => $reason->says(), Reason::cases());
         self::assertCount(6, array_unique($says));
-        self::assertSame(['armour', 'encoding', 'json', 'unsupported', 'invalid', 'too_large'], array_map(static fn(Reason $reason): string => $reason->kind(), Reason::cases()));
+        self::assertSame(
+            ['armour', 'encoding', 'json', 'unsupported', 'invalid', 'too_large'],
+            array_map(static fn(Reason $reason): string => $reason->kind(), Reason::cases()),
+        );
 
         try {
             PrivateKey::fromPem(Secret::named('SIGNING_KEY', 'no key'));
@@ -128,7 +159,13 @@ final class KeyTest extends TestCase
     {
         $key = PrivateKey::fromPkcs8(Secret::named('SIGNING_KEY', (string) base64_decode(self::PKCS8, true)));
         $seed = substr((string) base64_decode(self::PKCS8, true), -32);
-        foreach ([(string) $key, json_encode($key, JSON_THROW_ON_ERROR), print_r($key, true), var_export($key, true), self::dumped($key)] as $shown) {
+        foreach ([
+            (string) $key,
+            json_encode($key, JSON_THROW_ON_ERROR),
+            print_r($key, true),
+            var_export($key, true),
+            self::dumped($key),
+        ] as $shown) {
             self::assertStringNotContainsString($seed, $shown);
             self::assertStringNotContainsString(base64_encode($seed), $shown);
         }
@@ -152,7 +189,13 @@ final class KeyTest extends TestCase
     public function testASharedKeyIsNeverShownAndIsNeverEmpty(): void
     {
         $key = SharedKey::of(Secret::named('HMAC_KEY', 'hunter2'));
-        foreach ([(string) $key, json_encode($key, JSON_THROW_ON_ERROR), print_r($key, true), var_export($key, true), self::dumped($key)] as $shown) {
+        foreach ([
+            (string) $key,
+            json_encode($key, JSON_THROW_ON_ERROR),
+            print_r($key, true),
+            var_export($key, true),
+            self::dumped($key),
+        ] as $shown) {
             self::assertStringNotContainsString('hunter2', $shown);
         }
         self::assertSame('[REDACTED:HMAC_KEY]', (string) $key);
@@ -180,7 +223,12 @@ final class KeyTest extends TestCase
     {
         $jwk = Jwk::readSecret(Secret::named('JWK', self::okp(d: self::SEED)));
         $seed = (string) Base64Url::decoded(self::SEED);
-        foreach ([print_r($jwk, true), var_export($jwk, true), self::dumped($jwk), json_encode($jwk, JSON_THROW_ON_ERROR)] as $shown) {
+        foreach ([
+            print_r($jwk, true),
+            var_export($jwk, true),
+            self::dumped($jwk),
+            json_encode($jwk, JSON_THROW_ON_ERROR),
+        ] as $shown) {
             self::assertStringNotContainsString(self::SEED, $shown);
             self::assertStringNotContainsString($seed, $shown);
         }
@@ -241,14 +289,38 @@ final class KeyTest extends TestCase
             'an EC key without a curve' => ['json', '{"kty":"EC","x":"AA","y":"AA"}'],
             'an EC key on P-521' => ['unsupported', '{"kty":"EC","crv":"P-521","x":"AA","y":"AA"}'],
             'an EC key without y' => ['json', '{"kty":"EC","crv":"P-256","x":"AA"}'],
-            'an EC key with a short y' => ['invalid', json_encode(['kty' => 'EC', 'crv' => 'P-256', 'x' => Base64Url::encoded(str_repeat("\1", 32)), 'y' => 'AA'], JSON_THROW_ON_ERROR)],
-            'an EC key with a short d' => ['invalid', json_encode(['kty' => 'EC', 'crv' => 'P-256', 'x' => Base64Url::encoded(str_repeat("\1", 32)), 'y' => Base64Url::encoded(str_repeat("\1", 32)), 'd' => 'AA'], JSON_THROW_ON_ERROR)],
+            'an EC key with a short y' => [
+                'invalid',
+                json_encode(
+                    ['kty' => 'EC', 'crv' => 'P-256', 'x' => Base64Url::encoded(str_repeat("\1", 32)), 'y' => 'AA'],
+                    JSON_THROW_ON_ERROR,
+                ),
+            ],
+            'an EC key with a short d' => [
+                'invalid',
+                json_encode(
+                    [
+                        'kty' => 'EC',
+                        'crv' => 'P-256',
+                        'x' => Base64Url::encoded(str_repeat("\1", 32)),
+                        'y' => Base64Url::encoded(str_repeat("\1", 32)),
+                        'd' => 'AA',
+                    ],
+                    JSON_THROW_ON_ERROR,
+                ),
+            ],
             'an empty secret' => ['invalid', '{"kty":"oct","k":""}'],
             'a secret that is no text' => ['json', '{"kty":"oct","k":1}'],
             'an RSA key without e' => ['json', '{"kty":"RSA","n":"AQ"}'],
             'an RSA key of more primes' => ['unsupported', '{"kty":"RSA","n":"AQAB","e":"AQ","d":"AQ","oth":[]}'],
-            'an RSA key with a prime not base64url' => ['encoding', '{"kty":"RSA","n":"AQAB","e":"AQ","d":"AQ","p":"=","q":"AQ","dp":"AQ","dq":"AQ","qi":"AQ"}'],
-            'an RSA key without its last number' => ['unsupported', '{"kty":"RSA","n":"AQAB","e":"AQ","d":"AQ","p":"AQ","q":"AQ","dp":"AQ","dq":"AQ"}'],
+            'an RSA key with a prime not base64url' => [
+                'encoding',
+                '{"kty":"RSA","n":"AQAB","e":"AQ","d":"AQ","p":"=","q":"AQ","dp":"AQ","dq":"AQ","qi":"AQ"}',
+            ],
+            'an RSA key without its last number' => [
+                'unsupported',
+                '{"kty":"RSA","n":"AQAB","e":"AQ","d":"AQ","p":"AQ","q":"AQ","dp":"AQ","dq":"AQ"}',
+            ],
             'an RSA key with a zero modulus' => ['invalid', '{"kty":"RSA","n":"AA","e":"AQ"}'],
             'too long' => ['too_large', str_pad(self::okp(), PublicKey::MOST_TEXT_BYTES + 1)],
         ];
@@ -275,18 +347,48 @@ final class KeyTest extends TestCase
     public function testAPublicKeyIsReadInEveryFormAndRefusedWhereItIsNone(): void
     {
         self::assertSame('invalid', self::refused(static fn(): PublicKey => PublicKey::ed25519('short')));
-        self::assertSame('too_large', self::refused(static fn(): PublicKey => PublicKey::rsa(str_repeat("\1", 2049), "\1")));
+        self::assertSame(
+            'too_large',
+            self::refused(static fn(): PublicKey => PublicKey::rsa(str_repeat("\1", 2049), "\1")),
+        );
         self::assertSame(16384, PublicKey::rsa("\0\0" . str_repeat("\xFF", 2048), "\0\1")->bits());
         self::assertSame('invalid', self::refused(static fn(): PublicKey => PublicKey::rsa("\1", "\1\1")));
         self::assertSame('invalid', self::refused(static fn(): PublicKey => PublicKey::rsa("\1", "\0")));
-        self::assertSame('unsupported', self::refused(static fn(): PublicKey => PublicKey::ec(Curve::P256, "\x02" . str_repeat("\1", 32))));
-        self::assertSame('unsupported', self::refused(static fn(): PublicKey => PublicKey::ec(Curve::P256, "\x03" . str_repeat("\1", 32))));
-        self::assertSame('invalid', self::refused(static fn(): PublicKey => PublicKey::ec(Curve::P256, "\x02" . str_repeat("\1", 31))));
+        self::assertSame(
+            'unsupported',
+            self::refused(static fn(): PublicKey => PublicKey::ec(Curve::P256, "\x02" . str_repeat("\1", 32))),
+        );
+        self::assertSame(
+            'unsupported',
+            self::refused(static fn(): PublicKey => PublicKey::ec(Curve::P256, "\x03" . str_repeat("\1", 32))),
+        );
+        self::assertSame(
+            'invalid',
+            self::refused(static fn(): PublicKey => PublicKey::ec(Curve::P256, "\x02" . str_repeat("\1", 31))),
+        );
         self::assertSame('invalid', self::refused(static fn(): PublicKey => PublicKey::ec(Curve::P256, '')));
-        self::assertSame('invalid', self::refused(static fn(): PublicKey => PublicKey::ec(Curve::P256, "\x04" . str_repeat("\1", 63))));
-        self::assertSame('too_large', self::refused(static fn(): PublicKey => PublicKey::fromSpki(str_repeat("\0", PublicKey::MOST_KEY_BYTES + 1))));
-        self::assertSame('too_large', self::refused(static fn(): PublicKey => PublicKey::fromPkcs1(str_repeat("\0", PublicKey::MOST_KEY_BYTES + 1))));
-        self::assertSame('too_large', self::refused(static fn(): PublicKey => PublicKey::fromPem(str_repeat(' ', PublicKey::MOST_TEXT_BYTES + 1))));
+        self::assertSame(
+            'invalid',
+            self::refused(static fn(): PublicKey => PublicKey::ec(Curve::P256, "\x04" . str_repeat("\1", 63))),
+        );
+        self::assertSame(
+            'too_large',
+            self::refused(
+                static fn(): PublicKey => PublicKey::fromSpki(str_repeat("\0", PublicKey::MOST_KEY_BYTES + 1)),
+            ),
+        );
+        self::assertSame(
+            'too_large',
+            self::refused(
+                static fn(): PublicKey => PublicKey::fromPkcs1(str_repeat("\0", PublicKey::MOST_KEY_BYTES + 1)),
+            ),
+        );
+        self::assertSame(
+            'too_large',
+            self::refused(
+                static fn(): PublicKey => PublicKey::fromPem(str_repeat(' ', PublicKey::MOST_TEXT_BYTES + 1)),
+            ),
+        );
 
         $ed25519 = PublicKey::ed25519((string) Base64Url::decoded(self::X));
         self::assertSame(['kind' => 'ed25519', 'key' => (string) Base64Url::decoded(self::X)], $ed25519->material());
@@ -298,7 +400,10 @@ final class KeyTest extends TestCase
         $ec = PublicKey::ec(Curve::P384, $point);
         self::assertSame(['kind' => 'ec', 'curve' => Curve::P384, 'point' => $point], $ec->material());
         self::assertSame(384, $ec->bits());
-        self::assertSame(['kind' => 'rsa', 'modulus' => "\1\0", 'exponent' => "\3"], PublicKey::rsa("\0\1\0", "\0\3")->material());
+        self::assertSame(
+            ['kind' => 'rsa', 'modulus' => "\1\0", 'exponent' => "\3"],
+            PublicKey::rsa("\0\1\0", "\0\3")->material(),
+        );
     }
 
     /** @return array<string, array{string, string}> */
@@ -314,11 +419,23 @@ final class KeyTest extends TestCase
             'a byte after the key' => ['encoding', "\x30\x2C{$ed25519}{$key}\x05\x00"],
             'no algorithm' => ['encoding', "\x30\x23{$key}"],
             'no object identifier' => ['encoding', "\x30\x2A\x30\x05\x05\x03\x2B\x65\x70{$key}"],
-            'RSA with parameters that are not NULL' => ['encoding', "\x30\x13\x30\x0F\x06\x09\x2A\x86\x48\x86\xF7\x0D\x01\x01\x01\x05\x02\0\0\x03\x00"],
-            'RSA with more after its parameters' => ['encoding', "\x30\x14\x30\x0F\x06\x09\x2A\x86\x48\x86\xF7\x0D\x01\x01\x01\x05\x00\x05\x00\x03\x01\x00"],
+            'RSA with parameters that are not NULL' => [
+                'encoding',
+                "\x30\x13\x30\x0F\x06\x09\x2A\x86\x48\x86\xF7\x0D\x01\x01\x01\x05\x02\0\0\x03\x00",
+            ],
+            'RSA with more after its parameters' => [
+                'encoding',
+                "\x30\x14\x30\x0F\x06\x09\x2A\x86\x48\x86\xF7\x0D\x01\x01\x01\x05\x00\x05\x00\x03\x01\x00",
+            ],
             'EC without a curve' => ['encoding', "\x30\x0D\x30\x09\x06\x07\x2A\x86\x48\xCE\x3D\x02\x01\x03\x00"],
-            'EC with more after its curve' => ['encoding', "\x30\x17\x30\x12\x06\x07\x2A\x86\x48\xCE\x3D\x02\x01\x06\x05\x2B\x81\x04\x00\x22\x05\x00\x03\x01\x00"],
-            'EC on another curve' => ['unsupported', "\x30\x15\x30\x10\x06\x07\x2A\x86\x48\xCE\x3D\x02\x01\x06\x05\x2B\x81\x04\x00\x23\x03\x01\x00"],
+            'EC with more after its curve' => [
+                'encoding',
+                "\x30\x17\x30\x12\x06\x07\x2A\x86\x48\xCE\x3D\x02\x01\x06\x05\x2B\x81\x04\x00\x22\x05\x00\x03\x01\x00",
+            ],
+            'EC on another curve' => [
+                'unsupported',
+                "\x30\x15\x30\x10\x06\x07\x2A\x86\x48\xCE\x3D\x02\x01\x06\x05\x2B\x81\x04\x00\x23\x03\x01\x00",
+            ],
             'a long-form length below 128' => ['encoding', "\x30\x81\x2A{$ed25519}{$key}"],
             'a length of five bytes' => ['encoding', "\x30\x85\x00\x00\x00\x00\x2A{$ed25519}{$key}"],
             'a length with a zero in front' => ['encoding', "\x30\x82\x00\x80"],
@@ -344,12 +461,31 @@ final class KeyTest extends TestCase
         self::assertTrue($key->equals(PublicKey::rsa("\x0B", "\x03")));
         self::assertSame(4, $key->bits());
         self::assertSame('encoding', self::refused(static fn(): PublicKey => PublicKey::fromPkcs1("{$pkcs1}\0")));
-        self::assertSame('encoding', self::refused(static fn(): PublicKey => PublicKey::fromPkcs1("\x30\x03\x02\x01\x0B")));
-        self::assertSame('encoding', self::refused(static fn(): PublicKey => PublicKey::fromPkcs1("\x30\x09\x02\x01\x0B\x02\x01\x03\x02\x01\x01")));
-        self::assertSame('encoding', self::refused(static fn(): PublicKey => PublicKey::fromPkcs1("\x30\x07\x02\x02\x00\x0B\x02\x01\x03")));
-        self::assertSame('encoding', self::refused(static fn(): PublicKey => PublicKey::fromPkcs1("\x30\x06\x02\x01\x8B\x02\x01\x03")));
-        self::assertSame('encoding', self::refused(static fn(): PublicKey => PublicKey::fromPkcs1("\x30\x05\x02\x00\x02\x01\x03")));
-        self::assertTrue(PublicKey::fromPkcs1("\x30\x07\x02\x02\x00\x8B\x02\x01\x03")->equals(PublicKey::rsa("\x8B", "\x03")));
+        self::assertSame(
+            'encoding',
+            self::refused(static fn(): PublicKey => PublicKey::fromPkcs1("\x30\x03\x02\x01\x0B")),
+        );
+        self::assertSame(
+            'encoding',
+            self::refused(
+                static fn(): PublicKey => PublicKey::fromPkcs1("\x30\x09\x02\x01\x0B\x02\x01\x03\x02\x01\x01"),
+            ),
+        );
+        self::assertSame(
+            'encoding',
+            self::refused(static fn(): PublicKey => PublicKey::fromPkcs1("\x30\x07\x02\x02\x00\x0B\x02\x01\x03")),
+        );
+        self::assertSame(
+            'encoding',
+            self::refused(static fn(): PublicKey => PublicKey::fromPkcs1("\x30\x06\x02\x01\x8B\x02\x01\x03")),
+        );
+        self::assertSame(
+            'encoding',
+            self::refused(static fn(): PublicKey => PublicKey::fromPkcs1("\x30\x05\x02\x00\x02\x01\x03")),
+        );
+        self::assertTrue(
+            PublicKey::fromPkcs1("\x30\x07\x02\x02\x00\x8B\x02\x01\x03")->equals(PublicKey::rsa("\x8B", "\x03")),
+        );
     }
 
     /** @return array<string, array{string}> */
@@ -383,11 +519,20 @@ final class KeyTest extends TestCase
 
     public function testAPemBlockIsReadAcrossItsWhiteSpace(): void
     {
-        $key = PublicKey::fromPem("\u{2003}\n-----BEGIN PUBLIC KEY-----\r\n MCowBQYDK2VwAyEA11qYAYKxCrfV\tS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\f\n-----END PUBLIC KEY-----\u{2003}");
+        $key = PublicKey::fromPem(
+            "\u{2003}\n-----BEGIN PUBLIC KEY-----\r\n "
+                . "MCowBQYDK2VwAyEA11qYAYKxCrfV\tS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\f\n-----END PUBLIC KEY-----\u{2003}",
+        );
         self::assertStringContainsString(self::X, $key->toJwk());
-        self::assertSame('encoding', self::refused(static fn(): PublicKey => PublicKey::fromPem("-----BEGIN PUBLIC KEY-----\n-----END PUBLIC KEY-----")));
         self::assertSame(
-            "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\n-----END PUBLIC KEY-----\n",
+            'encoding',
+            self::refused(
+                static fn(): PublicKey => PublicKey::fromPem("-----BEGIN PUBLIC KEY-----\n-----END PUBLIC KEY-----"),
+            ),
+        );
+        self::assertSame(
+            "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\n"
+                . "-----END PUBLIC KEY-----\n",
             $key->toPem(),
         );
     }
@@ -412,29 +557,88 @@ final class KeyTest extends TestCase
             'no key' => ['encoding', $sequence($version(0), $ed25519)],
             'a byte after it' => ['encoding', $sequence($version(0), $ed25519, $seed, "\x05\x00")],
             'a public key to version 0' => ['encoding', $sequence($version(0), $ed25519, $seed, "\x81\x00")],
-            'a seed of 31 bytes' => ['invalid', $sequence($version(0), $ed25519, $octets($octets(str_repeat("\1", 31))))],
-            'a seed not in an octet string' => ['encoding', $sequence($version(0), $ed25519, $octets(Der::write(Der::NULL, str_repeat("\1", 32))))],
-            'a seed with a byte after it' => ['encoding', $sequence($version(0), $ed25519, $octets($octets(str_repeat("\1", 32)) . "\x05\x00"))],
-            'parameters to Ed25519' => ['encoding', $sequence($version(0), $sequence(Der::oid(Der::ED25519), "\x05\x00"), $seed)],
-            'no object identifier' => ['encoding', $sequence($version(0), $sequence(Der::write(Der::NULL, Der::ED25519)), $seed)],
+            'a seed of 31 bytes' => [
+                'invalid',
+                $sequence($version(0), $ed25519, $octets($octets(str_repeat("\1", 31)))),
+            ],
+            'a seed not in an octet string' => [
+                'encoding',
+                $sequence($version(0), $ed25519, $octets(Der::write(Der::NULL, str_repeat("\1", 32)))),
+            ],
+            'a seed with a byte after it' => [
+                'encoding',
+                $sequence($version(0), $ed25519, $octets($octets(str_repeat("\1", 32)) . "\x05\x00")),
+            ],
+            'parameters to Ed25519' => [
+                'encoding',
+                $sequence($version(0), $sequence(Der::oid(Der::ED25519), "\x05\x00"), $seed),
+            ],
+            'no object identifier' => [
+                'encoding',
+                $sequence($version(0), $sequence(Der::write(Der::NULL, Der::ED25519)), $seed),
+            ],
             'X25519' => ['unsupported', $sequence($version(0), $sequence(Der::oid("\x2B\x65\x6E")), $seed)],
-            'RSA with parameters that are not NULL' => ['encoding', $sequence($version(0), $sequence(Der::oid(Der::RSA_ENCRYPTION), "\x05\x02\0\0"), $octets(''))],
-            'RSA with more after its parameters' => ['encoding', $sequence($version(0), $sequence(Der::oid(Der::RSA_ENCRYPTION), "\x05\x00\x05\x00"), $octets(''))],
-            'RSA with no key' => ['encoding', $sequence($version(0), $sequence(Der::oid(Der::RSA_ENCRYPTION), "\x05\x00"), $octets(''))],
-            'EC without a curve' => ['encoding', $sequence($version(0), $sequence(Der::oid(Der::EC_PUBLIC_KEY)), $octets(''))],
-            'EC with more after its curve' => ['encoding', $sequence($version(0), $sequence(Der::oid(Der::EC_PUBLIC_KEY), Der::oid(Der::P256), "\x05\x00"), $octets(''))],
-            'EC on another curve' => ['unsupported', $sequence($version(0), $sequence(Der::oid(Der::EC_PUBLIC_KEY), Der::oid("\x2B\x81\x04\x00\x23")), $octets(''))],
+            'RSA with parameters that are not NULL' => [
+                'encoding',
+                $sequence($version(0), $sequence(Der::oid(Der::RSA_ENCRYPTION), "\x05\x02\0\0"), $octets('')),
+            ],
+            'RSA with more after its parameters' => [
+                'encoding',
+                $sequence($version(0), $sequence(Der::oid(Der::RSA_ENCRYPTION), "\x05\x00\x05\x00"), $octets('')),
+            ],
+            'RSA with no key' => [
+                'encoding',
+                $sequence($version(0), $sequence(Der::oid(Der::RSA_ENCRYPTION), "\x05\x00"), $octets('')),
+            ],
+            'EC without a curve' => [
+                'encoding',
+                $sequence($version(0), $sequence(Der::oid(Der::EC_PUBLIC_KEY)), $octets('')),
+            ],
+            'EC with more after its curve' => [
+                'encoding',
+                $sequence(
+                    $version(0),
+                    $sequence(Der::oid(Der::EC_PUBLIC_KEY), Der::oid(Der::P256), "\x05\x00"),
+                    $octets(''),
+                ),
+            ],
+            'EC on another curve' => [
+                'unsupported',
+                $sequence(
+                    $version(0),
+                    $sequence(Der::oid(Der::EC_PUBLIC_KEY), Der::oid("\x2B\x81\x04\x00\x23")),
+                    $octets(''),
+                ),
+            ],
             'EC with no key' => ['encoding', $sequence($version(0), $ec, $octets(''))],
             'EC of version 0' => ['encoding', $key($version(0), $private)],
             'EC with no version' => ['encoding', $key($private)],
             'EC with no private value' => ['encoding', $key($version(1), "\x02\x01\x01")],
             'EC with a short private value' => ['invalid', $key($version(1), $private)],
-            'EC naming another curve inside' => ['invalid', $key($version(1), $private, Der::write(Der::CONTEXT_0, Der::oid(Der::P384)))],
-            'EC naming no curve inside' => ['encoding', $key($version(1), $private, Der::write(Der::CONTEXT_0, "\x05\x00"))],
-            'EC naming a curve and more' => ['encoding', $key($version(1), $private, Der::write(Der::CONTEXT_0, Der::oid(Der::P256) . "\x05\x00"))],
-            'EC with a point not in a bit string' => ['encoding', $key($version(1), $private, Der::write(Der::CONTEXT_1, "\x05\x00"))],
-            'EC with a point with unused bits' => ['encoding', $key($version(1), $private, Der::write(Der::CONTEXT_1, "\x03\x02\x01\x04"))],
-            'EC with a point of the wrong length' => ['invalid', $key($version(1), $private, Der::write(Der::CONTEXT_1, "\x03\x02\x00\x04"))],
+            'EC naming another curve inside' => [
+                'invalid',
+                $key($version(1), $private, Der::write(Der::CONTEXT_0, Der::oid(Der::P384))),
+            ],
+            'EC naming no curve inside' => [
+                'encoding',
+                $key($version(1), $private, Der::write(Der::CONTEXT_0, "\x05\x00")),
+            ],
+            'EC naming a curve and more' => [
+                'encoding',
+                $key($version(1), $private, Der::write(Der::CONTEXT_0, Der::oid(Der::P256) . "\x05\x00")),
+            ],
+            'EC with a point not in a bit string' => [
+                'encoding',
+                $key($version(1), $private, Der::write(Der::CONTEXT_1, "\x05\x00")),
+            ],
+            'EC with a point with unused bits' => [
+                'encoding',
+                $key($version(1), $private, Der::write(Der::CONTEXT_1, "\x03\x02\x01\x04")),
+            ],
+            'EC with a point of the wrong length' => [
+                'invalid',
+                $key($version(1), $private, Der::write(Der::CONTEXT_1, "\x03\x02\x00\x04")),
+            ],
             'EC with a byte after its point' => ['encoding', $key($version(1), $private, "\x05\x00")],
             'too large' => ['too_large', str_repeat("\0", PublicKey::MOST_KEY_BYTES + 1)],
         ];
@@ -472,7 +676,10 @@ final class KeyTest extends TestCase
         self::assertIsArray($details['rsa']);
         /** @var array<string, string> $rsa */
         $rsa = $details['rsa'];
-        $numbers = array_map(static fn(string $name): string => $rsa[$name], ['n', 'e', 'd', 'p', 'q', 'dmp1', 'dmq1', 'iqmp']);
+        $numbers = array_map(
+            static fn(string $name): string => $rsa[$name],
+            ['n', 'e', 'd', 'p', 'q', 'dmp1', 'dmq1', 'iqmp'],
+        );
         $pkcs1 = Der::write(0x30, "\x02\x01\x00" . implode('', array_map(Der::integer(...), $numbers)));
         $key = PrivateKey::fromPkcs1(Secret::named('RSA', $pkcs1));
         self::assertSame(KeyKind::Rsa, $key->kind());
@@ -489,17 +696,30 @@ final class KeyTest extends TestCase
             'version 1' => ['unsupported', Der::write(0x30, "\x02\x01\x01{$integers}")],
             'version 2' => ['encoding', Der::write(0x30, "\x02\x01\x02{$integers}")],
             'no version' => ['encoding', Der::write(0x30, $integers)],
-            'a number short' => ['encoding', Der::write(0x30, "\x02\x01\x00" . implode('', array_map(Der::integer(...), \array_slice($numbers, 0, 7))))],
+            'a number short' => [
+                'encoding',
+                Der::write(
+                    0x30,
+                    "\x02\x01\x00" . implode('', array_map(Der::integer(...), \array_slice($numbers, 0, 7))),
+                ),
+            ],
             'a number more' => ['encoding', Der::write(0x30, "\x02\x01\x00{$integers}\x02\x01\x01")],
             'no modulus' => ['encoding', Der::write(0x30, "\x02\x01\x00\x05\x00")],
             'no exponent' => ['encoding', Der::write(0x30, "\x02\x01\x00\x02\x01\x01")],
-            'a modulus too long' => ['too_large', Der::write(0x30, "\x02\x01\x00" . Der::integer(str_repeat("\1", 2049)) . str_repeat("\x02\x01\x01", 7))],
+            'a modulus too long' => [
+                'too_large',
+                Der::write(0x30, "\x02\x01\x00" . Der::integer(str_repeat("\1", 2049)) . str_repeat("\x02\x01\x01", 7)),
+            ],
             'a zero modulus' => ['invalid', Der::write(0x30, "\x02\x01\x00" . str_repeat("\x02\x01\x00", 8))],
             'too large' => ['too_large', str_repeat("\0", PublicKey::MOST_KEY_BYTES + 1)],
             'no sequence' => ['encoding', "\x05\x00"],
         ];
         foreach ($refused as $case => [$kind, $der]) {
-            self::assertSame($kind, self::refused(static fn(): PrivateKey => PrivateKey::fromPkcs1(Secret::of($der))), $case);
+            self::assertSame(
+                $kind,
+                self::refused(static fn(): PrivateKey => PrivateKey::fromPkcs1(Secret::of($der))),
+                $case,
+            );
         }
         try {
             PrivateKey::fromPkcs1(Secret::named('RSA', 'no key'));
@@ -524,9 +744,11 @@ final class KeyTest extends TestCase
             /** @var array<string, string> $ec */
             $ec = $details['ec'];
             $length = $kind->curve()?->length() ?? 0;
-            $point = "\x04" . str_pad($ec['x'], $length, "\0", STR_PAD_LEFT) . str_pad($ec['y'], $length, "\0", STR_PAD_LEFT);
+            $point = "\x04" . str_pad($ec['x'], $length, "\0", STR_PAD_LEFT)
+                . str_pad($ec['y'], $length, "\0", STR_PAD_LEFT);
             $sec1 = Der::write(0x30, "\x02\x01\x01" . Der::write(0x04, str_pad($ec['d'], $length, "\0", STR_PAD_LEFT))
-                . Der::write(0xA0, Der::oid($kind->curve()?->oid() ?? '')) . Der::write(0xA1, Der::write(0x03, "\0{$point}")));
+                . Der::write(0xA0, Der::oid($kind->curve()?->oid() ?? ''))
+                . Der::write(0xA1, Der::write(0x03, "\0{$point}")));
             self::assertSame($kind, PrivateKey::fromSec1(Secret::of($sec1))->kind());
             self::assertSame($kind, PrivateKey::fromPem(Secret::of(Pem::armour($sec1, 'EC PRIVATE KEY')))->kind());
         }
@@ -539,7 +761,11 @@ final class KeyTest extends TestCase
             'no sequence' => ['encoding', "\x05\x00"],
         ];
         foreach ($refused as $case => [$kind, $der]) {
-            self::assertSame($kind, self::refused(static fn(): PrivateKey => PrivateKey::fromSec1(Secret::of($der))), $case);
+            self::assertSame(
+                $kind,
+                self::refused(static fn(): PrivateKey => PrivateKey::fromSec1(Secret::of($der))),
+                $case,
+            );
         }
         try {
             PrivateKey::fromSec1(Secret::named('EC', 'no key'));
@@ -550,8 +776,22 @@ final class KeyTest extends TestCase
 
     public function testAPrivateKeyIsNotReadFromTextLongerThanAKeyIs(): void
     {
-        self::assertSame('too_large', self::refused(static fn(): PrivateKey => PrivateKey::fromPem(Secret::of(str_repeat(' ', PublicKey::MOST_TEXT_BYTES + 1)))));
-        self::assertSame('armour', self::refused(static fn(): PrivateKey => PrivateKey::fromPem(Secret::of(PublicKey::ed25519(str_repeat("\1", 32))->toPem()))));
+        self::assertSame(
+            'too_large',
+            self::refused(
+                static fn(): PrivateKey => PrivateKey::fromPem(
+                    Secret::of(str_repeat(' ', PublicKey::MOST_TEXT_BYTES + 1)),
+                ),
+            ),
+        );
+        self::assertSame(
+            'armour',
+            self::refused(
+                static fn(): PrivateKey => PrivateKey::fromPem(
+                    Secret::of(PublicKey::ed25519(str_repeat("\1", 32))->toPem()),
+                ),
+            ),
+        );
     }
 
     public function testAnEcdsaSignatureIsWrittenInBothForms(): void
@@ -579,7 +819,10 @@ final class KeyTest extends TestCase
         $v1 = "\x30\x31\x02\x01\x01" . substr($der, 5) . "\x81\x01\x00";
         self::assertSame($seed, PrivateKey::fromPkcs8(Secret::of($v1))->exposeEd25519Seed()?->expose());
 
-        self::assertNull((Jwk::readSecret(Secret::of(self::ecJwk()))->private() ?? throw new RuntimeException('no key'))->exposeEd25519Seed());
+        self::assertNull(
+            (Jwk::readSecret(Secret::of(self::ecJwk()))->private() ?? throw new RuntimeException('no key'))
+                ->exposeEd25519Seed(),
+        );
     }
 
     private static function ecJwk(): string
@@ -593,7 +836,10 @@ final class KeyTest extends TestCase
         $ec = $details['ec'];
         $number = static fn(string $name): string => Base64Url::encoded(str_pad($ec[$name], 32, "\0", STR_PAD_LEFT));
 
-        return json_encode(['kty' => 'EC', 'crv' => 'P-256', 'x' => $number('x'), 'y' => $number('y'), 'd' => $number('d')], JSON_THROW_ON_ERROR);
+        return json_encode(
+            ['kty' => 'EC', 'crv' => 'P-256', 'x' => $number('x'), 'y' => $number('y'), 'd' => $number('d')],
+            JSON_THROW_ON_ERROR,
+        );
     }
 
     private static function dumped(mixed $value): string

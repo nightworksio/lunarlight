@@ -27,7 +27,10 @@ final readonly class PublicKey
      */
     public const int MOST_RSA_BYTES = 2048;
 
-    /** The fewest bits of an RSA modulus a signature is made or checked with: RFC 7518 asks for 2048 at least, in section 3.3. */
+    /**
+     * The fewest bits of an RSA modulus a signature is made or checked with: RFC 7518 asks for 2048
+     * at least, in section 3.3.
+     */
     public const int FEWEST_RSA_BITS = 2048;
 
     /**
@@ -50,10 +53,16 @@ final readonly class PublicKey
      */
     public const int MOST_TEXT_BYTES = 2 * self::MOST_KEY_BYTES;
 
-    /** The first byte of a point written with both of its coordinates, which is how a JWK and every library write one. */
+    /**
+     * The first byte of a point written with both of its coordinates, which is how a JWK and every
+     * library write one.
+     */
     private const string UNCOMPRESSED = "\x04";
 
-    /** @param list<non-empty-string> $numbers an Ed25519 key's bytes; an RSA key's modulus and exponent; an EC key's point */
+    /**
+     * @param list<non-empty-string> $numbers an Ed25519 key's bytes; an RSA key's modulus and
+     *                                        exponent; an EC key's point
+     */
     private function __construct(private KeyKind $kind, #[SensitiveParameter] private array $numbers) {}
 
     /**
@@ -107,7 +116,8 @@ final readonly class PublicKey
         if (str_starts_with($point, self::UNCOMPRESSED) && \strlen($point) === 1 + 2 * $length) {
             return new self(KeyKind::ec($curve), [$point]);
         }
-        $compressed = $point !== '' && ($point[0] === "\x02" || $point[0] === "\x03") && \strlen($point) === 1 + $length;
+        $compressed = $point !== '' && ($point[0] === "\x02" || $point[0] === "\x03")
+            && \strlen($point) === 1 + $length;
 
         throw new KeyError($compressed ? Reason::Unsupported : Reason::Invalid);
     }
@@ -209,7 +219,10 @@ final readonly class PublicKey
         return $this->kind;
     }
 
-    /** How many bits the key has: an RSA key's modulus, counted from its first bit that is set, or the size of its curve. */
+    /**
+     * How many bits the key has: an RSA key's modulus, counted from its first bit that is set, or
+     * the size of its curve.
+     */
     public function bits(): int
     {
         return match ($this->kind) {
@@ -259,14 +272,22 @@ final readonly class PublicKey
      * zeros; or an elliptic curve key's point, `0x04` and then `x` and `y` at the full length of
      * the curve.
      *
-     * @return array{kind: 'ed25519', key: non-empty-string}|array{kind: 'rsa', modulus: non-empty-string, exponent: non-empty-string}|array{kind: 'ec', curve: Curve, point: non-empty-string}
+     * @return array{kind: 'ed25519', key: non-empty-string}|array{
+     *     kind: 'rsa',
+     *     modulus: non-empty-string,
+     *     exponent: non-empty-string,
+     * }|array{kind: 'ec', curve: Curve, point: non-empty-string}
      */
     public function material(): array
     {
         $curve = $this->kind->curve();
 
         return match (true) {
-            $this->kind === KeyKind::Rsa => ['kind' => 'rsa', 'modulus' => $this->numbers[0], 'exponent' => $this->numbers[1]],
+            $this->kind === KeyKind::Rsa => [
+                'kind' => 'rsa',
+                'modulus' => $this->numbers[0],
+                'exponent' => $this->numbers[1],
+            ],
             $curve !== null => ['kind' => 'ec', 'curve' => $curve, 'point' => $this->numbers[0]],
             default => ['kind' => 'ed25519', 'key' => $this->numbers[0]],
         };

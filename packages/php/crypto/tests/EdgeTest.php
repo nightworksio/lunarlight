@@ -69,13 +69,36 @@ final class EdgeTest extends TestCase
     public function testEachReaderTakesItsMostBytesAndNoMore(): void
     {
         $most = PublicKey::MOST_KEY_BYTES;
-        self::assertSame('encoding', self::refused(static fn(): PublicKey => PublicKey::fromSpki(str_repeat("\0", $most))));
-        self::assertSame('encoding', self::refused(static fn(): PublicKey => PublicKey::fromPkcs1(str_repeat("\0", $most))));
-        self::assertSame('armour', self::refused(static fn(): PublicKey => PublicKey::fromPem(str_repeat(' ', PublicKey::MOST_TEXT_BYTES))));
-        self::assertSame('encoding', self::refused(static fn(): PrivateKey => PrivateKey::fromPkcs8(Secret::of(str_repeat("\0", $most)))));
-        self::assertSame('encoding', self::refused(static fn(): PrivateKey => PrivateKey::fromPkcs1(Secret::of(str_repeat("\0", $most)))));
-        self::assertSame('armour', self::refused(static fn(): PrivateKey => PrivateKey::fromPem(Secret::of(str_repeat(' ', PublicKey::MOST_TEXT_BYTES)))));
-        $okp = json_encode(['kty' => 'OKP', 'crv' => 'Ed25519', 'x' => Base64Url::encoded(str_repeat("\1", 32))], JSON_THROW_ON_ERROR);
+        self::assertSame(
+            'encoding',
+            self::refused(static fn(): PublicKey => PublicKey::fromSpki(str_repeat("\0", $most))),
+        );
+        self::assertSame(
+            'encoding',
+            self::refused(static fn(): PublicKey => PublicKey::fromPkcs1(str_repeat("\0", $most))),
+        );
+        self::assertSame(
+            'armour',
+            self::refused(static fn(): PublicKey => PublicKey::fromPem(str_repeat(' ', PublicKey::MOST_TEXT_BYTES))),
+        );
+        self::assertSame(
+            'encoding',
+            self::refused(static fn(): PrivateKey => PrivateKey::fromPkcs8(Secret::of(str_repeat("\0", $most)))),
+        );
+        self::assertSame(
+            'encoding',
+            self::refused(static fn(): PrivateKey => PrivateKey::fromPkcs1(Secret::of(str_repeat("\0", $most)))),
+        );
+        self::assertSame(
+            'armour',
+            self::refused(
+                static fn(): PrivateKey => PrivateKey::fromPem(Secret::of(str_repeat(' ', PublicKey::MOST_TEXT_BYTES))),
+            ),
+        );
+        $okp = json_encode(
+            ['kty' => 'OKP', 'crv' => 'Ed25519', 'x' => Base64Url::encoded(str_repeat("\1", 32))],
+            JSON_THROW_ON_ERROR,
+        );
         self::assertSame(KeyKind::Ed25519, Jwk::read(str_pad($okp, PublicKey::MOST_TEXT_BYTES))->kind());
     }
 
@@ -96,8 +119,14 @@ final class EdgeTest extends TestCase
         $numbers = Der::write(Der::INTEGER, str_repeat("\x7F", 123)) . "\x02\x01\x03";
         self::assertSame(128, \strlen($numbers));
         self::assertSame(983, PublicKey::fromPkcs1("\x30\x81\x80{$numbers}")->bits());
-        self::assertSame('encoding', self::refused(static fn(): PublicKey => PublicKey::fromPkcs1("\x30\x80{$numbers}")));
-        self::assertSame('encoding', self::refused(static fn(): PublicKey => PublicKey::fromPkcs1("\x30\x82\x00\x80{$numbers}")));
+        self::assertSame(
+            'encoding',
+            self::refused(static fn(): PublicKey => PublicKey::fromPkcs1("\x30\x80{$numbers}")),
+        );
+        self::assertSame(
+            'encoding',
+            self::refused(static fn(): PublicKey => PublicKey::fromPkcs1("\x30\x82\x00\x80{$numbers}")),
+        );
 
         // Four bytes of length say as much as 4 GiB, and are read; five are not.
         $content = str_repeat("\1", 0x100_0000);
@@ -107,9 +136,22 @@ final class EdgeTest extends TestCase
 
     public function testAnIntegerWithItsFirstBitSetIsNegative(): void
     {
-        self::assertSame('encoding', self::refused(static fn(): PublicKey => PublicKey::fromPkcs1("\x30\x06\x02\x01\x80\x02\x01\x03")));
-        self::assertSame('encoding', self::refused(static fn(): PrivateKey => PrivateKey::fromPkcs1(Secret::of(self::pkcs1(modulus: "\x02\x01\x80")))));
-        self::assertSame('encoding', self::refused(static fn(): PrivateKey => PrivateKey::fromPkcs1(Secret::of(self::pkcs1(exponent: "\x02\x01\x80")))));
+        self::assertSame(
+            'encoding',
+            self::refused(static fn(): PublicKey => PublicKey::fromPkcs1("\x30\x06\x02\x01\x80\x02\x01\x03")),
+        );
+        self::assertSame(
+            'encoding',
+            self::refused(
+                static fn(): PrivateKey => PrivateKey::fromPkcs1(Secret::of(self::pkcs1(modulus: "\x02\x01\x80"))),
+            ),
+        );
+        self::assertSame(
+            'encoding',
+            self::refused(
+                static fn(): PrivateKey => PrivateKey::fromPkcs1(Secret::of(self::pkcs1(exponent: "\x02\x01\x80"))),
+            ),
+        );
         self::assertSame(KeyKind::Rsa, PrivateKey::fromPkcs1(Secret::of(self::pkcs1()))->kind());
     }
 
@@ -122,14 +164,22 @@ final class EdgeTest extends TestCase
             'no private value' => self::sequence("\x02\x01\x01{$another}"),
         ];
         foreach ($refused as $case => $der) {
-            self::assertSame('encoding', self::refused(static fn(): PrivateKey => PrivateKey::fromSec1(Secret::of($der))), $case);
+            self::assertSame(
+                'encoding',
+                self::refused(static fn(): PrivateKey => PrivateKey::fromSec1(Secret::of($der))),
+                $case,
+            );
         }
     }
 
     public function testAPemBlockIsReadBetweenItsOwnLines(): void
     {
         $key = PublicKey::fromPem("-----BEGIN PUBLIC KEY-----\n" . self::PEM_BODY . "\n-----END PUBLIC KEY-----");
-        self::assertTrue($key->equals(PublicKey::fromPem('-----BEGIN PUBLIC KEY-----' . self::PEM_BODY . '-----END PUBLIC KEY-----')));
+        self::assertTrue(
+            $key->equals(
+                PublicKey::fromPem('-----BEGIN PUBLIC KEY-----' . self::PEM_BODY . '-----END PUBLIC KEY-----'),
+            ),
+        );
         foreach ([
             'no BEGIN' => 'XXXXXXXXXXXPUBLIC KEY-----' . self::PEM_BODY . '-----END PUBLIC KEY-----',
             'no dashes after END' => '-----BEGIN PUBLIC KEY-----' . self::PEM_BODY . '-----END PUBLIC KEY=====',
@@ -145,11 +195,22 @@ final class EdgeTest extends TestCase
     public function testAJwkIsRefusedForEachPartThatIsNoKeys(): void
     {
         $ec = static fn(string $x, string $y, string ...$d): string => json_encode(
-            ['kty' => 'EC', 'crv' => 'P-256', 'x' => Base64Url::encoded($x), 'y' => Base64Url::encoded($y), ...array_map(Base64Url::encoded(...), $d)],
+            [
+                'kty' => 'EC',
+                'crv' => 'P-256',
+                'x' => Base64Url::encoded($x),
+                'y' => Base64Url::encoded($y),
+                ...array_map(Base64Url::encoded(...), $d),
+            ],
             JSON_THROW_ON_ERROR,
         );
         $okp = static fn(string $d): string => json_encode(
-            ['kty' => 'OKP', 'crv' => 'Ed25519', 'x' => Base64Url::encoded(str_repeat("\1", 32)), 'd' => Base64Url::encoded($d)],
+            [
+                'kty' => 'OKP',
+                'crv' => 'Ed25519',
+                'x' => Base64Url::encoded(str_repeat("\1", 32)),
+                'd' => Base64Url::encoded($d),
+            ],
             JSON_THROW_ON_ERROR,
         );
         // Too long a value is refused for its length, before a key is written of it.
@@ -159,7 +220,10 @@ final class EdgeTest extends TestCase
             'a long y' => ['invalid', $ec(str_repeat("\1", 32), str_repeat("\1", 33))],
             'a long d on P-256' => ['invalid', $ec(str_repeat("\1", 32), str_repeat("\1", 32), d: $long)],
             'a long Ed25519 seed' => ['invalid', $okp($long)],
-            'an RSA key of more primes with all its numbers' => ['unsupported', '{"kty":"RSA","n":"AQAB","e":"AQ","d":"AQ","p":"AQ","q":"AQ","dp":"AQ","dq":"AQ","qi":"AQ","oth":[]}'],
+            'an RSA key of more primes with all its numbers' => [
+                'unsupported',
+                '{"kty":"RSA","n":"AQAB","e":"AQ","d":"AQ","p":"AQ","q":"AQ","dp":"AQ","dq":"AQ","qi":"AQ","oth":[]}',
+            ],
         ];
         foreach ($refused as $case => [$kind, $json]) {
             self::assertSame($kind, self::refused(static fn(): Jwk => Jwk::read($json)), $case);
@@ -173,18 +237,42 @@ final class EdgeTest extends TestCase
 
     public function testAnEcPointIsWrittenWithOneOfItsPrefixes(): void
     {
-        self::assertSame('invalid', self::refused(static fn(): PublicKey => PublicKey::ec(Curve::P256, "\x05" . str_repeat("\1", 32))));
-        self::assertSame('invalid', self::refused(static fn(): PublicKey => PublicKey::ec(Curve::P256, "\x04" . str_repeat("\1", 32))));
+        self::assertSame(
+            'invalid',
+            self::refused(static fn(): PublicKey => PublicKey::ec(Curve::P256, "\x05" . str_repeat("\1", 32))),
+        );
+        self::assertSame(
+            'invalid',
+            self::refused(static fn(): PublicKey => PublicKey::ec(Curve::P256, "\x04" . str_repeat("\1", 32))),
+        );
     }
 
     public function testASubjectPublicKeyInfoIsRefusedForItsAlgorithmAlone(): void
     {
         $rsa = Der::oid(Der::RSA_ENCRYPTION);
         $key = Der::write(Der::BIT_STRING, "\0" . "\x30\x06\x02\x01\x0B\x02\x01\x03");
-        self::assertSame('encoding', self::refused(static fn(): PublicKey => PublicKey::fromSpki(self::sequence(self::sequence($rsa, "\x05\x01\x00"), $key))));
-        self::assertTrue(PublicKey::fromSpki(self::sequence(self::sequence($rsa, "\x05\x00"), $key))->equals(PublicKey::rsa("\x0B", "\x03")));
+        self::assertSame(
+            'encoding',
+            self::refused(
+                static fn(): PublicKey => PublicKey::fromSpki(
+                    self::sequence(self::sequence($rsa, "\x05\x01\x00"), $key),
+                ),
+            ),
+        );
+        self::assertTrue(
+            PublicKey::fromSpki(
+                self::sequence(self::sequence($rsa, "\x05\x00"), $key),
+            )->equals(PublicKey::rsa("\x0B", "\x03")),
+        );
         $point = Der::write(Der::BIT_STRING, "\0");
-        self::assertSame('encoding', self::refused(static fn(): PublicKey => PublicKey::fromSpki(self::sequence(self::sequence(Der::oid(Der::EC_PUBLIC_KEY)), $point))));
+        self::assertSame(
+            'encoding',
+            self::refused(
+                static fn(): PublicKey => PublicKey::fromSpki(
+                    self::sequence(self::sequence(Der::oid(Der::EC_PUBLIC_KEY)), $point),
+                ),
+            ),
+        );
     }
 
     public function testTwoKeysOfAKindAreTheSameKeyOnlyWithTheSameNumbers(): void
@@ -198,15 +286,34 @@ final class EdgeTest extends TestCase
         $rsa = Der::oid(Der::RSA_ENCRYPTION);
         $ec = self::sequence(Der::oid(Der::EC_PUBLIC_KEY), Der::oid(Der::P256));
         $refused = [
-            'RSA with parameters of a byte' => ['encoding', self::pkcs8(self::sequence($rsa, "\x05\x01\x00"), self::pkcs1())],
-            'EC with more after its curve' => ['encoding', self::pkcs8(self::sequence(Der::oid(Der::EC_PUBLIC_KEY), Der::oid(Der::P256), "\x05\x00"), self::ecKey())],
+            'RSA with parameters of a byte' => [
+                'encoding',
+                self::pkcs8(self::sequence($rsa, "\x05\x01\x00"), self::pkcs1()),
+            ],
+            'EC with more after its curve' => [
+                'encoding',
+                self::pkcs8(
+                    self::sequence(Der::oid(Der::EC_PUBLIC_KEY), Der::oid(Der::P256), "\x05\x00"),
+                    self::ecKey(),
+                ),
+            ],
             'EC with no private value' => ['encoding', self::pkcs8($ec, "\x30\x03\x02\x01\x01")],
-            'EC naming another curve inside' => ['invalid', self::pkcs8($ec, self::ecKey(Der::write(Der::CONTEXT_0, Der::oid(Der::P384))))],
+            'EC naming another curve inside' => [
+                'invalid',
+                self::pkcs8($ec, self::ecKey(Der::write(Der::CONTEXT_0, Der::oid(Der::P384)))),
+            ],
         ];
         foreach ($refused as $case => [$kind, $der]) {
-            self::assertSame($kind, self::refused(static fn(): PrivateKey => PrivateKey::fromPkcs8(Secret::of($der))), $case);
+            self::assertSame(
+                $kind,
+                self::refused(static fn(): PrivateKey => PrivateKey::fromPkcs8(Secret::of($der))),
+                $case,
+            );
         }
-        self::assertSame(KeyKind::Rsa, PrivateKey::fromPkcs8(Secret::of(self::pkcs8(self::sequence($rsa), self::pkcs1())))->kind());
+        self::assertSame(
+            KeyKind::Rsa,
+            PrivateKey::fromPkcs8(Secret::of(self::pkcs8(self::sequence($rsa), self::pkcs1())))->kind(),
+        );
         self::assertSame(KeyKind::EcP256, PrivateKey::fromPkcs8(Secret::of(self::pkcs8($ec, self::ecKey())))->kind());
     }
 
@@ -227,6 +334,9 @@ final class EdgeTest extends TestCase
     {
         $key = PrivateKey::fromPkcs1(Secret::named('SIGNING_KEY', self::pkcs1()));
         self::assertSame(['kind' => 'rsa', 'der' => '[REDACTED:SIGNING_KEY]'], $key->__debugInfo());
-        self::assertSame(['secret' => '[REDACTED:HMAC_KEY]'], SharedKey::of(Secret::named('HMAC_KEY', 'hunter2'))->__debugInfo());
+        self::assertSame(
+            ['secret' => '[REDACTED:HMAC_KEY]'],
+            SharedKey::of(Secret::named('HMAC_KEY', 'hunter2'))->__debugInfo(),
+        );
     }
 }

@@ -47,7 +47,12 @@ enum Algorithm
     {
         return match ($this) {
             self::HmacSha256, self::HmacSha384, self::HmacSha512 => KeyKind::Shared,
-            self::RsaPkcs1Sha256, self::RsaPkcs1Sha384, self::RsaPkcs1Sha512, self::RsaPssSha256, self::RsaPssSha384, self::RsaPssSha512 => KeyKind::Rsa,
+            self::RsaPkcs1Sha256,
+            self::RsaPkcs1Sha384,
+            self::RsaPkcs1Sha512,
+            self::RsaPssSha256,
+            self::RsaPssSha384,
+            self::RsaPssSha512 => KeyKind::Rsa,
             self::EcdsaP256Sha256 => KeyKind::EcP256,
             self::EcdsaP384Sha384 => KeyKind::EcP384,
             self::Ed25519 => KeyKind::Ed25519,

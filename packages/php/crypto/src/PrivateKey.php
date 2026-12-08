@@ -137,8 +137,14 @@ final readonly class PrivateKey implements JsonSerializable, Stringable
      *
      * @throws KeyError
      */
-    public static function ec(Curve $curve, #[SensitiveParameter] string $private, #[SensitiveParameter] string $point, ?string $name): self
-    {
+    public static function ec(
+        Curve $curve,
+        #[SensitiveParameter]
+        string $private,
+        #[SensitiveParameter]
+        string $point,
+        ?string $name,
+    ): self {
         $key = Der::write(
             Der::SEQUENCE,
             self::EC_VERSION

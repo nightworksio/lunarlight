@@ -82,7 +82,11 @@ final class Der
             if ($count > self::LENGTH_BYTES || str_starts_with($bytes, "\0")) {
                 return null;
             }
-            $length = array_reduce(str_split($bytes), static fn(int $sum, string $byte): int => $sum << 8 | \ord($byte), 0);
+            $length = array_reduce(
+                str_split($bytes),
+                static fn(int $sum, string $byte): int => $sum << 8 | \ord($byte),
+                0,
+            );
             if ($length < 0x80) {
                 return null;
             }

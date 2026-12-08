@@ -68,8 +68,14 @@ final class VectorsTest extends VectorsTestCase
     {
         $cases = array_keys(self::vectors());
         self::assertGreaterThanOrEqual(125, \count($cases));
-        foreach (['algorithm/jws/', 'algorithm/http/', 'key/public/', 'key/private/', 'key/takes/', 'ecdsa/from-der/', 'ecdsa/to-der/', 'verify/ed25519/', 'verify/eddsa'] as $part) {
-            self::assertNotEmpty(array_filter($cases, static fn(string $case): bool => str_starts_with($case, $part)), $part);
+        foreach ([
+            'algorithm/jws/', 'algorithm/http/', 'key/public/', 'key/private/', 'key/takes/', 'ecdsa/from-der/',
+            'ecdsa/to-der/', 'verify/ed25519/', 'verify/eddsa',
+        ] as $part) {
+            self::assertNotEmpty(
+                array_filter($cases, static fn(string $case): bool => str_starts_with($case, $part)),
+                $part,
+            );
         }
     }
 
@@ -103,9 +109,13 @@ final class VectorsTest extends VectorsTestCase
     /** @return ?array{jws: string, http: ?string, key: string} */
     private static function named(Input $input): ?array
     {
-        $found = $input->has('jws') ? Algorithm::fromJws($input->text('jws')) : Algorithm::fromHttp($input->text('http'));
+        $found = $input->has('jws')
+            ? Algorithm::fromJws($input->text('jws'))
+            : Algorithm::fromHttp($input->text('http'));
 
-        return $found === null ? null : ['jws' => $found->jws(), 'http' => $found->http(), 'key' => $found->key()->name()];
+        return $found === null
+            ? null
+            : ['jws' => $found->jws(), 'http' => $found->http(), 'key' => $found->key()->name()];
     }
 
     /** @return array<string, mixed> */
@@ -129,7 +139,12 @@ final class VectorsTest extends VectorsTestCase
             self::assertTrue(PublicKey::fromPkcs1($pkcs1)->equals($key));
         }
 
-        return ['kind' => $key->kind()->name(), 'bits' => $key->bits(), 'jwk' => $key->toJwk(), 'spki' => base64_encode($key->toSpki())];
+        return [
+            'kind' => $key->kind()->name(),
+            'bits' => $key->bits(),
+            'jwk' => $key->toJwk(),
+            'spki' => base64_encode($key->toSpki()),
+        ];
     }
 
     /** @return array<string, string> */
@@ -139,14 +154,17 @@ final class VectorsTest extends VectorsTestCase
         if ($form === 'pem') {
             $written = $input->object('written');
             $label = $written->text('label');
-            $key = PrivateKey::fromPem(Secret::of("-----BEGIN {$label}-----\n{$written->text('body')}\n-----END {$label}-----\n"));
+            $key = PrivateKey::fromPem(
+                Secret::of("-----BEGIN {$label}-----\n{$written->text('body')}\n-----END {$label}-----\n"),
+            );
         } else {
             $written = $input->any('written');
             $key = match ($form) {
                 'pkcs8' => PrivateKey::fromPkcs8(Secret::of(self::bytes($written))),
                 'pkcs1' => PrivateKey::fromPkcs1(Secret::of(self::bytes($written))),
                 'sec1' => PrivateKey::fromSec1(Secret::of(self::bytes($written))),
-                'jwk' => Jwk::readSecret(Secret::of(self::json($written)))->private() ?? throw new RuntimeException('no private key'),
+                'jwk' => Jwk::readSecret(Secret::of(self::json($written)))->private()
+                    ?? throw new RuntimeException('no private key'),
                 default => throw new RuntimeException('no form of a private key'),
             };
         }
@@ -183,7 +201,10 @@ final class VectorsTest extends VectorsTestCase
         $curve = $key->kind()->curve() ?? throw new RuntimeException('no curve');
         $length = $curve->length();
 
-        return PublicKey::ec($curve, "\x04" . str_pad($x, $length, "\0", STR_PAD_LEFT) . str_pad($y, $length, "\0", STR_PAD_LEFT));
+        return PublicKey::ec(
+            $curve,
+            "\x04" . str_pad($x, $length, "\0", STR_PAD_LEFT) . str_pad($y, $length, "\0", STR_PAD_LEFT),
+        );
     }
 
     /** Whether an Ed25519 signature holds, as the port answers it where the key is of the kind the algorithm takes. */
