@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Doctor\Internal;
 
+use Lunarlight\Bytes\Pcre;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Doctor\Checked;
 use Lunarlight\Doctor\Report;
@@ -66,7 +67,7 @@ final class Github
      */
     private static function data(string $message): string
     {
-        $printable = (string) preg_replace(self::UNPRINTABLE, '', Utf8::lossy($message));
+        $printable = Pcre::replaced(self::UNPRINTABLE, '', Utf8::lossy($message));
 
         return str_replace(['%', "\r", "\n"], ['%25', '%0D', '%0A'], $printable);
     }

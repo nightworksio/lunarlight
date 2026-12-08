@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Doctor\Internal;
 
+use Lunarlight\Bytes\Pcre;
 use Lunarlight\Doctor\Checked;
 use Lunarlight\Doctor\Report;
 use Lunarlight\Doctor\Status;
@@ -104,10 +105,10 @@ final class Markdown
      * {@see Shown::lines()} writes it, with every character Markdown or HTML would read as syntax
      * written as its reference, and the dot of `www.` too.
      */
-    public static function inert(#[SensitiveParameter] string $text): string
+    private static function inert(#[SensitiveParameter] string $text): string
     {
         $lines = array_map(
-            static fn(string $line): string => (string) preg_replace(self::WWW, '&#46;', strtr($line, self::REFERENCES)),
+            static fn(string $line): string => Pcre::replaced(self::WWW, '&#46;', strtr($line, self::REFERENCES)),
             explode("\n", Shown::lines($text)),
         );
 
