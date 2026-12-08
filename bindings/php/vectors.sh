@@ -24,6 +24,7 @@ failed=0
 parts() {
   case "$1" in
     webhook) echo webhook-sign ;;
+    *) ;;
   esac
 }
 for component in locale messageformat redact statement webhook; do
