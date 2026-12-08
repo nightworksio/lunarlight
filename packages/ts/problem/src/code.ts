@@ -77,9 +77,21 @@ export function explained(code: string, status: number, title: string, docs: str
     );
 }
 
-/** `text` without the ASCII white space around it, which is what is asked of a title. */
+/**
+ * `text` without the ASCII white space around it, which is what is asked of a title. Each end is
+ * read a character at a time, where a pattern anchored at the end would be tried again from every
+ * character of a long run.
+ */
 function blank(text: string): string {
-    return text.replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, '');
+    let start = 0;
+    while (/[\t\n\f\r ]/.test(text.charAt(start))) {
+        start += 1;
+    }
+    let end = text.length;
+    while (/[\t\n\f\r ]/.test(text.charAt(end - 1))) {
+        end -= 1;
+    }
+    return text.slice(start, end);
 }
 
 /**

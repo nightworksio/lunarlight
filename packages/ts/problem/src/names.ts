@@ -19,13 +19,18 @@ const ACCOUNT_MARKERS = ['AUTH', 'USER', 'SESSION', 'COOKIE'];
  * Names that are a credential only as a whole word, being too short to look for inside a longer
  * one: a session cookie is called `SID`, and `INSIDE` is not one.
  */
-const SECRET_WORDS = ['SID'];
+const SECRET_WORDS: ReadonlySet<string> = new Set(['SID']);
 
 /**
  * Headers whose whole value is a credential, whatever it is written in. A scheme comes first and
  * the credential second, and a cookie line is a list of pairs, so the rest of the line goes.
  */
-const SECRET_HEADERS = ['AUTHORIZATION', 'PROXY-AUTHORIZATION', 'COOKIE', 'SET-COOKIE'];
+const SECRET_HEADERS: ReadonlySet<string> = new Set([
+    'AUTHORIZATION',
+    'PROXY-AUTHORIZATION',
+    'COOKIE',
+    'SET-COOKIE',
+]);
 
 /**
  * The shortest run that reads as a key where it stands as a path segment of its own: longer than
@@ -64,13 +69,13 @@ export function isSecret(key: string): boolean {
     const upper = shouted(key);
     return (
         [...KEY_MARKERS, ...ACCOUNT_MARKERS].some((marker) => upper.includes(marker)) ||
-        upper.split(/[^A-Z0-9]/).some((word) => SECRET_WORDS.includes(word))
+        upper.split(/[^A-Z0-9]/).some((word) => SECRET_WORDS.has(word))
     );
 }
 
 /** Whether a name is a header whose whole value is a credential. */
 export function hidesTheLine(name: string): boolean {
-    return SECRET_HEADERS.includes(shouted(name));
+    return SECRET_HEADERS.has(shouted(name));
 }
 
 /**
@@ -152,7 +157,7 @@ export function loginEnds(rest: string): number | undefined {
         return closes;
     }
     const [, password] = cut(authority, ':') ?? [];
-    if (password === undefined || authority.startsWith('[') || /^[0-9]*$/.test(password)) {
+    if (password === undefined || authority.startsWith('[') || /^\d*$/.test(password)) {
         return undefined;
     }
     // The `@` has to stand in the same word and in front of any other address.
@@ -197,7 +202,7 @@ export function readsAsKey(segment: string): boolean {
     return (
         segment.length >= KEY_LENGTH &&
         /^[A-Za-z0-9]+$/.test(segment) &&
-        /[0-9]/.test(segment) &&
+        /\d/.test(segment) &&
         /[A-Za-z]/.test(segment)
     );
 }
