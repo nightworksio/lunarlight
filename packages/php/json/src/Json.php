@@ -34,16 +34,32 @@ final class Json
         . '|[\xE1-\xEC\xEE\xEF][\x80-\xBF]{2}|\xED[\x80-\x9F][\x80-\xBF]|\xF0[\x90-\xBF][\x80-\xBF]{2}'
         . '|[\xF1-\xF3][\x80-\xBF]{3}|\xF4[\x80-\x8F][\x80-\xBF]{2})/';
 
+    /** The bytes a run of a string's own bytes stops at: its quote, the backslash of an escape, a control character. */
+    private const string ENDS_A_RUN = "\"\\\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0A\x0B\x0C\x0D\x0E\x0F"
+        . "\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1A\x1B\x1C\x1D\x1E\x1F";
+
     private int $at = 0;
 
     /**
      * Each value read, in the order it starts.
      *
-     * @var list<array{kind: 'null'|'bool'|'number'|'string'|'array'|'object', span: array{int, int}, path: list<int|string>, key: ?Key, said: string|bool|null, children: list<int>, shadowed: bool}>
+     * @var list<array{
+     *     kind: 'null'|'bool'|'number'|'string'|'array'|'object',
+     *     span: array{int, int},
+     *     path: list<int|string>,
+     *     key: ?Key,
+     *     said: string|bool|null,
+     *     children: list<int>,
+     *     shadowed: bool,
+     * }>
      */
     private array $slots = [];
 
-    /** @var list<array{int, int, array{int, int}, array{int, int}}> each key an earlier member of its object has: the two values, and the spans of their keys */
+    /**
+     * Each key an earlier member of its object has: the two values, and the spans of their keys.
+     *
+     * @var list<array{int, int, array{int, int}, array{int, int}}>
+     */
     private array $repeats = [];
 
     private function __construct(
@@ -147,7 +163,11 @@ final class Json
     /** What is wrong with the byte here, which is not the one JSON wants. */
     private function unexpected(): JsonError
     {
-        return new JsonError($this->at < \strlen($this->text) ? Reason::Unexpected : Reason::End, $this->text, $this->at);
+        return new JsonError(
+            $this->at < \strlen($this->text) ? Reason::Unexpected : Reason::End,
+            $this->text,
+            $this->at,
+        );
     }
 
     /**
@@ -192,8 +212,16 @@ final class Json
      * @param 'null'|'bool'|'number'|'string'|'array'|'object' $kind
      * @param list<int|string> $path
      */
-    private function slot(string $kind, int $start, int $end, #[SensitiveParameter] array $path, ?Key $key, #[SensitiveParameter] string|bool|null $said): int
-    {
+    private function slot(
+        string $kind,
+        int $start,
+        int $end,
+        #[SensitiveParameter]
+        array $path,
+        ?Key $key,
+        #[SensitiveParameter]
+        string|bool|null $said,
+    ): int {
         $this->slots[] = [
             'kind' => $kind, 'span' => [$start, $end], 'path' => $path, 'key' => $key, 'said' => $said,
             'children' => [], 'shadowed' => false,
@@ -328,7 +356,11 @@ final class Json
         ++$this->at;
         $said = '';
         for (;;) {
-            $run = strcspn($this->text, "\"\\\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0A\x0B\x0C\x0D\x0E\x0F\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1A\x1B\x1C\x1D\x1E\x1F", $this->at);
+            $run = strcspn(
+                $this->text,
+                self::ENDS_A_RUN,
+                $this->at,
+            );
             $said .= substr($this->text, $this->at, $run);
             $this->at += $run;
             $byte = $this->text[$this->at] ?? '';

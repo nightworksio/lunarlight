@@ -28,7 +28,9 @@ final class JsonTest extends TestCase
 
     public function testATextIsReadAsTheValueItSays(): void
     {
-        $value = Json::read("\u{feff} {\"a\": [true, false, null, \"x\\u00e9\\ud83d\\ude00\\n\", -1.5e+3], \"1\": {}, \"b\": null}");
+        $value = Json::read(
+            "\u{feff} {\"a\": [true, false, null, \"x\\u00e9\\ud83d\\ude00\\n\", -1.5e+3], \"1\": {}, \"b\": null}",
+        );
         self::assertInstanceOf(JsonObject::class, $value);
         self::assertEquals([true, false, null, "x\u{e9}\u{1f600}\n", new JsonNumber('-1.5e+3')], $value->member('a'));
         self::assertEquals(new JsonObject([]), $value->member('1'));
@@ -106,7 +108,10 @@ final class JsonTest extends TestCase
         self::assertInstanceOf(JsonObject::class, $inner);
         self::assertEquals(new JsonNumber('3'), $inner->member('b'));
         $error = self::error('{"a": 1, "a": 2}');
-        self::assertSame(['repeated', Reason::Repeated, 9, 1], [$error->kind, $error->reason, $error->at, $error->textLine]);
+        self::assertSame(
+            ['repeated', Reason::Repeated, 9, 1],
+            [$error->kind, $error->reason, $error->at, $error->textLine],
+        );
         self::assertSame('line 1: an object has a key more than once', $error->getMessage());
     }
 
@@ -154,9 +159,15 @@ final class JsonTest extends TestCase
     {
         self::assertSame([1024 * 1024, 128], [new Limits()->bytes, new Limits()->depth]);
         $error = self::error('[1, 2]', new Limits(5, 4));
-        self::assertSame(['too_large', 5, 'line 1: the text is longer than 5 bytes'], [$error->kind, $error->at, $error->getMessage()]);
+        self::assertSame(
+            ['too_large', 5, 'line 1: the text is longer than 5 bytes'],
+            [$error->kind, $error->at, $error->getMessage()],
+        );
         $error = self::error('[[[]]]', new Limits(64, 2));
-        self::assertSame(['too_deep', 2, 'line 1: the text nests deeper than 2'], [$error->kind, $error->at, $error->getMessage()]);
+        self::assertSame(
+            ['too_deep', 2, 'line 1: the text nests deeper than 2'],
+            [$error->kind, $error->at, $error->getMessage()],
+        );
         self::assertSame([[[]]], Json::read('[[[]]]', new Limits(6, 3)));
         self::assertSame(1, (int) Json::parse('1', new Limits(1, 0))->root()->said);
     }

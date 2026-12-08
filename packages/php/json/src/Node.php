@@ -45,7 +45,10 @@ final readonly class Node
         return match ($this->kind) {
             'array' => array_map(static fn(self $item): mixed => $item->value(), $this->children),
             'object' => new JsonObject(array_column(
-                array_map(static fn(self $member): array => [$member->key->name ?? '', $member->value()], $this->children),
+                array_map(
+                    static fn(self $member): array => [$member->key->name ?? '', $member->value()],
+                    $this->children,
+                ),
                 1,
                 0,
             )),
