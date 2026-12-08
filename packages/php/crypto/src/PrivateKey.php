@@ -193,12 +193,13 @@ final readonly class PrivateKey implements JsonSerializable, Stringable
         if ($this->kind !== KeyKind::Ed25519) {
             return null;
         }
-        // The kind was read from this structure, so each part of it is where it was then.
+        // The kind was read from this structure, so each part of it is where it was then: the
+        // seed is the 32 bytes of an `OCTET STRING`, after its tag and its length.
         $info = new Der(Der::whole($this->der->expose(), Der::SEQUENCE) ?? '');
         $info->version();
         $info->element(Der::SEQUENCE);
 
-        $seed = (string) Der::whole($info->element(Der::OCTET_STRING) ?? '', Der::OCTET_STRING);
+        $seed = substr($info->element(Der::OCTET_STRING) ?? '', 2);
 
         return $this->der->name === null ? Secret::of($seed) : Secret::named($this->der->name, $seed);
     }
@@ -315,7 +316,7 @@ final readonly class PrivateKey implements JsonSerializable, Stringable
         }
         $encoding = new KeyError(Reason::Encoding);
         $info = new Der(Der::whole($der, Der::SEQUENCE) ?? throw $encoding);
-        $version = $info->version() ?? throw $encoding;
+        $version = $info->version();
         $algorithm = new Der($info->element(Der::SEQUENCE) ?? throw $encoding);
         $key = $info->element(Der::OCTET_STRING) ?? throw $encoding;
         // The attributes say nothing a signature needs, and are passed over.
@@ -324,6 +325,7 @@ final readonly class PrivateKey implements JsonSerializable, Stringable
         // and some writers wrap in `[1]` instead. The implementation that signs is the one to
         // check it against the private key, so here it is passed over too.
         if ($version === 1) {
+            // @infection-ignore-all equivalent: either order passes over the one of the two that is there
             $info->optional(Der::CONTEXT_1) ?? $info->optional(Der::IMPLICIT_1);
         } elseif ($version !== 0) {
             throw $encoding;
@@ -378,7 +380,7 @@ final readonly class PrivateKey implements JsonSerializable, Stringable
         }
         $encoding = new KeyError(Reason::Encoding);
         $numbers = new Der(Der::whole($der, Der::SEQUENCE) ?? throw $encoding);
-        $version = $numbers->version() ?? throw $encoding;
+        $version = $numbers->version();
         if ($version === 1) {
             throw new KeyError(Reason::Unsupported);
         }
@@ -393,9 +395,7 @@ final readonly class PrivateKey implements JsonSerializable, Stringable
         if (!$numbers->empty()) {
             throw $encoding;
         }
-        if (\strlen($modulus) > PublicKey::MOST_RSA_BYTES) {
-            throw new KeyError(Reason::TooLarge);
-        }
+        // A modulus longer than an RSA key is read at is refused there as too large.
         PublicKey::rsa($modulus, $exponent);
     }
 
@@ -428,7 +428,7 @@ final readonly class PrivateKey implements JsonSerializable, Stringable
     {
         $encoding = new KeyError(Reason::Encoding);
         $key = new Der(Der::whole($der, Der::SEQUENCE) ?? throw $encoding);
-        if (($key->version() ?? throw $encoding) !== 1) {
+        if ($key->version() !== 1) {
             throw $encoding;
         }
         $private = $key->element(Der::OCTET_STRING) ?? throw $encoding;

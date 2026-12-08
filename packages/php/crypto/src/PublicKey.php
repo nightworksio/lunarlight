@@ -244,13 +244,13 @@ final readonly class PublicKey
         if ($this->kind !== KeyKind::Rsa) {
             return true;
         }
-        $exponent = $this->numbers[1];
         $bits = $this->bits();
-        // An exponent longer than five bytes is past the largest, and is not read as a number.
-        $value = \strlen($exponent) > 5 ? 0 : (int) hexdec(bin2hex($exponent));
+        // An exponent past the largest is read as a float, or as infinity, and is refused before
+        // it is asked whether it is odd.
+        $exponent = hexdec(bin2hex($this->numbers[1]));
 
         return $bits >= $fewestBits && $bits <= self::MOST_RSA_BITS && (\ord($this->numbers[0][-1]) & 1) === 1
-            && ($value & 1) === 1 && $value > 1 && $value <= self::LARGEST_EXPONENT;
+            && $exponent > 1 && $exponent <= self::LARGEST_EXPONENT && $exponent % 2 === 1;
     }
 
     /**

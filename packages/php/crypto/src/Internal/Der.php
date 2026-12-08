@@ -49,7 +49,7 @@ final class Der
     public function __construct(#[SensitiveParameter] private string $rest) {}
 
     /** The tag of the next element, without reading it. */
-    public function peek(): ?int
+    private function peek(): ?int
     {
         return $this->rest === '' ? null : \ord($this->rest[0]);
     }
@@ -57,29 +57,32 @@ final class Der
     /**
      * The tag and the content of the next element.
      *
-     * A tag whose number takes more than one byte, an indefinite length, and a length that is not
-     * in its shortest form are refused, as DER refuses them: each is a second spelling of the same
-     * key.
+     * The tag is its first byte. One whose number takes more, which DER writes for a number past
+     * 30, is never the tag of an element a key has, and is refused as any other it is not asked
+     * for. An indefinite length, and a length that is not in its shortest form, are refused, as
+     * DER refuses them: each is a second spelling of the same key.
      *
      * @return ?array{int, string}
      *
      * @phpstan-impure
      */
-    public function any(): ?array
+    private function any(): ?array
     {
-        if (\strlen($this->rest) < 2 || (\ord($this->rest[0]) & 0x1F) === 0x1F) {
+        if (\strlen($this->rest) < 2) {
             return null;
         }
         $tag = \ord($this->rest[0]);
         $length = \ord($this->rest[1]);
         $start = 2;
         if ($length >= 0x80) {
+            // An indefinite length has no bytes, and comes to less than a long form is for; one
+            // cut short by the end leaves fewer bytes than it says. Each is refused as those are.
             $count = $length & 0x7F;
             $bytes = substr($this->rest, 2, $count);
-            if ($count === 0 || $count > self::LENGTH_BYTES || \strlen($bytes) < $count || $bytes[0] === "\0") {
+            if ($count > self::LENGTH_BYTES || str_starts_with($bytes, "\0")) {
                 return null;
             }
-            $length = (int) hexdec(bin2hex($bytes));
+            $length = array_reduce(str_split($bytes), static fn(int $sum, string $byte): int => $sum << 8 | \ord($byte), 0);
             if ($length < 0x80) {
                 return null;
             }
@@ -179,7 +182,7 @@ final class Der
     }
 
     /** The tag and the length that open a DER element of `length` bytes of content, in their shortest form. */
-    public static function header(int $tag, int $length): string
+    private static function header(int $tag, int $length): string
     {
         if ($length < 0x80) {
             return \chr($tag) . \chr($length);

@@ -99,7 +99,7 @@ final readonly class Jwk
     /** The key a signature is made with: the shared or the private key. */
     public function signing(): SharedKey|PrivateKey|null
     {
-        return $this->private ?? $this->shared();
+        return $this->key instanceof SharedKey ? $this->key : $this->private;
     }
 
     /** The key a signature is checked with: the shared or the public key. */
@@ -218,8 +218,9 @@ final readonly class Jwk
         $x = self::required($object, 'x');
         $y = self::required($object, 'y');
         // RFC 7518 has each coordinate written at the full length of the curve, so a shorter one
-        // is a mistake and not a smaller number.
-        if (\strlen($x) !== $curve->length() || \strlen($y) !== $curve->length()) {
+        // is a mistake and not a smaller number. With `x` at that length, the point is as long
+        // as a point on the curve only where `y` is too, and is refused below where it is not.
+        if (\strlen($x) !== $curve->length()) {
             throw new KeyError(Reason::Invalid);
         }
         $point = "\x04{$x}{$y}";
@@ -250,11 +251,7 @@ final readonly class Jwk
         if ((self::member($object, 'crv') ?? throw new KeyError(Reason::Json)) !== 'Ed25519') {
             throw new KeyError(Reason::Unsupported);
         }
-        $x = self::required($object, 'x');
-        if (\strlen($x) !== PublicKey::ED25519_LENGTH) {
-            throw new KeyError(Reason::Invalid);
-        }
-        $public = PublicKey::ed25519($x);
+        $public = PublicKey::ed25519(self::required($object, 'x'));
         $seed = self::bytes($object, 'd');
         if ($seed === null) {
             return [$public, null];

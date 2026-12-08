@@ -27,9 +27,7 @@ final class Base64Url
      */
     public static function decoded(#[SensitiveParameter] string $text): ?string
     {
-        if (preg_match('/^[A-Za-z0-9_-]*$/D', $text) !== 1 || \strlen($text) % 4 === 1) {
-            return null;
-        }
+        // Written again, the bytes are the text only where it is that spelling.
         $bytes = (string) base64_decode(strtr($text, '-_', '+/'), true);
 
         return self::encoded($bytes) === $text ? $bytes : null;

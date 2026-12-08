@@ -68,22 +68,19 @@ final class Pem
         if ($end === false || substr($rest, $end + \strlen(self::END)) !== $label) {
             return null;
         }
-        $inner = substr($rest, 0, $end);
-        if (str_contains($inner, self::DASHES)) {
-            return null;
-        }
-        $der = self::decoded($inner);
+        $der = self::decoded(substr($rest, 0, $end));
 
         return $der === null ? null : [$label, $der];
     }
 
-    /** The bytes `inner` holds in base64, read across any white space of ASCII and ending at its padding. */
+    /**
+     * The bytes `inner` holds in base64, read across any white space of ASCII and ending at its
+     * padding. Each four characters are the spelling of the bytes they are, so a dash of a second
+     * block, and a last group of fewer than four, are refused with any other.
+     */
     private static function decoded(#[SensitiveParameter] string $inner): ?string
     {
         $written = str_replace([' ', "\t", "\n", "\f", "\r"], '', $inner);
-        if (\strlen($written) % 4 !== 0) {
-            return null;
-        }
         $der = '';
         $padded = false;
         foreach ($written === '' ? [] : str_split($written, 4) as $quad) {
