@@ -29,11 +29,43 @@ paths = ['''^bindings/wasm/src/redact\.rs$''']
 regexTarget = "line"
 regexes = ['''"password=hunter2 ghp_[0-9A-Za-z]{36}"''']
 
-# The PHP problem package's test of a key a service puts in a path: the
-# hexadecimal digits in order, twice.
+# The PHP withholder's test of a key a service puts in a path: the
+# hexadecimal digits in order, twice. gitleaks reads every commit, and in
+# some of them the withholder is the problem package's.
 [[allowlists]]
 description = "the hexadecimal digits in order, as a key in a PHP test"
 condition = "AND"
 targetRules = ["generic-api-key"]
-paths = ['''^packages/php/problem/tests/WithholderTest\.php$''']
+paths = ['''^packages/php/(problem|secret)/tests/WithholderTest\.php$''']
 regexes = ['''^0123456789abcdef0123456789abcdef$''']
+
+# The webhook signer's tests in the wasm binding: the first key of RFC 8032
+# (section 7.1), published as a test vector, as the PEM of its PKCS#8.
+[[allowlists]]
+description = "RFC 8032's first test key in the wasm binding's webhook tests"
+condition = "AND"
+targetRules = ["private-key"]
+paths = ['''^bindings/wasm/src/webhook(/sign)?\.rs$''']
+regexes = ['''^-----BEGIN PRIVATE KEY-----\\nMC4CAQAwBQYDK2VwBCIEIJ1hsZ3v/VpguoRK9JLsLMREScVpezJpGXA7rAMcrn9g\\n-----END PRIVATE KEY-----$''']
+
+# A PEM block's first line written in code or as a fuzzer's token. What
+# follows it is a quote, a backtick or an escape, never the line break a
+# key's body starts after, so what gitleaks reads as the key is code.
+[[allowlists]]
+description = "a PEM marker in the TS webhook package's code and the fuzzers' dictionaries"
+condition = "AND"
+targetRules = ["private-key"]
+paths = [
+    '''^packages/ts/webhook/(src/sign|test/signed|test/wasm\.test)\.ts$''',
+    '''^fuzz/redact\.dict$''',
+]
+regexes = ['''^-----BEGIN PRIVATE KEY-----[`'\\]''']
+
+# The webhook fuzzer's dictionary, one token to a line: the header name on
+# the line after the token `key=` reads to gitleaks as that key's value.
+[[allowlists]]
+description = "a header name after `key=` in the webhook fuzzer's dictionary"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^fuzz/webhook\.dict$''']
+regexes = ['''^x-hubspot-signature-v3$''']
