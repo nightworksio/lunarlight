@@ -86,7 +86,10 @@ final class WithholderTest extends TestCase
         yield ["pass word: x", 'pass word: x'];
         yield ["pass.word: x", 'pass.word: [REDACTED]'];
         yield ["bad \xFF token={$secret}", "bad \u{FFFD} token=[REDACTED]"];
-        yield ["said: https://ana:{$secret}@h/v1?q=search and more", 'said: https://[REDACTED]@h/v1?[REDACTED] and more'];
+        yield [
+            "said: https://ana:{$secret}@h/v1?q=search and more",
+            'said: https://[REDACTED]@h/v1?[REDACTED] and more',
+        ];
         yield ["said: api_key={$secret}?x=1 and more", 'said: api_key=[REDACTED] and more'];
         // No rule shows a credential another rule is there to withhold.
         yield ["said: https://ana:{$secret}@api.example/v1?apikey={$secret} and more",
@@ -110,8 +113,10 @@ final class WithholderTest extends TestCase
             'PEERS=https://[REDACTED]@one.example,https://[REDACTED]@two.example'];
         yield ["said: https://one.example/,https://bob:{$secret}@two.example/ and more",
             'said: https://one.example/,https://[REDACTED]@two.example/ and more'];
-        yield ["from https://ana:{$secret}@one.example/v1?apikey={$secret} to https://bob:{$secret}@two.example/ failed",
-            'from https://[REDACTED]@one.example/v1?[REDACTED] to https://[REDACTED]@two.example/ failed'];
+        yield [
+            "from https://ana:{$secret}@one.example/v1?apikey={$secret} to https://bob:{$secret}@two.example/ failed",
+            'from https://[REDACTED]@one.example/v1?[REDACTED] to https://[REDACTED]@two.example/ failed',
+        ];
         yield ["said: https://api.example/Auth/Keys/{$secret}?apikey=x and more",
             'said: https://api.example/Auth/Keys/[REDACTED]?[REDACTED] and more'];
         yield ["said: https://tracker.example/{$key}/announce?passkey=x and more",
@@ -132,7 +137,10 @@ final class WithholderTest extends TestCase
         yield ["said: a=1&token={$secret}&b=2&api_key:{$secret} and more",
             'said: a=1&token=[REDACTED]&b=2&api_key:[REDACTED] and more'];
         yield ["said: theme=dark;session={$secret} and more", 'said: theme=dark;session=[REDACTED] and more'];
-        yield ["said: https://ana:p/{$secret}@api.example/v1 and more", 'said: https://[REDACTED]@api.example/v1 and more'];
+        yield [
+            "said: https://ana:p/{$secret}@api.example/v1 and more",
+            'said: https://[REDACTED]@api.example/v1 and more',
+        ];
         yield ["said: https://ana:p?{$secret}@api.example/v1?apikey=x and more",
             'said: https://[REDACTED]@api.example/v1?[REDACTED] and more'];
         yield ["said: https://ana:p#{$secret}@api.example/ and more", 'said: https://[REDACTED]@api.example/ and more'];
@@ -309,9 +317,18 @@ final class WithholderTest extends TestCase
         self::assertSame(['https', 'tok', '@api.example?x=1'], Withholder::login('https://tok@api.example?x=1'));
         self::assertSame(['https', 'tok', '@api.example#top'], Withholder::login('https://tok@api.example#top'));
         self::assertSame(['https', '', '@h'], Withholder::login('https://@h'));
-        self::assertSame(['https', 'ana:p/ss', '@api.example/v1'], Withholder::login('https://ana:p/ss@api.example/v1'));
-        self::assertSame(['https', 'ana:p/s@s', '@api.example/v1'], Withholder::login('https://ana:p/s@s@api.example/v1'));
-        self::assertSame(['https', 'ana:p/ss', "@h\u{2003}more@x"], Withholder::login("https://ana:p/ss@h\u{2003}more@x"));
+        self::assertSame(
+            ['https', 'ana:p/ss', '@api.example/v1'],
+            Withholder::login('https://ana:p/ss@api.example/v1'),
+        );
+        self::assertSame(
+            ['https', 'ana:p/s@s', '@api.example/v1'],
+            Withholder::login('https://ana:p/s@s@api.example/v1'),
+        );
+        self::assertSame(
+            ['https', 'ana:p/ss', "@h\u{2003}more@x"],
+            Withholder::login("https://ana:p/ss@h\u{2003}more@x"),
+        );
         foreach (['https://ana:p/x more@h', "https://ana:p/x\u{2003}@h", 'https://ana:p/x,https://bob@h',
             'http://localhost:3000/@vite', 'http://[::1]:5173/@vite', 'https://ana:/x@h', 'https://ana:p/x'] as $none) {
             self::assertNull(Withholder::login($none), $none);
