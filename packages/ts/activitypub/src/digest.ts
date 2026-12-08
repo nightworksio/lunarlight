@@ -4,7 +4,7 @@
 import { type Bytes, base64, fromBase64, lower, same, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { type Reason } from './error.ts';
-import { type Dictionary, StructuredError, dictionary } from '@nightworksio/lunarlight-http';
+import { type Dictionary, dictionary } from '@nightworksio/lunarlight-http';
 
 /** An algorithm a digest an attacker may choose the body of is checked by: its key, and WebCrypto's name. */
 const HASHES = { 'sha-256': 'SHA-256', 'sha-512': 'SHA-512' } as const;
@@ -23,11 +23,6 @@ export async function digest(hash: Hash, body: Bytes): Promise<Bytes> {
 /** The `Digest` header naming `body` by `hash`, such as `SHA-256=…`. */
 export async function digestField(hash: Hash, body: Bytes): Promise<string> {
     return `${hash.toUpperCase()}=${base64(await digest(hash, body))}`;
-}
-
-/** The `Content-Digest` header naming `body` by `hash`, such as `sha-256=:…:`. */
-export async function contentDigestField(hash: Hash, body: Bytes): Promise<string> {
-    return `${hash}=:${base64(await digest(hash, body))}:`;
 }
 
 /**
@@ -78,11 +73,9 @@ export async function checkContentDigest(
     let members: Dictionary;
     try {
         members = dictionary(field);
-    } catch (error) {
-        if (error instanceof StructuredError) {
-            return 'digest_malformed';
-        }
-        throw error;
+    } catch {
+        // A dictionary is read whole or refused with a `StructuredError`, and nothing else.
+        return 'digest_malformed';
     }
     let checked = false;
     for (const [key, member] of members) {

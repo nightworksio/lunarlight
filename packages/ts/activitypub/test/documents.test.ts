@@ -1,6 +1,18 @@
 import { expect, test } from 'vitest';
 
-import { Ids, Limits, media, nodeinfo, webfinger } from '../src/index.ts';
+import {
+    Actor,
+    Claimed,
+    Ids,
+    Limits,
+    Owned,
+    PublicKey,
+    key,
+    media,
+    nodeinfo,
+    rules,
+    webfinger,
+} from '../src/index.ts';
 import { rfc2822, written } from '../src/date.ts';
 
 const kind = (run: () => unknown): string => {
@@ -258,4 +270,76 @@ test('an id is taken only as the URL parser writes it, and a host only as a name
     expect(webfinger.Resource.parse('http://a.example:8080').host).toBe('a.example:8080');
     expect(webfinger.Account.parse('ana@a-b.example.').host).toBe('a-b.example.');
     expect(kind(() => webfinger.Account.parse('ana@a.123'))).toBe('bad_resource');
+});
+
+test('a date is read with its day, year and zone written each way, and refused where it breaks', () => {
+    const at = Date.UTC(2027, 0, 15, 8, 0, 0);
+    expect(rfc2822('Fri, 1 Jan 2027 08:00 GMT')).toBe(Date.UTC(2027, 0, 1, 8));
+    expect(rfc2822('15 Jan 99 08:00 GMT')).toBe(Date.UTC(1999, 0, 15, 8));
+    expect(rfc2822('15 Jan 127 08:00 GMT')).toBe(at);
+    expect(rfc2822('15 Jan 2027 03:00 -0500')).toBe(at);
+    expect(rfc2822('15 Jan 2027 08:00 z')).toBe(at);
+    expect(rfc2822('15 Jan 2027 08:00 GMT (a \\) b)')).toBe(at);
+    for (const wrong of [
+        'Fri, 15Jan 2027 08:00 GMT',
+        'Fri 15 Jan 2027 08:00 GMT',
+        '15 Ja',
+        '15 Jan 2027 08:00GMT',
+        '15 Jan 2027 08:00 GMT1',
+        '15 Jan 2027 08:00 GMT (open',
+    ]) {
+        expect(rfc2822(wrong), wrong).toBeUndefined();
+    }
+});
+
+test('the rules of an id say what they take', () => {
+    expect([new Ids().http(), new Ids().ports()]).toEqual([false, false]);
+    expect([new Ids().withHttp().http(), new Ids().withPorts().ports()]).toEqual([true, true]);
+});
+
+const ANA = 'https://social.example/users/ana';
+const KEY_ID = `${ANA}#main-key`;
+const PEM =
+    '-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\n-----END PUBLIC KEY-----\n';
+
+/** The document of an actor whose `publicKey` is `keys`, with `more` beside. */
+function actorOf(keys: unknown, more: Record<string, unknown> = {}): string {
+    return JSON.stringify({
+        '@context': 'https://www.w3.org/ns/activitystreams',
+        id: ANA,
+        type: 'Person',
+        inbox: `${ANA}/inbox`,
+        publicKey: keys,
+        ...more,
+    });
+}
+
+test('an actor lists only the keys that are objects with an id and a PEM', () => {
+    const listed = { id: KEY_ID, owner: ANA, publicKeyPem: PEM };
+    const actor = Actor.read(actorOf(['https://social.example/key', listed]), ANA, rules());
+    expect(actor.keys.map((one) => one.id)).toEqual([KEY_ID]);
+    expect(actor.keys[0]?.publicKey().kind()).toBe('ed25519');
+    expect(kind(() => Actor.read(actorOf([], { outbox: 5 }), ANA, rules()))).toBe('shape');
+    const found = key(actorOf(['https://social.example/key', listed]), KEY_ID, rules());
+    expect(found).toEqual(new Owned(KEY_ID, ANA, PublicKey.fromPem(PEM)));
+    const claimed = new Claimed(KEY_ID, ANA, PublicKey.fromPem(PEM));
+    expect(claimed.fetch(rules(), 'tester/1.0').url).toBe(ANA);
+    expect(claimed.confirm(actorOf(['https://social.example/key', listed]), rules()).actor).toBe(
+        ANA,
+    );
+});
+
+test('a count or a reference that is not one is refused, and protocols may be listed one way', () => {
+    const software = '"version":"2.1","software":{"name":"x"}';
+    expect(
+        kind(() => nodeinfo.NodeInfo.read(`{${software},"usage":{"users":{"total":"1"}}}`)),
+    ).toBe('shape');
+    const inbound = nodeinfo.NodeInfo.read(`{${software},"protocols":{"inbound":["a"]}}`);
+    expect(inbound.protocols).toEqual(['a']);
+});
+
+test('a JRD with no subject names a resource by its aliases', () => {
+    const jrd = webfinger.Jrd.read(`{"aliases":["${ANA}"]}`);
+    expect(jrd.names(webfinger.Resource.parse(ANA))).toBe(true);
+    expect(jrd.names(webfinger.Resource.parse(`${ANA}/2`))).toBe(false);
 });

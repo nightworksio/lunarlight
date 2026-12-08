@@ -9,6 +9,7 @@ import {
     Inbox,
     MOST_DIGEST,
     Owned,
+    Presented,
     PublicKey,
     Request,
     answered,
@@ -230,4 +231,175 @@ test('a document is taken from an answer only where it succeeded as ActivityPub 
         1,
     );
     expect(request.replacing('ACCEPT', 'z').headers).toEqual([['ACCEPT', 'z']]);
+});
+
+/** Why `run` throws, or `ok`. */
+function why(run: () => unknown): string {
+    try {
+        run();
+        return 'ok';
+    } catch (error) {
+        return (error as { kind: string }).kind;
+    }
+}
+
+/** The signature the one `Signature` header `value` writes. */
+const presented = (value: string): Presented => Presented.find([['Signature', value]], BOUNDS);
+
+test('a Signature header is read only where it is a list of parameters, once, in its form', () => {
+    const signed = 'keyId="k",signature="AQ=="';
+    expect(why(() => Presented.find([], BOUNDS))).toBe('unsigned');
+    expect(
+        why(() =>
+            Presented.find(
+                [
+                    ['Signature', signed],
+                    ['Signature', signed],
+                ],
+                BOUNDS,
+            ),
+        ),
+    ).toBe('malformed');
+    for (const [wrong, kind] of [
+        ['', 'malformed'],
+        ['keyId', 'malformed'],
+        ['key-id="k",signature="AQ=="', 'malformed'],
+        ['keyId="k",keyId="l",signature="AQ=="', 'malformed'],
+        ['keyId="k', 'malformed'],
+        ['keyId=,signature="AQ=="', 'malformed'],
+        ['keyId=k"l,signature="AQ=="', 'malformed'],
+        ['keyId="k" x', 'malformed'],
+        ['keyId="k"', 'malformed'],
+        [`${signed},algorithm="rsa-sha512"`, 'algorithm'],
+        [`${signed},created=1.2.3`, 'malformed'],
+        [`${signed},created=x`, 'malformed'],
+        [`${signed},created=.5`, 'malformed'],
+        [`${signed},created=99999999999999`, 'malformed'],
+        [`${signed},headers="${'a '.repeat(17)}"`, 'too_many'],
+        [`${signed},headers=""`, 'nothing'],
+        [`${signed},headers="(foo)"`, 'component'],
+        [`${signed},headers="a/b"`, 'malformed'],
+    ] as const) {
+        expect(
+            why(() => presented(wrong)),
+            wrong,
+        ).toBe(kind);
+    }
+    const stamped = presented(' keyId=k, signature="AQ==" ,created=1700000000.5 ');
+    expect([stamped.keyId, stamped.covered]).toEqual(['k', ['(created)']]);
+    expect(presented(signed).covered).toEqual(['date']);
+});
+
+test('a signature meets what is demanded only when it was made, and until it expires', () => {
+    const target = {
+        method: 'POST',
+        target: 'https://a.example/inbox',
+        headers: [] as [string, string][],
+    };
+    const timed = presented(
+        'keyId="k",signature="AQ==",created=100,expires=200,headers="(created) (expires)"',
+    );
+    const meets = (one: Presented, now: number, request = target): string =>
+        why(() => {
+            one.meets([], 0, Infinity, request, now);
+        });
+    expect(meets(timed, 50_000)).toBe('early');
+    expect(meets(timed, 300_000)).toBe('expired');
+    expect(meets(timed, 150_000)).toBe('ok');
+    expect(timed.signingString(target)).toBe('(created): 100\n(expires): 200');
+    expect(meets(presented('keyId="k",signature="AQ==",headers="host"'), 0)).toBe('undated');
+    const dated = presented('keyId="k",signature="AQ=="');
+    const on = (date: string): typeof target => ({ ...target, headers: [['Date', date]] });
+    const at = Date.UTC(2027, 0, 15, 8);
+    expect(meets(dated, at)).toBe('missing');
+    expect(meets(dated, at, on('nonsense'))).toBe('malformed');
+    expect(meets(dated, at, on('Fri, 15 Jan 2027 08:00:00 GMT'))).toBe('ok');
+});
+
+test('a signing string is made only of what is there, on one line, for a target it can name', () => {
+    const target = {
+        method: 'POST',
+        target: 'https://a.example',
+        headers: [] as [string, string][],
+    };
+    const string = (value: string, request = target): string =>
+        presented(`keyId="k",signature="AQ==",${value}`).signingString(request);
+    expect(why(() => string('algorithm="rsa-sha256",created=1,headers="(created)"'))).toBe(
+        'legacy',
+    );
+    expect(why(() => string('headers="(expires)"'))).toBe('missing');
+    expect(string('headers="(request-target)"')).toBe('(request-target): post /');
+    expect(why(() => string('headers="(request-target)"', { ...target, target: 'inbox' }))).toBe(
+        'target',
+    );
+    const valued = (value: string): string =>
+        string('headers="x-a"', { ...target, headers: [['X-A', value]] });
+    expect(valued('a \r\n\t b')).toBe('x-a: a b');
+    expect(why(() => valued('a\nb'))).toBe('broken');
+    expect(why(() => valued('a\rb'))).toBe('broken');
+    expect(
+        why(() => new Presented('k', undefined, [], new Uint8Array([1])).signingString(target)),
+    ).toBe('nothing');
+});
+
+test('a delivery with no body is checked with no digest', async () => {
+    const get = new Request('GET', 'https://inbox.example/inbox', [], new Uint8Array(), 1);
+    const signed = await outbox.sign(get, KEY, await signingJwk(Secret.of(JWK)), clock);
+    const checked = await new Inbox('inbox.example').check(received(signed), clock);
+    expect(checked.presented.covered).toEqual([...COVERED]);
+});
+
+test('a digest is read within its bounds and in its form', async () => {
+    const delivery = received(await delivered());
+    const inbox = new Inbox('inbox.example');
+    const digested = (name: string, value: string): Promise<unknown> =>
+        inbox.check(
+            {
+                ...delivery,
+                headers: [...delivery.headers.filter(([held]) => held !== name), [name, value]],
+            },
+            clock,
+        );
+    await expect(digested('Digest', 'x'.repeat(1025))).rejects.toMatchObject({
+        kind: 'digest_too_long',
+    });
+    await expect(digested('Digest', 'SHA-256')).rejects.toMatchObject({
+        kind: 'digest_malformed',
+    });
+    await expect(digested('Content-Digest', 'sha-256=abc')).rejects.toMatchObject({
+        kind: 'digest_malformed',
+    });
+});
+
+test('a signature by an ECDSA key is checked where it names the algorithm, and only for that key', async () => {
+    const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, [
+        'sign',
+        'verify',
+    ]);
+    const jwk = await crypto.subtle.exportKey('jwk', pair.privateKey);
+    const spki = new Uint8Array(await crypto.subtle.exportKey('spki', pair.publicKey));
+    const pem = `-----BEGIN PUBLIC KEY-----\n${btoa(String.fromCharCode(...spki))}\n-----END PUBLIC KEY-----\n`;
+    const request = outbox.delivery('https://inbox.example/inbox', FOLLOW, new Ids(), 'tester/1.0');
+    const renamed = (sent: Request): ReturnType<typeof received> => {
+        const delivery = received(sent);
+        return {
+            ...delivery,
+            headers: delivery.headers.map(([name, value]): [string, string] => [
+                name,
+                name === 'Signature' ? value.replace('hs2019', 'ecdsa-sha256') : value,
+            ]),
+        };
+    };
+    const inbox = new Inbox('inbox.example');
+    const ec = await outbox.sign(
+        request,
+        KEY,
+        await signingJwk(Secret.of(JSON.stringify(jwk))),
+        clock,
+    );
+    const signed = await inbox.check(renamed(ec), clock);
+    const verified = await signed.verify(new Owned(KEY, ACTOR, PublicKey.fromPem(pem)), rules());
+    expect(verified.actor).toBe(ACTOR);
+    const ed = await inbox.check(renamed(await delivered()), clock);
+    await expect(ed.verify(owned, rules())).rejects.toMatchObject({ kind: 'algorithm' });
 });

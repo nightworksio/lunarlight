@@ -180,3 +180,29 @@ test('a public key the library would refuse is refused, and a signature not in i
     expect(await key.verifies(message, new Uint8Array(64))).toBe(false);
     expect(await key.verifies(message, new Uint8Array(63))).toBe(false);
 });
+
+test('a point that is not on its curve checks no signature', async () => {
+    // A key on P-256 whose point is (1, 1), which the crypto package reads and WebCrypto refuses.
+    const spki = Uint8Array.from([
+        ...[0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01],
+        ...[0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07, 0x03, 0x42, 0x00, 0x04],
+        ...new Uint8Array(64).fill(1),
+    ]);
+    const key = PublicKey.fromPem(pem('PUBLIC KEY', spki));
+    const signature = Uint8Array.from([0x30, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x01]);
+    expect(await key.verifies(new Uint8Array([1]), signature)).toBe(false);
+});
+
+test('a signing key whose parts do not agree signs nothing', async () => {
+    const rsa = await pair(RSA);
+    const key = await signing(Secret.of(rsa.private));
+    // An RSA key held as an Ed25519 key is, with no key of WebCrypto's.
+    await expect(sign({ ...key, made: undefined }, 'a')).rejects.toMatchObject({ kind: 'crypto' });
+    // A key on P-384 held as one on P-256 signs as long a signature as its own curve's.
+    const larger = await signing(
+        Secret.of((await pair({ name: 'ECDSA', namedCurve: 'P-384' })).private),
+    );
+    await expect(sign({ ...larger, kind: 'ec_p256' }, 'a')).rejects.toMatchObject({
+        kind: 'crypto',
+    });
+});

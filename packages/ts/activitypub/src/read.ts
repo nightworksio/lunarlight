@@ -10,7 +10,13 @@
 // keep a different one.
 
 import { type Bytes, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
-import { type Json, JsonError, JsonNumber, JsonObject, parse } from '@nightworksio/lunarlight-json';
+import {
+    type Json,
+    type JsonError,
+    JsonNumber,
+    JsonObject,
+    parse,
+} from '@nightworksio/lunarlight-json';
 
 import { refused } from './error.ts';
 import { Ids } from './id.ts';
@@ -80,12 +86,9 @@ export function object(body: Body, limits: Limits): JsonObject {
     try {
         document = parse(text, { bytes: limits.bytes, depth: limits.depth });
     } catch (error) {
-        if (!(error instanceof JsonError)) {
-            throw error;
-        }
-        throw refused(
-            error.kind === 'too_large' || error.kind === 'too_deep' ? error.kind : 'not_json',
-        );
+        // The JSON reader refuses a text with a `JsonError`, and nothing else.
+        const { kind } = error as JsonError;
+        throw refused(kind === 'too_large' || kind === 'too_deep' ? kind : 'not_json');
     }
     if (document.duplicates.length > 0) {
         throw refused('repeated');

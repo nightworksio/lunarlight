@@ -5,19 +5,19 @@ import { lower } from '@nightworksio/lunarlight-bytes';
 
 const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-const ZONES: Readonly<Record<string, number>> = {
-    ut: 0,
-    gmt: 0,
-    z: 0,
-    est: -5,
-    edt: -4,
-    cst: -6,
-    cdt: -5,
-    mst: -7,
-    mdt: -6,
-    pst: -8,
-    pdt: -7,
-};
+const ZONES: ReadonlyMap<string, number> = new Map([
+    ['ut', 0],
+    ['gmt', 0],
+    ['z', 0],
+    ['est', -5],
+    ['edt', -4],
+    ['cst', -6],
+    ['cdt', -5],
+    ['mst', -7],
+    ['mdt', -6],
+    ['pst', -8],
+    ['pdt', -7],
+]);
 
 /** A reader of a date, from its start, that throws where the text is not one. */
 class Cursor {
@@ -113,7 +113,8 @@ function read(cursor: Cursor): number {
     }
     const month = cursor.name(MONTHS);
     cursor.needSpace();
-    const digits = /^\d{0,4}/.exec(cursor.rest)?.[0].length ?? 0;
+    // The digits written, as far as four: up to the first character that is none, or the end.
+    const digits = Math.min(cursor.rest.search(/\D|$/), 4);
     if (digits < 2) {
         throw new RangeError();
     }
@@ -160,10 +161,12 @@ function zone(cursor: Cursor): number {
         const minutes = cursor.number(2, 0, 59);
         return (sign === '-' ? -1 : 1) * (hours * 60 + minutes);
     }
-    const name = lower(/^[^ \t\n\f\r]{0,5}/.exec(cursor.rest)?.[0] ?? '');
+    // At most five characters, up to the first white space.
+    const name = lower(cursor.rest.slice(0, 5).replace(/[ \t\n\f\r][^]*$/, ''));
     cursor.at += name.length;
-    if (Object.hasOwn(ZONES, name)) {
-        return (ZONES[name] ?? 0) * 60;
+    const hours = ZONES.get(name);
+    if (hours !== undefined) {
+        return hours * 60;
     }
     // A military zone, or any other name of letters, is read as UTC, as RFC 2822 asks.
     if (/^(?:[a-ik-z]|[a-z]{3,})$/.test(name)) {

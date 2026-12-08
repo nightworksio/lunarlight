@@ -149,19 +149,14 @@ function formed(text: string): string {
 
 /** `text` as a form's query is read: a `+` is a space, an escape its byte, and bytes that are no UTF-8 as U+FFFD. */
 function unformed(text: string): string {
-    const bytes = utf8(text.replace(/\+/g, ' '));
-    const out: number[] = [];
-    for (let at = 0; at < bytes.length; at += 1) {
-        const byte = bytes[at] ?? 0;
-        const escaped = String.fromCharCode(bytes[at + 1] ?? 0, bytes[at + 2] ?? 0);
-        if (byte === 0x25 && /^[0-9a-fA-F]{2}$/.test(escaped)) {
-            out.push(parseInt(escaped, 16));
-            at += 2;
-        } else {
-            out.push(byte);
-        }
-    }
-    return new TextDecoder().decode(Uint8Array.from(out));
+    // Each byte is held as the character of its value, so an escape is read where it stands.
+    const bytes = Array.from(utf8(text.replace(/\+/g, ' ')), (byte) => String.fromCharCode(byte));
+    const unescaped = bytes
+        .join('')
+        .replace(/%([0-9a-fA-F]{2})/g, (_, escaped: string) =>
+            String.fromCharCode(parseInt(escaped, 16)),
+        );
+    return new TextDecoder().decode(Uint8Array.from(unescaped, (one) => one.charCodeAt(0)));
 }
 
 /**

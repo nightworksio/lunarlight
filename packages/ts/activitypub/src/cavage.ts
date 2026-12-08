@@ -209,16 +209,10 @@ function stamp(written: string | undefined): Stamp | undefined {
     if (written === undefined) {
         return undefined;
     }
-    const [whole = '', fraction, ...more] = written.split('.');
-    const digits = /^\d+$/;
-    if (
-        !digits.test(whole) ||
-        (fraction !== undefined && !digits.test(fraction)) ||
-        more.length > 0
-    ) {
+    if (!/^\d+(?:\.\d+)?$/.test(written)) {
         throw refusal('malformed');
     }
-    const seconds = Number(whole);
+    const seconds = Number.parseInt(written, 10);
     // The range of a moment, as the Rust crate holds one.
     if (seconds > 253_402_207_200) {
         throw refusal('malformed');
@@ -354,8 +348,11 @@ function unfolded(value: string): string {
     let rest = value;
     for (;;) {
         const fold = /\r?\n|\r/.exec(rest);
-        const next = fold === null ? undefined : rest.slice(fold.index + fold[0].length);
-        if (fold === null || next === undefined || fold[0] === '\r' || !/^[ \t]/.test(next)) {
+        if (fold === null) {
+            return out + rest;
+        }
+        const next = rest.slice(fold.index + fold[0].length);
+        if (fold[0] === '\r' || !/^[ \t]/.test(next)) {
             return out + rest;
         }
         out += `${rest.slice(0, fold.index).replace(/[ \t]+$/, '')} `;

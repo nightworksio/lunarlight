@@ -28,8 +28,8 @@ export function parsed(text: string): URL | undefined {
 
 /** Whether the host of `url` is a name, and not an address. */
 export function named(url: URL): boolean {
-    const labels = url.hostname.split('.');
-    return url.hostname !== '' && !url.hostname.startsWith('[') && !numeric(labels.at(-1) ?? '');
+    const last = url.hostname.slice(url.hostname.lastIndexOf('.') + 1);
+    return url.hostname !== '' && !url.hostname.startsWith('[') && !numeric(last);
 }
 
 /**
@@ -98,11 +98,6 @@ export class Ids {
         const origin = this.origin(one);
         return origin !== undefined && origin === this.origin(other);
     }
-}
-
-/** The host and any port of an id, as its `Host` header names it. */
-export function authorityOf(split: Split): string {
-    return split.port === undefined ? split.host : `${split.host}:${split.port}`;
 }
 
 /** The document `id` is read from: the id without its fragment. A key's id is most often its actor's id and `#main-key`. */

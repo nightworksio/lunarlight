@@ -6,15 +6,13 @@
 // ports checks: an RSA key the crypto package's key says is taken, and an Ed25519 key or signature
 // that a strict check takes, as `@nightworksio/lunarlight-crypto-rustcrypto` checks it.
 
-import { type Bytes, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, fromLenientBase64, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     type Curve,
     type KeyKind as Kind,
     Jwk,
-    KeyError,
     PrivateKey,
     PublicKey as Key,
-    fromBase64url,
     signatureFromDer,
     signatureToDer,
 } from '@nightworksio/lunarlight-crypto';
@@ -43,8 +41,9 @@ export class PublicKey {
     static fromPem(pem: string): PublicKey {
         try {
             return new PublicKey(Key.fromPem(pem));
-        } catch (error) {
-            throw error instanceof KeyError ? refused('bad_key') : error;
+        } catch {
+            // The crypto package refuses a key it cannot read with a `KeyError`, and nothing else.
+            throw refused('bad_key');
         }
     }
 
@@ -191,9 +190,12 @@ async function taken(
         'jwk',
         await crypto.subtle.importKey('pkcs8', pkcs8, imported, true, ['sign']),
     );
-    const modulus = fromBase64url(numbers.n ?? '') ?? new Uint8Array();
-    const exponent = fromBase64url(numbers.e ?? '') ?? new Uint8Array();
-    return Key.rsa(modulus, exponent).takes();
+    return Key.rsa(exported(numbers.n), exported(numbers.e)).takes();
+}
+
+/** The bytes of a number of a key WebCrypto exported, which writes every one in base64url. */
+function exported(number: string | undefined): Bytes {
+    return fromLenientBase64(String(number).replaceAll('-', '+').replaceAll('_', '/'));
 }
 
 /** What WebCrypto imports a key of `kind` as, and signs with it as. */
