@@ -35,7 +35,9 @@ final class Frame implements Stringable
     /** A frame with nothing in it yet. */
     public function __construct()
     {
-        $this->held = new SensitiveParameterValue(['comment' => null, 'retry' => null, 'id' => null, 'name' => null, 'data' => null]);
+        $this->held = new SensitiveParameterValue(
+            ['comment' => null, 'retry' => null, 'id' => null, 'name' => null, 'data' => null],
+        );
     }
 
     /** A frame carrying `data`, which a reader dispatches as a `message`. */
@@ -44,7 +46,10 @@ final class Frame implements Stringable
         return new self()->data($data);
     }
 
-    /** A frame of `text` as a comment alone, which every reader passes over: what keeps a quiet connection from looking dead. */
+    /**
+     * A frame of `text` as a comment alone, which every reader passes over: what keeps a quiet
+     * connection from looking dead.
+     */
     public static function commentOnly(#[SensitiveParameter] string $text): self
     {
         return new self()->comment($text);
