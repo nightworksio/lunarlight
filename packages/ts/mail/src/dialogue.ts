@@ -98,7 +98,6 @@ export class Dialogue {
     #upgrading = false;
     #recipient = 0;
     #offered: string[] = [];
-    #last: Reply | undefined;
 
     private constructor(hello: string, opening: Opening) {
         this.#hello = hello;
@@ -200,7 +199,6 @@ export class Dialogue {
     }
 
     #next(reply: Reply, awaiting: Awaiting): Step {
-        this.#last = reply;
         if (typeof awaiting === 'object') {
             return awaiting.signing === 'authenticating'
                 ? this.#authenticated(reply, awaiting.auth)
@@ -219,7 +217,7 @@ export class Dialogue {
                 this.#upgrading = true;
                 return { next: 'starttls' };
             case 'proving':
-                return reply.code === 235 ? this.#mail() : failed(reply, 'auth');
+                return reply.code === 235 ? this.#mail(reply) : failed(reply, 'auth');
             case 'mail':
                 return reply.code === 250 ? this.#to(0) : failed(reply, 'mail');
             case 'recipient':
@@ -231,15 +229,13 @@ export class Dialogue {
                 this.#awaiting = 'sent';
                 return send(this.#data);
             case 'sent':
-                return reply.code === 250 ? this.#done() : failed(reply, 'message');
+                return reply.code === 250 ? this.#done(reply) : failed(reply, 'message');
         }
     }
 
-    /** The session ended with what was asked done, on the last reply. */
-    #done(): Step {
-        const outcome = this.#last ?? new MailError('unasked');
-        this.#last = undefined;
-        return { next: 'quit', outcome };
+    /** The session ended with what was asked done, on `last`, the last reply. */
+    #done(last: Reply): Step {
+        return { next: 'quit', outcome: last };
     }
 
     #ehlo(): Step {
@@ -260,7 +256,7 @@ export class Dialogue {
             this.#awaiting = 'starting-tls';
             return send('STARTTLS\r\n');
         }
-        return this.#authenticate();
+        return this.#authenticate(reply);
     }
 
     #offers(keyword: string): boolean {
@@ -296,10 +292,11 @@ export class Dialogue {
         return undefined;
     }
 
-    #authenticate(): Step {
+    /** Signs in, or sends the mail, after `reply`, the server's answer to its greeting. */
+    #authenticate(reply: Reply): Step {
         const auth = this.#auth;
         if (auth === undefined) {
-            return this.#mail();
+            return this.#mail(reply);
         }
         if (this.#opening === 'plain' && !this.#cleartext) {
             return { next: 'quit', outcome: new MailError('cleartext', { stage: 'auth' }) };
@@ -314,7 +311,7 @@ export class Dialogue {
 
     #authenticated(reply: Reply, auth: Auth): Step {
         if (reply.code === 235) {
-            return this.#mail();
+            return this.#mail(reply);
         }
         if (auth.mechanism === 'LOGIN' && reply.code === 334) {
             this.#awaiting = { signing: 'logging-in', auth };
@@ -337,10 +334,11 @@ export class Dialogue {
         return failed(reply, 'auth');
     }
 
-    #mail(): Step {
+    /** Sends the envelope after `reply`, the last answer, or ends there where there is none to send. */
+    #mail(reply: Reply): Step {
         const envelope = this.#envelope;
         if (envelope === undefined) {
-            return this.#done();
+            return this.#done(reply);
         }
         const most = this.#size();
         if (most !== undefined && this.#length > most) {

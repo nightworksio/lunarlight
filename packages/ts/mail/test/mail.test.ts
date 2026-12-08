@@ -270,3 +270,21 @@ test('a sign-in answered at once ends where its answer says', () => {
 test('a name that reorders its text is refused', () => {
     expect(() => Attachment.of('a\u061Cb.txt', 'text/plain', new Uint8Array())).toThrow(MailError);
 });
+
+test('a name that hides a tag character is refused', () => {
+    expect(() => Attachment.of('a\u{E0041}b.txt', 'text/plain', new Uint8Array())).toThrow(
+        MailError,
+    );
+});
+
+test('an id that is no dot-atom at a host is refused', () => {
+    expect(() => MessageId.of('a b', 'example.org')).toThrow(
+        expect.objectContaining({ kind: 'bad_message_id' }),
+    );
+});
+
+test('a keyword the server offers in small letters is offered', () => {
+    const dialogue = Dialogue.probing('client.example.org', 'starttls');
+    const asked = after(dialogue, '220 ready\r\n', '250-mx.example.org\r\n250 starttls\r\n');
+    expect(asked.next === 'send' && asked.line.expose()).toBe('STARTTLS\r\n');
+});
