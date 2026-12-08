@@ -1,0 +1,13 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-block-indicator-in-a-flow-collection",
+  "input": {
+    "text": "[|a, >b]"
+  },
+  "expect": {
+    "ok": [
+      "|a",
+      ">b"
+    ]
+  }
+}
