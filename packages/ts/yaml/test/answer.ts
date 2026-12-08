@@ -3,7 +3,7 @@
 
 import { type Fields, fields, text } from '../../tools/vectors.ts';
 import { type Node, type Options, read, readAll, Sequence, YamlError } from '../src/index.ts';
-import { float } from './cases.ts';
+import { float } from './float.ts';
 
 /** The largest integer every reader of JSON reads exactly. */
 const SAFE = 2n ** 53n - 1n;

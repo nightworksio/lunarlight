@@ -2,7 +2,8 @@ import { expect, test } from 'vitest';
 
 import { failures } from '../../tools/vectors.ts';
 import { answer } from './answer.ts';
-import { cases, expected, float } from './cases.ts';
+import { cases, expected } from './cases.ts';
+import { float } from './float.ts';
 
 test('every vector of read/, stream/, suite/ and where/ is answered', async () => {
     const all = cases();

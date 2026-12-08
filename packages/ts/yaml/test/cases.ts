@@ -4,6 +4,8 @@
 import { vectorsOf } from '../../tools/files.ts';
 import type { Vector } from '../../tools/vectors.ts';
 
+import { float } from './float.ts';
+
 /** Every vector, its input holding its kind. */
 export function cases(): Vector[] {
     return vectorsOf('yaml').map((vector) => ({
@@ -11,20 +13,6 @@ export function cases(): Vector[] {
         input: { ...vector.input, kind: vector.path.split('/')[0] },
         expect: expected(vector.expect),
     }));
-}
-
-/**
- * A float, as a vector writes one: `nan`, `inf`, `-inf`, or a decimal that reads as the double,
- * so that it is never taken for an integer. `-0` keeps its sign.
- */
-export function float(value: number): { $float: string } {
-    if (Number.isNaN(value)) {
-        return { $float: 'nan' };
-    }
-    if (!Number.isFinite(value)) {
-        return { $float: value > 0 ? 'inf' : '-inf' };
-    }
-    return { $float: Object.is(value, -0) ? '-0' : String(value) };
 }
 
 /** `expect` with each `{ "$float": text }` in it written as {@link float} writes its double. */
