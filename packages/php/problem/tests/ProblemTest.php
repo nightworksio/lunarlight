@@ -72,7 +72,16 @@ final class ProblemTest extends TestCase
     {
         self::assertNull(self::problem()->retryAfter);
         self::assertArrayNotHasKey('retry_after', self::problem()->jsonSerialize());
-        $waits = [0 => 0, 1 => 1, 999 => 1, 1000 => 1, 1001 => 2, 30000 => 30, -1 => 0, PHP_INT_MAX => 9223372036854776];
+        $waits = [
+            0 => 0,
+            1 => 1,
+            999 => 1,
+            1000 => 1,
+            1001 => 2,
+            30000 => 30,
+            -1 => 0,
+            PHP_INT_MAX => 9223372036854776,
+        ];
         foreach ($waits as $milliseconds => $seconds) {
             $problem = self::problem()->withRetryAfter($milliseconds);
             self::assertSame($seconds, $problem->retryAfter, (string) $milliseconds);
@@ -104,7 +113,10 @@ final class ProblemTest extends TestCase
         $folded = Repeated::folded((static fn() => yield from [
             $first, $other, self::problem()->withDetail('second'), $elsewhere, self::problem(),
         ])());
-        self::assertSame([$first, $other, $elsewhere], array_map(static fn(Repeated $one): Problem => $one->problem, $folded));
+        self::assertSame(
+            [$first, $other, $elsewhere],
+            array_map(static fn(Repeated $one): Problem => $one->problem, $folded),
+        );
         self::assertSame([3, 1, 1], array_map(static fn(Repeated $one): int => $one->times, $folded));
         self::assertSame(
             ['this happened 3 times', null, null],
@@ -181,7 +193,10 @@ final class ProblemTest extends TestCase
     public function testARetryWaitsTwiceAsLongEachTimeUntilItsAttemptsAreSpent(): void
     {
         $retry = new Retry();
-        self::assertSame([3, 200, Backoff::MOST, false], [$retry->attempts, $retry->backoff->first, $retry->backoff->longest, $retry->backoff->jitter]);
+        self::assertSame(
+            [3, 200, Backoff::MOST, false],
+            [$retry->attempts, $retry->backoff->first, $retry->backoff->longest, $retry->backoff->jitter],
+        );
         self::assertSame([null, 200, 400, null, null], array_map($retry->again(...), [0, 1, 2, 3, -1]));
         $five = new Retry(5);
         self::assertSame([200, 400, 800, 1600, null], array_map($five->again(...), [1, 2, 3, 4, 5]));

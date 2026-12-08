@@ -81,7 +81,8 @@ final class IndexTest extends TestCase
         $lines = [
             '{"code":"A1","type":"i#a1","status":400,"severity":"warning","title":"T","docs":"D"}',
             '{"code":"A2","type":"i#a2","status":400,"exit":3,"title":"T","docs":"D"}',
-            '{"code":"A3","type":"i#a3","status":400,"severity":"critical","exit":125,"title":"T","docs":"D","retired":"2.0"}',
+            '{"code":"A3","type":"i#a3","status":400,"severity":"critical","exit":125,"title":"T","docs":"D","retired"'
+                . ':"2.0"}',
             '{"code":"A4","type":"i#a4","status":400,"title":"T","docs":"D"}',
         ];
         $file = "{\n  \"version\": 1,\n  \"codes\": [\n    " . implode(",\n    ", $lines) . "\n  ]\n}\n";

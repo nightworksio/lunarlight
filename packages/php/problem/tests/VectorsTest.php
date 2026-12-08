@@ -62,7 +62,11 @@ final class VectorsTest extends VectorsTestCase
         $backoff = null;
         if ($tries->has('backoff')) {
             $waits = $tries->object('backoff');
-            $backoff = new Backoff($waits->number('first_ms'), $waits->number('longest_ms'), $waits->any('jitter') === true);
+            $backoff = new Backoff(
+                $waits->number('first_ms'),
+                $waits->number('longest_ms'),
+                $waits->any('jitter') === true,
+            );
         }
         $retry = new Retry($tries->number('attempts'), $backoff);
         $attempt = $input->number('attempt');
