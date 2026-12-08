@@ -27,7 +27,11 @@ use SensitiveParameter;
  */
 final readonly class JwkSigner implements Signer
 {
-    private function __construct(private KeyKind $kind, private SharedKey|PrivateKey $key, private ?PublicKey $public) {}
+    private function __construct(
+        private KeyKind $kind,
+        private SharedKey|PrivateKey $key,
+        private ?PublicKey $public,
+    ) {}
 
     /**
      * The signer with the key `jwk`, a JWK's JSON.
@@ -79,8 +83,14 @@ final readonly class JwkSigner implements Signer
     }
 
     /** @throws Unsigned */
-    private static function rsa(Algorithm $algorithm, #[SensitiveParameter] string $hash, PrivateKey $key, #[SensitiveParameter] string $input): string
-    {
+    private static function rsa(
+        Algorithm $algorithm,
+        #[SensitiveParameter]
+        string $hash,
+        PrivateKey $key,
+        #[SensitiveParameter]
+        string $input,
+    ): string {
         $made = self::openssl($key);
         $bits = self::bits($made);
         // RFC 7518 asks for 2048 bits at least, in section 3.3, and the Rust crate signs with
@@ -89,10 +99,19 @@ final readonly class JwkSigner implements Signer
             throw Unsigned::refused();
         }
         $signature = '';
-        $pkcs1 = \in_array($algorithm, [Algorithm::RsaPkcs1Sha256, Algorithm::RsaPkcs1Sha384, Algorithm::RsaPkcs1Sha512], true);
+        $pkcs1 = \in_array(
+            $algorithm,
+            [Algorithm::RsaPkcs1Sha256, Algorithm::RsaPkcs1Sha384, Algorithm::RsaPkcs1Sha512],
+            true,
+        );
         $signed = $pkcs1
             ? openssl_sign($input, $signature, $made, $hash)
-            : openssl_private_encrypt(self::pss($hash, $input, intdiv($bits + 7, 8)), $signature, $made, OPENSSL_NO_PADDING);
+            : openssl_private_encrypt(
+                self::pss($hash, $input, intdiv($bits + 7, 8)),
+                $signature,
+                $made,
+                OPENSSL_NO_PADDING,
+            );
 
         return $signed && \is_string($signature) ? $signature : throw Unsigned::refused();
     }
@@ -110,8 +129,13 @@ final readonly class JwkSigner implements Signer
      * The encoded message of RSASSA-PSS (RFC 8017, section 9.1.1) for a key of `length` bytes, with
      * MGF1 over the same hash and a salt as long as the hash, as RFC 7518 asks in section 3.5.
      */
-    private static function pss(#[SensitiveParameter] string $hash, #[SensitiveParameter] string $input, int $length): string
-    {
+    private static function pss(
+        #[SensitiveParameter]
+        string $hash,
+        #[SensitiveParameter]
+        string $input,
+        int $length,
+    ): string {
         $digest = hash($hash, $input, true);
         $salt = random_bytes(\strlen($digest));
         $h = hash($hash, str_repeat("\0", 8) . $digest . $salt, true);
@@ -128,8 +152,14 @@ final readonly class JwkSigner implements Signer
     }
 
     /** @throws Unsigned */
-    private function ecdsa(Algorithm $algorithm, #[SensitiveParameter] string $hash, PrivateKey $key, #[SensitiveParameter] string $input): string
-    {
+    private function ecdsa(
+        Algorithm $algorithm,
+        #[SensitiveParameter]
+        string $hash,
+        PrivateKey $key,
+        #[SensitiveParameter]
+        string $input,
+    ): string {
         $der = '';
         // A signature OpenSSL could not make is none, which the check below refuses as it refuses
         // one made with a public half that is not the key's own.

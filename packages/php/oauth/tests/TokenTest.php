@@ -61,7 +61,10 @@ final class TokenTest extends TestCase
         $token = self::read('{"access_token":"a1","token_type":"Bearer","expires_in":"3600","refresh_token":"r1",'
             . '"id_token":"i1","scope":"a b","issued_token_type":"urn:x"}');
         self::assertSame('a1', $token->accessToken->expose());
-        self::assertSame(['Bearer', 3600, 'a b', 'urn:x'], [$token->tokenType, $token->expiresIn, $token->scope, $token->issuedTokenType]);
+        self::assertSame(
+            ['Bearer', 3600, 'a b', 'urn:x'],
+            [$token->tokenType, $token->expiresIn, $token->scope, $token->issuedTokenType],
+        );
         self::assertSame(['r1', 'i1'], [$token->refreshToken?->expose(), $token->idToken?->expose()]);
         self::assertDoesNotMatchRegularExpression('/a1|r1|i1/', print_r($token, true));
         self::assertSame('[REDACTED:access_token]', (string) $token->accessToken);
@@ -69,7 +72,9 @@ final class TokenTest extends TestCase
 
     public function testATokenLastsAsLongAsItSaysInWholeSeconds(): void
     {
-        $lasts = static fn(string $written): ?int => self::read("{\"access_token\":\"a\",\"expires_in\":{$written}}")->expiresIn;
+        $lasts = static fn(string $written): ?int => self::read(
+            "{\"access_token\":\"a\",\"expires_in\":{$written}}",
+        )->expiresIn;
         self::assertSame(0, $lasts('0'));
         self::assertSame(0, $lasts('-5'));
         self::assertSame(\PHP_INT_MAX, $lasts('99999999999999999999'));
@@ -84,14 +89,19 @@ final class TokenTest extends TestCase
 
     public function testATokenIsRefusedAsTheAnswerSays(): void
     {
-        $kind = static fn(?string $body, int $status = 200): ?string => self::failed(static fn() => self::read($body, $status))?->kind;
+        $kind = static fn(?string $body, int $status = 200): ?string => self::failed(
+            static fn() => self::read($body, $status),
+        )?->kind;
         self::assertSame('tokenless', $kind('{}'));
         self::assertSame('tokenless', $kind('{"access_token":""}'));
         self::assertSame('tokenless', $kind('{"access_token":"a b"}'));
         self::assertSame('malformed', $kind('{"access_token":1}'));
         self::assertSame('malformed', $kind('[]'));
         self::assertSame('malformed', $kind('{"access_token":"a","access_token":"b"}'));
-        self::assertSame('malformed', $kind('{"access_token":"a","x":' . str_repeat('[', 16) . str_repeat(']', 16) . '}'));
+        self::assertSame(
+            'malformed',
+            $kind('{"access_token":"a","x":' . str_repeat('[', 16) . str_repeat(']', 16) . '}'),
+        );
         self::assertNull($kind('{"access_token":"a","x":' . str_repeat('[', 15) . str_repeat(']', 15) . '}'));
         self::assertSame('malformed', $kind("\xff"));
         self::assertSame('malformed', $kind('{"error":1}'));
@@ -101,7 +111,10 @@ final class TokenTest extends TestCase
         $failure = self::failed(static fn() => self::read('{"error":"Bad Thing"}'));
         self::assertSame(['refused', 200, null], [$failure?->kind, $failure?->status, $failure?->errorCode]);
         $failure = self::failed(static fn() => self::read('{"error":"invalid_grant","error_codes":[70008]}', 400));
-        self::assertSame(['refused', 400, 'invalid_grant', 70_008], [$failure?->kind, $failure?->status, $failure?->errorCode, $failure?->number]);
+        self::assertSame(
+            ['refused', 400, 'invalid_grant', 70_008],
+            [$failure?->kind, $failure?->status, $failure?->errorCode, $failure?->number],
+        );
         $failure = self::failed(static fn() => self::read('{"error_codes":["7"]}', 400));
         self::assertSame([null, null], [$failure?->errorCode, $failure?->number]);
         $failure = self::failed(static fn() => self::read(null, 302));
@@ -114,7 +127,9 @@ final class TokenTest extends TestCase
 
     private static function lasting(?int $seconds): Token
     {
-        return self::read($seconds === null ? '{"access_token":"a"}' : "{\"access_token\":\"a\",\"expires_in\":{$seconds}}");
+        return self::read(
+            $seconds === null ? '{"access_token":"a"}' : "{\"access_token\":\"a\",\"expires_in\":{$seconds}}",
+        );
     }
 
     public function testATokenIsHeldUntilItsMarginBeforeItsEnd(): void

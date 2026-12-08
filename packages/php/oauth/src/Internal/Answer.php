@@ -118,7 +118,8 @@ final class Answer
         }
         $digits = ltrim($digits, '0');
         $most = (string) \PHP_INT_MAX;
-        $fits = \strlen($digits) < \strlen($most) || (\strlen($digits) === \strlen($most) && strcmp($digits, $most) <= 0);
+        $fits = \strlen($digits) < \strlen($most)
+            || (\strlen($digits) === \strlen($most) && strcmp($digits, $most) <= 0);
 
         return $fits ? (int) $digits : null;
     }

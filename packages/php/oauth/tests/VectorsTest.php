@@ -137,7 +137,10 @@ final class VectorsTest extends VectorsTestCase
         return [
             'method' => $request->method,
             'url' => $request->url,
-            'headers' => array_map(static fn(array $header): array => [$header[0], $header[1]->expose()], $request->headers),
+            'headers' => array_map(
+                static fn(array $header): array => [$header[0], $header[1]->expose()],
+                $request->headers,
+            ),
             'body' => $request->body?->expose(),
         ];
     }
@@ -269,7 +272,8 @@ final class VectorsTest extends VectorsTestCase
             $claim = self::texts($claim);
             $assertion = $assertion->claim($claim[0] ?? '', $claim[1] ?? '');
         }
-        $algorithm = Algorithm::fromJws($input->text('algorithm')) ?? throw new LogicException('the vector names no algorithm');
+        $algorithm = Algorithm::fromJws($input->text('algorithm'))
+            ?? throw new LogicException('the vector names no algorithm');
         $answer = ['signing_input' => $assertion->signingInput($algorithm)];
         $key = $input->any('key');
         if ($key === null) {

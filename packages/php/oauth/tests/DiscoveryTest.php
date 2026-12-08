@@ -39,12 +39,21 @@ final class DiscoveryTest extends TestCase
         $open = WellKnown::OpenIdConfiguration;
         $server = WellKnown::OAuthAuthorizationServer;
         self::assertSame('https://i.example/t/.well-known/openid-configuration', $open->url('https://i.example/t/'));
-        self::assertSame('https://i.example/.well-known/oauth-authorization-server/t', $server->url('https://i.example/t'));
+        self::assertSame(
+            'https://i.example/.well-known/oauth-authorization-server/t',
+            $server->url('https://i.example/t'),
+        );
         self::assertSame('https://i.example/.well-known/oauth-authorization-server', $server->url('https://i.example'));
-        self::assertSame('https://i.example/.well-known/oauth-authorization-server', $server->url('https://i.example/'));
+        self::assertSame(
+            'https://i.example/.well-known/oauth-authorization-server',
+            $server->url('https://i.example/'),
+        );
         self::assertSame('bad_url', self::kind(static fn() => $open->url('https://i.example/?a')));
         self::assertSame('bad_url', self::kind(static fn() => $open->url('http://i.example')));
-        self::assertSame('http://i.example/.well-known/openid-configuration', $open->urlAllowingHttp('http://i.example'));
+        self::assertSame(
+            'http://i.example/.well-known/openid-configuration',
+            $open->urlAllowingHttp('http://i.example'),
+        );
     }
 
     public function testMetadataIsAskedForWithAGet(): void
@@ -62,7 +71,10 @@ final class DiscoveryTest extends TestCase
             'http://i.example/.well-known/openid-configuration',
             WellKnown::OpenIdConfiguration->requestAllowingHttp('http://i.example')->url,
         );
-        self::assertSame('bad_url', self::kind(static fn() => WellKnown::OpenIdConfiguration->request('http://i.example')));
+        self::assertSame(
+            'bad_url',
+            self::kind(static fn() => WellKnown::OpenIdConfiguration->request('http://i.example')),
+        );
     }
 
     public function testMetadataIsReadForTheIssuerAsked(): void
@@ -93,7 +105,10 @@ final class DiscoveryTest extends TestCase
     {
         $bare = Metadata::read(self::answered(['issuer' => self::ISSUER]), self::ISSUER);
         self::assertSame([false, false, null], [$bare->pkce(), $bare->issParameter, $bare->tokenEndpoint()]);
-        $plain = Metadata::read(self::answered(['issuer' => self::ISSUER, 'code_challenge_methods_supported' => ['plain']]), self::ISSUER);
+        $plain = Metadata::read(
+            self::answered(['issuer' => self::ISSUER, 'code_challenge_methods_supported' => ['plain']]),
+            self::ISSUER,
+        );
         self::assertFalse($plain->pkce());
     }
 
@@ -109,11 +124,17 @@ final class DiscoveryTest extends TestCase
         self::assertSame('wrong_issuer', self::refusal(['other' => 1]));
         self::assertSame('malformed', self::refusal([]));
         self::assertSame('malformed', self::refusal(['issuer' => 1]));
-        self::assertSame('bad_url', self::refusal(['issuer' => self::ISSUER, 'token_endpoint' => 'http://i.example/token']));
+        self::assertSame(
+            'bad_url',
+            self::refusal(['issuer' => self::ISSUER, 'token_endpoint' => 'http://i.example/token']),
+        );
         self::assertSame('malformed', self::refusal(['issuer' => self::ISSUER, 'token_endpoint' => 1]));
         self::assertSame('malformed', self::refusal(['issuer' => self::ISSUER, 'scopes_supported' => 'openid']));
         self::assertSame('malformed', self::refusal(['issuer' => self::ISSUER, 'scopes_supported' => ['openid', 1]]));
-        self::assertSame('malformed', self::refusal(['issuer' => self::ISSUER, 'authorization_response_iss_parameter_supported' => 'yes']));
+        self::assertSame(
+            'malformed',
+            self::refusal(['issuer' => self::ISSUER, 'authorization_response_iss_parameter_supported' => 'yes']),
+        );
         self::assertSame('refused', self::kind(static fn() => Metadata::read(new Response(404, [], ''), self::ISSUER)));
     }
 

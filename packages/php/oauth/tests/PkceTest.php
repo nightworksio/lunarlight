@@ -64,10 +64,22 @@ final class PkceTest extends TestCase
     public function testAVerifierIsRefusedWhereItIsNotOne(): void
     {
         self::assertSame('bad_setting', self::failed(static fn() => Verifier::fromBytes(str_repeat("\0", 31)))?->kind);
-        self::assertSame('bad_setting', self::failed(static fn() => Verifier::of(Secret::of(str_repeat('a', 42))))?->kind);
-        self::assertSame('bad_setting', self::failed(static fn() => Verifier::of(Secret::of(str_repeat('a', 129))))?->kind);
-        self::assertSame('bad_setting', self::failed(static fn() => Verifier::of(Secret::of(str_repeat('a', 42) . '+')))?->kind);
-        self::assertSame('bad_setting', self::failed(static fn() => Verifier::of(Secret::of(str_repeat('a', 43) . "\n")))?->kind);
+        self::assertSame(
+            'bad_setting',
+            self::failed(static fn() => Verifier::of(Secret::of(str_repeat('a', 42))))?->kind,
+        );
+        self::assertSame(
+            'bad_setting',
+            self::failed(static fn() => Verifier::of(Secret::of(str_repeat('a', 129))))?->kind,
+        );
+        self::assertSame(
+            'bad_setting',
+            self::failed(static fn() => Verifier::of(Secret::of(str_repeat('a', 42) . '+')))?->kind,
+        );
+        self::assertSame(
+            'bad_setting',
+            self::failed(static fn() => Verifier::of(Secret::of(str_repeat('a', 43) . "\n")))?->kind,
+        );
         self::assertSame('unrandom', self::failed(static fn() => Verifier::drawn(self::empty()))?->kind);
         self::assertSame('unrandom', self::failed(static fn() => State::drawn(self::empty()))?->kind);
     }
@@ -84,7 +96,10 @@ final class PkceTest extends TestCase
     public function testAStateIsRefusedWhereItIsNotOne(): void
     {
         self::assertSame('bad_setting', self::failed(static fn() => State::of(Secret::of('')))?->kind);
-        self::assertSame('bad_setting', self::failed(static fn() => State::of(Secret::of(str_repeat('x', 513))))?->kind);
+        self::assertSame(
+            'bad_setting',
+            self::failed(static fn() => State::of(Secret::of(str_repeat('x', 513))))?->kind,
+        );
         self::assertSame('bad_setting', self::failed(static fn() => State::of(Secret::of("\u{e9}")))?->kind);
         self::assertSame('bad_setting', self::failed(static fn() => State::of(Secret::of("a\n")))?->kind);
         self::assertSame('bad_setting', self::failed(static fn() => State::fromBytes(str_repeat("\0", 33)))?->kind);
@@ -125,10 +140,16 @@ final class PkceTest extends TestCase
         self::assertSame('bad_setting', $kind($made->with('state', 'x')));
         self::assertSame('bad_setting', $kind($made->with('code_challenge', 'x')));
         self::assertSame('bad_setting', $kind($made->with('a', '')->with('b', 'c')));
-        self::assertSame('bad_setting', $kind(Authorization::of('', State::of(Secret::of('st')), Verifier::of(Secret::of(self::VERIFIER)))));
+        self::assertSame(
+            'bad_setting',
+            $kind(Authorization::of('', State::of(Secret::of('st')), Verifier::of(Secret::of(self::VERIFIER)))),
+        );
         self::assertSame('bad_url', $kind($made->redirectUri('#'), 'ftp://x'));
         self::assertSame('bad_url', $kind($made, 'http://login.example/authorize'));
-        self::assertStringStartsWith('http://login', $made->allowingHttp()->url('http://login.example/authorize')->expose());
+        self::assertStringStartsWith(
+            'http://login',
+            $made->allowingHttp()->url('http://login.example/authorize')->expose(),
+        );
     }
 
     public function testACallbackGivesTheCode(): void
@@ -136,7 +157,10 @@ final class PkceTest extends TestCase
         $state = State::of(Secret::of('st'));
         self::assertSame('c1', Authorization::callback('https://app.example/back?code=c1&state=st', $state)->expose());
         self::assertSame('c+1 2', Authorization::callback('/back?state=st&code=c%2B1+2#frag', $state)->expose());
-        self::assertSame('c', Authorization::callback('?state=st&code=c&iss=https%3A%2F%2Fi', $state, 'https://i')->expose());
+        self::assertSame(
+            'c',
+            Authorization::callback('?state=st&code=c&iss=https%3A%2F%2Fi', $state, 'https://i')->expose(),
+        );
         self::assertSame('[REDACTED:code]', (string) Authorization::callback('?state=st&code=c', $state));
     }
 

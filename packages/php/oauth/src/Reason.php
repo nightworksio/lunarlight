@@ -19,7 +19,10 @@ enum Reason: string
      */
     case Url = 'bad_url';
 
-    /** The service answered that it would not: a status that is no success, or a success that holds an error and no token. */
+    /**
+     * The service answered that it would not: a status that is no success, or a success that holds
+     * an error and no token.
+     */
     case Refused = 'refused';
 
     /** The service asked to be asked again later: `429` or `503`. */

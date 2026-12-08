@@ -72,8 +72,14 @@ final class RequestTest extends TestCase
 
     public function testAnIssuerHasNoQueryAndPlainHttpGoesElsewhereOnlyWhereAllowed(): void
     {
-        self::assertSame('bad_url', self::kind(static fn() => Address::secure('https://login.example/?a', true, false)));
-        self::assertSame('bad_url', self::kind(static fn() => Address::secure('http://login.example/token', false, false)));
+        self::assertSame(
+            'bad_url',
+            self::kind(static fn() => Address::secure('https://login.example/?a', true, false)),
+        );
+        self::assertSame(
+            'bad_url',
+            self::kind(static fn() => Address::secure('http://login.example/token', false, false)),
+        );
         self::assertSame('http://login.example/token', Address::secure('http://login.example/token', false, true));
     }
 
@@ -124,14 +130,20 @@ final class RequestTest extends TestCase
             'Basic ' . base64_encode('a%3Ap+p:s+%C3%A9'),
             Client::basic('a:p p', Secret::of("s \u{e9}"))->authorization()?->expose(),
         );
-        self::assertStringNotContainsString(base64_encode('app:s'), (string) Client::basic('app', $secret)->authorization());
+        self::assertStringNotContainsString(
+            base64_encode('app:s'),
+            (string) Client::basic('app', $secret)->authorization(),
+        );
         self::assertSame(
             'client_assertion_type=' . urlencode(Client::CLIENT_ASSERTION_TYPE) . '&client_assertion=jwt',
             Client::assertion(null, Secret::of('jwt'))->form()->written(),
         );
         self::assertStringStartsWith('client_id=app&', Client::assertion('app', Secret::of('jwt'))->form()->written());
         self::assertSame('bad_setting', self::kind(static fn() => Client::basic('', $secret)->authorization()));
-        self::assertSame('bad_setting', self::kind(static fn() => Client::basic('app', Secret::of(''))->authorization()));
+        self::assertSame(
+            'bad_setting',
+            self::kind(static fn() => Client::basic('app', Secret::of(''))->authorization()),
+        );
     }
 
     public function testAGrantIsAPostOfItsFormItsCredentialsHidden(): void
@@ -145,7 +157,10 @@ final class RequestTest extends TestCase
             ->with('x', 'y')
             ->withSecret('z', Secret::of('hidden'))
             ->request(self::ENDPOINT, Client::basic('app', Secret::of('s')));
-        self::assertSame(['POST', self::ENDPOINT, Token::MOST_ANSWER_BYTES], [$request->method, $request->url, $request->mostBytes]);
+        self::assertSame(
+            ['POST', self::ENDPOINT, Token::MOST_ANSWER_BYTES],
+            [$request->method, $request->url, $request->mostBytes],
+        );
         self::assertSame(['Content-Type', 'Accept', 'Authorization'], array_column($request->headers, 0));
         self::assertSame(
             'grant_type=refresh_token&refresh_token=r1&scope=a+b&resource=https%3A%2F%2Fone.example'
@@ -161,7 +176,10 @@ final class RequestTest extends TestCase
     {
         $body = static fn(Grant $grant): ?string => $grant->request(self::ENDPOINT, Client::unnamed())->body?->expose();
         self::assertSame('grant_type=client_credentials', $body(Grant::clientCredentials()));
-        self::assertSame('grant_type=' . urlencode(Grant::JWT_BEARER) . '&assertion=j', $body(Grant::jwtBearer(Secret::of('j'))));
+        self::assertSame(
+            'grant_type=' . urlencode(Grant::JWT_BEARER) . '&assertion=j',
+            $body(Grant::jwtBearer(Secret::of('j'))),
+        );
         self::assertSame('grant_type=authorization_code&code=c', $body(Grant::authorizationCode(Secret::of('c'))));
         self::assertSame('grant_type=device', $body(Grant::extension('device')));
         $exchange = new Exchange(Secret::of('sub'), TokenType::JWT)->actor(Secret::of('act'), TokenType::ID_TOKEN);
@@ -182,10 +200,16 @@ final class RequestTest extends TestCase
         self::assertSame('bad_setting', $write(Grant::clientCredentials()->scope('a')->scope('b')));
         self::assertSame('bad_setting', $write(Grant::clientCredentials()->with('grant_type', 'x')));
         self::assertSame('bad_setting', $write(Grant::clientCredentials(), Client::basic('', Secret::of('s'))));
-        self::assertSame('bad_setting', $write(Grant::clientCredentials()->with('client_id', 'x'), Client::public('a')));
+        self::assertSame(
+            'bad_setting',
+            $write(Grant::clientCredentials()->with('client_id', 'x'), Client::public('a')),
+        );
         $empty = new Exchange(Secret::of(''), TokenType::JWT);
         self::assertSame('bad_setting', self::kind(static fn() => $empty->form()));
-        self::assertSame('bad_setting', self::kind(static fn() => $empty->actor(Secret::of('a'), TokenType::JWT)->form()));
+        self::assertSame(
+            'bad_setting',
+            self::kind(static fn() => $empty->actor(Secret::of('a'), TokenType::JWT)->form()),
+        );
         self::assertSame('bad_setting', $write(Grant::tokenExchange($empty)));
         self::assertSame(
             'bad_setting',
@@ -199,15 +223,25 @@ final class RequestTest extends TestCase
         $grant->scope('a');
         $exchange = new Exchange(Secret::of('s'), TokenType::JWT);
         $exchange->actor(Secret::of('a'), TokenType::JWT);
-        self::assertSame('grant_type=client_credentials', $grant->request(self::ENDPOINT, Client::unnamed())->body?->expose());
+        self::assertSame(
+            'grant_type=client_credentials',
+            $grant->request(self::ENDPOINT, Client::unnamed())->body?->expose(),
+        );
         self::assertStringNotContainsString('actor', $exchange->form()->written());
     }
 
     public function testAGrantGoesOverPlainHttpElsewhereOnlyWhereAllowed(): void
     {
         $plain = 'http://login.example/token';
-        self::assertSame('bad_url', self::kind(static fn() => Grant::clientCredentials()->request($plain, Client::unnamed())));
+        self::assertSame(
+            'bad_url',
+            self::kind(static fn() => Grant::clientCredentials()->request($plain, Client::unnamed())),
+        );
         self::assertSame($plain, Grant::clientCredentials()->allowingHttp()->request($plain, Client::unnamed())->url);
-        self::assertNull(self::kind(static fn() => Grant::clientCredentials()->request('http://localhost:1/token', Client::unnamed())));
+        self::assertNull(
+            self::kind(
+                static fn() => Grant::clientCredentials()->request('http://localhost:1/token', Client::unnamed()),
+            ),
+        );
     }
 }

@@ -11,7 +11,10 @@ use SensitiveParameter;
 /** Where the metadata of an issuer is published. */
 enum WellKnown: string
 {
-    /** OpenID Connect Discovery 1.0, section 4: `/.well-known/openid-configuration` after the issuer, its path included. */
+    /**
+     * OpenID Connect Discovery 1.0, section 4: `/.well-known/openid-configuration` after the
+     * issuer, its path included.
+     */
     case OpenIdConfiguration = 'openid-configuration';
 
     /** RFC 8414, section 3.1: `/.well-known/oauth-authorization-server` between the issuer's host and its path. */
@@ -84,6 +87,12 @@ enum WellKnown: string
 
     private static function fetching(#[SensitiveParameter] string $url): Request
     {
-        return new Request('GET', $url, [['Accept', SecretText::of('application/json')]], null, Token::MOST_ANSWER_BYTES);
+        return new Request(
+            'GET',
+            $url,
+            [['Accept', SecretText::of('application/json')]],
+            null,
+            Token::MOST_ANSWER_BYTES,
+        );
     }
 }

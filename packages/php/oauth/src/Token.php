@@ -29,7 +29,10 @@ final readonly class Token
     private function __construct(
         /** The access token. */
         public Secret $accessToken,
-        /** How the access token is sent, as the service names it: `Bearer` most often, in any case (RFC 6749, section 5.1). */
+        /**
+         * How the access token is sent, as the service names it: `Bearer` most often, in any case
+         * (RFC 6749, section 5.1).
+         */
         #[SensitiveParameter]
         public ?string $tokenType,
         /**
@@ -44,7 +47,10 @@ final readonly class Token
          * as it came: checking its signature and its claims is the reader of JWTs' work.
          */
         public ?Secret $idToken,
-        /** The scopes the token was given, joined by spaces, where the service said: it says so where they differ from those asked for. */
+        /**
+         * The scopes the token was given, joined by spaces, where the service said: it says so
+         * where they differ from those asked for.
+         */
         #[SensitiveParameter]
         public ?string $scope,
         /** The type of the token a token exchange issued (RFC 8693, section 2.2.1). */

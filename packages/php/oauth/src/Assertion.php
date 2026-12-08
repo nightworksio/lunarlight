@@ -69,16 +69,37 @@ final readonly class Assertion
         return new self($issuer, $subject, $audience, $issued, $lasts, null, null, []);
     }
 
-    /** It, with the identifier `id` as its `jti`, which a service that refuses an assertion it has seen remembers it by. */
+    /**
+     * It, with the identifier `id` as its `jti`, which a service that refuses an assertion it has
+     * seen remembers it by.
+     */
     public function id(#[SensitiveParameter] string $id): self
     {
-        return new self($this->issuer, $this->subject, $this->audience, $this->issued, $this->lasts, $id, $this->keyId, $this->claims);
+        return new self(
+            $this->issuer,
+            $this->subject,
+            $this->audience,
+            $this->issued,
+            $this->lasts,
+            $id,
+            $this->keyId,
+            $this->claims,
+        );
     }
 
     /** It, naming the key it is signed with as `keyId`, in its header's `kid`. */
     public function keyId(#[SensitiveParameter] string $keyId): self
     {
-        return new self($this->issuer, $this->subject, $this->audience, $this->issued, $this->lasts, $this->id, $keyId, $this->claims);
+        return new self(
+            $this->issuer,
+            $this->subject,
+            $this->audience,
+            $this->issued,
+            $this->lasts,
+            $this->id,
+            $keyId,
+            $this->claims,
+        );
     }
 
     /**
@@ -89,7 +110,16 @@ final readonly class Assertion
     {
         $claims = [...$this->claims, [$name, $value]];
 
-        return new self($this->issuer, $this->subject, $this->audience, $this->issued, $this->lasts, $this->id, $this->keyId, $claims);
+        return new self(
+            $this->issuer,
+            $this->subject,
+            $this->audience,
+            $this->issued,
+            $this->lasts,
+            $this->id,
+            $this->keyId,
+            $claims,
+        );
     }
 
     /**

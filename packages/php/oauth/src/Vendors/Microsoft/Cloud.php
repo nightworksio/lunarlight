@@ -24,7 +24,10 @@ enum Cloud: string
     /** Azure Government, for Office 365 GCC High (US Government L4). */
     case UsGovernment = 'us_government';
 
-    /** Azure Government, for the Department of Defense's environment (US Government L5), whose Microsoft Graph is a host of its own. */
+    /**
+     * Azure Government, for the Department of Defense's environment (US Government L5), whose
+     * Microsoft Graph is a host of its own.
+     */
     case UsGovernmentDod = 'us_government_dod';
 
     /** Microsoft's cloud in China, operated by 21Vianet. */
@@ -40,7 +43,10 @@ enum Cloud: string
         };
     }
 
-    /** The base URL of its Microsoft Graph, without a `/` at its end: the resource whose default scope a token for Graph asks for. */
+    /**
+     * The base URL of its Microsoft Graph, without a `/` at its end: the resource whose default
+     * scope a token for Graph asks for.
+     */
     public function graph(): string
     {
         return match ($this) {

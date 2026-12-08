@@ -72,8 +72,14 @@ final class VendorsTest extends TestCase
             array_map(static fn(Cloud $cloud): ?string => $cloud->issuer($tenant), Cloud::cases()),
         ));
         self::assertNull(Cloud::China->issuer(Tenant::of('common')));
-        self::assertSame('https://login.chinacloudapi.cn/' . self::ID . '/oauth2/v2.0/token', Cloud::China->tokenUrl($tenant));
-        self::assertSame('https://login.microsoftonline.com/' . self::ID . '/oauth2/v2.0/authorize', Cloud::Public->authorizeUrl($tenant));
+        self::assertSame(
+            'https://login.chinacloudapi.cn/' . self::ID . '/oauth2/v2.0/token',
+            Cloud::China->tokenUrl($tenant),
+        );
+        self::assertSame(
+            'https://login.microsoftonline.com/' . self::ID . '/oauth2/v2.0/authorize',
+            Cloud::Public->authorizeUrl($tenant),
+        );
         self::assertSame('https://dod-graph.microsoft.us', Cloud::UsGovernmentDod->graph());
         self::assertSame('api://AzureADTokenExchangeUSGov', Cloud::UsGovernment->federationAudience());
         self::assertSame(
@@ -85,7 +91,10 @@ final class VendorsTest extends TestCase
 
     public function testEveryPermissionOnAResourceIsAskedFor(): void
     {
-        self::assertSame('https://graph.microsoft.com/.default', Microsoft::defaultScope('https://graph.microsoft.com//'));
+        self::assertSame(
+            'https://graph.microsoft.com/.default',
+            Microsoft::defaultScope('https://graph.microsoft.com//'),
+        );
         self::assertSame('api://app/.default', Microsoft::defaultScope('api://app'));
     }
 

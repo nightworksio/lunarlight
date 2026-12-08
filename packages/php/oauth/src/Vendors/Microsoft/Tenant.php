@@ -63,7 +63,10 @@ final readonly class Tenant implements Stringable
         return new self($text, $kind);
     }
 
-    /** Whether it names one tenant, by its id or a domain, as an app's own sign-in with the client credentials grant needs. */
+    /**
+     * Whether it names one tenant, by its id or a domain, as an app's own sign-in with the client
+     * credentials grant needs.
+     */
     public function isOne(): bool
     {
         return $this->kind === TenantKind::Id || $this->kind === TenantKind::Domain;

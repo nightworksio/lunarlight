@@ -109,7 +109,10 @@ final class Grant
         return new self($type, []);
     }
 
-    /** It, asking for a token for the resource `uri`; a token exchange may name several (RFC 8693, section 2.1; RFC 8707). */
+    /**
+     * It, asking for a token for the resource `uri`; a token exchange may name several
+     * (RFC 8693, section 2.1; RFC 8707).
+     */
     public function resource(#[SensitiveParameter] string $uri): self
     {
         return $this->changed(static fn(self $grant) => $grant->added->again('resource', $uri));
