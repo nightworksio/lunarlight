@@ -9,6 +9,7 @@
 import { LAST, httpDate } from './date.ts';
 import { type Headers, header } from './retry.ts';
 import { type Timestamp, timestamp } from './timestamp.ts';
+import { trimmed } from './trim.ts';
 
 /**
  * The longest value read. A count, a number of seconds or a timestamp is a few dozen bytes:
@@ -30,6 +31,9 @@ const LONGEST = 18_446_744_073_709_551_616;
 const MOST_COUNT = 18_446_744_073_709_551_615n;
 
 const ENCODER = new TextEncoder();
+
+/** The spaces and tabs a field's value may have around it. */
+const SPACE = /[ \t]/;
 
 /**
  * How long until the service's rate limit lets another request through, in seconds, as the
@@ -65,8 +69,12 @@ export function noneLeft(headers: Headers): boolean {
 
 /** The reset the header `name` names, as a wait in seconds from when the response was sent. */
 function resetOf(headers: Headers, name: string): number | undefined {
-    const text = header(headers, name)?.replace(/^[ \t]+|[ \t]+$/g, '');
-    if (text === undefined || ENCODER.encode(text).length > MOST) {
+    const value = header(headers, name);
+    if (value === undefined) {
+        return undefined;
+    }
+    const text = trimmed(value, SPACE);
+    if (ENCODER.encode(text).length > MOST) {
         return undefined;
     }
     const number = decimal(text);
@@ -109,20 +117,18 @@ function seconds(text: string | undefined): number | undefined {
  * no sign, no exponent, and none of the words a float may be spelled with, such as `inf`.
  */
 function decimal(text: string): number | undefined {
-    const trimmed = text.replace(/^[ \t]+|[ \t]+$/g, '');
+    const digits = trimmed(text, SPACE);
     // A text of more than `MOST` code units is of more than `MOST` bytes, and one of fewer units
     // but more bytes holds a character that is no digit.
-    return trimmed.length <= MOST && /^[0-9]+(?:\.[0-9]+)?$/.test(trimmed)
-        ? Number(trimmed)
-        : undefined;
+    return digits.length <= MOST && /^\d+(?:\.\d+)?$/.test(digits) ? Number(digits) : undefined;
 }
 
 /** The count `text` names, `0` or `4999`: digits alone, of at most what 64 bits hold. */
 function count(text: string | undefined): bigint | undefined {
-    const trimmed = (text ?? '').replace(/^[ \t]+|[ \t]+$/g, '');
-    if (!/^[0-9]+$/.test(trimmed)) {
+    const digits = trimmed(text ?? '', SPACE);
+    if (!/^\d+$/.test(digits)) {
         return undefined;
     }
-    const counted = BigInt(trimmed);
+    const counted = BigInt(digits);
     return counted <= MOST_COUNT ? counted : undefined;
 }

@@ -12,6 +12,7 @@
 // so every language refuses the same URLs and sends to the same ones.
 
 import { split } from './reference.ts';
+import { trimmedEnd } from './trim.ts';
 
 /**
  * Where plain `http` may be sent: nowhere, to this machine's own loopback address alone
@@ -34,7 +35,13 @@ const SAYS: Readonly<Record<BaseFault, string>> = {
 };
 
 /** The hosts that are this machine's own, as a URL writes them. */
-const LOOPBACK = ['localhost', '127.0.0.1', '[::1]'];
+const LOOPBACK: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/** The port each scheme an origin is read for has as its own. */
+const OWN_PORTS: ReadonlyMap<string, string> = new Map([
+    ['https', '443'],
+    ['http', '80'],
+]);
 
 /**
  * Why a text is no base. It holds the fault and never the text: a text that is no base may hold a
@@ -110,7 +117,7 @@ export class Base {
         const reached =
             parts.scheme === 'https' ||
             plain === 'allowed' ||
-            (plain === 'loopback' && LOOPBACK.includes(lowered(found[0])));
+            (plain === 'loopback' && LOOPBACK.has(lowered(found[0])));
         if (!reached) {
             throw new BaseError('plain');
         }
@@ -158,7 +165,7 @@ export class Base {
      * is its path, its `/` at the end left out, and then a `/` and more.
      */
     holds(url: string): boolean {
-        const root = this.path().replace(/\/+$/, '');
+        const root = trimmedEnd(this.path(), /\//);
         const { path } = split(url);
         return (
             originOf(url) === this.origin() && path.startsWith(root) && path[root.length] === '/'
@@ -177,7 +184,7 @@ export class Base {
 export function originOf(url: string): string | undefined {
     const { scheme: written, authority } = split(url);
     const scheme = lowered(written ?? '');
-    const own = scheme === 'https' ? '443' : scheme === 'http' ? '80' : undefined;
+    const own = OWN_PORTS.get(scheme);
     if (own === undefined || authority === undefined) {
         return undefined;
     }
@@ -188,7 +195,8 @@ export function originOf(url: string): string | undefined {
     const [host, port] = found;
     const trimmed = port?.replace(/^0+/, '') ?? own;
     const shown = trimmed === '' ? '0' : trimmed;
-    return `${scheme}://${lowered(host)}${shown === own ? '' : `:${shown}`}`;
+    const shownPort = shown === own ? '' : `:${shown}`;
+    return `${scheme}://${lowered(host)}${shownPort}`;
 }
 
 /** `text` with the capitals of ASCII alone in lower case, as a URL's scheme and host compare. */
@@ -216,6 +224,6 @@ function hostAndPort(authority: string): readonly [string, string | undefined] |
         host = at < 0 ? authority : authority.slice(0, at);
         port = at < 0 ? undefined : authority.slice(at + 1);
     }
-    const digits = port === undefined || /^[0-9]+$/.test(port);
+    const digits = port === undefined || /^\d+$/.test(port);
     return host !== '' && host !== '[]' && digits ? [host, port] : undefined;
 }

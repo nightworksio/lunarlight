@@ -24,29 +24,44 @@ export const LATEST_TIMESTAMP: number = LAST;
 const MOST_OFFSET = 93_599;
 
 /**
+ * A date as a timestamp writes it: a year of four digits, or of six after a sign, then its month
+ * and its day, with a `-` before each or before neither. Its groups are the first six.
+ */
+const DATE_PART = String.raw`(?:([+-])(\d{6})|(\d{4}))(-?)(\d{2})\4(\d{2})`;
+
+/**
+ * A time as a timestamp writes it: to the hour, the minute or the second, with a `:` before each
+ * or before neither, and a fraction of its second after a point or a comma. Its groups are the
+ * seventh to the eleventh.
+ */
+const TIME_PART = String.raw`(\d{2})(?:(:?)(\d{2})(?:\8(\d{2})(?:[.,](\d{1,9}))?)?)?`;
+
+/**
+ * An offset as a timestamp writes it: `Z`, or a sign and the hours, then the minutes and the
+ * seconds as a time writes them. Its groups are the twelfth to the eighteenth.
+ */
+const OFFSET_PART = String.raw`(?:([Zz])|([+-])(\d{2})(?:(:?)(\d{2})(?:\15(\d{2})(?:[.,](\d{1,9}))?)?)?)`;
+
+/**
  * A timestamp as RFC 3339 writes it, with what ISO 8601 also allows of it as the Rust crate reads
  * one: a year of six digits after a sign, the date and the time without their separators, a space
  * or a `t` between them, the time to the hour or the minute alone, a comma before the fraction,
  * and an offset to the hour or the second; and after it, any RFC 9557 annotations, which
  * {@link annotated} reads.
  */
-const TIMESTAMP = new RegExp(
-    '^(?:([+-])([0-9]{6})|([0-9]{4}))(-?)([0-9]{2})\\4([0-9]{2})[Tt ]' +
-        '([0-9]{2})(?:(:?)([0-9]{2})(?:\\8([0-9]{2})(?:[.,]([0-9]{1,9}))?)?)?' +
-        '(?:([Zz])|([+-])([0-9]{2})(?:(:?)([0-9]{2})(?:\\15([0-9]{2})(?:[.,]([0-9]{1,9}))?)?)?)(\\[[^\\n]*)?$',
-);
+const TIMESTAMP = new RegExp(String.raw`^${DATE_PART}[Tt ]${TIME_PART}${OFFSET_PART}(\[[^\n]*)?$`);
 
 /** A part of a time zone's name in an annotation, as RFC 9557 writes one. */
-const ZONE_PART = '[_.A-Za-z][_.+\\-0-9A-Za-z]*';
+const ZONE_PART = String.raw`[_.A-Za-z][_.+\-0-9A-Za-z]*`;
 
 /** A time zone's offset in an annotation, to the minute. */
-const ZONE_OFFSET = /^\[!?[+-]([0-9]{2})(?::([0-9]{2})|([0-9]{2}))?\]/;
+const ZONE_OFFSET = /^\[!?[+-](\d{2})(?::(\d{2})|(\d{2}))?\]/;
 
 /** The first part of a time zone's name in an annotation, which may be a key's instead. */
-const ZONE_FIRST = new RegExp(`^\\[!?${ZONE_PART}`);
+const ZONE_FIRST = new RegExp(String.raw`^\[!?${ZONE_PART}`);
 
 /** A time zone's name in an annotation. */
-const ZONE_NAME = new RegExp(`^\\[!?${ZONE_PART}(?:/${ZONE_PART})*\\]`);
+const ZONE_NAME = new RegExp(String.raw`^\[!?${ZONE_PART}(?:/${ZONE_PART})*\]`);
 
 /** An annotation of a key and its values, flagged `!` where it is critical. */
 const ANNOTATION = /^\[(!?)[_a-z][_\-0-9a-z]*=[0-9A-Za-z]+(?:-[0-9A-Za-z]+)*\]/;
@@ -112,7 +127,10 @@ function offsetOf(found: RegExpExecArray): number | undefined {
     }
     const offset =
         hours * 3600 + minutes * 60 + seconds + (nanosOf(found[18]) >= 500_000_000 ? 1 : 0);
-    return offset > MOST_OFFSET ? undefined : found[13] === '-' ? -offset : offset;
+    if (offset > MOST_OFFSET) {
+        return undefined;
+    }
+    return found[13] === '-' ? -offset : offset;
 }
 
 /**

@@ -6,11 +6,13 @@
 // to be one, but it is not held against the date: it says nothing the date does not, and services
 // copy examples that name the wrong one.
 
+import { trimmed } from './trim.ts';
+
 /** The longest date read: the form a sender writes is 29 bytes, and anything far longer is not a date. */
 const MOST = 64;
 
 /** The names a date may open with, as HTTP spells them. */
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const WEEKDAYS: ReadonlySet<string> = new Set(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
@@ -33,23 +35,23 @@ const ZONES: Readonly<Record<string, number>> = {
 export const LAST = 253_402_207_200;
 
 /** What RFC 5322 reads as space between the parts of a date: ASCII's space characters. */
-const S = '[ \\t\\n\\f\\r]';
+const S = String.raw`[ \t\n\f\r]`;
 
 const DATE = new RegExp(
-    `^${S}*([0-9]{1,2})${S}+([A-Za-z]{3})${S}+([0-9]{2,4})${S}+([0-9]{2})${S}*:${S}*([0-9]{2})` +
-        `(?:${S}*:${S}*([0-9]{2})${S}+|${S}+)([+-][0-9]{4}|[^ \\t\\n\\f\\r]{1,5})([^]*)$`,
+    String.raw`^${S}*(\d{1,2})${S}+([A-Za-z]{3})${S}+(\d{2,4})${S}+(\d{2})${S}*:${S}*(\d{2})` +
+        String.raw`(?:${S}*:${S}*(\d{2})${S}+|${S}+)([+-]\d{4}|[^ \t\n\f\r]{1,5})([^]*)$`,
 );
 
 /** The seconds since 1970 that `text` names, or nothing where it is no date. */
 export function httpDate(text: string): number | undefined {
-    let date = text.replace(/^[ \t]+|[ \t]+$/g, '');
+    let date = trimmed(text, /[ \t]/);
     if (new TextEncoder().encode(date).length > MOST) {
         return undefined;
     }
     const comma = date.indexOf(',');
     if (comma >= 0) {
         const rest = date.slice(comma + 1);
-        if (!WEEKDAYS.includes(date.slice(0, comma)) || rest.includes(',')) {
+        if (!WEEKDAYS.has(date.slice(0, comma)) || rest.includes(',')) {
             return undefined;
         }
         date = rest.replace(/^[ \t]+/, '');
@@ -122,18 +124,15 @@ export function daysOf(year: number, month: number, day: number): number {
  */
 function yearOf(digits: string): number {
     const year = Number(digits);
-    return digits.length === 2
-        ? year <= 49
-            ? year + 2000
-            : year + 1900
-        : digits.length === 3
-          ? year + 1900
-          : year;
+    if (digits.length === 2) {
+        return year <= 49 ? year + 2000 : year + 1900;
+    }
+    return digits.length === 3 ? year + 1900 : year;
 }
 
 /** The offset `zone` names, in seconds, or nothing where it names none. */
 function offsetOf(zone: string): number | undefined {
-    const numeric = /^([+-])([0-9]{2})([0-9]{2})$/.exec(zone);
+    const numeric = /^([+-])(\d{2})(\d{2})$/.exec(zone);
     if (numeric !== null) {
         const [hours, minutes] = [Number(numeric[2]), Number(numeric[3])];
         if (hours > 25 || minutes > 59) {

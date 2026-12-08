@@ -127,7 +127,7 @@ export class HostName {
 
 /** Whether `label`, the last of a host, is a number as a URL parser reads one. */
 export function numeric(label: string): boolean {
-    return /^(?:[0-9]*|0[xX][0-9a-fA-F]*)$/.test(label);
+    return /^(?:\d*|0[xX][\da-fA-F]*)$/.test(label);
 }
 
 /** `text` without the one dot after its last label that stands for the root. */

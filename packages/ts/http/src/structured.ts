@@ -5,6 +5,8 @@
 // ignored, never half-read. Reading takes time linear in the text, and a key written again takes
 // the place of the value it had, which a `Map` keeps where it first stood.
 
+import { trimmedEnd } from './trim.ts';
+
 /**
  * One bare item: a value without its parameters. A decimal is held in thousandths, so that it is
  * exact; a date is the seconds since 1970 began.
@@ -76,7 +78,7 @@ const keyByte = (byte: number): boolean =>
     keyStart(byte) || isDigit(byte) || byte === 0x5f || byte === 0x2d || byte === 0x2e;
 /** A token character of RFC 9110, a colon or a slash. */
 const tokenByte = (byte: number): boolean =>
-    isAlpha(byte) || isDigit(byte) || "!#$%&'*+-.^_`|~:/".includes(String.fromCharCode(byte));
+    isAlpha(byte) || isDigit(byte) || "!#$%&'*+-.^_`|~:/".includes(String.fromCodePoint(byte));
 const base64Byte = (byte: number): boolean =>
     isAlpha(byte) || isDigit(byte) || byte === 0x2b || byte === 0x2f || byte === 0x3d;
 
@@ -235,7 +237,7 @@ class Reader {
         if (byte === 0x2a || (byte !== undefined && isAlpha(byte))) {
             this.#at++;
             const rest = LATIN.decode(this.#takeWhile(tokenByte));
-            return { kind: 'token', value: String.fromCharCode(byte) + rest };
+            return { kind: 'token', value: String.fromCodePoint(byte) + rest };
         }
         switch (byte) {
             case 0x3a:
@@ -293,9 +295,9 @@ class Reader {
                 if (escaped !== 0x22 && escaped !== 0x5c) {
                     throw this.#malformed();
                 }
-                text += String.fromCharCode(escaped);
+                text += String.fromCodePoint(escaped);
             } else if (byte >= 0x20 && byte <= 0x7e) {
-                text += String.fromCharCode(byte);
+                text += String.fromCodePoint(byte);
             } else {
                 throw this.#malformed();
             }
@@ -400,7 +402,7 @@ function lowerHex(byte: number | undefined): number | undefined {
 function lenient(written: string): Uint8Array | undefined {
     const remainder = written.length % 4;
     const cut = remainder === 0 ? Math.max(written.length - 4, 0) : written.length - remainder;
-    const last = written.slice(cut).replace(/=+$/, '');
+    const last = trimmedEnd(written.slice(cut), /=/);
     const sound =
         !written.slice(0, cut).includes('=') &&
         !last.includes('=') &&

@@ -1,14 +1,16 @@
 // The wait a response's `Retry-After` asks for, read as the Rust crate `lunarlight-http` reads it.
 
 import { httpDate } from './date.ts';
+import { trimmed } from './trim.ts';
 
 /** A response's headers: each name and value, in the order they were received. */
 export type Headers = readonly (readonly [string, string])[];
 
-/** The characters Rust's `str::trim` takes from either end: Unicode's white space. */
-const WHITE =
-    '[\\u0009-\\u000d\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]';
-const TRIMMED = new RegExp(`^${WHITE}+|${WHITE}+$`, 'g');
+/**
+ * A character Rust's `str::trim` takes from either end: Unicode's white space, which holds the
+ * spaces and tabs HTTP allows around a field's value.
+ */
+const WHITE = /\p{White_Space}/u;
 
 /** The longest count of seconds read: anything longer is no wait. */
 const MOST = 64;
@@ -39,13 +41,12 @@ export function header(headers: Headers, name: string): string | undefined {
  * response's own or one where the response has no `Date`.
  */
 export function retryAfter(headers: Headers): number | undefined {
-    const after = header(headers, 'retry-after')
-        ?.replace(TRIMMED, '')
-        .replace(/^[ \t]+|[ \t]+$/g, '');
-    if (after === undefined) {
+    const value = header(headers, 'retry-after');
+    if (value === undefined) {
         return undefined;
     }
-    if (ENCODER.encode(after).length <= MOST && /^[0-9]+(?:\.[0-9]+)?$/.test(after)) {
+    const after = trimmed(value, WHITE);
+    if (ENCODER.encode(after).length <= MOST && /^\d+(?:\.\d+)?$/.test(after)) {
         const seconds = Number(after);
         return seconds < LONGEST ? seconds : undefined;
     }
