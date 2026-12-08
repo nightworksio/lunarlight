@@ -64,43 +64,99 @@ final readonly class Limits
     /** The same limits, reading at most `bytes` of a file. */
     public function bytes(int $bytes): self
     {
-        return new self($bytes, $this->lines, $this->lineBytes, $this->owners, $this->pathBytes, $this->compiledLine, $this->compiled);
+        return new self(
+            $bytes,
+            $this->lines,
+            $this->lineBytes,
+            $this->owners,
+            $this->pathBytes,
+            $this->compiledLine,
+            $this->compiled,
+        );
     }
 
     /** The same limits, reading at most `lines` of a file. */
     public function lines(int $lines): self
     {
-        return new self($this->bytes, $lines, $this->lineBytes, $this->owners, $this->pathBytes, $this->compiledLine, $this->compiled);
+        return new self(
+            $this->bytes,
+            $lines,
+            $this->lineBytes,
+            $this->owners,
+            $this->pathBytes,
+            $this->compiledLine,
+            $this->compiled,
+        );
     }
 
     /** The same limits, reading at most `bytes` of one line, its line end left out. */
     public function lineBytes(int $bytes): self
     {
-        return new self($this->bytes, $this->lines, $bytes, $this->owners, $this->pathBytes, $this->compiledLine, $this->compiled);
+        return new self(
+            $this->bytes,
+            $this->lines,
+            $bytes,
+            $this->owners,
+            $this->pathBytes,
+            $this->compiledLine,
+            $this->compiled,
+        );
     }
 
     /** The same limits, reading at most `owners` on one line, or one GitLab heading. */
     public function owners(int $owners): self
     {
-        return new self($this->bytes, $this->lines, $this->lineBytes, $owners, $this->pathBytes, $this->compiledLine, $this->compiled);
+        return new self(
+            $this->bytes,
+            $this->lines,
+            $this->lineBytes,
+            $owners,
+            $this->pathBytes,
+            $this->compiledLine,
+            $this->compiled,
+        );
     }
 
     /** The same limits, asking for the owners of a path of at most `bytes`. */
     public function pathBytes(int $bytes): self
     {
-        return new self($this->bytes, $this->lines, $this->lineBytes, $this->owners, $bytes, $this->compiledLine, $this->compiled);
+        return new self(
+            $this->bytes,
+            $this->lines,
+            $this->lineBytes,
+            $this->owners,
+            $bytes,
+            $this->compiledLine,
+            $this->compiled,
+        );
     }
 
     /** The same limits, one Forgejo line's expression compiling to at most `bytes`. */
     public function compiledLine(int $bytes): self
     {
-        return new self($this->bytes, $this->lines, $this->lineBytes, $this->owners, $this->pathBytes, $bytes, $this->compiled);
+        return new self(
+            $this->bytes,
+            $this->lines,
+            $this->lineBytes,
+            $this->owners,
+            $this->pathBytes,
+            $bytes,
+            $this->compiled,
+        );
     }
 
     /** The same limits, a Forgejo file's expressions compiling to at most `bytes` together. */
     public function compiled(int $bytes): self
     {
-        return new self($this->bytes, $this->lines, $this->lineBytes, $this->owners, $this->pathBytes, $this->compiledLine, $bytes);
+        return new self(
+            $this->bytes,
+            $this->lines,
+            $this->lineBytes,
+            $this->owners,
+            $this->pathBytes,
+            $this->compiledLine,
+            $bytes,
+        );
     }
 
     /** The most bytes of a file that are read. */

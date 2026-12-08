@@ -68,7 +68,8 @@ final readonly class Reason implements Stringable
             Skip::NotAnOwner => "`{$quoted}` is no owner GitHub reads: write @login, @org/team or an email address",
             Skip::NoOwner => 'it names no owner Forgejo reads',
             Skip::UnclosedHeading => 'its section heading never closes with `]`',
-            Skip::Replaced => "line {$this->number} writes the same pattern in the same section, and GitLab keeps only the last",
+            Skip::Replaced => "line {$this->number} writes the same pattern in the same section, "
+                . 'and GitLab keeps only the last',
             Skip::Regex => "its pattern is no regular expression that is read: {$quoted}",
             Skip::Compiled => "its pattern compiles to more than {$this->number} bytes",
             Skip::PatternTooLong => 'its pattern is longer than a glob holds',

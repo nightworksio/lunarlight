@@ -30,7 +30,11 @@ final class EdgesTest extends TestCase
     {
         foreach ([
             ['a?', '', true], ['a?', 'a', true], ['a?', 'aa', false], ['a+', '', false], ['a+', 'aa', true],
-            ['a*', '', true], ['a*', 'aaa', true], ['a{2,3}', 'aaa', true], ['a{2,}', 'a', false], ['a{2}', 'aaa', false],
+            ['a*', '', true], ['a*', 'aaa', true], [
+                'a{2,3}',
+                'aaa',
+                true,
+            ], ['a{2,}', 'a', false], ['a{2}', 'aaa', false],
             ['x1001}', 'x1001}', true], ['a{1,}?', 'aa', true],
         ] as [$expression, $path, $taken]) {
             self::assertSame($taken, self::takes($expression, $path), "{$expression} {$path}");
@@ -40,7 +44,11 @@ final class EdgesTest extends TestCase
     public function testAnEscapeStandsForTheCharacterGoReadsIt(): void
     {
         foreach ([
-            ['\1234', 'S4', true], ['\x{9}', "\t", true], ['\x{10FFFF}', "\u{10FFFF}", true], ['\x{D7FF}', "\u{D7FF}", true],
+            ['\1234', 'S4', true], ['\x{9}', "\t", true], [
+                '\x{10FFFF}',
+                "\u{10FFFF}",
+                true,
+            ], ['\x{D7FF}', "\u{D7FF}", true],
             ['\x{E000}', "\u{E000}", true], ['\Qa\b\E', 'a\b', true], ['\Qa\E*', 'aa', true],
             ['\x4a', 'J', true],
         ] as [$expression, $path, $taken]) {
@@ -123,7 +131,22 @@ final class EdgesTest extends TestCase
 
     public function testAWordBoundaryKnowsEachEdgeOfTheAsciiWordCharacters(): void
     {
-        foreach (['_' => true, '^' => false, '`' => false, '0' => true, '9' => true, '/' => false, ':' => false, 'A' => true, 'Z' => true, '@' => false, '[' => false, 'a' => true, 'z' => true, '{' => false] as $character => $word) {
+        foreach ([
+            '_' => true,
+            '^' => false,
+            '`' => false,
+            '0' => true,
+            '9' => true,
+            '/' => false,
+            ':' => false,
+            'A' => true,
+            'Z' => true,
+            '@' => false,
+            '[' => false,
+            'a' => true,
+            'z' => true,
+            '{' => false,
+        ] as $character => $word) {
             self::assertSame($word, self::anywhere('^\b', (string) $character), (string) $character);
         }
     }
@@ -138,9 +161,15 @@ final class EdgesTest extends TestCase
     public function testGitLabFindsASectionByItsNameInAnyUnicodeCase(): void
     {
         $read = Read::file(Forge::GitLab, "[x]\na @a\n[Ä]\nb @b\n[ä]\nc @c\n");
-        self::assertSame(['codeowners', 'x', 'Ä'], array_map(static fn(Section $section): string => $section->name(), $read->sections()));
+        self::assertSame(
+            ['codeowners', 'x', 'Ä'],
+            array_map(static fn(Section $section): string => $section->name(), $read->sections()),
+        );
         $read = Read::file(Forge::GitLab, "[x]\na @a\n[ä]\nb @b\n[Ä]\nc @c\n");
-        self::assertSame(['codeowners', 'x', 'ä'], array_map(static fn(Section $section): string => $section->name(), $read->sections()));
+        self::assertSame(
+            ['codeowners', 'x', 'ä'],
+            array_map(static fn(Section $section): string => $section->name(), $read->sections()),
+        );
     }
 
     public function testAHeadingNamesNoMoreDefaultOwnersThanAreRead(): void
@@ -177,7 +206,10 @@ final class EdgesTest extends TestCase
         self::assertNotNull($program);
         $total = 2 * $program->bytes();
         $text = "\\\\w{2} @a\n\\\\w{2} @b\n";
-        self::assertSame(['@a', '@b'], Read::owners(Codeowners::with(Forge::Forgejo, $text, Limits::new()->compiled($total)), ['ab']));
+        self::assertSame(
+            ['@a', '@b'],
+            Read::owners(Codeowners::with(Forge::Forgejo, $text, Limits::new()->compiled($total)), ['ab']),
+        );
         try {
             Codeowners::with(Forge::Forgejo, $text, Limits::new()->compiled($total - 1));
             self::fail('the expressions are read together');

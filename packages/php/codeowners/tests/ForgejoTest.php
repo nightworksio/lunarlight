@@ -44,7 +44,12 @@ final class ForgejoTest extends TestCase
 
     public function testForgejoReadsLoginsAndTeamsWithOrWithoutAnAt(): void
     {
-        foreach ([['user', 'user', '@user'], ['@user', 'user', '@user'], ['org/team', 'team', '@org/team'], ['@org/team', 'team', '@org/team']] as [$word, $kind, $text]) {
+        foreach ([
+            ['user', 'user', '@user'],
+            ['@user', 'user', '@user'],
+            ['org/team', 'team', '@org/team'],
+            ['@org/team', 'team', '@org/team'],
+        ] as [$word, $kind, $text]) {
             $owner = Forgejo::owner($word);
             self::assertSame([$kind, $text], [$owner?->kind(), $owner?->text()], $word);
         }
@@ -110,7 +115,10 @@ final class ForgejoTest extends TestCase
         $deep = str_repeat('(', 300) . 'a' . str_repeat(')', 300) . " @x\n";
         $read = Read::file(Forge::Forgejo, $deep);
         self::assertSame([[1, 'regex']], Read::skipped($read));
-        self::assertSame('exceed the maximum number of nested parentheses/brackets (250)', $read->skipped()[0]->reason()->said());
+        self::assertSame(
+            'exceed the maximum number of nested parentheses/brackets (250)',
+            $read->skipped()[0]->reason()->said(),
+        );
         $refused = Read::file(Forge::Forgejo, "a** @x\n");
         self::assertSame('invalid nested repetition operator: `*`', $refused->skipped()[0]->reason()->said());
     }

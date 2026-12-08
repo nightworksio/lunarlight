@@ -207,7 +207,12 @@ final class GitHubTest extends TestCase
 
     public function testGitHubReadsLoginsTeamsAndEmails(): void
     {
-        foreach ([['@u', 'user'], ['@o/t', 'team'], ['a@b.c', 'email'], ['@owner_username', 'user']] as [$word, $kind]) {
+        foreach ([
+            ['@u', 'user'],
+            ['@o/t', 'team'],
+            ['a@b.c', 'email'],
+            ['@owner_username', 'user'],
+        ] as [$word, $kind]) {
             $owner = GitHub::owner($word);
             self::assertSame([$kind, $word], [$owner?->kind(), $owner?->text()], $word);
         }
@@ -254,10 +259,19 @@ final class GitHubTest extends TestCase
     {
         $read = Read::file(
             Forge::GitHub,
-            "* @octocat\n!vendor/ @jo\n[Bb]uild/ @jo\n[build/ @jo\n\\#notes @jo\nsrc/ octocat\n/ @jo\nlib/ @jo\nsrc/ \u{1b}[31mred\n",
+            "* @octocat\n!vendor/ @jo\n[Bb]uild/ @jo\n[build/ @jo\n\\#notes @jo\nsrc/ octocat\n/ @jo\nlib/ @jo\nsrc/ "
+                . "\u{1b}[31mred\n",
         );
         self::assertSame(
-            [[2, 'negated'], [3, 'class'], [4, 'class'], [5, 'escaped_comment'], [6, 'not_an_owner'], [7, 'no_path'], [9, 'not_an_owner']],
+            [
+                [2, 'negated'],
+                [3, 'class'],
+                [4, 'class'],
+                [5, 'escaped_comment'],
+                [6, 'not_an_owner'],
+                [7, 'no_path'],
+                [9, 'not_an_owner'],
+            ],
             Read::skipped($read),
         );
         self::assertSame(['@octocat'], Read::owners($read, ['vendor/lib.php']));

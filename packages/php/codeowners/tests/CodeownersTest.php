@@ -18,7 +18,10 @@ use Lunarlight\Codeowners\Skipped;
 use Lunarlight\Problem\Code;
 use PHPUnit\Framework\TestCase;
 
-/** What the vectors do not ask of a file read on each forge: the API around it, its limits, its messages, and the crate's own cases. */
+/**
+ * What the vectors do not ask of a file read on each forge: the API around it, its limits, its
+ * messages, and the crate's own cases.
+ */
 final class CodeownersTest extends TestCase
 {
     private const string GITHUB = <<<'TEXT'
@@ -82,7 +85,10 @@ final class CodeownersTest extends TestCase
         foreach (['x[y]', 'x', '#x', 'x\y', 'xy'] as $path) {
             self::assertSame(['@a'], Read::owners($read, [$path]), $path);
         }
-        self::assertSame([[2, 'class'], [3, 'not_an_owner'], [4, 'escaped_comment'], [5, 'escape']], Read::skipped($read));
+        self::assertSame(
+            [[2, 'class'], [3, 'not_an_owner'], [4, 'escaped_comment'], [5, 'escape']],
+            Read::skipped($read),
+        );
         $reason = $read->skipped()[1]->reason();
         self::assertSame(Skip::NotAnOwner, $reason->skip());
         self::assertSame('plain', $reason->said());
@@ -92,7 +98,10 @@ final class CodeownersTest extends TestCase
     public function testOnGitLabEverySectionAppliesAndItsLastMatchingEntryWins(): void
     {
         $read = Read::file(Forge::GitLab, self::GITLAB);
-        self::assertSame(['@database-team', '@docs-team', '@general-approvers'], Read::owners($read, ['model/db/CHANGELOG.txt']));
+        self::assertSame(
+            ['@database-team', '@docs-team', '@general-approvers'],
+            Read::owners($read, ['model/db/CHANGELOG.txt']),
+        );
         self::assertSame(['Database', 'Documentation'], Read::sections($read, ['model/db/CHANGELOG.txt']));
         self::assertSame(['@docs-team', '@general-approvers'], Read::owners($read, ['model/db/database-setup.md']));
         self::assertSame(['Database'], Read::sections($read, ['model/db/database-setup.md']));
@@ -103,13 +112,19 @@ final class CodeownersTest extends TestCase
         self::assertSame([10, true, 2], [$rule->line(), $rule->optional(), $rule->approvals()]);
         self::assertSame(
             [['codeowners', false], ['Documentation', false], ['Database', true]],
-            array_map(static fn(Section $section): array => [$section->name(), $section->optional()], $read->sections()),
+            array_map(
+                static fn(Section $section): array => [$section->name(), $section->optional()],
+                $read->sections(),
+            ),
         );
     }
 
     public function testGitLabCombinesSectionsByNameIgnoringCaseKeepingTheFirstCase(): void
     {
-        $read = Read::file(Forge::GitLab, "[Documentation]\nREADME.md @docs\n[Database]\nREADME.md @database\n[DOCUMENTATION]\nREADME.md @docs2\n");
+        $read = Read::file(
+            Forge::GitLab,
+            "[Documentation]\nREADME.md @docs\n[Database]\nREADME.md @database\n[DOCUMENTATION]\nREADME.md @docs2\n",
+        );
         self::assertSame(['@database', '@docs2'], Read::owners($read, ['README.md']));
         self::assertSame(['Database', 'Documentation'], Read::sections($read, ['README.md']));
         self::assertSame([[2, 'replaced']], Read::skipped($read));
@@ -144,14 +159,20 @@ final class CodeownersTest extends TestCase
     public function testAFirstGitLabHeadingIsNamedAsWrittenWhileTheDefaultSectionIsTheLast(): void
     {
         $read = Read::file(Forge::GitLab, "* @g\n[CODEOWNERS]\n* @first\n[Codeowners]\n* @again\n");
-        self::assertSame(['codeowners', 'CODEOWNERS'], array_map(static fn(Section $section): string => $section->name(), $read->sections()));
+        self::assertSame(
+            ['codeowners', 'CODEOWNERS'],
+            array_map(static fn(Section $section): string => $section->name(), $read->sections()),
+        );
         self::assertSame(['@again', '@first'], Read::owners($read, ['x']));
         self::assertSame([[1, 'replaced']], Read::skipped($read));
     }
 
     public function testGitLabReadsEntriesAfterABrokenHeadingAsThePreviousSections(): void
     {
-        $read = Read::file(Forge::GitLab, "[Docs] @d\ndocs/\n[Broken\nREADME.md\nnone/ plain\npath\\ with\\ spaces/*.md @s\n");
+        $read = Read::file(
+            Forge::GitLab,
+            "[Docs] @d\ndocs/\n[Broken\nREADME.md\nnone/ plain\npath\\ with\\ spaces/*.md @s\n",
+        );
         self::assertSame(['@d'], Read::owners($read, ['README.md']));
         self::assertSame(['Docs'], Read::sections($read, ['README.md']));
         self::assertSame([], Read::owners($read, ['none/x']));
@@ -164,7 +185,10 @@ final class CodeownersTest extends TestCase
 
     public function testOnForgejoEveryMatchingLineAppliesAndANegativeOneToTheRest(): void
     {
-        $read = Read::file(Forge::Forgejo, ".*\\\\.go @a # a comment\ndocs/.* org/team\n!README\\\\.md b\n(x @c\nonly\nx a/b/c\nx\\{9999} @d\n");
+        $read = Read::file(
+            Forge::Forgejo,
+            ".*\\\\.go @a # a comment\ndocs/.* org/team\n!README\\\\.md b\n(x @c\nonly\nx a/b/c\nx\\{9999} @d\n",
+        );
         self::assertSame(['@a', '@b'], Read::owners($read, ['x.go']));
         self::assertSame([], Read::owners($read, ['README.md']));
         self::assertSame(['@b', '@org/team'], Read::owners($read, ['docs/x']));
@@ -186,11 +210,21 @@ final class CodeownersTest extends TestCase
         $text = "* @a\n";
         $text .= str_repeat('#', Limits::new()->mostBytes() - \strlen($text));
         self::assertSame(['@a'], Read::owners(Read::file(Forge::GitHub, $text), ['x']));
-        self::assertRefused(Kind::TooLong, 3 * 1024 * 1024 + 1, 3 * 1024 * 1024, static fn() => Codeowners::read(Forge::GitHub, "{$text}#"));
+        self::assertRefused(
+            Kind::TooLong,
+            3 * 1024 * 1024 + 1,
+            3 * 1024 * 1024,
+            static fn() => Codeowners::read(Forge::GitHub, "{$text}#"),
+        );
 
         $lines = str_repeat("* @a\n", 4000);
         self::assertSame(['@a'], Read::owners(Read::file(Forge::GitHub, $lines), ['x']));
-        self::assertRefused(Kind::TooManyLines, 4001, 4000, static fn() => Codeowners::read(Forge::GitHub, "{$lines}* @b\n"));
+        self::assertRefused(
+            Kind::TooManyLines,
+            4001,
+            4000,
+            static fn() => Codeowners::read(Forge::GitHub, "{$lines}* @b\n"),
+        );
 
         $small = Limits::new()->bytes(4)->lines(1);
         self::assertRefused(Kind::TooLong, 5, 4, static fn() => Codeowners::with(Forge::GitLab, "* @a\n", $small));
@@ -203,7 +237,11 @@ final class CodeownersTest extends TestCase
     public function testALineIsReadUpToItsMostBytesOnEveryForge(): void
     {
         $limits = Limits::new()->lineBytes(8);
-        foreach ([[Forge::GitHub, '*.rs  @a', '*.rs   @b'], [Forge::GitLab, '*.rs  @a', '*.rs   @b'], [Forge::Forgejo, 'x.rs  @a', 'x.rs   @b']] as [$forge, $most, $past]) {
+        foreach ([
+            [Forge::GitHub, '*.rs  @a', '*.rs   @b'],
+            [Forge::GitLab, '*.rs  @a', '*.rs   @b'],
+            [Forge::Forgejo, 'x.rs  @a', 'x.rs   @b'],
+        ] as [$forge, $most, $past]) {
             $read = Codeowners::with($forge, "{$most}\n{$past}\n", $limits);
             self::assertSame([[2, 'too_long']], Read::skipped($read), $forge->name());
             self::assertSame(9, $read->skipped()[0]->reason()->number());
@@ -230,7 +268,10 @@ final class CodeownersTest extends TestCase
         self::assertSame([[1, 'too_many_owners']], Read::skipped($worded));
         self::assertSame(3, $worded->skipped()[0]->reason()->number());
         self::assertSame(['@a'], Read::owners($worded, ['x']));
-        self::assertSame([[1, 'too_many_owners']], Read::skipped(Codeowners::with(Forge::GitLab, "[A] @a/@b\n* \n", $limits)));
+        self::assertSame(
+            [[1, 'too_many_owners']],
+            Read::skipped(Codeowners::with(Forge::GitLab, "[A] @a/@b\n* \n", $limits)),
+        );
     }
 
     public function testAPathPastItsMostBytesIsNotAskedAbout(): void
@@ -238,7 +279,12 @@ final class CodeownersTest extends TestCase
         $read = Read::file(Forge::GitHub, "* @a\n");
         $most = Limits::new()->mostPathBytes();
         self::assertSame(['@a'], Read::owners($read, [str_repeat('x', $most)]));
-        self::assertRefused(Kind::PathTooLong, $most + 1, $most, static fn() => $read->owners(str_repeat('x', $most + 1)));
+        self::assertRefused(
+            Kind::PathTooLong,
+            $most + 1,
+            $most,
+            static fn() => $read->owners(str_repeat('x', $most + 1)),
+        );
         $empty = Read::file(Forge::GitHub, "# nothing\n\n");
         self::assertSame([], $empty->owners('x')->rules());
         self::assertSame([], $empty->rules());
@@ -248,7 +294,10 @@ final class CodeownersTest extends TestCase
     public function testAnOwnershipNamesEachOwnerOnceInTheOrderItsRulesNameThem(): void
     {
         $ownership = Read::file(Forge::Forgejo, "a.* @x @y\n.*b @y @z @x\n")->owners('ab');
-        self::assertSame(['@x', '@y', '@z'], array_map(static fn(Owner $owner): string => (string) $owner, $ownership->owners()));
+        self::assertSame(
+            ['@x', '@y', '@z'],
+            array_map(static fn(Owner $owner): string => (string) $owner, $ownership->owners()),
+        );
         self::assertSame([1, 2], Read::lines($ownership->rules()));
     }
 
@@ -282,14 +331,23 @@ final class CodeownersTest extends TestCase
             [new Reason(Skip::Bracket), 'GitHub does not read `[ ]` in a pattern'],
             [new Reason(Skip::Escape), 'GitHub does not read `\` in a pattern'],
             [new Reason(Skip::NoPath), 'the pattern names no path, or holds `//`'],
-            [new Reason(Skip::NotAnOwner, said: "a\nb"), '`a\nb` is no owner GitHub reads: write @login, @org/team or an email address'],
+            [
+                new Reason(Skip::NotAnOwner, said: "a\nb"),
+                '`a\nb` is no owner GitHub reads: write @login, @org/team or an email address',
+            ],
             [new Reason(Skip::NoOwner), 'it names no owner Forgejo reads'],
             [new Reason(Skip::UnclosedHeading), 'its section heading never closes with `]`'],
-            [new Reason(Skip::Replaced, 4), 'line 4 writes the same pattern in the same section, and GitLab keeps only the last'],
+            [
+                new Reason(Skip::Replaced, 4),
+                'line 4 writes the same pattern in the same section, and GitLab keeps only the last',
+            ],
             [new Reason(Skip::Regex, said: "a\tb"), 'its pattern is no regular expression that is read: a\tb'],
             [new Reason(Skip::Compiled, 7), 'its pattern compiles to more than 7 bytes'],
             [new Reason(Skip::PatternTooLong), 'its pattern is longer than a glob holds'],
-            [new Reason(Skip::EndsReading), 'it is 64 KiB or longer, and Forgejo reads neither it nor any line after it'],
+            [
+                new Reason(Skip::EndsReading),
+                'it is 64 KiB or longer, and Forgejo reads neither it nor any line after it',
+            ],
         ] as [$reason, $sentence]) {
             self::assertSame($sentence, (string) $reason, $reason->kind());
         }
@@ -299,7 +357,11 @@ final class CodeownersTest extends TestCase
         self::assertSame('line 2 is skipped: its pattern is longer than a glob holds', (string) $skipped);
         // Quoted as Rust's `str::escape_debug` quotes: a combining mark is escaped only first.
         $escaped = new Reason(Skip::Regex, said: "\u{301}\u{1b}[31mred\u{7f}\u{200b}\\'\"é\0\u{301}");
-        self::assertSame("its pattern is no regular expression that is read: \\u{301}\\u{1b}[31mred\\u{7f}\\u{200b}\\\\\\'\\\"é\\0\u{301}", (string) $escaped);
+        self::assertSame(
+            "its pattern is no regular expression that is read: "
+                . "\\u{301}\\u{1b}[31mred\\u{7f}\\u{200b}\\\\\\'\\\"é\\0\u{301}",
+            (string) $escaped,
+        );
     }
 
     public function testTheDefaultLimitsAreTheNewOnesAndEachIsSetAlone(): void
@@ -308,12 +370,28 @@ final class CodeownersTest extends TestCase
         self::assertEquals(new Limits(), $limits);
         self::assertSame(
             [3 * 1024 * 1024, 4000, 4096, 100, 4096, 256 * 1024, 16 * 1024 * 1024],
-            [$limits->mostBytes(), $limits->mostLines(), $limits->mostLineBytes(), $limits->mostOwners(), $limits->mostPathBytes(), $limits->mostCompiledLine(), $limits->mostCompiled()],
+            [
+                $limits->mostBytes(),
+                $limits->mostLines(),
+                $limits->mostLineBytes(),
+                $limits->mostOwners(),
+                $limits->mostPathBytes(),
+                $limits->mostCompiledLine(),
+                $limits->mostCompiled(),
+            ],
         );
         $set = $limits->bytes(1)->lines(2)->lineBytes(3)->owners(4)->pathBytes(5)->compiledLine(6)->compiled(7);
         self::assertSame(
             [1, 2, 3, 4, 5, 6, 7],
-            [$set->mostBytes(), $set->mostLines(), $set->mostLineBytes(), $set->mostOwners(), $set->mostPathBytes(), $set->mostCompiledLine(), $set->mostCompiled()],
+            [
+                $set->mostBytes(),
+                $set->mostLines(),
+                $set->mostLineBytes(),
+                $set->mostOwners(),
+                $set->mostPathBytes(),
+                $set->mostCompiledLine(),
+                $set->mostCompiled(),
+            ],
         );
         self::assertSame(4000, $limits->mostLines());
     }
@@ -323,10 +401,34 @@ final class CodeownersTest extends TestCase
         $code = Code::declare('https://acme.example/errors', 'ACME-9', 422, 'No owners', 'Look at the file.');
         $larger = 'The file is larger in one place than this application reads.';
         foreach ([
-            [new CodeownersError(Kind::TooLong, 8, 9), 'The CODEOWNERS file cannot be read.', $larger, 'Check that it is the file you meant, and split it if it is.', 'the file is 9 bytes long, and at most 8 are read'],
-            [new CodeownersError(Kind::TooManyLines, 8, 9), 'The CODEOWNERS file cannot be read.', $larger, 'Check that it is the file you meant, and split it if it is.', 'the file has 9 lines, and at most 8 are read'],
-            [new CodeownersError(Kind::Compiled, 8), "The CODEOWNERS file's patterns cannot be read together.", $larger, 'Write fewer or simpler patterns, or raise the limit if the file is the one you meant.', "the file's expressions compile to more than 8 bytes together"],
-            [new CodeownersError(Kind::PathTooLong, 8, 9), 'The path is longer than its owners are looked for.', 'No owners were looked for, so none were named.', 'Check that the path is one in the repository, or raise the limit if it is.', 'the path is 9 bytes long, and at most 8 are read'],
+            [
+                new CodeownersError(Kind::TooLong, 8, 9),
+                'The CODEOWNERS file cannot be read.',
+                $larger,
+                'Check that it is the file you meant, and split it if it is.',
+                'the file is 9 bytes long, and at most 8 are read',
+            ],
+            [
+                new CodeownersError(Kind::TooManyLines, 8, 9),
+                'The CODEOWNERS file cannot be read.',
+                $larger,
+                'Check that it is the file you meant, and split it if it is.',
+                'the file has 9 lines, and at most 8 are read',
+            ],
+            [
+                new CodeownersError(Kind::Compiled, 8),
+                "The CODEOWNERS file's patterns cannot be read together.",
+                $larger,
+                'Write fewer or simpler patterns, or raise the limit if the file is the one you meant.',
+                "the file's expressions compile to more than 8 bytes together",
+            ],
+            [
+                new CodeownersError(Kind::PathTooLong, 8, 9),
+                'The path is longer than its owners are looked for.',
+                'No owners were looked for, so none were named.',
+                'Check that the path is one in the repository, or raise the limit if it is.',
+                'the path is 9 bytes long, and at most 8 are read',
+            ],
         ] as [$error, $what, $means, $todo, $message]) {
             $problem = $error->explain($code);
             self::assertSame($code, $problem->code);
@@ -344,9 +446,18 @@ final class CodeownersTest extends TestCase
     {
         self::assertSame(['.github/CODEOWNERS', 'CODEOWNERS', 'docs/CODEOWNERS'], Forge::GitHub->places());
         self::assertSame(['CODEOWNERS', 'docs/CODEOWNERS', '.gitlab/CODEOWNERS'], Forge::GitLab->places());
-        self::assertSame(['CODEOWNERS', 'docs/CODEOWNERS', '.gitea/CODEOWNERS', '.forgejo/CODEOWNERS'], Forge::Forgejo->places());
-        self::assertSame(['GitHub', 'GitLab', 'Forgejo'], array_map(static fn(Forge $forge): string => $forge->spelt(), Forge::cases()));
-        self::assertSame(['github', 'gitlab', 'forgejo'], array_map(static fn(Forge $forge): string => $forge->name(), Forge::cases()));
+        self::assertSame(
+            ['CODEOWNERS', 'docs/CODEOWNERS', '.gitea/CODEOWNERS', '.forgejo/CODEOWNERS'],
+            Forge::Forgejo->places(),
+        );
+        self::assertSame(
+            ['GitHub', 'GitLab', 'Forgejo'],
+            array_map(static fn(Forge $forge): string => $forge->spelt(), Forge::cases()),
+        );
+        self::assertSame(
+            ['github', 'gitlab', 'forgejo'],
+            array_map(static fn(Forge $forge): string => $forge->name(), Forge::cases()),
+        );
         self::assertSame(Forge::GitLab, Forge::named('gitlab'));
         self::assertNull(Forge::named('GitLab'));
     }

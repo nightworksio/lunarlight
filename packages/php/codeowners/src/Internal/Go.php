@@ -343,7 +343,9 @@ final class Go
     private function count(): ?array
     {
         $rest = implode('', \array_slice($this->characters, $this->at));
-        if (preg_match('/\A\{(0|[1-9][0-9]*)(?:(,)(0|[1-9][0-9]*)?)?\}/', $rest, $count, PREG_UNMATCHED_AS_NULL) !== 1) {
+        if (
+            preg_match('/\A\{(0|[1-9][0-9]*)(?:(,)(0|[1-9][0-9]*)?)?\}/', $rest, $count, PREG_UNMATCHED_AS_NULL) !== 1
+        ) {
             return null;
         }
         [$written, $least, $comma, $most] = $count;
@@ -608,7 +610,9 @@ final class Go
         if ($negated) {
             ++$at;
         }
-        $missing = fn(): Refused => new Refused("missing closing ]: `{$this->quoted($from, \count($this->characters))}`");
+        $missing = fn(): Refused => new Refused(
+            "missing closing ]: `{$this->quoted($from, \count($this->characters))}`",
+        );
         $ranges = [];
         $nested = [];
         $items = 0;

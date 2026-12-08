@@ -50,13 +50,19 @@ final class VectorsTest extends VectorsTestCase
                     'line' => $rule->line(),
                     'pattern' => $rule->pattern(),
                     'negated' => $rule->negated(),
-                    'owners' => array_map(static fn(Owner $owner): array => ['kind' => $owner->kind(), 'owner' => $owner->text()], $rule->owners()),
+                    'owners' => array_map(
+                        static fn(Owner $owner): array => ['kind' => $owner->kind(), 'owner' => $owner->text()],
+                        $rule->owners(),
+                    ),
                     'section' => $rule->section() === null ? null : $read->sections()[$rule->section()]->name(),
                     'optional' => $rule->optional(),
                     'approvals' => $rule->approvals(),
                 ], $read->rules()),
                 'sections' => array_map(
-                    static fn(Section $section): array => ['name' => $section->name(), 'optional' => $section->optional()],
+                    static fn(Section $section): array => [
+                        'name' => $section->name(),
+                        'optional' => $section->optional(),
+                    ],
                     $read->sections(),
                 ),
                 'skipped' => $skipped,
@@ -89,7 +95,8 @@ final class VectorsTest extends VectorsTestCase
     /** The limits a vector sets, each the default where it is left out. */
     private static function limits(Input $bounds): Limits
     {
-        $bound = static fn(string $name, int $otherwise): int => $bounds->has($name) ? $bounds->number($name) : $otherwise;
+        $bound = static fn(string $name, int $otherwise): int
+            => $bounds->has($name) ? $bounds->number($name) : $otherwise;
 
         return new Limits(
             $bound('bytes', Limits::BYTES),

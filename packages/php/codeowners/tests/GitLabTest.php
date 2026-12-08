@@ -156,10 +156,16 @@ final class GitLabTest extends TestCase
 
     public function testASectionIsOptionalOnlyWhereEveryHeadingOfItsEntriesIs(): void
     {
-        $read = Read::file(Forge::GitLab, "^[Go]\n*.go @g\n[Ruby]\n*.rb @r\n^[Ruby]\n*.rake @r\n^[Empty]\n^[Replaced]\nx @a\n[Replaced]\n");
+        $read = Read::file(
+            Forge::GitLab,
+            "^[Go]\n*.go @g\n[Ruby]\n*.rb @r\n^[Ruby]\n*.rake @r\n^[Empty]\n^[Replaced]\nx @a\n[Replaced]\n",
+        );
         self::assertSame(
             [['codeowners', false], ['Go', true], ['Ruby', false], ['Empty', false], ['Replaced', true]],
-            array_map(static fn(Section $section): array => [$section->name(), $section->optional()], $read->sections()),
+            array_map(
+                static fn(Section $section): array => [$section->name(), $section->optional()],
+                $read->sections(),
+            ),
         );
         $replaced = Read::file(Forge::GitLab, "^[A]\nx @a\n[A]\nx @b\n");
         self::assertFalse($replaced->sections()[1]->optional());
@@ -196,13 +202,20 @@ final class GitLabTest extends TestCase
             self::assertSame($expected, Read::owners($read, [$path]), $path);
         }
         self::assertSame([['name', '@markdown-docs']], Read::written($read->rules()[7]->owners()));
-        self::assertSame([['name', '@group'], ['group', '@group/with-nested/subgroup']], Read::written($read->rules()[4]->owners()));
+        self::assertSame(
+            [['name', '@group'], ['group', '@group/with-nested/subgroup']],
+            Read::written($read->rules()[4]->owners()),
+        );
         self::assertSame(1, $read->rules()[10]->section());
     }
 
     public function testGitLabReadsItsDocumentedExclusionsInTheirOwnSection(): void
     {
-        $read = Read::file(Forge::GitLab, "* @username\n!pom.xml\n[Ruby]\n*.rb @ruby-team\n!/config/**/*.rb\n/config/routes.rb @ops\n[Config]\n/config/ @ops-team\n");
+        $read = Read::file(
+            Forge::GitLab,
+            "* @username\n!pom.xml\n[Ruby]\n*.rb @ruby-team\n!/config/**/*.rb\n/config/routes.rb "
+                . "@ops\n[Config]\n/config/ @ops-team\n",
+        );
         self::assertSame([], Read::owners($read, ['pom.xml']));
         self::assertSame(['@ruby-team', '@username'], Read::owners($read, ['app/a.rb']));
         self::assertSame(['@ops-team', '@username'], Read::owners($read, ['config/routes.rb']));
@@ -362,7 +375,14 @@ final class GitLabTest extends TestCase
     public function testNamesRolesThenEmailsEachOnce(): void
     {
         self::assertSame(
-            [['name', '@b'], ['group', '@a/b'], ['name', '@a'], ['role', '@@developer'], ['email', 'a@x.y'], ['email', 'me@x.y']],
+            [
+                ['name', '@b'],
+                ['group', '@a/b'],
+                ['name', '@a'],
+                ['role', '@@developer'],
+                ['email', 'a@x.y'],
+                ['email', 'me@x.y'],
+            ],
             Read::written(References::owners('@b a@x.y @@developer @a/b @b me@x.y @a')),
         );
         self::assertSame([], References::owners(''));

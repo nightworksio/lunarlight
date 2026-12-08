@@ -30,7 +30,10 @@ final class CodeownersError extends RuntimeException implements Explain
         public readonly Kind $reason,
         /** The most bytes, lines or compiled bytes that are read. */
         public readonly int $most,
-        /** How long the file or the path is, in bytes, or how many lines the file has; null where it is too large compiled. */
+        /**
+         * How long the file or the path is, in bytes, or how many lines the file has; null where it
+         * is too large compiled.
+         */
         public readonly ?int $found = null,
     ) {
         parent::__construct($this->sentence());

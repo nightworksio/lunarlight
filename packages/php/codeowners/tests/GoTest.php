@@ -25,14 +25,26 @@ final class GoTest extends TestCase
         $cases = [
             // Perl classes and word boundaries are ASCII, as Go reads them.
             ['\d+', '123', true], ['\d', '٣', false], ['\D', '٣', true], ['\w+', 'a_Z9', true], ['\w', 'é', false],
-            ['\W', 'é', true], ['\s', "\u{c}", true], ['\s', "\u{b}", false], ['\s', "\u{a0}", false], ['\S', "\u{a0}", true],
-            ['[\d\s]+', '1 2', true], ['[\D]', 'x', true], ['[\D]', '1', false], ['[^\W]', 'a', true], ['[^\W]', 'é', false],
+            ['\W', 'é', true], ['\s', "\u{c}", true], ['\s', "\u{b}", false], [
+                '\s',
+                "\u{a0}",
+                false,
+            ], ['\S', "\u{a0}", true],
+            [
+                '[\d\s]+',
+                '1 2',
+                true,
+            ], ['[\D]', 'x', true], ['[\D]', '1', false], ['[^\W]', 'a', true], ['[^\W]', 'é', false],
             ['.*\bx\b.*', 'a x b', true], ['.*\bx\b.*', 'axb', false], ['.*é\bx.*', 'éx', true], ['a\Bb', 'ab', true],
             ['a\B', 'a', false], ['\b', '', false], ['\B', '', true], ['a\b', 'a', true],
             // A class reads brackets and set operators as characters, as Go does.
             ['[a[b]', '[', true], ['[a&&b]', '&', true], ['[--a]', '0', true], ['[~~]', '~', true], ['[]a]', ']', true],
             ['[^]a]', 'b', true], ['[^]a]', ']', false], ['[a-]', '-', true], ['[-a]', '-', true], ['[\]]', ']', true],
-            ['[\x41-\x{43}]', 'B', true], ['[^a]', "\n", true], ['[[:alpha:]]+', 'abc', true], ['[[:^digit:]]', 'a', true],
+            ['[\x41-\x{43}]', 'B', true], ['[^a]', "\n", true], [
+                '[[:alpha:]]+',
+                'abc',
+                true,
+            ], ['[[:^digit:]]', 'a', true],
             ['[[:^digit:]]', '1', false], ['[[:x]', '[', true], ['[[:x]', ':', true], ['[[:word:]]', '_', true],
             ['[[:alpha:]]', 'é', false], ['[^[:alpha:]]', 'é', true],
             // Escapes are read as Go reads them.
@@ -52,16 +64,31 @@ final class GoTest extends TestCase
             ['a*\Q\E*', 'aaa', true], ['(a(?i))(?m)', 'a', true],
             // Groups and flags are read as Go reads them.
             ['(?i)readme\.md', 'README.md', true], ['(?i)k', "\u{212a}", true], ['(?i:a)b', 'Ab', true],
-            ['(?i:a)b', 'AB', false], ['(?i)a(?-i)b', 'Ab', true], ['(?i)a(?-i)b', 'AB', false], ['(?ii-i)a', 'a', true],
+            ['(?i:a)b', 'AB', false], ['(?i)a(?-i)b', 'Ab', true], [
+                '(?i)a(?-i)b',
+                'AB',
+                false,
+            ], ['(?ii-i)a', 'a', true],
             ['(?ii-i)a', 'A', false], ['(?s).', "\n", true], ['.', "\n", false], ['(?U)a+', 'a', true],
             ["(?m)a$\n^b", "a\nb", true], ['(?)a', 'a', true], ['(?P<x>a)(?<y>b)', 'ab', true], ['(a)|b', 'a', true],
-            ['(?:a|b)c', 'bc', true], ['(?i)[a-c]', 'B', true], ['(?i)[^a]', 'A', false], ['(?i)[^\W]', "\u{212a}", true],
-            ['(?i)[[:^lower:]]', 'a', false], ['(?i)[[:^lower:]]', 'A', false], ['(?i)[[:^lower:]]', '1', true], ['(?i)ſ', 'S', true],
+            ['(?:a|b)c', 'bc', true], ['(?i)[a-c]', 'B', true], ['(?i)[^a]', 'A', false], [
+                '(?i)[^\W]',
+                "\u{212a}",
+                true,
+            ],
+            [
+                '(?i)[[:^lower:]]',
+                'a',
+                false,
+            ], ['(?i)[[:^lower:]]', 'A', false], ['(?i)[[:^lower:]]', '1', true], ['(?i)ſ', 'S', true],
             // Every character stands for itself, however Rust would read it.
             ['a#b c', 'a#b c', true], [']}', ']}', true], ['é', 'é', true], ['é', 'e', false], ['(?i)é', 'É', true],
         ];
         foreach ($cases as [$expression, $path, $taken]) {
-            yield json_encode([$expression, $path], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE) => [$expression, $path, $taken];
+            yield json_encode(
+                [$expression, $path],
+                JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE,
+            ) => [$expression, $path, $taken];
         }
     }
 
@@ -76,25 +103,52 @@ final class GoTest extends TestCase
             ['[a--b]', 'invalid character class range'],
             // An escape Go refuses is refused.
             ['a\\', 'trailing backslash at end of expression'], ['\pL', 'Unicode classes are not read'],
-            ['\P{Greek}', 'Unicode classes are not read'], ['\1', 'invalid escape sequence'], ['\8', 'invalid escape sequence'],
+            [
+                '\P{Greek}',
+                'Unicode classes are not read',
+            ], ['\1', 'invalid escape sequence'], ['\8', 'invalid escape sequence'],
             ['\q', 'invalid escape sequence'], ['\é', 'invalid escape sequence'], ['\C', 'invalid escape sequence'],
             ['\Z', 'invalid escape sequence'], ['\x', 'invalid escape sequence'], ['\xZ0', 'invalid escape sequence'],
-            ['\x{}', 'invalid escape sequence'], ['\x{110000}', 'invalid escape sequence'], ['\x{41', 'invalid escape sequence'],
+            ['\x{}', 'invalid escape sequence'], [
+                '\x{110000}',
+                'invalid escape sequence',
+            ], ['\x{41', 'invalid escape sequence'],
             // A repetition Go refuses is refused.
             ['a**', 'invalid nested repetition operator: `*`'], ['a*+', 'invalid nested repetition'],
-            ['a{2}{3}', 'invalid nested repetition'], ['a*?*', 'invalid nested repetition'], ['a{2}*', 'invalid nested repetition'],
-            ['*', 'missing argument to repetition operator: `*`'], ['(*)', 'missing argument'], ['a|*', 'missing argument'],
-            ['(?i)*', 'missing argument'], ['a{1001}', 'invalid repeat count: `{1001}`'], ['a{2,1}', 'invalid repeat count'],
+            [
+                'a{2}{3}',
+                'invalid nested repetition',
+            ], ['a*?*', 'invalid nested repetition'], ['a{2}*', 'invalid nested repetition'],
+            [
+                '*',
+                'missing argument to repetition operator: `*`',
+            ], ['(*)', 'missing argument'], ['a|*', 'missing argument'],
+            ['(?i)*', 'missing argument'], [
+                'a{1001}',
+                'invalid repeat count: `{1001}`',
+            ], ['a{2,1}', 'invalid repeat count'],
             ['a{1,1001}', 'invalid repeat count'], ['a{99999999999}', 'invalid repeat count'],
             // A group or flags Go refuses are refused.
             ['(?x)a', 'invalid or unsupported Perl syntax: `(?x`'], ['(?u)a', 'invalid or unsupported Perl syntax'],
             ['(?R)a', 'invalid or unsupported Perl syntax'], ['(?-)a', 'invalid or unsupported Perl syntax'],
-            ['(?i-)a', 'invalid or unsupported Perl syntax'], ['(?i-m-s)a', 'invalid or unsupported Perl syntax: `(?i-m-`'],
+            ['(?i-)a', 'invalid or unsupported Perl syntax'], [
+                '(?i-m-s)a',
+                'invalid or unsupported Perl syntax: `(?i-m-`',
+            ],
             ['(?', 'invalid or unsupported Perl syntax'], ['(?i', 'invalid or unsupported Perl syntax'],
-            ['(?P<>a)', 'invalid named capture'], ['(?P<a-b>a)', 'invalid named capture'], ['(?<a', 'invalid named capture'],
-            ['(?P=a)', 'invalid or unsupported Perl syntax'], ['a)', 'unexpected ): `)`'], ['(a', 'missing closing ): `(a`'],
+            ['(?P<>a)', 'invalid named capture'], [
+                '(?P<a-b>a)',
+                'invalid named capture',
+            ], ['(?<a', 'invalid named capture'],
+            [
+                '(?P=a)',
+                'invalid or unsupported Perl syntax',
+            ], ['a)', 'unexpected ): `)`'], ['(a', 'missing closing ): `(a`'],
             // What Go reads and Rust refuses is refused in Rust's words.
-            [str_repeat('(', 300) . 'a' . str_repeat(')', 300), 'exceed the maximum number of nested parentheses/brackets (250)'],
+            [
+                str_repeat('(', 300) . 'a' . str_repeat(')', 300),
+                'exceed the maximum number of nested parentheses/brackets (250)',
+            ],
             ['(?P<1a>x)', 'invalid capture group character'], ['(?P<a>x)(?P<a>y)', 'duplicate capture group name'],
             ['a(?i)(?m)*', 'repetition operator missing expression'],
         ];

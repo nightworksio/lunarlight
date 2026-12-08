@@ -40,7 +40,8 @@ final class GitLab
     private const string COUNTED = '0123456789' . self::SPACES;
 
     /** What a heading's default owners may be written with. */
-    private const string DEFAULTS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789@_./-' . self::SPACES;
+    private const string DEFAULTS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789@_./-'
+        . self::SPACES;
 
     /** The most approvals a heading's count holds, past which it is that number. */
     private const int MOST_APPROVALS = 0xFFFF_FFFF;
@@ -99,7 +100,10 @@ final class GitLab
         $found = $name;
         if ($sections[\count($sections) - 1]->name !== self::DEFAULT) {
             $lowered = mb_strtolower($name, 'UTF-8');
-            $kept = array_find($sections, static fn(Kept $kept): bool => mb_strtolower($kept->name, 'UTF-8') === $lowered);
+            $kept = array_find(
+                $sections,
+                static fn(Kept $kept): bool => mb_strtolower($kept->name, 'UTF-8') === $lowered,
+            );
             $found = $kept === null ? $name : $kept->name;
         }
         foreach ($sections as $at => $kept) {
@@ -213,7 +217,9 @@ final class GitLab
     public static function split(#[SensitiveParameter] string $line): array
     {
         // A line holds no `\n`, which is all `.` does not take.
-        return preg_match('/\A(.*?)(?<!\\\\)[ \t\n\x0B\x0C\r]+(.*)\z/', $line, $parts) === 1 ? [$parts[1], $parts[2]] : [$line, ''];
+        return preg_match('/\A(.*?)(?<!\\\\)[ \t\n\x0B\x0C\r]+(.*)\z/', $line, $parts) === 1
+            ? [$parts[1], $parts[2]]
+            : [$line, ''];
     }
 
     /**

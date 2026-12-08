@@ -19,7 +19,10 @@ final class Lines
     {
         $lines = explode("\n", $text);
         $last = array_pop($lines);
-        $lines = array_map(static fn(string $line): string => str_ends_with($line, "\r") ? substr($line, 0, -1) : $line, $lines);
+        $lines = array_map(
+            static fn(string $line): string => str_ends_with($line, "\r") ? substr($line, 0, -1) : $line,
+            $lines,
+        );
         if ($last !== '') {
             $lines[] = $last;
         }
@@ -27,7 +30,10 @@ final class Lines
         return $lines;
     }
 
-    /** Whether every character of `text`, which is UTF-8, is Unicode's white space, as Rust's `char::is_whitespace` reads it. */
+    /**
+     * Whether every character of `text`, which is UTF-8, is Unicode's white space, as Rust's
+     * `char::is_whitespace` reads it.
+     */
     public static function blank(#[SensitiveParameter] string $text): bool
     {
         return preg_match('/\P{White_Space}/u', $text) === 0;

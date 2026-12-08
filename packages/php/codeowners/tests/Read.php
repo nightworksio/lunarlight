@@ -70,7 +70,10 @@ final class Read
      */
     public static function skipped(Codeowners $read): array
     {
-        return array_map(static fn(Skipped $skipped): array => [$skipped->line(), $skipped->reason()->kind()], $read->skipped());
+        return array_map(
+            static fn(Skipped $skipped): array => [$skipped->line(), $skipped->reason()->kind()],
+            $read->skipped(),
+        );
     }
 
     /**

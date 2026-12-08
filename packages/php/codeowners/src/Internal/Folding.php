@@ -18,7 +18,8 @@ final class Folding
      * Each orbit of two characters or more, its code points in hexadecimal parted by spaces,
      * the orbits parted by `;`.
      */
-    private const string ORBITS = '41 61;42 62;43 63;44 64;45 65;46 66;47 67;48 68;49 69;4A 6A;4B 6B 212A;4C 6C;4D 6D;4E 6E;4F 6F;'
+    private const string ORBITS = '41 61;42 62;43 63;44 64;45 65;46 66;47 67;48 68;49 69;4A 6A;4B 6B 212A;4C 6C;4D '
+        . '6D;4E 6E;4F 6F;'
         . '50 70;51 71;52 72;53 73 17F;54 74;55 75;56 76;57 77;58 78;59 79;5A 7A;B5 39C 3BC;C0 E0;C1 E1;'
         . 'C2 E2;C3 E3;C4 E4;C5 E5 212B;C6 E6;C7 E7;C8 E8;C9 E9;CA EA;CB EB;CC EC;CD ED;CE EE;CF EF;D0 F0;'
         . 'D1 F1;D2 F2;D3 F3;D4 F4;D5 F5;D6 F6;D8 F8;D9 F9;DA FA;DB FB;DC FC;DD FD;DE FE;DF 1E9E;FF 178;'

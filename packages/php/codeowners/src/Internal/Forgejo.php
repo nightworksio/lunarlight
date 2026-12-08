@@ -31,7 +31,10 @@ use SensitiveParameter;
  */
 final class Forgejo
 {
-    /** The longest line Go's `bufio.Scanner` reads, its line end included: at a longer one Forgejo stops reading the file. */
+    /**
+     * The longest line Go's `bufio.Scanner` reads, its line end included: at a longer one Forgejo
+     * stops reading the file.
+     */
     public const int MOST_SCANNED = 64 * 1024;
 
     /**

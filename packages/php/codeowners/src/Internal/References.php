@@ -228,7 +228,11 @@ final class References
             for ($length = min($run, self::MOST_PART); $length >= 2; --$length) {
                 $part = substr($written, 0, $length);
                 $last = $part[$length - 1];
-                if ((self::word($last) || $last === '-') && !str_ends_with($part, '.git') && !str_ends_with($part, '.atom')) {
+                if (
+                    (self::word($last) || $last === '-')
+                    && !str_ends_with($part, '.git')
+                    && !str_ends_with($part, '.atom')
+                ) {
                     return $length;
                 }
             }
@@ -270,7 +274,8 @@ final class References
      */
     private static function email(#[SensitiveParameter] array $characters): ?array
     {
-        $free = static fn(?string $character): bool => $character !== null && $character !== '@' && !self::space($character);
+        $free = static fn(?string $character): bool => $character !== null && $character !== '@'
+            && !self::space($character);
         foreach (array_keys($characters) as $start) {
             // A local part longer than the most read is no `@` away from here, and is read from
             // a later start.
