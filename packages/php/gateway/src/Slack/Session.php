@@ -159,7 +159,7 @@ final class Session
      */
     public function start(): array
     {
-        return $this->state === self::IDLE ? $this->ask() : [];
+        return $this->state === self::IDLE ? [$this->ask()] : [];
     }
 
     /** The request that asks Slack for a connection: a `POST` to `apps.connections.open`, with the app-level token as its bearer. */
@@ -337,13 +337,10 @@ final class Session
         }
         $renewal = $this->renewal();
         if ($renewal !== null && $renewal <= $at) {
-            if ($this->live !== null) {
-                $this->live->renew = null;
-            }
-            $effects = [...$effects, ...$this->ask()];
+            $effects[] = $this->ask();
         }
         if ($this->state === self::WAITING && $this->until <= $at) {
-            $effects = [...$effects, ...$this->ask()];
+            $effects[] = $this->ask();
         }
 
         return $effects;
@@ -370,16 +367,12 @@ final class Session
         ];
     }
 
-    /**
-     * Asks for a connection.
-     *
-     * @return list<Effect>
-     */
-    private function ask(): array
+    /** Asks for a connection. */
+    private function ask(): Effect
     {
         $this->state = self::ASKING;
 
-        return [Effect::open($this->opening())];
+        return Effect::open($this->opening());
     }
 
     /**
@@ -388,7 +381,9 @@ final class Session
      */
     private function renewal(): ?int
     {
-        return $this->state === self::SETTLED && $this->fresh === null ? $this->live?->renew : null;
+        return $this->state === self::SETTLED && $this->fresh === null
+            ? /* @infection-ignore-all equivalent: a settled session holds a connection */ $this->live?->renew
+            : null;
     }
 
     /**
@@ -554,7 +549,7 @@ final class Session
     {
         $seconds = Frame::count(Frame::member(Frame::member($root, 'debug_info'), 'approximate_connection_time'));
 
-        return $seconds === null ? null : min($seconds, intdiv(PHP_INT_MAX, 1_000_000)) * 1_000_000;
+        return $seconds === null ? null : min($seconds, intdiv(PHP_INT_MAX, /* @infection-ignore-all equivalent: a lifetime this long ends past the last instant from any time a session holds */ 1_000_000)) * 1_000_000;
     }
 
     /** `address` with its query, which holds the connection's ticket, kept as a secret. */

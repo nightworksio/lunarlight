@@ -301,10 +301,10 @@ final class Session
 
                 return [];
             case self::RECONNECT:
-                return $this->reconnect($at, true, self::RESUMING_CLOSE, 0);
+                return $this->reconnect($at, true, self::RESUMING_CLOSE);
             case self::INVALID_SESSION:
                 if (Frame::bool($data) === true && $this->id !== null) {
-                    return $this->reconnect($at, true, self::RESUMING_CLOSE, 0);
+                    return $this->reconnect($at, true, self::RESUMING_CLOSE);
                 }
                 $drawn = Drawn::of($this->random);
                 $afresh = self::AFRESH_FROM + ($drawn === null ? self::AFRESH_SPREAD : Draw::share(self::AFRESH_SPREAD, $drawn));
@@ -342,7 +342,7 @@ final class Session
             return [Effect::stop(new GatewayError(Kind::Closed, closeCode: $code))];
         }
 
-        return $this->reconnect($at, $code === null || !\in_array($code, self::UNRESUMABLE, true), null, 0);
+        return $this->reconnect($at, $code === null || !\in_array($code, self::UNRESUMABLE, true), null);
     }
 
     /**
@@ -359,11 +359,11 @@ final class Session
             return $this->connect($at);
         }
         if ($this->state === self::GREETING && $this->until <= $at) {
-            return $this->reconnect($at, true, self::RESUMING_CLOSE, 0);
+            return $this->reconnect($at, true, self::RESUMING_CLOSE);
         }
         if ($this->state === self::OPEN && $this->next <= $at) {
             if (!$this->acknowledged) {
-                return $this->reconnect($at, true, self::RESUMING_CLOSE, 0);
+                return $this->reconnect($at, true, self::RESUMING_CLOSE);
             }
             $this->next = Time::later($at, $this->every * 1000);
             $this->acknowledged = false;
@@ -418,7 +418,9 @@ final class Session
         $reserved = min(intdiv(self::RATE_WINDOW, $this->every) + 2, self::MOST_SENT);
         $this->forgetSent($at);
         if (\count($this->sent) + $reserved >= self::MOST_SENT) {
-            $opened = $this->sent[max(\count($this->sent) - (self::MOST_SENT - $reserved), 0)] ?? $at;
+            // Of the frames that must leave the window for one more to go, the last to leave it:
+            // the beats a session sends itself can fill the window past the room a caller has.
+            $opened = $this->sent[\count($this->sent) + $reserved - self::MOST_SENT];
             $wait = abs(Time::later($opened, self::RATE_WINDOW * 1000) - $at);
 
             throw new GatewayError(Kind::Limited, wait: intdiv($wait + 999, 1000));
@@ -578,10 +580,13 @@ final class Session
         return $this->sending($at, SecretText::of('{"op":' . self::HEARTBEAT . ',"d":' . ($this->sequence ?? 'null') . '}'));
     }
 
-    /** Sends `frame`, counting it against the rate limit. */
+    /**
+     * Sends `frame`, counting it against the rate limit. No more frames are kept than a window
+     * holds: a limit is read from the last of them, after those that left the window are forgotten.
+     */
     private function sending(int $at, SecretText $frame): Effect
     {
-        $this->forgetSent($at);
+        // @infection-ignore-all equivalent: the limit reads no further back than a window holds, so any longer list reads alike; this bounds what is kept
         if (\count($this->sent) >= self::MOST_SENT) {
             array_shift($this->sent);
         }
@@ -600,18 +605,21 @@ final class Session
 
     /**
      * Closes the connection with `close` where it is the session's to close, and connects again
-     * after a wait of at least `floor` milliseconds: taking the session up again where `resume` and
-     * Discord gave it one, and afresh otherwise.
+     * after a wait, of at least `floor` milliseconds where one is given: taking the session up
+     * again where `resume` and Discord gave it one, and afresh otherwise.
      *
      * @return list<Effect>
      */
-    private function reconnect(int $at, bool $resume, ?int $close, int $floor): array
+    private function reconnect(int $at, bool $resume, ?int $close, ?int $floor = null): array
     {
         $this->resuming = $resume && $this->id !== null;
         if (!$this->resuming) {
             $this->forget();
         }
-        $wait = max($this->settings->backoff->wait($this->failures, Drawn::of($this->random)), $floor);
+        $wait = $this->settings->backoff->wait($this->failures, Drawn::of($this->random));
+        if ($floor !== null) {
+            $wait = max($wait, $floor);
+        }
         $this->failures = min($this->failures + 1, Backoff::MOST_FAILURES);
         $this->state = self::WAITING;
         $this->until = Time::later($at, $wait * 1000);

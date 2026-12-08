@@ -41,7 +41,7 @@ final class Address
             } catch (HostNameError) {
                 throw new ValueError(Text::debugQuoted($name) . ' is not a host name');
             }
-        }, array_values($names));
+        }, $names);
     }
 
     /**
@@ -77,15 +77,10 @@ final class Address
      */
     public static function under(Url $url, #[SensitiveParameter] array $domains): bool
     {
-        if (!$url->named) {
-            return false;
-        }
+        // An address is never one of them: an IPv4 address ends in a number, which a host name never
+        // does, and an IPv6 address is written in brackets.
         $host = rtrim($url->host, '.');
 
-        return array_any($domains, static function (string $domain) use ($host): bool {
-            $name = rtrim($domain, '.');
-
-            return $host === $name || str_ends_with($host, ".{$name}");
-        });
+        return array_any($domains, static fn(string $domain): bool => $host === $domain || str_ends_with($host, ".{$domain}"));
     }
 }

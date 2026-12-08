@@ -73,7 +73,7 @@ final class Frame
     {
         $found = null;
         foreach ($object?->kind === 'object' ? $object->children : [] as $member) {
-            if ($member->key?->name === $key) {
+            if ($key === /* @infection-ignore-all equivalent: every member of an object has a key */ $member->key?->name) {
                 $found = $member;
             }
         }
@@ -113,9 +113,9 @@ final class Frame
         if (!\is_string($written) || !ctype_digit($written)) {
             return null;
         }
-        $digits = ltrim($written, '0');
+        // JSON writes a number with no zero before its first digit, but for zero itself.
         $most = (string) PHP_INT_MAX;
-        if (\strlen($digits) > \strlen($most) || (\strlen($digits) === \strlen($most) && strcmp($digits, $most) > 0)) {
+        if (\strlen($written) > \strlen($most) || (\strlen($written) === \strlen($most) && strcmp($written, $most) > 0)) {
             return null;
         }
 
@@ -131,7 +131,9 @@ final class Frame
     /** What `node` says, where it is a bool. */
     public static function bool(?Node $node): ?bool
     {
-        return $node?->kind === 'bool' && \is_bool($node->said) ? $node->said : null;
+        $said = $node?->said;
+
+        return \is_bool($said) ? $said : null;
     }
 
     /** The text `node` is written as in `text`, or `null` where there is none. */

@@ -83,6 +83,6 @@ final readonly class Identify
     /** The operating system PHP runs on, by the name Rust gives it. */
     private static function system(): string
     {
-        return self::SYSTEMS[PHP_OS] ?? strtolower(PHP_OS);
+        return \array_key_exists(PHP_OS, self::SYSTEMS) ? self::SYSTEMS[PHP_OS] : strtolower(PHP_OS);
     }
 }

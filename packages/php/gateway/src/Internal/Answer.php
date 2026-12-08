@@ -39,8 +39,8 @@ final class Answer
         if ($after === null || !Utf8::is($after)) {
             return null;
         }
-        $after = trim(Text::trimmed($after), " \t");
-        if (\strlen($after) <= 64 && preg_match('/^[0-9]+(?:\.[0-9]+)?$/D', $after) === 1) {
+        $after = Text::trimmed($after);
+        if (\strlen($after) <= 64 && preg_match('/^[0-9]+(?:\.[0-9]+)?\z/', $after) === 1) {
             $seconds = (float) $after;
 
             return $seconds < self::LONGEST ? Time::named($seconds) : null;

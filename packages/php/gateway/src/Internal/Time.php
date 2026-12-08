@@ -33,18 +33,19 @@ final class Time
      */
     public static function micros(DateTimeInterface $now): int
     {
-        $seconds = (int) $now->format('U');
+        $seconds = $now->getTimestamp();
         if ($seconds < -self::FARTHEST || $seconds > self::FARTHEST) {
             throw new ValueError('the time is farther from 1970 than a session holds');
         }
 
-        return $seconds * 1_000_000 + (int) $now->format('u');
+        return $seconds * 1_000_000 + $now->getMicrosecond();
     }
 
     /** The instant `wait` microseconds after `now`, or the last there is where that is past it. */
     public static function later(int $now, int $wait): int
     {
-        return $wait >= self::LAST - $now ? self::LAST : $now + $wait;
+        // A sum too large for an int is a float in PHP, and past the last instant all the same.
+        return min($now + $wait, self::LAST);
     }
 
     /** The instant `at` names, where it names one. */
@@ -82,6 +83,6 @@ final class Time
     {
         $micros = $seconds * 1_000_000;
 
-        return $micros >= (float) self::LAST ? self::LAST : (int) $micros;
+        return $micros < self::LAST ? (int) $micros : self::LAST;
     }
 }
