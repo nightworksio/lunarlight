@@ -302,7 +302,11 @@ final class VerifierTest extends TestCase
         }
     }
 
-    /** A store's own error quotes what it connects with, and an exception prints the ones before it. */
+    /**
+     * A store's own error quotes what it connects with, and an exception prints the ones before it.
+     * The arguments of a trace are kept, which a server's settings may do, and PHP's production
+     * settings do not, so that the store is seen hidden among them.
+     */
     public function testARefusalShowsNoCredentialTheStoreQuoted(): void
     {
         $verified = new Verifier(Scheme::body('X-Acme'), self::secret())
@@ -310,10 +314,15 @@ final class VerifierTest extends TestCase
         $seen = new FakeSeen();
         $seen->fails = true;
         $seen->says = 'could not connect to postgres://app:hunter2@db.internal/webhooks: password=hunter2 refused';
-        $refused = self::assertRefused(
-            Reason::Unkept,
-            static fn(): Verified => $verified->once($seen, new DateTimeImmutable('@1')),
-        );
+        $ignored = ini_set('zend.exception_ignore_args', '0');
+        try {
+            $refused = self::assertRefused(
+                Reason::Unkept,
+                static fn(): Verified => $verified->once($seen, new DateTimeImmutable('@1')),
+            );
+        } finally {
+            ini_set('zend.exception_ignore_args', (string) $ignored);
+        }
         $before = $refused->getPrevious();
         self::assertInstanceOf(RuntimeException::class, $before);
         self::assertSame(
