@@ -33,7 +33,8 @@ function booked(movement: Movement): Building {
             entry.remittance = `+++${twelve.slice(0, 3)}/${twelve.slice(3, 7)}/${twelve.slice(7)}+++`;
         }
         if (kind === CREDITOR_REFERENCE && rest.startsWith('RF')) {
-            entry.remittance = stated(rest) ?? null;
+            // The communication ends in no space, and this one starts with `RF`.
+            entry.remittance = rest;
         }
         note(entry, 'structured_type', kind);
         note(entry, 'structured_communication', rest);

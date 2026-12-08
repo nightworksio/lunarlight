@@ -25,10 +25,8 @@ export function check(statement: Statement): Check {
         net += BigInt(amount.minor);
     }
     const difference = -net;
-    const fits =
-        difference >= -BigInt(Number.MAX_SAFE_INTEGER) &&
-        difference <= BigInt(Number.MAX_SAFE_INTEGER);
-    const held = fits ? money(Number(difference), currency) : undefined;
+    // A sum past what a number holds exactly is past the most an amount holds too.
+    const held = money(Number(difference), currency);
     if (held === undefined) {
         return { unchecked: 'out_of_range' };
     }

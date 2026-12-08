@@ -8,7 +8,7 @@
 
 import type { Money } from '../statement.ts';
 import { Flaw } from './refused.ts';
-import { MOST_MINOR, exponent, money, negated } from './money.ts';
+import { MOST_MINOR, directed, exponent, money, negated } from './money.ts';
 import { digits, trim } from './text.ts';
 
 /**
@@ -38,7 +38,7 @@ function count(negative: boolean, whole: string, fraction: string, currency: str
             return Flaw.OUT_OF_RANGE;
         }
     }
-    return money(negative ? -minor : minor, currency) ?? Flaw.OUT_OF_RANGE;
+    return directed({ minor, currency }, negative);
 }
 
 /** A leading `+` or `-` taken off `raw`, and whether it was the minus. */

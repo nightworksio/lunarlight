@@ -29,7 +29,7 @@ import {
     tooDeep,
 } from '../refused.ts';
 import { asUtf8, bytesOf, lineOf, stated as said, trim, trimStart, withoutBom } from '../text.ts';
-import { type Element, Reader, Refusal, child, ownText } from '../xml.ts';
+import { type Element, Reader, type Refusal, child, ownText } from '../xml.ts';
 import { Context, read as entries, stated } from './entry.ts';
 
 /** The element each kind of message is in, under `Document`. */
@@ -184,7 +184,8 @@ class Reading {
     }
 
     #refused(error: unknown): unknown {
-        return error instanceof Refusal ? refused(error, this.text, this.ceilings.depth) : error;
+        // The XML reader refuses with a `Refusal`, and nothing else.
+        return refused(error as Refusal, this.text, this.ceilings.depth);
     }
 
     /** Adds to `being` what one element directly inside a statement says. */

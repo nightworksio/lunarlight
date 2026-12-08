@@ -252,7 +252,7 @@ class Reading {
         const movement: Movement = {
             entry: made,
             numbers: record.field(3, 10),
-            kind: record.characters[53] ?? ' ',
+            kind: record.field(54, 54),
             structured: record.field(62, 62) === '1',
             communication: record.field(63, 115),
             information: '',

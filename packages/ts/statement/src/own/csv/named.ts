@@ -210,11 +210,9 @@ class Layout {
         made.remittance = stated(described.join(' / ')) ?? null;
         made.bank_reference = told(this.reference) ?? null;
         made.kind = told(this.kind) ?? null;
+        // A row has a cell under each header, as its width was checked.
         for (const [at, header] of this.headers.entries()) {
-            const written = row.cells[at];
-            if (written !== undefined) {
-                note(made, trim(header), written);
-            }
+            note(made, trim(header), String(row.cells[at]));
         }
         return [own, made];
     }

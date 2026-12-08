@@ -109,7 +109,8 @@ export function patterned(pattern: string, text: string): Day | Flaw {
     }
     const read = { Y: 0, M: 0, D: 0 };
     for (const [at, wanted] of expected.entries()) {
-        const glyph = found[at] ?? '';
+        // As many characters were found as the pattern has.
+        const glyph = String(found[at]);
         const digit = /^[0-9]$/.test(glyph);
         if (wanted === 'Y' || wanted === 'M' || wanted === 'D') {
             if (!digit) {

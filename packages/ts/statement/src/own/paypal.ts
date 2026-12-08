@@ -117,6 +117,8 @@ class Columns {
 
 interface Line {
     readonly row: Row;
+    /** What the row says happened. */
+    readonly event: string;
     readonly conversion: boolean;
     readonly id: string | undefined;
     readonly reference: string | undefined;
@@ -223,12 +225,8 @@ class Rollup {
         return this.columns.figure(row, language.fee);
     }
 
-    /** The entries of the payment at `index`, or nothing where it cannot be read. */
-    entries(index: number, wallet: string | undefined): Building[] | undefined {
-        const line = this.lines[index];
-        if (line === undefined) {
-            return undefined;
-        }
+    /** The entries of `line`, the payment at `index`, or nothing where it cannot be read. */
+    entries(index: number, line: Line, wallet: string | undefined): Building[] | undefined {
         const { language } = this.columns;
         const told = (header: string) => this.columns.told(line.row, header);
         const written = told(language.date);
@@ -282,14 +280,12 @@ class Rollup {
             made.settled = single(home) ?? null;
         }
         const converted = contested || legs.length > 0;
-        made.kind = told(language.event) ?? null;
+        made.kind = line.event;
         made.bank_reference = line.id ?? null;
         made.counterparty = party(told(language.name), told(language.account), undefined);
+        // A row has a cell under each header, as its width was checked.
         for (const [at, header] of this.columns.headers.entries()) {
-            const written = line.row.cells[at];
-            if (written !== undefined) {
-                note(made, header, written);
-            }
+            note(made, header, String(line.row.cells[at]));
         }
         const ids = conversions.flatMap((leg) => (leg.id === undefined ? [] : [leg.id]));
         note(made, 'conversion_ids', ids.join(' '));
@@ -316,7 +312,7 @@ class Rollup {
             if (this.parent(line) !== undefined) {
                 continue;
             }
-            const entries = this.entries(index, wallet);
+            const entries = this.entries(index, line, wallet);
             if (entries === undefined) {
                 this.unreadable.push(line.row.line);
             } else {
@@ -388,6 +384,7 @@ export function read(bytes: Uint8Array, { ceilings }: Told): Open[] {
         }
         lines.push({
             row,
+            event,
             conversion,
             id: columns.told(row, spoken.id),
             reference: columns.told(row, REFERENCE),

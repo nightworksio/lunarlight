@@ -159,12 +159,9 @@ export function parse(
     };
 }
 
-/** The entry date `MMDD`, in the year that puts it nearest its value date. */
+/** The entry date `MMDD`, four digits, in the year that puts it nearest its value date. */
 function entryDate(digits: string, value: date.Day): date.Day | Flaw {
-    const [month, day] = [date.two(digits.slice(0, 2)), date.two(digits.slice(2))];
-    if (month instanceof Flaw || day instanceof Flaw) {
-        return Flaw.DATE;
-    }
+    const [month, day] = [Number(digits.slice(0, 2)), Number(digits.slice(2))];
     const [year, valueMonth] = date.parts(value);
     return date.day(year + date.entryYearOffset(month, valueMonth), month, day);
 }

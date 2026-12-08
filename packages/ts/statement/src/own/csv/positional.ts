@@ -19,16 +19,16 @@ export interface Positional {
     readonly widths: readonly number[];
     readonly datePattern: string;
     readonly booked: number;
-    readonly valueDate: number | undefined;
-    readonly ownAccount: number | undefined;
-    readonly account: number | undefined;
-    readonly name: number | undefined;
-    readonly currency: number | undefined;
+    readonly valueDate: number;
+    readonly ownAccount: number;
+    readonly account: number;
+    readonly name: number;
+    readonly currency: number;
     /** The currency of a row that names none. */
     readonly fallback: string;
     readonly amount: number;
     readonly decimal: string;
-    readonly reference: number | undefined;
+    readonly reference: number;
     readonly description: readonly number[];
     /** What the export wraps a description in, inside its quotes. */
     readonly wrapper: string | undefined;
@@ -66,8 +66,7 @@ export function recognises(profile: Positional, first: Row): boolean {
 
 function booked(profile: Positional, row: Row): [string | undefined, Building] {
     const { line } = row;
-    const told = (column: number | undefined) =>
-        column === undefined ? undefined : stated(cell(row, column));
+    const told = (column: number) => stated(cell(row, column));
     const day = (column: number) => {
         const written = stated(cell(row, column));
         return written === undefined
@@ -87,8 +86,7 @@ function booked(profile: Positional, row: Row): [string | undefined, Building] {
         on,
         sure(amount.exact(cell(row, profile.amount), profile.decimal, currency), line),
     );
-    made.value_date =
-        (profile.valueDate === undefined ? undefined : day(profile.valueDate)) ?? null;
+    made.value_date = day(profile.valueDate) ?? null;
     made.counterparty = party(told(profile.name), told(profile.account), undefined);
     const described = profile.description
         .map((column) => collapse(unwrapped(profile, cell(row, column))))
