@@ -621,4 +621,10 @@ Every **(owner)** item below is decided; take it as written here.
       - typescript:S7739, `then` on `SecretText` in `secret/src/text.ts`,
         is not on this list: it is the name the Rust and PHP twins use,
         and it makes a `SecretText` look like a promise, so
-        `await secret` never settles. Its name is the owner's to choose.
+        `await secret` never settles. Its name is the owner's to choose;
+        the recommendation is another name in all three languages.
+      - S8786's end-anchored trims are a short loop copied into each TS
+        package that has one, since `bytes`, where one copy would live,
+        has 11 bytes of its budget left. The recommendation, for the owner
+        to choose: raise the `bytes` budget by the loop's size and share
+        it from there.
