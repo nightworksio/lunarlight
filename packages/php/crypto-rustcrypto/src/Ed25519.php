@@ -61,9 +61,12 @@ final class Ed25519
             return false;
         }
 
-        return !self::weak($material['key'])
-            && !self::weak(substr($signature, 0, 32))
-            && sodium_crypto_sign_verify_detached($signature, $message, $material['key']);
+        // @infection-ignore-all equivalent: sodium from 1.0.16 refuses these points as well, and this holds a build with an older one to the same answer
+        if (self::weak($material['key']) || self::weak(substr($signature, 0, 32))) {
+            return false;
+        }
+
+        return sodium_crypto_sign_verify_detached($signature, $message, $material['key']);
     }
 
     /**
@@ -88,8 +91,11 @@ final class Ed25519
         $pair = sodium_crypto_sign_seed_keypair($seed);
         $secret = sodium_crypto_sign_secretkey($pair);
         $signature = sodium_crypto_sign_detached($message, $secret);
+        // @infection-ignore-all equivalent: a wiped copy is one nothing reads again
         sodium_memzero($pair);
+        // @infection-ignore-all equivalent: a wiped copy is one nothing reads again
         sodium_memzero($secret);
+        // @infection-ignore-all equivalent: a wiped copy is one nothing reads again
         sodium_memzero($seed);
 
         return $signature;
