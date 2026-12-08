@@ -94,7 +94,8 @@ final class Markdown
             : '- at: <code>' . self::inert((string) $finding->location) . "</code>\n";
         $section .= $finding->evidence === [] ? '' : "- evidence:\n";
         foreach ($finding->evidence as $evidence) {
-            $section .= '  - <code>' . self::inert($evidence->name) . '</code>: ' . self::inert($evidence->printed()) . "\n";
+            $section .= '  - <code>' . self::inert($evidence->name) . '</code>: ' . self::inert($evidence->printed())
+                . "\n";
         }
 
         return $section;

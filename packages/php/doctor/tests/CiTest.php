@@ -57,7 +57,10 @@ final class CiTest extends TestCase
             self::assertStringContainsString("\n  ", $indented);
             self::assertEquals(json_decode($line), json_decode($indented));
         }
-        self::assertSame("[\n  {\n    \"description\": \"broken\\nmeans\\ntodo\",", substr($report->codeQuality(null, true), 0, 47));
+        self::assertSame(
+            "[\n  {\n    \"description\": \"broken\\nmeans\\ntodo\",",
+            substr($report->codeQuality(null, true), 0, 47),
+        );
     }
 
     public function testNoCredentialIsInARenderingForACi(): void
@@ -81,7 +84,11 @@ final class CiTest extends TestCase
         $broken = new Report("doc\xFFtor");
         $broken->push("a\xFF", 'A', Finding::fail("x\xC3", 'means', 'todo')->at(Location::inFile("f\xFF.toml")));
         $mended = new Report("doc\u{FFFD}tor");
-        $mended->push("a\u{FFFD}", 'A', Finding::fail("x\u{FFFD}", 'means', 'todo')->at(Location::inFile("f\u{FFFD}.toml")));
+        $mended->push(
+            "a\u{FFFD}",
+            'A',
+            Finding::fail("x\u{FFFD}", 'means', 'todo')->at(Location::inFile("f\u{FFFD}.toml")),
+        );
         self::assertSame($mended->markdown(), $broken->markdown());
         self::assertSame($mended->sarif(), $broken->sarif());
         self::assertSame($mended->codeQuality(), $broken->codeQuality());
