@@ -36,6 +36,11 @@ export function secure(url: string, pathOnly: boolean, anywhere: boolean): strin
 /** `base` with `pairs` added to its query, which it keeps. */
 export function withQuery(base: string, pairs: string): string {
     const at = base.indexOf('?');
-    const joint = at < 0 ? '?' : at + 1 === base.length ? '' : '&';
+    let joint = '&';
+    if (at < 0) {
+        joint = '?';
+    } else if (at + 1 === base.length) {
+        joint = '';
+    }
     return `${base}${joint}${pairs}`;
 }

@@ -9,7 +9,7 @@ import { Failure } from './failure.ts';
 import { type Signer, Unsigned } from './signer.ts';
 
 /** The claims this writes itself, which {@link Assertion.claim} may not name. */
-const REGISTERED = ['iss', 'sub', 'aud', 'iat', 'exp', 'jti'];
+const REGISTERED: ReadonlySet<string> = new Set(['iss', 'sub', 'aud', 'iat', 'exp', 'jti']);
 
 /** The first and the last second a moment may be: the years -9999 and 9999. */
 const FIRST = -377_705_023_201;
@@ -107,7 +107,7 @@ export class Assertion {
         const ends = issued + lasts;
         if (
             [issuer, subject, audience].includes('') ||
-            named.some((name, at) => REGISTERED.includes(name) || named.indexOf(name) !== at) ||
+            named.some((name, at) => REGISTERED.has(name) || named.indexOf(name) !== at) ||
             !Number.isSafeInteger(lasts) ||
             lasts < 0 ||
             ends < FIRST ||
@@ -145,12 +145,9 @@ export class Assertion {
         let signature: Uint8Array;
         try {
             signature = await signer.sign(algorithm, utf8(input));
-        } catch (thrown) {
+        } catch (error) {
             // What else a signer throws may quote what it connects with, so it is not kept.
-            throw new Failure(
-                'unsigned',
-                thrown instanceof Unsigned ? { crypto: thrown.kind } : {},
-            );
+            throw new Failure('unsigned', error instanceof Unsigned ? { crypto: error.kind } : {});
         }
         return Secret.of(`${input}.${base64url(signature)}`);
     }
@@ -163,7 +160,7 @@ export class Assertion {
 function object(members: readonly (readonly [string, string | number])[]): string {
     const written = members.map(
         ([name, value]) =>
-            `${quoted(name)}:${typeof value === 'number' ? `${value}` : quoted(value)}`,
+            `${quoted(name)}:${typeof value === 'number' ? String(value) : quoted(value)}`,
     );
     return `{${written.join(',')}}`;
 }

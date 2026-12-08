@@ -98,8 +98,8 @@ describe('a form', () => {
         expect(kind(() => form.add('c', Secret.of('')))).toBe('bad_setting');
         expect(form.again('a', '3').written()).toBe('a=1&b=2&a=3');
         expect(kind(() => form.again('a', ''))).toBe('bad_setting');
-        expect(form.then(new Form().add('c', '3')).written()).toBe('a=1&b=2&c=3');
-        expect(kind(() => form.then(new Form().add('b', '3')))).toBe('bad_setting');
+        expect(form.followedBy(new Form().add('c', '3')).written()).toBe('a=1&b=2&c=3');
+        expect(kind(() => form.followedBy(new Form().add('b', '3')))).toBe('bad_setting');
     });
 });
 
@@ -244,6 +244,6 @@ describe('a grant', () => {
             kind(() =>
                 Grant.clientCredentials().request('http://localhost:1/token', Client.unnamed()),
             ),
-        ).toBe(undefined);
+        ).toBeUndefined();
     });
 });

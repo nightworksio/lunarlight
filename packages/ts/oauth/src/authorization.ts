@@ -114,7 +114,7 @@ export class Authorization {
         if (failed !== undefined) {
             throw failed;
         }
-        return Secret.of(withQuery(url, form.then(added).written()));
+        return Secret.of(withQuery(url, form.followedBy(added).written()));
     }
 
     /** Its parts with `change` made, or with the failure it met: nothing is changed after the first. */
@@ -124,8 +124,8 @@ export class Authorization {
         }
         try {
             return change(this.#parts);
-        } catch (failed) {
-            return { ...this.#parts, failed: failed as Failure };
+        } catch (error) {
+            return { ...this.#parts, failed: error as Failure };
         }
     }
 
@@ -148,7 +148,7 @@ export class Authorization {
  */
 export function callback(url: string, state: State, issuer?: string): Secret {
     const at = url.indexOf('?');
-    const query = at < 0 ? '' : url.slice(at + 1).replace(/#[^]*$/, '');
+    const query = at < 0 ? '' : url.slice(at + 1).replace(/#[^]*/, '');
     const found = new Map<string, string>();
     for (const [name, value] of fields(query)) {
         if (found.has(name)) {

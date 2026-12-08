@@ -101,7 +101,7 @@ export function text(root: JsonObject, name: string): string | undefined {
  * past the largest a number holds exactly.
  */
 export function count(digits: string): number | undefined {
-    const value = /^[0-9]+$/.test(digits) ? Number(digits) : undefined;
+    const value = /^\d+$/.test(digits) ? Number(digits) : undefined;
     return value !== undefined && value <= Number.MAX_SAFE_INTEGER ? value : undefined;
 }
 

@@ -250,13 +250,13 @@ describe('an assertion', () => {
         ).toBe('bad_setting');
         expect(
             kind(() => of('a', 0, new Date(253_402_207_200_000)).signingInput('HmacSha256')),
-        ).toBe(undefined);
+        ).toBeUndefined();
         expect(
             kind(() => of('a', 0, new Date(-377_705_023_202_000)).signingInput('HmacSha256')),
         ).toBe('bad_setting');
         expect(
             kind(() => of('a', 1, new Date(-377_705_023_202_000)).signingInput('HmacSha256')),
-        ).toBe(undefined);
+        ).toBeUndefined();
     });
 
     test('is signed, or names why it is not', async () => {

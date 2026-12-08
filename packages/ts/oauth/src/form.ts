@@ -54,9 +54,10 @@ export class Form {
 
     /**
      * Every parameter of `other` after its own, where none of them names one it has: a
-     * `bad_setting` otherwise. A name `other` gives twice it keeps twice.
+     * `bad_setting` otherwise. A name `other` gives twice it keeps twice. It is not named `then`,
+     * which would make a form a promise's look-alike that `await` calls.
      */
-    then(other: Form): Form {
+    followedBy(other: Form): Form {
         if (other.#pairs.some(([name]) => this.has(name))) {
             throw new Failure('bad_setting');
         }

@@ -43,8 +43,8 @@ function tried(form: Built, change: (form: Form) => Form): Built {
     }
     try {
         return change(form);
-    } catch (failed) {
-        return failed as Failure;
+    } catch (error) {
+        return error as Failure;
     }
 }
 
@@ -230,11 +230,11 @@ export class Grant {
     request(endpoint: string, client: Client): HttpRequest {
         const { form, added, exchange, anywhere } = this.#parts;
         const url = secure(endpoint, false, anywhere);
-        let written = held(form).then(held(added));
+        let written = held(form).followedBy(held(added));
         if (exchange !== undefined) {
-            written = written.then(exchange.form());
+            written = written.followedBy(exchange.form());
         }
-        written = written.then(client.form());
+        written = written.followedBy(client.form());
         const authorization = client.authorization();
         return {
             method: 'POST',

@@ -15,6 +15,7 @@
 // known beforehand only for a tenant named by its id.
 
 import { Failure } from '../failure.ts';
+import { trimmedEnd } from '../text.ts';
 
 /**
  * What a {@link Tenant} names: `id`, one tenant by its id, a GUID; `domain`, one tenant by a domain
@@ -93,7 +94,7 @@ function isDomain(text: string): boolean {
                 label.length <= MOST_LABEL_BYTES &&
                 /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$/.test(label),
         ) &&
-        !/^(?:[0-9]+|0[xX][0-9a-fA-F]*)$/.test(text.slice(text.lastIndexOf('.') + 1))
+        !/^(?:\d+|0[xX][\da-fA-F]*)$/.test(text.slice(text.lastIndexOf('.') + 1))
     );
 }
 
@@ -221,5 +222,5 @@ export class Cloud {
  * the `scope` parameter).
  */
 export function defaultScope(resource: string): string {
-    return `${resource.replace(/\/+$/, '')}/.default`;
+    return `${trimmedEnd(resource, '/')}/.default`;
 }

@@ -144,22 +144,24 @@ export class JwkSigner implements Signer {
                 return undefined;
             }
         }
-        const scheme: [
+        let scheme: [
             RsaHashedImportParams | EcKeyImportParams,
             RsaPssParams | EcdsaParams | string,
-        ] =
-            curve !== undefined
-                ? [
-                      { name: 'ECDSA', namedCurve: curve },
-                      { name: 'ECDSA', hash },
-                  ]
-                : algorithm.startsWith('RsaPss')
-                  ? // RFC 7518 asks for a salt as long as the hash, in section 3.5.
-                    [
-                        { name: 'RSA-PSS', hash },
-                        { name: 'RSA-PSS', saltLength: Number(hash.slice(4)) / 8 },
-                    ]
-                  : [{ name: 'RSASSA-PKCS1-v1_5', hash }, 'RSASSA-PKCS1-v1_5'];
+        ];
+        if (curve !== undefined) {
+            scheme = [
+                { name: 'ECDSA', namedCurve: curve },
+                { name: 'ECDSA', hash },
+            ];
+        } else if (algorithm.startsWith('RsaPss')) {
+            // RFC 7518 asks for a salt as long as the hash, in section 3.5.
+            scheme = [
+                { name: 'RSA-PSS', hash },
+                { name: 'RSA-PSS', saltLength: Number(hash.slice(4)) / 8 },
+            ];
+        } else {
+            scheme = [{ name: 'RSASSA-PKCS1-v1_5', hash }, 'RSASSA-PKCS1-v1_5'];
+        }
         const pkcs8 = key.exposePkcs8();
         let made: CryptoKey;
         try {

@@ -110,14 +110,14 @@ function lasts(root: JsonObject): number | undefined {
     if (value === undefined) {
         return undefined;
     }
-    const written =
-        value instanceof JsonNumber
-            ? value.written
-            : typeof value === 'string' && !value.startsWith('-')
-              ? value
-              : undefined;
+    let written: string | undefined;
+    if (value instanceof JsonNumber) {
+        written = value.written;
+    } else if (typeof value === 'string' && !value.startsWith('-')) {
+        written = value;
+    }
     const digits = written?.replace(/^-/, '');
-    if (written === undefined || digits === undefined || !/^[0-9]+$/.test(digits)) {
+    if (written === undefined || digits === undefined || !/^\d+$/.test(digits)) {
         throw new Failure('malformed');
     }
     return digits === written ? (count(digits) ?? Number.MAX_SAFE_INTEGER) : 0;

@@ -10,12 +10,12 @@ import { utf8 } from '@nightworksio/lunarlight-bytes';
 export function encoded(text: string): string {
     let written = '';
     for (const byte of utf8(text)) {
-        const character = String.fromCharCode(byte);
-        written += /^[A-Za-z0-9*._-]$/.test(character)
-            ? character
-            : byte === 0x20
-              ? '+'
-              : `%${byte.toString(16).toUpperCase().padStart(2, '0')}`;
+        const character = String.fromCodePoint(byte);
+        if (/^[A-Za-z0-9*._-]$/.test(character)) {
+            written += character;
+        } else {
+            written += byte === 0x20 ? '+' : `%${byte.toString(16).toUpperCase().padStart(2, '0')}`;
+        }
     }
     return written;
 }
@@ -44,12 +44,24 @@ const LOSSY = new TextDecoder('utf-8', { ignoreBOM: true });
 function decoded(written: string): string {
     // Each byte is held as the character of its value, so an escape is read where it stands.
     const bytes = Array.from(utf8(written.replaceAll('+', ' ')), (byte) =>
-        String.fromCharCode(byte),
+        String.fromCodePoint(byte),
     );
     const unescaped = bytes
         .join('')
         .replace(/%([0-9A-Fa-f]{2})/g, (_, hex: string) =>
-            String.fromCharCode(Number.parseInt(hex, 16)),
+            String.fromCodePoint(Number.parseInt(hex, 16)),
         );
-    return LOSSY.decode(Uint8Array.from(unescaped, (one) => one.charCodeAt(0)));
+    return LOSSY.decode(Uint8Array.from(unescaped, (one) => Number(one.codePointAt(0))));
+}
+
+/**
+ * `text` without the run of `character` at its end, read a character at a time from the end, where
+ * a pattern anchored at the end would be tried again from every character of a long run.
+ */
+export function trimmedEnd(text: string, character: string): string {
+    let end = text.length;
+    while (text.charAt(end - 1) === character) {
+        end -= 1;
+    }
+    return text.slice(0, end);
 }

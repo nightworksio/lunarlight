@@ -82,12 +82,17 @@ export class Failure extends Error {
     }
 }
 
+/** The number a service's error carries, as a message writes it: in parentheses after a code. */
+function numbered(number: number | undefined, coded: boolean): string | undefined {
+    if (number === undefined) {
+        return undefined;
+    }
+    return coded ? `(${number})` : `${number}`;
+}
+
 /** The message of a failure of `kind`, with what it names. */
 function said(kind: Reason, { status, code, number, retryAfter }: Details): string {
-    const named = [
-        code,
-        number === undefined ? undefined : code === undefined ? `${number}` : `(${number})`,
-    ]
+    const named = [code, numbered(number, code !== undefined)]
         .filter((part) => part !== undefined)
         .join(' ');
     return [

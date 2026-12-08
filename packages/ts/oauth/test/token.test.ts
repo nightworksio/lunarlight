@@ -73,7 +73,7 @@ describe('a token', () => {
         expect(
             Token.read(answered('{"access_token":"a","refresh_token":"","id_token":null}'))
                 .refreshToken,
-        ).toBe(undefined);
+        ).toBeUndefined();
     });
 
     test('is refused as the answer says', () => {
