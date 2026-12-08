@@ -158,18 +158,7 @@ impl Reader<'_> {
                         self.close(&frame, &mut pending);
                         Want::Next
                     } else if let Some(frame) = open.last_mut() {
-                        if want == Want::Next {
-                            if byte != Some(b',') {
-                                return Err(self.unexpected());
-                            }
-                            self.at = self.at.saturating_add(1);
-                            frame.gap = self.at;
-                        }
-                        if frame.close == b'}' {
-                            Want::Key
-                        } else {
-                            Want::Value
-                        }
+                        self.member(byte, want, frame)?
                     } else if byte.is_some() {
                         return Err((Kind::Trailing, self.at));
                     } else {
@@ -178,6 +167,25 @@ impl Reader<'_> {
                 }
             };
         }
+    }
+
+    /// Reads what comes before a member of the open `frame` that is not
+    /// closed at `byte`: after a value, the comma that separates it from the
+    /// next, and says what the member starts with, a key in an object and a
+    /// value in an array.
+    fn member(&mut self, byte: Option<u8>, want: Want, frame: &mut Frame) -> Result<Want, Wrong> {
+        if want == Want::Next {
+            if byte != Some(b',') {
+                return Err(self.unexpected());
+            }
+            self.at = self.at.saturating_add(1);
+            frame.gap = self.at;
+        }
+        Ok(if frame.close == b'}' {
+            Want::Key
+        } else {
+            Want::Value
+        })
     }
 
     /// Reads the value that starts with `byte`, or opens it where it is an
