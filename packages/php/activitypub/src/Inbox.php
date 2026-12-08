@@ -111,7 +111,7 @@ final readonly class Inbox
             $covered,
             $this->window,
             $delivery->headers,
-            (int) $now->format('U') * 1000 + intdiv((int) $now->format('u'), 1000),
+            $now->getTimestamp() * 1000 + intdiv((int) $now->format('u'), 1000),
         );
         $host = Headers::first($delivery->headers, 'host') ?? throw Presented::refusal('missing');
         $trimmed = Utf8::is($host) ? Text::trimmed($host) : $host;

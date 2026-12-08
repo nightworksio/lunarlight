@@ -21,6 +21,7 @@ use Lunarlight\ActivityPub\SigningKey;
 use Lunarlight\Clock\StoppedClock;
 use Lunarlight\Http\Response;
 use Lunarlight\Secret\Secret;
+use OpenSSLAsymmetricKey;
 use PHPUnit\Framework\TestCase;
 
 final class DeliveryTest extends TestCase
@@ -138,6 +139,69 @@ final class DeliveryTest extends TestCase
             return substr_replace($value, $value[$at] === 'A' ? 'B' : 'A', $at, 1);
         });
         self::assertSame('forged', self::refusal(static fn() => $inbox->check($forged, self::clock())->verify(self::owned())));
+    }
+
+    public function testAnInboxTakesADeliveryDatedAsLongAgoAsItsWindowToTheMillisecond(): void
+    {
+        $delivery = self::received(self::delivered());
+        $inbox = new Inbox('inbox.example');
+        $at = static fn(string $moment): StoppedClock => new StoppedClock(new DateTimeImmutable($moment));
+        self::assertSame(self::KEY, $inbox->check($delivery, $at('2027-01-15T08:05:00.000999Z'))->keyId());
+        self::assertSame('stale', self::refusal(static fn() => $inbox->check($delivery, $at('2027-01-15T08:05:00.001Z'))));
+        self::assertSame('stale', self::refusal(static fn() => $inbox->check($delivery, $at('2027-01-15T08:05:00.001999Z'))));
+    }
+
+    public function testAnInboxReadsTheNamesItDemandsAndItsHostInAnyCaseAndSpace(): void
+    {
+        $delivery = self::received(self::delivered());
+        $inbox = new Inbox('inbox.example');
+        self::assertSame(self::KEY, $inbox->covering(['(Request-Target)', 'HOST', 'Date'])->check($delivery, self::clock())->keyId());
+        $spaced = new Delivery(
+            $delivery->method,
+            $delivery->path,
+            array_map(static fn(array $header): array => $header[0] === 'Host' ? ['Host', " inbox.example\t"] : $header, $delivery->headers),
+            $delivery->body,
+        );
+        self::assertSame(self::KEY, $inbox->check($spaced, self::clock())->keyId());
+    }
+
+    public function testAnInboxRefusesADeliveryWhoseSignedValuesCannotBeSignedBeforeAnyKeyIsFetched(): void
+    {
+        $inbox = new Inbox('inbox.example');
+        $body = '{}';
+        $signature = 'keyId="' . self::KEY . '",algorithm="hs2019",headers="(request-target) host date x-a digest",signature="AAEC"';
+        $headers = [['Host', 'inbox.example'], ['Date', 'Fri, 15 Jan 2027 08:00:00 GMT'], ['X-A', "a\nb"], ['Signature', $signature]];
+        $digested = [...$headers, ['Digest', 'SHA-256=' . base64_encode(hash('sha256', $body, true))]];
+        self::assertSame('broken', self::refusal(static fn() => $inbox->check(new Delivery('POST', '/inbox', $digested, $body), self::clock())));
+        // A body with no digest at all is refused for that, before any value is read.
+        self::assertSame('missing', self::refusal(static fn() => $inbox->check(new Delivery('POST', '/inbox', $headers, $body), self::clock())));
+    }
+
+    public function testAnEcdsaSignatureIsVerifiedOnlyWithAP256Key(): void
+    {
+        $made = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+        self::assertInstanceOf(OpenSSLAsymmetricKey::class, $made);
+        self::assertTrue(openssl_pkey_export($made, $private));
+        self::assertIsString($private);
+        $details = openssl_pkey_get_details($made);
+        self::assertIsArray($details);
+        self::assertIsString($details['key']);
+        $p256 = new Owned(self::KEY, self::ACTOR, PublicKey::fromPem($details['key']));
+        $request = Outbox::sign(
+            Outbox::delivery('https://inbox.example/inbox', self::FOLLOW, new Ids(), 'tester/1.0'),
+            self::KEY,
+            SigningKey::fromPem(Secret::of($private)),
+            self::clock(),
+        );
+        $named = static fn(string $algorithm): Delivery => self::received(
+            $request,
+            static fn(string $value): string => str_replace('hs2019', $algorithm, $value),
+        );
+        $inbox = new Inbox('inbox.example');
+        self::assertSame(self::ACTOR, $inbox->check($named('ecdsa-sha256'), self::clock())->verify($p256)->actor);
+        self::assertSame('algorithm', self::refusal(static fn() => $inbox->check($named('rsa-sha256'), self::clock())->verify($p256)));
+        $ed25519 = self::received(self::delivered(), static fn(string $value): string => str_replace('hs2019', 'ecdsa-sha256', $value));
+        self::assertSame('algorithm', self::refusal(static fn() => $inbox->check($ed25519, self::clock())->verify(self::owned())));
     }
 
     public function testAFetchIsSignedWithNoDigestAndARequestThatNamesNoIdIsNotSigned(): void
