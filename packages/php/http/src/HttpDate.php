@@ -102,8 +102,16 @@ final class HttpDate
      * The offset a zone names, in seconds, or null where it names none: by its `sign`, `hours` and
      * `minutes` where it is written in numbers, and by its `name` where it is not.
      */
-    private static function offset(?string $sign, ?string $hours, ?string $minutes, #[SensitiveParameter] string $name): ?int
-    {
+    private static function offset(
+        #[SensitiveParameter]
+        ?string $sign,
+        #[SensitiveParameter]
+        ?string $hours,
+        #[SensitiveParameter]
+        ?string $minutes,
+        #[SensitiveParameter]
+        string $name,
+    ): ?int {
         if ($sign !== null) {
             [$hours, $minutes] = [intval($hours), intval($minutes)];
             if ($hours > 25 || $minutes > 59) {
