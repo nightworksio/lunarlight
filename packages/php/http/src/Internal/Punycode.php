@@ -19,6 +19,8 @@ final class Punycode
     private const int T_MAX = 26;
     private const int SKEW = 38;
     private const int DAMP = 700;
+    private const int INITIAL_BIAS = 72;
+    private const int INITIAL_N = 0x80;
 
     /**
      * The code points the Punycode `text` (RFC 3492) decodes to, or nothing where it decodes to
@@ -34,14 +36,18 @@ final class Punycode
         if (array_any($output, static fn(int $code): bool => $code > 0x7F)) {
             return null;
         }
-        $n = 0x80;
+        $n = self::INITIAL_N;
         $i = 0;
-        $bias = 72;
+        $bias = self::INITIAL_BIAS;
         $index = $at === false ? 0 : $at + 1;
         $length = \strlen($text);
         while ($index < $length) {
             $old = $i;
             $weight = 1;
+            $count = \count($output) + 1;
+            // The first `i` at which the code point passes the last there is. The number only
+            // grows, so it is refused there, before it grows past what an integer holds.
+            $past = (0x11_0000 - $n) * $count;
             for ($k = self::BASE; ; $k += self::BASE) {
                 $digit = self::digitOf(\ord($text[$index] ?? "\0"));
                 ++$index;
@@ -49,20 +55,19 @@ final class Punycode
                     return null;
                 }
                 $i += $digit * $weight;
-                $t = $k <= $bias ? self::T_MIN : ($k >= $bias + self::T_MAX ? self::T_MAX : $k - $bias);
+                if ($i >= $past) {
+                    return null;
+                }
+                $t = max(self::T_MIN, min(self::T_MAX, $k - $bias));
                 if ($digit < $t) {
                     break;
                 }
                 $weight *= self::BASE - $t;
-                if ($i > 0x7FFF_FFFF || $weight > 0x7FFF_FFFF) {
-                    return null;
-                }
             }
-            $count = \count($output) + 1;
             $bias = self::adapt($i - $old, $count, $old === 0);
             $n += intdiv($i, $count);
             $i %= $count;
-            if ($n > 0x10_FFFF || ($n >= 0xD800 && $n < 0xE000)) {
+            if ($n >= 0xD800 && $n < 0xE000) {
                 return null;
             }
             array_splice($output, $i, 0, [$n]);

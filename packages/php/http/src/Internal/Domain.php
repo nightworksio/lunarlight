@@ -37,7 +37,7 @@ final class Domain
         if ($name === '') {
             return null;
         }
-        $ascii = preg_match('/^[\x00-\x7F]*$/D', $name) === 1;
+        $ascii = preg_match('/[\x80-\xFF]/', $name) === 0;
         if ($ascii && !str_contains(strtolower($name), self::ACE)) {
             return strtolower($name);
         }
@@ -83,8 +83,13 @@ final class Domain
             INTL_IDNA_VARIANT_UTS46,
             $info,
         );
-        [$result, $errors] = \is_array($info) ? [$info['result'] ?? null, $info['errors'] ?? null] : [null, null];
+        // ICU fills it in, with no keys where it gives no answer.
+        $info = \is_array($info) ? $info : [];
+        $result = $info['result'] ?? null;
+        $errors = $info['errors'] ?? null;
+        // @infection-ignore-all equivalent: ICU gives its errors with its result, and neither where it gives none
+        $answered = \is_string($result) && \is_int($errors);
 
-        return \is_string($result) && \is_int($errors) && ($errors & ~$ignored) === 0 ? $result : null;
+        return $answered && ($errors & ~$ignored) === 0 ? $result : null;
     }
 }
