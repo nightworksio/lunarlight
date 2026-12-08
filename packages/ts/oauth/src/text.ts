@@ -42,16 +42,14 @@ const LOSSY = new TextDecoder('utf-8', { ignoreBOM: true });
 
 /** `written` with `+` as a space and each `%XX` as its byte, read as UTF-8 with U+FFFD for what is none. */
 function decoded(written: string): string {
-    const bytes = Array.from(utf8(written.replaceAll('+', ' ')));
-    const out: number[] = [];
-    for (let at = 0; at < bytes.length; at++) {
-        const hex = String.fromCharCode(bytes[at + 1] ?? 0, bytes[at + 2] ?? 0);
-        if (bytes[at] === 0x25 && /^[0-9A-Fa-f]{2}$/.test(hex)) {
-            out.push(Number.parseInt(hex, 16));
-            at += 2;
-        } else {
-            out.push(bytes[at] ?? 0);
-        }
-    }
-    return LOSSY.decode(Uint8Array.from(out));
+    // Each byte is held as the character of its value, so an escape is read where it stands.
+    const bytes = Array.from(utf8(written.replaceAll('+', ' ')), (byte) =>
+        String.fromCharCode(byte),
+    );
+    const unescaped = bytes
+        .join('')
+        .replace(/%([0-9A-Fa-f]{2})/g, (_, hex: string) =>
+            String.fromCharCode(Number.parseInt(hex, 16)),
+        );
+    return LOSSY.decode(Uint8Array.from(unescaped, (one) => one.charCodeAt(0)));
 }

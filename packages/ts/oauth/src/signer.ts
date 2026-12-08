@@ -4,9 +4,9 @@ import {
     type Algorithm,
     type KeyKind,
     Jwk,
-    PrivateKey,
-    type PublicKey,
-    type SharedKey,
+    type PrivateKey,
+    PublicKey,
+    SharedKey,
     curveOf,
     fits,
     hashOf,
@@ -48,6 +48,12 @@ export class Unsigned extends Error {
     }
 }
 
+/** A private key, and the public key its JWK holds beside it, which must be its own half. */
+interface Pair {
+    readonly private: PrivateKey;
+    readonly public: PublicKey;
+}
+
 /** The most bits of an RSA modulus: 4096, the most the Rust crate signs with. */
 const MOST_RSA_BITS = 4096;
 /** The fewest, as RFC 7518 asks in section 3.3. */
@@ -61,17 +67,11 @@ const FEWEST_RSA_BITS = 2048;
  */
 export class JwkSigner implements Signer {
     readonly #kind: KeyKind;
-    readonly #key: SharedKey | PrivateKey;
-    readonly #public: PublicKey | undefined;
+    readonly #key: SharedKey | Pair;
 
-    private constructor(
-        kind: KeyKind,
-        key: SharedKey | PrivateKey,
-        public_: PublicKey | undefined,
-    ) {
+    private constructor(kind: KeyKind, key: SharedKey | Pair) {
         this.#kind = kind;
         this.#key = key;
-        this.#public = public_;
     }
 
     /**
@@ -81,11 +81,16 @@ export class JwkSigner implements Signer {
      */
     static of(jwk: Secret): JwkSigner {
         const read = Jwk.readSecret(jwk);
-        const key = read.signing();
-        if (key === undefined) {
+        // A JWK with private members holds the public key beside it, as the key it verifies with.
+        const [half, verifying] = [read.private(), read.verifying()];
+        if (half !== undefined && verifying instanceof PublicKey) {
+            return new JwkSigner(read.kind(), { private: half, public: verifying });
+        }
+        const shared = read.shared();
+        if (shared === undefined) {
             throw new TypeError('the JWK is a public key, which signs nothing');
         }
-        return new JwkSigner(read.kind(), key, read.public());
+        return new JwkSigner(read.kind(), shared);
     }
 
     async sign(algorithm: Algorithm, input: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
@@ -105,9 +110,9 @@ export class JwkSigner implements Signer {
         let signed: Uint8Array | undefined;
         try {
             signed =
-                key instanceof PrivateKey
-                    ? await this.#private(algorithm, key, input)
-                    : await hmac(algorithm, key, input);
+                key instanceof SharedKey
+                    ? await hmac(algorithm, key, input)
+                    : await this.#private(algorithm, key, input);
         } catch {
             throw refused;
         }
@@ -120,13 +125,9 @@ export class JwkSigner implements Signer {
     /** The signature by a private key, or nothing where the key is refused. */
     async #private(
         algorithm: Algorithm,
-        key: PrivateKey,
+        { private: key, public: public_ }: Pair,
         input: Uint8Array<ArrayBuffer>,
     ): Promise<Uint8Array | undefined> {
-        const public_ = this.#public;
-        if (public_ === undefined) {
-            return undefined;
-        }
         if (algorithm === 'Ed25519') {
             const signature = await ed25519Signed(key, input);
             // A key whose public half is not its own is refused, as it would sign what no one

@@ -10,7 +10,7 @@
 // and serves no TLS, such as one on a private network beside it or one a test starts: what crosses
 // it can then be read by whoever is on the way. Nothing else of the rule is lifted.
 
-import { Base, BaseError } from '@nightworksio/lunarlight-http';
+import { Base } from '@nightworksio/lunarlight-http';
 
 import { Failure } from './failure.ts';
 
@@ -26,11 +26,9 @@ export function secure(url: string, pathOnly: boolean, anywhere: boolean): strin
         } else {
             Base.endpoint(url, plain);
         }
-    } catch (refused) {
-        if (refused instanceof BaseError) {
-            throw new Failure('bad_url');
-        }
-        throw refused;
+    } catch {
+        // A URL is refused with a `BaseError`, and nothing else.
+        throw new Failure('bad_url');
     }
     return url;
 }

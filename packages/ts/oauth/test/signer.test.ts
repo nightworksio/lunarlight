@@ -175,8 +175,12 @@ describe('a JWK signer', () => {
 
     test('refuses a key of a curve whose public half does not verify what it signed', async () => {
         const key = JwkSigner.of(Secret.of(JSON.stringify(await jwk({ name: 'Ed25519' }))));
+        const p256 = JwkSigner.of(
+            Secret.of(JSON.stringify(await jwk({ name: 'ECDSA', namedCurve: 'P-256' }))),
+        );
         vi.spyOn(subtle, 'verify').mockResolvedValue(false);
         expect(await failedWith(key.sign('Ed25519', input))).toBe('refused');
+        expect(await failedWith(p256.sign('EcdsaP256Sha256', input))).toBe('refused');
     });
 });
 

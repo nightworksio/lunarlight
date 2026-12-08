@@ -93,7 +93,7 @@ function isDomain(text: string): boolean {
                 label.length <= MOST_LABEL_BYTES &&
                 /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$/.test(label),
         ) &&
-        !/^(?:[0-9]+|0[xX][0-9a-fA-F]*)$/.test(labels.at(-1) ?? '')
+        !/^(?:[0-9]+|0[xX][0-9a-fA-F]*)$/.test(text.slice(text.lastIndexOf('.') + 1))
     );
 }
 

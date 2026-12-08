@@ -148,7 +148,7 @@ export class Authorization {
  */
 export function callback(url: string, state: State, issuer?: string): Secret {
     const at = url.indexOf('?');
-    const query = at < 0 ? '' : (url.slice(at + 1).split('#', 1)[0] ?? '');
+    const query = at < 0 ? '' : url.slice(at + 1).replace(/#[^]*$/, '');
     const found = new Map<string, string>();
     for (const [name, value] of fields(query)) {
         if (found.has(name)) {
