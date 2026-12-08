@@ -351,7 +351,7 @@ class Redact implements Message {
 
     /** `text`, which is no JSON document. A line of it may hold one, as in a stream of events. */
     #redacted(text: string): string {
-        const lines = (text.match(/[^\n]*\n|[^\n]+$/gu) ?? []).map((line) => {
+        const lines = text.split(/(?<=\n)/u).map((line) => {
             const at = line.search(/[{[]/u);
             const [before, from] = at < 0 ? [line, ''] : [line.slice(0, at), line.slice(at)];
             const document = rewrittenJson(from, this);

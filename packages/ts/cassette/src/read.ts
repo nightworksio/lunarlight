@@ -192,7 +192,7 @@ function exchange(at: At): Exchange {
         .text('an absolute URL without a login or a fragment', (one) =>
             isAddress(one) ? one : undefined,
         );
-    const latency = at.optional('latency_ms')?.number('a number of milliseconds', 0xffff_ffff);
+    const latency = at.optional('latency_ms')?.number('a number of milliseconds', 0xff_ff_ff_ff);
     return { request: new Asked(asked, url, headers, body), answer, latencyMs: latency };
 }
 

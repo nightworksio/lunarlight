@@ -7,12 +7,12 @@ import { inspectedAs } from './inspected.ts';
 export type Fetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
 /** The methods `fetch` writes in capitals however they are given. */
-const STANDARD = ['DELETE', 'GET', 'HEAD', 'OPTIONS', 'POST', 'PUT'];
+const STANDARD: ReadonlySet<string> = new Set(['DELETE', 'GET', 'HEAD', 'OPTIONS', 'POST', 'PUT']);
 
 /** `method` as `fetch` writes it. */
 function normalised(method: string): string {
     const upper = method.toUpperCase();
-    return STANDARD.includes(upper) ? upper : method;
+    return STANDARD.has(upper) ? upper : method;
 }
 
 /**

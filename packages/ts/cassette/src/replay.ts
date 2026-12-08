@@ -57,7 +57,7 @@ inspectedAs(Played, 'Response', (response) => ({
 }));
 
 /** The statuses whose response has no body, which `Response` refuses one for. */
-const BODILESS = [204, 205, 304];
+const BODILESS: ReadonlySet<number> = new Set([204, 205, 304]);
 
 /**
  * A `fetch` that answers from a cassette.
@@ -201,7 +201,7 @@ export class Replay {
 function played(recorded: Answered): Response {
     const bytes = bytesOf(recorded.body);
     return new Played(
-        BODILESS.includes(recorded.status) || bytes === undefined ? null : new Uint8Array(bytes),
+        BODILESS.has(recorded.status) || bytes === undefined ? null : new Uint8Array(bytes),
         {
             status: recorded.status,
             headers: recorded.headers.map(([name, value]): [string, string] => [name, value]),

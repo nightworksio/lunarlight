@@ -10,7 +10,7 @@ import { Refused, Scrub } from './scrub.ts';
 import { type Fetch, type Sent, sent } from './sent.ts';
 
 /** The longest time an answer is said to take, in milliseconds: what 32 bits hold. */
-const LONGEST = 0xffff_ffff;
+const LONGEST = 0xff_ff_ff_ff;
 
 /**
  * A `fetch` that sends through another and records what was asked and answered.
@@ -94,7 +94,10 @@ export class Recorder {
 
     #exchange(request: Asked, answer: Answered | Failure, began: Date): Exchange {
         const took = this.#clock.now().getTime() - began.getTime();
-        const latencyMs = this.#timing ? (took >= 0 && took <= LONGEST ? took : 0) : undefined;
+        let latencyMs: number | undefined;
+        if (this.#timing) {
+            latencyMs = took >= 0 && took <= LONGEST ? took : 0;
+        }
         return { request, answer, latencyMs };
     }
 

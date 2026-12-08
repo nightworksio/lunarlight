@@ -8,7 +8,7 @@ import { REDACTED, alone } from './marker.ts';
 import { bytesIn, trim } from './text.ts';
 
 /** Headers whose value is a credential. */
-const HEADERS: readonly string[] = [
+const HEADERS: ReadonlySet<string> = new Set([
     'api-key',
     'apikey',
     'authorization',
@@ -22,7 +22,7 @@ const HEADERS: readonly string[] = [
     'x-auth-token',
     'x-goog-api-key',
     'x-vault-token',
-];
+]);
 
 /**
  * How long a credential is, in bytes, that nobody said was a secret, before it is looked for
@@ -32,7 +32,7 @@ const TELLING = 16;
 
 /** Whether the header `name` carries a credential. */
 export function carries(name: string): boolean {
-    return HEADERS.includes(lower(trim(name).replaceAll('_', '-')));
+    return HEADERS.has(lower(trim(name).replaceAll('_', '-')));
 }
 
 /** One piece of a header's value, and whether it is a credential. */
@@ -73,7 +73,7 @@ function pieces(name: string, value: string): Piece[] {
             return [...pair(value.slice(0, cut)), [value.slice(cut), false]];
         }
         case 'cookie':
-            return (value.match(/[^;]*;|[^;]+$/gu) ?? []).flatMap((cookie) => {
+            return value.split(/(?<=;)/u).flatMap((cookie) => {
                 const ended = cookie.endsWith(';');
                 const held = ended ? cookie.slice(0, -1) : cookie;
                 return [...pair(held), [ended ? ';' : '', false] as const];

@@ -67,7 +67,12 @@ export class Given {
  * as `%20` or `%e5`. The part is taken only where it is whole characters of ASCII.
  */
 function encoded(before: string, from: string): string {
-    const length = before.endsWith('%') ? 2 : /%[0-9A-Fa-f]$/u.test(before) ? 1 : 0;
+    let length = 0;
+    if (before.endsWith('%')) {
+        length = 2;
+    } else if (/%[0-9A-Fa-f]$/u.test(before)) {
+        length = 1;
+    }
     const part = from.slice(0, length);
     return part.length === length && /^[\0-\x7f]*$/u.test(part) ? part : '';
 }

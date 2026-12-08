@@ -1,7 +1,7 @@
 // Text as the Rust crate reads it, which every implementation of the format reads alike: its
 // spaces are Unicode's White_Space, and its comparisons of names ignore the case of ASCII alone.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower, utf8 } from '@nightworksio/lunarlight-bytes';
 
 /** The characters of Unicode's White_Space, as ranges of code points. */
 const SPACES: readonly (readonly [number, number])[] = [
@@ -49,10 +49,5 @@ export function sameName(one: string, other: string): boolean {
 
 /** The length of `text` in bytes of UTF-8. */
 export function bytesIn(text: string): number {
-    let length = 0;
-    for (const character of text) {
-        const point = Number(character.codePointAt(0));
-        length += point < 0x80 ? 1 : point < 0x800 ? 2 : point < 0x10000 ? 3 : 4;
-    }
-    return length;
+    return utf8(text).length;
 }
