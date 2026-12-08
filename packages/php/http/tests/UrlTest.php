@@ -123,6 +123,7 @@ final class UrlTest extends TestCase
         yield 'the last IPv4 address' => ['wss://255.255.255.255/', 'wss://255.255.255.255/'];
         yield 'an IPv4 number with leading zeros' => ['wss://0x0000000000001/', 'wss://0.0.0.1/'];
         yield 'an IPv4 address and a dot' => ['wss://1.2.3.4./', 'wss://1.2.3.4/'];
+        yield 'an IPv4 number and a dot' => ['wss://1./', 'wss://0.0.0.1/'];
         yield 'a name that ends in a number and a dot' => ['wss://a.1./', null];
         yield 'a scheme after a digit' => ['1wss://a.example/', null];
         yield 'a login before a host of one letter' => ['wss://u@a/', 'wss://u@a/'];
