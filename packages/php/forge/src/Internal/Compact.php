@@ -53,7 +53,7 @@ final class Compact
 
     private static function number(#[SensitiveParameter] string $written): string
     {
-        if (preg_match('/^(-?)([0-9]+)$/D', $written, $whole) === 1) {
+        if (preg_match('/^(-?)([0-9]+)\z/', $written, $whole) === 1) {
             $most = $whole[1] === '-' ? self::MOST_NEGATIVE : self::MOST_UNSIGNED;
             $fits = \strlen($whole[2]) < \strlen($most) || (\strlen($whole[2]) === \strlen($most) && strcmp($whole[2], $most) <= 0);
             // A negative zero is no integer to the Rust crate: it is the double -0.0.
@@ -62,38 +62,32 @@ final class Compact
             }
         }
 
-        return self::double((float) $written);
+        return self::double($written);
     }
 
     /**
-     * `value` as the Rust crate writes a double: in the fewest digits that read back as it, with a
-     * point, or with an exponent where it is less than 10^-5 or at least 10^16, signed either way.
+     * The number `written` as the Rust crate writes it as a double: in the fewest digits that read
+     * back as it, with a point, or with an exponent where it is less than 10^-5 or at least 10^16,
+     * signed either way. Its sign is the one written, which a zero keeps.
      */
-    private static function double(float $value): string
+    private static function double(#[SensitiveParameter] string $written): string
     {
-        if (is_infinite($value) || is_nan($value)) {
+        $value = abs((float) $written);
+        if (is_infinite($value)) {
             throw Read::malformed();
         }
-        $sign = $value < 0 || fdiv(1, $value) < 0 ? '-' : '';
-        $value = abs($value);
-        if ($value === 0.0) {
-            return "{$sign}0.0";
+        $sign = str_starts_with($written, '-') ? '-' : '';
+        // The fewest digits that read back as it are the ones written; seventeen read back as any double.
+        $precision = 0;
+        while ((float) \sprintf("%.{$precision}e", $value) !== $value) {
+            ++$precision;
         }
-        // Seventeen digits read back as any double; the fewest that do are the ones written.
-        $scientific = \sprintf('%.16e', $value);
-        for ($precision = 15; $precision >= 0; --$precision) {
-            $shorter = \sprintf("%.{$precision}e", $value);
-            if ((float) $shorter !== $value) {
-                break;
-            }
-            $scientific = $shorter;
-        }
-        [$mantissa, $exponent] = explode('e', $scientific);
+        [$mantissa, $exponent] = explode('e', \sprintf("%.{$precision}e", $value));
         $digits = str_replace('.', '', $mantissa);
         $length = \strlen($digits);
         // The value is 0.digits × 10^point.
-        $point = (int) $exponent + 1;
-        $written = match (true) {
+        $point = 1 + /* @infection-ignore-all equivalent: PHP adds the number a numeric text writes */ (int) $exponent;
+        $text = match (true) {
             $point >= $length && $point <= 16 => $digits . str_repeat('0', $point - $length) . '.0',
             $point > 0 && $point <= 16 => substr($digits, 0, $point) . '.' . substr($digits, $point),
             $point > -5 && $point <= 0 => '0.' . str_repeat('0', -$point) . $digits,
@@ -101,12 +95,12 @@ final class Compact
             default => $digits[0] . '.' . substr($digits, 1) . self::exponent($point - 1),
         };
 
-        return $sign . $written;
+        return $sign . $text;
     }
 
     /** The exponent `power`, as the Rust crate writes it: with its sign, `+` too. */
     private static function exponent(int $power): string
     {
-        return $power < 0 ? "e{$power}" : "e+{$power}";
+        return \sprintf('e%+d', $power);
     }
 }

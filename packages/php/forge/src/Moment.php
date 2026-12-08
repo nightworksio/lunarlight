@@ -44,15 +44,13 @@ final readonly class Moment implements Stringable
     /** The moment `at` is, to the microsecond it holds. */
     public static function of(DateTimeInterface $at): self
     {
-        return new self($at->getTimestamp(), (int) $at->format('u') * 1_000);
+        return new self($at->getTimestamp(), $at->getMicrosecond() * 1_000);
     }
 
     /** The moment, in UTC, to the microsecond: any nanoseconds after it are left out. */
     public function toDateTime(): DateTimeImmutable
     {
-        $at = new DateTimeImmutable('@' . $this->seconds, new DateTimeZone('UTC'));
-
-        return $at->modify('+' . intdiv($this->nanos, 1_000) . ' microseconds');
+        return new DateTimeImmutable('@' . $this->seconds, new DateTimeZone('UTC'))->setMicrosecond(intdiv($this->nanos, 1_000));
     }
 
     /**
@@ -61,37 +59,12 @@ final readonly class Moment implements Stringable
      */
     public function __toString(): string
     {
-        $days = intdiv($this->seconds - self::floorMod($this->seconds, 86_400), 86_400);
-        $within = self::floorMod($this->seconds, 86_400);
-        [$year, $month, $day] = self::civil($days);
-        $written = ($year < 0 ? '-' . str_pad((string) -$year, 6, '0', STR_PAD_LEFT) : str_pad((string) $year, 4, '0', STR_PAD_LEFT))
-            . \sprintf('-%02d-%02dT%02d:%02d:%02d', $month, $day, intdiv($within, 3_600), intdiv($within % 3_600, 60), $within % 60);
+        $at = new DateTimeImmutable('@' . $this->seconds);
+        // PHP writes a year before the first with its sign and four digits; RFC 3339 extended, six.
+        $year = $at->format('Y');
+        $year = str_starts_with($year, '-') ? '-' . str_pad(substr($year, 1), 6, '0', STR_PAD_LEFT) : $year;
         $fraction = rtrim(str_pad((string) $this->nanos, 9, '0', STR_PAD_LEFT), '0');
 
-        return $written . ($fraction === '' ? '' : ".{$fraction}") . 'Z';
-    }
-
-    /**
-     * The date `days` after 1970-01-01.
-     *
-     * @return array{int, int, int} the year, the month and the day
-     */
-    private static function civil(int $days): array
-    {
-        $days += 719_468;
-        $era = intdiv($days >= 0 ? $days : $days - 146_096, 146_097);
-        $ofEra = $days - $era * 146_097;
-        $yearOfEra = intdiv($ofEra - intdiv($ofEra, 1_460) + intdiv($ofEra, 36_524) - intdiv($ofEra, 146_096), 365);
-        $ofYear = $ofEra - (365 * $yearOfEra + intdiv($yearOfEra, 4) - intdiv($yearOfEra, 100));
-        $shifted = intdiv(5 * $ofYear + 2, 153);
-        $month = $shifted < 10 ? $shifted + 3 : $shifted - 9;
-
-        return [$yearOfEra + $era * 400 + ($month <= 2 ? 1 : 0), $month, $ofYear - intdiv(153 * $shifted + 2, 5) + 1];
-    }
-
-    /** `value` modulo `by`, from none to less than `by`, whatever the sign of `value`. */
-    private static function floorMod(int $value, int $by): int
-    {
-        return (($value % $by) + $by) % $by;
+        return $year . $at->format('-m-d\\TH:i:s') . ($fraction === '' ? '' : ".{$fraction}") . 'Z';
     }
 }

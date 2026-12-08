@@ -45,10 +45,8 @@ final readonly class Issue
     /**
      * The issue `node` describes as `forge` writes one, or null where it is a pull request: GitHub
      * and Forgejo list pull requests among issues, and answer one asked for as an issue.
-     *
-     * @internal
      */
-    public static function read(Forge $forge, Node $node): ?self
+    private static function read(Forge $forge, Node $node): ?self
     {
         if ($forge === Forge::GitLab) {
             $members = Read::members($node, self::LAB);

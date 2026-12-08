@@ -55,10 +55,8 @@ final readonly class PullRequest
 
     /**
      * The pull request `node` describes, as `forge` writes one.
-     *
-     * @internal
      */
-    public static function read(Forge $forge, Node $node): self
+    private static function read(Forge $forge, Node $node): self
     {
         return $forge === Forge::GitLab ? self::lab($node) : self::hub($forge, $node);
     }

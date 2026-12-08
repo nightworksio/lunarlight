@@ -34,10 +34,8 @@ final readonly class Release
 
     /**
      * The release `node` describes, as `forge` writes one.
-     *
-     * @internal
      */
-    public static function read(Forge $forge, Node $node): self
+    private static function read(Forge $forge, Node $node): self
     {
         if ($forge === Forge::GitLab) {
             $members = Read::members($node, self::LAB);

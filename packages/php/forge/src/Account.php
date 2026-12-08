@@ -28,10 +28,8 @@ final readonly class Account
     /**
      * The account `node` describes, as `forge` names one: GitHub's and Forgejo's `login` and
      * `type`, GitLab's `username`.
-     *
-     * @internal
      */
-    public static function read(Forge $forge, Node $node): self
+    private static function read(Forge $forge, Node $node): self
     {
         if ($forge === Forge::GitLab) {
             $username = Read::text(Read::members($node, ['username']), 'username');

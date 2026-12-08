@@ -395,7 +395,7 @@ final readonly class Repository
     /** Whether `text` holds nothing but white space. */
     private static function blank(#[SensitiveParameter] string $text): bool
     {
-        return preg_match('/^\p{White_Space}*$/uD', $text) === 1;
+        return preg_match('/\P{White_Space}/u', $text) === 0;
     }
 
     /**

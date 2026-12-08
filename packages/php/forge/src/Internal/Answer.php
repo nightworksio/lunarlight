@@ -40,7 +40,7 @@ final class Answer
      * it resets where the forge said, by its `Retry-After` or else its reset; a token missing or
      * refused; one without the permission; or any other status. Each keeps what the forge said.
      */
-    public static function refused(Forge $forge, Response $response): ForgeError
+    private static function refused(Forge $forge, Response $response): ForgeError
     {
         $said = self::said($response);
         if (self::limited($forge, $response, $said)) {
@@ -96,6 +96,6 @@ final class Answer
         }
         $text = mb_substr($text, 0, self::MOST_SAID, 'UTF-8');
 
-        return preg_match('/^\p{White_Space}*$/uD', $text) === 1 ? null : $text;
+        return preg_match('/\P{White_Space}/u', $text) === 0 ? null : $text;
     }
 }

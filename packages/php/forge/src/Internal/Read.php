@@ -48,11 +48,9 @@ final class Read
      */
     public static function members(Node $node, #[SensitiveParameter] array $known): array
     {
-        if ($node->kind !== 'object') {
-            throw self::malformed();
-        }
+        $children = $node->kind === 'object' ? $node->children : throw self::malformed();
         $members = [];
-        foreach ($node->children as $member) {
+        foreach ($children as $member) {
             $name = $member->key->name ?? '';
             if ($member->shadowed && \in_array($name, $known, true)) {
                 throw self::malformed();
@@ -125,11 +123,12 @@ final class Read
     {
         $member = self::needed($members, $name);
         $written = $member->kind === 'number' && \is_string($member->said) ? $member->said : '';
-        if (preg_match('/^(?:0|[1-9][0-9]{0,15})$/D', $written) !== 1 || (int) $written > Repository::MOST_NUMBER) {
+        if (preg_match('/^(?:0|[1-9][0-9]{0,15})\z/', $written) !== 1) {
             throw self::malformed();
         }
+        $number = (int) $written;
 
-        return (int) $written;
+        return $number > Repository::MOST_NUMBER ? throw self::malformed() : $number;
     }
 
     /**
@@ -216,8 +215,9 @@ final class Read
         return new ForgeError(Kind::Malformed);
     }
 
+    /** What the bool `node` is says: a node says a bool where it is one, and only then. */
     private static function flagOf(Node $node): bool
     {
-        return $node->kind === 'bool' && \is_bool($node->said) ? $node->said : throw self::malformed();
+        return \is_bool($node->said) ? $node->said : throw self::malformed();
     }
 }

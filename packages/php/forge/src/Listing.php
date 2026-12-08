@@ -187,7 +187,9 @@ final class Listing implements Flow
      */
     private function joined(#[SensitiveParameter] string $target): string
     {
-        $resolved = Reference::resolve($this->url, $target) ?? throw new ForgeError(Kind::BadLink);
+        // The page's URL has a scheme, so it is a base every reference resolves against.
+        $resolved = Reference::resolve($this->url, $target);
+        \assert($resolved !== null);
         $parsed = Url::parse($resolved);
         if ($parsed !== null) {
             return $parsed->href();
