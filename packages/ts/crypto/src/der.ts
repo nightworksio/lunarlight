@@ -192,8 +192,8 @@ export const RSA_PUBLIC_KEY = 'RSA PUBLIC KEY';
 
 /** The PEM block of `der` labelled `label`, in lines of 64 characters. */
 export function armour(der: Bytes, label: string): string {
-    const lines = base64(der).match(/.{1,64}/g) ?? [];
-    return `-----BEGIN ${label}-----\n${lines.map((line) => `${line}\n`).join('')}-----END ${label}-----\n`;
+    const lines = base64(der).replace(/.{1,64}/g, '$&\n');
+    return `-----BEGIN ${label}-----\n${lines}-----END ${label}-----\n`;
 }
 
 /**

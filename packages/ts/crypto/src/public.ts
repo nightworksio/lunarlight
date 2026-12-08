@@ -216,10 +216,12 @@ export class PublicKey {
 
     /** How many bits the key has: an RSA key's modulus, counted from its first bit that is set, or its curve's. */
     bits(): number {
-        const [first] = this.#numbers;
         switch (this.#kind) {
-            case 'rsa':
-                return (first?.length ?? 0) * 8 - Math.clz32(first?.[0] ?? 0) + 24;
+            case 'rsa': {
+                const [modulus = new Uint8Array()] = this.#numbers;
+                const [top = 0] = modulus;
+                return modulus.length * 8 - Math.clz32(top) + 24;
+            }
             case 'ec_p384':
                 return 384;
             default:
@@ -251,13 +253,14 @@ export class PublicKey {
             return true;
         }
         const bits = this.bits();
+        const [last = 0] = modulus.subarray(-1);
         // An exponent longer than five bytes is past the largest, and is not read as a number.
         const value =
             exponent.length > 5 ? 0 : exponent.reduce((value, byte) => value * 256 + byte, 0);
         return (
             bits >= fewestBits &&
             bits <= MOST_RSA_BITS &&
-            ((modulus.at(-1) ?? 0) & 1) === 1 &&
+            (last & 1) === 1 &&
             value % 2 === 1 &&
             value > 1 &&
             value <= LARGEST_EXPONENT
@@ -280,13 +283,8 @@ export class PublicKey {
 
     /** Whether `other` is the same key, however each was written. */
     equals(other: PublicKey): boolean {
-        return (
-            this.#kind === other.#kind &&
-            this.#numbers.length === other.#numbers.length &&
-            this.#numbers.every((number, at) =>
-                same(number, other.#numbers[at] ?? new Uint8Array()),
-            )
-        );
+        // The structure names the kind and writes each number in one way only.
+        return same(this.toSpki(), other.toSpki());
     }
 
     /** The key as a DER `SubjectPublicKeyInfo`. */
@@ -295,7 +293,7 @@ export class PublicKey {
         const curve = curveOf(this.#kind);
         const [algorithm, key] =
             this.#kind === 'rsa'
-                ? [[oid(RSA_ENCRYPTION), write(NULL)], this.toPkcs1() ?? new Uint8Array()]
+                ? [[oid(RSA_ENCRYPTION), write(NULL)], this.#pkcs1()]
                 : curve === undefined
                   ? [[oid(ED25519)], first]
                   : [[oid(EC_PUBLIC_KEY), oid(oidOf(curve))], first];
@@ -308,10 +306,13 @@ export class PublicKey {
 
     /** An RSA key as a DER PKCS#1 `RSAPublicKey`, and nothing for a key of another kind, which has no such form. */
     toPkcs1(): Bytes | undefined {
-        const [modulus, exponent] = this.#numbers;
-        return this.#kind === 'rsa' && modulus !== undefined && exponent !== undefined
-            ? write(SEQUENCE, integer(modulus), integer(exponent))
-            : undefined;
+        return this.#kind === 'rsa' ? this.#pkcs1() : undefined;
+    }
+
+    /** The DER PKCS#1 `RSAPublicKey` of the two numbers an RSA key is. */
+    #pkcs1(): Bytes {
+        const [modulus = new Uint8Array(), exponent = new Uint8Array()] = this.#numbers;
+        return write(SEQUENCE, integer(modulus), integer(exponent));
     }
 
     /** The key as a `PUBLIC KEY` PEM block, its `SubjectPublicKeyInfo` in lines of 64 characters. */
