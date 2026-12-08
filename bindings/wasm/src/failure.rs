@@ -18,7 +18,7 @@ pub struct Failure {
 impl Failure {
     /// The kind of a request that cannot be read: it is the caller's mistake,
     /// and no engine was asked anything.
-    pub const REQUEST: &'static str = "request";
+    pub const REQUEST: &str = "request";
 
     /// A failure of `kind`, said with `message`.
     #[must_use]
