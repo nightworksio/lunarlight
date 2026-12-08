@@ -1,6 +1,6 @@
 import { KeyError } from '@nightworksio/lunarlight-crypto';
 import { Secret } from '@nightworksio/lunarlight-secret';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import { vectorsOf } from '../../tools/files.ts';
 import {
@@ -227,4 +227,10 @@ test('a refusal shows no key', () => {
     expect(thrown).toBeInstanceOf(KeyError);
     expect(String(thrown)).not.toContain('PRIVATE');
     expect(JSON.stringify(thrown)).not.toContain('PRIVATE');
+});
+
+test('a key the platform refuses to sign with is refused', async () => {
+    const key = new PrivateKey(Secret.of(PRIVATE_PEM));
+    vi.spyOn(crypto.subtle, 'importKey').mockRejectedValueOnce(new Error('no key'));
+    expect(await refused(sign('discord', key, outgoing()))).toBe('unusable_key');
 });

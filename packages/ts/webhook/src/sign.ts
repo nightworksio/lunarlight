@@ -142,7 +142,8 @@ export async function sign(
 ): Promise<SignedHeaders> {
     const [, vendor] = row(scheme);
     const body = bodyOf(outgoing.body);
-    if (vendor.algorithm === 'token') {
+    // A token, and a key sent in a field of the body, are shown as they are, and sign nothing.
+    if (vendor.algorithm === 'token' || vendor.carried.as === 'field') {
         throw new Unsigned('presented');
     }
     const time = timeOf(vendor, outgoing.at);
@@ -209,19 +210,18 @@ async function signed(
     const claim = { signatures: [], time, ...(id === undefined ? {} : { id }) };
     const delivery = { headers: [], body, keys: [], now: new Date(0), sent };
     const hmac = vendor.algorithm === 'SHA-1' || vendor.algorithm === 'SHA-256';
+    // A shared key makes an HMAC, and a private key every other signature.
+    if (key instanceof PrivateKey === hmac) {
+        throw new Unsigned('wrong_key');
+    }
+    const named = key instanceof PrivateKey ? { secret: key.pem, id: key.id } : key;
+    const covered = content(vendor, delivery, claim, named);
+    if (covered === undefined) {
+        throw new Unsigned('no_key_id');
+    }
     if (key instanceof PrivateKey) {
-        if (hmac) {
-            throw new Unsigned('wrong_key');
-        }
-        const covered = content(vendor, delivery, claim, { secret: key.pem, id: key.id });
-        if (covered === undefined) {
-            throw new Unsigned('no_key_id');
-        }
         const message = vendor.algorithm === 'Ed25519' ? covered : await sha256(covered);
         return [await ed25519(key.read(), message), undefined];
-    }
-    if (!hmac) {
-        throw new Unsigned('wrong_key');
     }
     const secret = keyBytes(vendor.key, exposed(key));
     if (secret === undefined) {
@@ -234,10 +234,6 @@ async function signed(
             ? [vendor.settings, `key=${key.id},algorithm=${NAMED_KEY}`]
             : undefined;
     const hash: Algorithm = settings === undefined ? vendor.algorithm : 'SHA-256';
-    const covered = content(vendor, delivery, claim, key);
-    if (covered === undefined) {
-        throw new Unsigned('no_key_id');
-    }
     return [await mac(hash, secret, covered), settings];
 }
 
@@ -279,7 +275,11 @@ function encoded(encoding: Row['encoding'], signature: Bytes): string {
 }
 
 /** The headers `carried` writes `signature`, made at `time`, in. */
-function carrying(carried: Carried, time: string, signature: string): [string, string][] {
+function carrying(
+    carried: Exclude<Carried, { readonly as: 'field' }>,
+    time: string,
+    signature: string,
+): [string, string][] {
     switch (carried.as) {
         case 'whole':
         case 'several':
@@ -298,7 +298,5 @@ function carrying(carried: Carried, time: string, signature: string): [string, s
             return [[carried.header, `t=${time},${carried.label}=${signature}`]];
         case 'paired':
             return [[carried.header, `${time};${signature}`]];
-        case 'field':
-            throw new Unsigned('presented');
     }
 }

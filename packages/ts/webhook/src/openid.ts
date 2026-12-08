@@ -69,7 +69,8 @@ export async function verifyToken(delivery: TokenDelivery): Promise<Verified> {
         throw new Refused('algorithm');
     }
     const key = await verifying(keys, field(head, 'kid'));
-    const signature = fromBase64url(parts[2] ?? '') ?? malformed();
+    // A token is three parts.
+    const signature = fromBase64url(String(parts[2])) ?? malformed();
     const signed = utf8(written.slice(0, written.lastIndexOf('.')));
     if (!(await crypto.subtle.verify(RSA.name, key, signature, signed))) {
         throw new Refused('wrong_signature');

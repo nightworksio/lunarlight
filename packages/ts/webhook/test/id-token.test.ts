@@ -1,6 +1,6 @@
 import { inspect } from 'node:util';
 
-import { beforeAll, expect, test } from 'vitest';
+import { beforeAll, expect, test, vi } from 'vitest';
 
 import { type IdTokenCheck, IdToken, Refused, checkIdToken, once } from '../src/index.ts';
 import { matches, rulesOf } from '../src/id-token.ts';
@@ -411,6 +411,7 @@ test('a claim has to match its pattern, and the first by name that does not is n
         [{ zz: 'x', repository: 'x', aa: 'x' }, 'aa'],
         [{ é: 'x', z: 'x' }, 'z'],
         [{ ab: 'x', a: 'x' }, 'a'],
+        [{ a: 'x', ab: 'x' }, 'a'],
     ] as const) {
         const [kind, message] = await wrong(claims);
         expect(kind, JSON.stringify(claims)).toBe('wrong_claim');
@@ -512,4 +513,10 @@ test('a token taken once is refused the second time', async () => {
     };
     expect(await once(taken.verified, store, now)).toBe(taken.verified);
     await expect(once(taken.verified, store, now)).rejects.toMatchObject({ kind: 'replayed' });
+});
+
+test('a signature the platform throws on is wrong', async () => {
+    const token = await signed({}, { alg: 'RS256', kid: 'rsa' }, 'rsa');
+    vi.spyOn(crypto.subtle, 'verify').mockRejectedValueOnce(new Error('no signature'));
+    expect(await kind(token)).toBe('wrong_signature');
 });

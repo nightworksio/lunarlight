@@ -211,7 +211,8 @@ export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
     }
     const key = typed(keys, field(head, 'kid'), algorithm);
     const checking = algorithm === 'RS256' ? await rsa(key) : ed25519(key);
-    const signature = fromBase64url(parts[2] ?? '') ?? malformed();
+    // A token is three parts.
+    const signature = fromBase64url(String(parts[2])) ?? malformed();
     const signed = utf8(token.slice(0, token.lastIndexOf('.')));
     if (!(await verified(checking, signed, signature))) {
         throw new Refused('wrong_signature');
@@ -372,7 +373,7 @@ export function matches(pattern: string, claim: string): boolean {
     const parts = claim.split('/');
     return (
         wanted.length === parts.length &&
-        wanted.every((part, at) => wildcards(part, parts[at] ?? ''))
+        wanted.every((part, at) => wildcards(part, String(parts[at])))
     );
 }
 
@@ -407,7 +408,8 @@ async function same(one: string, other: string): Promise<boolean> {
     const [left, right] = await Promise.all([sha256(utf8(one)), sha256(utf8(other))]);
     let differs = 0;
     for (const [at, byte] of left.entries()) {
-        differs |= byte ^ (right[at] ?? 0);
+        // Both are digests of one length.
+        differs |= byte ^ Number(right[at]);
     }
     return differs === 0;
 }
@@ -418,7 +420,8 @@ function bytewise(one: Uint8Array, other: Uint8Array): number {
     if (at < 0) {
         return one.length - other.length;
     }
-    return (one[at] ?? 0) - (other[at] ?? -1);
+    // The first that differs is a byte of `one`, and past the end of `other` where that is shorter.
+    return Number(one[at]) - (other[at] ?? -1);
 }
 
 function isText(value: unknown): value is string {
