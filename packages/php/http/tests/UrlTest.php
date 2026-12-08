@@ -90,6 +90,8 @@ final class UrlTest extends TestCase
         yield 'a forbidden character' => ['wss://a<b.example/', null];
         yield 'a forbidden escape' => ['wss://a%25b.example/', null];
         yield 'Punycode that cannot be read' => ['wss://xn--99999999999.example/', null];
+        yield 'Punycode in capitals that cannot be read' => ['wss://XN--99999999999.example/', null];
+        yield 'Punycode past the last code point' => ['wss://xn--en32g.example/', null];
         yield 'an IPv4 address out of range' => ['wss://256.0.0.1/', null];
         yield 'an IPv4 address too long' => ['wss://1.2.3.4.5/', null];
         yield 'an IPv4 address with a last part too large' => ['wss://1.2.65536/', null];
@@ -125,6 +127,15 @@ final class UrlTest extends TestCase
         yield 'a joiner where one may not be' => ["wss://a\u{200D}b.example/", null, null];
         yield 'a label written right to left' => ["wss://\u{05D0}\u{05D1}.example/", 'wss://xn--4dbc.example/', null];
         yield 'Punycode the tables refuse' => ['wss://xn--a-ecp.example/', null, 'wss://xn--a-ecp.example/'];
+        // The parser holds a name to no length and no place of a hyphen, which ICU checks.
+        yield 'an empty label' => ["wss://\u{E9}..example/", 'wss://xn--9ca..example/', null];
+        $long = str_repeat('a', 63);
+        yield 'a label longer than DNS takes' => ["wss://\u{E9}{$long}.example/", "wss://xn--{$long}-9qf.example/", null];
+        $labels = implode('.', str_split(str_repeat('a', 242), 60));
+        yield 'a name longer than DNS takes' => ["wss://\u{E9}.{$labels}/", "wss://xn--9ca.{$labels}/", null];
+        yield 'a hyphen first' => ["wss://-\u{E9}.example/", 'wss://xn----bga.example/', null];
+        yield 'a hyphen last' => ["wss://\u{E9}-.example/", 'wss://xn----9fa.example/', null];
+        yield 'hyphens third and fourth' => ["wss://ab--\u{E9}.example/", 'wss://xn--ab---epa.example/', null];
     }
 
     #[DataProvider('urls')]
