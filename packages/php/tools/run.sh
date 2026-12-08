@@ -23,6 +23,14 @@
 # extension cannot be built or loaded, such a package fails here and says
 # why: its own code is then all that ran, and a pass would hide that.
 #
+# `mutants` takes every mutant of the package, but on CI: there a pull
+# request's run takes the mutants of the lines its diff adds or changes
+# against its base, and a push's those of the lines it brought, from the
+# commit the branch was at before it (EVENT, BASE), as .github/scripts/
+# mutants.sh does for the crates. A push whose earlier commit is not in the
+# history, as after a forced one, takes every mutant. A package whose source
+# the diff does not touch has no mutant to take, and passes, saying so.
+#
 # It needs PHP 8.4, Composer, and pcov or Xdebug, and for a package that
 # hands its work over, what bindings/php/library.sh needs to build the
 # extension. Composer fetches the tools the lock file names the first time,
@@ -200,11 +208,31 @@ step() {
     # log after the run, whether the run passed or not, and the log is kept
     # in the build directory, as text and as JSON.
     mutants)
-      covered
+      local from="" scope=()
+      case "${EVENT:-}" in
+        pull_request)
+          from="$(git -C "$package" merge-base "${BASE:?BASE is the commit the pull request is made against}" HEAD)"
+          ;;
+        push)
+          if git -C "$package" cat-file -e "${BASE:?BASE is the commit the branch was at before the push}^{commit}" 2>/dev/null; then
+            from="$BASE"
+          else
+            echo "php ${component}: ${BASE} is not a commit of this history, so every mutant is taken"
+          fi
+          ;;
+      esac
       rm -f "${build}/mutants.txt" "${build}/mutants.json"
+      if [[ -n "$from" ]]; then
+        if git -C "$package" diff --quiet "$from" HEAD -- "${package}/src"; then
+          echo "php ${component}: its source is as it was at ${from}, so there is no mutant to take"
+          return
+        fi
+        scope=(--git-diff-lines --git-diff-base="$from")
+      fi
+      covered
       local status=0
       "${tools}/vendor/bin/infection" --configuration="${build}/infection.json5" --threads=2 \
-        --no-progress --no-interaction --show-mutations=0 \
+        --no-progress --no-interaction --show-mutations=0 ${scope[@]+"${scope[@]}"} \
         --coverage="${build}/coverage" --skip-initial-tests || status=$?
       if [[ -f "${build}/mutants.txt" ]]; then
         echo "php ${component}: the mutants that lived"

@@ -18,7 +18,8 @@ on:
   push:
     branches: [main]
   # The nightly run holds the TypeScript mutants and the benchmarks; the
-  # weekly one, and a run started by hand, mutate the whole workspace.
+  # weekly one, and a run started by hand, mutate the whole workspace and
+  # every PHP package.
   schedule:
     - cron: "17 2 * * *"
     - cron: "41 3 * * 0"
@@ -271,8 +272,15 @@ jobs:
   # package is checked even when one before it fails, and each package's
   # mutant log, which names every mutant that lived, is kept as an artifact.
   # `just php` runs the same.
+  #
+  # A pull request mutates the lines its diff adds or changes, against the
+  # commit it is made against, and a push to main the lines it brought, from
+  # the commit main was at before it, as mutants-shard does for the crates.
+  # Every mutant of every package, which one job cannot test within its time,
+  # is php-whole's, weekly and when started by hand.
   php:
     name: php ${{ matrix.php }}
+    if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
@@ -280,18 +288,22 @@ jobs:
       matrix:
         php: ["8.4", "8.5"]
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &php-checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - &php-ext-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             bindings/php/target
           key: php-ext-${{ matrix.php }}-${{ hashFiles('rust-toolchain.toml', 'bindings/php/Cargo.lock') }}
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      - &php-setup
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: ${{ matrix.php }}
           extensions: simplexml, sodium, openssl, intl
@@ -302,14 +314,19 @@ jobs:
           ini-values: zend.assertions=1
       # ext-php-rs reads PHP's headers through libclang, which the runner
       # image does not carry.
-      - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends libclang-dev
+      - &php-libclang
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends libclang-dev
       # The tools composer.lock names, which run.sh installs where they are
       # missing. Its platform is PHP 8.4, so every PHP shares them.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - &php-tools-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: packages/php/tools/vendor
           key: php-tools-${{ hashFiles('packages/php/tools/composer.lock') }}
-      - run: packages/php/tools/run.sh all check
+      - env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: packages/php/tools/run.sh all check
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -317,6 +334,59 @@ jobs:
           path: |
             packages/php/tools/build/*/mutants.txt
             packages/php/tools/build/*/mutants.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # The PHP packages, as php-whole is handed them: one name for each
+  # directory of packages/php with a composer.json, the tools among them.
+  php-packages:
+    if: ${{ github.event.schedule == '41 3 * * 0' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      packages: ${{ steps.list.outputs.packages }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - id: list
+        run: |
+          packages="$(for manifest in packages/php/*/composer.json; do
+            basename "$(dirname "$manifest")"
+          done | jq --raw-input --slurp --compact-output 'split("\n") | map(select(. != ""))')"
+          echo "packages=${packages}" >> "$GITHUB_OUTPUT"
+
+  # Every PHP package checked whole, every mutant of it among the rest,
+  # weekly and when started by hand: a job for each package on each PHP, so
+  # that none holds more than one package's mutants within its time. `just
+  # php <package>` runs the same.
+  php-whole:
+    name: php whole ${{ matrix.package }} ${{ matrix.php }}
+    needs: php-packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.php-packages.outputs.packages) }}
+        php: ["8.4", "8.5"]
+    steps:
+      - *php-checkout
+      - *php-ext-cache
+      - *php-setup
+      - *php-libclang
+      - *php-tools-cache
+      - env:
+          PACKAGE: ${{ matrix.package }}
+        run: packages/php/tools/run.sh "$PACKAGE" check
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: php-mutants-${{ matrix.package }}-${{ matrix.php }}
+          path: |
+            packages/php/tools/build/${{ matrix.package }}/mutants.txt
+            packages/php/tools/build/${{ matrix.package }}/mutants.json
           if-no-files-found: ignore
           retention-days: 7
 
