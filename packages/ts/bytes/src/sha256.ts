@@ -22,6 +22,11 @@ function rotated(word: number, by: number): number {
     return (word >>> by) | (word << (32 - by));
 }
 
+/** The words a hash starts from: the first 32 bits of the fractional parts of the square roots of the first 8 primes. */
+const INITIAL = Uint32Array.from([
+    0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+]);
+
 /** The SHA-256 of `bytes`, its 32 bytes. */
 export function sha256(bytes: Uint8Array): Uint8Array {
     // The message, a 1 bit, zeros to 56 bytes past a block, and its length in bits.
@@ -32,27 +37,33 @@ export function sha256(bytes: Uint8Array): Uint8Array {
     const view = new DataView(padded.buffer);
     view.setUint32(padded.length - 8, Math.floor(bytes.length / 0x2000_0000));
     view.setUint32(padded.length - 4, (bytes.length * 8) >>> 0);
-    const hash = Uint32Array.from([
-        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
-        0x5be0cd19,
-    ]);
-    const w = new Uint32Array(64);
+    // The hash and the message schedule are held as big-endian words, as the digest writes them,
+    // and every word written is taken modulo 2^32.
+    const digest = new Uint8Array(32);
+    const hash = new DataView(digest.buffer);
+    INITIAL.forEach((word, at) => {
+        hash.setUint32(at * 4, word);
+    });
+    const w = new DataView(new ArrayBuffer(64 * 4));
+    const word = (t: number): number => w.getUint32(t * 4);
     for (let block = 0; block < padded.length; block += 64) {
         for (let t = 0; t < 64; t++) {
             if (t < 16) {
-                w[t] = view.getUint32(block + t * 4);
+                w.setUint32(t * 4, view.getUint32(block + t * 4));
             } else {
-                const [early, late] = [w[t - 15] ?? 0, w[t - 2] ?? 0];
+                const [early, late] = [word(t - 15), word(t - 2)];
                 const s0 = rotated(early, 7) ^ rotated(early, 18) ^ (early >>> 3);
                 const s1 = rotated(late, 17) ^ rotated(late, 19) ^ (late >>> 10);
-                w[t] = (w[t - 16] ?? 0) + s0 + (w[t - 7] ?? 0) + s1;
+                w.setUint32(t * 4, word(t - 16) + s0 + word(t - 7) + s1);
             }
         }
-        let [a, b, c, d, e, f, g, h] = [...hash] as Words;
-        for (let t = 0; t < 64; t++) {
+        let [a, b, c, d, e, f, g, h] = Array.from({ length: 8 }, (_, at) =>
+            hash.getUint32(at * 4),
+        ) as Words;
+        for (const [t, k] of K.entries()) {
             const s1 = rotated(e, 6) ^ rotated(e, 11) ^ rotated(e, 25);
             const choice = (e & f) ^ (~e & g);
-            const first = (h + s1 + choice + (K[t] ?? 0) + (w[t] ?? 0)) >>> 0;
+            const first = (h + s1 + choice + k + word(t)) >>> 0;
             const s0 = rotated(a, 2) ^ rotated(a, 13) ^ rotated(a, 22);
             const majority = (a & b) ^ (a & c) ^ (b & c);
             [h, g, f, e, d, c, b, a] = [
@@ -66,15 +77,10 @@ export function sha256(bytes: Uint8Array): Uint8Array {
                 (first + s0 + majority) >>> 0,
             ];
         }
-        for (const [at, word] of [a, b, c, d, e, f, g, h].entries()) {
-            hash[at] = (hash[at] ?? 0) + word;
-        }
+        [a, b, c, d, e, f, g, h].forEach((added, at) => {
+            hash.setUint32(at * 4, hash.getUint32(at * 4) + added);
+        });
     }
-    const digest = new Uint8Array(32);
-    const out = new DataView(digest.buffer);
-    hash.forEach((word, at) => {
-        out.setUint32(at * 4, word);
-    });
     return digest;
 }
 
