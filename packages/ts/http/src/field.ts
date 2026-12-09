@@ -1,6 +1,8 @@
 // The pieces RFC 9110 builds a field's grammar from (section 5.6): tokens and quoted strings, read
 // the same way for every field made of them, as the Rust crate's `field` module reads them.
 
+import { lower } from '@nightworksio/lunarlight-bytes';
+
 /** A token (section 5.6.2), from where it is asked for. */
 const TOKEN = /[!#$%&'*+\-.^_`|~0-9A-Za-z]+/y;
 
@@ -37,4 +39,16 @@ export function quotedAt(text: string, at: number): readonly [string, number] | 
     }
     const value = text.slice(at, end).replace(/\\(.)/gsu, '$1');
     return /[^\P{Cc}\t]/u.test(value) ? undefined : [value, end + 1];
+}
+
+/**
+ * The value of the parameter `name` among `parameters`, each a name in lower case and its value,
+ * whatever the case of `name`, as the first that names it holds it.
+ */
+export function parameterIn<V>(
+    parameters: readonly (readonly [string, V])[],
+    name: string,
+): V | undefined {
+    const wanted = lower(name);
+    return parameters.find(([held]) => held === wanted)?.[1];
 }

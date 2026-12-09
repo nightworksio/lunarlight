@@ -3,7 +3,7 @@
 
 import { lower, utf8 } from '@nightworksio/lunarlight-bytes';
 
-import { isToken, quotedAt, tokenAt } from './field.ts';
+import { isToken, parameterIn, quotedAt, tokenAt } from './field.ts';
 
 /** The media type of a JSON body, asked for or answered. */
 export const JSON_TYPE = 'application/json';
@@ -140,8 +140,7 @@ export class MediaType {
 
     /** The value of the parameter `name`, whatever its case, as the first that names it writes it. */
     parameter(name: string): string | undefined {
-        const wanted = lower(name);
-        return this.#parameters.find(([held]) => held === wanted)?.[1];
+        return parameterIn(this.#parameters, name);
     }
 
     /**

@@ -4,7 +4,7 @@
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
-import { quotedAt, tokenAt } from './field.ts';
+import { parameterIn, quotedAt, tokenAt } from './field.ts';
 import type { Headers } from './retry.ts';
 
 /**
@@ -131,8 +131,7 @@ export class Link {
      * parameter cannot carry one, as `type` and `title` cannot.
      */
     parameter(name: string): SecretText | undefined {
-        const wanted = lowered(name);
-        return this.#parameters.find(([held]) => held === wanted)?.[1];
+        return parameterIn(this.#parameters, name);
     }
 
     /** Every parameter, in the order written, each name in lower case: names carry no case. */

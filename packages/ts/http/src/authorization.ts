@@ -5,7 +5,7 @@
 import { fromBase64, lower, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
-import { quotedAt, tokenAt } from './field.ts';
+import { parameterIn, quotedAt, tokenAt } from './field.ts';
 import type { Headers } from './retry.ts';
 import { trimmed } from './trim.ts';
 
@@ -115,8 +115,7 @@ export class Authorization {
 
     /** The value of the parameter `name`, whatever its case, where it was written. */
     parameter(name: string): Secret | undefined {
-        const wanted = lower(name);
-        return this.#parameters.find(([held]) => held === wanted)?.[1];
+        return parameterIn(this.#parameters, name);
     }
 
     /** Every parameter, in the order written, each name in lower case. */
