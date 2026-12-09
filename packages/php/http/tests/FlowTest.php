@@ -94,6 +94,11 @@ final class FlowTest extends TestCase
             [$plain->headers, $plain->body, $plain->mostBytes, Request::MOST],
         );
         self::assertSame('none', $plain->__debugInfo()['body']);
+        self::assertSame([null, '2 bytes'], [$plain->exposedBody(), $request->__debugInfo()['body']]);
+        $sealed = new Request('POST', 'https://api.example', [], Secret::of('secret=hunter2'));
+        self::assertSame(['secret=hunter2', '14 bytes'], [$sealed->exposedBody(), $sealed->__debugInfo()['body']]);
+        self::assertStringNotContainsString('hunter2', var_export($sealed, true) . json_encode($sealed));
+        self::assertSame('{}', $request->exposedBody());
         self::assertTrue($plain->repeats());
         self::assertTrue(new Request('HEAD', 'https://api.example')->repeats());
     }

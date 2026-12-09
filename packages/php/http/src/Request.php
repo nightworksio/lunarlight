@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http;
 
+use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
 use SensitiveParameter;
 
@@ -13,7 +14,10 @@ use SensitiveParameter;
  *
  * Its headers are {@see SecretText}, so a token it carries is not shown where the request is
  * printed, and a dump shows its URL and body by their length alone, since a signed link or what a
- * caller wrote may be in them. The client reads at most {@see Request::$mostBytes} of the answer,
+ * caller wrote may be in them. A body that carries a credential, as a form with a client's secret
+ * does, is a {@see Secret}, which no export or serialisation shows either, as the Rust crate's
+ * sealed body is shown by its length alone; the client reads it through
+ * {@see Request::exposedBody()}. The client reads at most {@see Request::$mostBytes} of the answer,
  * and hands over a {@see Response} without its body where the answer is longer.
  */
 final readonly class Request
@@ -36,9 +40,9 @@ final readonly class Request
         public string $url,
         #[SensitiveParameter]
         public array $headers = [],
-        /** The body, or null where it has none. */
+        /** The body, or null where it has none: a {@see Secret} where it carries a credential. */
         #[SensitiveParameter]
-        public ?string $body = null,
+        public string|Secret|null $body = null,
         /** The most bytes of the answer's body that are read. */
         public int $mostBytes = self::MOST,
         /**
@@ -103,6 +107,15 @@ final readonly class Request
         return $this->method === 'GET' || $this->method === 'HEAD' || $this->repeatable;
     }
 
+    /**
+     * The body as it is sent, a {@see Secret} exposed: for the client that sends the request, and
+     * for nothing else.
+     */
+    public function exposedBody(): ?string
+    {
+        return $this->body instanceof Secret ? $this->body->expose() : $this->body;
+    }
+
     /** @return array{method: string, url: string, headers: list<string>, body: string} */
     public function __debugInfo(): array
     {
@@ -113,7 +126,7 @@ final readonly class Request
                 static fn(array $header): string => "{$header[0]}: {$header[1]->redacted()}",
                 $this->headers,
             ),
-            'body' => $this->body === null ? 'none' : \strlen($this->body) . ' bytes',
+            'body' => $this->body === null ? 'none' : \strlen((string) $this->exposedBody()) . ' bytes',
         ];
     }
 }
