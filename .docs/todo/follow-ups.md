@@ -285,3 +285,12 @@ in [quality.md](quality.md).
       can hide a byte order mark a twin drops: they read through `lossy`,
       and the ESLint rule that keeps `TextDecoder` in `bytes` reaches the
       tests and tools too.
+- [ ] **PHP signs and checks in one place, and digests leave WebCrypto
+      where `bytes` has them.** (agent: `lunarlight-bindings`, M) As TS
+      calls WebCrypto from `crypto-rustcrypto` alone, PHP calls OpenSSL
+      for signatures from its `crypto-rustcrypto` package alone, with the
+      same `sign` and `verify` and the vectors of `crypto/sign/` and
+      `verify/`, and every PHP package that signs or checks calls it.
+      TS webhook's SHA-256 in `signature.ts` moves onto `bytes`' SHA-256;
+      activitypub's `Digest` keeps WebCrypto, which it needs for SHA-512.
+      Taken under the owner's rule of the best design before a release.
