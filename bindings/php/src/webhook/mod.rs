@@ -20,6 +20,7 @@ mod sign;
 mod time;
 mod verified;
 
+use ext_php_rs::binary::Binary;
 use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::flags::ClassFlags;
@@ -486,7 +487,7 @@ impl OpenId {
 #[php_class]
 #[php(name = "Lunarlight\\Native\\Webhook\\Jwks")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
-pub struct Jwks(pub(super) Value);
+pub struct Jwks(pub(super) Value, Vec<u8>);
 
 #[php_impl]
 impl Jwks {
@@ -501,7 +502,15 @@ impl Jwks {
         let json: &[u8] = json.into();
         bridge::check_jwks(json).map_err(|failure| refusal(&failure))?;
         serde_json::from_slice(json)
-            .map(Self)
+            .map(|keys| Self(keys, json.to_vec()))
             .map_err(json::unreadable)
+    }
+
+    /// The text the keys were read from, which the package reads again as
+    /// a set of its own: so a set the engine refuses is refused by the
+    /// engine. A set may hold private keys, so its text leaves only through
+    /// a method whose name says it does.
+    pub fn expose_json(&self) -> Binary<u8> {
+        Binary::from(self.1.clone())
     }
 }

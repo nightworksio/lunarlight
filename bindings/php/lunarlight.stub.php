@@ -499,6 +499,9 @@ namespace Lunarlight\Native\Webhook {
     {
         /** @throws \Lunarlight\Webhook\Refused */
         public static function read(#[\SensitiveParameter] string $json): self {}
+
+        /** The text the keys were read from. */
+        public function exposeJson(): string {}
     }
 
     final class IdTokenRules
