@@ -156,14 +156,13 @@ describe('a JWK signer', () => {
                 ),
             ),
         ).toBe('refused');
+        // Past 4096 bits a key is taken, as every implementation takes one up to 8192.
         expect(
-            await failedWith(
-                JwkSigner.of(Secret.of(JSON.stringify(await rsa(4104)))).sign(
-                    'RsaPssSha256',
-                    input,
-                ),
+            await JwkSigner.of(Secret.of(JSON.stringify(await rsa(4104)))).sign(
+                'RsaPssSha256',
+                input,
             ),
-        ).toBe('refused');
+        ).toHaveLength(513);
         const one = await jwk({ name: 'ECDSA', namedCurve: 'P-256' });
         const other = await jwk({ name: 'ECDSA', namedCurve: 'P-256' });
         const mixed = JwkSigner.of(Secret.of(JSON.stringify({ ...one, x: other.x, y: other.y })));

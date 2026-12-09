@@ -55,8 +55,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Both syntaxes read and written byte for byte as the Rust crate does, the rounding of a number
     // as ICU4X rounds it, gettext's Plural-Forms, and CLDR's rules for every language.
     messageformat: 20_000,
-    // Every grant, the answers read, PKCE, discovery and a JWK signer; the vendors' entry is apart.
-    oauth: 7_000,
+    // Every grant, the answers read, PKCE, discovery and a JWK signer, which signs through
+    // `crypto-rustcrypto`; the vendors' entry is apart.
+    oauth: 6_600,
     // With `Retry`, whose waits are `backoff`'s; the withholder it re-exports is `secret`'s.
     problem: 2_100,
     // With what it hands the wasm module, how it puts the module's answers back together, its own

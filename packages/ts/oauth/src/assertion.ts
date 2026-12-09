@@ -1,7 +1,7 @@
 // A JWT a client signs to assert who it is, or for whom it acts (RFC 7523).
 
 import { utf8 } from '@nightworksio/lunarlight-bytes';
-import { type Algorithm, base64url, jwsNameOf } from '@nightworksio/lunarlight-crypto';
+import { type Algorithm, compact, jwsNameOf, signingInput } from '@nightworksio/lunarlight-crypto';
 import { quoted } from '@nightworksio/lunarlight-json';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
@@ -132,7 +132,7 @@ export class Assertion {
         if (id !== undefined) {
             written.push(['jti', id]);
         }
-        return `${base64url(utf8(object(header)))}.${base64url(utf8(object([...written, ...claims])))}`;
+        return signingInput(utf8(object(header)), utf8(object([...written, ...claims])));
     }
 
     /**
@@ -149,7 +149,7 @@ export class Assertion {
             // What else a signer throws may quote what it connects with, so it is not kept.
             throw new Failure('unsigned', error instanceof Unsigned ? { crypto: error.kind } : {});
         }
-        return Secret.of(`${input}.${base64url(signature)}`);
+        return Secret.of(compact(input, signature));
     }
 }
 

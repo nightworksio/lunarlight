@@ -7,13 +7,10 @@ import {
     type PrivateKey,
     PublicKey,
     SharedKey,
-    curveOf,
     fits,
-    hashOf,
     jwsNameOf,
-    keyOf,
 } from '@nightworksio/lunarlight-crypto';
-import { ed25519Signed, ed25519Verifies } from '@nightworksio/lunarlight-crypto-rustcrypto';
+import { sign, verify } from '@nightworksio/lunarlight-crypto-rustcrypto';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
 /**
@@ -54,14 +51,10 @@ interface Pair {
     readonly public: PublicKey;
 }
 
-/** The most bits of an RSA modulus: 4096, the most the Rust crate signs with. */
-const MOST_RSA_BITS = 4096;
-/** The fewest, as RFC 7518 asks in section 3.3. */
-const FEWEST_RSA_BITS = 2048;
-
 /**
  * A {@link Signer} with a private key or a shared secret written as a JWK (RFC 7517, RFC 8037),
- * signing with WebCrypto, which a Worker and Node both have. The JWK is read as
+ * signing through `@nightworksio/lunarlight-crypto-rustcrypto`, with WebCrypto, which a Worker and
+ * Node both have. The JWK is read as
  * `lunarlight-crypto` reads it, once, when the signer is made, and its key is held as a secret,
  * which never prints.
  */
@@ -107,106 +100,19 @@ export class JwkSigner implements Signer {
             'the key is refused here: its size, or a number in it, is not one this implementation signs with',
         );
         const key = this.#key;
-        let signed: Uint8Array | undefined;
-        try {
-            signed =
-                key instanceof SharedKey
-                    ? await hmac(algorithm, key, input)
-                    : await this.#private(algorithm, key, input);
-        } catch {
+        // A key of another kind was refused above, and the adapter refuses nothing else but the key.
+        const signature = await sign(
+            algorithm,
+            key instanceof SharedKey ? key : key.private,
+            input,
+        ).catch(() => undefined);
+        // A key whose public half is not its own is refused, as it would sign what no one checks.
+        if (
+            signature === undefined ||
+            !(key instanceof SharedKey || (await verify(algorithm, key.public, input, signature)))
+        ) {
             throw refused;
         }
-        if (signed === undefined) {
-            throw refused;
-        }
-        return signed;
+        return signature;
     }
-
-    /** The signature by a private key, or nothing where the key is refused. */
-    async #private(
-        algorithm: Algorithm,
-        { private: key, public: public_ }: Pair,
-        input: Uint8Array<ArrayBuffer>,
-    ): Promise<Uint8Array | undefined> {
-        if (algorithm === 'Ed25519') {
-            const signature = await ed25519Signed(key, input);
-            // A key whose public half is not its own is refused, as it would sign what no one
-            // checks.
-            return signature !== undefined && (await ed25519Verifies(public_, input, signature))
-                ? signature
-                : undefined;
-        }
-        const hash = hashOf(algorithm);
-        const curve = curveOf(keyOf(algorithm));
-        if (curve === undefined) {
-            const bits = public_.bits();
-            if (bits < FEWEST_RSA_BITS || bits > MOST_RSA_BITS) {
-                return undefined;
-            }
-        }
-        let scheme: [
-            RsaHashedImportParams | EcKeyImportParams,
-            RsaPssParams | EcdsaParams | string,
-        ];
-        if (curve !== undefined) {
-            scheme = [
-                { name: 'ECDSA', namedCurve: curve },
-                { name: 'ECDSA', hash },
-            ];
-        } else if (algorithm.startsWith('RsaPss')) {
-            // RFC 7518 asks for a salt as long as the hash, in section 3.5.
-            scheme = [
-                { name: 'RSA-PSS', hash },
-                { name: 'RSA-PSS', saltLength: Number(hash.slice(4)) / 8 },
-            ];
-        } else {
-            scheme = [{ name: 'RSASSA-PKCS1-v1_5', hash }, 'RSASSA-PKCS1-v1_5'];
-        }
-        const pkcs8 = key.exposePkcs8();
-        let made: CryptoKey;
-        try {
-            made = await crypto.subtle.importKey('pkcs8', pkcs8, scheme[0], false, ['sign']);
-        } finally {
-            pkcs8.fill(0);
-        }
-        const signature = await crypto.subtle.sign(scheme[1], made, input);
-        if (curve !== undefined) {
-            // A key whose public half is not its own is refused, as it would sign what no one
-            // checks. A host whose WebCrypto refuses such a key when it is imported refuses it
-            // there.
-            const verifying = await crypto.subtle.importKey(
-                'spki',
-                public_.toSpki(),
-                scheme[0],
-                false,
-                ['verify'],
-            );
-            if (!(await crypto.subtle.verify(scheme[1], verifying, signature, input))) {
-                return undefined;
-            }
-        }
-        return new Uint8Array(signature);
-    }
-}
-
-/** The HMAC of `input` under the shared key `key`, over the hash of `algorithm`. */
-async function hmac(
-    algorithm: Algorithm,
-    key: SharedKey,
-    input: Uint8Array<ArrayBuffer>,
-): Promise<Uint8Array> {
-    const secret = key.exposeBytes();
-    let made: CryptoKey;
-    try {
-        made = await crypto.subtle.importKey(
-            'raw',
-            secret,
-            { name: 'HMAC', hash: hashOf(algorithm) },
-            false,
-            ['sign'],
-        );
-    } finally {
-        secret.fill(0);
-    }
-    return new Uint8Array(await crypto.subtle.sign('HMAC', made, input));
 }
