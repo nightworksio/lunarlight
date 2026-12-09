@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-tab-before-a-negative-number",
+  "input": {
+    "text": "a:\t-1"
+  },
+  "expect": {
+    "ok": {
+      "a": -1
+    }
+  }
+}
