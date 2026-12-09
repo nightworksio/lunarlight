@@ -13,11 +13,8 @@ use lunarlight_bridge::messageformat::{Message, PluralForms, PluralRules};
 use lunarlight_testkit::vectors::{answer_every, described};
 use serde_json::{Map, Value, json};
 
-/// Every vector under `vectors/messageformat/`, as its case and its text.
-fn vectors() -> Vec<(String, String)> {
-    let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/messageformat");
-    lunarlight_testkit::vectors::read(directory).unwrap()
-}
+/// The directory of the vectors, read whole when the test runs.
+const VECTORS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/messageformat");
 
 fn json(text: &str) -> Value {
     serde_json::from_str(text).unwrap()
@@ -309,11 +306,14 @@ fn answer(input: &Value, expected: &Value) -> Value {
 
 #[test]
 fn every_messageformat_vector_is_answered_through_the_bridge() {
-    let ran = answer_every(vectors(), |text| {
-        let mut vector = json(&text);
-        let answer = json!({ "ok": answer(&vector["input"], &vector["expect"]["ok"]) });
-        (vector["expect"].take(), answer)
-    })
+    let ran = answer_every(
+        lunarlight_testkit::vectors::read(VECTORS).unwrap(),
+        |text| {
+            let mut vector = json(&text);
+            let answer = json!({ "ok": answer(&vector["input"], &vector["expect"]["ok"]) });
+            (vector["expect"].take(), answer)
+        },
+    )
     .unwrap();
     assert!(ran > 0, "vectors/messageformat holds no vector");
 }

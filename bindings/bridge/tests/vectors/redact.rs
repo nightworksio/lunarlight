@@ -9,11 +9,8 @@ use lunarlight_testkit::vectors::{answer_every, described};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-/// Every vector under `vectors/redact/`, as its case and its text.
-fn vectors() -> Vec<(String, String)> {
-    let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/redact");
-    lunarlight_testkit::vectors::read(directory).unwrap()
-}
+/// The directory of the vectors, read whole when the test runs.
+const VECTORS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/redact");
 
 /// The vector `text` is, without its seams.
 fn vector(text: &str) -> Value {
@@ -245,14 +242,17 @@ fn answer(input: &Value) -> Result<Value, Failure> {
 
 #[test]
 fn every_redact_vector_is_answered_through_the_bridge() {
-    let ran = answer_every(vectors(), |text| {
-        let mut vector = vector(&text);
-        let answer = match answer(&vector["input"]) {
-            Ok(answer) => json!({ "ok": answer }),
-            Err(failure) => json!({ "error": failure.kind }),
-        };
-        (vector["expect"].take(), answer)
-    })
+    let ran = answer_every(
+        lunarlight_testkit::vectors::read(VECTORS).unwrap(),
+        |text| {
+            let mut vector = vector(&text);
+            let answer = match answer(&vector["input"]) {
+                Ok(answer) => json!({ "ok": answer }),
+                Err(failure) => json!({ "error": failure.kind }),
+            };
+            (vector["expect"].take(), answer)
+        },
+    )
     .unwrap();
     assert!(ran > 0, "vectors/redact holds no vector");
 }

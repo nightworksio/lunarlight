@@ -8,11 +8,8 @@ use lunarlight_bridge::statement::{detect, read_statements};
 use lunarlight_testkit::vectors::answer_every;
 use serde_json::{Value, json};
 
-/// Every file of `vectors/statement/`, by its path below it.
-fn files() -> Vec<(String, Vec<u8>)> {
-    let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/statement");
-    lunarlight_testkit::vectors::files(directory).unwrap()
-}
+/// The directory of the vectors, read whole when the test runs.
+const VECTORS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/statement");
 
 /// The options of `input`, as the bridge reads them: a year left out is
 /// the year 0, as the crate's runner reads it.
@@ -57,7 +54,7 @@ fn answer(input: &Value, bytes: &[u8]) -> Value {
 
 #[test]
 fn every_statement_vector_is_answered_through_the_bridge() {
-    let files = files();
+    let files = lunarlight_testkit::vectors::files(VECTORS).unwrap();
     let mut inputs = BTreeSet::new();
     let vectors = files.iter().filter_map(|(path, text)| {
         let case = path.strip_suffix(".json")?;
