@@ -145,14 +145,14 @@ pub(super) fn resend(api: &Api, message: &Message, extras: &Extras) -> Result<Re
         let encoded: Vec<String> = message.attachments.iter().map(content).collect();
         let mut members = vec![
             ("from", New::String(&from)),
-            ("to", strings(&to)),
+            ("to", New::strings(&to)),
             ("subject", New::String(&message.subject)),
         ];
         if !bcc.is_empty() {
-            members.push(("bcc", strings(&bcc)));
+            members.push(("bcc", New::strings(&bcc)));
         }
         if !cc.is_empty() {
-            members.push(("cc", strings(&cc)));
+            members.push(("cc", New::strings(&cc)));
         }
         if let Some(reply_to) = &reply_to {
             members.push(("reply_to", New::String(reply_to)));
@@ -227,11 +227,6 @@ fn within(
         return Err(Error::new(Kind::TooLarge, api.provider).sized(length, api.most));
     }
     Ok(write(&|part| STANDARD.encode(part.content())))
-}
-
-/// `texts` as an array of strings.
-fn strings(texts: &[String]) -> New<'_> {
-    New::Array(texts.iter().map(|text| New::String(text)).collect())
 }
 
 /// `mailbox` as a provider takes it in a list of addresses: its name,
