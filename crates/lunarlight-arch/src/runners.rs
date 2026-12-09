@@ -3,8 +3,9 @@
 //! A component with vectors has a test, `tests/vectors.rs`, that answers
 //! each of them. It reads the whole of `vectors/<component>/` when it runs,
 //! through `lunarlight_testkit::vectors::answer_vectors`, which reads each
-//! vector as testkit's one `Vector`, or `read`, or `files` where a vector's
-//! input is a file beside it, with the directory named
+//! vector as testkit's one `Vector`, `answer_vectors_with`, which does so
+//! once the runner has prepared each vector's text, or `read`, or `files`
+//! where a vector's input is a file beside it, with the directory named
 //! from its own manifest's. A runner that names its files one by one passes
 //! over a vector nobody added to the list, and says nothing; one that builds
 //! the directory into itself passes over a vector added since the last
@@ -44,8 +45,9 @@ fn words(text: &str) -> Option<Vec<String>> {
 }
 
 /// Whether a runner reads the whole of `vectors/<component>/` when it runs:
-/// it calls `lunarlight_testkit::vectors::answer_vectors`, `read` or
-/// `files`, and names the directory as a path from its manifest's.
+/// it calls `lunarlight_testkit::vectors::answer_vectors`,
+/// `answer_vectors_with`, `read` or `files`, and names the directory as a
+/// path from its manifest's.
 #[must_use]
 pub fn reads(runner: &str, component: &str) -> bool {
     let directory = format!("\"/../../vectors/{component}\"");
@@ -53,7 +55,8 @@ pub fn reads(runner: &str, component: &str) -> bool {
         let called = words.windows(3).any(|path| {
             path.get(..2) == Some(&["lunarlight_testkit".to_owned(), "vectors".to_owned()])
                 && path.get(2).is_some_and(|name| {
-                    ["answer_vectors", "read", "files"].contains(&name.as_str())
+                    ["answer_vectors", "answer_vectors_with", "read", "files"]
+                        .contains(&name.as_str())
                 })
         });
         called && words.contains(&directory)

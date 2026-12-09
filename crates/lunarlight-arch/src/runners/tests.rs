@@ -30,6 +30,14 @@ fn a_runner_reads_its_own_directory_through_the_testkit() {
         "every vector, read as testkit's one vector"
     );
     assert!(
+        reads(
+            "use lunarlight_testkit::vectors::{Vector, without_seams};\n\
+             fn every() { lunarlight_testkit::vectors::answer_vectors_with(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../vectors/redact\"), \"redact\", |_, text| Some(without_seams(&text)), |v: Vector| (v.expect, v.input)); }\n",
+            "redact"
+        ),
+        "every vector, its text prepared and read as testkit's one vector"
+    );
+    assert!(
         !reads(
             "use lunarlight_testkit::vectors::answer_every;\n\
              const D: &str = \"/../../vectors/redact\";\n",
