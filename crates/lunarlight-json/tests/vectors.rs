@@ -54,7 +54,7 @@ mod runner {
         Document, Edits, Error, Indent, Integers, Limits, LineEnd, New, Node, Options, Pointer,
         Step, Value, parse,
     };
-    use lunarlight_testkit::vectors::Vector;
+    use lunarlight_testkit::vectors::{Bounds, Vector};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -80,19 +80,9 @@ mod runner {
         value: Json,
     }
 
-    /// The limits a vector reads within.
-    #[derive(Deserialize, Clone, Copy)]
-    #[serde(deny_unknown_fields)]
-    struct Bounds {
-        bytes: usize,
-        depth: usize,
-    }
-
     impl Input {
         fn bounds(&self) -> Limits {
-            self.limits.map_or_else(Limits::default, |bounds| {
-                Limits::new(bounds.bytes, bounds.depth)
-            })
+            Bounds::limits(self.limits, Limits::new)
         }
 
         fn options(&self) -> Options {

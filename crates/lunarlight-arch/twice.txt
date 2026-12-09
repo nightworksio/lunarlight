@@ -142,11 +142,6 @@ crates/lunarlight-glob/src/glob/tests.rs:reference::walk
 fuzz/fuzz_targets/glob_match.rs:reference::walk
 
 
-# Q13.12: a runner reads a vector's bounds into its own crate's `Limits`;
-# the runners' shared scaffolding takes them out.
-crates/lunarlight-json/tests/vectors.rs:runner::Input::bounds
-crates/lunarlight-markdown/tests/vectors.rs:runner::Input::limits
-
 # Not in Q13: http's challenge and link errors have the same three kinds.
 crates/lunarlight-http/src/challenge.rs:ChallengeError::kind
 crates/lunarlight-http/src/link.rs:LinkError::kind
