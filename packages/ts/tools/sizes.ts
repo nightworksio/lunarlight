@@ -45,8 +45,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // and its suffix, cookies read and written, the moments and seconds a written one takes
     // checked, and kept in a jar by origin or by host, which checks each as RFC 6265bis does (near
     // 1,500 of it), an idempotency key made, carried and read, how a request went unanswered with
-    // a URL held as a secret text shown without its secrets, a JSON call, the `Authorization` a request carries, and its target held to its normal form;
-    // its errors are `bytes`' `RefusedAt` each with a name of its own.
+    // a URL held as a secret text shown without its secrets, a JSON call, the `Authorization` a
+    // request carries, and its target held to its normal form; its errors are `bytes`'
+    // `RefusedAt` each with a name of its own.
     http: 14_050,
     // The whole reader, each value with its span and each key written twice, JSON Pointer read,
     // written and resolved, and the compact writer; its bytes are read as text by `bytes`.
