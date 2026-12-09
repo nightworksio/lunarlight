@@ -311,9 +311,11 @@ impl FrontMatter {
             );
             Error::new(kind, text, at)
         })?;
-        // `lunarlight-yaml` writes a text on one line, a line end in it
-        // escaped between double quotes, so it writes no fence, and the
-        // front matter ends where it did.
+        // Every line `lunarlight-yaml` writes past the value's first is a
+        // literal block's, which starts with a space at least, and a text
+        // it writes otherwise is on one line, a line end in it escaped
+        // between double quotes. So it writes no fence, and the front
+        // matter ends where it did.
         let before = text.get(..self.inner.start).unwrap_or_default();
         let after = text.get(self.inner.end..).unwrap_or_default();
         Ok([before, &changed, after].concat())

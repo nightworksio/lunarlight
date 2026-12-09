@@ -1,0 +1,31 @@
+{
+  "component": "markdown",
+  "case": "front/read/yaml/verbatim-tag-is-not-the-value",
+  "input": {
+    "text": "---\nv: !<tag:example.com,2026:y> 'z'\n---\n",
+    "yaml_tags": true
+  },
+  "expect": {
+    "ok": {
+      "fields": [
+        {
+          "at": 33,
+          "path": [
+            "v"
+          ],
+          "style": "single",
+          "value": "z"
+        }
+      ],
+      "inner": [
+        4,
+        36
+      ],
+      "language": "yaml",
+      "whole": [
+        0,
+        40
+      ]
+    }
+  }
+}
