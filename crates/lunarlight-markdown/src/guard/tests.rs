@@ -6,7 +6,7 @@ fn mdx() -> Options {
 }
 
 fn deep(depth: usize) -> Options {
-    Options::new().limits(Limits::new(1 << 20, depth))
+    Options::new().limits(Limits::default().bytes(1 << 20).depth(depth))
 }
 
 fn refused(text: &str, options: &Options) -> (Kind, usize) {
@@ -46,7 +46,9 @@ fn only_what_could_open_a_container_is_counted() {
     }
     // A footnote's definition is a container only with GitHub's additions,
     // and only once its label is closed.
-    let gfm = Options::new().gfm().limits(Limits::new(1 << 20, 1));
+    let gfm = Options::new()
+        .gfm()
+        .limits(Limits::default().bytes(1 << 20).depth(1));
     assert!(markers("[^a]: x", &gfm).is_ok());
     let error = markers("[^a]: [^b]: x", &gfm).expect_err("it is refused");
     assert_eq!(error.reason(), Kind::TooDeep { limit: 1 });
@@ -195,7 +197,10 @@ fn the_parse_without_jsx_is_held_to_the_depth() {
     // Without links, the strong text is the deepest, at five; with them,
     // it is within the link, at six.
     let text = "<X>[a</X> **b *c* d**](e)\n";
-    let error = jsx(text, &mdx().limits(Limits::new(1 << 20, 5)));
+    let error = jsx(
+        text,
+        &mdx().limits(Limits::default().bytes(1 << 20).depth(5)),
+    );
     assert_eq!(
         error.expect_err("it is refused").reason(),
         Kind::TooDeep { limit: 5 }
@@ -337,7 +342,11 @@ fn a_range_crosses_an_element_when_one_edge_alone_is_within_it() {
 
 #[test]
 fn a_footnote_s_label_ends_at_the_first_bracket_no_backslash_escapes() {
-    let gfm = |depth| Options::new().gfm().limits(Limits::new(1 << 20, depth));
+    let gfm = |depth| {
+        Options::new()
+            .gfm()
+            .limits(Limits::default().bytes(1 << 20).depth(depth))
+    };
     // The label, and the block quote after it.
     for line in [
         "[^a\\]:b]: > x",

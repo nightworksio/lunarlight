@@ -21,7 +21,7 @@ fn a_new_profile_writes_plainly_with_every_sigil_broken_and_no_limit() {
 
 #[test]
 fn each_setting_changes_its_own_and_keeps_the_rest() {
-    let limits = Limits::new(10, 2);
+    let limits = Limits::default().bytes(10).depth(2);
     let profile = Profile::new(Escape::Backslash, Links::Shown)
         .heading(Heading::Hashes(2))
         .emphasis("_")

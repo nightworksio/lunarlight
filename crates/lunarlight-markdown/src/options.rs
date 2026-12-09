@@ -112,8 +112,9 @@ impl Options {
     /// What YAML front matter is read within: these limits, the values
     /// `lunarlight-yaml` allows by default, and tags where they are taken.
     pub(crate) fn yaml(&self) -> lunarlight_yaml::Options {
-        let limits =
-            lunarlight_yaml::Limits::new(self.limits.most_bytes(), self.limits.most_depth());
+        let limits = lunarlight_yaml::Limits::default()
+            .bytes(self.limits.most_bytes())
+            .depth(self.limits.most_depth());
         lunarlight_yaml::Options::new()
             .limits(limits)
             .tags(matches!(self.tags, Tags::Taken))

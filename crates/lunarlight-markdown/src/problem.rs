@@ -87,7 +87,7 @@ mod tests {
     #[test]
     fn each_kind_says_what_it_means_and_what_to_do() {
         let mdx = Options::new().mdx();
-        let tiny = Options::new().limits(Limits::new(1, 1));
+        let tiny = Options::new().limits(Limits::default().bytes(1).depth(1));
         let cases = [
             (
                 error("<X>\n", &mdx),
@@ -129,7 +129,10 @@ mod tests {
                 "Check that it is",
             ),
             (
-                error("a", &Options::new().limits(Limits::new(9, 0))),
+                error(
+                    "a",
+                    &Options::new().limits(Limits::default().bytes(9).depth(0)),
+                ),
                 "The document cannot be read.",
                 LARGER,
                 "Check that it is",
@@ -147,7 +150,7 @@ mod tests {
                         "---\na: b\n---\n",
                         &["a"],
                         "cd",
-                        &Options::new().limits(Limits::new(4, 2)),
+                        &Options::new().limits(Limits::default().bytes(4).depth(2)),
                     )
                     .expect_err("it is refused"),
                 "The field cannot be changed.",
@@ -179,7 +182,7 @@ mod tests {
     fn the_shared_sentences_are_written_as_they_always_are() {
         let unread = error("<X>\n", &Options::new().mdx()).explain(NO_PAGE);
         assert_eq!(unread.means(), "Nothing in the file was read.");
-        let tiny = Options::new().limits(Limits::new(1, 1));
+        let tiny = Options::new().limits(Limits::default().bytes(1).depth(1));
         let larger = error("ab", &tiny).explain(NO_PAGE);
         assert_eq!(
             larger.means(),

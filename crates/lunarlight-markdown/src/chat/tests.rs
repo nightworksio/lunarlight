@@ -357,10 +357,10 @@ fn a_mark_the_target_lacks_is_left_out() {
 
 #[test]
 fn markdown_past_the_profile_s_limits_is_refused() {
-    let tiny = plain().limits(Limits::new(3, 128));
+    let tiny = plain().limits(Limits::default().bytes(3).depth(128));
     let error = tiny.convert("abcd").unwrap_err();
     assert_eq!(error.reason(), Kind::TooLarge { limit: 3 });
-    let shallow = plain().limits(Limits::new(1024, 2));
+    let shallow = plain().limits(Limits::default().bytes(1024).depth(2));
     let error = shallow.convert("> > > deep").unwrap_err();
     assert_eq!(error.reason(), Kind::TooDeep { limit: 2 });
     assert_eq!(plain().convert("").unwrap(), Message::default());

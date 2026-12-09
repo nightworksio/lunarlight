@@ -197,7 +197,9 @@ fn mdx_that_is_not_whole_is_refused_with_its_rule() {
 
 #[test]
 fn a_text_longer_than_the_limit_is_refused_before_it_is_read() {
-    let options = Options::new().mdx().limits(Limits::new(4, 128));
+    let options = Options::new()
+        .mdx()
+        .limits(Limits::default().bytes(4).depth(128));
     assert!(parse("<X>", &options).is_err_and(|error| error.reason() == Kind::Syntax));
     let error = parse("a\nbcd", &options).expect_err("it is refused");
     assert_eq!(error.reason(), Kind::TooLarge { limit: 4 });
@@ -208,7 +210,7 @@ fn a_text_longer_than_the_limit_is_refused_before_it_is_read() {
 #[test]
 fn a_tree_deeper_than_the_limit_is_refused() {
     let text = "*a **b** c*\n";
-    let options = |depth| Options::new().limits(Limits::new(1024, depth));
+    let options = |depth| Options::new().limits(Limits::default().bytes(1024).depth(depth));
     assert!(parse(text, &options(5)).is_ok());
     let error = parse(text, &options(4)).expect_err("it is refused");
     assert_eq!(error.reason(), Kind::TooDeep { limit: 4 });
@@ -222,7 +224,7 @@ fn a_tree_deeper_than_the_limit_is_refused() {
 #[test]
 fn a_tree_as_deep_as_the_text_is_long_is_refused_without_overflowing_the_stack() {
     let text = format!("{}a{}", "*".repeat(5_000), "*".repeat(5_000));
-    let options = Options::new().limits(Limits::new(1 << 20, 128));
+    let options = Options::new().limits(Limits::default().bytes(1 << 20).depth(128));
     // A thread with a small stack, where a recursive walk or drop would
     // overflow it.
     let refused = std::thread::Builder::new()

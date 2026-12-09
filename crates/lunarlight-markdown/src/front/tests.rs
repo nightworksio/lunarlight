@@ -6,7 +6,7 @@ fn front(text: &str) -> FrontMatter {
 
 /// Options of no other limits than `bytes` and `depth`.
 fn within(bytes: usize, depth: usize) -> Options {
-    Options::new().limits(Limits::new(bytes, depth))
+    Options::new().limits(Limits::default().bytes(bytes).depth(depth))
 }
 
 /// Each field as its path joined with dots, its value and its style.

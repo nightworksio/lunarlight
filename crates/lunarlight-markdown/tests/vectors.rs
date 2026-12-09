@@ -277,7 +277,7 @@ mod runner {
 
     impl Input {
         fn limits(&self) -> Limits {
-            Bounds::limits(self.limits, Limits::new)
+            Bounds::set(self.limits, Limits::bytes, Limits::depth)
         }
 
         /// What a vector of `front/` reads its front matter with.

@@ -260,17 +260,20 @@ fn one_line_drops_tags_targets_and_collapses_whitespace() {
 
 #[test]
 fn html_past_the_limits_is_refused() {
-    let error = markdown("abcd", Limits::new(3, 128)).unwrap_err();
+    let error = markdown("abcd", Limits::default().bytes(3).depth(128)).unwrap_err();
     assert_eq!(
         (error.reason(), error.at()),
         (Kind::TooLarge { limit: 3 }, 3)
     );
-    let error = text("<div><div><div>x", Limits::new(1024, 2)).unwrap_err();
+    let error = text("<div><div><div>x", Limits::default().bytes(1024).depth(2)).unwrap_err();
     assert_eq!(
         (error.reason(), error.at()),
         (Kind::TooDeep { limit: 2 }, 10)
     );
-    assert_eq!(markdown("abc", Limits::new(3, 128)).unwrap(), "abc");
+    assert_eq!(
+        markdown("abc", Limits::default().bytes(3).depth(128)).unwrap(),
+        "abc"
+    );
 }
 
 #[test]
@@ -369,7 +372,7 @@ fn no_script_survives() {
 #[test]
 fn crafted_html_is_read_in_time_linear_in_its_length() {
     let kib = 1 << 17;
-    let limits = Limits::new(1 << 20, 128);
+    let limits = Limits::default().bytes(1 << 20).depth(128);
     for crafted in [
         "<svg></svg>".repeat(kib / 11),
         "<SVG>x</Svg >".repeat(kib / 13),

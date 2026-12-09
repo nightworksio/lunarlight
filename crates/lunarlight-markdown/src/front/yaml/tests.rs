@@ -138,7 +138,7 @@ fn a_value_is_set_as_the_yaml_editor_writes_it() {
 
 #[test]
 fn a_bound_only_what_would_be_written_passes_is_unwritable() {
-    let tight = Options::new().limits(lunarlight_yaml::Limits::new(4, 2));
+    let tight = Options::new().limits(lunarlight_yaml::Limits::default().bytes(4).depth(2));
     assert_eq!(set("a: b", &["a"], "c", &tight), Ok("a: c".to_owned()));
     assert_eq!(
         set("a: b", &["a"], "cd", &tight),
@@ -151,7 +151,7 @@ fn a_bound_only_what_would_be_written_passes_is_unwritable() {
     );
     // Thirty-seven bytes whose values say forty-four, each alias counted.
     let text = "a: &x bbbbbbbbbb\nb: [*x, *x, *x]\nd: e";
-    let roomy = Options::new().limits(lunarlight_yaml::Limits::new(44, 8));
+    let roomy = Options::new().limits(lunarlight_yaml::Limits::default().bytes(44).depth(8));
     assert_eq!(
         set(text, &["d"], "f", &roomy),
         Ok(text.replace("d: e", "d: f"))
@@ -160,7 +160,7 @@ fn a_bound_only_what_would_be_written_passes_is_unwritable() {
         set(text, &["d"], "ff", &roomy),
         Err((Kind::Unwritable, None))
     );
-    let narrow = Options::new().limits(lunarlight_yaml::Limits::new(43, 8));
+    let narrow = Options::new().limits(lunarlight_yaml::Limits::default().bytes(43).depth(8));
     assert!(matches!(
         set(text, &["d"], "f", &narrow),
         Err((
