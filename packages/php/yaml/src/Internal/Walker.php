@@ -32,8 +32,12 @@ final class Walker
     private ?int $step = null;
 
     /** @param list<string> $path */
-    public function __construct(#[SensitiveParameter] private readonly string $text, private readonly array $path)
-    {
+    public function __construct(
+        #[SensitiveParameter]
+        private readonly string $text,
+        #[SensitiveParameter]
+        private readonly array $path,
+    ) {
         $this->characters = mb_str_split($text, 1, 'UTF-8');
         $at = 0;
         foreach ($this->characters as $character) {
@@ -142,7 +146,7 @@ final class Walker
      * Where the scalar whose properties start at byte `start` starts itself: past its tag, and the
      * white space and the comments that may stand between a tag and its scalar.
      */
-    private static function own(string $text, int $start): int
+    private static function own(#[SensitiveParameter] string $text, int $start): int
     {
         $at = $start + \strlen(Reading::writtenTag($text, $start) ?? '');
         while (true) {
@@ -250,7 +254,7 @@ final class Walker
     }
 
     /** The index `step` names: decimal digits without a leading zero, within a PHP integer. */
-    public static function index(string $step): ?int
+    public static function index(#[SensitiveParameter] string $step): ?int
     {
         if (preg_match('/^(?:0|[1-9][0-9]*)$/D', $step) !== 1) {
             return null;
@@ -264,7 +268,7 @@ final class Walker
      * Where the quoted scalar whose quote is at byte `at` ends: past its closing quote. A `'` is
      * written twice inside single quotes, and `\` escapes the character after it inside double quotes.
      */
-    private static function closing(string $text, int $at): int
+    private static function closing(#[SensitiveParameter] string $text, int $at): int
     {
         // Read a run at a time: a pattern that repeats a run or an escape counts each against
         // PCRE's limits, and without its JIT gives up on a scalar of some hundred thousand escapes.
@@ -280,7 +284,7 @@ final class Walker
     }
 
     /** The column of byte `at`: how many bytes stand before it on its line. */
-    private static function column(string $text, int $at): int
+    private static function column(#[SensitiveParameter] string $text, int $at): int
     {
         $before = substr($text, 0, $at);
         $line = max((int) strrpos("\n" . $before, "\n"), (int) strrpos("\n" . $before, "\r"));
@@ -289,13 +293,13 @@ final class Walker
     }
 
     /** `end` moved back over the white space and the line breaks before it. */
-    private static function trimmed(string $text, int $end): int
+    private static function trimmed(#[SensitiveParameter] string $text, int $end): int
     {
         return \strlen(rtrim(substr($text, 0, $end), " \t\n\r"));
     }
 
     /** The line end of the text's first line, or `\n` for a text of one line. */
-    public static function lineEnd(string $text): string
+    public static function lineEnd(#[SensitiveParameter] string $text): string
     {
         $at = strcspn($text, "\n\r");
         if (($text[$at] ?? "\n") === "\n") {
@@ -306,7 +310,7 @@ final class Walker
     }
 
     /** Where the line `end` is on ends, past its line end, or `end` itself where a line starts. */
-    public static function afterLine(string $text, int $end): int
+    public static function afterLine(#[SensitiveParameter] string $text, int $end): int
     {
         if ($end === 0 || \in_array($text[$end - 1] ?? '', ["\n", "\r"], true)) {
             return $end;

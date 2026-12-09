@@ -43,6 +43,7 @@ final class Edit
     public static function set(
         #[SensitiveParameter]
         string $text,
+        #[SensitiveParameter]
         array $path,
         #[SensitiveParameter]
         bool|int|string|null $value,
@@ -66,6 +67,7 @@ final class Edit
     public static function put(
         #[SensitiveParameter]
         string $text,
+        #[SensitiveParameter]
         array $path,
         #[SensitiveParameter]
         bool|int|string|null $value,
@@ -82,6 +84,7 @@ final class Edit
     private static function edit(
         #[SensitiveParameter]
         string $text,
+        #[SensitiveParameter]
         array $path,
         #[SensitiveParameter]
         bool|int|string|null $value,
@@ -125,8 +128,13 @@ final class Edit
      *                   one whose key has no `:` after it, as `? a` and `{a}` are written, or one that
      *                   stands at the start of a line, as the value of a document that says nothing
      */
-    private static function replaced(string $text, Found $target, bool|int|string|null $value): string
-    {
+    private static function replaced(
+        #[SensitiveParameter]
+        string $text,
+        Found $target,
+        #[SensitiveParameter]
+        bool|int|string|null $value,
+    ): string {
         if (self::says($target, $value)) {
             return $text;
         }
@@ -156,7 +164,7 @@ final class Edit
      * Where an item written as nothing at `start` is written: there, or, where a comment stands before
      * `start` on its line, straight after the item's `-`; null where there is a comment and no `-`.
      */
-    private static function afterDash(string $text, int $start): ?int
+    private static function afterDash(#[SensitiveParameter] string $text, int $start): ?int
     {
         $before = substr($text, 0, $start);
         $line = max((int) strrpos("\n" . $before, "\n"), (int) strrpos("\n" . $before, "\r"));
@@ -171,7 +179,7 @@ final class Edit
     }
 
     /** Whether the target already says what `value` says. */
-    private static function says(Found $target, bool|int|string|null $value): bool
+    private static function says(Found $target, #[SensitiveParameter] bool|int|string|null $value): bool
     {
         if ($target->tagged) {
             // A tag says something of the value the new one does not.
@@ -202,6 +210,7 @@ final class Edit
         int $column,
         int $step,
         int $end,
+        #[SensitiveParameter]
         array $path,
         #[SensitiveParameter]
         bool|int|string|null $value,

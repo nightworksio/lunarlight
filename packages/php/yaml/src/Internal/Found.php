@@ -35,6 +35,7 @@ final readonly class Found
         public bool $scalar,
         public int $start,
         public int $end,
+        #[SensitiveParameter]
         public string $style = 'plain',
         #[SensitiveParameter]
         public string $text = '',
@@ -52,6 +53,7 @@ final readonly class Found
     public static function scalar(
         int $start,
         int $end,
+        #[SensitiveParameter]
         string $style,
         #[SensitiveParameter]
         string $text,

@@ -42,8 +42,13 @@ final class Spell
      * there was none. `flow` says the scalar stands inside a flow collection, where `,`, `[`, `]`,
      * `{` and `}` end a plain one.
      */
-    public static function scalar(#[SensitiveParameter] bool|int|string|null $value, ?string $old, bool $flow): string
-    {
+    public static function scalar(
+        #[SensitiveParameter]
+        bool|int|string|null $value,
+        #[SensitiveParameter]
+        ?string $old,
+        bool $flow,
+    ): string {
         return match (true) {
             $value === null => 'null',
             $value === true => 'true',
