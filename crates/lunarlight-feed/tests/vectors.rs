@@ -15,35 +15,15 @@
 //! has, and a field that is missing is `null`. An error is its kind.
 
 #[cfg(test)]
-mod directory {
-    //! `vectors/feed/`, read when the test runs.
-
-    /// Every vector of `vectors/feed/`, in the order of their cases.
-    pub(crate) fn vectors() -> Vec<(String, String)> {
-        let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/feed");
-        lunarlight_testkit::vectors::read(directory).unwrap()
-    }
-}
-
-#[cfg(test)]
 mod runner {
     use jiff::Timestamp;
     use lunarlight_feed::{Entry, Feed, Limits, Options, Text, read};
-    use lunarlight_testkit::vectors::answer_every;
+    use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
-    use super::directory;
-
-    /// A vector, as `vectors/README.md` defines one.
-    #[derive(Deserialize)]
-    #[serde(deny_unknown_fields)]
-    struct Vector {
-        component: String,
-        case: String,
-        input: Input,
-        expect: Json,
-    }
+    /// `vectors/feed/`, read when each test runs.
+    const VECTORS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/feed");
 
     /// What a vector reads.
     #[derive(Deserialize)]
@@ -123,28 +103,26 @@ mod runner {
     /// at a place within what arrived, and never stops the process.
     #[test]
     fn every_start_of_every_vector_is_read_or_refused_within_it() {
-        for (path, text) in directory::vectors() {
-            let vector: Vector = serde_json::from_str(&text).unwrap();
+        lunarlight_testkit::vectors::answer_vectors(VECTORS, "feed", |vector: Vector<Input>| {
             let options = vector.input.options();
             let whole = vector.input.text.as_str();
+            let mut past = Vec::new();
             for (at, _) in whole.char_indices() {
                 let start = whole.get(..at).unwrap();
-                if let Err(error) = read(start.as_bytes(), &options) {
-                    assert!(error.at() <= start.len(), "{path} cut at {at}: {error:?}");
+                if let Err(error) = read(start.as_bytes(), &options)
+                    && error.at() > start.len()
+                {
+                    past.push(json!({ "cut": at, "at": error.at() }));
                 }
             }
-        }
+            (json!([]), Json::Array(past))
+        })
+        .unwrap();
     }
 
     #[test]
     fn every_vector_is_answered_as_it_expects() {
-        let cases = directory::vectors()
-            .into_iter()
-            .map(|(path, text)| (path.clone(), (path, text)));
-        answer_every(cases, |(path, text)| {
-            let vector: Vector = serde_json::from_str(&text).unwrap();
-            assert_eq!(vector.component, "feed");
-            assert_eq!(vector.case, path);
+        lunarlight_testkit::vectors::answer_vectors(VECTORS, "feed", |vector: Vector<Input>| {
             (vector.expect, answer(&vector.input))
         })
         .unwrap();
