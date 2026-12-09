@@ -35,6 +35,7 @@ on:
       - .github/scripts/advisories.sh
       - .github/scripts/green-base.sh
       - .github/scripts/install-tool.sh
+      - .github/tools.json
       - .github/scripts/mutants.sh
       - .github/scripts/rust-cache.sh
       - .github/scripts/shards.py

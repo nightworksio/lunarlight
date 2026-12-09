@@ -1,11 +1,12 @@
 """Names every hand pin with a newer release. Dependabot moves none of them:
-the tools install-tool.sh installs, the tools a workflow downloads by a
+the tools .github/tools.json pins for install-tool.sh, the tools a workflow downloads by a
 `<NAME>_VERSION` of its own, the images a workflow pins by digest, and the
 data a crate is built from: the IANA language subtag registry and the
 Unicode CLDR, each named on the first line of the file made from it. A
 release counts once it is a week old, the cooldown dependabot.yml gives
 every ecosystem. The registry has no releases, only the date of its last
 change, which counts at once. It exits 1 while any pin is behind."""
+import json
 import pathlib
 import re
 import subprocess
@@ -48,17 +49,13 @@ def released(name: str, url: str, variable: str) -> tuple[str, str]:
     return "/".join(parts[1:3]), urllib.parse.unquote(parts[5]).replace(variable, "{}")
 
 
-def tools(script: str) -> list[Pin]:
-    """Each tool install-tool.sh pins, with its version."""
+def tools(manifest: dict) -> list[Pin]:
+    """Each tool the manifest pins, with its version, and a release two
+    tools are installed from once, under the first of them."""
     pins: dict[tuple[str, str], Pin] = {}
-    for block in re.finditer(r"^ {2}([\w| -]+)\)\n(.*?)\n {4};;", script, re.M | re.S):
-        version = re.search(r'version="([^"]+)"', block.group(2))
-        url = re.search(r'url="([^"]+)"', block.group(2))
-        if not (version and url):
-            continue
-        name = block.group(1).split("|")[0].strip()
-        repository, shape = released(name, url.group(1), "${version}")
-        pins.setdefault((repository, shape), Pin(name, version.group(1), repository, shape))
+    for name, pin in manifest["tools"].items():
+        repository, shape = released(name, pin["url"], "{version}")
+        pins.setdefault((repository, shape), Pin(name, pin["version"], repository, shape))
     return list(pins.values())
 
 
@@ -166,7 +163,7 @@ def releases(repository: str) -> list[str]:
 def behind() -> list[str]:
     found = []
     workflows = [path.read_text() for path in sorted((ROOT / ".github/workflows").glob("*.yml"))]
-    pinned = tools((ROOT / ".github/scripts/install-tool.sh").read_text())
+    pinned = tools(json.loads((ROOT / ".github/tools.json").read_text()))
     for workflow in workflows:
         pinned += downloads(workflow)
     for pin in pinned:

@@ -1,8 +1,8 @@
 # The checks every smoke tier of the kit runs beside the project's own
 # commands, each whatever the one before said: the spelling, by typos, and
 # the repository's workflows and scripts, by actionlint and zizmor, pinned by
-# version and SHA-256 in install-tool.sh so what runs is what was read, and
-# by the runner's own shellcheck over every script git tracks. It fails
+# version and SHA-256 in .github/tools.json so what runs is what was read,
+# and by the runner's own shellcheck over every script git tracks. It fails
 # after both have run where either failed. It is used from the kit's
 # checkout, at .lunarlight-kit, which every job of kit-*.yml makes first.
 name: kit-smoke

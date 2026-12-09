@@ -2,36 +2,24 @@
 outside the scripts: python3 -m unittest discover .github/scripts"""
 import json
 import pathlib
+import subprocess
 import tempfile
 import unittest
 
 import pins
 
-SCRIPT = """case "$tool" in
-  cargo-audit)
-    version="0.22.2"
-    url="https://github.com/rustsec/rustsec/releases/download/cargo-audit%2Fv${version}/cargo-audit.tgz"
-    member="cargo-audit"
-    ;;
-  wasm-bindgen | wasm-bindgen-test-runner)
-    version="0.2.130"
-    url="https://github.com/wasm-bindgen/wasm-bindgen/releases/download/${version}/wasm-bindgen.tar.gz"
-    member="wasm-bindgen"
-    ;;
-  *)
-    exit 2
-    ;;
-esac
-"""
+MANIFEST = {"tools": {
+    "cargo-audit": {"version": "0.22.2", "member": "cargo-audit",
+                    "url": "https://github.com/rustsec/rustsec/releases/download/cargo-audit%2Fv{version}/cargo-audit.tgz"},
+    "wasm-bindgen": {"version": "0.2.130", "member": "wasm-bindgen",
+                     "url": "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/{version}/wasm-bindgen.tar.gz"},
+    "wasm-bindgen-test-runner": {
+        "version": "0.2.130", "member": "wasm-bindgen-test-runner",
+        "url": "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/{version}/wasm-bindgen.tar.gz"},
+}}
 
-ELSEWHERE = """case "$tool" in
-  helm)
-    version="4.3.1"
-    url="https://get.helm.sh/helm-v${version}-linux-amd64.tar.gz"
-    member="linux-amd64/helm"
-    ;;
-esac
-"""
+ELSEWHERE = {"tools": {"helm": {"version": "4.3.1", "member": "linux-amd64/helm",
+                                "url": "https://get.helm.sh/helm-v{version}-linux-amd64.tar.gz"}}}
 
 
 WORKFLOW = """
@@ -50,7 +38,7 @@ WORKFLOW = """
 
 class Tools(unittest.TestCase):
     def test_each_tool_is_read_with_its_repository_and_tag_shape(self):
-        self.assertEqual(pins.tools(SCRIPT), [
+        self.assertEqual(pins.tools(MANIFEST), [
             pins.Pin("cargo-audit", "0.22.2", "rustsec/rustsec", "cargo-audit/v{}"),
             pins.Pin("wasm-bindgen", "0.2.130", "wasm-bindgen/wasm-bindgen", "{}"),
         ])
@@ -59,16 +47,29 @@ class Tools(unittest.TestCase):
         with self.assertRaises(ValueError):
             pins.tools(ELSEWHERE)
 
-    def test_every_tool_the_install_script_pins_is_read(self):
-        script = (pins.ROOT / ".github/scripts/install-tool.sh").read_text()
-        usage = script.split("usage: install-tool.sh <")[1].split(">")[0].split("|")
-        self.assertEqual(sorted(pin.name for pin in pins.tools(script)), sorted(usage))
+    def test_every_tool_the_manifest_pins_is_read_and_whole(self):
+        manifest = json.loads((pins.ROOT / ".github/tools.json").read_text())
+        self.assertEqual(sorted(pin.name for pin in pins.tools(manifest)), sorted(manifest["tools"]))
+        for name, pin in manifest["tools"].items():
+            with self.subTest(tool=name):
+                self.assertLessEqual({"version", "url", "sha256", "member"}, set(pin))
+                self.assertLessEqual(set(pin), {"version", "url", "sha256", "member", "whole", "why"})
+                self.assertRegex(pin["sha256"], r"^[0-9a-f]{64}$")
+                self.assertIn("{version}", pin["url"])
 
     def test_the_pnpm_pinned_is_the_one_the_packages_name(self):
-        script = (pins.ROOT / ".github/scripts/install-tool.sh").read_text()
+        pinned = {pin.name: pin.version for pin in pins.tools(json.loads((pins.ROOT / ".github/tools.json").read_text()))}
         manifest = json.loads((pins.ROOT / "packages/ts/package.json").read_text())
-        pinned = {pin.name: pin.version for pin in pins.tools(script)}
         self.assertEqual(manifest["packageManager"], f"pnpm@{pinned['pnpm']}")
+
+    def test_the_install_script_installs_what_the_manifest_pins(self):
+        for name, pin in json.loads((pins.ROOT / ".github/tools.json").read_text())["tools"].items():
+            run = subprocess.run(["bash", str(pins.ROOT / ".github/scripts/install-tool.sh"), "--version", name],
+                                 capture_output=True, text=True, check=False)
+            self.assertEqual(run.stdout, f"{pin['version']}\n", run.stderr)
+        run = subprocess.run(["bash", str(pins.ROOT / ".github/scripts/install-tool.sh"), "--version", "nothing"],
+                             capture_output=True, text=True, check=False)
+        self.assertEqual((run.returncode, run.stderr), (2, "no pin for nothing\n"))
 
 
 class Downloads(unittest.TestCase):

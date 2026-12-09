@@ -37,7 +37,8 @@ Each tier is a job, named `<caller> / <tier>` in a run:
 Every tier's commands are an input with the plain use of the tool as its
 default, so a project hands its own where it has them, as Lunarlight does.
 The tools the kit installs are pinned by version and by the SHA-256 of their
-release in `.github/scripts/install-tool.sh`.
+release in `.github/tools.json`, which `.github/scripts/install-tool.sh`
+installs from.
 
 ## Calling the kit
 
