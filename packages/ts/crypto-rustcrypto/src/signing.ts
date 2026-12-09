@@ -182,6 +182,11 @@ async function signedBy(
  * Whether `signature` is the RSA or ECDSA key `key`'s of `message`, as `scheme` checks it. An RSA
  * key WebCrypto does not import is refused, as the Rust crate refuses one its library does not
  * take; an ECDSA point it does not import is one not on its curve, which signed nothing.
+ *
+ * A signature is as long as the key writes one: an ECDSA one twice its curve's length, and an RSA
+ * one, once its key is taken, as long as the modulus in bytes, as RFC 8017 has a verifier check
+ * first. Node takes an RSA-PSS signature whose leading zero byte is dropped, which the Rust crate
+ * and workerd refuse.
  */
 async function holds(
     scheme: Scheme,
@@ -202,6 +207,9 @@ async function holds(
         if (curve === undefined) {
             throw new CryptoError('refused');
         }
+        return false;
+    }
+    if (curve === undefined && signature.length !== Math.ceil(key.bits() / 8)) {
         return false;
     }
     try {
