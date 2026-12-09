@@ -144,11 +144,10 @@ zeroize = { version = "1.9", default-features = false, features = ["alloc"] }
 # host and a call to another. Without default features, which are `std`.
 url = { version = "2.5", default-features = false, features = ["std"] }
 # The client of `lunarlight-egress-reqwest`. HTTP/1.1 over rustls, with no
-# provider of its own choosing and no decompression. On 0.12, whose rustls can
-# be had without a verifier for every platform: 0.13 always brings that one,
-# and through it a second `syn`. `hyper-util`, beneath it, stays at 0.1.20 in
-# Cargo.lock: the next one is on another `base64` than reqwest 0.12.
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-manual-roots-no-provider"] }
+# provider of its own choosing and no decompression. Its rustls feature always
+# brings the platform's verifier, which the crate never asks for: it hands the
+# client a configuration of its own, with the roots below.
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
 # The TLS of that client, over aws-lc, which is built in and links statically,
 # and the Mozilla roots, so it reads none of the machine's certificates. Not
 # over ring, which is on an older `getrandom` and an older `windows-sys`.
@@ -164,13 +163,9 @@ tokio = { version = "1", default-features = false }
 # which brings a hash map of its own.
 rusqlite = { version = "0.43", default-features = false, features = ["bundled"] }
 # Postgres, for `lunarlight-store-postgres`, with no TLS of its own choosing.
-# `bytes` is what it asks a bound value to be written to. 0.7.19 is on another
-# `base64` than reqwest 0.12, and so are the next releases of the two beneath it.
-# A requirement cannot hold those, so after a `cargo update` run
-# `cargo update postgres-types --precise 0.2.14` and
-# `cargo update postgres-protocol --precise 0.6.12`.
+# `bytes` is what it asks a bound value to be written to.
 bytes = { version = "1", default-features = false }
-tokio-postgres = { version = "=0.7.18", default-features = false, features = ["runtime"] }
+tokio-postgres = { version = "0.7.19", default-features = false, features = ["runtime"] }
 # TLS over a socket of tokio's, for Postgres and for the servers of tests.
 tokio-rustls = { version = "0.26", default-features = false }
 # A certificate made for one test. A dev-dependency only.
@@ -237,7 +232,7 @@ poly1305 = { version = "0.9", default-features = false }
 salsa20 = { version = "0.11", default-features = false }
 subtle = { version = "2.6", default-features = false }
 # How signatures, keys and tokens are written.
-base64 = { version = "0.22", default-features = false, features = ["alloc"] }
+base64 = { version = "0.23", default-features = false, features = ["alloc"] }
 # Hexadecimal, read and written with no branch or table that depends on the
 # digits, so reading a signature before it is compared tells no timer what it
 # holds. One family with the hashes, without `std`, and already in Cargo.lock

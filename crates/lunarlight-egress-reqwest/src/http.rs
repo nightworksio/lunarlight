@@ -89,7 +89,7 @@ impl ReqwestHttp {
 /// whether it is followed is for what checks the next host.
 fn builder(policy: &Policy, tls: &ClientConfig) -> reqwest::ClientBuilder {
     reqwest::Client::builder()
-        .use_preconfigured_tls(tls.clone())
+        .tls_backend_preconfigured(tls.clone())
         .https_only(policy.pins.is_some())
         .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(policy.connect)
