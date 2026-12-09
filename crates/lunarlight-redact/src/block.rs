@@ -121,9 +121,21 @@ impl Lines {
             }
         }
         let mut open = None;
-        let mut unclosed = unclosed.into_iter().peekable();
-        while let Some(Edge { range, .. }) = unclosed.next() {
-            let next = unclosed.peek().map_or(line.len(), |edge| edge.range.start);
+        let mut reached = 0;
+        for (at, edge) in unclosed.iter().enumerate() {
+            // A body the key before it goes on into is of that key. One it
+            // stops short of is a key of its own, which goes on as far as it
+            // reads as one.
+            if edge.bare && edge.range.start < reached {
+                continue;
+            }
+            let range = &edge.range;
+            let next = unclosed
+                .get(at.saturating_add(1)..)
+                .unwrap_or_default()
+                .iter()
+                .find(|edge| !edge.bare)
+                .map_or(line.len(), |edge| edge.range.start);
             let rest = line.get(range.end..next).unwrap_or_default();
             let end = range
                 .end
@@ -131,6 +143,7 @@ impl Lines {
             let before = line.get(..range.start).unwrap_or_default();
             open = (end == line.len()).then(|| Open(Some(count(before))));
             found.push(range.start..end);
+            reached = end;
         }
         (found, open)
     }
@@ -156,15 +169,8 @@ impl Lines {
                 bare: true,
             })
         });
-        let mut all: Vec<Edge> = said.chain(bare).collect();
-        all.sort_by_key(|edge| edge.range.start);
-        let mut edges: Vec<Edge> = Vec::with_capacity(all.len());
-        for edge in all {
-            // A body after a beginning is of the key that began.
-            if !(edge.bare && edges.last().is_some_and(|last| last.begins)) {
-                edges.push(edge);
-            }
-        }
+        let mut edges: Vec<Edge> = said.chain(bare).collect();
+        edges.sort_by_key(|edge| edge.range.start);
         edges
     }
 

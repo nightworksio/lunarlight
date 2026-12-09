@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "stream/a-body-the-key-before-stops-short-of",
+  "input": {
+    "pieces": [
+      "\u0000\u0000MIIEvQIB<>ADANBgkqhki``\u0000\u0000MIIEvQIB<>ADANBgkqhki\n",
+      "\rEvQ"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "\u0000\u0000[REDACTED]``\u0000\u0000[REDACTED]",
+      "report": {
+        "shape:private_key": 2
+      }
+    }
+  }
+}

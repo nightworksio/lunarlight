@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "private-key/a-body-the-key-before-stops-short-of-goes-on",
+  "input": {
+    "text": "MIIEvQIB<>ADANBgkqhki MIIEvQIB<>ADANBgkqhki\nEvQ\na b c"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED][REDACTED]a b c",
+      "report": {
+        "shape:private_key": 2
+      }
+    }
+  }
+}

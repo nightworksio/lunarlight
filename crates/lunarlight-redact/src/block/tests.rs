@@ -164,6 +164,22 @@ fn a_body_after_a_beginning_is_of_the_key_that_began() {
     assert_eq!(lines.found(line.as_bytes()).0, [0..64, 65..77]);
 }
 
+/// A body that the key before it stops short of is a key of its own, and
+/// it is that key that goes on into the lines after it.
+#[test]
+fn a_body_the_key_before_it_stops_short_of_begins_a_key() {
+    let lines = Lines::new().unwrap();
+    let body = joined("MIIEvQIB<>ADANBgkqhki");
+    let glued = format!("{body}``{body}");
+    let open = Some(Open(Some(1)));
+    assert_eq!(lines.found(glued.as_bytes()), (vec![0..19, 21..40], open));
+    let spaced = format!("{body} {body}");
+    assert_eq!(lines.found(spaced.as_bytes()), (vec![0..20, 20..39], open));
+    let begun = joined(&format!("-----BEGIN PRIV<>ATE KEY----- x {body}"));
+    let open = Some(Open(Some(4)));
+    assert_eq!(lines.found(begun.as_bytes()), (vec![0..28, 30..49], open));
+}
+
 #[test]
 fn an_end_that_is_first_in_its_line_is_told() {
     let lines = Lines::new().unwrap();
