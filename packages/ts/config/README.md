@@ -61,7 +61,8 @@ marker.check(written.replace('value', 'mine')).standing; // 'changed'
   `too_large` or `too_many_lines` with the `limit` passed, `line_break`,
   `key`, `path`, `marks`, `body`, `nested`, for a list within a list in an
   INI file, or `unclosed`, where a `.env` value would close a quote an
-  earlier setting leaves open, or the yaml package's own kind. It says the
+  earlier setting leaves open or an INI line left open would take a new
+  key, or the yaml package's own kind. It says the
   byte of UTF-8, `at`, and the line where the file is the reason, and never
   quotes the file.
 

@@ -61,10 +61,12 @@ $marker->check(str_replace('value', 'mine', $written))->standing; // 'changed'
 - A `ConfigError` names its reason, `kind`, by the word every language uses:
   `too_large` or `too_many_lines` with the `limit` passed, `line_break`,
   `key`, `path`, `marks`, `body`, `nested`, for a list within a list in an
-  INI file, or `unclosed`, where a `.env` value would close a quote an
-  earlier setting leaves open, or the yaml package's own
-  kind. It says the byte, `at`, and the line, `textLine`, where the file is
-  the reason, and never quotes the file.
+  INI file, `unclosed`, where a `.env` value would close a quote an earlier
+  setting leaves open or an INI line left open would take a new key, or
+  the yaml package's own kind. It says the byte, `at`, and the line,
+  `textLine`, where the file is the reason, and never quotes the file. An
+  INI file, or a key, a section or a text to be written into one, that is
+  not UTF-8 is refused as `not_utf8`, which no Rust string can be.
 
 A file of settings holds credentials: a `Dotenv`, an `Ini`, a value and a
 file found to be the caller's keep their text in a `SensitiveParameterValue`,
