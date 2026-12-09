@@ -400,7 +400,13 @@ in the order below, side by side where their files are disjoint.
 - [ ] **P8.19 `schedule` and Web Push.** (agent: `lunarlight-extractor`, M)
       Cron and quiet hours with their fire times in a zone across daylight
       saving; Web Push sealing (RFC 8291 over RFC 8188) through a
-      key-agreement port in `crypto`, held by the RFC's vectors.
+      key-agreement port in `crypto`, held by the RFC's vectors. Taken
+      while the owner's answer is out: a time the clocks skip fires once,
+      when they jump, and a time they repeat fires once, the first time;
+      a day field that starts with `*` narrows nothing, as Vixie cron
+      reads it; and push sealing is one port, `PushSealer`, beside
+      `KeyAgreement`, as `Sealer` is. The PHP and TS packages are in the
+      tree.
 - [ ] **P8.20 `vectors/pace/`.** (agent: `lunarlight-extractor`, S)
       Rust's `pace` writes the answers of its retrying as vectors: when a
       request is sent again, how long it waits, the waits `Retry-After` and
