@@ -310,9 +310,31 @@ mod tests {
 
     #[test]
     fn an_error_about_a_field_names_it() {
-        assert_eq!(Error::Step { field: Field::Day }.field(), Some(Field::Day));
-        assert_eq!(Error::Never.field(), None);
-        assert_eq!(Error::Fields { found: 6 }.field(), None);
+        for field in Field::ALL {
+            let about = [
+                Error::Name { field },
+                Error::Special { field },
+                Error::Value { field },
+                Error::OutOfBounds { field },
+                Error::Backwards { field },
+                Error::Step { field },
+            ];
+            for error in about {
+                assert_eq!(error.field(), Some(field), "{error:?}");
+            }
+        }
+        let about_none = [
+            Error::TooLong { limit: 9 },
+            Error::Fields { found: 6 },
+            Error::Shortcut,
+            Error::Never,
+            Error::Window,
+            Error::Time,
+            Error::NoWidth,
+        ];
+        for error in about_none {
+            assert_eq!(error.field(), None, "{error:?}");
+        }
     }
 
     #[test]
