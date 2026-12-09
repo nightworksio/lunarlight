@@ -8,6 +8,16 @@
 [extend]
 useDefault = true
 
+# A signed token of lunarlight-token's form, which no default rule knows.
+# Its first part, `llt1`, is there for scanners, and every part after it is
+# held to the form, so a dotted name that starts with it is not found. It
+# is the pattern lunarlight-redact's shape `lunarlight_token` withholds.
+[[rules]]
+id = "lunarlight-token"
+description = "a signed token of lunarlight-token's form"
+regex = '''llt1\.[A-Za-z0-9_-]{1,64}\.[A-Za-z0-9_-]{1,64}\.(?:0|[1-9][0-9]{0,10})\.[1-9][0-9]{0,10}\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{0,171}\.[A-Za-z0-9_-]{43,86}'''
+keywords = ["llt1."]
+
 # The data every tool leaves out alike (test_data.py): each component's
 # vectors, hostile on purpose, every fixtures directory, which holds what a
 # test is handed as it was published, and the projects in examples/ci that
@@ -124,3 +134,12 @@ condition = "AND"
 targetRules = ["generic-api-key"]
 paths = ['''^crates/lunarlight-mail/src/vendors/tests/answer\.rs$''', '''^packages/ts/mail/test/vendors\.test\.ts$''']
 regexes = ['''^api_key=re_123456789abcdefghijklmnopqrstu$''']
+
+# token's mint tests: tokens signed under a shared key of 32 bytes of 7 and
+# RFC 8037's Ed25519 key, worked out outside the crate for the tests to
+# expect.
+[[allowlists]]
+description = "tokens signed under made-up and published keys in token's mint tests"
+condition = "AND"
+targetRules = ["lunarlight-token"]
+paths = ['''^crates/lunarlight-token/src/mint/tests\.rs$''']
