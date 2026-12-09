@@ -40,7 +40,7 @@ case "${EVENT:-}" in
       echo "mutants: ${BASE} is not a commit of this history, so every mutant is taken"
     fi
     ;;
-  # Any other run, a weekly or a local one, takes every mutant.
+  # Any other run, a nightly or a local one, takes every mutant.
   *) ;;
 esac
 if [[ -n "$from" ]]; then

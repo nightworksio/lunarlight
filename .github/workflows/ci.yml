@@ -5,8 +5,8 @@
 # themselves, the adapters against their real backends and runtimes, the PHP
 # and TypeScript packages, the fastly-kv and ext-lunarlight workspaces, each
 # crate built by itself, and mutation testing in shards. The benchmarks run
-# nightly, every mutant weekly in whole.yml, and the fuzz targets in
-# fuzz.yml. `just ci` runs the same steps
+# nightly, every mutant over a week of nights in whole.yml, and the fuzz
+# targets in fuzz.yml. `just ci` runs the same steps
 # locally, in its own order, all but these: the mutants, which are too heavy
 # to run before every push, and the jobs that need a tool or a backend `just
 # ci` does not ask a machine to have. Each of those has a recipe of its own,
@@ -20,7 +20,7 @@ on:
     branches: [main]
   # The nightly run, and a run started by hand, hold the TypeScript mutants
   # and the benchmarks. Every mutant of the workspace and of every PHP
-  # package is whole.yml's.
+  # package is whole.yml's, a seventh of them each night.
   schedule:
     - cron: "17 2 * * *"
   workflow_dispatch:
@@ -277,7 +277,7 @@ jobs:
   # commit it is made against, and a push to main the lines it brought, from
   # the commit main was at before it, as mutants-shard does for the crates.
   # Every mutant of every package, which one job cannot test within its time,
-  # is whole.yml's, weekly and when started by hand.
+  # is whole.yml's, a seventh of the packages each night.
   php:
     name: php ${{ matrix.php }}
     if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
@@ -881,11 +881,12 @@ jobs:
   # mutants it brings; a push is kept under about 400, which eight shards
   # test within their time.
   #
-  # A hosted runner has two cores, 7 GB of memory and 14 GB of disk free, and
-  # one that runs out of any of them stops answering and leaves nothing. So
-  # a shard builds and tests one mutant at a time, in place, in the one
-  # target directory, on a disk cleared of the toolchains no step here
-  # uses. The run is ended well before the job is, so that what it found is
+  # A public repository's hosted runner has four cores, 16 GB of memory and
+  # 14 GB of disk free, and one that runs out of any of them stops answering
+  # and leaves nothing. The disk runs out first: a copy of the tree and its
+  # target directory for each mutant built at once does not fit. So a shard
+  # builds and tests one mutant at a time, in place, in the one target
+  # directory, on a disk cleared of the toolchains no step here uses. The run is ended well before the job is, so that what it found is
   # uploaded either way.
   mutants-shard:
     name: mutants shard ${{ matrix.shard }}
