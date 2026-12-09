@@ -52,7 +52,7 @@ final class WebFinger
             'GET',
             "https://{$resource->host}" . self::WELL_KNOWN . "?{$query}",
             [['Accept', SecretText::of(Media::JRD_JSON)], ['User-Agent', SecretText::of($agent)]],
-            mostBytes: $limits->bytes,
+            mostBytes: $limits->mostBytes(),
         );
     }
 

@@ -182,7 +182,7 @@ final readonly class NodeInfo
             'GET',
             $url,
             [['Accept', SecretText::of('application/json')], ['User-Agent', SecretText::of($agent)]],
-            mostBytes: $limits->bytes,
+            mostBytes: $limits->mostBytes(),
         );
     }
 

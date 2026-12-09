@@ -37,7 +37,7 @@ final class Fetch
             'GET',
             Ids::documentOf($id),
             [['Accept', SecretText::of(Media::ACTIVITY_JSON)], ['User-Agent', SecretText::of($agent)]],
-            mostBytes: $rules->limits->bytes,
+            mostBytes: $rules->limits->mostBytes(),
         );
     }
 

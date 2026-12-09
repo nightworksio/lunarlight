@@ -85,7 +85,7 @@ final class DocumentsTest extends TestCase
             Resource::parse('acct:anab@social.example'),
             ['self', "a b/\u{e9}*~"],
             'tester/1.0',
-            new Limits(10),
+            new Limits()->bytes(10),
         );
         self::assertSame(
             'https://social.example/.well-known/webfinger?resource=acct%3Aanab%40social.example&rel=self&rel=a+b%2F%C3'
@@ -203,11 +203,11 @@ final class DocumentsTest extends TestCase
         }
         self::assertSame('repeated', self::kind(static fn() => Jrd::read('{"links":[],"links":[]}')));
         self::assertSame('not_object', self::kind(static fn() => Jrd::read('[]')));
-        self::assertSame('too_deep', self::kind(static fn() => Jrd::read('{"a":[[]]}', new Limits(depth: 2))));
-        self::assertSame('ok', self::kind(static fn() => Jrd::read('{"a":[]}', new Limits(depth: 2))));
-        self::assertSame('too_deep', self::kind(static fn() => Jrd::read('{}', new Limits(depth: -1))));
-        self::assertSame('too_large', self::kind(static fn() => Jrd::read('{}', new Limits(bytes: 1))));
-        self::assertSame('ok', self::kind(static fn() => Jrd::read('{}', new Limits(bytes: 2))));
+        self::assertSame('too_deep', self::kind(static fn() => Jrd::read('{"a":[[]]}', new Limits()->depth(2))));
+        self::assertSame('ok', self::kind(static fn() => Jrd::read('{"a":[]}', new Limits()->depth(2))));
+        self::assertSame('too_deep', self::kind(static fn() => Jrd::read('{}', new Limits()->depth(-1))));
+        self::assertSame('too_large', self::kind(static fn() => Jrd::read('{}', new Limits()->bytes(1))));
+        self::assertSame('ok', self::kind(static fn() => Jrd::read('{}', new Limits()->bytes(2))));
     }
 
     public function testADocumentNamesItsContextAndHoldsItsMembersInTheirTypes(): void
@@ -223,8 +223,11 @@ final class DocumentsTest extends TestCase
             'shape',
             self::kind(static fn() => Activity::read("{{$streams},{$follow},\"object\":{\"actor\":5}}")),
         );
-        self::assertSame('too_large', self::kind(static fn() => Jrd::read('', new Limits(bytes: -1))));
-        self::assertSame([256 * 1024, 32], [new Limits()->bytes, new Limits()->depth]);
+        self::assertSame('too_large', self::kind(static fn() => Jrd::read('', new Limits()->bytes(-1))));
+        self::assertSame([256 * 1024, 32], [new Limits()->mostBytes(), new Limits()->mostDepth()]);
+        $set = new Limits()->bytes(5)->depth(6);
+        self::assertSame([5, 6], [$set->mostBytes(), $set->mostDepth()]);
+        self::assertSame([5, 7], [$set->depth(7)->mostBytes(), $set->depth(7)->mostDepth()]);
         $usage = static fn(string $total): NodeInfo => NodeInfo::read(
             '{"version":"2.1","software":{"name":"x"},"protocols":[],"usage":{"users":{"total":' . $total . '}}}',
         );

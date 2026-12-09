@@ -39,11 +39,12 @@ final class Read
     {
         // The bytes are held here, where a bound below zero holds no text too, so the JSON reader
         // never finds a text longer than its bound.
-        if (\strlen($body) > $limits->bytes) {
+        if (\strlen($body) > $limits->mostBytes()) {
             throw new ActivityPubError('too_large');
         }
+        $within = new JsonLimits()->bytes($limits->mostBytes())->depth(max(0, $limits->mostDepth()));
         try {
-            $document = Json::parse($body, new JsonLimits($limits->bytes, max(0, $limits->depth)));
+            $document = Json::parse($body, $within);
         } catch (JsonError $refused) {
             throw new ActivityPubError($refused->reason === Reason::TooDeep ? 'too_deep' : 'not_json');
         }
