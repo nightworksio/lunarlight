@@ -16,8 +16,8 @@
   },
   "expect": {
     "ok": {
-      "token": "v1.2026-12.invite.0.86400.AAECAwQFBgcICQoLDA0ODw.._cECmLub1Ko2o9GjQisrhY43PieNXr9Hvrtp478N5DY",
-      "hash": "sha256:14504906f6fd052689dc9dd67c0777c5fac91820bff20708eb43e78f4c574f45",
+      "token": "llt1.2026-12.invite.0.86400.AAECAwQFBgcICQoLDA0ODw..Hlk-ZPYzcdQu9WG5bhNFRCzmUzEOFez9PBkFH0taauo",
+      "hash": "sha256:865d375a97ba0fa5666cde8c3756959f0fdc05d2f8143351c1b7527bfb398de3",
       "issued": "1970-01-01T00:00:00Z",
       "expires": "1970-01-02T00:00:00Z"
     }

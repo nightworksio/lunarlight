@@ -17,12 +17,12 @@ key here is a credential.
 A token is eight parts of URL-safe ASCII joined by `.`:
 
 ```text
-v1.<key id>.<purpose>.<issued>.<expires>.<nonce>.<subject>.<signature>
+llt1.<key id>.<purpose>.<issued>.<expires>.<nonce>.<subject>.<signature>
 ```
 
 | Part | What it is |
 |------|------------|
-| `v1` | The version. A first part of `v` and one or more digits other than `1` is a token of another version, `unknown_version`; any other first part is `malformed`. |
+| `llt1` | The version: `llt` and the version's digits. A first part of `llt` and one or more digits other than `1` is a token of another version, `unknown_version`; any other first part, `v1` or `LLT1` among them, is `malformed`. |
 | key id | 1 to 64 of `A`–`Z`, `a`–`z`, `0`–`9`, `-` and `_`: the id of the key it is signed under. |
 | purpose | 1 to 64 of the same: what the token is for. |
 | issued | Whole seconds since 1970-01-01T00:00:00Z, in decimal, with no sign and no leading zero (`0` itself is written `0`), at most 11 digits, so at most 99 999 999 999. |
@@ -41,6 +41,23 @@ read.
 The algorithm is the key's: a token names none. A key id names an HMAC key
 or an Ed25519 key, and a signature that is not as long as that key's is
 `bad_signature`, without asking a verifier.
+
+## Finding a token
+
+A token's first part starts with `llt` so that a secret scanner finds one
+in a log, a commit or a paste. It is joined to the key id by a `.`, as
+every part is, and not by a `_`: a key id may start with `_`, and no part
+holds a `.`. A scanner matches a token of
+this version with this regular expression, which holds every part to the
+form, so a dotted name that starts with `llt1.` is not taken for one:
+
+```text
+llt1\.[A-Za-z0-9_-]{1,64}\.[A-Za-z0-9_-]{1,64}\.(?:0|[1-9][0-9]{0,10})\.[1-9][0-9]{0,10}\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{0,171}\.[A-Za-z0-9_-]{43,86}
+```
+
+`lunarlight-redact` withholds what it matches as the shape
+`lunarlight_token`, and the repository's gitleaks configuration has it as
+the rule `lunarlight-token`.
 
 ## Reading a token
 

@@ -26,7 +26,7 @@
         }
       }
     ],
-    "token": "v1.2026-06.invite.1800000000.1800086400.LeJk_p-Ufr6vhitNa_4Gdg..pIJ30un5DUP4u1ULLcUTbC_jeOYDTuhvn-ikCYCV0TQ",
+    "token": "llt1.2026-06.invite.1800000000.1800086400.LeJk_p-Ufr6vhitNa_4Gdg..FAy1fFfqpkbC3oQF0akAhw7ta_0gLlV58vkU7EL28oI",
     "purpose": "invite",
     "now": "2027-01-15T08:00:00Z"
   },
@@ -37,7 +37,7 @@
       "issued": "2027-01-15T08:00:00Z",
       "expires": "2027-01-16T08:00:00Z",
       "subject": null,
-      "hash": "sha256:a82988833bef8469b1d5a9f3534f669a35c9e50d3341beb5174393ecf2438d1b",
+      "hash": "sha256:1d9bf47db3733d719f36bbf70897b0f0e8a039e173c0402e58db7269bb2598d3",
       "until": "2027-01-16T08:01:00Z"
     }
   }
