@@ -165,3 +165,33 @@ fn an_error_names_its_fault_and_never_the_text() {
         assert!(fault.to_string().starts_with("the URL "));
     }
 }
+
+#[test]
+fn a_url_led_to_shows_its_origin_alone() {
+    for (url, redacted) in [
+        (
+            "https://blobs.example/a?sig=s3cr3t",
+            "https://blobs.example[REDACTED]",
+        ),
+        ("https://blobs.example", "https://blobs.example[REDACTED]"),
+        ("http://h.example:8080/x", "http://h.example:8080[REDACTED]"),
+        ("https://[::1]:8443/x", "https://[::1]:8443[REDACTED]"),
+        // The scheme's own port is no part of the origin, and is held.
+        (
+            "https://blobs.example:443/a",
+            "https://blobs.example[REDACTED]",
+        ),
+        // Not as the origin is written: held whole.
+        ("HTTPS://blobs.example/a", "[REDACTED]"),
+        ("https://Blobs.example/a", "[REDACTED]"),
+        ("https://user:pw@blobs.example/a", "[REDACTED]"),
+        ("data:text/plain,x", "[REDACTED]"),
+        ("ftp://h.example/x", "[REDACTED]"),
+        ("/relative", "[REDACTED]"),
+        ("", "[REDACTED]"),
+    ] {
+        let shown = led(url);
+        assert_eq!(shown.redacted(), redacted, "{url}");
+        assert_eq!(shown.expose().as_str(), url);
+    }
+}

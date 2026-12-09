@@ -1,4 +1,5 @@
-//! The URL a credential may be sent below, and the origin of any URL.
+//! The URL a credential may be sent below, the origin of any URL, and a
+//! URL a service led to, with its origin shown and the rest held.
 //!
 //! A client that holds a token sends it with every request below the API
 //! it was given, so where that API is decides who may read the token. Its
@@ -20,6 +21,8 @@
 //! parser writes it back; the host is compared without regard to case.
 
 use std::fmt;
+
+use lunarlight_secret::{Secret, SecretText};
 
 use crate::reference::split;
 
@@ -305,6 +308,33 @@ pub fn origin_of(url: &str) -> Option<String> {
         Some(port) if port != own => format!("{scheme}://{host}:{port}"),
         _ => format!("{scheme}://{host}"),
     })
+}
+
+/// A URL a service led to, such as a redirect's or one it handed out: its
+/// origin shown, so that an error says where it led, and the rest held as
+/// a secret, because a service signs the URLs it hands out and a signature
+/// in a query is a credential.
+///
+/// The origin is shown where `url` begins with it as [`origin_of`] writes
+/// it, as a URL parser writes a URL back. Anything else is held whole: a
+/// URL with a login in it, one written with an upper-case scheme or host,
+/// and one that is not `http` or `https`.
+///
+/// ```
+/// use lunarlight_http::base::led;
+///
+/// let shown = led("https://blobs.example/a?sig=s3cr3t");
+/// assert_eq!(shown.redacted(), "https://blobs.example[REDACTED]");
+/// assert_eq!(shown.expose().as_str(), "https://blobs.example/a?sig=s3cr3t");
+/// assert_eq!(led("data:text/plain,x").redacted(), "[REDACTED]");
+/// ```
+#[must_use]
+pub fn led(url: &str) -> SecretText {
+    let shown = origin_of(url).and_then(|origin| {
+        let rest = url.strip_prefix(&origin)?;
+        Some(SecretText::plain(origin).then_secret(Secret::new(rest.to_owned())))
+    });
+    shown.unwrap_or_else(|| SecretText::secret(Secret::new(url.to_owned())))
 }
 
 /// The host of `authority` and its port, where it has a host and any port
