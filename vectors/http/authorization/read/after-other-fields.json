@@ -1,0 +1,29 @@
+{
+  "component": "http",
+  "case": "authorization/read/after-other-fields",
+  "input": {
+    "headers": [
+      [
+        "Host",
+        "example.com"
+      ],
+      [
+        "Accept",
+        "*/*"
+      ],
+      [
+        "Authorization",
+        "Bearer abc"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "scheme": "Bearer",
+      "token68": "abc",
+      "parameters": [],
+      "bearer": "abc",
+      "basic": null
+    }
+  }
+}

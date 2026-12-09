@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "idempotency/read/after-other-fields",
+  "input": {
+    "headers": [
+      [
+        "Host",
+        "example.com"
+      ],
+      [
+        "Idempotency-Key",
+        "abc"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": "abc"
+  }
+}
