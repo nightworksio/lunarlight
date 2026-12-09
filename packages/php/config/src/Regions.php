@@ -72,7 +72,7 @@ final readonly class Regions
      */
     public function owners(#[SensitiveParameter] string $text): array
     {
-        return array_map(static fn(array $found): string => $found[0], $this->found($text));
+        return array_map(static fn(#[SensitiveParameter] array $found): string => $found[0], $this->found($text));
     }
 
     /** Whether `text` holds a line that opens a region, intact or not. */
@@ -125,7 +125,7 @@ final readonly class Regions
         }
         Lines::of($text, $this->limits);
         $end = Lines::end($text);
-        $written = $this->cleared($text, static fn(string $named): bool => $named === $owner);
+        $written = $this->cleared($text, static fn(#[SensitiveParameter] string $named): bool => $named === $owner);
         $written = $this->appended($written, $owner, $body, $end);
         Lines::of($written, $this->limits);
 
@@ -184,7 +184,10 @@ final readonly class Regions
             $last[$owner] = $index;
         }
         $end = Lines::end($desired);
-        $written = $this->cleared($desired, static fn(string $named): bool => isset($last[$named]));
+        $written = $this->cleared($desired, static fn(
+            #[SensitiveParameter]
+            string $named,
+        ): bool => isset($last[$named]));
         foreach ($found as $index => [$owner, , , $body]) {
             if ($last[$owner] === $index) {
                 $written = $this->appended($written, $owner, $body, $end);

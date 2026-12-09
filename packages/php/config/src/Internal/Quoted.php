@@ -104,7 +104,7 @@ final class Quoted
     {
         return (string) preg_replace_callback(
             '/\\\\(.)/s',
-            static fn(array $escape): string => self::ESCAPES[$escape[1]] ?? $escape[0],
+            static fn(#[SensitiveParameter] array $escape): string => self::ESCAPES[$escape[1]] ?? $escape[0],
             $inside,
         );
     }

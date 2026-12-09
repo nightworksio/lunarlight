@@ -110,7 +110,7 @@ final class Ini
     public function settings(): array
     {
         return array_map(
-            fn(array $entry): array => [$this->sectionOf($entry), $entry['key'], $entry['value']],
+            fn(#[SensitiveParameter] array $entry): array => [$this->sectionOf($entry), $entry['key'], $entry['value']],
             $this->entries,
         );
     }

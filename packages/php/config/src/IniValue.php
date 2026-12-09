@@ -133,7 +133,10 @@ final readonly class IniValue
             return [];
         }
 
-        return array_values(array_filter($held, static fn(mixed $item): bool => $item instanceof self));
+        return array_values(array_filter($held, static fn(
+            #[SensitiveParameter]
+            mixed $item,
+        ): bool => $item instanceof self));
     }
 
     /**

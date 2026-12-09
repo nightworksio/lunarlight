@@ -73,7 +73,10 @@ final class Lines
         }
         $characters = mb_str_split($text, 1, 'UTF-8');
         [$start, $end] = [0, \count($characters)];
-        $white = static fn(string $character): bool => preg_match('/^[' . self::WHITE . ']$/u', $character) === 1;
+        $white = static fn(
+            #[SensitiveParameter]
+            string $character,
+        ): bool => preg_match('/^[' . self::WHITE . ']$/u', $character) === 1;
         while ($start < $end && $white($characters[$start])) {
             ++$start;
         }

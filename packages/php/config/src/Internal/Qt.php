@@ -67,7 +67,10 @@ final class Qt
     public static function unescaped(#[SensitiveParameter] string $raw): IniValue
     {
         [$items, $list] = self::items(self::units($raw));
-        $values = array_map(static fn(array $item): IniValue => self::typed(self::string($item)), $items);
+        $values = array_map(static fn(
+            #[SensitiveParameter]
+            array $item,
+        ): IniValue => self::typed(self::string($item)), $items);
 
         return $list ? IniValue::list($values) : ($values[0] ?? IniValue::text(''));
     }

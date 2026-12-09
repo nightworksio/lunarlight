@@ -72,7 +72,7 @@ final class Dotenv
      */
     public function keys(): array
     {
-        return array_map(static fn(array $entry): string => $entry['key'], $this->entries);
+        return array_map(static fn(#[SensitiveParameter] array $entry): string => $entry['key'], $this->entries);
     }
 
     /**
@@ -82,7 +82,10 @@ final class Dotenv
      */
     public function settings(): array
     {
-        return array_map(static fn(array $entry): array => [$entry['key'], $entry['value']], $this->entries);
+        return array_map(static fn(
+            #[SensitiveParameter]
+            array $entry,
+        ): array => [$entry['key'], $entry['value']], $this->entries);
     }
 
     /**
