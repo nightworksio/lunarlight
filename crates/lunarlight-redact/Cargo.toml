@@ -31,7 +31,7 @@ serde_json = { workspace = true, features = ["float_roundtrip"] }
 
 [dev-dependencies]
 # Every vector answered, and every wrong answer named at once.
-lunarlight-testkit = { workspace = true, features = ["clock", "secret"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "described", "secret"] }
 regex-automata.workspace = true
 
 [lints]
