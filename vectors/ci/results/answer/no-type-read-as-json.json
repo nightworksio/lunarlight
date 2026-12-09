@@ -1,0 +1,13 @@
+{
+  "component": "ci",
+  "case": "results/answer/no-type-read-as-json",
+  "input": {
+    "read": "finalized",
+    "status": 200,
+    "headers": [],
+    "body": "{\"ok\": true, \"entry_id\": \"1\"}"
+  },
+  "expect": {
+    "ok": 1
+  }
+}

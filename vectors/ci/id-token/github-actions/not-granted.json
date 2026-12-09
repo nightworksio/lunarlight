@@ -1,0 +1,13 @@
+{
+  "component": "ci",
+  "case": "id-token/github-actions/not-granted",
+  "input": {
+    "variables": {
+      "CI": "true",
+      "GITHUB_ACTIONS": "true"
+    }
+  },
+  "expect": {
+    "error": "not_granted"
+  }
+}

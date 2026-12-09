@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "uses/path-ending-in-a-slash",
+  "input": {
+    "text": "actions/checkout/@v4"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

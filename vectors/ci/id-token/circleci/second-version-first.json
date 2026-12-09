@@ -1,0 +1,17 @@
+{
+  "component": "ci",
+  "case": "id-token/circleci/second-version-first",
+  "input": {
+    "variables": {
+      "CI": "true",
+      "CIRCLECI": "true",
+      "CIRCLE_OIDC_TOKEN": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImludmVudGVkIiwidHlwIjoiSldUIn0.eyJpc3MiOiJodHRwczovL29pZGMuY2lyY2xlY2kuY29tL29yZy8wMDAwIiwiYXVkIjoiMDAwMCJ9.YW4gaW52ZW50ZWQgc2lnbmF0dXJl",
+      "CIRCLE_OIDC_TOKEN_V2": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImludmVudGVkIiwidHlwIjoiSldUIn0.eyJpc3MiOiJodHRwczovL29pZGMuY2lyY2xlY2kuY29tL29yZy8wMDAwIiwiYXVkIjoiMDAwMCIsInN1YiI6Im9yZy8wMDAwL3Byb2plY3QvMTExMS91c2VyLzIyMjIifQ.YW4gaW52ZW50ZWQgc2lnbmF0dXJl"
+    }
+  },
+  "expect": {
+    "ok": {
+      "held": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImludmVudGVkIiwidHlwIjoiSldUIn0.eyJpc3MiOiJodHRwczovL29pZGMuY2lyY2xlY2kuY29tL29yZy8wMDAwIiwiYXVkIjoiMDAwMCIsInN1YiI6Im9yZy8wMDAwL3Byb2plY3QvMTExMS91c2VyLzIyMjIifQ.YW4gaW52ZW50ZWQgc2lnbmF0dXJl"
+    }
+  }
+}

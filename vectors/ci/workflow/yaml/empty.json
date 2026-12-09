@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "workflow/yaml/empty",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "error": "empty",
+    "line": 1
+  }
+}

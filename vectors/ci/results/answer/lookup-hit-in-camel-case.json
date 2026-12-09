@@ -1,0 +1,21 @@
+{
+  "component": "ci",
+  "case": "results/answer/lookup-hit-in-camel-case",
+  "input": {
+    "read": "lookup",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"ok\": true, \"signedDownloadUrl\": \"https://blob.example/cache/0001?sv=2024-01-01&sig=an-invented-signature\", \"matchedKey\": \"deps-1\"}"
+  },
+  "expect": {
+    "ok": {
+      "key": "deps-1",
+      "address": "https://blob.example/cache/0001?sv=2024-01-01&sig=an-invented-signature"
+    }
+  }
+}

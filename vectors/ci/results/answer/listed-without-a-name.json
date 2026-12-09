@@ -1,0 +1,18 @@
+{
+  "component": "ci",
+  "case": "results/answer/listed-without-a-name",
+  "input": {
+    "read": "listed",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"artifacts\": [{\"database_id\": \"1\"}]}"
+  },
+  "expect": {
+    "error": "unanswered"
+  }
+}

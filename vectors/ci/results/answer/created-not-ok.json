@@ -1,0 +1,18 @@
+{
+  "component": "ci",
+  "case": "results/answer/created-not-ok",
+  "input": {
+    "read": "created",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"ok\": false}"
+  },
+  "expect": {
+    "error": "not_kept"
+  }
+}

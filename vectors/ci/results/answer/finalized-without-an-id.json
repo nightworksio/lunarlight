@@ -1,0 +1,18 @@
+{
+  "component": "ci",
+  "case": "results/answer/finalized-without-an-id",
+  "input": {
+    "read": "finalized",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"ok\": true}"
+  },
+  "expect": {
+    "ok": 0
+  }
+}

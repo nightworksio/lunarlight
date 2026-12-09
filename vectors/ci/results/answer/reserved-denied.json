@@ -1,0 +1,18 @@
+{
+  "component": "ci",
+  "case": "results/answer/reserved-denied",
+  "input": {
+    "read": "reserved",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"ok\": false, \"message\": \"cache write denied: read-only token\"}"
+  },
+  "expect": {
+    "ok": "denied"
+  }
+}

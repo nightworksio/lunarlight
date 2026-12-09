@@ -1,0 +1,18 @@
+{
+  "component": "ci",
+  "case": "results/answer/lookup-hit-without-a-key",
+  "input": {
+    "read": "lookup",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"ok\": true, \"signed_download_url\": \"https://blob.example/cache/0001?sv=2024-01-01&sig=an-invented-signature\"}"
+  },
+  "expect": {
+    "error": "unanswered"
+  }
+}

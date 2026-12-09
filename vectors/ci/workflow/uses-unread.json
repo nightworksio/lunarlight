@@ -1,0 +1,55 @@
+{
+  "component": "ci",
+  "case": "workflow/uses-unread",
+  "input": {
+    "text": "jobs:\n  a:\n    steps:\n      - uses: actions/checkout\n      - uses: ''\n"
+  },
+  "expect": {
+    "ok": {
+      "name": null,
+      "triggers": [],
+      "permissions": null,
+      "jobs": [
+        {
+          "id": "a",
+          "line": 2,
+          "name": null,
+          "if": null,
+          "needs": [],
+          "permissions": null,
+          "uses": null,
+          "steps": [
+            {
+              "line": 4,
+              "id": null,
+              "name": null,
+              "if": null,
+              "run": null,
+              "uses": {
+                "text": "actions/checkout",
+                "line": 4,
+                "pinned": false,
+                "form": null,
+                "error": "no_reference"
+              }
+            },
+            {
+              "line": 5,
+              "id": null,
+              "name": null,
+              "if": null,
+              "run": null,
+              "uses": {
+                "text": "",
+                "line": 5,
+                "pinned": false,
+                "form": null,
+                "error": "empty"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

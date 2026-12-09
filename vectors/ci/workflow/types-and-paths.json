@@ -1,0 +1,34 @@
+{
+  "component": "ci",
+  "case": "workflow/types-and-paths",
+  "input": {
+    "text": "on:\n  pull_request_target:\n    types: [opened, synchronize]\n    paths-ignore:\n      - docs/**\n"
+  },
+  "expect": {
+    "ok": {
+      "name": null,
+      "triggers": [
+        {
+          "event": "pull_request_target",
+          "filters": [
+            [
+              "types",
+              [
+                "opened",
+                "synchronize"
+              ]
+            ],
+            [
+              "paths-ignore",
+              [
+                "docs/**"
+              ]
+            ]
+          ]
+        }
+      ],
+      "permissions": null,
+      "jobs": []
+    }
+  }
+}

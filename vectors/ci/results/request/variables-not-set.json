@@ -1,0 +1,17 @@
+{
+  "component": "ci",
+  "case": "results/request/variables-not-set",
+  "input": {
+    "variables": {
+      "ACTIONS_RESULTS_URL": "https://results-receiver.actions.example/"
+    },
+    "call": {
+      "method": "reserve",
+      "key": "k",
+      "version": "v"
+    }
+  },
+  "expect": {
+    "error": "not_set"
+  }
+}

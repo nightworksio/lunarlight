@@ -1,0 +1,19 @@
+{
+  "component": "ci",
+  "case": "uses/image-by-a-digest-in-capitals",
+  "input": {
+    "text": "docker://alpine@SHA256:0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF"
+  },
+  "expect": {
+    "ok": {
+      "form": "docker",
+      "pinned": false,
+      "owner": null,
+      "repository": null,
+      "path": null,
+      "reference": null,
+      "image": "alpine@SHA256:0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF",
+      "digest": null
+    }
+  }
+}

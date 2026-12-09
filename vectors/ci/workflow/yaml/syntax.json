@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "workflow/yaml/syntax",
+  "input": {
+    "text": "jobs: [\n"
+  },
+  "expect": {
+    "error": "syntax",
+    "line": 2
+  }
+}

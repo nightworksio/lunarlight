@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "workflow/shape/on-a-number",
+  "input": {
+    "text": "on: 1.5\n"
+  },
+  "expect": {
+    "error": "shape",
+    "line": 1
+  }
+}

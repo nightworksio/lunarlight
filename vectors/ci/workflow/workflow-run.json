@@ -1,0 +1,39 @@
+{
+  "component": "ci",
+  "case": "workflow/workflow-run",
+  "input": {
+    "text": "on:\n  workflow_run:\n    workflows: [CI]\n    types: completed\n    branches: main\n"
+  },
+  "expect": {
+    "ok": {
+      "name": null,
+      "triggers": [
+        {
+          "event": "workflow_run",
+          "filters": [
+            [
+              "workflows",
+              [
+                "CI"
+              ]
+            ],
+            [
+              "types",
+              [
+                "completed"
+              ]
+            ],
+            [
+              "branches",
+              [
+                "main"
+              ]
+            ]
+          ]
+        }
+      ],
+      "permissions": null,
+      "jobs": []
+    }
+  }
+}

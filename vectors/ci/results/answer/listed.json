@@ -1,0 +1,31 @@
+{
+  "component": "ci",
+  "case": "results/answer/listed",
+  "input": {
+    "read": "listed",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"artifacts\": [{\"workflow_run_backend_id\": \"ce7f54c7-61c7-4aae-887f-30da475f5f1a\", \"workflow_job_run_backend_id\": \"ca395085-040a-526b-2ce8-bdc85f692774\", \"database_id\": \"11\", \"name\": \"report\", \"size\": \"20\", \"created_at\": \"2026-01-01T00:00:00Z\", \"digest\": \"sha256:ab\"}, {\"databaseId\": 12, \"name\": \"logs\", \"digest\": null}]}"
+  },
+  "expect": {
+    "ok": [
+      {
+        "id": 11,
+        "name": "report",
+        "size": 20,
+        "digest": "sha256:ab"
+      },
+      {
+        "id": 12,
+        "name": "logs",
+        "size": 0,
+        "digest": null
+      }
+    ]
+  }
+}

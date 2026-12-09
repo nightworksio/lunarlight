@@ -1,0 +1,19 @@
+{
+  "component": "ci",
+  "case": "uses/action-at-a-tag",
+  "input": {
+    "text": "actions/checkout@v4"
+  },
+  "expect": {
+    "ok": {
+      "form": "action",
+      "pinned": false,
+      "owner": "actions",
+      "repository": "checkout",
+      "path": null,
+      "reference": "v4",
+      "image": null,
+      "digest": null
+    }
+  }
+}

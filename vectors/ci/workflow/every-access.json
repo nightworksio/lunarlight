@@ -1,0 +1,28 @@
+{
+  "component": "ci",
+  "case": "workflow/every-access",
+  "input": {
+    "text": "permissions:\n  contents: read\n  packages: write\n  issues: none\n"
+  },
+  "expect": {
+    "ok": {
+      "name": null,
+      "triggers": [],
+      "permissions": [
+        [
+          "contents",
+          "read"
+        ],
+        [
+          "packages",
+          "write"
+        ],
+        [
+          "issues",
+          "none"
+        ]
+      ],
+      "jobs": []
+    }
+  }
+}

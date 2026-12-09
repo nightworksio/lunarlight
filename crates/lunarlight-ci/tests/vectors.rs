@@ -39,16 +39,62 @@
 //!   `left_out` the line that says what was left out, in which `{limit}`,
 //!   `{left}` and `{total}` stand for the most bytes, the sections left out
 //!   and the sections handed. `expect` is the summary.
+//! - `id-token/…`: `input` is `{ "variables", "ask", "answer" }`: the
+//!   job's variables as in `job/…`; what is asked, `{ "audience",
+//!   "variable", "service_connection" }`, each left out where it is not;
+//!   and the CI's answer to the request for the token, `{ "status",
+//!   "headers", "body" }`, `headers` `[name, value]` pairs and `body` a
+//!   text or `null` where it is longer than is read, left out where
+//!   nothing is answered. `expect` is `{ "ok": { "held" } }`, the token a
+//!   variable holds, or `{ "ok": { "request", "token" } }`: the request,
+//!   `{ "method", "url", "headers", "body" }` with its headers as `Name:
+//!   value` in order and every secret in full, and the token the answer
+//!   holds, left out where there is no answer. An error is `no_ci`,
+//!   `unsupported`, `unnamed`, `not_set`, `not_granted`, `address`,
+//!   `refused`, `too_long`, `unanswered`, `unreadable` or `audience`.
+//! - `uses/…`: `input` is `{ "text" }`, a `uses:`. `expect` is `{ "ok": {
+//!   "form", "pinned", "owner", "repository", "path", "reference",
+//!   "image", "digest" } }`, `form` `action`, `local` or `docker` and each
+//!   other `null` where the form has none of it, or an error: `empty`,
+//!   `expression`, `no_reference` or `malformed`.
+//! - `workflow/…`: `input` is `{ "text", "values" }`, `values` the most
+//!   values the text is read with, left out for `yaml`'s own. `expect` is
+//!   `{ "ok": { "name", "triggers", "permissions", "jobs" } }`: each
+//!   trigger `{ "event", "filters" }`, the filters `[key, [values]]` in
+//!   order; permissions `null`, `read-all`, `write-all` or `[scope,
+//!   access]` pairs in order; each job `{ "id", "line", "name", "if",
+//!   "needs", "permissions", "uses", "steps" }` and each step `{ "line",
+//!   "id", "name", "if", "run", "uses" }`, a `uses` `null` or `{ "text",
+//!   "line", "pinned", "form", "error" }`. An error is `{ "error", "line"
+//!   }`: `shape`, or the kind `yaml` names.
+//! - `results/request/…`: `input` is `{ "url", "token" }` or `{
+//!   "variables" }`, the service, and `call`, `{ "method" }` with its
+//!   arguments: `lookup` `key`, `restore`, `version`; `reserve` `key`,
+//!   `version`; `finalize` `key`, `version`, `size`; `create_artifact`
+//!   `name`, `media`; `finalize_artifact` `name`, `size`, `digest`;
+//!   `list_artifacts` `name`; `artifact_address` and `delete_artifact`
+//!   `name`. `expect` is the request, as in `id-token/…`, or an error:
+//!   `not_set`, `address` or `no_run`.
+//! - `results/answer/…`: `input` is `{ "read", "status", "headers", "body"
+//!   }`, the answer as in `id-token/…`, read as the answer to `lookup`
+//!   (`{ "key", "address" }` or `null`), `reserved` (`{ "upload" }`,
+//!   `taken` or `denied`), `finalized`, `artifact_finalized` or `deleted`
+//!   (an id), `created` or `address` (a signed address), or `listed`
+//!   (each `{ "id", "name", "size", "digest" }`). An error is `address`,
+//!   `refused`, `too_long`, `unanswered` or `not_kept`.
 //!
 //! The variables of a job hold no credential: every token here is
-//! invented.
+//! invented, and so is every JWT, whose signature signs nothing.
 
 #[cfg(test)]
 mod runner {
+    use lunarlight_ci::results::{self, Reservation, Results, ResultsError, Signed};
+    use lunarlight_ci::workflow::{Options, Permissions, Used, Uses, UsesError, Workflow};
     use lunarlight_ci::{
-        Annotation, Inline, Job, Level, LogLine, PullRequest, Summary, Variables, continuing,
-        inert, masks, output,
+        Annotation, Ask, Found, IdTokenError, Inline, Job, Level, LogLine, PullRequest, Summary,
+        Variables, continuing, inert, masks, output,
     };
+    use lunarlight_http::{Headers, Request, Response};
     use lunarlight_secret::Secret;
     use lunarlight_testkit::vectors::Vector;
     use serde_json::{Value, json};
@@ -152,7 +198,236 @@ mod runner {
         }))
     }
 
-    fn answer(case: &str, input: &Value) -> Result<Value, String> {
+    /// A request as a vector writes it: its headers as `Name: value` in
+    /// order, every secret in full, and its body as the JSON it holds, as
+    /// text, or `null`.
+    fn request(request: &Request) -> Value {
+        let headers: Vec<String> = request
+            .headers
+            .iter()
+            .map(|(name, value)| format!("{name}: {}", value.expose().as_str()))
+            .collect();
+        let body = if request.body.is_empty() {
+            Value::Null
+        } else {
+            serde_json::from_slice(&request.body)
+                .unwrap_or_else(|_| json!(String::from_utf8(request.body.clone()).unwrap()))
+        };
+        json!({
+            "method": request.method.as_str(),
+            "url": request.url.expose().as_str(),
+            "headers": headers,
+            "body": body,
+        })
+    }
+
+    /// The answer `answer` writes: `status`, `headers` as `[name, value]`
+    /// pairs, and `body`, or `null` for one longer than is read.
+    fn response(answer: &Value) -> Response {
+        let status = u16::try_from(answer["status"].as_u64().unwrap()).unwrap();
+        let headers = Headers::received(
+            answer["headers"]
+                .as_array()
+                .map(Vec::as_slice)
+                .unwrap_or_default()
+                .iter()
+                .map(|pair| (pair[0].as_str().unwrap(), pair[1].as_str().unwrap())),
+        );
+        match answer["body"].as_str() {
+            Some(body) => Response::new(status, headers, body),
+            None => Response::new(status, headers, " ").within(0),
+        }
+    }
+
+    fn variables(input: &Value) -> Variables {
+        input["variables"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .map(|(name, value)| (name.clone(), value.as_str().unwrap().to_owned()))
+            .collect()
+    }
+
+    fn id_token(input: &Value) -> Result<Value, Value> {
+        let refused = |error: IdTokenError| json!({ "error": error.kind() });
+        let mut ask = Ask::new();
+        let asked = &input["ask"];
+        if let Some(audience) = asked["audience"].as_str() {
+            ask = ask.audience(audience);
+        }
+        if let Some(variable) = asked["variable"].as_str() {
+            ask = ask.variable(variable);
+        }
+        if let Some(connection) = asked["service_connection"].as_str() {
+            ask = ask.service_connection(connection);
+        }
+        match lunarlight_ci::id_token(&variables(input), &ask).map_err(refused)? {
+            Found::Held(token) => Ok(json!({ "held": token.expose().as_str() })),
+            Found::Asked(asking) => {
+                let shown = request(&asking.request());
+                let Some(answer) = input.get("answer") else {
+                    return Ok(json!({ "request": shown }));
+                };
+                let token = asking.read(&response(answer)).map_err(refused)?;
+                Ok(json!({ "request": shown, "token": token.expose().as_str() }))
+            }
+            _ => panic!("no other way of handing a token over"),
+        }
+    }
+
+    fn uses(text: &str) -> Result<Value, &'static str> {
+        let uses = Uses::read(text).map_err(|error| error.kind())?;
+        let mut found = json!({
+            "form": uses.form(), "pinned": uses.pinned(),
+            "owner": null, "repository": null, "path": null, "reference": null,
+            "image": null, "digest": null,
+        });
+        match &uses {
+            Uses::Action(action) => {
+                found["owner"] = json!(action.owner());
+                found["repository"] = json!(action.repository());
+                found["path"] = json!(action.path());
+                found["reference"] = json!(action.reference());
+            }
+            Uses::Local(local) => found["path"] = json!(local.path()),
+            Uses::Docker(docker) => {
+                found["image"] = json!(docker.image());
+                found["digest"] = json!(docker.digest());
+            }
+            _ => panic!("no other form"),
+        }
+        Ok(found)
+    }
+
+    fn used(used: Option<&Used>) -> Value {
+        used.map_or(Value::Null, |used| {
+            json!({
+                "text": used.text(),
+                "line": used.line(),
+                "pinned": used.pinned(),
+                "form": used.uses().ok().map(Uses::form),
+                "error": used.uses().err().map(UsesError::kind),
+            })
+        })
+    }
+
+    fn permissions(permissions: Option<&Permissions>) -> Value {
+        match permissions {
+            None => Value::Null,
+            Some(Permissions::ReadAll) => json!("read-all"),
+            Some(Permissions::WriteAll) => json!("write-all"),
+            Some(Permissions::Scopes(scopes)) => json!(
+                scopes
+                    .iter()
+                    .map(|(scope, access)| json!([scope, access.name()]))
+                    .collect::<Vec<_>>()
+            ),
+            Some(_) => panic!("no other permissions"),
+        }
+    }
+
+    fn workflow(input: &Value) -> Result<Value, Value> {
+        let mut options = Options::new();
+        if let Some(values) = input["values"].as_u64() {
+            options = options.values(usize::try_from(values).unwrap());
+        }
+        let workflow = Workflow::read(text(input, "text"), &options)
+            .map_err(|error| json!({ "error": error.kind(), "line": error.line() }))?;
+        let triggers: Vec<Value> = workflow
+            .triggers()
+            .iter()
+            .map(|trigger| json!({ "event": trigger.event(), "filters": trigger.filters() }))
+            .collect();
+        let jobs: Vec<Value> = workflow
+            .jobs()
+            .iter()
+            .map(|job| {
+                let steps: Vec<Value> = job
+                    .steps()
+                    .iter()
+                    .map(|step| {
+                        json!({
+                            "line": step.line(), "id": step.id(), "name": step.name(),
+                            "if": step.condition(), "run": step.run(), "uses": used(step.uses()),
+                        })
+                    })
+                    .collect();
+                json!({
+                    "id": job.id(), "line": job.line(), "name": job.name(),
+                    "if": job.condition(), "needs": job.needs(),
+                    "permissions": permissions(job.permissions()),
+                    "uses": used(job.uses()), "steps": steps,
+                })
+            })
+            .collect();
+        Ok(json!({
+            "name": workflow.name(),
+            "triggers": triggers,
+            "permissions": permissions(workflow.permissions()),
+            "jobs": jobs,
+        }))
+    }
+
+    /// The results service of `results/…`: `request/…` asks for the
+    /// request of a `call`, and `answer/…` reads an answer as `read` says.
+    fn results(case: &str, input: &Value) -> Result<Value, Value> {
+        let refused = |error: ResultsError| json!({ "error": error.kind() });
+        let shown = |made: Result<Request, ResultsError>| made.map(|made| request(&made)).map_err(refused);
+        if case.starts_with("results/request/") {
+            let service = match input.get("variables") {
+                Some(_) => Results::from_variables(&variables(input)),
+                None => Results::new(text(input, "url"), Secret::new(text(input, "token").to_owned())),
+            }
+            .map_err(refused)?;
+            let call = &input["call"];
+            let name = |key: &str| call[key].as_str().unwrap();
+            let texts = |key: &str| -> Vec<&str> {
+                call[key].as_array().map(Vec::as_slice).unwrap_or_default().iter().map(|one| one.as_str().unwrap()).collect()
+            };
+            return match name("method") {
+                "lookup" => Ok(request(&service.lookup(name("key"), &texts("restore"), name("version")))),
+                "reserve" => Ok(request(&service.reserve(name("key"), name("version")))),
+                "finalize" => Ok(request(&service.finalize(name("key"), name("version"), call["size"].as_u64().unwrap()))),
+                "create_artifact" => shown(service.create_artifact(name("name"), name("media"))),
+                "finalize_artifact" => shown(service.finalize_artifact(name("name"), call["size"].as_u64().unwrap(), call["digest"].as_str())),
+                "list_artifacts" => shown(service.list_artifacts(call["name"].as_str())),
+                "artifact_address" => shown(service.artifact_address(name("name"))),
+                "delete_artifact" => shown(service.delete_artifact(name("name"))),
+                other => panic!("{other} is no method"),
+            };
+        }
+        let response = response(input);
+        let signed = |signed: &Signed| signed.expose().expose().clone();
+        match text(input, "read") {
+            "lookup" => Ok(results::read_lookup(&response).map_err(refused)?.map_or(Value::Null, |hit| {
+                json!({ "key": hit.key(), "address": signed(hit.address()) })
+            })),
+            "reserved" => Ok(match results::read_reserved(&response).map_err(refused)? {
+                Reservation::Upload(address) => json!({ "upload": signed(&address) }),
+                Reservation::Taken => json!("taken"),
+                Reservation::Denied => json!("denied"),
+                _ => panic!("no other reservation"),
+            }),
+            "finalized" => Ok(json!(results::read_finalized(&response).map_err(refused)?)),
+            "created" => Ok(json!(signed(&results::read_created(&response).map_err(refused)?))),
+            "artifact_finalized" => Ok(json!(results::read_artifact_finalized(&response).map_err(refused)?)),
+            "deleted" => Ok(json!(results::read_deleted(&response).map_err(refused)?)),
+            "address" => Ok(json!(signed(&results::read_address(&response).map_err(refused)?))),
+            "listed" => Ok(json!(
+                results::read_listed(&response)
+                    .map_err(refused)?
+                    .iter()
+                    .map(|artifact| json!({
+                        "id": artifact.id(), "name": artifact.name(),
+                        "size": artifact.size(), "digest": artifact.digest(),
+                    }))
+                    .collect::<Vec<_>>()
+            )),
+            other => panic!("{other} is no answer read"),
+        }
+    }
+
+    fn answer(case: &str, input: &Value) -> Result<Value, Value> {
         let kind = case.split('/').next().unwrap();
         Ok(match kind {
             "job" => job(input),
@@ -171,7 +446,7 @@ mod runner {
                     text(input, "value"),
                     text(input, "delimiter")
                 )
-                .map_err(|error| error.kind().to_owned())?
+                .map_err(|error| json!({ "error": error.kind() }))?
             ),
             "inert" => json!(inert(text(input, "text"))),
             "continuing" => json!(continuing(text(input, "line"), text(input, "text"))),
@@ -189,6 +464,10 @@ mod runner {
             }
             "inline" => json!(Inline(text(input, "text")).to_string()),
             "summary" => summary(input),
+            "id-token" => id_token(input)?,
+            "uses" => uses(text(input, "text")).map_err(|kind| json!({ "error": kind }))?,
+            "workflow" => workflow(input)?,
+            "results" => results(case, input)?,
             other => panic!("{other} is no kind of case"),
         })
     }
@@ -198,7 +477,7 @@ mod runner {
         lunarlight_testkit::vectors::answer_vectors(VECTORS, "ci", |vector: Vector| {
             let answer = match answer(&vector.case, &vector.input) {
                 Ok(answer) => json!({ "ok": answer }),
-                Err(kind) => json!({ "error": kind }),
+                Err(error) => error,
             };
             (vector.expect, answer)
         })

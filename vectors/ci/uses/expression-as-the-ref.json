@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "uses/expression-as-the-ref",
+  "input": {
+    "text": "actions/checkout@${{ env.REF }}"
+  },
+  "expect": {
+    "error": "expression"
+  }
+}

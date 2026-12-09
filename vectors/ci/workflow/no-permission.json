@@ -1,0 +1,15 @@
+{
+  "component": "ci",
+  "case": "workflow/no-permission",
+  "input": {
+    "text": "permissions: {}\n"
+  },
+  "expect": {
+    "ok": {
+      "name": null,
+      "triggers": [],
+      "permissions": [],
+      "jobs": []
+    }
+  }
+}

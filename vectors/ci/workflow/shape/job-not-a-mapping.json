@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "workflow/shape/job-not-a-mapping",
+  "input": {
+    "text": "jobs:\n  a: 1\n"
+  },
+  "expect": {
+    "error": "shape",
+    "line": 2
+  }
+}

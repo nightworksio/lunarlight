@@ -1,0 +1,35 @@
+{
+  "component": "ci",
+  "case": "id-token/azure-pipelines/answered",
+  "input": {
+    "variables": {
+      "TF_BUILD": "True",
+      "SYSTEM_OIDCREQUESTURI": "https://dev.azure.example/acme/00000000/_apis/distributedtask/hubs/build/plans/1/jobs/2/oidctoken",
+      "SYSTEM_ACCESSTOKEN": "an-invented-access-token",
+      "AZURESUBSCRIPTION_SERVICE_CONNECTION_ID": "11111111-2222-3333-4444-555555555555"
+    },
+    "ask": {
+      "audience": "api://AzureADTokenExchange"
+    },
+    "answer": {
+      "status": 200,
+      "headers": [],
+      "body": "{\"oidcToken\": \"eyJhbGciOiJSUzI1NiIsImtpZCI6ImludmVudGVkIiwidHlwIjoiSldUIn0.eyJpc3MiOiJodHRwczovL3ZzdG9rZW4uZGV2LmF6dXJlLmV4YW1wbGUvMDAwMCIsImF1ZCI6ImFwaTovL0F6dXJlQURUb2tlbkV4Y2hhbmdlIn0.YW4gaW52ZW50ZWQgc2lnbmF0dXJl\"}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "request": {
+        "method": "POST",
+        "url": "https://dev.azure.example/acme/00000000/_apis/distributedtask/hubs/build/plans/1/jobs/2/oidctoken?api-version=7.1&serviceConnectionId=11111111-2222-3333-4444-555555555555",
+        "headers": [
+          "Content-Type: application/json",
+          "Accept: application/json",
+          "Authorization: Bearer an-invented-access-token"
+        ],
+        "body": null
+      },
+      "token": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImludmVudGVkIiwidHlwIjoiSldUIn0.eyJpc3MiOiJodHRwczovL3ZzdG9rZW4uZGV2LmF6dXJlLmV4YW1wbGUvMDAwMCIsImF1ZCI6ImFwaTovL0F6dXJlQURUb2tlbkV4Y2hhbmdlIn0.YW4gaW52ZW50ZWQgc2lnbmF0dXJl"
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "workflow/shape/run-a-float",
+  "input": {
+    "text": "jobs:\n  a:\n    steps:\n      - run: 1.5\n"
+  },
+  "expect": {
+    "error": "shape",
+    "line": 4
+  }
+}

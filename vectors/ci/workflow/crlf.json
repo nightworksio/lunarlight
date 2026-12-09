@@ -1,0 +1,46 @@
+{
+  "component": "ci",
+  "case": "workflow/crlf",
+  "input": {
+    "text": "on: push\r\njobs:\r\n  a:\r\n    steps:\r\n      - uses: a/b@c\r\n"
+  },
+  "expect": {
+    "ok": {
+      "name": null,
+      "triggers": [
+        {
+          "event": "push",
+          "filters": []
+        }
+      ],
+      "permissions": null,
+      "jobs": [
+        {
+          "id": "a",
+          "line": 3,
+          "name": null,
+          "if": null,
+          "needs": [],
+          "permissions": null,
+          "uses": null,
+          "steps": [
+            {
+              "line": 5,
+              "id": null,
+              "name": null,
+              "if": null,
+              "run": null,
+              "uses": {
+                "text": "a/b@c",
+                "line": 5,
+                "pinned": false,
+                "form": "action",
+                "error": null
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

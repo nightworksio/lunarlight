@@ -1,0 +1,18 @@
+{
+  "component": "ci",
+  "case": "id-token/elsewhere/jenkins-variable-named",
+  "input": {
+    "variables": {
+      "BUILD_TAG": "jenkins-app-7",
+      "VAULT_ID_TOKEN": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImludmVudGVkIiwidHlwIjoiSldUIn0.eyJhdWQiOiJodHRwczovL2dpdGh1Yi5jb20vYWNtZSJ9.YW4gaW52ZW50ZWQgc2lnbmF0dXJl"
+    },
+    "ask": {
+      "variable": "VAULT_ID_TOKEN"
+    }
+  },
+  "expect": {
+    "ok": {
+      "held": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImludmVudGVkIiwidHlwIjoiSldUIn0.eyJhdWQiOiJodHRwczovL2dpdGh1Yi5jb20vYWNtZSJ9.YW4gaW52ZW50ZWQgc2lnbmF0dXJl"
+    }
+  }
+}

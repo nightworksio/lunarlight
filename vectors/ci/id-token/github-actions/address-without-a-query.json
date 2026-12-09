@@ -1,0 +1,28 @@
+{
+  "component": "ci",
+  "case": "id-token/github-actions/address-without-a-query",
+  "input": {
+    "variables": {
+      "CI": "true",
+      "GITHUB_ACTIONS": "true",
+      "ACTIONS_ID_TOKEN_REQUEST_URL": "https://token.actions.example/idtoken",
+      "ACTIONS_ID_TOKEN_REQUEST_TOKEN": "an-invented-request-token"
+    },
+    "ask": {
+      "audience": "sts.example"
+    }
+  },
+  "expect": {
+    "ok": {
+      "request": {
+        "method": "GET",
+        "url": "https://token.actions.example/idtoken?audience=sts.example",
+        "headers": [
+          "Accept: application/json",
+          "Authorization: Bearer an-invented-request-token"
+        ],
+        "body": null
+      }
+    }
+  }
+}

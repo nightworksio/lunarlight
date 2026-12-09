@@ -1,0 +1,42 @@
+{
+  "component": "ci",
+  "case": "workflow/scalars-read-as-text",
+  "input": {
+    "text": "on:\n  push:\n    branches: [1, true, x]\njobs:\n  a:\n    name: 7\n    needs: 2\n"
+  },
+  "expect": {
+    "ok": {
+      "name": null,
+      "triggers": [
+        {
+          "event": "push",
+          "filters": [
+            [
+              "branches",
+              [
+                "1",
+                "true",
+                "x"
+              ]
+            ]
+          ]
+        }
+      ],
+      "permissions": null,
+      "jobs": [
+        {
+          "id": "a",
+          "line": 5,
+          "name": "7",
+          "if": null,
+          "needs": [
+            "2"
+          ],
+          "permissions": null,
+          "uses": null,
+          "steps": []
+        }
+      ]
+    }
+  }
+}

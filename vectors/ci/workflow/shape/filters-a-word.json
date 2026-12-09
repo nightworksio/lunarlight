@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "workflow/shape/filters-a-word",
+  "input": {
+    "text": "on:\n  push: main\n"
+  },
+  "expect": {
+    "error": "shape",
+    "line": 2
+  }
+}

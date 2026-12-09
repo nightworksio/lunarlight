@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "workflow/shape/needs-a-mapping",
+  "input": {
+    "text": "jobs:\n  a:\n    needs: {b: c}\n"
+  },
+  "expect": {
+    "error": "shape",
+    "line": 3
+  }
+}

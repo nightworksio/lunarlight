@@ -1,0 +1,13 @@
+{
+  "component": "ci",
+  "case": "id-token/elsewhere/buildkite",
+  "input": {
+    "variables": {
+      "CI": "true",
+      "BUILDKITE": "true"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

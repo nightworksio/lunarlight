@@ -1,0 +1,18 @@
+{
+  "component": "ci",
+  "case": "results/answer/id-large",
+  "input": {
+    "read": "finalized",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"ok\": true, \"entry_id\": \"9007199254740991\"}"
+  },
+  "expect": {
+    "ok": 9007199254740991
+  }
+}

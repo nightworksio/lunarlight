@@ -1,0 +1,18 @@
+{
+  "component": "ci",
+  "case": "results/answer/lookup-plain-address",
+  "input": {
+    "read": "lookup",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"ok\": true, \"signed_download_url\": \"http://blob.example/x\", \"matched_key\": \"k\"}"
+  },
+  "expect": {
+    "error": "address"
+  }
+}

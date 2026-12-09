@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "workflow/yaml/tag",
+  "input": {
+    "text": "on: !!str push\n"
+  },
+  "expect": {
+    "error": "tag",
+    "line": 1
+  }
+}

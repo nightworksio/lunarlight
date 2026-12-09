@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "uses/empty-owner",
+  "input": {
+    "text": "/checkout@v4"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

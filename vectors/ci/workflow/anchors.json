@@ -1,0 +1,79 @@
+{
+  "component": "ci",
+  "case": "workflow/anchors",
+  "input": {
+    "text": "on: push\njobs:\n  a:\n    steps:\n      - &checkout\n        uses: actions/checkout@v4\n  b:\n    steps:\n      - *checkout\n      - run: echo ${{ secrets.TOKEN }}\n"
+  },
+  "expect": {
+    "ok": {
+      "name": null,
+      "triggers": [
+        {
+          "event": "push",
+          "filters": []
+        }
+      ],
+      "permissions": null,
+      "jobs": [
+        {
+          "id": "a",
+          "line": 3,
+          "name": null,
+          "if": null,
+          "needs": [],
+          "permissions": null,
+          "uses": null,
+          "steps": [
+            {
+              "line": 5,
+              "id": null,
+              "name": null,
+              "if": null,
+              "run": null,
+              "uses": {
+                "text": "actions/checkout@v4",
+                "line": 6,
+                "pinned": false,
+                "form": "action",
+                "error": null
+              }
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "line": 7,
+          "name": null,
+          "if": null,
+          "needs": [],
+          "permissions": null,
+          "uses": null,
+          "steps": [
+            {
+              "line": 5,
+              "id": null,
+              "name": null,
+              "if": null,
+              "run": null,
+              "uses": {
+                "text": "actions/checkout@v4",
+                "line": 6,
+                "pinned": false,
+                "form": "action",
+                "error": null
+              }
+            },
+            {
+              "line": 10,
+              "id": null,
+              "name": null,
+              "if": null,
+              "run": "echo ${{ secrets.TOKEN }}",
+              "uses": null
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

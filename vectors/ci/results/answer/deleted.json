@@ -1,0 +1,18 @@
+{
+  "component": "ci",
+  "case": "results/answer/deleted",
+  "input": {
+    "read": "deleted",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"ok\": true, \"artifactId\": \"6\"}"
+  },
+  "expect": {
+    "ok": 6
+  }
+}

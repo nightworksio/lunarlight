@@ -1,0 +1,18 @@
+{
+  "component": "ci",
+  "case": "results/answer/reserved-taken",
+  "input": {
+    "read": "reserved",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"ok\": false, \"message\": \"already exists\"}"
+  },
+  "expect": {
+    "ok": "taken"
+  }
+}

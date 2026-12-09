@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "uses/empty-part-of-the-path",
+  "input": {
+    "text": "actions/checkout//a@v4"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

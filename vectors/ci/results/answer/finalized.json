@@ -1,0 +1,18 @@
+{
+  "component": "ci",
+  "case": "results/answer/finalized",
+  "input": {
+    "read": "finalized",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"ok\": true, \"entry_id\": \"77\"}"
+  },
+  "expect": {
+    "ok": 77
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "uses/owner-alone",
+  "input": {
+    "text": "actions@v4"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

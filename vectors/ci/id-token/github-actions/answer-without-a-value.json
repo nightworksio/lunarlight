@@ -1,0 +1,20 @@
+{
+  "component": "ci",
+  "case": "id-token/github-actions/answer-without-a-value",
+  "input": {
+    "variables": {
+      "CI": "true",
+      "GITHUB_ACTIONS": "true",
+      "ACTIONS_ID_TOKEN_REQUEST_URL": "https://token.actions.example/_apis/idtoken?api-version=2.0",
+      "ACTIONS_ID_TOKEN_REQUEST_TOKEN": "an-invented-request-token"
+    },
+    "answer": {
+      "status": 200,
+      "headers": [],
+      "body": "{\"count\": 0}"
+    }
+  },
+  "expect": {
+    "error": "unanswered"
+  }
+}

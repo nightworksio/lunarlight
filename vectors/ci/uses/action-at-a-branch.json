@@ -1,0 +1,19 @@
+{
+  "component": "ci",
+  "case": "uses/action-at-a-branch",
+  "input": {
+    "text": "acme/tool@refs/heads/main"
+  },
+  "expect": {
+    "ok": {
+      "form": "action",
+      "pinned": false,
+      "owner": "acme",
+      "repository": "tool",
+      "path": null,
+      "reference": "refs/heads/main",
+      "image": null,
+      "digest": null
+    }
+  }
+}

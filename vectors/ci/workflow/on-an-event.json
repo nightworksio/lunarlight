@@ -1,0 +1,20 @@
+{
+  "component": "ci",
+  "case": "workflow/on-an-event",
+  "input": {
+    "text": "on: push\n"
+  },
+  "expect": {
+    "ok": {
+      "name": null,
+      "triggers": [
+        {
+          "event": "push",
+          "filters": []
+        }
+      ],
+      "permissions": null,
+      "jobs": []
+    }
+  }
+}

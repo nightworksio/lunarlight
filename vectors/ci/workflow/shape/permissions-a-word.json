@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "workflow/shape/permissions-a-word",
+  "input": {
+    "text": "permissions: read\n"
+  },
+  "expect": {
+    "error": "shape",
+    "line": 1
+  }
+}

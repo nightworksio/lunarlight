@@ -1,0 +1,20 @@
+{
+  "component": "ci",
+  "case": "results/answer/reserved",
+  "input": {
+    "read": "reserved",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"ok\": true, \"signed_upload_url\": \"https://blob.example/cache/0001?sv=2024-01-01&sig=an-invented-signature\"}"
+  },
+  "expect": {
+    "ok": {
+      "upload": "https://blob.example/cache/0001?sv=2024-01-01&sig=an-invented-signature"
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "workflow/shape/schedule-without-cron",
+  "input": {
+    "text": "on:\n  schedule:\n    - at: 3\n"
+  },
+  "expect": {
+    "error": "shape",
+    "line": 3
+  }
+}

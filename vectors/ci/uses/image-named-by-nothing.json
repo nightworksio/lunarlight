@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "uses/image-named-by-nothing",
+  "input": {
+    "text": "docker://"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

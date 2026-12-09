@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "uses/expression",
+  "input": {
+    "text": "${{ matrix.action }}"
+  },
+  "expect": {
+    "error": "expression"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "ci",
+  "case": "results/request/list-artifacts-with-a-token-that-names-no-run",
+  "input": {
+    "url": "https://results-receiver.actions.example/",
+    "token": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImludmVudGVkIiwidHlwIjoiSldUIn0.eyJzY3AiOiJBY3Rpb25zLkdlbmVyaWNSZWFkOjAwMDAwMDAwLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMCJ9.YW4gaW52ZW50ZWQgc2lnbmF0dXJl",
+    "call": {
+      "method": "list_artifacts",
+      "name": "a"
+    }
+  },
+  "expect": {
+    "error": "no_run"
+  }
+}

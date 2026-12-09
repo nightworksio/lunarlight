@@ -1,0 +1,19 @@
+{
+  "component": "ci",
+  "case": "id-token/circleci/first-version",
+  "input": {
+    "variables": {
+      "CI": "true",
+      "CIRCLECI": "true",
+      "CIRCLE_OIDC_TOKEN": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImludmVudGVkIiwidHlwIjoiSldUIn0.eyJpc3MiOiJodHRwczovL29pZGMuY2lyY2xlY2kuY29tL29yZy8wMDAwIiwiYXVkIjoiMDAwMCJ9.YW4gaW52ZW50ZWQgc2lnbmF0dXJl"
+    },
+    "ask": {
+      "audience": "0000"
+    }
+  },
+  "expect": {
+    "ok": {
+      "held": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImludmVudGVkIiwidHlwIjoiSldUIn0.eyJpc3MiOiJodHRwczovL29pZGMuY2lyY2xlY2kuY29tL29yZy8wMDAwIiwiYXVkIjoiMDAwMCJ9.YW4gaW52ZW50ZWQgc2lnbmF0dXJl"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "ci",
+  "case": "uses/action-at-a-commit-in-capitals",
+  "input": {
+    "text": "actions/checkout@8E5E7E5AB8B370D6C329EC480221332ADA57F0AB"
+  },
+  "expect": {
+    "ok": {
+      "form": "action",
+      "pinned": false,
+      "owner": "actions",
+      "repository": "checkout",
+      "path": null,
+      "reference": "8E5E7E5AB8B370D6C329EC480221332ADA57F0AB",
+      "image": null,
+      "digest": null
+    }
+  }
+}

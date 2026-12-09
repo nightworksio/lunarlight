@@ -1,0 +1,13 @@
+{
+  "component": "ci",
+  "case": "id-token/elsewhere/bitbucket-pipelines",
+  "input": {
+    "variables": {
+      "CI": "true",
+      "BITBUCKET_BUILD_NUMBER": "7"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

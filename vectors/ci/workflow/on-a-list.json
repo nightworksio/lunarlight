@@ -1,0 +1,24 @@
+{
+  "component": "ci",
+  "case": "workflow/on-a-list",
+  "input": {
+    "text": "on: [push, pull_request]\n"
+  },
+  "expect": {
+    "ok": {
+      "name": null,
+      "triggers": [
+        {
+          "event": "push",
+          "filters": []
+        },
+        {
+          "event": "pull_request",
+          "filters": []
+        }
+      ],
+      "permissions": null,
+      "jobs": []
+    }
+  }
+}

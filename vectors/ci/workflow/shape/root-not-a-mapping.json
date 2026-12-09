@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "workflow/shape/root-not-a-mapping",
+  "input": {
+    "text": "- a\n"
+  },
+  "expect": {
+    "error": "shape",
+    "line": 1
+  }
+}

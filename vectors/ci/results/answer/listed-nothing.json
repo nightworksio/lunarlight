@@ -1,0 +1,18 @@
+{
+  "component": "ci",
+  "case": "results/answer/listed-nothing",
+  "input": {
+    "read": "listed",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{}"
+  },
+  "expect": {
+    "ok": []
+  }
+}

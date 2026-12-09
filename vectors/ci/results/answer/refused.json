@@ -1,0 +1,18 @@
+{
+  "component": "ci",
+  "case": "results/answer/refused",
+  "input": {
+    "read": "lookup",
+    "status": 401,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"code\": \"unauthenticated\", \"msg\": \"Bad credentials\"}"
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

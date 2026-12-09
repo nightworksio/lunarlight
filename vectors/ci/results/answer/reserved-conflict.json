@@ -1,0 +1,18 @@
+{
+  "component": "ci",
+  "case": "results/answer/reserved-conflict",
+  "input": {
+    "read": "reserved",
+    "status": 409,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"code\": \"already_exists\", \"msg\": \"exists\"}"
+  },
+  "expect": {
+    "ok": "taken"
+  }
+}

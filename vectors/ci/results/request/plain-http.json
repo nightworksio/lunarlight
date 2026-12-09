@@ -1,0 +1,16 @@
+{
+  "component": "ci",
+  "case": "results/request/plain-http",
+  "input": {
+    "url": "http://results.example/",
+    "token": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImludmVudGVkIiwidHlwIjoiSldUIn0.eyJzY3AiOiJBY3Rpb25zLkdlbmVyaWNSZWFkOjAwMDAwMDAwLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMCBBY3Rpb25zLlJlc3VsdHM6Y2U3ZjU0YzctNjFjNy00YWFlLTg4N2YtMzBkYTQ3NWY1ZjFhOmNhMzk1MDg1LTA0MGEtNTI2Yi0yY2U4LWJkYzg1ZjY5Mjc3NCJ9.YW4gaW52ZW50ZWQgc2lnbmF0dXJl",
+    "call": {
+      "method": "reserve",
+      "key": "k",
+      "version": "v"
+    }
+  },
+  "expect": {
+    "error": "address"
+  }
+}

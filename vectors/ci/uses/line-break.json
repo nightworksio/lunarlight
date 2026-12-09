@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "uses/line-break",
+  "input": {
+    "text": "actions/checkout@v4\n"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

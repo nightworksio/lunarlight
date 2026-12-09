@@ -1,0 +1,19 @@
+{
+  "component": "ci",
+  "case": "uses/action-at-41-digits",
+  "input": {
+    "text": "actions/checkout@8e5e7e5ab8b370d6c329ec480221332ada57f0ab0"
+  },
+  "expect": {
+    "ok": {
+      "form": "action",
+      "pinned": false,
+      "owner": "actions",
+      "repository": "checkout",
+      "path": null,
+      "reference": "8e5e7e5ab8b370d6c329ec480221332ada57f0ab0",
+      "image": null,
+      "digest": null
+    }
+  }
+}

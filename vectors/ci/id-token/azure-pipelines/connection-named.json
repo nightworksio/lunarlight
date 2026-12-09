@@ -1,0 +1,29 @@
+{
+  "component": "ci",
+  "case": "id-token/azure-pipelines/connection-named",
+  "input": {
+    "variables": {
+      "TF_BUILD": "True",
+      "SYSTEM_OIDCREQUESTURI": "https://dev.azure.example/acme/00000000/_apis/distributedtask/hubs/build/plans/1/jobs/2/oidctoken",
+      "SYSTEM_ACCESSTOKEN": "an-invented-access-token",
+      "AZURESUBSCRIPTION_SERVICE_CONNECTION_ID": "11111111-2222-3333-4444-555555555555"
+    },
+    "ask": {
+      "service_connection": "my connection"
+    }
+  },
+  "expect": {
+    "ok": {
+      "request": {
+        "method": "POST",
+        "url": "https://dev.azure.example/acme/00000000/_apis/distributedtask/hubs/build/plans/1/jobs/2/oidctoken?api-version=7.1&serviceConnectionId=my%20connection",
+        "headers": [
+          "Content-Type: application/json",
+          "Accept: application/json",
+          "Authorization: Bearer an-invented-access-token"
+        ],
+        "body": null
+      }
+    }
+  }
+}

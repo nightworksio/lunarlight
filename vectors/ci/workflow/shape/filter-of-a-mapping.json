@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "workflow/shape/filter-of-a-mapping",
+  "input": {
+    "text": "on: {push: {branches: [{a: b}]}}\n"
+  },
+  "expect": {
+    "error": "shape",
+    "line": 1
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "workflow/yaml/key-twice",
+  "input": {
+    "text": "on: push\non: pull_request\n"
+  },
+  "expect": {
+    "error": "duplicate_key",
+    "line": 2
+  }
+}

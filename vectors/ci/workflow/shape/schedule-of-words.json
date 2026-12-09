@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "workflow/shape/schedule-of-words",
+  "input": {
+    "text": "on:\n  schedule:\n    - 0 3 * * *\n"
+  },
+  "expect": {
+    "error": "shape",
+    "line": 3
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "workflow/shape/uses-a-number",
+  "input": {
+    "text": "jobs:\n  a:\n    uses: 7\n"
+  },
+  "expect": {
+    "error": "shape",
+    "line": 3
+  }
+}

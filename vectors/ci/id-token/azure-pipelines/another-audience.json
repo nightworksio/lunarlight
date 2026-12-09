@@ -1,0 +1,23 @@
+{
+  "component": "ci",
+  "case": "id-token/azure-pipelines/another-audience",
+  "input": {
+    "variables": {
+      "TF_BUILD": "True",
+      "SYSTEM_OIDCREQUESTURI": "https://dev.azure.example/acme/00000000/_apis/distributedtask/hubs/build/plans/1/jobs/2/oidctoken",
+      "SYSTEM_ACCESSTOKEN": "an-invented-access-token",
+      "AZURESUBSCRIPTION_SERVICE_CONNECTION_ID": "11111111-2222-3333-4444-555555555555"
+    },
+    "ask": {
+      "audience": "api://AzureADTokenExchangeUSGov"
+    },
+    "answer": {
+      "status": 200,
+      "headers": [],
+      "body": "{\"oidcToken\": \"eyJhbGciOiJSUzI1NiIsImtpZCI6ImludmVudGVkIiwidHlwIjoiSldUIn0.eyJpc3MiOiJodHRwczovL3ZzdG9rZW4uZGV2LmF6dXJlLmV4YW1wbGUvMDAwMCIsImF1ZCI6ImFwaTovL0F6dXJlQURUb2tlbkV4Y2hhbmdlIn0.YW4gaW52ZW50ZWQgc2lnbmF0dXJl\"}"
+    }
+  },
+  "expect": {
+    "error": "audience"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "component": "ci",
+  "case": "results/request/from-the-variables",
+  "input": {
+    "variables": {
+      "ACTIONS_RESULTS_URL": "https://results-receiver.actions.example/",
+      "ACTIONS_RUNTIME_TOKEN": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImludmVudGVkIiwidHlwIjoiSldUIn0.eyJzY3AiOiJBY3Rpb25zLkdlbmVyaWNSZWFkOjAwMDAwMDAwLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMCBBY3Rpb25zLlJlc3VsdHM6Y2U3ZjU0YzctNjFjNy00YWFlLTg4N2YtMzBkYTQ3NWY1ZjFhOmNhMzk1MDg1LTA0MGEtNTI2Yi0yY2U4LWJkYzg1ZjY5Mjc3NCJ9.YW4gaW52ZW50ZWQgc2lnbmF0dXJl"
+    },
+    "call": {
+      "method": "reserve",
+      "key": "k",
+      "version": "v"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://results-receiver.actions.example/twirp/github.actions.results.api.v1.CacheService/CreateCacheEntry",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "Authorization: Bearer eyJhbGciOiJSUzI1NiIsImtpZCI6ImludmVudGVkIiwidHlwIjoiSldUIn0.eyJzY3AiOiJBY3Rpb25zLkdlbmVyaWNSZWFkOjAwMDAwMDAwLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMCBBY3Rpb25zLlJlc3VsdHM6Y2U3ZjU0YzctNjFjNy00YWFlLTg4N2YtMzBkYTQ3NWY1ZjFhOmNhMzk1MDg1LTA0MGEtNTI2Yi0yY2U4LWJkYzg1ZjY5Mjc3NCJ9.YW4gaW52ZW50ZWQgc2lnbmF0dXJl"
+      ],
+      "body": {
+        "key": "k",
+        "version": "v"
+      }
+    }
+  }
+}

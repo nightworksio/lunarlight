@@ -1,0 +1,28 @@
+{
+  "component": "ci",
+  "case": "results/request/cache-with-a-token-that-names-no-run",
+  "input": {
+    "url": "https://results-receiver.actions.example/",
+    "token": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImludmVudGVkIiwidHlwIjoiSldUIn0.eyJzY3AiOiJBY3Rpb25zLkdlbmVyaWNSZWFkOjAwMDAwMDAwLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMCJ9.YW4gaW52ZW50ZWQgc2lnbmF0dXJl",
+    "call": {
+      "method": "reserve",
+      "key": "k",
+      "version": "v"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://results-receiver.actions.example/twirp/github.actions.results.api.v1.CacheService/CreateCacheEntry",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "Authorization: Bearer eyJhbGciOiJSUzI1NiIsImtpZCI6ImludmVudGVkIiwidHlwIjoiSldUIn0.eyJzY3AiOiJBY3Rpb25zLkdlbmVyaWNSZWFkOjAwMDAwMDAwLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMCJ9.YW4gaW52ZW50ZWQgc2lnbmF0dXJl"
+      ],
+      "body": {
+        "key": "k",
+        "version": "v"
+      }
+    }
+  }
+}

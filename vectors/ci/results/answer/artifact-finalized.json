@@ -1,0 +1,18 @@
+{
+  "component": "ci",
+  "case": "results/answer/artifact-finalized",
+  "input": {
+    "read": "artifact_finalized",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"ok\": true, \"artifact_id\": \"5\"}"
+  },
+  "expect": {
+    "ok": 5
+  }
+}

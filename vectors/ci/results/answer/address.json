@@ -1,0 +1,18 @@
+{
+  "component": "ci",
+  "case": "results/answer/address",
+  "input": {
+    "read": "address",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"signed_url\": \"https://blob.example/cache/0001?sv=2024-01-01&sig=an-invented-signature\"}"
+  },
+  "expect": {
+    "ok": "https://blob.example/cache/0001?sv=2024-01-01&sig=an-invented-signature"
+  }
+}

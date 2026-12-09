@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "workflow/shape/name-null",
+  "input": {
+    "text": "name:\n"
+  },
+  "expect": {
+    "error": "shape",
+    "line": 1
+  }
+}

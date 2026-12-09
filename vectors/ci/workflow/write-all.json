@@ -1,0 +1,15 @@
+{
+  "component": "ci",
+  "case": "workflow/write-all",
+  "input": {
+    "text": "permissions: write-all\n"
+  },
+  "expect": {
+    "ok": {
+      "name": null,
+      "triggers": [],
+      "permissions": "write-all",
+      "jobs": []
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "ci",
+  "case": "workflow/on-nothing",
+  "input": {
+    "text": "name: idle\n"
+  },
+  "expect": {
+    "ok": {
+      "name": "idle",
+      "triggers": [],
+      "permissions": null,
+      "jobs": []
+    }
+  }
+}

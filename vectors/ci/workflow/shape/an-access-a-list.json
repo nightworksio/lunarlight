@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "workflow/shape/an-access-a-list",
+  "input": {
+    "text": "permissions:\n  contents: [read]\n"
+  },
+  "expect": {
+    "error": "shape",
+    "line": 2
+  }
+}

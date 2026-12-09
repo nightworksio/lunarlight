@@ -1,0 +1,18 @@
+{
+  "component": "ci",
+  "case": "results/answer/too-long",
+  "input": {
+    "read": "finalized",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": null
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

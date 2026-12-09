@@ -1,0 +1,18 @@
+{
+  "component": "ci",
+  "case": "results/answer/address-missing",
+  "input": {
+    "read": "address",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{}"
+  },
+  "expect": {
+    "error": "unanswered"
+  }
+}

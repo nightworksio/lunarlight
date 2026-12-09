@@ -1,0 +1,19 @@
+{
+  "component": "ci",
+  "case": "uses/image-by-a-short-digest",
+  "input": {
+    "text": "docker://alpine@sha256:abc"
+  },
+  "expect": {
+    "ok": {
+      "form": "docker",
+      "pinned": false,
+      "owner": null,
+      "repository": null,
+      "path": null,
+      "reference": null,
+      "image": "alpine@sha256:abc",
+      "digest": null
+    }
+  }
+}

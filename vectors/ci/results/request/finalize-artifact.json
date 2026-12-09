@@ -1,0 +1,32 @@
+{
+  "component": "ci",
+  "case": "results/request/finalize-artifact",
+  "input": {
+    "url": "https://results-receiver.actions.example/",
+    "token": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImludmVudGVkIiwidHlwIjoiSldUIn0.eyJzY3AiOiJBY3Rpb25zLkdlbmVyaWNSZWFkOjAwMDAwMDAwLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMCBBY3Rpb25zLlJlc3VsdHM6Y2U3ZjU0YzctNjFjNy00YWFlLTg4N2YtMzBkYTQ3NWY1ZjFhOmNhMzk1MDg1LTA0MGEtNTI2Yi0yY2U4LWJkYzg1ZjY5Mjc3NCJ9.YW4gaW52ZW50ZWQgc2lnbmF0dXJl",
+    "call": {
+      "method": "finalize_artifact",
+      "name": "report",
+      "size": 20,
+      "digest": "ab12"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://results-receiver.actions.example/twirp/github.actions.results.api.v1.ArtifactService/FinalizeArtifact",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "Authorization: Bearer eyJhbGciOiJSUzI1NiIsImtpZCI6ImludmVudGVkIiwidHlwIjoiSldUIn0.eyJzY3AiOiJBY3Rpb25zLkdlbmVyaWNSZWFkOjAwMDAwMDAwLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMCBBY3Rpb25zLlJlc3VsdHM6Y2U3ZjU0YzctNjFjNy00YWFlLTg4N2YtMzBkYTQ3NWY1ZjFhOmNhMzk1MDg1LTA0MGEtNTI2Yi0yY2U4LWJkYzg1ZjY5Mjc3NCJ9.YW4gaW52ZW50ZWQgc2lnbmF0dXJl"
+      ],
+      "body": {
+        "workflow_run_backend_id": "ce7f54c7-61c7-4aae-887f-30da475f5f1a",
+        "workflow_job_run_backend_id": "ca395085-040a-526b-2ce8-bdc85f692774",
+        "name": "report",
+        "size": "20",
+        "hash": "sha256:ab12"
+      }
+    }
+  }
+}

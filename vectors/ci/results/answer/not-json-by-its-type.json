@@ -1,0 +1,18 @@
+{
+  "component": "ci",
+  "case": "results/answer/not-json-by-its-type",
+  "input": {
+    "read": "listed",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "text/html"
+      ]
+    ],
+    "body": "{}"
+  },
+  "expect": {
+    "error": "unanswered"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "ci",
+  "case": "id-token/elsewhere/jenkins",
+  "input": {
+    "variables": {
+      "BUILD_TAG": "jenkins-app-7"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

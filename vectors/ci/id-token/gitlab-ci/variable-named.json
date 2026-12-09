@@ -1,0 +1,19 @@
+{
+  "component": "ci",
+  "case": "id-token/gitlab-ci/variable-named",
+  "input": {
+    "variables": {
+      "CI": "true",
+      "GITLAB_CI": "true",
+      "SIGSTORE_ID_TOKEN": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImludmVudGVkIiwidHlwIjoiSldUIn0.eyJpc3MiOiJodHRwczovL2dpdGxhYi5leGFtcGxlIiwiYXVkIjpbImh0dHBzOi8vYS5leGFtcGxlIiwiaHR0cHM6Ly9iLmV4YW1wbGUiXX0.YW4gaW52ZW50ZWQgc2lnbmF0dXJl"
+    },
+    "ask": {
+      "variable": "SIGSTORE_ID_TOKEN"
+    }
+  },
+  "expect": {
+    "ok": {
+      "held": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImludmVudGVkIiwidHlwIjoiSldUIn0.eyJpc3MiOiJodHRwczovL2dpdGxhYi5leGFtcGxlIiwiYXVkIjpbImh0dHBzOi8vYS5leGFtcGxlIiwiaHR0cHM6Ly9iLmV4YW1wbGUiXX0.YW4gaW52ZW50ZWQgc2lnbmF0dXJl"
+    }
+  }
+}

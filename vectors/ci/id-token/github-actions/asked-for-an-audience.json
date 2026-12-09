@@ -1,0 +1,28 @@
+{
+  "component": "ci",
+  "case": "id-token/github-actions/asked-for-an-audience",
+  "input": {
+    "variables": {
+      "CI": "true",
+      "GITHUB_ACTIONS": "true",
+      "ACTIONS_ID_TOKEN_REQUEST_URL": "https://token.actions.example/_apis/idtoken?api-version=2.0",
+      "ACTIONS_ID_TOKEN_REQUEST_TOKEN": "an-invented-request-token"
+    },
+    "ask": {
+      "audience": "https://sts.example/a b"
+    }
+  },
+  "expect": {
+    "ok": {
+      "request": {
+        "method": "GET",
+        "url": "https://token.actions.example/_apis/idtoken?api-version=2.0&audience=https%3A%2F%2Fsts.example%2Fa%20b",
+        "headers": [
+          "Accept: application/json",
+          "Authorization: Bearer an-invented-request-token"
+        ],
+        "body": null
+      }
+    }
+  }
+}

@@ -1,0 +1,157 @@
+{
+  "component": "ci",
+  "case": "workflow/every-part",
+  "input": {
+    "text": "name: Build ${{ github.ref_name }}\non:\n  push:\n    branches: [main, 'release/**']\n    tags: v*\n  pull_request:\n  schedule:\n    - cron: '0 3 * * *'\n    - cron: '30 4 * * 1'\n  workflow_dispatch:\n    inputs:\n      level:\n        type: string\npermissions:\n  contents: read\n  id-token: write\njobs:\n  build:\n    name: Build\n    if: ${{ github.event_name == 'push' }}\n    permissions: read-all\n    steps:\n      - uses: actions/checkout@8e5e7e5ab8b370d6c329ec480221332ada57f0ab\n      - id: test\n        name: Test\n        if: false\n        run: cargo test\n      - uses: ./.github/actions/setup\n  release:\n    needs: build\n    uses: acme/ci/.github/workflows/release.yml@v1\n  report:\n    needs: [build, release]\n    permissions: {}\n    steps:\n      - uses: ${{ matrix.action }}\n"
+  },
+  "expect": {
+    "ok": {
+      "name": "Build ${{ github.ref_name }}",
+      "triggers": [
+        {
+          "event": "push",
+          "filters": [
+            [
+              "branches",
+              [
+                "main",
+                "release/**"
+              ]
+            ],
+            [
+              "tags",
+              [
+                "v*"
+              ]
+            ]
+          ]
+        },
+        {
+          "event": "pull_request",
+          "filters": []
+        },
+        {
+          "event": "schedule",
+          "filters": [
+            [
+              "cron",
+              [
+                "0 3 * * *",
+                "30 4 * * 1"
+              ]
+            ]
+          ]
+        },
+        {
+          "event": "workflow_dispatch",
+          "filters": []
+        }
+      ],
+      "permissions": [
+        [
+          "contents",
+          "read"
+        ],
+        [
+          "id-token",
+          "write"
+        ]
+      ],
+      "jobs": [
+        {
+          "id": "build",
+          "line": 18,
+          "name": "Build",
+          "if": "${{ github.event_name == 'push' }}",
+          "needs": [],
+          "permissions": "read-all",
+          "uses": null,
+          "steps": [
+            {
+              "line": 23,
+              "id": null,
+              "name": null,
+              "if": null,
+              "run": null,
+              "uses": {
+                "text": "actions/checkout@8e5e7e5ab8b370d6c329ec480221332ada57f0ab",
+                "line": 23,
+                "pinned": true,
+                "form": "action",
+                "error": null
+              }
+            },
+            {
+              "line": 24,
+              "id": "test",
+              "name": "Test",
+              "if": "false",
+              "run": "cargo test",
+              "uses": null
+            },
+            {
+              "line": 28,
+              "id": null,
+              "name": null,
+              "if": null,
+              "run": null,
+              "uses": {
+                "text": "./.github/actions/setup",
+                "line": 28,
+                "pinned": true,
+                "form": "local",
+                "error": null
+              }
+            }
+          ]
+        },
+        {
+          "id": "release",
+          "line": 29,
+          "name": null,
+          "if": null,
+          "needs": [
+            "build"
+          ],
+          "permissions": null,
+          "uses": {
+            "text": "acme/ci/.github/workflows/release.yml@v1",
+            "line": 31,
+            "pinned": false,
+            "form": "action",
+            "error": null
+          },
+          "steps": []
+        },
+        {
+          "id": "report",
+          "line": 32,
+          "name": null,
+          "if": null,
+          "needs": [
+            "build",
+            "release"
+          ],
+          "permissions": [],
+          "uses": null,
+          "steps": [
+            {
+              "line": 36,
+              "id": null,
+              "name": null,
+              "if": null,
+              "run": null,
+              "uses": {
+                "text": "${{ matrix.action }}",
+                "line": 36,
+                "pinned": false,
+                "form": null,
+                "error": "expression"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

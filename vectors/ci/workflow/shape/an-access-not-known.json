@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "workflow/shape/an-access-not-known",
+  "input": {
+    "text": "permissions:\n  contents: admin\n"
+  },
+  "expect": {
+    "error": "shape",
+    "line": 2
+  }
+}

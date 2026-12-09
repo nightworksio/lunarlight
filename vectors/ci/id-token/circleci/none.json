@@ -1,0 +1,13 @@
+{
+  "component": "ci",
+  "case": "id-token/circleci/none",
+  "input": {
+    "variables": {
+      "CI": "true",
+      "CIRCLECI": "true"
+    }
+  },
+  "expect": {
+    "error": "not_set"
+  }
+}

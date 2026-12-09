@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "id-token/elsewhere/no-ci",
+  "input": {
+    "variables": {}
+  },
+  "expect": {
+    "error": "no_ci"
+  }
+}

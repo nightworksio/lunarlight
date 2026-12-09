@@ -1,0 +1,10 @@
+{
+  "component": "ci",
+  "case": "uses/empty-ref",
+  "input": {
+    "text": "actions/checkout@"
+  },
+  "expect": {
+    "error": "no_reference"
+  }
+}

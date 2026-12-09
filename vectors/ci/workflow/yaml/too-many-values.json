@@ -1,0 +1,12 @@
+{
+  "component": "ci",
+  "case": "workflow/yaml/too-many-values",
+  "input": {
+    "text": "on: [a, b, c]\n",
+    "values": 3
+  },
+  "expect": {
+    "error": "too_many",
+    "line": 1
+  }
+}

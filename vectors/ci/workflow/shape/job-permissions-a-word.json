@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "workflow/shape/job-permissions-a-word",
+  "input": {
+    "text": "jobs:\n  a:\n    permissions: all\n"
+  },
+  "expect": {
+    "error": "shape",
+    "line": 3
+  }
+}
