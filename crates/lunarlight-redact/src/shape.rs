@@ -101,6 +101,14 @@ pub(crate) const SHAPES: &[(&str, &str, Option<&str>)] = &[
         r"A(?:KIA|SIA)[A-Z0-9]{16,}",
         Some(r"^A(?:KIA|SIA)[A-Z]*[0-9]"),
     ),
+    // A signed token of `lunarlight-token`'s form. Its first part, `llt1`, is
+    // there for scanners to find, and every part after it is held to the form,
+    // so a dotted name that starts with it is left alone.
+    (
+        "lunarlight_token",
+        r"llt1\.[A-Za-z0-9_-]{1,64}\.[A-Za-z0-9_-]{1,64}\.(?:0|[1-9][0-9]{0,10})\.[1-9][0-9]{0,10}\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{0,171}\.[A-Za-z0-9_-]{43,86}",
+        None,
+    ),
 ];
 
 /// What a random value has and a word does not: a digit beside a letter, or
