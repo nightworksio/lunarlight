@@ -7,13 +7,15 @@
 //! added and taken away give each other back, and it is the first of its own
 //! fallbacks. A header holds no more ranges than it reads entries, and
 //! chooses only among the tags there are. A spelling that reads writes its
-//! tag back, and reads that as the same tag.
+//! tag back, and reads that as the same tag. A name names a language that is
+//! named so again, a tag's names are of that language, and a code of ISO
+//! 639-1 is a language of two letters.
 
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
 use lunarlight_locale::{
-    AcceptLanguage, Range, Spelling, Tag, TagError, fallbacks, filter, lookup,
+    AcceptLanguage, Range, Spelling, Tag, TagError, fallbacks, filter, is_iso_639_1, lookup,
 };
 
 /// The tags a header and a list of ranges choose among.
@@ -57,6 +59,12 @@ fuzz_target!(|data: &[u8]| {
             assert_eq!(most.minimize().as_ref(), Ok(&least), "{tag}");
         }
 
+        let _ = tag.direction().name();
+        for name in [tag.english_name(), tag.own_name()].into_iter().flatten() {
+            let named = Tag::named(name).expect("a name names a language");
+            assert!(named.english_name().is_some(), "{named}");
+        }
+
         let behind = fallbacks(std::slice::from_ref(tag));
         assert_eq!(behind.first(), Some(tag));
         assert!(Range::from(tag).matches(tag));
@@ -69,6 +77,22 @@ fuzz_target!(|data: &[u8]| {
         for found in filter(&ranges, &available) {
             chosen(&available, Some(found));
         }
+    }
+
+    if let Some(named) = Tag::named(text) {
+        let names = [named.english_name(), named.own_name()];
+        assert!(
+            names
+                .into_iter()
+                .flatten()
+                .any(|name| Tag::named(name).as_ref() == Some(&named)),
+            "{named}"
+        );
+    }
+    if is_iso_639_1(text) {
+        assert_eq!(text.len(), 2);
+        let code: Tag = text.parse().expect("a code is a tag");
+        assert_eq!(code.language().map(str::len), Some(2));
     }
 
     let accept = AcceptLanguage::read(text);
