@@ -371,6 +371,27 @@ fn the_tooling_names_no_component_and_no_component_names_it() {
 }
 
 #[test]
+fn the_tooling_s_tests_are_written_with_what_every_crate_s_are() {
+    let workspace = with("lunarlight-arch", dependency(TESTKIT, Kind::Dev));
+    assert_eq!(violations(&TABLE, &workspace), []);
+    let workspace = with("lunarlight-arch", dependency(TESTKIT, Kind::Normal));
+    assert_eq!(
+        violations(&TABLE, &workspace),
+        [
+            Violation::Shipped {
+                from: "lunarlight-arch".to_owned(),
+                to: TESTKIT.to_owned(),
+                kind: Kind::Normal
+            },
+            Violation::Tooling {
+                from: "lunarlight-arch".to_owned(),
+                to: TESTKIT.to_owned()
+            }
+        ]
+    );
+}
+
+#[test]
 fn a_core_crate_reaches_no_runtime_and_an_adapter_may() {
     for Reach {
         name: runtime,

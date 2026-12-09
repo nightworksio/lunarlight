@@ -139,7 +139,8 @@ What each field of a row and of the table means is written on it, in
 - A row with `stops_allowed` is a fuzz harness: it keeps every source rule
   but the ban on `unwrap`, `expect`, `panic!` and `todo!`.
 - A crate is tooling by its role, whatever layer its row gives it: it names
-  no crate of the table, and none names it.
+  no crate of the table but those of `Table::tested_with`, as
+  dev-dependencies, and none names it.
 - A core crate names a crate whose role is `Role::Adapter` only as a
   dev-dependency: it takes the port, and its caller hands over the adapter.
   A row's `adapters` lists the ones it may name otherwise.

@@ -237,17 +237,19 @@ fn edge(table: &Facts, from: &Fact, to: &Fact, dependency: &Dependency) -> Optio
     if from.name == to.name {
         return None;
     }
-    if from.role == Role::Tooling || to.role == Role::Tooling {
-        let (from, to) = named();
-        return Some(Violation::Tooling { from, to });
-    }
     // What tests are written with may be named from below as a
     // dev-dependency: a fake of a port is how the crate that declares the
     // port tests itself, and a recording is how a flow is held to a real
     // service. Cargo allows the cycle because a dev-dependency is not part
-    // of the crate it tests. Any other kind of dependency keeps to its layer.
+    // of the crate it tests. The tooling's tests may name it too, as the
+    // test that writes the tables other languages read does. Any other kind
+    // of dependency keeps to its layer.
     if table.tested_with.contains(&to.name) && dependency.kind == Kind::Dev {
         return None;
+    }
+    if from.role == Role::Tooling || to.role == Role::Tooling {
+        let (from, to) = named();
+        return Some(Violation::Tooling { from, to });
     }
     if to.rank < from.rank || listed(from, to) {
         return adapted(table, from, to, dependency);

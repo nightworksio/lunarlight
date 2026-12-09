@@ -242,7 +242,8 @@ uses them, but that `php` and `wasm` reach every engine through `bridge`,
 the surface of JSON and bytes that a binding to any language is a layer
 over.
 Nothing else uses the `lunarlight` crate.
-`lunarlight-arch` is tooling outside them: it uses no component and none uses it.
+`lunarlight-arch` is tooling outside them: it uses no component but
+`testkit`, in its tests, and none uses it.
 
 Each layer's components are described in a file of their own:
 

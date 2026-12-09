@@ -65,7 +65,7 @@ pub enum Layer {
     /// nothing names them.
     Harnesses,
     /// Outside the order: the tooling that checks the workspace. It names no
-    /// component, and no component names it.
+    /// component but `testkit`, for its tests, and no component names it.
     Tooling,
 }
 

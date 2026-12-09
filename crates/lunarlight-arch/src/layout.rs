@@ -29,8 +29,9 @@ pub enum Role {
     /// adapting any one crate.
     Host,
     /// Tooling that runs on a developer's machine and in CI only. It stands
-    /// outside the layers: it names no crate of the table, and none names
-    /// it, whatever layer its row gives.
+    /// outside the layers: it names no crate of the table but what tests are
+    /// written with ([`Table::tested_with`]), as a dev-dependency, and none
+    /// names it, whatever layer its row gives.
     Tooling,
 }
 
@@ -170,10 +171,11 @@ pub struct Table<L: 'static> {
     /// and takes the fakes a test takes as a dependency of its own.
     pub runs_fakes: &'static [&'static str],
     /// The crates any crate may name as a dev-dependency, whatever its
-    /// layer: what tests are written with, such as the fakes of a port,
-    /// which are how the crate that declares the port tests itself. Cargo
-    /// allows the cycle because a dev-dependency is not part of the crate it
-    /// tests. A normal or a build dependency on one is held to its layer.
+    /// layer or its role, the tooling's included: what tests are written
+    /// with, such as the fakes of a port, which are how the crate that
+    /// declares the port tests itself. Cargo allows the cycle because a
+    /// dev-dependency is not part of the crate it tests. A normal or a build
+    /// dependency on one is held to its layer.
     pub tested_with: &'static [&'static str],
     /// The crates that are only ever an optional dependency, so that no
     /// crate forces one on its users.
