@@ -19,14 +19,14 @@ pub struct Limits {
 }
 
 impl Limits {
-    /// At most `bytes` bytes and `lines` lines, read or written, and at
-    /// most `expanded` bytes added by replacing variable references.
+    /// The reader's own limits: 16 MiB and 262,144 lines, read or written,
+    /// and 16 MiB added by replacing variable references.
     #[must_use]
-    pub const fn new(bytes: usize, lines: usize, expanded: usize) -> Self {
+    pub const fn new() -> Self {
         Self {
-            bytes,
-            lines,
-            expanded,
+            bytes: 16 << 20,
+            lines: 1 << 18,
+            expanded: 16 << 20,
         }
     }
 
@@ -76,7 +76,7 @@ impl Limits {
 /// 16 MiB, 262,144 lines, 16 MiB added by variables.
 impl Default for Limits {
     fn default() -> Self {
-        Self::new(16 << 20, 1 << 18, 16 << 20)
+        Self::new()
     }
 }
 
@@ -142,6 +142,7 @@ mod tests {
     #[test]
     fn the_defaults_take_a_long_playlist_and_no_address() {
         let limits = Limits::default();
+        assert_eq!(Limits::new(), limits);
         assert_eq!(
             (
                 limits.most_bytes(),
