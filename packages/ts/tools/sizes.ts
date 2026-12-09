@@ -33,10 +33,11 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // push message.
     'crypto-rustcrypto': 3_300,
     doctor: 6_000,
-    // Each forge's requests and answers read as the Rust crate reads them, and the files on a
-    // branch, their base64 and the several requests of GitHub's commit of several files; its links,
-    // its flows and its timestamps are `http`'s, base64 `bytes`'.
-    forge: 12_800,
+    // Each forge's requests and answers read as the Rust crate reads them, the files on a branch,
+    // their base64 and the several requests of GitHub's commit of several files, and a commit's
+    // checks, a branch's required checks and a kept comment; its links, its flows and its
+    // timestamps are `http`'s, base64 `bytes`'.
+    forge: 14_800,
     // Discord's and Slack's sessions, the WebSocket addresses and Retry-After.
     gateway: 9_500,
     handoff: 600,
