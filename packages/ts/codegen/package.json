@@ -1,0 +1,31 @@
+{
+  "name": "@nightworksio/lunarlight-codegen",
+  "description": "What a code generator writes for each language, as the Rust crate writes it: names cased and kept clear of reserved words, string literals that say exactly their text, and indented lines with doc comments",
+  "version": "0.0.0",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
+  "author": "NightWorksIO",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nightworksio/lunarlight.git",
+    "directory": "packages/ts/codegen"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p .",
+    "vectors": "vitest run --root .. codegen/test/vectors.test.ts"
+  },
+  "dependencies": {
+    "@nightworksio/lunarlight-shown": "workspace:^"
+  }
+}

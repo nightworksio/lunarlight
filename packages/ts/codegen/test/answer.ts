@@ -1,0 +1,153 @@
+// What this package answers for a vector of `vectors/codegen/`, here and inside workerd, whose
+// shapes are written at the head of `crates/lunarlight-codegen/tests/vectors.rs`. The kind of a
+// case is its first directory, which `cases.ts` hands over as `kind`.
+
+import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
+import {
+    CASINGS,
+    type Casing,
+    cased,
+    identifier,
+    isReserved,
+    type Language,
+    LANGUAGES,
+    literal,
+    PLACES,
+    type Place,
+    type Quote,
+    reserved,
+    unreserved,
+    words,
+    Writer,
+} from '../src/index.ts';
+
+/** What this package answers for `input`, by its kind. */
+export function answer(input: Fields): unknown {
+    const { kind, ...rest } = input;
+    switch (text(kind)) {
+        case 'words': {
+            const { text: said } = fields(rest, ['text']);
+            return { words: words(text(said)) };
+        }
+        case 'casing': {
+            const { text: said } = fields(rest, ['text']);
+            return Object.fromEntries(CASINGS.map((one) => [one, cased(text(said), one)]));
+        }
+        case 'reserved': {
+            const { language: spoken, place: where } = fields(rest, ['language', 'place']);
+            return { words: reserved(language(spoken), place(where)) };
+        }
+        case 'unreserved': {
+            const {
+                language: spoken,
+                place: where,
+                word,
+            } = fields(rest, ['language', 'place', 'word']);
+            const [asked, at, said] = [language(spoken), place(where), text(word)];
+            return { reserved: isReserved(asked, said, at), name: unreserved(asked, said, at) };
+        }
+        case 'identifier': {
+            const {
+                language: spoken,
+                place: where,
+                casing: joined,
+                text: said,
+            } = fields(rest, ['language', 'place', 'casing', 'text']);
+            const name = identifier(language(spoken), text(said), casing(joined), place(where));
+            return { name: name ?? null };
+        }
+        case 'literal': {
+            const {
+                language: spoken,
+                text: said,
+                quote: preferred,
+                ascii,
+            } = fields(rest, ['language', 'text', 'quote', 'ascii']);
+            const style = { quote: quote(optional(preferred) ?? 'double'), ascii: ascii === true };
+            return { literal: literal(language(spoken), text(said), style) };
+        }
+        case 'writer':
+            return { text: written(fields(rest, ['language', 'indent', 'steps'])) };
+        default:
+            throw new TypeError(`no kind of case ${String(kind)}`);
+    }
+}
+
+function language(value: unknown): Language {
+    return (LANGUAGES as readonly unknown[]).includes(value)
+        ? (value as Language)
+        : fail(`no language ${String(value)}`);
+}
+
+function place(value: unknown): Place {
+    return (PLACES as readonly unknown[]).includes(value)
+        ? (value as Place)
+        : fail(`no place ${String(value)}`);
+}
+
+function casing(value: unknown): Casing {
+    return (CASINGS as readonly unknown[]).includes(value)
+        ? (value as Casing)
+        : fail(`no casing ${String(value)}`);
+}
+
+function quote(value: string): Quote {
+    return value === 'single' || value === 'double' ? value : fail(`no quote ${value}`);
+}
+
+function fail(message: string): never {
+    throw new TypeError(message);
+}
+
+/** What a writer writes for the steps of `input`. */
+function written(input: Fields): string {
+    const { language: spoken, indent, steps } = input;
+    let writer = new Writer(language(spoken));
+    if (indent === 'tab') {
+        writer = new Writer(language(spoken), 'tab');
+    } else if (indent !== undefined) {
+        const { spaces } = fields(indent, ['spaces']);
+        writer = new Writer(language(spoken), spaces as number);
+    }
+    for (const step of list(steps)) {
+        const calls = Object.entries(fields(step));
+        const [call] = calls;
+        if (calls.length !== 1 || call === undefined) {
+            throw new TypeError('a step is one call');
+        }
+        const [name, value] = call;
+        const said = value === null ? '' : text(value);
+        switch (name) {
+            case 'line':
+                writer.line(said);
+                break;
+            case 'open':
+                writer.open(said);
+                break;
+            case 'close':
+                writer.close(said);
+                break;
+            case 'doc':
+                writer.doc(said);
+                break;
+            case 'module_doc':
+                writer.moduleDoc(said);
+                break;
+            case 'comment':
+                writer.comment(said);
+                break;
+            case 'blank':
+                writer.blank();
+                break;
+            case 'indent':
+                writer.indent();
+                break;
+            case 'dedent':
+                writer.dedent();
+                break;
+            default:
+                throw new TypeError(`no step ${name}`);
+        }
+    }
+    return writer.text;
+}

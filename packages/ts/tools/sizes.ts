@@ -16,6 +16,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     bytes: 2_000,
     cassette: 12_000,
     clock: 300,
+    // The four languages' reserved words, each casing, the literal of each and the writer; the
+    // characters that show as nothing are `shown`'s.
+    codegen: 3_500,
     // The DER and PEM of every key, the JWK reader with its strict JSON, and the algorithm table.
     crypto: 5_500,
     // Ed25519 checked strictly before WebCrypto is asked, and signed with a key's seed.

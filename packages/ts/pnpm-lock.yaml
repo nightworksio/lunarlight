@@ -95,6 +95,12 @@ importers:
 
   clock: {}
 
+  codegen:
+    dependencies:
+      '@nightworksio/lunarlight-shown':
+        specifier: workspace:^
+        version: link:../shown
+
   crypto:
     dependencies:
       '@nightworksio/lunarlight-bytes':
