@@ -112,7 +112,7 @@ fn an_idempotency_key_that_is_none_says_what_one_is() {
         [
             "An idempotency key could not be read.",
             "No request is matched to an earlier one by it.",
-            "Send a key of 1 to 255 bytes of printable ASCII, such as a UUID.",
+            "Send a key of 1 to 255 bytes of printable ASCII and spaces, with no space at either end and no `\"` first, such as a UUID.",
         ]
     );
 }
