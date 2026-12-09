@@ -7,9 +7,10 @@
 use lunarlight_http::{Headers, Request, Response};
 
 /// An answer of `status` with `headers`, as a server sends them, and
-/// `body`.
+/// `body`, whether it is held as text or as bytes.
 #[must_use]
-pub fn response(status: u16, headers: &[(&str, &str)], body: impl Into<Vec<u8>>) -> Response {
+pub fn response(status: u16, headers: &[(&str, &str)], body: impl AsRef<[u8]>) -> Response {
+    let body = body.as_ref().to_vec();
     Response::new(status, Headers::received(headers.iter().copied()), body)
 }
 
