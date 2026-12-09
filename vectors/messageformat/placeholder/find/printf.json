@@ -35,7 +35,14 @@
       "%0$d",
       "%1$*0$d",
       "%1025$d",
-      "%99999999999999999999999$d"
+      "%99999999999999999999999$d",
+      "%qd %Ld %lld %Zu %llf %qf %Lf %lf %b %w32d %wf64x",
+      "%*d %s",
+      "%3$s %2$*1$d",
+      "%.*f %1$*2$.*3$f",
+      "%B",
+      "%w7d",
+      "%wd"
     ]
   },
   "expect": {
@@ -70,11 +77,15 @@
         [41, 44, "next", 13, "Id", "d"]
       ],
       "%*d %.*f": [
-        [0, 3, "next", 2, "*d", "*d"],
-        [4, 8, "next", 4, ".*f", ".*f"]
+        [0, 3, "next", 2, "*d", "d"],
+        [1, 2, "next", 1, "*", "d"],
+        [4, 8, "next", 4, ".*f", "f"],
+        [6, 7, "next", 3, "*", "d"]
       ],
       "%1$*2$.*3$f": [
-        [0, 11, "positional", 1, "*2$.*3$f", "*2$.*3$f"]
+        [0, 11, "positional", 1, "*2$.*3$f", "f"],
+        [3, 6, "positional", 2, "*2$", "d"],
+        [7, 10, "positional", 3, "*3$", "d"]
       ],
       "%<PRId64> %<PRIi32> %<PRIxLEAST8>": [
         [0, 9, "next", 1, "<PRId64>", "<PRId64>"],
@@ -106,7 +117,7 @@
       "%ll": {"error": ["unterminated", 0, 3]},
       "%y": {"error": ["unknown_conversion", 0, 2]},
       "%ü": {"error": ["unknown_conversion", 0, 3]},
-      "%q": {"error": ["unknown_conversion", 0, 2]},
+      "%q": {"error": ["unterminated", 0, 2]},
       "%@": {"error": ["unknown_conversion", 0, 2]},
       "%<foo>": {"error": ["unknown_conversion", 0, 6]},
       "%<PRId64": {"error": ["unterminated", 0, 8]},
@@ -116,7 +127,34 @@
       "%0$d": {"error": ["bad_position", 0, 3]},
       "%1$*0$d": {"error": ["bad_position", 0, 6]},
       "%1025$d": {"error": ["too_large", 0, 6]},
-      "%99999999999999999999999$d": {"error": ["too_large", 0, 25]}
+      "%99999999999999999999999$d": {"error": ["too_large", 0, 25]},
+      "%qd %Ld %lld %Zu %llf %qf %Lf %lf %b %w32d %wf64x": [
+        [0, 3, "next", 1, "qd", "lld"],
+        [4, 7, "next", 2, "Ld", "lld"],
+        [8, 12, "next", 3, "lld", "lld"],
+        [13, 16, "next", 4, "Zu", "zu"],
+        [17, 21, "next", 5, "llf", "Lf"],
+        [22, 25, "next", 6, "qf", "Lf"],
+        [26, 29, "next", 7, "Lf", "Lf"],
+        [30, 33, "next", 8, "lf", "f"],
+        [34, 36, "next", 9, "b", "u"],
+        [37, 42, "next", 10, "w32d", "w32d"],
+        [43, 49, "next", 11, "wf64x", "wf64u"]
+      ],
+      "%*d %s": [
+        [0, 3, "next", 2, "*d", "d"],
+        [1, 2, "next", 1, "*", "d"],
+        [4, 6, "next", 3, "s", "s"]
+      ],
+      "%3$s %2$*1$d": [
+        [0, 4, "positional", 3, "s", "s"],
+        [5, 12, "positional", 2, "*1$d", "d"],
+        [8, 11, "positional", 1, "*1$", "d"]
+      ],
+      "%.*f %1$*2$.*3$f": {"error": ["mixed_arguments", 5, 16]},
+      "%B": {"error": ["unknown_conversion", 0, 2]},
+      "%w7d": {"error": ["unknown_conversion", 0, 2]},
+      "%wd": {"error": ["unknown_conversion", 0, 2]}
     }
   }
 }

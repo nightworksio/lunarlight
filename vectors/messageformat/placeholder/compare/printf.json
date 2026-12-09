@@ -18,6 +18,14 @@
       "%*d": [
         "%*d",
         "%d"
+      ],
+      "%*d %s": [
+        "%3$s %2$*1$d",
+        "%s %*d"
+      ],
+      "%.*f": [
+        "%2$.*1$f",
+        "%f"
       ]
     }
   },
@@ -48,8 +56,21 @@
       "%*d": {
         "%*d": [],
         "%d": [
-          ["missing", "positional", 2, 0, 3],
-          ["unknown", "positional", 1, 0, 2]
+          ["missing", "positional", 2, 0, 3]
+        ]
+      },
+      "%*d %s": {
+        "%3$s %2$*1$d": [],
+        "%s %*d": [
+          ["other_conversion", "positional", 1, 0, 2],
+          ["other_conversion", "positional", 3, 3, 6]
+        ]
+      },
+      "%.*f": {
+        "%2$.*1$f": [],
+        "%f": [
+          ["missing", "positional", 2, 0, 4],
+          ["other_conversion", "positional", 1, 0, 2]
         ]
       }
     }

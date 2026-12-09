@@ -27,7 +27,13 @@
       "@:.",
       "@.:x",
       "@:{name}",
-      "{1025}"
+      "{1025}",
+      "@:a.b!, @:key(x) @:c@:d @:. {'\\\\ \\' \\u00e9 \\U01F600'}",
+      "{'\\x'}",
+      "{'\\u12'}",
+      "{'\\uD800'}",
+      "{'\\U110000'}",
+      "{'a\nb'}"
     ]
   },
   "expect": {
@@ -41,7 +47,7 @@
         [48, 54, "named", "a-b$", "", null]
       ],
       "See @:common.save. Or @.lower:name and @:{'key with space'} {'@'} {'it\\'s'}": [
-        [4, 17, "linked", "common.save", "", null],
+        [4, 18, "linked", "common.save.", "", null],
         [22, 34, "linked", "name", "lower", null],
         [39, 59, "linked", "key with space", "", null]
       ],
@@ -66,10 +72,24 @@
       "{'a": {"error": ["unterminated", 0, 3]},
       "{'a' b}": {"error": ["bad_name", 0, 6]},
       "@:": {"error": ["empty_name", 0, 2]},
-      "@:.": {"error": ["empty_name", 0, 2]},
+      "@:.": [
+        [0, 3, "linked", ".", "", null]
+      ],
       "@.:x": {"error": ["empty_name", 0, 3]},
       "@:{name}": {"error": ["bad_name", 0, 8]},
-      "{1025}": {"error": ["too_large", 0, 5]}
+      "{1025}": {"error": ["too_large", 0, 5]},
+      "@:a.b!, @:key(x) @:c@:d @:. {'\\\\ \\' \\u00e9 \\U01F600'}": [
+        [0, 7, "linked", "a.b!,", "", null],
+        [8, 13, "linked", "key", "", null],
+        [17, 20, "linked", "c", "", null],
+        [20, 23, "linked", "d", "", null],
+        [24, 27, "linked", ".", "", null]
+      ],
+      "{'\\x'}": {"error": ["bad_escape", 2, 4]},
+      "{'\\u12'}": {"error": ["bad_escape", 2, 6]},
+      "{'\\uD800'}": {"error": ["bad_escape", 2, 8]},
+      "{'\\U110000'}": {"error": ["bad_escape", 2, 10]},
+      "{'a\nb'}": {"error": ["unterminated", 0, 3]}
     }
   }
 }

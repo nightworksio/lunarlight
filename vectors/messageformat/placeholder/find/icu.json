@@ -22,7 +22,12 @@
       "Hello {name",
       "{a, choice, 0#a}",
       "}",
-      "{n, plural, one {#}}"
+      "{n, plural, one {#}}",
+      "{0} {01}",
+      "{00, plural, other {x}}",
+      "{1024}",
+      "{1025}",
+      "{1a}"
     ]
   },
   "expect": {
@@ -39,9 +44,7 @@
         [0, 3, "positional", 0, "", null],
         [7, 10, "positional", 1, "", null]
       ],
-      "{01}": [
-        [0, 4, "named", "01", "", null]
-      ],
+      "{01}": {"error": ["bad_name", 0, 4]},
       "{count, plural, offset:1 =0 {No <b>files</b>} one {# file of {name}} other {# files}}": [
         [0, 85, "named", "count", "plural, offset:1", "plural"],
         [51, 52, "named", "count", "#", "number"],
@@ -84,7 +87,16 @@
       "Hello {name": {"error": ["syntax_error", 11, 11]},
       "{a, choice, 0#a}": {"error": ["syntax_error", 4, 10]},
       "}": [],
-      "{n, plural, one {#}}": {"error": ["missing_fallback_variant", 0, 20]}
+      "{n, plural, one {#}}": {"error": ["missing_fallback_variant", 0, 20]},
+      "{0} {01}": {"error": ["bad_name", 4, 8]},
+      "{00, plural, other {x}}": {"error": ["bad_name", 0, 23]},
+      "{1024}": [
+        [0, 6, "positional", 1024, "", null]
+      ],
+      "{1025}": {"error": ["too_large", 0, 6]},
+      "{1a}": [
+        [0, 4, "named", "1a", "", null]
+      ]
     }
   }
 }

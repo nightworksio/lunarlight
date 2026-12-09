@@ -14,7 +14,8 @@
       ".input {$count :number}\n.match $count\none {{{#link}One{/link} {$count}{#br/}}}\n* {{{$count} items}}",
       ".local $x = {$y :number} {{{$x} and {$y}}}",
       "Hello {$name",
-      "{$a :number}{$a :number}"
+      "{$a :number}{$a :number}",
+      ".input {$n :number}\n.local $m = {$n :integer}\n.local $k = {$m}\n.local $l = {|5| :number}\n.local $t = {$time}\n{{{$k} {$m :string} {$l} {$t} {$n}}}"
     ]
   },
   "expect": {
@@ -39,18 +40,24 @@
       ".input {$count :number}\n.match $count\none {{{#link}One{/link} {$count}{#br/}}}\n* {{{$count} items}}": [
         [44, 51, "markup", "link", "#", "open"],
         [54, 61, "markup", "link", "/", "close"],
-        [62, 70, "named", "count", "", null],
+        [62, 70, "named", "count", "", "number"],
         [70, 76, "markup", "br", "#/", "standalone"],
-        [83, 91, "named", "count", "", null]
+        [83, 91, "named", "count", "", "number"]
       ],
       ".local $x = {$y :number} {{{$x} and {$y}}}": [
-        [27, 31, "named", "x", "", null],
+        [27, 31, "named", "y", "", "number"],
         [36, 40, "named", "y", "", null]
       ],
       "Hello {$name": {"error": ["syntax_error", 12, 12]},
       "{$a :number}{$a :number}": [
         [0, 12, "named", "a", ":number", "number"],
         [12, 24, "named", "a", ":number", "number"]
+      ],
+      ".input {$n :number}\n.local $m = {$n :integer}\n.local $k = {$m}\n.local $l = {|5| :number}\n.local $t = {$time}\n{{{$k} {$m :string} {$l} {$t} {$n}}}": [
+        [111, 115, "named", "n", "", "integer"],
+        [116, 128, "named", "n", ":string", "string"],
+        [134, 138, "named", "time", "", null],
+        [139, 143, "named", "n", "", "number"]
       ]
     }
   }

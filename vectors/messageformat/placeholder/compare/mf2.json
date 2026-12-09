@@ -8,6 +8,11 @@
         "{#b}x",
         "{$n :string} {#b}y{/b}",
         "{#b}x{/b} {$n :number}"
+      ],
+      ".local $x = {$count :number} {{{$x}}}": [
+        "{$count :number}",
+        ".local $y = {$count :number} {{{$y}}}",
+        "{$count}"
       ]
     }
   },
@@ -22,6 +27,13 @@
           ["other_conversion", "named", "n", 0, 12]
         ],
         "{#b}x{/b} {$n :number}": []
+      },
+      ".local $x = {$count :number} {{{$x}}}": {
+        "{$count :number}": [],
+        ".local $y = {$count :number} {{{$y}}}": [],
+        "{$count}": [
+          ["other_conversion", "named", "count", 0, 8]
+        ]
       }
     }
   }

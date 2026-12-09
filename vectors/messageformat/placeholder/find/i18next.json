@@ -17,7 +17,10 @@
       "$t(a(b)",
       "{{}}",
       "{{ , number}}",
-      "$t()"
+      "$t()",
+      "$t(a, {\"n\": $t(b, {\"m\": {{m}}})}) {{x, Number}}",
+      "$t(a {{b) }}",
+      "$t(a, $t(b {{c) }})"
     ]
   },
   "expect": {
@@ -51,7 +54,15 @@
       "$t(a(b)": {"error": ["unterminated", 0, 7]},
       "{{}}": {"error": ["empty_name", 0, 4]},
       "{{ , number}}": {"error": ["empty_name", 0, 13]},
-      "$t()": {"error": ["empty_name", 0, 4]}
+      "$t()": {"error": ["empty_name", 0, 4]},
+      "$t(a, {\"n\": $t(b, {\"m\": {{m}}})}) {{x, Number}}": [
+        [0, 33, "linked", "a", "{\"n\": $t(b, {\"m\": {{m}}})}", null],
+        [12, 31, "linked", "b", "{\"m\": {{m}}}", null],
+        [24, 29, "named", "m", "", null],
+        [34, 47, "named", "x", "Number", "number"]
+      ],
+      "$t(a {{b) }}": {"error": ["unterminated", 5, 8]},
+      "$t(a, $t(b {{c) }})": {"error": ["unterminated", 11, 14]}
     }
   }
 }

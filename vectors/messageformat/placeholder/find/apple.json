@@ -18,7 +18,8 @@
       "%<PRId64>",
       "%@ %1$@",
       "%",
-      "%y"
+      "%y",
+      "%*@ %.*@"
     ]
   },
   "expect": {
@@ -59,7 +60,13 @@
       "%<PRId64>": {"error": ["unknown_conversion", 0, 2]},
       "%@ %1$@": {"error": ["mixed_arguments", 3, 7]},
       "%": {"error": ["unterminated", 0, 1]},
-      "%y": {"error": ["unknown_conversion", 0, 2]}
+      "%y": {"error": ["unknown_conversion", 0, 2]},
+      "%*@ %.*@": [
+        [0, 3, "next", 2, "*@", "@"],
+        [1, 2, "next", 1, "*", "d"],
+        [4, 8, "next", 4, ".*@", "@"],
+        [6, 7, "next", 3, "*", "d"]
+      ]
     }
   }
 }
