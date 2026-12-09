@@ -35,16 +35,23 @@ fn a_success_hands_over_its_body_whatever_json_it_names_or_none() {
         Some("application/vnd.api+json; charset=utf-8"),
     ] {
         let response = answer(200, content_type, "{}");
-        assert_eq!(response.json_body(), Ok(&b"{}"[..]), "{content_type:?}");
+        assert_eq!(
+            response.json_body(MediaReading::Strict),
+            Ok(&b"{}"[..]),
+            "{content_type:?}"
+        );
     }
-    assert_eq!(answer(204, None, "").json_body(), Ok(&b""[..]));
+    assert_eq!(
+        answer(204, None, "").json_body(MediaReading::Strict),
+        Ok(&b""[..])
+    );
 }
 
 #[test]
 fn a_success_that_is_no_json_or_too_long_is_refused_without_its_body() {
     for content_type in ["text/html", "not a type", "application/xml"] {
         let refused = answer(200, Some(content_type), "<html>")
-            .json_body()
+            .json_body(MediaReading::Strict)
             .unwrap_err();
         assert_eq!(refused.reason(), CallKind::NotJson, "{content_type}");
         assert_eq!((refused.kind(), refused.status()), ("not_json", 200));
@@ -52,7 +59,7 @@ fn a_success_that_is_no_json_or_too_long_is_refused_without_its_body() {
         assert_eq!(refused.to_string(), "the answer is not JSON");
     }
     let long = answer(200, Some(JSON), "{}").within(1);
-    let refused = long.json_body().unwrap_err();
+    let refused = long.json_body(MediaReading::Strict).unwrap_err();
     assert_eq!((refused.kind(), refused.said()), ("too_long", None));
     assert_eq!(
         refused.to_string(),
@@ -61,11 +68,24 @@ fn a_success_that_is_no_json_or_too_long_is_refused_without_its_body() {
 }
 
 #[test]
+fn a_success_s_type_is_read_as_the_caller_says_strictly_by_default() {
+    let bare = answer(200, Some("application/json; charset"), "{}");
+    let refused = bare.json_body(MediaReading::Strict).unwrap_err();
+    assert_eq!(refused.reason(), CallKind::NotJson);
+    assert_eq!(bare.json_body(MediaReading::Lenient), Ok(&b"{}"[..]));
+    let html = answer(200, Some("text/html; charset"), "<html>");
+    let refused = html.json_body(MediaReading::Lenient).unwrap_err();
+    assert_eq!(refused.reason(), CallKind::NotJson);
+}
+
+#[test]
 fn a_refusal_quotes_what_it_said_withheld_and_cut_short() {
     // A token in GitHub's form, assembled so that no scanner reads this source as holding one.
     let token = ["ghp", "_0123456789abcdef", "ABCDEF0123456789abcd"].concat();
     let said = format!(r#"{{"message":"Bad credentials","token":"{token}"}}"#);
-    let refused = answer(401, Some(JSON), &said).json_body().unwrap_err();
+    let refused = answer(401, Some(JSON), &said)
+        .json_body(MediaReading::Strict)
+        .unwrap_err();
     assert_eq!((refused.kind(), refused.status()), ("status", 401));
     let quoted = refused.said().unwrap().as_str();
     assert!(quoted.contains("Bad credentials"), "{quoted}");
@@ -77,13 +97,15 @@ fn a_refusal_quotes_what_it_said_withheld_and_cut_short() {
     );
 
     let long = "é".repeat(MOST_SAID + 50);
-    let refused = answer(500, None, &long).json_body().unwrap_err();
+    let refused = answer(500, None, &long)
+        .json_body(MediaReading::Strict)
+        .unwrap_err();
     assert_eq!(
         refused.said().map(|said| said.as_str().chars().count()),
         Some(MOST_SAID)
     );
     let refused = answer(502, None, &"a".repeat(MOST_READ * 2))
-        .json_body()
+        .json_body(MediaReading::Strict)
         .unwrap_err();
     assert_eq!(
         refused.said().map(|said| said.as_str().len()),
@@ -93,7 +115,10 @@ fn a_refusal_quotes_what_it_said_withheld_and_cut_short() {
 
 #[test]
 fn a_refusal_whose_body_was_not_read_says_its_status_alone() {
-    let refused = answer(503, None, "busy").within(1).json_body().unwrap_err();
+    let refused = answer(503, None, "busy")
+        .within(1)
+        .json_body(MediaReading::Strict)
+        .unwrap_err();
     assert_eq!((refused.kind(), refused.said()), ("status", None));
     assert_eq!(refused.to_string(), "the service answered 503");
 }
@@ -101,7 +126,7 @@ fn a_refusal_whose_body_was_not_read_says_its_status_alone() {
 #[test]
 fn a_body_that_is_no_utf8_is_quoted_with_what_is_not_replaced() {
     let response = Response::new(400, Headers::new(), b"bad \xFF input".to_vec());
-    let refused = response.json_body().unwrap_err();
+    let refused = response.json_body(MediaReading::Strict).unwrap_err();
     assert_eq!(
         refused.said().map(Quoted::as_str),
         Some("bad \u{fffd} input")

@@ -126,12 +126,22 @@ fn a_response_says_what_its_body_is_by_its_content_type() {
     let typed = |value: &str| Response::new(200, Headers::received([("Content-Type", value)]), "");
     assert_eq!(
         typed("application/problem+json")
-            .media_type()
+            .media_type(MediaReading::Strict)
             .map(|media| media.is_json()),
         Some(true)
     );
-    assert_eq!(typed("not a type").media_type(), None);
-    assert_eq!(Response::new(200, Headers::new(), "").media_type(), None);
+    assert_eq!(typed("not a type").media_type(MediaReading::Strict), None);
+    assert_eq!(
+        Response::new(200, Headers::new(), "").media_type(MediaReading::Strict),
+        None
+    );
+    let bare = typed("application/json; charset");
+    assert_eq!(bare.media_type(MediaReading::Strict), None);
+    assert_eq!(
+        bare.media_type(MediaReading::Lenient)
+            .map(|media| media.essence().to_owned()),
+        Some("application/json".to_owned())
+    );
 }
 
 #[test]

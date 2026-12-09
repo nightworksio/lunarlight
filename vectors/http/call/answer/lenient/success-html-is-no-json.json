@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "call/answer/lenient/success-html-is-no-json",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "text/html; charset"
+      ]
+    ],
+    "body": "<html></html>",
+    "reading": "lenient"
+  },
+  "expect": {
+    "ok": {
+      "kind": "not_json",
+      "status": 200,
+      "said": null
+    }
+  }
+}

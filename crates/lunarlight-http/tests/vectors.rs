@@ -95,12 +95,13 @@
 //!
 //! A case of `media/read/` has `text` in its `input`, a field read as a
 //! media type, and may say `reading`: `strict`, as it is where it says
-//! nothing, or `lenient`. `expect` is `{ "ok": null }` where it is none, and otherwise
-//! `{ "ok": { "essence", "type", "subtype", "suffix", "json", "xml",
-//! "parameters", "written" } }`: its type and subtype in lower case, both
-//! and each, its structured syntax suffix or `null`, whether it is JSON and
-//! whether it is XML, each parameter as its name in lower case and its
-//! value as written, and the type as a `Content-Type` writes it.
+//! nothing, or `lenient`. `expect` is `{ "ok": null }` where it is none,
+//! and otherwise `{ "ok": { "essence", "type", "subtype", "suffix",
+//! "json", "xml", "parameters", "written" } }`: its type and subtype in
+//! lower case, both and each, its structured syntax suffix or `null`,
+//! whether it is JSON and whether it is XML, each parameter as its name in
+//! lower case and its value as written, and the type as a `Content-Type`
+//! writes it.
 //!
 //! A case of `cookie/` is a cookie read or written.
 //!
@@ -157,7 +158,9 @@
 //! A case of `call/` is a call to a JSON API.
 //!
 //! - `call/answer/…`: `input` has `status`, `headers` and `body`, the
-//!   body's text, or `null` where it was longer than the request reads.
+//!   body's text, or `null` where it was longer than the request reads,
+//!   and may say `reading`, how its `Content-Type` is read, as a case of
+//!   `media/read/` does.
 //!   `expect` is `{ "ok": { "body" } }`, the body handed to the caller's
 //!   JSON reader, or `{ "ok": { "kind", "status", "said" } }` where it is
 //!   refused: `status` where the status is no success, `too_long` or
@@ -554,7 +557,7 @@ mod runner {
             headers: Headers::received(headers),
             body: body.map(String::into_bytes),
         };
-        match response.json_body() {
+        match response.json_body(reading(input)) {
             Ok(body) => json!({ "ok": { "body": String::from_utf8_lossy(body) } }),
             Err(refused) => json!({ "ok": {
                 "kind": refused.kind(),
@@ -742,15 +745,20 @@ mod runner {
         })
     }
 
-    /// The answer to a vector below `media/`.
-    fn media(input: &Input) -> Json {
-        let text = input.text.as_deref().expect("the vector names a text");
-        let reading = match input.reading.as_deref() {
+    /// How the vector says a media type is read: strictly where it says
+    /// nothing.
+    fn reading(input: &Input) -> MediaReading {
+        match input.reading.as_deref() {
             None | Some("strict") => MediaReading::Strict,
             Some("lenient") => MediaReading::Lenient,
             Some(other) => panic!("{other} is no reading"),
-        };
-        let read = MediaType::read(text, reading).map(|media| {
+        }
+    }
+
+    /// The answer to a vector below `media/`.
+    fn media(input: &Input) -> Json {
+        let text = input.text.as_deref().expect("the vector names a text");
+        let read = MediaType::read(text, reading(input)).map(|media| {
             json!({
                 "essence": media.essence(),
                 "type": media.kind(),

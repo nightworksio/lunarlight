@@ -3,6 +3,7 @@ use lunarlight_secret::Secret;
 use lunarlight_testkit::FakeClock;
 
 use super::*;
+use crate::MediaReading;
 use crate::percent::decode_text;
 use crate::{Headers, IdempotencyKey, Jar, PathTemplate, Response, SetCookie, Target};
 
@@ -26,7 +27,7 @@ fn a_call_s_answer_says_whether_it_was_refused_too_long_or_not_json() {
         Response::new(status, headers, body)
     };
     let refused = answered(500, "application/json", "busy");
-    let refused = refused.json_body().unwrap_err();
+    let refused = refused.json_body(MediaReading::Strict).unwrap_err();
     assert_eq!(
         parts(&refused.explain(REFUSED), &refused),
         [
@@ -36,7 +37,7 @@ fn a_call_s_answer_says_whether_it_was_refused_too_long_or_not_json() {
         ]
     );
     let long = answered(200, "application/json", "[1]").within(1);
-    let long = long.json_body().unwrap_err();
+    let long = long.json_body(MediaReading::Strict).unwrap_err();
     assert_eq!(
         parts(&long.explain(REFUSED), &long),
         [
@@ -46,7 +47,7 @@ fn a_call_s_answer_says_whether_it_was_refused_too_long_or_not_json() {
         ]
     );
     let page = answered(200, "text/html", "<html>");
-    let page = page.json_body().unwrap_err();
+    let page = page.json_body(MediaReading::Strict).unwrap_err();
     assert_eq!(
         parts(&page.explain(REFUSED), &page),
         [

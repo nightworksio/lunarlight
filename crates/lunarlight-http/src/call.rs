@@ -16,7 +16,7 @@ use std::fmt;
 use lunarlight_secret::SecretText;
 use lunarlight_secret::withheld::Quoted;
 
-use crate::media::{JSON, MediaType};
+use crate::media::{JSON, MediaReading, MediaType};
 use crate::request::Request;
 use crate::response::Response;
 
@@ -52,10 +52,10 @@ impl Response {
     /// success, quoting at most [`MOST_SAID`] characters of the body,
     /// withheld; of [`CallKind::TooLong`] where the body was longer than
     /// the request reads; and of [`CallKind::NotJson`] where the answer's
-    /// `Content-Type` names a media type that is not JSON, or none that
-    /// can be read. An answer that names no type is read as JSON: many
-    /// services leave it out.
-    pub fn json_body(&self) -> Result<&[u8], CallError> {
+    /// `Content-Type`, read as `reading` says, names a media type that is
+    /// not JSON, or none that can be read. An answer that names no type is
+    /// read as JSON: many services leave it out.
+    pub fn json_body(&self, reading: MediaReading) -> Result<&[u8], CallError> {
         if !self.succeeded() {
             return Err(CallError {
                 kind: CallKind::Status,
@@ -69,7 +69,8 @@ impl Response {
             said: None,
         };
         if let Some(named) = self.headers.get("content-type") {
-            let json = MediaType::parse(&named.expose()).is_some_and(|media| media.is_json());
+            let json =
+                MediaType::read(&named.expose(), reading).is_some_and(|media| media.is_json());
             if !json {
                 return Err(refused(CallKind::NotJson));
             }

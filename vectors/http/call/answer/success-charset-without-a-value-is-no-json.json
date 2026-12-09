@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "call/answer/success-charset-without-a-value-is-no-json",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json; charset"
+      ]
+    ],
+    "body": "{\"a\":1}"
+  },
+  "expect": {
+    "ok": {
+      "kind": "not_json",
+      "status": 200,
+      "said": null
+    }
+  }
+}
