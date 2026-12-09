@@ -203,7 +203,7 @@ final class UrlTest extends TestCase
         self::assertNull(Domain::ascii('', self::icu()));
         self::assertSame(
             str_repeat('a.', 127) . 'example',
-            Url::read('wss://' . str_repeat('A.', 127) . 'example/', self::icu())?->host,
+            Url::read('wss://' . str_repeat('A.', 127) . 'example/', self::icu())?->host(),
         );
     }
 
@@ -213,27 +213,27 @@ final class UrlTest extends TestCase
         self::assertSame(
             ['https', 'u%41', 'p', 'api.example', true, 8443, '/a/b', 'c=d', 'e'],
             [
-                $url->scheme,
-                $url->user,
-                $url->password->expose(),
-                $url->host,
-                $url->named,
-                $url->port,
-                $url->path,
-                $url->query,
-                $url->fragment,
+                $url->scheme(),
+                $url->user()->expose(),
+                $url->password()->expose(),
+                $url->host(),
+                $url->named(),
+                $url->port(),
+                $url->path(),
+                $url->query(),
+                $url->fragment(),
             ],
         );
-        self::assertFalse(Url::parse('wss://[::1]/')?->named);
-        self::assertFalse(Url::parse('wss://10.0.0.1/')?->named);
-        self::assertNull(Url::parse('wss://a.example/')?->query);
+        self::assertFalse(Url::parse('wss://[::1]/')?->named());
+        self::assertFalse(Url::parse('wss://10.0.0.1/')?->named());
+        self::assertNull(Url::parse('wss://a.example/')?->query());
         self::assertSame('foo://a.example/?%22\'', Url::parse('foo://a.example/')?->withQuery('"\'')->href());
         self::assertSame('https://a.example/?%22%27', Url::parse('https://a.example/')?->withQuery('"\'')->href());
-        self::assertFalse(Url::parse('foo:///b')?->named);
-        self::assertTrue(Url::parse('foo://a/b')?->named);
-        self::assertSame('', Url::parse('wss://a.example/?')?->query);
-        self::assertSame('b=c', Url::parse('wss://a.example/?b=c#d?e')?->query);
-        self::assertNull(Url::parse('wss://a.example/#d?e')?->query);
+        self::assertFalse(Url::parse('foo:///b')?->named());
+        self::assertTrue(Url::parse('foo://a/b')?->named());
+        self::assertSame('', Url::parse('wss://a.example/?')?->query());
+        self::assertSame('b=c', Url::parse('wss://a.example/?b=c#d?e')?->query());
+        self::assertNull(Url::parse('wss://a.example/#d?e')?->query());
     }
 
     public function testItsQueryIsReplacedAsTheParserWritesIt(): void
@@ -271,13 +271,23 @@ final class UrlTest extends TestCase
         self::assertTrue(Url::parse('wss://:p@a.example/')?->__debugInfo()['login']);
     }
 
-    public function testNoExportOfAUrlShowsItsPasswordAndNoneIsSerialised(): void
+    public function testNoExportOfAUrlShowsItsLoginPathQueryOrFragmentAndNoneIsSerialised(): void
     {
         $url = Url::parse('wss://user:hunter2@a.example/') ?? self::fail('the URL was refused');
-        self::assertSame('[REDACTED]', (string) $url->password);
+        self::assertSame('[REDACTED]', (string) $url->password());
+        self::assertSame('[REDACTED]', (string) $url->user());
         self::assertSame('wss://user:hunter2@a.example/', $url->href());
         $exported = var_export($url, true) . var_export((array) $url, true) . json_encode($url);
         self::assertStringNotContainsString('hunter2', $exported);
+        $token = Url::parse('https://ghp_TOKEN:pw@github.com/ghp_PATH?access_token=QUERY#FRAGMENT')
+            ?? self::fail('the URL was refused');
+        $exported = var_export($token, true) . var_export((array) $token, true) . json_encode($token)
+            . print_r($token, true);
+        foreach (['ghp_TOKEN', 'pw', 'ghp_PATH', 'QUERY', 'FRAGMENT'] as $held) {
+            self::assertStringNotContainsString($held, $exported);
+        }
+        self::assertTrue($token->hasLogin());
+        self::assertFalse(Url::parse('https://github.com/')?->hasLogin());
         try {
             serialize($url);
             self::fail('a URL was serialised');

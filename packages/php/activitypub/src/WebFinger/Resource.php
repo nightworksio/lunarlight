@@ -51,10 +51,10 @@ final readonly class Resource
         // written where a host goes.
         $rest = substr($text, \strlen($scheme));
         $url = str_starts_with($rest, '/') || str_starts_with($rest, '\\') ? null : Url::parse($text);
-        if ($url === null || !$url->named || $url->user !== '' || $url->password->expose() !== '') {
+        if ($url === null || !$url->named() || $url->hasLogin()) {
             throw new ActivityPubError('bad_resource');
         }
-        $host = $url->port === null ? $url->host : "{$url->host}:{$url->port}";
+        $host = $url->port() === null ? $url->host() : "{$url->host()}:{$url->port()}";
 
         return new self(null, $text, $host, $text);
     }

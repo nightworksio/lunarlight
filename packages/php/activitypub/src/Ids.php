@@ -63,13 +63,12 @@ final readonly class Ids
     {
         $url = Url::parse($id);
         $sound = $url !== null
-            && ($url->scheme === 'https' || ($this->http && $url->scheme === 'http'))
-            && $url->named
+            && ($url->scheme() === 'https' || ($this->http && $url->scheme() === 'http'))
+            && $url->named()
             && $url->href() === $id
-            && ($this->ports || $url->port === null)
-            && $url->user === ''
-            && $url->password->expose() === ''
-            && !\in_array('', explode('.', $url->host), true);
+            && ($this->ports || $url->port() === null)
+            && !$url->hasLogin()
+            && !\in_array('', explode('.', $url->host()), true);
 
         return $sound ? $url : null;
     }
@@ -89,7 +88,7 @@ final readonly class Ids
      */
     public static function authorityOf(Url $url): string
     {
-        return $url->port === null ? $url->host : "{$url->host}:{$url->port}";
+        return $url->port() === null ? $url->host() : "{$url->host()}:{$url->port()}";
     }
 
     /**

@@ -10,6 +10,7 @@ use Lunarlight\Http\Internal\Domain;
 use Lunarlight\Http\Internal\Ip;
 use Lunarlight\Secret\Secret;
 use SensitiveParameter;
+use SensitiveParameterValue;
 
 /**
  * A URL with a host, read and written back as the WHATWG URL parser, which a browser, a WebSocket
@@ -30,9 +31,11 @@ use SensitiveParameter;
  * differs by the machine: load ext-intl for the parser's. A name in ASCII is read the same either
  * way.
  *
- * A dump shows the scheme, the host and the port, and how long the rest is: a login is a
- * credential, and a path or a query may hold a token. For the same reason a URL is neither
- * serialised nor made from a serialised text: {@see Url::href()} writes it, login and all.
+ * Its parts are read through methods. A dump shows the scheme, the host and the port, and how
+ * long the rest is: a login is a credential, and a path or a query may hold a token. So neither
+ * `var_export`, a cast to an array nor `json_encode` shows the login, the path, the query or the
+ * fragment, and a URL is neither serialised nor made from a serialised text: {@see Url::href()}
+ * writes it, login and all.
  */
 final readonly class Url
 {
@@ -52,35 +55,43 @@ final readonly class Url
     private const string FRAGMENT = '"<>`';
     private const string USERINFO = '"#<>?^`{}/:;=@[\]|';
 
+    /**
+     * The user, the path, the query and the fragment, each written with its escapes, kept in a
+     * `SensitiveParameterValue`: a login is a credential, and a path or a query may hold a token,
+     * so `var_export`, a cast to an array and `json_encode`, which read past `__debugInfo`, show
+     * none of them.
+     */
+    private SensitiveParameterValue $held;
+
+    /**
+     * @param string $scheme in lower case
+     * @param string $host as the parser writes it: a name in lower case, four numbers, or eight
+     *                     groups in brackets
+     * @param bool $named whether the host is a name, and not an address
+     * @param ?int $port the port, or null where it is none or the scheme's own
+     */
     private function __construct(
-        /** The scheme, in lower case. */
+        private string $scheme,
         #[SensitiveParameter]
-        public string $scheme,
-        /** The user, written with its escapes: empty where there is none. */
+        string $user,
+        private Secret $password,
+        private string $host,
+        private bool $named,
+        private ?int $port,
         #[SensitiveParameter]
-        public string $user,
-        /**
-         * The password, written with its escapes: empty where there is none. It is a credential, so
-         * it is held as a secret.
-         */
-        public Secret $password,
-        /** As the parser writes it: a name in lower case, four numbers, or eight groups in brackets. */
+        string $path,
         #[SensitiveParameter]
-        public string $host,
-        /** Whether the host is a name, and not an address. */
-        public bool $named,
-        /** The port, or null where it is none or the scheme's own. */
-        public ?int $port,
-        /** The path, from its first `/`, written with its escapes. */
+        ?string $query,
         #[SensitiveParameter]
-        public string $path,
-        /** The query, without its `?`, written with its escapes, where there is one. */
-        #[SensitiveParameter]
-        public ?string $query,
-        /** The fragment, without its `#`, written with its escapes, where there is one. */
-        #[SensitiveParameter]
-        public ?string $fragment,
-    ) {}
+        ?string $fragment,
+    ) {
+        $this->held = new SensitiveParameterValue([
+            'user' => $user,
+            'path' => $path,
+            'query' => $query,
+            'fragment' => $fragment,
+        ]);
+    }
 
     /** `text` read as a URL of one of the four schemes, where it is one: null where it is not. */
     public static function parse(#[SensitiveParameter] string $text): ?self
@@ -114,10 +125,10 @@ final readonly class Url
         $rest = substr($rest, $end);
         $at = strrpos($authority, '@');
         [$user, $password] = $at === false ? ['', ''] : [...explode(':', substr($authority, 0, $at), 2), ''];
-        $split = self::port($at === false ? $authority : substr($authority, $at + 1), $own);
+        $split = self::portOf($at === false ? $authority : substr($authority, $at + 1), $own);
         $host = match (true) {
             $split === null, $at !== false && substr($authority, $at + 1) === '' => null,
-            $special => self::host($split[0], $idna),
+            $special => self::hostOf($split[0], $idna),
             default => self::opaque($split[0]),
         };
         if ($split === null || $host === null) {
@@ -130,7 +141,7 @@ final readonly class Url
         $query = $ask === false
             ? null
             : self::escaped(substr($before, $ask + 1), $special ? self::QUERY : self::OPAQUE_QUERY);
-        $path = self::path($ask === false ? $before : substr($before, 0, $ask), $special);
+        $path = self::pathOf($ask === false ? $before : substr($before, 0, $ask), $special);
 
         return new self(
             $scheme,
@@ -153,30 +164,95 @@ final readonly class Url
 
         return new self(
             $this->scheme,
-            $this->user,
+            $this->part('user') ?? '',
             $this->password,
             $this->host,
             $this->named,
             $this->port,
-            $this->path,
+            $this->path(),
             $query,
-            $this->fragment,
+            $this->fragment(),
         );
+    }
+
+    /** The scheme, in lower case. */
+    public function scheme(): string
+    {
+        return $this->scheme;
+    }
+
+    /**
+     * The user, written with its escapes: empty where there is none. A secret, as a token often
+     * stands where a user does, as GitHub writes one.
+     */
+    public function user(): Secret
+    {
+        return Secret::of($this->part('user') ?? '');
+    }
+
+    /** The password, written with its escapes: empty where there is none. */
+    public function password(): Secret
+    {
+        return $this->password;
+    }
+
+    /** Whether it names a user or a password: a login, which only a few kinds of URL may carry. */
+    public function hasLogin(): bool
+    {
+        return $this->part('user') !== '' || $this->password->expose() !== '';
+    }
+
+    /** The host, as the parser writes it: a name in lower case, four numbers, or eight groups in brackets. */
+    public function host(): string
+    {
+        return $this->host;
+    }
+
+    /** Whether the host is a name, and not an address. */
+    public function named(): bool
+    {
+        return $this->named;
+    }
+
+    /** The port, or null where it is none or the scheme's own. */
+    public function port(): ?int
+    {
+        return $this->port;
+    }
+
+    /** The path, from its first `/`, written with its escapes. */
+    public function path(): string
+    {
+        return $this->part('path') ?? '';
+    }
+
+    /** The query, without its `?`, written with its escapes, where there is one. */
+    public function query(): ?string
+    {
+        return $this->part('query');
+    }
+
+    /** The fragment, without its `#`, written with its escapes, where there is one. */
+    public function fragment(): ?string
+    {
+        return $this->part('fragment');
     }
 
     /** The URL as the parser writes it, its login and all. */
     public function href(): string
     {
         $password = $this->password->expose();
-        $login = $this->user . ($password === '' ? '' : ":{$password}");
+        $login = ($this->part('user') ?? '') . ($password === '' ? '' : ":{$password}");
+        $query = $this->query();
+        $fragment = $this->fragment();
 
         return "{$this->scheme}://"
             . ($login === '' ? '' : "{$login}@")
             . $this->host
             . ($this->port === null ? '' : ":{$this->port}")
-            . $this->path
-            . ($this->query === null ? '' : "?{$this->query}")
-            . ($this->fragment === null ? '' : "#{$this->fragment}");
+            . $this->path()
+            . ($query === null ? '' : "?{$query}")
+            . ($fragment === null ? '' : "#{$fragment}");
     }
 
     /** @return array<string, bool|int|string|null> */
@@ -186,13 +262,22 @@ final readonly class Url
 
         return [
             'scheme' => $this->scheme,
-            'login' => $this->user !== '' || $this->password->expose() !== '',
+            'login' => $this->hasLogin(),
             'host' => $this->host,
             'port' => $this->port,
-            'path' => \strlen($this->path),
-            'query' => $length($this->query),
-            'fragment' => $length($this->fragment),
+            'path' => \strlen($this->path()),
+            'query' => $length($this->query()),
+            'fragment' => $length($this->fragment()),
         ];
+    }
+
+    /** The part `name` of what {@see Url::$held} keeps. */
+    private function part(string $name): ?string
+    {
+        /** @var array{user: string, path: string, query: ?string, fragment: ?string} $held */
+        $held = $this->held->getValue();
+
+        return $held[$name];
     }
 
     /** @return never */
@@ -213,7 +298,7 @@ final readonly class Url
      *
      * @return ?array{string, ?int}
      */
-    private static function port(#[SensitiveParameter] string $hosted, ?int $own): ?array
+    private static function portOf(#[SensitiveParameter] string $hosted, ?int $own): ?array
     {
         $close = str_starts_with($hosted, '[') ? strpos($hosted, ']') : false;
         $colon = strpos($hosted, ':', $close === false ? 0 : $close);
@@ -244,7 +329,7 @@ final readonly class Url
      *
      * @return ?array{string, bool}
      */
-    private static function host(#[SensitiveParameter] string $written, ?Closure $idna): ?array
+    private static function hostOf(#[SensitiveParameter] string $written, ?Closure $idna): ?array
     {
         if (str_starts_with($written, '[')) {
             $groups = str_ends_with($written, ']') ? Ip::v6(substr($written, 1, -1)) : null;
@@ -277,7 +362,7 @@ final readonly class Url
     private static function opaque(#[SensitiveParameter] string $written): ?array
     {
         if (str_starts_with($written, '[')) {
-            return self::host($written, null);
+            return self::hostOf($written, null);
         }
         if (preg_match(self::FORBIDDEN_OPAQUE, $written) === 1) {
             return null;
@@ -291,7 +376,7 @@ final readonly class Url
      * escaped, `.` and `..` taken out with the segment before a `..`, and, for a special scheme, a
      * `\` read as a `/` and an empty path written as `/`.
      */
-    private static function path(#[SensitiveParameter] string $written, bool $special): string
+    private static function pathOf(#[SensitiveParameter] string $written, bool $special): string
     {
         if ($written === '') {
             return $special ? '/' : '';

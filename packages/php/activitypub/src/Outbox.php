@@ -73,7 +73,7 @@ final class Outbox
     ): Request {
         $now = $clock->now();
         $url = Url::parse($request->url);
-        if ($url === null || $url->host === '') {
+        if ($url === null || $url->host() === '') {
             throw new ActivityPubError('bad_id');
         }
         $name = $key->kind() === 'rsa' ? 'rsa-sha256' : 'hs2019';

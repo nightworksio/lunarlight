@@ -56,8 +56,8 @@ final class Settings
     {
         $read = Address::wss($url);
         $settings = clone $this;
-        $settings->query = $read->query ?? $this->query;
-        $settings->gateway = $read->query === null ? $read->withQuery($settings->query) : $read;
+        $settings->query = $read->query() ?? $this->query;
+        $settings->gateway = $read->query() === null ? $read->withQuery($settings->query) : $read;
 
         return $settings;
     }

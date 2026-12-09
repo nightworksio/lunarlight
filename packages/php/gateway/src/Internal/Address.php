@@ -62,8 +62,7 @@ final class Address
     {
         $url = Url::parse($text);
 
-        return $url !== null && $url->scheme === 'wss' && $url->user === ''
-            && $url->password->expose() === '' ? $url : null;
+        return $url !== null && $url->scheme() === 'wss' && !$url->hasLogin() ? $url : null;
     }
 
     /**
@@ -80,7 +79,7 @@ final class Address
     {
         // An address is never one of them: an IPv4 address ends in a number, which a host name never
         // does, and an IPv6 address is written in brackets.
-        $host = rtrim($url->host, '.');
+        $host = rtrim($url->host(), '.');
 
         return array_any(
             $domains,

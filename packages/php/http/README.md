@@ -126,8 +126,9 @@ Timestamp::parse('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
   shortest form, the scheme's own port left out, dot segments taken out and
   each part escaped. Any other scheme is read where `//` and an authority
   follow it, its host opaque and kept in its case; one with no authority, and
-  a `file:` URL, is refused. A dump shows neither the login nor what the path,
-  query and fragment hold.
+  a `file:` URL, is refused. Its parts are read through methods, the user
+  and the password as a `Secret`; no dump, `var_export`, cast to an array or
+  `json_encode` shows the login or what the path, query and fragment hold.
 
 A host beyond ASCII needs Unicode's tables, which PHP has only in ext-intl.
 Where ext-intl is loaded, `Url::parse` maps such a name by UTS 46 as the

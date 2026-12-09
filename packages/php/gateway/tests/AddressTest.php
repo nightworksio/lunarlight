@@ -43,10 +43,10 @@ final class AddressTest extends TestCase
     public function testItsQueryIsReadAndWrittenAsItIs(): void
     {
         $url = static fn(string $text): Url => Address::wss($text);
-        self::assertNull($url('wss://a.example/')->query);
-        self::assertSame('', $url('wss://a.example/?')->query);
-        self::assertSame('b=c', $url('wss://a.example/?b=c#d?e')->query);
-        self::assertNull($url('wss://a.example/#d?e')->query);
+        self::assertNull($url('wss://a.example/')->query());
+        self::assertSame('', $url('wss://a.example/?')->query());
+        self::assertSame('b=c', $url('wss://a.example/?b=c#d?e')->query());
+        self::assertNull($url('wss://a.example/#d?e')->query());
         self::assertSame('wss://a.example/?d%20e#c', $url('wss://a.example/?b#c')->withQuery('d e')->href());
         self::assertSame('wss://a.example/?', $url('wss://a.example/?b')->withQuery('')->href());
         self::assertSame('wss://a.example/', $url('wss://a.example/?b')->withQuery(null)->href());
