@@ -14,6 +14,11 @@ test('every value has the pointer that names it', () => {
     expect(pointerOf(document.root()).isRoot()).toBe(true);
     expect(Pointer.root().child('a/b').child('1').child('~').toString()).toBe('/a~1b/1/~0');
     expect(pointed(document, Pointer.parse('/a~1b/0/x'))).toBeUndefined();
+    expect(pointed(document, Pointer.parse('/nope/x'))).toBeUndefined();
+    expect(pointed(document, Pointer.parse('/a~1b/9/x'))).toBeUndefined();
+    expect(pointed(document, Pointer.parse('/a~1b/01'))).toBeUndefined();
+    expect(Pointer.parse('/ab', { bytes: 3 }).toString()).toBe('/ab');
+    expect(() => Pointer.parse('/ab', { bytes: 2 })).toThrow(new PointerError('too_long', 2));
 });
 
 test('an error says where and never what, and the pointer shows its tokens by their count', () => {
