@@ -22,8 +22,10 @@ pub type Limits = lunarlight_lines::Limits<{ 4 * 1024 * 1024 }, 128>;
 /// A member named twice is read as the first by some readers and the last
 /// by others, so a frame that has one means two things, and is refused.
 pub(crate) fn read(text: &str, limits: Limits) -> Result<Document<'_>, Error> {
-    let options =
-        Options::new().limits(lunarlight_json::Limits::new(limits.bytes(), limits.depth()));
+    let options = Options::new().limits(lunarlight_json::Limits::new(
+        limits.most_bytes(),
+        limits.most_depth(),
+    ));
     let document = parse(text, &options).map_err(|error| {
         let reason = match error.reason() {
             Kind::TooLarge { .. } => Reason::TooLarge,
@@ -133,8 +135,8 @@ mod tests {
             read(r#"{"d":{}}"#, small).err().map(|error| error.kind()),
             Some("too_deep")
         );
-        assert_eq!(Limits::default().bytes(), 4 * 1024 * 1024);
-        assert_eq!(Limits::default().depth(), 128);
+        assert_eq!(Limits::default().most_bytes(), 4 * 1024 * 1024);
+        assert_eq!(Limits::default().most_depth(), 128);
     }
 
     #[test]

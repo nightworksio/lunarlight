@@ -540,7 +540,7 @@ impl<R: Random> Session<R> {
         };
         let payload = match payload {
             Some(payload) => {
-                let limits = JsonLimits::new(MOST_ANSWER_BYTES, self.settings.limits.depth());
+                let limits = JsonLimits::new(MOST_ANSWER_BYTES, self.settings.limits.most_depth());
                 let document: Document<'_> = parse(payload, &Options::new().limits(limits))
                     .map_err(|error| Error::new(Reason::Payload).at(error.at()))?;
                 format!(",\"payload\":{}", document.text().trim())
