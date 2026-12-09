@@ -891,6 +891,7 @@ dependencies = [
  "base64",
  "jiff",
  "lunarlight-http",
+ "lunarlight-json",
  "lunarlight-secret",
  "zeroize",
 ]

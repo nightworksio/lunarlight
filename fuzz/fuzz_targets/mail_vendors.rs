@@ -1,0 +1,83 @@
+//! `lunarlight_mail::vendors::Api::read` reads any answer of each provider
+//! without stopping the process.
+//!
+//! The first byte picks the provider and whether the answer carries a
+//! `Retry-After` and an `X-Amzn-ErrorType`; the second picks the status
+//! from those the providers answer with; the rest is the body. A message
+//! taken is a `2xx`, with an id of printable ASCII within its bound and
+//! none from Microsoft Graph. A refusal is any other status, its code a
+//! word within its bound, its wait asked for only where it is one to send
+//! again, and its excerpt within its bound.
+
+#![no_main]
+
+use libfuzzer_sys::fuzz_target;
+use lunarlight_http::call::MOST_SAID;
+use lunarlight_http::{Headers, Response};
+use lunarlight_mail::vendors::{Api, MOST_CODE, MOST_ID, Provider};
+use lunarlight_secret::Secret;
+
+/// The statuses the second byte picks from.
+const STATUSES: [u16; 12] = [200, 202, 301, 400, 401, 403, 408, 413, 420, 422, 429, 503];
+
+/// The API of each provider, which the first byte picks from.
+fn apis() -> [Api; 5] {
+    let key = || Secret::new("key".to_owned());
+    [
+        Api::postmark(key()),
+        Api::resend(key()),
+        Api::mailgun("mg.example.org", key()).expect("a host name"),
+        Api::graph_me(key()),
+        Api::ses("https://email.us-east-1.amazonaws.com").expect("an https base"),
+    ]
+}
+
+fuzz_target!(|data: &[u8]| {
+    let [first, second, body @ ..] = data else {
+        return;
+    };
+    let apis = apis();
+    let api = &apis[usize::from(first % 5)];
+    let status = STATUSES[usize::from(*second) % STATUSES.len()];
+    let mut headers = Headers::new();
+    if first & 0x80 != 0 {
+        headers.add("Retry-After", "7".into());
+    }
+    if first & 0x40 != 0 {
+        headers.add(
+            "X-Amzn-ErrorType",
+            "ThrottlingException:http://internal/".into(),
+        );
+    }
+    let response = Response::new(status, headers, body);
+
+    match api.read(&response) {
+        Ok(sent) => {
+            assert!((200..300).contains(&status));
+            assert_eq!(sent.provider(), api.provider());
+            if let Some(id) = sent.id() {
+                assert!(api.provider() != Provider::Graph);
+                assert!(!id.is_empty() && id.len() <= MOST_ID);
+                assert!(id.bytes().all(|byte| byte.is_ascii_graphic()));
+            }
+        }
+        Err(error) => {
+            assert!(!(200..300).contains(&status));
+            assert_eq!(error.status(), Some(status));
+            if let Some(code) = error.code() {
+                assert!(!code.is_empty() && code.len() <= MOST_CODE);
+                assert!(
+                    code.bytes()
+                        .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+                );
+            }
+            if error.retry_after().is_some() {
+                assert!(error.transient());
+            }
+            if let Some(said) = error.said() {
+                assert!(said.as_str().chars().count() <= MOST_SAID);
+            }
+            let _ = (error.to_string(), format!("{error:?}"));
+        }
+    }
+});

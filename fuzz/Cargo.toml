@@ -32,7 +32,9 @@ lunarlight-llm = { path = "../crates/lunarlight-llm" }
 lunarlight-http = { path = "../crates/lunarlight-http" }
 lunarlight-json = { path = "../crates/lunarlight-json" }
 lunarlight-locale = { path = "../crates/lunarlight-locale" }
-lunarlight-mail = { path = "../crates/lunarlight-mail" }
+# With `vendors`, which is off by default: any answer of each provider is a
+# target of its own.
+lunarlight-mail = { path = "../crates/lunarlight-mail", features = ["vendors"] }
 # With `html`, which is off by default: HTML read into Markdown is a target
 # of its own.
 lunarlight-markdown = { path = "../crates/lunarlight-markdown", features = ["html"] }
@@ -390,6 +392,15 @@ bench = false
 [[bin]]
 name = "mail_address"
 path = "fuzz_targets/mail_address.rs"
+test = false
+doc = false
+bench = false
+
+# `mail::vendors::Api::read` over any answer of each provider, with any
+# status.
+[[bin]]
+name = "mail_vendors"
+path = "fuzz_targets/mail_vendors.rs"
 test = false
 doc = false
 bench = false
