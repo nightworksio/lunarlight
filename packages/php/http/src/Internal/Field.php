@@ -58,4 +58,26 @@ final class Field
 
         return $value;
     }
+
+    /**
+     * The value of the parameter `name` among `parameters`, each a name in lower case and its
+     * value, whatever the case of `name`, as the first that names it holds it.
+     *
+     * @template V
+     *
+     * @param list<array{string, V}> $parameters
+     *
+     * @return ?V
+     */
+    public static function parameter(array $parameters, string $name): mixed
+    {
+        $name = strtolower($name);
+        foreach ($parameters as [$held, $value]) {
+            if ($held === $name) {
+                return $value;
+            }
+        }
+
+        return null;
+    }
 }

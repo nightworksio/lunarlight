@@ -138,13 +138,7 @@ final readonly class Link
      */
     public function parameter(string $name): ?SecretText
     {
-        foreach ($this->parameters as [$held, $value]) {
-            if (strcasecmp($held, $name) === 0) {
-                return $value;
-            }
-        }
-
-        return null;
+        return Field::parameter($this->parameters, $name);
     }
 
     /**

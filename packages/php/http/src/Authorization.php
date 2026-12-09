@@ -128,14 +128,7 @@ final readonly class Authorization
     /** The value of the parameter `name`, whatever its case, where it was written. */
     public function parameter(string $name): ?Secret
     {
-        $name = strtolower($name);
-        foreach ($this->parameters as [$held, $said]) {
-            if ($held === $name) {
-                return $said;
-            }
-        }
-
-        return null;
+        return Field::parameter($this->parameters, $name);
     }
 
     /**

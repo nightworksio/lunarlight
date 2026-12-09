@@ -165,14 +165,7 @@ final readonly class MediaType
      */
     public function parameter(string $name): ?string
     {
-        $name = strtolower($name);
-        foreach ($this->parameters as [$held, $value]) {
-            if ($held === $name) {
-                return $value;
-            }
-        }
-
-        return null;
+        return Field::parameter($this->parameters, $name);
     }
 
     /**
