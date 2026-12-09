@@ -2,8 +2,9 @@
 //! job's variables.
 
 use std::collections::BTreeMap;
-use std::fmt::{self, Write as _};
+use std::fmt;
 
+use lunarlight_http::percent::{self, Kept};
 use serde_json::Value;
 
 /// The largest number of a pull request that is read: the largest integer
@@ -525,7 +526,7 @@ fn azure(job: &mut Job, variables: &Variables) {
     ) {
         (Some(collection), Some(project), Some(build)) => Some(format!(
             "{collection}{}/_build/results?buildId={build}",
-            encoded(project)
+            percent::encode(project.as_bytes(), Kept::UNRESERVED)
         )),
         _ => None,
     };
@@ -641,21 +642,6 @@ fn text(value: &Value) -> Option<String> {
         .as_str()
         .filter(|text| !text.is_empty())
         .map(str::to_owned)
-}
-
-/// `text` with every byte but a letter, a digit, `-`, `_`, `.` and `~`
-/// written as `%` and its hex, as a part of a path is.
-fn encoded(text: &str) -> String {
-    let mut encoded = String::with_capacity(text.len());
-    for byte in text.bytes() {
-        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
-            encoded.push(char::from(byte));
-        } else {
-            // Writing to a `String` cannot fail.
-            let _ = write!(encoded, "%{byte:02X}");
-        }
-    }
-    encoded
 }
 
 #[cfg(test)]

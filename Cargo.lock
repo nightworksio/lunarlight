@@ -1629,6 +1629,7 @@ dependencies = [
 name = "lunarlight-ci"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-http",
  "lunarlight-secret",
  "lunarlight-shown",
  "lunarlight-testkit",

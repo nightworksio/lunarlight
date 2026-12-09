@@ -10,6 +10,9 @@ authors.workspace = true
 publish.workspace = true
 
 [dependencies]
+# A project's name in a run's URL is percent-encoded by http's one encoder,
+# so it is written as every other part of a URL is.
+lunarlight-http.workspace = true
 # A value to mask is a secret, and so is the command that masks it.
 lunarlight-secret.workspace = true
 # The rule text quoted in a step's summary is shown by first: every control
