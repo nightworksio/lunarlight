@@ -1,0 +1,28 @@
+{
+  "component": "http",
+  "case": "media/read/case-folded-but-value-kept",
+  "input": {
+    "text": "  Application/VND.Api+JSON ; Charset=\"UTF-8\";version=2  "
+  },
+  "expect": {
+    "ok": {
+      "essence": "application/vnd.api+json",
+      "type": "application",
+      "subtype": "vnd.api+json",
+      "suffix": "json",
+      "json": true,
+      "xml": false,
+      "parameters": [
+        [
+          "charset",
+          "UTF-8"
+        ],
+        [
+          "version",
+          "2"
+        ]
+      ],
+      "written": "application/vnd.api+json; charset=UTF-8; version=2"
+    }
+  }
+}

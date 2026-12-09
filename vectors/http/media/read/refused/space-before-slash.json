@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "media/read/refused/space-before-slash",
+  "input": {
+    "text": "text /plain"
+  },
+  "expect": {
+    "ok": null
+  }
+}

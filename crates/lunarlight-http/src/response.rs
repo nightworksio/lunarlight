@@ -9,6 +9,7 @@ use crate::challenge::{self, Challenge, ChallengeError};
 use crate::date::{http_date, structured_date};
 use crate::headers::Headers;
 use crate::link::{Link, LinkError, MOST_BYTES, MOST_LINKS};
+use crate::media::MediaType;
 use crate::ratelimit::{self, Reset};
 use crate::status;
 
@@ -60,6 +61,13 @@ impl Response {
     #[must_use]
     pub const fn succeeded(&self) -> bool {
         status::succeeded(self.status)
+    }
+
+    /// What its body is, as its `Content-Type` says: nothing where it says
+    /// nothing, or nothing that can be read as a media type.
+    #[must_use]
+    pub fn media_type(&self) -> Option<MediaType> {
+        MediaType::parse(&self.headers.get("content-type")?.expose())
     }
 
     /// When the response was sent, as its `Date` names it.

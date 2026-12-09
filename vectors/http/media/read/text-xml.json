@@ -1,0 +1,24 @@
+{
+  "component": "http",
+  "case": "media/read/text-xml",
+  "input": {
+    "text": "text/xml; charset=iso-8859-1"
+  },
+  "expect": {
+    "ok": {
+      "essence": "text/xml",
+      "type": "text",
+      "subtype": "xml",
+      "suffix": null,
+      "json": false,
+      "xml": true,
+      "parameters": [
+        [
+          "charset",
+          "iso-8859-1"
+        ]
+      ],
+      "written": "text/xml; charset=iso-8859-1"
+    }
+  }
+}

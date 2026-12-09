@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "media/read/refused/space-after-equals",
+  "input": {
+    "text": "text/plain; charset= utf-8"
+  },
+  "expect": {
+    "ok": null
+  }
+}

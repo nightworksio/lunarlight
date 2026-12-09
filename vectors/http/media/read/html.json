@@ -1,0 +1,24 @@
+{
+  "component": "http",
+  "case": "media/read/html",
+  "input": {
+    "text": "text/html;charset=UTF-8"
+  },
+  "expect": {
+    "ok": {
+      "essence": "text/html",
+      "type": "text",
+      "subtype": "html",
+      "suffix": null,
+      "json": false,
+      "xml": false,
+      "parameters": [
+        [
+          "charset",
+          "UTF-8"
+        ]
+      ],
+      "written": "text/html; charset=UTF-8"
+    }
+  }
+}

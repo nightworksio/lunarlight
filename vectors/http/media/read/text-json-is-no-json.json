@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "media/read/text-json-is-no-json",
+  "input": {
+    "text": "text/json"
+  },
+  "expect": {
+    "ok": {
+      "essence": "text/json",
+      "type": "text",
+      "subtype": "json",
+      "suffix": null,
+      "json": false,
+      "xml": false,
+      "parameters": [],
+      "written": "text/json"
+    }
+  }
+}

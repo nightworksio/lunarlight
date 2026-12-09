@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "media/read/last-suffix-counts",
+  "input": {
+    "text": "application/json+zip"
+  },
+  "expect": {
+    "ok": {
+      "essence": "application/json+zip",
+      "type": "application",
+      "subtype": "json+zip",
+      "suffix": "zip",
+      "json": false,
+      "xml": false,
+      "parameters": [],
+      "written": "application/json+zip"
+    }
+  }
+}

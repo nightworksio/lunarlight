@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "media/read/refused/name-128-bytes",
+  "input": {
+    "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/b"
+  },
+  "expect": {
+    "ok": null
+  }
+}

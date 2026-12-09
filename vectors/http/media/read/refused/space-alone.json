@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "media/read/refused/space-alone",
+  "input": {
+    "text": "   "
+  },
+  "expect": {
+    "ok": null
+  }
+}

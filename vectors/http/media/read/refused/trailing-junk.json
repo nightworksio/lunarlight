@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "media/read/refused/trailing-junk",
+  "input": {
+    "text": "*/*;q=0.5 junk"
+  },
+  "expect": {
+    "ok": null
+  }
+}

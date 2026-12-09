@@ -11,7 +11,9 @@
 //! What is here:
 //!
 //! - [`Request`] and [`Response`], with [`Method`] and the names of the
-//!   statuses in [`status`] and of the media types in [`media`].
+//!   statuses in [`status`] and of the media types in [`media`], where any
+//!   other [`MediaType`] is read: what it is beneath its parameters, and
+//!   whether it is JSON or XML by its `+json` or `+xml` suffix.
 //! - [`HostName`], a DNS host name as RFC 1123 writes it: checked, kept as
 //!   written and compared without regard to case, with each refusal
 //!   named by its kind and the byte it is at.
@@ -99,6 +101,7 @@ pub use flow::{Flow, Step, run};
 pub use headers::Headers;
 pub use host::{HostName, HostNameError};
 pub use link::{Link, LinkError};
+pub use media::MediaType;
 pub use method::Method;
 pub use percent::{Kept, PercentError, PercentKind};
 pub use port::{Boxed, DynHttp, Http};

@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "media/read/refused/empty",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "ok": null
+  }
+}

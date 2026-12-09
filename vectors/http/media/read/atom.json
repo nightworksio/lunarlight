@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "media/read/atom",
+  "input": {
+    "text": "application/atom+xml"
+  },
+  "expect": {
+    "ok": {
+      "essence": "application/atom+xml",
+      "type": "application",
+      "subtype": "atom+xml",
+      "suffix": "xml",
+      "json": false,
+      "xml": true,
+      "parameters": [],
+      "written": "application/atom+xml"
+    }
+  }
+}

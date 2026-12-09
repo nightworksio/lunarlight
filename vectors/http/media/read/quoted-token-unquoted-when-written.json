@@ -1,0 +1,24 @@
+{
+  "component": "http",
+  "case": "media/read/quoted-token-unquoted-when-written",
+  "input": {
+    "text": "text/plain; charset=\"utf-8\""
+  },
+  "expect": {
+    "ok": {
+      "essence": "text/plain",
+      "type": "text",
+      "subtype": "plain",
+      "suffix": null,
+      "json": false,
+      "xml": false,
+      "parameters": [
+        [
+          "charset",
+          "utf-8"
+        ]
+      ],
+      "written": "text/plain; charset=utf-8"
+    }
+  }
+}

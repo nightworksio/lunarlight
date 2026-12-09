@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "media/read/refused/beyond-ascii",
+  "input": {
+    "text": "tëxt/plain"
+  },
+  "expect": {
+    "ok": null
+  }
+}

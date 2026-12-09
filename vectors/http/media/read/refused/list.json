@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "media/read/refused/list",
+  "input": {
+    "text": "text/plain, text/html"
+  },
+  "expect": {
+    "ok": null
+  }
+}

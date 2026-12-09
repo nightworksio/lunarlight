@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "media/read/refused/control-in-quotes",
+  "input": {
+    "text": "text/plain; a=\"\u0001\""
+  },
+  "expect": {
+    "ok": null
+  }
+}

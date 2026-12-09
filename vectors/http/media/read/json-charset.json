@@ -1,0 +1,24 @@
+{
+  "component": "http",
+  "case": "media/read/json-charset",
+  "input": {
+    "text": "application/json; charset=utf-8"
+  },
+  "expect": {
+    "ok": {
+      "essence": "application/json",
+      "type": "application",
+      "subtype": "json",
+      "suffix": null,
+      "json": true,
+      "xml": false,
+      "parameters": [
+        [
+          "charset",
+          "utf-8"
+        ]
+      ],
+      "written": "application/json; charset=utf-8"
+    }
+  }
+}

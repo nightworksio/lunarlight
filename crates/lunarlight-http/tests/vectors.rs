@@ -88,6 +88,14 @@
 //!   refused: `escape` at a `%` that starts no escape, or `text` where the
 //!   bytes it decodes to are no UTF-8, `at` the byte of the text.
 //!
+//! A case of `media/read/` has `text` in its `input`, a field read as a
+//! media type. `expect` is `{ "ok": null }` where it is none, and otherwise
+//! `{ "ok": { "essence", "type", "subtype", "suffix", "json", "xml",
+//! "parameters", "written" } }`: its type and subtype in lower case, both
+//! and each, its structured syntax suffix or `null`, whether it is JSON and
+//! whether it is XML, each parameter as its name in lower case and its
+//! value as written, and the type as a `Content-Type` writes it.
+//!
 //! An error is its kind. A template is refused as `too_long`, `relative`,
 //! `character`, `empty_segment`, `dot_segment`, `unclosed`, `unopened`,
 //! `nested`, `name`, `repeated` or `adjacent`; it is not filled as
@@ -117,7 +125,7 @@ mod runner {
         Bare, Item, Member, Parameters, StructuredError, parse_dictionary,
     };
     use lunarlight_http::{
-        Base, Headers, HostName, Link, PathTemplate, Plain, Response, http_date,
+        Base, Headers, HostName, Link, MediaType, PathTemplate, Plain, Response, http_date,
     };
     use lunarlight_testkit::vectors::answer_every;
     use serde::Deserialize;
@@ -207,6 +215,9 @@ mod runner {
                 Ok(links) => json!({ "ok": links.iter().map(link_of).collect::<Vec<_>>() }),
                 Err(refused) => json!({ "error": refused.kind() }),
             };
+        }
+        if case.starts_with("media/") {
+            return media(input);
         }
         if case.starts_with("percent/") {
             return percent(case, input);
@@ -333,6 +344,24 @@ mod runner {
             } }),
             Err(refused) => json!({ "error": refused.kind() }),
         }
+    }
+
+    /// The answer to a vector below `media/`.
+    fn media(input: &Input) -> Json {
+        let text = input.text.as_deref().expect("the vector names a text");
+        let read = MediaType::parse(text).map(|media| {
+            json!({
+                "essence": media.essence(),
+                "type": media.kind(),
+                "subtype": media.subtype(),
+                "suffix": media.suffix(),
+                "json": media.is_json(),
+                "xml": media.is_xml(),
+                "parameters": media.parameters().collect::<Vec<_>>(),
+                "written": media.to_string(),
+            })
+        });
+        json!({ "ok": read })
     }
 
     /// The answer to a vector of `case` below `percent/`.

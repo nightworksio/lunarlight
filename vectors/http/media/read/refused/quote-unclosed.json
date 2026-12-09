@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "media/read/refused/quote-unclosed",
+  "input": {
+    "text": "text/plain; charset=\"utf-8"
+  },
+  "expect": {
+    "ok": null
+  }
+}

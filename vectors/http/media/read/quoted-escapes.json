@@ -1,0 +1,28 @@
+{
+  "component": "http",
+  "case": "media/read/quoted-escapes",
+  "input": {
+    "text": "multipart/form-data; boundary=\"a b\\\"c\\\\d\"; empty=\"\""
+  },
+  "expect": {
+    "ok": {
+      "essence": "multipart/form-data",
+      "type": "multipart",
+      "subtype": "form-data",
+      "suffix": null,
+      "json": false,
+      "xml": false,
+      "parameters": [
+        [
+          "boundary",
+          "a b\"c\\d"
+        ],
+        [
+          "empty",
+          ""
+        ]
+      ],
+      "written": "multipart/form-data; boundary=\"a b\\\"c\\\\d\"; empty=\"\""
+    }
+  }
+}

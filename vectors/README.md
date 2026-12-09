@@ -156,7 +156,7 @@ by a key of its `input`.
 | `gateway` | the head of `crates/lunarlight-gateway/tests/vectors.rs` | the directory: `discord/` or `slack/` |
 | `glob` | the head of `crates/lunarlight-glob/tests/vectors.rs` | the directory: `match/` or `below/` |
 | `hls` | the head of `crates/lunarlight-hls/tests/vectors.rs` | the directory: `read/`, `rewrite/` or `value/` |
-| `http` | the head of `crates/lunarlight-http/tests/vectors.rs` | the directories: `template/check/`, `template/match/`, `template/fill/`, `host/read/`, `host/refused/`, `host/same/`, `resolve/`, `date/`, `retry-after/`, `structured/dictionary/`, `base/read/`, `base/below/`, `base/origin/`, `rate-limit/`, `link/`, `percent/encode/`, `percent/decode/` or `percent/text/` |
+| `http` | the head of `crates/lunarlight-http/tests/vectors.rs` | the directories: `template/check/`, `template/match/`, `template/fill/`, `host/read/`, `host/refused/`, `host/same/`, `resolve/`, `date/`, `retry-after/`, `structured/dictionary/`, `base/read/`, `base/below/`, `base/origin/`, `rate-limit/`, `link/`, `media/read/`, `percent/encode/`, `percent/decode/` or `percent/text/` |
 | `json` | the head of `crates/lunarlight-json/tests/vectors.rs` | the directory: `parse/`, `edit/`, `canonical/` or `quoted/` |
 | `lines` | the head of `crates/lunarlight-lines/tests/vectors.rs` | the directory: `map/`, `position/`, `offset/` or `line/` |
 | `locale` | [`locale/README.md`](locale/README.md) | the key of `input` |

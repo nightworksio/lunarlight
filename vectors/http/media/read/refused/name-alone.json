@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "media/read/refused/name-alone",
+  "input": {
+    "text": "text/plain; charset"
+  },
+  "expect": {
+    "ok": null
+  }
+}
