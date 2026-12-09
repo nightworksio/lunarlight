@@ -126,11 +126,12 @@ fn checked<S: AsRef<OsStr>>(
         if !pinned {
             return Finding::fail(
                 format!(
-                    "the {} on the PATH is not the {} the manifest pins",
+                    "the {} on the PATH says it is another version than the {} the manifest pins",
                     tool.program,
                     pin.version()
                 ),
-                "what runs is not the tool that was read and checksummed",
+                "the checksum was of another version's download: the version a tool says it is \
+                 is what is compared",
                 format!("install the {} the manifest pins", tool.program),
             )
             .shown("said", said.output().trim().to_owned());

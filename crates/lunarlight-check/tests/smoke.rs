@@ -190,7 +190,7 @@ mod smoke {
         assert!(
             answer
                 .out
-                .contains("the zizmor on the PATH is not the 1.33.1 the manifest pins"),
+                .contains("the zizmor on the PATH says it is another version than the 1.33.1 the manifest pins"),
             "{}",
             answer.out
         );
