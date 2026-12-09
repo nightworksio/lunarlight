@@ -120,9 +120,10 @@ impl Options {
 
     /// The parser's options for these.
     ///
-    /// The parser's own front matter is never turned on: it stops the
-    /// process on a list after a `---` that is never closed. Front matter
-    /// is found by this crate and read as blank lines instead.
+    /// The parser's own front matter stays off, as it is in both the plain
+    /// and the GFM constructs: it stops the process on a list after a `---`
+    /// that is never closed. Front matter is found by this crate and read
+    /// as blank lines instead.
     pub(crate) fn parser(&self) -> ParseOptions {
         let mut constructs = if self.gfm {
             Constructs::gfm()
@@ -144,10 +145,7 @@ impl Options {
             };
         }
         ParseOptions {
-            constructs: Constructs {
-                frontmatter: false,
-                ..constructs
-            },
+            constructs,
             mdx_esm_parse: self.mdx.then(|| Box::new(esm::whole) as Box<_>),
             ..ParseOptions::default()
         }
