@@ -233,10 +233,10 @@ flags:
 mutants PACKAGE='' *ARGS:
     .github/scripts/mutants.sh {{PACKAGE}} {{ARGS}}
 
-# A push's mutants are what CI's eight shards test, and a push is kept under
-# about 400 of them so that each shard ends within its time. This lists them
-# without building anything: the mutants the commits after BASE bring, read
-# from a copy of HEAD, so what is not committed is not counted.
+# A push's mutants are dealt over a shard for about every 60 of them, up to
+# 16 (shards.py), so a push past about 960 makes each shard longer. This
+# lists them without building anything: the mutants the commits after BASE
+# bring, read from a copy of HEAD, so what is not committed is not counted.
 
 # How many mutants the commits after BASE bring.
 mutants-count BASE='origin/main':

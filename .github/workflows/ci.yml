@@ -48,7 +48,7 @@ jobs:
   # run passes; on a pull request, its base. An empty one takes everything.
   bases:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: read
       actions: read
@@ -59,6 +59,7 @@ jobs:
       ts-mutants: ${{ steps.bases.outputs.ts-mutants }}
       commits: ${{ steps.bases.outputs.commits }}
       ts: ${{ steps.bases.outputs.ts }}
+      shards: ${{ steps.shards.outputs.shards || '[0]' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -78,6 +79,21 @@ jobs:
             if [ "$EVENT" = push ]; then base="$(.github/scripts/green-base.sh "${tier#*=}" "$BEFORE")"; fi
             echo "${tier%%=*}=${base}" >> "$GITHUB_OUTPUT"
           done
+      # How many shards the mutants are dealt over, from how many the push
+      # brings, as mutants.sh lists them without building (shards.py).
+      - if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
+        uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          kind: mutants
+          target: ""
+      - if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
+        run: .github/scripts/install-tool.sh cargo-mutants
+      - id: shards
+        if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
+        env:
+          EVENT: ${{ steps.bases.outputs.mutants && github.event_name || 'everything' }}
+          BASE: ${{ steps.bases.outputs.mutants }}
+        run: .github/scripts/mutants.sh --list | python3 .github/scripts/shards.py
 
   fmt:
     runs-on: ubuntu-latest
@@ -834,11 +850,11 @@ jobs:
       - run: git ls-files -z '*.sh' | xargs -0 shellcheck
 
   # A pull request mutates what its diff touches, and a push what changed
-  # since its base (the bases job). Any missed mutant fails its shard, and
-  # so does one whose tests time out. A shard with no mutant in it passes: a crate that
-  # is a stub has none. `just mutants-count` says before a push how many
-  # mutants it brings; a push is kept under about 400, which eight shards
-  # test within their time.
+  # since its base (the bases job), dealt over a shard for about every 60 of
+  # them, up to 16 (shards.py). Any missed mutant fails its shard, and so does
+  # one whose tests time out, and a shard cancelled before it ended fails the
+  # mutants job. A shard with no mutant in it passes: a crate that is a stub
+  # has none. `just mutants-count` says before a push how many it brings.
   #
   # A shard is the mutants action, which says how it is run on a hosted
   # runner's disk.
@@ -851,7 +867,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+        shard: ${{ fromJSON(needs.bases.outputs.shards) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

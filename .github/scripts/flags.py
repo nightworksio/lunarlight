@@ -37,8 +37,8 @@ def mutant_sets(root: pathlib.Path) -> list[tuple[str, list[str]]]:
              *sorted((root / ".github/actions").glob("*/action.yml"))]
     for path in files:
         for line in path.read_text().splitlines():
-            if called := re.search(r"run: .*?\.github/scripts/mutants\.sh (.*)$", line):
-                text = called.group(1)
+            if called := re.search(r"run: .*?\.github/scripts/mutants\.sh ([^|]*)", line):
+                text = called.group(1).strip()
                 for name, value in SHARD.items():
                     text = text.replace(name, value)
                 if "$" in text:
@@ -109,7 +109,8 @@ def main() -> int:
         # a push, a diff of nothing among it.
         env = {**os.environ, "EVENT": "push", "BASE": head, "RUNNER_TEMP": temp}
         for name, argv in mutant_sets(ROOT):
-            said = ask_mutants([str(ROOT / ".github/scripts/mutants.sh"), *argv, "--list"], ROOT, env)
+            listed = argv if "--list" in argv else [*argv, "--list"]
+            said = ask_mutants([str(ROOT / ".github/scripts/mutants.sh"), *listed], ROOT, env)
             print(f"flags: mutants.sh {' '.join(argv)} ({name}): {said or 'taken'}")
             if said:
                 problems.append(f"cargo-mutants refuses mutants.sh {' '.join(argv)} from {name}: {said}")

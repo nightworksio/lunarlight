@@ -124,13 +124,15 @@ class Reading(unittest.TestCase):
         runs["security"].insert(0, run(16, "push", "failure", "2026-12-09T11:30:00Z"))
         jobs = {160: [{"id": 1, "name": "gitleaks", "conclusion": "failure", "html_url": "https://j/1"},
                       {"id": 404, "name": "other", "conclusion": "timed_out", "html_url": "https://j/2"},
-                      {"id": 3, "name": "fine", "conclusion": "success", "html_url": "https://j/3"}]}
+                      {"id": 3, "name": "fine", "conclusion": "success", "html_url": "https://j/3"},
+                      {"id": 5, "name": "mutants shard 6", "conclusion": "cancelled", "html_url": "https://j/5"}]}
         line = next(entry.line for entry in red.entries(Fake(runs, jobs), NOW) if entry.red)
         self.assertIn("[`gitleaks`](https://j/1) ended failure", line)
         self.assertIn("`src/lib.rs:3: a line is too long`", line)
         self.assertNotIn("exit code", line)
         self.assertIn("[`other`](https://j/2) ended timed_out\n    - `(its log could not be read)`", line)
         self.assertNotIn("fine", line)
+        self.assertIn("[`mutants shard 6`](https://j/5) ended cancelled", line)
 
     def test_a_run_with_no_failed_job_says_why(self):
         runs = green()

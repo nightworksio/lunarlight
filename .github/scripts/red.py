@@ -139,7 +139,9 @@ def runs(api, workflow: str) -> list[dict]:
 def failed(api, run: dict) -> list[str]:
     """Each failed job of `run`, its link, and the first errors of its log."""
     answer = api.get(f"actions/runs/{run['id']}/jobs?filter=latest&per_page=100")
-    jobs = [job for job in answer["jobs"] if job.get("conclusion") in RED]
+    # A job cancelled inside a run that went on, as when its runner was shut
+    # down, is named with the jobs that failed.
+    jobs = [job for job in answer["jobs"] if job.get("conclusion") in RED | {"cancelled"}]
     lines = []
     for index, job in enumerate(jobs):
         lines.append(f"  - [`{job['name']}`]({job['html_url']}) ended {job['conclusion']}")
