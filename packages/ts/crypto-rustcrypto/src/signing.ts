@@ -254,9 +254,14 @@ function kindOf(key: SharedKey | PrivateKey | PublicKey): KeyKind {
     return key instanceof SharedKey ? 'shared' : key.kind();
 }
 
-/** WebCrypto's HMAC key of the bytes `key` over `hash`. */
+/**
+ * WebCrypto's HMAC key of the bytes `key` over `hash`. WebCrypto refuses a key of no bytes, which
+ * the Rust crate takes: HMAC pads a key with zeros to its hash's block, so a key of one zero byte is
+ * the same key, and stands for it.
+ */
 function hmacKey(hash: MacHash, key: Bytes): Promise<CryptoKey> {
-    return crypto.subtle.importKey('raw', key, { name: 'HMAC', hash }, false, ['sign', 'verify']);
+    const raw = key.length === 0 ? new Uint8Array(1) : key;
+    return crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash }, false, ['sign', 'verify']);
 }
 
 /** What `use` makes of the copy of a secret `bytes`, which is wiped once it is done. */

@@ -67,6 +67,16 @@ describe('an HMAC', () => {
         expect(await macHolds('SHA-256', utf8('other'), data, sha256)).toBe(false);
     });
 
+    test('is made under a key of no bytes, as the crate makes it', async () => {
+        // RFC 2104's HMAC under the empty key, as OpenSSL and the Rust crate make it.
+        const empty = await mac('SHA-256', new Uint8Array(), new Uint8Array());
+        expect(hex(empty)).toBe('b613679a0814d9ec772f95d778c35fc5ff1697c493715653c6c712144292c5ad');
+        expect(await macHolds('SHA-256', new Uint8Array(), new Uint8Array(), empty)).toBe(true);
+        expect(hex(await mac('SHA-1', new Uint8Array(), utf8('a')))).toBe(
+            hex(await mac('SHA-1', new Uint8Array(1), utf8('a'))),
+        );
+    });
+
     test('is signed and checked under a shared key, and wipes the copy it was handed', async () => {
         const key = SharedKey.of(SecretBytes.of(utf8('Jefe')));
         const signature = await sign('HmacSha256', key, message);
