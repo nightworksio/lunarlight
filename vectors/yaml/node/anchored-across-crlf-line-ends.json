@@ -1,0 +1,18 @@
+{
+  "component": "yaml",
+  "case": "node/anchored-across-crlf-line-ends",
+  "input": {
+    "text": "a: &x\r\n  'q'\r\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "at": 3,
+      "style": "single",
+      "tag": null,
+      "text_at": 9
+    }
+  }
+}

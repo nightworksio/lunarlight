@@ -1,0 +1,18 @@
+{
+  "component": "yaml",
+  "case": "node/after-a-byte-order-mark",
+  "input": {
+    "text": "\ufeffa: 'x'\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "at": 6,
+      "style": "single",
+      "tag": null,
+      "text_at": 6
+    }
+  }
+}
