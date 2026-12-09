@@ -122,14 +122,8 @@ final readonly class IdTokenRules
         }
         ksort($claims, SORT_STRING);
         $this->claims = $claims;
-        $texts = [
-            ...$this->issuers,
-            ...$this->audiences,
-            $party ?? '',
-            $nonce ?? '',
-            ...array_keys($claims),
-            ...$claims,
-        ];
+        // The claims' names and patterns are text, as was checked above, so only the rest is asked.
+        $texts = [...$this->issuers, ...$this->audiences, $party ?? '', $nonce ?? ''];
         $this->native = Extension::answers('webhook') && Utf8::is(implode('', $texts))
             ? new NativeIdTokenRules(
                 $this->issuers,
