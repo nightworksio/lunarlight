@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/put/after-a-byte-order-mark-on-a-later-line",
+  "input": {
+    "text": "# c\n﻿a: 1\n",
+    "path": [
+      "n"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "ok": "# c\n﻿a: 1\nn: 1\n"
+  }
+}
