@@ -38,8 +38,10 @@ enum Failure: string
             self::Refused => "{$key} is refused here: its size, or a number in it, is not one this implementation "
                 . 'signs, verifies, agrees or seals with',
             self::Unsealable => "nothing can be sealed under {$key} here",
-            self::Unsealed => "what was sealed under {$key} cannot be opened",
-            self::TooLong => 'the value is longer than it may be to be sealed',
+            self::Unsealed => "what was sealed under {$key} cannot be opened: it was sealed under another key, "
+                . 'for another purpose or bound to other data, or changed since',
+            self::TooLong => 'the value is longer than the ' . Coding::MOST_PUSH_BYTES
+                . ' bytes it may have to be sealed',
             self::Uncodable => 'a body is coded in records of at least 18 bytes, under a key id of at most 255 bytes',
         };
     }
