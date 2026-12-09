@@ -10,6 +10,8 @@ use crate::error::{HttpError, UnansweredKind};
 use crate::host::HostNameError;
 use crate::link::LinkError;
 
+mod values;
+
 /// What it means that nothing of the request left.
 const UNSENT: &str = "The request was not sent, so nothing was changed there.";
 

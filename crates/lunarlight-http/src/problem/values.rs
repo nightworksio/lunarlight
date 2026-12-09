@@ -1,0 +1,194 @@
+//! The values an application writes or reads with this crate, and the
+//! answer to a JSON call, explained where one could not be.
+//!
+//! Each detail is the error's own sentence, which says the rule and the
+//! byte where it was broken and never the text: a cookie is a session, a
+//! target or a percent-encoded value may carry a token, and a refusal's
+//! words are withheld as they are read.
+
+use lunarlight_problem::{Code, Explain, Problem};
+
+use crate::call::{CallError, CallKind};
+use crate::capped::TooLong;
+use crate::cookie::CookieError;
+use crate::idempotency::IdempotencyKeyError;
+use crate::jar::JarError;
+use crate::percent::PercentError;
+use crate::structured::StructuredError;
+use crate::target::TargetError;
+use crate::template::{FillError, TemplateError};
+
+/// What it means that nothing of an answer is used.
+const UNUSED: &str = "Nothing of the answer is used.";
+
+/// What to do about an answer longer than is read.
+const LESS: &str = "Ask the service for less at once, or raise how much of an answer is read.";
+
+/// Whether the service refused, answered too much or answered with
+/// something else decides what is done next: a refusal is read, a long
+/// answer asked for in parts, and a page that is not JSON is most often
+/// someone else answering in the service's place.
+impl Explain for CallError {
+    fn explain(&self, code: Code) -> Problem {
+        let (what, means, todo) = match self.reason() {
+            CallKind::Status => (
+                "The service refused the call.",
+                "What the call asked for may not have been done.",
+                "Read what the service said, then correct the call or ask whoever runs it.",
+            ),
+            CallKind::TooLong => (
+                "The service's answer is longer than this application reads.",
+                UNUSED,
+                LESS,
+            ),
+            CallKind::NotJson => (
+                "The service answered with something other than JSON.",
+                UNUSED,
+                "Check the call's address: a login page or a proxy may have answered in the \
+                 service's place.",
+            ),
+        };
+        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+    }
+}
+
+/// A body past what is read leaves the rest of the answer whole, so the
+/// answer is still used.
+impl Explain for TooLong {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "The answer's body is longer than this application reads.",
+            "The answer is used without its body.",
+            LESS,
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
+/// A cookie is written by the application, so the fault is its own to
+/// change.
+impl Explain for CookieError {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "A cookie could not be written.",
+            "The cookie is neither set nor sent.",
+            "Change it as the detail says; a value with other bytes in it can be written as \
+             base64url first.",
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
+/// A jar refuses what a browser would refuse, which is the setter's to
+/// correct and nobody's when another service set it.
+impl Explain for JarError {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "A cookie was not kept.",
+            "It is not sent with a later request, as a browser would not send it.",
+            "Where the service that set it is yours, set it as the detail says; otherwise \
+             nothing needs to be done.",
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
+/// A key is the client's, which sends it again until it is read.
+impl Explain for IdempotencyKeyError {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "An idempotency key could not be read.",
+            "No request is matched to an earlier one by it.",
+            "Send a key of 1 to 255 bytes of printable ASCII, such as a UUID.",
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
+/// An escape that is broken, or bytes that are no text, are a fault of
+/// whoever encoded it.
+impl Explain for PercentError {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "A percent-encoded text could not be decoded.",
+            "Nothing of it is used.",
+            "Write each `%` that stands for itself as `%25`, and encode the text as UTF-8 \
+             before its bytes are escaped.",
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
+/// A field that is read was written by someone else, and one that is
+/// written holds a value the application chose.
+impl Explain for StructuredError {
+    fn explain(&self, code: Code) -> Problem {
+        let (what, means, todo) = match self {
+            Self::Malformed { .. } => (
+                "A structured field could not be read.",
+                "Nothing of the field is used, as if it were not there.",
+                "Report it to whoever sent it: the field is not written as RFC 9651 says.",
+            ),
+            Self::Unwritable => (
+                "A structured field could not be written.",
+                "Nothing is sent in the field.",
+                "Keep keys and tokens to the characters RFC 9651 names, strings to printable \
+                 ASCII, and numbers to the digits it writes.",
+            ),
+        };
+        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+    }
+}
+
+/// A target that two servers could route apart is refused before any
+/// route is chosen for it.
+impl Explain for TargetError {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "A request's target is not in its normal form.",
+            "The request is not routed, so nothing answers it.",
+            "Send the path from the root, each segment escaped once and none of them `.` or \
+             `..`, as the detail says.",
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
+/// A template is the application's own text, so the fault is its to
+/// change.
+impl Explain for TemplateError {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "A path template could not be read.",
+            "No path is made from it.",
+            "Write it from `/`, with each parameter as `{name}` between texts, as the detail \
+             says.",
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
+/// The values are the caller's: each parameter is given one, and none
+/// that would address another resource.
+impl Explain for FillError {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "A path could not be made from its template.",
+            "No request is made to it.",
+            "Give each of the template's parameters one value that is neither empty, `.` nor \
+             `..`, and a base without a query or a fragment.",
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests;
