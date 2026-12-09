@@ -323,7 +323,8 @@ php PACKAGE='all' STEP='check':
 
 # Not part of `ci`, and part of CI: it needs Node and pnpm. `just ts workerd`
 # and `just ts mutants` take another script of packages/ts/package.json. CI
-# runs `check` and `workerd` on every change, and `mutants` nightly.
+# runs `check` and `workerd` on every change, `mutants` over the lines each
+# change brings (ts-mutants.sh), and every mutant nightly.
 
 # The TypeScript packages: types, lint, formatting, coverage and sizes.
 ts STEP='check':
