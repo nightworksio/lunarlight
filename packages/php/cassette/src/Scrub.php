@@ -159,8 +159,8 @@ final class Scrub
     {
         // A blank one, which is in every text, the gate and redact leave out.
         $secrets = [...$this->secrets(), ...self::credentialsIn($recording)];
-        $gate = new Gate(...array_map(Secret::of(...), $secrets));
-        $known = array_merge(...array_map(self::spellings(...), $secrets));
+        $gate = new Gate(...Lists::map(Secret::of(...), $secrets));
+        $known = array_merge(...Lists::map(self::spellings(...), $secrets));
         $redact = new Redact(new Redactor(Cassette::REDACTED, $this->keys, $this->shapes, $known));
         $redacted = self::each($recording, fn(Exchange $one): Exchange => $this->redacted($one, $redact, $gate));
         self::passes($gate, $redacted);

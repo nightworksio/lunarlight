@@ -163,7 +163,7 @@ final class Reader
     {
         $named = static fn(#[SensitiveParameter] string $name): bool => Text::sameName($name, $wanted);
 
-        return array_any(array_column($lines, 0), $named);
+        return Lists::any(array_column($lines, 0), $named);
     }
 
     /** @return array{string, string}|null */
