@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/a-flow-value-written-as-nothing",
+  "input": {
+    "text": "{a: , b: 1}\n",
+    "path": [
+      "a"
+    ],
+    "value": 2
+  },
+  "expect": {
+    "ok": "{a: 2 , b: 1}\n"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/a-flow-key-with-no-value",
+  "input": {
+    "text": "{a}\n",
+    "path": [
+      "a"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "error": "no_path"
+  }
+}

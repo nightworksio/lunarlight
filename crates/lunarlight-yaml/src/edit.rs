@@ -128,7 +128,7 @@ fn edit(
         }
         Err(error) => return Err(error),
         Ok(_) => match walk(text, path).map_err(|(kind, at)| Error::new(kind, text, at))? {
-            Found::Scalar(scalar) => replaced(text, &scalar, value),
+            Found::Scalar(scalar) => replaced(text, &scalar, value)?,
             Found::Missing {
                 depth,
                 place: Some(place),
@@ -489,39 +489,49 @@ fn after_line(text: &str, end: usize) -> usize {
 
 /// `text` with the target written as `value`, or as it is where the
 /// target already says what `value` does.
-fn replaced(text: &str, target: &Target, value: Scalar<'_>) -> String {
+///
+/// # Errors
+///
+/// [`Kind::NoPath`] for a value written as nothing that no new value has a
+/// place after: one whose key has no `:` after it, as `? a` and `{a}` are
+/// written, or one that stands at the start of a line, as the value of a
+/// document that says nothing does.
+fn replaced(text: &str, target: &Target, value: Scalar<'_>) -> Result<String, Error> {
     if says(target, value) {
-        return text.to_owned();
+        return Ok(text.to_owned());
     }
     let spelled = spell::scalar(value, Some(target.style), target.flow);
-    let (start, spelled) = if target.start == target.end {
+    let nothing = target.text.is_empty() && target.style == ScalarStyle::Plain;
+    let (start, end, spelled) = if nothing {
         // A value written as nothing stands just after its key, before the
         // `:`, so it is written after the `:`, a space before it.
         let rest = text.get(target.start..).unwrap_or_default();
-        let colon = rest
-            .find(|character: char| character != ' ' && character != '\t')
-            .filter(|at| target.member && rest.get(*at..).is_some_and(|rest| rest.starts_with(':')))
-            .map_or(target.start, |at| {
-                target.start.saturating_add(at).saturating_add(1)
-            });
-        let spaced = text
-            .get(..colon)
-            .is_some_and(|before| before.ends_with([' ', '\t']));
-        (
-            colon,
-            if spaced {
-                spelled
-            } else {
-                format!(" {spelled}")
-            },
-        )
+        let blank = rest
+            .len()
+            .saturating_sub(rest.trim_start_matches([' ', '\t']).len());
+        let colon = rest.get(blank..).is_some_and(|rest| rest.starts_with(':'));
+        let start = match (target.member, colon) {
+            (true, true) => target.start.saturating_add(blank).saturating_add(1),
+            (false, _) => target.start,
+            (true, false) => return Err(Error::new(Kind::NoPath, text, target.start)),
+        };
+        let before = text.get(..start).unwrap_or_default();
+        if before.ends_with(['\n', '\r']) {
+            return Err(Error::new(Kind::NoPath, text, target.start));
+        }
+        let spaced = before.ends_with([' ', '\t']);
+        let spelled = if spaced {
+            spelled
+        } else {
+            format!(" {spelled}")
+        };
+        (start, start, spelled)
     } else {
-        (target.start, spelled)
+        (target.start, target.end, spelled)
     };
-    let end = target.end.max(start);
     let before = text.get(..start).unwrap_or_default();
     let after = text.get(end..).unwrap_or_default();
-    format!("{before}{spelled}{after}")
+    Ok(format!("{before}{spelled}{after}"))
 }
 
 /// Whether the target already says what `value` says.

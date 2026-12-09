@@ -64,9 +64,11 @@ pub enum Kind {
         /// The most bytes the caller allows.
         limit: usize,
     },
-    /// A path to edit names a key or an index the text does not have. A
-    /// key that is not there is added only where it is asked for, and an
-    /// item never is.
+    /// A path to edit names a key or an index the text does not have, or a
+    /// value written as nothing that a new one has no place after: a key
+    /// with no `:` after it, as `? a` and `{a}` are written, or the value of
+    /// a document that says nothing. A key that is not there is added only
+    /// where it is asked for, and an item never is.
     NoPath,
     /// A path to edit steps into a scalar, or names an item of a sequence
     /// by what is no index.

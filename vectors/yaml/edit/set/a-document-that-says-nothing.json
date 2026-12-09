@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "edit/set/a-document-that-says-nothing",
+  "input": {
+    "text": "---\n",
+    "path": [],
+    "value": 1
+  },
+  "expect": {
+    "error": "no_path"
+  }
+}

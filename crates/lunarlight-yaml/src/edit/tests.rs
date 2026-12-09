@@ -133,6 +133,37 @@ fn a_value_written_as_nothing_is_written_after_its_colon() {
         set_in("- \n- b\n", "0", Scalar::Text("x")).unwrap(),
         "- x\n- b\n"
     );
+    assert_eq!(
+        set_in("-\n- b\n", "0", Scalar::Text("x")).unwrap(),
+        "- x\n- b\n"
+    );
+    assert_eq!(
+        set_in("{a: , b: 1}\n", "a", Scalar::Integer(2)).unwrap(),
+        "{a: 2 , b: 1}\n"
+    );
+    assert_eq!(
+        set_in("[a: ]\n", "0.a", Scalar::Integer(2)).unwrap(),
+        "[a: 2 ]\n"
+    );
+}
+
+#[test]
+fn a_value_written_as_nothing_with_no_place_after_it_is_refused() {
+    assert_eq!(
+        set_in("? a\nb: 1\n", "a", Scalar::Integer(1)),
+        Err("no_path")
+    );
+    assert_eq!(set_in("{a}\n", "a", Scalar::Integer(1)), Err("no_path"));
+    assert_eq!(set_in("---\n", "", Scalar::Integer(1)), Err("no_path"));
+    assert_eq!(
+        set_in("--- \n...\n", "", Scalar::Integer(1)),
+        Err("no_path")
+    );
+    assert_eq!(
+        set_in("? a\n", "a", Scalar::Null).unwrap(),
+        "? a\n",
+        "a null stays as it was"
+    );
 }
 
 #[test]
