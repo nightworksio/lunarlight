@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "dotenv/remove/the-only-line-with-no-end",
+  "input": {
+    "text": "B=2",
+    "key": "B"
+  },
+  "expect": {
+    "ok": {
+      "text": "",
+      "removed": true
+    }
+  }
+}
