@@ -30,8 +30,9 @@ use SplFileInfo;
  * property whose name holds the words of a line of the arch rule's list holds what it is named
  * for in a type that redacts it: the `secret` package's `Secret` or `SecretText`, or PHP's own
  * `SensitiveParameterValue`, which no dump, export, cast to an array or serialisation shows. A
- * class with such a property says how it is shown and refuses to be serialised, as `Secret`
- * itself does, so that what it holds next to the credential is never written out with it.
+ * class with such a property, or that uses a trait with one, says how it is shown and refuses to
+ * be serialised, by methods of its own or of a trait it uses, as `Secret` itself does, so that
+ * what it holds next to the credential is never written out with it.
  *
  * Three things tell apart a name that only sounds like a credential's:
  *
@@ -69,8 +70,8 @@ final class CredentialsTest extends TestCase
     /** The methods a class that holds a credential defines, and whether all each does is throw. */
     private const array REDACTS = ['__debugInfo' => false, '__serialize' => true, '__unserialize' => true];
 
-    /** @var ?list<string> */
-    private static ?array $declared = null;
+    /** @var ?array{declared: list<string>, traits: array<string, array{node: Stmt\Trait_, holds: bool}>} */
+    private static ?array $index = null;
 
     /** @return iterable<string, array{Package}> */
     public static function packages(): iterable
@@ -260,6 +261,21 @@ final class CredentialsTest extends TestCase
         ];
         yield 'a holder of a class that holds one' => [$class('private Token $held;', 'final class Token {}'), [], []];
         yield 'a secret under another name' => [$class('private Secret $held;'), [], []];
+        $trait = "trait Holds\n{\nprivate Secret \$secret;\n{$redacts}\n}";
+        yield 'a holder that takes what redacts it from a trait' => [
+            $class("use Holds;\nprivate Secret \$token;", $trait),
+            [],
+            [],
+        ];
+        yield 'a holder by a trait' => [
+            $class('use Holds;', "trait Holds\n{\nprivate Secret \$secret;\n}"),
+            [],
+            [
+                'f.php:9 Lunarlight\Fixture\Holder defines no __debugInfo',
+                'f.php:9 Lunarlight\Fixture\Holder defines no __serialize',
+                'f.php:9 Lunarlight\Fixture\Holder defines no __unserialize',
+            ],
+        ];
     }
 
     /**
@@ -408,31 +424,81 @@ final class CredentialsTest extends TestCase
     {
         [$statements, $documented] = self::parse($code);
         $classes = (new NodeFinder())->findInstanceOf($statements, Stmt\ClassLike::class);
-        $declared = [...self::declared(), ...array_values(array_map(self::nameOf(...), $classes))];
+        $index = self::index();
+        $declared = [...$index['declared'], ...array_values(array_map(self::nameOf(...), $classes))];
+        $traits = $index['traits'];
+        foreach ($classes as $class) {
+            if ($class instanceof Stmt\Trait_) {
+                $traits[self::nameOf($class)] = ['node' => $class, 'holds' => self::holds($class, $documented)];
+            }
+        }
         $bare = [];
         $unredacted = [];
         foreach ($classes as $class) {
             $name = self::nameOf($class);
-            $holds = false;
-            foreach (self::propertiesOf($class) as $property) {
-                $native = self::named($property['type']);
-                $written = $documented[spl_object_id($property['node'])] ?? [];
-                if (!self::isCredential($property['name'])) {
-                    continue;
-                }
-                $redacted = array_intersect([...$native, ...$written], self::REDACTING) !== [];
-                $holds = $holds || $redacted;
-                if (!$redacted && self::mayHoldText($written !== [] ? $written : $native, $declared)) {
+            foreach (self::credentialsOf($class, $documented) as $property) {
+                if (!$property['redacted'] && self::mayHoldText($property['kept'], $declared)) {
                     $bare[] = "{$label}:{$property['line']} {$name}::\${$property['name']}";
                 }
             }
-            if ($holds && $class instanceof Stmt\Class_) {
+            if (!$class instanceof Stmt\Class_) {
+                continue;
+            }
+            $used = [];
+            foreach ($class->getTraitUses() as $use) {
+                foreach ($use->traits as $trait) {
+                    $used[] = $traits[$trait->toString()] ?? null;
+                }
+            }
+            $used = array_values(array_filter($used));
+            if (self::holds($class, $documented) || array_any($used, static fn(array $one): bool => $one['holds'])) {
                 $where = "{$label}:{$class->getStartLine()} {$name}";
-                $unredacted = [...$unredacted, ...self::unredacted($class, $where)];
+                $unredacted = [...$unredacted, ...self::unredacted($class, array_column($used, 'node'), $where)];
             }
         }
 
         return ['bare' => $bare, 'unredacted' => $unredacted];
+    }
+
+    /**
+     * Each property of `class` named for a credential: its name and its line, the names its type
+     * is judged by, its doc comment's where it gives one, and whether that type redacts.
+     *
+     * @param array<int, list<string>> $documented
+     *
+     * @return list<array{name: string, line: int, kept: list<string>, redacted: bool}>
+     */
+    private static function credentialsOf(Stmt\ClassLike $class, array $documented): array
+    {
+        $found = [];
+        foreach (self::propertiesOf($class) as $property) {
+            if (!self::isCredential($property['name'])) {
+                continue;
+            }
+            $native = self::named($property['type']);
+            $written = $documented[spl_object_id($property['node'])] ?? [];
+            $found[] = [
+                'name' => $property['name'],
+                'line' => $property['line'],
+                'kept' => $written !== [] ? $written : $native,
+                'redacted' => array_intersect([...$native, ...$written], self::REDACTING) !== [],
+            ];
+        }
+
+        return $found;
+    }
+
+    /**
+     * Whether `class` holds a credential itself: a property named for one, in a type that redacts.
+     *
+     * @param array<int, list<string>> $documented
+     */
+    private static function holds(Stmt\ClassLike $class, array $documented): bool
+    {
+        return array_any(
+            self::credentialsOf($class, $documented),
+            static fn(array $property): bool => $property['redacted'],
+        );
     }
 
     private static function nameOf(Stmt\ClassLike $class): string
@@ -508,15 +574,21 @@ final class CredentialsTest extends TestCase
     }
 
     /**
-     * What `class`, which holds a secret, lacks of what redacts it, each written after `where`.
+     * What `class`, which holds a credential, lacks of what redacts it, each written after
+     * `where`: a method of its own, or of a trait it uses.
+     *
+     * @param list<Stmt\Trait_> $traits
      *
      * @return list<string>
      */
-    private static function unredacted(Stmt\Class_ $class, string $where): array
+    private static function unredacted(Stmt\Class_ $class, array $traits, string $where): array
     {
         $lacks = [];
         foreach (self::REDACTS as $method => $throws) {
             $defined = $class->getMethod($method);
+            foreach ($traits as $trait) {
+                $defined ??= $trait->getMethod($method);
+            }
             if ($defined === null) {
                 $lacks[] = "{$where} defines no {$method}";
             } elseif ($throws && !self::onlyThrows($defined)) {
@@ -536,23 +608,33 @@ final class CredentialsTest extends TestCase
     }
 
     /**
-     * Every class, interface, trait and enum the packages declare, by its whole name.
+     * Every class, interface, trait and enum the packages declare, by its whole name, and each
+     * trait, with whether it holds a credential itself.
      *
-     * @return list<string>
+     * @return array{declared: list<string>, traits: array<string, array{node: Stmt\Trait_, holds: bool}>}
      */
-    private static function declared(): array
+    private static function index(): array
     {
-        if (self::$declared === null) {
-            self::$declared = [];
+        if (self::$index === null) {
+            $index = ['declared' => [], 'traits' => []];
             foreach (self::packages() as [$package]) {
                 foreach (self::sources($package) as $code) {
-                    $classes = (new NodeFinder())->findInstanceOf(self::parse($code)[0], Stmt\ClassLike::class);
-                    self::$declared = [...self::$declared, ...array_values(array_map(self::nameOf(...), $classes))];
+                    [$statements, $documented] = self::parse($code);
+                    foreach ((new NodeFinder())->findInstanceOf($statements, Stmt\ClassLike::class) as $class) {
+                        $index['declared'][] = self::nameOf($class);
+                        if ($class instanceof Stmt\Trait_) {
+                            $index['traits'][self::nameOf($class)] = [
+                                'node' => $class,
+                                'holds' => self::holds($class, $documented),
+                            ];
+                        }
+                    }
                 }
             }
+            self::$index = $index;
         }
 
-        return self::$declared;
+        return self::$index;
     }
 
     /**
