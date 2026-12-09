@@ -8,6 +8,10 @@
 //! short word of lower-case letters and `_`. Metadata that is read names
 //! the issuer it was asked for, and an endpoint it names is `https` or on
 //! this machine.
+//!
+//! The token's `Debug` names each token it withholds and shows the members
+//! that are not secret as they are, so a token that is the name of a
+//! member, or is in one of those members, is in it without being shown.
 
 #![no_main]
 
@@ -20,6 +24,25 @@ const STATUSES: [u16; 6] = [200, 201, 400, 401, 429, 503];
 
 /// The issuer the metadata is read for.
 const ISSUER: &str = "https://server.example.com";
+
+/// The token's `Debug` with what it shows by right taken out: the members
+/// that are not secret, and the `[REDACTED:NAME]` that stands for each
+/// token. What is left is its own punctuation and field names, none of them
+/// as long as a token the target looks for.
+fn withheld(token: &Token) -> String {
+    let mut shown = format!("{token:?}");
+    let plain = [token.token_type(), token.scope(), token.issued_token_type()];
+    for value in plain.into_iter().flatten() {
+        shown = shown.replace(&format!("{value:?}"), " ");
+    }
+    if let Some(lasts) = token.expires_in() {
+        shown = shown.replace(&format!("{lasts:?}"), " ");
+    }
+    for name in ["access_token", "refresh_token", "id_token"] {
+        shown = shown.replace(&format!("[REDACTED:{name}]"), " ");
+    }
+    shown
+}
 
 fuzz_target!(|data: &[u8]| {
     let Some((first, body)) = data.split_first() else {
@@ -42,9 +65,8 @@ fuzz_target!(|data: &[u8]| {
             if !text.contains('\\') {
                 assert!(text.contains(access.as_str()));
             }
-            let shown = format!("{token:?}");
             assert!(
-                access.len() < 12 || !shown.contains(access.as_str()),
+                access.len() < 12 || !withheld(&token).contains(access.as_str()),
                 "a token is shown"
             );
         }
