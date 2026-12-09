@@ -346,7 +346,7 @@ impl Document<'_> {
         if !measure.spelled {
             return Err(self.error(Kind::Spelling, at));
         }
-        let limit = self.limits.depth();
+        let limit = self.limits.most_depth();
         if around.saturating_add(measure.depth) > limit {
             return Err(self.error(Kind::TooDeep { limit }, at));
         }
@@ -355,7 +355,7 @@ impl Document<'_> {
             // since a raw value is within `depth` of the arrays and objects
             // the value has.
             let room = limit.saturating_sub(around.saturating_add(depth));
-            let limits = Limits::new(self.limits.bytes(), room);
+            let limits = Limits::new(self.limits.most_bytes(), room);
             let kind = match parse(text, &Options::new().limits(limits)) {
                 Ok(read) if read.root().span() == (0..text.len()) => continue,
                 Ok(_) => Kind::Spelling,
@@ -372,7 +372,7 @@ impl Document<'_> {
 
     /// `edits`, unless they make the text longer than the limits allow.
     fn bounded(&self, edits: Edits) -> Result<Edits, Error> {
-        let limit = self.limits.bytes();
+        let limit = self.limits.most_bytes();
         if edits.length_after(self.text.len()) > limit {
             let at = edits
                 .replacements()

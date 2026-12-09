@@ -30,18 +30,18 @@ use crate::{Error, Kind, Options};
 /// [`Kind::Control`] and [`Kind::Trailing`] for a text that is not JSON.
 pub fn parse<'t>(text: &'t str, options: &Options) -> Result<Document<'t>, Error> {
     let limits = options.limits;
-    if text.len() > limits.bytes() {
+    if text.len() > limits.most_bytes() {
         let kind = Kind::TooLarge {
-            limit: limits.bytes(),
+            limit: limits.most_bytes(),
         };
-        return Err(Error::new(kind, text, limits.bytes()));
+        return Err(Error::new(kind, text, limits.most_bytes()));
     }
     let mut reader = Reader {
         text,
         bytes: text.as_bytes(),
         at: 0,
         start: 0,
-        depth: limits.depth(),
+        depth: limits.most_depth(),
         nodes: Vec::new(),
         children: Vec::new(),
         strings: Vec::new(),

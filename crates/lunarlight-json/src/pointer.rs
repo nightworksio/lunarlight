@@ -52,8 +52,8 @@ impl Pointer {
     /// empty does not start with `/`, and [`PointerKind::Escape`] at a `~`
     /// followed by neither `0` nor `1`.
     pub fn parse_within(text: &str, limits: &Limits) -> Result<Self, PointerError> {
-        if text.len() > limits.bytes() {
-            return Err(PointerError::new(PointerKind::TooLong, limits.bytes()));
+        if text.len() > limits.most_bytes() {
+            return Err(PointerError::new(PointerKind::TooLong, limits.most_bytes()));
         }
         if text.is_empty() {
             return Ok(Self::root());
@@ -64,7 +64,7 @@ impl Pointer {
         let mut tokens = Vec::new();
         let mut at: usize = 1;
         for written in rest.split('/') {
-            if tokens.len() == limits.depth() {
+            if tokens.len() == limits.most_depth() {
                 return Err(PointerError::new(
                     PointerKind::TooDeep,
                     at.saturating_sub(1),
