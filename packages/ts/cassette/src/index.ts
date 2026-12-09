@@ -25,15 +25,7 @@
  */
 
 export { type Body, Held, type Left, type Omission, OMISSIONS } from './body.ts';
-export {
-    Answered,
-    Asked,
-    type Exchange,
-    type Failure,
-    FAILURES,
-    type Header,
-    type Recording,
-} from './cassette.ts';
+export { Answered, Asked, type Exchange, type Header, type Recording } from './cassette.ts';
 export { Cassette } from './file.ts';
 export { Ids } from './ids.ts';
 export { REDACTED, Secret } from '@nightworksio/lunarlight-secret';

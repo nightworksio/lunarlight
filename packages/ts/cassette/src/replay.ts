@@ -1,7 +1,8 @@
+import type { Unanswered as HowFar } from '@nightworksio/lunarlight-http';
 import { withoutCredentials } from '@nightworksio/lunarlight-problem';
 
 import { bytesOf } from './body.ts';
-import { type Answered, type Exchange, type Failure, shown } from './cassette.ts';
+import { type Answered, type Exchange, shown } from './cassette.ts';
 import type { Cassette } from './file.ts';
 import { inspectedAs } from './inspected.ts';
 import { Matching } from './matching.ts';
@@ -9,13 +10,13 @@ import { type Sent, sent } from './sent.ts';
 
 /**
  * A request that was not answered, as `fetch` fails one: a `TypeError`, which also says how far
- * the request got in the words every language uses.
+ * the request got, as the http package's `Unanswered` names it in every language.
  */
 export class Unanswered extends TypeError {
     override readonly name = 'Unanswered';
-    readonly kind: Failure;
+    readonly kind: HowFar;
 
-    constructor(kind: Failure, reason: string) {
+    constructor(kind: HowFar, reason: string) {
         super(reason);
         this.kind = kind;
     }

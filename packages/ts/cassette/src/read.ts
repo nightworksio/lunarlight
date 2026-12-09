@@ -1,15 +1,8 @@
 import { fromBase64, utf8 } from '@nightworksio/lunarlight-bytes';
+import { UNANSWERED, type Unanswered } from '@nightworksio/lunarlight-http';
 
 import { type Body, Held, OMISSIONS } from './body.ts';
-import {
-    Answered,
-    Asked,
-    type Exchange,
-    type Failure,
-    FAILURES,
-    type Header,
-    type Recording,
-} from './cassette.ts';
+import { Answered, Asked, type Exchange, type Header, type Recording } from './cassette.ts';
 import { parsed } from './parse.ts';
 
 /** The version of the format this reads and writes, and the only one it reads. */
@@ -196,7 +189,7 @@ export function written(date: Date): string {
 function exchange(at: At): Exchange {
     const request = at.field('request');
     const [response, failure] = [at.optional('response'), at.optional('failure')];
-    let answer: Answered | Failure;
+    let answer: Answered | Unanswered;
     if (response !== undefined && failure === undefined) {
         answer = answered(response);
     } else if (response === undefined && failure !== undefined) {
@@ -237,8 +230,8 @@ export function isAddress(url: string): boolean {
     return host !== '' && !host.includes('@') && !/[\0- #]/u.test(rest);
 }
 
-function unanswered(kind: string): Failure | undefined {
-    return FAILURES.find((failure) => failure === kind);
+function unanswered(kind: string): Unanswered | undefined {
+    return UNANSWERED.find((way) => way === kind);
 }
 
 /** The headers and the body of a request or a response, which have to fit. */

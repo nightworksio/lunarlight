@@ -89,6 +89,9 @@ importers:
       '@nightworksio/lunarlight-clock':
         specifier: workspace:^
         version: link:../clock
+      '@nightworksio/lunarlight-http':
+        specifier: workspace:^
+        version: link:../http
       '@nightworksio/lunarlight-problem':
         specifier: workspace:^
         version: link:../problem

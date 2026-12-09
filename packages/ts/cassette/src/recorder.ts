@@ -1,8 +1,9 @@
 import { type Clock, systemClock } from '@nightworksio/lunarlight-clock';
+import { UNANSWERED, type Unanswered } from '@nightworksio/lunarlight-http';
 import { type Secret } from '@nightworksio/lunarlight-secret';
 
 import { Held } from './body.ts';
-import { Answered, Asked, type Exchange, type Failure, FAILURES, address } from './cassette.ts';
+import { Answered, Asked, type Exchange, address } from './cassette.ts';
 import { Cassette } from './file.ts';
 import { inspectedAs } from './inspected.ts';
 import { REDACTED } from './marker.ts';
@@ -77,7 +78,7 @@ export class Recorder {
         const request = new Request(input, init);
         const asked = this.#asked(await sent(request.clone()));
         let response: Response;
-        let answer: Answered | Failure;
+        let answer: Answered | Unanswered;
         try {
             response = await this.#inner(request);
             answer = new Answered(
@@ -93,7 +94,7 @@ export class Recorder {
         return response;
     };
 
-    #exchange(request: Asked, answer: Answered | Failure, began: Date): Exchange {
+    #exchange(request: Asked, answer: Answered | Unanswered, began: Date): Exchange {
         const took = this.#clock.now().getTime() - began.getTime();
         let latencyMs: number | undefined;
         if (this.#timing) {
@@ -162,9 +163,9 @@ export class Recorder {
 inspectedAs(Recorder, 'Recorder', () => ({}));
 
 /** How far a request got that `error` ended, as well as the error says. */
-function failure(error: unknown): Failure {
+function failure(error: unknown): Unanswered {
     const { kind, name } = (error ?? {}) as { kind?: unknown; name?: unknown };
     return (
-        FAILURES.find((one) => one === kind) ?? (name === 'TimeoutError' ? 'timed_out' : 'broken')
+        UNANSWERED.find((one) => one === kind) ?? (name === 'TimeoutError' ? 'timed_out' : 'broken')
     );
 }

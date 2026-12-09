@@ -1,4 +1,5 @@
 import { same } from '@nightworksio/lunarlight-bytes';
+import type { Unanswered } from '@nightworksio/lunarlight-http';
 
 import { withoutCredentials } from '@nightworksio/lunarlight-problem';
 
@@ -7,20 +8,6 @@ import { inspectedAs } from './inspected.ts';
 
 /** A header, as its name and its value. */
 export type Header = readonly [name: string, value: string];
-
-/**
- * How far a request got that nothing answered, as the format spells it: no connection was allowed,
- * none was made, it broke, or the answer took too long.
- */
-export type Failure = 'refused' | 'unconnected' | 'broken' | 'timed_out';
-
-/** Every way a request goes unanswered. */
-export const FAILURES: readonly Failure[] = Object.freeze([
-    'refused',
-    'unconnected',
-    'broken',
-    'timed_out',
-]);
 
 /**
  * A request, as the code that called the client sent it.
@@ -104,7 +91,7 @@ inspectedAs(Answered, 'Answered', (answered) => ({
 export interface Exchange {
     readonly request: Asked;
     /** The response, or how far the request got that nothing answered. */
-    readonly answer: Answered | Failure;
+    readonly answer: Answered | Unanswered;
     /** How many milliseconds the answer took, where the recorder was told to keep that. */
     readonly latencyMs?: number | undefined;
 }

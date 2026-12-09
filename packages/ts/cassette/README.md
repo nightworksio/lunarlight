@@ -84,10 +84,11 @@ And `fetch` has rules of its own:
   request whose headers are given as a list of pairs keeps them as they are.
 - A response of a status that `Response` refuses (above 599) cannot be
   replayed, and one of 204, 205 or 304 has no body.
-- A failure is recorded as the error's `kind` where it has one of `refused`,
-  `unconnected`, `broken` or `timed_out`, as `timed_out` for a
-  `TimeoutError`, and as `broken` otherwise. A replayed failure is an
-  `Unanswered`, which is a `TypeError` as a failed `fetch` throws.
+- A failure is recorded as the error's `kind` where it is one of the http
+  package's `Unanswered`, `refused`, `unconnected`, `broken` or `timed_out`,
+  as `timed_out` for a `TimeoutError`, and as `broken` otherwise. A replayed
+  failure is an `Unanswered`, which is a `TypeError` as a failed `fetch`
+  throws.
 - The recorder waits for the whole of a response's body before it hands the
   response on, and leaves no body out for its length: the scrub's `atMost`
   does that.
