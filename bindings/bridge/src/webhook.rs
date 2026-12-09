@@ -56,6 +56,7 @@ use std::sync::Arc;
 use std::task::{Context, Poll, Waker};
 
 use jiff::Timestamp;
+use lunarlight_crypto::JwkSet;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
@@ -272,8 +273,8 @@ fn scheme(given: &Own) -> Scheme<'_> {
 pub fn verify_token(request: &str) -> Result<Verified, Failure> {
     let pushed: Pushed = read(request)?;
     let headers = Headers::received(pushed.headers);
-    let keys = openid::Jwks::read(pushed.jwks.to_string().as_bytes())
-        .map_err(|refused| refusal(&refused))?;
+    let keys = JwkSet::read(pushed.jwks.to_string().as_bytes())
+        .map_err(|error| refusal(&Refused::from(error)))?;
     let mut expected = openid::Expected::google(&pushed.audience, &pushed.email);
     let issuers: Vec<&str> = pushed
         .issuers

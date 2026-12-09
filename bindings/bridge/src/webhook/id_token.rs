@@ -18,8 +18,10 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
+use lunarlight_crypto::{Algorithm, JwkSet};
 use lunarlight_secret::Secret;
-use lunarlight_webhook::openid::{Algorithm, Jwks, Rules};
+use lunarlight_webhook::Refused;
+use lunarlight_webhook::openid::{ALGORITHMS, Rules};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -84,12 +86,14 @@ pub fn check_id_token(request: &str) -> Result<IdToken, Failure> {
         let algorithms = names
             .iter()
             .map(|name| {
-                Algorithm::named(name).ok_or_else(|| {
-                    Failure::new(
-                        Failure::REQUEST,
-                        format_args!("no algorithm is named {name:?}"),
-                    )
-                })
+                Algorithm::from_jws(name)
+                    .filter(|named| ALGORITHMS.contains(named))
+                    .ok_or_else(|| {
+                        Failure::new(
+                            Failure::REQUEST,
+                            format_args!("no algorithm is named {name:?}"),
+                        )
+                    })
             })
             .collect::<Result<Vec<_>, _>>()?;
         rules = rules.algorithms(&algorithms);
@@ -107,8 +111,8 @@ pub fn check_id_token(request: &str) -> Result<IdToken, Failure> {
         .claims
         .into_iter()
         .fold(rules, |rules, (name, pattern)| rules.claim(name, pattern));
-    let keys =
-        Jwks::read(presented.jwks.to_string().as_bytes()).map_err(|refused| refusal(&refused))?;
+    let keys = JwkSet::read(presented.jwks.to_string().as_bytes())
+        .map_err(|error| refusal(&Refused::from(error)))?;
     let (verifier, clock) = (verifier(), At(presented.now));
     at_once(rules.check(&verifier, &presented.token, &keys, &clock))?
         .map(IdToken)
