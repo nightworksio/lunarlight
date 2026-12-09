@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use jiff::civil::Date;
+use jiff::civil::date;
 
 use lunarlight_xml::{Options, parse};
 
@@ -44,10 +44,6 @@ fn euros(minor: i64) -> Money {
     Money::new(minor, Currency::EUR).unwrap()
 }
 
-fn ymd(year: i16, month: i8, day: i8) -> Date {
-    Date::new(year, month, day).unwrap()
-}
-
 fn raw(entry: &Entry) -> Vec<(&str, &str)> {
     entry
         .raw
@@ -76,8 +72,8 @@ fn an_entry_states_its_amount_its_days_its_reference_and_its_code() {
     );
     assert_eq!(entry.amount, euros(1250));
     assert_eq!(entry.direction, Direction::Credit);
-    assert_eq!(entry.booked, ymd(2026, 4, 3));
-    assert_eq!(entry.value_date, Some(ymd(2026, 4, 2)));
+    assert_eq!(entry.booked, date(2026, 4, 3));
+    assert_eq!(entry.value_date, Some(date(2026, 4, 2)));
     assert_eq!(entry.bank_reference.as_deref(), Some("BANK-1"));
     assert_eq!(entry.kind.as_deref(), Some("PMNT/RCDT/ESCT"));
     assert_eq!(entry.settled, None);
@@ -136,10 +132,10 @@ fn an_entry_is_booked_on_its_booking_date_or_else_its_value_date() {
     ));
     assert_eq!(
         (valued.booked, valued.value_date),
-        (ymd(2026, 4, 2), Some(ymd(2026, 4, 2)))
+        (date(2026, 4, 2), Some(date(2026, 4, 2)))
     );
     let booked = one(&format!("{amount}<BookgDt><Dt>2026-04-03</Dt></BookgDt>"));
-    assert_eq!((booked.booked, booked.value_date), (ymd(2026, 4, 3), None));
+    assert_eq!((booked.booked, booked.value_date), (date(2026, 4, 3), None));
     assert_eq!(attempt(amount), Err(Error::NoDate { line: 1 }));
     let blank = format!("{amount}<BookgDt><Dt> </Dt></BookgDt><ValDt/>");
     assert_eq!(attempt(&blank), Err(Error::NoDate { line: 1 }));
@@ -368,7 +364,7 @@ fn a_batch_whose_transactions_add_up_is_an_entry_per_transaction() {
         Some(party(Some("Bakker"), None, None))
     );
     assert_eq!(read[0].bank_reference.as_deref(), Some("BATCH"));
-    assert_eq!(read[1].booked, ymd(2026, 4, 3));
+    assert_eq!(read[1].booked, date(2026, 4, 3));
     assert_eq!((read[0].settled, read[1].settled), (None, None));
     let expected = [
         ("batch_message_id", "B-MSG"),

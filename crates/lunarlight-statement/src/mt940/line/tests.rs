@@ -1,10 +1,8 @@
+use jiff::civil::date;
+
 use super::*;
 
 const EUR: Currency = Currency::EUR;
-
-fn ymd(year: i16, month: i8, day: i8) -> Date {
-    Date::new(year, month, day).unwrap()
-}
 
 fn line(content: &str) -> Line {
     parse(content, EUR, 2026).unwrap()
@@ -13,8 +11,8 @@ fn line(content: &str) -> Line {
 #[test]
 fn a_credit_line_states_its_dates_amount_type_and_references() {
     let read = line("2602050205C11,67NTRF150034222143//BANKREF-1");
-    assert_eq!(read.value, ymd(2026, 2, 5));
-    assert_eq!(read.entry, Some(ymd(2026, 2, 5)));
+    assert_eq!(read.value, date(2026, 2, 5));
+    assert_eq!(read.entry, Some(date(2026, 2, 5)));
     assert_eq!(read.status, "C");
     assert_eq!(read.amount.minor(), 1167);
     assert_eq!(read.amount.currency(), EUR);
@@ -38,18 +36,18 @@ fn a_debit_takes_money_and_each_reversal_points_the_other_way() {
 #[test]
 fn a_line_without_an_entry_date_states_none() {
     let read = line("260205C11,67NTRFREF");
-    assert_eq!(read.value, ymd(2026, 2, 5));
+    assert_eq!(read.value, date(2026, 2, 5));
     assert_eq!(read.entry, None);
 }
 
 #[test]
 fn an_entry_date_takes_the_year_the_distance_between_the_months_gives() {
-    assert_eq!(line("2601310201C1,00NTRFREF").entry, Some(ymd(2026, 2, 1)));
+    assert_eq!(line("2601310201C1,00NTRFREF").entry, Some(date(2026, 2, 1)));
     assert_eq!(
         line("2601021231C1,00NTRFREF").entry,
-        Some(ymd(2025, 12, 31))
+        Some(date(2025, 12, 31))
     );
-    assert_eq!(line("2512310102C1,00NTRFREF").entry, Some(ymd(2026, 1, 2)));
+    assert_eq!(line("2512310102C1,00NTRFREF").entry, Some(date(2026, 1, 2)));
 }
 
 #[test]
@@ -164,11 +162,11 @@ fn a_day_the_calendar_does_not_have_is_refused() {
 fn a_two_digit_year_is_read_around_the_year_of_the_reading() {
     assert_eq!(
         parse("991231C1,00NTRFREF", EUR, 2026).unwrap().value,
-        ymd(1999, 12, 31)
+        date(1999, 12, 31)
     );
     assert_eq!(
         parse("991231C1,00NTRFREF", EUR, 2060).unwrap().value,
-        ymd(2099, 12, 31)
+        date(2099, 12, 31)
     );
 }
 

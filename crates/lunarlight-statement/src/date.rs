@@ -174,16 +174,14 @@ pub(crate) fn coda(text: &str, around: i16) -> Result<Date, Flaw> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use jiff::civil::date;
 
-    fn ymd(year: i16, month: i8, date: i8) -> Date {
-        Date::new(year, month, date).unwrap()
-    }
+    use super::*;
 
     #[test]
     fn a_day_the_calendar_does_not_have_is_refused() {
-        assert_eq!(day(2026, 2, 28), Ok(ymd(2026, 2, 28)));
-        assert_eq!(day(2028, 2, 29), Ok(ymd(2028, 2, 29)));
+        assert_eq!(day(2026, 2, 28), Ok(date(2026, 2, 28)));
+        assert_eq!(day(2028, 2, 29), Ok(date(2028, 2, 29)));
         assert_eq!(day(2026, 2, 29), Err(Flaw::Date));
         assert_eq!(day(2026, 2, 31), Err(Flaw::Date));
         assert_eq!(day(2026, 13, 1), Err(Flaw::Date));
@@ -195,7 +193,7 @@ mod tests {
 
     #[test]
     fn a_year_before_the_first_millennium_is_refused() {
-        assert_eq!(day(1000, 1, 1), Ok(ymd(1000, 1, 1)));
+        assert_eq!(day(1000, 1, 1), Ok(date(1000, 1, 1)));
         assert_eq!(day(999, 12, 31), Err(Flaw::Date));
         assert_eq!(day(26, 5, 1), Err(Flaw::Date));
     }
@@ -237,8 +235,8 @@ mod tests {
 
     #[test]
     fn a_swift_date_is_year_month_day_in_two_digits_each() {
-        assert_eq!(swift("260205", 2026), Ok(ymd(2026, 2, 5)));
-        assert_eq!(swift("991231", 2026), Ok(ymd(1999, 12, 31)));
+        assert_eq!(swift("260205", 2026), Ok(date(2026, 2, 5)));
+        assert_eq!(swift("991231", 2026), Ok(date(1999, 12, 31)));
         assert_eq!(swift("260230", 2026), Err(Flaw::Date));
         assert_eq!(swift("2602", 2026), Err(Flaw::Date));
         assert_eq!(swift("2", 2026), Err(Flaw::Date));
@@ -251,9 +249,9 @@ mod tests {
 
     #[test]
     fn an_iso_day_is_read_off_the_front_of_a_date_or_a_date_time() {
-        assert_eq!(iso("2026-02-02"), Ok(ymd(2026, 2, 2)));
-        assert_eq!(iso(" 2026-02-02\n"), Ok(ymd(2026, 2, 2)));
-        assert_eq!(iso("2026-02-04T21:12:27.273+02:00"), Ok(ymd(2026, 2, 4)));
+        assert_eq!(iso("2026-02-02"), Ok(date(2026, 2, 2)));
+        assert_eq!(iso(" 2026-02-02\n"), Ok(date(2026, 2, 2)));
+        assert_eq!(iso("2026-02-04T21:12:27.273+02:00"), Ok(date(2026, 2, 4)));
         assert_eq!(iso("2026-02-02 21:12:27"), Err(Flaw::Date));
         assert_eq!(iso("2026-02-30"), Err(Flaw::Date));
         assert_eq!(iso("2026-2-2"), Err(Flaw::Date));
@@ -263,11 +261,11 @@ mod tests {
 
     #[test]
     fn a_pattern_reads_exactly_the_shape_it_spells() {
-        assert_eq!(patterned("DD-MM-YYYY", "02-03-2026"), Ok(ymd(2026, 3, 2)));
-        assert_eq!(patterned("YYYYMMDD", "20260501"), Ok(ymd(2026, 5, 1)));
+        assert_eq!(patterned("DD-MM-YYYY", "02-03-2026"), Ok(date(2026, 3, 2)));
+        assert_eq!(patterned("YYYYMMDD", "20260501"), Ok(date(2026, 5, 1)));
         assert_eq!(
             patterned("YYYY-MM-DD ##:##:##", "2026-05-02 12:00:00"),
-            Ok(ymd(2026, 5, 2))
+            Ok(date(2026, 5, 2))
         );
         assert_eq!(patterned("DD-MM-YYYY", "2-3-2026"), Err(Flaw::Date));
         assert_eq!(patterned("DD-MM-YYYY", "02-03-26"), Err(Flaw::Date));
@@ -288,10 +286,10 @@ mod tests {
 
     #[test]
     fn a_slashed_day_puts_the_month_first_and_pads_nothing() {
-        assert_eq!(slashed("4/3/2026"), Ok(ymd(2026, 4, 3)));
-        assert_eq!(slashed(" 12/31/2026 "), Ok(ymd(2026, 12, 31)));
-        assert_eq!(slashed("04/03/2026"), Ok(ymd(2026, 4, 3)));
-        assert_eq!(slashed("2026-04-03"), Ok(ymd(2026, 4, 3)));
+        assert_eq!(slashed("4/3/2026"), Ok(date(2026, 4, 3)));
+        assert_eq!(slashed(" 12/31/2026 "), Ok(date(2026, 12, 31)));
+        assert_eq!(slashed("04/03/2026"), Ok(date(2026, 4, 3)));
+        assert_eq!(slashed("2026-04-03"), Ok(date(2026, 4, 3)));
         for wrong in [
             "13/1/2026",
             "4/31/2026",
@@ -314,8 +312,8 @@ mod tests {
 
     #[test]
     fn a_coda_date_is_day_month_year_in_two_digits_each() {
-        assert_eq!(coda("050226", 2026), Ok(ymd(2026, 2, 5)));
-        assert_eq!(coda("311299", 2026), Ok(ymd(1999, 12, 31)));
+        assert_eq!(coda("050226", 2026), Ok(date(2026, 2, 5)));
+        assert_eq!(coda("311299", 2026), Ok(date(1999, 12, 31)));
         assert_eq!(coda("300226", 2026), Err(Flaw::Date));
         assert_eq!(coda("0502", 2026), Err(Flaw::Date));
         assert_eq!(coda("0", 2026), Err(Flaw::Date));

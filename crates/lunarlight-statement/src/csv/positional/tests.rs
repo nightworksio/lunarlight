@@ -1,4 +1,4 @@
-use jiff::civil::Date;
+use jiff::civil::date;
 
 use super::*;
 use crate::ceiling::Ceilings;
@@ -37,10 +37,6 @@ fn entry(profile: &Positional<'_>, text: &str) -> Entry {
     read.remove(0).entries.remove(0)
 }
 
-fn ymd(year: i16, month: i8, day: i8) -> Date {
-    Date::new(year, month, day).unwrap()
-}
-
 #[test]
 fn a_row_states_what_its_places_are_named_for() {
     let text = "03-04-2026;NL45LUNA0000000001;NL18LUNA0000000002; De Spade ;-12.50;02-04-2026;\
@@ -54,7 +50,7 @@ fn a_row_states_what_its_places_are_named_for() {
     let entry = &statements[0].entries[0];
     assert_eq!(
         (entry.booked, entry.value_date),
-        (ymd(2026, 4, 3), Some(ymd(2026, 4, 2)))
+        (date(2026, 4, 3), Some(date(2026, 4, 2)))
     );
     assert_eq!(entry.amount, Money::new(-1250, Currency::EUR).unwrap());
     let counterparty = Counterparty {
@@ -120,7 +116,7 @@ fn a_profile_that_names_no_optional_place_reads_the_day_and_the_amount() {
     let entry = entry(&bare, "03-04-2026;-1.00\n");
     assert_eq!(
         (entry.booked, entry.amount.minor()),
-        (ymd(2026, 4, 3), -100)
+        (date(2026, 4, 3), -100)
     );
     assert_eq!(
         read(&bare, "Day;Own\n03-04-2026;-1.00\n"),

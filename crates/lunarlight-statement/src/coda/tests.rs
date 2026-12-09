@@ -1,3 +1,5 @@
+use jiff::civil::date;
+
 use super::*;
 use crate::ceiling::Ceilings;
 use crate::model::{Counterparty, Remark};
@@ -154,10 +156,6 @@ fn euros(minor: i64) -> Money {
     Money::new(minor, Currency::EUR).unwrap()
 }
 
-fn ymd(year: i16, month: i8, day: i8) -> Date {
-    Date::new(year, month, day).unwrap()
-}
-
 fn raw(entry: &Entry) -> Vec<(&str, &str)> {
     entry
         .raw
@@ -184,11 +182,11 @@ fn a_statement_states_its_account_balances_period_and_entries() {
     assert_eq!(statement.sequence.as_deref(), Some("042"));
     let opening = Balance {
         amount: euros(100_000),
-        date: ymd(2026, 4, 1),
+        date: date(2026, 4, 1),
     };
     let closing = Balance {
         amount: euros(123_750),
-        date: ymd(2026, 4, 5),
+        date: date(2026, 4, 5),
     };
     assert_eq!(
         (statement.opening, statement.closing),
@@ -197,8 +195,8 @@ fn a_statement_states_its_account_balances_period_and_entries() {
     assert_eq!(
         statement.period,
         Some(Period {
-            from: ymd(2026, 4, 1),
-            to: ymd(2026, 4, 5)
+            from: date(2026, 4, 1),
+            to: date(2026, 4, 5)
         })
     );
     let moved: Vec<i64> = statement
@@ -253,7 +251,7 @@ fn a_movement_states_its_days_its_code_and_its_numbers() {
     let entry = &statement.entries[0];
     assert_eq!(
         (entry.booked, entry.value_date),
-        (ymd(2026, 4, 3), Some(ymd(2026, 4, 2)))
+        (date(2026, 4, 3), Some(date(2026, 4, 2)))
     );
     assert_eq!(
         (entry.amount, entry.direction),
@@ -284,7 +282,7 @@ fn a_movement_without_an_entry_date_is_booked_on_its_value_date() {
     let entry = one(&around(&[valued])).entries.remove(0);
     assert_eq!(
         (entry.booked, entry.value_date),
-        (ymd(2026, 4, 2), Some(ymd(2026, 4, 2)))
+        (date(2026, 4, 2), Some(date(2026, 4, 2)))
     );
     assert_eq!(
         (entry.amount, entry.direction),
@@ -292,7 +290,7 @@ fn a_movement_without_an_entry_date_is_booked_on_its_value_date() {
     );
     let booked = movement("0001", "0000", "1", "000000000000000", &[(48, "000000")]);
     let entry = one(&around(&[booked])).entries.remove(0);
-    assert_eq!((entry.booked, entry.value_date), (ymd(2026, 4, 3), None));
+    assert_eq!((entry.booked, entry.value_date), (date(2026, 4, 3), None));
     assert_eq!(entry.direction, Direction::Debit);
     let undated = movement(
         "0001",
@@ -755,7 +753,7 @@ fn a_two_digit_year_is_read_around_the_year_of_the_reading() {
     let read = read(file(&records).as_bytes(), &Options::in_year(2000)).unwrap();
     assert_eq!(
         read[0].opening.map(|opening| opening.date),
-        Some(ymd(1999, 12, 31))
+        Some(date(1999, 12, 31))
     );
 }
 

@@ -1,4 +1,4 @@
-use jiff::civil::Date;
+use jiff::civil::date;
 
 use super::*;
 use crate::ceiling::Ceilings;
@@ -27,10 +27,6 @@ fn refusal(text: &str) -> Error {
 
 fn euros(minor: i64) -> Money {
     Money::new(minor, Currency::EUR).unwrap()
-}
-
-fn ymd(year: i16, month: i8, day: i8) -> Date {
-    Date::new(year, month, day).unwrap()
 }
 
 fn moves(statement: &Statement) -> Vec<i64> {
@@ -69,19 +65,19 @@ fn a_statement_states_its_account_balances_period_and_entries() {
     assert_eq!(statement.sequence.as_deref(), Some("00012/00001"));
     let opening = Balance {
         amount: euros(100_000),
-        date: ymd(2026, 4, 1),
+        date: date(2026, 4, 1),
     };
     let closing = Balance {
         amount: euros(123_750),
-        date: ymd(2026, 4, 5),
+        date: date(2026, 4, 5),
     };
     assert_eq!(statement.opening, Some(opening));
     assert_eq!(statement.closing, Some(closing));
     assert_eq!(
         statement.period,
         Some(Period {
-            from: ymd(2026, 4, 1),
-            to: ymd(2026, 4, 5)
+            from: date(2026, 4, 1),
+            to: date(2026, 4, 5)
         })
     );
     assert_eq!(moves(&statement), [-1250, 25_000]);
@@ -93,8 +89,8 @@ fn a_statement_states_its_account_balances_period_and_entries() {
 fn an_entry_is_booked_on_its_entry_date_and_carries_what_both_fields_state() {
     let statement = one(SIMPLE);
     let entry = &statement.entries[0];
-    assert_eq!(entry.booked, ymd(2026, 4, 3));
-    assert_eq!(entry.value_date, Some(ymd(2026, 4, 2)));
+    assert_eq!(entry.booked, date(2026, 4, 3));
+    assert_eq!(entry.value_date, Some(date(2026, 4, 2)));
     assert_eq!(entry.amount, euros(-1250));
     assert_eq!(entry.direction, crate::Direction::Debit);
     assert_eq!(entry.settled, None);
@@ -135,8 +131,8 @@ fn an_entry_is_booked_on_its_entry_date_and_carries_what_both_fields_state() {
 fn an_entry_without_an_entry_date_is_booked_on_its_value_date() {
     let statement = one(SIMPLE);
     let entry = &statement.entries[1];
-    assert_eq!(entry.booked, ymd(2026, 4, 5));
-    assert_eq!(entry.value_date, Some(ymd(2026, 4, 5)));
+    assert_eq!(entry.booked, date(2026, 4, 5));
+    assert_eq!(entry.value_date, Some(date(2026, 4, 5)));
     assert_eq!(entry.remittance.as_deref(), Some("Vrije tekst"));
     assert_eq!(entry.counterparty, None);
     assert_eq!(
@@ -256,8 +252,8 @@ fn a_paged_statement_is_one_statement_closed_by_its_final_balance() {
     assert_eq!(
         statement.period,
         Some(Period {
-            from: ymd(2026, 4, 1),
-            to: ymd(2026, 4, 3)
+            from: date(2026, 4, 1),
+            to: date(2026, 4, 3)
         })
     );
     assert_eq!(moves(&statement), [-1000, -500]);
@@ -374,7 +370,7 @@ fn a_balance_is_a_direction_a_day_a_currency_and_an_amount() {
         read,
         Balance {
             amount: euros(-100_050),
-            date: ymd(2026, 4, 1)
+            date: date(2026, 4, 1)
         }
     );
     for wrong in [

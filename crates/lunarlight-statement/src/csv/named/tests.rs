@@ -1,4 +1,4 @@
-use jiff::civil::Date;
+use jiff::civil::date;
 
 use super::*;
 use crate::ceiling::Ceilings;
@@ -42,10 +42,6 @@ fn euros(minor: i64) -> Money {
     Money::new(minor, Currency::EUR).unwrap()
 }
 
-fn ymd(year: i16, month: i8, day: i8) -> Date {
-    Date::new(year, month, day).unwrap()
-}
-
 #[test]
 fn a_row_states_what_its_columns_are_named_for() {
     let text = format!(
@@ -69,7 +65,7 @@ fn a_row_states_what_its_columns_are_named_for() {
     let entry = &statement.entries[0];
     assert_eq!(
         (entry.booked, entry.value_date),
-        (ymd(2026, 4, 3), Some(ymd(2026, 4, 2)))
+        (date(2026, 4, 3), Some(date(2026, 4, 2)))
     );
     assert_eq!(
         (entry.amount, entry.direction, entry.settled),
@@ -119,7 +115,7 @@ fn headers_are_matched_without_regard_to_case_spaces_or_order() {
     };
     let text = "\u{FEFF}AMOUNT , BookingDate,Other\n\n1.00,2026-04-03,x\n , ,\n";
     let entry = entry(&profile, text);
-    assert_eq!((entry.booked, entry.amount), (ymd(2026, 4, 3), euros(100)));
+    assert_eq!((entry.booked, entry.amount), (date(2026, 4, 3), euros(100)));
     let keys: Vec<&str> = entry.raw.keys().map(String::as_str).collect();
     assert_eq!(keys, ["AMOUNT", "BookingDate", "Other"]);
 }
@@ -265,7 +261,7 @@ fn a_day_is_read_in_the_profiles_pattern_and_has_to_be_there() {
     let entry = entry(&dutch, &format!("{head}\n03-04-2026, 02-04-2026 ,1.00\n"));
     assert_eq!(
         (entry.booked, entry.value_date),
-        (ymd(2026, 4, 3), Some(ymd(2026, 4, 2)))
+        (date(2026, 4, 3), Some(date(2026, 4, 2)))
     );
     let refused = |row: &str| read(&dutch, &format!("{head}\n{row}\n")).unwrap_err();
     assert_eq!(refused(" ,02-04-2026,1.00"), Error::NoDate { line: 2 });

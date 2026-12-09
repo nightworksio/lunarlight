@@ -1,4 +1,4 @@
-use jiff::civil::Date;
+use jiff::civil::date;
 
 use super::*;
 use crate::ceiling::Ceilings;
@@ -40,10 +40,6 @@ fn refusal(text: &str) -> Error {
 
 fn euros(minor: i64) -> Money {
     Money::new(minor, Currency::EUR).unwrap()
-}
-
-fn ymd(year: i16, month: i8, day: i8) -> Date {
-    Date::new(year, month, day).unwrap()
 }
 
 fn balance(code: &str, direction: &str, amount: &str, day: &str) -> String {
@@ -89,17 +85,17 @@ fn a_statement_states_its_account_balances_period_and_entries() {
     assert_eq!(
         statement.period,
         Some(Period {
-            from: ymd(2026, 4, 1),
-            to: ymd(2026, 4, 5)
+            from: date(2026, 4, 1),
+            to: date(2026, 4, 5)
         })
     );
     let opening = Balance {
         amount: euros(100_000),
-        date: ymd(2026, 4, 1),
+        date: date(2026, 4, 1),
     };
     let closing = Balance {
         amount: euros(123_750),
-        date: ymd(2026, 4, 5),
+        date: date(2026, 4, 5),
     };
     assert_eq!(
         (statement.opening, statement.closing),
@@ -175,11 +171,11 @@ fn the_first_opening_and_the_first_closing_balance_are_the_statements_own() {
     ));
     let opening = Balance {
         amount: euros(-2000),
-        date: ymd(2026, 3, 31),
+        date: date(2026, 3, 31),
     };
     let closing = Balance {
         amount: euros(-4000),
-        date: ymd(2026, 4, 5),
+        date: date(2026, 4, 5),
     };
     assert_eq!(
         (statement.opening, statement.closing),
