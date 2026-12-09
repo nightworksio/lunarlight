@@ -86,7 +86,7 @@ mod runner {
     use lunarlight_http::{Headers, HostName, HttpError, Response, UnansweredKind};
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_testkit::FakeRandom;
-    use lunarlight_testkit::vectors::Vector;
+    use lunarlight_testkit::vectors::{Bounds, Vector};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -133,13 +133,6 @@ mod runner {
         session_id: String,
         sequence: u64,
         url: Option<String>,
-    }
-
-    #[derive(Deserialize)]
-    #[serde(deny_unknown_fields)]
-    struct Bounds {
-        bytes: usize,
-        depth: usize,
     }
 
     #[derive(Deserialize)]
@@ -220,12 +213,7 @@ mod runner {
     }
 
     fn limits(settings: &Settings) -> Limits {
-        settings
-            .limits
-            .as_ref()
-            .map_or_else(Limits::default, |bounds| {
-                Limits::new(bounds.bytes, bounds.depth)
-            })
+        Bounds::limits(settings.limits, Limits::new)
     }
 
     fn domains(settings: &Settings) -> Option<Vec<HostName>> {
