@@ -53,7 +53,7 @@ final class VectorsTest extends VectorsTestCase
         $limits = new Limits();
         if ($input->has('limits')) {
             $bounds = $input->object('limits');
-            $limits = new Limits($bounds->number('bytes'), $bounds->number('depth'));
+            $limits = new Limits()->bytes($bounds->number('bytes'))->depth($bounds->number('depth'));
         }
         if ($input->has('pointer') && !$input->has('text')) {
             try {

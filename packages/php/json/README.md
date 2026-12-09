@@ -10,7 +10,7 @@ use Lunarlight\Json\JsonError;
 use Lunarlight\Json\Limits;
 
 try {
-    $answer = Json::read($body, new Limits(bytes: 65_536, depth: 16));
+    $answer = Json::read($body, new Limits()->bytes(65_536)->depth(16));
 } catch (JsonError $error) {
     echo $error->getMessage(); // line 1: an object has a key more than once
 }
@@ -40,7 +40,8 @@ $answer->member('expires_in'); // a JsonNumber, as it is written: "3600"
   text; `written` writes it back escaped, `Document::pointed` resolves one,
   and `Node::pointer` names any value.
 - `Limits` bound the bytes and the depth read: a megabyte and 128 unless
-  told otherwise.
+  `bytes()` or `depth()` sets another, and `mostBytes()` and `mostDepth()`
+  answer them.
 
 PHP's own `json_decode()` keeps the last of two keys without a word, reads a
 number as a float that loses what was written, and counts its depth another

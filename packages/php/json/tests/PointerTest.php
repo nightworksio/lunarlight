@@ -27,9 +27,9 @@ final class PointerTest extends TestCase
         self::assertNull($document->pointed(Pointer::parse('/nope/x')));
         self::assertNull($document->pointed(Pointer::parse('/a~1b/9/x')));
         self::assertNull($document->pointed(Pointer::parse('/a~1b/01')));
-        self::assertSame(['/ab'], [Pointer::parse('/ab', new Limits(3))->written()]);
+        self::assertSame(['/ab'], [Pointer::parse('/ab', new Limits()->bytes(3))->written()]);
         try {
-            Pointer::parse('/ab', new Limits(2));
+            Pointer::parse('/ab', new Limits()->bytes(2));
             self::fail('the pointer was read');
         } catch (PointerError $refused) {
             self::assertSame(PointerKind::TooLong, $refused->reason);

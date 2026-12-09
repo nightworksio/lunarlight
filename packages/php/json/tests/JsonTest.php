@@ -75,8 +75,11 @@ final class JsonTest extends TestCase
 
     public function testAnObjectOpensOneLevelAsAnArrayDoes(): void
     {
-        self::assertEquals(new JsonObject(['a' => new JsonObject([])]), Json::read('{"a": {}}', new Limits(64, 2)));
-        self::assertSame('too_deep', self::error('{"a": {"b": {}}}', new Limits(64, 2))->kind);
+        self::assertEquals(
+            new JsonObject(['a' => new JsonObject([])]),
+            Json::read('{"a": {}}', new Limits()->depth(2)),
+        );
+        self::assertSame('too_deep', self::error('{"a": {"b": {}}}', new Limits()->depth(2))->kind);
     }
 
     public function testTheKeysWrittenTwiceAreListedInTheOrderOfTheLaterKey(): void
@@ -95,9 +98,9 @@ final class JsonTest extends TestCase
         self::assertSame(2, self::error("[\r\n")->textLine);
         self::assertSame(3, self::error("[\r\n\n")->textLine);
         // A `\r` whose `\n` is the byte refused ends no line of its own, as in Rust.
-        $error = self::error("1\r\n", new Limits(2));
+        $error = self::error("1\r\n", new Limits()->bytes(2));
         self::assertSame(['too_large', 2, 1], [$error->kind, $error->at, $error->textLine]);
-        self::assertSame(2, self::error("1\r\n]", new Limits(3))->textLine);
+        self::assertSame(2, self::error("1\r\n]", new Limits()->bytes(3))->textLine);
     }
 
     public function testAKeyWrittenTwiceIsNoticedAndItsValueIsNotGiven(): void
@@ -161,37 +164,48 @@ final class JsonTest extends TestCase
 
     public function testTheLimitsBoundTheBytesAndTheDepth(): void
     {
-        self::assertSame([1024 * 1024, 128], [new Limits()->bytes, new Limits()->depth]);
-        $error = self::error('[1, 2]', new Limits(5, 4));
+        self::assertSame([1024 * 1024, 128], [new Limits()->mostBytes(), new Limits()->mostDepth()]);
+        $error = self::error('[1, 2]', new Limits()->bytes(5)->depth(4));
         self::assertSame(
             ['too_large', 5, 'line 1: the text is longer than 5 bytes'],
             [$error->kind, $error->at, $error->getMessage()],
         );
-        $error = self::error('[[[]]]', new Limits(64, 2));
+        $error = self::error('[[[]]]', new Limits()->depth(2));
         self::assertSame(
             ['too_deep', 2, 'line 1: the text nests deeper than 2'],
             [$error->kind, $error->at, $error->getMessage()],
         );
-        self::assertSame([[[]]], Json::read('[[[]]]', new Limits(6, 3)));
-        self::assertSame(1, (int) Json::parse('1', new Limits(1, 0))->root()->said);
+        self::assertSame([[[]]], Json::read('[[[]]]', new Limits()->bytes(6)->depth(3)));
+        self::assertSame(1, (int) Json::parse('1', new Limits()->bytes(1)->depth(0))->root()->said);
     }
 
     public function testALimitIsNotNegative(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        new Limits(0, -1);
+        new Limits()->depth(-1);
     }
 
     public function testALimitOfNothingIsALimit(): void
     {
-        self::assertSame([0, 0], [new Limits(0, 0)->bytes, new Limits(0, 0)->depth]);
-        self::assertSame('too_large', self::error('1', new Limits(0, 0))->kind);
+        $none = new Limits()->bytes(0)->depth(0);
+        self::assertSame([0, 0], [$none->mostBytes(), $none->mostDepth()]);
+        self::assertSame('too_large', self::error('1', $none)->kind);
     }
 
     public function testABytesLimitIsNotNegative(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        new Limits(-1);
+        new Limits()->bytes(-1);
+    }
+
+    public function testEachLimitIsSetAloneOnNewLimits(): void
+    {
+        $limits = new Limits()->bytes(5);
+        self::assertSame([5, Limits::DEPTH], [$limits->mostBytes(), $limits->mostDepth()]);
+        $limits = $limits->depth(4);
+        self::assertSame([5, 4], [$limits->mostBytes(), $limits->mostDepth()]);
+        $limits = new Limits()->depth(4);
+        self::assertSame([Limits::BYTES, 4], [$limits->mostBytes(), $limits->mostDepth()]);
     }
 
     public function testEveryReasonSaysWhatItMeans(): void

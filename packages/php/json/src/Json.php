@@ -77,10 +77,11 @@ final class Json
      */
     public static function parse(#[SensitiveParameter] string $text, Limits $limits = new Limits()): Document
     {
-        if (\strlen($text) > $limits->bytes) {
-            throw new JsonError(Reason::TooLarge, $text, $limits->bytes, $limits->bytes);
+        $most = $limits->mostBytes();
+        if (\strlen($text) > $most) {
+            throw new JsonError(Reason::TooLarge, $text, $most, $most);
         }
-        $reader = new self($text, $limits->depth);
+        $reader = new self($text, $limits->mostDepth());
         $reader->utf8();
         if (str_starts_with($text, "\u{feff}")) {
             $reader->at = 3;

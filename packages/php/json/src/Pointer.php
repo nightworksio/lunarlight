@@ -32,8 +32,8 @@ final readonly class Pointer
      */
     public static function parse(#[SensitiveParameter] string $text, Limits $limits = new Limits()): self
     {
-        if (\strlen($text) > $limits->bytes) {
-            throw new PointerError(PointerKind::TooLong, $limits->bytes);
+        if (\strlen($text) > $limits->mostBytes()) {
+            throw new PointerError(PointerKind::TooLong, $limits->mostBytes());
         }
         if ($text === '') {
             return self::root();
@@ -44,7 +44,7 @@ final readonly class Pointer
         $tokens = [];
         $at = 1;
         foreach (explode('/', substr($text, 1)) as $written) {
-            if (\count($tokens) === $limits->depth) {
+            if (\count($tokens) === $limits->mostDepth()) {
                 throw new PointerError(PointerKind::TooDeep, $at - 1);
             }
             if (preg_match('/~(?![01])/', $written, $broken, PREG_OFFSET_CAPTURE) === 1) {
