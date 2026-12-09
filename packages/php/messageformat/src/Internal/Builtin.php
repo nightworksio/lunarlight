@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\MessageFormat\Internal;
 
+use Closure;
 use SensitiveParameter;
 
 /**
@@ -14,11 +15,13 @@ use SensitiveParameter;
 final class Builtin
 {
     /**
-     * What the function of this name answers.
+     * What the function of this name answers, the application's asked of `others`.
+     *
+     * @param Closure(string, Call): (Resolved|string|null) $others the application's functions
      *
      * @return Resolved|string what it resolved to, or the kind of error
      */
-    public static function call(string $name, Call $call, ?Bridge $others): Resolved|string
+    public static function call(string $name, Call $call, Closure $others): Resolved|string
     {
         return match ($name) {
             'string' => self::string($call),
@@ -26,7 +29,7 @@ final class Builtin
             'icu:list' => self::list($call),
             // How a locale writes a date is data only the extension has.
             'date', 'time', 'datetime' => 'unsupported_operation',
-            default => $others?->call($name, $call) ?? 'unknown_function',
+            default => $others($name, $call) ?? 'unknown_function',
         };
     }
 

@@ -44,6 +44,12 @@ final readonly class Formatter
      */
     public const int MOST = 1_048_576;
 
+    /**
+     * How many times one message calls the application's functions: a call past it is not made,
+     * and is a `too_many_calls` error.
+     */
+    public const int MOST_CALLS = Writing::MOST_CALLS;
+
     private ?Tag $tag;
 
     private ?NativeFormatter $native;

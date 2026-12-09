@@ -163,6 +163,32 @@ final class FormatterTest extends TestCase
         self::assertNull($operand['text_error']);
     }
 
+    public function testAMessageCallsTheApplicationsFunctionsAsOftenAsItMayAndNoMore(): void
+    {
+        $calls = static fn(int $count): string => implode('', array_map(
+            static fn(int $at): string => "{{$at} :shop:f}",
+            range(0, $count - 1),
+        ));
+        $most = Formatter::MOST_CALLS;
+        $called = 0;
+        $counted = static function () use (&$called): array {
+            ++$called;
+
+            return ['value' => 'x', 'text' => 'x'];
+        };
+        $at = (new Formatter('en', false, $counted))->format(Message::parse($calls($most)));
+        self::assertSame(str_repeat('x', $most), (string) $at);
+        self::assertSame(64, $called);
+        $past = (new Formatter('en', false, static fn(): array => ['value' => 'x', 'text' => 'x']))
+            ->format(Message::parse($calls($most + 2)));
+        self::assertSame(str_repeat('x', $most) . '{|64|}{|65|}', (string) $past);
+        self::assertSame(['too_many_calls', 'too_many_calls'], array_column($past->errors(), 'kind'));
+        // Without functions each call is counted all the same.
+        $none = (new Formatter('en', false))->format(Message::parse($calls($most + 1)));
+        $kinds = array_column($none->errors(), 'kind');
+        self::assertSame(['unknown_function', 'too_many_calls'], \array_slice($kinds, -2));
+    }
+
     public function testAFunctionIsGivenTheOptionsAVariableSet(): void
     {
         $asked = [];

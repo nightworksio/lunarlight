@@ -34,7 +34,9 @@ echo new Formatter('en')->format($message, ['name' => 'Ana', 'count' => 3]);
   would not.
 - The application's own functions are one callable, which is given the name
   of the function and what it is called with. Whatever it throws is thrown
-  once the message is written.
+  once the message is written. A message calls them `Formatter::MOST_CALLS`
+  (64) times at most, as the crate does: a call past that is not made, and is
+  a `too_many_calls` error.
 - `PluralRules` gives the cardinal or ordinal category of a number in a
   locale, and the first number of each category.
 - `PluralForms` reads the `Plural-Forms` of a PO header within bounds,

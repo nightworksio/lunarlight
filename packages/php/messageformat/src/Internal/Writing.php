@@ -25,6 +25,13 @@ final class Writing
      */
     public const int MOST = 1_048_576;
 
+    /**
+     * How many times one message calls the application's functions: a call past it is not made,
+     * and is an error of its own. No message a translator writes calls them as often, and a host
+     * asked each call across a boundary that cannot call back writes the message once for each.
+     */
+    public const int MOST_CALLS = 64;
+
     private const string LTR = "\u{2066}";
 
     private const string RTL = "\u{2067}";
@@ -41,6 +48,9 @@ final class Writing
 
     /** How many bytes the values that were used have together. */
     private int $used = 0;
+
+    /** How many times the application's functions were called. */
+    private int $calls = 0;
 
     /** @var list<string|array<string, mixed>> */
     public array $parts = [];
@@ -297,6 +307,22 @@ final class Writing
         };
     }
 
+    /**
+     * The application's functions, each call of them counted, whether or not there is one of the
+     * name, and none made once {@see self::MOST_CALLS} were.
+     *
+     * @return Resolved|string|null what it resolved to, the kind of error, or nothing where there is no such function
+     */
+    private function others(string $name, Call $call): Resolved|string|null
+    {
+        if ($this->calls >= self::MOST_CALLS) {
+            return 'too_many_calls';
+        }
+        ++$this->calls;
+
+        return $this->functions?->call($name, $call);
+    }
+
     /** Makes of `found` what a function makes of it. */
     private function call(Annotation $function, Expression $expression, Found $found): void
     {
@@ -307,7 +333,7 @@ final class Writing
         $answer = Builtin::call(
             $function->name,
             new Call($this->locale, $found->value, $options, $variable),
-            $this->functions,
+            $this->others(...),
         );
         $errors = [];
         $found->id = $id;
