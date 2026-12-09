@@ -21,7 +21,7 @@ import {
     sign as ownSign,
     bodyOf,
 } from './sign.ts';
-import { type Seen, type Verified, once as ownOnce } from './verified.ts';
+import { type Seen, type Verified, once as ownOnce, unkept } from './verified.ts';
 import { verify as ownVerify } from './verify.ts';
 
 /**
@@ -272,10 +272,23 @@ export async function once(verified: Verified, seen: Seen, until: Date): Promise
     }
     // Past what the module names, a delivery is remembered as long as it names.
     const latest = new Date(nearest(last)).toISOString();
+    // The module keeps nothing of what a store threw, so the package keeps it here, withheld, and
+    // says it as its own code does.
+    let failed: Refused | undefined;
+    const watched: Seen = {
+        insert: async (id, at) => {
+            try {
+                return await seen.insert(id, at);
+            } catch (error) {
+                failed = unkept(error);
+                throw error;
+            }
+        },
+    };
     try {
-        await module.once(handle, seen, latest);
+        await module.once(handle, watched, latest);
     } catch (error) {
-        throw translated(error, refusal);
+        throw failed ?? translated(error, refusal);
     }
     return verified;
 }
@@ -345,6 +358,7 @@ const WHAT: readonly RegExp[] = [
     /^the delivery carries no (.+)$/,
     /^the delivery carries (.+) more than once$/,
     /^the delivery's (.+) is not in its form$/,
-    /^whether the delivery was accepted before could not be kept: (.+)$/,
+    // What a store said may run over lines, and is taken whole.
+    /^whether the delivery was accepted before could not be kept: (.+)$/s,
     /^the token carries no accepted value of the claim (.+)$/,
 ];

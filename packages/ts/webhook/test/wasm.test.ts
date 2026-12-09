@@ -347,6 +347,16 @@ test('once hands the module its own delivery, and accepts any other itself', asy
         kind: 'replayed',
         name: 'Refused',
     });
+    // What the store threw is said as the package's own code says it, which the module keeps none of.
+    const failing = {
+        insert: () => Promise.reject(new Error('redis://app:hunter2@cache is full')),
+    };
+    const unkept = await once(verified, failing, NOW).catch((error: unknown) => error);
+    expect(unkept).toMatchObject({ kind: 'unkept', name: 'Refused' });
+    expect((unkept as Error).message).toBe(
+        'whether the delivery was accepted before could not be kept: Error: redis://[REDACTED]@cache is full',
+    );
+    asked.pop();
     await once(verified, seen, new Date(-1e15)).catch(() => undefined);
     await once(verified, seen, new Date(1e15)).catch(() => undefined);
     expect(asked.slice(1).map(({ until }) => until)).toEqual([

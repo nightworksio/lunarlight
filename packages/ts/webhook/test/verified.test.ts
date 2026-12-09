@@ -46,7 +46,11 @@ test('what may be a replay is not accepted, and what the store said is not shown
         (error: unknown) => error,
     );
     expect(refused).toMatchObject({ kind: 'unkept' });
+    expect((refused as Error).message).toBe(
+        'whether the delivery was accepted before could not be kept: Error: redis://[REDACTED]@cache is full',
+    );
     expect(inspect(refused, { showHidden: true })).not.toContain('hunter2');
+
     await expect(once(delivery(null), noted(), at(10))).rejects.toMatchObject({
         kind: 'unidentified',
     });

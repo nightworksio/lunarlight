@@ -1,3 +1,5 @@
+import { withheldText } from '@nightworksio/lunarlight-secret';
+
 import { nearest } from './clock.ts';
 import { Refused } from './refused.ts';
 
@@ -66,9 +68,20 @@ export async function once(verified: Verified, seen: Seen, until: Date): Promise
 async function insert(seen: Seen, id: string, until: Date): Promise<boolean> {
     try {
         return await seen.insert(id, until);
-    } catch {
-        // What a store fails with is the store's to log, because it may name a password, so the
-        // reason is the one the wasm module gives in its place.
-        throw new Refused('unkept', 'the store did not answer');
+    } catch (error) {
+        throw unkept(error);
     }
+}
+
+/**
+ * The refusal of a store that threw `error`. A store's error quotes what it connects with, a
+ * database's address with its password among them, so what it said is kept as the Rust crate
+ * keeps a store's words and the PHP package a store's exception: as it writes itself, an error its
+ * name and its message, without the credentials in them. The error itself, with its stack and its
+ * cause, is not kept.
+ *
+ * @internal
+ */
+export function unkept(error: unknown): Refused {
+    return new Refused('unkept', withheldText(String(error)));
 }

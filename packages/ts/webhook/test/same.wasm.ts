@@ -103,11 +103,14 @@ test('nothing the package shows of what the module verified holds the key', asyn
     }).catch((error: unknown) => error);
     expect(refused).toMatchObject({ kind: 'wrong_signature' });
     expect(inspect(refused, { showHidden: true })).not.toContain(secret);
-    const unkept = await once(
-        verified,
-        { insert: () => Promise.reject(new Error(secret)) },
-        NOW,
-    ).catch((error: unknown) => error);
+    const failing = {
+        insert: () => Promise.reject(new TypeError(`postgres://app:${secret}@db\nis down`)),
+    };
+    const unkept = await once(verified, failing, NOW).catch((error: unknown) => error);
+    expect(unkept).toBeInstanceOf(Refused);
     expect(unkept).toMatchObject({ kind: 'unkept' });
+    expect((unkept as Error).message).toBe(
+        'whether the delivery was accepted before could not be kept: TypeError: postgres://[REDACTED]@db\nis down',
+    );
     expect(inspect(unkept, { showHidden: true })).not.toContain(secret);
 });
