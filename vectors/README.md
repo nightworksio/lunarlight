@@ -9,8 +9,15 @@ promise (SPEC 2.1, principle 7; [ADR-0003](../.docs/adr/0003-one-answer-in-three
 An implementation outside this repository can be held to the same answers:
 a project's own code in Rust, PHP, Python, TypeScript or any other language
 reads these files and needs no Lunarlight package to do it. This page is the
-whole contract for that, and [`schemas/vector.schema.json`](../schemas/vector.schema.json)
-is the part of it a validator can check.
+whole contract for that: the format of a file, what each component's cases
+ask, when an answer passes, and [what a runner does](#a-runner) and reports.
+[`schemas/vector.schema.json`](../schemas/vector.schema.json) is the part of
+the format a validator can check, `schemas/vectors/<component>.schema.json`
+adds each component's kinds of case to it, and
+[`schemas/vector-result.schema.json`](../schemas/vector-result.schema.json)
+is a runner's report. [`vector_runner.py`](../.github/scripts/vector_runner.py)
+is a runner written from this page alone, in Python's standard library, for
+`backoff`.
 
 ## Where a vector lives
 
@@ -215,15 +222,19 @@ comparing what comes back with `expect`:
   in the component's shape, is equal to `<answer>` as JSON values are: an
   object has the same keys with equal values, in any order; a list has
   equal items in the same order; a string has the same code points; a
-  number has the same value; `null`, `true` and `false` are themselves.
-  Where a component holds a whole rendering as one string, such as
-  `doctor`'s JSON, the string is compared, and so are its bytes. Where a
-  component's README says how a part of its answer compares, such as
-  `yaml`'s floats as the doubles they are, that holds for that part.
+  number has the same value as a double, so `1` and `1.0` are one number;
+  `null`, `true` and `false` are themselves, and none of them is equal to
+  `0`, `""` or a number. Where a component holds a whole rendering as one
+  string, such as `doctor`'s JSON, the string is compared, and so are its
+  bytes. Where a component's README says how a part of its answer compares,
+  such as `yaml`'s floats as the doubles they are, that holds for that part.
 - `{ "error": "<kind>" }` is met when the code refuses the input, and the
   kind of its refusal is `<kind>`. Its message is not compared. Each place
   beside the kind is met when the refusal names that place, and a refusal
   that names a place the vector leaves out does not meet it.
+
+Nothing else meets an `expect`: an answer where an error is expected, a
+refusal of another kind, or a refusal or crash that has no kind at all.
 
 An implementation passes a component when it meets the `expect` of every
 case below the component's directory, or below each directory of it the
@@ -233,23 +244,85 @@ implementation cannot run, because it does not know the kind or a key, is a
 failure and not a skip. Nothing in a case's name or order matters to the
 answer, so cases may be run in any order and side by side.
 
-A runner reads the directory as it is, every file below it, rather than a
-list of the files, so a case that is added is run without being named
-anywhere.
+## A runner
+
+A runner is the program that holds one implementation to one component's
+vectors. Lunarlight's own are its `tests/vectors.rs`, its `VectorsTest.php`
+and its `vectors.test.ts`; a project that holds its own code to the vectors
+writes one in its own language, and `lunarlight-check` and CI read what it
+reports. A runner conforms when it does each of these.
+
+1. **It reads the directory when it runs.** It takes every file below
+   `vectors/<component>/`, at any depth, from the directory as it is, and
+   never from a list of files, so a case that is added is run without
+   being named anywhere. Each `.json` file is a case; a file or directory
+   whose name begins with `.` is passed over. Asked for parts of a
+   component, it reads every file below each part's directory instead.
+2. **It holds each file to the format.** A file that is not JSON, that has
+   a key the format does not define or lacks one, or whose `component` or
+   `case` is not its directory or path, is a failed case, under the case
+   its path gives.
+3. **It removes the seams** of the components that have them, before it
+   reads the input or the answer.
+4. **It knows every kind it answers, and refuses the rest.** It tells a
+   case's kind as [the table](#the-components) says, and a case of a kind
+   it does not name is a failed case, never a skipped one and never
+   answered as another kind. So is a case whose input holds a key it does
+   not read.
+5. **It answers each case alone** and compares as [Passing](#passing)
+   says. A case that crashes the code is a failed case, and the run goes on
+   to the next.
+6. **It reports every case it was given once**, as a line of JSON on its
+   standard output, valid against
+   [`schemas/vector-result.schema.json`](../schemas/vector-result.schema.json),
+   in any order:
+
+   ```json
+   {"component": "backoff", "case": "wait/doubles", "outcome": "pass"}
+   {"component": "backoff", "case": "jitter/past-100", "outcome": "fail", "detail": "expected {\"error\": \"out_of_range\"}, answered {\"ok\": {\"wait_ms\": 0}}"}
+   ```
+
+   `outcome` is `pass` or `fail`. `detail` says why a case failed, for a
+   person; it is never compared. Nothing else is written to standard
+   output; standard error is free.
+7. **Its exit status is the run's.** `0` when it ran at least one case and
+   every case passed, `1` when a case failed or there was no case to run,
+   and `2` when it could not run at all, such as a directory it cannot
+   read.
+
+A runner that `lunarlight-check` starts is handed the directory that holds
+the components, then the component, then any parts, each a directory below
+the component's:
+
+```sh
+<runner> <vectors directory> <component> [<part>...]
+```
+
+What reads a runner's report holds it to the files as well as to its exit
+status: the run passes when every line is valid against the schema, the
+cases it names are exactly the `.json` files below the directories it was
+handed, each named once, there is at least one, and every outcome is
+`pass`. A runner that stops early, or passes over a file, fails there even
+where it exits with `0`.
 
 ## Pinning the vectors
 
-The vectors are pinned by a git revision of this repository: an
-implementation outside it records the commit it was last held to, and takes
-`vectors/` from that commit, by a sparse checkout or an archive of the
-directory. No release of Lunarlight is tagged, so a commit's hash is the one
-pin there is. The answers at one commit are consistent with each other and
-with the crates at that commit; between two commits, a change to the
-answers is in the commit that changed them, and `git log -- vectors/<component>`
-lists them.
+Every crate and package of Lunarlight is at one version (SPEC 1.5), and a
+release is tagged `v<version>`. The vectors at that tag are the answers of
+every implementation at that version, and an implementation outside this
+repository pins them by the tag: it records the release it was last held
+to, and takes `vectors/` and `schemas/` from that tag, by a sparse checkout
+or an archive of the two directories. Until the first release is tagged, a
+commit's hash is the pin, the same way. The answers at one pin are
+consistent with each other and with the code at that pin; a change to an
+answer is in the commit that changed the code, and
+`git log <pin>.. -- vectors/<component>` lists those since a pin.
 
-The format on this page changes only with
-`crates/lunarlight-arch/src/vectors.rs` and the schema, in the same commit.
+The format and the runner's contract on this page change only with
+`crates/lunarlight-arch/src/vectors.rs`, `readers.rs` and `kinds.rs` beside
+it, the schemas and [`vector_runner.py`](../.github/scripts/vector_runner.py),
+in the same commit, so the page at a pin is the contract
+for the vectors at that pin.
 
 ## Checking the format
 
@@ -260,14 +333,16 @@ to the schema an outside implementation is handed. A second test there
 refuses with the schema every file the rule refuses, so the two cannot drift
 apart. Its `every_vector_is_read_alike_in_every_language` test holds the
 numbers and names above: an integer a double does not hold, an answer of
-`-0`, and a name that begins with `.` all fail it.
-Its `the_table_of_components_names_every_component_and_kind` test
+`-0`, and a name that begins with `.` all fail it. Its
+`the_table_of_components_names_every_component_and_kind` test
 holds [the table](#the-components) to the directories of `vectors/`, each
 row's kinds to its component's cases and to the code of its Rust runner,
 and each `schemas/vectors/<component>.schema.json` to what
 `cargo run -p lunarlight-arch -- vector-schema <component>` writes from the
 row, and `every_vector_is_valid_against_its_component_s_schema` holds every
-vector to that schema.
+vector to that schema. The scripts' tests run [`vector_runner.py`](../.github/scripts/vector_runner.py)
+over `vectors/backoff/` and over broken copies of it, so the contract above
+is enough to write a runner from.
 
 ## Running them
 
@@ -303,17 +378,17 @@ when:
   `vectors` script, or the wasm binding has no `vectors.sh`.
 
 Each implementation's runner reads every `.json` file under its component's
-directory, and fails on a file it cannot run. How it does that is its own
-package's work (P2 for Rust, P4 for PHP and TypeScript).
+directory, and fails on a file it cannot run.
 
-The Rust runner builds its directory into itself with
-`include_dir!("$CARGO_MANIFEST_DIR/../../vectors/<component>")` rather than
-naming its files, so a vector cannot be passed over for not being listed.
-Cargo rebuilds the runner when a file it holds changes, and not when one is
-added, so the crate's `build.rs` prints
-`cargo::rerun-if-changed=../../vectors/<component>`, and a vector that was
-just added is run by the next `just vectors` or `just test`. `lunarlight-arch`
-fails while a component with vectors lacks either.
+The Rust runner reads its directory when the test runs, through
+`lunarlight_testkit::vectors::read`, or `files` where a vector's input is a
+file beside it, with the directory named from its own manifest's:
+`concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/<component>")`. A
+vector that was just added is run by the next `just vectors` or `just test`
+without a build script, and the published crate builds nothing from
+outside its package. The test kit reads a component's directory at most 16
+directories deep and 4096 files in all, and fails a run past either.
+`lunarlight-arch` fails while a runner reads its vectors any other way.
 
 ## Changing an engine
 

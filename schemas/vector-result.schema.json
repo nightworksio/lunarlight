@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "vector result",
+  "description": "One line of a vector runner's report: how one case of Lunarlight's shared vectors was answered. A runner writes one line of JSON for each case it was given, on its standard output, and nothing else there; `vectors/README.md` says what a runner does. What reads the report holds it to the files too: the cases its lines name are exactly the `.json` files below the directories the runner was handed, each named once, and at least one.",
+  "type": "object",
+  "required": ["component", "case", "outcome"],
+  "additionalProperties": false,
+  "properties": {
+    "component": {
+      "description": "The directory under `vectors/` the case is in, such as `backoff`.",
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "case": {
+      "description": "The case's name, which is its file's path below the component's directory, with `/` between its parts and without `.json`, such as `wait/doubles`. It is the path, and not the `case` the file holds, so a file whose `case` is wrong is still named once.",
+      "type": "string",
+      "minLength": 1
+    },
+    "outcome": {
+      "description": "`pass` where the answer met the case's `expect`; `fail` where it did not, and where the case could not be run: a file not in the format, a kind or a key of the input the runner does not know, or a crash.",
+      "enum": ["pass", "fail"]
+    },
+    "detail": {
+      "description": "Why a case failed, for a person to read, such as what was expected and what was answered. It is never compared.",
+      "type": "string"
+    }
+  }
+}

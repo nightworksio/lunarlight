@@ -1,0 +1,312 @@
+"""A runner of the shared vectors, written as a project outside this
+repository would write one: from vectors/README.md and the shapes at the
+head of crates/lunarlight-backoff/tests/vectors.rs alone, in Python's
+standard library, with an implementation of `backoff` of its own.
+
+    python3 .github/scripts/vector_runner.py <vectors directory> backoff [<part>...]
+
+It reads every case below vectors/backoff/ (or below each part), answers
+each with the code below, and writes one line of JSON for each, as
+schemas/vector-result.schema.json says. Its exit status is 0 when every
+case passed, 1 when one failed or there was none, and 2 when it could not
+run. `problems` is what reads such a report, as lunarlight-check does.
+
+test_vector_runner.py runs it over vectors/backoff/ and over broken copies
+of it (the scripts job runs that), so the contract is shown to be enough to
+write a runner from, and a case this runner cannot answer fails there."""
+import json
+import os
+import pathlib
+import sys
+
+# The keys of a vector, all required, and no other.
+ENVELOPE = {"component", "case", "input", "expect"}
+# The components whose texts have a seam, `<>`, that is taken out first.
+SEAMED = {"oauth", "redact", "webhook"}
+# The outcomes of a case.
+OUTCOMES = {"pass", "fail"}
+
+
+class Refused(Exception):
+    """The component refuses its input, for the kind it names."""
+
+    def __init__(self, kind: str):
+        super().__init__(kind)
+        self.kind = kind
+
+
+class Unrunnable(Exception):
+    """The case cannot be run: it is not in the format, or of a kind or with
+    a key this runner does not know."""
+
+
+def cases(directory: pathlib.Path) -> list[tuple[str, pathlib.Path]]:
+    """Every case below `directory`, by its name, read from the directory as
+    it is. A name that begins with `.` is passed over, and so is all below a
+    directory whose name does."""
+    if not directory.is_dir():
+        raise OSError(f"{directory} is no directory")
+    found = []
+    for at, directories, files in os.walk(directory, onerror=raise_it):
+        directories[:] = [name for name in directories if not name.startswith(".")]
+        for name in files:
+            if name.endswith(".json") and not name.startswith("."):
+                path = pathlib.Path(at, name)
+                case = path.relative_to(directory).with_suffix("").as_posix()
+                found.append((case, path))
+    return sorted(found)
+
+
+def raise_it(error: OSError) -> None:
+    raise error
+
+
+def unseamed(value):
+    """`value` with every `<>` taken out of its texts, keys included."""
+    if isinstance(value, str):
+        return value.replace("<>", "")
+    if isinstance(value, list):
+        return [unseamed(item) for item in value]
+    if isinstance(value, dict):
+        return {unseamed(key): unseamed(item) for key, item in value.items()}
+    return value
+
+
+def refuse_constant(name: str):
+    raise ValueError(f"{name} is not JSON")
+
+
+def read(path: pathlib.Path, component: str, case: str):
+    """The input and the expectation of the vector at `path`, held to the
+    format."""
+    try:
+        text = path.read_bytes().decode("utf-8")
+        if text.startswith("﻿"):
+            raise ValueError("it begins with a byte order mark")
+        vector = json.loads(text, parse_constant=refuse_constant)
+    except ValueError as error:
+        raise Unrunnable(f"not a vector: {error}") from error
+    if not isinstance(vector, dict) or set(vector) != ENVELOPE:
+        raise Unrunnable("not a vector: it holds other keys than component, case, input and expect")
+    if vector["component"] != component or vector["case"] != case:
+        raise Unrunnable(f"names {vector['component']}/{vector['case']}, and is {component}/{case}")
+    expect = vector["expect"]
+    if not expected(expect):
+        raise Unrunnable("its expect is neither ok nor an error with the places it names")
+    if component in SEAMED:
+        return unseamed(vector["input"]), unseamed(expect)
+    return vector["input"], expect
+
+
+def snake_case(text) -> bool:
+    return isinstance(text, str) and text != "" and all(
+        character in "abcdefghijklmnopqrstuvwxyz0123456789_" for character in text
+    )
+
+
+def expected(expect) -> bool:
+    """Whether `expect` is `{"ok": <answer>}` alone, or an error's kind in
+    snake_case beside the places it names, each a word or a whole number
+    under a snake_case key."""
+    if not isinstance(expect, dict):
+        return False
+    if "ok" in expect:
+        return len(expect) == 1
+    places = [value for key, value in expect.items() if key != "error"]
+    return (
+        snake_case(expect.get("error"))
+        and all(snake_case(key) for key in expect)
+        and all(
+            (isinstance(value, str) and value != "")
+            or (isinstance(value, int) and not isinstance(value, bool) and value >= 0)
+            for value in places
+        )
+    )
+
+
+def same(expected, answered) -> bool:
+    """Whether two JSON values are equal as vectors/README.md compares them:
+    objects by their keys in any order, lists in order, texts by their code
+    points, and numbers by their value as doubles. A boolean is no number."""
+    if isinstance(expected, bool) or isinstance(answered, bool):
+        return type(expected) is type(answered) and expected == answered
+    if isinstance(expected, (int, float)) and isinstance(answered, (int, float)):
+        return float(expected) == float(answered)
+    if isinstance(expected, dict) and isinstance(answered, dict):
+        return expected.keys() == answered.keys() and all(
+            same(item, answered[key]) for key, item in expected.items()
+        )
+    if isinstance(expected, list) and isinstance(answered, list):
+        return len(expected) == len(answered) and all(map(same, expected, answered))
+    return type(expected) is type(answered) and expected == answered
+
+
+# The component this runner implements: `backoff`, from the shapes at the
+# head of its Rust runner. Every wait is in whole milliseconds, every draw
+# from 0 to 65535, and each division is rounded down.
+
+DRAWS = 65536
+
+
+def fields(given, *names: str) -> list:
+    """The values of `names` in the object `given`, which holds them and
+    nothing else: a key this runner does not read fails the case."""
+    if not isinstance(given, dict) or set(given) != set(names):
+        raise Unrunnable(f"the input is not an object of {', '.join(names)}")
+    return [given[name] for name in names]
+
+
+def whole(value) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise Unrunnable(f"{value!r} is no whole number")
+    return value
+
+
+def wait(given) -> dict:
+    first, longest, jitter, failures, draw = fields(
+        given, "first_ms", "longest_ms", "jitter", "failures", "draw"
+    )
+    first, longest, failures = whole(first), whole(longest), whole(failures)
+    if not isinstance(jitter, bool):
+        raise Unrunnable("jitter is no boolean")
+    cap = max(longest, first)
+    # Doubling past the cap only grows a number that is then held to it, so
+    # the doubling stops once it is there, however many failures there were.
+    waited = min(first << min(failures, cap.bit_length() + 1), cap)
+    if jitter and draw is not None:
+        half = waited // 2
+        waited = half + half * whole(draw) // DRAWS
+    return {"wait_ms": waited}
+
+
+def jitter(given) -> dict:
+    waited, percent, draw = (whole(value) for value in fields(given, "wait_ms", "percent", "draw"))
+    if percent > 100:
+        raise Refused("out_of_range")
+    spread = waited * percent // 100
+    return {"wait_ms": waited - spread + 2 * spread * draw // DRAWS}
+
+
+def share(given) -> dict:
+    whole_ms, draw = (whole(value) for value in fields(given, "whole_ms", "draw"))
+    return {"wait_ms": whole_ms * draw // DRAWS}
+
+
+# Every kind this runner answers, by the directory that tells it. Any other
+# is refused, never answered as one of these.
+KINDS = {"backoff": {"wait": wait, "jitter": jitter, "share": share}}
+
+
+def answer(component: str, case: str, given) -> dict:
+    kind = case.split("/", 1)[0]
+    answering = KINDS[component].get(kind)
+    if answering is None:
+        raise Unrunnable(f"{kind}/ is no kind of case this runner knows")
+    try:
+        return {"ok": answering(given)}
+    except Refused as refused:
+        return {"error": refused.kind}
+
+
+def outcome(component: str, case: str, path: pathlib.Path) -> dict:
+    """How one case was answered, as a line of the report."""
+    line = {"component": component, "case": case}
+    try:
+        given, expect = read(path, component, case)
+        answered = answer(component, case, given)
+    except Unrunnable as why:
+        return {**line, "outcome": "fail", "detail": str(why)}
+    except Exception as crash:  # A crash fails its case, and the run goes on.
+        return {**line, "outcome": "fail", "detail": f"crashed: {crash!r}"}
+    if same(expect, answered):
+        return {**line, "outcome": "pass"}
+    shown = json.dumps(expect, sort_keys=True), json.dumps(answered, sort_keys=True)
+    return {**line, "outcome": "fail", "detail": "expected {}, answered {}".format(*shown)}
+
+
+def directories(vectors: pathlib.Path, component: str, parts: list[str]) -> list[pathlib.Path]:
+    """The directories a run reads: the component's, or each part below it."""
+    root = vectors / component
+    return [root / part for part in parts] if parts else [root]
+
+
+def run(vectors: pathlib.Path, component: str, parts: list[str], out) -> int:
+    """Runs the cases, writes the report to `out`, and gives the exit status."""
+    if component not in KINDS:
+        print(f"vector_runner: this runner implements {', '.join(KINDS)} alone", file=sys.stderr)
+        return 2
+    root = vectors / component
+    try:
+        found = []
+        for directory in directories(vectors, component, parts):
+            found += [(directory.relative_to(root), case, path) for case, path in cases(directory)]
+    except OSError as error:
+        print(f"vector_runner: {error}", file=sys.stderr)
+        return 2
+    failed = 0
+    for below, case, path in found:
+        name = (below / case).as_posix()
+        line = outcome(component, name, path)
+        failed += line["outcome"] == "fail"
+        out.write(json.dumps(line, ensure_ascii=False) + "\n")
+    return 1 if failed or not found else 0
+
+
+def problems(vectors: pathlib.Path, component: str, parts: list[str], report: str) -> list[str]:
+    """What is wrong with a runner's report, as what reads it holds it: every
+    line valid against the result schema, the cases it names exactly the
+    files below the directories it was handed, each once and at least one,
+    and every one passed."""
+    found = []
+    named = []
+    for number, text in enumerate(report.splitlines(), 1):
+        try:
+            line = json.loads(text, parse_constant=refuse_constant)
+        except ValueError:
+            found.append(f"line {number} is not JSON")
+            continue
+        if not valid_line(line):
+            found.append(f"line {number} is not a result")
+            continue
+        if line["component"] != component:
+            found.append(f"line {number} is of {line['component']}, and the run of {component}")
+        named.append(line["case"])
+        if line["outcome"] != "pass":
+            found.append(f"{line['case']} failed")
+    root = vectors / component
+    files = [
+        (directory.relative_to(root) / case).as_posix()
+        for directory in directories(vectors, component, parts)
+        for case, _ in cases(directory)
+    ]
+    found += [f"{case} is not reported" for case in sorted(set(files) - set(named))]
+    found += [f"{case} is no case of the run" for case in sorted(set(named) - set(files))]
+    found += [f"{case} is reported more than once" for case in sorted({c for c in named if named.count(c) > 1})]
+    if not named:
+        found.append("no case was run")
+    return found
+
+
+def valid_line(line) -> bool:
+    """Whether `line` holds to schemas/vector-result.schema.json."""
+    return (
+        isinstance(line, dict)
+        and {"component", "case", "outcome"} <= set(line) <= {"component", "case", "outcome", "detail"}
+        and all(isinstance(value, str) for value in line.values())
+        and line["component"] != ""
+        and all(character in "abcdefghijklmnopqrstuvwxyz0123456789-" for character in line["component"])
+        and line["case"] != ""
+        and line["outcome"] in OUTCOMES
+    )
+
+
+def main(arguments: list[str]) -> int:
+    if len(arguments) < 2:
+        print("usage: vector_runner.py <vectors directory> <component> [<part>...]", file=sys.stderr)
+        return 2
+    vectors, component, *parts = arguments
+    return run(pathlib.Path(vectors), component, parts, sys.stdout)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
