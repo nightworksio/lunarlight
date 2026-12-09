@@ -51,6 +51,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // With what it hands the wasm module, how it puts the module's answers back together, its own
     // code for each part, which answers where no module is, and the values learned.
     redact: 17_500,
+    // Cron and quiet hours, the calendar as numbers, and each zone read through `Intl`, which
+    // answers offsets alone, so the instant a skipped minute jumps to is searched for.
+    schedule: 3_400,
     secret: 1_000,
     shown: 700,
     // The parser fed in any chunks, the frame writer and the reconnect state.

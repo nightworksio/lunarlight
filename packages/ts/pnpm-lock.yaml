@@ -248,6 +248,12 @@ importers:
         specifier: workspace:^
         version: link:../secret
 
+  schedule:
+    dependencies:
+      '@nightworksio/lunarlight-clock':
+        specifier: workspace:^
+        version: link:../clock
+
   secret: {}
 
   shown: {}

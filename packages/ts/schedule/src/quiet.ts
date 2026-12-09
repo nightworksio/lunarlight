@@ -1,0 +1,137 @@
+// The hours someone does not want to be woken in.
+
+import type { Clock } from '@nightworksio/lunarlight-clock';
+
+import { at, fromSeconds, seconds } from './calendar.ts';
+import { MOST_BYTES, bytesOf } from './cron.ts';
+import { ScheduleError } from './error.ts';
+import { formatter, instant, wallOf } from './zone.ts';
+
+/** How many days on from the day an instant falls on a stretch is looked for. */
+const DAYS_AHEAD = 3;
+
+/** One stretch of a {@link Quiet} window: from its start, which it holds, to its end, which it does not. */
+export class Stretch {
+    readonly start: Date;
+    readonly end: Date;
+
+    constructor(start: Date, end: Date) {
+        this.start = start;
+        this.end = end;
+    }
+
+    /** Whether `moment` is inside it. */
+    holds(moment: Date): boolean {
+        return this.start.getTime() <= moment.getTime() && moment.getTime() < this.end.getTime();
+    }
+}
+
+/**
+ * A window someone asked not to be disturbed in: from one time of day to another, every day, read
+ * in their zone, as the Rust crate reads it.
+ *
+ * A window whose end is before its start crosses midnight: `22:00-07:00` is late evening and early
+ * morning, one stretch and not two. Whether something is urgent enough to go anyway is the
+ * caller's answer, so a quiet hour never swallows an emergency.
+ */
+export class Quiet {
+    /** When it starts, in minutes from midnight. */
+    readonly from: number;
+    /** When it ends, in minutes from midnight. */
+    readonly to: number;
+    /** The zone the two times of day are read in. */
+    readonly zone: string;
+
+    private constructor(from: number, to: number, zone: string) {
+        this.from = from;
+        this.to = to;
+        this.zone = zone;
+    }
+
+    /**
+     * The window `text` describes, as `HH:MM-HH:MM`, read in `zone`. An hour may be one digit; a
+     * minute is two. A window that cannot be read is no window rather than a guess.
+     *
+     * @throws {ScheduleError} why it is no window.
+     */
+    static parse(text: string, zone: string): Quiet {
+        if (bytesOf(text) > MOST_BYTES) {
+            throw new ScheduleError('too_long');
+        }
+        formatter(zone);
+        const dash = text.indexOf('-');
+        if (dash < 0) {
+            throw new ScheduleError('window');
+        }
+        const from = minuteOfDay(text.slice(0, dash));
+        const to = minuteOfDay(text.slice(dash + 1));
+        if (from === to) {
+            throw new ScheduleError('no_width');
+        }
+        return new Quiet(from, to, zone);
+    }
+
+    /**
+     * The first stretch of the window that ends after `after`: the one `after` is inside, or else
+     * the next. Nothing where there is none before the end of the year 9999. A time of day the
+     * clocks skip happens at the instant they jump, and one they repeat the first time it is
+     * reached; a stretch wholly inside a skipped stretch of the clock is passed over.
+     */
+    stretch(after: Date): Stretch | undefined {
+        const today = wallOf(this.zone, after);
+        for (let count = -1; today !== undefined && count <= DAYS_AHEAD; count += 1) {
+            const day = fromSeconds(seconds(at(today, 0)) + count * 86_400);
+            const end =
+                day === undefined
+                    ? undefined
+                    : fromSeconds(seconds(day) + (this.from < this.to ? 0 : 86_400));
+            const start = day === undefined ? undefined : instant(this.zone, at(day, this.from));
+            const finish = end === undefined ? undefined : instant(this.zone, at(end, this.to));
+            if (
+                start !== undefined &&
+                finish !== undefined &&
+                finish * 1000 > after.getTime() &&
+                start < finish
+            ) {
+                return new Stretch(new Date(start * 1000), new Date(finish * 1000));
+            }
+        }
+        return undefined;
+    }
+
+    /** Whether `moment` is inside the window. */
+    holds(moment: Date): boolean {
+        return this.stretch(moment)?.holds(moment) === true;
+    }
+
+    /** Whether `clock`'s now is inside the window. */
+    holdsNow(clock: Clock): boolean {
+        return this.holds(clock.now());
+    }
+
+    /** Where `moment` is inside the window, when that stretch of it ends. */
+    ends(moment: Date): Date | undefined {
+        const stretch = this.stretch(moment);
+        return stretch?.holds(moment) === true ? stretch.end : undefined;
+    }
+
+    /** The window as it is read, `HH:MM-HH:MM`. */
+    toString(): string {
+        const written = (minute: number): string =>
+            `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
+        return `${written(this.from)}-${written(this.to)}`;
+    }
+}
+
+/** The minute of the day `text` names, as `H:MM` or `HH:MM` with spaces and tabs around it. */
+function minuteOfDay(text: string): number {
+    const time = /^[ \t]*([0-9]{1,2}):([0-9]{2})[ \t]*$/.exec(text);
+    if (time === null) {
+        throw new ScheduleError('window');
+    }
+    const [hour, minute] = [Number(time[1]), Number(time[2])];
+    if (hour > 23 || minute > 59) {
+        throw new ScheduleError('time');
+    }
+    return hour * 60 + minute;
+}
