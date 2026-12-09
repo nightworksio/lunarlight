@@ -166,7 +166,9 @@ the entry.
 7. **One answer, three languages.** Every engine component has
    `vectors/<component>/*.json`. The Rust tests, the PHP polyfill, the PHP
    extension, the TS package and the wasm build all run the same files. A
-   vector that one implementation fails fails CI.
+   vector that one implementation fails fails CI. A project outside the
+   repository is held to the same vectors by a runner of its own, written
+   to the contract in `vectors/README.md`, which `lunarlight-check` runs.
 8. **A README is its crate doc.** A crate's README is its crate doc as
    Markdown, which `lunarlight-arch readme <directory>` prints, unless the
    table's row says it is written by hand. The architecture test fails one
@@ -430,8 +432,11 @@ lunarlight/
     php/<component>/      composer polyfills
     ts/<component>/       npm packages (pnpm workspace)
   vectors/<component>/    shared JSON test vectors
-  vectors/README.md run.sh  the vector format, and the runner behind `just vectors`
-  schemas/                cassette, doctor-report, problem-index and vector JSON Schemas
+  vectors/README.md run.sh  the vector format, each component's kinds, and a
+                          runner's contract; the runner behind `just vectors`
+  schemas/                cassette, doctor-report, problem-index, vector and
+                          vector-result JSON Schemas, and
+                          `schemas/vectors/<component>.schema.json`
   .docs/                  ADRs (adr/), each layer's components (spec/), the
                           parts of TODO.md (todo/), component guides
   .github/                workflows (ci, codeql, fuzz, pins, release, scorecard, security, sonar)
@@ -468,8 +473,10 @@ lunarlight/
 - Code behind an optional feature is held to every gate: the suite, clippy,
   coverage and the mutants run with all features.
 - The arch tests hold every workspace to 2.1, its manifests, the vector
-  format and schema, and every version written by hand (in a manifest, a
-  `package.json`, a `composer.json`) to the root manifest's.
+  format and schema, the README's table of each component's kinds of case
+  and the schema written from each row, the numbers and names every
+  language's reader reads alike, and every version written by hand (in a
+  manifest, a `package.json`, a `composer.json`) to the root manifest's.
 - A vector runner reads its whole directory, files added later included, so no
   vector can be skipped by being left off a list.
 - No tracked file is longer than 1000 lines.
