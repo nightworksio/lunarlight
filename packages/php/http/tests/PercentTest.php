@@ -61,6 +61,19 @@ final class PercentTest extends TestCase
         }
     }
 
+    public function testALongTextIsRefusedWhereItGoesWrongInLittleMemory(): void
+    {
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        try {
+            Percent::decodeText(str_repeat('a', 1_000_000) . '%41%FF');
+            self::fail('the text was decoded');
+        } catch (PercentError $refused) {
+            self::assertSame(1_000_003, $refused->at);
+        }
+        self::assertLessThan(16_000_000, memory_get_peak_usage() - $before);
+    }
+
     public function testAnErrorSaysWhereAndNeverWhat(): void
     {
         try {

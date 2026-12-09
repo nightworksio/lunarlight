@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http;
 
+use Lunarlight\Bytes\Pcre;
 use Lunarlight\Bytes\Utf8;
 use SensitiveParameter;
 
@@ -45,7 +46,7 @@ final class Percent
         #[SensitiveParameter]
         string $base = self::UNRESERVED,
     ): string {
-        $kept = preg_replace('/[^\x00-\x24\x26-\x7F]/', '', "{$base}{$kept}") ?? '';
+        $kept = Pcre::replaced('/[^\x00-\x24\x26-\x7F]/', '', "{$base}{$kept}");
         $encoded = '';
         $length = \strlen($bytes);
         for ($at = 0; $at < $length; $at += $run === 0 ? 1 : $run) {
@@ -97,10 +98,16 @@ final class Percent
         $decoded = self::decode($text);
         $valid = Utf8::validUpTo($decoded);
         if ($valid < \strlen($decoded)) {
-            // Where in the text each byte it names is written, an escape or a byte as itself, so that a
-            // byte that starts no whole character is named where the caller wrote it.
-            preg_match_all('/%[0-9A-Fa-f]{2}|./s', $text, $written, PREG_OFFSET_CAPTURE);
-            throw new PercentError(PercentKind::Text, $written[0][$valid][1]);
+            // Where in the text the byte at `valid` is written, so that a byte that starts no whole
+            // character is named where the caller wrote it: each run of bytes before a `%` is itself
+            // and each escape three bytes for one, walked a run at a time and keeping no place.
+            $at = 0;
+            $left = $valid;
+            while (($plain = strcspn($text, '%', $at)) < $left) {
+                $at += $plain + 3;
+                $left -= $plain + 1;
+            }
+            throw new PercentError(PercentKind::Text, $at + $left);
         }
 
         return $decoded;
