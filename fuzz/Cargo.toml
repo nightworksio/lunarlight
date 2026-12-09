@@ -30,6 +30,7 @@ lunarlight-glob = { path = "../crates/lunarlight-glob" }
 lunarlight-hls = { path = "../crates/lunarlight-hls" }
 lunarlight-llm = { path = "../crates/lunarlight-llm" }
 lunarlight-http = { path = "../crates/lunarlight-http" }
+lunarlight-ip = { path = "../crates/lunarlight-ip" }
 lunarlight-json = { path = "../crates/lunarlight-json" }
 lunarlight-locale = { path = "../crates/lunarlight-locale" }
 # With `vendors`, which is off by default: any answer of each provider is a
@@ -218,6 +219,15 @@ bench = false
 [[bin]]
 name = "outward_literal"
 path = "fuzz_targets/outward_literal.rs"
+test = false
+doc = false
+bench = false
+
+# `ip`'s reader of an address and of a range, each written back and read
+# again, and every range around an address holding it.
+[[bin]]
+name = "ip_read"
+path = "fuzz_targets/ip_read.rs"
 test = false
 doc = false
 bench = false

@@ -793,6 +793,7 @@ dependencies = [
  "lunarlight-glob",
  "lunarlight-hls",
  "lunarlight-http",
+ "lunarlight-ip",
  "lunarlight-json",
  "lunarlight-llm",
  "lunarlight-locale",

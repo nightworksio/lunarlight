@@ -7,19 +7,36 @@
 //! the same name in lower case, unless it holds an A-label, which a URL
 //! parser decodes and may refuse. A text it refuses is refused at a byte of
 //! it, the fault is there, and the message is made of the fault and the place
-//! alone, so it never repeats the text.
+//! alone, so it never repeats the text. Any text that is answered as a
+//! special-use or a customary name is that name, or ends in a dot and it,
+//! without regard to case and the root's dot, and a name answers as its text
+//! does.
 
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
 use lunarlight_http::HostName;
-use lunarlight_http::host::{Fault, MOST_BYTES, MOST_LABEL_BYTES};
+use lunarlight_http::host::{Fault, MOST_BYTES, MOST_LABEL_BYTES, customary, special_use};
 use url::Host;
 
 fuzz_target!(|data: &[u8]| {
     let Ok(text) = std::str::from_utf8(data) else {
         return;
     };
+    let folded = text.strip_suffix('.').unwrap_or(text).to_ascii_lowercase();
+    for listed in [special_use(text), customary(text)].into_iter().flatten() {
+        let under = folded.strip_suffix(listed);
+        assert!(
+            under.is_some_and(|rest| rest.is_empty() || rest.ends_with('.')),
+            "{text:?} under {listed}"
+        );
+    }
+    if let Ok(name) = HostName::new(text) {
+        assert_eq!(
+            (name.special_use(), name.customary()),
+            (special_use(text), customary(text))
+        );
+    }
     match HostName::new(text) {
         Ok(name) => accepted(text, &name),
         Err(refused) => {
@@ -73,7 +90,10 @@ fn accepted(text: &str, name: &HostName) {
     for label in &labels {
         assert!((1..=MOST_LABEL_BYTES).contains(&label.len()), "{label:?}");
         assert!(label.bytes().all(ldh), "{label:?}");
-        assert!(!label.starts_with('-') && !label.ends_with('-'), "{label:?}");
+        assert!(
+            !label.starts_with('-') && !label.ends_with('-'),
+            "{label:?}"
+        );
     }
 
     let folded = name.folded();

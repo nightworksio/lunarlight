@@ -5,7 +5,8 @@
 //! address the standard library reads, it reads as the same; an address it
 //! reads, it reads again from its standard spelling, and an IPv6 one from
 //! that in brackets too; and `addresses` asks the resolver about no host that
-//! is an address. Then the host is put in a URL, and where a browser reads
+//! is an address, and refuses a special-use name unasked. Then the host is
+//! put in a URL, and where a browser reads
 //! that URL's host as an internal address, `checked` refuses the request,
 //! whatever the resolver says.
 
@@ -18,6 +19,7 @@ use std::task::Poll;
 use libfuzzer_sys::fuzz_target;
 use lunarlight_egress::outward::{Inward, addresses, checked, internal, literal};
 use lunarlight_egress::{Resolver, Unresolved};
+use lunarlight_http::host::{customary, special_use};
 use lunarlight_http::{Method, Request};
 use lunarlight_port::poll_once;
 use lunarlight_secret::SecretText;
@@ -36,6 +38,11 @@ impl Resolver for Outside {
         host: &str,
     ) -> impl Future<Output = Result<Vec<IpAddr>, Unresolved>> + Send {
         assert_eq!(literal(host), None, "the resolver is asked for an address");
+        let special = special_use(host).or_else(|| customary(host));
+        assert_eq!(
+            special, None,
+            "the resolver is asked for a special-use name"
+        );
         ready(Ok(vec![OUTSIDE]))
     }
 }
@@ -60,7 +67,10 @@ fuzz_target!(|data: &[u8]| {
                 Ok(vec![address])
             }
         }
-        None => Ok(vec![OUTSIDE]),
+        None => match special_use(host).or_else(|| customary(host)) {
+            Some(listed) => Err(Inward::SpecialUse(listed)),
+            None => Ok(vec![OUTSIDE]),
+        },
     };
     assert_eq!(now(addresses(&Outside, host)), expected);
 
