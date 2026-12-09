@@ -163,7 +163,7 @@ final class IndexTest extends TestCase
             $refused->refusals,
         );
         self::assertSame(implode("\n", [
-            '"X" explains nothing: a code is letters, digits, - and _, its status is from 400 to 599,'
+            '"X" explains nothing; a code is letters, digits, - and _, its status is from 400 to 599,'
                 . ' its exit code from 1 to 125, and its title and docs are not blank',
             'e9 is declared more than once; give each problem a code of its own',
             'AB-1 has another title and other docs than were published; give a new problem a code of its own,'

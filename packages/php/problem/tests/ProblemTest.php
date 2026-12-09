@@ -145,18 +145,22 @@ final class ProblemTest extends TestCase
         self::assertSame(400, Code::declare('i', 'A', 400, 'T', 'D')->status);
         self::assertNull(Code::declare('i', 'A', 400, 'T', 'D')->retired);
         $unexplained = [
-            ['', 400, 'T', 'D'], ["A\n", 400, 'T', 'D'], ['A B', 400, 'T', 'D'], ['A/B', 400, 'T', 'D'],
-            ['É', 400, 'T', 'D'], ['A', 399, 'T', 'D'], ['A', 600, 'T', 'D'], ['A', 400, " \t\n\f\r", 'D'],
-            ['A', 400, 'T', '  '],
+            ['', 400, 'T', 'D', '""'], ["A\n", 400, 'T', 'D', '"A\\n"'], ['A B', 400, 'T', 'D', '"A B"'],
+            ['A/B', 400, 'T', 'D', '"A/B"'], ['É', 400, 'T', 'D', '"É"'], ["A\u{1}", 400, 'T', 'D', '"A\\u{1}"'],
+            ["\xFF", 400, 'T', 'D', "\"\u{FFFD}\""], ['A', 399, 'T', 'D', '"A"'], ['A', 600, 'T', 'D', '"A"'],
+            ['A', 400, " \t\n\f\r", 'D', '"A"'], ['A', 400, 'T', '  ', '"A"'],
         ];
-        foreach ($unexplained as [$name, $status, $title, $docs]) {
+        foreach ($unexplained as [$name, $status, $title, $docs, $quoted]) {
             self::assertFalse(Code::explained($name, $status, $title, $docs), $name . $status . $title . $docs);
             try {
                 Code::declare('i', $name, $status, $title, $docs);
                 self::fail('it is declared');
             } catch (Unexplained $refused) {
-                $quoted = json_encode($name, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
-                self::assertStringStartsWith($quoted . ' explains nothing', $refused->getMessage());
+                self::assertSame(
+                    $quoted . ' explains nothing; a code is letters, digits, - and _, its status is from 400 to 599,'
+                        . ' its exit code from 1 to 125, and its title and docs are not blank',
+                    $refused->getMessage(),
+                );
             }
         }
         self::assertTrue(Code::explained('A', 400, "\v", "\u{A0}"), 'only the white space of ASCII is blank');
