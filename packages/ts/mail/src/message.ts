@@ -1,6 +1,7 @@
 // A message, written as RFC 5322 and RFC 2045 to 2047 say, and the envelope it is sent in.
 
 import { lower } from '@nightworksio/lunarlight-bytes';
+import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import type { Address, Mailbox, MessageId } from './address.ts';
 import { type Attachment, MIXED_BOUNDARY, RELATED_BOUNDARY } from './attachment.ts';
@@ -164,16 +165,7 @@ class WrittenMessage implements Written {
     }
 }
 
-Object.defineProperty(WrittenMessage.prototype, Symbol.for('nodejs.util.inspect.custom'), {
-    value(
-        this: WrittenMessage,
-        _depth: number,
-        options: object,
-        inspect: (value: unknown, options: object) => string,
-    ): string {
-        return `Written ${inspect(this.toJSON(), options)}`;
-    },
-});
+inspectedAs(WrittenMessage, 'Written', (one) => one.toJSON());
 
 /** What a message is made of. */
 export interface Parts {

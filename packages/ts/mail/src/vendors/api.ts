@@ -12,7 +12,7 @@ import {
     percentEncode,
 } from '@nightworksio/lunarlight-http';
 import { NewValue } from '@nightworksio/lunarlight-json';
-import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
+import { inspectedAs, Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import type { Mailbox } from '../address.ts';
 import type { Attachment } from '../attachment.ts';
@@ -302,16 +302,7 @@ export class Api {
     }
 }
 
-Object.defineProperty(Api.prototype, Symbol.for('nodejs.util.inspect.custom'), {
-    value(
-        this: Api,
-        _depth: number,
-        options: object,
-        inspect: (value: unknown, options: object) => string,
-    ): string {
-        return `Api ${inspect(this.toJSON(), options)}`;
-    },
-});
+inspectedAs(Api, 'Api', (one) => one.toJSON());
 
 /** Whether every option `settings` holds and every extra is one its provider takes. */
 function unsupported(settings: Settings, extras: Extras): void {

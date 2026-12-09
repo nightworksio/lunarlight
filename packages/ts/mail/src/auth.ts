@@ -2,7 +2,7 @@
 // secret in every line that carries it.
 
 import { base64, utf8 } from '@nightworksio/lunarlight-bytes';
-import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
+import { inspectedAs, Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { MailError } from './error.ts';
 
@@ -104,13 +104,4 @@ export class Auth {
     }
 }
 
-Object.defineProperty(Auth.prototype, Symbol.for('nodejs.util.inspect.custom'), {
-    value(
-        this: Auth,
-        _depth: number,
-        options: object,
-        inspect: (value: unknown, options: object) => string,
-    ): string {
-        return `Auth ${inspect(this.toJSON(), options)}`;
-    },
-});
+inspectedAs(Auth, 'Auth', (one) => one.toJSON());
