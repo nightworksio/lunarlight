@@ -1,0 +1,13 @@
+{
+  "component": "json",
+  "case": "pointer/read/tilde-two",
+  "input": {
+    "pointer": "/a~2"
+  },
+  "expect": {
+    "ok": {
+      "kind": "escape",
+      "at": 2
+    }
+  }
+}

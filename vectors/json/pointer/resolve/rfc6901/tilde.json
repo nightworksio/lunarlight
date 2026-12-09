@@ -1,0 +1,14 @@
+{
+  "component": "json",
+  "case": "pointer/resolve/rfc6901/tilde",
+  "input": {
+    "text": "{\n  \"foo\": [\"bar\", \"baz\"],\n  \"\": 0,\n  \"a/b\": 1,\n  \"c%d\": 2,\n  \"e^f\": 3,\n  \"g|h\": 4,\n  \"i\\\\j\": 5,\n  \"k\\\"l\": 6,\n  \" \": 7,\n  \"m~n\": 8\n}",
+    "pointer": "/m~0n"
+  },
+  "expect": {
+    "ok": [
+      129,
+      130
+    ]
+  }
+}

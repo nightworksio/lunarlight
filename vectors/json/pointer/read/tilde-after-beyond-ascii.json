@@ -1,0 +1,13 @@
+{
+  "component": "json",
+  "case": "pointer/read/tilde-after-beyond-ascii",
+  "input": {
+    "pointer": "/é/~x"
+  },
+  "expect": {
+    "ok": {
+      "kind": "escape",
+      "at": 4
+    }
+  }
+}

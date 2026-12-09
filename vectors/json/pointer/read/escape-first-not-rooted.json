@@ -1,0 +1,13 @@
+{
+  "component": "json",
+  "case": "pointer/read/escape-first-not-rooted",
+  "input": {
+    "pointer": "~0"
+  },
+  "expect": {
+    "ok": {
+      "kind": "rooted",
+      "at": 0
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "json",
+  "case": "pointer/resolve/key-twice-names-the-last",
+  "input": {
+    "text": "{\"a\": 1, \"a\": 2}",
+    "pointer": "/a"
+  },
+  "expect": {
+    "ok": [
+      14,
+      15
+    ]
+  }
+}

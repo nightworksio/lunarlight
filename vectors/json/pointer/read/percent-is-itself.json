@@ -1,0 +1,15 @@
+{
+  "component": "json",
+  "case": "pointer/read/percent-is-itself",
+  "input": {
+    "pointer": "/c%25d"
+  },
+  "expect": {
+    "ok": {
+      "tokens": [
+        "c%25d"
+      ],
+      "written": "/c%25d"
+    }
+  }
+}

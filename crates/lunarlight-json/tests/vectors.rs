@@ -27,6 +27,15 @@
 //!   default, or `"rounded"`. `expect` is `{ "ok": "<the canonical text>" }`.
 //! - `quoted/…`: `input` is `{ "quote" }`, a string, and `expect` is
 //!   `{ "ok": "<the string written as JSON>" }`, as `quoted` writes it.
+//! - `pointer/read/…`: `input` is `{ "pointer", "limits" }`, and `limits`
+//!   may be left out. `expect` is `{ "ok": { "tokens", "written" } }`, the
+//!   tokens as they read and the pointer written back, or
+//!   `{ "ok": { "kind", "at" } }` where it is refused: `too_long`,
+//!   `too_deep`, `rooted` or `escape`, at the byte of the fault.
+//! - `pointer/resolve/…`: `input` is `{ "text", "pointer" }`, and `expect`
+//!   is `{ "ok": <the span of the value the pointer names> }`, or
+//!   `{ "ok": null }` where it names none. The cases of
+//!   `pointer/resolve/rfc6901/` are the examples of RFC 6901, section 5.
 //!
 //! A path is a list of keys, as strings, and indexes, as numbers. A new
 //! value is written as JSON, but for a number, which is `{ "number":
@@ -49,8 +58,8 @@ mod directory {
 #[cfg(test)]
 mod runner {
     use lunarlight_json::{
-        Document, Edits, Error, Indent, Integers, Limits, LineEnd, New, Node, Options, Step, Value,
-        parse,
+        Document, Edits, Error, Indent, Integers, Limits, LineEnd, New, Node, Options, Pointer,
+        Step, Value, parse,
     };
     use lunarlight_testkit::vectors::answer_every;
     use serde::Deserialize;
@@ -83,6 +92,7 @@ mod runner {
         key: Option<String>,
         index: Option<usize>,
         integers: Option<String>,
+        pointer: Option<String>,
         /// `null` is a value here, so a vector without one reads as `null`
         /// too.
         #[serde(default)]
@@ -98,11 +108,14 @@ mod runner {
     }
 
     impl Input {
-        fn options(&self) -> Options {
-            let limits = self.limits.map_or_else(Limits::default, |bounds| {
+        fn bounds(&self) -> Limits {
+            self.limits.map_or_else(Limits::default, |bounds| {
                 Limits::new(bounds.bytes, bounds.depth)
-            });
-            let mut options = Options::new().limits(limits);
+            })
+        }
+
+        fn options(&self) -> Options {
+            let mut options = Options::new().limits(self.bounds());
             match &self.indent {
                 None => {}
                 Some(Json::String(tab)) if tab == "tab" => options = options.indent(Indent::Tab),
@@ -183,6 +196,8 @@ mod runner {
         } else if case.starts_with("quoted/") {
             let text = input.quote.as_deref().expect("the vector names a string");
             Ok(Json::String(lunarlight_json::quoted(text)))
+        } else if case.starts_with("pointer/") {
+            Ok(pointer(case, input))
         } else if case.starts_with("canonical/") {
             parse(&input.text, &input.options())
                 .and_then(|document| document.canonical(input.integers()))
@@ -194,6 +209,33 @@ mod runner {
             Ok(answer) => json!({ "ok": answer }),
             Err(error) => json!({ "error": error.kind() }),
         }
+    }
+
+    /// The answer to a vector of `case` below `pointer/`.
+    fn pointer(case: &str, input: &Input) -> Json {
+        let written = input
+            .pointer
+            .as_deref()
+            .expect("the vector names a pointer");
+        if case.starts_with("pointer/read/") {
+            return match Pointer::parse_within(written, &input.bounds()) {
+                Ok(pointer) => json!({
+                    "tokens": pointer.tokens().collect::<Vec<_>>(),
+                    "written": pointer.to_string(),
+                }),
+                Err(refused) => json!({ "kind": refused.kind(), "at": refused.at() }),
+            };
+        }
+        assert!(
+            case.starts_with("pointer/resolve/"),
+            "{case} is no kind of case this runner knows"
+        );
+        let document = parse(&input.text, &input.options()).expect("the vector's text is JSON");
+        let pointer = Pointer::parse(written).expect("the vector's pointer is one");
+        json!(document.pointed(&pointer).map(|node| {
+            let span = node.span();
+            [span.start, span.end]
+        }))
     }
 
     fn read(document: &Document<'_>) -> Json {

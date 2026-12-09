@@ -1,0 +1,17 @@
+{
+  "component": "json",
+  "case": "pointer/read/longer-than-the-limits",
+  "input": {
+    "pointer": "/abcdefgh",
+    "limits": {
+      "bytes": 8,
+      "depth": 2
+    }
+  },
+  "expect": {
+    "ok": {
+      "kind": "too_long",
+      "at": 8
+    }
+  }
+}

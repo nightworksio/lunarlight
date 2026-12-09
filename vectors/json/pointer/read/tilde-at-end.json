@@ -1,0 +1,13 @@
+{
+  "component": "json",
+  "case": "pointer/read/tilde-at-end",
+  "input": {
+    "pointer": "/a~"
+  },
+  "expect": {
+    "ok": {
+      "kind": "escape",
+      "at": 2
+    }
+  }
+}

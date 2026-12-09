@@ -1,0 +1,16 @@
+{
+  "component": "json",
+  "case": "pointer/read/two-empty-tokens",
+  "input": {
+    "pointer": "//"
+  },
+  "expect": {
+    "ok": {
+      "tokens": [
+        "",
+        ""
+      ],
+      "written": "//"
+    }
+  }
+}

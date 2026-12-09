@@ -1,0 +1,13 @@
+{
+  "component": "json",
+  "case": "pointer/read/not-rooted",
+  "input": {
+    "pointer": "data"
+  },
+  "expect": {
+    "ok": {
+      "kind": "rooted",
+      "at": 0
+    }
+  }
+}

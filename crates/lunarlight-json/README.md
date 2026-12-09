@@ -29,6 +29,10 @@ an edit is a list of byte ranges to replace.
   author wrote has none: an object with a key twice, a number past the
   largest double, and, unless `Integers::Rounded` is asked for, an
   integer that no double holds.
+- A `Pointer` (RFC 6901) names a value by the keys and indexes on the
+  way to it: read within the same `Limits` as a document, written
+  back escaped, resolved by `Document::pointed`, and made for any
+  value by `Node::pointer`.
 - `quoted` writes one string as JSON, as `JSON.stringify` and the
   canonical form write it, for a writer that needs nothing more, and
   `New::compact` a whole value so, its members in the order given:

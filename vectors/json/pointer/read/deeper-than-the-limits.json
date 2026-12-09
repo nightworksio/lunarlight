@@ -1,0 +1,17 @@
+{
+  "component": "json",
+  "case": "pointer/read/deeper-than-the-limits",
+  "input": {
+    "pointer": "/a/b/c",
+    "limits": {
+      "bytes": 8,
+      "depth": 2
+    }
+  },
+  "expect": {
+    "ok": {
+      "kind": "too_deep",
+      "at": 4
+    }
+  }
+}

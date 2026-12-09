@@ -1,0 +1,13 @@
+{
+  "component": "json",
+  "case": "pointer/read/root",
+  "input": {
+    "pointer": ""
+  },
+  "expect": {
+    "ok": {
+      "tokens": [],
+      "written": ""
+    }
+  }
+}

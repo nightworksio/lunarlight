@@ -1,0 +1,15 @@
+{
+  "component": "json",
+  "case": "pointer/read/escape-read-in-order",
+  "input": {
+    "pointer": "/~01"
+  },
+  "expect": {
+    "ok": {
+      "tokens": [
+        "~1"
+      ],
+      "written": "/~01"
+    }
+  }
+}

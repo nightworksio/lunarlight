@@ -1,0 +1,20 @@
+{
+  "component": "json",
+  "case": "pointer/read/as-deep-as-the-limits",
+  "input": {
+    "pointer": "/a/b",
+    "limits": {
+      "bytes": 8,
+      "depth": 2
+    }
+  },
+  "expect": {
+    "ok": {
+      "tokens": [
+        "a",
+        "b"
+      ],
+      "written": "/a/b"
+    }
+  }
+}

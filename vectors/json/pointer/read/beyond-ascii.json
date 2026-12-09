@@ -1,0 +1,16 @@
+{
+  "component": "json",
+  "case": "pointer/read/beyond-ascii",
+  "input": {
+    "pointer": "/é/☃"
+  },
+  "expect": {
+    "ok": {
+      "tokens": [
+        "é",
+        "☃"
+      ],
+      "written": "/é/☃"
+    }
+  }
+}
