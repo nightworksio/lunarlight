@@ -348,6 +348,19 @@ final class WithholderTest extends TestCase
         self::assertTrue(Names::namesAField("pass\n"));
     }
 
+    /**
+     * A long word is read as a short one is: written like a word, it is the front of a sentence and
+     * not a field's name, so a sentence after it is kept.
+     */
+    public function testALongWordReadsAsAWordAsAShortOneDoes(): void
+    {
+        $word = 'Token' . str_repeat("\u{E9}a", 20_000);
+        self::assertFalse(Names::namesAField($word));
+        self::assertTrue(Names::namesAField("{$word}A"));
+        $line = "{$word}: the request was refused by the indexer";
+        self::assertSame($line, Withholder::standard()->withheld($line));
+    }
+
     public function testAMarkerWordIsReadOutOfANameAndNotOutOfASentence(): void
     {
         foreach (['INDEXER_APIKEY', 'USENET_PASS', 'some_token', 'VPN_AUTH', 'SID', 'qbt_sid', 'SESSION_TOKEN',

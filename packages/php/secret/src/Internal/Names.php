@@ -58,10 +58,13 @@ final class Names
      * A word in a sentence is letters, capitalised at most at its front. A field's name
      * carries a separator, shouts, or changes case mid-word. Without this, every clause that
      * ends on one of the marker words takes the rest of its sentence with it.
+     *
+     * A letter after the first is one class, of what is a small letter and alphabetic both, so that
+     * a long word takes no frame of PCRE's stack for each of its letters, and none gives up.
      */
     public static function namesAField(#[SensitiveParameter] string $word): bool
     {
-        return preg_match('/^(?:\p{Alphabetic}(?:(?=\p{Lowercase})\p{Alphabetic})*)?$/uD', $word) !== 1;
+        return preg_match('/^(?:\p{Alphabetic}[^\P{Lowercase}\P{Alphabetic}]*+)?$/uD', $word) !== 1;
     }
 
     /**
