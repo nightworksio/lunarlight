@@ -1,0 +1,24 @@
+{
+  "component": "http",
+  "case": "authorization/read/basic",
+  "input": {
+    "headers": [
+      [
+        "Authorization",
+        "Basic dXNlcjpwYTpzcw=="
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "scheme": "Basic",
+      "token68": "dXNlcjpwYTpzcw==",
+      "parameters": [],
+      "bearer": null,
+      "basic": [
+        "user",
+        "pa:ss"
+      ]
+    }
+  }
+}

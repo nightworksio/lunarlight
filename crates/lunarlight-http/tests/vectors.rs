@@ -148,6 +148,13 @@
 //!   and `body`, the JSON it sends. `expect` is `{ "ok": { "headers",
 //!   "body" } }`, the headers it carries once it sends JSON, in order.
 //!
+//! A case of `authorization/read/` has `headers` in its `input`, and
+//! `expect` is `{ "ok": null }` where a service reads no credentials from
+//! them, and otherwise `{ "ok": { "scheme", "token68", "parameters",
+//! "bearer", "basic" } }`: the scheme as written, the token68 or `null`,
+//! each parameter as its name in lower case and its value, the bearer
+//! token or `null`, and the basic user and password as a pair or `null`.
+//!
 //! An error is its kind. A template is refused as `too_long`, `relative`,
 //! `character`, `empty_segment`, `dot_segment`, `unclosed`, `unopened`,
 //! `nested`, `name`, `repeated` or `adjacent`; it is not filled as
@@ -176,13 +183,13 @@ mod runner {
     use lunarlight_http::structured::{
         Bare, Item, Member, Parameters, StructuredError, parse_dictionary,
     };
+    use lunarlight_http::{Authorization, HttpError, Method, Request, UnansweredKind};
     use lunarlight_http::{
         Base, Headers, HostName, Link, MediaType, PathTemplate, Plain, Response, http_date,
     };
     use lunarlight_http::{
         CookieError, IdempotencyKey, SameSite, SetCookie, cookie_header, cookies,
     };
-    use lunarlight_http::{HttpError, Method, Request, UnansweredKind};
     use lunarlight_secret::withheld::Quoted;
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_testkit::vectors::answer_every;
@@ -426,12 +433,33 @@ mod runner {
             "link" => links(input),
             "unanswered" => unanswered(case, input),
             "call" => call(case, input),
+            "authorization" => authorization(input),
             "idempotency" => idempotency(case, input),
             "cookie" => cookie(case, input),
             "media" => media(input),
             "percent" => percent(case, input),
             _ => return None,
         })
+    }
+
+    /// The answer to a vector below `authorization/`.
+    fn authorization(input: &Input) -> Json {
+        let headers = input.headers.clone().expect("the vector names headers");
+        let read = Authorization::read(&Headers::received(headers)).map(|credentials| {
+            let parameters = credentials
+                .parameters()
+                .map(|(name, value)| json!([name, value.expose()]));
+            json!({
+                "scheme": credentials.scheme(),
+                "token68": credentials.token68().map(Secret::expose),
+                "parameters": parameters.collect::<Vec<_>>(),
+                "bearer": credentials.bearer().map(Secret::expose),
+                "basic": credentials
+                    .basic()
+                    .map(|(user, password)| json!([user.expose(), password.expose()])),
+            })
+        });
+        json!({ "ok": read })
     }
 
     /// The answer to a vector of `case` below `call/`.

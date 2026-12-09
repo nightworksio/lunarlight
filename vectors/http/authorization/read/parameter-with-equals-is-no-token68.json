@@ -1,0 +1,26 @@
+{
+  "component": "http",
+  "case": "authorization/read/parameter-with-equals-is-no-token68",
+  "input": {
+    "headers": [
+      [
+        "Authorization",
+        "Digest a=b"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "scheme": "Digest",
+      "token68": null,
+      "parameters": [
+        [
+          "a",
+          "b"
+        ]
+      ],
+      "bearer": null,
+      "basic": null
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "authorization/read/bearer-alone",
+  "input": {
+    "headers": [
+      [
+        "Authorization",
+        "Bearer"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "scheme": "Bearer",
+      "token68": null,
+      "parameters": [],
+      "bearer": null,
+      "basic": null
+    }
+  }
+}

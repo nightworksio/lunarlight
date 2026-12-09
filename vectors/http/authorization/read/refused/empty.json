@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "authorization/read/refused/empty",
+  "input": {
+    "headers": [
+      [
+        "Authorization",
+        ""
+      ]
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

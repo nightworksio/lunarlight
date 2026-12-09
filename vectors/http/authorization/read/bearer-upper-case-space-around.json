@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "authorization/read/bearer-upper-case-space-around",
+  "input": {
+    "headers": [
+      [
+        "Authorization",
+        "  BEARER\tabc  "
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "scheme": "BEARER",
+      "token68": "abc",
+      "parameters": [],
+      "bearer": "abc",
+      "basic": null
+    }
+  }
+}

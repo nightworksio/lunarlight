@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "authorization/read/refused/parameter-twice",
+  "input": {
+    "headers": [
+      [
+        "Authorization",
+        "Digest a=1, a=2"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

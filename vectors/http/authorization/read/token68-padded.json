@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "authorization/read/token68-padded",
+  "input": {
+    "headers": [
+      [
+        "Authorization",
+        "Digest a="
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "scheme": "Digest",
+      "token68": "a=",
+      "parameters": [],
+      "bearer": null,
+      "basic": null
+    }
+  }
+}

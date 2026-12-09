@@ -1,0 +1,38 @@
+{
+  "component": "http",
+  "case": "authorization/read/parameters",
+  "input": {
+    "headers": [
+      [
+        "Authorization",
+        "MediaBrowser Client=\"Android TV\", Device=\"Shield\", Token=\"abc\\\"def\",,version=1"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "scheme": "MediaBrowser",
+      "token68": null,
+      "parameters": [
+        [
+          "client",
+          "Android TV"
+        ],
+        [
+          "device",
+          "Shield"
+        ],
+        [
+          "token",
+          "abc\"def"
+        ],
+        [
+          "version",
+          "1"
+        ]
+      ],
+      "bearer": null,
+      "basic": null
+    }
+  }
+}

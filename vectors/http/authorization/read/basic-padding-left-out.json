@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "authorization/read/basic-padding-left-out",
+  "input": {
+    "headers": [
+      [
+        "Authorization",
+        "Basic dXNlcjpwYXM"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "scheme": "Basic",
+      "token68": "dXNlcjpwYXM",
+      "parameters": [],
+      "bearer": null,
+      "basic": null
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "authorization/read/basic-not-utf8",
+  "input": {
+    "headers": [
+      [
+        "Authorization",
+        "Basic //8="
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "scheme": "Basic",
+      "token68": "//8=",
+      "parameters": [],
+      "bearer": null,
+      "basic": null
+    }
+  }
+}

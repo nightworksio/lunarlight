@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "authorization/read/read-from-any-case-of-name",
+  "input": {
+    "headers": [
+      [
+        "authorization",
+        "Bearer abc"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "scheme": "Bearer",
+      "token68": "abc",
+      "parameters": [],
+      "bearer": "abc",
+      "basic": null
+    }
+  }
+}

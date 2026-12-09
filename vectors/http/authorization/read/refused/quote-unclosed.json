@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "authorization/read/refused/quote-unclosed",
+  "input": {
+    "headers": [
+      [
+        "Authorization",
+        "Digest a=\"1"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

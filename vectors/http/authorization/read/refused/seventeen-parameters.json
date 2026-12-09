@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "authorization/read/refused/seventeen-parameters",
+  "input": {
+    "headers": [
+      [
+        "Authorization",
+        "Digest p0=v, p1=v, p2=v, p3=v, p4=v, p5=v, p6=v, p7=v, p8=v, p9=v, p10=v, p11=v, p12=v, p13=v, p14=v, p15=v, one=more"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

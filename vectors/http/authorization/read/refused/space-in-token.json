@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "authorization/read/refused/space-in-token",
+  "input": {
+    "headers": [
+      [
+        "Authorization",
+        "Bearer abc def"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

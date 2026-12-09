@@ -28,6 +28,9 @@
 //!   [`Link`]s it points onward with. [`http_date`] reads the dates.
 //! - The [`Challenge`]s a response asks for a credential with, in its
 //!   `WWW-Authenticate`.
+//! - The [`Authorization`] a request carries, read as a service reads it:
+//!   its scheme matched without regard to case, and its bearer token or
+//!   basic user and password, each held as a secret.
 //! - [`cookie`]s (RFC 6265): a [`SetCookie`] a service answered with, read
 //!   as a user agent reads one and written as a server writes one, and the
 //!   [`cookies`] of a request's `Cookie` header, written by
@@ -76,6 +79,7 @@
 // sum is checked or saturating, and says why it cannot pass its bound.
 #![deny(clippy::arithmetic_side_effects)]
 
+pub mod authorization;
 pub mod base;
 pub mod call;
 mod capped;
@@ -106,6 +110,7 @@ pub mod template;
 #[cfg(test)]
 mod testing;
 
+pub use authorization::Authorization;
 pub use base::{Base, BaseError, Plain};
 pub use call::{CallError, CallKind};
 pub use capped::{Capped, TooLong};

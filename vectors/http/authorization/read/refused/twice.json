@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "authorization/read/refused/twice",
+  "input": {
+    "headers": [
+      [
+        "Authorization",
+        "Bearer a"
+      ],
+      [
+        "AUTHORIZATION",
+        "Bearer a"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

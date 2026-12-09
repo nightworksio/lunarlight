@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "authorization/read/refused/scheme-beyond-ascii",
+  "input": {
+    "headers": [
+      [
+        "Authorization",
+        "Bé abc"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

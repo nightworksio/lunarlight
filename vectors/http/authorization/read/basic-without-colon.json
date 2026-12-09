@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "authorization/read/basic-without-colon",
+  "input": {
+    "headers": [
+      [
+        "Authorization",
+        "Basic dXNlcg=="
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "scheme": "Basic",
+      "token68": "dXNlcg==",
+      "parameters": [],
+      "bearer": null,
+      "basic": null
+    }
+  }
+}

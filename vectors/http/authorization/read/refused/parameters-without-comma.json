@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "authorization/read/refused/parameters-without-comma",
+  "input": {
+    "headers": [
+      [
+        "Authorization",
+        "Digest a=1 b=2"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

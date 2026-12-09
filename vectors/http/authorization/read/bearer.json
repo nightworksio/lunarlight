@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "authorization/read/bearer",
+  "input": {
+    "headers": [
+      [
+        "Authorization",
+        "Bearer abc.def-ghi_~+/=="
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "scheme": "Bearer",
+      "token68": "abc.def-ghi_~+/==",
+      "parameters": [],
+      "bearer": "abc.def-ghi_~+/==",
+      "basic": null
+    }
+  }
+}

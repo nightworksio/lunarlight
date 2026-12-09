@@ -30,6 +30,9 @@ What is here:
   `Link`s it points onward with. `http_date` reads the dates.
 - The `Challenge`s a response asks for a credential with, in its
   `WWW-Authenticate`.
+- The `Authorization` a request carries, read as a service reads it:
+  its scheme matched without regard to case, and its bearer token or
+  basic user and password, each held as a secret.
 - `cookie`s (RFC 6265): a `SetCookie` a service answered with, read
   as a user agent reads one and written as a server writes one, and the
   `cookies` of a request's `Cookie` header, written by
