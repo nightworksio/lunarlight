@@ -254,7 +254,10 @@ impl Reader<'_> {
             Event::SequenceStart(_, Some(_)) | Event::MappingStart(_, Some(_)) => Err(Kind::Tag),
             Event::Scalar(_, _, _, Some(_)) if !self.options.tags => Err(Kind::Tag),
             Event::Scalar(text, style, anchor, tag) => {
-                let tag = tag.and_then(|_| written_tag(self.text, at));
+                // A tag the parser read is always written, as nothing but
+                // white space and comments stand between the properties;
+                // `!` stands for one that could not be told otherwise.
+                let tag = tag.map(|_| written_tag(self.text, at).unwrap_or("!"));
                 if self.document.awaits_key() {
                     self.key(&text, style, anchor, at)
                 } else {
@@ -450,9 +453,9 @@ impl Reader<'_> {
 }
 
 /// The tag written among the properties that start at byte `at` of `text`:
-/// an anchor and a tag, in either order, before the scalar. A tag is `!`
-/// and what follows up to a space, a line end or a flow indicator, or a
-/// verbatim tag, `!<` up to its `>`.
+/// an anchor and a tag, in either order, before the scalar, white space
+/// and comments between them. A tag is `!` and what follows up to a space,
+/// a line end or a flow indicator, or a verbatim tag, `!<` up to its `>`.
 pub(crate) fn written_tag(text: &str, at: usize) -> Option<&str> {
     let mut rest = text.get(at..)?;
     loop {
@@ -471,6 +474,13 @@ pub(crate) fn written_tag(text: &str, at: usize) -> Option<&str> {
             return None;
         }
         rest = after.trim_start_matches([' ', '\t', '\n', '\r']);
+        while let Some(comment) = rest.strip_prefix('#') {
+            let line = comment.find(['\n', '\r']).unwrap_or(comment.len());
+            rest = comment
+                .get(line..)
+                .unwrap_or_default()
+                .trim_start_matches([' ', '\t', '\n', '\r']);
+        }
     }
 }
 
