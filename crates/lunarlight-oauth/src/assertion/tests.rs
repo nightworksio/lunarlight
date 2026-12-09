@@ -1,6 +1,4 @@
 use std::future::Future;
-use std::pin::pin;
-use std::task::{Context, Poll, Waker};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -22,10 +20,7 @@ fn at(seconds: i64) -> Timestamp {
 }
 
 fn now<F: Future>(future: F) -> F::Output {
-    match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
-        Poll::Ready(answer) => answer,
-        Poll::Pending => panic!("the future did not answer at once"),
-    }
+    lunarlight_testkit::answered(future).unwrap()
 }
 
 fn decoded(part: &str) -> Value {

@@ -88,8 +88,6 @@
 #[cfg(test)]
 mod runner {
     use std::future::Future;
-    use std::pin::pin;
-    use std::task::{Context, Poll, Waker};
     use std::time::Duration;
 
     use jiff::Timestamp;
@@ -133,10 +131,7 @@ mod runner {
     }
 
     fn now<F: Future>(future: F) -> F::Output {
-        match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
-            Poll::Ready(answer) => answer,
-            Poll::Pending => panic!("the future did not answer at once"),
-        }
+        lunarlight_testkit::answered(future).unwrap()
     }
 
     fn client(value: &Value) -> Client {
