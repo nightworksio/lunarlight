@@ -87,7 +87,7 @@ export class Frame {
     /**
      * The same frame, asking the client to wait `milliseconds` before it reconnects.
      *
-     * @throws {SseError} `retry_too_long` where it is longer than `LONGEST_RETRY`, which a reader
+     * @throws {SseError} `retry_too_long` where it is longer than `MOST_RETRY`, which a reader
      * ignores
      * @throws {RangeError} where it is negative or not whole
      */

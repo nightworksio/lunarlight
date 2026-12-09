@@ -3,7 +3,7 @@
 import { joined, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { SseError } from './error.ts';
-import { LONGEST_RETRY, Reconnect } from './reconnect.ts';
+import { MOST_RETRY, Reconnect } from './reconnect.ts';
 
 /** Sixteen MiB, the default for a line and for an event. */
 export const SIXTEEN_MIB: number = 16 * 1024 * 1024;
@@ -294,15 +294,15 @@ function startsWith(bytes: Uint8Array, prefix: Uint8Array): boolean {
 
 /**
  * A `retry` value as milliseconds: ASCII digits and nothing else, at least one, and no more than
- * {@link LONGEST_RETRY}. Anything else is ignored.
+ * {@link MOST_RETRY}. Anything else is ignored.
  */
 function milliseconds(value: Uint8Array): number | undefined {
     let sum = 0;
     for (const byte of value) {
-        if (byte < 0x30 || byte > 0x39 || sum > LONGEST_RETRY) {
+        if (byte < 0x30 || byte > 0x39 || sum > MOST_RETRY) {
             return undefined;
         }
         sum = sum * 10 + (byte - 0x30);
     }
-    return value.length === 0 || sum > LONGEST_RETRY ? undefined : sum;
+    return value.length === 0 || sum > MOST_RETRY ? undefined : sum;
 }

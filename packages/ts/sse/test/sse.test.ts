@@ -6,7 +6,7 @@ import { expect, test } from 'vitest';
 import {
     Event,
     Frame,
-    LONGEST_RETRY,
+    MOST_RETRY,
     Parser,
     Reconnect,
     SIXTEEN_MIB,
@@ -47,7 +47,7 @@ test('a frame is built without changing the one before', () => {
     expect(commented.write()).toBe(': still here\n\n');
     expect(Frame.commentOnly('a\r\n\rb').write()).toBe(': a\n:\n: b\n\n');
     expect(bare.retry(0).write()).toBe('retry: 0\n\n');
-    expect(bare.retry(LONGEST_RETRY).write()).toBe('retry: 9007199254740991\n\n');
+    expect(bare.retry(MOST_RETRY).write()).toBe('retry: 9007199254740991\n\n');
 });
 
 test('what would start a field of its own is refused', () => {
@@ -57,11 +57,11 @@ test('what would start a field of its own is refused', () => {
         [() => new Frame().id('a\0b'), 'id_holds_null'],
         [() => new Frame().name('a\nb'), 'name_breaks_line'],
         [() => new Frame().name('a\rb'), 'name_breaks_line'],
-        [() => new Frame().retry(LONGEST_RETRY + 1), 'retry_too_long'],
+        [() => new Frame().retry(MOST_RETRY + 1), 'retry_too_long'],
         [() => Reconnect.resuming('a\nb'), 'id_breaks_line'],
         [() => Reconnect.resuming('a\rb'), 'id_breaks_line'],
         [() => Reconnect.resuming('a\0b'), 'id_holds_null'],
-        [() => new Reconnect().withRetry(LONGEST_RETRY + 1), 'retry_too_long'],
+        [() => new Reconnect().withRetry(MOST_RETRY + 1), 'retry_too_long'],
     ];
     for (const [made, kind] of refusals) {
         const error = thrown(made);

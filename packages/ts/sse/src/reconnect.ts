@@ -7,7 +7,7 @@ import { SseError } from './error.ts';
  * exactly, so a reader in each answers the same. It is some 285,000 years; a longer one is
  * ignored, as one that is not digits is.
  */
-export const LONGEST_RETRY: number = Number.MAX_SAFE_INTEGER;
+export const MOST_RETRY: number = Number.MAX_SAFE_INTEGER;
 
 /**
  * What a stream leaves for the connection after it: the last event id it dispatched and the
@@ -31,7 +31,7 @@ export class Reconnect {
      *
      * @throws {SseError} `id_breaks_line` or `id_holds_null` where the id holds what no stream can
      * set one to, since sent as a header a line break would end it and start another;
-     * `retry_too_long` where the wait is longer than {@link LONGEST_RETRY}, which no stream can
+     * `retry_too_long` where the wait is longer than {@link MOST_RETRY}, which no stream can
      * ask for
      * @throws {RangeError} where the wait is negative or not whole
      */
@@ -63,7 +63,7 @@ export class Reconnect {
      * The same state, with the wait a stream asked for before, in milliseconds, as the caller kept
      * it.
      *
-     * @throws {SseError} `retry_too_long` where it is longer than {@link LONGEST_RETRY}
+     * @throws {SseError} `retry_too_long` where it is longer than {@link MOST_RETRY}
      * @throws {RangeError} where it is negative or not whole
      */
     withRetry(milliseconds: number): Reconnect {
@@ -107,7 +107,7 @@ export function milliseconds(wait: number): void {
     if (!Number.isInteger(wait) || wait < 0) {
         throw new RangeError('a wait is a whole number of milliseconds, and not negative');
     }
-    if (wait > LONGEST_RETRY) {
+    if (wait > MOST_RETRY) {
         throw new SseError('retry_too_long');
     }
 }

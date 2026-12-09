@@ -16,5 +16,5 @@
 
 export { type Reason, SseError } from './error.ts';
 export { Event, type Limits, Parser, SIXTEEN_MIB } from './parse.ts';
-export { LONGEST_RETRY, Reconnect } from './reconnect.ts';
+export { MOST_RETRY, Reconnect } from './reconnect.ts';
 export { Frame } from './write.ts';
