@@ -19,11 +19,11 @@ import { type EvaluationKind, type FormsErrorKind, Unreadable } from './error.ts
 import { CATEGORIES, type Category, Plural } from './plural.ts';
 
 /** The longest value that is read, in bytes. */
-export const LONGEST = 1024;
+export const MOST_BYTES = 1024;
 /** The most nodes an expression may have: each `n`, number and operator is one, and a parenthesis none. */
 export const MOST_NODES = 256;
 /** The most parentheses, `!` and `?` that may be open at once while an expression is read. */
-export const DEEPEST = 32;
+export const MOST_DEPTH = 32;
 /** The most forms there may be: one for each category of CLDR. */
 export const MOST_FORMS = 6;
 /** How deep a node may be and still be evaluated, the root being 1 deep: gettext's own `EVAL_MAXDEPTH`. */
@@ -301,7 +301,7 @@ class Parser {
 
     /** Opens the `(`, `!` or `?` at `at`. */
     #enter(at: number): void {
-        if (++this.#open > DEEPEST) {
+        if (++this.#open > MOST_DEPTH) {
             throw this.#error('too_deep', at, at + 1);
         }
     }
@@ -442,7 +442,7 @@ export class Forms {
 
     /** Reads `value`, which begins at `base` in what the caller gave. */
     static #read(value: Uint8Array, base: number): Forms {
-        if (value.length > LONGEST) {
+        if (value.length > MOST_BYTES) {
             throw unreadable('too_long', base, base + value.length);
         }
         const fields: Fields = {};

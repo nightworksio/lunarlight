@@ -19,7 +19,7 @@ import { isCategory, isRtl } from './plural.ts';
 import type { Annotation, Expression, Markup, Pattern, Setting, Tree, Variant } from './tree.ts';
 
 /** How many bytes of values are written before the rest are left out. A short message can use a long value very often. */
-export const MOST = 1_048_576;
+export const MOST_BYTES = 1_048_576;
 
 /**
  * How many times one message calls the application's functions: a call past it is not made, and
@@ -327,7 +327,7 @@ export class Writing {
     }
 
     #variable(name: string, start: number, end: number): Found {
-        if (this.#used > MOST) {
+        if (this.#used > MOST_BYTES) {
             return found(undefined, [new MessageError('too_long', start, end)]);
         }
         const declared = this.#declared.get(name);

@@ -4,11 +4,11 @@ import { Tag } from '@nightworksio/lunarlight-locale';
 
 import { Unevaluable } from './error.ts';
 import {
-    DEEPEST,
     EVALUATED_DEPTH,
     type FormMapping,
     Forms,
-    LONGEST,
+    MOST_BYTES,
+    MOST_DEPTH,
     MOST_FORMS,
     MOST_NODES,
     U64,
@@ -26,14 +26,14 @@ import {
  */
 export class PluralForms {
     /** The longest value that is read, in bytes. */
-    static readonly LONGEST: number = LONGEST;
+    static readonly MOST_BYTES: number = MOST_BYTES;
     /** The most nodes an expression may have: each `n`, number and operator is one, and a parenthesis none. */
     static readonly MOST_NODES: number = MOST_NODES;
     /**
      * The most parentheses, `!` and `?` that may be open at once while an expression is read. A `(`
      * is open until its `)`, a `!` until its operand is read, and a `?` until its last branch is.
      */
-    static readonly DEEPEST: number = DEEPEST;
+    static readonly MOST_DEPTH: number = MOST_DEPTH;
     /** The most forms there may be: one for each category of CLDR. */
     static readonly MOST_FORMS: number = MOST_FORMS;
     /** How deep a node may be and still be evaluated, the root being 1 deep: gettext's own limit. */

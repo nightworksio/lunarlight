@@ -100,7 +100,7 @@ export interface Tree {
 }
 
 /** The longest message that is read, in bytes. */
-export const LONGEST = 65_536;
+export const MOST_BYTES = 65_536;
 
 /**
  * Reads a message, in MF2 or else MF1: the message, or everything that is wrong with it, in the
@@ -108,7 +108,7 @@ export const LONGEST = 65_536;
  * looked at when all of it could be read.
  */
 export function parseTree(bytes: Uint8Array, mf2: boolean): Tree | MessageError[] {
-    if (bytes.length > LONGEST) {
+    if (bytes.length > MOST_BYTES) {
         return [tooLong(bytes.length)];
     }
     const [declarations, pattern, errors] = mf2 ? parseMf2(bytes) : [[], ...parseMf1(bytes)];

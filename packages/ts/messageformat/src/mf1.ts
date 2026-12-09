@@ -19,7 +19,7 @@ import {
 } from './tree.ts';
 
 /** How many messages within each other are read. */
-export const DEEPEST = 32;
+export const MOST_DEPTH = 32;
 
 /** Reads what a message says, and what is wrong with it. */
 export function parseMf1(bytes: Uint8Array): [Part[], MessageError[]] {
@@ -325,7 +325,7 @@ class Mf1 {
             const word = this.word('a case, or }');
             key = word === 'other' ? undefined : nfc(word);
         }
-        if (depth === DEEPEST) {
+        if (depth === MOST_DEPTH) {
             throw new Mistake(new MessageError('too_deep', start, reader.at));
         }
         reader.need('{', 'a message in { and }');

@@ -375,7 +375,7 @@ test('what a function throws is thrown once the message is written', () => {
 });
 
 test('a value is used until the values are too long', () => {
-    const long = 'a'.repeat(Formatter.MOST);
+    const long = 'a'.repeat(Formatter.MOST_BYTES);
     const formatted = new Formatter('en', { isolate: false }).format(
         Message.parse('{$a}{$a}{$a}'),
         {

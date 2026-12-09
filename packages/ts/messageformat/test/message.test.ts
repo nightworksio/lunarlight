@@ -64,9 +64,9 @@ test('half a character is read as U+FFFD, which is what a string of Rust holds',
 });
 
 test('a message too long is unreadable', () => {
-    const error = unreadable('a'.repeat(Message.LONGEST + 1));
+    const error = unreadable('a'.repeat(Message.MOST_BYTES + 1));
     expect(error.errors.map(({ kind, start, end }) => [kind, start, end])).toEqual([
-        ['too_long', 0, Message.LONGEST + 1],
+        ['too_long', 0, Message.MOST_BYTES + 1],
     ]);
     expect(error.message).toBe('the message is too long (at byte 0)');
 });
@@ -148,9 +148,9 @@ test('MF1 messages are read within 32 of each other', () => {
         `${'{a, select, other {'.repeat(depth)}x${'}}'.repeat(depth)}`;
     const formatter = new Formatter('en');
     expect(
-        formatter.format(Message.parse(nested(Message.DEEPEST), 'mf1'), { a: 'b' }).toString(),
+        formatter.format(Message.parse(nested(Message.MOST_DEPTH), 'mf1'), { a: 'b' }).toString(),
     ).toBe('x');
-    expect(unreadable(nested(Message.DEEPEST + 1), 'mf1').kind).toBe('too_deep');
+    expect(unreadable(nested(Message.MOST_DEPTH + 1), 'mf1').kind).toBe('too_deep');
 });
 
 test('MF1 refuses choice, and an offset of 100 or more', () => {

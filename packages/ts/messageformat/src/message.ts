@@ -5,7 +5,7 @@ import { Tag } from '@nightworksio/lunarlight-locale';
 import { type Finding, check, compare } from './checker.ts';
 import { Unreadable } from './error.ts';
 import { type Argument, needs } from './needs.ts';
-import { type Tree, LONGEST, parseTree } from './tree.ts';
+import { type Tree, MOST_BYTES, parseTree } from './tree.ts';
 
 let reach: (message: Message) => Tree;
 
@@ -25,9 +25,9 @@ export type Syntax = 'mf1' | 'mf2';
  */
 export class Message {
     /** The longest message that is read, in bytes. */
-    static readonly LONGEST: number = LONGEST;
+    static readonly MOST_BYTES: number = MOST_BYTES;
     /** How many messages within each other are read. */
-    static readonly DEEPEST: number = 32;
+    static readonly MOST_DEPTH: number = 32;
 
     readonly #syntax: Syntax;
     readonly #tree: Tree;

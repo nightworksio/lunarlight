@@ -5,7 +5,7 @@ import { nfc, whole } from './chars.ts';
 import type { MessageError } from './error.ts';
 import { Bridge, type Functions, type Held, type Value, given } from './function.ts';
 import { type Message, treeOf } from './message.ts';
-import { type FormattedPart, MOST, MOST_CALLS, Writing } from './writing.ts';
+import { type FormattedPart, MOST_BYTES, MOST_CALLS, Writing } from './writing.ts';
 
 /** How a {@link Formatter} writes. */
 export interface FormatterOptions {
@@ -64,7 +64,7 @@ export class Formatted {
  */
 export class Formatter {
     /** How many bytes of values are written before the rest are left out. A short message can use a long value very often. */
-    static readonly MOST: number = MOST;
+    static readonly MOST_BYTES: number = MOST_BYTES;
 
     /** How many times one message calls the application's functions: a call past it is not made, and is a `too_many_calls` error. */
     static readonly MOST_CALLS: number = MOST_CALLS;
