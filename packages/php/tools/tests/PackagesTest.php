@@ -11,7 +11,6 @@ use Lunarlight\Bytes\Refused;
 use Lunarlight\Secret\HoldsSecret;
 use Lunarlight\Tools\Files;
 use Lunarlight\Tools\Package;
-use Lunarlight\Tools\RustConstants;
 use Lunarlight\Tools\VectorsTestCase;
 use PhpParser\Node;
 use PhpParser\Node\Attribute;
@@ -220,10 +219,12 @@ final class PackagesTest extends TestCase
             $rows,
             PREG_SET_ORDER,
         ));
+        // A row names its crate, or a constant of the table that does: `PORT` is `port`.
+        preg_match_all('/^(?:pub )?const ([A-Z_]+): &str = "lunarlight-([a-z0-9-]+)";$/m', $source, $named);
+        $constants = array_combine($named[1], $named[2]);
         $layers = [];
         foreach ($rows as [, $crate, $constant, $layer]) {
-            $name = $crate !== '' ? $crate : substr((string) RustConstants::in(self::LAYERS, $constant)[0], 11);
-            $layers[$name] = $order[$layer];
+            $layers[$crate !== '' ? $crate : $constants[$constant]] = $order[$layer];
         }
         foreach (self::adapters() as $adapter => $component) {
             $layers[$adapter] = $layers[$component] ?? \PHP_INT_MAX;

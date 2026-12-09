@@ -7,7 +7,6 @@ namespace Lunarlight\Tools\Tests;
 use Closure;
 use Lunarlight\Tools\Files;
 use Lunarlight\Tools\Input;
-use Lunarlight\Tools\RustConstants;
 use Lunarlight\Tools\Vector;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -113,18 +112,6 @@ final class VectorTest extends TestCase
         self::assertSame('a.json', Vector::kindOf('redact', "{$redact}/a.json"));
         self::assertSame('', Vector::kindOf('redact', Files::repository('vectors/redaction/keys/a.json')));
         self::assertSame('', Vector::kindOf('redact', '/elsewhere/keys/a.json'));
-    }
-
-    public function testTheConstantsOfARustFileAreRead(): void
-    {
-        $path = 'crates/lunarlight-redact/src/fields.rs';
-        self::assertSame(['kek', 'dek'], RustConstants::in($path, 'WORDS'));
-        self::assertSame([16], RustConstants::in($path, 'SHORTEST_KEY'));
-        self::assertSame([';'], RustConstants::in($path, 'SOURCE_ENDS'));
-        self::assertSame(['^[|>][+0-9-]{0,2}$'], RustConstants::in($path, 'BELOW'));
-        self::assertContains("\t", RustConstants::in('crates/lunarlight-redact/src/testing.rs', 'PARTS'));
-        self::assertContains('block::NAME', RustConstants::in('crates/lunarlight-redact/src/shape.rs', 'SHAPES'));
-        self::assertRefused('has no constant NOTHING', static fn(): array => RustConstants::in($path, 'NOTHING'));
     }
 
     public function testAFileThatIsNotThereIsAnError(): void
