@@ -2,9 +2,10 @@
 
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::Timestamp;
+use lunarlight_crypto::Digest;
 use lunarlight_http::Request;
 use lunarlight_secret::{Secret, SecretText};
-use sha2::{Digest, Sha256};
+use sha2::Sha256;
 use zeroize::Zeroizing;
 
 use crate::canonical::{self, encoded, target};
@@ -389,7 +390,7 @@ impl Signer {
         let day = date.get(..8).unwrap_or_default();
         let payload = match presign {
             Some(presign) if !presign.signed_payload => UNSIGNED_PAYLOAD.to_owned(),
-            _ => base16ct::lower::encode_string(&Sha256::digest(&request.body)),
+            _ => Digest::of(&request.body).hex(),
         };
 
         let mut headers: Vec<(String, Zeroizing<String>)> = Vec::new();
@@ -460,7 +461,7 @@ impl Signer {
         }
         canonical.extend(["\n\n", &signed_headers, "\n", &payload]);
 
-        let hashed = base16ct::lower::encode_string(&Sha256::digest(&canonical));
+        let hashed = Digest::of(&canonical).hex();
         let string_to_sign = format!("{ALGORITHM}\n{date}\n{scope}\n{hashed}");
         let key = signing_key(
             self.keys.secret_access_key.expose(),

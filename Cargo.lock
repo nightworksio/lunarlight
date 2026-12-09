@@ -1651,6 +1651,7 @@ dependencies = [
  "base16ct",
  "hmac",
  "jiff",
+ "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-problem",
  "lunarlight-secret",

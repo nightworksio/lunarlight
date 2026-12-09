@@ -174,8 +174,7 @@ fn a_signature_hands_over_each_step_it_is_made_from() {
             "GET\n/\na=1&b=2\nhost:example.amazonaws.com\nmy-header1:value1\nx-amz-date:20150830T123600Z\n\nhost;my-header1;x-amz-date\n{empty}"
         )
     );
-    let hashed =
-        base16ct::lower::encode_string(&Sha256::digest(signature.canonical_request().expose()));
+    let hashed = Digest::of(signature.canonical_request().expose()).hex();
     assert_eq!(
         signature.string_to_sign(),
         format!(

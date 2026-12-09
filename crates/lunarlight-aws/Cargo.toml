@@ -15,14 +15,17 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
-# How a hash and a signature are written: lower-case hexadecimal.
+# How a signature is written: lower-case hexadecimal.
 base16ct.workspace = true
 hmac.workspace = true
 # The instant a request is signed at, which its scope and its date name.
 jiff.workspace = true
+# The SHA-256 of a body and of a canonical request, in hexadecimal.
+lunarlight-crypto.workspace = true
 lunarlight-http.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
+# The hash an HMAC signs with.
 sha2.workspace = true
 # The host a URL names, read as the client that sends the request reads it.
 url.workspace = true
