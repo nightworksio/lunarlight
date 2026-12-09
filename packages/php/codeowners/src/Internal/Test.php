@@ -70,7 +70,10 @@ final readonly class Test
     {
         $points = $this->folded ? Folding::orbit($point) : [$point];
         $member = self::among($points, $this->ranges)
-            || array_any($this->nested, static fn(array $class): bool => self::among($points, $class[1]) !== $class[0]);
+            || array_any($this->nested, static fn(
+                #[SensitiveParameter]
+                array $class,
+            ): bool => self::among($points, $class[1]) !== $class[0]);
 
         return $member !== $this->negated;
     }

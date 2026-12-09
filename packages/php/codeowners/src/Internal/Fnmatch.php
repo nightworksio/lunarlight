@@ -197,7 +197,7 @@ final class Fnmatch
                 array_push($ranges, [$low, $low], [$high, $high]);
             }
         }
-        $ranges = array_filter($ranges, static fn(array $range): bool => $range !== ['/', '/']);
+        $ranges = array_filter($ranges, static fn(#[SensitiveParameter] array $range): bool => $range !== ['/', '/']);
         if ($ranges === []) {
             return $negated ? '?' : null;
         }

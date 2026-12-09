@@ -20,7 +20,10 @@ final class Lines
         $lines = explode("\n", $text);
         $last = array_pop($lines);
         $lines = array_map(
-            static fn(string $line): string => str_ends_with($line, "\r") ? substr($line, 0, -1) : $line,
+            static fn(
+                #[SensitiveParameter]
+                string $line,
+            ): string => str_ends_with($line, "\r") ? substr($line, 0, -1) : $line,
             $lines,
         );
         if ($last !== '') {

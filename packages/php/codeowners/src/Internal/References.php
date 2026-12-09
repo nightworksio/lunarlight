@@ -274,7 +274,7 @@ final class References
      */
     private static function email(#[SensitiveParameter] array $characters): ?array
     {
-        $free = static fn(?string $character): bool => $character !== null && $character !== '@'
+        $free = static fn(#[SensitiveParameter] ?string $character): bool => $character !== null && $character !== '@'
             && !self::space($character);
         foreach (array_keys($characters) as $start) {
             // A local part longer than the most read is no `@` away from here, and is read from

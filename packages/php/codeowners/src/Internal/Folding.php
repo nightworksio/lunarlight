@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Codeowners\Internal;
 
+use SensitiveParameter;
+
 /**
  * Unicode's simple case folding, as each character's orbit: the characters a regular expression
  * that ignores case takes for any one of them. It is Unicode 16.0's, as the Rust `regex` crate
@@ -187,7 +189,10 @@ final class Folding
         if (self::$orbits === null) {
             self::$orbits = [];
             foreach (explode(';', self::ORBITS) as $written) {
-                $orbit = array_map(static fn(string $hex): int => intval($hex, 16), explode(" ", $written));
+                $orbit = array_map(static fn(
+                    #[SensitiveParameter]
+                    string $hex,
+                ): int => intval($hex, 16), explode(" ", $written));
                 foreach ($orbit as $member) {
                     self::$orbits[$member] = $orbit;
                 }
