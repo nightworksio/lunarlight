@@ -14,15 +14,8 @@ mod runner {
         Formatter, FunctionErrorKind, Functions, Message, MessageError, Number, PluralForms,
         PluralFormsError, PluralRules, Resolved, Sample, Span, Syntax, Value as Given,
     };
-    use lunarlight_testkit::vectors::answer_every;
+    use lunarlight_testkit::vectors::{Vector, answer_vectors};
     use serde_json::{Map, Value, json};
-
-    /// Every vector under `vectors/messageformat/`, as its case and its text, read
-    /// when the test runs.
-    fn vectors() -> Vec<(String, String)> {
-        let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/messageformat");
-        lunarlight_testkit::vectors::read(directory).unwrap()
-    }
 
     /// What `answer` gives for each entry of an object, under its name.
     fn each(asked: &Value, answer: impl Fn(&str, &Value) -> Value) -> Value {
@@ -451,11 +444,14 @@ mod runner {
 
     #[test]
     fn every_vector_is_answered() {
-        answer_every(vectors(), |text| {
-            let mut vector: Value = serde_json::from_str(&text).unwrap();
-            let answer = json!({ "ok": answer(&vector["input"], &vector["expect"]["ok"]) });
-            (vector["expect"].take(), answer)
-        })
+        answer_vectors(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/messageformat"),
+            "messageformat",
+            |vector: Vector| {
+                let answer = json!({ "ok": answer(&vector.input, &vector.expect["ok"]) });
+                (vector.expect, answer)
+            },
+        )
         .unwrap();
     }
 }
