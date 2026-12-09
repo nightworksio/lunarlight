@@ -1,6 +1,6 @@
 // A report for a CI: the Markdown of a step's summary, a SARIF log and GitLab's Code Quality
 // report. What a report says is the same as in its text and its JSON: only who reads it differs.
-import { hex, sha256 } from '@nightworksio/lunarlight-bytes';
+import { hex, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
 import { shownLines } from '@nightworksio/lunarlight-shown';
 
 import type { Status } from './finding.ts';
@@ -20,11 +20,9 @@ const NAMED: ReadonlyMap<string, string> = new Map([
     ['>', '&gt;'],
 ]);
 
-const encoder = new TextEncoder();
-
 /** How many bytes of UTF-8 `text` is. */
 function bytes(text: string): number {
-    return encoder.encode(text).length;
+    return utf8(text).length;
 }
 
 /**
@@ -113,7 +111,7 @@ export function fingerprints(report: Report): string[] {
         const occurrence = seen.get(key) ?? 0;
         seen.set(key, occurrence + 1);
         const parts = [TAG, report.name, id, file, finding.what, String(occurrence)];
-        return hex(sha256(encoder.encode(parts.map((part) => `${bytes(part)}:${part},`).join(''))));
+        return hex(sha256(utf8(parts.map((part) => `${bytes(part)}:${part},`).join(''))));
     });
 }
 
@@ -160,7 +158,7 @@ function withoutSlashes(path: string): string {
 /** `file` as a URI reference: every byte outside RFC 3986's unreserved characters and `/` as `%XX`. */
 function uri(file: string): string {
     let uri = '';
-    for (const byte of encoder.encode(file)) {
+    for (const byte of utf8(file)) {
         const character = String.fromCodePoint(byte);
         uri += /[\w\-.~/]/.test(character)
             ? character
