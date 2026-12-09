@@ -115,7 +115,10 @@ impl std::fmt::Debug for Image {
 }
 
 /// One part of a message: a text, or an image.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// Its `Debug` shows how long a text is, never what it says: a prompt may
+/// hold anything, a credential among it.
+#[derive(Clone, PartialEq, Eq)]
 pub enum Part {
     /// A text.
     Text(String),
@@ -123,7 +126,21 @@ pub enum Part {
     Image(Image),
 }
 
+impl std::fmt::Debug for Part {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Text(text) => f
+                .debug_struct("Text")
+                .field("characters", &text.chars().count())
+                .finish(),
+            Self::Image(image) => image.fmt(f),
+        }
+    }
+}
+
 /// One message: who wrote it, and its parts in their order.
+///
+/// Its `Debug` shows its role and its parts, each by its length alone.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Message {
     role: Role,
@@ -203,7 +220,10 @@ impl Message {
 /// answers with, and an answer read from a model the caller did not name is
 /// one nobody chose. What is asked and how is the caller's; this crate
 /// writes it the way each provider reads it.
-#[derive(Debug, Clone, PartialEq)]
+///
+/// Its `Debug` shows the model, the schema's name and the settings, and
+/// the instructions and the messages by their length alone.
+#[derive(Clone, PartialEq)]
 pub struct Ask {
     model: String,
     system: Option<String>,
@@ -218,6 +238,20 @@ pub struct Ask {
 /// path once the URL is read, however it is encoded.
 pub(crate) fn in_a_path(model: &str) -> bool {
     !matches!(model, "" | "." | "..")
+}
+
+impl std::fmt::Debug for Ask {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let system = self.system.as_ref().map(|system| system.chars().count());
+        f.debug_struct("Ask")
+            .field("model", &self.model)
+            .field("system", &system)
+            .field("messages", &self.messages)
+            .field("schema", &self.schema.name())
+            .field("most_tokens", &self.longest)
+            .field("temperature", &self.temperature)
+            .finish()
+    }
 }
 
 impl Ask {

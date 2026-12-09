@@ -304,3 +304,23 @@ fn a_damaged_answer_never_panics_and_is_an_answer_or_a_known_refusal() {
             .unwrap();
     }
 }
+
+#[test]
+fn an_ask_shows_no_word_of_its_prompt() {
+    let ask = Ask::new("model-1", schema(), 64)
+        .system("Use the key sk-very-secret.")
+        .message(
+            Message::user("my password is hunter2")
+                .image(Image::new(ImageType::Png, vec![1, 2, 3])),
+        );
+    let shown = format!("{ask:?}");
+    for word in ["sk-very-secret", "hunter2"] {
+        assert!(!shown.contains(word), "{shown}");
+    }
+    assert_eq!(
+        shown,
+        "Ask { model: \"model-1\", system: Some(27), messages: [Message { role: User, \
+         parts: [Text { characters: 22 }, Image { kind: Png, bytes: 3 }] }], \
+         schema: \"answer\", most_tokens: 64, temperature: None }"
+    );
+}
