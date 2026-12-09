@@ -1,9 +1,17 @@
 #!/usr/bin/env bash
-# Fails while SonarCloud holds an open issue on this pull request, or on main
-# for a push to it. It waits until SonarCloud's latest analysis of that pull
-# request or branch is of COMMIT itself, so what it reads is about that
-# commit and not one pushed before it. An analysis that never reports fails
-# too: a check that read nothing has not passed.
+# What SonarCloud holds on this pull request, or on main for a push to it,
+# judged by sonar.py: on main, an issue created since the last green run of
+# this workflow on main, or a rule whose count rises past
+# .github/sonar-baseline.json; on a pull request, any issue; and on either,
+# not the rules the baseline names as waiting on the owner. It waits until
+# SonarCloud's latest analysis of that pull request or branch is of COMMIT
+# itself, so what it reads is about that commit and not one pushed before
+# it. An analysis that never reports fails too: a check that read nothing
+# has not passed.
+#
+# The last green run is asked of GitHub (GH_TOKEN, GITHUB_REPOSITORY), and
+# where main has none, the time of BASE, the commit main was at before the
+# push, stands in for it.
 #
 # Until SonarCloud has the project at all, a run says so and succeeds: the
 # project is the owner's to create, and no pull request can. Only the answer
@@ -51,13 +59,35 @@ if [[ "${sha}" != "${COMMIT}" ]]; then
   exit 1
 fi
 
-url="https://sonarcloud.io/api/issues/search?componentKeys=${PROJECT}&${scope}&resolved=false&ps=100"
-answer=$(curl --fail --silent --show-error --max-time 30 "${url}")
-open=$(jq '.paging.total' <<<"${answer}")
-if [[ "${open}" -eq 0 ]]; then
-  echo "SonarCloud holds no open issue (${scope})."
-  exit 0
+# Every open issue, a page of 500 at a time; SonarCloud gives no more than
+# 10000 by this call.
+here="$(mktemp -d)"
+trap 'rm -rf "$here"' EXIT
+issues="${here}/issues.json"
+echo '[]' > "$issues"
+for ((page = 1; page <= 20; page++)); do
+  curl --fail --silent --show-error --max-time 30 --output "${here}/page.json" \
+    "https://sonarcloud.io/api/issues/search?componentKeys=${PROJECT}&${scope}&resolved=false&ps=500&p=${page}"
+  jq --slurp '.[0] + .[1].issues' "$issues" "${here}/page.json" > "${here}/next.json"
+  mv "${here}/next.json" "$issues"
+  [[ "$((page * 500))" -lt "$(jq '.paging.total' "${here}/page.json")" ]] || break
+done
+
+if [[ -n "${PULL_REQUEST:-}" ]]; then
+  python3 "$(dirname "$0")/sonar.py" "$issues"
+  exit
 fi
-jq -r '.issues[] | "::error file=\(.component | split(":") | last),line=\(.line // 1)::\(.rule): \(.message)"' <<<"${answer}"
-echo "::error::SonarCloud holds ${open} open issues (${scope})."
-exit 1
+
+github() {
+  curl --fail --silent --show-error --max-time 30 -H "Authorization: Bearer ${GH_TOKEN:?GH_TOKEN reads the runs}" \
+    "https://api.github.com/repos/${GITHUB_REPOSITORY:?}/$1"
+}
+since=$(github "actions/workflows/sonar.yml/runs?branch=main&event=push&status=success&per_page=1" \
+  | jq -r '.workflow_runs[0].updated_at // empty')
+if [[ -z "${since}" ]]; then
+  since=$(github "commits/${BASE:?BASE is the commit main was at before the push}" | jq -r '.commit.committer.date')
+  echo "sonar: main has no green run of this workflow, so what was opened since ${BASE} (${since}) is new."
+else
+  echo "sonar: what was opened since the last green run on main ended (${since}) is new."
+fi
+python3 "$(dirname "$0")/sonar.py" "$issues" --since "${since}"

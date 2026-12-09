@@ -826,9 +826,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # The whole history: test_sonar.py reads each version of the Sonar
+      # baseline, which never rises.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
       - run: python3 -m unittest discover .github/scripts
       # cargo-mutants reads the workspace's metadata, which names every

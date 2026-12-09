@@ -1,0 +1,26 @@
+{
+  "pending": {
+    "php:S1808": "the layout is @PER-CS's, as php-cs-fixer writes it",
+    "php:S101": "a class is named as its standard spells it, as in Rust and TypeScript",
+    "typescript:S9382": "an await in a loop where the order is the point",
+    "typescript:S2301": "a flag that is the PHP twin's, or that each caller works out from precedence",
+    "typescript:S1940": "!(a <= b), so a claim that is not a number is refused",
+    "typescript:S2871": "subtags sorted by code unit, which is the Rust crate's byte order",
+    "typescript:S7758": "UTF-16 units read as such where that is the point",
+    "typescript:S4144": "Get and Create in forge are alike by design",
+    "typescript:S6564": "Day names the YYYY-MM-DD form at each of its uses",
+    "typescript:S5332": "NodeInfo's schema relation is an identifier written with http:, never fetched",
+    "pythonsecurity:S8707": "regenerate-cldr.py reads the CLDR directory its maintainer names"
+  },
+  "counts": {
+    "text:S6389": 1,
+    "typescript:S3358": 4,
+    "typescript:S3776": 3,
+    "typescript:S5906": 2,
+    "typescript:S6353": 3,
+    "typescript:S7739": 1,
+    "typescript:S7749": 1,
+    "typescript:S7780": 21,
+    "typescript:S8786": 6
+  }
+}
