@@ -40,7 +40,7 @@ fuzz_target!(|data: &[u8]| {
 
     let tag = text.parse::<Tag>().map_err(|error| said(&error)).ok();
     if let Some(tag) = &tag {
-        assert!(text.len() <= Tag::LONGEST);
+        assert!(text.len() <= Tag::MOST_BYTES);
         assert!(tag.as_str().eq_ignore_ascii_case(text), "{tag}");
         assert_eq!(tag.as_str().parse::<Tag>().as_ref(), Ok(tag));
         let parts = [tag.language(), tag.extlang(), tag.script(), tag.region()];
@@ -72,7 +72,7 @@ fuzz_target!(|data: &[u8]| {
     }
 
     let accept = AcceptLanguage::read(text);
-    assert!(accept.ranges().len() + accept.refused().len() <= AcceptLanguage::MOST);
+    assert!(accept.ranges().len() + accept.refused().len() <= AcceptLanguage::MOST_ENTRIES);
     chosen(&available, accept.lookup(&available));
     chosen(&available, lookup(accept.ranges(), &available));
     assert_eq!(AcceptLanguage::read(text), accept);
