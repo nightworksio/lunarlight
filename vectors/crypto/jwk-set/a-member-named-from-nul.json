@@ -1,0 +1,18 @@
+{
+  "component": "crypto",
+  "case": "jwk-set/a-member-named-from-nul",
+  "input": {
+    "text": "{\"keys\":[{\"kty\":\"oct\",\"k\":\"AyM1SysPpbyDfgZld3umj1qzKObwVMkoqQ-EstJQLr_T-1qS0gZH75aKtMN3Yj0iPS4hcgUuTwjAzZr1Z9CAow\",\"kid\":\"one\",\"\\u0000\":1}],\"\\u0000\":1}"
+  },
+  "expect": {
+    "ok": {
+      "keys": [
+        {
+          "id": "one",
+          "kind": "shared"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

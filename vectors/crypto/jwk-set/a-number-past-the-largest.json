@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "jwk-set/a-number-past-the-largest",
+  "input": {
+    "text": "{\"keys\":[],\"x\":1e999}"
+  },
+  "expect": {
+    "error": "json"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "component": "crypto",
+  "case": "jwk-set/keys-an-object-of-their-places",
+  "input": {
+    "set": {
+      "keys": {
+        "0": {
+          "kty": "oct",
+          "k": "AyM1SysPpbyDfgZld3umj1qzKObwVMkoqQ-EstJQLr_T-1qS0gZH75aKtMN3Yj0iPS4hcgUuTwjAzZr1Z9CAow",
+          "kid": "one"
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "json"
+  }
+}

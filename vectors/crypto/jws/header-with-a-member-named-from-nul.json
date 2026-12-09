@@ -1,0 +1,22 @@
+{
+  "component": "crypto",
+  "case": "jws/header-with-a-member-named-from-nul",
+  "input": {
+    "token": "eyJhbGciOiJIUzI1NiIsImtpZCI6Im90aGVyIiwiXHUwMDAwIjoxfQ.eyJpc3MiOiJqb2UifQ.c2lnbmF0dXJl",
+    "accepted": [
+      "HS256"
+    ],
+    "jwks": {
+      "keys": [
+        {
+          "kty": "oct",
+          "k": "AyM1SysPpbyDfgZld3umj1qzKObwVMkoqQ-EstJQLr_T-1qS0gZH75aKtMN3Yj0iPS4hcgUuTwjAzZr1Z9CAow",
+          "kid": "one"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "unknown_key"
+  }
+}
