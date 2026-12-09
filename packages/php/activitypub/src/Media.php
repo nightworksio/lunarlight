@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\ActivityPub;
 
+use Lunarlight\Http\MediaReading;
 use Lunarlight\Http\MediaType;
 use SensitiveParameter;
 
@@ -32,14 +33,18 @@ final class Media
      * Whether a document answered with the `Content-Type` `contentType` is an ActivityPub
      * document: `application/activity+json` with any parameters, or `application/ld+json` with a
      * `profile` that names the Activity Streams context among its URIs. The type is read as the http
-     * package reads a media type, in any case, and a field that is none is no document.
+     * package reads a media type as `reading` says, in any case, and a field that is none is no
+     * document.
      *
      * A server answers a page meant for a browser at the same URL, and a page read as a document
      * would be read as whatever it happens to say.
      */
-    public static function isActivityJson(#[SensitiveParameter] ?string $contentType): bool
-    {
-        $media = $contentType === null ? null : MediaType::parse($contentType);
+    public static function isActivityJson(
+        #[SensitiveParameter]
+        ?string $contentType,
+        MediaReading $reading = MediaReading::Strict,
+    ): bool {
+        $media = $contentType === null ? null : MediaType::read($contentType, $reading);
 
         return match ($media?->essence()) {
             self::ACTIVITY_JSON => true,

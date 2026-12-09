@@ -9,6 +9,7 @@ use Lunarlight\ActivityPub\Internal\Read;
 use Lunarlight\ActivityPub\Internal\Write;
 use Lunarlight\ActivityPub\Limits;
 use Lunarlight\ActivityPub\Media;
+use Lunarlight\Http\MediaReading;
 use SensitiveParameter;
 
 /** A JSON Resource Descriptor: what WebFinger answers of a resource. */
@@ -79,13 +80,13 @@ final readonly class Jrd
 
     /**
      * The id of the actor it names: the target of its first `self` link whose type is
-     * ActivityPub JSON, as servers write either of its two media types. One with no such link is
-     * refused as `no_actor`.
+     * ActivityPub JSON, as servers write either of its two media types, each type read as `reading`
+     * says. One with no such link is refused as `no_actor`.
      */
-    public function actor(): string
+    public function actor(MediaReading $reading = MediaReading::Strict): string
     {
         foreach ($this->links as $link) {
-            if ($link->rel === self::SELF && Media::isActivityJson($link->kind) && $link->href !== null) {
+            if ($link->rel === self::SELF && Media::isActivityJson($link->kind, $reading) && $link->href !== null) {
                 return $link->href;
             }
         }

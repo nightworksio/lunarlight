@@ -33,8 +33,9 @@ so what sends it should reach only public addresses. A refusal is an
   covers, and each `Digest` and `Content-Digest` it carries against its body.
   `Signed::verify` checks the signature with the key of the actor that sent it.
 - `Actor`, `Activity` and `Ids` read documents and ids by the `Rules` given:
-  how much is read, whether plain HTTP and ports are taken, and whether a
-  document must name its context.
+  how much is read, whether plain HTTP and ports are taken, whether a
+  document must name its context, and whether the media type it is answered
+  as is read strictly, as by default, or leniently (`MediaReading`).
 - `Outbox::delivery` and `Outbox::sign` deliver an activity, signed by a
   `SigningKey` read from PEM or a JWK held in a `Secret`. `Outbox::outcome`
   says what the inbox's answer means: delivered, gone, later or refused.

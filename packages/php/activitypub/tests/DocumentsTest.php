@@ -9,6 +9,7 @@ use DateTimeImmutable;
 use Lunarlight\ActivityPub\Activity;
 use Lunarlight\ActivityPub\ActivityPubError;
 use Lunarlight\ActivityPub\Actor;
+use Lunarlight\ActivityPub\Fetch;
 use Lunarlight\ActivityPub\Ids;
 use Lunarlight\ActivityPub\Internal\Date;
 use Lunarlight\ActivityPub\Limits;
@@ -21,7 +22,9 @@ use Lunarlight\ActivityPub\WebFinger\Jrd;
 use Lunarlight\ActivityPub\WebFinger\Link;
 use Lunarlight\ActivityPub\WebFinger\Resource;
 use Lunarlight\ActivityPub\WebFinger\WebFinger;
+use Lunarlight\Http\MediaReading;
 use Lunarlight\Http\Request;
+use Lunarlight\Http\Response;
 use Lunarlight\Json\JsonObject;
 use PHPUnit\Framework\TestCase;
 
@@ -234,6 +237,13 @@ final class DocumentsTest extends TestCase
         self::assertFalse(Media::isActivityJson(\sprintf($profiled, '', '')));
         self::assertTrue(Media::isActivityJson(\sprintf($profiled, '"', '"')));
         self::assertFalse(Media::isActivityJson("application/activity+json\xFF"));
+        self::assertTrue(Media::isActivityJson(\sprintf($profiled, '', ''), MediaReading::Lenient));
+        $unquoted = new Response(200, [['Content-Type', \sprintf($profiled, '', '')]], '{}');
+        self::assertSame('not_activity_json', self::kind(static fn() => Fetch::answered($unquoted)));
+        self::assertSame('{}', Fetch::answered($unquoted, new Rules(media: MediaReading::Lenient)));
+        $typed = new Jrd(null, [], [new Link('self')->typed(\sprintf($profiled, '', ''))->to('x')]);
+        self::assertSame('no_actor', self::kind(static fn() => $typed->actor()));
+        self::assertSame('x', $typed->actor(MediaReading::Lenient));
     }
 
     public function testAnActorsSharedInboxAndKeysAreReadWhereEachIsWritten(): void

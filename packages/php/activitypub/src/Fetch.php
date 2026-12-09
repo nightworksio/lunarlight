@@ -44,14 +44,15 @@ final class Fetch
     /**
      * The body of `response`, the answer to a {@see Fetch::request()}, where it is a document:
      * refused as `status` where it did not succeed, `not_activity_json` where it is of another
-     * media type, and `too_large` where it is longer than the request read.
+     * media type, and `too_large` where it is longer than the request read. Its `Content-Type` is
+     * read as `rules` say.
      */
-    public static function answered(Response $response): string
+    public static function answered(Response $response, Rules $rules = new Rules()): string
     {
         if (!$response->succeeded()) {
             throw new ActivityPubError('status', $response->status);
         }
-        if (!Media::isActivityJson($response->header('content-type'))) {
+        if (!Media::isActivityJson($response->header('content-type'), $rules->media)) {
             throw new ActivityPubError('not_activity_json');
         }
 

@@ -27,6 +27,7 @@ use Lunarlight\ActivityPub\WebFinger\Link;
 use Lunarlight\ActivityPub\WebFinger\Resource;
 use Lunarlight\ActivityPub\WebFinger\WebFinger;
 use Lunarlight\Clock\StoppedClock;
+use Lunarlight\Http\MediaReading;
 use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
 use Lunarlight\Secret\Secret;
@@ -72,7 +73,10 @@ final class VectorsTest extends VectorsTestCase
     {
         return match ($kind) {
             'id' => self::id($input),
-            'media' => Media::isActivityJson($input->maybe('content_type')),
+            'media' => Media::isActivityJson(
+                $input->maybe('content_type'),
+                MediaReading::from($input->maybe('reading') ?? 'strict'),
+            ),
             'actor' => self::actor($input),
             'key' => self::keyed($input),
             'activity' => self::activity($input),
