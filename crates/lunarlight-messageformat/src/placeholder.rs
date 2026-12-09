@@ -1,0 +1,461 @@
+//! Placeholders: where a message of a catalog takes its values, in each
+//! syntax catalogs write them in.
+//!
+//! A translation keeps the placeholders of its source. One that drops a
+//! `%s` makes a C program print whatever comes next, one that writes
+//! `:naam` for `:name` shows Laravel's user the word `:naam`, and one that
+//! loses a `{{count}}` says nothing of how many. Each catalog format writes
+//! its placeholders its own way, so each has a function of its own here,
+//! written from the reference of that syntax, which reads a message as the
+//! program that formats it does. Each answers every placeholder with its
+//! bytes, what it refers to and how it is written, in the order of the
+//! message, and [`compare`] holds a translation's to its source's.
+//!
+//! What every syntax shares:
+//!
+//! - A placeholder's [`span`](Placeholder::span) is the bytes it is
+//!   written in, escapes and quotes included, so that a tool that takes it
+//!   out of a message puts it back byte for byte. The text it spans reads
+//!   back as the same placeholder.
+//! - A message longer than [`MOST_BYTES`], or with more than
+//!   [`MOST_PLACEHOLDERS`] placeholders, is refused, as is a placeholder
+//!   that names an argument past that bound, so that reading any text takes
+//!   time and memory in proportion to the text.
+//! - What opens a placeholder and does not finish it, or ends it in a way
+//!   its syntax gives no meaning, is refused as a [`PlaceholderError`] at
+//!   its place, and never read as text: a translation with a broken
+//!   placeholder is what a check is there to find.
+//! - In ICU, MF2, Python's `str.format` and i18next a placeholder can hold
+//!   another, and both are answered, the outer first. In every other syntax
+//!   they do not overlap.
+
+mod android;
+mod brace;
+mod compare;
+mod error;
+mod laravel;
+mod message;
+mod printf;
+mod scan;
+mod template;
+
+pub use compare::{Mismatch, MismatchKind, compare};
+pub use error::{PlaceholderError, PlaceholderErrorKind};
+
+use crate::{Message, Span};
+
+/// The longest message that is read, in bytes: that of
+/// [`Message::MOST_BYTES`], so that every syntax takes the same messages.
+pub const MOST_BYTES: usize = Message::MOST_BYTES;
+
+/// The most placeholders a message may have, and the highest argument one
+/// may name. No message of a real catalog comes near either.
+pub const MOST_PLACEHOLDERS: usize = 1024;
+
+/// A placeholder of a message.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Placeholder {
+    /// The bytes it is written in.
+    pub span: Span,
+    /// What it refers to.
+    pub kind: PlaceholderKind,
+    /// How its value is written, as the message writes it, without what
+    /// says which value it is: `05.2f` of `%1$05.2f`, `number, ::currency`
+    /// of ICU's `{amount, number, ::currency}`. Empty where nothing is said.
+    /// Each syntax's function says what it holds there.
+    pub format: String,
+    /// What the value is taken as, written in one way for all that take it
+    /// alike, so that two placeholders can be compared by it: `d` for both
+    /// `%d` and `%i`, `plural` for an ICU plural. [`compare`] compares it
+    /// and not the format. `None` where the syntax takes every value alike.
+    pub conversion: Option<String>,
+}
+
+/// What a placeholder refers to.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
+pub enum PlaceholderKind {
+    /// An argument by its name: `:name`, `{{name}}`, `%(name)s`.
+    Named(String),
+    /// An argument by its place, counted as its syntax counts: `%1$s` is
+    /// 1, and Python's and ICU's `{0}` is 0.
+    Positional(usize),
+    /// The argument after the one before, as `%s` takes it, with the place
+    /// that makes it, counted as [`Positional`](Self::Positional) counts in
+    /// the same syntax.
+    Next(usize),
+    /// Another message, by its key: i18next's `$t(key)` and vue-i18n's
+    /// `@:key`.
+    Linked(String),
+    /// A markup of MF2, by its name: `{#link}`, `{/link}` and `{#br/}`.
+    Markup(String),
+}
+
+impl PlaceholderKind {
+    /// The name it has in every language, in `snake_case`.
+    #[must_use]
+    pub const fn name(&self) -> &'static str {
+        match self {
+            Self::Named(_) => "named",
+            Self::Positional(_) => "positional",
+            Self::Next(_) => "next",
+            Self::Linked(_) => "linked",
+            Self::Markup(_) => "markup",
+        }
+    }
+}
+
+/// A syntax a catalog writes placeholders in, for a caller that is told it
+/// as data, such as by the format of the file a message is in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Style {
+    /// ICU's `MessageFormat`: [`icu`].
+    Icu,
+    /// Unicode `MessageFormat` 2: [`mf2`].
+    Mf2,
+    /// Laravel's `:name`: [`laravel`].
+    Laravel,
+    /// Mustache's `{{name}}`, with Handlebars and Vue's templates:
+    /// [`mustache`].
+    Mustache,
+    /// i18next's `{{name}}` and `$t(key)`: [`i18next`].
+    I18next,
+    /// vue-i18n's `{name}` and `@:key`: [`vue_i18n`].
+    VueI18n,
+    /// C's `printf`, as GNU gettext checks a `c-format` message: [`printf`].
+    Printf,
+    /// Android's string resources: [`android`].
+    Android,
+    /// Apple's `.strings` and `.stringsdict`: [`apple`].
+    Apple,
+    /// Python's `%` operator: [`python_percent`].
+    PythonPercent,
+    /// Python's `str.format`: [`python_brace`].
+    PythonBrace,
+}
+
+impl Style {
+    /// Every syntax.
+    pub const ALL: [Self; 11] = [
+        Self::Icu,
+        Self::Mf2,
+        Self::Laravel,
+        Self::Mustache,
+        Self::I18next,
+        Self::VueI18n,
+        Self::Printf,
+        Self::Android,
+        Self::Apple,
+        Self::PythonPercent,
+        Self::PythonBrace,
+    ];
+
+    /// The name it has in every language, in `snake_case`.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Icu => "icu",
+            Self::Mf2 => "mf2",
+            Self::Laravel => "laravel",
+            Self::Mustache => "mustache",
+            Self::I18next => "i18next",
+            Self::VueI18n => "vue_i18n",
+            Self::Printf => "printf",
+            Self::Android => "android",
+            Self::Apple => "apple",
+            Self::PythonPercent => "python_percent",
+            Self::PythonBrace => "python_brace",
+        }
+    }
+
+    /// The placeholders of `text`, read in this syntax.
+    ///
+    /// # Errors
+    ///
+    /// What the function of the syntax refuses.
+    pub fn find(self, text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
+        match self {
+            Self::Icu => icu(text),
+            Self::Mf2 => mf2(text),
+            Self::Laravel => laravel(text),
+            Self::Mustache => mustache(text),
+            Self::I18next => i18next(text),
+            Self::VueI18n => vue_i18n(text),
+            Self::Printf => printf(text),
+            Self::Android => android(text),
+            Self::Apple => apple(text),
+            Self::PythonPercent => python_percent(text),
+            Self::PythonBrace => python_brace(text),
+        }
+    }
+}
+
+lunarlight_named::named!(Style);
+
+/// The placeholders of an ICU `MessageFormat` message, read by
+/// [`Message::parse`] as [`Syntax::One`](crate::Syntax::One).
+///
+/// Each argument is one: `{name}`, `{0}`, `{amount, number, ::currency}`,
+/// and a plural or a select, whose span holds its variants and the
+/// placeholders in them. A `#` in a plural's variant is one too, of the
+/// plural's argument, with the format `#` and the conversion `number`. An
+/// argument whose name is a number with no `0` before it is
+/// [`Positional`](PlaceholderKind::Positional), as ICU takes it. The format
+/// is what follows the name's comma, trimmed, and for a plural or a select
+/// its type and offset alone; the conversion is the type, in small letters.
+///
+/// Reference: <https://unicode-org.github.io/icu/userguide/format_parse/messages/>.
+///
+/// # Errors
+///
+/// A message [`Message::parse`] refuses, as
+/// [`Message`](PlaceholderErrorKind::Message) with its first error.
+pub fn icu(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
+    message::icu(text)
+}
+
+/// The placeholders of a Unicode `MessageFormat` 2 message, read by
+/// [`Message::parse`] as [`Syntax::Two`](crate::Syntax::Two).
+///
+/// MF2's placeholders are its expressions and its markup. An expression is
+/// one where it is about a variable, `{$count :number}`, and its format is
+/// what follows the variable, trimmed, its conversion the function's name.
+/// Markup is [`Markup`](PlaceholderKind::Markup), with the format `#`, `/`
+/// or `#/` and the conversion `open`, `close` or `standalone`. An
+/// expression of a literal alone, `{|text|}`, writes what the message says
+/// and is none; what a declaration or a `.match` says chooses or names, and
+/// writes nothing. [`Message::compare`] holds a translation to the
+/// arguments of its source in full, options included.
+///
+/// Reference: <https://unicode.org/reports/tr35/tr35-messageFormat.html>.
+///
+/// # Errors
+///
+/// A message [`Message::parse`] refuses, as
+/// [`Message`](PlaceholderErrorKind::Message) with its first error.
+pub fn mf2(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
+    message::mf2(text)
+}
+
+/// The placeholders of a Laravel message: `:name`, `:NAME` and `:Name`.
+///
+/// Laravel replaces each key it is given, written after a colon, and writes
+/// the value in capitals where the key is in capitals, and with a capital
+/// first where the key has one. It has no grammar of its own, so a message
+/// is read as a placeholder is written in prose: a colon, a letter or `_`,
+/// and then letters, digits and `_`, where the colon follows no letter,
+/// digit, `_` or colon. So `10:30`, `Class::method`, `Ratio:1` and `Note:
+/// done` hold none. The name is the key: in small letters where it is all
+/// in capitals, with the format `upper`, and with its first letter small
+/// where only that was a capital, with the format `first`.
+///
+/// Reference: <https://laravel.com/docs/localization#replacing-parameters-in-translation-strings>.
+///
+/// # Errors
+///
+/// A message longer than [`MOST_BYTES`], or with more than
+/// [`MOST_PLACEHOLDERS`] placeholders.
+pub fn laravel(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
+    laravel::read(text)
+}
+
+/// The placeholders of a Mustache template: `{{name}}`, `{{{name}}}`,
+/// `{{&name}}`, sections `{{#name}}`, `{{^name}}` and `{{/name}}`, and
+/// partials `{{>name}}`. Handlebars and Vue's templates write theirs alike.
+///
+/// The name is what the tag holds after its sigil, trimmed; the format is
+/// the sigil (`{` for three braces), and the conversion `&` for a value
+/// written unescaped, the sigil of a section or a partial, and `None` for
+/// a value. A comment, `{{! … }}`, is none.
+///
+/// Reference: <https://mustache.github.io/mustache.5.html>.
+///
+/// # Errors
+///
+/// A tag that is not closed, one that names nothing, and one that sets
+/// other delimiters (`{{=<% %>=}}`), after which the rest reads another
+/// way.
+pub fn mustache(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
+    template::mustache(text)
+}
+
+/// The placeholders of an i18next message: `{{name}}`, `{{- name}}`,
+/// `{{value, number}}` and `$t(key)`, with i18next's default delimiters.
+///
+/// The name is what comes before the first comma, trimmed. The format is
+/// what follows that comma, trimmed, after a `-` where the value is written
+/// unescaped; the conversion is the name of each format, before its
+/// parentheses, with a comma between them. A nesting, `$t(key, { … })`, is
+/// [`Linked`](PlaceholderKind::Linked) and ends at the parenthesis that
+/// closes its own; its format is its options, and a placeholder written in
+/// them is answered after it.
+///
+/// Reference: <https://www.i18next.com/translation-function/interpolation>,
+/// <https://www.i18next.com/translation-function/formatting> and
+/// <https://www.i18next.com/translation-function/nesting>.
+///
+/// # Errors
+///
+/// A placeholder or a nesting that is not closed, and one that names
+/// nothing.
+pub fn i18next(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
+    template::i18next(text)
+}
+
+/// The placeholders of a vue-i18n message: named `{name}`, listed `{0}`,
+/// `%{name}`, and linked `@:key` and `@.modifier:key`.
+///
+/// A name is a letter or `_` and then letters, digits, `_`, `$` and `-`; a
+/// list's index is digits. Space may stand inside the braces. A literal,
+/// `{'text'}`, writes its text and is none. A linked message's key is
+/// letters, digits, `_`, `-` and `.`, without the full stops at its end,
+/// which end a sentence; `@:{'key'}` names any key. Its format is its
+/// modifier. An `@` that starts neither form is text, and a `|` between
+/// plural forms is text too.
+///
+/// Reference: <https://vue-i18n.intlify.dev/guide/essentials/syntax>.
+///
+/// # Errors
+///
+/// A brace that is not closed or closes nothing, a placeholder or a
+/// linked message that names nothing, and a character no name has.
+pub fn vue_i18n(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
+    template::vue_i18n(text)
+}
+
+/// The placeholders of a C `printf` format, as GNU gettext reads a message
+/// marked `c-format`.
+///
+/// A conversion is `%`, an argument's place and `$`, flags of `'-+ #0` and
+/// glibc's `I`, a width of digits, `*` or `*m$`, a precision of `.` and
+/// the same, a size of `hh`, `h`, `l`, `ll`, `j`, `z`, `t` or `L`, and one
+/// of `diouxXfFeEgGaAcspnCS`, or an ISO C 99 macro such as `<PRId64>`.
+/// `%%` and glibc's `%m` take no argument. A space is a flag, so `50% off`
+/// holds `% o`, as it does for C.
+///
+/// The format is what follows the place; the conversion is the type of the
+/// value as one `printf` spelling names it: `d` for `d` and `i`, `u` for
+/// `o`, `u`, `x` and `X`, `f` for every floating conversion, `lc` and `ls`
+/// for `C` and `S`, with the size before it (an `l` before a floating one
+/// says nothing) and a star's argument before that, `*` or `*2$`.
+///
+/// References: <https://pubs.opengroup.org/onlinepubs/9799919799/functions/fprintf.html>
+/// and <https://www.gnu.org/software/gettext/manual/html_node/c_002dformat.html>.
+///
+/// # Errors
+///
+/// A conversion that the message ends in or that ends in another
+/// character, argument 0 or one past [`MOST_PLACEHOLDERS`], a macro that
+/// is none of C's, and a message that takes some arguments by their place
+/// and others in their order.
+pub fn printf(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
+    printf::read(text, printf::Dialect::C)
+}
+
+/// The placeholders of an Android string resource, as `String.format`
+/// reads the string the resource compiler makes of it.
+///
+/// The text is the resource's as its XML holds it, with the XML's entities
+/// read. Its escapes (`\n`, `\t`, `\'`, `\"`, `\\`, `\@`, `\?` and
+/// `\uXXXX`; any other character after a `\` is itself) are read, a `"`
+/// that is not escaped is a quote and no character, and a run of white
+/// space outside quotes is one space, so that a `%` written as `%`
+/// starts a placeholder as it does on the device. A span holds what the
+/// placeholder is written with, escapes and quotes included.
+///
+/// A placeholder is Java's `%`, an argument's place and `$`, flags of
+/// `-#+ 0,(`, a width, a precision of `.` and digits, and one of
+/// `bBhHsScCdoxXeEfgGaA`, or `t` or `T` and a date's field. `%%` and `%n`
+/// take no argument. As the resource compiler refuses it, a string that
+/// takes more than one argument names the place of each, so that a
+/// translation can put them in another order, and `%<s`, which takes the
+/// argument of the placeholder before it, is refused. The format is what
+/// follows the place, as the resource writes it; the conversion is `s`, `b`, `h`, `c`, `d` for every
+/// integer, `f` for every floating conversion, and `t` for a date.
+///
+/// References: <https://developer.android.com/guide/topics/resources/string-resource#FormattingAndStyling>
+/// and <https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Formatter.html#syntax>.
+///
+/// # Errors
+///
+/// A placeholder that the message ends in or that ends in another
+/// character, argument 0 or one past [`MOST_PLACEHOLDERS`], a `\u` without
+/// four hexadecimal digits of a character, and a string with more than one
+/// argument that does not place each.
+pub fn android(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
+    android::read(text)
+}
+
+/// The placeholders of an Apple `.strings` or `.stringsdict` message, as
+/// Foundation's `String(format:)` reads it, with the variables of a
+/// `.stringsdict`'s format key.
+///
+/// The text is the message after the file's own escapes are read. It is
+/// [`printf`]'s grammar with Foundation's additions: `%@` for an object,
+/// the size `q` for `ll`, and `D`, `U` and `O` for `d`, `u` and `o`; and
+/// `%#@name@`, which a `.stringsdict` writes for the variable `name`
+/// whose rules say what is written, and which takes its argument as any
+/// conversion does. Its format and its conversion are `#@name@`.
+///
+/// References: <https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/Strings/Articles/formatSpecifiers.html>
+/// and <https://developer.apple.com/documentation/xcode/localizing-strings-that-contain-plurals>.
+///
+/// # Errors
+///
+/// What [`printf`] refuses, but for its macros and `%m`, which Foundation
+/// does not have, and a variable that is not closed or names nothing.
+pub fn apple(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
+    printf::read(text, printf::Dialect::Apple)
+}
+
+/// The placeholders of a format for Python's `%` operator: `%s`, `%5.2f`,
+/// `%(name)s`.
+///
+/// A conversion is `%`, a key in parentheses (which may hold parentheses
+/// of its own, in pairs), flags of `#0- +`, a width of digits or `*`, a
+/// precision of `.` and the same, one size of `h`, `l` or `L`, which
+/// Python passes over, and one of `diouxXeEfFgGcrsa`. Only `%%` writes a
+/// `%`. Arguments are counted from 0, as Python counts a tuple. The format
+/// is what follows the key; the conversion is `d` for every integer, `f`
+/// for every floating conversion, `c`, and `s` for `s`, `r` and `a`, after
+/// a `*` for each star.
+///
+/// Reference: <https://docs.python.org/3/library/stdtypes.html#printf-style-string-formatting>.
+///
+/// # Errors
+///
+/// A conversion that the message ends in or that ends in another
+/// character, and a message that takes some arguments by their key and
+/// others in their order, as a star does beside a key.
+pub fn python_percent(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
+    printf::read(text, printf::Dialect::Python)
+}
+
+/// The placeholders of a format for Python's `str.format`: `{}`, `{0}`,
+/// `{name}`, `{user.name!r:>{width}}`.
+///
+/// A field is read as `CPython` reads it: its name runs to a `!`, a `:` or
+/// the `}`, and what is in square brackets in it is the brackets' own. The
+/// argument is the name up to its first `.` or `[`: none is the next, one
+/// of digits alone a place, from 0, and anything else a name. A field in a
+/// format spec is a placeholder too, and one in its spec is refused, as
+/// Python refuses it. `{{` and `}}` write a brace. The format is what
+/// follows the argument's name; the conversion is the attributes and items
+/// taken of it with its `!r`, `!s` or `!a`, which a translation keeps, and
+/// not the spec, which it may write for its own language.
+///
+/// Reference: <https://docs.python.org/3/library/string.html#format-string-syntax>.
+///
+/// # Errors
+///
+/// A field that is not closed, a `}` that closes nothing, a name with a
+/// `{` or an empty attribute, a conversion but `r`, `s` and `a`, a field
+/// too deep, and a message that takes some arguments by their place and
+/// others in their order.
+pub fn python_brace(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
+    brace::read(text)
+}
+
+#[cfg(test)]
+mod tests;

@@ -15,6 +15,11 @@ Unicode `MessageFormat` 2 (MF2), through one syntax tree.
   CLDR's categories by `PluralForms::categories`, which says which
   category each `msgstr[n]` is for and where the header and CLDR
   disagree.
+- `placeholder` reads the placeholders of the other syntaxes catalogs
+  write messages in (Laravel, Mustache, i18next, vue-i18n, `printf`,
+  Android, Apple and Python's two), each with its bytes, and holds a
+  translation's to its source's. It is Rust alone: the PHP and
+  TypeScript packages do not carry it.
 
 The PHP and TypeScript implementations answer the same cases, in
 `vectors/messageformat/`.
