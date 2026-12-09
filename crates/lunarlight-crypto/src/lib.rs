@@ -59,7 +59,9 @@
 //!   framed as its [`Framing`] says so that no two lists are the same
 //!   bytes, and the [`Digest`] it gives, written as hex whole or half. A
 //!   digest that is kept cannot change, so the framing is named by the
-//!   caller: netstrings, or a length as eight bytes in either byte order.
+//!   caller: netstrings, or a length as eight bytes in either byte order;
+//!   [`Parts::untagged`] keeps digests taken before a tag was named.
+//!   [`Digest::of`] is the SHA-256 of bytes as they are.
 //!   Beside it, [`bucket`], a subject's stable bucket in an experiment, and
 //!   [`rollout`], whether a percentage rollout reaches a subject, each read
 //!   from such a digest with no modulo bias. SHA-256 is the one primitive

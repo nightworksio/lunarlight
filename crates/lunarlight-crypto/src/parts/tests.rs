@@ -108,3 +108,41 @@ fn the_parts_are_not_printed() {
     assert_eq!(shown, "Parts { framing: BigEndian, .. }");
     assert_eq!(parts.clone().digest(), parts.digest());
 }
+
+#[test]
+fn an_untagged_digest_is_its_parts_alone() {
+    let mut written = Vec::new();
+    for part in [&b"ab"[..], b"c"] {
+        written.extend(u64::try_from(part.len()).unwrap().to_le_bytes());
+        written.extend(part);
+    }
+    let untagged = Parts::untagged(Framing::LittleEndian)
+        .part("ab")
+        .part("c")
+        .digest();
+    assert_eq!(untagged, Digest(Sha256::digest(written).into()));
+    assert_ne!(
+        untagged,
+        Parts::new(Framing::LittleEndian, "")
+            .part("ab")
+            .part("c")
+            .digest()
+    );
+    assert_eq!(
+        Parts::untagged(Framing::Netstring).part("tag").digest(),
+        Parts::new(Framing::Netstring, "tag").digest()
+    );
+}
+
+#[test]
+fn a_digest_of_bytes_is_their_sha_256() {
+    // FIPS 180-2's example of one block.
+    assert_eq!(
+        Digest::of("abc").hex(),
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    );
+    assert_eq!(
+        Digest::of([]).hex(),
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    );
+}

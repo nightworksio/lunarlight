@@ -32,6 +32,11 @@
 //! new use is best served by [`Framing::BigEndian`], the byte order a
 //! length is written in on the wire.
 //!
+//! [`Parts::untagged`] frames the parts under no tag, only so that a
+//! program that kept such digests before it named a tag keeps them.
+//! [`Digest::of`] is the SHA-256 of bytes as they are, one whole text or
+//! file, which needs no framing.
+//!
 //! The digest is SHA-256, written as 64 lower-case hexadecimal digits
 //! ([`Digest::hex`]) or as the first 32 of them ([`Digest::half_hex`]), the
 //! first 16 bytes: half a SHA-256 still tells apart every text a program
@@ -98,12 +103,22 @@ impl Parts {
     /// part.
     #[must_use]
     pub fn new(framing: Framing, tag: &str) -> Self {
-        let mut parts = Self {
-            framing,
-            hash: Sha256::new(),
-        };
+        let mut parts = Self::untagged(framing);
         parts.push(tag);
         parts
+    }
+
+    /// A digest of the parts alone, under no tag: only for a program that
+    /// keeps digests it took before it named a tag, which cannot change.
+    /// The list is still framed, so no two lists are the same bytes, but
+    /// nothing tells such a digest from another kind's of the same parts,
+    /// so a new use takes [`new`](Self::new) and a tag.
+    #[must_use]
+    pub fn untagged(framing: Framing) -> Self {
+        Self {
+            framing,
+            hash: Sha256::new(),
+        }
     }
 
     /// The digest with `part` added after those before it.
@@ -154,7 +169,8 @@ impl fmt::Debug for Parts {
     }
 }
 
-/// The SHA-256 of a tag and its parts, as [`Parts`] framed them.
+/// A SHA-256: of a tag and its parts, as [`Parts`] framed them, or of
+/// bytes as they are ([`Digest::of`]).
 ///
 /// It prints as its 64 hexadecimal digits: a digest tells nothing of its
 /// parts.
@@ -162,6 +178,14 @@ impl fmt::Debug for Parts {
 pub struct Digest([u8; DIGEST_LENGTH]);
 
 impl Digest {
+    /// The SHA-256 of `bytes` as they are, with no tag and no framing: the
+    /// digest of one whole text or file, such as a body a header carries
+    /// the digest of.
+    #[must_use]
+    pub fn of(bytes: impl AsRef<[u8]>) -> Self {
+        Self(Sha256::digest(bytes).into())
+    }
+
     /// The digest whose bytes are `bytes`, such as one kept as bytes.
     #[must_use]
     pub const fn from_bytes(bytes: [u8; DIGEST_LENGTH]) -> Self {
