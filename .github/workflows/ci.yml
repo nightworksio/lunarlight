@@ -335,11 +335,11 @@ jobs:
       - run: .github/scripts/wasm-bindgen.sh --install
       - run: cargo nextest run --locked -p lunarlight-store-deno-kv --run-ignored only
 
-  # The TypeScript packages: types, lint, format, coverage and sizes, and
-  # then their vectors inside workerd. `just ts` and `just ts workerd` run
-  # the same. Each is a step of its own that runs whatever the one before it
-  # said, so one failure does not hide the rest; `types` builds what `sizes`
-  # measures.
+  # The TypeScript packages: types, what they publish, lint, format, coverage
+  # and sizes, and then their vectors inside workerd. `just ts` and `just ts
+  # workerd` run the same. Each is a step of its own that runs whatever the
+  # one before it said, so one failure does not hide the rest; `types` builds
+  # what `published` and `sizes` read.
   ts:
     needs: reach
     runs-on: ubuntu-latest
@@ -358,6 +358,10 @@ jobs:
         uses: ./.github/actions/pnpm # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
       - if: &installed ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm --dir packages/ts run types
+      # What each package would publish, its manifest and its types as each
+      # resolver reads them, by publint and attw, over what `types` built.
+      - if: *installed
+        run: pnpm --dir packages/ts run published
       - if: *installed
         run: pnpm --dir packages/ts run lint
       - if: *installed
