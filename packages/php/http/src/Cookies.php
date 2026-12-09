@@ -46,7 +46,7 @@ final class Cookies
      *
      * @throws CookieError where a name is no token or a value holds a byte a cookie does not
      */
-    public static function header(array $pairs): SecretText
+    public static function header(#[SensitiveParameter] array $pairs): SecretText
     {
         $header = SecretText::empty();
         foreach ($pairs as $at => [$name, $value]) {

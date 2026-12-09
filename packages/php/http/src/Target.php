@@ -20,6 +20,7 @@ final readonly class Target
     private const string PATH = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~!$&\'()*+,;=:@/%';
 
     private function __construct(
+        #[SensitiveParameter]
         private string $written,
         private int $pathEnd,
     ) {}
@@ -149,7 +150,7 @@ final readonly class Target
     }
 
     /** The first byte of a dot segment, an empty one or a `;` in `path`. */
-    private static function segmentFault(string $path): ?int
+    private static function segmentFault(#[SensitiveParameter] string $path): ?int
     {
         $at = 1;
         foreach (explode('/', substr($path, 1)) as $segment) {
@@ -173,7 +174,7 @@ final readonly class Target
      *
      * @return ?array{TargetKind, int}
      */
-    private static function escapeFault(string $raw, int $pathEnd): ?array
+    private static function escapeFault(#[SensitiveParameter] string $raw, int $pathEnd): ?array
     {
         preg_match_all('/%/', $raw, $found, PREG_OFFSET_CAPTURE);
         foreach ($found[0] as [, $at]) {

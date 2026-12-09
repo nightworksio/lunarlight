@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http;
 
+use SensitiveParameter;
+
 /** Where a cookie may be sent from another site, as its `SameSite` writes it (RFC 6265bis). */
 enum SameSite: string
 {
@@ -15,7 +17,7 @@ enum SameSite: string
     case None = 'None';
 
     /** The value of a `SameSite` attribute, whatever its case; null for any other. */
-    public static function read(string $value): ?self
+    public static function read(#[SensitiveParameter] string $value): ?self
     {
         foreach (self::cases() as $kind) {
             if (strcasecmp($kind->value, $value) === 0) {

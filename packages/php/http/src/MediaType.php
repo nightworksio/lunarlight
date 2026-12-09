@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Http;
 
 use Lunarlight\Http\Internal\Field;
+use SensitiveParameter;
 
 /**
  * A media type, such as `application/vnd.api+json; charset=utf-8`, read as RFC 9110 writes one
@@ -53,7 +54,9 @@ final readonly class MediaType
      */
     private function __construct(
         private string $kind,
+        #[SensitiveParameter]
         private string $subtype,
+        #[SensitiveParameter]
         private array $parameters,
     ) {}
 
@@ -64,7 +67,7 @@ final readonly class MediaType
      * parameters, or not wholly in the grammar. An empty parameter, as a `;` at the end writes one,
      * is read past.
      */
-    public static function parse(string $text): ?self
+    public static function parse(#[SensitiveParameter] string $text): ?self
     {
         if (\strlen($text) > self::MOST_BYTES) {
             return null;
@@ -193,7 +196,7 @@ final readonly class MediaType
     }
 
     /** A type or a subtype at `at` of `text`, in lower case: a token of at most 127 bytes. */
-    private static function name(string $text, int &$at): ?string
+    private static function name(#[SensitiveParameter] string $text, int &$at): ?string
     {
         $name = Field::token($text, $at);
 

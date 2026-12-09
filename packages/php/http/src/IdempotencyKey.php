@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http;
 
+use SensitiveParameter;
 use Stringable;
 
 /**
@@ -21,7 +22,7 @@ final readonly class IdempotencyKey implements Stringable
     /** The most bytes of a key. */
     public const int MOST_BYTES = 255;
 
-    private function __construct(private string $key) {}
+    private function __construct(#[SensitiveParameter] private string $key) {}
 
     /**
      * `key`, checked.
@@ -30,7 +31,7 @@ final readonly class IdempotencyKey implements Stringable
      *                             or holds a byte that is not printable ASCII or a space, or a space
      *                             at an end, naming the byte it is at
      */
-    public static function new(string $key): self
+    public static function new(#[SensitiveParameter] string $key): self
     {
         if ($key === '') {
             throw new IdempotencyKeyError(IdempotencyKeyKind::Empty, 0);
@@ -50,7 +51,7 @@ final readonly class IdempotencyKey implements Stringable
      * A key made of sixteen `bytes` drawn at random, written as a version 4 UUID, its version and
      * variant bits set.
      */
-    public static function fromRandom(string $bytes): self
+    public static function fromRandom(#[SensitiveParameter] string $bytes): self
     {
         \assert(\strlen($bytes) === 16);
         $bytes[6] = \chr((\ord($bytes[6]) & 0x0F) | 0x40);
@@ -65,7 +66,7 @@ final readonly class IdempotencyKey implements Stringable
      *
      * @param list<array{string, string}> $headers
      */
-    public static function read(array $headers): ?self
+    public static function read(#[SensitiveParameter] array $headers): ?self
     {
         $sent = array_values(array_filter(
             $headers,
@@ -94,7 +95,7 @@ final readonly class IdempotencyKey implements Stringable
      * is read a run at a time, as the crate reads it, where a pattern that repeats a run or an
      * escape counts each against PCRE's limits.
      */
-    private static function unquoted(string $quoted): ?string
+    private static function unquoted(#[SensitiveParameter] string $quoted): ?string
     {
         $unquoted = '';
         $at = 0;

@@ -69,7 +69,7 @@ final class Field
      *
      * @return ?V
      */
-    public static function parameter(array $parameters, string $name): mixed
+    public static function parameter(#[SensitiveParameter] array $parameters, string $name): mixed
     {
         $name = strtolower($name);
         foreach ($parameters as [$held, $value]) {

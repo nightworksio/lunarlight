@@ -25,8 +25,10 @@ final readonly class Authorization
      * @param list<array{string, Secret}> $parameters each name in lower case and its value
      */
     private function __construct(
+        #[SensitiveParameter]
         private string $scheme,
         private ?Secret $token68,
+        #[SensitiveParameter]
         private array $parameters,
     ) {}
 
@@ -114,7 +116,7 @@ final readonly class Authorization
     }
 
     /** Whether the credentials are of `scheme`, whatever the case of either. */
-    public function is(string $scheme): bool
+    public function is(#[SensitiveParameter] string $scheme): bool
     {
         return strcasecmp($this->scheme, $scheme) === 0;
     }

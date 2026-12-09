@@ -71,10 +71,12 @@ final readonly class Url
      * @param ?int $port the port, or null where it is none or the scheme's own
      */
     private function __construct(
+        #[SensitiveParameter]
         private string $scheme,
         #[SensitiveParameter]
         string $user,
         private Secret $password,
+        #[SensitiveParameter]
         private string $host,
         private bool $named,
         private ?int $port,

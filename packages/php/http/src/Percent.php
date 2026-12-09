@@ -27,7 +27,7 @@ final class Percent
      * written as `%` and two upper-case hexadecimal digits. A `%` in `kept` is not kept, as it would
      * read as the start of an escape, and nor is a byte past ASCII, which is no character of a URL.
      */
-    public static function encode(#[SensitiveParameter] string $bytes, string $kept = ''): string
+    public static function encode(#[SensitiveParameter] string $bytes, #[SensitiveParameter] string $kept = ''): string
     {
         $kept = self::UNRESERVED . preg_replace('/[^\x00-\x24\x26-\x7F]/', '', $kept);
         $encoded = '';
@@ -88,7 +88,7 @@ final class Percent
      *
      * @param list<int> $bytes
      */
-    private static function firstInvalid(array $bytes): ?int
+    private static function firstInvalid(#[SensitiveParameter] array $bytes): ?int
     {
         $count = \count($bytes);
         for ($at = 0; $at < $count; $at += $length) {

@@ -27,7 +27,9 @@ final readonly class SetCookie
         private Secret $value,
         private ?int $expires = null,
         private ?int $maxAge = null,
+        #[SensitiveParameter]
         private ?string $domain = null,
+        #[SensitiveParameter]
         private ?string $path = null,
         private bool $secure = false,
         private bool $httpOnly = false,
@@ -114,7 +116,7 @@ final readonly class SetCookie
      * @throws CookieError where the domain is empty or holds anything but ASCII letters, digits, `-`
      *                     and `.`
      */
-    public function domain(string $domain): self
+    public function domain(#[SensitiveParameter] string $domain): self
     {
         if (preg_match('/\A[A-Za-z0-9.-]+\z/', $domain) !== 1) {
             throw new CookieError(CookieKind::Attribute);
@@ -128,7 +130,7 @@ final readonly class SetCookie
      *
      * @throws CookieError where the path does not start with `/`, or holds a `;` or a control
      */
-    public function path(string $path): self
+    public function path(#[SensitiveParameter] string $path): self
     {
         if (!str_starts_with($path, '/') || preg_match('/[;\x00-\x1F\x7F]|\xC2[\x80-\x9F]/', $path) === 1) {
             throw new CookieError(CookieKind::Attribute);
@@ -258,7 +260,7 @@ final readonly class SetCookie
     }
 
     /** @param array<string, mixed> $changed */
-    private function with(array $changed): self
+    private function with(#[SensitiveParameter] array $changed): self
     {
         /**
          * @var array{name: string, value: Secret, expires: ?int, maxAge: ?int, domain: ?string,
@@ -280,7 +282,7 @@ final readonly class SetCookie
     }
 
     /** A `Max-Age` as a user agent reads it: digits after an optional `-`; 0 for none or less. */
-    private static function seconds(string $value): ?int
+    private static function seconds(#[SensitiveParameter] string $value): ?int
     {
         if (preg_match('/\A(-?)(\d+)\z/', $value, $read) !== 1) {
             return null;
