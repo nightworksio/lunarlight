@@ -1,11 +1,10 @@
-//! The pieces of an exchange a test of a flow writes and reads.
+//! The answer a test hands a flow, and the header it reads of what was
+//! asked.
 //!
 //! A test of a flow hands it answers and reads what it asked, and each
 //! crate's tests wrote the same few lines for both. They are here once.
 
-use std::fmt::Debug;
-
-use lunarlight_http::{Headers, Request, Response, Step};
+use lunarlight_http::{Headers, Request, Response};
 
 /// An answer of `status` with `headers`, as a server sends them, and
 /// `body`.
@@ -22,19 +21,6 @@ pub fn header(request: &Request, name: &str) -> Option<String> {
         .headers
         .get(name)
         .map(|value| value.expose().to_string())
-}
-
-/// The request a flow's `step` sends.
-///
-/// # Panics
-///
-/// Where the flow is done instead, naming what it found: the test expected
-/// it to ask for more.
-pub fn sent(step: Step<impl Debug>) -> Request {
-    match step {
-        Step::Send(request) => request,
-        Step::Done(found) => panic!("done with {found:?}"),
-    }
 }
 
 #[cfg(test)]
@@ -66,18 +52,5 @@ mod tests {
         request.headers.add("Accept", "text/plain".into());
         assert_eq!(header(&request, "accept").as_deref(), Some("text/plain"));
         assert_eq!(header(&request, "Range"), None);
-    }
-
-    #[test]
-    fn a_step_that_sends_hands_its_request_over() {
-        let request = Request::new(Method::Get, "https://a.example/".into());
-        let found = sent(Step::<()>::Send(request));
-        assert_eq!(found.url.expose().to_string(), "https://a.example/");
-    }
-
-    #[test]
-    #[should_panic(expected = "done with 7")]
-    fn a_step_that_is_done_is_no_request() {
-        drop(sent(Step::Done(7)));
     }
 }

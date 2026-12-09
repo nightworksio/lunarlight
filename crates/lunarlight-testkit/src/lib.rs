@@ -31,8 +31,8 @@
 //!   where the variables it needs are set and its hosts reached, and is
 //!   otherwise skipped, naming what was missing, or refused where the run
 //!   must not skip. It reads a map it is handed, never the environment.
-//! - [`exchange`], the answer a test hands a flow and the header and the
-//!   request it reads of what the flow asked.
+//! - [`exchange`], the answer a test hands a flow and the header it reads
+//!   of what the flow asked.
 //! - [`answered`] and [`poll_once`], which poll a future once with a waker
 //!   that does nothing: a future made of fakes answers at once, so a test needs
 //!   no runtime.
