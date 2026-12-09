@@ -58,7 +58,10 @@ final class Ecdh
     {
         $details = openssl_pkey_get_details($key);
         $ec = \is_array($details) && \is_array($details['ec'] ?? null) ? $details['ec'] : [];
-        $coordinate = static fn(#[SensitiveParameter] mixed $value): string
+        $coordinate = static fn(
+            #[SensitiveParameter]
+            mixed $value,
+        ): string
             => str_pad(\is_string($value) ? $value : '', 32, "\0", STR_PAD_LEFT);
 
         return AgreementPublicKey::of("\x04" . $coordinate($ec['x'] ?? null) . $coordinate($ec['y'] ?? null));
