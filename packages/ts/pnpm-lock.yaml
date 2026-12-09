@@ -333,6 +333,27 @@ importers:
         specifier: workspace:^
         version: link:../handoff
 
+  token:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+      '@nightworksio/lunarlight-clock':
+        specifier: workspace:^
+        version: link:../clock
+      '@nightworksio/lunarlight-crypto':
+        specifier: workspace:^
+        version: link:../crypto
+      '@nightworksio/lunarlight-crypto-rustcrypto':
+        specifier: workspace:^
+        version: link:../crypto-rustcrypto
+      '@nightworksio/lunarlight-problem':
+        specifier: workspace:^
+        version: link:../problem
+      '@nightworksio/lunarlight-secret':
+        specifier: workspace:^
+        version: link:../secret
+
   webhook:
     dependencies:
       '@nightworksio/lunarlight-bytes':

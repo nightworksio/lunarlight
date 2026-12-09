@@ -1,0 +1,172 @@
+// Why a token is refused, or could not be made, by the same kinds as in Rust.
+
+import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
+
+import { FEWEST_KEY_BYTES, MOST_LIFE, MOST_NAME_BYTES, MOST_SUBJECT_BYTES } from './bounds.ts';
+
+/**
+ * What went wrong, by the name it has in every language. The first eight are refusals of a
+ * presented token, in the order `Keys.read` asks; the rest are the caller's own input and the
+ * host's means.
+ */
+export type Kind =
+    | 'malformed'
+    | 'unknown_version'
+    | 'unknown_key'
+    | 'bad_signature'
+    | 'wrong_purpose'
+    | 'not_yet_valid'
+    | 'expired'
+    | 'already_used'
+    | 'bad_key_id'
+    | 'weak_key'
+    | 'wrong_key'
+    | 'bad_purpose'
+    | 'bad_lasts'
+    | 'bad_subject'
+    | 'bad_time'
+    | 'bad_hash'
+    | 'crypto'
+    | 'unrandom';
+
+/** What each kind means, as a sentence without its full stop, word for word what the crate says. */
+const SAYS: Readonly<Record<Kind, string>> = {
+    malformed: 'the token is not written as a token is',
+    unknown_version: 'the token is of a version this does not read',
+    unknown_key: 'the token names a key that is not held',
+    bad_signature: "the token's signature does not hold",
+    wrong_purpose: 'the token was made for another purpose',
+    not_yet_valid: 'the token is not valid yet',
+    expired: 'the token has expired',
+    already_used: 'the token was used before',
+    bad_key_id: `a key id is not 1 to ${MOST_NAME_BYTES} ASCII letters, digits, \`-\` and \`_\`, or names two keys`,
+    weak_key: `a shared key is shorter than the ${FEWEST_KEY_BYTES} bytes a token is signed with`,
+    wrong_key: 'the key is not an Ed25519 key',
+    bad_purpose: `the purpose is not 1 to ${MOST_NAME_BYTES} ASCII letters, digits, \`-\` and \`_\``,
+    bad_lasts: `a token lasts from a second to ${MOST_LIFE} seconds`,
+    bad_subject: `the subject is empty, or longer than ${MOST_SUBJECT_BYTES} bytes`,
+    bad_time: 'the clock reads a time no token is written at',
+    bad_hash: 'a kept hash is not `sha256:` and 64 lowercase hex digits',
+    crypto: 'the key could not sign or check the token',
+    unrandom: 'no random bytes could be drawn',
+};
+
+/** Every kind, in the order Rust declares them. */
+export const KINDS: readonly Kind[] = Object.keys(SAYS) as Kind[];
+
+/** The kinds that refuse a presented token, which its holder is told of. */
+const REFUSALS: ReadonlySet<Kind> = new Set(KINDS.slice(0, 8));
+
+/** What it means that a presented token is refused. */
+const REFUSED = 'Whoever presented it is not let in, and nothing it opens was done.';
+
+/** What to do about a refused token: it is no fault of the application. */
+const ASK_AGAIN = 'Ask for a new link or token, and use it before it expires.';
+
+/** What it means that the caller's own input was refused. */
+const UNMADE = 'No token was made or read.';
+
+/** What happened, what it means and what to do, for each kind. */
+function explained(kind: Kind): readonly [string, string, string] {
+    switch (kind) {
+        case 'malformed':
+        case 'unknown_version':
+        case 'unknown_key':
+        case 'bad_signature':
+            return [
+                'The token is not one this application made.',
+                REFUSED,
+                'Use the link or the token as it was sent, whole; a link made under a key since retired opens nothing.',
+            ];
+        case 'wrong_purpose':
+            return [
+                'The token was made for something else.',
+                REFUSED,
+                'Use the link that was sent for this.',
+            ];
+        case 'not_yet_valid':
+            return [
+                'The token is not valid yet.',
+                REFUSED,
+                'Check that the clocks of the host that made it and of this one are set.',
+            ];
+        case 'expired':
+            return ['The token has expired.', REFUSED, ASK_AGAIN];
+        case 'already_used':
+            return ['The token was used before, and is used once.', REFUSED, ASK_AGAIN];
+        case 'bad_key_id':
+        case 'weak_key':
+        case 'wrong_key':
+            return [
+                'A key is not one tokens are signed or read with.',
+                UNMADE,
+                'Name each key by 1 to 64 letters, digits, `-` and `_`, once, and give a shared key of 32 random bytes or more, or an Ed25519 key.',
+            ];
+        case 'bad_purpose':
+        case 'bad_lasts':
+        case 'bad_subject':
+            return [
+                'What a token was asked to carry is outside what a token carries.',
+                UNMADE,
+                'Name the purpose by 1 to 64 letters, digits, `-` and `_`, let it last from a second to 400 days, and keep a subject from 1 to 128 bytes.',
+            ];
+        case 'bad_time':
+            return [
+                'The clock reads a time no token is written at.',
+                UNMADE,
+                "Check the host's clock.",
+            ];
+        case 'bad_hash':
+            return [
+                'A kept hash of a token is not written as one.',
+                UNMADE,
+                "Keep it as `sha256:` and the 64 lowercase hex digits of the token's SHA-256.",
+            ];
+        case 'crypto':
+            return [
+                'The key could not sign or check a token here.',
+                UNMADE,
+                'Give a signer and a verifier that take HMAC-SHA-256 and Ed25519, and a key they take.',
+            ];
+        default:
+            return [
+                'No random bytes could be drawn.',
+                UNMADE,
+                'Check that the host has a source of random bytes; no token is made from a weaker one.',
+            ];
+    }
+}
+
+/** What `kind` means, as a sentence without its full stop. */
+export function says(kind: Kind): string {
+    return SAYS[kind];
+}
+
+/**
+ * Whether `kind` refuses a presented token, which its holder is told of, rather than the caller's
+ * own input or a means of the host that failed, which is the application's to fix.
+ */
+export function refused(kind: Kind): boolean {
+    return REFUSALS.has(kind);
+}
+
+/**
+ * Why a token is refused, or could not be made. It never holds the token, nor says which part of
+ * a forged one was wrong beyond its kind.
+ */
+export class TokenError extends Error implements Explain {
+    override readonly name = 'TokenError';
+    /** What went wrong, the same in every language. */
+    readonly kind: Kind;
+
+    /** @internal */
+    constructor(kind: Kind, cause?: string) {
+        super(cause === undefined ? SAYS[kind] : `${SAYS[kind]}: ${cause}`);
+        this.kind = kind;
+    }
+
+    explain(code: Code): Problem {
+        const [what, means, todo] = explained(this.kind);
+        return new Problem(code, what, means, todo, this.message);
+    }
+}

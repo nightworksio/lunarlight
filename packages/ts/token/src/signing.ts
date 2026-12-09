@@ -1,0 +1,157 @@
+// The one key new tokens are signed with, and the tokens it mints.
+
+import type { Clock } from '@nightworksio/lunarlight-clock';
+import { type Algorithm, PrivateKey, SharedKey, base64url } from '@nightworksio/lunarlight-crypto';
+import { type Random, sign } from '@nightworksio/lunarlight-crypto-rustcrypto';
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+
+import {
+    FEWEST_KEY_BYTES,
+    MOST_LIFE,
+    MOST_SECOND,
+    MOST_SUBJECT_BYTES,
+    NONCE_BYTES,
+} from './bounds.ts';
+import { TokenError } from './error.ts';
+import { at, name, secondOf, signed, unsigned } from './format.ts';
+import type { Hash } from './hash.ts';
+import { Token, drawn } from './token.ts';
+
+/** What a token is minted for. */
+export interface Mint {
+    /** What the token is for, such as `invite`: a token for one purpose never opens another. */
+    readonly purpose: string;
+    /** How many seconds it lasts from the second it is issued, from 1 to `MOST_LIFE`. */
+    readonly lasts: number;
+    /**
+     * What it is about, in the caller's own words, such as the id of the project an invite is to:
+     * 1 to `MOST_SUBJECT_BYTES` bytes of UTF-8, written into the token where anyone who holds it
+     * reads it, so an id and never a secret.
+     */
+    readonly subject?: string | undefined;
+}
+
+/** A token that was minted, with what its owner keeps of it. */
+export interface Minted {
+    /** The token, to write into the link it is sent in. */
+    readonly token: Token;
+    /** The hash its owner keeps in its place: the store never holds the token. */
+    readonly hash: Hash;
+    /** The second it was issued at. */
+    readonly issued: Date;
+    /** The second it expires at. */
+    readonly expires: Date;
+}
+
+/** `id`, where it is a key id; refused as `bad_key_id` where it is not. */
+export function keyId(id: string): string {
+    if (!name(id)) {
+        throw new TokenError('bad_key_id');
+    }
+    return id;
+}
+
+/** `key`, where it is long enough to sign a token with; refused as `weak_key` where it is not. */
+export function strong(key: SharedKey): SharedKey {
+    const bytes = key.exposeBytes();
+    const long = bytes.length >= FEWEST_KEY_BYTES;
+    bytes.fill(0);
+    if (!long) {
+        throw new TokenError('weak_key');
+    }
+    return key;
+}
+
+/**
+ * The one key new tokens are signed with, by its id.
+ *
+ * HMAC-SHA-256 under a shared key is the default: the application that mints a token is the one
+ * that reads it. Ed25519 is for one that mints tokens another reads, which holds only the public
+ * half. The key, not the token, says which: a token names no algorithm, so none can be asked for.
+ * A key is rotated by signing with a new one while `Keys` still reads under the old.
+ */
+export class Signing {
+    readonly #id: string;
+    readonly #key: SharedKey | PrivateKey;
+
+    private constructor(id: string, key: SharedKey | PrivateKey) {
+        this.#id = id;
+        this.#key = key;
+    }
+
+    /**
+     * The shared key `key`, by `id`, that signs with HMAC-SHA-256; refused as `bad_key_id` where
+     * `id` is no key id, and as `weak_key` where `key` is shorter than `FEWEST_KEY_BYTES`.
+     */
+    static hmac(id: string, key: SharedKey): Signing {
+        return new Signing(keyId(id), strong(key));
+    }
+
+    /**
+     * The private key `key`, by `id`, that signs with Ed25519; refused as `bad_key_id` where `id` is
+     * no key id, and as `wrong_key` where `key` is not an Ed25519 key.
+     */
+    static ed25519(id: string, key: PrivateKey): Signing {
+        const checked = keyId(id);
+        if (key.kind() !== 'ed25519') {
+            throw new TokenError('wrong_key');
+        }
+        return new Signing(checked, key);
+    }
+
+    /** The id written into every token it signs. */
+    id(): string {
+        return this.#id;
+    }
+
+    /** The algorithm its key signs with. */
+    algorithm(): Algorithm {
+        return this.#key instanceof SharedKey ? 'HmacSha256' : 'Ed25519';
+    }
+
+    /**
+     * A token as `mint` asks, signed with this key, issued at the second `clock` reads, with its
+     * nonce drawn from `random`, the host's own where none is given.
+     *
+     * It is refused, in the order they are asked, as `bad_purpose`, `bad_lasts` and `bad_subject`
+     * where `mint` is outside what a token carries, `bad_time` where the clock reads before 1970 or
+     * so late that the token would expire past `MOST_SECOND`, `unrandom` where `random` had no
+     * bytes to give, and `crypto` where the key could not sign.
+     */
+    async mint(clock: Clock, mint: Mint, random?: Random): Promise<Minted> {
+        const { purpose, lasts, subject } = mint;
+        if (!name(purpose)) {
+            throw new TokenError('bad_purpose');
+        }
+        if (!Number.isSafeInteger(lasts) || lasts < 1 || lasts > MOST_LIFE) {
+            throw new TokenError('bad_lasts');
+        }
+        if (
+            subject !== undefined &&
+            (subject === '' || utf8(subject).length > MOST_SUBJECT_BYTES)
+        ) {
+            throw new TokenError('bad_subject');
+        }
+        const issued = secondOf(clock.now());
+        // Asked before the sum, which then stays exact. A clock that reads no time is no second.
+        if (!(issued >= 0 && issued <= MOST_SECOND - lasts)) {
+            throw new TokenError('bad_time');
+        }
+        const expires = issued + lasts;
+        const nonce = drawn(random, NONCE_BYTES);
+        const written = unsigned(this.#id, purpose, issued, expires, nonce, subject);
+        let signature: Uint8Array;
+        try {
+            signature = await sign(this.algorithm(), this.#key, signed(written));
+        } catch (error) {
+            throw new TokenError('crypto', String(error));
+        }
+        const token = new Token(`${written}.${base64url(signature)}`);
+        return { token, hash: token.hash(), issued: at(issued), expires: at(expires) };
+    }
+
+    /** Its id and its algorithm, never its key. */
+    toJSON(): { id: string; algorithm: Algorithm } {
+        return { id: this.#id, algorithm: this.algorithm() };
+    }
+}

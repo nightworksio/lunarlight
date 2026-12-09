@@ -1,0 +1,38 @@
+/**
+ * Short signed tokens for a purpose, with an expiry, for a magic link, an invite or a consent
+ * value, made and read as the Rust crate `lunarlight-token` makes and reads them: the same tokens,
+ * byte for byte, the same hashes and the same refusals by the same names.
+ *
+ * - {@link Signing} is the one key new tokens are signed with, HMAC-SHA-256 under a shared key or
+ *   Ed25519, through `crypto-rustcrypto`; {@link Keys} is every key a token is read under, by its
+ *   id, so a key is rotated by signing with a new one while the old one still reads.
+ * - {@link Keys.read} checks the purpose expected, the form, the version, the key id, the
+ *   signature, the purpose and the times against a clock with a leeway, in that order, and
+ *   believes nothing a token claims before its signature holds. Each refusal is a
+ *   {@link TokenError} whose kind is the same in every language.
+ * - A token used once is spent by the caller's store with one compare-and-set on its hash;
+ *   {@link Claims.once} takes whether that write was the first.
+ * - A {@link Token} never prints and leaves through `expose`; its owner keeps a {@link Hash}.
+ */
+
+export {
+    ED25519_BYTES,
+    FEWEST_KEY_BYTES,
+    HASH_PREFIX,
+    HMAC_BYTES,
+    LABEL,
+    LEEWAY,
+    MOST_LIFE,
+    MOST_NAME_BYTES,
+    MOST_SECOND,
+    MOST_SUBJECT_BYTES,
+    MOST_TOKEN_BYTES,
+    NONCE_BYTES,
+    RANDOM_BYTES,
+    TOKEN_VERSION,
+} from './bounds.ts';
+export { KINDS, type Kind, TokenError, refused, says } from './error.ts';
+export { Hash } from './hash.ts';
+export { Claims, type Expect, Keys, type Spend } from './keys.ts';
+export { type Mint, type Minted, Signing } from './signing.ts';
+export { Token } from './token.ts';

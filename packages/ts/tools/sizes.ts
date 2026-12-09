@@ -33,11 +33,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // push message.
     'crypto-rustcrypto': 3_300,
     doctor: 6_000,
-    // Each forge's requests and answers read as the Rust crate reads them, the files on a branch,
-    // their base64 and the several requests of GitHub's commit of several files, and a commit's
-    // checks, a branch's required checks and a kept comment; its links, its flows and its
-    // timestamps are `http`'s, base64 `bytes`'.
-    forge: 14_800,
+    // Each forge's requests and answers read as the Rust crate reads them, and the files on a
+    // branch, their base64 and the several requests of GitHub's commit of several files; its links,
+    // its flows and its timestamps are `http`'s, base64 `bytes`'.
+    forge: 12_800,
     // Discord's and Slack's sessions, the WebSocket addresses and Retry-After.
     gateway: 9_500,
     handoff: 600,
@@ -86,6 +85,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Every format read by its own code, which answers where no module is, beside what it hands the
     // wasm module.
     statement: 18_500,
+    // The form of a token read and written as the Rust crate does, the ring of keys and the claims;
+    // its signatures are made and checked by `crypto-rustcrypto`, and SHA-256 is `bytes`'.
+    token: 3_700,
     // With what it hands the wasm module, the check of an ID token, and the signer; a token and
     // its keys are read by `crypto`, and signatures made and checked by `crypto-rustcrypto`.
     webhook: 9_100,
