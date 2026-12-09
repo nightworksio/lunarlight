@@ -538,11 +538,12 @@ the architecture table lands with the crate.
 - [ ] **P9.1 Placeholders in every catalog syntax.** (agent:
       `lunarlight-extractor`, M) A module of `messageformat` (L2), Rust
       only, for Reef's R2.3: a message read as its text and its
-      placeholders, each with its syntax and its bytes, for Laravel's
-      `:name`, i18next's `{{name}}` and `$t(key)`, vue-i18n's `{name}` and
-      `@:key`, printf's `%s`, `%1$s` and `%(name)s`, Android's `%1$s`,
-      Apple's `%@`, `%lld` and `%#@name@`, and ICU and MF2 through the
-      parser `messageformat` has, so that a check holds a translation's
+      placeholders, each with its syntax and its bytes, for ICU and MF2
+      through the parser `messageformat` has, Laravel's `:name`,
+      Mustache's `{{name}}`, i18next's `{{name}}` and `$t(key)`,
+      vue-i18n's `{name}` and `@:key`, printf's `%s` and `%1$s`, Android's
+      `%1$s`, Apple's `%@`, `%lld` and `%#@name@`, Python's `%` operator
+      (`%(name)s`) and its `str.format` (`{name}`), so that a check holds a translation's
       placeholders to its source's as a multiset. The owner's choices:
       three copies in one project earn it a place because they build on
       `messageformat`, and it is Rust only until another language asks;
