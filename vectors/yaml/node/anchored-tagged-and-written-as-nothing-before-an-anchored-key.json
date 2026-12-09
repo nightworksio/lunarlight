@@ -1,0 +1,19 @@
+{
+  "component": "yaml",
+  "case": "node/anchored-tagged-and-written-as-nothing-before-an-anchored-key",
+  "input": {
+    "text": "a: &x !t\n&k b: 1\n",
+    "path": [
+      "a"
+    ],
+    "tags": true
+  },
+  "expect": {
+    "ok": {
+      "at": 3,
+      "style": "plain",
+      "tag": "!t",
+      "text_at": 8
+    }
+  }
+}

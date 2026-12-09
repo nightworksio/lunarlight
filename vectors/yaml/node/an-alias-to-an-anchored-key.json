@@ -1,0 +1,18 @@
+{
+  "component": "yaml",
+  "case": "node/an-alias-to-an-anchored-key",
+  "input": {
+    "text": "&k a: 1\nb: *k\n",
+    "path": [
+      "b"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "at": 0,
+      "style": "plain",
+      "tag": null,
+      "text_at": 3
+    }
+  }
+}
