@@ -62,7 +62,11 @@ final class ProblemTest extends TestCase
                 Code::declare('i', 'A', 400, 'T', 'D', exit: $exit);
                 self::fail('it is declared');
             } catch (Unexplained $refused) {
-                self::assertStringContainsString('its exit code from 1 to 125', $refused->getMessage());
+                self::assertSame(
+                    '"A" explains nothing; a code is letters, digits, - and _, its status is from 400 to 599,'
+                        . ' its exit code from 1 to 125, and its title and docs are not blank',
+                    $refused->getMessage(),
+                );
             }
         }
         self::assertTrue(Code::exitsWith(1) && Code::exitsWith(125));
