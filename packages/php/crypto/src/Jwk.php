@@ -152,11 +152,13 @@ final readonly class Jwk
     /**
      * The JWK the members `object` are, its keys named `name`.
      *
+     * @internal {@see JwkSet} reads each member of a set with it.
+     *
      * @param array<mixed> $object
      *
      * @throws KeyError
      */
-    private static function object(#[SensitiveParameter] array $object, ?string $name): self
+    public static function object(#[SensitiveParameter] array $object, ?string $name): self
     {
         $id = self::member($object, 'kid');
         $algorithm = self::member($object, 'alg');

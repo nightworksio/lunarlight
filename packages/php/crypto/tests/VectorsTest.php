@@ -6,8 +6,11 @@ namespace Lunarlight\Crypto\Tests;
 
 use LogicException;
 use Lunarlight\Crypto\Algorithm;
+use Lunarlight\Crypto\Compact;
 use Lunarlight\Crypto\Curve;
 use Lunarlight\Crypto\Jwk;
+use Lunarlight\Crypto\JwkSet;
+use Lunarlight\Crypto\JwsError;
 use Lunarlight\Crypto\KeyError;
 use Lunarlight\Crypto\PrivateKey;
 use Lunarlight\Crypto\PublicKey;
@@ -18,9 +21,11 @@ use Lunarlight\Tools\VectorsTestCase;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
+use stdClass;
 
 /**
- * Each vector of `vectors/crypto/algorithm/`, `key/` and `ecdsa/`, answered as the Rust crate's
+ * Each vector of `vectors/crypto/algorithm/`, `key/`, `ecdsa/`, `jwk-set/` and `jws/`, answered as
+ * the Rust crate's
  * `tests/vectors.rs` describes them. Signing, sealing and every check of a signature are the
  * ports': the Ed25519 cases of `verify/`, the agreement, the push messages and the coding are
  * answered by `nightworksio/lunarlight-crypto-rustcrypto`'s own runner, as the Rust adapter
@@ -53,7 +58,9 @@ final class VectorsTest extends VectorsTestCase
     {
         return str_starts_with($case, 'algorithm/')
             || str_starts_with($case, 'key/')
-            || str_starts_with($case, 'ecdsa/');
+            || str_starts_with($case, 'ecdsa/')
+            || str_starts_with($case, 'jwk-set/')
+            || str_starts_with($case, 'jws/');
     }
 
     #[Override]
@@ -69,7 +76,7 @@ final class VectorsTest extends VectorsTestCase
         $cases = array_keys(self::vectors());
         foreach ([
             'algorithm/jws/', 'algorithm/http/', 'key/public/', 'key/private/', 'key/takes/', 'ecdsa/from-der/',
-            'ecdsa/to-der/',
+            'ecdsa/to-der/', 'jwk-set/', 'jws/',
         ] as $part) {
             self::assertNotEmpty(
                 array_filter($cases, static fn(string $case): bool => str_starts_with($case, $part)),
@@ -96,9 +103,11 @@ final class VectorsTest extends VectorsTestCase
                 str_starts_with($this->case, 'ecdsa/to-der/') => self::hexOrNull(
                     self::curve($input)->signatureToDer((string) hex2bin($input->text('fixed'))),
                 ),
+                str_starts_with($this->case, 'jwk-set/') => self::set($input),
+                str_starts_with($this->case, 'jws/') => self::token($input),
                 default => throw new LogicException("no case of {$this->case} is answered here"),
             }];
-        } catch (KeyError $error) {
+        } catch (KeyError|JwsError $error) {
             return ['error' => $error->kind];
         }
     }
@@ -109,6 +118,65 @@ final class VectorsTest extends VectorsTestCase
         $this->case = 'verify/eddsa';
         $this->expectException(LogicException::class);
         $this->answer(Vector::read(array_values(self::vectors())[0][0])->input);
+    }
+
+    /** @return array{keys: list<array{id: ?string, kind: string}>, skipped: list<?string>} */
+    private static function set(Input $input): array
+    {
+        $written = $input->has('text') ? $input->text('text') : self::json($input->any('set'));
+        $limits = $input->has('limits') ? $input->object('limits') : null;
+        $set = $limits === null
+            ? JwkSet::read($written)
+            : JwkSet::read($written, $limits->number('bytes'), $limits->number('keys'));
+        $members = $input->has('set') ? $input->any('set') : null;
+        $keys = $members instanceof stdClass ? ($members->keys ?? null) : null;
+        $listed = \is_array($keys) ? $keys : [];
+        $skipped = [];
+        foreach ($listed as $member) {
+            try {
+                Jwk::read(self::json($member));
+            } catch (KeyError) {
+                $id = $member instanceof stdClass ? ($member->kid ?? null) : null;
+                $skipped[] = \is_string($id) ? $id : null;
+            }
+        }
+        // Each member is read or passed over, and what was passed over is known by its id.
+        self::assertSame(\count($skipped), $set->skipped());
+        foreach (array_filter($skipped, \is_string(...)) as $id) {
+            self::assertTrue($set->skips($id));
+        }
+
+        return [
+            'keys' => array_map(self::described(...), $set->keys()),
+            'skipped' => $skipped,
+        ];
+    }
+
+    /** @return array{algorithm: string, key: array{id: ?string, kind: string}, payload: string} */
+    private static function token(Input $input): array
+    {
+        $accepted = array_map(
+            static fn(mixed $name): Algorithm => Algorithm::fromJws(\is_string($name) ? $name : '')
+                ?? throw new RuntimeException('no algorithm is named so'),
+            array_values((array) $input->any('accepted')),
+        );
+        $keys = JwkSet::read(self::json($input->any('jwks')));
+        $token = $input->has('most')
+            ? Compact::read($input->text('token'), $input->number('most'))
+            : Compact::read($input->text('token'));
+        $algorithm = $token->algorithm($accepted);
+
+        return [
+            'algorithm' => $algorithm->jws(),
+            'key' => self::described($token->key($keys, $algorithm)),
+            'payload' => base64_encode($token->payload()),
+        ];
+    }
+
+    /** @return array{id: ?string, kind: string} */
+    private static function described(Jwk $key): array
+    {
+        return ['id' => $key->id(), 'kind' => $key->kind()->name()];
     }
 
     /** @return ?array{jws: string, http: ?string, key: string} */

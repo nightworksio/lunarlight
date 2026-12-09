@@ -41,6 +41,20 @@ Algorithm::fromHttp('rsa-pss-sha512')?->key(); // KeyKind::Rsa
   and `use`. A member is base64url without padding, in the one spelling an
   encoder writes. A private RSA key is read with its primes, as every
   library signs with them, and one of more primes is refused.
+- `JwkSet::read` reads the keys an issuer publishes, within 256 KiB and 64
+  keys or the bounds given. A member it cannot read is passed over, as RFC
+  7517 allows, so one key of a new kind does not stop the others from being
+  found: `skipped` counts them and `skips` says whether one of them had an
+  id. `find` looks a key up by its `kid` and `only` is the one key a set
+  holds.
+- `Compact::read` reads a JSON Web Signature in its compact form within 16
+  KiB: three parts in base64url and a header that is a JSON object.
+  `algorithm` is the header's `alg`, where the caller accepts it and
+  nothing is marked critical; `key` is the key its `kid` names in a
+  `JwkSet`, or the only one, where it fits the algorithm; and `verify`
+  checks the signature through the callable it is handed. Each refusal is a
+  `JwsError` of the kind the Rust crate names. `Jws` writes a token: its
+  `signingInput`, the `compact` token, and one signed through a callable.
 - `PublicKey` is read from a `SubjectPublicKeyInfo`, PKCS#1, either in PEM,
   or a JWK, and written back as each. Two keys are `equals` however each
   was written. `takes` says whether a signature is made or checked with it
@@ -78,7 +92,8 @@ A secret's bytes leave a key only through a method whose name starts with
 Every reader is bounded, as the crate's is: a key is read from at most
 32 KiB of DER or 64 KiB of text, and an RSA modulus is at most 16384 bits.
 
-The answers are those of `vectors/crypto/algorithm/`, `key/` and `ecdsa/`;
+The answers are those of `vectors/crypto/algorithm/`, `key/`, `ecdsa/`,
+`jwk-set/` and `jws/`;
 the Ed25519 cases of `verify/` are the adapter's, which its own runner
 asks. Signing and
 checking with RSA, ECDSA and HMAC, sealing and the sealed box are the ports
