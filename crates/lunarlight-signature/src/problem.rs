@@ -132,8 +132,10 @@ impl Explain for Unnamed {
 }
 
 /// A document that is no JSON object is not what was sent; one whose
-/// proof is not the receiver's kind is the sender's to prove again; and
-/// an option that names a member a proof writes is the prover's own.
+/// proof is not the receiver's kind is the sender's to prove again, and one
+/// that says no time where the receiver demands one is the sender's to
+/// prove as it demands, as a signature that leaves one out is; and an
+/// option that names a member a proof writes is the prover's own.
 impl Explain for Unproven {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self {
@@ -148,6 +150,7 @@ impl Explain for Unproven {
                 "Check that the document is the JSON object the sender sent, whole.",
             ),
             Self::Early | Self::Expired => ("A document's proof was refused.", UNACTED, CLOCKS),
+            Self::Undated => ("A document's proof was refused.", UNACTED, DEMANDED),
             _ => (
                 "A document's proof was refused.",
                 UNACTED,

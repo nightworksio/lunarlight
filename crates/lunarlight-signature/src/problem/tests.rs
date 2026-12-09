@@ -175,6 +175,7 @@ fn a_proof_refused_or_not_made_says_what_to_correct() {
         (Unproven::Uncanonical(Kind::Number), refused, UNACTED, sent),
         (Unproven::Early, refused, UNACTED, CLOCKS),
         (Unproven::Expired, refused, UNACTED, CLOCKS),
+        (Unproven::Undated, refused, UNACTED, DEMANDED),
         (Unproven::Unproved, refused, UNACTED, kind),
         (Unproven::Shape(Shape::Type), refused, UNACTED, kind),
         (Unproven::Purpose, refused, UNACTED, kind),
