@@ -127,6 +127,9 @@ importers:
       '@nightworksio/lunarlight-crypto':
         specifier: workspace:^
         version: link:../crypto
+      '@nightworksio/lunarlight-secret':
+        specifier: workspace:^
+        version: link:../secret
 
   doctor:
     dependencies:
@@ -184,7 +187,11 @@ importers:
         specifier: workspace:^
         version: link:../secret
 
-  json: {}
+  json:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
 
   locale: {}
 

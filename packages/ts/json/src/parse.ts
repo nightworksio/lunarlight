@@ -1,5 +1,7 @@
 // The reader: a text, as the bytes of its UTF-8, read into a document as the Rust crate reads it.
 
+import { lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+
 import { Document, type Json, type Key, type Kind, type Node } from './document.ts';
 import { JsonError, type Reason } from './error.ts';
 
@@ -37,8 +39,6 @@ const WORDS: readonly (readonly [number, string, Kind, boolean | undefined])[] =
     [0x6e, 'null', 'null', undefined],
 ];
 
-const DECODER = new TextDecoder();
-
 /** A step of a path: a member's key, or an element's index. */
 type Step = string | number;
 
@@ -67,7 +67,7 @@ const isDigit = (byte: number | undefined): boolean =>
  * `limits`, or is not JSON.
  */
 export function parse(text: string, limits: Limits = {}): Document {
-    const bytes = new TextEncoder().encode(text);
+    const bytes = utf8(text);
     const most = limits.bytes ?? BYTES;
     if (bytes.length > most) {
         throw new JsonError('too_large', bytes, most, most);
@@ -292,7 +292,7 @@ class Reader {
             throw this.#wrong('number', start);
         }
         this.#at = at;
-        return DECODER.decode(this.#bytes.subarray(start, at));
+        return lossy(this.#bytes.subarray(start, at));
     }
 
     #digits(from: number): number {
@@ -314,7 +314,7 @@ class Reader {
                 throw this.#wrong('end', this.#bytes.length);
             }
             if (byte === 0x22 || byte === 0x5c) {
-                said += DECODER.decode(this.#bytes.subarray(run, this.#at));
+                said += lossy(this.#bytes.subarray(run, this.#at));
                 if (byte === 0x22) {
                     this.#at++;
                     return said;

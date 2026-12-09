@@ -39,7 +39,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // structured dictionary's reader, a host name, a base, a reference resolved and the links of
     // RFC 8288, each read byte by byte as the Rust crate reads it.
     http: 7_500,
-    // The whole reader, each value with its span and each key written twice, and no other package.
+    // The whole reader, each value with its span and each key written twice; its bytes are read as
+    // text by `bytes`.
     json: 2_400,
     // The four files every implementation reads, whole: IANA's subtag registry, and CLDR's likely
     // subtags and aliases. They are near 30,000 of it; the code that reads a tag is the rest.
