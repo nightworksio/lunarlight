@@ -442,7 +442,8 @@ lunarlight/
                           `schemas/vectors/<component>.schema.json`
   .docs/                  ADRs (adr/), each layer's components (spec/), the
                           parts of TODO.md (todo/), component guides
-  .github/                workflows (ci, codeql, fuzz, pins, release, scorecard, security, sonar)
+  .github/                workflows (ci, codeql, fuzz, php, pins, promote, red, release,
+                          scorecard, security, sonar, trend, whole)
                           and the scripts they share with the justfile
   .config/nextest.toml    the suite's profiles
   fuzz/                   own workspace (nightly): redact, statement, webhook, outward,
@@ -469,7 +470,10 @@ lunarlight/
   runs is excluded by name in `.github/scripts/coverage.sh`, with the reason.
 - Mutation testing: `cargo-mutants` over every crate, the architecture
   tooling included, with no surviving mutant. CI mutates what a pull
-  request or a push to `main` changed and, weekly, the whole workspace.
+  request changed against its base, and what a push to `main` changed
+  since the last commit on `main` where the mutants passed, so what one
+  push leaves is asked again of the next; and the whole workspace over a
+  week of nightly runs.
   It is the one gate `just ci` leaves out, because it is too heavy to run
   before every push; `just mutants` runs it. Every skip is in `.cargo/mutants.toml`, with its reason. The PHP
   polyfills are mutation-tested too.
