@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "host/special/lan-label-inside",
+  "input": {
+    "name": "lan.example"
+  },
+  "expect": {
+    "ok": {
+      "special_use": "example",
+      "customary": null
+    }
+  }
+}

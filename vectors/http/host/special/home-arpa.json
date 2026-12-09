@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "host/special/home-arpa",
+  "input": {
+    "name": "router.home.arpa"
+  },
+  "expect": {
+    "ok": {
+      "special_use": "home.arpa",
+      "customary": null
+    }
+  }
+}

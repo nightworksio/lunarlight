@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "host/special/localdomain",
+  "input": {
+    "name": "box.LocalDomain."
+  },
+  "expect": {
+    "ok": {
+      "special_use": null,
+      "customary": "localdomain"
+    }
+  }
+}

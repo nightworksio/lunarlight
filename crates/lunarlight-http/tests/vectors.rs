@@ -26,6 +26,10 @@
 //!   left and the byte that fault is at, counted from 0 in the text's UTF-8.
 //! - `host/same/…`: `input` adds `other`, a second host name, and `expect`
 //!   is `{ "ok": <bool> }`, whether the two name the same host.
+//! - `host/special/…`: `name` is any text a host is written as, and
+//!   `expect` is `{ "ok": { "special_use", "customary" } }`: the name of
+//!   IANA's registry or `internal` it is or is under, and the customary
+//!   name, `lan` or `localdomain`, each in lower case or `null`.
 //!
 //! A case of `resolve/` has `base` and `reference` in its `input`, and
 //! `expect` is `{ "ok": <the reference resolved against the base> }`, or
@@ -198,7 +202,6 @@ mod runner {
     use std::collections::BTreeMap;
 
     use lunarlight_http::base::origin_of;
-    use lunarlight_http::percent;
     use lunarlight_http::reference::resolve;
     use lunarlight_http::structured::{
         Bare, Item, Member, Parameters, StructuredError, parse_dictionary,
@@ -212,6 +215,7 @@ mod runner {
         CookieError, IdempotencyKey, SameSite, SetCookie, cookie_header, cookies,
     };
     use lunarlight_http::{Jar, Scope};
+    use lunarlight_http::{host, percent};
     use lunarlight_secret::withheld::Quoted;
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_testkit::FakeClock;
@@ -782,6 +786,12 @@ mod runner {
     /// The answer to a vector of `case` below `host/`.
     fn host(case: &str, input: &Input) -> Json {
         let text = input.name.as_deref().expect("the vector names a host name");
+        if case.starts_with("host/special/") {
+            return json!({ "ok": {
+                "special_use": host::special_use(text),
+                "customary": host::customary(text),
+            } });
+        }
         let read = HostName::new(text);
         if case.starts_with("host/read/") {
             match read {

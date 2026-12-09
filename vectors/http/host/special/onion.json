@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "host/special/onion",
+  "input": {
+    "name": "abc.onion"
+  },
+  "expect": {
+    "ok": {
+      "special_use": "onion",
+      "customary": null
+    }
+  }
+}

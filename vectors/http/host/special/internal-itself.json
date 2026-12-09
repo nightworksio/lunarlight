@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "host/special/internal-itself",
+  "input": {
+    "name": "internal"
+  },
+  "expect": {
+    "ok": {
+      "special_use": "internal",
+      "customary": null
+    }
+  }
+}

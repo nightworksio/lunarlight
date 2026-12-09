@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "host/special/suffix-not-a-label",
+  "input": {
+    "name": "myexample"
+  },
+  "expect": {
+    "ok": {
+      "special_use": null,
+      "customary": null
+    }
+  }
+}

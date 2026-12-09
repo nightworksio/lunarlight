@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "host/special/localhost",
+  "input": {
+    "name": "localhost"
+  },
+  "expect": {
+    "ok": {
+      "special_use": "localhost",
+      "customary": null
+    }
+  }
+}

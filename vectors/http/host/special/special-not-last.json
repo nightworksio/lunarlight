@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "host/special/special-not-last",
+  "input": {
+    "name": "example.com.evil"
+  },
+  "expect": {
+    "ok": {
+      "special_use": null,
+      "customary": null
+    }
+  }
+}

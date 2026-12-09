@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "host/special/near-miss",
+  "input": {
+    "name": "example.co"
+  },
+  "expect": {
+    "ok": {
+      "special_use": null,
+      "customary": null
+    }
+  }
+}

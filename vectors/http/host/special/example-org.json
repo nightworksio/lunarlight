@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "host/special/example-org",
+  "input": {
+    "name": "a.example.org"
+  },
+  "expect": {
+    "ok": {
+      "special_use": "example.org",
+      "customary": null
+    }
+  }
+}

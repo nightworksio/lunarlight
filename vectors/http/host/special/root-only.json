@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "host/special/root-only",
+  "input": {
+    "name": "."
+  },
+  "expect": {
+    "ok": {
+      "special_use": null,
+      "customary": null
+    }
+  }
+}

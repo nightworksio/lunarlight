@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "host/special/alt",
+  "input": {
+    "name": "name.alt"
+  },
+  "expect": {
+    "ok": {
+      "special_use": "alt",
+      "customary": null
+    }
+  }
+}

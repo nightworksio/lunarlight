@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "host/special/deprecated-kept",
+  "input": {
+    "name": "x.eap-noob.arpa"
+  },
+  "expect": {
+    "ok": {
+      "special_use": "eap-noob.arpa",
+      "customary": null
+    }
+  }
+}

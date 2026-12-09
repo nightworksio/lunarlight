@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "host/special/under-localhost",
+  "input": {
+    "name": "app.localhost"
+  },
+  "expect": {
+    "ok": {
+      "special_use": "localhost",
+      "customary": null
+    }
+  }
+}

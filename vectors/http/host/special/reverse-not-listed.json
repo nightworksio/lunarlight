@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "host/special/reverse-not-listed",
+  "input": {
+    "name": "11.in-addr.arpa"
+  },
+  "expect": {
+    "ok": {
+      "special_use": null,
+      "customary": null
+    }
+  }
+}

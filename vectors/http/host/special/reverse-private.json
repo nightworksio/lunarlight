@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "host/special/reverse-private",
+  "input": {
+    "name": "1.0.0.10.in-addr.arpa"
+  },
+  "expect": {
+    "ok": {
+      "special_use": "10.in-addr.arpa",
+      "customary": null
+    }
+  }
+}

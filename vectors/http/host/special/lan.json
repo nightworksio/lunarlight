@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "host/special/lan",
+  "input": {
+    "name": "printer.lan"
+  },
+  "expect": {
+    "ok": {
+      "special_use": null,
+      "customary": "lan"
+    }
+  }
+}

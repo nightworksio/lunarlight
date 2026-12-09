@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "host/special/arpa-alone",
+  "input": {
+    "name": "arpa"
+  },
+  "expect": {
+    "ok": {
+      "special_use": null,
+      "customary": null
+    }
+  }
+}
