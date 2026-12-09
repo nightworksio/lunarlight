@@ -50,6 +50,11 @@ export class NewValue {
         return new NewValue({ kind: 'array', items: [...items] });
     }
 
+    /** An array of the strings `texts`, in their order, as the Rust crate's `New::strings` is. */
+    static strings(texts: readonly string[]): NewValue {
+        return NewValue.array(texts.map((text) => NewValue.string(text)));
+    }
+
     /** An object of these, its members in this order; a key given twice is written twice. */
     static object(members: readonly (readonly [string, NewValue])[]): NewValue {
         return new NewValue({ kind: 'object', members: [...members] });

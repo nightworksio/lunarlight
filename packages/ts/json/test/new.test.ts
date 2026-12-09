@@ -39,3 +39,8 @@ test('an array nested deeper than the stack goes is written', () => {
     const long = NewValue.array(Array.from({ length: 200_000 }, () => NewValue.null()));
     expect(long.compact()).toBe(`[${Array.from({ length: 200_000 }, () => 'null').join(',')}]`);
 });
+
+test('strings are an array of each in its order', () => {
+    expect(NewValue.strings(['b', 'a"']).compact()).toBe('["b","a\\""]');
+    expect(NewValue.strings([]).compact()).toBe('[]');
+});
