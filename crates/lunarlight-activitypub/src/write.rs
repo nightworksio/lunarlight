@@ -19,10 +19,5 @@ pub(crate) fn object<'v>(members: impl IntoIterator<Item = (&'v str, Option<New<
     )
 }
 
-/// The strings of `items`, as an array.
-pub(crate) fn strings(items: &[String]) -> New<'_> {
-    New::Array(items.iter().map(|item| New::String(item)).collect())
-}
-
 #[cfg(test)]
 mod tests;

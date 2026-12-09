@@ -268,7 +268,7 @@ impl NodeInfo {
                     ("homepage", software.homepage.as_deref().map(New::String)),
                 ])),
             ),
-            ("protocols", Some(write::strings(&self.protocols))),
+            ("protocols", Some(New::strings(&self.protocols))),
             (
                 "services",
                 Some(New::Object(vec![

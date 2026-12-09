@@ -444,7 +444,7 @@ impl Jrd {
     /// lists them, the same bytes in every build.
     #[must_use]
     pub fn to_json(&self) -> String {
-        let aliases = (!self.aliases.is_empty()).then(|| write::strings(&self.aliases));
+        let aliases = (!self.aliases.is_empty()).then(|| New::strings(&self.aliases));
         write::object([
             ("subject", self.subject.as_deref().map(New::String)),
             ("aliases", aliases),

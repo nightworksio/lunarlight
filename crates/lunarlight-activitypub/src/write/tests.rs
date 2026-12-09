@@ -11,8 +11,8 @@ fn an_object_keeps_the_order_its_members_are_given_in() {
             "m",
             Some(New::Array(vec![New::String("x"), New::Number("1")])),
         ),
-        ("s", Some(strings(&listed))),
-        ("b", Some(strings(&[]))),
+        ("s", Some(New::strings(&listed))),
+        ("b", Some(New::strings::<String>(&[]))),
         ("c", Some(object([]))),
     ]);
     assert_eq!(
