@@ -7,7 +7,7 @@
 // through the caller's function, and a caller that sends in its own way calls `start` and then
 // `answer` with each response until it is done.
 
-import type { Secret, SecretText } from '@nightworksio/lunarlight-secret';
+import { Secret, type SecretText } from '@nightworksio/lunarlight-secret';
 
 import type { HttpResponse } from './response.ts';
 
@@ -20,7 +20,8 @@ export const MOST_RESPONSE: number = 32 << 20;
 /**
  * One request, as a value: nothing here sends it, so the caller hands it to its own client and the
  * answer back to the flow that asked for it. Its URL and its headers are `SecretText`, so a token
- * either carries is not shown where the request is printed, and a body that carries a credential, as a form with a
+ * either carries is not shown where the request is printed. Its body is a text, or bytes where it is
+ * no text, as the Rust crate's body is bytes; one that carries a credential, as a form with a
  * client's secret does, is a `Secret`, as the Rust crate's sealed body is shown by its length alone:
  * the client reads it through {@link exposedBody}. The client reads at most `mostBytes` of the
  * answer, and hands over an `HttpResponse` without its body where the answer is longer.
@@ -36,8 +37,11 @@ export interface HttpRequest {
     readonly url: SecretText;
     /** Each name and value, in the order they are sent. */
     readonly headers: readonly (readonly [string, SecretText])[];
-    /** The body, where the request sends one: a `Secret` where it carries a credential. */
-    readonly body: string | Secret | undefined;
+    /**
+     * The body, where the request sends one: a text, bytes where it is no text, such as a sealed
+     * push message, or a `Secret` where it carries a credential.
+     */
+    readonly body: string | Uint8Array<ArrayBuffer> | Secret | undefined;
     /** The most bytes of the answer's body that are read, {@link MOST_RESPONSE} where nothing says otherwise. */
     readonly mostBytes: number;
     /**
@@ -67,12 +71,12 @@ export function replacing(request: HttpRequest, name: string, value: SecretText)
 }
 
 /**
- * The body of `request` as it is sent, a `Secret` exposed: for the client that sends it, and for
- * nothing else.
+ * The body of `request` as it is sent, a text or bytes, a `Secret` exposed: for the client that
+ * sends it, and for nothing else. Either is what `fetch` takes as a body.
  */
-export function exposedBody(request: HttpRequest): string | undefined {
+export function exposedBody(request: HttpRequest): string | Uint8Array<ArrayBuffer> | undefined {
     const { body } = request;
-    return typeof body === 'object' ? body.expose() : body;
+    return body instanceof Secret ? body.expose() : body;
 }
 
 /**

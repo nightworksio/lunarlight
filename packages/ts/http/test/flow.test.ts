@@ -122,6 +122,11 @@ test('a body that carries a credential is a secret the client exposes', () => {
     ]).toEqual(['{}', undefined]);
 });
 
+test('a body of bytes is sent as the bytes it is', () => {
+    const bytes = Uint8Array.from([0, 0xff, 0x80]);
+    expect(exposedBody({ ...get('https://push.example'), body: bytes })).toBe(bytes);
+});
+
 test('a request whose URL carries a token shows none of it', () => {
     const url = SecretText.of('https://api.telegram.example/bot')
         .thenSecret(Secret.of('123:hunter2'))
