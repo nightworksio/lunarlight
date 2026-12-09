@@ -1,0 +1,170 @@
+import { inspect } from 'node:util';
+
+import { codes } from '@nightworksio/lunarlight-problem';
+import { describe, expect, test } from 'vitest';
+
+import {
+    Api,
+    Change,
+    Committed,
+    ENTRY_KINDS,
+    File,
+    ForgeError,
+    type HttpResponse,
+    type Kind,
+    Revision,
+} from '../src/index.ts';
+import { exposedBody } from '@nightworksio/lunarlight-http';
+import { entryKindOf } from '../src/tree.ts';
+
+const SHA = '0123456789abcdef0123456789abcdef01234567';
+
+/** A response of `status` and `body`. */
+function response(status: number, body: string | Uint8Array | null): HttpResponse {
+    return { status, headers: [], body };
+}
+
+/** The kind of what `asked` throws, or nothing where it throws nothing. */
+function kindOf(asked: () => unknown): Kind | undefined {
+    try {
+        asked();
+    } catch (error) {
+        if (error instanceof ForgeError) {
+            return error.kind;
+        }
+        throw error;
+    }
+    return undefined;
+}
+
+describe('files on a branch', () => {
+    test('a change and a file show no content', () => {
+        const change = Change.new('m')
+            .create('a', 'hunter2')
+            .update('b', new Uint8Array([1, 2]), new Revision('r1'))
+            .delete('c', new Revision('r2'));
+        expect([change.message(), change.len(), change.isEmpty()]).toEqual(['m', 3, false]);
+        expect(Change.new('m').isEmpty()).toBe(true);
+        expect(change.toJSON()).toEqual({
+            message: 'm',
+            files: ['create a, 7 bytes', 'update b, 2 bytes, at r1', 'delete c, at r2'],
+        });
+        expect(inspect(change)).not.toContain('hunter2');
+        const file = new File('a/b', 's', new Revision('r'), new TextEncoder().encode('hunter2'));
+        expect(JSON.stringify(file)).toBe(
+            '{"path":"a/b","sha":"s","revision":"r","content":"7 bytes"}',
+        );
+        expect(inspect(file)).not.toContain('hunter2');
+        const sent = Api.github()
+            .repository('a/b')
+            .commitFiles('main', Change.new('m').create('a', 'hunter2'))
+            .start();
+        expect(inspect(sent)).not.toContain('aHVudGVyMg');
+        expect(JSON.stringify(sent)).not.toContain('aHVudGVyMg');
+        expect(exposedBody(sent)).toContain('aHVudGVyMg');
+    });
+
+    test('a file is read and a change committed with any client', async () => {
+        const read = await Api.gitlab()
+            .repository('a/b')
+            .file('main', 'a/b')
+            .run(() =>
+                Promise.resolve(
+                    response(
+                        200,
+                        '{"blob_id":"b","last_commit_id":"c","size":1,"encoding":"base64","content":"eA=="}',
+                    ),
+                ),
+            );
+        expect([read?.sha(), read?.revision().asStr(), read?.content()]).toEqual([
+            'b',
+            'c',
+            new Uint8Array([120]),
+        ]);
+        const made = await Api.codeberg()
+            .repository('a/b')
+            .commitFiles('main', Change.new('m').create('a', 'x'))
+            .run(() => Promise.resolve(response(201, '{"commit":{"sha":"c1"}}')));
+        expect(made).toBeInstanceOf(Committed);
+        expect(made.commit()).toBe('c1');
+    });
+
+    test("a GitHub blob's bytes are read as they are, not as text", () => {
+        const flow = Api.github().repository('a/b').file('main', 'a');
+        flow.start();
+        flow.answer(response(200, '{"type":"file","sha":"s","size":2,"content":""}'));
+        const step = flow.answer(response(200, new Uint8Array([0xff, 0])));
+        expect(step.act === 'done' ? step.found?.content() : undefined).toEqual(
+            new Uint8Array([0xff, 0]),
+        );
+    });
+
+    test('GitHub compares each file at the head by its type and sha', () => {
+        const change = Change.new('m')
+            .update('a', 'x', new Revision('s1'))
+            .update('b', 'y', new Revision('s2'));
+        const branch = '{"commit":{"sha":"h","commit":{"tree":{"sha":"t"}}}}';
+        for (const [second, kind] of [
+            ['{"type":"file","sha":"s2"}', undefined],
+            ['{"type":"file","sha":"other"}', 'conflict'],
+            ['{"type":"dir","sha":"s2"}', 'conflict'],
+            ['{"type":1,"sha":"s2"}', 'conflict'],
+            ['{"type":"file"}', 'conflict'],
+            ['"file"', 'conflict'],
+            ['not json', 'malformed'],
+        ] as const) {
+            const flow = Api.github().repository('a/b').commitFiles('main', change);
+            flow.start();
+            flow.answer(response(200, branch));
+            flow.answer(response(200, '{"type":"file","sha":"s1"}'));
+            expect(kindOf(() => flow.answer(response(200, second)))).toBe(kind);
+        }
+    });
+
+    test('each kind of entry is told by its type and mode', () => {
+        expect(
+            [
+                ['blob', '100644'],
+                ['blob', '100755'],
+                ['blob', '120000'],
+                ['tree', '040000'],
+                ['commit', '160000'],
+                ['tag', '100644'],
+            ].map(([kind = '', mode = '']) => entryKindOf(kind, mode)),
+        ).toEqual(['file', 'executable', 'link', 'directory', 'submodule', undefined]);
+        expect(ENTRY_KINDS).toEqual(['file', 'executable', 'link', 'directory', 'submodule']);
+    });
+
+    test('a branch is made from a full sha alone', () => {
+        const github = Api.github().repository('a/b');
+        for (const from of [
+            '',
+            'abc',
+            SHA.toUpperCase(),
+            `${SHA}a`,
+            `g${SHA.slice(1)}`,
+            `${SHA}\n`,
+        ]) {
+            expect(kindOf(() => github.createBranch('b', from))).toBe('bad_name');
+        }
+        expect(github.createBranch('b', 'a'.repeat(64)).start().body).toBe(
+            `{"ref":"refs/heads/b","sha":"${'a'.repeat(64)}"}`,
+        );
+        expect(Api.gitlab().repository('a/b').createBranch('b', SHA).start().body).toBe('{}');
+    });
+
+    test('a write says what to do about it', () => {
+        const { FORGE: code } = codes('https://acme.example/errors', {
+            FORGE: { code: 'ACME-8', status: 502, title: 'Forge', docs: 'Look.' },
+        });
+        const todo = (kind: Kind): string => new ForgeError(kind).explain(code).todo;
+        expect(todo('bad_path')).toBe(
+            "Name the API by its HTTPS URL, the repository as `owner/name` or a GitLab project's full path, give each title, branch, tag and message, and each file by its path, once.",
+        );
+        expect(todo('conflict')).toBe(
+            'Read what the branch holds now, then write again against it.',
+        );
+        expect(todo('not_a_file')).toBe('Name the path of a file.');
+        expect(todo('missing')).toBe('Make the branch, or name one that is there.');
+    });
+});

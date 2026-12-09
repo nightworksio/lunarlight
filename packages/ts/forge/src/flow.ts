@@ -10,7 +10,7 @@ import {
     run,
 } from '@nightworksio/lunarlight-http';
 
-import { checked } from './answer.ts';
+import { checked, written } from './answer.ts';
 import { ForgeError } from './error.ts';
 import type { Forge } from './forge.ts';
 
@@ -61,12 +61,20 @@ export class Create<T> implements Flow<T> {
     readonly #forge: Forge;
     readonly #request: HttpRequest;
     readonly #read: Reader<T>;
+    readonly #compared: boolean;
 
-    /** @internal */
-    constructor(forge: Forge, request: HttpRequest, read: Reader<T>) {
+    /**
+     * The flow that sends `request` and reads what was made by `read`; where it is `compared`, a
+     * write the forge compares with what the branch holds, whose conflicts it tells by its own
+     * statuses.
+     *
+     * @internal
+     */
+    constructor(forge: Forge, request: HttpRequest, read: Reader<T>, compared = false) {
         this.#forge = forge;
         this.#request = request;
         this.#read = read;
+        this.#compared = compared;
     }
 
     start(): HttpRequest {
@@ -76,10 +84,14 @@ export class Create<T> implements Flow<T> {
     /**
      * @throws {ForgeError} where the forge refuses, as it does a repository the token may not write
      *   to with `404` or `403` and a pull request whose branch has one open with `422`, or answers
-     *   what is too long or not what it made
+     *   what is too long or not what it made. A write compared with what the branch holds is
+     *   refused as `conflict` or `missing` by the forge's statuses.
      */
     answer(response: HttpResponse): Step<T> {
-        const made = this.#read(this.#forge, checked(this.#forge, response));
+        const body = this.#compared
+            ? written(this.#forge, response)
+            : checked(this.#forge, response);
+        const made = this.#read(this.#forge, body);
         if (made === undefined) {
             throw new ForgeError('malformed');
         }

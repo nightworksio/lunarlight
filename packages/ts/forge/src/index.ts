@@ -12,12 +12,22 @@
  *   request, in the header the forge reads, and is never shown.
  * - {@link Repository} is one repository below it, by its path, or a GitLab project by its number
  *   ({@link Api.project}). It lists and reads issues, pull requests, commits and releases, opens
- *   issues and pull requests, publishes releases and comments.
+ *   issues and pull requests, publishes releases and comments, and reads and writes the files on
+ *   a branch.
  * - Each of those is a {@link Flow} of the http package, here as there: it hands over each request
  *   and reads each answer, so the caller sends them with any client, in Node, in a Worker or in a
  *   test. Its `run`, or {@link run}, drives one with a function that sends a request.
  * - A listing reads page after page, by the `Link` each page names its next by, and refuses a next
  *   page outside the API it was asked of, where its token would go along, as `elsewhere`.
+ * - {@link Repository.file} reads a {@link File} on a branch with the {@link Revision} a write
+ *   names to replace it, and {@link Repository.commitFiles} writes a {@link Change} of one file or
+ *   several as one commit, each file made only where none is and replaced or removed only at the
+ *   revision it names. A write is refused as `conflict` where the branch does not hold what it
+ *   expects, as each forge tells by its own statuses, and nothing is written. A blob sha is the
+ *   hash of what a file holds, so a file written back as it was has the sha it had: a caller that
+ *   must tell each write from every other writes something new into each. A {@link Branch} is
+ *   read or made from a commit's full sha, and a tree's {@link Entry}s are listed however deep. A
+ *   file's content is sent as a `Secret` body, and no JSON of a file or a change shows it.
  *
  * Every answer is read as strictly as the Rust crate reads it, and every time is a {@link Moment}
  * to the nanosecond. A refusal is a {@link ForgeError} of the kind it has in every language: a
@@ -37,6 +47,18 @@ export {
     Repository,
 } from './api.ts';
 export { MOST_SAID } from './answer.ts';
+export { Branch } from './branch.ts';
+export {
+    MOST_CHANGED,
+    MOST_FILE_PATH,
+    Change,
+    Committed,
+    Committing,
+    File,
+    ReadFile,
+    Revision,
+} from './files.ts';
+export { ENTRY_KINDS, Entry, type EntryKind } from './tree.ts';
 export { type Context, ForgeError, KINDS, type Kind } from './error.ts';
 export {
     AGENT,

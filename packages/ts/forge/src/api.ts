@@ -1,7 +1,6 @@
 // A forge's API, the repositories below it, and what is asked of them.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
-import { quoted } from '@nightworksio/lunarlight-json';
+import { base64, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     Base,
     type HttpRequest,
@@ -9,9 +8,19 @@ import {
     percentEncode,
     percentForm,
 } from '@nightworksio/lunarlight-http';
-import { SecretText } from '@nightworksio/lunarlight-secret';
+import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
-import { byBytes } from './compact.ts';
+import { type Sent, bodyOf } from './body.ts';
+import { Branch, HEADS } from './branch.ts';
+import {
+    type Change,
+    Committing,
+    MOST_CHANGED,
+    ReadFile,
+    checkedPath,
+    pathSegments,
+} from './files.ts';
+import { Entry } from './tree.ts';
 import { ForgeError } from './error.ts';
 import {
     AGENT,
@@ -216,11 +225,16 @@ export class Api {
     }
 
     /**
-     * A request with `method` to `url`, with the headers the forge reads and the token.
+     * A request with `method` to `url`, with the headers the forge reads and the token, and `body`
+     * where it has one: a `Secret` where it holds what a file holds, so that it is not shown.
      *
      * @internal
      */
-    request(method: 'GET' | 'POST', url: string, body?: string): HttpRequest {
+    request(
+        method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+        url: string,
+        body?: string | Secret,
+    ): HttpRequest {
         const headers: (readonly [string, SecretText])[] =
             this.#forge === 'github'
                 ? [
@@ -390,8 +404,6 @@ export class NewRelease {
 }
 
 /** What a body sent may hold. */
-type Sent = string | number | boolean | readonly string[] | readonly number[];
-
 /** A repository on a forge, and the flows that read and write it. */
 export class Repository {
     readonly #api: Api;
@@ -677,6 +689,189 @@ export class Repository {
         );
     }
 
+    /**
+     * The flow that reads the file at `path` on `branch`, a branch, a tag or a commit, with what a
+     * write names to replace it.
+     *
+     * @throws {ForgeError} `bad_path` where `path` is not a file's path, and `bad_name` where
+     *   `branch` is empty or longer than is read
+     */
+    file(branch: string, path: string): ReadFile {
+        const checked = checkedPath(path);
+        const reference = queried(branch);
+        const tail =
+            this.forge() === 'gitlab'
+                ? `/repository/files/${escaped(checked)}?ref=${reference}`
+                : `/contents/${pathSegments(checked)}?ref=${reference}`;
+        return new ReadFile(this, checked, this.#get(tail));
+    }
+
+    /**
+     * The flow that writes `change` on `branch` as one commit, each of its files compared with what
+     * it expects.
+     *
+     * GitHub takes one file through its contents API and several through its Git data API, which
+     * writes each file as a plain file; Forgejo takes one through its contents API and several
+     * through its own API of changed files; GitLab takes any through its commits API.
+     *
+     * @throws {ForgeError} `bad_name` where `branch` names nothing or a revision is empty or longer
+     *   than is read; `bad_path` where a path is not a file's; `empty` where the message is blank
+     *   or the change writes no file; and `too_many` where it writes more than
+     *   {@link MOST_CHANGED} files or one twice
+     */
+    commitFiles(branch: string, change: Change): Committing {
+        segment(branch);
+        if (change.isEmpty() || blank(change.message())) {
+            throw new ForgeError('empty');
+        }
+        if (change.len() > MOST_CHANGED) {
+            throw new ForgeError('too_many');
+        }
+        const paths = new Set<string>();
+        for (const { path, revision } of change.files()) {
+            if (paths.has(checkedPath(path))) {
+                throw new ForgeError('too_many');
+            }
+            paths.add(path);
+            const named = revision?.asStr();
+            if (named !== undefined && (named === '' || utf8(named).length > MOST_NAME)) {
+                throw new ForgeError('bad_name');
+            }
+        }
+        return new Committing(this, branch, change, this.#whole(branch, change));
+    }
+
+    /**
+     * The flow that reads the branch `name`: it, or nothing where there is none.
+     *
+     * @throws {ForgeError} `bad_name` where `name` is empty, `.` or `..`, or longer than is read
+     */
+    branch(name: string): Get<Branch> {
+        const named = segment(name);
+        const tail =
+            this.forge() === 'gitlab' ? `/repository/branches/${named}` : `/branches/${named}`;
+        return new Get(this.forge(), this.#get(tail), (on, body) => Branch.one(on, body));
+    }
+
+    /**
+     * The flow that makes the branch `name` at the commit `from`, and reads it as it was made.
+     *
+     * A branch is made from a commit's full sha alone, as a branch or a tag named in its place
+     * would be read as each forge reads it, which differs, and a short sha as GitHub reads none.
+     *
+     * @throws {ForgeError} `bad_name` where `name` is empty, `.` or `..`, or longer than is read,
+     *   or `from` is not a full sha of 40 or 64 lower-case hexadecimal digits. The forge refuses a
+     *   branch that is there as `conflict`, and a commit that is not there as `missing` or
+     *   `conflict`, as it tells them.
+     */
+    createBranch(name: string, from: string): Create<Branch> {
+        segment(name);
+        if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u.test(from)) {
+            throw new ForgeError('bad_name');
+        }
+        const forge = this.forge();
+        let request: HttpRequest;
+        if (forge === 'github') {
+            request = this.#send('/git/refs', { ref: HEADS + name, sha: from });
+        } else if (forge === 'gitlab') {
+            const tail = `/repository/branches?branch=${queried(name)}&ref=${escaped(from)}`;
+            request = this.#send(tail, {});
+        } else {
+            request = this.#send('/branches', { new_branch_name: name, old_ref_name: from });
+        }
+        return new Create(forge, request, (on, body) => Branch.made(on, body), true);
+    }
+
+    /**
+     * The flow that lists the entries of the tree at `reference`, a branch, a tag or a commit,
+     * below `path`, or below its root where it names none, however deep, each with its path from
+     * the root.
+     *
+     * GitHub answers it in one page, which it cuts short past its own limit, and the listing is not
+     * whole where it does; Forgejo and GitLab page it.
+     *
+     * @throws {ForgeError} `bad_path` where `path` is not a path, and `bad_name` where `reference`
+     *   names nothing
+     */
+    tree(reference: string, path?: string): Listing<Entry> {
+        const below = path === undefined ? undefined : checkedPath(path);
+        const forge = this.forge();
+        const size = this.#size();
+        let tail: string;
+        if (forge === 'gitlab') {
+            const at = below === undefined ? '' : `path=${percentForm(below)}&`;
+            tail = `/repository/tree?${at}ref=${queried(reference)}&recursive=true&per_page=${size}`;
+        } else {
+            const at = below === undefined ? '' : `:${pathSegments(below)}`;
+            const query = forge === 'github' ? 'recursive=1' : `recursive=true&per_page=${size}`;
+            tail = `/git/trees/${segment(reference)}${at}?${query}`;
+        }
+        return new Listing(this, this.#url + tail, (on, body) => Entry.page(on, below ?? '', body));
+    }
+
+    /**
+     * The one request that writes `change` on `branch`, where the forge takes it whole; on GitHub,
+     * of its first file alone, which is all it writes where it is the one file the change writes.
+     */
+    #whole(branch: string, change: Change): HttpRequest {
+        const message = change.message();
+        const files = change.files();
+        const forge = this.forge();
+        if (forge === 'gitlab') {
+            const actions = files.map(({ word, path, content, revision }) => {
+                const action: Record<string, Sent> = { action: word, file_path: path };
+                if (content !== undefined) {
+                    action['content'] = base64(content);
+                    action['encoding'] = 'base64';
+                }
+                if (revision !== undefined) {
+                    action['last_commit_id'] = revision.asStr();
+                }
+                return action;
+            });
+            const body = { branch, commit_message: message, actions };
+            return this.#sealed('POST', '/repository/commits', body);
+        }
+        if (forge === 'forgejo' && files.length > 1) {
+            const changed = files.map(({ word, path, content, revision }) => {
+                const written: Record<string, Sent> = { operation: word, path };
+                if (content !== undefined) {
+                    written['content'] = base64(content);
+                }
+                if (revision !== undefined) {
+                    written['sha'] = revision.asStr();
+                }
+                return written;
+            });
+            return this.#sealed('POST', '/contents', { branch, message, files: changed });
+        }
+        // A change writes a file, which `commitFiles` has made sure of.
+        const [{ word, path, content, revision }] = files as [(typeof files)[number]];
+        let method: 'DELETE' | 'POST' | 'PUT' = 'PUT';
+        if (word === 'delete') {
+            method = 'DELETE';
+        } else if (forge === 'forgejo' && word === 'create') {
+            method = 'POST';
+        }
+        const body: Record<string, Sent> = { message, branch };
+        if (content !== undefined) {
+            body['content'] = base64(content);
+        }
+        if (revision !== undefined) {
+            body['sha'] = revision.asStr();
+        }
+        return this.#sealed(method, `/contents/${pathSegments(path)}`, body);
+    }
+
+    /** A request sending `body` as JSON with `method` to `tail` below it, sealed, as it holds what a file holds. */
+    #sealed(
+        method: 'POST' | 'PUT' | 'DELETE',
+        tail: string,
+        body: Readonly<Record<string, Sent>>,
+    ): HttpRequest {
+        return this.#api.request(method, this.#url + tail, Secret.of(bodyOf(body)));
+    }
+
     /** How many items a page of its listings asks for. */
     #size(): number {
         return this.#api.readWithin().pageOn(this.forge());
@@ -689,27 +884,8 @@ export class Repository {
 
     /** A request posting `sent` as JSON to `tail` below it. */
     #send(tail: string, sent: Readonly<Record<string, Sent>>): HttpRequest {
-        return this.#api.request('POST', this.#url + tail, written(sent));
+        return this.#api.request('POST', this.#url + tail, bodyOf(sent));
     }
-}
-
-/**
- * `members` written as JSON, as the Rust crate writes a body: its members in the order of their
- * keys' bytes, with no space between them, and each text as `quoted` writes it.
- */
-function written(members: Readonly<Record<string, Sent>>): string {
-    const value = (held: Sent | string | number): string => {
-        if (typeof held === 'string') {
-            return quoted(held);
-        }
-        if (typeof held === 'number' || typeof held === 'boolean') {
-            return String(held);
-        }
-        return `[${held.map(value).join(',')}]`;
-    };
-    const sorted = Object.entries(members).sort(([one], [other]) => byBytes(one, other));
-    const written = sorted.map(([name, held]) => `${quoted(name)}:${value(held)}`);
-    return `{${written.join(',')}}`;
 }
 
 /**

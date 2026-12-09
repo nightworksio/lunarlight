@@ -45,8 +45,18 @@ export class Listed<T> {
     }
 }
 
-/** What reads one page of a listing. */
-type PageReader<T> = (forge: Forge, body: string) => Page<T>;
+/**
+ * Where a listing stands after a page: `paged` where the next page is found as any listing's is;
+ * `last` where it is all the forge lists, as GitHub answers a tree whole, in one page; and `cut`
+ * where the forge listed only part of it and lists no more, as GitHub cuts a tree short past its
+ * own limit.
+ *
+ * @internal
+ */
+export type End = 'paged' | 'last' | 'cut';
+
+/** What reads one page of a listing, and where the listing stands after it, `paged` where it does not say. */
+type PageReader<T> = (forge: Forge, body: string) => Page<T> | readonly [readonly T[], number, End];
 
 /**
  * The flow of a listing: every item, in the order the forge lists them, page by page, or nothing
@@ -70,7 +80,8 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
 
     /**
      * The listing of `first`, the URL of its first page, each page read by `read`, which answers
-     * the items it lists that are asked for and how many it lists in all; `since` names the query
+     * the items it lists that are asked for, how many it lists in all, and where the listing stands
+     * after it; `since` names the query
      * parameter that asks for the items changed since a moment, where the listing has one.
      *
      * @internal
@@ -123,10 +134,13 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
             return { act: 'done', found: undefined };
         }
         const forge = this.#repository.forge();
-        const [items, listed] = this.#read(forge, checked(forge, response));
+        const [items, listed, end = 'paged'] = this.#read(forge, checked(forge, response));
         this.#found.push(...items);
+        if (end === 'cut') {
+            return { act: 'done', found: this.#done(false) };
+        }
         const limits = this.#repository.api().readWithin();
-        const next = listed === 0 ? undefined : this.#next(response, listed);
+        const next = listed === 0 || end === 'last' ? undefined : this.#next(response, listed);
         if (next === undefined) {
             return { act: 'done', found: this.#done(true) };
         }

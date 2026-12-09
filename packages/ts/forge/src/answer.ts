@@ -22,13 +22,54 @@ export const MOST_SAID = 512;
  *   reads
  */
 export function checked(forge: Forge, response: HttpResponse): string {
+    return bodyText(checkedBody(forge, response));
+}
+
+/**
+ * The body of `response`, as it was handed over, where it answered what was asked: for bytes that
+ * are not text, as a file's are.
+ *
+ * @throws {ForgeError} as {@link checked} does
+ */
+export function checkedBody(forge: Forge, response: HttpResponse): Uint8Array | string {
     if (!succeeded(response)) {
         throw refused(forge, response);
     }
     if (response.body === null) {
         throw new ForgeError('too_long');
     }
-    return bodyText(response.body);
+    return response.body;
+}
+
+/**
+ * The body of `response` to a write that is compared with what the branch holds, where it
+ * succeeded.
+ *
+ * A conflict is told by each forge's own statuses: `409` and `412` on every forge; `422` on GitHub
+ * and Forgejo, which GitHub answers a file made where one is, or a branch moved on from the head a
+ * commit was made on, and Forgejo a sha that is not the file's; and `400` on GitLab, which it
+ * answers a file made where one is or changed since the commit named, and on Forgejo, which
+ * answers it a file removed at another sha. A `404` is what the write names not there.
+ *
+ * @throws {ForgeError} `conflict` and `missing` as above, and as {@link checked} throws otherwise
+ */
+export function written(forge: Forge, response: HttpResponse): string {
+    const { status } = response;
+    let kind: Kind | undefined;
+    if (
+        status === 409 ||
+        status === 412 ||
+        (status === 422 && forge !== 'gitlab') ||
+        (status === 400 && forge !== 'github')
+    ) {
+        kind = 'conflict';
+    } else if (status === 404) {
+        kind = 'missing';
+    }
+    if (kind === undefined) {
+        return checked(forge, response);
+    }
+    throw new ForgeError(kind, { status, said: saidIn(response) });
 }
 
 /**

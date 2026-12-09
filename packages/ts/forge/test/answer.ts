@@ -2,15 +2,21 @@
 // of `crates/lunarlight-forge/tests/vectors.rs`. What a case does is named by its first directory,
 // which `cases.ts` hands over as `kind`.
 
-import { exposedBody } from '@nightworksio/lunarlight-http';
+import { base64, fromBase64 } from '@nightworksio/lunarlight-bytes';
+import { type HttpRequest, exposedBody } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
 import {
     type Account,
     Api,
+    Branch,
+    Change,
     Comment,
     Commit,
+    Committed,
+    Entry,
+    File,
     type Flow,
     type HttpResponse,
     Issue,
@@ -24,6 +30,7 @@ import {
     PullRequest,
     Release,
     type Repository,
+    Revision,
     Token,
     type Which,
     forgeNamed,
@@ -41,6 +48,8 @@ export function answer(input: Fields): unknown {
             return answered(read);
         case 'pages':
             return pages(read);
+        case 'flow':
+            return flowed(read);
         default:
             throw new TypeError(`no kind of case ${String(read['kind'])}`);
     }
@@ -82,6 +91,11 @@ const CALLS = [
     'publish',
     'comment_on_issue',
     'comment_on_pull',
+    'file',
+    'commit_files',
+    'branch',
+    'create_branch',
+    'tree',
 ];
 
 /** `value` as a number. */
@@ -143,13 +157,47 @@ function repository(input: Fields, named: string): Repository {
 /** The first request the call asks for, as a vector writes it. */
 function request(input: Fields): unknown {
     const asked = flow(repository(input, 'repository'), input['call']).start();
+    return {
+        ...writtenRequest(asked),
+        headers: asked.headers.map(([name, value]) => `${name}: ${value.expose()}`),
+    };
+}
+
+/** `asked`'s method, URL and body, as a vector writes them. */
+function writtenRequest(asked: HttpRequest): {
+    readonly method: string;
+    readonly url: string;
+    readonly body: unknown;
+} {
     const body = exposedBody(asked);
     return {
         method: asked.method,
         url: asked.url.expose(),
-        headers: asked.headers.map(([name, value]) => `${name}: ${value.expose()}`),
         body: body === undefined ? null : (JSON.parse(body) as unknown),
     };
+}
+
+/** The headers `value` holds, each a pair of texts. */
+function headersOf(value: unknown): (readonly [string, string])[] {
+    return list(value).map((pair) => {
+        const [name, held] = list(pair).map(text);
+        return [name ?? '', held ?? ''] as const;
+    });
+}
+
+/** What the call finds in the answers the input holds, and each request it asked for. */
+function flowed(input: Fields): unknown {
+    const asked = repository(input, 'repository');
+    const responses = list(input['answers']).map((page): HttpResponse => {
+        const { status, headers, body } = fields(page, ['status', 'headers', 'body']);
+        return {
+            status: number(status),
+            headers: headersOf(headers),
+            body: body === null || body === undefined ? null : text(body),
+        };
+    });
+    const { found, requests } = driven(flow(asked, input['call']), responses);
+    return { found, asked: requests.map(writtenRequest) };
 }
 
 /** What the call finds in the one answer the input holds. */
@@ -157,10 +205,7 @@ function answered(input: Fields): unknown {
     const asked = repository(input, 'repository');
     const response: HttpResponse = {
         status: number(input['status']),
-        headers: list(input['headers']).map((pair) => {
-            const [name, value] = list(pair).map(text);
-            return [name ?? '', value ?? ''] as const;
-        }),
+        headers: headersOf(input['headers']),
         body: input['body'] === null ? null : text(input['body']),
     };
     return driven(flow(asked, input['call']), [response]).found;
@@ -178,23 +223,27 @@ function pages(input: Fields): unknown {
             body: text(body),
         };
     });
-    const { found, asked: urls } = driven(flow(asked, input['call']), responses);
+    const { found, requests } = driven(flow(asked, input['call']), responses);
     const listing = (found ?? { found: null, whole: null }) as Fields;
-    return { found: listing['found'] ?? null, whole: listing['whole'] ?? null, asked: urls };
+    return {
+        found: listing['found'] ?? null,
+        whole: listing['whole'] ?? null,
+        asked: requests.map((request) => request.url.expose()),
+    };
 }
 
-/** What `flow` makes of `answers`, written as a vector writes it, and the URL of each request it asked for. */
+/** What `flow` makes of `answers`, written as a vector writes it, and each request it asked for. */
 function driven(
     asking: Flow<unknown>,
     answers: readonly HttpResponse[],
-): { readonly found: unknown; readonly asked: string[] } {
-    const asked = [asking.start().url.expose()];
+): { readonly found: unknown; readonly requests: HttpRequest[] } {
+    const requests = [asking.start()];
     for (const response of answers) {
         const step = asking.answer(response);
         if (step.act === 'done') {
-            return { found: written(step.found), asked };
+            return { found: written(step.found), requests };
         }
-        asked.push(step.request.url.expose());
+        requests.push(step.request);
     }
     throw new Error('the flow asked for more than was answered');
 }
@@ -286,13 +335,60 @@ function flow(asked: Repository, call: unknown): Flow<unknown> {
                 ),
             );
         }
-        default: {
+        case 'comment_on_issue':
+        case 'comment_on_pull': {
             const { number: on, body } = fields(value, ['number', 'body']);
             return name === 'comment_on_issue'
                 ? asked.commentOnIssue(number(on), text(body))
                 : asked.commentOnPull(number(on), text(body));
         }
+        case 'file': {
+            const { branch, path } = fields(value, ['branch', 'path']);
+            return asked.file(text(branch), text(path));
+        }
+        case 'commit_files':
+            return commitFiles(asked, value);
+        case 'branch':
+            return asked.branch(text(value));
+        case 'create_branch': {
+            const { name: called, from } = fields(value, ['name', 'from']);
+            return asked.createBranch(text(called), text(from));
+        }
+        default: {
+            const { reference, path } = fields(value, ['reference', 'path']);
+            return asked.tree(text(reference), optional(path));
+        }
     }
+}
+
+/** The flow that commits the change `value` names. */
+function commitFiles(asked: Repository, value: unknown): Flow<unknown> {
+    const { branch, message, files } = fields(value, ['branch', 'message', 'files']);
+    let change = Change.new(text(message));
+    for (const file of list(files)) {
+        const held = fields(file, ['create', 'update', 'delete', 'content', 'base64', 'revision']);
+        const written = optional(held['base64']);
+        const bytes =
+            optional(held['content']) ??
+            (written === undefined ? new Uint8Array() : fromBase64(written));
+        if (bytes === undefined) {
+            throw new TypeError('a file holds no base64');
+        }
+        const revision = new Revision(optional(held['revision']) ?? '');
+        const [create, update, remove] = [held['create'], held['update'], held['delete']].map(
+            optional,
+        );
+        if (create !== undefined && update === undefined && remove === undefined) {
+            change = change.create(create, bytes);
+        } else if (create === undefined && update !== undefined && remove === undefined) {
+            change = change.update(update, bytes, revision);
+        } else if (create === undefined && update === undefined && remove !== undefined) {
+            change = change.delete(remove, revision);
+        } else {
+            throw new TypeError('a file is created, updated or deleted');
+        }
+    }
+    return asked.commitFiles(text(branch), change);
 }
 
 /** Which items a listing names: every one where it names none. */
@@ -320,6 +416,9 @@ function written(found: unknown): unknown {
                 }
                 if (item instanceof Release) {
                     return item.tag();
+                }
+                if (item instanceof Entry) {
+                    return { path: item.path(), sha: item.sha(), kind: item.kind() };
                 }
                 throw new TypeError('an item no vector writes');
             }),
@@ -394,6 +493,20 @@ function written(found: unknown): unknown {
             url: found.url() ?? null,
             created: time(found.created()),
         };
+    }
+    if (found instanceof File) {
+        return {
+            path: found.path(),
+            sha: found.sha(),
+            revision: found.revision().asStr(),
+            base64: base64(found.content()),
+        };
+    }
+    if (found instanceof Committed) {
+        return { commit: found.commit() };
+    }
+    if (found instanceof Branch) {
+        return { name: found.name(), sha: found.sha(), protected: found.protected() };
     }
     throw new TypeError('a flow found what no vector writes');
 }

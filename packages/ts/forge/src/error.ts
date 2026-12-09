@@ -8,7 +8,9 @@ export type Kind =
     | 'bad_url'
     | 'bad_repository'
     | 'bad_name'
+    | 'bad_path'
     | 'empty'
+    | 'too_many'
     | 'unsupported'
     | 'malformed'
     | 'too_long'
@@ -17,6 +19,9 @@ export type Kind =
     | 'unauthorized'
     | 'forbidden'
     | 'rate_limited'
+    | 'not_a_file'
+    | 'conflict'
+    | 'missing'
     | 'answered'
     | 'unanswered';
 
@@ -25,8 +30,10 @@ const SAYS: Readonly<Record<Kind, string>> = {
     bad_url:
         'the API is not the URL of a host over HTTPS, or over HTTP to this machine, on its own',
     bad_repository: "the repository's path is not the names its forge takes, joined by `/`",
-    bad_name: 'the tag, branch, commit or number names nothing a forge is asked for',
-    empty: 'the title, the comment or the branch is empty',
+    bad_name: 'the tag, branch, commit, marker or number names nothing a forge is asked for',
+    bad_path: "the file's path is not names joined by `/`, none of them empty",
+    empty: 'the title, the comment, the message, the branch or the change is empty',
+    too_many: 'the change names more files than one commit takes, or one twice',
     unsupported: "the forge's API cannot do what was asked",
     malformed: "the forge's answer is not the JSON it should be",
     too_long: "the forge's answer is longer than is read",
@@ -35,6 +42,9 @@ const SAYS: Readonly<Record<Kind, string>> = {
     unauthorized: 'the forge asks for a token that was not given or was refused',
     forbidden: 'the token may not do what was asked',
     rate_limited: "the forge's rate limit was reached",
+    not_a_file: 'what is at the path is not a file',
+    conflict: 'the branch holds other than the write expected',
+    missing: 'the repository, the branch or the commit the write names is not there',
     answered: 'the forge answered with a status that is no answer to what was asked',
     unanswered: 'nothing answered',
 };
@@ -68,11 +78,31 @@ function explained(kind: Kind): readonly [string, string, string] {
         case 'bad_url':
         case 'bad_repository':
         case 'bad_name':
+        case 'bad_path':
         case 'empty':
+        case 'too_many':
             return [
                 'The forge, the repository or what was asked of it is not written as the forge reads it.',
                 UNASKED,
-                "Name the API by its HTTPS URL, the repository as `owner/name` or a GitLab project's full path, and give each title, branch and tag.",
+                "Name the API by its HTTPS URL, the repository as `owner/name` or a GitLab project's full path, give each title, branch, tag and message, and each file by its path, once.",
+            ];
+        case 'conflict':
+            return [
+                'The branch holds other than the write expected.',
+                'Nothing was written.',
+                'Read what the branch holds now, then write again against it.',
+            ];
+        case 'not_a_file':
+            return [
+                'What is at the path is not a file: a directory, a link or a submodule.',
+                REFUSED,
+                'Name the path of a file.',
+            ];
+        case 'missing':
+            return [
+                'The repository, the branch or the commit the write names is not there.',
+                'Nothing was written.',
+                'Make the branch, or name one that is there.',
             ];
         case 'unsupported':
             return [
