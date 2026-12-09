@@ -1,6 +1,7 @@
 // How the wasm build answers the vectors of each engine it carries. The build is described here as
 // what its glue exports, so that what crosses into it is checked by the compiler, and everything is
 // plain data, so the same answers run in Node and in workerd.
+import { joined, lossy } from '../bytes/src/index.ts';
 import { described, nest, nesting, repeat, repeated } from './nesting.ts';
 import { type Answer, type Fields, fields, list, optional, text } from './vectors.ts';
 
@@ -135,8 +136,7 @@ function redact(engines: Engines, input: Fields): unknown {
         const encoder = new TextEncoder();
         const out = list(input['pieces']).map((piece) => stream.push(encoder.encode(text(piece))));
         out.push(stream.finish());
-        const bytes = Uint8Array.from(out.flatMap((part) => Array.from(part)));
-        return { text: new TextDecoder().decode(bytes), report: json(stream.report()) };
+        return { text: lossy(joined(out)), report: json(stream.report()) };
     }
     const said = (line: string) => (json(redactor.text(line)) as { text: string }).text;
     return list(input['lines'])
