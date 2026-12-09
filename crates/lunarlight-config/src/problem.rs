@@ -62,7 +62,8 @@ impl Explain for Error {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Dotenv, Format, Limits, Regions, path};
+    use crate::ini::Value;
+    use crate::{Dotenv, Format, Ini, Limits, Regions, path};
     use lunarlight_problem::file::UNREAD;
 
     lunarlight_problem::codes! {
@@ -91,6 +92,10 @@ mod tests {
                 .put("", "a\nb", "")
                 .unwrap_err(),
             path::set(Format::Dotenv, "A=\"open\n", &["B"], "a b", &Limits::new()).unwrap_err(),
+            Ini::read("", Limits::new())
+                .unwrap()
+                .set_value(None, "k", &Value::List(vec![Value::List(vec![])]))
+                .unwrap_err(),
         ];
         let said: Vec<(String, String)> = errors
             .iter()
@@ -134,6 +139,7 @@ mod tests {
                     "A setting in the file opens a quote that nothing closes.",
                     UNCHANGED
                 ),
+                ("A list within a list has no place in the file.", UNCHANGED),
             ]
         );
     }
