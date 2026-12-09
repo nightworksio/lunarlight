@@ -632,6 +632,10 @@ the architecture table lands with the crate.
       part: rotation by key id, clock skew at the expiry, a spend-once that
       is one compare-and-set and not a read and then a write, which lets
       two claims race, and the token itself a `Secret` that never prints.
+      Confirmed (2026-12-09): the form is plain URL-safe text parts
+      (key id, purpose, issued, expires, nonce, subject, signature), the
+      key deciding the algorithm, behind a versioned prefix a secret
+      scanner can spot, which `redact` recognises in every language.
 - [ ] **P9.5 `mail` through HTTP APIs.** (agent: `lunarlight-extractor`,
       then `lunarlight-bindings`, M) A `vendors` module of `mail` (L2), as
       `oauth` has one, with a TS twin, since a Worker sends through an API
