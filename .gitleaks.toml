@@ -143,3 +143,12 @@ description = "tokens signed under made-up and published keys in token's mint te
 condition = "AND"
 targetRules = ["lunarlight-token"]
 paths = ['''^crates/lunarlight-token/src/mint/tests\.rs$''']
+
+# webpush's tests: RFC 8291's example of a subscription's authentication
+# secret (Appendix A), published with the RFC, which the tests encrypt to.
+[[allowlists]]
+description = "RFC 8291's example authentication secret in webpush's tests"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^packages/php/webpush/tests/[A-Za-z]+Test\.php$''', '''^packages/ts/webpush/test/[a-z]+\.test\.ts$''']
+regexes = ['''BTBZMqHH6r4Tts7J_aSIgg''']
