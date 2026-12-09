@@ -142,6 +142,37 @@ export interface Written {
     readonly envelope: Envelope;
 }
 
+/**
+ * A message as {@link Message.written} gives it, whose JSON and what Node's inspector prints say how
+ * long it is and its envelope, and not what it says: a message holds a sign-in link or a code as
+ * often as anything.
+ */
+class WrittenMessage implements Written {
+    readonly text: string;
+    readonly envelope: Envelope;
+
+    constructor(text: string, envelope: Envelope) {
+        this.text = text;
+        this.envelope = envelope;
+    }
+
+    /** How long the message is, in bytes of UTF-8, and its envelope. */
+    toJSON(): { readonly bytes: number; readonly envelope: Envelope } {
+        return { bytes: bytesOf(this.text), envelope: this.envelope };
+    }
+}
+
+Object.defineProperty(WrittenMessage.prototype, Symbol.for('nodejs.util.inspect.custom'), {
+    value(
+        this: WrittenMessage,
+        _depth: number,
+        options: object,
+        inspect: (value: unknown, options: object) => string,
+    ): string {
+        return `Written ${inspect(this.toJSON(), options)}`;
+    },
+});
+
 /** What a message is made of. */
 interface Parts {
     readonly from: Mailbox;
@@ -375,10 +406,10 @@ export class Message {
         for (const piece of body) {
             message += typeof piece === 'string' ? piece : piece.part();
         }
-        return {
-            text: message,
-            envelope: Envelope.of(parts.from.address, parts.recipients.envelope()),
-        };
+        return new WrittenMessage(
+            message,
+            Envelope.of(parts.from.address, parts.recipients.envelope()),
+        );
     }
 
     /**

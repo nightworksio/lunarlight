@@ -107,6 +107,32 @@ test('a message is left as it was by what is made of it', () => {
     expect(message.written(Infinity).text).toBe(before);
 });
 
+test('a written message shows how long it is and never what it says', () => {
+    const written = Message.of(
+        Mailbox.parse('a@example.org'),
+        Recipients.of([Mailbox.parse('b@example.org')]),
+        MessageId.of('x', 'example.org'),
+        new Date('2026-11-28T08:04:11Z'),
+    )
+        .subject('Your code is hunter1')
+        .text('Sign in: https://example.org/in?token=hunter2')
+        .written(Infinity);
+    for (const shown of [
+        JSON.stringify(written),
+        inspect(written),
+        inspect(written, { showHidden: true, depth: 9 }),
+    ]) {
+        expect(shown).not.toContain('hunter');
+        expect(shown).not.toContain('token');
+    }
+    const bytes = new TextEncoder().encode(written.text).length;
+    expect(JSON.stringify(written)).toBe(JSON.stringify({ bytes, envelope: written.envelope }));
+    expect(inspect(written)).toMatch(
+        new RegExp(`^Written \\{\\s+bytes: ${String(bytes)},\\s+envelope: Envelope \\{`),
+    );
+    expect(written.text).toContain('hunter2');
+});
+
 test('the length of an attachment is known before it is written', () => {
     for (const length of [0, 1, 2, 3, 56, 57, 58, 114, 1000]) {
         const attachment = Attachment.of(
