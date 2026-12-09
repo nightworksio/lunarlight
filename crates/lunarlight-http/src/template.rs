@@ -262,9 +262,9 @@ impl PathTemplate {
     /// parameter takes as little as the rest of the segment lets it: `a` is
     /// `x` and `b` is `y-z`. A value is as the path writes it, encoded. A
     /// path with a `.` or `..` segment, encoded or not, is none of the
-    /// template's, as the template has none. A value is decoded by
-    /// [`decode_text`](crate::percent::decode_text), which refuses one that
-    /// does not decode to one text.
+    /// template's, as the template has none. A caller that wants a value
+    /// as text decodes it with [`decode_text`](crate::percent::decode_text),
+    /// which refuses one that does not decode to one text.
     ///
     /// It takes time in proportion to the path's length.
     #[must_use]
