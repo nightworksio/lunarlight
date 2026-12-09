@@ -289,7 +289,7 @@ def stepped(given) -> dict:
             raise Unrunnable(f"step {number} settles no admission")
         kind, until = admissions[step["admission"]]
         outcome, draw = step.get("outcome"), step.get("draw")
-        is_trial = breaker["open_until_ms"] is not None and kind == "trial" and breaker["trial_until_ms"] == until
+        is_trial = kind == "trial" and breaker["trial_until_ms"] == until
         if kind in ("open", "trying"):
             pass
         elif outcome == "answered":
