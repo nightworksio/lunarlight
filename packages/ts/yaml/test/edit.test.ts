@@ -98,6 +98,9 @@ describe('a value set', () => {
         expect(set('? a\n', ['a'], null)).toBe('? a\n');
         expect(refusal('? a\nb: 1\n', 'a')).toBe('no_path');
         expect(refusal('{a}\n', 'a')).toBe('no_path');
+        // The next key begins with a `:` that is no indicator.
+        expect(refusal('? a\n:b: 1\n', 'a')).toBe('no_path');
+        expect(refusal('? a\r\n:b *b:', 'a')).toBe('no_path');
         expect(refusal('--- \n...\n', '')).toBe('no_path');
         expect(refusal('---\n# alone', '')).toBe('no_path');
         expect(set('- # why\n- b\n', ['0'], 1n)).toBe('- 1 # why\n- b\n');

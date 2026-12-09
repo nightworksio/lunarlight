@@ -474,8 +474,14 @@ function replaced(
     let [start, end] = [target.start, target.end];
     if (target.text === '' && target.style === 'plain' && !target.tagged) {
         // The parser places a value of a mapping written as nothing at its key's `:`, white space
-        // before the `:` or not, so it is written after the `:`, a space before it.
-        if (target.member && chars[start] !== ':') {
+        // before the `:` or not, so it is written after the `:`, a space before it. A value whose
+        // key has no `:` is placed at whatever comes next, which can be a `:` that begins a plain
+        // scalar, as `:a` does after `?` alone on its line: that `:` is no key's, and writing after
+        // it would change the scalar.
+        if (
+            target.member &&
+            (chars[start] !== ':' || !endsNothing(chars[start + 1], target.flow))
+        ) {
             throw refusal('no_path', chars, target.start);
         }
         const placed = target.member ? start + 1 : afterDash(chars, start);
@@ -489,6 +495,18 @@ function replaced(
         [start, end, spelled] = [placed, placed, lead + spelled];
     }
     return [...chars.slice(0, start), spelled, ...chars.slice(end)].join('');
+}
+
+/**
+ * Whether a value written as nothing ends where `next` stands: at white space, a line end or the
+ * end of the text, or, in a flow collection, at `,`, `]` or `}`. A `:` before anything else begins
+ * a plain scalar.
+ */
+function endsNothing(next: string | undefined, flow: boolean): boolean {
+    if (next === undefined || next === ' ' || next === '\t' || next === '\r' || next === '\n') {
+        return true;
+    }
+    return flow && (next === ',' || next === ']' || next === '}');
 }
 
 /**
