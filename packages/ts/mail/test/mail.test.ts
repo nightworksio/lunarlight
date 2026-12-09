@@ -1,3 +1,5 @@
+import { inspect } from 'node:util';
+
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
@@ -151,10 +153,14 @@ test('no sign-in shows its credential', () => {
         Auth.login('user', password),
         Auth.xoauth2('user', password),
     ]) {
-        const shown = JSON.stringify(auth) + String(auth.first());
+        const shown =
+            JSON.stringify(auth) + String(auth.first()) + inspect(auth, { showHidden: true });
         expect(shown).not.toContain('hunter2');
         expect(shown).toContain('[REDACTED:PASSWORD]');
     }
+    expect(inspect(Auth.plain('user', password))).toBe(
+        "Auth {\n  mechanism: 'PLAIN',\n  username: 'user',\n  credential: [REDACTED:PASSWORD]\n}",
+    );
     const unnamed = Auth.login('user', Secret.of('hunter2'));
     expect(String(unnamed.passwordLine())).toBe('[REDACTED]\r\n');
     expect(unnamed.passwordLine().expose()).toBe(`${btoa('hunter2')}\r\n`);

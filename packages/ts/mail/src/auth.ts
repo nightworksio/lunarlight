@@ -103,3 +103,14 @@ export class Auth {
         return name === undefined ? Secret.of(encoded) : Secret.named(name, encoded);
     }
 }
+
+Object.defineProperty(Auth.prototype, Symbol.for('nodejs.util.inspect.custom'), {
+    value(
+        this: Auth,
+        _depth: number,
+        options: object,
+        inspect: (value: unknown, options: object) => string,
+    ): string {
+        return `Auth ${inspect(this.toJSON(), options)}`;
+    },
+});
