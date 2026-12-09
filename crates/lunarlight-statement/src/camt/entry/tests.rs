@@ -2,21 +2,16 @@ use std::collections::BTreeMap;
 
 use jiff::civil::date;
 
-use lunarlight_xml::{Options, parse};
-
 use super::*;
+use crate::testing::{raw, tree};
 
 const HEAD: &str = "<Amt Ccy=\"EUR\">12.50</Amt><CdtDbtInd>DBIT</CdtDbtInd>\
                     <BookgDt><Dt>2026-04-03</Dt></BookgDt>";
 
-fn node(text: &str) -> Element<'_> {
-    parse(text, Options::new(64)).unwrap().into_root()
-}
-
 fn attempt(inside: &str) -> Result<Option<Vec<Entry>>, Error> {
     let text = format!("<Ntry>{inside}</Ntry>");
     read(
-        &node(&text),
+        &tree(&text),
         &Context {
             text: &text,
             message: Some("MSG-1"),
@@ -42,14 +37,6 @@ fn detailed(detail: &str) -> Entry {
 
 fn euros(minor: i64) -> Money {
     Money::new(minor, Currency::EUR).unwrap()
-}
-
-fn raw(entry: &Entry) -> Vec<(&str, &str)> {
-    entry
-        .raw
-        .iter()
-        .map(|(name, value)| (name.as_str(), value.as_str()))
-        .collect()
 }
 
 fn party(name: Option<&str>, account: Option<&str>, bic: Option<&str>) -> Counterparty {
@@ -95,7 +82,7 @@ fn an_entry_states_its_amount_its_days_its_reference_and_its_code() {
 fn an_entry_without_a_message_or_anything_extra_has_nothing_in_raw() {
     let text = format!("<Ntry>{HEAD}</Ntry>");
     let read = read(
-        &node(&text),
+        &tree(&text),
         &Context {
             text: &text,
             message: None,

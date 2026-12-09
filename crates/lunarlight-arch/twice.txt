@@ -213,22 +213,6 @@ crates/lunarlight-oci/src/session/tests.rs:sent
 crates/lunarlight-redact/src/spelling/tests.rs:texts
 crates/lunarlight-redact/tests/vectors.rs:runner::exposed
 
-# Q13.9: statement's camt tests read a tree the same way.
-crates/lunarlight-statement/src/camt/entry/tests.rs:node
-crates/lunarlight-statement/src/camt/tree/tests.rs:tree
-
-# Q13.9: statement's tests read raw fields the same way.
-crates/lunarlight-statement/src/camt/entry/tests.rs:raw
-crates/lunarlight-statement/src/coda/tests.rs:raw
-
-# Q13.9: statement's tests sum the moves the same way.
-crates/lunarlight-statement/src/camt/tests.rs:moves
-crates/lunarlight-statement/src/mt940/tests.rs:moves
-
-# Q13.9: statement's tests make money in a currency the same way.
-crates/lunarlight-statement/src/check.rs:tests::money
-crates/lunarlight-statement/src/paypal/tests.rs:money
-
 # Q13.9: the stores' tests make a key of parts the same way.
 crates/lunarlight-store-dynamodb/src/key.rs:tests::key
 crates/lunarlight-store-dynamodb/src/table/tests.rs:key

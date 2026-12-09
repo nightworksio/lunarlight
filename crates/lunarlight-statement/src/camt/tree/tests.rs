@@ -1,6 +1,7 @@
-use lunarlight_xml::{Event, parse};
+use lunarlight_xml::Event;
 
 use super::*;
+use crate::testing::tree;
 
 /// The first error reading `text` to its end gives, in this crate's words.
 fn refusal(text: &str, ceilings: &Ceilings) -> Error {
@@ -12,10 +13,6 @@ fn refusal(text: &str, ceilings: &Ceilings) -> Error {
             Err(error) => return refused(error),
         }
     }
-}
-
-fn tree(text: &str) -> Element<'_> {
-    parse(text, Options::new(64)).unwrap().into_root()
 }
 
 #[test]

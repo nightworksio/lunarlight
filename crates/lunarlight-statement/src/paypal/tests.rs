@@ -1,6 +1,7 @@
 use super::*;
 use crate::ceiling::Ceilings;
 use crate::model::Direction;
+use crate::testing::money;
 
 const HEADER: &str = "\"Datum\",\"Tijd\",\"Tijdzone\",\"Naam\",\"Omschrijving\",\"Valuta\",\"Bruto \",\
                       \"Kosten \",\"Netto\",\"Saldo\",\"Transactiereferentie\",\"Bankrekening\",\
@@ -49,10 +50,6 @@ fn statement(rows: &str) -> Statement {
     let mut read = attempt(rows).unwrap();
     assert_eq!(read.len(), 1);
     read.remove(0)
-}
-
-fn money(minor: i64, code: &str) -> Money {
-    Money::new(minor, Currency::new(code).unwrap()).unwrap()
 }
 
 /// Each entry as its amount, what it settled at and its kind.

@@ -3,6 +3,7 @@ use jiff::civil::date;
 use super::*;
 use crate::ceiling::Ceilings;
 use crate::model::{Counterparty, Remark};
+use crate::testing::raw;
 
 mod groups;
 
@@ -154,14 +155,6 @@ fn around(movements: &[String]) -> Vec<String> {
 
 fn euros(minor: i64) -> Money {
     Money::new(minor, Currency::EUR).unwrap()
-}
-
-fn raw(entry: &Entry) -> Vec<(&str, &str)> {
-    entry
-        .raw
-        .iter()
-        .map(|(name, value)| (name.as_str(), value.as_str()))
-        .collect()
 }
 
 #[test]

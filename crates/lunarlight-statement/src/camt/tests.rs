@@ -4,6 +4,7 @@ use super::*;
 use crate::ceiling::Ceilings;
 use crate::model::Entry;
 use crate::money::Money;
+use crate::testing::moves;
 
 const ACCOUNT: &str = "NL45LUNA0000000001";
 
@@ -54,14 +55,6 @@ fn entry(direction: &str, amount: &str, more: &str) -> String {
         "<Ntry><Amt Ccy=\"EUR\">{amount}</Amt><CdtDbtInd>{direction}</CdtDbtInd>\
          <BookgDt><Dt>2026-04-03</Dt></BookgDt>{more}</Ntry>"
     )
-}
-
-fn moves(statement: &Statement) -> Vec<i64> {
-    statement
-        .entries
-        .iter()
-        .map(|entry| entry.amount.minor())
-        .collect()
 }
 
 #[test]

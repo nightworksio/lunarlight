@@ -3,6 +3,7 @@ use jiff::civil::date;
 use super::*;
 use crate::ceiling::Ceilings;
 use crate::money::Money;
+use crate::testing::moves;
 
 const ACCOUNT: &str = "NL45LUNA0000000001";
 const OTHER: &str = "NL18LUNA0000000002";
@@ -27,14 +28,6 @@ fn refusal(text: &str) -> Error {
 
 fn euros(minor: i64) -> Money {
     Money::new(minor, Currency::EUR).unwrap()
-}
-
-fn moves(statement: &Statement) -> Vec<i64> {
-    statement
-        .entries
-        .iter()
-        .map(|entry| entry.amount.minor())
-        .collect()
 }
 
 const SIMPLE: &str = "\

@@ -48,6 +48,8 @@ pub mod mt940;
 pub mod paypal;
 #[cfg(feature = "problem")]
 mod problem;
+#[cfg(test)]
+mod testing;
 mod text;
 
 pub use ceiling::{Ceilings, NoSuchCeiling, NotALimit, Options, YearOutOfReach};

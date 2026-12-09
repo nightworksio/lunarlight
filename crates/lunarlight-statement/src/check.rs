@@ -118,14 +118,10 @@ mod tests {
 
     use super::*;
     use crate::model::{Balance, Entry};
-    use crate::money::Currency;
+    use crate::testing::money;
 
     fn day() -> Date {
         Date::new(2026, 3, 2).unwrap()
-    }
-
-    fn money(minor: i64, code: &str) -> Money {
-        Money::new(minor, Currency::new(code).unwrap()).unwrap()
     }
 
     fn balance(minor: i64, code: &str) -> Balance {
