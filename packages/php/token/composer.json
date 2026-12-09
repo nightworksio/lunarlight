@@ -1,0 +1,34 @@
+{
+  "name": "nightworksio/lunarlight-token",
+  "description": "Short signed tokens for a purpose, with an expiry, for a magic link, an invite or a consent value, kept only as their SHA-256",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4",
+    "nightworksio/lunarlight-clock": "self.version",
+    "nightworksio/lunarlight-crypto": "self.version",
+    "nightworksio/lunarlight-crypto-rustcrypto": "self.version",
+    "nightworksio/lunarlight-problem": "self.version",
+    "nightworksio/lunarlight-secret": "self.version"
+  },
+  "suggest": {
+    "ext-sodium": "To sign and read tokens under an Ed25519 key"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\Token\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\Token\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh token check",
+    "vectors": "../tools/run.sh token vectors"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}
