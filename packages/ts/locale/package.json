@@ -3,7 +3,7 @@
   "description": "Language tags, and the best match between the languages asked for and the ones there are",
   "version": "0.0.0",
   "private": true,
-  "license": "SEE LICENSE IN LICENSE.md",
+  "license": "LicenseRef-Hippocratic-3.0",
   "author": "NightWorksIO",
   "repository": {
     "type": "git",

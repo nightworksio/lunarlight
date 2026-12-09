@@ -3,7 +3,7 @@
   "description": "Internal to Lunarlight's packages: how a package takes the wasm module and reads what it throws",
   "version": "0.0.0",
   "private": true,
-  "license": "SEE LICENSE IN LICENSE.md",
+  "license": "LicenseRef-Hippocratic-3.0",
   "author": "NightWorksIO",
   "repository": {
     "type": "git",

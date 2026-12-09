@@ -3,7 +3,7 @@
   "description": "JSON read strictly, as the Rust crate reads it: every value with the bytes it stands at, a key written twice noticed, and the same refusals",
   "version": "0.0.0",
   "private": true,
-  "license": "SEE LICENSE IN LICENSE.md",
+  "license": "LicenseRef-Hippocratic-3.0",
   "author": "NightWorksIO",
   "repository": {
     "type": "git",

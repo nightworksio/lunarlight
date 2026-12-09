@@ -3,7 +3,7 @@
   "description": "Translated messages in ICU MessageFormat 1 and Unicode MessageFormat 2, plural rules and gettext's Plural-Forms",
   "version": "0.0.0",
   "private": true,
-  "license": "SEE LICENSE IN LICENSE.md",
+  "license": "LicenseRef-Hippocratic-3.0",
   "author": "NightWorksIO",
   "repository": {
     "type": "git",

@@ -3,7 +3,7 @@
   "description": "How long to wait before trying again: a wait that doubles to a longest, spread between half of it and all of it, and a wait moved by a share of it either way, worked out alike in every language",
   "version": "0.0.0",
   "private": true,
-  "license": "SEE LICENSE IN LICENSE.md",
+  "license": "LicenseRef-Hippocratic-3.0",
   "author": "NightWorksIO",
   "repository": {
     "type": "git",

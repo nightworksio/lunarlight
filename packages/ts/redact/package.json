@@ -3,7 +3,7 @@
   "description": "Removing credentials from text, JSON and streams by key, by shape and by known value",
   "version": "0.0.0",
   "private": true,
-  "license": "SEE LICENSE IN LICENSE.md",
+  "license": "LicenseRef-Hippocratic-3.0",
   "author": "NightWorksIO",
   "repository": {
     "type": "git",

@@ -1,6 +1,7 @@
 {
   "name": "lunarlight-ts",
   "description": "The tools every TypeScript package of Lunarlight is built and checked with.",
+  "license": "LicenseRef-Hippocratic-3.0",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.5.0",

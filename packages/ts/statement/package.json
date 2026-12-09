@@ -3,7 +3,7 @@
   "description": "Reading a bank's export, with a self-check of each statement, by its own reader or the wasm module",
   "version": "0.0.0",
   "private": true,
-  "license": "SEE LICENSE IN LICENSE.md",
+  "license": "LicenseRef-Hippocratic-3.0",
   "author": "NightWorksIO",
   "repository": {
     "type": "git",
