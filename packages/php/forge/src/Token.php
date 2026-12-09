@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Lunarlight\Forge;
 
+use LogicException;
 use Lunarlight\Secret\Secret;
+use SensitiveParameter;
 
 /**
  * The token a request carries, held as a {@see Secret}, so a dump of it, of an {@see Api} or of a
- * request shows none.
+ * request shows none, and it is not serialised.
  */
 final readonly class Token
 {
@@ -35,5 +37,23 @@ final readonly class Token
     public static function job(Secret $secret): self
     {
         return new self(true, $secret);
+    }
+
+    /** @return array{job: bool, secret: string} whether it is a job's, and the secret's name, never its value */
+    public function __debugInfo(): array
+    {
+        return ['job' => $this->job, 'secret' => $this->secret->redacted()];
+    }
+
+    /** @return never */
+    public function __serialize(): array
+    {
+        throw new LogicException('a token is not serialised: expose its secret where it has to be sent');
+    }
+
+    /** @param array<mixed> $data */
+    public function __unserialize(#[SensitiveParameter] array $data): never
+    {
+        throw new LogicException('a token is not unserialised: make it with Token::access or Token::job');
     }
 }

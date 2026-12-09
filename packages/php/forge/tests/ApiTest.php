@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Forge\Tests;
 
 use DateTimeImmutable;
+use LogicException;
 use Lunarlight\Forge\Api;
 use Lunarlight\Forge\Forge;
 use Lunarlight\Forge\ForgeError;
@@ -119,6 +120,30 @@ final class ApiTest extends TestCase
         self::assertStringContainsString('none', print_r(Api::codeberg(), true));
         self::assertStringContainsString('job', print_r(Api::codeberg()->token(Token::job($token)), true));
         self::assertStringContainsString('none', print_r(Api::codeberg()->request('GET', 'u'), true));
+    }
+
+    public function testATokenShowsWhetherItIsAJobsAndNeverItsSecret(): void
+    {
+        $token = Token::job(Secret::named('CI_JOB_TOKEN', 't0ken'));
+        ob_start();
+        var_dump($token);
+        $dumped = (string) ob_get_clean();
+        foreach ([$dumped, print_r($token, true), var_export($token, true), json_encode($token)] as $shown) {
+            self::assertStringNotContainsString('t0ken', (string) $shown);
+        }
+        self::assertSame(['job' => true, 'secret' => '[REDACTED:CI_JOB_TOKEN]'], $token->__debugInfo());
+        self::assertSame(['job' => false, 'secret' => '[REDACTED]'], Token::access(Secret::of('t0ken'))->__debugInfo());
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('a token is not serialised');
+        serialize($token);
+    }
+
+    public function testATokenIsNotMadeFromASerialisedText(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('a token is not unserialised');
+        unserialize('O:22:"Lunarlight\\Forge\\Token":0:{}');
     }
 
     public function testARepositoryIsNamedBelowItsApiOneSegmentToAName(): void
