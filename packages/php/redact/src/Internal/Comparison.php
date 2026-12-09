@@ -113,13 +113,15 @@ final readonly class Comparison
         return $one === null || $other === null ? [] : $this->first($one[0], $other[0]);
     }
 
-    /** The shape `text` takes, where it is one held to its shape. */
-    private function shape(#[SensitiveParameter] string $text): ?string
+    /**
+     * The shape `text` takes, where it is one held to its shape: `uuid`, `moment`, or for a run of
+     * hexadecimal digits its length, so that two runs are alike only where they are as long.
+     */
+    private function shape(#[SensitiveParameter] string $text): string|int|null
     {
         return match (true) {
             $this->uuids && preg_match(self::UUID, $text) === 1 => 'uuid',
-            \in_array(\strlen($text), $this->hex, true)
-                && ($text === '' || ctype_xdigit($text)) => 'hex:' . \strlen($text),
+            \in_array(\strlen($text), $this->hex, true) && ($text === '' || ctype_xdigit($text)) => \strlen($text),
             $this->moments && self::moment($text) => 'moment',
             default => null,
         };
