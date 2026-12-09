@@ -162,6 +162,11 @@ that serves every language at once.
       the error kinds, and the question loop for ports. A
       `tests/vectors.rs` runs every vector of its engines through the
       surface on the host. `bindings/wasm` keeps only its glue. Size: M.
+      The bridge and wasm on it are in the tree. Taken under the owner's
+      rule of the best design before a release: the PHP extension moves
+      onto the bridge too, a component at a time (messageformat, locale,
+      statement, redact, webhook), and a port's error crosses the bridge
+      as a snake_case kind and nothing else.
 - [ ] **P6.2 Python** (agent: `lunarlight-languages`). `bindings/python`
       (PyO3, abi3) and `packages/python/<component>`, with a `secret`
       package of the language's own. Wheels for manylinux and musllinux on
