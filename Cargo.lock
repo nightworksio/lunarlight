@@ -1576,6 +1576,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-lines",
+ "lunarlight-llm",
  "lunarlight-locale",
  "lunarlight-mail",
  "lunarlight-markdown",
@@ -2040,6 +2041,20 @@ dependencies = [
 name = "lunarlight-lines"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-testkit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "lunarlight-llm"
+version = "0.0.0"
+dependencies = [
+ "base64 0.23.1",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-problem",
+ "lunarlight-secret",
  "lunarlight-testkit",
  "serde",
  "serde_json",

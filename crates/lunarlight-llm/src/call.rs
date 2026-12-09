@@ -1,0 +1,139 @@
+//! One question to one model: the request written, and its answer read.
+
+use lunarlight_http::{Flow, Request, Response, Step};
+
+use crate::answer::{Answer, json};
+use crate::api::{Api, ChatFormat, Limits, Provider};
+use crate::ask::Ask;
+use crate::error::{Error, Kind};
+use crate::schema::Schema;
+use crate::{anthropic, bedrock, chat, gemini, openai, refusal};
+
+impl Api {
+    /// The call asking `ask` of this API: its request, and the reading of
+    /// its answer.
+    ///
+    /// ```
+    /// use lunarlight_llm::{Api, Ask, Message, Schema};
+    /// use lunarlight_secret::Secret;
+    /// use serde_json::json;
+    ///
+    /// let schema = Schema::new(json!({
+    ///     "type": "object",
+    ///     "properties": { "title": { "type": "string" } },
+    ///     "required": ["title"],
+    ///     "additionalProperties": false
+    /// }))?;
+    /// let ask = Ask::new("gemini-3-flash", schema, 256).message(Message::user("A long text."));
+    /// let call = Api::gemini().key(Secret::new("test-key".to_owned())).call(&ask)?;
+    /// assert_eq!(
+    ///     call.request().url.expose().as_str(),
+    ///     "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:generateContent"
+    /// );
+    /// // `lunarlight_llm::run(call, &client).await` sends it and reads the answer.
+    /// # Ok::<(), lunarlight_llm::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadModel`], [`Kind::BadMessages`] and [`Kind::BadSetting`]
+    /// where the ask is not one every provider takes, and
+    /// [`Kind::Unsupported`] where this provider takes no part of it.
+    pub fn call(&self, ask: &Ask) -> Result<Call, Error> {
+        ask.checked()?;
+        let request = match self.provider() {
+            Provider::Anthropic => anthropic::request(self, ask)?,
+            Provider::OpenAi => openai::request(self, ask),
+            Provider::Chat => chat::request(self, ask),
+            Provider::Gemini => gemini::request(self, ask),
+            Provider::Bedrock => bedrock::request(self, ask),
+        };
+        Ok(Call {
+            provider: self.provider(),
+            format: self.format(),
+            limits: self.read_within(),
+            schema: ask.schema().clone(),
+            request,
+        })
+    }
+}
+
+/// One question to one model, held as values: the request to send, and the
+/// reading of the answer to it.
+///
+/// It is a [`Flow`] of one request, so [`run`](crate::run) sends it
+/// through any client. A request to Bedrock with no key is signed by its
+/// caller before it is sent: take it with [`request`](Self::request), sign
+/// it, send it, and hand the answer to [`read`](Self::read).
+#[derive(Debug, Clone)]
+pub struct Call {
+    provider: Provider,
+    format: ChatFormat,
+    limits: Limits,
+    schema: Schema,
+    request: Request,
+}
+
+impl Call {
+    /// The request to send.
+    #[must_use]
+    pub const fn request(&self) -> &Request {
+        &self.request
+    }
+
+    /// The provider it asks.
+    #[must_use]
+    pub const fn provider(&self) -> Provider {
+        self.provider
+    }
+
+    /// The answer `response` holds.
+    ///
+    /// # Errors
+    ///
+    /// Where the provider refused the request, as [`Kind::Unauthorized`],
+    /// [`Kind::RateLimited`], [`Kind::Quota`], [`Kind::Overloaded`],
+    /// [`Kind::ContextTooLong`], [`Kind::Rejected`] or
+    /// [`Kind::ServerError`]; where its answer is longer or deeper than is
+    /// read, or not its API's JSON; and where the model declined, was cut
+    /// off, or wrote what is not JSON or does not meet the schema.
+    pub fn read(&self, response: &Response) -> Result<Answer, Error> {
+        if !response.succeeded() {
+            return Err(refusal::refused(response, &self.limits));
+        }
+        let body = response
+            .body
+            .as_deref()
+            .ok_or_else(|| Error::new(Kind::TooLong))?;
+        let text = std::str::from_utf8(body).map_err(|_| Error::new(Kind::Malformed))?;
+        let envelope = json(text, &self.limits).map_err(Error::new)?;
+        let limits = &self.limits;
+        let said = match self.provider {
+            Provider::Anthropic => anthropic::said(envelope, limits),
+            Provider::OpenAi => openai::said(envelope, limits),
+            Provider::Chat => chat::said(envelope, self.format, limits),
+            Provider::Gemini => gemini::said(envelope, limits),
+            Provider::Bedrock => bedrock::said(envelope, limits),
+        }?;
+        said.answer(&self.schema, limits)
+    }
+}
+
+impl Flow for Call {
+    type Output = Answer;
+    type Error = Error;
+
+    fn start(&mut self) -> Request {
+        self.request.clone()
+    }
+
+    /// # Errors
+    ///
+    /// As [`Call::read`] says.
+    fn answer(&mut self, response: Response) -> Result<Step<Answer>, Error> {
+        self.read(&response).map(Step::Done)
+    }
+}
+
+#[cfg(test)]
+mod tests;

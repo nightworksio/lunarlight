@@ -70,6 +70,7 @@ engines = [
   "forge",
   "gateway",
   "hls",
+  "llm",
   "mail",
   "markdown",
   "messageformat",
@@ -135,6 +136,7 @@ hls = ["dep:lunarlight-hls"]
 http = ["dep:lunarlight-http"]
 json = ["dep:lunarlight-json"]
 lines = ["dep:lunarlight-lines"]
+llm = ["dep:lunarlight-llm"]
 locale = ["dep:lunarlight-locale"]
 mail = ["dep:lunarlight-mail"]
 markdown = [
@@ -181,6 +183,7 @@ problem = [
   "lunarlight-hls?/problem",
   "lunarlight-http?/problem",
   "lunarlight-json?/problem",
+  "lunarlight-llm?/problem",
   "lunarlight-locale?/problem",
   "lunarlight-mail?/problem",
   "lunarlight-markdown?/problem",
@@ -255,6 +258,7 @@ lunarlight-hls = { workspace = true, optional = true }
 lunarlight-http = { workspace = true, optional = true }
 lunarlight-json = { workspace = true, optional = true }
 lunarlight-lines = { workspace = true, optional = true }
+lunarlight-llm = { workspace = true, optional = true }
 lunarlight-locale = { workspace = true, optional = true }
 lunarlight-mail = { workspace = true, optional = true }
 lunarlight-markdown = { workspace = true, optional = true }

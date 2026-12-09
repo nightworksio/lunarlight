@@ -1,0 +1,235 @@
+//! A provider's answer that is no success, told by its kind.
+//!
+//! Each provider names a failure its own way: Anthropic by its `error.type`
+//! and an `error_code` beside it, `OpenAI` and the chat servers by
+//! `error.type` and `error.code`, Gemini by the gRPC `status` and the
+//! `reason` of its details, and Bedrock by the exception it names in
+//! `x-amzn-ErrorType`. The status alone does not tell them apart: a 429 is
+//! a rate limit to every provider but a spent budget to `OpenAI` and
+//! Anthropic, and the one asks for a wait where the other asks for money;
+//! Gemini answers a key that is not valid with a 400; Bedrock answers a
+//! model that is not ready with a 429. So the words are read first, and
+//! the status where no word is known.
+//!
+//! A prompt longer than the model's context has no word of its own at
+//! most providers, only a sentence, so it is told by the sentences the
+//! providers' documentation and servers write. That is the one part read
+//! from a message, and a provider that words it otherwise reads as
+//! [`Kind::Rejected`], which still says what the provider said.
+
+use std::time::Duration;
+
+use lunarlight_http::{Response, status};
+use serde_json::Value;
+
+use crate::answer::{excerpt, json};
+use crate::api::Limits;
+use crate::error::{Error, Kind};
+
+/// The words that say the account has spent what it may: a wait does not
+/// cure them.
+const QUOTA: [&str; 9] = [
+    "billing_error",
+    "enforced_spend_limit_reached",
+    "insufficient_quota",
+    "credit_balance_exhausted",
+    "organization_spend_limit_exceeded",
+    "project_spend_limit_exceeded",
+    "api_key_spend_limit_exceeded",
+    "organization_usage_limit_exceeded",
+    "payment_required",
+];
+
+/// The words that say the key was refused.
+const UNAUTHORIZED: [&str; 10] = [
+    "authentication_error",
+    "permission_error",
+    "invalid_api_key",
+    "API_KEY_INVALID",
+    "UNAUTHENTICATED",
+    "PERMISSION_DENIED",
+    "AccessDeniedException",
+    "UnrecognizedClientException",
+    "ExpiredTokenException",
+    "InvalidSignatureException",
+];
+
+/// The words that say the provider or the model is overloaded for now.
+const OVERLOADED: [&str; 5] = [
+    "overloaded_error",
+    "server_is_overloaded",
+    "UNAVAILABLE",
+    "ServiceUnavailableException",
+    "ModelNotReadyException",
+];
+
+/// The words that say a rate limit was reached.
+const RATE_LIMITED: [&str; 6] = [
+    "rate_limit_error",
+    "rate_limit_exceeded",
+    "slow_down",
+    "RESOURCE_EXHAUSTED",
+    "ThrottlingException",
+    "ServiceQuotaExceededException",
+];
+
+/// The words that say the prompt is too long.
+const TOO_LONG: [&str; 2] = ["context_length_exceeded", "request_too_large"];
+
+/// The words that say the provider failed on its side.
+const FAILED: [&str; 8] = [
+    "api_error",
+    "timeout_error",
+    "server_error",
+    "INTERNAL",
+    "DEADLINE_EXCEEDED",
+    "InternalServerException",
+    "ModelErrorException",
+    "ModelTimeoutException",
+];
+
+/// What the providers write, in lower case, of a prompt longer than the
+/// model takes: Anthropic's "prompt is too long", `OpenAI`'s and vLLM's
+/// "maximum context length", Gemini's "input token count … exceeds", and
+/// Bedrock's "input is too long" and "too many input tokens".
+const TOO_LONG_SAID: [&str; 6] = [
+    "prompt is too long",
+    "maximum context length",
+    "context window",
+    "input token count",
+    "input is too long",
+    "too many input tokens",
+];
+
+/// What a refusal's body says of itself: its message and the words that
+/// name its kind, and the delay Gemini asks for.
+#[derive(Debug, Default)]
+struct Told {
+    message: Option<String>,
+    words: Vec<String>,
+    delay: Option<Duration>,
+}
+
+impl Told {
+    fn names(&self, words: &[&str]) -> bool {
+        self.words.iter().any(|word| words.contains(&word.as_str()))
+    }
+}
+
+/// The text at `key` of `value`, where it is one.
+fn text<'v>(value: &'v Value, key: &str) -> Option<&'v str> {
+    value.get(key).and_then(Value::as_str)
+}
+
+/// What `body` says, in any of the providers' shapes.
+fn told(body: &Value) -> Told {
+    let mut told = Told::default();
+    let error = body.get("error").filter(|error| error.is_object());
+    let inner = error.unwrap_or(body);
+    told.message = text(inner, "message")
+        .or_else(|| text(body, "Message"))
+        .or_else(|| text(body, "error"))
+        .map(str::to_owned);
+    for key in ["type", "code", "status", "__type"] {
+        if let Some(word) = text(inner, key).filter(|word| *word != "error") {
+            told.words.push(word.to_owned());
+        }
+    }
+    if let Some(code) = inner
+        .get("details")
+        .and_then(|details| text(details, "error_code"))
+    {
+        told.words.push(code.to_owned());
+    }
+    for detail in inner
+        .get("details")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        if let Some(reason) = text(detail, "reason") {
+            told.words.push(reason.to_owned());
+        }
+        let retry = text(detail, "@type").is_some_and(|kind| kind.ends_with("RetryInfo"));
+        if retry && told.delay.is_none() {
+            told.delay = text(detail, "retryDelay").and_then(delay);
+        }
+    }
+    told
+}
+
+/// The delay Gemini writes, as protobuf writes a duration in JSON: seconds
+/// with an `s`, and a fraction where there is one, such as `34s` or
+/// `1.5s`.
+fn delay(written: &str) -> Option<Duration> {
+    let seconds = written.strip_suffix('s')?;
+    let (whole, fraction) = seconds.split_once('.').unwrap_or((seconds, ""));
+    let digits = |part: &str| part.bytes().all(|byte| byte.is_ascii_digit());
+    if whole.is_empty() || !digits(whole) || !digits(fraction) || fraction.len() > 9 {
+        return None;
+    }
+    let nanos: String = format!("{fraction:0<9}");
+    Some(Duration::new(whole.parse().ok()?, nanos.parse().ok()?))
+}
+
+/// The refusal `response` is, which did not succeed.
+pub(crate) fn refused(response: &Response, limits: &Limits) -> Error {
+    let code = response.status;
+    let body = response.body.as_deref().unwrap_or_default();
+    let read = std::str::from_utf8(body)
+        .ok()
+        .and_then(|text| json(text, limits).ok());
+    let mut told = read.as_ref().map(told).unwrap_or_default();
+    if let Some(named) = response.headers.get("x-amzn-errortype") {
+        let named = named.expose();
+        let word = named.split(':').next().unwrap_or_default();
+        told.words.push(word.to_owned());
+    }
+    let said = match &told.message {
+        Some(message) => excerpt(message, limits),
+        None if read.is_none() => excerpt(&String::from_utf8_lossy(body), limits),
+        None => None,
+    };
+    let client = (400..500).contains(&code);
+    let message = told.message.as_deref().unwrap_or_default().to_lowercase();
+    let wait = || response.rate_limit_wait().or(told.delay);
+    let kind = if code == PAYMENT_REQUIRED || told.names(&QUOTA) {
+        Kind::Quota
+    } else if code == status::UNAUTHORIZED || code == status::FORBIDDEN || told.names(&UNAUTHORIZED)
+    {
+        Kind::Unauthorized
+    } else if code == OVERLOADED_STATUS || code == status::UNAVAILABLE || told.names(&OVERLOADED) {
+        Kind::Overloaded
+    } else if code == status::TOO_MANY_REQUESTS || told.names(&RATE_LIMITED) {
+        Kind::RateLimited
+    } else if code == status::CONTENT_TOO_LARGE
+        || told.names(&TOO_LONG)
+        || (client && TOO_LONG_SAID.iter().any(|said| message.contains(said)))
+    {
+        Kind::ContextTooLong
+    } else if !client
+        || told.names(&FAILED)
+        || [status::REQUEST_TIMEOUT, FAILED_DEPENDENCY].contains(&code)
+    {
+        Kind::ServerError
+    } else {
+        Kind::Rejected
+    };
+    let error = Error::answered(kind, code).saying(said);
+    match kind {
+        Kind::RateLimited | Kind::Overloaded => error.waiting(wait()),
+        _ => error,
+    }
+}
+
+/// Anthropic's status for an API that is overloaded, which no RFC names.
+const OVERLOADED_STATUS: u16 = 529;
+
+/// The status Gemini answers a spent prepaid balance with.
+const PAYMENT_REQUIRED: u16 = 402;
+
+/// The status Bedrock answers a model that failed with.
+const FAILED_DEPENDENCY: u16 = 424;
+
+#[cfg(test)]
+mod tests;

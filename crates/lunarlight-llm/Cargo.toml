@@ -1,0 +1,41 @@
+[package]
+name = "lunarlight-llm"
+description = "Requests to language models that answer within a JSON schema, for Anthropic, OpenAI, chat-completions servers, Gemini and Bedrock, and their answers read as one answer or a refusal of a known kind"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
+# that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
+[dependencies]
+# An image a message carries is sent as base64, the one way every provider
+# takes its bytes in JSON.
+base64.workspace = true
+lunarlight-http.workspace = true
+# Every answer is read whole by the bounded reader first, so its size and
+# its depth are bounded before anything recurses over it, and an answer with
+# a key written twice is refused; a place in a schema or an answer is named
+# by its JSON Pointer.
+lunarlight-json.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+lunarlight-secret.workspace = true
+serde = { workspace = true, features = ["derive", "std"] }
+# The bodies sent and the answers read are JSON, and so is the schema the
+# caller hands over. A number in an answer is read to its last bit, as every
+# other language reads JSON.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+
+[dev-dependencies]
+# Every vector answered, every wrong answer named at once, damaged copies of
+# the recorded answers, and a client that answers as a script says.
+lunarlight-testkit = { workspace = true, features = ["http"] }
+
+[lints]
+workspace = true

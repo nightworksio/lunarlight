@@ -58,6 +58,7 @@ lunarlight-hls = { path = "crates/lunarlight-hls" }
 lunarlight-http = { path = "crates/lunarlight-http" }
 lunarlight-json = { path = "crates/lunarlight-json" }
 lunarlight-lines = { path = "crates/lunarlight-lines" }
+lunarlight-llm = { path = "crates/lunarlight-llm" }
 lunarlight-locale = { path = "crates/lunarlight-locale" }
 lunarlight-mail = { path = "crates/lunarlight-mail" }
 lunarlight-markdown = { path = "crates/lunarlight-markdown" }

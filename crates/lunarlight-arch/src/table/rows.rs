@@ -167,6 +167,10 @@ pub(super) const ROWS: &[Component] = &[
     // files, regions and a marker of whose a file is, and a value at a
     // dotted path in YAML through `yaml`'s edits.
     core("lunarlight-config", Layer::Engines),
+    // Requests to language models that answer within a JSON schema, and
+    // their answers read, over `http`'s request and response, `json`'s
+    // bounded reader and `secret`'s keys.
+    core("lunarlight-llm", Layer::Engines),
     core("lunarlight-egress", Layer::Edges),
     adapter(
         "lunarlight-egress-reqwest",

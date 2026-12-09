@@ -82,7 +82,8 @@ fn it_lists_the_engines_one_to_a_line() {
             "lunarlight-mail",
             "lunarlight-gateway",
             "lunarlight-forge",
-            "lunarlight-config"
+            "lunarlight-config",
+            "lunarlight-llm"
         ]
     );
 }

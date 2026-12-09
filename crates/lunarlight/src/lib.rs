@@ -133,6 +133,9 @@ pub use lunarlight_gateway as gateway;
 #[cfg(feature = "hls")]
 pub use lunarlight_hls as hls;
 
+#[cfg(feature = "llm")]
+pub use lunarlight_llm as llm;
+
 #[cfg(feature = "mail")]
 pub use lunarlight_mail as mail;
 

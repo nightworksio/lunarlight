@@ -1,0 +1,214 @@
+use lunarlight_http::Headers;
+
+use super::*;
+
+fn response(code: u16, headers: &[(&str, &str)], body: &str) -> Response {
+    Response::new(code, Headers::received(headers.iter().copied()), body)
+}
+
+fn kind(code: u16, headers: &[(&str, &str)], body: &str) -> Kind {
+    refused(&response(code, headers, body), &Limits::default()).reason()
+}
+
+/// A refusal: its status, its headers, its body, and the kind it is read as.
+type Case = (
+    u16,
+    &'static [(&'static str, &'static str)],
+    &'static str,
+    Kind,
+);
+
+#[test]
+fn each_provider_s_words_tell_the_kind_before_its_status() {
+    let cases: [Case; 22] = [
+        (
+            429,
+            &[],
+            r#"{"type":"error","error":{"type":"rate_limit_error","message":"slow"}}"#,
+            Kind::RateLimited,
+        ),
+        (
+            429,
+            &[],
+            r#"{"type":"error","error":{"type":"rate_limit_error","message":"cap","details":{"error_code":"enforced_spend_limit_reached"}}}"#,
+            Kind::Quota,
+        ),
+        (
+            529,
+            &[],
+            r#"{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}"#,
+            Kind::Overloaded,
+        ),
+        (
+            400,
+            &[],
+            r#"{"type":"error","error":{"type":"invalid_request_error","message":"prompt is too long: 210000 tokens > 200000 maximum"}}"#,
+            Kind::ContextTooLong,
+        ),
+        (
+            400,
+            &[],
+            r#"{"type":"error","error":{"type":"invalid_request_error","message":"model: unknown"}}"#,
+            Kind::Rejected,
+        ),
+        (
+            401,
+            &[],
+            r#"{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}"#,
+            Kind::Unauthorized,
+        ),
+        (
+            402,
+            &[],
+            r#"{"type":"error","error":{"type":"billing_error","message":"pay"}}"#,
+            Kind::Quota,
+        ),
+        (
+            500,
+            &[],
+            r#"{"type":"error","error":{"type":"api_error","message":"oops"}}"#,
+            Kind::ServerError,
+        ),
+        (
+            429,
+            &[],
+            r#"{"error":{"message":"You exceeded your current quota","type":"insufficient_quota","code":"insufficient_quota"}}"#,
+            Kind::Quota,
+        ),
+        (
+            503,
+            &[],
+            r#"{"error":{"message":"busy","type":"service_unavailable_error","code":"server_is_overloaded"}}"#,
+            Kind::Overloaded,
+        ),
+        (
+            400,
+            &[],
+            r#"{"error":{"message":"too long","type":"invalid_request_error","code":"context_length_exceeded"}}"#,
+            Kind::ContextTooLong,
+        ),
+        (
+            400,
+            &[],
+            r#"{"error":{"message":"This model's maximum context length is 8192 tokens.","type":"BadRequestError","code":400}}"#,
+            Kind::ContextTooLong,
+        ),
+        (
+            400,
+            &[],
+            r#"{"error":{"code":400,"message":"API key not valid.","status":"INVALID_ARGUMENT","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"API_KEY_INVALID"}]}}"#,
+            Kind::Unauthorized,
+        ),
+        (
+            400,
+            &[],
+            r#"{"error":{"code":400,"message":"The input token count (1200000) exceeds the maximum number of tokens allowed (1048576).","status":"INVALID_ARGUMENT"}}"#,
+            Kind::ContextTooLong,
+        ),
+        (
+            429,
+            &[],
+            r#"{"error":{"code":429,"message":"quota","status":"RESOURCE_EXHAUSTED"}}"#,
+            Kind::RateLimited,
+        ),
+        (
+            503,
+            &[],
+            r#"{"error":{"code":503,"message":"overloaded","status":"UNAVAILABLE"}}"#,
+            Kind::Overloaded,
+        ),
+        (
+            429,
+            &[(
+                "x-amzn-ErrorType",
+                "ThrottlingException:http://internal.amazon.com/coral/com.amazon.bedrock/",
+            )],
+            r#"{"message":"Too many requests"}"#,
+            Kind::RateLimited,
+        ),
+        (
+            429,
+            &[("x-amzn-ErrorType", "ModelNotReadyException")],
+            r#"{"message":"not ready"}"#,
+            Kind::Overloaded,
+        ),
+        (
+            403,
+            &[("x-amzn-ErrorType", "AccessDeniedException")],
+            r#"{"Message":"denied"}"#,
+            Kind::Unauthorized,
+        ),
+        (
+            400,
+            &[("x-amzn-ErrorType", "ValidationException")],
+            r#"{"message":"Input is too long for requested model."}"#,
+            Kind::ContextTooLong,
+        ),
+        (
+            424,
+            &[("x-amzn-ErrorType", "ModelErrorException")],
+            r#"{"message":"failed"}"#,
+            Kind::ServerError,
+        ),
+        (502, &[], "<html>Bad gateway</html>", Kind::ServerError),
+    ];
+    for (code, headers, body, expected) in cases {
+        assert_eq!(kind(code, headers, body), expected, "{code} {body}");
+    }
+    assert_eq!(kind(413, &[], ""), Kind::ContextTooLong);
+    assert_eq!(
+        kind(404, &[], r#"{"error":"model 'x' not found"}"#),
+        Kind::Rejected
+    );
+    assert_eq!(kind(408, &[], ""), Kind::ServerError);
+}
+
+#[test]
+fn a_wait_is_read_from_the_headers_or_from_gemini_s_retry_info() {
+    let limits = Limits::default();
+    let waited = |headers: &[(&str, &str)], body: &str| {
+        refused(&response(429, headers, body), &limits).wait()
+    };
+    assert_eq!(
+        waited(&[("retry-after", "30")], "{}"),
+        Some(Duration::from_secs(30))
+    );
+    let gemini = r#"{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"q","details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"1.5s"}]}}"#;
+    assert_eq!(waited(&[], gemini), Some(Duration::from_millis(1500)));
+    assert_eq!(waited(&[], "{}"), None);
+    let overloaded = refused(&response(529, &[("retry-after", "4")], ""), &limits);
+    assert_eq!(overloaded.wait(), Some(Duration::from_secs(4)));
+    let rejected = refused(&response(400, &[("retry-after", "4")], ""), &limits);
+    assert_eq!(rejected.wait(), None);
+}
+
+#[test]
+fn a_delay_is_read_as_protobuf_writes_a_duration() {
+    assert_eq!(delay("34s"), Some(Duration::from_secs(34)));
+    assert_eq!(delay("0.000000001s"), Some(Duration::new(0, 1)));
+    for written in ["34", "s", ".5s", "1.s5", "-1s", "1.0000000001s", "1e3s"] {
+        assert_eq!(delay(written), None, "{written}");
+    }
+}
+
+#[test]
+fn what_the_provider_said_is_kept_short_and_withheld() {
+    let limits = Limits::default().excerpt(40);
+    let said = |body: &str| {
+        refused(&response(400, &[], body), &limits)
+            .said()
+            .map(ToString::to_string)
+    };
+    assert_eq!(
+        said(r#"{"error":{"message":"model: unknown"}}"#).as_deref(),
+        Some("model: unknown")
+    );
+    assert_eq!(said(r#"{"message":"bad"}"#).as_deref(), Some("bad"));
+    assert_eq!(said("plain words").as_deref(), Some("plain words"));
+    assert_eq!(said(r#"{"other":1}"#), None);
+    let leaked = said(r#"{"error":{"message":"bad key password=hunter2"}}"#).unwrap();
+    assert!(!leaked.contains("hunter2"), "{leaked}");
+    let cut = refused(&response(500, &[], "x").within(0), &limits);
+    assert_eq!((cut.reason(), cut.said()), (Kind::ServerError, None));
+    assert_eq!(cut.status(), Some(500));
+}

@@ -35,7 +35,7 @@ pub enum Layer {
     Values,
     /// L2: `redact`, `webhook`, `statement`, `messageformat`, `facts`,
     /// `markdown`, `aws`, `feed`, `signature`, `oauth`, `codeowners`, `hls`,
-    /// `ci`, `oci`, `mail`, `gateway`, `forge`, `config`. These are the engines, and
+    /// `ci`, `oci`, `mail`, `gateway`, `forge`, `config`, `llm`. These are the engines, and
     /// they answer the shared vectors. `redact`, `webhook`, `statement`,
     /// `oauth`, `mail`, `gateway`, `forge`, `config` and `messageformat` also
     /// exist in PHP and TypeScript, and `codeowners` in PHP.

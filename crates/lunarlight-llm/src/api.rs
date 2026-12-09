@@ -1,0 +1,433 @@
+//! A provider's API, as its client reaches it: which API it is, where it
+//! answers, with what key, and how much of each answer is read.
+
+use lunarlight_http::{Base, Plain};
+use lunarlight_secret::Secret;
+
+use crate::error::{Error, Kind};
+
+/// Anthropic's API. Anthropic's models on Microsoft Foundry and on Claude
+/// Platform on AWS answer the same Messages API at a base of their own.
+pub const ANTHROPIC_API: &str = "https://api.anthropic.com/v1";
+
+/// The version of Anthropic's API the requests are written for, which each
+/// names in `anthropic-version`. At this version a request takes no
+/// temperature.
+///
+/// <https://platform.claude.com/docs/en/api/versioning>
+pub const ANTHROPIC_VERSION: &str = "2026-10-21";
+
+/// `OpenAI`'s API, whose Responses API is asked.
+pub const OPENAI_API: &str = "https://api.openai.com/v1";
+
+/// Gemini's API, the Gemini Developer API's `v1beta`, the version that
+/// takes a JSON Schema in `responseJsonSchema`.
+pub const GEMINI_API: &str = "https://generativelanguage.googleapis.com/v1beta";
+
+/// The endpoint prefix of the Bedrock runtime, whose URL in a region is
+/// `https://bedrock-runtime.<region>.<partition's suffix>`, as
+/// `lunarlight_aws::Endpoint::regional` writes it.
+pub const BEDROCK_ENDPOINT: &str = "bedrock-runtime";
+
+/// The service a Bedrock request is signed for, with AWS Signature
+/// Version 4.
+pub const BEDROCK_SERVICE: &str = "bedrock";
+
+/// What a model is told of the schema where a chat-completions server is
+/// not asked to hold the answer to it, before the schema itself.
+pub const SCHEMA_TOLD: &str =
+    "Answer with one JSON value, and nothing else, that meets this JSON Schema:";
+
+/// The most bytes of an answer read, where the caller sets no other. The
+/// longest answer a model writes, 128 thousand tokens of four bytes or so,
+/// is half a megabyte, and the provider writes it as a JSON string, whose
+/// escapes may double it.
+pub const MOST_ANSWER: usize = 2 << 20;
+
+/// How deep the JSON of an answer may nest, the provider's and the model's
+/// alike, where the caller sets no other: the provider's answer is half a
+/// dozen deep, and a schema [`MOST_SCHEMA_DEPTH`](crate::MOST_SCHEMA_DEPTH).
+pub const MOST_DEPTH: usize = 64;
+
+/// The deepest a caller may set: the depth most JSON libraries stop at, so
+/// whatever reads an answer next reads it too.
+pub const MOST_DEPTH_SET: usize = 128;
+
+/// The most characters of what a provider or a model said that an error
+/// quotes, where the caller sets no other: a sentence or two, never a page.
+pub const MOST_EXCERPT: usize = 300;
+
+/// A provider's API.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Provider {
+    /// Anthropic's Messages API, the answer held to the schema by
+    /// `output_config.format`.
+    ///
+    /// <https://platform.claude.com/docs/en/build-with-claude/structured-outputs>
+    Anthropic,
+    /// `OpenAI`'s Responses API, the answer held to the schema by
+    /// `text.format`, strictly.
+    ///
+    /// <https://developers.openai.com/api/docs/guides/structured-outputs>
+    OpenAi,
+    /// The chat completions a compatible server speaks, such as vLLM,
+    /// Ollama, LM Studio, `llama.cpp`, `OpenRouter` or Mistral, the answer held
+    /// to the schema by `response_format`, or told it where the server
+    /// cannot hold it, as [`ChatFormat`] says.
+    Chat,
+    /// Gemini's `generateContent`, the answer held to the schema by
+    /// `responseJsonSchema`.
+    ///
+    /// <https://ai.google.dev/gemini-api/docs/structured-output>
+    Gemini,
+    /// Amazon Bedrock's Converse API, the answer held to the schema by
+    /// `outputConfig.textFormat`.
+    ///
+    /// <https://docs.aws.amazon.com/bedrock/latest/userguide/structured-output.html>
+    Bedrock,
+}
+
+impl Provider {
+    /// Every provider.
+    pub const ALL: [Self; 5] = [
+        Self::Anthropic,
+        Self::OpenAi,
+        Self::Chat,
+        Self::Gemini,
+        Self::Bedrock,
+    ];
+
+    /// Its name, in lower case: `anthropic`, `openai`, `chat`, `gemini` or
+    /// `bedrock`.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Anthropic => "anthropic",
+            Self::OpenAi => "openai",
+            Self::Chat => "chat",
+            Self::Gemini => "gemini",
+            Self::Bedrock => "bedrock",
+        }
+    }
+}
+
+/// How a chat-completions server is asked to hold the answer to the schema.
+///
+/// Most compatible servers take a JSON Schema in `response_format`, as
+/// `OpenAI`'s own chat completions do; some take only JSON of any shape, and
+/// some nothing at all. Where the server cannot hold the answer to the
+/// schema, the model is told it, after the instructions, and the answer is
+/// checked against it all the same.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum ChatFormat {
+    /// `response_format` of `json_schema`, strictly.
+    #[default]
+    JsonSchema,
+    /// `response_format` of `json_object`, and the schema told.
+    JsonObject,
+    /// No `response_format`, and the schema told.
+    Told,
+}
+
+impl ChatFormat {
+    /// Every format.
+    pub const ALL: [Self; 3] = [Self::JsonSchema, Self::JsonObject, Self::Told];
+
+    /// Its name, in `snake_case`: `json_schema`, `json_object` or `told`.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::JsonSchema => "json_schema",
+            Self::JsonObject => "json_object",
+            Self::Told => "told",
+        }
+    }
+}
+
+/// How much of an answer is read, and how much of what was said an error
+/// quotes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Limits {
+    answer: usize,
+    depth: usize,
+    excerpt: usize,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            answer: MOST_ANSWER,
+            depth: MOST_DEPTH,
+            excerpt: MOST_EXCERPT,
+        }
+    }
+}
+
+impl Limits {
+    /// The same limits, reading at most `bytes` of an answer, and at least
+    /// one.
+    #[must_use]
+    pub fn answer(self, bytes: usize) -> Self {
+        Self {
+            answer: bytes.max(1),
+            ..self
+        }
+    }
+
+    /// The same limits, reading JSON nested at most `depth` deep: at least
+    /// one, and at most [`MOST_DEPTH_SET`].
+    #[must_use]
+    pub fn depth(self, depth: usize) -> Self {
+        Self {
+            depth: depth.clamp(1, MOST_DEPTH_SET),
+            ..self
+        }
+    }
+
+    /// The same limits, quoting at most `characters` of what was said.
+    #[must_use]
+    pub const fn excerpt(self, characters: usize) -> Self {
+        Self {
+            excerpt: characters,
+            ..self
+        }
+    }
+
+    /// The most bytes of an answer read.
+    #[must_use]
+    pub const fn answer_bytes(&self) -> usize {
+        self.answer
+    }
+
+    /// How deep the JSON of an answer may nest.
+    #[must_use]
+    pub const fn depth_read(&self) -> usize {
+        self.depth
+    }
+
+    /// The most characters of what was said an error quotes.
+    #[must_use]
+    pub const fn excerpt_characters(&self) -> usize {
+        self.excerpt
+    }
+}
+
+/// A provider's API at its base, with the key its requests carry and the
+/// limits its answers are read within.
+///
+/// Its `Debug` shows no key: the key is a [`Secret`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Api {
+    provider: Provider,
+    base: String,
+    plain: Plain,
+    key: Option<Secret<String>>,
+    key_header: Option<String>,
+    limits: Limits,
+    chat: ChatFormat,
+    told: String,
+}
+
+impl Api {
+    /// The API of `provider` at `base`, checked as `plain` allows.
+    fn new(provider: Provider, base: &str, plain: Plain) -> Result<Self, Error> {
+        let base = Base::new(base, plain).map_err(|_| Error::new(Kind::BadUrl))?;
+        Ok(Self {
+            provider,
+            base: base.as_str().trim_end_matches('/').to_owned(),
+            plain,
+            key: None,
+            key_header: None,
+            limits: Limits::default(),
+            chat: ChatFormat::default(),
+            told: SCHEMA_TOLD.to_owned(),
+        })
+    }
+
+    /// The API of `provider` at a base this crate names, which is `https`.
+    fn public(provider: Provider, base: &'static str) -> Self {
+        Self {
+            provider,
+            base: base.to_owned(),
+            plain: Plain::Refused,
+            key: None,
+            key_header: None,
+            limits: Limits::default(),
+            chat: ChatFormat::default(),
+            told: SCHEMA_TOLD.to_owned(),
+        }
+    }
+
+    /// Anthropic's API, at [`ANTHROPIC_API`].
+    #[must_use]
+    pub fn anthropic() -> Self {
+        Self::public(Provider::Anthropic, ANTHROPIC_API)
+    }
+
+    /// `OpenAI`'s API, at [`OPENAI_API`].
+    #[must_use]
+    pub fn openai() -> Self {
+        Self::public(Provider::OpenAi, OPENAI_API)
+    }
+
+    /// Gemini's API, at [`GEMINI_API`].
+    #[must_use]
+    pub fn gemini() -> Self {
+        Self::public(Provider::Gemini, GEMINI_API)
+    }
+
+    /// A chat-completions server at `base`, below which it answers
+    /// `/chat/completions`: `https`, or plain `http` to this machine, where
+    /// Ollama, LM Studio, vLLM and `llama.cpp` listen. There is no default
+    /// base: a server is the caller's to name.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadUrl`] where `base` is no such URL.
+    pub fn chat(base: &str) -> Result<Self, Error> {
+        Self::new(Provider::Chat, base, Plain::Loopback)
+    }
+
+    /// Bedrock's runtime at `base`, such as
+    /// `https://bedrock-runtime.eu-west-1.amazonaws.com`, which
+    /// `lunarlight_aws::Endpoint::regional(BEDROCK_ENDPOINT, region)` writes
+    /// for a region in any partition.
+    ///
+    /// With a [`key`](Self::key), a Bedrock API key, a request carries it as
+    /// a bearer token. Without one, a request carries no credential, and its
+    /// caller signs it with AWS Signature Version 4 for the service
+    /// [`BEDROCK_SERVICE`] before it is sent, as `lunarlight_aws::Signer`
+    /// signs one: this crate reads no clock and holds no AWS keys.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadUrl`] where `base` is not an `https` URL.
+    pub fn bedrock(base: &str) -> Result<Self, Error> {
+        Self::new(Provider::Bedrock, base, Plain::Refused)
+    }
+
+    /// The same provider at `base`, such as Anthropic's models on Microsoft
+    /// Foundry, a proxy, or a gateway: `https`, or plain `http` where this
+    /// API took it to this machine.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadUrl`] where `base` is no such URL.
+    pub fn at(self, base: &str) -> Result<Self, Error> {
+        let moved = Self::new(self.provider, base, self.plain)?;
+        Ok(Self {
+            base: moved.base,
+            ..self
+        })
+    }
+
+    /// The same provider at `base`, which may be plain `http` to any host,
+    /// for a server on a network the caller trusts that serves no TLS.
+    /// Whoever is on the way reads its key and every prompt.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadUrl`] where `base` is no URL of a host.
+    pub fn at_allowing_http(self, base: &str) -> Result<Self, Error> {
+        let moved = Self::new(self.provider, base, Plain::Allowed)?;
+        Ok(Self {
+            base: moved.base,
+            plain: Plain::Allowed,
+            ..self
+        })
+    }
+
+    /// The same API, its requests carrying `key` each provider's own way:
+    /// Anthropic's in `x-api-key`, Gemini's in `x-goog-api-key`, and the
+    /// others' as a bearer token.
+    #[must_use]
+    pub fn key(self, key: Secret<String>) -> Self {
+        Self {
+            key: Some(key),
+            ..self
+        }
+    }
+
+    /// The same API, its key sent alone in the header `name` in place of
+    /// the provider's own way, as Azure's `OpenAI` takes it in `api-key`.
+    #[must_use]
+    pub fn key_header(self, name: &str) -> Self {
+        Self {
+            key_header: Some(name.to_owned()),
+            ..self
+        }
+    }
+
+    /// The same API, its answers read within `limits`.
+    #[must_use]
+    pub fn limits(self, limits: Limits) -> Self {
+        Self { limits, ..self }
+    }
+
+    /// The same API, a chat-completions server asked to hold the answer to
+    /// the schema as `format` says. Another provider holds it its own way.
+    #[must_use]
+    pub fn chat_format(self, format: ChatFormat) -> Self {
+        Self {
+            chat: format,
+            ..self
+        }
+    }
+
+    /// The same API, telling a model the schema with `text` in place of
+    /// [`SCHEMA_TOLD`], where a chat-completions server is not asked to
+    /// hold the answer to it.
+    #[must_use]
+    pub fn schema_told(self, text: &str) -> Self {
+        Self {
+            told: text.to_owned(),
+            ..self
+        }
+    }
+
+    /// Which provider's API it is.
+    #[must_use]
+    pub const fn provider(&self) -> Provider {
+        self.provider
+    }
+
+    /// The base, as written, without a `/` at its end.
+    #[must_use]
+    pub fn base(&self) -> &str {
+        &self.base
+    }
+
+    /// The limits its answers are read within.
+    #[must_use]
+    pub const fn read_within(&self) -> Limits {
+        self.limits
+    }
+
+    /// Whether a request is left for its caller to sign: one to Bedrock
+    /// with no key.
+    #[must_use]
+    pub const fn signed_by_caller(&self) -> bool {
+        matches!(self.provider, Provider::Bedrock) && self.key.is_none()
+    }
+
+    pub(crate) const fn secret(&self) -> Option<&Secret<String>> {
+        self.key.as_ref()
+    }
+
+    pub(crate) fn header(&self) -> Option<&str> {
+        self.key_header.as_deref()
+    }
+
+    pub(crate) const fn format(&self) -> ChatFormat {
+        self.chat
+    }
+
+    pub(crate) fn told(&self) -> &str {
+        &self.told
+    }
+}
+
+#[cfg(test)]
+mod tests;
