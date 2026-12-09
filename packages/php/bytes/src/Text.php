@@ -21,11 +21,15 @@ final class Text
     /**
      * `text`, which is UTF-8, without the white space of Unicode around it.
      *
+     * The run at the end is tried only where a run starts. Tried at every character, a run that
+     * does not reach the end is read again from each of its characters, which PCRE without its
+     * JIT does on a long run of spaces in the middle, and its time grows with the square.
+     *
      * @throws PcreFailed where it is no UTF-8
      */
     public static function trimmed(#[SensitiveParameter] string $text): string
     {
-        return Pcre::replaced('/^\p{White_Space}+|\p{White_Space}+$/uD', '', $text);
+        return Pcre::replaced('/^\p{White_Space}++|(?<!\p{White_Space})\p{White_Space}++$/uD', '', $text);
     }
 
     /**

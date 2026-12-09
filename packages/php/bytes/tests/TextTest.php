@@ -41,6 +41,23 @@ final class TextTest extends TestCase
         self::assertSame(['one'], Text::words('one'));
     }
 
+    /**
+     * A long run of spaces that does not reach the end is read once, also by PCRE without its JIT,
+     * which would read it again from each of its characters were the end tried at every one: this
+     * one would take minutes.
+     */
+    public function testALongRunOfSpacesInsideATextIsReadOnce(): void
+    {
+        $jit = ini_set('pcre.jit', '0');
+        try {
+            $run = str_repeat(" \u{3000}", 100_000);
+            self::assertSame("a{$run}b", Text::trimmed("{$run}a{$run}b{$run}"));
+            self::assertSame('', Text::trimmed($run));
+        } finally {
+            ini_set('pcre.jit', (string) $jit);
+        }
+    }
+
     public function testWhatIsNoTextIsNotReadAsAnEmptyOne(): void
     {
         foreach ([Text::trimmed(...), Text::words(...)] as $read) {
