@@ -4,13 +4,9 @@
 import { vectorsOf } from '../../tools/files.ts';
 import { type Vector, fields, list } from '../../tools/vectors.ts';
 
-/**
- * Every vector but those of `placeholder/`, which the crate alone reads, each message that is
- * written with what its answer is expected to have.
- */
+/** Every vector this package answers, each message that is written with what its answer is expected to have. */
 export function cases(): Vector[] {
-    const ours = vectorsOf('messageformat').filter(({ path }) => !path.startsWith('placeholder/'));
-    return ours.map(({ path, input, expect }) => {
+    return vectorsOf('messageformat').map(({ path, input, expect }) => {
         if (input['format'] === undefined) {
             return { path, input, expect };
         }
