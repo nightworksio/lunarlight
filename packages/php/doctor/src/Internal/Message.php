@@ -6,6 +6,7 @@ namespace Lunarlight\Doctor\Internal;
 
 use Lunarlight\Doctor\Checked;
 use Lunarlight\Doctor\Evidence;
+use SensitiveParameter;
 
 /**
  * What a finding says to a CI, one sentence or one piece of evidence to a line: its `what`,
@@ -21,7 +22,7 @@ final class Message
         $finding = $checked->finding;
         $said = array_filter(
             [$finding->what, $finding->means, $finding->todo],
-            static fn(?string $said): bool => $said !== null,
+            static fn(#[SensitiveParameter] ?string $said): bool => $said !== null,
         );
         $seen = array_map(
             static fn(Evidence $evidence): string => "{$evidence->name}: {$evidence->printed()}",

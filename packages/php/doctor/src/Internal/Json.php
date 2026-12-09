@@ -33,7 +33,7 @@ final class Json
         // PHP indents by four spaces, and the format by two. A string holds no line break of its
         // own, so each line starts with its indentation, and half of it is all that is taken.
         return $pretty ? implode("\n", array_map(
-            static fn(string $line): string => substr($line, intdiv(strspn($line, ' '), 2)),
+            static fn(#[SensitiveParameter] string $line): string => substr($line, intdiv(strspn($line, ' '), 2)),
             explode("\n", $json),
         )) : $json;
     }

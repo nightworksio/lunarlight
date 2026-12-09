@@ -109,7 +109,10 @@ final class Markdown
     private static function inert(#[SensitiveParameter] string $text): string
     {
         $lines = array_map(
-            static fn(string $line): string => Pcre::replaced(self::WWW, '&#46;', strtr($line, self::REFERENCES)),
+            static fn(
+                #[SensitiveParameter]
+                string $line,
+            ): string => Pcre::replaced(self::WWW, '&#46;', strtr($line, self::REFERENCES)),
             explode("\n", Shown::lines($text)),
         );
 

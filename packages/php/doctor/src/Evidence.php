@@ -68,8 +68,14 @@ final readonly class Evidence implements JsonSerializable
             return true;
         }
         $segments = $this->value->segments();
-        $secret = array_any($segments, static fn(string|Secret $segment): bool => $segment instanceof Secret);
-        $text = static fn(string|Secret $segment): bool => \is_string($segment) && $segment !== '';
+        $secret = array_any($segments, static fn(
+            #[SensitiveParameter]
+            string|Secret $segment,
+        ): bool => $segment instanceof Secret);
+        $text = static fn(
+            #[SensitiveParameter]
+            string|Secret $segment,
+        ): bool => \is_string($segment) && $segment !== '';
         $plain = array_any($segments, $text);
 
         return $secret && !$plain;
