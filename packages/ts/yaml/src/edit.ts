@@ -12,7 +12,8 @@ import { literal } from './block.ts';
 import { YamlError, type Reason } from './error.ts';
 import { utf8Length } from './input.ts';
 import { type Event, Parser } from './parser.ts';
-import { type Options, read, writtenTag } from './read.ts';
+import { BLANKS, own } from './properties.ts';
+import { type Options, read } from './read.ts';
 import { plain } from './scalar.ts';
 import { key, type Scalar, scalar } from './spell.ts';
 import type { ScalarStyle, Span } from './tokens.ts';
@@ -363,9 +364,6 @@ export function index(step: string): number | undefined {
     return /^(?:0|[1-9]\d*)$/u.test(step) && Number.isSafeInteger(number) ? number : undefined;
 }
 
-/** The white space and the line ends a scalar's place is moved over; nothing past the text is none. */
-const BLANKS: readonly (string | undefined)[] = [' ', '\t', '\n', '\r'];
-
 /**
  * Where the quoted scalar whose properties start at `start` ends: past its closing quote. A `'` is
  * written twice inside single quotes, and `\` escapes the character after it inside double quotes.
@@ -386,25 +384,6 @@ function closing(chars: readonly string[], start: number): number {
     }
     // The parser read the scalar, so its closing quote stands before the end of the text.
     return index + 1;
-}
-
-/**
- * Where the scalar whose properties start at `start` starts itself: past its tag, and the white
- * space and the comments that may stand between a tag and its scalar.
- */
-function own(chars: readonly string[], start: number): number {
-    let at = start + Array.from(writtenTag(chars, start) ?? '').length;
-    for (;;) {
-        while (BLANKS.includes(chars[at])) {
-            at++;
-        }
-        if (chars[at] !== '#') {
-            return at;
-        }
-        while (at < chars.length && chars[at] !== '\n' && chars[at] !== '\r') {
-            at++;
-        }
-    }
 }
 
 /**

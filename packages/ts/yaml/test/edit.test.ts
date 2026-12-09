@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import { afterLine, index, lineEnd } from '../src/edit.ts';
 import { put, read, type Scalar, set, YamlError } from '../src/index.ts';
-import { writtenTag } from '../src/read.ts';
+import { own, properties } from '../src/properties.ts';
 
 /** A configuration a person keeps, with a comment for every setting. */
 const KEPT = `# Where each curator is reached.
@@ -222,9 +222,14 @@ describe('tags', () => {
         expect(root.get('b')?.tag()).toBe('!f');
         expect(root.tag()).toBeUndefined();
         expect(() => read('a: !secret b')).toThrow('a value is written with a tag');
-        expect(writtenTag(Array.from('&a\n  !t x'), 0)).toBe('!t');
-        expect(writtenTag(Array.from('!<open'), 0)).toBe('!<open');
-        expect(writtenTag(Array.from('&a x'), 0)).toBeUndefined();
+        expect(properties(Array.from('&a\n  !t x'), 0).tag).toBe('!t');
+        expect(properties('!<open', 0)).toEqual({ tag: '!<open', end: 6 });
+        expect(properties('&a x', 0)).toEqual({ tag: undefined, end: 2 });
+        expect(properties('&a !t x', 0, 1)).toEqual({ tag: undefined, end: 2 });
+        expect(properties('x', 0)).toEqual({ tag: undefined, end: 0 });
+        // An anchor before a tag is passed with it, and a comment between them and the text.
+        expect(own('&a !t # c\n  x', 0)).toBe(12);
+        expect(own('x', 0)).toBe(0);
     });
 
     test('are dropped from a value set over them, and a quoted value keeps its comment', () => {

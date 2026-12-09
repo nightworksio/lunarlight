@@ -1,6 +1,8 @@
 // A document that was read: its values, each where it is written.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8Length } from './input.ts';
+import { own, properties } from './properties.ts';
+import type { ScalarStyle } from './tokens.ts';
 
 /** What a value is, with a collection as its items or its members. @internal */
 export type Held =
@@ -13,6 +15,8 @@ export type Held =
           readonly value: string;
           readonly style: Style;
           readonly anchored: boolean;
+          /** The UTF-16 code unit of the text it was read from that it starts at. */
+          readonly unit: number;
       }
     | { readonly kind: 'sequence'; readonly items: readonly Stored[] }
     | { readonly kind: 'mapping'; readonly members: readonly Member[] };
@@ -41,7 +45,7 @@ export interface Stored {
  * can say so: without quotes, between `'`, between `"`, as a block that keeps its line ends after
  * `|`, or as one that folds its lines after `>`.
  */
-export type Style = 'plain' | 'single' | 'double' | 'literal' | 'folded';
+export type Style = ScalarStyle;
 
 /**
  * What a value is: `null`, a boolean, an integer as a `bigint`, a float as a `number`, text, a
@@ -143,13 +147,20 @@ export class Node {
         if (held.kind !== 'string') {
             return at;
         }
-        const bytes = utf8(text);
-        if (held.style === 'plain' && held.value === '') {
-            // Only its own properties: what follows a value written as nothing may be the next key's.
-            return properties(bytes, at, (tag === undefined ? 0 : 1) + (held.anchored ? 1 : 0));
+        // Only its own properties are passed: what follows a value written as nothing may be the
+        // next key's.
+        const most = (tag === undefined ? 0 : 1) + (held.anchored ? 1 : 0);
+        const end =
+            held.style === 'plain' && held.value === ''
+                ? properties(text, held.unit, most).end
+                : own(text, held.unit);
+        // Bytes are counted over what was passed alone, so a document's every value is found in
+        // the time its text takes to read once.
+        let crossed = 0;
+        for (const c of text.slice(held.unit, end)) {
+            crossed += utf8Length(c);
         }
-        // What a text's properties start at is never white space or a comment.
-        return blanks(bytes, properties(bytes, at, Infinity));
+        return at + crossed;
     }
 
     /** The kind of the value. */
@@ -292,58 +303,5 @@ export class Key {
     /** What the key says. */
     name(): string {
         return this.#name;
-    }
-}
-
-/** The white space and the line ends between properties, as bytes; nothing past the text is none. */
-const BLANKS: readonly (number | undefined)[] = [0x20, 0x09, 0x0a, 0x0d];
-
-/** What ends a tag or an anchor: white space, a line end, or a flow indicator. */
-const ENDS: readonly (number | undefined)[] = [...BLANKS, 0x2c, 0x5b, 0x5d, 0x7b, 0x7d];
-
-/**
- * Where the last of the properties that start at byte `at` of `bytes` ends, an anchor and a tag in
- * either order, white space and comments between them, up to `most` of them: `at` where there are
- * none. A tag is `!` and what follows up to a space, a line end or a flow indicator, or a verbatim
- * tag, `!<` up to its `>`.
- */
-function properties(bytes: Uint8Array, at: number, most: number): number {
-    let end = at;
-    let start = at;
-    for (let count = 0; count < most; count++) {
-        const first = bytes[start];
-        if (first !== 0x21 && first !== 0x26) {
-            return end;
-        }
-        let past = start;
-        if (first === 0x21 && bytes[start + 1] === 0x3c) {
-            while (past < bytes.length && bytes[past] !== 0x3e) {
-                past++;
-            }
-            past = Math.min(past + 1, bytes.length);
-        } else {
-            while (past < bytes.length && !ENDS.includes(bytes[past])) {
-                past++;
-            }
-        }
-        end = past;
-        start = blanks(bytes, past);
-    }
-    return end;
-}
-
-/** Byte `at` of `bytes` moved past white space, line ends and comments. */
-function blanks(bytes: Uint8Array, at: number): number {
-    let next = at;
-    for (;;) {
-        while (BLANKS.includes(bytes[next])) {
-            next++;
-        }
-        if (bytes[next] !== 0x23) {
-            return next;
-        }
-        while (next < bytes.length && bytes[next] !== 0x0a && bytes[next] !== 0x0d) {
-            next++;
-        }
     }
 }

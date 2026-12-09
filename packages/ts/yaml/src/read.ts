@@ -5,6 +5,7 @@ import { utf8 } from '@nightworksio/lunarlight-bytes';
 import { Document, type Held, type Member, type Stored } from './document.ts';
 import { type Reason, YamlError } from './error.ts';
 import { type Event, Parser } from './parser.ts';
+import { properties } from './properties.ts';
 import { OVERFLOW, plain } from './scalar.ts';
 import { utf8Length } from './input.ts';
 import { type ScalarStyle, ScanError } from './tokens.ts';
@@ -187,6 +188,11 @@ class Reading {
     readonly #chars: string[];
     /** The byte each character starts at. */
     readonly #starts: number[];
+    /**
+     * The UTF-16 code unit each character starts at, which a text value keeps for its node, and
+     * last the length of the text in code units.
+     */
+    readonly #units: number[];
     readonly #bytes: number;
     readonly #depth: number;
     readonly #values: number;
@@ -203,11 +209,16 @@ class Reading {
         this.#text = utf8(text);
         this.#chars = Array.from(text, (c) => (/^[\uD800-\uDFFF]$/u.test(c) ? '\uFFFD' : c));
         this.#starts = [];
+        this.#units = [];
         let at = 0;
+        let unit = 0;
         for (const c of this.#chars) {
             this.#starts.push(at);
+            this.#units.push(unit);
             at += utf8Length(c);
+            unit += c.length;
         }
+        this.#units.push(unit);
     }
 
     /** The length of the text, in bytes. */
@@ -232,6 +243,11 @@ class Reading {
             default:
                 return undefined;
         }
+    }
+
+    /** The code unit the character `index` starts at: the end of the text for one past it. */
+    #unit(index: number): number {
+        return this.#units[index] ?? this.#units.at(-1) ?? 0;
     }
 
     /** The byte the character `index` starts at: the end of the text for one past it. */
@@ -292,7 +308,7 @@ class Reading {
                               event.tagged,
                               index,
                           )
-                        : this.#key(mapping, event.text, event.style, event.anchor, at);
+                        : this.#key(mapping, event.text, event.style, event.anchor, at, index);
                 }
                 if (mapping !== undefined) {
                     return 'key';
@@ -355,6 +371,7 @@ class Reading {
         style: ScalarStyle,
         anchor: number,
         at: number,
+        index: number,
     ): Reason | undefined {
         if (style === 'plain' && text === '<<') {
             return 'merge_key';
@@ -371,7 +388,7 @@ class Reading {
         }
         if (anchor !== 0) {
             // An alias to a key names the value the key's scalar is.
-            const value = held(text, style, true);
+            const value = held(text, style, true, this.#unit(index));
             if (value === 'overflow') {
                 return value;
             }
@@ -399,9 +416,15 @@ class Reading {
         // A tagged scalar is text, whatever its tag says, and its tag is as it is written, which
         // white space and comments alone stand between and the other properties.
         const value: Held | 'overflow' = tagged
-            ? { kind: 'string', value: text, style, anchored: anchor !== 0 }
-            : held(text, style, anchor !== 0);
-        const tag = tagged ? writtenTag(this.#chars, index) : undefined;
+            ? {
+                  kind: 'string',
+                  value: text,
+                  style,
+                  anchored: anchor !== 0,
+                  unit: this.#unit(index),
+              }
+            : held(text, style, anchor !== 0, this.#unit(index));
+        const tag = tagged ? properties(this.#chars, index).tag : undefined;
         if (value === 'overflow') {
             return value;
         }
@@ -466,18 +489,23 @@ class Reading {
 
 /**
  * What the scalar `text` is: by the core schema where it is written plainly, and text otherwise,
- * which says how it is written and whether it is `anchored`.
+ * which says how it is written, whether it is `anchored` and the code `unit` it starts at.
  */
-function held(text: string, style: ScalarStyle, anchored: boolean): Held | 'overflow' {
+function held(
+    text: string,
+    style: ScalarStyle,
+    anchored: boolean,
+    unit: number,
+): Held | 'overflow' {
     if (style !== 'plain') {
-        return { kind: 'string', value: text, style, anchored };
+        return { kind: 'string', value: text, style, anchored, unit };
     }
     const value = plain(text);
     if (value === OVERFLOW) {
         return 'overflow';
     }
     if (value === undefined) {
-        return { kind: 'string', value: text, style, anchored };
+        return { kind: 'string', value: text, style, anchored, unit };
     }
     if (value === null) {
         return { kind: 'null' };
@@ -503,55 +531,4 @@ function bound(limit: number): number {
         throw new RangeError('a limit is a whole number, and not negative');
     }
     return limit;
-}
-
-/** The white space and the line ends between properties; nothing past the text is none. */
-const BLANKS: readonly (string | undefined)[] = [' ', '\t', '\n', '\r'];
-
-/** What ends a tag or an anchor: white space, a line end, or a flow indicator. */
-const ENDS: readonly (string | undefined)[] = [...BLANKS, ',', '[', ']', '{', '}'];
-
-/**
- * The tag written among the properties that start at character `index` of `chars`: an anchor and a
- * tag, in either order, before the scalar, white space and comments between them. A tag is `!` and what follows up to a space, a line end
- * or a flow indicator, or a verbatim tag, `!<` up to its `>`. @internal
- */
-export function writtenTag(chars: readonly string[], index: number): string | undefined {
-    let at = index;
-    for (;;) {
-        let end = at;
-        if (chars[at] === '!' && chars[at + 1] === '<') {
-            while (end < chars.length && chars[end] !== '>') {
-                end++;
-            }
-            end = Math.min(end + 1, chars.length);
-        } else {
-            while (end < chars.length && !ENDS.includes(chars[end])) {
-                end++;
-            }
-        }
-        const property = chars.slice(at, end).join('');
-        if (property.startsWith('!')) {
-            return property;
-        }
-        if (!property.startsWith('&')) {
-            return undefined;
-        }
-        at = skipBlank(chars, end);
-        while (chars[at] === '#') {
-            while (at < chars.length && chars[at] !== '\n' && chars[at] !== '\r') {
-                at++;
-            }
-            at = skipBlank(chars, at);
-        }
-    }
-}
-
-/** Where the white space from `at` on ends. */
-function skipBlank(chars: readonly string[], at: number): number {
-    let index = at;
-    while (BLANKS.includes(chars[index])) {
-        index++;
-    }
-    return index;
 }
