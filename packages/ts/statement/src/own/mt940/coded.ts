@@ -16,8 +16,10 @@
 // Beside such a field the customer's reference of field 61 is no end-to-end reference, so an entry
 // with code words has one only from `EREF`.
 
+import { lower as asciiLower } from '@nightworksio/lunarlight-bytes';
+
 import type { Narrative } from './narrative.ts';
-import { asciiLower, lines, stated, trim, trimStart } from '../text.ts';
+import { lines, stated, trim, trimStart } from '../text.ts';
 
 /** The code words closed by a slash, in the one order they come in. */
 const ORDERED = [

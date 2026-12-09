@@ -150,8 +150,3 @@ export function reference(candidate: string | undefined): string | undefined {
 export function digits(text: string): boolean {
     return /^\d*$/.test(text);
 }
-
-/** `text` with its ASCII letters small, and every other character as it is. */
-export function asciiLower(text: string): string {
-    return text.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
-}
