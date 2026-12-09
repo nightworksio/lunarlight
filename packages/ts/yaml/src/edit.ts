@@ -71,6 +71,10 @@ function edit(
     let written: string;
     try {
         read(text, options);
+        const directive = reserved(chars);
+        if (directive !== undefined) {
+            throw refusal('syntax', chars, directive);
+        }
         const found = new Walker(chars, path).walk();
         if (found.scalar) {
             written = replaced(chars, found, value);
@@ -140,12 +144,11 @@ interface Frame {
     readonly at: number;
     /** How many steps of the path name it, where it is on the path. */
     readonly depth: number | undefined;
-    /** The column of the block mapping it is a value of. */
-    readonly parent: number | undefined;
     found: boolean;
     key: string | undefined;
     index: number;
-    column: number | undefined;
+    /** The column its keys start at, for a block mapping. */
+    readonly column: number | undefined;
     end: number;
 }
 
@@ -185,7 +188,7 @@ class Walker {
             case 'Scalar': {
                 const frame = this.#open.at(-1);
                 if (frame?.mapping === true && frame.key === undefined) {
-                    this.#key(frame, event.text, start);
+                    this.#key(frame, event.text);
                     return undefined;
                 }
                 return this.#scalar(event.text, event.style, event.anchor, start, end);
@@ -242,14 +245,7 @@ class Walker {
     }
 
     /** The mapping `frame` has the key `name`, which starts at `start`. */
-    #key(frame: Frame, name: string, start: number): void {
-        if (!frame.flow && frame.column === undefined) {
-            const at = column(this.#chars, start);
-            if (this.#step === undefined && frame.parent !== undefined && at > frame.parent) {
-                this.#step = at - frame.parent;
-            }
-            frame.column = at;
-        }
+    #key(frame: Frame, name: string): void {
         frame.key = name;
     }
 
@@ -272,17 +268,22 @@ class Walker {
         const last = this.#open.at(-1);
         const bracket = this.#chars[end - 1];
         const flow = last?.flow === true || (end > start && (bracket === '[' || bracket === '{'));
-        const parent = last?.mapping === true && !last.flow ? last.column : undefined;
+        // A block mapping's event ends where its first entry starts, at its key or at the `?`
+        // before it, past any anchor: the column its keys are written at.
+        const at = mapping && !flow ? column(this.#chars, end) : undefined;
+        const parent = last?.column;
+        if (this.#step === undefined && parent !== undefined && at !== undefined && at > parent) {
+            this.#step = at - parent;
+        }
         this.#open.push({
             mapping,
             flow,
             at: start,
             depth,
-            parent: mapping && !flow ? parent : undefined,
             found: false,
             key: undefined,
             index: 0,
-            column: undefined,
+            column: at,
             end,
         });
     }
@@ -412,15 +413,51 @@ function replaced(
         if (target.member && chars[at] !== ':') {
             throw refusal('no_path', chars, target.start);
         }
-        start = target.member ? at + 1 : start;
-        const before = chars[start - 1];
-        if (before === '\n' || before === '\r') {
+        const placed = target.member ? at + 1 : afterDash(chars, start);
+        const before = chars[(placed ?? 0) - 1];
+        if (placed === undefined || before === '\n' || before === '\r') {
             throw refusal('no_path', chars, target.start);
         }
-        end = start;
-        spelled = before === ' ' || before === '\t' ? spelled : ` ${spelled}`;
+        // A space parts it from what stands before it and from a comment straight after it.
+        const lead = before === ' ' || before === '\t' ? '' : ' ';
+        const trail = [' ', '\t', '\n', '\r', ',', ']', '}'].includes(chars[placed] ?? ' ')
+            ? ''
+            : ' ';
+        [start, end, spelled] = [placed, placed, lead + spelled + trail];
     }
     return [...chars.slice(0, start), spelled, ...chars.slice(end)].join('');
+}
+
+/**
+ * Where an item written as nothing at `start` is written: there, or, where a comment stands before
+ * `start` on its line, straight after the item's `-`; nothing where there is a comment and no `-`.
+ */
+function afterDash(chars: readonly string[], start: number): number | undefined {
+    const line = start - column(chars, start);
+    const onLine = chars.slice(line, start);
+    const hash = onLine.indexOf('#');
+    if (hash < 0) {
+        return start;
+    }
+    const dash = onLine.slice(0, hash).lastIndexOf('-');
+    return dash < 0 ? undefined : line + dash + 1;
+}
+
+/**
+ * Where a reserved directive, any but `%YAML` and `%TAG`, holds a character beyond ASCII, in
+ * characters. The parser counts the rest of such a line in bytes where it counts characters
+ * everywhere else, so no place after it can be told, and a text with one is not edited.
+ */
+function reserved(chars: readonly string[]): number | undefined {
+    let at = 0;
+    for (const line of chars.join('').split(/(?<=\n)/u)) {
+        const name = /^%([^ \t\r\n]*)/u.exec(line)?.[1];
+        if (name !== undefined && name !== 'YAML' && name !== 'TAG' && /[^\0-\x7F]/u.test(line)) {
+            return at;
+        }
+        at += Array.from(line).length;
+    }
+    return undefined;
 }
 
 /** Whether the target already says what `value` says. */

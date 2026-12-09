@@ -98,6 +98,12 @@ describe('a value set', () => {
         expect(refusal('? a\nb: 1\n', 'a')).toBe('no_path');
         expect(refusal('{a}\n', 'a')).toBe('no_path');
         expect(refusal('--- \n...\n', '')).toBe('no_path');
+        expect(refusal('---\n# alone', '')).toBe('no_path');
+        expect(set('- # why\n- b\n', ['0'], 1n)).toBe('- 1 # why\n- b\n');
+        expect(put('? a\n? b\nc:\n', ['d'], 1n)).toBe('? a\n? b\nc:\nd: 1\n');
+        expect(put('a:\n  ?\nb: c\n', ['a', 'd'], 1n)).toBe('a:\n  ?\n  d: 1\nb: c\n');
+        expect(refusal('%FOO \u{1F600} b\n--- a\n', '')).toBe('syntax');
+        expect(set('%YAML 1.2 # é\n--- a\n', [], 1n)).toBe('%YAML 1.2 # é\n--- 1\n');
     });
 
     test('over a block scalar leaves the lines after it', () => {
