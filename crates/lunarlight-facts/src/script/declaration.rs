@@ -467,10 +467,10 @@ impl<'arena> Reader<'_, '_> {
         self.declare(Kind::Module, name, module.span, |reader| {
             match &module.body {
                 TSNamespaceDeclarationBody::TSNamespaceDeclaration(inner) => {
-                    reader.namespace(inner)
+                    reader.namespace(inner);
                 }
                 TSNamespaceDeclarationBody::TSModuleBlock(block) => {
-                    reader.visit_ts_module_block(block)
+                    reader.visit_ts_module_block(block);
                 }
             }
         });
