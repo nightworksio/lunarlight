@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "structured/dictionary/display-byte-order-mark",
+  "input": {
+    "field": "a=%\"%ef%bb%bfa\""
+  },
+  "expect": {
+    "ok": {
+      "members": [
+        [
+          "a",
+          {
+            "item": {
+              "display": "\ufeffa"
+            },
+            "parameters": []
+          }
+        ]
+      ]
+    }
+  }
+}
