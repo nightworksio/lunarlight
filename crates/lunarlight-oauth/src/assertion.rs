@@ -3,10 +3,8 @@
 
 use std::time::Duration;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jiff::Timestamp;
-use lunarlight_crypto::{Algorithm, Signer, SigningKey};
+use lunarlight_crypto::{Algorithm, Signer, SigningKey, jws};
 use lunarlight_json::New;
 use lunarlight_secret::Secret;
 
@@ -102,6 +100,13 @@ impl Assertion {
     /// another it adds, or its end is past the last second a timestamp
     /// holds.
     pub fn signing_input(&self, algorithm: Algorithm) -> Result<String, Error> {
+        let (header, claims) = self.parts(algorithm)?;
+        Ok(jws::signing_input(header.as_bytes(), claims.as_bytes()))
+    }
+
+    /// Its header and its claims, each as compact JSON, as
+    /// [`signing_input`](Self::signing_input) writes them.
+    fn parts(&self, algorithm: Algorithm) -> Result<(String, String), Error> {
         let setting = || Error::new(Reason::Setting);
         let named = [&self.issuer, &self.subject, &self.audience];
         if named.iter().any(|value| value.is_empty()) {
@@ -142,11 +147,7 @@ impl Assertion {
                 .iter()
                 .map(|(name, value)| (name.as_str(), New::String(value))),
         );
-        Ok(format!(
-            "{}.{}",
-            URL_SAFE_NO_PAD.encode(New::Object(header).compact()),
-            URL_SAFE_NO_PAD.encode(New::Object(claims).compact())
-        ))
+        Ok((New::Object(header).compact(), New::Object(claims).compact()))
     }
 
     /// The assertion, signed by `signer` with `key` under `algorithm`: its
@@ -163,15 +164,10 @@ impl Assertion {
         algorithm: Algorithm,
         key: SigningKey<'_>,
     ) -> Result<Secret<String>, Error> {
-        let input = self.signing_input(algorithm)?;
-        let signature = signer
-            .sign(algorithm, key, input.as_bytes())
+        let (header, claims) = self.parts(algorithm)?;
+        jws::sign(signer, algorithm, key, header.as_bytes(), claims.as_bytes())
             .await
-            .map_err(Error::unsigned)?;
-        Ok(Secret::new(format!(
-            "{input}.{}",
-            URL_SAFE_NO_PAD.encode(signature)
-        )))
+            .map_err(Error::unsigned)
     }
 }
 

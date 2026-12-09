@@ -2,6 +2,8 @@ use std::future::Future;
 use std::pin::pin;
 use std::task::{Context, Poll, Waker};
 
+use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use lunarlight_crypto::{CryptoError, Jwk};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_testkit::FakeRandom;
