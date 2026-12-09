@@ -9,8 +9,9 @@ Unicode `MessageFormat` 2 (MF2), through one syntax tree.
   wrong with it in its language, and `Message::compare` what is wrong with
   it as a translation.
 - `Formatter` writes a message, as text or in parts. The application's
-  `Functions` answer with a `FunctionErrorKind`, which is any kind of error
-  but a syntax error, the reader's, and too many calls, the formatter's.
+  `Functions` answer with a `FunctionErrorKind`, which is any kind of
+  error but a syntax error, the reader's, and too many calls, the
+  formatter's.
 - `PluralRules` are those of every language in CLDR.
 - `PluralForms` is gettext's `Plural-Forms` header of a PO file: read
   within bounds, evaluated for a count as gettext does, and matched with
