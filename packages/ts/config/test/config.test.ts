@@ -290,8 +290,8 @@ describe('a dotted path', () => {
     });
 
     test('hands on what is no refusal of the file', () => {
-        expect(() => get('yaml', 'a: 1\n', ['a'], { yaml: { bytes: -1 } })).toThrow(RangeError);
-        expect(() => set('yaml', 'a: 1\n', ['a'], 'b', { yaml: { bytes: -1 } })).toThrow(
+        expect(() => get('yaml', 'a: 1\n', ['a'], { yaml: { values: -1 } })).toThrow(RangeError);
+        expect(() => set('yaml', 'a: 1\n', ['a'], 'b', { yaml: { values: -1 } })).toThrow(
             RangeError,
         );
     });
