@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use Lunarlight\Yaml\Document;
 use Lunarlight\Yaml\Edit;
 use Lunarlight\Yaml\Key;
+use Lunarlight\Yaml\Limits;
 use Lunarlight\Yaml\Mapping;
 use Lunarlight\Yaml\Node;
 use Lunarlight\Yaml\Options;
@@ -39,6 +40,18 @@ final class YamlTest extends TestCase
             return $error;
         }
         throw new RuntimeException('the text was read');
+    }
+
+    /** The default options, reading at most `bytes` bytes. */
+    private static function bytes(int $bytes): Options
+    {
+        return new Options()->limits(new Limits()->bytes($bytes));
+    }
+
+    /** The default options, reading at most `depth` deep. */
+    private static function depth(int $depth): Options
+    {
+        return new Options()->limits(new Limits()->depth($depth));
     }
 
     public function testADocumentHoldsItsValuesAnAliasWritingNone(): void
@@ -140,7 +153,7 @@ final class YamlTest extends TestCase
         $lookups = static function (int $size): float {
             $names = array_map(static fn(int $n): string => "k{$n}", range(0, $size - 1));
             $text = implode('', array_map(static fn(string $name): string => "{$name}: 1\n", $names));
-            $root = Yaml::read($text, new Options(values: 100_000))->root();
+            $root = Yaml::read($text, new Options()->values(100_000))->root();
             $fastest = INF;
             for ($round = 0; $round < 5; $round++) {
                 $started = hrtime(true);
@@ -245,15 +258,15 @@ final class YamlTest extends TestCase
         yield 'key' => ['[a]: b', $none, 'line 1: a key is not a scalar'];
         yield 'alias' => ['&a [*a]', $none, 'line 1: an alias names the value it is inside'];
         yield 'overflow' => ['99999999999999999999', $none, 'line 1: an integer is larger than 64 bits hold'];
-        yield 'too_large' => ['abc', new Options(bytes: 2), 'line 1: the text is longer than 2 bytes'];
+        yield 'too_large' => ['abc', self::bytes(2), 'line 1: the text is longer than 2 bytes'];
         yield 'too_deep' => [
-            '[[1]]', new Options(depth: 1), 'line 1: the text nests deeper than 1 once its aliases are expanded',
+            '[[1]]', self::depth(1), 'line 1: the text nests deeper than 1 once its aliases are expanded',
         ];
         yield 'too_many' => [
-            '[1]', new Options(values: 1), 'line 1: the text holds more than 1 values once its aliases are expanded',
+            '[1]', $none->values(1), 'line 1: the text holds more than 1 values once its aliases are expanded',
         ];
         yield 'too_long' => [
-            '[&a abcdefgh, *a, *a]', new Options(bytes: 21),
+            '[&a abcdefgh, *a, *a]', self::bytes(21),
             'line 1: the values say more than 21 bytes once the aliases are expanded',
         ];
     }
@@ -266,9 +279,9 @@ final class YamlTest extends TestCase
 
     public function testARefusalCarriesTheLimitATextPassed(): void
     {
-        self::assertSame(2, self::refusal('abc', new Options(bytes: 2))->limit);
-        self::assertSame(1, self::refusal('[[1]]', new Options(depth: 1))->limit);
-        self::assertSame(1, self::refusal('[1]', new Options(values: 1))->limit);
+        self::assertSame(2, self::refusal('abc', self::bytes(2))->limit);
+        self::assertSame(1, self::refusal('[[1]]', self::depth(1))->limit);
+        self::assertSame(1, self::refusal('[1]', new Options()->values(1))->limit);
     }
 
     public function testATextThatIsNotUtf8IsRefusedAtItsFirstStrayByte(): void
@@ -277,7 +290,7 @@ final class YamlTest extends TestCase
         self::assertSame('syntax', $error->kind);
         self::assertSame(8, $error->at);
         self::assertSame(2, $error->textLine);
-        self::assertSame('too_large', self::refusal("\xFF\xFF\xFF", new Options(bytes: 2))->kind);
+        self::assertSame('too_large', self::refusal("\xFF\xFF\xFF", self::bytes(2))->kind);
     }
 
     public function testAValueIsPlacedByBytesPastCharactersOfEveryWidth(): void
@@ -344,37 +357,53 @@ final class YamlTest extends TestCase
     public function testTheLimitsAreAMebibyte64DeepAndAHundredThousandValues(): void
     {
         $options = new Options();
-        self::assertSame([1_048_576, 64, 100_000], [$options->bytes, $options->depth, $options->values]);
+        $limits = $options->limits;
+        self::assertSame([1_048_576, 64, 100_000], [$limits->mostBytes(), $limits->mostDepth(), $options->values]);
+        self::assertSame([Limits::BYTES, Limits::DEPTH], [$limits->mostBytes(), $limits->mostDepth()]);
+        self::assertFalse($options->tags);
     }
 
-    /** @return iterable<string, array{callable(): Options}> */
+    public function testEachSetterChangesItsOwnBoundAndNoOther(): void
+    {
+        $limits = new Limits()->bytes(10);
+        self::assertSame([10, 64], [$limits->mostBytes(), $limits->mostDepth()]);
+        $limits = $limits->depth(2);
+        self::assertSame([10, 2], [$limits->mostBytes(), $limits->mostDepth()]);
+        $options = new Options()->limits($limits);
+        self::assertEquals([$limits, 100_000, false], [$options->limits, $options->values, $options->tags]);
+        $options = $options->values(7)->tags(true);
+        self::assertEquals([$limits, 7, true], [$options->limits, $options->values, $options->tags]);
+        self::assertFalse($options->tags(false)->tags);
+    }
+
+    /** @return iterable<string, array{callable(): mixed, string}> */
     public static function negative(): iterable
     {
-        yield 'bytes' => [static fn(): Options => new Options(bytes: -1)];
-        yield 'depth' => [static fn(): Options => new Options(depth: -1)];
-        yield 'values' => [static fn(): Options => new Options(values: -1)];
+        yield 'bytes' => [static fn(): Limits => new Limits()->bytes(-1), '-1 bytes, 64 deep'];
+        yield 'depth' => [static fn(): Limits => new Limits()->depth(-1), '1048576 bytes, -1 deep'];
+        yield 'values' => [static fn(): Options => new Options()->values(-1), '-1 values'];
     }
 
-    /** @param callable(): Options $options */
+    /** @param callable(): mixed $bounds */
     #[DataProvider('negative')]
-    public function testANegativeLimitIsRefused(callable $options): void
+    public function testANegativeLimitIsRefused(callable $bounds, string $said): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('limits are not negative');
-        $options();
+        $this->expectExceptionMessage("limits are not negative: {$said}");
+        $bounds();
     }
 
     public function testALimitOfNothingIsALimit(): void
     {
-        self::assertSame('too_large', self::refusal('a', new Options(bytes: 0))->kind);
-        self::assertSame('too_many', self::refusal('a', new Options(values: 0))->kind);
-        self::assertSame('a', Yaml::read('a', new Options(depth: 0))->root()->asString());
-        self::assertSame('too_deep', self::refusal('[]', new Options(depth: 0))->kind);
+        self::assertSame('too_large', self::refusal('a', self::bytes(0))->kind);
+        self::assertSame('too_many', self::refusal('a', new Options()->values(0))->kind);
+        self::assertSame('a', Yaml::read('a', self::depth(0))->root()->asString());
+        self::assertSame('too_deep', self::refusal('[]', self::depth(0))->kind);
     }
 
     public function testATaggedScalarIsTextKeptWithItsTagWhereTagsAreTaken(): void
     {
-        $tags = new Options(tags: true);
+        $tags = new Options()->tags(true);
         $root = Yaml::read("db: !secret db_password\nport: !!int 5\nb: !f &m q\nlist: [!a b]\n", $tags)->root();
         self::assertSame(['!secret', 'db_password'], [$root->get('db')?->tag, $root->get('db')?->value()]);
         self::assertSame(['!!int', '5'], [$root->get('port')?->tag, $root->get('port')?->value()]);
@@ -390,7 +419,7 @@ final class YamlTest extends TestCase
 
     public function testATaggedScalarIsSetWithoutItsTag(): void
     {
-        $tags = new Options(tags: true);
+        $tags = new Options()->tags(true);
         $text = "db: !secret 'x'\nempty: !e\n";
         self::assertSame("db: 'hunter2'\nempty: !e\n", Edit::set($text, ['db'], 'hunter2', $tags));
         self::assertSame("db: !secret 'x'\nempty: 1\n", Edit::set($text, ['empty'], 1, $tags));

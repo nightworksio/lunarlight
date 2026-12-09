@@ -6,6 +6,7 @@ namespace Lunarlight\Yaml\Tests;
 
 use Lunarlight\Yaml\Edit;
 use Lunarlight\Yaml\Internal\Walker;
+use Lunarlight\Yaml\Limits;
 use Lunarlight\Yaml\Options;
 use Lunarlight\Yaml\Yaml;
 use Lunarlight\Yaml\YamlError;
@@ -200,7 +201,7 @@ final class EditTest extends TestCase
     public function testAnEditThatWouldPassTheBoundsIsRefused(): void
     {
         $this->expectExceptionObject(new YamlError(\Lunarlight\Yaml\Reason::TooLarge, '', 8, 8));
-        Edit::set("a: 1\n", ['a'], 'longer', new Options(8));
+        Edit::set("a: 1\n", ['a'], 'longer', new Options()->limits(new Limits()->bytes(8)));
     }
 
     public function testAnErrorNamesWhereThePathStops(): void

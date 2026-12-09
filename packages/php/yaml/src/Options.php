@@ -7,24 +7,15 @@ namespace Lunarlight\Yaml;
 use InvalidArgumentException;
 
 /**
- * What a text is read within: how many bytes, how deep and how many values, and whether a tagged
- * scalar is read; the Rust crate's and the TypeScript package's `Options`.
+ * What a text is read within: its {@see Limits}, how many values, and whether a tagged scalar is
+ * read; the Rust crate's and the TypeScript package's `Options`.
  *
- * The bytes bound the text, and they bound what its values say too: a text whose values, each
- * alias counted as the value it names, say more than this many bytes is refused, so no text reads
- * as more than a text of the same limit could write out in full. The depth is the most sequences
- * and mappings within each other, aliases followed: `{}` is one deep, `[{}]` two, and `1` none.
  * The values are every scalar, sequence, mapping and key, each alias counted as the value it
- * names. By default a mebibyte, 64 deep and a hundred thousand values, as in Rust.
+ * names. By default the default limits and a hundred thousand values, as in Rust. Each method
+ * answers new options.
  */
 final readonly class Options
 {
-    /** A mebibyte, the most bytes a text has by default. */
-    public const int BYTES = 1024 * 1024;
-
-    /** The deepest a text nests by default. */
-    public const int DEPTH = 64;
-
     /**
      * The most values a text holds by default, each alias counted as the value it names.
      *
@@ -34,10 +25,9 @@ final readonly class Options
      */
     public const int VALUES = 100_000;
 
-    /** @throws InvalidArgumentException where any is negative */
+    /** @throws InvalidArgumentException where the values are negative */
     public function __construct(
-        public int $bytes = self::BYTES,
-        public int $depth = self::DEPTH,
+        public Limits $limits = new Limits(),
         public int $values = self::VALUES,
         /**
          * Whether a tagged scalar is read, off by default: no bound, but what is read. A file of
@@ -48,8 +38,36 @@ final readonly class Options
          */
         public bool $tags = false,
     ) {
-        if ($bytes < 0 || $depth < 0 || $values < 0) {
-            throw new InvalidArgumentException('limits are not negative');
+        if ($values < 0) {
+            throw new InvalidArgumentException("limits are not negative: {$values} values");
         }
+    }
+
+    /** The same options, with `limits` in place of these. */
+    public function limits(Limits $limits): self
+    {
+        return new self($limits, $this->values, $this->tags);
+    }
+
+    /**
+     * The same options, with at most `values` values, each alias counted as the value it names.
+     *
+     * This is the bound that refuses a text whose aliases multiply, where ten lines of ten aliases
+     * each name ten thousand million values. Such a text is small and shallow, and it is read in
+     * the time and the memory its own bytes take, because an alias is read as the value it names
+     * and never copied. What it would cost is the walk of whatever takes the value next, and this
+     * is what bounds that walk.
+     *
+     * @throws InvalidArgumentException where it is negative
+     */
+    public function values(int $values): self
+    {
+        return new self($this->limits, $values, $this->tags);
+    }
+
+    /** The same options, reading a tagged scalar where `take` is true. */
+    public function tags(bool $take): self
+    {
+        return new self($this->limits, $this->values, $take);
     }
 }

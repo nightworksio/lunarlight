@@ -114,7 +114,7 @@ final class BlockTest extends TestCase
 
     public function testATagSPlaceIsTakenByTheBlock(): void
     {
-        self::assertSame("a: |\n  y\n", Edit::set("a: !t |\n  x\n", ['a'], "y\n", new Options(tags: true)));
+        self::assertSame("a: |\n  y\n", Edit::set("a: !t |\n  x\n", ['a'], "y\n", new Options()->tags(true)));
     }
 
     public function testATextABlockCannotHoldThereIsWrittenAsAnyOtherIs(): void

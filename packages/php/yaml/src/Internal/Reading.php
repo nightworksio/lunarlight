@@ -45,8 +45,8 @@ final class Reading
     public function error(Reason $reason, int $at): YamlError
     {
         $limit = match ($reason) {
-            Reason::TooLarge, Reason::TooLong => $this->options->bytes,
-            Reason::TooDeep => $this->options->depth,
+            Reason::TooLarge, Reason::TooLong => $this->options->limits->mostBytes(),
+            Reason::TooDeep => $this->options->limits->mostDepth(),
             Reason::TooMany => $this->options->values,
             default => null,
         };
@@ -70,8 +70,8 @@ final class Reading
      */
     public function documents(bool $one): array
     {
-        if (\strlen($this->text) > $this->options->bytes) {
-            throw $this->error(Reason::TooLarge, $this->options->bytes);
+        if (\strlen($this->text) > $this->options->limits->mostBytes()) {
+            throw $this->error(Reason::TooLarge, $this->options->limits->mostBytes());
         }
         $documents = [];
         $parser = new Parser($this->characters());
@@ -193,11 +193,11 @@ final class Reading
         if ($this->spent->values > $this->options->values) {
             return Reason::TooMany;
         }
-        if ($this->spent->bytes > $this->options->bytes) {
+        if ($this->spent->bytes > $this->options->limits->mostBytes()) {
             return Reason::TooLong;
         }
 
-        return $deepest > $this->options->depth ? Reason::TooDeep : null;
+        return $deepest > $this->options->limits->mostDepth() ? Reason::TooDeep : null;
     }
 
     /** A scalar that is a key of `last`: the text it says, however it is written. */

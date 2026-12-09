@@ -6,6 +6,7 @@ values, at the same bytes, and the same refusals by the same names. PHP 8.4,
 and no other package.
 
 ```php
+use Lunarlight\Yaml\Limits;
 use Lunarlight\Yaml\Options;
 use Lunarlight\Yaml\Yaml;
 use Lunarlight\Yaml\YamlError;
@@ -16,7 +17,8 @@ $root->get('on')?->asString(); // 'push', and no bool
 $root->get('retries')?->asInt(); // 3
 
 try {
-    Yaml::read("a: 1\na: 2\n", new Options(bytes: 65_536, depth: 16, values: 10_000));
+    $limits = new Limits()->bytes(65_536)->depth(16);
+    Yaml::read("a: 1\na: 2\n", new Options()->limits($limits)->values(10_000));
 } catch (YamlError $error) {
     $error->kind; // duplicate_key
     $error->textLine; // 2
@@ -34,11 +36,12 @@ try {
   nothing else: `yes`, `on`, `1_000` and `2001-12-14` are text. One written
   in quotes or as a block is always text, and a key is always text.
 - An alias is the very value its anchor is on, never a copy.
-- `Options` bound the bytes, the depth and the number of values: a mebibyte,
-  64 deep and a hundred thousand by default. Each alias is counted as the
+- `Options` bound the number of values, a hundred thousand by default, and
+  hold the `Limits` that bound the bytes and the depth, a mebibyte and 64
+  deep by default, each set by `bytes()` and `depth()`. Each alias is counted as the
   value it names, so a text whose aliases multiply is refused at the first
   one that passes a bound, and nothing is expanded to find out.
-- A tag is refused, but with `new Options(tags: true)`, off by default, a
+- A tag is refused, but with `new Options()->tags(true)`, off by default, a
   tagged scalar such as `password: !secret db_password` is read as the text
   it says, with its `tag` as written: `!secret`, `!!str` or `!<verbatim>`. A
   tag is not followed, so `!!int 5` is the text `5`, and a tag on a sequence

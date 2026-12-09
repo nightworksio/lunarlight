@@ -9,6 +9,7 @@ use Lunarlight\Tools\Input;
 use Lunarlight\Tools\Vector;
 use Lunarlight\Tools\VectorsTestCase;
 use Lunarlight\Yaml\Edit;
+use Lunarlight\Yaml\Limits;
 use Lunarlight\Yaml\Mapping;
 use Lunarlight\Yaml\Node;
 use Lunarlight\Yaml\Options;
@@ -59,15 +60,19 @@ final class VectorsTest extends VectorsTestCase
         $options = new Options();
         if ($input->has('limits')) {
             $bounds = $input->object('limits');
-            $options = new Options(
-                $bounds->has('bytes') ? $bounds->number('bytes') : Options::BYTES,
-                $bounds->has('depth') ? $bounds->number('depth') : Options::DEPTH,
-                $bounds->has('values') ? $bounds->number('values') : Options::VALUES,
-            );
+            $limits = new Limits();
+            if ($bounds->has('bytes')) {
+                $limits = $limits->bytes($bounds->number('bytes'));
+            }
+            if ($bounds->has('depth')) {
+                $limits = $limits->depth($bounds->number('depth'));
+            }
+            $options = $options->limits($limits);
+            if ($bounds->has('values')) {
+                $options = $options->values($bounds->number('values'));
+            }
         }
-        if ($input->any('tags') === true) {
-            $options = new Options($options->bytes, $options->depth, $options->values, true);
-        }
+        $options = $options->tags($input->any('tags') === true);
         $text = $input->text('text');
         try {
             return ['ok' => match ($this->kind) {
