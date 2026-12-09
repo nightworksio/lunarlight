@@ -12,8 +12,9 @@ use lunarlight_secret::Secret;
 use super::{Keys, Report, Shape, invalid, value};
 use crate::{failure, php};
 
-/// What stands in place of what is removed, unless another is given.
-const MARKER: &str = "[REDACTED]";
+/// What stands in place of what is removed, unless another is given: the
+/// marker of `lunarlight-secret`, as the engine's own default is.
+const MARKER: &str = lunarlight_secret::REDACTED;
 
 /// Removes credentials, by every rule it was made with at once.
 #[php_class]
