@@ -119,8 +119,14 @@ export class Jar {
         return this;
     }
 
-    /** The same, holding at most `perKey` cookies for one origin, or one domain by host, and `total` in all. */
+    /**
+     * The same, holding at most `perKey` cookies for one origin, or one domain by host, and `total` in
+     * all; a `RangeError` unless both are whole numbers above 0, as the Rust crate's are.
+     */
     limits(perKey: number, total: number): this {
+        if (![perKey, total].every((most) => Number.isSafeInteger(most) && most > 0)) {
+            throw new RangeError('a jar holds a whole number of cookies above 0');
+        }
         this.#perKey = perKey;
         this.#total = total;
         return this;
@@ -362,13 +368,16 @@ function placeOf(url: string): Place | undefined {
           };
 }
 
-/** When `cookie`, set at `now`, expires: its `Max-Age` from now, or else its `Expires`, held to 400 days. */
+/**
+ * When `cookie`, set at `now`, expires: its `Max-Age` from now, or else its `Expires`, held to 400
+ * days, as a cookie written with a longer `Max-Age` is too.
+ */
 function expiry(cookie: SetCookie, now: number): number | undefined {
     const after = (seconds: number): number => Math.min(now + seconds * 1000, LAST);
     const maxAge = cookie.maxAgeSeconds();
     const expires = cookie.expiresAt();
     if (maxAge !== undefined) {
-        return after(maxAge);
+        return after(Math.min(maxAge, MOST_MAX_AGE));
     }
     return expires === undefined ? undefined : Math.min(expires * 1000, after(MOST_MAX_AGE));
 }

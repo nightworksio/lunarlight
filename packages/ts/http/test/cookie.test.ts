@@ -72,3 +72,22 @@ test('a response reads every cookie it sets, and a header is written with its va
     expect(header.expose()).toBe('SID=31d4; lang=en');
     expect(String(header)).toBe('SID=[REDACTED]; lang=[REDACTED]');
 });
+
+test('a written cookie takes only what it can write, and drops a domain dot as a read one does', () => {
+    const cookie = SetCookie.new('a', Secret.of('b'));
+    expect(cookie.domain('.Example.com').domainNamed()).toBe('example.com');
+    expect(() => cookie.domain('.')).toThrow(new CookieError('attribute'));
+    for (const at of [1e13, -1e12, 1.5, Number.NaN]) {
+        expect(() => cookie.expires(at)).toThrow(RangeError);
+    }
+    expect(cookie.expires(253_402_207_200).expiresAt()).toBe(253_402_207_200);
+    for (const seconds of [1.5, Number.NaN, 4_294_967_296]) {
+        expect(() => cookie.maxAge(seconds)).toThrow(RangeError);
+    }
+    expect(cookie.maxAge(4_294_967_295).maxAgeSeconds()).toBe(4_294_967_295);
+});
+
+test('a path or a same-site that cannot be read is the default, in the place of the one before', () => {
+    const read = SetCookie.parse('a=b; Path=/x; Path=y; SameSite=Strict; SameSite=never');
+    expect([read?.pathNamed(), read?.sameSiteNamed()]).toEqual([undefined, undefined]);
+});

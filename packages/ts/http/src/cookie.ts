@@ -8,6 +8,7 @@ import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { httpDate } from './date.ts';
 import { isToken } from './field.ts';
+import { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP } from './timestamp.ts';
 import { trimmed } from './trim.ts';
 
 /** The most bytes of one `Set-Cookie` that are read, as RFC 6265 asks a user agent to hold. */
@@ -16,6 +17,9 @@ export const MOST_COOKIE_BYTES = 4096;
 export const MOST_COOKIE_HEADER_BYTES: number = 16 << 10;
 /** The longest a cookie lives, in seconds: 400 days, at which RFC 6265bis caps a `Max-Age`. */
 export const MOST_MAX_AGE: number = 400 * 24 * 60 * 60;
+
+/** The most seconds a cookie's `Max-Age` is written with, as the Rust crate's 32 bits hold. */
+const MOST_SECONDS = 4_294_967_295;
 
 /** Where a cookie may be sent from another site, as its `SameSite` writes it. */
 export type SameSite = 'Strict' | 'Lax' | 'None';
@@ -94,8 +98,10 @@ export class SetCookie {
     /**
      * One `Set-Cookie` value read as a user agent reads it (RFC 6265, section 5.2); nothing where it
      * is longer than {@link MOST_COOKIE_BYTES}, or has no `=` or an empty name before its first `;`.
-     * An attribute that cannot be read is read past, and the last that can holds; a `Max-Age` is 0
-     * for none or less and at most {@link MOST_MAX_AGE}.
+     * An attribute that cannot be read is read past, and the last that can holds, but a `Path` that
+     * does not start with `/` and a `SameSite` that is none of the three are the default, read as
+     * none in the place of the one before; a `Max-Age` is 0 for none or less and at most
+     * {@link MOST_MAX_AGE}.
      */
     static parse(text: string): SetCookie | undefined {
         if (utf8(text).length > MOST_COOKIE_BYTES) {
@@ -117,22 +123,38 @@ export class SetCookie {
         return new SetCookie(name, Secret.of(blankless(pair.slice(equals + 1))), read);
     }
 
-    /** The cookie, expiring at `at`, in seconds since 1970. */
+    /**
+     * The cookie, expiring at `at`, in whole seconds since 1970; a `RangeError` where it is no moment
+     * the Rust crate holds, from {@link EARLIEST_TIMESTAMP} to {@link LATEST_TIMESTAMP}.
+     */
     expires(at: number): SetCookie {
+        if (!Number.isInteger(at) || at < EARLIEST_TIMESTAMP || at > LATEST_TIMESTAMP) {
+            throw new RangeError('a cookie expires at a whole second the Rust crate holds');
+        }
         return this.#with({ expires: at });
     }
 
-    /** The cookie, living `seconds` from when it is set: 0 takes it away. */
+    /**
+     * The cookie, living `seconds` from when it is set: 0 takes it away, as less does. A `RangeError`
+     * where it is no whole number of seconds or more than 32 bits hold, as the Rust crate holds one.
+     */
     maxAge(seconds: number): SetCookie {
+        if (!Number.isInteger(seconds) || seconds > MOST_SECONDS) {
+            throw new RangeError('a cookie lives a whole number of seconds that 32 bits hold');
+        }
         return this.#with({ maxAge: Math.max(0, seconds) });
     }
 
-    /** The cookie, sent to `domain` and the hosts under it; a `CookieError` where it would not read back. */
+    /**
+     * The cookie, sent to `domain` and the hosts under it, kept without a `.` before it as
+     * {@link SetCookie.parse} keeps one; a `CookieError` where it would not read back.
+     */
     domain(domain: string): SetCookie {
-        if (!/^[A-Za-z0-9.-]+$/.test(domain)) {
+        const bare = domain.startsWith('.') ? domain.slice(1) : domain;
+        if (!/^[A-Za-z0-9.-]+$/.test(bare)) {
             throw new CookieError('attribute');
         }
-        return this.#with({ domain: lower(domain) });
+        return this.#with({ domain: lower(bare) });
     }
 
     /** The cookie, sent below `path`; a `CookieError` where it does not start with `/` or holds a `;` or a control. */
@@ -264,15 +286,13 @@ function attributeOf(attribute: string, value: string, read: Attributes): Partia
                 ? {}
                 : { domain: lower(value.startsWith('.') ? value.slice(1) : value) };
         case 'path':
-            return value.startsWith('/') ? { path: value } : {};
+            return { path: value.startsWith('/') ? value : undefined };
         case 'secure':
             return { secure: true };
         case 'httponly':
             return { httpOnly: true };
         case 'samesite':
-            return {
-                sameSite: SAME_SITE.find((kind) => lower(kind) === lower(value)) ?? read.sameSite,
-            };
+            return { sameSite: SAME_SITE.find((kind) => lower(kind) === lower(value)) };
         default:
             return {};
     }

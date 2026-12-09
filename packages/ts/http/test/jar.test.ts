@@ -182,3 +182,21 @@ test('nothing it says shows a name or a value', () => {
     expect(shown).not.toContain('alice');
     expect(shown).not.toContain('s3cr3t');
 });
+
+test('a jar holds a whole number of cookies above 0, and any max-age to 400 days', () => {
+    for (const [perKey, total] of [
+        [50, -1],
+        [Number.NaN, Number.NaN],
+        [0.5, 10],
+        [0, 10],
+    ] as const) {
+        expect(() => new Jar(clock()).limits(perKey, total)).toThrow(RangeError);
+    }
+    const time = clock();
+    const jar = new Jar(time);
+    jar.set('https://a.example/', SetCookie.new('w', Secret.of('1')).maxAge(4_294_967_295));
+    time.advance(400 * 86_400_000 - 1);
+    expect(jar.len()).toBe(1);
+    time.advance(1);
+    expect(jar.len()).toBe(0);
+});
