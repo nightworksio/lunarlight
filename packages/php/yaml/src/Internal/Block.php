@@ -109,16 +109,21 @@ final class Block
     }
 
     /**
-     * The lines of `text` after byte `from`, where a line ends, with where each starts.
+     * The lines of `text` after byte `from`, where a line ends, with where each starts. Each is found
+     * as it is asked for, so a caller that needs one reads no further.
      *
      * @return Generator<int, string>
      */
     private static function lines(#[SensitiveParameter] string $text, int $from): Generator
     {
-        $split = preg_split("/\r\n|\r|\n/", substr($text, $from), flags: PREG_SPLIT_OFFSET_CAPTURE);
+        $length = \strlen($text);
         // What stands before the first line end is the end of the line `from` is on.
-        foreach (\array_slice($split === false ? [] : $split, 1) as [$line, $offset]) {
-            yield $from + $offset => $line;
+        $at = $from + strcspn($text, "\r\n", $from);
+        while ($at < $length) {
+            $at += substr($text, $at, 2) === "\r\n" ? 2 : 1;
+            $end = $at + strcspn($text, "\r\n", $at);
+            yield $at => substr($text, $at, $end - $at);
+            $at = $end;
         }
     }
 
