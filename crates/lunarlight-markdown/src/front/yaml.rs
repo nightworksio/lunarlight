@@ -24,29 +24,29 @@ pub(super) fn fields(written: &str, options: &Options) -> Result<Vec<Found>, (Ki
         Err(error) => return Err((kind(error.reason()), error.at())),
     };
     let mut fields = Vec::new();
-    // Each mapping still to read, with the keys that lead to it and where
-    // the text after its last value starts.
-    let mut open: Vec<(Vec<String>, Mapping<'_>, usize)> = Vec::new();
+    // Each mapping still to read, with the keys that lead to it.
+    let mut open: Vec<(Vec<String>, Mapping<'_>)> = Vec::new();
     if let Value::Mapping(root) = document.root().value() {
-        open.push((Vec::new(), root, written.len()));
+        open.push((Vec::new(), root));
     }
-    while let Some((keys, mapping, end)) = open.pop() {
-        let mut members = mapping.members().peekable();
-        while let Some((key, node)) = members.next() {
+    while let Some((keys, mapping)) = open.pop() {
+        for (key, node) in mapping.members() {
             // A value written after its key is the key's own. One that
             // starts before it, or where it does, is one an alias names.
             if node.at() <= key.at() {
                 continue;
             }
-            let next = members.peek().map_or(end, |(key, _)| key.at());
             let mut path = keys.clone();
             path.push(key.name().to_owned());
             match node.value() {
                 Value::String(text) => {
-                    let (at, style) = place(written, node.at(), next, text.is_empty());
-                    fields.push((path, text.to_owned(), at..at, Layout::Inline(style)));
+                    // Its own text, past an anchor, a tag and the comments
+                    // between them, as the reader finds it.
+                    let at = node.text_at(written);
+                    let layout = Layout::Inline(style(node.style()));
+                    fields.push((path, text.to_owned(), at..at, layout));
                 }
-                Value::Mapping(inner) => open.push((path, inner, next)),
+                Value::Mapping(inner) => open.push((path, inner)),
                 Value::Null
                 | Value::Bool(_)
                 | Value::Integer(_)
@@ -106,90 +106,16 @@ fn kind(reason: lunarlight_yaml::Kind) -> Kind {
     }
 }
 
-/// What YAML reads as white space between the parts of a node: a space, a
-/// tab or a line end. Any other white space, such as a no-break space, is
-/// part of what it is in.
-const BLANK: [char; 4] = [' ', '\t', '\n', '\r'];
-
-/// What ends an anchor or a tag beside white space: the indicators of a
-/// flow collection, which neither holds.
-const FLOW: [char; 5] = [',', '[', ']', '{', '}'];
-
-/// Where the text of the scalar the reader places at `at` starts, and its
-/// style. `next` is where what follows it starts, and `empty` says it reads
-/// as the empty text.
-///
-/// The reader places a scalar at its anchor or its tag, where it has one,
-/// so its own text starts after them and after any comment between them
-/// and it. A value written as nothing after a tag is placed where a new one
-/// would be written, after the tag; one written as `''`, `""` or a block of
-/// no lines is at its quote or its block's mark.
-fn place(written: &str, at: usize, next: usize, empty: bool) -> (usize, Style) {
-    // One pass over the characters, each read as what the last left off
-    // in, so that it ends whatever the text is.
-    let mut within = Before::Gap;
-    let mut properties = at;
-    let span = written.get(at..next).unwrap_or_default();
-    for (offset, char) in span.char_indices() {
-        let here = at.saturating_add(offset);
-        within = match (within, char) {
-            (Before::Property, char) if BLANK.contains(&char) || FLOW.contains(&char) => {
-                properties = here;
-                Before::Gap
-            }
-            (Before::Comment, '\n' | '\r') => Before::Gap,
-            (Before::Property | Before::Comment, _) => within,
-            (Before::Gap, char) if BLANK.contains(&char) => Before::Gap,
-            (Before::Gap, '&' | '!') => Before::Property,
-            (Before::Gap, '#') => Before::Comment,
-            (Before::Gap, char) => {
-                let style = style(char);
-                // A value written as nothing is followed by the next key,
-                // which may start with any character but a block's mark.
-                let quoted = |quote| {
-                    span.get(offset..)
-                        .is_some_and(|rest| rest.starts_with(quote))
-                };
-                let own = match style {
-                    Style::Single => quoted("''"),
-                    Style::Double => quoted("\"\""),
-                    Style::Plain => false,
-                    _ => true,
-                };
-                if empty && !own {
-                    break;
-                }
-                return (here, style);
-            }
-        };
-    }
-    if within == Before::Property {
-        properties = at.saturating_add(span.len());
-    }
-    (properties, Style::Plain)
-}
-
-/// The style of a scalar whose own text starts with `first`.
-const fn style(first: char) -> Style {
-    match first {
-        '\'' => Style::Single,
-        '"' => Style::Double,
-        '|' => Style::Literal,
-        '>' => Style::Folded,
+/// How a value written in `written` is named here: as the reader names it,
+/// and plain for a value that is no text, which is written so.
+fn style(written: Option<lunarlight_yaml::Style>) -> Style {
+    match written {
+        Some(lunarlight_yaml::Style::Single) => Style::Single,
+        Some(lunarlight_yaml::Style::Double) => Style::Double,
+        Some(lunarlight_yaml::Style::Literal) => Style::Literal,
+        Some(lunarlight_yaml::Style::Folded) => Style::Folded,
         _ => Style::Plain,
     }
-}
-
-/// What is being read before a scalar's own text.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Before {
-    /// White space, or nothing yet.
-    Gap,
-    /// An anchor, after `&`, or a tag, after `!`. Either ends at white space
-    /// or at a flow collection's indicator.
-    Property,
-    /// A comment, after `#`. It ends at the line's end.
-    Comment,
 }
 
 #[cfg(test)]
