@@ -37,7 +37,9 @@ final readonly class JwkSet
      * @param string $json the text the set was read from
      */
     private function __construct(
+        #[SensitiveParameter]
         private array $keys,
+        #[SensitiveParameter]
         private array $skipped,
         #[SensitiveParameter]
         private string $json,
@@ -86,7 +88,7 @@ final readonly class JwkSet
     }
 
     /** The first key whose `kid` is `id`. */
-    public function find(string $id): ?Jwk
+    public function find(#[SensitiveParameter] string $id): ?Jwk
     {
         return array_find($this->keys, static fn(Jwk $key): bool => $key->id() === $id);
     }
@@ -114,7 +116,7 @@ final readonly class JwkSet
     }
 
     /** Whether a member the set passed over has the `kid` `id`. */
-    public function skips(string $id): bool
+    public function skips(#[SensitiveParameter] string $id): bool
     {
         return \in_array($id, $this->skipped, true);
     }

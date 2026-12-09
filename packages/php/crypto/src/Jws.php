@@ -25,7 +25,7 @@ final class Jws
     }
 
     /** The token of `input` and `signature`: the input, a dot, and the signature in base64url. */
-    public static function compact(#[SensitiveParameter] string $input, string $signature): string
+    public static function compact(#[SensitiveParameter] string $input, #[SensitiveParameter] string $signature): string
     {
         return "{$input}." . Base64Url::encoded($signature);
     }

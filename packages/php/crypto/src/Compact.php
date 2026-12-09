@@ -49,6 +49,7 @@ final readonly class Compact
         private array $header,
         #[SensitiveParameter]
         private string $payload,
+        #[SensitiveParameter]
         private string $signature,
     ) {}
 
@@ -118,7 +119,7 @@ final readonly class Compact
      * @throws JwsError of {@see JwsReason::Algorithm} where the header names no algorithm, one that is
      *                  not accepted, or has a `crit`
      */
-    public function algorithm(array $accepted): Algorithm
+    public function algorithm(#[SensitiveParameter] array $accepted): Algorithm
     {
         $named = $this->member('alg');
         $algorithm = $named === null ? null : Algorithm::fromJws($named);
