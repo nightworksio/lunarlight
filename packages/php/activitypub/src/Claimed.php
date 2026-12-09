@@ -40,7 +40,12 @@ final readonly class Claimed
         if (!Actor::acting($root)) {
             throw new ActivityPubError('not_actor');
         }
-        $lists = Lists::any(Actor::listed($root), function (#[SensitiveParameter] mixed $key): bool {
+        // The attribute stands on a line of its own: a coverage report counts no line an attribute
+        // is on, and on the call's first line it would leave the call only its last, which never runs.
+        $lists = Lists::any(Actor::listed($root), function (
+            #[SensitiveParameter]
+            mixed $key,
+        ): bool {
             $owner = Actor::ownerOf($key);
 
             return Actor::keyIdOf($key) === $this->keyId && ($owner === null || $owner === $this->owner);
