@@ -305,7 +305,8 @@ fn part_values(part: &str, field: Field) -> Result<u64, Error> {
         let one = number(range, field)?;
         (one, if step.is_some() { u32::from(high) } else { one })
     };
-    if first < u32::from(low) || last > u32::from(high) {
+    let within = u32::from(low)..=u32::from(high);
+    if !within.contains(&first) || !within.contains(&last) {
         return Err(Error::OutOfBounds { field });
     }
     if first > last {

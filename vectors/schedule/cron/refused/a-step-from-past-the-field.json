@@ -1,0 +1,10 @@
+{
+  "component": "schedule",
+  "case": "cron/refused/a-step-from-past-the-field",
+  "input": {
+    "text": "70/5 * * * *"
+  },
+  "expect": {
+    "error": "out_of_bounds"
+  }
+}

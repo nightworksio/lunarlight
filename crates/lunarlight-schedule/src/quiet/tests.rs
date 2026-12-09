@@ -149,6 +149,12 @@ fn a_window_the_clocks_skip_whole_is_passed_over() {
 fn there_is_no_stretch_past_the_year_9999() {
     let window = quiet("22:00-07:00", "UTC");
     assert_eq!(window.stretch(utc("9999-12-30T08:00:00Z")), None);
+    // Three days on from the 29th is past the calendar, and the stretch of
+    // the 29th is still found.
+    let late = quiet("00:00-07:00", "UTC")
+        .stretch(utc("9999-12-29T03:00:00Z"))
+        .unwrap();
+    assert_eq!(late.start(), utc("9999-12-29T00:00:00Z"));
     // The day before `jiff`'s first instant has no stretch it can hold.
     let first = window.stretch(Timestamp::MIN).unwrap();
     assert_eq!(first.start(), utc("-009999-01-02T22:00:00Z"));

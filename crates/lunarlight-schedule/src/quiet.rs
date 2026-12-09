@@ -134,8 +134,10 @@ impl Quiet {
     #[must_use]
     pub fn stretch(&self, after: Timestamp) -> Option<Stretch> {
         let today = self.zone.to_datetime(after).date();
-        let mut day = today.checked_sub(1.day()).ok()?;
-        let last = today.checked_add(DAYS_AHEAD.days()).ok()?;
+        // Near either end of the calendar the days looked at stop where it
+        // does, so a stretch on a day it holds is still found.
+        let mut day = today.checked_sub(1.day()).unwrap_or(Date::MIN);
+        let last = today.checked_add(DAYS_AHEAD.days()).unwrap_or(Date::MAX);
         while day <= last {
             if let Some(stretch) = self.on(day)
                 && stretch.end > after
