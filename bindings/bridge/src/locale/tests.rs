@@ -119,3 +119,25 @@ fn a_language_is_read_and_written_as_a_system_spells_it() {
     assert_eq!(read_spelled("klingon", b"en").unwrap_err().kind, "request");
     assert_eq!(write_spelled("klingon", &read).unwrap_err().kind, "request");
 }
+
+#[test]
+fn a_language_is_named_and_says_its_direction() {
+    let tag = parsed("nl-BE");
+    assert_eq!(tag.english_name().as_deref(), Some("Flemish"));
+    assert_eq!(tag.own_name().as_deref(), Some("Vlaams"));
+    assert_eq!(tag.direction(), "ltr");
+    assert_eq!(parsed("x-ours").english_name(), None);
+    assert_eq!(parsed("tl").own_name(), None);
+    assert_eq!(parsed("und-IL").direction(), "rtl");
+    let named = |name: &[u8]| Tag::named(name).map(|tag| tag.text());
+    assert_eq!(named("VOLAPÜK".as_bytes()).as_deref(), Some("vo"));
+    assert_eq!(named(b"Klingon "), None);
+    assert_eq!(named(b"Dutch\xFF"), None);
+}
+
+#[test]
+fn a_code_of_iso_639_1_is_one_of_its_183() {
+    assert!(is_iso_639_1(b"NL"));
+    assert!(!is_iso_639_1(b"iw"));
+    assert!(!is_iso_639_1(b"\xFF\xFE"));
+}

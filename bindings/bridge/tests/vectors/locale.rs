@@ -6,7 +6,8 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use lunarlight_bridge::Failure;
 use lunarlight_bridge::locale::{
-    AcceptLanguage, Range, Tag, fallbacks, filter, lookup, read_spelled, shortened, write_spelled,
+    AcceptLanguage, Range, Tag, fallbacks, filter, is_iso_639_1, lookup, read_spelled, shortened,
+    write_spelled,
 };
 use lunarlight_testkit::vectors::{answer_every, described};
 use serde_json::{Value, json};
@@ -149,6 +150,17 @@ fn answer(input: &Value) -> Value {
         "write" => each(given, |text| write(spelling, text)),
         "likely" => each(given, likely),
         "shortened" => each(given, |text| Ok(json(&shortened(text)))),
+        "names" => each(given, |text| {
+            let tag = Tag::parse(text.as_bytes())?;
+            Ok(json!({ "english": tag.english_name(), "own": tag.own_name() }))
+        }),
+        "named" => each(given, |text| {
+            Ok(json!(Tag::named(text.as_bytes()).map(|tag| tag.text())))
+        }),
+        "direction" => each(given, |text| {
+            Ok(json!(Tag::parse(text.as_bytes())?.direction()))
+        }),
+        "iso_639_1" => each(given, |text| Ok(json!(is_iso_639_1(text.as_bytes())))),
         other => panic!("{other} is nothing to ask"),
     }
 }

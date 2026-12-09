@@ -101,6 +101,38 @@ impl Tag {
     pub fn minimize(&self) -> Result<Self, Failure> {
         self.0.minimize().map(Self).map_err(|error| tag(&error))
     }
+
+    /// What CLDR calls the language in English.
+    #[must_use]
+    pub fn english_name(&self) -> Option<String> {
+        self.0.english_name().map(str::to_owned)
+    }
+
+    /// What CLDR calls the language in that language.
+    #[must_use]
+    pub fn own_name(&self) -> Option<String> {
+        self.0.own_name().map(str::to_owned)
+    }
+
+    /// The language the bytes of `name` are the English or the own name of,
+    /// matched without case or accents. Bytes that are not UTF-8 name none.
+    #[must_use]
+    pub fn named(name: &[u8]) -> Option<Self> {
+        let name = std::str::from_utf8(name).ok()?;
+        lunarlight_locale::Tag::named(name).map(Self)
+    }
+
+    /// Which way the language is written: `ltr` or `rtl`.
+    #[must_use]
+    pub fn direction(&self) -> &'static str {
+        self.0.direction().name()
+    }
+}
+
+/// Whether the bytes of `code` are a code of ISO 639-1, in any case.
+#[must_use]
+pub fn is_iso_639_1(code: &[u8]) -> bool {
+    std::str::from_utf8(code).is_ok_and(lunarlight_locale::is_iso_639_1)
 }
 
 /// What someone asks for: a language tag, or a pattern of one.
