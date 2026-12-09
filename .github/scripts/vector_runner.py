@@ -194,9 +194,143 @@ def share(given) -> dict:
     return {"wait_ms": whole_ms * draw // DRAWS}
 
 
+# A breaker: every instant is whole milliseconds since 1970, held to 0 and to
+# MOST_INSTANT, and every count and hash 32 bits.
+
+MOST_INSTANT = 2**53 - 1
+MOST_COUNT = 2**32 - 1
+KEPT = ("failures", "trips", "open_until_ms", "trial_until_ms", "target")
+
+
+def target_hash(name: str) -> int:
+    """The 32-bit FNV-1a hash of `name`'s UTF-8."""
+    hashed = 2166136261
+    for byte in name.encode("utf-8"):
+        hashed = ((hashed ^ byte) * 16777619) & MOST_COUNT
+    return hashed
+
+
+def target(given) -> dict:
+    (name,) = fields(given, "name")
+    if not isinstance(name, str):
+        raise Unrunnable("name is no text")
+    return {"hash": target_hash(name)}
+
+
+def kept_breaker(value) -> dict:
+    """The breaker `value` keeps, refused as unreadable where it is none: an
+    object of the five keys, the last three of which may be null or left out."""
+    if not isinstance(value, dict) or not set(value) <= set(KEPT):
+        raise Refused("unreadable")
+    breaker = {}
+    for key, most in zip(KEPT, (MOST_COUNT, MOST_COUNT, MOST_INSTANT, MOST_INSTANT, MOST_COUNT)):
+        number = value.get(key)
+        if number is None and key not in ("failures", "trips"):
+            breaker[key] = None
+            continue
+        if isinstance(number, bool) or not isinstance(number, int) or not 0 <= number <= most:
+            raise Refused("unreadable")
+        breaker[key] = number
+    return breaker
+
+
+def kept(given) -> dict:
+    (value,) = fields(given, "kept")
+    return {"breaker": kept_breaker(value)}
+
+
+STEP = {"at_ms", "event", "admission", "outcome", "target", "after_ms", "draw"}
+
+
+def stepped(given) -> dict:
+    """A breaker taken through its steps."""
+    if not isinstance(given, dict) or not {"trip", "steps"} <= set(given) <= {"trip", "breaker", "steps"}:
+        raise Unrunnable("the input is not an object of trip, breaker and steps")
+    failures_to_open, first, longest, jittered, trial = fields(
+        given["trip"], "failures", "first_ms", "longest_ms", "jitter", "trial_ms"
+    )
+    pause = {"first_ms": whole(first), "longest_ms": whole(longest), "jitter": jittered}
+    failures_to_open, trial = max(whole(failures_to_open), 1), max(whole(trial), 1)
+    held = given.get("breaker")
+    breaker = kept_breaker({"failures": 0, "trips": 0} if held is None else held)
+    admissions = {}
+    answers = []
+
+    def paused(trips: int, draw) -> int:
+        return wait({**pause, "failures": trips, "draw": draw})["wait_ms"]
+
+    def opened(now: int, pause_ms: int, trial_settled: bool) -> None:
+        until = min(now + pause_ms, MOST_INSTANT)
+        if trial_settled or breaker["open_until_ms"] is None:
+            breaker["trial_until_ms"] = None
+        was = breaker["open_until_ms"]
+        breaker["open_until_ms"] = until if was is None else max(was, until)
+        breaker["trips"] = min(breaker["trips"] + 1, MOST_COUNT)
+
+    for number, step in enumerate(given["steps"]):
+        if not isinstance(step, dict) or not {"at_ms", "event"} <= set(step) <= STEP:
+            raise Unrunnable(f"step {number} is not a step")
+        now = min(max(step["at_ms"], 0), MOST_INSTANT)
+        if step["event"] == "admit":
+            until = breaker["open_until_ms"]
+            if until is None:
+                admission = ("closed", None)
+            elif now < until:
+                admission = ("open", until)
+            elif breaker["trial_until_ms"] is not None and now < breaker["trial_until_ms"]:
+                admission = ("trying", breaker["trial_until_ms"])
+            else:
+                breaker["trial_until_ms"] = min(now + trial, MOST_INSTANT)
+                admission = ("trial", breaker["trial_until_ms"])
+            admissions[number] = admission
+            answers.append({"admission": {"kind": admission[0], "until_ms": admission[1]}, "breaker": dict(breaker)})
+            continue
+        if step["event"] != "settle" or step.get("admission") not in admissions:
+            raise Unrunnable(f"step {number} settles no admission")
+        kind, until = admissions[step["admission"]]
+        outcome, draw = step.get("outcome"), step.get("draw")
+        is_trial = breaker["open_until_ms"] is not None and kind == "trial" and breaker["trial_until_ms"] == until
+        if kind in ("open", "trying"):
+            pass
+        elif outcome == "answered":
+            breaker = kept_breaker({"failures": 0, "trips": 0})
+        elif outcome == "untold":
+            if is_trial:
+                breaker["trial_until_ms"] = None
+        elif outcome == "throttled":
+            named = step.get("after_ms")
+            limit = max(pause["first_ms"], pause["longest_ms"])
+            opened(now, paused(breaker["trips"], draw) if named is None else min(whole(named), limit), is_trial)
+        elif outcome == "failed":
+            about = None if step.get("target") is None else target_hash(step["target"])
+            if breaker["open_until_ms"] is not None and not is_trial:
+                pass
+            elif about is not None and about == breaker["target"]:
+                if is_trial:
+                    breaker["trial_until_ms"] = None
+            else:
+                breaker["failures"] = min(breaker["failures"] + 1, MOST_COUNT)
+                breaker["target"] = about
+                if is_trial or breaker["failures"] >= failures_to_open:
+                    opened(now, paused(breaker["trips"], draw), is_trial)
+        else:
+            raise Unrunnable(f"{outcome!r} is no outcome")
+        answers.append({"breaker": dict(breaker)})
+    return {"steps": answers}
+
+
 # Every kind this runner answers, by the directory that tells it. Any other
 # is refused, never answered as one of these.
-KINDS = {"backoff": {"wait": wait, "jitter": jitter, "share": share}}
+KINDS = {
+    "backoff": {
+        "wait": wait,
+        "jitter": jitter,
+        "share": share,
+        "breaker": stepped,
+        "kept": kept,
+        "target": target,
+    }
+}
 
 
 def answer(component: str, case: str, given) -> dict:
