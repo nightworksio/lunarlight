@@ -50,14 +50,14 @@ impl Schedule {
     /// by field rather than tried one at a time.
     #[must_use]
     pub fn next_after(&self, after: Timestamp) -> Option<Timestamp> {
-        let wall = self.zone.to_datetime(after);
-        let minute = wall.with().second(0).subsec_nanosecond(0).build().ok()?;
-        let mut from = minute.checked_add(1.minute()).ok()?;
+        let mut from = self.zone.to_datetime(after);
         loop {
             let wall = self.cron.next_wall(from)?;
             let at = instant(&self.zone, wall)?;
-            // A minute the clocks repeat is reached first before `after`
-            // where `after` is in its second pass, and does not fire again.
+            // A minute reached no later than `after` is passed over: the one
+            // `after` falls in, and a minute the clocks repeat, which is
+            // reached first before `after` where `after` is in its second
+            // pass, and does not fire again.
             if at > after {
                 return Some(at);
             }

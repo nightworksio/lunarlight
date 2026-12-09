@@ -173,14 +173,18 @@ impl Quiet {
 
     /// The stretch that starts on `day`.
     fn on(&self, day: Date) -> Option<Stretch> {
-        let end_day = if self.from < self.to {
-            day
-        } else {
-            day.tomorrow().ok()?
-        };
+        // The window is as long on the wall clock every day: from its start
+        // to its end, past midnight where the end is before the start.
+        let length = self
+            .to
+            .checked_add(DAY)?
+            .checked_sub(self.from)?
+            .checked_rem(DAY)?;
+        let start = at(day, self.from)?;
+        let end = start.checked_add(i64::from(length).minutes()).ok()?;
         Some(Stretch {
-            start: instant(&self.zone, at(day, self.from)?)?,
-            end: instant(&self.zone, at(end_day, self.to)?)?,
+            start: instant(&self.zone, start)?,
+            end: instant(&self.zone, end)?,
         })
     }
 }
@@ -220,7 +224,6 @@ fn minute_of_day(text: &str) -> Result<u16, Error> {
     }
     hour.checked_mul(60)
         .and_then(|hours| hours.checked_add(minute))
-        .filter(|minute| *minute < DAY)
         .ok_or(Error::Time)
 }
 

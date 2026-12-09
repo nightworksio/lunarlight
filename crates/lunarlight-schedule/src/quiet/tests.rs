@@ -86,6 +86,15 @@ fn a_daytime_window_holds_between_its_ends() {
     assert_eq!((next.start(), next.end()), (winter(33), winter(41)));
 }
 
+/// A stretch is asked of itself, as well as through its window, which only
+/// ever asks it of an instant before its end.
+#[test]
+fn a_stretch_holds_its_start_and_not_its_end() {
+    let stretch = quiet("22:00-07:00", "UTC").stretch(winter(12)).unwrap();
+    assert!(stretch.holds(stretch.start()), "its start");
+    assert!(!stretch.holds(stretch.end()), "its end");
+}
+
 /// The ordinary case, and the one a naive comparison gets backwards.
 #[test]
 fn a_window_across_midnight_is_one_window_and_not_seventeen_hours() {
