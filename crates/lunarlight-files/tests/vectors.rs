@@ -11,34 +11,11 @@
 //! leaves its directory, `empty`, `nul` or `unportable`.
 
 #[cfg(test)]
-mod directory {
-    //! `vectors/files/`, read when the test runs.
-
-    /// Every vector of `vectors/files/`, in the order of their cases.
-    pub(crate) fn vectors() -> Vec<(String, String)> {
-        let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/files");
-        lunarlight_testkit::vectors::read(directory).unwrap()
-    }
-}
-
-#[cfg(test)]
 mod runner {
     use lunarlight_files::{Below, Names};
-    use lunarlight_testkit::vectors::answer_every;
+    use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
-
-    use super::directory;
-
-    /// A vector, as `vectors/README.md` defines one.
-    #[derive(Deserialize)]
-    #[serde(deny_unknown_fields)]
-    struct Vector {
-        component: String,
-        case: String,
-        input: Input,
-        expect: Json,
-    }
 
     /// What a vector reads.
     #[derive(Deserialize)]
@@ -67,16 +44,14 @@ mod runner {
 
     #[test]
     fn every_vector_is_answered_as_it_expects() {
-        let cases = directory::vectors()
-            .into_iter()
-            .map(|(path, text)| (path.clone(), (path, text)));
-        answer_every(cases, |(path, text)| {
-            let vector: Vector = serde_json::from_str(&text).unwrap();
-            assert_eq!(vector.component, "files");
-            assert_eq!(vector.case, path);
-            let answer = answer(&vector.case, &vector.input);
-            (vector.expect, answer)
-        })
+        lunarlight_testkit::vectors::answer_vectors(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/files"),
+            "files",
+            |vector: Vector<Input>| {
+                let answer = answer(&vector.case, &vector.input);
+                (vector.expect, answer)
+            },
+        )
         .unwrap();
     }
 }
