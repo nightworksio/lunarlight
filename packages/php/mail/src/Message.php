@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Lunarlight\Mail;
 
-use Lunarlight\Bytes\Lists;
 use DateTimeImmutable;
 use DateTimeInterface;
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Mail\Internal\Characters;
 use Lunarlight\Mail\Internal\Head;
 use SensitiveParameter;
