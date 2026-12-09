@@ -1,0 +1,28 @@
+{
+  "component": "http",
+  "case": "target/read/path-and-query",
+  "input": {
+    "target": "/Videos/a/stream?static=true&x=?"
+  },
+  "expect": {
+    "ok": {
+      "path": "/Videos/a/stream",
+      "query": "static=true&x=?",
+      "segments": [
+        "Videos",
+        "a",
+        "stream"
+      ],
+      "pairs": [
+        [
+          "static",
+          "true"
+        ],
+        [
+          "x",
+          "?"
+        ]
+      ]
+    }
+  }
+}

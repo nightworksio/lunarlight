@@ -54,6 +54,9 @@ What is here:
   it, and `Response::json_body` hands the caller's JSON reader the
   body of a success, or a `CallError` that quotes what a refusal said,
   withheld.
+- A request's `Target` held to the one normal form every reader of it
+  agrees on, so a gate that checks a path and the service that serves
+  it read the same one.
 - `Capped`, a body read a piece at a time and refused once it is
   longer than a request reads, for the client that reads a stream.
 - A `Base`, the URL a credential may be sent below: `https`, or

@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "target/read/refused/absolute",
+  "input": {
+    "target": "http://a/b"
+  },
+  "expect": {
+    "ok": {
+      "kind": "not_origin",
+      "at": 0
+    }
+  }
+}

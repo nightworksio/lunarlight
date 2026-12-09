@@ -1,0 +1,27 @@
+{
+  "component": "http",
+  "case": "target/read/escaped-values",
+  "input": {
+    "target": "/Users/x?searchTerm=%41&q=%2F%3F"
+  },
+  "expect": {
+    "ok": {
+      "path": "/Users/x",
+      "query": "searchTerm=%41&q=%2F%3F",
+      "segments": [
+        "Users",
+        "x"
+      ],
+      "pairs": [
+        [
+          "searchTerm",
+          "%41"
+        ],
+        [
+          "q",
+          "%2F%3F"
+        ]
+      ]
+    }
+  }
+}

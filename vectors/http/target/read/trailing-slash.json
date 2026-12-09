@@ -1,0 +1,18 @@
+{
+  "component": "http",
+  "case": "target/read/trailing-slash",
+  "input": {
+    "target": "/dir/"
+  },
+  "expect": {
+    "ok": {
+      "path": "/dir/",
+      "query": null,
+      "segments": [
+        "dir",
+        ""
+      ],
+      "pairs": []
+    }
+  }
+}

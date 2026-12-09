@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "target/read/refused/fragment",
+  "input": {
+    "target": "/a?b#c"
+  },
+  "expect": {
+    "ok": {
+      "kind": "not_origin",
+      "at": 4
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "target/read/refused/trailing-space-escaped",
+  "input": {
+    "target": "/b/a%20"
+  },
+  "expect": {
+    "ok": {
+      "kind": "trimmed",
+      "at": 3
+    }
+  }
+}

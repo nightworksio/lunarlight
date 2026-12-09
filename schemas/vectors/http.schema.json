@@ -9,7 +9,7 @@
   "properties": {
     "case": {
       "description": "The case's path begins with the directory of its kind.",
-      "pattern": "^(?:template/check/|template/match/|template/fill/|host/read/|host/refused/|host/same/|resolve/|date/|retry-after/|structured/dictionary/|base/read/|base/below/|base/origin/|rate-limit/|link/|cookie/set/|cookie/header/|cookie/write/|cookie/pairs/|idempotency/new/|idempotency/random/|idempotency/read/|unanswered/kind/|unanswered/error/|call/answer/|call/request/|authorization/read/|media/read/|percent/encode/|percent/decode/|percent/text/)"
+      "pattern": "^(?:template/check/|template/match/|template/fill/|host/read/|host/refused/|host/same/|resolve/|date/|retry-after/|structured/dictionary/|base/read/|base/below/|base/origin/|rate-limit/|link/|cookie/set/|cookie/header/|cookie/write/|cookie/pairs/|idempotency/new/|idempotency/random/|idempotency/read/|unanswered/kind/|unanswered/error/|call/answer/|call/request/|authorization/read/|target/read/|media/read/|percent/encode/|percent/decode/|percent/text/)"
     },
     "component": {
       "const": "http"

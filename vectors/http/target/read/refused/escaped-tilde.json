@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "target/read/refused/escaped-tilde",
+  "input": {
+    "target": "/a%7E"
+  },
+  "expect": {
+    "ok": {
+      "kind": "needless_escape",
+      "at": 2
+    }
+  }
+}

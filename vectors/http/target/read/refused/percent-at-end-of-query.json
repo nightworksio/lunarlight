@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "target/read/refused/percent-at-end-of-query",
+  "input": {
+    "target": "/a?b=%"
+  },
+  "expect": {
+    "ok": {
+      "kind": "escape",
+      "at": 5
+    }
+  }
+}

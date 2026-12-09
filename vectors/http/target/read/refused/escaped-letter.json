@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "target/read/refused/escaped-letter",
+  "input": {
+    "target": "/%56ideos"
+  },
+  "expect": {
+    "ok": {
+      "kind": "needless_escape",
+      "at": 1
+    }
+  }
+}

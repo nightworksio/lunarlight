@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "target/read/refused/doubled-slash",
+  "input": {
+    "target": "/Videos//a"
+  },
+  "expect": {
+    "ok": {
+      "kind": "segment",
+      "at": 8
+    }
+  }
+}

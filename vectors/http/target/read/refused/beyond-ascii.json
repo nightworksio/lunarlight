@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "target/read/refused/beyond-ascii",
+  "input": {
+    "target": "/Videos/ö"
+  },
+  "expect": {
+    "ok": {
+      "kind": "character",
+      "at": 8
+    }
+  }
+}

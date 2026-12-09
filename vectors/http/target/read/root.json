@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "target/read/root",
+  "input": {
+    "target": "/"
+  },
+  "expect": {
+    "ok": {
+      "path": "/",
+      "query": null,
+      "segments": [
+        ""
+      ],
+      "pairs": []
+    }
+  }
+}

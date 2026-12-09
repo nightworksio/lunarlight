@@ -191,7 +191,7 @@ validator, and is written from the row.
 | `gateway` | the head of `crates/lunarlight-gateway/tests/vectors.rs` | the directory: `discord/` or `slack/` |
 | `glob` | the head of `crates/lunarlight-glob/tests/vectors.rs` | the directory: `match/` or `below/` |
 | `hls` | the head of `crates/lunarlight-hls/tests/vectors.rs` | the directory: `read/`, `rewrite/` or `value/` |
-| `http` | the head of `crates/lunarlight-http/tests/vectors.rs` | the directories: `template/check/`, `template/match/`, `template/fill/`, `host/read/`, `host/refused/`, `host/same/`, `resolve/`, `date/`, `retry-after/`, `structured/dictionary/`, `base/read/`, `base/below/`, `base/origin/`, `rate-limit/`, `link/`, `cookie/set/`, `cookie/header/`, `cookie/write/`, `cookie/pairs/`, `idempotency/new/`, `idempotency/random/`, `idempotency/read/`, `unanswered/kind/`, `unanswered/error/`, `call/answer/`, `call/request/`, `authorization/read/`, `media/read/`, `percent/encode/`, `percent/decode/` or `percent/text/` |
+| `http` | the head of `crates/lunarlight-http/tests/vectors.rs` | the directories: `template/check/`, `template/match/`, `template/fill/`, `host/read/`, `host/refused/`, `host/same/`, `resolve/`, `date/`, `retry-after/`, `structured/dictionary/`, `base/read/`, `base/below/`, `base/origin/`, `rate-limit/`, `link/`, `cookie/set/`, `cookie/header/`, `cookie/write/`, `cookie/pairs/`, `idempotency/new/`, `idempotency/random/`, `idempotency/read/`, `unanswered/kind/`, `unanswered/error/`, `call/answer/`, `call/request/`, `authorization/read/`, `target/read/`, `media/read/`, `percent/encode/`, `percent/decode/` or `percent/text/` |
 | `json` | the head of `crates/lunarlight-json/tests/vectors.rs` | the directory: `parse/`, `edit/`, `canonical/` or `quoted/` |
 | `lines` | the head of `crates/lunarlight-lines/tests/vectors.rs` | the directory: `map/`, `position/`, `offset/` or `line/` |
 | `locale` | [`locale/README.md`](locale/README.md) | the key of `input`: `parse`, `canonical`, `validate`, `spelling`, `likely`, `shortened`, `fallbacks`, `accept`, `filter` or `lookup` |
@@ -400,8 +400,9 @@ A commit that changes an engine (a crate of layer 2), or any other
 component that has vectors, changes that component's vectors in the same
 commit or in another of the same push. CI's `vectors-touched` step fails a
 push to `main` that changes a component's `src/` and not its vectors, held
-against the commit `main` was at before it, and `just vectors-touched`
-runs the same before a push. Which implementations a component has does not
+against the merge base with the newest commit on `main` where its job
+passed, so what one push leaves red is asked again of the next, and `just
+vectors-touched` runs the same before a push. Which implementations a component has does not
 matter here: one that exists only in Rust is held to its vectors by its
 Rust runner alone. A change that cannot alter an answer, such as a comment
 or a rename inside the crate, says so with a line

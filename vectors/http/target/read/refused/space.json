@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "target/read/refused/space",
+  "input": {
+    "target": "/a b"
+  },
+  "expect": {
+    "ok": {
+      "kind": "character",
+      "at": 2
+    }
+  }
+}

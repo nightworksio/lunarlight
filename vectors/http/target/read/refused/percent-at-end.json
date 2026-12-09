@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "target/read/refused/percent-at-end",
+  "input": {
+    "target": "/Videos/a%"
+  },
+  "expect": {
+    "ok": {
+      "kind": "escape",
+      "at": 9
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "target/read/refused/escaped-dots",
+  "input": {
+    "target": "/Videos/%2e%2e/Items"
+  },
+  "expect": {
+    "ok": {
+      "kind": "needless_escape",
+      "at": 8
+    }
+  }
+}

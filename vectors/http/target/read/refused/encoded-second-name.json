@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "target/read/refused/encoded-second-name",
+  "input": {
+    "target": "/a?x=1&api%5Fkey=1"
+  },
+  "expect": {
+    "ok": {
+      "kind": "encoded_name",
+      "at": 7
+    }
+  }
+}

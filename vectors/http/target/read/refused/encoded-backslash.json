@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "target/read/refused/encoded-backslash",
+  "input": {
+    "target": "/Videos/a%5cb"
+  },
+  "expect": {
+    "ok": {
+      "kind": "segment",
+      "at": 9
+    }
+  }
+}

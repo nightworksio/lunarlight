@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "target/read/refused/quote-in-query",
+  "input": {
+    "target": "/a?b\"c"
+  },
+  "expect": {
+    "ok": {
+      "kind": "character",
+      "at": 4
+    }
+  }
+}

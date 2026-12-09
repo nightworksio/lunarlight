@@ -1,0 +1,18 @@
+{
+  "component": "http",
+  "case": "target/read/every-path-character",
+  "input": {
+    "target": "/a/b:c@d!e$f&g'h(i)j*k+l,m=n~o_p-q.r"
+  },
+  "expect": {
+    "ok": {
+      "path": "/a/b:c@d!e$f&g'h(i)j*k+l,m=n~o_p-q.r",
+      "query": null,
+      "segments": [
+        "a",
+        "b:c@d!e$f&g'h(i)j*k+l,m=n~o_p-q.r"
+      ],
+      "pairs": []
+    }
+  }
+}

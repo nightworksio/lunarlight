@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "target/read/refused/trailing-dot",
+  "input": {
+    "target": "/a."
+  },
+  "expect": {
+    "ok": {
+      "kind": "trimmed",
+      "at": 1
+    }
+  }
+}

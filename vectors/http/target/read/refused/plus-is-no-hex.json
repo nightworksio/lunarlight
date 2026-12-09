@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "target/read/refused/plus-is-no-hex",
+  "input": {
+    "target": "/a%+1"
+  },
+  "expect": {
+    "ok": {
+      "kind": "escape",
+      "at": 2
+    }
+  }
+}

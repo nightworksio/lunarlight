@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "target/read/refused/escaped-percent",
+  "input": {
+    "target": "/a%252f"
+  },
+  "expect": {
+    "ok": {
+      "kind": "needless_escape",
+      "at": 2
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "target/read/refused/cut-short",
+  "input": {
+    "target": "/ok/a%C3"
+  },
+  "expect": {
+    "ok": {
+      "kind": "text",
+      "at": 5
+    }
+  }
+}

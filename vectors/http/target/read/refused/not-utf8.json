@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "target/read/refused/not-utf8",
+  "input": {
+    "target": "/a%FF"
+  },
+  "expect": {
+    "ok": {
+      "kind": "text",
+      "at": 2
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "target/read/refused/dot-dot",
+  "input": {
+    "target": "/Videos/../Items"
+  },
+  "expect": {
+    "ok": {
+      "kind": "segment",
+      "at": 8
+    }
+  }
+}

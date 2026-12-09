@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "target/read/encoded-slash-stays-in-its-segment",
+  "input": {
+    "target": "/Artists/AC%2FDC/%C3%A9t%C3%A9/a%3Fb"
+  },
+  "expect": {
+    "ok": {
+      "path": "/Artists/AC%2FDC/%C3%A9t%C3%A9/a%3Fb",
+      "query": null,
+      "segments": [
+        "Artists",
+        "AC/DC",
+        "été",
+        "a?b"
+      ],
+      "pairs": []
+    }
+  }
+}

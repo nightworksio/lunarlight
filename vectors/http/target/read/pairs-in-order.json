@@ -1,0 +1,30 @@
+{
+  "component": "http",
+  "case": "target/read/pairs-in-order",
+  "input": {
+    "target": "/a?a=1&&b&c=x=y&"
+  },
+  "expect": {
+    "ok": {
+      "path": "/a",
+      "query": "a=1&&b&c=x=y&",
+      "segments": [
+        "a"
+      ],
+      "pairs": [
+        [
+          "a",
+          "1"
+        ],
+        [
+          "b",
+          null
+        ],
+        [
+          "c",
+          "x=y"
+        ]
+      ]
+    }
+  }
+}

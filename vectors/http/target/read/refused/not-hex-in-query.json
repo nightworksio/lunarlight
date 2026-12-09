@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "target/read/refused/not-hex-in-query",
+  "input": {
+    "target": "/a?b=%zz"
+  },
+  "expect": {
+    "ok": {
+      "kind": "escape",
+      "at": 5
+    }
+  }
+}

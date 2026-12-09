@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "target/read/empty-query",
+  "input": {
+    "target": "/a?"
+  },
+  "expect": {
+    "ok": {
+      "path": "/a",
+      "query": "",
+      "segments": [
+        "a"
+      ],
+      "pairs": []
+    }
+  }
+}

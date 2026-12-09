@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "target/read/question-and-slash-in-query",
+  "input": {
+    "target": "/a?b=c?d/e"
+  },
+  "expect": {
+    "ok": {
+      "path": "/a",
+      "query": "b=c?d/e",
+      "segments": [
+        "a"
+      ],
+      "pairs": [
+        [
+          "b",
+          "c?d/e"
+        ]
+      ]
+    }
+  }
+}

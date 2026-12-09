@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "target/read/refused/semicolon",
+  "input": {
+    "target": "/Videos/a;b"
+  },
+  "expect": {
+    "ok": {
+      "kind": "segment",
+      "at": 9
+    }
+  }
+}

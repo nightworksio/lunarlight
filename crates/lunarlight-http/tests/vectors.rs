@@ -155,6 +155,15 @@
 //! each parameter as its name in lower case and its value, the bearer
 //! token or `null`, and the basic user and password as a pair or `null`.
 //!
+//! A case of `target/read/` has `target` in its `input`, a request's
+//! target as its bytes arrived. `expect` is `{ "ok": { "path", "query",
+//! "segments", "pairs" } }` where it is in the normal form: its path and
+//! its query as they arrived, the query `null` where there is no `?`, each
+//! segment of the path decoded once, and each query parameter as its name
+//! and its value, `null` where it has no `=`. Where it is not,
+//! `expect` is `{ "ok": { "kind", "at" } }`, the first rule it breaks, in
+//! the order `TargetKind` lists them, and the byte that breaks it.
+//!
 //! An error is its kind. A template is refused as `too_long`, `relative`,
 //! `character`, `empty_segment`, `dot_segment`, `unclosed`, `unopened`,
 //! `nested`, `name`, `repeated` or `adjacent`; it is not filled as
@@ -183,7 +192,7 @@ mod runner {
     use lunarlight_http::structured::{
         Bare, Item, Member, Parameters, StructuredError, parse_dictionary,
     };
-    use lunarlight_http::{Authorization, HttpError, Method, Request, UnansweredKind};
+    use lunarlight_http::{Authorization, HttpError, Method, Request, Target, UnansweredKind};
     use lunarlight_http::{
         Base, Headers, HostName, Link, MediaType, PathTemplate, Plain, Response, http_date,
     };
@@ -242,6 +251,7 @@ mod runner {
         reason: Option<String>,
         attempts: Option<u32>,
         body: Option<String>,
+        target: Option<String>,
     }
 
     /// The answer to a vector of `case`, as a vector holds it.
@@ -434,12 +444,27 @@ mod runner {
             "unanswered" => unanswered(case, input),
             "call" => call(case, input),
             "authorization" => authorization(input),
+            "target" => target(input),
             "idempotency" => idempotency(case, input),
             "cookie" => cookie(case, input),
             "media" => media(input),
             "percent" => percent(case, input),
             _ => return None,
         })
+    }
+
+    /// The answer to a vector below `target/`.
+    fn target(input: &Input) -> Json {
+        let raw = input.target.as_deref().expect("the vector names a target");
+        match Target::read(raw) {
+            Ok(target) => json!({ "ok": {
+                "path": target.path(),
+                "query": target.query(),
+                "segments": target.segments(),
+                "pairs": target.pairs(),
+            } }),
+            Err(refused) => json!({ "ok": { "kind": refused.kind(), "at": refused.at() } }),
+        }
     }
 
     /// The answer to a vector below `authorization/`.
