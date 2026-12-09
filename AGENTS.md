@@ -21,7 +21,10 @@ an internal note in `.planning/internal/`, which git ignores.
 3. **Nothing can print a secret.** Any type that can hold a credential has a
    redacting `Debug`/`Display`, and serialising it needs an explicit `expose`.
 4. **Same answer in every language.** An engine change updates
-   `vectors/<component>/` in the same PR, and every implementation passes it.
+   `vectors/<component>/` in the batch of commits it is pushed in, and every
+   implementation passes the vectors at that batch's last commit. Each
+   commit builds on its own, so a crate, its vectors and each twin land as
+   commits of their own; `vectors-touched` checks the pushed range.
 5. `unsafe` is forbidden except in `bindings/php`, where every block carries
    `// SAFETY:`. No `unwrap`/`expect`/`panic!`/`todo!` outside tests. No
    `#[allow]` in `src/`: change the code or the rule.
@@ -45,8 +48,8 @@ by. Several agents share the one checkout, so a commit takes exactly the
 paths it names and nothing else that is in the tree.
 
 `just ci` before a push. The heavy checks (coverage, the mutants, the
-vectors in every language) run over a batch of commits before it is pushed,
-and a package's box in TODO.md is ticked once its batch passes.
+vectors in every language) run in CI over each pushed batch of commits, and
+a package's box in TODO.md is ticked once its batch passes.
 
 ## Agent definitions
 
