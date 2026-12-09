@@ -82,7 +82,7 @@ fn limits_stay_within_their_bounds() {
             limits.depth_read(),
             limits.excerpt_characters()
         ),
-        (MOST_ANSWER, MOST_DEPTH, MOST_EXCERPT)
+        (MOST_ANSWER_BYTES, MOST_DEPTH, MOST_EXCERPT)
     );
     let set = limits.answer(0).depth(0).excerpt(0);
     assert_eq!(

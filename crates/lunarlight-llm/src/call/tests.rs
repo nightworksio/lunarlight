@@ -79,7 +79,7 @@ fn a_call_is_run_through_any_client_and_read_as_one_answer() {
 }
 
 /// What a request reads at most, by default.
-const MOST_ANSWER_FOR_TEST: usize = crate::MOST_ANSWER;
+const MOST_ANSWER_FOR_TEST: usize = crate::MOST_ANSWER_BYTES;
 
 #[test]
 fn nothing_answering_is_the_call_s_own_error() {

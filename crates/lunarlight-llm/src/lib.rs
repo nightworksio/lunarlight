@@ -105,7 +105,7 @@ mod write;
 pub use answer::{Answer, MOST_STOP, Usage};
 pub use api::{
     ANTHROPIC_API, ANTHROPIC_VERSION, Api, BEDROCK_ENDPOINT, BEDROCK_SERVICE, ChatFormat,
-    GEMINI_API, Limits, MOST_ANSWER, MOST_DEPTH, MOST_DEPTH_SET, MOST_EXCERPT, OPENAI_API,
+    GEMINI_API, Limits, MOST_ANSWER_BYTES, MOST_DEPTH, MOST_DEPTH_SET, MOST_EXCERPT, OPENAI_API,
     Provider, SCHEMA_TOLD,
 };
 pub use ask::{Ask, Image, ImageType, MOST_MODEL, MOST_TEMPERATURE, Message, Part, Role};

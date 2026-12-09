@@ -43,7 +43,7 @@ pub const SCHEMA_TOLD: &str =
 /// longest answer a model writes, 128 thousand tokens of four bytes or so,
 /// is half a megabyte, and the provider writes it as a JSON string, whose
 /// escapes may double it.
-pub const MOST_ANSWER: usize = 2 << 20;
+pub const MOST_ANSWER_BYTES: usize = 2 << 20;
 
 /// How deep the JSON of an answer may nest, the provider's and the model's
 /// alike, where the caller sets no other: the provider's answer is half a
@@ -161,7 +161,7 @@ pub struct Limits {
 impl Default for Limits {
     fn default() -> Self {
         Self {
-            answer: MOST_ANSWER,
+            answer: MOST_ANSWER_BYTES,
             depth: MOST_DEPTH,
             excerpt: MOST_EXCERPT,
             steps: MOST_STEPS,
