@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Http\Tests;
 
 use Closure;
+use LogicException;
 use Lunarlight\Http\Internal\Domain;
 use Lunarlight\Http\Internal\Ip;
 use Lunarlight\Http\Url;
@@ -214,7 +215,7 @@ final class UrlTest extends TestCase
             [
                 $url->scheme,
                 $url->user,
-                $url->password,
+                $url->password->expose(),
                 $url->host,
                 $url->named,
                 $url->port,
@@ -268,6 +269,27 @@ final class UrlTest extends TestCase
             ['login' => 0, 'query' => 0, 'fragment' => 0],
         ));
         self::assertTrue(Url::parse('wss://:p@a.example/')?->__debugInfo()['login']);
+    }
+
+    public function testNoExportOfAUrlShowsItsPasswordAndNoneIsSerialised(): void
+    {
+        $url = Url::parse('wss://user:hunter2@a.example/') ?? self::fail('the URL was refused');
+        self::assertSame('[REDACTED]', (string) $url->password);
+        self::assertSame('wss://user:hunter2@a.example/', $url->href());
+        $exported = var_export($url, true) . var_export((array) $url, true) . json_encode($url);
+        self::assertStringNotContainsString('hunter2', $exported);
+        try {
+            serialize($url);
+            self::fail('a URL was serialised');
+        } catch (LogicException $error) {
+            self::assertSame(
+                'a URL is not serialised: write it with href where it has to be sent',
+                $error->getMessage(),
+            );
+        }
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('a URL is not unserialised: read it with Url::parse');
+        unserialize('O:' . \strlen(Url::class) . ':"' . Url::class . '":0:{}');
     }
 
     public function testAnIpv4NumberIsHeldWherePastEveryAddress(): void

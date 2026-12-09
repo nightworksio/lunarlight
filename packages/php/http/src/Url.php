@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Lunarlight\Http;
 
 use Closure;
+use LogicException;
 use Lunarlight\Http\Internal\Domain;
 use Lunarlight\Http\Internal\Ip;
+use Lunarlight\Secret\Secret;
 use SensitiveParameter;
 
 /**
@@ -29,7 +31,8 @@ use SensitiveParameter;
  * way.
  *
  * A dump shows the scheme, the host and the port, and how long the rest is: a login is a
- * credential, and a path or a query may hold a token.
+ * credential, and a path or a query may hold a token. For the same reason a URL is neither
+ * serialised nor made from a serialised text: {@see Url::href()} writes it, login and all.
  */
 final readonly class Url
 {
@@ -56,9 +59,11 @@ final readonly class Url
         /** The user, written with its escapes: empty where there is none. */
         #[SensitiveParameter]
         public string $user,
-        /** The password, written with its escapes: empty where there is none. */
-        #[SensitiveParameter]
-        public string $password,
+        /**
+         * The password, written with its escapes: empty where there is none. It is a credential, so
+         * it is held as a secret.
+         */
+        public Secret $password,
         /** As the parser writes it: a name in lower case, four numbers, or eight groups in brackets. */
         #[SensitiveParameter]
         public string $host,
@@ -130,7 +135,7 @@ final readonly class Url
         return new self(
             $scheme,
             self::escaped($user, self::USERINFO),
-            self::escaped($password, self::USERINFO),
+            Secret::of(self::escaped($password, self::USERINFO)),
             $host[0],
             $host[1],
             $split[1],
@@ -162,7 +167,8 @@ final readonly class Url
     /** The URL as the parser writes it, its login and all. */
     public function href(): string
     {
-        $login = $this->user . ($this->password === '' ? '' : ":{$this->password}");
+        $password = $this->password->expose();
+        $login = $this->user . ($password === '' ? '' : ":{$password}");
 
         return "{$this->scheme}://"
             . ($login === '' ? '' : "{$login}@")
@@ -180,13 +186,25 @@ final readonly class Url
 
         return [
             'scheme' => $this->scheme,
-            'login' => $this->user !== '' || $this->password !== '',
+            'login' => $this->user !== '' || $this->password->expose() !== '',
             'host' => $this->host,
             'port' => $this->port,
             'path' => \strlen($this->path),
             'query' => $length($this->query),
             'fragment' => $length($this->fragment),
         ];
+    }
+
+    /** @return never */
+    public function __serialize(): array
+    {
+        throw new LogicException('a URL is not serialised: write it with href where it has to be sent');
+    }
+
+    /** @param array<mixed> $data */
+    public function __unserialize(#[SensitiveParameter] array $data): never
+    {
+        throw new LogicException('a URL is not unserialised: read it with Url::parse');
     }
 
     /**

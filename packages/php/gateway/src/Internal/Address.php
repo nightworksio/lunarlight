@@ -62,7 +62,8 @@ final class Address
     {
         $url = Url::parse($text);
 
-        return $url !== null && $url->scheme === 'wss' && $url->user === '' && $url->password === '' ? $url : null;
+        return $url !== null && $url->scheme === 'wss' && $url->user === ''
+            && $url->password->expose() === '' ? $url : null;
     }
 
     /**

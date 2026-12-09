@@ -68,7 +68,7 @@ final readonly class Ids
             && $url->href() === $id
             && ($this->ports || $url->port === null)
             && $url->user === ''
-            && $url->password === ''
+            && $url->password->expose() === ''
             && !\in_array('', explode('.', $url->host), true);
 
         return $sound ? $url : null;
