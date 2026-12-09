@@ -16,7 +16,7 @@
   },
   "expect": {
     "ok": {
-      "text": "[REDACTED][REDACTED]\nEvQ",
+      "text": "[REDACTED][REDACTED]",
       "report": {
         "known": 1,
         "shape:private_key": 1

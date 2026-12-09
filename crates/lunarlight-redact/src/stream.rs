@@ -5,7 +5,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use crate::report::Report;
-use crate::rules::{Carried, OVERLONG, Rules, Span, breaks, line_end, lines};
+use crate::rules::{Carried, OVERLONG, READINGS, Rules, Span, breaks, line_end, lines};
 
 /// The longest line that is read whole, unless the caller says otherwise.
 const LONGEST: usize = 64 * 1024;
@@ -37,10 +37,17 @@ const LONGEST: usize = 64 * 1024;
 ///   key whose end never comes takes its own lines and not the rest of the log.
 /// - Lines that read as a key's body with no beginning above them, as many as
 ///   an end that has none runs back over: 128. One that is not ends them.
+/// - What the redaction writes is read again, as often as a whole text is,
+///   since removing one thing can uncover another. Where a private key can be
+///   found, each of those readings holds the line of what it was handed that
+///   has not ended: a key that only a later reading finds goes on into the
+///   lines after it, as in a whole text, and what may be of it is held until
+///   it is known. Of that line only what follows its last marker is held,
+///   which is of one line of the text, read whole.
 ///
 /// So a stream shows a line when the line is over, or the lines of a body
-/// when they are, and what is held is never more than those, the longest line,
-/// the piece being read and the length of a known value.
+/// when they are, and what is held is never more than those, the longest line
+/// for each reading, the piece being read and the length of a known value.
 ///
 /// **Why an overlong line is removed.** It can be neither read whole nor held
 /// for ever. Letting it go unread ships whatever is in it, and removing it
@@ -68,6 +75,29 @@ pub struct Stream {
     /// the lines of a body are read back once for each line and not for each
     /// piece.
     hold: Option<(usize, usize)>,
+    /// Each reading after the first, in turn.
+    again: Vec<Again>,
+}
+
+/// A reading after the first, which reads what the reading before it wrote.
+///
+/// The whole text is read again from end to end, so a private key that only
+/// a later reading finds goes on into the lines after it, as far as they
+/// read as its lines. A stream does the same by reading again a line of
+/// what was written only once the line has ended, and handing what it left
+/// to the next one.
+struct Again {
+    /// The line of what the reading before wrote that has not ended.
+    unended: Vec<u8>,
+    /// What the lines read so far left to the next.
+    carried: Carried,
+}
+
+impl Again {
+    /// Whether it holds something that what is still to come is read with.
+    fn holds(&self) -> bool {
+        !self.unended.is_empty() || self.carried.keeps_key()
+    }
 }
 
 /// How much it holds and not what: it is text nothing has redacted yet.
@@ -93,6 +123,12 @@ impl Stream {
             broken: 0,
             carried: Carried::default(),
             hold: None,
+            again: (1..=READINGS)
+                .map(|before| Again {
+                    unended: Vec::new(),
+                    carried: Carried::reading(before),
+                })
+                .collect(),
         }
     }
 
@@ -133,6 +169,7 @@ impl Stream {
     pub fn finish(&mut self) -> Vec<u8> {
         let mut out = Vec::new();
         self.release(self.held.len(), &mut out);
+        out.extend(self.read_again(Vec::new(), true));
         self.overlong = false;
         self.carried = Carried::default();
         out
@@ -231,12 +268,74 @@ impl Stream {
         self.hold = None;
         self.broken = self.broken.saturating_sub(until);
         self.unbroken = self.unbroken.saturating_sub(until);
-        out.extend(
-            self.rules
-                .redacted(&written, 1, &mut self.report)
-                .unwrap_or(written),
-        );
+        out.extend(self.read_again(written, false));
     }
+
+    /// What the first reading `written` comes to once it is read again as
+    /// often as the whole text is, or as much of it as is known: all of it
+    /// at the `end` of the text.
+    ///
+    /// Where no private key can go on past its line, nothing is carried from
+    /// one line to the next when a text is read again, and what is written
+    /// is read again at once. Where one can, each reading after the first
+    /// reads only the lines of what it is handed that have ended, and holds
+    /// the rest until they do. A later reading that reads nothing new, while
+    /// none after it holds anything, leaves the rest as it is.
+    ///
+    /// What is held is the end of one unended line of what each reading
+    /// wrote, after its last marker. Two lines of the text are joined in what
+    /// is written only where a marker stands for the break between them, so
+    /// what follows the last marker is of one line that was read whole. Each
+    /// of the [`READINGS`] holds no more than the longest line, then.
+    fn read_again(&mut self, written: Vec<u8>, end: bool) -> Vec<u8> {
+        if !self.rules.follows_keys() {
+            return self
+                .rules
+                .redacted(&written, 1, &mut self.report)
+                .unwrap_or(written);
+        }
+        let deepest = self.again.iter().rposition(Again::holds);
+        let marker = self.rules.marker().as_bytes();
+        let mut text = written;
+        for (index, again) in self.again.iter_mut().enumerate() {
+            let mut given = std::mem::take(&mut again.unended);
+            given.extend(text);
+            let broken = given
+                .iter()
+                .rposition(|byte| breaks(*byte))
+                .map_or(0, |last| last.saturating_add(1));
+            // A marker is read as a wall, and nothing after it changes how
+            // what is before it reads, so an unended line is held from its
+            // last marker on.
+            let walled = rfind(given.get(broken..).unwrap_or_default(), marker).map_or(0, |at| {
+                broken.saturating_add(at).saturating_add(marker.len())
+            });
+            let ended = if end { given.len() } else { broken.max(walled) };
+            again.unended = given.split_off(ended);
+            let before = index.saturating_add(1);
+            let read = self
+                .rules
+                .reading_on(&given, before, &mut again.carried, &mut self.report);
+            if end {
+                again.carried = Carried::reading(before);
+            }
+            let changed = read.is_some();
+            text = read.unwrap_or(given);
+            if !changed && deepest.is_none_or(|deepest| index >= deepest) {
+                break;
+            }
+        }
+        text
+    }
+}
+
+/// Where the last `marker` in `text` starts, if one is there.
+fn rfind(text: &[u8], marker: &[u8]) -> Option<usize> {
+    if marker.is_empty() {
+        return None;
+    }
+    text.windows(marker.len())
+        .rposition(|window| window == marker)
 }
 
 #[cfg(test)]

@@ -1,6 +1,6 @@
 {
   "component": "redact",
-  "case": "private-key/a-body-found-only-when-read-again-ends-with-its-line",
+  "case": "private-key/a-body-found-only-when-read-again-goes-on-into-the-lines-after-it",
   "input": {
     "rules": {
       "known": [
@@ -9,11 +9,11 @@
         }
       ]
     },
-    "text": "ababMIIEvQIB<>ADANBgkqhki\nEvQ"
+    "text": "ababMIIEvQIB<>ADANBgkqhki\nEvQ\na b c"
   },
   "expect": {
     "ok": {
-      "text": "[REDACTED][REDACTED]\nEvQ",
+      "text": "[REDACTED][REDACTED]a b c",
       "report": {
         "known": 1,
         "shape:private_key": 1

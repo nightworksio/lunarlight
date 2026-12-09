@@ -335,6 +335,21 @@ fn a_line_in_many_pieces_is_not_read_again_for_each() {
     assert!(twice < once * 5 / 2, "{once} {twice}");
 }
 
+/// What the first reading wrote is read again, where a private key can be
+/// found, only as far as a reading finds something or holds something: a
+/// text with nothing in it is read again once, and not as often as a text
+/// can be. A stream looks along it a few times more than a whole text is
+/// read, and each reading again would be one time more.
+#[test]
+fn what_nothing_is_found_in_is_read_again_once() {
+    let redactor = Redactor::builder().build().unwrap();
+    let text = "a plain line\n".repeat(200);
+    let whole = looks(|| drop(redactor.text(&text)));
+    let pieces = text.as_bytes().chunks(13);
+    let streamed = looks(|| drop(streamed(redactor.stream(), pieces)));
+    assert!(streamed < whole * 6, "{whole} {streamed}");
+}
+
 /// What is kept of a line too long to read is enough for the longest edge, cut
 /// anywhere.
 #[test]
@@ -505,14 +520,15 @@ fn the_lines_of_a_key_that_began_are_not_held_as_a_body() {
 }
 
 /// A body that only a second reading finds, once a known value before it
-/// is removed, ends with its line. A stream reads again only what it lets
-/// go of, so the lines after it are not there to go on into.
+/// is removed, goes on into the lines after it as far as they read as its
+/// own, as it does in the whole text, however the text is cut. The lines
+/// that may be of it are held until it is known.
 #[test]
-fn a_body_found_only_when_read_again_ends_with_its_line() {
+fn a_body_found_only_when_read_again_goes_on_into_the_lines_after_it() {
     let redactor = Redactor::builder().known(known(&["abab"])).build().unwrap();
-    let text = joined("ababMIIEvQIB<>ADANBgkqhki\nEvQ\nnext");
+    let text = joined("x\nababMIIEvQIB<>ADANBgkqhki\nEvQ\nAAAA\na b c\nlast");
     let expected = whole(&redactor, &text);
-    assert_eq!(expected.0, "[REDACTED][REDACTED]\nEvQ\nnext");
+    assert_eq!(expected.0, "x\n[REDACTED][REDACTED]a b c\nlast");
     let bytes = text.as_bytes();
     for size in 1..=bytes.len() {
         assert_eq!(
@@ -521,4 +537,19 @@ fn a_body_found_only_when_read_again_ends_with_its_line() {
             "in pieces of {size}"
         );
     }
+    for first in 0..=bytes.len() {
+        for second in first..=bytes.len() {
+            let pieces = [&bytes[..first], &bytes[first..second], &bytes[second..]];
+            assert_eq!(
+                streamed(redactor.stream(), pieces),
+                expected,
+                "cut at {first} and {second}"
+            );
+        }
+    }
+    let mut stream = redactor.stream();
+    let mut shown = stream.push(joined("ababMIIEvQIB<>ADANBgkqhki\nEvQ\n").as_bytes());
+    assert!(!shown.windows(3).any(|three| three == b"EvQ"), "{shown:?}");
+    shown.extend(stream.finish());
+    assert_eq!(shown, b"[REDACTED][REDACTED]");
 }

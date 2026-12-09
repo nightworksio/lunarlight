@@ -79,12 +79,24 @@ pub(crate) struct Carried {
     /// The key whose value is the lines below it.
     below: Option<Below>,
     /// Whether the text was read before. A key at the margin was at the margin
-    /// then, and what is read again may start within a line. Neither a value
-    /// below a key nor a private key goes past its line then.
+    /// then, and what is read again may start within a line.
     again: bool,
 }
 
 impl Carried {
+    /// What a reading of a text that was read `before` times starts with.
+    pub(crate) fn reading(before: usize) -> Self {
+        Self {
+            again: before > 0,
+            ..Self::default()
+        }
+    }
+
+    /// Whether a private key is open, which the next line may go on.
+    pub(crate) const fn keeps_key(&self) -> bool {
+        self.open.is_some()
+    }
+
     /// Forgets what the lines before have left.
     fn forget(&mut self) {
         self.open = None;
@@ -95,7 +107,7 @@ impl Carried {
 /// How many times a text is read. A reading that removes something may leave
 /// something for the next, and this is what keeps a text from being read once for
 /// everything in it. Few texts need a second.
-const READINGS: usize = 8;
+pub(crate) const READINGS: usize = 8;
 
 /// The rules: the marker, the known values, the keys and the shapes.
 pub(crate) struct Rules {
@@ -207,6 +219,12 @@ impl Rules {
         if self.shapes.iter().any(Shape::is_block) {
             carried.open = self.key_lines.passed(text, carried.open);
         }
+    }
+
+    /// Whether a private key may go on past its line, which only its own
+    /// shape lets it.
+    pub(crate) fn follows_keys(&self) -> bool {
+        self.shapes.iter().any(Shape::is_block)
     }
 
     /// Whether a line is read whole or not at all, which is so when there are
@@ -455,10 +473,6 @@ impl Rules {
         for (order, shape) in (self.first_shape()..).zip(&self.shapes) {
             let found: Vec<_> = if shape.is_block() {
                 let (mut found, open) = self.key_lines.found(text);
-                // A key read again goes no further than its line, as a value
-                // below a key does not: a stream reads again only what it
-                // lets go of, and the lines after it are not yet there.
-                let open = open.filter(|_| !carried.again);
                 if let Some(last) = found.last_mut() {
                     carried.open = open;
                     if open.is_some() {
@@ -580,11 +594,19 @@ impl Rules {
     /// `text` with each match replaced once, or the line it is in where it was
     /// read [`READINGS`] times `before`, or nothing where there is none.
     fn reading(&self, text: &[u8], before: usize, report: &mut Report) -> Option<Vec<u8>> {
-        let mut carried = Carried {
-            again: before > 0,
-            ..Carried::default()
-        };
-        let mut spans = self.spans(text, text.len(), &mut carried, &[]);
+        self.reading_on(text, before, &mut Carried::reading(before), report)
+    }
+
+    /// As [`reading`](Self::reading), where `text` goes on from lines that
+    /// left `carried`, and leaves it to the lines after it.
+    pub(crate) fn reading_on(
+        &self,
+        text: &[u8],
+        before: usize,
+        carried: &mut Carried,
+        report: &mut Report,
+    ) -> Option<Vec<u8>> {
+        let mut spans = self.spans(text, text.len(), carried, &[]);
         if spans.iter().all(|span| span.order == MARKER) {
             return None;
         }

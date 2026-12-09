@@ -1,0 +1,31 @@
+{
+  "component": "redact",
+  "case": "stream/a-body-found-only-when-read-again-cut-in-many-places",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "abab"
+        }
+      ]
+    },
+    "pieces": [
+      "x\naba",
+      "bMIIEvQIB<>ADAN",
+      "Bgkqhki\nE",
+      "vQ\nAA",
+      "AA\na b",
+      " c\nla",
+      "st"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "x\n[REDACTED][REDACTED]a b c\nlast",
+      "report": {
+        "known": 1,
+        "shape:private_key": 1
+      }
+    }
+  }
+}
