@@ -384,3 +384,19 @@ fn crafted_html_is_read_in_time_linear_in_its_length() {
         assert!(markdown(&crafted, limits).is_ok());
     }
 }
+
+/// Preformatted text whose lines, in a fenced block, would be an underline
+/// that underlines nothing is written as code spans, a line apiece, and
+/// reads back. Its empty lines are breaks, and the ones it ends with are
+/// left out. Text whose lines would not be one stays a block.
+#[test]
+fn preformatted_text_a_block_would_keep_from_reading_back_is_code_spans() {
+    let spanned = md("<pre>-\n---\na\n--\n\n`%\n\n</pre>");
+    assert_eq!(spanned, "`-`\\\n`---`\\\n`a`\\\n`--`\\\n\\\n\\``%`");
+    let quoted = md("<blockquote><pre>[a]: b</pre><hr><p>x</p><hr></blockquote>");
+    assert_eq!(quoted, "> `[a]: b`\n>\n> ---\n>\n> x\n>\n> ---");
+    for written in [&spanned, &quoted] {
+        assert!(parse(written, &Options::new()).is_ok(), "{written}");
+    }
+    assert_eq!(md("<pre>x\n---\na\n--</pre>"), "```\nx\n---\na\n--\n```");
+}

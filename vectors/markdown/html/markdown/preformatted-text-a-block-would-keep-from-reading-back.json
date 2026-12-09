@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/preformatted-text-a-block-would-keep-from-reading-back",
+  "input": {
+    "text": "<p>&lt;</p><pre>&gt;-\n---\na\n--\n\n%</pre>"
+  },
+  "expect": {
+    "ok": "\\<\n\n`>-`\\\n`---`\\\n`a`\\\n`--`\\\n\\\n`%`"
+  }
+}

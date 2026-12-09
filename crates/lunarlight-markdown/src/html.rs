@@ -18,6 +18,12 @@
 //! size and the depth of what is read are bounded by [`Limits`], and time
 //! and memory are linear in the text times the depth.
 //!
+//! Preformatted text is a fenced code block, whose lines are not escaped.
+//! Where those lines would make the Markdown one that
+//! [`parse`](crate::parse) refuses as [`Kind::LooseUnderline`], each line
+//! of every such text is written as code spans instead, ended by a hard
+//! break, so that the Markdown reads back.
+//!
 //! ```
 //! use lunarlight_markdown::{Limits, html};
 //!
@@ -39,19 +45,30 @@ use std::fmt::Write as _;
 use lunarlight_xml::{Element, Event, Options, Reader};
 
 use crate::chat::escape::{SCHEMES, safe_url};
-use crate::{Error, Kind, Limits};
+use crate::{Error, Kind, Limits, guard};
 
 /// `html` as Markdown: paragraphs, headings, emphasis, code, lists, quotes
 /// and links to the web or mail kept; scripts, styles and the other
 /// elements that show nothing left out with what they hold; and the text
 /// escaped so that nothing in it reads as markup.
 ///
+/// Preformatted text is a fenced code block, or code spans a line apiece
+/// where a block would keep the Markdown from being read back.
+///
 /// # Errors
 ///
 /// [`Kind::TooLarge`] for HTML longer than the limits allow, and
 /// [`Kind::TooDeep`] for elements nested deeper.
 pub fn markdown(html: &str, limits: Limits) -> Result<String, Error> {
-    read(html, limits, Form::Markdown)
+    let fenced = read(html, limits, Writer::new(Form::Markdown))?;
+    if !guard::loose(&fenced) {
+        return Ok(fenced);
+    }
+    // Outside a code block, a line of `-` is a rule, with a blank line or
+    // a bare `>` on each side, and no line starts with `[`, which text
+    // escapes. Only a code block's lines can make such an underline, then,
+    // and code spans make none.
+    read(html, limits, Writer::new(Form::Markdown).spanned())
 }
 
 /// `html` as plain text: each block on lines of its own, a list's items
@@ -63,7 +80,7 @@ pub fn markdown(html: &str, limits: Limits) -> Result<String, Error> {
 ///
 /// As [`markdown`](fn@markdown).
 pub fn text(html: &str, limits: Limits) -> Result<String, Error> {
-    read(html, limits, Form::Text)
+    read(html, limits, Writer::new(Form::Text))
 }
 
 /// `html` as one line of plain text, for a title or a name: its text alone,
@@ -73,7 +90,7 @@ pub fn text(html: &str, limits: Limits) -> Result<String, Error> {
 ///
 /// As [`markdown`](fn@markdown).
 pub fn line(html: &str, limits: Limits) -> Result<String, Error> {
-    let text = read(html, limits, Form::Line)?;
+    let text = read(html, limits, Writer::new(Form::Line))?;
     Ok(text.split_whitespace().collect::<Vec<_>>().join(" "))
 }
 
@@ -112,7 +129,7 @@ const MARKUP: [char; 12] = ['\\', '`', '*', '_', '[', ']', '<', '>', '#', '~', '
 /// The shortest fence around preformatted text.
 const FENCE: usize = 3;
 
-fn read(html: &str, limits: Limits, form: Form) -> Result<String, Error> {
+fn read(html: &str, limits: Limits, mut writer: Writer) -> Result<String, Error> {
     if html.len() > limits.bytes() {
         let kind = Kind::TooLarge {
             limit: limits.bytes(),
@@ -120,7 +137,6 @@ fn read(html: &str, limits: Limits, form: Form) -> Result<String, Error> {
         return Err(Error::new(kind, html, limits.bytes()));
     }
     let mut reader = Reader::new(html, Options::new(limits.depth()).html());
-    let mut writer = Writer::new(form);
     loop {
         match reader.read() {
             Ok(Event::Start(element)) => writer.start(&element),
@@ -194,6 +210,9 @@ struct Writer {
     /// How many `code` are open, and where the last code span ended.
     code: usize,
     span_end: Option<usize>,
+    /// Whether preformatted text is written as code spans, a line apiece,
+    /// rather than as a fenced code block.
+    spanned: bool,
     /// Whether the next text starts a block, a list item or a heading.
     fresh: bool,
 }
@@ -212,8 +231,15 @@ impl Writer {
             held: String::new(),
             code: 0,
             span_end: None,
+            spanned: false,
             fresh: true,
         }
+    }
+
+    /// The same writer, writing preformatted text as code spans.
+    const fn spanned(mut self) -> Self {
+        self.spanned = true;
+        self
     }
 
     fn start(&mut self, element: &Element<'_>) {
@@ -358,7 +384,9 @@ impl Writer {
         let code = held.strip_prefix('\n').unwrap_or(&held);
         let code = code.strip_suffix('\n').unwrap_or(code);
         self.block();
-        if self.form == Form::Markdown {
+        if self.form == Form::Markdown && self.spanned {
+            self.lines(code);
+        } else if self.form == Form::Markdown {
             let longest = code
                 .split(|character| character != '`')
                 .map(str::len)
@@ -370,6 +398,22 @@ impl Writer {
             self.out.push_str(code);
         }
         self.block();
+    }
+
+    /// `code` as code spans, a line of it to a line, each but the last
+    /// ended by a backslash, a hard break. An empty line is the backslash
+    /// alone, which keeps the paragraph going where a blank line would end
+    /// it. No line starts with anything but a backtick or a backslash, so
+    /// none is an underline, or what one underlines. The empty lines it
+    /// ends with are left out, as a backslash that ends a paragraph is no
+    /// break but itself.
+    fn lines(&mut self, code: &str) {
+        for (index, line) in code.trim_end_matches('\n').split('\n').enumerate() {
+            if index > 0 {
+                self.out.push_str("\\\n");
+            }
+            self.spans(line);
+        }
     }
 
     fn mark(&mut self, mark: &str) {

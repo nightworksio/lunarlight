@@ -34,6 +34,15 @@ pub(crate) fn stops(text: &str, parser: &dyn Fn() -> ParseOptions) -> Result<(),
     open::open(text, parser)
 }
 
+/// Whether `text` has an underline that may underline nothing before text
+/// with an underline of its own, read with no footnotes, which is when the
+/// most lines may be one: a text that [`stops`] refuses as
+/// [`Kind::LooseUnderline`] whatever the parser reads.
+#[cfg(feature = "html")]
+pub(crate) fn loose(text: &str) -> bool {
+    underline::underline(text, false).is_err()
+}
+
 /// Refuses a line that opens more block quotes, list items and footnote
 /// definitions at its start than the depth allows.
 ///
