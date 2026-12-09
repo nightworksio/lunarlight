@@ -52,6 +52,8 @@ mod plural;
 #[cfg(feature = "problem")]
 mod problem;
 mod reader;
+#[cfg(test)]
+mod tables;
 mod tree;
 mod valid;
 mod value;
