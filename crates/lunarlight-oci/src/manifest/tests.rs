@@ -4,7 +4,8 @@ const DIGEST: &str = "sha256:6ddf74dfb6187e856dab57d2bf87ab6ae10f093dd7ced7ec1f6
 const OTHER: &str = "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a";
 
 fn read(body: &str, content_type: Option<&str>) -> Result<Manifest, Kind> {
-    Manifest::read(body.as_bytes(), content_type).map_err(|error| error.reason())
+    Manifest::read(body.as_bytes(), content_type, MediaReading::Strict)
+        .map_err(|error| error.reason())
 }
 
 fn index(body: &str) -> Index {
@@ -148,6 +149,20 @@ fn the_body_s_media_type_comes_first_then_the_answer_s_then_the_shape() {
 }
 
 #[test]
+fn the_answer_s_media_type_is_read_as_the_caller_says_strictly_by_default() {
+    let config = format!(r#""config":{{"mediaType":"c","digest":"{DIGEST}","size":3}}"#);
+    let listed = format!(r#""manifests":[{}]"#, entry(DIGEST, "null", ""));
+    let both = format!(r#"{{"schemaVersion":2,{config},{listed}}}"#);
+    let bare = "application/vnd.docker.distribution.manifest.list.v2+json; charset";
+    // A parameter with no value is no media type strictly, so the shape says.
+    assert_eq!(read(&both, Some(bare)).unwrap().form(), Form::Image);
+    // Read leniently it is the answer's media type, which says otherwise.
+    let lenient = Manifest::read(both.as_bytes(), Some(bare), MediaReading::Lenient).unwrap();
+    assert_eq!(lenient.form(), Form::Index);
+    assert_eq!(lenient.media_type(), media::DOCKER_LIST);
+}
+
+#[test]
 fn refuses_what_is_not_a_manifest_this_reads() {
     let schema1 = r#"{"schemaVersion":1,"name":"a","fsLayers":[]}"#;
     let unknown = r#"{"schemaVersion":2,"mediaType":"application/vnd.docker.distribution.manifest.v1+prettyjws"}"#;
@@ -207,7 +222,7 @@ fn refuses_what_is_not_a_manifest_this_reads() {
     }
     let long = vec![b' '; MOST_MANIFEST.saturating_add(1)];
     assert_eq!(
-        Manifest::read(&long, None).map_err(|error| error.reason()),
+        Manifest::read(&long, None, MediaReading::Strict).map_err(|error| error.reason()),
         Err(Kind::TooLong)
     );
 }
@@ -235,7 +250,9 @@ fn an_artifact_is_written_as_an_oci_manifest_over_the_empty_config() {
             layer = layer.digest(),
         )
     );
-    let Manifest::Image(read) = Manifest::read(written.as_bytes(), None).unwrap() else {
+    let Manifest::Image(read) =
+        Manifest::read(written.as_bytes(), None, MediaReading::Strict).unwrap()
+    else {
         panic!("an index");
     };
     assert_eq!(read.layers(), [layer]);
@@ -246,7 +263,9 @@ fn an_artifact_is_written_as_an_oci_manifest_over_the_empty_config() {
     );
 
     let about = Artifact::new("t").subject(Descriptor::of(media::OCI_MANIFEST, b"x"));
-    let Manifest::Image(read) = Manifest::read(&about.manifest(), None).unwrap() else {
+    let Manifest::Image(read) =
+        Manifest::read(&about.manifest(), None, MediaReading::Strict).unwrap()
+    else {
         panic!("an index");
     };
     assert_eq!(read.subject().map(Descriptor::size), Some(1));

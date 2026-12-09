@@ -10,7 +10,7 @@ use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
 use lunarlight_http::base::origin_of;
-use lunarlight_http::{Base, Plain};
+use lunarlight_http::{Base, MediaReading, Plain};
 use lunarlight_secret::{Secret, SecretText};
 
 use crate::error::{Error, Kind};
@@ -189,6 +189,7 @@ pub struct Registry {
     account: Option<Credentials>,
     agent: Option<String>,
     limits: Limits,
+    media: MediaReading,
     clock: Option<Timed>,
 }
 
@@ -232,6 +233,7 @@ impl Registry {
             account: None,
             agent: None,
             limits: Limits::default(),
+            media: MediaReading::Strict,
             clock: None,
         }
     }
@@ -252,6 +254,7 @@ impl Registry {
             account: None,
             agent: None,
             limits: Limits::default(),
+            media: MediaReading::Strict,
             clock: None,
         })
     }
@@ -311,6 +314,17 @@ impl Registry {
         self
     }
 
+    /// The same registry, whose sessions read the `Content-Type` a
+    /// manifest is answered with as `reading` says: strictly, as RFC 9110
+    /// writes one, unless a caller that has to take what some registries
+    /// write asks for a lenient reading. A manifest that names its own
+    /// media type is read by that, however the answer is read.
+    #[must_use]
+    pub const fn media(mut self, reading: MediaReading) -> Self {
+        self.media = reading;
+        self
+    }
+
     /// The same registry, whose sessions read the time from `clock`: each
     /// asks for a token again [`TOKEN_MARGIN`](crate::TOKEN_MARGIN) before
     /// the token service said it ends, rather than once the registry
@@ -347,6 +361,12 @@ impl Registry {
     #[must_use]
     pub const fn read_within(&self) -> &Limits {
         &self.limits
+    }
+
+    /// How the `Content-Type` a manifest is answered with is read.
+    #[must_use]
+    pub const fn media_reading(&self) -> MediaReading {
+        self.media
     }
 
     pub(crate) const fn credentials_given(&self) -> Option<&Credentials> {

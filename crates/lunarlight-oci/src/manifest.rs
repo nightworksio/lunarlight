@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 
+use lunarlight_http::MediaReading;
 use serde::{Deserialize, Serialize};
 
 use crate::digest::Digest;
@@ -231,7 +232,7 @@ pub enum Manifest {
 
 impl Manifest {
     /// `body` read as a manifest, which a registry answered with
-    /// `content_type`, where it named one.
+    /// `content_type`, where it named one, read as `reading` says.
     ///
     /// Its form is the media type the body names, else the one the answer
     /// names where that is a manifest's, else its shape: a list of
@@ -245,7 +246,11 @@ impl Manifest {
     /// it is not the JSON a manifest is, [`Kind::UnknownMediaType`] where
     /// it is of a media type or schema version this does not read, and the
     /// kind of a digest in it that is not one.
-    pub fn read(body: &[u8], content_type: Option<&str>) -> Result<Self, Error> {
+    pub fn read(
+        body: &[u8],
+        content_type: Option<&str>,
+        reading: MediaReading,
+    ) -> Result<Self, Error> {
         if body.len() > MOST_MANIFEST {
             return Err(Error::new(Kind::TooLong));
         }
@@ -255,7 +260,7 @@ impl Manifest {
             return Err(Error::new(Kind::UnknownMediaType));
         }
         let answered = content_type
-            .and_then(media::essence)
+            .and_then(|answered| media::essence(answered, reading))
             .filter(|essence| Form::of(essence).is_some());
         let (media_type, form) = match (&written.media_type, answered) {
             (Some(declared), _) => (declared.clone(), Form::of(declared)),

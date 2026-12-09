@@ -352,7 +352,11 @@ impl Reading {
             None => Digest::of(Algorithm::Sha256, body),
         };
         let content_type = response.headers.get("content-type").map(SecretText::expose);
-        let manifest = Manifest::read(body, content_type.as_deref().map(String::as_str))?;
+        let manifest = Manifest::read(
+            body,
+            content_type.as_deref().map(String::as_str),
+            session.registry().media_reading(),
+        )?;
         Ok(Step::Done(Some(Fetched {
             digest,
             manifest,

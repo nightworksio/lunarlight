@@ -16,8 +16,9 @@
 //!   "architecture", "variant", "written" } }`, each in the form platforms
 //!   are matched in, `variant` `null` where it is the architecture's own.
 //! - `manifest/…`: `input` is `{ "body" }`, a manifest's text, and may have
-//!   `content_type`, what the registry answered it as, and `platform`, one
-//!   to choose from an index. `expect` is `{ "ok": { "form", "media_type",
+//!   `content_type`, what the registry answered it as, `reading`, how that
+//!   is read, `strict` (the default) or `lenient`, and `platform`, one to
+//!   choose from an index. `expect` is `{ "ok": { "form", "media_type",
 //!   "digest", … } }`, the digest the SHA-256 of the body's UTF-8 bytes;
 //!   an index adds `platforms`, its images' platforms in its order, and
 //!   `chosen`, the digest of the image of the platform or `null`; an image
@@ -76,8 +77,8 @@ mod runner {
     use std::time::Duration;
 
     use lunarlight_oci::{
-        Artifact, Credentials, Digest, Flow, Limits, Manifest, Platform, Reference, Registry,
-        Session, Step, media,
+        Artifact, Credentials, Digest, Flow, Limits, Manifest, MediaReading, Platform, Reference,
+        Registry, Session, Step, media,
     };
     use lunarlight_secret::Secret;
     use lunarlight_testkit::FakeClock;
@@ -113,6 +114,7 @@ mod runner {
     struct Manifested {
         body: String,
         content_type: Option<String>,
+        reading: Option<String>,
         platform: Option<String>,
     }
 
@@ -209,7 +211,12 @@ mod runner {
     fn manifest(input: Json) -> Answer {
         let input: Manifested = serde_json::from_value(input).unwrap();
         let body = input.body.as_bytes();
-        let manifest = Manifest::read(body, input.content_type.as_deref())?;
+        let reading = match input.reading.as_deref() {
+            None | Some("strict") => MediaReading::Strict,
+            Some("lenient") => MediaReading::Lenient,
+            Some(other) => panic!("no such reading: {other}"),
+        };
+        let manifest = Manifest::read(body, input.content_type.as_deref(), reading)?;
         let mut answer = json!({
             "form": manifest.form().as_str(),
             "media_type": manifest.media_type(),

@@ -1,3 +1,4 @@
+use lunarlight_http::MediaReading;
 use lunarlight_testkit::exchange::{header, response};
 
 use super::*;
@@ -279,6 +280,33 @@ fn the_answer_s_media_type_is_read_where_the_body_names_none() {
         found.unwrap().unwrap().manifest().media_type(),
         media::DOCKER_LIST
     );
+}
+
+#[test]
+fn the_answer_s_media_type_is_read_as_the_registry_says_strictly_by_default() {
+    let body = index_of(&[(
+        "linux/amd64",
+        "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        2,
+    )])
+    .replace(
+        r#""mediaType":"application/vnd.oci.image.index.v1+json","#,
+        "",
+    );
+    let bare = format!("{}; charset", media::DOCKER_LIST);
+    let answered = |registry: &Registry| {
+        let mut session = Session::pull(registry, "acme/app").unwrap();
+        let (found, _) = driven(
+            session.manifest("v1").unwrap(),
+            vec![response(200, &[("Content-Type", &bare)], body.as_bytes())],
+        );
+        found.unwrap().unwrap().manifest().media_type().to_owned()
+    };
+    let strict = registry(Limits::default());
+    assert_eq!(strict.media_reading(), MediaReading::Strict);
+    assert_eq!(answered(&strict), media::OCI_INDEX);
+    let lenient = strict.media(MediaReading::Lenient);
+    assert_eq!(answered(&lenient), media::DOCKER_LIST);
 }
 
 #[test]

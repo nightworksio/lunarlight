@@ -26,14 +26,16 @@
 //!
 //! - [`Reference`], an image reference read as Docker reads one, Docker
 //!   Hub's defaults filled in, and [`Digest`], the digest of content.
-//! - [`Registry`], where a registry is asked, with [`Credentials`] and
-//!   [`Limits`], and [`Session`], one repository's requests to it. A
-//!   session answers the registry's `WWW-Authenticate` challenge, as `http`
-//!   reads it: a `Bearer` challenge with a token from its token service,
-//!   anonymous where no credentials were given, and a `Basic` one with the
-//!   credentials. A token is asked for again where the registry refuses
-//!   it, and, with a [`Clock`](lunarlight_clock::Clock) given to the
-//!   registry, [`TOKEN_MARGIN`] before the end its token service gave it.
+//! - [`Registry`], where a registry is asked, with [`Credentials`],
+//!   [`Limits`] and the [`MediaReading`] a manifest's `Content-Type` is read
+//!   by, strict by default, and [`Session`], one repository's requests to
+//!   it. A session answers the registry's `WWW-Authenticate` challenge, as
+//!   `http` reads it: a `Bearer` challenge with a token from its token
+//!   service, anonymous where no credentials were given, and a `Basic` one
+//!   with the credentials. A token is asked for again where the registry
+//!   refuses it, and, with a [`Clock`](lunarlight_clock::Clock) given to
+//!   the registry, [`TOKEN_MARGIN`] before the end its token service gave
+//!   it.
 //! - The flows a session starts: [`Tags`], every tag of the repository,
 //!   page by page by its `Link` or its last tag; [`Fetch`], a manifest, as
 //!   [`Fetched`]; [`Resolve`], the image of a [`Platform`], chosen from an
@@ -88,7 +90,7 @@ mod testing;
 
 pub use digest::{Algorithm, Digest, MOST_DIGEST};
 pub use error::{Error, Kind};
-pub use lunarlight_http::{Flow, Step, run};
+pub use lunarlight_http::{Flow, MediaReading, Step, run};
 pub use lunarlight_version::Tag;
 pub use manifest::{Artifact, Descriptor, Image, Index, MOST_MANIFEST, Manifest};
 pub use media::Form;

@@ -1,6 +1,6 @@
 //! The media types a registry and its client name manifests and blobs by.
 
-use lunarlight_http::MediaType;
+use lunarlight_http::{MediaReading, MediaType};
 
 /// An OCI image index: one manifest for each platform an image is built
 /// for.
@@ -51,10 +51,11 @@ pub enum Form {
 impl Form {
     /// The form a manifest of the media type `media_type` has, where it is
     /// one this reads; any parameters after a `;` and the case of the type
-    /// aside. A text that is no media type, as http reads one, has none.
+    /// aside. A text that is no media type, as http reads one strictly,
+    /// has none.
     #[must_use]
     pub fn of(media_type: &str) -> Option<Self> {
-        let essence = essence(media_type)?;
+        let essence = essence(media_type, MediaReading::Strict)?;
         if INDEXES.contains(&essence.as_str()) {
             Some(Self::Index)
         } else if IMAGES.contains(&essence.as_str()) {
@@ -74,11 +75,11 @@ impl Form {
     }
 }
 
-/// A media type without its parameters, in lower case, as http reads it: a
-/// type carries no case, and a `Content-Type` may add a `charset`. Nothing
-/// where `media_type` is no media type.
-pub(crate) fn essence(media_type: &str) -> Option<String> {
-    MediaType::parse(media_type).map(|parsed| parsed.essence().to_owned())
+/// A media type without its parameters, in lower case, as http reads it
+/// by `reading`: a type carries no case, and a `Content-Type` may add a
+/// `charset`. Nothing where `media_type` is no media type.
+pub(crate) fn essence(media_type: &str, reading: MediaReading) -> Option<String> {
+    MediaType::read(media_type, reading).map(|parsed| parsed.essence().to_owned())
 }
 
 #[cfg(test)]
@@ -96,7 +97,10 @@ mod tests {
             Some(Form::Index)
         );
         assert_eq!(Form::of("application/json"), None);
-        assert_eq!(Form::of("application/vnd.oci.image.index.v1+json; charset"), None);
+        assert_eq!(
+            Form::of("application/vnd.oci.image.index.v1+json; charset"),
+            None
+        );
         assert_eq!(Form::of(""), None);
         assert_eq!(
             Form::of("application/vnd.docker.distribution.manifest.v1+prettyjws"),
