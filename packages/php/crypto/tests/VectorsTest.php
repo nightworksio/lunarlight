@@ -14,6 +14,7 @@ use Lunarlight\Crypto\JwsError;
 use Lunarlight\Crypto\KeyError;
 use Lunarlight\Crypto\PrivateKey;
 use Lunarlight\Crypto\PublicKey;
+use Lunarlight\Crypto\SharedKey;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tools\Input;
 use Lunarlight\Tools\Vector;
@@ -161,16 +162,39 @@ final class VectorsTest extends VectorsTestCase
             array_values((array) $input->any('accepted')),
         );
         $keys = JwkSet::read(self::json($input->any('jwks')));
+        $verify = $input->has('verify') && $input->any('verify') === true;
         $token = $input->has('most')
             ? Compact::read($input->text('token'), $input->number('most'))
             : Compact::read($input->text('token'));
         $algorithm = $token->algorithm($accepted);
+        $key = $token->key($keys, $algorithm);
+        if ($verify) {
+            $token->verify(self::hmac(...), $algorithm, $key);
+        }
 
         return [
             'algorithm' => $algorithm->jws(),
-            'key' => self::described($token->key($keys, $algorithm)),
+            'key' => self::described($key),
             'payload' => base64_encode($token->payload()),
         ];
+    }
+
+    /**
+     * Whether `signature` is the HMAC over SHA-256 of `message` under `key`: the cases that check a
+     * signature are signed with HS256, which needs no implementation of the ports, whose code is
+     * another package's.
+     */
+    private static function hmac(
+        Algorithm $algorithm,
+        SharedKey|PublicKey $key,
+        string $message,
+        string $signature,
+    ): bool {
+        if ($algorithm !== Algorithm::HmacSha256 || !$key instanceof SharedKey) {
+            throw new LogicException('a case that checks a signature is signed with HS256');
+        }
+
+        return hash_equals(hash_hmac('sha256', $message, $key->secret()->expose()), bin2hex($signature));
     }
 
     /** @return array{id: ?string, kind: string} */

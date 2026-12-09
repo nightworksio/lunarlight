@@ -15,7 +15,8 @@ use Throwable;
  * header, its payload and its signature, and what the signature is made over.
  *
  * A token is three parts in base64url, joined by dots. It is read within a bound, in exactly three
- * parts, each in the one spelling of base64url JWS writes, and its header is a JSON object. The
+ * parts, each in the one spelling of base64url JWS writes, and its header is a JSON object whose
+ * `kid`, where it has one, is text (section 4.1.4). The
  * algorithm is the header's `alg`, taken only where the caller accepts it, and a header that marks
  * a member as critical asks for an extension not understood here (section 4.1.11). The key is the
  * one the header's `kid` names in a {@see JwkSet}, or with no `kid` the only key the set holds, and
@@ -57,7 +58,8 @@ final readonly class Compact
      * The token `token`, of at most `most` bytes.
      *
      * @throws JwsError of {@see JwsReason::Malformed} where it is longer, is not three parts each in
-     *                  base64url without padding, or has a header that is not a JSON object
+     *                  base64url without padding, or has a header that is not a JSON object or whose
+     *                  `kid` is there and not text
      */
     public static function read(#[SensitiveParameter] string $token, int $most = self::MOST_COMPACT_BYTES): self
     {
@@ -70,7 +72,9 @@ final readonly class Compact
             $parts,
         );
         $header = json_decode($decoded[0], false, self::DEPTH);
-        if (!$header instanceof stdClass) {
+        // A key is named by text alone: a `kid` of another type names no key, and is not read as
+        // naming none.
+        if (!$header instanceof stdClass || (property_exists($header, 'kid') && !\is_string($header->kid))) {
             throw new JwsError(JwsReason::Malformed);
         }
 
@@ -91,7 +95,7 @@ final readonly class Compact
         return \is_string($value) ? $value : null;
     }
 
-    /** The key the header names, its `kid`, where it names one as text. */
+    /** The key the header names, its `kid`, where it names one. */
     public function keyId(): ?string
     {
         return $this->member('kid');

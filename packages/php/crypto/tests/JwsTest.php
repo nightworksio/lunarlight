@@ -154,6 +154,8 @@ final class JwsTest extends TestCase
         foreach ([
             '', 'e30', 'e30.e30', 'e30.e30.e30.e30', 'e30=.e30.Z29vZA', 'e30.e30=.Z29vZA',
             'e30.e30.Z29vZA=', 'e31.e30.Z29vZA', 'W10.e30.Z29vZA', 'bm9wZQ.e30.Z29vZA',
+            self::token('{"alg":"HS256","kid":1}', '{}', 'good'),
+            self::token('{"alg":"HS256","kid":null}', '{}', 'good'),
         ] as $written) {
             self::assertSame('malformed', self::why(static fn(): Compact => Compact::read($written)), $written);
         }
@@ -189,7 +191,6 @@ final class JwsTest extends TestCase
         );
         self::assertSame('one', $id('{"kid":"one"}', $one));
         self::assertSame('one', $id('{}', $one));
-        self::assertSame('one', $id('{"kid":1}', $one));
         self::assertSame('unknown_key', $id('{"kid":"other"}', $one));
         self::assertSame('unusable_key', $id('{"kid":"gone"}', $one));
         self::assertSame('unfit_key', $id('{"kid":"one"}', $one, Algorithm::RsaPkcs1Sha256));
