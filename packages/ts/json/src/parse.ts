@@ -42,13 +42,16 @@ const DECODER = new TextDecoder();
 /** A step of a path: a member's key, or an element's index. */
 type Step = string | number;
 
+/** What a scalar says: a string's text, a number as it is written, or a bool; nothing for the rest. */
+type Said = string | boolean | undefined;
+
 /** A value being read, before its span and its children are known. */
 interface Slot {
     kind: Kind;
     span: [number, number];
     readonly path: readonly Step[];
     readonly key: Key | undefined;
-    readonly said: string | boolean | undefined;
+    readonly said: Said;
     /** Where it is among the values, in the order they start. */
     readonly index: number;
     readonly children: Slot[];
@@ -163,7 +166,7 @@ class Reader {
             return slot;
         }
         let kind: Kind;
-        let said: string | boolean | undefined;
+        let said: Said;
         if (byte === 0x22) {
             [kind, said] = ['string', this.#string()];
         } else if (byte === 0x2d || isDigit(byte)) {
@@ -181,7 +184,7 @@ class Reader {
         start: number,
         path: readonly Step[],
         key: Key | undefined,
-        said: string | boolean | undefined,
+        said: Said,
     ): Slot {
         return {
             kind,
