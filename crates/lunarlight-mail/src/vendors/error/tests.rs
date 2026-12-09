@@ -1,0 +1,95 @@
+use std::time::Duration;
+
+use lunarlight_secret::withheld::Quoted;
+
+use super::*;
+
+pub(crate) const KINDS: &[(Kind, &str)] = &[
+    (Kind::BadUrl, "bad_url"),
+    (Kind::BadDomain, "bad_domain"),
+    (Kind::BadUser, "bad_user"),
+    (Kind::AsciiOnly, "ascii_only"),
+    (Kind::BlindUnwritten, "blind_unwritten"),
+    (Kind::TooManyRecipients, "too_many_recipients"),
+    (Kind::TooLarge, "too_large"),
+    (Kind::InlineWithoutHtml, "inline_without_html"),
+    (Kind::BadTag, "bad_tag"),
+    (Kind::Unsupported, "unsupported"),
+    (Kind::RejectedRecipient, "rejected_recipient"),
+    (Kind::RateLimited, "rate_limited"),
+    (Kind::AuthFailed, "auth_failed"),
+    (Kind::ProviderDown, "provider_down"),
+    (Kind::Transient, "transient"),
+    (Kind::Refused, "refused"),
+];
+
+#[test]
+fn every_kind_has_its_name_and_a_sentence_of_its_own() {
+    let mut sentences = std::collections::BTreeSet::new();
+    for &(kind, name) in KINDS {
+        let error = Error::new(kind, Provider::Resend);
+        assert_eq!((error.kind(), error.reason()), (name, kind));
+        assert_eq!(
+            error.transient(),
+            matches!(
+                kind,
+                Kind::RateLimited | Kind::ProviderDown | Kind::Transient
+            ),
+            "{name}"
+        );
+        assert!(
+            sentences.insert(kind.to_string()),
+            "{name} says what another says"
+        );
+        assert_eq!(error.to_string(), format!("Resend: {kind}"));
+    }
+}
+
+#[test]
+fn an_answer_is_said_by_its_status_its_code_and_its_wait_and_never_its_words() {
+    let said = Quoted::new("Email address is not verified: team@example.org");
+    let error = Error::new(Kind::RateLimited, Provider::Ses).answered(
+        429,
+        Some("TooManyRequestsException".to_owned()),
+        Some(Duration::from_millis(1500)),
+        Some(said.clone()),
+    );
+    assert_eq!(
+        error.to_string(),
+        "Amazon SES: the provider refused for its rate limit or its quota (429 \
+         TooManyRequestsException), and asked to wait 1.5 s"
+    );
+    assert_eq!(error.provider(), Provider::Ses);
+    assert_eq!(error.status(), Some(429));
+    assert_eq!(error.code(), Some("TooManyRequestsException"));
+    assert_eq!(error.retry_after(), Some(Duration::from_millis(1500)));
+    assert_eq!(error.said(), Some(&said));
+    assert_eq!(error.sizes(), None);
+    let bare = Error::new(Kind::Refused, Provider::Mailgun).answered(400, None, None, None);
+    assert_eq!(
+        bare.to_string(),
+        "Mailgun: the provider refused the request (400)"
+    );
+    assert_eq!(
+        (bare.code(), bare.retry_after(), bare.said()),
+        (None, None, None)
+    );
+}
+
+#[test]
+fn a_size_says_whether_it_counts_bytes_or_recipients() {
+    let large = Error::new(Kind::TooLarge, Provider::Graph).sized(3_000_001, 3_000_000);
+    assert_eq!(
+        large.to_string(),
+        "Microsoft Graph: the message is larger than the provider takes: it is 3000001 bytes, \
+         and may be 3000000"
+    );
+    assert_eq!(large.sizes(), Some((3_000_001, 3_000_000)));
+    let many = Error::new(Kind::TooManyRecipients, Provider::Postmark).sized(51, 50);
+    assert_eq!(
+        many.to_string(),
+        "Postmark: the message names more recipients than the provider takes: it is 51 \
+         recipients, and may be 50"
+    );
+    assert_eq!(large.status(), None);
+}

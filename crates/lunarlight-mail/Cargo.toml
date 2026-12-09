@@ -13,6 +13,10 @@ publish.workspace = true
 # `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
 # that taking this crate never brings in the error model.
 problem = ["dep:lunarlight-problem"]
+# A message handed to Postmark, Resend, Mailgun, Microsoft Graph or Amazon
+# SES through its HTTP API, in `vendors`. Off by default, so that the rest
+# names no provider unless its caller asks for these.
+vendors = ["dep:lunarlight-json"]
 
 [dependencies]
 # The credentials of `AUTH` (RFC 4954) and an attachment's bytes
@@ -21,8 +25,13 @@ base64.workspace = true
 # The instant a message is dated, written as RFC 5322 §3.3 writes a date.
 jiff.workspace = true
 # A `cid:` URL and a name in RFC 2231's extended form are percent-encoded
-# by http's one encoder, each with the characters it keeps.
+# by http's one encoder, each with the characters it keeps; and a
+# provider's request in `vendors` is one of its requests, read back as one
+# of its responses.
 lunarlight-http.workspace = true
+# A provider's request written as compact JSON, its members in one order,
+# and its answer read within bounds, a member named twice refused.
+lunarlight-json = { workspace = true, optional = true }
 lunarlight-problem = { workspace = true, optional = true }
 # A password and an access token, and the `AUTH` lines that carry them.
 lunarlight-secret.workspace = true

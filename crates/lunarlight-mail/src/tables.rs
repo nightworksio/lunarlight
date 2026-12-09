@@ -1,7 +1,10 @@
 //! The constants the twins in other languages hold themselves to, written
 //! into `tables.json` for their tests to read: every bound, the boundaries
 //! and the words of the dialogue, and what each kind of error says, by its
-//! name.
+//! name; and under `VENDORS` the same of `vendors`.
+//!
+//! The file holds `vendors`'s constants, so it is checked where that
+//! feature is on, as every test is run in CI.
 
 use lunarlight_testkit::tables::Tables;
 use serde_json::{Map, Value, json};
@@ -14,6 +17,49 @@ use crate::{
     MOST_LABEL, MOST_LINE, MOST_LOCAL, MOST_MEDIA_TYPE, MOST_MESSAGE_ID, MOST_NAME,
     MOST_QUOTED_LINE, MOST_RECIPIENTS, MOST_REPLY_LINES, QUIT, RELATED_BOUNDARY,
 };
+
+/// The constants of `vendors`, with what each of its kinds of error says.
+fn vendors() -> Value {
+    use crate::vendors::error::tests::KINDS;
+    use crate::vendors::{
+        Error, FORM_BOUNDARY, MOST_ANSWER, MOST_CODE, MOST_GRAPH_BYTES, MOST_ID,
+        MOST_MAILGUN_BYTES, MOST_MAILGUN_OPTIONS, MOST_MAILGUN_TAG, MOST_MAILGUN_TAGS,
+        MOST_NAMED_TAG, MOST_POSTMARK_BYTES, MOST_POSTMARK_KEY, MOST_POSTMARK_METADATA,
+        MOST_POSTMARK_RECIPIENTS, MOST_POSTMARK_TAG, MOST_POSTMARK_TAGS, MOST_POSTMARK_VALUE,
+        MOST_RESEND_BYTES, MOST_RESEND_TO, MOST_SES_BYTES, MOST_SES_RECIPIENTS, Provider,
+    };
+    let kinds: Map<String, Value> = KINDS
+        .iter()
+        .map(|&(kind, _)| {
+            let error = Error::new(kind, Provider::Postmark);
+            (error.kind().to_owned(), json!(kind.to_string()))
+        })
+        .collect();
+    json!({
+        "FORM_BOUNDARY": FORM_BOUNDARY,
+        "KINDS": kinds,
+        "MOST_ANSWER": MOST_ANSWER,
+        "MOST_CODE": MOST_CODE,
+        "MOST_GRAPH_BYTES": MOST_GRAPH_BYTES,
+        "MOST_ID": MOST_ID,
+        "MOST_MAILGUN_BYTES": MOST_MAILGUN_BYTES,
+        "MOST_MAILGUN_OPTIONS": MOST_MAILGUN_OPTIONS,
+        "MOST_MAILGUN_TAG": MOST_MAILGUN_TAG,
+        "MOST_MAILGUN_TAGS": MOST_MAILGUN_TAGS,
+        "MOST_NAMED_TAG": MOST_NAMED_TAG,
+        "MOST_POSTMARK_BYTES": MOST_POSTMARK_BYTES,
+        "MOST_POSTMARK_KEY": MOST_POSTMARK_KEY,
+        "MOST_POSTMARK_METADATA": MOST_POSTMARK_METADATA,
+        "MOST_POSTMARK_RECIPIENTS": MOST_POSTMARK_RECIPIENTS,
+        "MOST_POSTMARK_TAG": MOST_POSTMARK_TAG,
+        "MOST_POSTMARK_TAGS": MOST_POSTMARK_TAGS,
+        "MOST_POSTMARK_VALUE": MOST_POSTMARK_VALUE,
+        "MOST_RESEND_BYTES": MOST_RESEND_BYTES,
+        "MOST_RESEND_TO": MOST_RESEND_TO,
+        "MOST_SES_BYTES": MOST_SES_BYTES,
+        "MOST_SES_RECIPIENTS": MOST_SES_RECIPIENTS,
+    })
+}
 
 #[test]
 fn the_tables_are_the_constants() {
@@ -46,6 +92,7 @@ fn the_tables_are_the_constants() {
             "MOST_REPLY_LINES": MOST_REPLY_LINES,
             "QUIT": QUIT,
             "RELATED_BOUNDARY": RELATED_BOUNDARY,
+            "VENDORS": vendors(),
         }))
         .unwrap();
 }

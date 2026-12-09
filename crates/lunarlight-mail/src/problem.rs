@@ -77,6 +77,71 @@ impl Explain for Error {
     }
 }
 
+/// What it means that a provider's request was refused before it was
+/// sent: the provider was asked nothing.
+#[cfg(feature = "vendors")]
+const UNASKED: &str = "Nothing was sent to the provider.";
+
+/// What it means that the provider was asked and did not take the
+/// message: it reached no one.
+#[cfg(feature = "vendors")]
+const UNTAKEN: &str = "The provider did not take the message, which reached no one.";
+
+#[cfg(feature = "vendors")]
+impl Explain for crate::vendors::Error {
+    fn explain(&self, code: Code) -> Problem {
+        use crate::vendors::Kind as Vendor;
+        let (what, means, todo) = match self.reason() {
+            Vendor::BadUrl | Vendor::BadDomain | Vendor::BadUser => (
+                "The provider's address, its sending domain or its sending user is not one a request is sent to.",
+                UNASKED,
+                "Name the provider by its HTTPS URL, Mailgun's domain by its host name, and Graph's user by its id or its user principal name.",
+            ),
+            Vendor::AsciiOnly
+            | Vendor::BlindUnwritten
+            | Vendor::TooManyRecipients
+            | Vendor::TooLarge
+            | Vendor::InlineWithoutHtml
+            | Vendor::BadTag
+            | Vendor::Unsupported
+                if self.status().is_none() =>
+            {
+                (
+                    "The message, or what is sent beside it, is not one the provider takes.",
+                    UNASKED,
+                    "Send it through a provider that takes it, or keep it within what this one takes, by the kind the error names.",
+                )
+            }
+            Vendor::TooLarge => (
+                "The provider answered that the message is larger than it takes.",
+                UNTAKEN,
+                "Send a smaller message, with fewer or smaller attachments.",
+            ),
+            Vendor::RejectedRecipient => (
+                "The provider refused a recipient of the message.",
+                UNTAKEN,
+                "Check the recipients' addresses, and whether the provider holds one as inactive.",
+            ),
+            Vendor::RateLimited | Vendor::ProviderDown | Vendor::Transient => (
+                "The provider asks to be asked again later.",
+                UNTAKEN,
+                "Send the message again once the wait it asked for has passed.",
+            ),
+            Vendor::AuthFailed => (
+                "The provider did not take the credential, or it may not send.",
+                UNTAKEN,
+                "Give a credential the provider issued, allowed to send from this address.",
+            ),
+            _ => (
+                "The provider refused the request.",
+                UNTAKEN,
+                "Read the provider's code for the refusal, such as an unverified sender, and change the request.",
+            ),
+        };
+        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -102,6 +167,36 @@ mod tests {
             let problem = error.explain(MAIL);
             assert_eq!(problem.code(), MAIL);
             assert!(problem.what().starts_with(what), "{kind:?}");
+            assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+        }
+    }
+
+    #[cfg(feature = "vendors")]
+    #[test]
+    fn each_kind_of_a_provider_says_what_it_means_and_what_to_do() {
+        use crate::vendors::{Error as Refusal, Kind as Vendor, Provider};
+
+        let unsent = |kind| Refusal::new(kind, Provider::Postmark);
+        let answered = |kind| unsent(kind).answered(422, Some("300".to_owned()), None, None);
+        for (error, what) in [
+            (unsent(Vendor::BadUrl), "The provider's address"),
+            (unsent(Vendor::TooLarge), "The message, or what"),
+            (unsent(Vendor::Unsupported), "The message, or what"),
+            (answered(Vendor::TooLarge), "The provider answered that"),
+            (
+                answered(Vendor::RejectedRecipient),
+                "The provider refused a recipient",
+            ),
+            (answered(Vendor::RateLimited), "The provider asks"),
+            (answered(Vendor::AuthFailed), "The provider did not take"),
+            (
+                answered(Vendor::Refused),
+                "The provider refused the request",
+            ),
+        ] {
+            let problem = error.explain(MAIL);
+            assert_eq!(problem.code(), MAIL);
+            assert!(problem.what().starts_with(what), "{error:?}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
         }
     }

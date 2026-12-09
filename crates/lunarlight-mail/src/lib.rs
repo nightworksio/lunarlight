@@ -73,8 +73,21 @@
 //! from the first byte or begun in place when the dialogue asks, with the
 //! server's certificate checked for its host.
 //!
+//! With the `vendors` feature, which is off by default, `vendors` hands a
+//! message to a mail provider's HTTP API, for a host that cannot open the
+//! connection SMTP needs: Postmark and Resend take its parts as JSON,
+//! Mailgun takes it whole as a file of a form, Microsoft Graph takes it
+//! whole in base64, and Amazon SES takes it whole in a request the caller
+//! signs with `lunarlight_aws`. Each provider's bounds on recipients and
+//! size are kept before a request is written, and each answer is read as
+//! the message sent, with the provider's id for it, or as a refusal of a
+//! known kind: a rejected recipient, a rate limit with the wait asked for,
+//! a message too large, a credential refused, a provider that is down. It
+//! is apart from the rest, which names no provider.
+//!
 //! With the `problem` feature, which is off by default, an [`Error`]
-//! explains itself as a `lunarlight_problem::Problem`.
+//! explains itself as a `lunarlight_problem::Problem`, and so does a
+//! `vendors::Error` where `vendors` is on too.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each
@@ -92,8 +105,10 @@ mod message;
 #[cfg(feature = "problem")]
 mod problem;
 mod reply;
-#[cfg(test)]
+#[cfg(all(test, feature = "vendors"))]
 mod tables;
+#[cfg(feature = "vendors")]
+pub mod vendors;
 
 pub use address::{Address, MOST_ADDRESS, MOST_LABEL, MOST_LOCAL, MOST_NAME, Mailbox};
 pub use attachment::{

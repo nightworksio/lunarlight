@@ -311,19 +311,19 @@ fn same_id(one: &str, other: &str) -> bool {
 /// a part.
 #[derive(Clone)]
 pub struct Message {
-    from: Mailbox,
-    reply_to: Option<Mailbox>,
-    recipients: Recipients,
-    subject: String,
-    text: String,
-    html: Option<String>,
+    pub(crate) from: Mailbox,
+    pub(crate) reply_to: Option<Mailbox>,
+    pub(crate) recipients: Recipients,
+    pub(crate) subject: String,
+    pub(crate) text: String,
+    pub(crate) html: Option<String>,
     id: MessageId,
-    in_reply_to: Option<MessageId>,
-    references: Vec<MessageId>,
+    pub(crate) in_reply_to: Option<MessageId>,
+    pub(crate) references: Vec<MessageId>,
     date: Timestamp,
-    blind: bool,
-    fields: Vec<(String, String)>,
-    attachments: Vec<Attachment>,
+    pub(crate) blind: bool,
+    pub(crate) fields: Vec<(String, String)>,
+    pub(crate) attachments: Vec<Attachment>,
 }
 
 impl Message {
