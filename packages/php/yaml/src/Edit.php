@@ -133,22 +133,20 @@ final class Edit
         $spelled = Spell::scalar($value, $target->style, $target->flow);
         [$start, $end] = [$target->start, $target->end];
         if ($target->text === '' && $target->style === 'plain' && !$target->tagged) {
-            // A value written as nothing stands just after its key, before the `:`, so it is
-            // written after the `:`, a space before it.
-            $blank = strspn($text, " \t", $start);
-            $colon = ($text[$start + $blank] ?? '') === ':';
-            if ($target->member && !$colon) {
+            // The parser places a value of a mapping written as nothing at its key's `:`, white
+            // space before the `:` or not, so it is written after the `:`, a space before it.
+            if ($target->member && ($text[$start] ?? '') !== ':') {
                 throw new YamlError(Reason::NoPath, $text, $target->start);
             }
-            $start = $target->member ? $start + $blank + 1 : self::afterDash($text, $start);
+            $start = $target->member ? $start + 1 : self::afterDash($text, $start);
             $before = substr($text, 0, $start ?? 0);
             if ($start === null || str_ends_with($before, "\n") || str_ends_with($before, "\r")) {
                 throw new YamlError(Reason::NoPath, $text, $target->start);
             }
-            // A space parts it from what stands before it and from a comment straight after it.
+            // A space parts it from what stands before it. What follows it is white space, a line end,
+            // `,`, `]` or `}`, or the end of the text, as a value written as nothing ends there.
             $lead = str_ends_with($before, ' ') || str_ends_with($before, "\t") ? '' : ' ';
-            $trail = strpbrk($text[$start] ?? ' ', " \t\n\r,]}") === false ? ' ' : '';
-            [$end, $spelled] = [$start, $lead . $spelled . $trail];
+            [$end, $spelled] = [$start, $lead . $spelled];
         }
 
         return substr($text, 0, $start) . $spelled . substr($text, $end);

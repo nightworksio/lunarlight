@@ -245,9 +245,9 @@ final class Reading
         }
         $document = $this->document;
         $node = $document->node($at, ...$held);
-        // A tag the parser read is always written, as nothing but white space and comments stand
-        // between the properties; `!` stands for one that could not be told otherwise.
-        $node->tag = $event->tagged ? self::writtenTag($this->text, $at) ?? '!' : null;
+        // Its tag is as it is written, which white space and comments alone stand between and the
+        // other properties.
+        $node->tag = $event->tagged ? self::writtenTag($this->text, $at) : null;
         if ($event->anchor !== 0) {
             $document->anchors[$event->anchor] = new Anchored($node, $spread);
         }
