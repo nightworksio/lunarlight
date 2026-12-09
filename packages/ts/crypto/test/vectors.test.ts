@@ -4,9 +4,9 @@ import { failures } from '../../tools/vectors.ts';
 import { answer } from './answer.ts';
 import { cases } from './workerd.ts';
 
-test('every vector of algorithm/, key/, ecdsa/, jwk-set/, jws/, vapid/key/ and vapid/subject/ is answered', async () => {
+test('every vector of algorithm/, key/, ecdsa/, jwk-set/, jws/, vapid/key/, vapid/subject/, parts/, bucket/ and rollout/ is answered', async () => {
     const vectors = cases();
-    expect(vectors.length).toBeGreaterThanOrEqual(188);
+    expect(vectors.length).toBeGreaterThanOrEqual(235);
     for (const part of [
         'algorithm/',
         'key/private/',
@@ -16,6 +16,9 @@ test('every vector of algorithm/, key/, ecdsa/, jwk-set/, jws/, vapid/key/ and v
         'jws/',
         'vapid/key/',
         'vapid/subject/',
+        'parts/',
+        'bucket/',
+        'rollout/',
     ]) {
         expect(vectors.some(({ path }) => path.startsWith(part))).toBe(true);
     }
