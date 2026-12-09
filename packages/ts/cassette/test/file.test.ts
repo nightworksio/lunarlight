@@ -1,6 +1,5 @@
 import { expect, test } from 'vitest';
 
-import { tables } from '../../tools/files.ts';
 import { Answered, BYTES, Cassette, Held, ReadError, VERSION } from '../src/index.ts';
 import { isAddress } from '../src/read.ts';
 import { answered, asked, askedWith, exchange, exposed, headers } from './make.ts';
@@ -69,7 +68,6 @@ test('what is no cassette is told apart', () => {
         expect([error.at, error.wanted]).toEqual([undefined, undefined]);
     }
     expect(VERSION).toBe(1);
-    expect(VERSION).toBe(tables('cassette')['VERSION']);
 });
 
 test('a file is read within its limits, in bytes', () => {

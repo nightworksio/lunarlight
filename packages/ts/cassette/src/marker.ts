@@ -16,7 +16,7 @@ const OPENED = '[REDACTED';
  * The longest name a marker has, in characters. A text full of markers that do not end is not read
  * to its end for each of them.
  */
-const LONGEST = 128;
+export const LONGEST = 128;
 
 /** A text with markers in it, taken apart. */
 export class Marked {

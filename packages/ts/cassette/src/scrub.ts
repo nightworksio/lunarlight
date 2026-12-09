@@ -24,7 +24,7 @@ import { sameName, trim } from './text.ts';
  * The response headers that are kept: those that say something about the answer itself. Most
  * others are of the servers it came through, and change with every answer.
  */
-const KEPT: readonly string[] = [
+export const KEPT: readonly string[] = [
     'allow',
     'content-encoding',
     'content-type',
@@ -40,7 +40,7 @@ const KEPT: readonly string[] = [
 ];
 
 /** The longest body that is kept, in bytes, unless a {@link Scrub} says otherwise. */
-const LONGEST_BODY = 1 << 20;
+export const LONGEST_BODY: number = 1 << 20;
 
 /** Why a recording is not handed over, by the kind it has in every language. */
 export type RefusedKind = 'leak' | 'rules' | 'format';

@@ -21,10 +21,10 @@ export interface Rewrite {
 }
 
 /** The members that name what the member `value` beside them is. */
-const NAMING = ['name', 'key', 'header'];
+export const NAMING: readonly string[] = ['name', 'key', 'header'];
 
 /** The members that hold what is named beside them. */
-const NAMED = ['value', 'values'];
+export const NAMED: readonly string[] = ['value', 'values'];
 
 /** A number as JSON writes one, with the spaces it allows around it. */
 const NUMBER = /^[ \t\n\r]*-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?[ \t\n\r]*$/u;

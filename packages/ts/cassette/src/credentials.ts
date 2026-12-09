@@ -8,7 +8,7 @@ import { REDACTED, alone } from './marker.ts';
 import { bytesIn, trim } from './text.ts';
 
 /** Headers whose value is a credential. */
-const HEADERS: ReadonlySet<string> = new Set([
+export const HEADERS: ReadonlySet<string> = new Set([
     'api-key',
     'apikey',
     'authorization',
@@ -28,7 +28,7 @@ const HEADERS: ReadonlySet<string> = new Set([
  * How long a credential is, in bytes, that nobody said was a secret, before it is looked for
  * elsewhere. A cookie may say `nl`, and that is in every other word.
  */
-const TELLING = 16;
+export const TELLING = 16;
 
 /** Whether the header `name` carries a credential. */
 export function carries(name: string): boolean {
