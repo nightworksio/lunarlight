@@ -22,6 +22,9 @@ final class VectorsTest extends VectorsTestCase
         return match ($this->kind()) {
             'setting' => ['ok' => ['secret' => Withholder::isSecret($input->text('name'))]],
             'withheld' => ['ok' => array_map(self::withheld(...), $input->texts('lines'))],
+            'excerpt' => [
+                'ok' => Withholder::standard()->excerpt($input->text('said'), max($input->number('most'), 0)),
+            ],
             default => throw new RuntimeException("no kind of case {$this->kind()}"),
         };
     }

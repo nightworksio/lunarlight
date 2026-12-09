@@ -207,6 +207,25 @@ final class WithholderTest extends TestCase
         self::assertSame($line, Withholder::standard()->withheld($line));
     }
 
+    /** A URL's password is known by the `@` after it, which a cut before it takes away. */
+    public function testAnExcerptIsWithheldBeforeItIsCut(): void
+    {
+        $standard = Withholder::standard();
+        $said = 'refused https://ana:' . str_repeat('x', 40) . '@host.example';
+        $withheld = 'refused https://[REDACTED]@host.example';
+        for ($most = 0; $most <= \strlen($said); ++$most) {
+            self::assertSame(substr($withheld, 0, $most), $standard->excerpt($said, $most), (string) $most);
+        }
+        self::assertSame("é€\u{1F600}", $standard->excerpt("é€\u{1F600}b", 3));
+        self::assertSame('abc', $standard->excerpt('abc', PHP_INT_MAX));
+        self::assertSame('token: [REDACTED]', $standard->excerpt('token: a b', 8), 'the cut is withheld again');
+        self::assertSame("a\u{FFFD}", $standard->excerpt("a\xFFb", 2), 'what is no UTF-8 is a replacement character');
+        self::assertSame(
+            'refused https://(set, not shown)@host.example',
+            Withholder::marking('(set, not shown)')?->excerpt($said, 100),
+        );
+    }
+
     public function testEveryLineOfATextIsReadOnItsOwn(): void
     {
         $withholder = Withholder::standard();

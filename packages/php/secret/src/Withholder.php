@@ -155,6 +155,27 @@ final readonly class Withholder
     }
 
     /**
+     * At most `most` characters of `said`, withheld before it is cut, so that a credential the
+     * cut goes through is withheld whole: a URL's password is known by the `@` after it, which a
+     * cut before it takes away. A character is a Unicode scalar value, of `said` read as UTF-8.
+     *
+     * A credential that starts inside the excerpt ends within a few hundred characters of it,
+     * so four times as many, and 1024 at the least, are withheld before the cut. The cut is
+     * withheld again: what reads as a sentence whole, such as `token: a b`, can read as a
+     * credential cut short, and is withheld as one, which may make the excerpt longer.
+     *
+     * @param int<0, max> $most
+     */
+    public function excerpt(#[SensitiveParameter] string $said, int $most): string
+    {
+        $said = Utf8::lossy($said);
+        // No text has more characters than bytes, so a larger `most` keeps no more of it.
+        $read = Utf8::first($said, max(4 * min($most, \strlen($said)), 1024));
+
+        return $this->withheldText(Utf8::first($this->withheldText($read), $most));
+    }
+
+    /**
      * One line as it is safe to show: a setting whose name is not vouched for keeps its name
      * and loses its value.
      *
