@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "percent/encode/form-keeps-a-star-and-escapes-a-tilde",
+  "input": {
+    "text": "a*b-c.d_e~f g/h",
+    "form": true
+  },
+  "expect": {
+    "ok": "a*b-c.d_e%7Ef%20g%2Fh"
+  }
+}

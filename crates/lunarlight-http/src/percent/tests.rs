@@ -39,6 +39,14 @@ fn the_lenient_decoder_reads_an_escape_in_either_case_and_anything_else_as_itsel
     assert_eq!(decode("a+b"), b"a+b");
     assert_eq!(decode("%2541"), b"%41");
     assert_eq!(decode(""), b"");
+    assert_eq!(decode(b"%41\xFF%"), b"A\xFF%");
+}
+
+#[test]
+fn a_form_keeps_a_star_and_escapes_a_tilde() {
+    assert_eq!(encode(b"aZ09*-._~ /", Kept::FORM), "aZ09*-._%7E%20%2F");
+    assert!(Kept::FORM.keeps(b'*') && !Kept::UNRESERVED.keeps(b'*'));
+    assert!(!Kept::FORM.keeps(b'~') && !Kept::FORM.keeps(b'+'));
 }
 
 #[test]

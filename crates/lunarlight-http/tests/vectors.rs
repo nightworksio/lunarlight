@@ -79,8 +79,10 @@
 //! A case of `percent/` has `text` in its `input`.
 //!
 //! - `percent/encode/…`: `input` may add `kept`, ASCII characters kept as
-//!   they are beside the unreserved ones. `expect` is `{ "ok": <text> }`,
-//!   the text's UTF-8 percent-encoded.
+//!   they are beside the unreserved ones, and `form: true`, which keeps
+//!   what a form keeps in place of the unreserved ones: letters, digits and
+//!   `*-._`. `expect` is `{ "ok": <text> }`, the text's UTF-8
+//!   percent-encoded.
 //! - `percent/decode/…`: `expect` is `{ "ok": [ … ] }`, the bytes the text
 //!   decodes to, read leniently: a `%` that starts no escape is itself.
 //! - `percent/text/…`: `expect` is `{ "ok": <text> }`, what the text
@@ -251,6 +253,7 @@ mod runner {
         url: Option<String>,
         status: Option<u16>,
         kept: Option<String>,
+        form: Option<bool>,
         value: Option<String>,
         expires: Option<i64>,
         max_age: Option<u32>,
@@ -756,7 +759,12 @@ mod runner {
         let text = input.text.as_deref().expect("the vector names a text");
         if case.starts_with("percent/encode/") {
             let kept = input.kept.as_deref().unwrap_or_default();
-            let kept = percent::Kept::UNRESERVED.with(kept.as_bytes());
+            let base = if input.form == Some(true) {
+                percent::Kept::FORM
+            } else {
+                percent::Kept::UNRESERVED
+            };
+            let kept = base.with(kept.as_bytes());
             return json!({ "ok": percent::encode(text.as_bytes(), kept) });
         }
         if case.starts_with("percent/decode/") {

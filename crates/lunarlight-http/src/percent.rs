@@ -34,6 +34,12 @@ impl Kept {
     /// The unreserved characters alone: ASCII letters, digits and `-._~`.
     pub const UNRESERVED: Self = Self(0).with(b"-._~").with_alphanumerics();
 
+    /// What a form keeps, as the WHATWG URL standard writes
+    /// `application/x-www-form-urlencoded`: ASCII letters, digits and
+    /// `*-._`, and not `~`. A form writes a space as `+`, which is the
+    /// caller's to do: the encoder escapes it.
+    pub const FORM: Self = Self(0).with(b"*-._").with_alphanumerics();
+
     /// The set with `bytes` kept as well. A byte past ASCII cannot be kept,
     /// as it is no character of a URL, and is passed over; so is `%`, which
     /// would read as the start of an escape.
@@ -97,11 +103,12 @@ pub fn encode(bytes: &[u8], kept: Kept) -> String {
 /// Lenient: a `%` without two hexadecimal digits after it is a `%`, as a
 /// browser and most servers read it, so a text a service wrote is read
 /// however it was written. What it decodes to is bytes, which need be no
-/// UTF-8.
+/// UTF-8, and so may `text` be: a text that is searched for an escaped
+/// secret is read as the bytes it is.
 #[must_use]
-pub fn decode(text: &str) -> Vec<u8> {
-    let mut bytes = Vec::with_capacity(text.len());
-    let mut rest = text.as_bytes();
+pub fn decode(text: &(impl AsRef<[u8]> + ?Sized)) -> Vec<u8> {
+    let mut rest = text.as_ref();
+    let mut bytes = Vec::with_capacity(rest.len());
     while let Some((&byte, after)) = rest.split_first() {
         let (named, more) = escaped(byte, after).unwrap_or((byte, after));
         bytes.push(named);
