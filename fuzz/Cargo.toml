@@ -16,6 +16,8 @@ cargo-fuzz = true
 # input when they are derived from its bytes.
 libfuzzer-sys = { version = "0.4", features = ["arbitrary-derive"] }
 lunarlight-activitypub = { path = "../crates/lunarlight-activitypub" }
+# A breaker read from any JSON a store holds, and taken through any run.
+lunarlight-backoff = { path = "../crates/lunarlight-backoff" }
 lunarlight-ci = { path = "../crates/lunarlight-ci" }
 lunarlight-codeowners = { path = "../crates/lunarlight-codeowners" }
 lunarlight-config = { path = "../crates/lunarlight-config" }
@@ -477,6 +479,15 @@ bench = false
 [[bin]]
 name = "llm_schema"
 path = "fuzz_targets/llm_schema.rs"
+test = false
+doc = false
+bench = false
+
+# `backoff::Breaker` read from any JSON a store holds, and taken through any
+# run of admissions and settlings, never holding two trials at once.
+[[bin]]
+name = "backoff_breaker"
+path = "fuzz_targets/backoff_breaker.rs"
 test = false
 doc = false
 bench = false

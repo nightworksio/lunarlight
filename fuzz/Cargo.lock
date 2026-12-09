@@ -801,6 +801,7 @@ dependencies = [
  "jiff",
  "libfuzzer-sys",
  "lunarlight-activitypub",
+ "lunarlight-backoff",
  "lunarlight-ci",
  "lunarlight-codeowners",
  "lunarlight-config",
