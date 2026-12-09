@@ -73,7 +73,9 @@ fn is_json(text: &str) -> bool {
 
 fuzz_target!(|input: Input| {
     // Below the depth serde_json reads, which the data is held to here.
-    let limits = Limits::new(usize::from(input.bytes), usize::from(input.depth % 100));
+    let limits = Limits::default()
+        .bytes(usize::from(input.bytes))
+        .depth(usize::from(input.depth % 100));
     let mut session = Session::new(
         Secret::new("fuzz-token"),
         Identify::new(1),

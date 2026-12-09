@@ -88,7 +88,7 @@ fn bounds(pick: u8) -> Options {
     }
     let (bytes, depth, values) = small(pick);
     Options::new()
-        .limits(Limits::new(bytes, depth))
+        .limits(Limits::default().bytes(bytes).depth(depth))
         .values(values)
 }
 

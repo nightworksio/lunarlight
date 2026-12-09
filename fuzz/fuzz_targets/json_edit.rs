@@ -19,7 +19,7 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     // Small limits, so the fuzzer reaches them.
-    let options = Options::new().limits(Limits::new(4096, 16));
+    let options = Options::new().limits(Limits::default().bytes(4096).depth(16));
     let Ok(document) = parse(text, &options) else {
         return;
     };

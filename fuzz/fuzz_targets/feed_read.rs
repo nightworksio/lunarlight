@@ -16,7 +16,7 @@ fuzz_target!(|data: &[u8]| {
     let Some((choice, bytes)) = data.split_first() else {
         return;
     };
-    let mut options = Options::new().limits(Limits::new(64 * 1024, 64));
+    let mut options = Options::new().limits(Limits::default().bytes(64 * 1024).depth(64));
     if choice & 1 == 1 {
         options = options.address("https://reader:pass@notes.example/blog/feed?token=hush");
     }

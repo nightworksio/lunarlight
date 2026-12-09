@@ -51,7 +51,9 @@ fuzz_target!(|data: &[u8]| {
         drop(Activity::read(body, &rules));
     }
     // What is written escapes what was read, and may be longer.
-    let back = Limits::new(body.len().saturating_mul(6).saturating_add(1024), 8);
+    let back = Limits::default()
+        .bytes(body.len().saturating_mul(6).saturating_add(1024))
+        .depth(8);
     if let Ok(jrd) = Jrd::read(body, Limits::default()) {
         let written = jrd.to_json();
         assert_eq!(Jrd::read(written.as_bytes(), back).as_ref(), Ok(&jrd));
