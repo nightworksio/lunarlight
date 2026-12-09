@@ -1,7 +1,7 @@
 // The one rule for a setting's name that holds a credential, which the withholder reads a settings
 // line by and the redact package reads an application's settings by.
 
-import { upper } from '@nightworksio/lunarlight-bytes';
+import { lower, upper } from '@nightworksio/lunarlight-bytes';
 
 /**
  * The words that name a credential itself: a setting called by one is secret, and a path segment
@@ -33,6 +33,15 @@ export const ACCOUNT_WORDS: readonly string[] = ['AUTH', 'USER', 'SESSION', 'COO
 export const WHOLE_WORDS: readonly string[] = ['SID', 'PHPSESSID'];
 
 /**
+ * `name` as a setting's name or a key is compared: in lower case, without the `_`, `-` and spaces
+ * that part its words, so `TO_KEN`, `to-ken` and `token` are one name. {@link isSecret} and the
+ * redact package both read a name through it, so a name is withheld exactly where it is redacted.
+ */
+export function plainName(name: string): string {
+    return lower(name.replace(/[_\- ]/g, ''));
+}
+
+/**
  * Whether a setting's value must be withheld when configuration is displayed: its name holds one of
  * {@link CREDENTIAL_WORDS} or {@link ACCOUNT_WORDS} anywhere, read without its `_`, `-` and spaces as
  * the redact package reads a key, or one of {@link WHOLE_WORDS} as a word of its own, without regard
@@ -41,9 +50,9 @@ export const WHOLE_WORDS: readonly string[] = ['SID', 'PHPSESSID'];
 export function isSecret(name: string): boolean {
     const raised = upper(name);
     // Read without what separates its words, as the redact package reads a key.
-    const joined = raised.replace(/[_\- ]/g, '');
+    const joined = plainName(name);
     return (
-        [...CREDENTIAL_WORDS, ...ACCOUNT_WORDS].some((word) => joined.includes(word)) ||
+        [...CREDENTIAL_WORDS, ...ACCOUNT_WORDS].some((word) => joined.includes(lower(word))) ||
         raised.split(/[^A-Z0-9]/).some((word) => WHOLE_WORDS.includes(word))
     );
 }

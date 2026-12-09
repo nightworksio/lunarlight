@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { login, withheld, withoutCredentials } from '../src/index.ts';
+import { isSecret, login, plainName, withheld, withoutCredentials } from '../src/index.ts';
 
 /** A stand-in for a credential, assembled so no value that reads as one sits in this source. */
 const SECRET = ['abcdef', '1234', '567890'].join('');
@@ -213,4 +213,10 @@ test('a word of ten million letters is read without running out of stack', () =>
     expect(withheld(`Token${word}: the request was refused`)).toBe(
         `Token${word}: the request was refused`,
     );
+});
+
+test('a name is compared in lower case without what parts its words', () => {
+    expect(plainName('To_KEN-of a\tB')).toBe('tokenofa\tb');
+    expect(plainName('_- ')).toBe('');
+    expect(isSecret('TO_KEN') && isSecret('api key')).toBe(true);
 });
