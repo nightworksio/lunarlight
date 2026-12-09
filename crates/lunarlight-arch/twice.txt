@@ -210,10 +210,6 @@ crates/lunarlight-http/src/link/tests.rs:parameter
 crates/lunarlight-http/src/structured/tests.rs:Draw::next
 crates/lunarlight-json/src/canonical/tests.rs:Draw::next
 
-# Q13.9: polling once is `testkit::poll_once`.
-crates/lunarlight-http/src/testing.rs:now
-crates/lunarlight-store/src/testing.rs:now
-
 # Q13.9: a test answer with received headers and an empty body.
 crates/lunarlight-oci/src/push/tests.rs:answer
 crates/lunarlight-pace/src/retry/tests.rs:answered
