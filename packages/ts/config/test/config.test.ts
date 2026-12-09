@@ -157,6 +157,28 @@ describe('a file of settings', () => {
         ]);
         expect([IniValue.invalid().said(), IniValue.invalid().items()]).toEqual([undefined, []]);
     });
+
+    test('holds a geometry in 32 bits, with no sign on nothing', () => {
+        const point = Ini.read('p=@Point(-0 1)\n').get(undefined, 'p')?.numbers() ?? [];
+        expect(Object.is(point[0], 0)).toBe(true);
+        expect(Object.is(IniValue.size(-0, 1).numbers()[0], 0)).toBe(true);
+        expect(IniValue.point(2_147_483_647, -2_147_483_648).numbers()).toEqual([
+            2_147_483_647, -2_147_483_648,
+        ]);
+        for (const made of [
+            () => IniValue.rect(0, 0, 0, 2_147_483_648),
+            () => IniValue.size(0.5, 1),
+            () => IniValue.point(Number.NaN, 1),
+        ]) {
+            expect(made).toThrow('a number of a geometry is a whole number held in 32 bits');
+        }
+    });
+
+    test('writes a byte array longer than a call takes arguments', () => {
+        const file = Ini.read('');
+        file.setValue(undefined, 'k', IniValue.bytes(new Uint8Array(200_000).fill(0x61)));
+        expect(file.text).toBe(`k=@ByteArray(${'a'.repeat(200_000)})\n`);
+    });
 });
 
 describe('a marker', () => {

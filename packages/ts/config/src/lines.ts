@@ -47,6 +47,24 @@ export function lineEnd(text: string): string {
     return found > 0 && text[found - 1] === '\r' ? '\r\n' : '\n';
 }
 
+/** Rust's white space, Unicode's, which `QChar::isSpace` takes too, at either edge of a text. */
+const EDGES =
+    /^[\t-\r \u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]+|[\t-\r \u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]+$/gu;
+
+/** `text` with Unicode's white space at its edges taken off, as Rust's `trim` takes it. */
+export function trimmed(text: string): string {
+    return text.replace(EDGES, '');
+}
+
+/** Where the line that `at` is on starts: past the last `\n` or `\r` before it. */
+export function lineStart(text: string, at: number): number {
+    let start = at;
+    while (start > 0 && text[start - 1] !== '\n' && text[start - 1] !== '\r') {
+        start--;
+    }
+    return start;
+}
+
 /** Whether `text` holds a line end of any kind, which what is written into one line cannot. */
 export function breaks(text: string): boolean {
     return /[\n\r]/u.test(text);

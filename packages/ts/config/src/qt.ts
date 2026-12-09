@@ -3,6 +3,8 @@
 // with `stringToVariant`, and `variantToString` with `iniEscapedString` and `iniEscapedStringList`.
 // A JavaScript string is UTF-16, as the text Qt works on is, so a value is read a unit at a time.
 
+import { trimmed } from './lines.ts';
+
 /** What an {@link IniValue} is. */
 export type IniKind = 'text' | 'list' | 'bytes' | 'rect' | 'size' | 'point' | 'invalid' | 'kept';
 
@@ -38,19 +40,31 @@ export class IniValue {
         return new IniValue('bytes', Uint8Array.from(bytes));
     }
 
-    /** `@Rect(x y width height)`. */
+    /**
+     * `@Rect(x y width height)`.
+     *
+     * @throws {RangeError} for a number that is not a whole number 32 bits hold, as Qt's are
+     */
     static rect(x: number, y: number, width: number, height: number): IniValue {
-        return new IniValue('rect', [x, y, width, height]);
+        return new IniValue('rect', held([x, y, width, height]));
     }
 
-    /** `@Size(width height)`. */
+    /**
+     * `@Size(width height)`.
+     *
+     * @throws {RangeError} for a number that is not a whole number 32 bits hold, as Qt's are
+     */
     static size(width: number, height: number): IniValue {
-        return new IniValue('size', [width, height]);
+        return new IniValue('size', held([width, height]));
     }
 
-    /** `@Point(x y)`. */
+    /**
+     * `@Point(x y)`.
+     *
+     * @throws {RangeError} for a number that is not a whole number 32 bits hold, as Qt's are
+     */
     static point(x: number, y: number): IniValue {
-        return new IniValue('point', [x, y]);
+        return new IniValue('point', held([x, y]));
     }
 
     /** `@Invalid()`, no value, which Qt also writes for an empty list. */
@@ -86,6 +100,20 @@ export class IniValue {
             ? this.#held.filter((item): item is number => typeof item === 'number')
             : [];
     }
+}
+
+/**
+ * The numbers of a geometry, each a whole number Qt holds in 32 bits, as the Rust crate does.
+ *
+ * @throws {RangeError} for any other
+ */
+function held(numbers: number[]): number[] {
+    const fits = (number: number): boolean =>
+        Number.isInteger(number) && number >= -2_147_483_648 && number <= 2_147_483_647;
+    if (!numbers.every(fits)) {
+        throw new RangeError('a number of a geometry is a whole number held in 32 bits');
+    }
+    return numbers.map((number) => number + 0);
 }
 
 /** @internal The key or the section name `written`, as Qt reads it. */
@@ -330,11 +358,12 @@ function numbersOf(text: string): number[] {
 
 /** The number `item` says, as `QString::toInt` reads it; 0 for anything else. */
 function number(item: string): number {
-    const trimmed = item.replace(/^[ \t\n\r\v\f]+|[ \t\n\r\v\f]+$/gu, '');
-    if (!/^[+-]?[0-9]+$/u.test(trimmed)) {
+    const said = trimmed(item);
+    if (!/^[+-]?[0-9]+$/u.test(said)) {
         return 0;
     }
-    const value = Number(trimmed);
+    // `-0` is 0, as an integer has no sign of its own for nothing.
+    const value = Number(said) + 0;
     return value >= -2_147_483_648 && value <= 2_147_483_647 ? value : 0;
 }
 
@@ -366,7 +395,7 @@ function spelled(value: IniValue): string {
         case 'kept':
             return said;
         case 'bytes':
-            return `@ByteArray(${String.fromCharCode(...(value.bytes() ?? []))})`;
+            return `@ByteArray(${latin1(value.bytes() ?? new Uint8Array())})`;
         case 'rect':
             return `@Rect(${numbers})`;
         case 'size':
@@ -394,7 +423,9 @@ const ESCAPES: Readonly<Record<string, string>> = {
 function escapedString(text: string): string {
     // A byte array and a binary stream are written a character a byte, each past ASCII as its code;
     // anything else as UTF-8.
-    const codec = !(text.startsWith('@ByteArray(') || text.startsWith('@Variant('));
+    const codec = !['@ByteArray(', '@Variant(', '@DateTime('].some((prefix) =>
+        text.startsWith(prefix),
+    );
     let out = '';
     let digitEscaped = false;
     for (let at = 0; at < text.length; at++) {
@@ -420,6 +451,18 @@ function escapedString(text: string): string {
     }
     const quotes = /[;,=]/u.test(text) || out.startsWith(' ') || out.endsWith(' ');
     return quotes ? `"${out}"` : out;
+}
+
+/**
+ * The text whose characters are `bytes`, each the character of its code, as Qt takes a byte array's
+ * bytes. It is made a slice at a time, as a call takes only so many arguments.
+ */
+function latin1(bytes: Uint8Array): string {
+    let text = '';
+    for (let at = 0; at < bytes.length; at += 8192) {
+        text += String.fromCharCode(...bytes.subarray(at, at + 8192));
+    }
+    return text;
 }
 
 /** `text` with each unpaired surrogate read as U+FFFD. */

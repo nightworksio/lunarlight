@@ -1,9 +1,11 @@
 // An INI file, read and written as Qt's settings read and write it, without disturbing it, as the
 // Rust crate's `Ini` does after Qt 6's `qsettings.cpp`.
 
-import { ConfigError } from './error.ts';
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+
+import { ConfigError, placed } from './error.ts';
 import type { Limits } from './limits.ts';
-import { lineEnd, linesOf, removedFrom } from './lines.ts';
+import { lineEnd, lineStart, linesOf, removedFrom } from './lines.ts';
 import { escaped, escapedKey, IniValue, unescaped, unescapedKey } from './qt.ts';
 
 /** A character Qt trims from a key and a section's name. */
@@ -147,7 +149,9 @@ export class Ini {
      * new section at the end, after a blank line.
      *
      * @throws {ConfigError} `key` for an empty key or section, `nested` for a list within a list,
-     * and the bounds of the limits it was read within over the file it would make
+     * `unclosed` where a line before the new key's place runs on to the end of the file, through an
+     * open quote or a last `\`, and would take the new line as its own, and the bounds of the limits
+     * it was read within over the file it would make
      */
     setValue(section: string | undefined, key: string, value: IniValue): void {
         if (key === '' || section === '') {
@@ -159,11 +163,32 @@ export class Ini {
         }
         const entry = this.#last(section, key);
         const text = this.#text;
-        const changed =
+        const [changed, at] =
             entry === undefined
                 ? this.#added(section, escapedKey(key), written)
-                : text.slice(0, entry.raw) + written + text.slice(entry.rawEnd);
-        this.#become(new Ini(changed, this.#limits));
+                : [text.slice(0, entry.raw) + written + text.slice(entry.rawEnd), entry.raw];
+        const read = new Ini(changed, this.#limits);
+        // What is written reads back as what Qt reads of it, unless a line before it went on over
+        // its own line end and took it in.
+        const back = read.get(section, key);
+        if (back === undefined || escaped(back) !== escaped(unescaped(written))) {
+            const taking = utf8(text.slice(0, this.#taking(at))).length;
+            throw new ConfigError('unclosed', placed(utf8(text), taking));
+        }
+        this.#become(read);
+    }
+
+    /** Where the line that would take in what is written at `at` starts: the last before it. */
+    #taking(at: number): number {
+        let last = at;
+        for (
+            let line = logical(this.#text, 0);
+            line !== undefined && line.start < at;
+            line = logical(this.#text, line.end)
+        ) {
+            last = line.start;
+        }
+        return last;
     }
 
     /** Takes out the lines that set `key` in `section` last. Says whether there were any. */
@@ -184,8 +209,11 @@ export class Ini {
         this.#entries = read.#entries;
     }
 
-    /** The text with the key written `key` set to `written` in `section`, which does not set it. */
-    #added(section: string | undefined, key: string, written: string): string {
+    /**
+     * The text with the key written `key` set to `written` in `section`, which does not set it, and
+     * where its line goes in.
+     */
+    #added(section: string | undefined, key: string, written: string): [string, number] {
         const text = this.#text;
         const end = lineEnd(text);
         let line = `${key}${this.#between(section)}${written}${end}`;
@@ -213,7 +241,7 @@ export class Ini {
                 );
         }
         const ended = at < text.length || text === '' || text.endsWith('\n');
-        return text.slice(0, at) + (ended ? '' : end) + line + text.slice(at);
+        return [text.slice(0, at) + (ended ? '' : end) + line + text.slice(at), at];
     }
 
     /** Where the first section's header line starts, where the file has one. */
@@ -222,7 +250,11 @@ export class Ini {
         if (first === undefined) {
             return undefined;
         }
-        return lineStart(this.#text, trimmedEnd(this.#text.slice(0, first.end), /[\r\n]/u).length);
+        let end = first.end;
+        while (end > 0 && (this.#text[end - 1] === '\n' || this.#text[end - 1] === '\r')) {
+            end -= 1;
+        }
+        return lineStart(this.#text, end);
     }
 
     /** What a new setting of `section` writes between its key and its value. */
@@ -317,12 +349,6 @@ function afterLine(text: string, end: number): number {
         return text.length;
     }
     return at + (text.startsWith('\r\n', at) ? 2 : 1);
-}
-
-/** Where the line that `at` is on starts. */
-function lineStart(text: string, at: number): number {
-    const before = text.slice(0, at);
-    return Math.max(before.lastIndexOf('\n'), before.lastIndexOf('\r')) + 1;
 }
 
 function entry(
