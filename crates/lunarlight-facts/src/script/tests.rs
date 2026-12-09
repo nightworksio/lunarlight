@@ -515,7 +515,7 @@ fn a_long_row_of_joined_values_takes_no_stack() {
 #[test]
 fn values_are_taken_apart_as_deep_as_the_deepest_and_no_deeper() {
     let mut nested = "'z'".to_owned();
-    for _ in 0..crate::DEEPEST {
+    for _ in 0..crate::MOST_DEPTH {
         nested = format!("'a' + (x ? {nested} : 'b')");
     }
     let value = given(&format!("f({nested});")).into_iter().next().unwrap();
@@ -532,5 +532,5 @@ fn values_are_taken_apart_as_deep_as_the_deepest_and_no_deeper() {
             _ => None,
         };
     }
-    assert_eq!(depth, crate::DEEPEST);
+    assert_eq!(depth, crate::MOST_DEPTH);
 }

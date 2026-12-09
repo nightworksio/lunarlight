@@ -79,5 +79,5 @@ pub use location::{Lines, Location};
 /// How many joined values and choices a value is taken apart inside. Each
 /// one is a step down the stack, and the code people write stays well below
 /// this.
-pub const DEEPEST: usize = 32;
+pub const MOST_DEPTH: usize = 32;
 pub use value::{Element, Kind, Piece, Quote, Text, Value};

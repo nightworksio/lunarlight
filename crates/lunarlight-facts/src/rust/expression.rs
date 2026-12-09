@@ -10,7 +10,7 @@ use syn::{Arm, BinOp, Block, Expr, ExprCall, Lit, Macro, Stmt, Token, UnOp};
 use super::{Reader, depth};
 use crate::place::{ANYWHERE, Place};
 use crate::{
-    Argument, Call, CallKind, DEEPEST, DeclarationKind, Element, Exit, ExitKind, Kind, Piece,
+    Argument, Call, CallKind, DeclarationKind, Element, Exit, ExitKind, Kind, MOST_DEPTH, Piece,
     Position, Quote, Text, Value,
 };
 
@@ -289,11 +289,11 @@ impl Reader<'_> {
 
     /// What `expression` is, inside `depth` joined values and choices. A
     /// list inside a list makes this call itself, and [`depth`] bounds
-    /// those. A joined value or a choice does too, and [`DEEPEST`] bounds
+    /// those. A joined value or a choice does too, and [`MOST_DEPTH`] bounds
     /// those.
     pub(super) fn value_in(&self, expression: &Expr, depth: usize) -> Value {
         let expression = bare(expression);
-        let deeper = depth < DEEPEST;
+        let deeper = depth < MOST_DEPTH;
         let kind = match expression {
             Expr::Array(list) => self.list(&list.elems, depth),
             Expr::Tuple(list) => self.list(&list.elems, depth),

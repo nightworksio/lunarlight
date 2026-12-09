@@ -1,7 +1,7 @@
 //! What the vectors cannot hold: sources that are generated, and the tree.
 
 use super::*;
-use crate::{DEEPEST, Element, Kind, Position, Quote, Step, Value};
+use crate::{Element, Kind, MOST_DEPTH, Position, Quote, Step, Value};
 
 /// How often a construct is repeated to find a reader that calls itself once
 /// for each.
@@ -308,14 +308,14 @@ fn a_long_row_of_joined_values_takes_no_stack() {
 #[test]
 fn values_are_taken_apart_as_deep_as_the_deepest_and_no_deeper() {
     let mut nested = "'z'".to_owned();
-    for _ in 0..DEEPEST {
+    for _ in 0..MOST_DEPTH {
         nested = format!("'a' . ($x ? {nested} : 'b')");
     }
     let value = given(&format!("<?php f({nested});"))
         .into_iter()
         .next()
         .unwrap();
-    assert_eq!(depth(&value), DEEPEST);
+    assert_eq!(depth(&value), MOST_DEPTH);
 }
 
 /// Each binding of `source`: its name, its path, the text of its value, and

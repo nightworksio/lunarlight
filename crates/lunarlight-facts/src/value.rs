@@ -64,7 +64,7 @@ pub enum Kind {
     /// A function without a name.
     Function,
     /// Anything else. The language's own tree says what. A value that is
-    /// joined or chosen inside more than [`DEEPEST`](crate::DEEPEST) others
+    /// joined or chosen inside more than [`MOST_DEPTH`](crate::MOST_DEPTH) others
     /// is one too.
     Other,
 }

@@ -12,7 +12,7 @@ use super::Reader;
 use crate::place::{ANYWHERE, Place};
 use crate::scope::Sees;
 use crate::{
-    Argument, Call, CallKind, DEEPEST, DeclarationKind, Element, Exit, ExitKind, Kind, Position,
+    Argument, Call, CallKind, DeclarationKind, Element, Exit, ExitKind, Kind, MOST_DEPTH, Position,
     Value,
 };
 
@@ -382,10 +382,10 @@ impl Reader<'_> {
 
     /// What `expression` is that is neither an array nor a variable, inside
     /// `depth` joined values and choices. A joined value or a choice makes
-    /// [`value_in`](Self::value_in) call itself, and [`DEEPEST`] bounds
+    /// [`value_in`](Self::value_in) call itself, and [`MOST_DEPTH`] bounds
     /// those: deeper than that, [`kind`] says that they are something else.
     fn made(&self, expression: &Expr<'_, '_>, depth: usize) -> Kind {
-        if depth < DEEPEST {
+        if depth < MOST_DEPTH {
             if let Some(parts) = joins(expression) {
                 return Kind::Joined(self.operands(parts, depth.saturating_add(1), joins));
             }

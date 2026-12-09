@@ -379,7 +379,7 @@ fn a_row_of_joined_values_is_one_value() {
 #[test]
 fn values_are_taken_apart_as_deep_as_the_deepest_and_no_deeper() {
     let mut nested = "\"z\"".to_owned();
-    for _ in 0..crate::DEEPEST {
+    for _ in 0..crate::MOST_DEPTH {
         nested = format!("\"a\" + match x {{ 1 => {nested}, _ => \"b\" }}");
     }
     let (_, values) = given(&format!("f({nested});"));
@@ -396,5 +396,5 @@ fn values_are_taken_apart_as_deep_as_the_deepest_and_no_deeper() {
             _ => None,
         };
     }
-    assert_eq!(depth, crate::DEEPEST);
+    assert_eq!(depth, crate::MOST_DEPTH);
 }

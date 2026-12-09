@@ -13,7 +13,7 @@ use super::Reader;
 use super::text::{Literal, literal};
 use crate::place::{ANYWHERE, Place};
 use crate::{
-    Argument, Call, CallKind, DEEPEST, DeclarationKind, Element, Exit, ExitKind, Kind, Position,
+    Argument, Call, CallKind, DeclarationKind, Element, Exit, ExitKind, Kind, MOST_DEPTH, Position,
     Value,
 };
 
@@ -369,10 +369,10 @@ impl<'arena> Reader<'_, '_> {
     /// What `expression` is, inside `depth` joined values and choices. An
     /// array or an object inside another makes this call itself, and
     /// [`nesting`](super::nesting) bounds those. A joined value or a choice
-    /// does too, and [`DEEPEST`] bounds those.
+    /// does too, and [`MOST_DEPTH`] bounds those.
     fn value_in(&self, expression: &Expression<'arena>, depth: usize) -> Value {
         let value = bare(expression);
-        let deeper = depth < DEEPEST;
+        let deeper = depth < MOST_DEPTH;
         let kind = match value {
             Expression::ArrayExpression(list) => {
                 let elements = list.elements.iter();
