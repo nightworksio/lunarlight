@@ -38,6 +38,11 @@ fn each_refusal_says_why_and_whether_asking_again_may_help() {
             "its host stands for an address that is not on the internet",
         ),
         (
+            Inward::SpecialUse("local"),
+            "special_use",
+            "its host is a special-use name, which leads nowhere on the internet",
+        ),
+        (
             Inward::Unlisted("cdn.example".to_owned()),
             "unlisted",
             "its host is not one the policy lists",
@@ -52,23 +57,17 @@ fn each_refusal_says_why_and_whether_asking_again_may_help() {
 /// Nobody is asked what a name stands for, so the URL is all that is judged.
 #[test]
 fn a_request_judged_as_written_is_refused_for_an_internal_host_and_held_to_nothing() {
-    for url in [
-        "http://127.1/",
-        "http://0xa9fea9fe/",
-        "http://[::1]/",
-        "http://localhost/",
-        "http://LOCALHOST:8080/",
-        "http://localhost./",
-        "http://app.localhost/",
-    ] {
-        let refused = written(calling(url));
-        assert!(
-            matches!(refused, Err(Inward::Internal(_))),
-            "{url}: {refused:?}"
-        );
+    for url in ["http://127.1/", "http://0xa9fea9fe/", "http://[::1]/"] {
+        for special in [SpecialUse::Refused, SpecialUse::LookedUp] {
+            let refused = written(calling(url), special);
+            assert!(
+                matches!(refused, Err(Inward::Internal(_))),
+                "{url}: {refused:?}"
+            );
+        }
     }
     assert_eq!(
-        written(calling("ftp://api.example/")),
+        written(calling("ftp://api.example/"), SpecialUse::Refused),
         Err(Inward::Nameless)
     );
     for (url, spelled) in [
@@ -77,6 +76,34 @@ fn a_request_judged_as_written_is_refused_for_an_internal_host_and_held_to_nothi
         ("https://notlocalhost/x", "https://notlocalhost/x"),
         ("https:\\\\api.example\\x", "https://api.example/x"),
     ] {
-        assert_eq!(written(calling(url)), Ok(calling(spelled)), "{url}");
+        assert_eq!(
+            written(calling(url), SpecialUse::LookedUp),
+            Ok(calling(spelled)),
+            "{url}"
+        );
+    }
+}
+
+/// A special-use name is refused as it is written, the names that stand
+/// for this machine among them, unless the policy has it looked up.
+#[test]
+fn a_special_use_name_is_refused_as_written_unless_it_is_looked_up() {
+    for (url, listed) in [
+        ("http://localhost/", "localhost"),
+        ("http://LOCALHOST:8080/", "localhost"),
+        ("http://localhost./", "localhost"),
+        ("http://app.localhost/", "localhost"),
+        ("https://api.example/", "example"),
+        ("https://printer.local/", "local"),
+        ("https://db.internal/", "internal"),
+        ("https://nas.lan/", "lan"),
+        ("https://box.localdomain/", "localdomain"),
+    ] {
+        assert_eq!(
+            written(calling(url), SpecialUse::Refused),
+            Err(Inward::SpecialUse(listed)),
+            "{url}"
+        );
+        assert!(written(calling(url), SpecialUse::LookedUp).is_ok(), "{url}");
     }
 }

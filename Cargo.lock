@@ -1851,6 +1851,7 @@ version = "0.0.0"
 dependencies = [
  "base16ct",
  "lunarlight-http",
+ "lunarlight-ip",
  "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-secret",

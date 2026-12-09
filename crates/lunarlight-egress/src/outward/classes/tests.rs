@@ -228,3 +228,36 @@ fn both_halves_of_a_carried_ipv4_address_are_read() {
         assert!(!internal(ip(there)), "{how}: {there} was refused");
     }
 }
+
+/// Every range of this module's own is one `lunarlight-ip` reads.
+#[test]
+fn every_range_of_its_own_is_read() {
+    for range in ALSO_V4.iter().chain(&ALSO_V6).chain(&[GLOBAL_V6]) {
+        assert!(Range::read(range).is_ok(), "{range}");
+    }
+}
+
+/// A block the registry says is not globally reachable is refused whatever
+/// a narrower block in it says, and a block it says is is let through.
+#[test]
+fn the_registries_decide_by_the_widest_block_that_refuses() {
+    for refused in [
+        "192.0.0.9",
+        "192.0.0.10",
+        "192.88.99.2",
+        "2001:1::1",
+        "2001:3::1",
+        "2001:20::1",
+    ] {
+        assert!(internal(ip(refused)), "{refused} was let through");
+    }
+    for reached in [
+        "192.31.196.1",
+        "192.52.193.1",
+        "192.175.48.1",
+        "192.88.99.10",
+        "2620:4f:8000::1",
+    ] {
+        assert!(!internal(ip(reached)), "{reached} was refused");
+    }
+}

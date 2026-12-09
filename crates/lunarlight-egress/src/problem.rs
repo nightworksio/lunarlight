@@ -25,6 +25,9 @@ impl Explain for Inward {
             Self::Internal(_) => {
                 "Give an address on the internet, or allow internal ones if this is your own service."
             }
+            Self::SpecialUse(_) => {
+                "Give an address on the internet, or allow internal ones if this name is your own service's."
+            }
             Self::Unlisted(_) => {
                 "Give an address on a host the policy lists, or list the host if it is meant to be reached."
             }
@@ -164,6 +167,11 @@ mod tests {
                 Inward::Internal(IpAddr::V4(Ipv4Addr::LOCALHOST)),
                 "The address may not be reached: its host stands for an address that is not on the internet.",
                 "Give an address on the internet, or allow internal ones if this is your own service.",
+            ),
+            (
+                Inward::SpecialUse("local"),
+                "The address may not be reached: its host is a special-use name, which leads nowhere on the internet.",
+                "Give an address on the internet, or allow internal ones if this name is your own service's.",
             ),
             (
                 Inward::Unlisted("cdn.example".to_owned()),

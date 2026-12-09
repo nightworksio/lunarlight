@@ -51,6 +51,9 @@ pub struct Policy {
     /// listed host that leads inward is still refused where that is.
     /// [`Hosts`] says how a host is matched.
     pub hosts: Option<Hosts>,
+    /// Whether a special-use name is refused or looked up, where internal
+    /// addresses are not allowed. [`SpecialUse`] says which names are.
+    pub special_use: SpecialUse,
 }
 
 impl Policy {
@@ -72,6 +75,7 @@ impl Policy {
         pins: None,
         redirects: 0,
         hosts: None,
+        special_use: SpecialUse::Refused,
     };
 
     /// The policy with internal addresses allowed, for a stack that calls its
@@ -83,6 +87,20 @@ impl Policy {
     pub fn internal_allowed(self) -> Self {
         Self {
             outward: Outward::InternalAllowed,
+            ..self
+        }
+    }
+
+    /// The policy with a special-use name looked up as any other name is,
+    /// and judged by the addresses it stands for.
+    ///
+    /// For a name such as `example.com`, which a resolver on the internet
+    /// does answer for. A name that leads inward is still refused by where
+    /// it leads, where the policy refuses that.
+    #[must_use]
+    pub fn special_use_looked_up(self) -> Self {
+        Self {
+            special_use: SpecialUse::LookedUp,
             ..self
         }
     }
@@ -171,6 +189,27 @@ pub enum Outward {
     InternalAllowed,
 }
 
+/// Whether a request may lead to a special-use name, where internal
+/// addresses are not allowed.
+///
+/// A special-use name is one of IANA's registry of special-use domain
+/// names, such as `localhost`, `printer.local` or `api.example`, or
+/// `internal`, or a customary name of a local network, `lan` or
+/// `localdomain`, or a name under any of them, as `lunarlight_http::host`
+/// answers it. No resolver on the internet answers for one, so it leads
+/// somewhere near or nowhere, and asking a resolver for it tells whoever
+/// listens which internal names were tried. Where a policy allows internal
+/// addresses, it allows these names too.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SpecialUse {
+    /// Refused as it is written, before anyone is asked what it stands for.
+    #[default]
+    Refused,
+    /// Looked up as any other name is, and judged by the addresses it
+    /// stands for.
+    LookedUp,
+}
+
 /// The proxy requests go through.
 ///
 /// A proxy resolves names itself, so the addresses a request was checked for
@@ -214,8 +253,25 @@ mod tests {
                 pins: None,
                 redirects: 0,
                 hosts: None,
+                special_use: SpecialUse::Refused,
             }
         );
+    }
+
+    #[test]
+    fn looking_special_use_names_up_changes_nothing_else() {
+        let policy = Policy {
+            redirects: 3,
+            ..Policy::STANDARD
+        };
+        assert_eq!(
+            policy.clone().special_use_looked_up(),
+            Policy {
+                special_use: SpecialUse::LookedUp,
+                ..policy
+            }
+        );
+        assert_eq!(SpecialUse::default(), SpecialUse::Refused);
     }
 
     #[test]

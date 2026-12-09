@@ -96,9 +96,11 @@ impl<H: Http, R: Resolver> Egress<H, R> {
         match self.policy.outward {
             // A request held to addresses is judged by them, and no resolver
             // is asked for others.
-            Outward::NamesUnchecked if request.addresses.is_none() => outward::written(request),
+            Outward::NamesUnchecked if request.addresses.is_none() => {
+                outward::written(request, self.policy.special_use)
+            }
             Outward::Only | Outward::NamesUnchecked => {
-                outward::checked(&self.resolver, request).await
+                outward::checking(&self.resolver, request, self.policy.special_use).await
             }
             Outward::InternalAllowed => anywhere(request),
         }

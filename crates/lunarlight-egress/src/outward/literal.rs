@@ -1,6 +1,6 @@
 //! An address written where a host is expected, in any of its spellings.
 
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+use std::net::{IpAddr, Ipv4Addr};
 
 /// The address `host` is, however it is written, or nothing where it is a
 /// name.
@@ -20,10 +20,9 @@ pub fn literal(host: &str) -> Option<IpAddr> {
     // A zone says which of this machine's networks a link-local address is
     // on. It changes nothing about what the address is.
     let unzoned = bare.split_once('%').map_or(bare, |(address, _)| address);
-    unzoned
-        .parse::<Ipv6Addr>()
-        .map(IpAddr::V6)
+    lunarlight_ip::read(unzoned)
         .ok()
+        .filter(IpAddr::is_ipv6)
         .or_else(|| older(bare).map(IpAddr::V4))
 }
 

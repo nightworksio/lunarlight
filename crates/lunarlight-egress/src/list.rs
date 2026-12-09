@@ -25,7 +25,7 @@
 
 use std::collections::BTreeSet;
 use std::fmt;
-use std::net::{Ipv4Addr, Ipv6Addr};
+use std::net::{IpAddr, Ipv6Addr};
 
 use lunarlight_http::HostName;
 use lunarlight_http::host::Fault;
@@ -167,17 +167,20 @@ pub(crate) fn host(host: &str) -> Result<String, Misread> {
 /// `host` as an address, where it is written as one is: four decimal
 /// numbers from 0 to 255 with no zero before a digit, parted by dots, or
 /// IPv6 text as RFC 4291 writes it, in brackets or without. These are the
-/// spellings the standard library reads, and nothing else: no fewer parts,
+/// spellings `lunarlight_ip::read` reads, and nothing else: no fewer parts,
 /// no octal or hexadecimal, no digits of another script, no zone.
 fn address(host: &str) -> Option<Host> {
-    if let Ok(address) = host.parse::<Ipv4Addr>() {
-        return Some(Host::Ipv4(address));
-    }
-    let bare = host
+    let bracketed = host
         .strip_prefix('[')
-        .and_then(|inner| inner.strip_suffix(']'))
-        .unwrap_or(host);
-    bare.parse::<Ipv6Addr>().ok().map(Host::Ipv6)
+        .and_then(|inner| inner.strip_suffix(']'));
+    match (
+        lunarlight_ip::read(bracketed.unwrap_or(host)).ok()?,
+        bracketed,
+    ) {
+        (IpAddr::V4(address), None) => Some(Host::Ipv4(address)),
+        (IpAddr::V6(address), _) => Some(Host::Ipv6(address)),
+        (IpAddr::V4(_), Some(_)) => None,
+    }
 }
 
 /// `host` as a URL reads it, where it does. An IPv6 address may be written

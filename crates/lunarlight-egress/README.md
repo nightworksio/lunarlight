@@ -16,8 +16,10 @@ What is here:
 
 - `Egress`, which wraps any `Http` and is one
   itself: every request it sends has passed the policy.
-- `Policy`, what a request may do, with `Proxy`, `Roots`, `Pin`
-  and `Hosts`, the only hosts it may lead to.
+- `Policy`, what a request may do, with `Proxy`, `Roots`, `Pin`,
+  `Hosts`, the only hosts it may lead to, and `SpecialUse`, whether a
+  special-use name such as `printer.local` is refused unasked, as it is
+  by default.
 - `Origins`, the other origins one request may be redirected to, sent
   through `Egress::following` as a `Following`.
 - `NotAHost` and `NotAnOrigin`, an entry of either list that is

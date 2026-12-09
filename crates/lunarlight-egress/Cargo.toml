@@ -17,6 +17,9 @@ problem = ["dep:lunarlight-problem"]
 [dependencies]
 base16ct.workspace = true
 lunarlight-http.workspace = true
+# Addresses read, and judged by IANA's registries of special-purpose
+# addresses and by what an IPv6 address carries.
+lunarlight-ip.workspace = true
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true

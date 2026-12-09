@@ -743,6 +743,7 @@ version = "0.0.0"
 dependencies = [
  "base16ct",
  "lunarlight-http",
+ "lunarlight-ip",
  "lunarlight-port",
  "lunarlight-secret",
  "url",
@@ -857,6 +858,10 @@ dependencies = [
  "lunarlight-port",
  "lunarlight-secret",
 ]
+
+[[package]]
+name = "lunarlight-ip"
+version = "0.0.0"
 
 [[package]]
 name = "lunarlight-json"

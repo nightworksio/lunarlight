@@ -14,8 +14,10 @@
 //!
 //! - [`Egress`], which wraps any [`Http`](lunarlight_http::Http) and is one
 //!   itself: every request it sends has passed the policy.
-//! - [`Policy`], what a request may do, with [`Proxy`], [`Roots`], [`Pin`]
-//!   and [`Hosts`], the only hosts it may lead to.
+//! - [`Policy`], what a request may do, with [`Proxy`], [`Roots`], [`Pin`],
+//!   [`Hosts`], the only hosts it may lead to, and [`SpecialUse`], whether a
+//!   special-use name such as `printer.local` is refused unasked, as it is
+//!   by default.
 //! - [`Origins`], the other origins one request may be redirected to, sent
 //!   through [`Egress::following`] as a [`Following`].
 //! - [`NotAHost`] and [`NotAnOrigin`], an entry of either list that is
@@ -63,5 +65,5 @@ pub use hosts::{Hosts, NotAHost};
 pub use list::EntryFault;
 pub use origins::{NotAnOrigin, Origins};
 pub use pin::Pin;
-pub use policy::{Outward, Policy, Proxy, Roots};
+pub use policy::{Outward, Policy, Proxy, Roots, SpecialUse};
 pub use resolver::{DynResolver, Resolver, Unresolved};
