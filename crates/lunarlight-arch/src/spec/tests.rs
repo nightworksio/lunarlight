@@ -127,13 +127,7 @@ fn a_section_runs_to_the_next_heading_of_its_level_or_a_higher_one() {
 
 #[test]
 fn a_section_is_opened_by_its_own_heading_and_not_one_that_starts_with_it() {
-    let text = "### 2.20 Later
-later
-### 2.2 Here
-here
-### 2.3
-three
-";
+    let text = "### 2.20 Later\nlater\n### 2.2 Here\nhere\n### 2.3\nthree\n";
     assert_eq!(section(text, "### 2.2"), [(4, "here")]);
     assert_eq!(section(text, "### 2.2 "), [(4, "here")]);
     assert_eq!(
@@ -141,24 +135,8 @@ three
         [(6, "three")],
         "a heading with no title"
     );
-    assert_eq!(
-        section(
-            "### 2.20 Later
-later
-",
-            "### 2.2 "
-        ),
-        []
-    );
-    assert_eq!(
-        section(
-            "### 2.2x
-x
-",
-            "### 2.2"
-        ),
-        []
-    );
+    assert_eq!(section("### 2.20 Later\nlater\n", "### 2.2 "), []);
+    assert_eq!(section("### 2.2x\nx\n", "### 2.2"), []);
 }
 
 #[test]
