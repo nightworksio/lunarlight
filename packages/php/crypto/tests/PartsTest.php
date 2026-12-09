@@ -178,4 +178,32 @@ final class PartsTest extends TestCase
         self::assertGreaterThan(200, $both);
         self::assertLessThan(300, $both);
     }
+
+    public function testAnUntaggedDigestIsItsPartsAlone(): void
+    {
+        self::assertSame(
+            hash('sha256', "\x02\0\0\0\0\0\0\0ab\x01\0\0\0\0\0\0\0c", true),
+            Parts::untagged(Framing::LittleEndian)->part('ab')->part('c')->digest()->bytes,
+        );
+        self::assertEquals(
+            new Parts(Framing::Netstring, 'tag')->digest(),
+            Parts::untagged(Framing::Netstring)->part('tag')->digest(),
+        );
+        self::assertEquals(
+            Parts::untagged(Framing::BigEndian)->digest(),
+            new Parts(Framing::BigEndian, null)->digest(),
+        );
+    }
+
+    public function testADigestOfBytesIsTheirSha256(): void
+    {
+        self::assertSame(
+            'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+            Digest::of('abc')->hex(),
+        );
+        self::assertSame(
+            'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+            Digest::of('')->hex(),
+        );
+    }
 }

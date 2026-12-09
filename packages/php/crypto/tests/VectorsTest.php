@@ -9,6 +9,7 @@ use Lunarlight\Crypto\Algorithm;
 use Lunarlight\Crypto\Bucket;
 use Lunarlight\Crypto\Compact;
 use Lunarlight\Crypto\Curve;
+use Lunarlight\Crypto\Digest;
 use Lunarlight\Crypto\Framing;
 use Lunarlight\Crypto\Jwk;
 use Lunarlight\Crypto\JwkSet;
@@ -32,7 +33,7 @@ use stdClass;
 
 /**
  * Each vector of `vectors/crypto/algorithm/`, `key/`, `ecdsa/`, `jwk-set/`, `jws/`, `vapid/key/`,
- * `vapid/subject/`, `parts/`, `bucket/` and `rollout/`, answered as the Rust crate's
+ * `vapid/subject/`, `parts/`, `digest/`, `bucket/` and `rollout/`, answered as the Rust crate's
  * `tests/vectors.rs` describes them. Signing, sealing and every check of a signature are the
  * ports': the Ed25519 cases of `verify/`, the agreement, the push messages, the coding and VAPID's
  * tokens are answered by `nightworksio/lunarlight-crypto-rustcrypto`'s own runner, as the Rust
@@ -71,6 +72,7 @@ final class VectorsTest extends VectorsTestCase
             || str_starts_with($case, 'vapid/key/')
             || str_starts_with($case, 'vapid/subject/')
             || str_starts_with($case, 'parts/')
+            || str_starts_with($case, 'digest/')
             || str_starts_with($case, 'bucket/')
             || str_starts_with($case, 'rollout/');
     }
@@ -88,7 +90,8 @@ final class VectorsTest extends VectorsTestCase
         $cases = array_keys(self::vectors());
         foreach ([
             'algorithm/jws/', 'algorithm/http/', 'key/public/', 'key/private/', 'key/takes/', 'ecdsa/from-der/',
-            'ecdsa/to-der/', 'jwk-set/', 'jws/', 'vapid/key/', 'vapid/subject/', 'parts/', 'bucket/', 'rollout/',
+            'ecdsa/to-der/', 'jwk-set/', 'jws/', 'vapid/key/', 'vapid/subject/', 'parts/', 'digest/', 'bucket/',
+            'rollout/',
         ] as $part) {
             self::assertNotEmpty(
                 array_filter($cases, static fn(string $case): bool => str_starts_with($case, $part)),
@@ -120,6 +123,9 @@ final class VectorsTest extends VectorsTestCase
                 str_starts_with($this->case, 'vapid/key/') => self::vapid($input),
                 str_starts_with($this->case, 'vapid/subject/') => Subject::of($input->text('subject'))->text,
                 str_starts_with($this->case, 'parts/') => self::parts($input),
+                str_starts_with($this->case, 'digest/') => self::written(Digest::of(
+                    $input->has('hex') ? (string) hex2bin($input->text('hex')) : $input->text('text'),
+                )),
                 str_starts_with($this->case, 'bucket/') => Bucket::of(
                     $input->text('experiment'),
                     $input->text('subject'),
@@ -148,12 +154,17 @@ final class VectorsTest extends VectorsTestCase
     /** @return array{hex: string, half: string} the digest of `parts/`, whole and half */
     private static function parts(Input $input): array
     {
-        $parts = new Parts(Framing::from($input->text('framing')), $input->text('tag'));
+        $parts = new Parts(Framing::from($input->text('framing')), $input->maybe('tag'));
         foreach ($input->texts('parts') as $part) {
             $parts->part($part);
         }
-        $digest = $parts->digest();
 
+        return self::written($parts->digest());
+    }
+
+    /** @return array{hex: string, half: string} `digest` whole and half */
+    private static function written(Digest $digest): array
+    {
         return ['hex' => $digest->hex(), 'half' => $digest->halfHex()];
     }
 

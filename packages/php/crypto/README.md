@@ -94,7 +94,9 @@ Algorithm::fromHttp('rsa-pss-sha512')?->key(); // KeyKind::Rsa
   written after its length as its `Framing` says, so that no two lists are
   the same bytes: `Netstring`, or the length as eight bytes `LittleEndian`
   or `BigEndian`. A digest that is kept cannot change, so the framing is
-  the caller's to name. `Digest` writes it as hex whole (`hex`) or half
+  the caller's to name; `Parts::untagged` is only for keeping digests
+  taken before a tag was named. `Digest::of` is the SHA-256 of bytes as
+  they are. `Digest` writes either as hex whole (`hex`) or half
   (`halfHex`), and `bucket` reads it as a number below a count with no
   modulo bias. `Bucket::of` is a subject's stable bucket in an
   experiment, and `Bucket::rollout` whether a percentage rollout reaches
@@ -112,8 +114,8 @@ Every reader is bounded, as the crate's is: a key is read from at most
 32 KiB of DER or 64 KiB of text, and an RSA modulus is at most 16384 bits.
 
 The answers are those of `vectors/crypto/algorithm/`, `key/`, `ecdsa/`,
-`jwk-set/`, `jws/`, `vapid/key/`, `vapid/subject/`, `parts/`, `bucket/`
-and `rollout/`; the Ed25519 cases
+`jwk-set/`, `jws/`, `vapid/key/`, `vapid/subject/`, `parts/`, `digest/`,
+`bucket/` and `rollout/`; the Ed25519 cases
 of `verify/` and VAPID's tokens are the adapter's, which its own runner
 asks. Signing and
 checking with RSA, ECDSA and HMAC, sealing and the sealed box are the ports

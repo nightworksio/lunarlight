@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace Lunarlight\Crypto;
 
 use Override;
+use SensitiveParameter;
 use Stringable;
 use ValueError;
 
 /**
- * The SHA-256 of a tag and its parts, as {@see Parts} framed them, written as hex whole or half,
- * and read as a bucket with no modulo bias.
+ * A SHA-256, of a tag and its parts as {@see Parts} framed them or of bytes as they are
+ * ({@see of}), written as hex whole or half, and read as a bucket with no modulo bias.
  */
 final readonly class Digest implements Stringable
 {
@@ -21,6 +22,15 @@ final readonly class Digest implements Stringable
     private const int WORDS = 0x1_0000_0000;
 
     private function __construct(public string $bytes) {}
+
+    /**
+     * The SHA-256 of `bytes` as they are, with no tag and no framing: the digest of one whole text
+     * or file, such as a body a header carries the digest of.
+     */
+    public static function of(#[SensitiveParameter] string $bytes): self
+    {
+        return new self(hash('sha256', $bytes, true));
+    }
 
     /** The digest whose 32 bytes are `bytes`, such as one kept as bytes. */
     public static function fromBytes(string $bytes): self

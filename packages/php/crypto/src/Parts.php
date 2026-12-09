@@ -23,12 +23,24 @@ final class Parts
 
     /**
      * A digest under `tag`, which names what is digested and the version of how, such as
-     * `app/fingerprint/1`.
+     * `app/fingerprint/1`; under none where it is null, as {@see untagged} is.
      */
-    public function __construct(private readonly Framing $framing, string $tag)
+    public function __construct(private readonly Framing $framing, ?string $tag)
     {
         $this->hash = hash_init('sha256');
-        $this->part($tag);
+        if ($tag !== null) {
+            $this->part($tag);
+        }
+    }
+
+    /**
+     * A digest of the parts alone, under no tag: only for a program that keeps digests it took
+     * before it named a tag, which cannot change. The list is still framed, but nothing tells such
+     * a digest from another kind's of the same parts, so a new use names a tag.
+     */
+    public static function untagged(Framing $framing): self
+    {
+        return new self($framing, null);
     }
 
     /** Adds `part` after those before it, and answers this digest for the next. */
