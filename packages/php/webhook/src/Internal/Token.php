@@ -95,6 +95,7 @@ final class Token
         Algorithm $algorithm,
         SharedKey|PublicKey $key,
         string $message,
+        #[SensitiveParameter]
         string $signature,
     ): bool {
         return $key instanceof PublicKey && ($algorithm === Algorithm::Ed25519
