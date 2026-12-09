@@ -1650,6 +1650,7 @@ dependencies = [
 name = "lunarlight-codegen"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-named",
  "lunarlight-shown",
  "lunarlight-testkit",
  "serde",

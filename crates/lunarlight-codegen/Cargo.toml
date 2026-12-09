@@ -10,6 +10,8 @@ authors.workspace = true
 publish.workspace = true
 
 [dependencies]
+# A language and a casing found by the name they are written as.
+lunarlight-named.workspace = true
 # The one list of the characters that show as nothing, which a literal and a
 # comment write as escapes.
 lunarlight-shown.workspace = true

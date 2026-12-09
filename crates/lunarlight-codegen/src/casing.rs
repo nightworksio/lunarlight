@@ -93,6 +93,9 @@ pub enum Casing {
     Pascal,
 }
 
+// `Casing::named`, the value whose name is the one asked for.
+lunarlight_named::named!(Casing);
+
 impl Casing {
     /// Every casing, in the order of their names.
     pub const ALL: [Self; 5] = [
@@ -113,12 +116,6 @@ impl Casing {
             Self::Camel => "camel",
             Self::Pascal => "pascal",
         }
-    }
-
-    /// The casing [`Casing::name`] calls `name`, if one does.
-    #[must_use]
-    pub fn named(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|casing| casing.name() == name)
     }
 
     /// `text` in this casing: its [`words`], joined.

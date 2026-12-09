@@ -23,6 +23,9 @@ pub enum Language {
     Python,
 }
 
+// `Language::named`, the value whose name is the one asked for.
+lunarlight_named::named!(Language);
+
 impl Language {
     /// Every language, in the order of their names.
     pub const ALL: [Self; 4] = [Self::Php, Self::Python, Self::Rust, Self::TypeScript];
@@ -36,14 +39,6 @@ impl Language {
             Self::Php => "php",
             Self::Python => "python",
         }
-    }
-
-    /// The language [`Language::name`] calls `name`, if one does.
-    #[must_use]
-    pub fn named(name: &str) -> Option<Self> {
-        Self::ALL
-            .into_iter()
-            .find(|language| language.name() == name)
     }
 
     /// How a level of the language's code is indented where nothing else
