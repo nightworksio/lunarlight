@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Redact\Internal;
 
-use JsonException;
+use Lunarlight\Bytes\Json;
 use Lunarlight\Json\Pointer;
 use SensitiveParameter;
 use stdClass;
@@ -17,9 +17,6 @@ use stdClass;
  */
 final readonly class Comparison
 {
-    /** How many lists and objects deep a document in a string is read: as the Rust crate's JSON reader reads. */
-    private const int DEEPEST = 127;
-
     private const string UUID = '/^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$/D';
 
     private const string MOMENT = '/^(\d{4})-(\d\d)-(\d\d)[Tt](\d\d):(\d\d):(\d\d)(?:\.\d+)?'
@@ -130,33 +127,16 @@ final readonly class Comparison
 
     /**
      * The JSON list or object `text` holds, where it holds one the Rust crate reads too: no deeper
-     * than it reads, and no number past the largest there is.
+     * than it reads, no number past the largest there is, and a member named by U+0000 as any
+     * other, as {@see Json::tree()} reads it.
      *
      * @return ?array{mixed}
      */
     private static function documented(#[SensitiveParameter] string $text): ?array
     {
-        try {
-            // PHP counts the value around the lists and objects as a level of its own.
-            $value = json_decode($text, false, self::DEEPEST + 1, JSON_THROW_ON_ERROR);
-        } catch (JsonException) {
-            return null;
-        }
-        if (!\is_array($value) && !$value instanceof stdClass) {
-            return null;
-        }
-        $unread = [$value];
-        while ($unread !== []) {
-            $next = array_pop($unread);
-            if (\is_float($next) && !is_finite($next)) {
-                return null;
-            }
-            if (\is_array($next) || $next instanceof stdClass) {
-                array_push($unread, ...array_values((array) $next));
-            }
-        }
+        $read = Json::tree($text);
 
-        return [$value];
+        return \is_array($read[0] ?? null) || ($read[0] ?? null) instanceof stdClass ? $read : null;
     }
 
     /**
