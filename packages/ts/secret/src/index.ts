@@ -14,9 +14,20 @@
  *   shown as that secret.
  * - {@link isSecret}, the one rule for a setting's name that holds a credential, by the words of
  *   {@link CREDENTIAL_WORDS}, {@link ACCOUNT_WORDS} and {@link WHOLE_WORDS}.
+ * - {@link Withholder} and {@link withheld}, which take credentials out of another service's words
+ *   before an operator is shown them, as the Rust crate's `withheld` module does.
  */
 
 export { HoldsSecret, SecretBytes } from './bytes.ts';
+export { login } from './login.ts';
 export { ACCOUNT_WORDS, CREDENTIAL_WORDS, WHOLE_WORDS, isSecret } from './names.ts';
 export { REDACTED, Secret } from './secret.ts';
 export { type Segment, SecretText } from './text.ts';
+export {
+    Withholder,
+    withheld,
+    withheldBy,
+    withheldText,
+    withoutCredentials,
+    withoutQuery,
+} from './withheld.ts';

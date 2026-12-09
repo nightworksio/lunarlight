@@ -1,6 +1,6 @@
 import { type Code, type Severity, uri } from './code.ts';
 import { s } from './tried.ts';
-import { withheldText } from './withheld.ts';
+import { withheldText } from '@nightworksio/lunarlight-secret';
 
 /** The media type of a problem document (RFC 9457). */
 export const PROBLEM = 'application/problem+json';

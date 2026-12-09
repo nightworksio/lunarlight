@@ -1,4 +1,5 @@
-import { REDACTED, isSecret } from '@nightworksio/lunarlight-secret';
+import { isSecret } from './names.ts';
+import { REDACTED } from './secret.ts';
 
 import {
     cut,
@@ -12,7 +13,7 @@ import {
     readsAsSetting,
     trimmed,
     words,
-} from './names.ts';
+} from './login.ts';
 
 /**
  * What stands in place of a credential that was taken out: the marker of the secret package, so a

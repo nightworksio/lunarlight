@@ -22,10 +22,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // The four languages' reserved words, each casing, the literal of each and the writer; the
     // characters that show as nothing are `shown`'s.
     codegen: 3_500,
-    // The DER and PEM of every key, the JWK reader with its strict JSON, a JWK set, a JWS read,
-    // written and checked, the algorithm table, and the keys of an agreement and of a push
-    // subscription.
-    crypto: 7_200,
+    // The DER and PEM of every key, the JWK reader with its strict JSON, the algorithm table, and the
+    // keys of an agreement and of a push subscription.
+    crypto: 6_000,
     // Ed25519 checked strictly before WebCrypto is asked, and signed with a key's seed; ECDH on
     // P-256, and the records of the aes128gcm coding and of a push message.
     'crypto-rustcrypto': 2_500,
@@ -55,15 +54,16 @@ const BUDGETS: Readonly<Record<string, number>> = {
     messageformat: 20_000,
     // Every grant, the answers read, PKCE, discovery and a JWK signer; the vendors' entry is apart.
     oauth: 7_000,
-    // With `Retry`, whose waits are `backoff`'s.
-    problem: 3_800,
+    // With `Retry`, whose waits are `backoff`'s; the withholder it re-exports is `secret`'s.
+    problem: 2_100,
     // With what it hands the wasm module, how it puts the module's answers back together, its own
     // code for each part, which answers where no module is, and the values learned.
     redact: 17_500,
     // Cron and quiet hours, the calendar as numbers, and each zone read through `Intl`, which
     // answers offsets alone, so the instant a skipped minute jumps to is searched for.
     schedule: 3_400,
-    secret: 1_000,
+    // With the withholder, which takes credentials out of another service's words.
+    secret: 2_500,
     shown: 700,
     // The parser fed in any chunks, the frame writer and the reconnect state.
     sse: 2_100,

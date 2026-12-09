@@ -1,7 +1,7 @@
 // What a name says about the value after it, and where an address carries a credential. Whether a
-// setting's name holds a credential is the secret package's `isSecret`, by its words.
+// setting's name holds a credential is `isSecret`, by its words.
 
-import { CREDENTIAL_WORDS } from '@nightworksio/lunarlight-secret';
+import { CREDENTIAL_WORDS } from './names.ts';
 
 /**
  * Headers whose whole value is a credential, whatever it is written in. A scheme comes first and

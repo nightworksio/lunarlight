@@ -58,9 +58,10 @@ registry, and is not part of this package.
 A problem's detail is passed through `withheld` line by line, so a credential
 a service echoes back never reaches it, and the document leaves the detail
 out: it is for whoever runs the service. `withheld`, `withheldBy`,
-`withoutQuery`, `withoutCredentials` and `Withholder` are the rules of the
-Rust crate `lunarlight-secret`, and a test holds them to its answers for every
-text its own tests are written with and some three thousand more lines.
+`withoutQuery`, `withoutCredentials` and `Withholder` are re-exported from
+`@nightworksio/lunarlight-secret`, as the Rust crate re-exports them, and a
+test here holds them to the Rust crate's answers for every text its own tests
+are written with and some three thousand more lines.
 
 White space is what Unicode and Rust call white space, which is not what
 `String.prototype.trim` takes away: a line is split and trimmed as the Rust

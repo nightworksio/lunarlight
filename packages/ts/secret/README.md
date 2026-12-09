@@ -31,5 +31,10 @@ await connect(url.expose()); // the one place the password is written out
   starts with `expose`.
 - `REDACTED` is the marker. One spelling for the whole of Lunarlight, so a scan
   for `[REDACTED` finds every place a value was taken out.
+- `Withholder`, with `withheld`, `withheldBy`, `withheldText`, `withoutQuery`
+  and `withoutCredentials`, takes credentials out of another service's words
+  before an operator is shown them, by the rules of the Rust crate's
+  `withheld` module; `login` finds the login an address carries.
+  `@nightworksio/lunarlight-problem` re-exports them.
 - `sameAs` compares two secrets, or two secrets' bytes, by their name and
   every byte of their values, whatever the first difference.

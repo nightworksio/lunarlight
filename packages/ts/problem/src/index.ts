@@ -35,14 +35,14 @@ export {
     respond,
 } from './problem.ts';
 export { FIRST_RETRY, Retry, s, stillFailing } from './tried.ts';
-export { login } from './names.ts';
-export { isSecret } from '@nightworksio/lunarlight-secret';
 export {
     REDACTED,
     Withholder,
+    isSecret,
+    login,
     withheld,
     withheldBy,
     withheldText,
     withoutCredentials,
     withoutQuery,
-} from './withheld.ts';
+} from '@nightworksio/lunarlight-secret';
