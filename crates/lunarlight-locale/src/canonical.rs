@@ -9,7 +9,7 @@ impl Tag {
     ///
     /// `iw` is `he`, `zh-yue` is `yue`, and `en-BU` is `en-MM`. Making a
     /// canonical tag canonical changes nothing. A tag stays as it is where
-    /// its canonical form would be longer than [`Tag::LONGEST`].
+    /// its canonical form would be longer than [`Tag::MOST_BYTES`].
     #[must_use]
     pub fn canonical(&self) -> Self {
         let text = replaced(self);

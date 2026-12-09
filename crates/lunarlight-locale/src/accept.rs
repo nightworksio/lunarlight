@@ -24,29 +24,29 @@ pub struct AcceptLanguage {
 impl AcceptLanguage {
     /// How many entries of a header are read. A browser sends a few, and the
     /// header is whatever a stranger sends.
-    pub const MOST: usize = 32;
+    pub const MOST_ENTRIES: usize = 32;
 
     /// Reads the value of the header. When it was sent more than once, the
     /// values are joined with a comma first.
     ///
     /// An entry that cannot be read is passed over, as is everything after
-    /// the first [`MOST`](Self::MOST): a request is not refused for the
+    /// the first [`MOST_ENTRIES`](Self::MOST_ENTRIES): a request is not refused for the
     /// language it asks for.
     #[must_use]
     pub fn read(header: &str) -> Self {
-        Self::of(header.split(',').take(Self::MOST).filter_map(entry))
+        Self::of(header.split(',').take(Self::MOST_ENTRIES).filter_map(entry))
     }
 
     /// Reads the value of the header from its bytes, as a server hands them
     /// over. An entry that is not UTF-8 is passed over like any other that
-    /// cannot be read, and counts towards the first [`MOST`](Self::MOST), so
+    /// cannot be read, and counts towards the first [`MOST_ENTRIES`](Self::MOST_ENTRIES), so
     /// a header is never refused for its bytes.
     #[must_use]
     pub fn read_bytes(header: &[u8]) -> Self {
         Self::of(
             header
                 .split(|byte| *byte == b',')
-                .take(Self::MOST)
+                .take(Self::MOST_ENTRIES)
                 .filter_map(|entry| std::str::from_utf8(entry).ok())
                 .filter_map(self::entry),
         )

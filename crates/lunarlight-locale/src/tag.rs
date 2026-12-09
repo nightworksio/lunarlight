@@ -43,13 +43,13 @@ struct Starts {
 impl Tag {
     /// The longest tag that is read, in bytes. The RFC sets no limit, and a
     /// tag often comes from a stranger.
-    pub const LONGEST: usize = 128;
+    pub const MOST_BYTES: usize = 128;
 
     /// Reads a tag from bytes, as a header or a file hands it over.
     ///
     /// # Errors
     ///
-    /// [`TagError::TooLong`] for more than [`LONGEST`](Self::LONGEST) bytes,
+    /// [`TagError::TooLong`] for more than [`MOST_BYTES`](Self::MOST_BYTES) bytes,
     /// whatever they hold, [`TagError::NotUtf8`] for bytes that are not
     /// UTF-8, and otherwise as [`str::parse`] refuses the text.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, TagError> {
@@ -135,7 +135,7 @@ impl FromStr for Tag {
     type Err = TagError;
 
     fn from_str(text: &str) -> Result<Self, TagError> {
-        if text.len() > Self::LONGEST {
+        if text.len() > Self::MOST_BYTES {
             return Err(TagError::TooLong);
         }
         let starts = if registry::is_grandfathered(&text.to_ascii_lowercase()) {
@@ -159,7 +159,7 @@ impl fmt::Display for Tag {
 /// The text of a tag handed over as bytes. The length is checked first, so
 /// a stranger's long run of bytes is refused before any of it is decoded.
 pub(crate) fn text(bytes: &[u8]) -> Result<&str, TagError> {
-    if bytes.len() > Tag::LONGEST {
+    if bytes.len() > Tag::MOST_BYTES {
         return Err(TagError::TooLong);
     }
     std::str::from_utf8(bytes).map_err(|_| TagError::NotUtf8)

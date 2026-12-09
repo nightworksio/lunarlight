@@ -9,11 +9,11 @@ use std::fmt;
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum TagError {
-    /// The text is longer than [`Tag::LONGEST`](crate::Tag::LONGEST).
+    /// The text is longer than [`Tag::MOST_BYTES`](crate::Tag::MOST_BYTES).
     TooLong,
     /// The bytes are not UTF-8, so no text was read from them. Only a
     /// reader of bytes refuses for this, and only bytes within
-    /// [`Tag::LONGEST`](crate::Tag::LONGEST): longer ones are
+    /// [`Tag::MOST_BYTES`](crate::Tag::MOST_BYTES): longer ones are
     /// [`TooLong`](Self::TooLong) whatever they hold.
     NotUtf8,
     /// The subtag cannot be where it is.
@@ -72,7 +72,7 @@ impl fmt::Display for TagError {
             Self::TooLong => write!(
                 f,
                 "the language tag is longer than {} bytes",
-                crate::Tag::LONGEST
+                crate::Tag::MOST_BYTES
             ),
             Self::NotUtf8 => f.write_str("the language tag is not UTF-8"),
             Self::Malformed { subtag } => {

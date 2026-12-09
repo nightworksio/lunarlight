@@ -5,10 +5,10 @@ fn a_range_is_read_from_bytes_its_length_first() {
     assert_eq!(Range::from_bytes(b"de-*-CH"), "de-*-CH".parse());
     assert_eq!(Range::from_bytes(b"*"), "*".parse());
     assert_eq!(Range::from_bytes(b"nl-\xffBE"), Err(TagError::NotUtf8));
-    let long = [0xff_u8; Tag::LONGEST + 1];
+    let long = [0xff_u8; Tag::MOST_BYTES + 1];
     assert_eq!(Range::from_bytes(&long), Err(TagError::TooLong));
     assert_eq!(
-        Range::from_bytes(&long[..Tag::LONGEST]),
+        Range::from_bytes(&long[..Tag::MOST_BYTES]),
         Err(TagError::NotUtf8)
     );
 }

@@ -31,7 +31,7 @@ impl Tag {
     /// unless the tag has its script and region already.
     /// [`TagError::Unregistered`] for an extended language that is not one
     /// of the tag's language, and [`TagError::TooLong`] where the tag would
-    /// be longer than [`Tag::LONGEST`].
+    /// be longer than [`Tag::MOST_BYTES`].
     pub fn maximize(&self) -> Result<Self, TagError> {
         maximized(&alias::canonical(self)?)?.tag()
     }

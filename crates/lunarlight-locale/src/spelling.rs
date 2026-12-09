@@ -86,12 +86,12 @@ impl Spelling {
     ///
     /// # Errors
     ///
-    /// [`TagError::TooLong`] for a text longer than [`Tag::LONGEST`],
+    /// [`TagError::TooLong`] for a text longer than [`Tag::MOST_BYTES`],
     /// [`TagError::Malformed`] for one that is not spelled as this system
     /// spells a language, and [`TagError::Unspellable`] for one with a part
     /// no tag holds, or that means a tag this system cannot write back.
     pub fn read(self, text: &str) -> Result<Tag, TagError> {
-        if text.len() > Tag::LONGEST {
+        if text.len() > Tag::MOST_BYTES {
             return Err(TagError::TooLong);
         }
         let tag: Tag = match self {
@@ -112,7 +112,7 @@ impl Spelling {
     ///
     /// # Errors
     ///
-    /// [`TagError::TooLong`] for more than [`Tag::LONGEST`] bytes, whatever
+    /// [`TagError::TooLong`] for more than [`Tag::MOST_BYTES`] bytes, whatever
     /// they hold, [`TagError::NotUtf8`] for bytes that are not UTF-8, and
     /// otherwise as [`read`](Self::read) refuses the text.
     pub fn read_bytes(self, bytes: &[u8]) -> Result<Tag, TagError> {

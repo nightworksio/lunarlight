@@ -21,7 +21,7 @@ impl Range {
     ///
     /// # Errors
     ///
-    /// [`TagError::TooLong`] for more than [`Tag::LONGEST`] bytes, whatever
+    /// [`TagError::TooLong`] for more than [`Tag::MOST_BYTES`] bytes, whatever
     /// they hold, [`TagError::NotUtf8`] for bytes that are not UTF-8, and
     /// otherwise as [`str::parse`] refuses the text.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, TagError> {
@@ -67,7 +67,7 @@ impl FromStr for Range {
     type Err = TagError;
 
     fn from_str(text: &str) -> Result<Self, TagError> {
-        if text.len() > Tag::LONGEST {
+        if text.len() > Tag::MOST_BYTES {
             return Err(TagError::TooLong);
         }
         let mut kept = Vec::new();

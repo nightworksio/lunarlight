@@ -215,7 +215,7 @@ fn a_name_that_is_no_language_is_refused() {
 
 #[test]
 fn a_long_text_is_refused_before_it_is_read() {
-    let longest = format!("b+{}", "a".repeat(Tag::LONGEST - 2));
+    let longest = format!("b+{}", "a".repeat(Tag::MOST_BYTES - 2));
     assert_eq!(kind(Spelling::Android.read(&longest)), "malformed");
     let long = format!("{longest}a");
     for spelling in EVERY {

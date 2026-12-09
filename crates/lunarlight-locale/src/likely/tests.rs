@@ -131,7 +131,7 @@ fn variants_and_extensions_are_kept() {
 #[test]
 fn a_tag_too_long_to_be_maximized_is_refused() {
     let long = format!("en-x-{}-abcdef", ["abcdefgh"; 13].join("-"));
-    assert_eq!(long.len(), Tag::LONGEST);
+    assert_eq!(long.len(), Tag::MOST_BYTES);
     assert_eq!(tag(&long).maximize(), Err(TagError::TooLong));
     // What is taken away needs no room.
     assert_eq!(tag(&long).minimize(), Ok(tag(&long)));
