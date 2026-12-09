@@ -1,0 +1,26 @@
+{
+  "component": "codegen",
+  "case": "writer/python/docstring-tab",
+  "input": {
+    "language": "python",
+    "steps": [
+      {
+        "doc": "a\tb\t"
+      },
+      {
+        "open": "def f():"
+      },
+      {
+        "doc": "First\tline\n\n\tThird"
+      },
+      {
+        "line": "pass"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "\"\"\"a\tb\"\"\"\ndef f():\n    \"\"\"First\tline\n\n    \tThird\n    \"\"\"\n    pass\n"
+    }
+  }
+}
