@@ -76,17 +76,38 @@ final readonly class IdempotencyKey implements Stringable
         }
         $value = trim($sent[0][1], " \t");
         if (str_starts_with($value, '"')) {
-            // A run of plain bytes, or an escape, is taken whole and never given back, which no
-            // match needs, so that a long string takes no frame of PCRE's stack for each byte.
-            if (preg_match('/\A"((?:[^"\\\\]++|\\\\["\\\\])*+)"\z/', $value, $quoted) !== 1) {
+            $value = self::unquoted(substr($value, 1));
+            if ($value === null) {
                 return null;
             }
-            $value = (string) preg_replace('/\\\\(.)/', '$1', $quoted[1]);
         }
         try {
             return self::new($value);
         } catch (IdempotencyKeyError) {
             return null;
+        }
+    }
+
+    /**
+     * The rest of a structured-field string after its opening quote, its escapes undone, where it
+     * is closed at its end (RFC 9651, section 4.2.5): a `\\` stands only before a `"` or a `\\`. It
+     * is read a run at a time, as the crate reads it, where a pattern that repeats a run or an
+     * escape counts each against PCRE's limits.
+     */
+    private static function unquoted(string $quoted): ?string
+    {
+        $unquoted = '';
+        $at = 0;
+        while (true) {
+            $run = strcspn($quoted, '"\\', $at);
+            $unquoted .= substr($quoted, $at, $run);
+            $at += $run;
+            $escaped = ($quoted[$at] ?? '') === '\\' ? $quoted[$at + 1] ?? '' : null;
+            if ($escaped !== '"' && $escaped !== '\\') {
+                return $escaped === null && $at === \strlen($quoted) - 1 ? $unquoted : null;
+            }
+            $unquoted .= $escaped;
+            $at += 2;
         }
     }
 
