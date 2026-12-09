@@ -1,7 +1,7 @@
 //! Layer 3, edges, runtime adapter: the egress policy carried out with Spin's
 //! outbound HTTP.
 //!
-//! [`client`](fn@client) is an [`Http`](lunarlight_http::Http) that checks
+//! `client` is an [`Http`](lunarlight_http::Http) that checks
 //! every request against a [`Policy`](lunarlight_egress::Policy) before it is
 //! sent. It exists on `wasm32-wasip2`, and sends through the host's `wasi:http`,
 //! so it runs on any host of components that has one. Anywhere else this crate
