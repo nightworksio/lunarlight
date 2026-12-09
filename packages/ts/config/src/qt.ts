@@ -1,0 +1,428 @@
+// Keys and values as `QSettings` writes and reads them in an INI file, as the Rust crate's `ini::qt`
+// does after Qt 6's `qsettings.cpp`: `iniUnescapedKey`, `iniEscapedKey`, `iniUnescapedStringList`
+// with `stringToVariant`, and `variantToString` with `iniEscapedString` and `iniEscapedStringList`.
+// A JavaScript string is UTF-16, as the text Qt works on is, so a value is read a unit at a time.
+
+/** What an {@link IniValue} is. */
+export type IniKind = 'text' | 'list' | 'bytes' | 'rect' | 'size' | 'point' | 'invalid' | 'kept';
+
+type Held = string | readonly IniValue[] | Uint8Array | readonly number[] | undefined;
+
+/**
+ * A value of an INI file, as `QSettings` reads it, as the Rust crate's `ini::Value` holds it: text,
+ * a list, bytes, a geometry, no value, or Qt's binary stream kept as written. What it holds is kept
+ * where no inspection or serialisation shows it: a setting may be a credential.
+ */
+export class IniValue {
+    /** `text`, `list`, `bytes`, `rect`, `size`, `point`, `invalid` or `kept`. */
+    readonly kind: IniKind;
+    readonly #held: Held;
+
+    private constructor(kind: IniKind, held?: Held) {
+        this.kind = kind;
+        this.#held = held;
+    }
+
+    /** Text. */
+    static text(text: string): IniValue {
+        return new IniValue('text', text);
+    }
+
+    /** A list, each item a value of its own. Qt writes a list of one item as that item alone. */
+    static list(items: readonly IniValue[]): IniValue {
+        return new IniValue('list', [...items]);
+    }
+
+    /** `@ByteArray(…)`: the bytes. */
+    static bytes(bytes: Uint8Array): IniValue {
+        return new IniValue('bytes', Uint8Array.from(bytes));
+    }
+
+    /** `@Rect(x y width height)`. */
+    static rect(x: number, y: number, width: number, height: number): IniValue {
+        return new IniValue('rect', [x, y, width, height]);
+    }
+
+    /** `@Size(width height)`. */
+    static size(width: number, height: number): IniValue {
+        return new IniValue('size', [width, height]);
+    }
+
+    /** `@Point(x y)`. */
+    static point(x: number, y: number): IniValue {
+        return new IniValue('point', [x, y]);
+    }
+
+    /** `@Invalid()`, no value, which Qt also writes for an empty list. */
+    static invalid(): IniValue {
+        return new IniValue('invalid');
+    }
+
+    /** `@Variant(…)` or `@DateTime(…)`, Qt's binary stream: the text it reads as. */
+    static kept(text: string): IniValue {
+        return new IniValue('kept', text);
+    }
+
+    /** The text of a `text` or a `kept` value; `undefined` for any other. */
+    said(): string | undefined {
+        return typeof this.#held === 'string' ? this.#held : undefined;
+    }
+
+    /** The bytes of a `bytes` value; `undefined` for any other. */
+    bytes(): Uint8Array | undefined {
+        return this.#held instanceof Uint8Array ? Uint8Array.from(this.#held) : undefined;
+    }
+
+    /** The items of a list; none for any other value. */
+    items(): IniValue[] {
+        return this.kind === 'list' && Array.isArray(this.#held)
+            ? this.#held.filter((item): item is IniValue => item instanceof IniValue)
+            : [];
+    }
+
+    /** The numbers of a geometry, in the order Qt writes them; none for any other value. */
+    numbers(): number[] {
+        return this.kind !== 'list' && Array.isArray(this.#held)
+            ? this.#held.filter((item): item is number => typeof item === 'number')
+            : [];
+    }
+}
+
+/** @internal The key or the section name `written`, as Qt reads it. */
+export function unescapedKey(written: string): string {
+    let out = '';
+    for (let at = 0; at < written.length;) {
+        const unit = written[at++] ?? '';
+        if (unit === '\\') {
+            out += '/';
+            continue;
+        }
+        if (unit !== '%' || at === written.length) {
+            out += unit;
+            continue;
+        }
+        const wide = written[at] === 'U';
+        const first = wide ? at + 1 : at;
+        const digits = written.slice(first, first + (wide ? 4 : 2));
+        if (/^[0-9a-fA-F]+$/u.test(digits) && digits.length === (wide ? 4 : 2)) {
+            out += String.fromCharCode(Number.parseInt(digits, 16));
+            at = first + digits.length;
+        } else {
+            out += '%';
+        }
+    }
+    return wellFormed(out);
+}
+
+/** @internal The key or the section name `key`, as Qt writes it. */
+export function escapedKey(key: string): string {
+    let out = '';
+    for (let at = 0; at < key.length; at++) {
+        const unit = key.charCodeAt(at);
+        const character = key[at] ?? '';
+        if (character === '/') {
+            out += '\\';
+        } else if (/^[A-Za-z0-9_.-]$/u.test(character)) {
+            out += character;
+        } else if (unit <= 0xff) {
+            out += `%${hex(unit, 2)}`;
+        } else {
+            out += `%U${hex(unit, 4)}`;
+        }
+    }
+    return out;
+}
+
+/** `unit` in upper-case hex, `width` digits at least. */
+function hex(unit: number, width: number): string {
+    return unit.toString(16).toUpperCase().padStart(width, '0');
+}
+
+/** @internal The value the text after a key's `=` says, as Qt reads it. */
+export function unescaped(raw: string): IniValue {
+    const [items, list] = itemsOf(raw);
+    const values = items.map((item) => typed(wellFormed(item)));
+    return list ? IniValue.list(values) : (values[0] ?? IniValue.text(''));
+}
+
+/**
+ * The items of a value, as `iniUnescapedStringList` reads them, and whether a `,` outside quotes
+ * makes them a list.
+ */
+function itemsOf(raw: string): [string[], boolean] {
+    const items: string[] = [];
+    let item = '';
+    let list = false;
+    let quoted = false;
+    let inQuotes = false;
+    let at = skipSpaces(raw, 0);
+    let keep = 0;
+    while (at < raw.length) {
+        const unit = raw[at++] ?? '';
+        if (unit === '\\') {
+            if (at >= raw.length) {
+                // A `\` that ends the value ends it with no spaces chopped.
+                keep = item.length;
+                break;
+            }
+            const [pushed, next] = escape(raw, at + 1, raw[at] ?? '');
+            item += pushed;
+            at = next;
+            keep = item.length;
+        } else if (unit === '"') {
+            quoted = true;
+            inQuotes = !inQuotes;
+            if (!inQuotes) {
+                at = skipSpaces(raw, at);
+            }
+        } else if (unit === ',' && !inQuotes) {
+            items.push(quoted ? item : chop(item, keep));
+            list = true;
+            [item, quoted, keep] = ['', false, 0];
+            at = skipSpaces(raw, at);
+        } else {
+            item += unit;
+        }
+    }
+    items.push(quoted ? item : chop(item, keep));
+    return [items, list];
+}
+
+const NAMED: Readonly<Record<string, string>> = {
+    a: '\x07',
+    b: '\b',
+    f: '\f',
+    n: '\n',
+    r: '\r',
+    t: '\t',
+    v: '\v',
+    '"': '"',
+    '?': '?',
+    "'": "'",
+    '\\': '\\',
+};
+
+/** What the escape `\` and `next` gives, with the unit after it at `at`, and where the text goes on. */
+function escape(raw: string, at: number, next: string): [string, number] {
+    const named = NAMED[next];
+    if (named !== undefined) {
+        return [named, at];
+    }
+    if (next === '\n' || next === '\r') {
+        // A line end escaped goes on to the next line; `\r\n` and `\n\r` are one line end.
+        const other = raw[at];
+        const paired = (other === '\n' || other === '\r') && other !== next;
+        return ['', paired ? at + 1 : at];
+    }
+    const octal = next >= '0' && next <= '7';
+    if (next !== 'x' && !octal) {
+        // Any other character after a `\` is dropped with it.
+        return ['', at];
+    }
+    const radix = octal ? 8 : 16;
+    let value = octal ? Number(next) : 0;
+    let digits = octal ? 1 : 0;
+    let digit = digitOf(raw[at], radix);
+    while (digit !== undefined) {
+        value = (value * radix + digit) & 0xffff;
+        at += 1;
+        digits += 1;
+        digit = digitOf(raw[at], radix);
+    }
+    // `\x` with no digit after it gives nothing.
+    return [digits > 0 ? String.fromCharCode(value) : '', at];
+}
+
+/** The value of the digit `character` in `radix`, or `undefined` where it is none. */
+function digitOf(character: string | undefined, radix: number): number | undefined {
+    const value = '0123456789abcdef'.indexOf((character ?? '').toLowerCase());
+    return character?.length === 1 && value >= 0 && value < radix ? value : undefined;
+}
+
+function skipSpaces(raw: string, at: number): number {
+    while (raw[at] === ' ' || raw[at] === '\t') {
+        at += 1;
+    }
+    return at;
+}
+
+/** `item` with the spaces and tabs at its end gone, back to `keep` units, what an escape gave. */
+function chop(item: string, keep: number): string {
+    let end = item.length;
+    while (end > keep && (item[end - 1] === ' ' || item[end - 1] === '\t')) {
+        end -= 1;
+    }
+    return item.slice(0, end);
+}
+
+/** The value the item `text` is, as `stringToVariant` reads it. */
+function typed(text: string): IniValue {
+    if (text.startsWith('@') && text.endsWith(')')) {
+        const inside = (prefix: string): string | undefined =>
+            text.startsWith(prefix) ? text.slice(prefix.length, -1) : undefined;
+        const bytes = inside('@ByteArray(');
+        if (bytes !== undefined) {
+            const units = Array.from({ length: bytes.length }, (_, at) => bytes.charCodeAt(at));
+            return IniValue.bytes(Uint8Array.from(units, (unit) => (unit <= 0xff ? unit : 0x3f)));
+        }
+        const said = inside('@String(');
+        if (said !== undefined) {
+            return IniValue.text(said);
+        }
+        if (text.startsWith('@Variant(') || text.startsWith('@DateTime(')) {
+            return IniValue.kept(text);
+        }
+        const geometry = geometryOf(text);
+        if (geometry !== undefined) {
+            return geometry;
+        }
+        if (text === '@Invalid()') {
+            return IniValue.invalid();
+        }
+    }
+    return IniValue.text(text.startsWith('@@') ? text.slice(1) : text);
+}
+
+/** Each geometry Qt writes, and how many numbers it holds. */
+const GEOMETRIES = [
+    ['@Rect(', 4],
+    ['@Size(', 2],
+    ['@Point(', 2],
+] as const;
+
+/** The `@Rect`, `@Size` or `@Point` the item `text` is, where it has as many numbers as it takes. */
+function geometryOf(text: string): IniValue | undefined {
+    const found = GEOMETRIES.find(([prefix]) => text.startsWith(prefix));
+    if (found === undefined) {
+        return undefined;
+    }
+    const [prefix, count] = found;
+    const numbers = numbersOf(text.slice(prefix.length));
+    const [a = 0, b = 0, c = 0, d = 0] = numbers;
+    if (numbers.length !== count) {
+        return undefined;
+    }
+    if (prefix === '@Rect(') {
+        return IniValue.rect(a, b, c, d);
+    }
+    return prefix === '@Size(' ? IniValue.size(a, b) : IniValue.point(a, b);
+}
+
+/**
+ * The numbers in `text`, what follows a `(`, as `splitArgs` parts them and `toInt` reads each: an
+ * item ends at a space and at each `)`, and one that is no number is 0.
+ */
+function numbersOf(text: string): number[] {
+    const numbers: number[] = [];
+    let item = '';
+    for (const character of text) {
+        if (character === ')') {
+            numbers.push(number(item));
+        } else if (character === ' ') {
+            numbers.push(number(item));
+            item = '';
+        } else {
+            item += character;
+        }
+    }
+    return numbers;
+}
+
+/** The number `item` says, as `QString::toInt` reads it; 0 for anything else. */
+function number(item: string): number {
+    const trimmed = item.replace(/^[ \t\n\r\v\f]+|[ \t\n\r\v\f]+$/gu, '');
+    if (!/^[+-]?[0-9]+$/u.test(trimmed)) {
+        return 0;
+    }
+    const value = Number(trimmed);
+    return value >= -2_147_483_648 && value <= 2_147_483_647 ? value : 0;
+}
+
+/** @internal `value` as Qt writes it after a key's `=`; `undefined` for a list within a list. */
+export function escaped(value: IniValue): string | undefined {
+    if (value.kind !== 'list') {
+        return escapedString(spelled(value));
+    }
+    const items = value.items();
+    if (items.length === 0) {
+        return '@Invalid()';
+    }
+    if (items.some((item) => item.kind === 'list')) {
+        return undefined;
+    }
+    return items.map((item) => escapedString(spelled(item))).join(', ');
+}
+
+/** The text Qt makes of a value that is no list, as `variantToString` makes it. */
+function spelled(value: IniValue): string {
+    const said = value.said() ?? '';
+    const numbers = value.numbers().join(' ');
+    switch (value.kind) {
+        case 'text':
+            if (said.includes('\0')) {
+                return `@String(${said})`;
+            }
+            return said.startsWith('@') ? `@${said}` : said;
+        case 'kept':
+            return said;
+        case 'bytes':
+            return `@ByteArray(${String.fromCharCode(...(value.bytes() ?? []))})`;
+        case 'rect':
+            return `@Rect(${numbers})`;
+        case 'size':
+            return `@Size(${numbers})`;
+        case 'point':
+            return `@Point(${numbers})`;
+        default:
+            return '@Invalid()';
+    }
+}
+
+const ESCAPES: Readonly<Record<string, string>> = {
+    '\x07': '\\a',
+    '\b': '\\b',
+    '\f': '\\f',
+    '\n': '\\n',
+    '\r': '\\r',
+    '\t': '\\t',
+    '\v': '\\v',
+    '"': '\\"',
+    '\\': '\\\\',
+};
+
+/** `text` as `iniEscapedString` writes it. */
+function escapedString(text: string): string {
+    // A byte array and a binary stream are written a character a byte, each past ASCII as its code;
+    // anything else as UTF-8.
+    const codec = !(text.startsWith('@ByteArray(') || text.startsWith('@Variant('));
+    let out = '';
+    let digitEscaped = false;
+    for (let at = 0; at < text.length; at++) {
+        const unit = text.charCodeAt(at);
+        const character = text[at] ?? '';
+        if (digitEscaped && /^[0-9a-fA-F]$/u.test(character)) {
+            out += `\\x${unit.toString(16)}`;
+            continue;
+        }
+        digitEscaped = false;
+        const named = ESCAPES[character];
+        if (character === '\0') {
+            out += '\\0';
+            digitEscaped = true;
+        } else if (named !== undefined) {
+            out += named;
+        } else if (unit <= 0x1f || (unit >= 0x7f && !codec)) {
+            out += `\\x${unit.toString(16)}`;
+            digitEscaped = true;
+        } else {
+            out += character;
+        }
+    }
+    const quotes = /[;,=]/u.test(text) || out.startsWith(' ') || out.endsWith(' ');
+    return quotes ? `"${out}"` : out;
+}
+
+/** `text` with each unpaired surrogate read as U+FFFD. */
+function wellFormed(text: string): string {
+    return text.replace(/[\uD800-\uDFFF]/gu, '�');
+}

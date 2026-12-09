@@ -4,7 +4,8 @@
  *
  * - {@link Dotenv} reads an environment file as Docker Compose reads it, and sets a value so that
  *   Compose reads back exactly that value and expands nothing in it.
- * - {@link Ini} reads an INI file as Qt's settings do, a key's groups parted by `\`.
+ * - {@link Ini} reads an INI file as Qt's settings do, each value an {@link IniValue} of the type Qt
+ *   reads, and sets a value as Qt writes it.
  * - {@link get} and {@link set} reach a value by a dotted path, which {@link dotted} reads, in a
  *   YAML, an INI or a `.env` file alike.
  * - {@link Regions} are blocks of another program's file the caller writes and owns.
@@ -16,6 +17,7 @@
 export { Dotenv } from './dotenv.ts';
 export { ConfigError, type Reason } from './error.ts';
 export { Ini } from './ini.ts';
+export { type IniKind, IniValue } from './qt.ts';
 export { BYTES, LINES, type Limits } from './limits.ts';
 export { Marker, Standing } from './marker.ts';
 export { dotted, type Format, get, set } from './path.ts';

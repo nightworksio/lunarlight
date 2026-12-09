@@ -5,8 +5,9 @@ import type { YamlError } from '@nightworksio/lunarlight-yaml';
 /**
  * Why a file is not read or not changed, by the name it has in every language: `too_large` and
  * `too_many_lines` for a file past its limits, `line_break`, `key`, `path`, `marks` and `body` for
- * what was asked, `unclosed` for a `.env` value a quote left open would take, and `yaml` for a YAML
- * file the yaml package refuses, whose own kind the error carries.
+ * what was asked, `nested` for a list within a list in an INI file, `unclosed` for a `.env` value a
+ * quote left open would take, and `yaml` for a YAML file the yaml package refuses, whose own kind
+ * the error carries.
  */
 export type Reason =
     | 'too_large'
@@ -16,6 +17,7 @@ export type Reason =
     | 'path'
     | 'marks'
     | 'body'
+    | 'nested'
     | 'unclosed'
     | 'yaml';
 
@@ -28,6 +30,7 @@ const SAYS: Readonly<Record<Reason, (limit: number | undefined) => string>> = {
     path: () => 'the format cannot name the path',
     marks: () => 'the marks could be read as each other or as nothing',
     body: () => "the region's body holds a line that starts as a mark",
+    nested: () => 'a list within a list has no place in an INI file',
     unclosed: () => 'a quote nothing closes would take the value written',
     yaml: () => 'the YAML is refused',
 };

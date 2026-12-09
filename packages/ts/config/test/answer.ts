@@ -3,19 +3,35 @@
 
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
 import {
+    ConfigError,
     dotted,
     Dotenv,
     type Format,
     get,
     Ini,
+    IniValue,
     type Limits,
     Marker,
     Regions,
     set,
 } from '../src/index.ts';
 
-/** What this package answers for `input`, by its kind. */
+/**
+ * What this package answers for `input`, by its kind, a refusal as its kind and the byte and the
+ * line it is at, `null` where what was asked is the reason.
+ */
 export function answer(input: Fields): unknown {
+    try {
+        return answered(input);
+    } catch (error) {
+        if (!(error instanceof ConfigError)) {
+            throw error;
+        }
+        return { error: error.kind, at: error.at ?? null, line: error.line ?? null };
+    }
+}
+
+function answered(input: Fields): unknown {
     const { kind, limits: bounds, ...rest } = input;
     const { tags, ...sizes } =
         bounds === undefined ? {} : fields(bounds, ['bytes', 'lines', 'tags']);
@@ -61,25 +77,81 @@ function ini(how: string | undefined, input: Fields, limits: Limits): unknown {
         section,
         key,
         value,
-    } = fields(input, ['text', 'section', 'key', 'value']);
+        typed,
+    } = fields(input, ['text', 'section', 'key', 'value', 'typed']);
     const file = Ini.read(text(written), limits);
     const named = section === null ? undefined : optional(section);
     if (how === 'read') {
         return {
-            sections: file.sections(),
+            sections: file.sections().map((name) => name ?? null),
             settings: file.settings().map(([held, name, said]) => ({
                 section: held ?? null,
                 key: name,
-                value: said,
+                value: shown(said),
             })),
         };
     }
     if (how === 'set') {
-        file.set(named, text(key), text(value));
+        const given = typed === undefined ? IniValue.text(text(value)) : typedOf(typed);
+        file.setValue(named, text(key), given);
         return file.text;
     }
     const removed = file.remove(named, text(key));
     return { text: file.text, removed };
+}
+
+/** An INI value, as a vector writes one. */
+function shown(value: IniValue): unknown {
+    switch (value.kind) {
+        case 'text':
+        case 'kept':
+            return { [value.kind]: value.said() };
+        case 'list':
+            return { list: value.items().map(shown) };
+        case 'bytes':
+            return {
+                bytes_hex: Array.from(value.bytes() ?? [], (byte) =>
+                    byte.toString(16).padStart(2, '0'),
+                ).join(''),
+            };
+        case 'invalid':
+            return { invalid: true };
+        default:
+            return { [value.kind]: value.numbers() };
+    }
+}
+
+/** The INI value a vector writes. */
+function typedOf(json: unknown): IniValue {
+    const [[kind, held] = ['', undefined]] = Object.entries(
+        fields(json, ['text', 'kept', 'bytes_hex', 'list', 'rect', 'size', 'point', 'invalid']),
+    );
+    const numbers = Array.isArray(held) ? held.filter((item) => typeof item === 'number') : [];
+    const [a = 0, b = 0, c = 0, d = 0] = numbers;
+    switch (kind) {
+        case 'text':
+            return IniValue.text(text(held));
+        case 'kept':
+            return IniValue.kept(text(held));
+        case 'bytes_hex':
+            return IniValue.bytes(
+                Uint8Array.from(text(held).match(/../gu) ?? [], (pair) =>
+                    Number.parseInt(pair, 16),
+                ),
+            );
+        case 'list':
+            return IniValue.list(list(held).map(typedOf));
+        case 'rect':
+            return IniValue.rect(a, b, c, d);
+        case 'size':
+            return IniValue.size(a, b);
+        case 'point':
+            return IniValue.point(a, b);
+        case 'invalid':
+            return IniValue.invalid();
+        default:
+            throw new TypeError(`no INI value ${kind}`);
+    }
 }
 
 function path(how: string | undefined, input: Fields, limits: Limits): unknown {

@@ -10,6 +10,7 @@ import {
     Dotenv,
     get,
     Ini,
+    IniValue,
     LINES,
     Marker,
     Regions,
@@ -80,8 +81,9 @@ describe('an error', () => {
             refusal(() => {
                 Dotenv.read('A="open\n').set('B', 'a b');
             }),
+            refusal(() => new Regions('# >', '# <').put('', 'a\nb', '')),
             refusal(() => {
-                Ini.read('').set(undefined, 'k', 'a\nb');
+                Ini.read('').setValue(undefined, 'k', IniValue.list([IniValue.list([])]));
             }),
         ].map((error) => error.message);
         expect(said).toEqual([
@@ -90,6 +92,7 @@ describe('an error', () => {
             "the region's body holds a line that starts as a mark",
             'line 1: a quote nothing closes would take the value written',
             'what is written into one line holds a line end',
+            'a list within a list has no place in an INI file',
         ]);
     });
 });
@@ -125,9 +128,34 @@ describe('a file of settings', () => {
         expect(inspect(file)).not.toContain('two');
         const ini = Ini.read('[a]\nk=secret\n');
         expect(ini.sections()).toEqual(['a']);
-        expect(ini.get('a', 'k')).toBe('secret');
+        expect(ini.get('a', 'k')?.said()).toBe('secret');
         expect(ini.remove('b', 'k')).toBe(false);
         expect(inspect(ini)).not.toContain('secret');
+    });
+
+    test('answers an INI value as its kind, and shows nothing else of it', () => {
+        const ini = Ini.read('k=a, @Rect(1 2 3 4)\nb=@ByteArray(hunter2)\n');
+        const listed = ini.get(undefined, 'k');
+        expect(listed?.kind).toBe('list');
+        const [text, rect] = listed?.items() ?? [];
+        expect([text?.said(), text?.items(), text?.numbers(), text?.bytes()]).toEqual([
+            'a',
+            [],
+            [],
+            undefined,
+        ]);
+        expect([rect?.said(), rect?.numbers()]).toEqual([undefined, [1, 2, 3, 4]]);
+        expect([listed?.said(), listed?.numbers()]).toEqual([undefined, []]);
+        const bytes = ini.get(undefined, 'b');
+        expect(new TextDecoder().decode(bytes?.bytes())).toBe('hunter2');
+        expect([bytes?.said(), bytes?.items(), bytes?.numbers()]).toEqual([undefined, [], []]);
+        expect(inspect(bytes)).not.toContain('hunter2');
+        expect(JSON.stringify(bytes)).not.toContain('hunter2');
+        expect([IniValue.size(3, 4).numbers(), IniValue.point(5, 6).numbers()]).toEqual([
+            [3, 4],
+            [5, 6],
+        ]);
+        expect([IniValue.invalid().said(), IniValue.invalid().items()]).toEqual([undefined, []]);
     });
 });
 

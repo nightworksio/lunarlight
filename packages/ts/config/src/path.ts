@@ -42,11 +42,13 @@ export function dotted(path: string): string[] {
 }
 
 /**
- * The value at `path` of `text`, a file in `format`, as text: a string as it reads, and in YAML an
- * integer in decimal and a boolean as `true` or `false`. Nothing where the file holds no such value,
- * or a null, a float, a sequence or a mapping there. In YAML each step is a key of a mapping, or the
- * index of an item of a sequence. In an INI file the first step is the section and the rest is the
- * key, joined by `\` as Qt keeps a group within a group; a path of one step is a key in no section.
+ * The value at `path` of `text`, a file in `format`, as text: a string as it reads; in YAML an
+ * integer in decimal and a boolean as `true` or `false`; in an INI file a byte array that is UTF-8
+ * as its text. Nothing where the file holds no such value, or a null, a float, a sequence or a
+ * mapping there, or in an INI file a list, a geometry, no value or a binary stream. In YAML each
+ * step is a key of a mapping, or the index of an item of a sequence. In an INI file the first step
+ * is the section and the rest is the key, joined by `/` as Qt names a group within a group; a path
+ * of one step is a key in no section, which Qt writes under `[General]`.
  * In a `.env` file the one step is the key.
  *
  * @throws {ConfigError} `path` for a path with an empty step or a number of steps the format has no
@@ -64,7 +66,11 @@ export function get(
     }
     if (format === 'ini') {
         const [section, key] = sectionAndKey(path);
-        return Ini.read(text, limits).get(section, key);
+        const value = Ini.read(text, limits).get(section, key);
+        if (value?.kind === 'bytes') {
+            return utf8(value.bytes());
+        }
+        return value?.kind === 'text' ? value.said() : undefined;
     }
     let root: Node;
     try {
@@ -174,5 +180,14 @@ function sectionAndKey(path: readonly string[]): readonly [string | undefined, s
     if (first === undefined) {
         throw new ConfigError('path');
     }
-    return rest.length === 0 ? [undefined, first] : [first, rest.join('\\')];
+    return rest.length === 0 ? [undefined, first] : [first, rest.join('/')];
+}
+
+/** The text the UTF-8 `bytes` are, or nothing where they are not UTF-8. */
+function utf8(bytes: Uint8Array | undefined): string | undefined {
+    try {
+        return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+    } catch {
+        return undefined;
+    }
 }

@@ -1,13 +1,17 @@
-// An INI file, read and written as Qt's settings read it, without disturbing it, as the Rust crate's
-// `Ini` does.
+// An INI file, read and written as Qt's settings read and write it, without disturbing it, as the
+// Rust crate's `Ini` does after Qt 6's `qsettings.cpp`.
 
 import { ConfigError } from './error.ts';
 import type { Limits } from './limits.ts';
-import { breaks, lineEnd, linesOf, removedFrom } from './lines.ts';
+import { lineEnd, linesOf, removedFrom } from './lines.ts';
+import { escaped, escapedKey, IniValue, unescaped, unescapedKey } from './qt.ts';
 
-/** A section's header: its name, and where the line after it starts. */
+/** What Qt trims from a key and a section's name. */
+const BLANK = /^[ \t\n\v\f\r]+|[ \t\n\v\f\r]+$/gu;
+
+/** A section's header: its name, `undefined` for `General`, and where the line after it starts. */
 interface Header {
-    readonly name: string;
+    readonly name: string | undefined;
     readonly end: number;
 }
 
@@ -16,26 +20,28 @@ interface Entry {
     /** The header it stands under, or none before the first. */
     readonly header: number | undefined;
     readonly key: string;
-    readonly value: string;
+    readonly value: IniValue;
+    /** Where the line it starts on starts. */
     readonly start: number;
     /** Where its key ends: what follows, to `raw`, is its `=` and the white space beside it. */
     readonly keyEnd: number;
-    /** Its value as written, to the end of the line's text. */
+    /** Its value as written, to the end of its text before a comment. */
     readonly raw: number;
     readonly rawEnd: number;
+    /** Where the line after it starts. */
     readonly end: number;
 }
 
 /**
  * An INI file: its text, and the sections and settings in it.
  *
- * A line is a section where it is `[name]`, a setting where it is `key=value`, white space around
- * either part left out, and a comment where it starts with `;` or `#`. A setting before the first
- * section is in no section; a section written twice is one section, and a key set twice is read
- * where it is set last. Qt keeps a group within a group in the key, parted by `\`: `WebUI\Port` of
- * `[Preferences]`. A value written wholly between double quotes is the text inside them, `\"` read
- * as `"` and `\\` as `\`. A value is written in double quotes where it has white space at an edge
- * or holds `"`, `\`, `,`, `;` or `#`, and as it is otherwise.
+ * A line is a section where it starts with `[`, a setting where it has an `=` outside double
+ * quotes, and a comment where it starts with `;`; a `;` outside quotes ends a line, and a `#` is no
+ * comment. A value in quotes, or a line that ends with `\`, goes on over the line end. A section
+ * named `General`, in any case, holds the keys in no section, and `[%General]` is the section
+ * `General`. A key and a section are read as Qt reads them: `\` is the `/` that parts a group from a
+ * key, and `%XX` and `%UXXXX` are characters. A value is an {@link IniValue}. A key, a section and a
+ * value are written as Qt writes them.
  */
 export class Ini {
     readonly #limits: Limits;
@@ -44,17 +50,19 @@ export class Ini {
     #entries: Entry[] = [];
 
     private constructor(text: string, limits: Limits) {
-        for (const { start, content, end } of linesOf(text, limits)) {
-            const body = trim(text.slice(start, content));
-            if (body === '' || body.startsWith(';') || body.startsWith('#')) {
-                continue;
-            }
-            if (body.length >= 2 && body.startsWith('[') && body.endsWith(']')) {
-                this.#headers.push({ name: trim(body.slice(1, -1)), end });
+        linesOf(text, limits);
+        for (let line = logical(text, 0); line !== undefined; line = logical(text, line.end)) {
+            const { start, end, equals } = line;
+            const body = text.slice(start, end);
+            if (body.startsWith('[')) {
+                const close = body.indexOf(']');
+                const name = body.slice(1, close < 0 ? undefined : close).replace(BLANK, '');
+                this.#headers.push({ name: section(name), end: afterLine(text, end) });
                 continue;
             }
             const header = this.#headers.length === 0 ? undefined : this.#headers.length - 1;
-            const found = entry(text, start, content, end, header);
+            const found =
+                equals === undefined ? undefined : entry(text, start, end, equals, header);
             if (found !== undefined) {
                 this.#entries.push(found);
             }
@@ -78,49 +86,66 @@ export class Ini {
         return this.#text;
     }
 
-    /** The value of `key` in `section`, or in no section where it is `undefined`, where set last. */
-    get(section: string | undefined, key: string): string | undefined {
+    /**
+     * The value of `key` in `section`, or in no section where it is `undefined`, where the file sets
+     * it last. A key's groups are parted by `/`, as Qt names them: `WebUI/Port`.
+     */
+    get(section: string | undefined, key: string): IniValue | undefined {
         return this.#last(section, key)?.value;
     }
 
-    /** The name of every section, in the order the file has them, a section written twice twice. */
-    sections(): string[] {
+    /**
+     * The name of every section, in the order the file has them, a section written twice twice;
+     * `undefined` for `General`.
+     */
+    sections(): (string | undefined)[] {
         return this.#headers.map((header) => header.name);
     }
 
     /** Every setting, in the order the file has them: its section, its key and its value there. */
-    settings(): [string | undefined, string, string][] {
+    settings(): [string | undefined, string, IniValue][] {
         return this.#entries.map((entry) => [this.#sectionOf(entry), entry.key, entry.value]);
     }
 
     /**
-     * Sets `key` in `section`, or in no section, to `value`. Where the key is set, its value is
-     * rewritten, the white space after the `=` kept; where more than once, the last. A new key goes
-     * after the last setting of the last header of its section, or straight after that header, with
-     * the `=` and its spacing as the setting before it writes them; a key in no section after the
-     * last such key, or before the first section; a new section at the end, after a blank line.
+     * Sets `key` in `section`, or in no section, to the text `value`, as {@link Ini.setValue} sets
+     * text.
      *
-     * @throws {ConfigError} `line_break` where the section, the key or the value holds a line end,
-     * `key` for a section or a key no reader would read back, and the bounds of the limits it was
-     * read within over the file it would make
+     * @throws {ConfigError} as {@link Ini.setValue}
      */
     set(section: string | undefined, key: string, value: string): void {
-        if (breaks(key) || breaks(value) || (section !== undefined && breaks(section))) {
-            throw new ConfigError('line_break');
-        }
-        if (!isKey(key) || (section !== undefined && !isName(section))) {
+        this.setValue(section, key, IniValue.text(value));
+    }
+
+    /**
+     * Sets `key` in `section`, or in no section, to `value`, written as Qt writes it. Where the key
+     * is set, its value is rewritten, the white space after the `=` and a comment after it kept;
+     * where more than once, the last. A new key goes after the last setting of the last header of
+     * its section, or straight after that header, with the `=` and its spacing as the setting before
+     * it writes them; a key in no section after the last such key, or before the first section; a
+     * new section at the end, after a blank line.
+     *
+     * @throws {ConfigError} `key` for an empty key or section, `nested` for a list within a list,
+     * and the bounds of the limits it was read within over the file it would make
+     */
+    setValue(section: string | undefined, key: string, value: IniValue): void {
+        if (key === '' || section === '') {
             throw new ConfigError('key');
+        }
+        const written = escaped(value);
+        if (written === undefined) {
+            throw new ConfigError('nested');
         }
         const entry = this.#last(section, key);
         const text = this.#text;
         const changed =
             entry === undefined
-                ? this.#added(section, key, written(value))
-                : text.slice(0, entry.raw) + written(value) + text.slice(entry.rawEnd);
+                ? this.#added(section, escapedKey(key), written)
+                : text.slice(0, entry.raw) + written + text.slice(entry.rawEnd);
         this.#become(new Ini(changed, this.#limits));
     }
 
-    /** Takes out the line that sets `key` in `section` last. Says whether there was one. */
+    /** Takes out the lines that set `key` in `section` last. Says whether there were any. */
     remove(section: string | undefined, key: string): boolean {
         const entry = this.#last(section, key);
         if (entry === undefined) {
@@ -138,19 +163,25 @@ export class Ini {
         this.#entries = read.#entries;
     }
 
-    /** The text with `key` set to `value` in `section`, which does not set it. */
-    #added(section: string | undefined, key: string, value: string): string {
+    /** The text with the key written `key` set to `written` in `section`, which does not set it. */
+    #added(section: string | undefined, key: string, written: string): string {
         const text = this.#text;
         const end = lineEnd(text);
-        let line = `${key}${this.#between(section)}${value}${end}`;
-        const header = this.#headers.findLastIndex((held) => held.name === section);
+        let line = `${key}${this.#between(section)}${written}${end}`;
+        const header =
+            section === undefined
+                ? -1
+                : this.#headers.findLastIndex((held) => held.name === section);
         let at: number;
         if (section !== undefined && header < 0) {
             const gap = text === '' || text.endsWith(end + end) ? '' : end;
+            const name = escapedKey(section);
+            // Qt writes the section `General` so that it is not read as the keys in no section.
+            const header = name.toLowerCase() === 'general' ? '%General' : name;
             at = text.length;
-            line = `${gap}[${section}]${end}${line}`;
+            line = `${gap}[${header}]${end}${line}`;
         } else if (section === undefined) {
-            const global = this.#entries.findLast((entry) => entry.header === undefined);
+            const global = this.#entries.findLast((entry) => this.#sectionOf(entry) === undefined);
             at = global?.end ?? this.#firstHeaderStart() ?? text.length;
         } else {
             at = this.#entries
@@ -170,8 +201,10 @@ export class Ini {
         if (first === undefined) {
             return undefined;
         }
-        const line = this.#text.slice(0, first.end).replace(/[\r\n]+$/u, '');
-        return line.lastIndexOf('\n') + 1;
+        return lineStart(
+            this.#text,
+            this.#text.slice(0, first.end).replace(/[\r\n]+$/u, '').length,
+        );
     }
 
     /** What a new setting of `section` writes between its key and its value. */
@@ -193,65 +226,109 @@ export class Ini {
     }
 }
 
-/** `text` with spaces and tabs at its edges gone. */
-function trim(text: string): string {
-    return text.replace(/^[ \t]+|[ \t]+$/gu, '');
+/** The section a header names, as Qt reads it: `undefined` for `General`, `General` for `%General`. */
+function section(name: string): string | undefined {
+    const lower = name.toLowerCase();
+    if (lower === 'general') {
+        return undefined;
+    }
+    return lower === '%general' ? name.slice(1) : unescapedKey(name);
+}
+
+/** A line as Qt reads one: where it starts, where it ends, and its first `=` outside quotes. */
+interface Logical {
+    readonly start: number;
+    readonly end: number;
+    readonly equals: number | undefined;
+}
+
+/**
+ * The next line of `text` from `at` on, as `readIniLine` reads one: where it starts, where it ends,
+ * before its line end or the `;` of a comment, and its first `=` outside quotes; `undefined` where
+ * the text holds no more.
+ */
+function logical(text: string, at: number): Logical | undefined {
+    let start = skipBlank(text, at);
+    let quoted = false;
+    let equals: number | undefined;
+    let index = start;
+    while (index < text.length) {
+        const character = text[index++];
+        if (character === '=' && !quoted && equals === undefined) {
+            equals = index - 1;
+        } else if (character === '\\') {
+            // The character after a `\` is its, a line end among them, and `\r\n` and `\n\r` are
+            // one line end.
+            const escaped = text[index];
+            index += escaped === undefined ? 0 : 1;
+            const pair = `${escaped ?? ''}${text[index] ?? ''}`;
+            index += pair === '\n\r' || pair === '\r\n' ? 1 : 0;
+        } else if (character === '"') {
+            quoted = !quoted;
+        } else if (character === ';' && index === start + 1) {
+            // A comment that starts a line takes the line, and the line after it is read in its
+            // place.
+            while (index < text.length && text[index] !== '\n' && text[index] !== '\r') {
+                index += 1;
+            }
+            index = skipBlank(text, index);
+            start = index;
+        } else if ((character === '\n' || character === '\r' || character === ';') && !quoted) {
+            // A line end ends a line outside quotes, and so does the `;` of a comment after it.
+            index -= 1;
+            break;
+        }
+    }
+    return index > start ? { start, end: index, equals } : undefined;
+}
+
+function skipBlank(text: string, at: number): number {
+    while (at < text.length && ' \t\n\r\v\f'.includes(text[at] ?? '')) {
+        at += 1;
+    }
+    return at;
+}
+
+/** Where the line `end` is on ends, past its line end. */
+function afterLine(text: string, end: number): number {
+    let at = end;
+    while (at < text.length && text[at] !== '\n' && text[at] !== '\r') {
+        at += 1;
+    }
+    if (at >= text.length) {
+        return text.length;
+    }
+    return at + (text.startsWith('\r\n', at) ? 2 : 1);
+}
+
+/** Where the line that `at` is on starts. */
+function lineStart(text: string, at: number): number {
+    const before = text.slice(0, at);
+    return Math.max(before.lastIndexOf('\n'), before.lastIndexOf('\r')) + 1;
 }
 
 function entry(
     text: string,
     start: number,
-    content: number,
     end: number,
+    equals: number,
     header: number | undefined,
 ): Entry | undefined {
-    const body = text.slice(start, content);
-    const equals = body.indexOf('=');
-    if (equals < 0) {
-        return undefined;
-    }
-    const before = body.slice(0, equals);
-    const key = trim(before);
+    const before = text.slice(start, equals);
+    const key = before.replace(BLANK, '');
     if (key === '') {
         return undefined;
     }
-    const after = body.slice(equals + 1);
-    const raw = start + equals + 1 + after.length - after.replace(/^[ \t]+/u, '').length;
+    const after = text.slice(equals + 1, end);
+    const raw = equals + 1 + after.length - after.replace(/^[ \t]+/u, '').length;
     return {
         header,
-        key,
-        value: readValue(after),
-        start,
-        keyEnd: start + before.replace(/[ \t]+$/u, '').length,
+        key: unescapedKey(key),
+        value: unescaped(after),
+        start: lineStart(text, start),
+        keyEnd: start + before.replace(/[ \t\n\v\f\r]+$/u, '').length,
         raw,
-        rawEnd: content,
-        end,
+        rawEnd: Math.max(raw, equals + 1 + after.replace(/[ \t]+$/u, '').length),
+        end: afterLine(text, end),
     };
-}
-
-/** What a value says: what is between its double quotes, where it is wholly between them, or its text. */
-function readValue(raw: string): string {
-    const text = trim(raw);
-    if (!/^"(?:[^"\\]|\\[\s\S])*"$/u.test(text)) {
-        return text;
-    }
-    return text.slice(1, -1).replace(/\\(["\\])/gu, '$1');
-}
-
-/** A value as it is written: in double quotes where a reader would take it otherwise. */
-function written(value: string): string {
-    if (!/^[ \t]|[ \t]$|["\\,;#]/u.test(value)) {
-        return value;
-    }
-    return `"${value.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`;
-}
-
-/** Whether a reader reads `key` back as itself: a name with no `=`, that starts no section or comment. */
-function isKey(key: string): boolean {
-    return isName(key) && !key.includes('=') && !/^[[;#]/u.test(key);
-}
-
-/** Whether `name` is not empty and has no white space at an edge. */
-function isName(name: string): boolean {
-    return name !== '' && trim(name) === name;
 }
