@@ -562,11 +562,6 @@ final readonly class Rules
         return $this->write($text, 0, \strlen($text), $spans, $report)[0];
     }
 
-    /** Whether a private key may go on past its line, which only its own shape lets it. */
-    public function followsKeys(): bool
-    {
-        return array_any($this->shapes, static fn(Shape $shape): bool => $shape->block);
-    }
 
     /**
      * The lines of `text` in which one of `spans` starts. A marker alone is text like any

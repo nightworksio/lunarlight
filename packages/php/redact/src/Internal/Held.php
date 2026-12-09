@@ -64,10 +64,7 @@ final class Held
     /** Each reading after the first as it starts a text. */
     public function afresh(): void
     {
-        $this->again = [];
-        for ($before = 1; $before <= Rules::READINGS; ++$before) {
-            $this->again[] = new Carried(true);
-        }
+        $this->again = array_map(static fn(): Carried => new Carried(true), array_fill(0, Rules::READINGS, null));
     }
 
     /** Takes the next `piece`. */

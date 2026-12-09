@@ -223,22 +223,19 @@ final readonly class Stream
      * What the first reading `written` comes to once it is read again as often as the whole
      * text is.
      *
-     * Where no private key can go on past its line, nothing is carried from one line to the
-     * next when a text is read again, and what is written is read again on its own. Where one
-     * can, each reading after the first goes on from what the last line it read left, as
-     * reading the whole text does. A reading that is handed nothing new, as the one before it
-     * changed nothing, and that has no key open, would read nothing either, and is passed over.
+     * Each reading after the first goes on from what the last line it read left, as reading the
+     * whole text does, which is a private key that is open: nothing else goes past a line when a
+     * text is read again. A reading that is handed nothing new, as the one before it changed
+     * nothing, and that has no key open, would read nothing either, and is passed over.
      *
-     * Nothing written is held for it. What is let go of ends where a line of the text does,
-     * and what a reading writes of it ends with a break or a marker, as a break that a reading
-     * removes leaves a marker or joins one. So the next reading reads its lines whole, and a
-     * marker is a wall that nothing after it changes how what is before it reads.
+     * Nothing written is held for it. Where lines are read, what is let go of ends where a line
+     * of the text does, and what a reading writes of it ends with a break or a marker, as a
+     * break that a reading removes leaves a marker or joins one. So the next reading reads its
+     * lines whole, and a marker is a wall that nothing after it changes how what is before it
+     * reads. Where known values alone are looked for, nothing is read by its line.
      */
     private function readAgain(Held $held, Rules $rules, #[SensitiveParameter] string $written): string
     {
-        if (!$rules->followsKeys()) {
-            return $rules->redacted($written, 1, $this->report);
-        }
         // What the first reading wrote is new to the second.
         $changed = true;
         $text = $written;
