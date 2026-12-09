@@ -337,7 +337,7 @@ Each feature of the module has a size budget, gzipped, and
   table, `statement` its lowercasing. `-http` suggests `intl`, which maps
   a URL's host beyond ASCII by UTS 46 as the WHATWG parser does; without
   it such a host is refused.
-- A ceiling or an option a binding refuses is named as Rust's `{:?}`
+- A limit or an option a binding refuses is named as Rust's `{:?}`
   writes it, and every language quotes it the same way.
 - Composer packages, one per component of the table:
   `nightworksio/lunarlight-redact` (with a Monolog processor and a Laravel
