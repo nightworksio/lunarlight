@@ -2,8 +2,9 @@
 
 JSON read strictly, as the Rust crate `lunarlight-json` reads it: every value
 with the bytes it stands at, a key written twice noticed and never dropped,
-and the same refusals by the same names. No other package, and nothing of
-Node's: it runs in a Worker as it does in Node.
+and the same refusals by the same names. It needs
+`@nightworksio/lunarlight-bytes` and nothing of Node's: it runs in a Worker as
+it does in Node.
 
 ```ts
 import { JsonError, JsonObject, read } from '@nightworksio/lunarlight-json';
