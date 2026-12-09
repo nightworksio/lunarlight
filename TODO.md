@@ -578,9 +578,12 @@ the architecture table lands with the crate.
       chat completions that compatible servers speak, Gemini and Bedrock's
       Converse; and each answer read within a cap as an answer, a refusal,
       a cut-off, an error status or a body that cannot be read, with the
-      usage the service counted. Prompts, batching and checking what the
-      model said stay with the caller. The owner's choice: two projects
-      ask for it, so it is taken. The hard part: each vendor's own dialect
+      usage the service counted. Prompts, batching and what the answer
+      means stay with the caller; its shape is checked here against the
+      schema, since not every provider's strict mode holds. The owner's
+      choices: two projects ask for it, so it is taken; a temperature a
+      provider's API version refuses is refused as `unsupported`, never
+      dropped. The hard part: each vendor's own dialect
       of JSON Schema (a strict mode that refuses some keywords, limits on
       `$ref`), API versions in headers, a model id that is never a
       default, a body that may echo the prompt so that a failure quotes it
