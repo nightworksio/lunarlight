@@ -178,7 +178,7 @@ fn the_rfc_s_ed25519_signature_is_of_the_base_built_here() {
         "Signature",
         "sig-b26=:wqcAqbmYJ2ji2glfAMaRy4gruYYnx2nEFN2HN6jrnDnQCK1u02Gb04v9EDgwUPiu4A0w6vuQv5lIp5WPpBKRCw==:".into(),
     );
-    let presented = Presented::find(&headers, Pick::Label("sig-b26"), FIELD_MOST).unwrap();
+    let presented = Presented::find(&headers, Pick::Label("sig-b26"), MOST_FIELD_BYTES).unwrap();
     assert_eq!(presented.input().keyid(), Some("test-key-ed25519"));
     let base = presented
         .base(&Message::Request(request(&headers)))
@@ -277,7 +277,7 @@ fn a_signature_s_fields_read_back_as_what_it_covers_and_the_same_base() {
     for (name, value) in input.fields("mine", b"sig").unwrap() {
         signed.add(name, value.into());
     }
-    let presented = Presented::find(&signed, Pick::Tag("app"), FIELD_MOST).unwrap();
+    let presented = Presented::find(&signed, Pick::Tag("app"), MOST_FIELD_BYTES).unwrap();
     assert_eq!(presented.label(), "mine");
     assert_eq!(presented.input(), &input);
     assert_eq!(presented.signature(), b"sig");

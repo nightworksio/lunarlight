@@ -1,5 +1,5 @@
 use super::*;
-use crate::message::FIELD_MOST;
+use crate::message::MOST_FIELD_BYTES;
 
 fn with(fields: &[(&str, &str)]) -> Headers {
     Headers::received(fields.iter().copied())
@@ -136,13 +136,13 @@ fn a_signature_field_longer_than_its_bound_is_refused_before_it_is_read() {
             most: 9
         })
     );
-    let flood = format!("app=:{}:", "A".repeat(FIELD_MOST));
+    let flood = format!("app=:{}:", "A".repeat(MOST_FIELD_BYTES));
     let headers = with(&[("signature-input", &input), ("signature", &flood)]);
     assert_eq!(
-        Presented::find(&headers, Pick::Label("app"), FIELD_MOST),
+        Presented::find(&headers, Pick::Label("app"), MOST_FIELD_BYTES),
         Err(Refused::TooLong {
             field: SIGNATURE,
-            most: FIELD_MOST
+            most: MOST_FIELD_BYTES
         })
     );
 }

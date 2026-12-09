@@ -41,7 +41,7 @@ pub const SIGNATURE_INPUT: &str = "signature-input";
 pub const SIGNATURE: &str = "signature";
 /// The most bytes of each signature field read where a receiver names no
 /// other bound: a few signatures over some dozen components each.
-pub const FIELD_MOST: usize = 8192;
+pub const MOST_FIELD_BYTES: usize = 8192;
 
 /// The request a signature is made over, or that a response answers.
 #[derive(Debug, Clone, Copy)]

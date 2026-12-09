@@ -12,7 +12,7 @@ use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
 
 use super::*;
-use crate::message::{Component, FIELD_MOST, Pick, Request};
+use crate::message::{Component, MOST_FIELD_BYTES, Pick, Request};
 use crate::testing::now;
 
 /// An implementation that makes and checks HMAC-SHA256 alone.
@@ -172,7 +172,7 @@ fn a_message_without_a_base_is_neither_signed_nor_checked() {
         missing
     );
     let headers = headers();
-    let presented = Presented::find(&headers, Pick::Label("sig-b25"), FIELD_MOST).unwrap();
+    let presented = Presented::find(&headers, Pick::Label("sig-b25"), MOST_FIELD_BYTES).unwrap();
     assert_eq!(
         now(presented.verify(
             &Hmac,
@@ -188,7 +188,7 @@ fn a_message_without_a_base_is_neither_signed_nor_checked() {
 fn the_rfc_s_signature_holds_and_a_changed_message_s_does_not() {
     let headers = headers();
     let key = key();
-    let presented = Presented::find(&headers, Pick::Label("sig-b25"), FIELD_MOST).unwrap();
+    let presented = Presented::find(&headers, Pick::Label("sig-b25"), MOST_FIELD_BYTES).unwrap();
     let verify = |message: &Message<'_>, algorithm| {
         now(presented.verify(&Hmac, algorithm, VerifyingKey::Shared(&key), message))
     };
@@ -211,7 +211,7 @@ fn a_presented_alg_that_names_another_algorithm_is_refused_before_checking() {
         ("Signature-Input", r#"sig=("@authority");alg="ed25519""#),
     ]);
     headers.add("Signature", "sig=:AAAA:".into());
-    let presented = Presented::find(&headers, Pick::Label("sig"), FIELD_MOST).unwrap();
+    let presented = Presented::find(&headers, Pick::Label("sig"), MOST_FIELD_BYTES).unwrap();
     let key = key();
     assert_eq!(
         now(presented.verify(

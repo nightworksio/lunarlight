@@ -111,7 +111,7 @@ mod runner {
     use lunarlight_signature::cavage;
     use lunarlight_signature::digest::{self, Hash};
     use lunarlight_signature::message::{
-        Component, Demands, FIELD_MOST, Input, Message, Pick, Presented, Request,
+        Component, Demands, Input, MOST_FIELD_BYTES, Message, Pick, Presented, Request,
     };
     use lunarlight_signature::multibase;
     use lunarlight_signature::proof;
@@ -206,7 +206,7 @@ mod runner {
     fn verify(input: &Value) -> Result<Value, &'static str> {
         let held = held(&input["message"]);
         let message = message(&input["message"], &held);
-        let shown = Presented::find(message.headers(), pick(input), FIELD_MOST)
+        let shown = Presented::find(message.headers(), pick(input), MOST_FIELD_BYTES)
             .map_err(|why| why.kind())?;
         let key = key(input);
         now(shown.verify(

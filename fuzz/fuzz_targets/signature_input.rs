@@ -15,7 +15,7 @@ use jiff::Timestamp;
 use libfuzzer_sys::fuzz_target;
 use lunarlight_http::Headers;
 use lunarlight_signature::message::{
-    Component, Demands, FIELD_MOST, Message, Pick, Presented, Request,
+    Component, Demands, MOST_FIELD_BYTES, Message, Pick, Presented, Request,
 };
 
 /// A bound a short input reaches.
@@ -41,7 +41,7 @@ fuzz_target!(|data: &[u8]| {
         headers: &headers,
     });
     let picks = [Pick::Label("sig"), Pick::Label("a"), Pick::Tag("t")];
-    for most in [FIELD_MOST, TIGHT] {
+    for most in [MOST_FIELD_BYTES, TIGHT] {
         for pick in picks {
             match Presented::find(&headers, pick, most) {
                 Ok(shown) => found(&shown, &message, input.len().max(signature.len()), most),
