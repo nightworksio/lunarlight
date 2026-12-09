@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Codeowners\Internal;
 
+use Lunarlight\Bytes\Lists;
 use SensitiveParameter;
 
 /**
@@ -189,7 +190,7 @@ final class Folding
         if (self::$orbits === null) {
             self::$orbits = [];
             foreach (explode(';', self::ORBITS) as $written) {
-                $orbit = array_map(static fn(
+                $orbit = Lists::map(static fn(
                     #[SensitiveParameter]
                     string $hex,
                 ): int => intval($hex, 16), explode(" ", $written));

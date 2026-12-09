@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Codeowners\Internal;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Pcre;
 use Lunarlight\Bytes\Utf8;
 use SensitiveParameter;
@@ -197,7 +198,7 @@ final class Fnmatch
                 array_push($ranges, [$low, $low], [$high, $high]);
             }
         }
-        $ranges = array_filter($ranges, static fn(#[SensitiveParameter] array $range): bool => $range !== ['/', '/']);
+        $ranges = Lists::filter($ranges, static fn(#[SensitiveParameter] array $range): bool => $range !== ['/', '/']);
         if ($ranges === []) {
             return $negated ? '?' : null;
         }

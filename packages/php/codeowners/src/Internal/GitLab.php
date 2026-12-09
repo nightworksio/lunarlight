@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Codeowners\Internal;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Pcre;
 use Lunarlight\Codeowners\Limits;
 use Lunarlight\Codeowners\Reason;
@@ -100,7 +101,7 @@ final class GitLab
         $found = $name;
         if ($sections[\count($sections) - 1]->name !== self::DEFAULT) {
             $lowered = mb_strtolower($name, 'UTF-8');
-            $kept = array_find(
+            $kept = Lists::find(
                 $sections,
                 static fn(Kept $kept): bool => mb_strtolower($kept->name, 'UTF-8') === $lowered,
             );
@@ -308,7 +309,10 @@ final class GitLab
             $parts->sections[] = new Section($kept->name, $optional);
             $parts->sectioned[] = $order;
         }
-        usort($skipped, static fn(Skipped $one, Skipped $other): int => $one->line() <=> $other->line());
+        $skipped = Lists::sorted(
+            $skipped,
+            static fn(Skipped $one, Skipped $other): int => $one->line() <=> $other->line(),
+        );
         $parts->skipped = $skipped;
 
         return $parts;

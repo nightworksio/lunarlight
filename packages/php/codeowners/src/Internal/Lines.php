@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Codeowners\Internal;
 
+use Lunarlight\Bytes\Lists;
 use SensitiveParameter;
 
 /**
@@ -19,7 +20,7 @@ final class Lines
     {
         $lines = explode("\n", $text);
         $last = array_pop($lines);
-        $lines = array_map(
+        $lines = Lists::map(
             static fn(
                 #[SensitiveParameter]
                 string $line,

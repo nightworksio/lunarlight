@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Codeowners\Internal;
 
+use Lunarlight\Bytes\Lists;
 use SensitiveParameter;
 
 /**
@@ -86,7 +87,7 @@ final readonly class Node
      */
     public static function alternation(#[SensitiveParameter] array $branches): self
     {
-        $branches = array_map(self::concat(...), $branches);
+        $branches = Lists::map(self::concat(...), $branches);
 
         return \count($branches) === 1 ? $branches[0] : new self(self::ALTERNATION, $branches);
     }
