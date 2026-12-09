@@ -64,7 +64,7 @@ final readonly class Glob implements Stringable
     private const string DEEP = '**';
 
     /**
-     * @param list<int|string> $tokens each a character, which takes itself, or a kind of step
+     * @param list<int|string> $compiled its tokens, each a character, which takes itself, or a kind of step
      * @param array<int, Bracket> $classes by the place of each {@see Glob::BRACKET}, its class
      * @param array<int, array<int, int>> $closures by each place, the places reached from it by
      *                                              taking nothing, each by itself
@@ -73,7 +73,7 @@ final readonly class Glob implements Stringable
         #[SensitiveParameter]
         private string $written,
         #[SensitiveParameter]
-        private array $tokens,
+        private array $compiled,
         #[SensitiveParameter]
         private array $classes,
         #[SensitiveParameter]
@@ -196,7 +196,7 @@ final readonly class Glob implements Stringable
      */
     public function isLiteral(): bool
     {
-        return array_all($this->tokens, self::character(...));
+        return array_all($this->compiled, self::character(...));
     }
 
     /**
@@ -239,7 +239,7 @@ final readonly class Glob implements Stringable
             $next = [];
             $other = $character !== '/';
             foreach ($reached as $at) {
-                $token = $this->tokens[$at] ?? null;
+                $token = $this->compiled[$at] ?? null;
                 // The place the path is at once the token here takes the character: past the
                 // token, still at it for a run, or none where it does not take it.
                 $to = match (true) {
@@ -258,7 +258,7 @@ final readonly class Glob implements Stringable
             $reached = $next;
         }
 
-        return isset($reached[\count($this->tokens)]);
+        return isset($reached[\count($this->compiled)]);
     }
 
     /**
