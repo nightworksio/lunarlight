@@ -55,9 +55,10 @@ $marker->check(str_replace('value', 'mine', $written))->standing; // 'changed'
   thousand by default, and hold what a YAML file is read within.
 - A `ConfigError` names its reason, `kind`, by the word every language uses:
   `too_large` or `too_many_lines` with the `limit` passed, `line_break`,
-  `key`, `path`, `marks` or `body`, or the yaml package's own kind. It says
-  the byte, `at`, and the line, `textLine`, where the file is the reason,
-  and never quotes the file.
+  `key`, `path`, `marks`, `body` or `unclosed`, where a `.env` value would
+  close a quote an earlier setting leaves open, or the yaml package's own
+  kind. It says the byte, `at`, and the line, `textLine`, where the file is
+  the reason, and never quotes the file.
 
 A file of settings holds credentials: a `Dotenv`, an `Ini`, a value and a
 file found to be the caller's keep their text in a `SensitiveParameterValue`,
