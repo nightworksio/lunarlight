@@ -89,28 +89,11 @@ pub struct Scan {
     pub wholly_test: bool,
 }
 
-/// The words that name a credential. A field or a variant with one of them
-/// in its name may hold one.
-const CREDENTIAL_WORDS: &[&str] = &[
-    "apikey",
-    "authorization",
-    "bearer",
-    "cookie",
-    "cookies",
-    "credential",
-    "credentials",
-    "passphrase",
-    "passwd",
-    "password",
-    "secret",
-    "secrets",
-    "token",
-    "tokens",
-];
-
-/// The words that name a credential only when `key` follows them. `key` on
-/// its own is not listed: a map has keys, and so does a redaction rule.
-const KEY_WORDS: &[&str] = &["access", "api", "private", "secret", "signing"];
+/// The words that name a credential, a line each: a field or a variant whose
+/// name holds the words of one, in a row, may hold one. The file is read by
+/// the tests over the PHP and the TypeScript packages too, so a word added
+/// to it holds in all three languages.
+const CREDENTIALS: &str = include_str!("../credentials.txt");
 
 /// The types whose `Debug` and `Display` redact, and that serialise only
 /// through `expose`.
@@ -798,12 +781,21 @@ fn type_end(tokens: &[TokenTree], from: usize) -> usize {
 /// credential: `api_key` and `ApiKey` alike.
 fn credential(name: &str) -> bool {
     let words = words(name.trim_start_matches("r#"));
-    let words: Vec<&str> = words.iter().map(String::as_str).collect();
-    let named = words.iter().any(|word| CREDENTIAL_WORDS.contains(word));
-    let keyed = words
-        .windows(2)
-        .any(|pair| matches!(pair, [first, "key" | "keys"] if KEY_WORDS.contains(first)));
-    named || keyed
+    listed(CREDENTIALS).iter().any(|entry| {
+        words
+            .windows(entry.len())
+            .any(|run| run.iter().map(String::as_str).eq(entry.iter().copied()))
+    })
+}
+
+/// What a list of words such as [`CREDENTIALS`] lists: each line's
+/// words, but for a blank line and a comment, which starts with `#`.
+fn listed(text: &str) -> Vec<Vec<&str>> {
+    text.lines()
+        .filter(|line| !line.trim_start().starts_with('#'))
+        .map(|line| line.split_whitespace().collect::<Vec<_>>())
+        .filter(|entry| !entry.is_empty())
+        .collect()
 }
 
 /// The words of a name, in lower case: what `_` parts, and what a capital

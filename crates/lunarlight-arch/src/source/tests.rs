@@ -448,3 +448,27 @@ fn a_name_is_read_as_its_words_however_it_is_cased() {
         assert!(!credential(name), "{name}");
     }
 }
+
+#[test]
+fn a_list_of_words_is_its_lines_but_for_comments_and_blank_ones() {
+    assert_eq!(
+        listed("# a comment\n\nfirst\n  # another\nsecond  word\n   \n"),
+        [vec!["first"], vec!["second", "word"]]
+    );
+    assert_eq!(listed(""), Vec::<Vec<&str>>::new());
+}
+
+#[test]
+fn every_credential_word_is_one_a_name_is_cut_into() {
+    let entries = listed(CREDENTIALS);
+    assert!(entries.len() > 1);
+    for entry in &entries {
+        for word in entry {
+            assert_eq!(words(word), [*word], "{word}");
+        }
+    }
+    let mut unique = entries.clone();
+    unique.sort();
+    unique.dedup();
+    assert_eq!(unique.len(), entries.len(), "a line is listed twice");
+}
