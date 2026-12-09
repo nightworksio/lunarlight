@@ -518,3 +518,24 @@ fn a_check_takes_no_more_steps_than_it_has() {
         Kind::TooCostly
     );
 }
+
+#[test]
+fn an_enum_past_the_bound_is_refused_before_it_is_compared() {
+    let many = vec![json!("same"); 40_000];
+    assert_eq!(
+        refused_at(object(json!({ "a": { "type": "string", "enum": many } }))),
+        ("/properties/a".to_owned(), "enum".to_owned())
+    );
+    assert_eq!(
+        refused_at(object(
+            json!({ "a": { "type": ["string", "null"], "enum": [null, "x", null] } })
+        )),
+        ("/properties/a".to_owned(), "enum".to_owned())
+    );
+    assert!(
+        Schema::new(object(
+            json!({ "a": { "type": ["string", "null"], "enum": [null, "x"] } })
+        ))
+        .is_ok()
+    );
+}

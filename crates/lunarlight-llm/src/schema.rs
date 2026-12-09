@@ -44,7 +44,7 @@
 //! may, is still held to it: an `enum` and a `type` both hold, so a value
 //! of `null` meets an `enum` only where the `enum` lists it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use lunarlight_json::Pointer;
 use serde_json::{Map, Value};
@@ -526,18 +526,22 @@ impl<'s> Walk<'s> {
         let Value::Array(values) = listed else {
             return Err(refused(at, "enum"));
         };
-        let fits = |value: &Value| value.is_string() || (nullable && value.is_null());
-        let distinct = values.iter().enumerate().all(|(index, value)| {
-            values
-                .get(..index)
-                .is_none_or(|before| !before.contains(value))
-        });
-        if values.is_empty() || !values.iter().all(fits) || !distinct {
+        // Counted before each value is read, so a list past the bound is
+        // refused before it is compared.
+        self.enums = self.enums.saturating_add(values.len());
+        if values.is_empty() || self.enums > MOST_ENUM {
             return Err(refused(at, "enum"));
         }
-        self.enums = self.enums.saturating_add(values.len());
-        if self.enums > MOST_ENUM {
-            return Err(refused(at, "enum"));
+        let mut seen = BTreeSet::new();
+        for value in values {
+            let text = match value {
+                Value::String(text) => Some(text.as_str()),
+                Value::Null if nullable => None,
+                _ => return Err(refused(at, "enum")),
+            };
+            if !seen.insert(text) {
+                return Err(refused(at, "enum"));
+            }
         }
         Ok(())
     }
