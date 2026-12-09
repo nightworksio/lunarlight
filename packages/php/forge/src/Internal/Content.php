@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Forge\Internal;
 
+use Lunarlight\Bytes\Base64;
 use SensitiveParameter;
 
 /**
@@ -25,11 +26,7 @@ final class Content
      */
     public static function decoded(#[SensitiveParameter] string $text, int $size): string
     {
-        $joined = str_replace(["\n", "\r"], '', $text);
-        $bytes = base64_decode($joined, true);
-        if (!\is_string($bytes) || base64_encode($bytes) !== $joined) {
-            throw Read::malformed();
-        }
+        $bytes = Base64::decoded(str_replace(["\n", "\r"], '', $text)) ?? throw Read::malformed();
 
         return self::sized($bytes, $size);
     }
