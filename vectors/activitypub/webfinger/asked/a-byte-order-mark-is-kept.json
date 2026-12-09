@@ -1,0 +1,16 @@
+{
+  "component": "activitypub",
+  "case": "webfinger/asked/a-byte-order-mark-is-kept",
+  "input": {
+    "query": "%EF%BB%BFresource=acct%3Abo%40else.example&rel=%EF%BB%BFa&resource=acct%3Aana%40social.example"
+  },
+  "expect": {
+    "ok": {
+      "resource": "acct:ana@social.example",
+      "host": "social.example",
+      "rels": [
+        "\ufeffa"
+      ]
+    }
+  }
+}
