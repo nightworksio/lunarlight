@@ -352,6 +352,30 @@ fn a_coding_that_cannot_be_written_seals_nothing() {
         .sealed_coded(&key, Coding::new(18, &[0; 255]), b"xy")
         .unwrap();
     assert_eq!(fewest.len(), 21 + 255 + 2 * 18);
+    let opened = pure().opened_coded(&key, &fewest).unwrap();
+    assert_eq!(opened.expose().as_slice(), b"xy");
+}
+
+/// A coding is refused before the salt is drawn, so the bytes drawn for it
+/// are still there for the next.
+#[test]
+fn a_coding_that_cannot_be_written_draws_nothing() {
+    let crypto = drawing(&[WALRUS_SALT]);
+    for coding in [Coding::new(17, b""), Coding::new(4096, &[0; 256])] {
+        assert!(
+            crypto
+                .sealed_coded(&shared(WALRUS_KEY), coding, b"I am the walrus")
+                .is_err()
+        );
+    }
+    let sealed = crypto
+        .sealed_coded(
+            &shared(WALRUS_KEY),
+            Coding::new(4096, b""),
+            b"I am the walrus",
+        )
+        .unwrap();
+    assert_eq!(sealed, base64url(WALRUS));
 }
 
 /// Records sealed as given, delimiters and all, under the keys of `salt`.
