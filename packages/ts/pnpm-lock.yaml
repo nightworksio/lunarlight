@@ -280,7 +280,11 @@ importers:
         specifier: workspace:^
         version: link:../clock
 
-  secret: {}
+  secret:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
 
   shown: {}
 

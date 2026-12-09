@@ -1,3 +1,5 @@
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+
 /**
  * What is shown in place of a secret's value.
  *
@@ -11,9 +13,6 @@ export const REDACTED = '[REDACTED]';
  * without its closing bracket, so a search for `[REDACTED` finds both.
  */
 const NAMED = '[REDACTED:';
-
-/** How a secret's value is turned into bytes to be compared. */
-const ENCODER = new TextEncoder();
 
 /**
  * A secret's value, with the name its configuration gives it where it has one.
@@ -67,10 +66,7 @@ export class Secret {
      * whatever the first difference, so the time taken says nothing of where they differ.
      */
     sameAs(other: Secret): boolean {
-        return (
-            this.name === other.name &&
-            same(ENCODER.encode(this.#value), ENCODER.encode(other.#value))
-        );
+        return this.name === other.name && same(utf8(this.#value), utf8(other.#value));
     }
 
     /** The redaction. */
