@@ -555,8 +555,8 @@ const ESCAPES: Readonly<Record<string, string>> = {
     '\\': '\\',
     N: '\x85',
     _: '\xa0',
-    L: ' ',
-    P: ' ',
+    L: '\u2028',
+    P: '\u2029',
 };
 
 /** How many hexadecimal digits follow each escape of a code. */
