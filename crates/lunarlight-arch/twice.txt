@@ -262,10 +262,6 @@ standalone/lunarlight-store-fastly-kv/src/key.rs:tests::a_key_is_written_and_rea
 crates/lunarlight-store-spin/src/key.rs:tests::a_row_of_another_is_no_key
 standalone/lunarlight-store-fastly-kv/src/key.rs:tests::an_item_of_another_is_no_key
 
-# Q13.9: polling once is `testkit::poll_once`.
-crates/lunarlight-store-spin/src/kv/tests.rs:done
-standalone/lunarlight-store-fastly-kv/src/kv/tests.rs:done
-
 # Q13.9: the fuzz harnesses copy `FakeRandom`.
 fuzz/fuzz_targets/gateway_discord.rs:<Drawn as Random>::fill
 fuzz/fuzz_targets/gateway_slack.rs:<Drawn as Random>::fill

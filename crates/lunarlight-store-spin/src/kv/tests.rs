@@ -1,7 +1,5 @@
 use std::collections::BTreeMap;
-use std::pin::pin;
 use std::sync::{Arc, Mutex};
-use std::task::{Context, Poll, Waker};
 use std::thread;
 
 use lunarlight_rand::SystemRandom;
@@ -170,10 +168,7 @@ fn over(memory: &Memory) -> SpinKv<&Memory, SystemRandom> {
 
 /// What `future` answers. Every future of this store is done at once.
 fn done<T>(future: impl Future<Output = T>) -> T {
-    match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
-        Poll::Ready(answer) => answer,
-        Poll::Pending => panic!("it waits for something"),
-    }
+    lunarlight_testkit::answered(future).unwrap()
 }
 
 fn key() -> Vec<String> {
