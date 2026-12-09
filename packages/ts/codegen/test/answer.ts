@@ -63,7 +63,12 @@ export function answer(input: Fields): unknown {
                 quote: preferred,
                 ascii,
             } = fields(rest, ['language', 'text', 'quote', 'ascii']);
-            const style = { quote: quote(optional(preferred) ?? 'double'), ascii: ascii === true };
+            // A case that names no quote leaves the package to choose its own, as Rust's runner does.
+            const named = optional(preferred);
+            const style = {
+                ...(named === undefined ? {} : { quote: quote(named) }),
+                ascii: ascii === true,
+            };
             return { literal: literal(language(spoken), text(said), style) };
         }
         case 'writer':

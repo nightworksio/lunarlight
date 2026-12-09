@@ -33,7 +33,7 @@ export class HalfCharacter extends TypeError {
 /** The characters of `text`, each with its code point. */
 export function* characters(text: string): Generator<[string, number]> {
     for (const character of text) {
-        const point = character.codePointAt(0) ?? 0;
+        const point = Number(character.codePointAt(0));
         if (point >= 0xd800 && point <= 0xdfff) {
             throw new HalfCharacter();
         }
