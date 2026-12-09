@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Redact;
 
 use Lunarlight\Bytes\Extension;
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Native\Redact\Shape as NativeShape;
 use Lunarlight\Redact\Internal\KeyLines;
 use Lunarlight\Redact\Internal\Pattern;
@@ -165,7 +166,7 @@ final readonly class Shape
      */
     public static function standard(): array
     {
-        return array_map(static fn(#[SensitiveParameter] array $shape): self => new self(...$shape), self::STANDARD);
+        return Lists::map(static fn(#[SensitiveParameter] array $shape): self => new self(...$shape), self::STANDARD);
     }
 
     /**

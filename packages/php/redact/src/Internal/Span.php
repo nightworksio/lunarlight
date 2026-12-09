@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Redact\Internal;
 
+use SensitiveParameter;
+
 /**
  * Something a rule matched, and the order of the rule.
  *
@@ -26,7 +28,7 @@ final readonly class Span
      *
      * @param list<self> $spans
      */
-    public static function overlap(array $spans, int $start, int $end): bool
+    public static function overlap(#[SensitiveParameter] array $spans, int $start, int $end): bool
     {
         $low = 0;
         $high = \count($spans);

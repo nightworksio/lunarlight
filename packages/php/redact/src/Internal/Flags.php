@@ -183,7 +183,7 @@ final class Flags
     }
 
     /** @param list<string> $commands */
-    private function has(#[SensitiveParameter] string $line, array $commands): bool
+    private function has(#[SensitiveParameter] string $line, #[SensitiveParameter] array $commands): bool
     {
         return $this->commands[$commands[0]] ??= preg_match(
             '~(?<![^ \t"\'\\\\/;|&($`])(?:' . implode('|', $commands) . ')(?![^ \t"\'\\\\/;|&($`])~i',

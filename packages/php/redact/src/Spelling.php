@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Redact;
 
 use Lunarlight\Bytes\Extension;
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Native\Redact\Spelling as NativeSpelling;
 use Lunarlight\Redact\Internal\Spelled;
@@ -124,7 +125,7 @@ enum Spelling: string
             ? NativeSpelling::spellings($value, $eitherCase)
             : Spelled::all($value, $eitherCase);
 
-        return array_map(
+        return Lists::map(
             static fn(
                 #[SensitiveParameter]
                 string $text,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Redact\Internal;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Redact\InvalidRule;
 use Lunarlight\Redact\Keys;
@@ -76,6 +77,7 @@ final readonly class Rules
     public function __construct(
         public string $marker,
         private Keys $keys,
+        #[SensitiveParameter]
         private array $shapes,
         #[SensitiveParameter]
         array $known,
@@ -224,8 +226,14 @@ final readonly class Rules
      *
      * @return list<Span>
      */
-    public function spans(#[SensitiveParameter] string $text, int $until, Carried $carried, array $unread = []): array
-    {
+    public function spans(
+        #[SensitiveParameter]
+        string $text,
+        int $until,
+        Carried $carried,
+        #[SensitiveParameter]
+        array $unread = [],
+    ): array {
         $markers = [];
         $length = \strlen($this->marker);
         for ($at = strpos($text, $this->marker); $at !== false; $at = strpos($text, $this->marker, $at + $length)) {
@@ -267,7 +275,7 @@ final readonly class Rules
      *
      * @param list<Span> $spans
      */
-    public static function cut(array $spans, int $at): int
+    public static function cut(#[SensitiveParameter] array $spans, int $at): int
     {
         foreach ($spans as $span) {
             if ($span->order === self::MARKER && $span->end > $at) {
@@ -290,7 +298,9 @@ final readonly class Rules
         int $from,
         int $until,
         Carried $carried,
+        #[SensitiveParameter]
         array $unread,
+        #[SensitiveParameter]
         array &$spans,
     ): void {
         // Where the lines of a key that was open end, as an end with no beginning runs back
@@ -363,7 +373,9 @@ final readonly class Rules
         int $floor,
         int $start,
         int $end,
+        #[SensitiveParameter]
         array $unread,
+        #[SensitiveParameter]
         array &$spans,
     ): void {
         $order = array_find_key($this->shapes, static fn(Shape $shape): bool => $shape->block);
@@ -497,10 +509,11 @@ final readonly class Rules
         string $text,
         int $from,
         int $until,
+        #[SensitiveParameter]
         array $spans,
         Report $report,
     ): array {
-        usort($spans, static fn(Span $one, Span $other): int => $one->start === $other->start
+        $spans = Lists::sorted($spans, static fn(Span $one, Span $other): int => $one->start === $other->start
             ? $one->order <=> $other->order
             : $one->start <=> $other->start);
         $out = '';
@@ -577,12 +590,12 @@ final readonly class Rules
      *
      * @return list<Span>
      */
-    private static function wholeLines(#[SensitiveParameter] string $text, array $spans): array
+    private static function wholeLines(#[SensitiveParameter] string $text, #[SensitiveParameter] array $spans): array
     {
         // The spans are found line by line, and the markers after them are passed over. They
         // are put in order all the same, so that how they are found can change.
         // @infection-ignore-all equivalent: the spans are found in this order
-        usort($spans, static fn(Span $one, Span $other): int => $one->start <=> $other->start);
+        $spans = Lists::sorted($spans, static fn(Span $one, Span $other): int => $one->start <=> $other->start);
         $whole = [];
         $start = 0;
         $end = strcspn($text, Scan::BREAK);

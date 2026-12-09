@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Redact\Internal;
 
+use Lunarlight\Bytes\Pcre;
 use Lunarlight\Http\Percent;
 use Lunarlight\Redact\Spelling;
 use SensitiveParameter;
@@ -34,7 +35,7 @@ final class Spelled
             Spelling::Url => Percent::encode($value),
             Spelling::Form => Percent::form($value),
             Spelling::FormSpaced => Percent::encode($value, '', Percent::FORM),
-            Spelling::Json => (string) preg_replace_callback(
+            Spelling::Json => Pcre::replacedBy(
                 '/[\x00-\x1F"\\\\]/',
                 static fn(
                     #[SensitiveParameter]

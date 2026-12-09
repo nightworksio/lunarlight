@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Redact;
 
 use Lunarlight\Bytes\Extension;
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Pcre;
 use Lunarlight\Native\Redact\Keys as NativeKeys;
 use Lunarlight\Redact\Internal\KeySets;
@@ -59,7 +60,7 @@ final readonly class Keys
      * @param list<array{int, string, string}> $entries how it is compared, as what, and as it was written
      * @param ?NativeKeys $native the extension's set of the same entries, where it answers
      */
-    private function __construct(private array $entries, private ?NativeKeys $native = null)
+    private function __construct(#[SensitiveParameter] private array $entries, private ?NativeKeys $native = null)
     {
         $this->written = array_column($entries, 2);
         $whole = $parts = [];
@@ -208,7 +209,7 @@ final readonly class Keys
     {
         $plain = Withholder::plainName($key);
 
-        return array_any(
+        return Lists::any(
             $this->parts,
             static fn(
                 #[SensitiveParameter]
@@ -246,8 +247,13 @@ final readonly class Keys
      *
      * @return list<array{int, string, string}>
      */
-    private static function with(#[SensitiveParameter] array $all, int $how, array $entries): array
-    {
+    private static function with(
+        #[SensitiveParameter]
+        array $all,
+        int $how,
+        #[SensitiveParameter]
+        array $entries,
+    ): array {
         foreach ($entries as $written) {
             $plain = Withholder::plainName($written);
             if ($plain !== '') {

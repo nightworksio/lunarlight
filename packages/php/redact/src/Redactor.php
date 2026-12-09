@@ -6,6 +6,7 @@ namespace Lunarlight\Redact;
 
 use DateTimeInterface;
 use Lunarlight\Bytes\Extension;
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Native\Redact\Redactor as NativeRedactor;
 use Lunarlight\Native\Redact\Report as NativeReport;
@@ -91,6 +92,7 @@ final readonly class Redactor
     public function __construct(
         string $marker = Secret::REDACTED,
         ?Keys $keys = null,
+        #[SensitiveParameter]
         ?array $shapes = null,
         #[SensitiveParameter]
         array $known = [],
@@ -108,7 +110,7 @@ final readonly class Redactor
             $this->native = new NativeRedactor(
                 $marker,
                 $nativeKeys,
-                $shapes === null ? null : array_map(static fn(Shape $shape) => $shape->native(), $shapes),
+                $shapes === null ? null : Lists::map(static fn(Shape $shape) => $shape->native(), $shapes),
                 $byName,
             );
 
@@ -118,7 +120,7 @@ final readonly class Redactor
         $this->rules = new SensitiveParameterValue(Extension::without(static fn(): Rules => new Rules(
             $marker,
             $keys ?? Keys::credentials()->and(Keys::privateContent()),
-            $shapes === null ? Shape::standard() : array_map(static fn(Shape $shape) => $shape->own(), $shapes),
+            $shapes === null ? Shape::standard() : Lists::map(static fn(Shape $shape) => $shape->own(), $shapes),
             $named,
         )));
     }
@@ -365,7 +367,7 @@ final readonly class Redactor
             'class' => $thrown::class,
             'message' => $thrown->getMessage(),
             'at' => "{$thrown->getFile()}:{$thrown->getLine()}",
-            'trace' => array_map(
+            'trace' => Lists::map(
                 static fn(
                     #[SensitiveParameter]
                     array $frame,

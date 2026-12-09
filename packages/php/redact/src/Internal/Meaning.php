@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Redact\Internal;
 
+use Lunarlight\Bytes\Lists;
 use SensitiveParameter;
 
 /**
@@ -118,7 +119,7 @@ final class Meaning
     {
         $drive = preg_match('#^[\x00-\x7F]:\\\\#', $value) === 1;
         $relative = \in_array($value, ['~', '.', '..'], true)
-            || array_any(['~/', './', '../'], static fn(
+            || Lists::any(['~/', './', '../'], static fn(
                 #[SensitiveParameter]
                 string $start,
             ): bool => str_starts_with($value, $start));

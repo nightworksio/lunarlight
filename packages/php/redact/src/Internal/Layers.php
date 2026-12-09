@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Redact\Internal;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Pcre;
 use Lunarlight\Http\Percent;
 use SensitiveParameter;
@@ -64,7 +65,7 @@ final class Layers
      */
     private static function readings(#[SensitiveParameter] string $text, int $shortest): array
     {
-        $decoded = array_filter(
+        $decoded = Lists::filter(
             [
                 self::decoded($text, '\\'),
                 Percent::decode($text),
@@ -79,7 +80,7 @@ final class Layers
             ...array_map(static fn(int $skip): string => self::fromHex($text, $shortest, $skip), [0, 1]),
         ];
 
-        return array_values(array_filter($readings, static fn(
+        return array_values(Lists::filter($readings, static fn(
             #[SensitiveParameter]
             string $reading,
         ): bool => $reading !== ''));

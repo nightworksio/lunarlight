@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Redact\Internal;
 
+use Lunarlight\Bytes\Lists;
 use SensitiveParameter;
 
 /**
@@ -295,7 +296,7 @@ final readonly class KeyLines
         foreach ($bodies as [, [$body, $start]]) {
             $all[] = [$start, $start + \strlen((string) $body), true, true];
         }
-        usort($all, static fn(
+        $all = Lists::sorted($all, static fn(
             #[SensitiveParameter]
             array $one,
             #[SensitiveParameter]

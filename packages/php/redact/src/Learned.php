@@ -6,6 +6,7 @@ namespace Lunarlight\Redact;
 
 use DateTimeInterface;
 use LogicException;
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Clock\Clock;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
@@ -100,6 +101,7 @@ final class Learned
         private readonly int $shortest,
         private readonly string $marker = Secret::REDACTED,
         private readonly ?Keys $keys = null,
+        #[SensitiveParameter]
         private readonly ?array $shapes = null,
         #[SensitiveParameter]
         private readonly array $known = [],
@@ -240,7 +242,7 @@ final class Learned
     /** @return array<string, mixed> */
     public function __debugInfo(): array
     {
-        $values = array_map(
+        $values = Lists::map(
             static fn(#[SensitiveParameter] array $value): array => [
                 'value' => $value['secret']->redacted(),
                 'until' => $value['until'] === self::EVER ? 'ever' : $value['until'],
@@ -314,7 +316,7 @@ final class Learned
         if ($now === null || $this->next === null || $this->next >= $now) {
             return;
         }
-        $kept = array_values(array_filter($this->values, static fn(
+        $kept = array_values(Lists::filter($this->values, static fn(
             #[SensitiveParameter]
             array $value,
         ): bool => $value['until'] >= $now));
@@ -372,7 +374,7 @@ final class Learned
             }
         }
 
-        return array_map(
+        return Lists::map(
             static fn(
                 #[SensitiveParameter]
                 string $part,
