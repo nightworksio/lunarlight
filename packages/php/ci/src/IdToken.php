@@ -23,8 +23,8 @@ use stdClass;
  *
  * A job that reaches a cloud without a stored secret proves who it is by a token its CI signs for
  * it: the cloud trusts the CI's issuer, and exchanges the token for one of its own. GitHub Actions
- * and Azure Pipelines answer a request the job sends with a token; GitLab CI and CircleCI hold it
- * in a variable from the start. What comes back is a {@see Secret}, which the caller hands to the
+ * and Azure Pipelines answer a request the job sends with a token; GitLab CI, CircleCI and Bitbucket
+ * Pipelines hold it in a variable from the start. What comes back is a {@see Secret}, which the caller hands to the
  * `oauth` package as a client assertion or as the subject of a token exchange. Every token, every
  * token a request is asked with and the URL it is asked at are secrets, and no error quotes one.
  */
@@ -57,10 +57,14 @@ final class IdToken
     /** The variables CircleCI holds a job's token in, the newer first. */
     public const array CIRCLECI_TOKENS = ['CIRCLE_OIDC_TOKEN_V2', 'CIRCLE_OIDC_TOKEN'];
 
+    /** The variable Bitbucket Pipelines holds a step's token in, set where the step says `oidc: true`. */
+    public const string BITBUCKET_TOKEN = 'BITBUCKET_STEP_OIDC_TOKEN';
+
     /**
      * The run's ID token, held in a variable, or the request that asks its CI for one: a variable
      * the caller names first, then GitHub Actions' request (Forgejo's and Gitea's where their
-     * runner sets the same variables), CircleCI's variables, and Azure Pipelines' request.
+     * runner sets the same variables), CircleCI's and Bitbucket Pipelines' variables, and Azure
+     * Pipelines' request.
      *
      * @throws IdTokenError where no CI here runs the job, its CI hands no token in a way read here,
      *                      the caller has to name the variable or the service connection, the
@@ -79,8 +83,9 @@ final class IdToken
             Ci::GithubActions, Ci::ForgejoActions, Ci::GiteaActions => self::github($variables, $ask, $ci),
             Ci::GitlabCi => throw new IdTokenError(IdTokenKind::Unnamed, $ci),
             Ci::Circleci => self::held($variables, self::CIRCLECI_TOKENS, $ask, $ci),
+            Ci::BitbucketPipelines => self::held($variables, [self::BITBUCKET_TOKEN], $ask, $ci),
             Ci::AzurePipelines => self::azure($variables, $ask),
-            Ci::Buildkite, Ci::BitbucketPipelines, Ci::Jenkins => throw new IdTokenError(IdTokenKind::Unsupported, $ci),
+            Ci::Buildkite, Ci::Jenkins => throw new IdTokenError(IdTokenKind::Unsupported, $ci),
         };
     }
 

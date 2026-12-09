@@ -27,8 +27,9 @@ foreach (Workflow::read(file_get_contents('.github/workflows/ci.yml'))->uses() a
 
 - `IdToken::find` reads which way the job's CI hands it its token from the
   variables the caller hands over, never the environment itself: held in
-  a variable on GitLab CI, which the job's `id_tokens` names, and on
-  CircleCI, its second version first; or the `Asking` request GitHub
+  a variable on GitLab CI, which the job's `id_tokens` names, on
+  CircleCI, its second version first, and on Bitbucket Pipelines, for a
+  step that says `oidc: true`; or the `Asking` request GitHub
   Actions (and Forgejo and Gitea, where their runner sets the same
   variables) and Azure Pipelines answer one to, a flow of one request. A
   token is checked to be a JWT of at most 16 KiB whose claims are a JSON

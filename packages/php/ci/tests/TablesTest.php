@@ -22,6 +22,7 @@ final class TablesTest extends TestCase
                 'AZURE_API_VERSION' => IdToken::AZURE_API_VERSION,
                 'AZURE_REQUEST_URL' => IdToken::AZURE_REQUEST_URL,
                 'AZURE_SERVICE_CONNECTION' => IdToken::AZURE_SERVICE_CONNECTION,
+                'BITBUCKET_TOKEN' => IdToken::BITBUCKET_TOKEN,
                 'CIRCLECI_TOKENS' => IdToken::CIRCLECI_TOKENS,
                 'GITHUB_REQUEST_TOKEN' => IdToken::GITHUB_REQUEST_TOKEN,
                 'GITHUB_REQUEST_URL' => IdToken::GITHUB_REQUEST_URL,
