@@ -35,7 +35,7 @@ pub struct Vector<I = Json, E = Json> {
 /// `lunarlight_lines::Limits` gives are.
 ///
 /// Every such vector writes them alike, so a runner reads them as this and
-/// makes its reader's own limits of them with [`Bounds::limits`]:
+/// sets them on its reader's own limits with [`Bounds::set`]:
 ///
 /// ```
 /// use lunarlight_testkit::vectors::Bounds;
@@ -43,9 +43,20 @@ pub struct Vector<I = Json, E = Json> {
 /// #[derive(Debug, Default, PartialEq)]
 /// struct Limits(usize, usize);
 ///
+/// impl Limits {
+///     fn bytes(self, bytes: usize) -> Self {
+///         Self(bytes, self.1)
+///     }
+///
+///     fn depth(self, depth: usize) -> Self {
+///         Self(self.0, depth)
+///     }
+/// }
+///
 /// let given: Option<Bounds> = serde_json::from_str(r#"{ "bytes": 64, "depth": 2 }"#).unwrap();
+/// assert_eq!(Bounds::set(given, Limits::bytes, Limits::depth), Limits(64, 2));
+/// assert_eq!(Bounds::set(None, Limits::bytes, Limits::depth), Limits::default());
 /// assert_eq!(Bounds::limits(given, Limits), Limits(64, 2));
-/// assert_eq!(Bounds::limits(None, Limits), Limits::default());
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -61,6 +72,19 @@ impl Bounds {
     /// or the reader's own default where the vector sets none.
     pub fn limits<L: Default>(given: Option<Self>, new: impl FnOnce(usize, usize) -> L) -> L {
         given.map_or_else(L::default, |bounds| new(bounds.bytes, bounds.depth))
+    }
+
+    /// The reader's own default limits, with the bytes and the depth
+    /// `given` sets set on them by `bytes` and `depth`, the setters every
+    /// `Limits` has; the default alone where the vector sets none.
+    pub fn set<L: Default>(
+        given: Option<Self>,
+        bytes: impl FnOnce(L, usize) -> L,
+        depth: impl FnOnce(L, usize) -> L,
+    ) -> L {
+        given.map_or_else(L::default, |bounds| {
+            depth(bytes(L::default(), bounds.bytes), bounds.depth)
+        })
     }
 }
 
