@@ -70,7 +70,7 @@ mod runner {
     use lunarlight_markdown::{
         Error, Field, FrontMatter, Language, Limits, Options, Style, html, parse,
     };
-    use lunarlight_testkit::vectors::Vector;
+    use lunarlight_testkit::vectors::{Bounds, Vector};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -275,19 +275,9 @@ mod runner {
         Mdx,
     }
 
-    /// The limits a vector reads within.
-    #[derive(Deserialize, Clone, Copy)]
-    #[serde(deny_unknown_fields)]
-    struct Bounds {
-        bytes: usize,
-        depth: usize,
-    }
-
     impl Input {
         fn limits(&self) -> Limits {
-            self.limits.map_or_else(Limits::default, |bounds| {
-                Limits::new(bounds.bytes, bounds.depth)
-            })
+            Bounds::limits(self.limits, Limits::new)
         }
 
         /// What a vector of `front/` reads its front matter with.
