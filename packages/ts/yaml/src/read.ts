@@ -36,6 +36,14 @@ export interface Options {
     readonly bytes?: number;
     readonly depth?: number;
     readonly values?: number;
+    /**
+     * Whether a tagged scalar is read, off by default. A file of settings may name a value it
+     * keeps elsewhere by a tag its own program reads, as `password: !secret db_password` does;
+     * with tags taken such a scalar is read as text, kept with its tag as written, which
+     * {@link Node.tag} answers. A tag is not followed, so `!!int 5` is the text `5`, and a tag on a
+     * sequence or a mapping is refused still.
+     */
+    readonly tags?: boolean;
 }
 
 /**
@@ -180,6 +188,7 @@ class Reading {
     readonly #bytes: number;
     readonly #depth: number;
     readonly #values: number;
+    readonly #tags: boolean;
     #spent: Spread = NOTHING;
     #document = new Building();
 
@@ -187,6 +196,7 @@ class Reading {
         this.#bytes = bound(options.bytes ?? BYTES);
         this.#depth = bound(options.depth ?? DEPTH);
         this.#values = bound(options.values ?? VALUES);
+        this.#tags = options.tags === true;
         // A text is read as its UTF-8, where an unpaired surrogate is U+FFFD.
         this.#text = new TextEncoder().encode(text);
         this.#chars = Array.from(text, (c) => (/^[\uD800-\uDFFF]$/u.test(c) ? '\uFFFD' : c));
@@ -252,7 +262,7 @@ class Reading {
                 documents.push(this.#document.finish());
                 this.#document = new Building();
             }
-            const refused = this.#take(event, at);
+            const refused = this.#take(event, at, span.start.index);
             if (refused !== undefined) {
                 throw this.error(refused, at);
             }
@@ -260,19 +270,20 @@ class Reading {
     }
 
     /** Takes in one event of the parser, which is written at `at`. */
-    #take(event: Event, at: number): Reason | undefined {
+    #take(event: Event, at: number, index: number): Reason | undefined {
         const document = this.#document;
         const mapping = document.awaitingKey();
         switch (event.kind) {
             case 'Scalar':
             case 'SequenceStart':
             case 'MappingStart':
-                if (event.tagged) {
+                if (event.tagged && (event.kind !== 'Scalar' || !this.#tags)) {
                     return 'tag';
                 }
                 if (event.kind === 'Scalar') {
+                    const tag = event.tagged ? writtenTag(this.#chars, index) : undefined;
                     return mapping === undefined
-                        ? this.#scalar(event.text, event.style, event.anchor, at)
+                        ? this.#scalar(event.text, event.style, event.anchor, at, tag)
                         : this.#key(mapping, event.text, event.style, event.anchor, at);
                 }
                 if (mapping !== undefined) {
@@ -364,18 +375,29 @@ class Reading {
     }
 
     /** A scalar that is a value. */
-    #scalar(text: string, style: ScalarStyle, anchor: number, at: number): Reason | undefined {
+    #scalar(
+        text: string,
+        style: ScalarStyle,
+        anchor: number,
+        at: number,
+        tag: string | undefined,
+    ): Reason | undefined {
         const spread = { values: 1, bytes: bytesOf(text), levels: 0 };
         const refused = this.#reach(spread);
         if (refused !== undefined) {
             return refused;
         }
-        const value = held(text, style);
+        // A tagged scalar is text, whatever its tag says.
+        const value: Held | 'overflow' =
+            tag === undefined ? held(text, style) : { kind: 'string', value: text };
         if (value === 'overflow') {
             return value;
         }
         const document = this.#document;
         const node = document.node(at, value);
+        if (tag !== undefined) {
+            node.tag = tag;
+        }
         if (anchor !== 0) {
             document.anchors.set(anchor, { node, spread });
         }
@@ -466,4 +488,37 @@ function bound(limit: number): number {
         throw new RangeError('a limit is a whole number, and not negative');
     }
     return limit;
+}
+
+/**
+ * The tag written among the properties that start at character `index` of `chars`: an anchor and a
+ * tag, in either order, before the scalar. A tag is `!` and what follows up to a space, a line end
+ * or a flow indicator, or a verbatim tag, `!<` up to its `>`. @internal
+ */
+export function writtenTag(chars: readonly string[], index: number): string | undefined {
+    let at = index;
+    for (;;) {
+        let end = at;
+        if (chars[at] === '!' && chars[at + 1] === '<') {
+            while (end < chars.length && chars[end] !== '>') {
+                end++;
+            }
+            end = Math.min(end + 1, chars.length);
+        } else {
+            while (end < chars.length && !' \t\n\r,[]{}'.includes(chars[end] ?? ' ')) {
+                end++;
+            }
+        }
+        const property = chars.slice(at, end).join('');
+        if (property.startsWith('!')) {
+            return property;
+        }
+        if (!property.startsWith('&')) {
+            return undefined;
+        }
+        at = end;
+        while (' \t\n\r'.includes(chars[at] ?? 'x')) {
+            at++;
+        }
+    }
 }

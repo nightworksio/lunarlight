@@ -27,9 +27,12 @@ export function answer(input: Fields): unknown {
         limits,
         path,
         value: given,
-    } = fields(input, ['kind', 'how', 'text', 'limits', 'path', 'value']);
-    const options: Options =
-        limits === undefined ? {} : fields(limits, ['bytes', 'depth', 'values']);
+        tags,
+    } = fields(input, ['kind', 'how', 'text', 'limits', 'path', 'value', 'tags']);
+    const options: Options = {
+        ...(limits === undefined ? {} : fields(limits, ['bytes', 'depth', 'values'])),
+        tags: tags === true,
+    };
     const yaml = text(written);
     switch (kind) {
         case 'read':
@@ -89,7 +92,10 @@ function value(root: Node): unknown {
             written.push(Object.fromEntries(step.mapping.map((key, at) => [key, values[at]])));
         } else {
             const held = step.write.value();
-            if (typeof held === 'bigint') {
+            const tag = step.write.tag();
+            if (tag !== undefined) {
+                written.push({ $tagged: [tag, held] });
+            } else if (typeof held === 'bigint') {
                 written.push(
                     held >= -SAFE && held <= SAFE ? Number(held) : { $integer: String(held) },
                 );

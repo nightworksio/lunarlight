@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import { afterLine, index, lineEnd } from '../src/edit.ts';
 import { put, read, type Scalar, set, YamlError } from '../src/index.ts';
+import { writtenTag } from '../src/read.ts';
 
 /** A configuration a person keeps, with a comment for every setting. */
 const KEPT = `# Where each curator is reached.
@@ -207,4 +208,28 @@ test('the helpers answer at the edges of a text', () => {
     expect(lineEnd(['a'])).toBe('\n');
     expect(lineEnd(['a', '\r', '\n'])).toBe('\r\n');
     expect(lineEnd(['a', '\r', 'b'])).toBe('\r');
+});
+
+describe('tags', () => {
+    test('read a tagged scalar as its text and its tag where they are taken', () => {
+        const root = read('db: !secret db_password\nb: !f &m q\nlist: [!a b]\n', {
+            tags: true,
+        }).root();
+        expect([root.get('db')?.tag(), root.get('db')?.asString()]).toEqual([
+            '!secret',
+            'db_password',
+        ]);
+        expect(root.get('b')?.tag()).toBe('!f');
+        expect(root.tag()).toBeUndefined();
+        expect(() => read('a: !secret b')).toThrow('a value is written with a tag');
+        expect(writtenTag(Array.from('&a\n  !t x'), 0)).toBe('!t');
+        expect(writtenTag(Array.from('!<open'), 0)).toBe('!<open');
+        expect(writtenTag(Array.from('&a x'), 0)).toBeUndefined();
+    });
+
+    test('are dropped from a value set over them', () => {
+        const text = "db: !secret 'x'\nempty: !e\n";
+        expect(set(text, ['db'], 'y', { tags: true })).toBe("db: 'y'\nempty: !e\n");
+        expect(set(text, ['empty'], 1n, { tags: true })).toBe(text.replace('!e', '1'));
+    });
 });

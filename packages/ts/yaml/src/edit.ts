@@ -110,6 +110,8 @@ type Found =
           readonly flow: boolean;
           /** Whether it is a mapping's value. */
           readonly member: boolean;
+          /** Whether it is written with a tag, which a new value takes the place of. */
+          readonly tagged: boolean;
       }
     | {
           readonly scalar: false;
@@ -186,7 +188,7 @@ class Walker {
                     this.#key(frame, event.text);
                     return undefined;
                 }
-                return this.#scalar(event.text, event.style, event.anchor, start, end);
+                return this.#scalar(event, start, end);
             }
             case 'Alias':
                 if (this.#slot()[0] !== undefined) {
@@ -207,13 +209,8 @@ class Walker {
         }
     }
 
-    #scalar(
-        text: string,
-        style: ScalarStyle,
-        anchor: number,
-        start: number,
-        end: number,
-    ): Found | undefined {
+    #scalar(event: Event & { kind: 'Scalar' }, start: number, end: number): Found | undefined {
+        const { text, style, anchor, tagged } = event;
         const [depth, flow] = this.#slot();
         if (depth === undefined) {
             // A block scalar ends past the blank lines after it, which stay with it where a key is
@@ -228,14 +225,16 @@ class Walker {
             throw refusal('shared', this.#chars, start);
         }
         const block = style === 'literal' || style === 'folded';
+        const last = block ? trimmed(this.#chars, end) : end;
         return {
             scalar: true,
             start,
-            end: block ? trimmed(this.#chars, end) : end,
+            end: last,
             style,
             text,
             flow,
             member: this.#open.at(-1)?.mapping === true,
+            tagged,
         };
     }
 
@@ -399,7 +398,7 @@ function replaced(
     }
     let spelled = scalar(value, target.style, target.flow);
     let [start, end] = [target.start, target.end];
-    if (target.text === '' && target.style === 'plain') {
+    if (target.text === '' && target.style === 'plain' && !target.tagged) {
         // A value written as nothing stands just after its key, before the `:`, so it is written
         // after the `:`, a space before it.
         let at = start;
@@ -441,6 +440,10 @@ function afterDash(chars: readonly string[], start: number): number | undefined 
 
 /** Whether the target already says what `value` says. */
 function says(target: Found & { scalar: true }, value: Scalar): boolean {
+    if (target.tagged) {
+        // A tag says something of the value the new one does not.
+        return false;
+    }
     const held = target.style === 'plain' ? plain(target.text) : target.text;
     return held === value || (held === undefined && target.text === value);
 }

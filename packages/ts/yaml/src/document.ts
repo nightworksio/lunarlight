@@ -25,6 +25,8 @@ export interface Member {
 export interface Stored {
     readonly at: number;
     held: Held;
+    /** The tag a scalar is written with, as written, where tags are taken. */
+    tag?: string;
 }
 
 /**
@@ -95,6 +97,15 @@ export class Node {
             default:
                 return held.value;
         }
+    }
+
+    /**
+     * The tag the value is written with, as it is written: `!secret`, `!!str`,
+     * `!<tag:example.com,2026:x>`. Only a scalar has one, and only where the options take tags;
+     * such a scalar is text, whatever its tag says.
+     */
+    tag(): string | undefined {
+        return this.#stored.tag;
     }
 
     /** The kind of the value. */

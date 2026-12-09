@@ -38,6 +38,12 @@ try {
   mebibyte, 64 deep and a hundred thousand by default. Each alias is counted
   as the value it names, so a text whose aliases multiply is refused at the
   first one that passes a bound, and nothing is expanded to find out.
+- A tag is refused, but with `{ tags: true }` in the options, off by default, a tagged scalar
+  such as `password: !secret db_password` is read as the text it says, with
+  its `tag()` as written: `!secret`, `!!str` or `!<verbatim>`. A tag is not
+  followed, so `!!int 5` is the text `5`, and a tag on a sequence or a
+  mapping is refused still. A value set over a tagged scalar takes the place
+  of its tag, since the tag would make the new value say something else.
 - A `YamlError` names its reason, `kind`, by the word every language uses:
   `syntax`, `empty`, `documents`, `tag`, `merge_key`, `key`,
   `duplicate_key`, `alias` or `overflow`, and `too_large`, `too_deep`,
