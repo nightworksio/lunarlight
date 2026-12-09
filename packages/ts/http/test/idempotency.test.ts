@@ -37,3 +37,17 @@ test('a request carries its key once and may be sent again', () => {
         1,
     ]);
 });
+
+test('a key that starts with a quote is refused, so every key reads back as written', () => {
+    expect(() => IdempotencyKey.new('"abc"')).toThrow(new IdempotencyKeyError('character', 0));
+    const key = IdempotencyKey.new('a"b"');
+    expect(IdempotencyKey.read([['Idempotency-Key', String(key)]])?.asStr()).toBe('a"b"');
+    expect(IdempotencyKey.read([['Idempotency-Key', '"a\\"b"']])?.asStr()).toBe('a"b');
+    expect(IdempotencyKey.read([['Idempotency-Key', '"\\"abc\\""']])).toBeUndefined();
+});
+
+test('a quoted value of any length is read without running out of stack', () => {
+    const long = `"${'a\\"'.repeat(4_000_000)}"`;
+    expect(IdempotencyKey.read([['Idempotency-Key', long]])).toBeUndefined();
+    expect(IdempotencyKey.read([['Idempotency-Key', '"ab\\']])).toBeUndefined();
+});

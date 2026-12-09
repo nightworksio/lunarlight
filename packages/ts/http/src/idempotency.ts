@@ -20,7 +20,8 @@ export type IdempotencyKeyKind = 'empty' | 'too_long' | 'character';
 const SAYS: Readonly<Record<IdempotencyKeyKind, string>> = {
     empty: 'an idempotency key is not empty',
     too_long: 'an idempotency key is at most 255 bytes',
-    character: 'an idempotency key is printable ASCII and spaces, with no space at an end',
+    character:
+        'an idempotency key is printable ASCII and spaces, with no space at an end and no `"` first',
 };
 
 /** Why a text is no idempotency key, and the byte it is at. */
@@ -34,8 +35,9 @@ export class IdempotencyKeyError extends RefusedAt<IdempotencyKeyKind> {
 }
 
 /**
- * The name of one attempt at a change: printable ASCII and spaces, with no space at either end, so
- * that it cannot end the header it travels in and every service reads it as written.
+ * The name of one attempt at a change: printable ASCII and spaces, with no space at either end and
+ * no `"` first, so that it cannot end the header it travels in and every service reads it as
+ * written; a key written bare that started with a quote would be read as a quoted string.
  */
 export class IdempotencyKey {
     readonly #key: string;
@@ -53,7 +55,7 @@ export class IdempotencyKey {
             throw new IdempotencyKeyError('too_long', MOST_KEY_BYTES);
         }
         // Every character before the first that is refused is one byte, so its place is its byte.
-        const refused = /^ |[^ -~]| $/.exec(key);
+        const refused = /^[ "]|[^ -~]| $/.exec(key);
         if (refused !== null) {
             throw new IdempotencyKeyError('character', refused.index);
         }
@@ -80,15 +82,10 @@ export class IdempotencyKey {
         if (one === undefined || sent.length > 1) {
             return undefined;
         }
-        let value = trimmed(one[1], /[ \t]/);
-        if (value.startsWith('"')) {
-            if (!/^"(?:[^"\\]|\\["\\])*"$/.test(value)) {
-                return undefined;
-            }
-            value = value.slice(1, -1).replace(/\\(.)/g, '$1');
-        }
+        const value = trimmed(one[1], /[ \t]/);
+        const key = value.startsWith('"') ? unquoted(value.slice(1)) : value;
         try {
-            return IdempotencyKey.new(value);
+            return key === undefined ? undefined : IdempotencyKey.new(key);
         } catch {
             return undefined;
         }
@@ -108,6 +105,32 @@ export class IdempotencyKey {
     toJSON(): string {
         return this.#key;
     }
+}
+
+/**
+ * The rest of a structured-field string after its opening quote, its escapes undone, where it is
+ * closed at its end: a `\` stands only before a `"` or a `\`. Read a character at a time, so a value
+ * of any length is read without a pattern that runs out of stack.
+ */
+function unquoted(quoted: string): string | undefined {
+    let text = '';
+    for (let at = 0; at < quoted.length; at++) {
+        const character = quoted.charAt(at);
+        if (character === '"') {
+            return at === quoted.length - 1 ? text : undefined;
+        }
+        if (character === '\\') {
+            at++;
+            const escaped = quoted.charAt(at);
+            if (escaped !== '"' && escaped !== '\\') {
+                return undefined;
+            }
+            text += escaped;
+        } else {
+            text += character;
+        }
+    }
+    return undefined;
 }
 
 /**
