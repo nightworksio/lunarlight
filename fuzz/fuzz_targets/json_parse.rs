@@ -31,9 +31,11 @@ fuzz_target!(|data: &[u8]| {
         }
     };
     for node in document.nodes() {
-        within(text, node.span().start, node.span().end);
+        // A span is in order, within the text and on character boundaries,
+        // which is what `str::get` asks of a range.
+        assert!(text.get(node.span()).is_some(), "{:?}", node.span());
         if let Some(key) = node.key() {
-            within(text, key.span().start, key.span().end);
+            assert!(text.get(key.span()).is_some(), "{:?}", key.span());
             assert_eq!(key.raw(), &text[key.span()]);
         }
         // A value alone is the value it is within the document.
@@ -88,10 +90,4 @@ fn kind(node: &Node<'_>) -> &'static str {
         Value::Array(_) => "array",
         Value::Object(_) => "object",
     }
-}
-
-/// Holds a range to the text: in order, within it, on character boundaries,
-/// which is what `str::get` asks of a range it answers.
-fn within(text: &str, start: usize, end: usize) {
-    assert!(text.get(start..end).is_some(), "{start}..{end}");
 }

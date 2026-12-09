@@ -29,15 +29,18 @@ fuzz_target!(|data: &[u8]| {
         match parse(text, &options) {
             Ok(document) => {
                 if let Some(front) = document.front_matter() {
-                    within(text, front.whole().start, front.whole().end);
-                    within(text, front.inner().start, front.inner().end);
+                    // A span is in order, within the text and on character
+                    // boundaries, which is what `str::get` asks of a range.
+                    assert!(text.get(front.whole()).is_some(), "{:?}", front.whole());
+                    assert!(text.get(front.inner()).is_some(), "{:?}", front.inner());
                 }
                 // A walk of its own, so a deep tree does not overflow the
                 // stack here either.
                 let mut pending: Vec<&Node> = vec![document.tree()];
                 while let Some(node) = pending.pop() {
                     let at = node.position().expect("every node has a place");
-                    within(text, at.start.offset, at.end.offset);
+                    let span = at.start.offset..at.end.offset;
+                    assert!(text.get(span.clone()).is_some(), "{span:?}");
                     pending.extend(node.children().into_iter().flatten());
                 }
             }
@@ -45,9 +48,3 @@ fuzz_target!(|data: &[u8]| {
         }
     }
 });
-
-/// Holds a range to the text: in order, within it, on character boundaries,
-/// which is what `str::get` asks of a range it answers.
-fn within(text: &str, start: usize, end: usize) {
-    assert!(text.get(start..end).is_some(), "{start}..{end}");
-}
