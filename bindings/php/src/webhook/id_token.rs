@@ -62,7 +62,7 @@ impl IdTokenRules {
         let mut issuers = issuers.into_iter();
         let mut audiences = audiences.into_iter();
         let (Some(issuer), Some(audience)) = (issuers.next(), audiences.next()) else {
-            return Err(value_error(
+            return Err(failure::value_error(
                 "an ID token is held to one issuer and one audience at least",
             ));
         };
@@ -83,7 +83,7 @@ impl IdTokenRules {
             .into_iter()
             .map(|name| Algorithm::named(&name))
             .collect::<Option<Vec<_>>>()
-            .ok_or_else(|| value_error("a token is signed with RS256 or EdDSA"))?;
+            .ok_or_else(|| failure::value_error("a token is signed with RS256 or EdDSA"))?;
         rules = rules.algorithms(&algorithms);
         if let Some(leeway) = seconds(within, "leeway")? {
             rules = rules.leeway(leeway);
@@ -145,11 +145,7 @@ fn seconds(within: &ZendHashTable, name: &str) -> PhpResult<Option<Duration>> {
         .ok_or_else(|| failure::type_error("a duration is a whole number of seconds"))?;
     u64::try_from(seconds)
         .map(|seconds| Some(Duration::from_secs(seconds)))
-        .map_err(|_| value_error("a duration is a number of seconds, from zero"))
-}
-
-fn value_error(message: &str) -> PhpException {
-    PhpException::new(message.to_owned(), 0, ext_php_rs::zend::ce::value_error())
+        .map_err(|_| failure::value_error("a duration is a number of seconds, from zero"))
 }
 
 /// What a checked ID token says. Nothing shows who it is about.

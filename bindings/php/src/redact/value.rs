@@ -27,10 +27,7 @@ const OVERLONG: &str = "overlong";
 
 /// The package's `TooMany`, for a value of more values than are read.
 fn too_many() -> PhpException {
-    match failure::new("Lunarlight\\Redact\\TooMany", vec![]) {
-        Ok(exception) => failure::throw(exception),
-        Err(failed) => failed,
-    }
+    failure::thrown_or(failure::new("Lunarlight\\Redact\\TooMany", vec![]))
 }
 
 /// The flags the package writes an object as JSON with: errors thrown,

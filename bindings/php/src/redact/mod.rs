@@ -56,10 +56,7 @@ fn invalid(error: &RuleError) -> PhpException {
         // it is thrown as one PHP knows, with the sentence the error gives.
         _ => Err(failure::failed("the redaction rules cannot be made", error)),
     };
-    match made {
-        Ok(exception) => failure::throw(exception),
-        Err(failed) => failed,
-    }
+    failure::thrown_or(made)
 }
 
 /// The keys whose value is removed whatever it contains.

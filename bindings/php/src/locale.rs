@@ -16,7 +16,6 @@ use ext_php_rs::convert::IntoZval;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
-use ext_php_rs::zend::ce;
 use lunarlight_locale::TagError;
 
 use crate::{failure, php};
@@ -53,10 +52,7 @@ fn refusal(error: &TagError) -> PhpException {
         let fault = failure::case("Lunarlight\\Locale\\Fault", error.kind())?;
         failure::new("Lunarlight\\Locale\\TagError", vec![&fault, &subtag])
     });
-    match made {
-        Ok(exception) => failure::throw(exception),
-        Err(failed) => failed,
-    }
+    failure::thrown_or(made)
 }
 
 /// A well-formed language tag (RFC 5646), such as `nl-BE` or `zh-Hant-TW`.
@@ -385,10 +381,6 @@ fn system(spelling: &Zval) -> PhpResult<lunarlight_locale::Spelling> {
         "posix" => Ok(lunarlight_locale::Spelling::Posix),
         "android" => Ok(lunarlight_locale::Spelling::Android),
         "underscored" => Ok(lunarlight_locale::Spelling::Underscored),
-        other => Err(PhpException::new(
-            format!("{other:?} is no spelling"),
-            0,
-            ce::value_error(),
-        )),
+        other => Err(failure::value_error(format!("{other:?} is no spelling"))),
     }
 }

@@ -25,7 +25,6 @@ use ext_php_rs::convert::IntoZval;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
-use ext_php_rs::zend::ce;
 use lunarlight_statement::{Error, NoSuchFormat};
 
 use crate::{failure, json};
@@ -95,27 +94,23 @@ impl Options {
     /// the crate's words, which every language refuses them in.
     pub fn __construct(year: i64, ceilings: Option<&ZendHashTable>) -> PhpResult<Self> {
         let mut options = lunarlight_statement::Options::in_given_year(Some(year))
-            .map_err(|refused| wrong(&refused.to_string()))?;
+            .map_err(|refused| failure::value_error(refused.to_string()))?;
         for (name, value) in ceilings.into_iter().flat_map(ZendHashTable::iter) {
             let limit = lunarlight_statement::Ceilings::limit(value.long())
-                .map_err(|refused| wrong(&refused.to_string()))?;
+                .map_err(|refused| failure::value_error(refused.to_string()))?;
             options
                 .ceilings
                 .set(&name.to_string(), limit)
-                .map_err(|refused| wrong(&refused.to_string()))?;
+                .map_err(|refused| failure::value_error(refused.to_string()))?;
         }
         Ok(Self(options))
     }
 }
 
-fn wrong(message: &str) -> PhpException {
-    PhpException::new(message.to_owned(), 0, ce::value_error())
-}
-
 /// The format `name` names, or the `ValueError` that refuses it.
 fn known(name: &str) -> PhpResult<lunarlight_statement::Format> {
     name.parse()
-        .map_err(|refused: NoSuchFormat| wrong(&refused.to_string()))
+        .map_err(|refused: NoSuchFormat| failure::value_error(refused.to_string()))
 }
 
 /// Reads a bank's export.

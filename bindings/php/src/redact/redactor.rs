@@ -10,7 +10,7 @@ use ext_php_rs::types::{ZendClassObject, ZendHashTable, Zval};
 use lunarlight_secret::Secret;
 
 use super::{Keys, Report, Shape, invalid, value};
-use crate::php;
+use crate::{failure, php};
 
 /// What stands in place of what is removed, unless another is given.
 const MARKER: &str = "[REDACTED]";
@@ -134,13 +134,9 @@ impl Redactor {
     #[php(defaults(longest_line = 65536))]
     pub fn stream(&self, longest_line: i64) -> PhpResult<Stream> {
         let longest = usize::try_from(longest_line).map_err(|_| {
-            PhpException::new(
-                format!(
-                    "a stream reads lines of 0 bytes or more whole, and {longest_line} is fewer"
-                ),
-                0,
-                ext_php_rs::zend::ce::value_error(),
-            )
+            failure::value_error(format!(
+                "a stream reads lines of 0 bytes or more whole, and {longest_line} is fewer"
+            ))
         })?;
         let report = ZendClassObject::new(Report::default()).into_zval(false)?;
         Ok(Stream {

@@ -91,10 +91,7 @@ fn refusal(refused: &Refused, thrown: Option<Zval>) -> PhpException {
         None => failure::case("Lunarlight\\Webhook\\Reason", refused.kind())
             .and_then(|reason| failure::new("Lunarlight\\Webhook\\Refused", vec![&reason, &what])),
     };
-    match made {
-        Ok(exception) => failure::throw(exception),
-        Err(failed) => failed,
-    }
+    failure::thrown_or(made)
 }
 
 /// One key, as the vendor shows it. Nothing shows it.
@@ -209,13 +206,7 @@ fn vendor_of(vendor: &Zval) -> PhpResult<Made> {
     let name = php::backed(vendor, "Lunarlight\\Webhook\\Vendor")?;
     vendors::named(&name)
         .map(|scheme| Made::Vendor(scheme.name()))
-        .ok_or_else(|| {
-            PhpException::new(
-                format!("{name:?} is not a vendor of the catalogue"),
-                0,
-                ext_php_rs::zend::ce::value_error(),
-            )
-        })
+        .ok_or_else(|| failure::value_error(format!("{name:?} is not a vendor of the catalogue")))
 }
 
 #[php_impl]
@@ -316,11 +307,7 @@ impl Scheme {
 }
 
 fn unknown(what: &str, value: &str) -> PhpException {
-    PhpException::new(
-        format!("{value:?} is no {what}"),
-        0,
-        ext_php_rs::zend::ce::value_error(),
-    )
+    failure::value_error(format!("{value:?} is no {what}"))
 }
 
 /// Whether a delivery is from the vendor it says it is from.

@@ -28,7 +28,6 @@ use ext_php_rs::convert::IntoZval;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendCallable, ZendClassObject, ZendHashTable, Zval};
-use ext_php_rs::zend::ce;
 use lunarlight_locale::Tag;
 use lunarlight_messageformat::{
     Arguments, Call, Direction, ErrorKind, Finding, FormattedPart, Functions, MessageError,
@@ -36,6 +35,7 @@ use lunarlight_messageformat::{
 };
 use serde_json::{Value as Json, json};
 
+use crate::failure::value_error;
 use crate::{failure, json};
 
 pub(crate) use gettext::UNEVALUABLE;
@@ -77,10 +77,6 @@ fn kind(name: &str) -> Result<ErrorKind, PhpException> {
         .into_iter()
         .find(|kind| kind.name() == name)
         .ok_or_else(|| value_error(format!("{name} is no kind of error a function gives")))
-}
-
-fn value_error(message: String) -> PhpException {
-    PhpException::new(message, 0, ce::value_error())
 }
 
 /// The locale `text` writes.

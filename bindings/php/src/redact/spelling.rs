@@ -2,9 +2,10 @@
 
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
-use ext_php_rs::zend::ce;
 use lunarlight_redact::Spelling as Engine;
 use lunarlight_secret::Secret;
+
+use crate::failure;
 
 /// One way a text carries a value, by its name in every language.
 #[php_class]
@@ -26,13 +27,7 @@ impl Spelling {
             .into_iter()
             .find(|each| each.name() == spelling)
             .map(|each| each.of(value))
-            .ok_or_else(|| {
-                PhpException::new(
-                    format!("there is no spelling {spelling}"),
-                    0,
-                    ce::value_error(),
-                )
-            })
+            .ok_or_else(|| failure::value_error(format!("there is no spelling {spelling}")))
     }
 
     /// `value` in every spelling, each text once, and with each also in

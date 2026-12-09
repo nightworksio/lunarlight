@@ -10,7 +10,8 @@ use ext_php_rs::types::Zval;
 use lunarlight_messageformat::{EvaluationError, FormFinding, PluralFormsError};
 use serde_json::{Value as Json, json};
 
-use super::{UNREADABLE, locale, value_error};
+use super::{UNREADABLE, locale};
+use crate::failure::value_error;
 use crate::{failure, json};
 
 /// An expression that has no value for a count. Its message says why, and

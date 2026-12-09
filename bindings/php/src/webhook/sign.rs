@@ -162,8 +162,5 @@ impl Signer {
 fn unsigned(unsigned: Unsigned) -> PhpException {
     let made = failure::case("Lunarlight\\Webhook\\UnsignedReason", unsigned.kind())
         .and_then(|reason| failure::new("Lunarlight\\Webhook\\Unsigned", vec![&reason]));
-    match made {
-        Ok(exception) => failure::throw(exception),
-        Err(failed) => failed,
-    }
+    failure::thrown_or(made)
 }

@@ -55,8 +55,15 @@ pub(crate) fn case(class: &str, value: &str) -> Result<Zval, PhpException> {
 }
 
 /// `object`, which is an exception, to be thrown as it is.
-pub(crate) fn throw(object: Zval) -> PhpException {
+fn throw(object: Zval) -> PhpException {
     PhpException::new(String::new(), 0, ce::exception()).with_object(object)
+}
+
+/// The exception `made` holds, to be thrown as it is, or what failed as it
+/// was being made: a package's exception is made by the package's own code,
+/// which can itself throw, and then what it threw is the answer.
+pub(crate) fn thrown_or(made: Result<Zval, PhpException>) -> PhpException {
+    made.map_or_else(|failed| failed, throw)
 }
 
 /// What a call left pending. The engine throws it as it is, so this one,
@@ -94,6 +101,19 @@ fn missing(name: &str) -> PhpException {
 /// That `value` is not what a parameter takes, as PHP says it of a type.
 pub(crate) fn type_error(message: impl Into<String>) -> PhpException {
     PhpException::new(message.into(), 0, ce::type_error())
+}
+
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "statement",
+    feature = "webhook"
+))]
+/// That a value is of the type a parameter takes and not one it allows, as
+/// PHP says it of a `ValueError`: a name no case has, a number below zero.
+pub(crate) fn value_error(message: impl Into<String>) -> PhpException {
+    PhpException::new(message.into(), 0, ce::value_error())
 }
 
 #[cfg(any(feature = "messageformat", feature = "statement"))]
@@ -150,9 +170,6 @@ impl Exception {
             }
             Ok(exception)
         });
-        match made {
-            Ok(exception) => throw(exception),
-            Err(failed) => failed,
-        }
+        thrown_or(made)
     }
 }
