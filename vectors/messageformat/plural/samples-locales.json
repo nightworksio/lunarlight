@@ -1,0 +1,455 @@
+{
+  "component": "messageformat",
+  "case": "plural/samples-locales",
+  "input": {
+    "plural_samples": {
+      "cardinal": [
+        "xx",
+        "x-ours",
+        "ja",
+        "iw",
+        "pt-PT",
+        "pt-Latn-AO",
+        "pt-BR",
+        "de-CH",
+        "ru-UA"
+      ],
+      "ordinal": [
+        "en-GB",
+        "xx",
+        "fr-CA"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "cardinal": {
+        "xx": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [
+              "0.0~1.5",
+              "10.0",
+              "100.0",
+              "1000.0",
+              "10000.0",
+              "100000.0",
+              "1000000.0"
+            ],
+            "more_decimals": true
+          }
+        },
+        "x-ours": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [
+              "0.0~1.5",
+              "10.0",
+              "100.0",
+              "1000.0",
+              "10000.0",
+              "100000.0",
+              "1000000.0"
+            ],
+            "more_decimals": true
+          }
+        },
+        "ja": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [
+              "0.0~1.5",
+              "10.0",
+              "100.0",
+              "1000.0",
+              "10000.0",
+              "100000.0",
+              "1000000.0"
+            ],
+            "more_decimals": true
+          }
+        },
+        "iw": {
+          "one": {
+            "integers": [
+              "1"
+            ],
+            "more_integers": false,
+            "decimals": [
+              "0.0~0.9",
+              "0.00~0.05"
+            ],
+            "more_decimals": false
+          },
+          "two": {
+            "integers": [
+              "2"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "3~17",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [
+              "1.0~2.5",
+              "10.0",
+              "100.0",
+              "1000.0",
+              "10000.0",
+              "100000.0",
+              "1000000.0"
+            ],
+            "more_decimals": true
+          }
+        },
+        "pt-PT": {
+          "one": {
+            "integers": [
+              "1"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "many": {
+            "integers": [
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": true
+          },
+          "other": {
+            "integers": [
+              "0",
+              "2~16",
+              "100",
+              "1000",
+              "10000",
+              "100000"
+            ],
+            "more_integers": true,
+            "decimals": [
+              "0.0~1.5",
+              "10.0",
+              "100.0",
+              "1000.0",
+              "10000.0",
+              "100000.0",
+              "1000000.0"
+            ],
+            "more_decimals": true
+          }
+        },
+        "pt-Latn-AO": {
+          "one": {
+            "integers": [
+              "1"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "many": {
+            "integers": [
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": true
+          },
+          "other": {
+            "integers": [
+              "0",
+              "2~16",
+              "100",
+              "1000",
+              "10000",
+              "100000"
+            ],
+            "more_integers": true,
+            "decimals": [
+              "0.0~1.5",
+              "10.0",
+              "100.0",
+              "1000.0",
+              "10000.0",
+              "100000.0",
+              "1000000.0"
+            ],
+            "more_decimals": true
+          }
+        },
+        "pt-BR": {
+          "one": {
+            "integers": [
+              "0",
+              "1"
+            ],
+            "more_integers": false,
+            "decimals": [
+              "0.0~1.5"
+            ],
+            "more_decimals": false
+          },
+          "many": {
+            "integers": [
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": true
+          },
+          "other": {
+            "integers": [
+              "2~17",
+              "100",
+              "1000",
+              "10000",
+              "100000"
+            ],
+            "more_integers": true,
+            "decimals": [
+              "2.0~3.5",
+              "10.0",
+              "100.0",
+              "1000.0",
+              "10000.0",
+              "100000.0",
+              "1000000.0"
+            ],
+            "more_decimals": true
+          }
+        },
+        "de-CH": {
+          "one": {
+            "integers": [
+              "1"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "2~16",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [
+              "0.0~1.5",
+              "10.0",
+              "100.0",
+              "1000.0",
+              "10000.0",
+              "100000.0",
+              "1000000.0"
+            ],
+            "more_decimals": true
+          }
+        },
+        "ru-UA": {
+          "one": {
+            "integers": [
+              "1",
+              "21",
+              "31",
+              "41",
+              "51",
+              "61",
+              "71",
+              "81"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "few": {
+            "integers": [
+              "2~4",
+              "22~24",
+              "32~34",
+              "42~44",
+              "52~54",
+              "62",
+              "102",
+              "1002"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "many": {
+            "integers": [
+              "0",
+              "5~19",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [],
+            "more_integers": false,
+            "decimals": [
+              "0.0~1.5",
+              "10.0",
+              "100.0",
+              "1000.0",
+              "10000.0",
+              "100000.0",
+              "1000000.0"
+            ],
+            "more_decimals": true
+          }
+        }
+      },
+      "ordinal": {
+        "en-GB": {
+          "one": {
+            "integers": [
+              "1",
+              "21",
+              "31",
+              "41",
+              "51",
+              "61",
+              "71",
+              "81"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "two": {
+            "integers": [
+              "2",
+              "22",
+              "32",
+              "42",
+              "52",
+              "62",
+              "72",
+              "82"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "few": {
+            "integers": [
+              "3",
+              "23",
+              "33",
+              "43",
+              "53",
+              "63",
+              "73",
+              "83"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "4~18",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "xx": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "fr-CA": {
+          "one": {
+            "integers": [
+              "1"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "2~16",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        }
+      }
+    }
+  }
+}

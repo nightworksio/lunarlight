@@ -1,0 +1,2706 @@
+{
+  "component": "messageformat",
+  "case": "plural/samples-ordinal",
+  "input": {
+    "plural_samples": {
+      "ordinal": [
+        "af",
+        "am",
+        "an",
+        "ar",
+        "as",
+        "ast",
+        "az",
+        "bal",
+        "be",
+        "bg",
+        "blo",
+        "bn",
+        "bs",
+        "ca",
+        "ce",
+        "cs",
+        "cv",
+        "cy",
+        "da",
+        "de",
+        "dsb",
+        "el",
+        "en",
+        "es",
+        "et",
+        "eu",
+        "fa",
+        "fi",
+        "fil",
+        "fr",
+        "fy",
+        "ga",
+        "gd",
+        "gl",
+        "gsw",
+        "gu",
+        "he",
+        "hi",
+        "hr",
+        "hsb",
+        "hu",
+        "hy",
+        "ia",
+        "id",
+        "ie",
+        "is",
+        "it",
+        "ja",
+        "ka",
+        "kk",
+        "km",
+        "kn",
+        "ko",
+        "kok",
+        "kok-Latn",
+        "kw",
+        "ky",
+        "lij",
+        "lld",
+        "lo",
+        "lt",
+        "lv",
+        "mk",
+        "ml",
+        "mn",
+        "mo",
+        "mr",
+        "ms",
+        "my",
+        "nb",
+        "ne",
+        "nl",
+        "no",
+        "or",
+        "pa",
+        "pl",
+        "prg",
+        "ps",
+        "pt",
+        "ro",
+        "ru",
+        "sc",
+        "scn",
+        "sd",
+        "sh",
+        "si",
+        "sk",
+        "sl",
+        "sq",
+        "sr",
+        "sv",
+        "sw",
+        "ta",
+        "te",
+        "tg",
+        "th",
+        "tk",
+        "tl",
+        "tpi",
+        "tr",
+        "uk",
+        "und",
+        "ur",
+        "uz",
+        "vec",
+        "vi",
+        "yue",
+        "zh",
+        "zu"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "ordinal": {
+        "af": {
+          "few": {
+            "integers": [
+              "2~17",
+              "102",
+              "1002"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "1",
+              "20~33",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "am": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "an": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "ar": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "as": {
+          "one": {
+            "integers": [
+              "1",
+              "5",
+              "7~10"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "two": {
+            "integers": [
+              "2",
+              "3"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "few": {
+            "integers": [
+              "4"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "many": {
+            "integers": [
+              "6"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "11~25",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "ast": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "az": {
+          "one": {
+            "integers": [
+              "1",
+              "2",
+              "5",
+              "7",
+              "8",
+              "11",
+              "12",
+              "15"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "few": {
+            "integers": [
+              "3",
+              "4",
+              "13",
+              "14",
+              "23",
+              "24",
+              "33",
+              "34"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "many": {
+            "integers": [
+              "0",
+              "6",
+              "16",
+              "26",
+              "36",
+              "40",
+              "46",
+              "56"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "9",
+              "10",
+              "19",
+              "29",
+              "30",
+              "39",
+              "49",
+              "59"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "bal": {
+          "one": {
+            "integers": [
+              "1"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "2~16",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "be": {
+          "few": {
+            "integers": [
+              "2",
+              "3",
+              "22",
+              "23",
+              "32",
+              "33",
+              "42",
+              "43"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "1",
+              "4~17",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "bg": {
+          "one": {
+            "integers": [
+              "1",
+              "21",
+              "31",
+              "41",
+              "51",
+              "61",
+              "71",
+              "81"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "two": {
+            "integers": [
+              "2",
+              "22",
+              "32",
+              "42",
+              "52",
+              "62",
+              "72",
+              "82"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "few": {
+            "integers": [
+              "3",
+              "4",
+              "23",
+              "24",
+              "33",
+              "34",
+              "43",
+              "44"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "5~19",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "blo": {
+          "zero": {
+            "integers": [
+              "0"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "one": {
+            "integers": [
+              "1"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "few": {
+            "integers": [
+              "2~6"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "7~22",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "bn": {
+          "one": {
+            "integers": [
+              "1",
+              "5",
+              "7~10"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "two": {
+            "integers": [
+              "2",
+              "3"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "few": {
+            "integers": [
+              "4"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "many": {
+            "integers": [
+              "6"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "11~25",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "bs": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "ca": {
+          "one": {
+            "integers": [
+              "1",
+              "3"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "two": {
+            "integers": [
+              "2"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "few": {
+            "integers": [
+              "4"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "5~19",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "ce": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "cs": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "cv": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "cy": {
+          "zero": {
+            "integers": [
+              "0",
+              "7~9"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "one": {
+            "integers": [
+              "1"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "two": {
+            "integers": [
+              "2"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "few": {
+            "integers": [
+              "3",
+              "4"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "many": {
+            "integers": [
+              "5",
+              "6"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "10~25",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "da": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "de": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "dsb": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "el": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "en": {
+          "one": {
+            "integers": [
+              "1",
+              "21",
+              "31",
+              "41",
+              "51",
+              "61",
+              "71",
+              "81"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "two": {
+            "integers": [
+              "2",
+              "22",
+              "32",
+              "42",
+              "52",
+              "62",
+              "72",
+              "82"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "few": {
+            "integers": [
+              "3",
+              "23",
+              "33",
+              "43",
+              "53",
+              "63",
+              "73",
+              "83"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "4~18",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "es": {
+          "one": {
+            "integers": [
+              "1",
+              "3",
+              "13",
+              "21",
+              "23",
+              "31",
+              "33",
+              "41"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "2",
+              "4~12",
+              "14~18",
+              "100",
+              "1000",
+              "10000",
+              "100000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "et": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "eu": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "fa": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "fi": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "fil": {
+          "one": {
+            "integers": [
+              "1"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "2~16",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "fr": {
+          "one": {
+            "integers": [
+              "1"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "2~16",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "fy": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "ga": {
+          "one": {
+            "integers": [
+              "1"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "2~16",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "gd": {
+          "one": {
+            "integers": [
+              "1",
+              "11"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "two": {
+            "integers": [
+              "2",
+              "12"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "few": {
+            "integers": [
+              "3",
+              "13"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "4~10",
+              "14~21",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "gl": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "gsw": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "gu": {
+          "one": {
+            "integers": [
+              "1"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "two": {
+            "integers": [
+              "2",
+              "3"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "few": {
+            "integers": [
+              "4"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "many": {
+            "integers": [
+              "6"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "5",
+              "7~20",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "he": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "hi": {
+          "one": {
+            "integers": [
+              "1"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "two": {
+            "integers": [
+              "2",
+              "3"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "few": {
+            "integers": [
+              "4"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "many": {
+            "integers": [
+              "6"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "5",
+              "7~20",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "hr": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "hsb": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "hu": {
+          "one": {
+            "integers": [
+              "1",
+              "5"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "2~4",
+              "6~17",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "hy": {
+          "one": {
+            "integers": [
+              "1"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "2~16",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "ia": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "id": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "ie": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "is": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "it": {
+          "many": {
+            "integers": [
+              "8",
+              "11",
+              "80",
+              "800"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0~7",
+              "9",
+              "10",
+              "12~17",
+              "100",
+              "1000",
+              "10000",
+              "100000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "ja": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "ka": {
+          "one": {
+            "integers": [
+              "1"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "many": {
+            "integers": [
+              "0",
+              "2~16",
+              "102",
+              "1002"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "21~36",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "kk": {
+          "many": {
+            "integers": [
+              "6",
+              "9",
+              "10",
+              "16",
+              "19",
+              "20",
+              "26",
+              "29"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0~5",
+              "7",
+              "8",
+              "11~15",
+              "17",
+              "18",
+              "21",
+              "101"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "km": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "kn": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "ko": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "kok": {
+          "one": {
+            "integers": [
+              "1"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "two": {
+            "integers": [
+              "2",
+              "3"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "few": {
+            "integers": [
+              "4"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "5~19",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "kok-Latn": {
+          "one": {
+            "integers": [
+              "1"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "two": {
+            "integers": [
+              "2",
+              "3"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "few": {
+            "integers": [
+              "4"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "5~19",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "kw": {
+          "one": {
+            "integers": [
+              "1~4",
+              "21~24",
+              "41~44",
+              "61~64",
+              "101",
+              "1001"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "many": {
+            "integers": [
+              "5",
+              "105",
+              "205",
+              "305",
+              "405",
+              "505",
+              "605",
+              "705"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "6~20",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "ky": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "lij": {
+          "many": {
+            "integers": [
+              "8",
+              "11",
+              "80~89",
+              "800~803"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0~7",
+              "9",
+              "10",
+              "12~17",
+              "100",
+              "1000",
+              "10000",
+              "100000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "lld": {
+          "many": {
+            "integers": [
+              "8",
+              "11",
+              "80",
+              "800"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0~7",
+              "9",
+              "10",
+              "12~17",
+              "100",
+              "1000",
+              "10000",
+              "100000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "lo": {
+          "one": {
+            "integers": [
+              "1"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "2~16",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "lt": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "lv": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "mk": {
+          "one": {
+            "integers": [
+              "1",
+              "21",
+              "31",
+              "41",
+              "51",
+              "61",
+              "71",
+              "81"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "two": {
+            "integers": [
+              "2",
+              "22",
+              "32",
+              "42",
+              "52",
+              "62",
+              "72",
+              "82"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "many": {
+            "integers": [
+              "7",
+              "8",
+              "27",
+              "28",
+              "37",
+              "38",
+              "47",
+              "48"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "3~6",
+              "9~19",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "ml": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "mn": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "mo": {
+          "one": {
+            "integers": [
+              "1"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "2~16",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "mr": {
+          "one": {
+            "integers": [
+              "1"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "two": {
+            "integers": [
+              "2",
+              "3"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "few": {
+            "integers": [
+              "4"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "5~19",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "ms": {
+          "one": {
+            "integers": [
+              "1"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "2~16",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "my": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "nb": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "ne": {
+          "one": {
+            "integers": [
+              "1~4"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "5~19",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "nl": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "no": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "or": {
+          "one": {
+            "integers": [
+              "1",
+              "5",
+              "7~9"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "two": {
+            "integers": [
+              "2",
+              "3"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "few": {
+            "integers": [
+              "4"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "many": {
+            "integers": [
+              "6"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "10~24",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "pa": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "pl": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "prg": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "ps": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "pt": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "ro": {
+          "one": {
+            "integers": [
+              "1"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "2~16",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "ru": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "sc": {
+          "many": {
+            "integers": [
+              "8",
+              "11",
+              "80",
+              "800"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0~7",
+              "9",
+              "10",
+              "12~17",
+              "100",
+              "1000",
+              "10000",
+              "100000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "scn": {
+          "many": {
+            "integers": [
+              "8",
+              "11",
+              "80~89",
+              "800~803"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0~7",
+              "9",
+              "10",
+              "12~17",
+              "100",
+              "1000",
+              "10000",
+              "100000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "sd": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "sh": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "si": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "sk": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "sl": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "sq": {
+          "one": {
+            "integers": [
+              "1"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "many": {
+            "integers": [
+              "4",
+              "24",
+              "34",
+              "44",
+              "54",
+              "64",
+              "74",
+              "84"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "2",
+              "3",
+              "5~17",
+              "100",
+              "1000",
+              "10000",
+              "100000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "sr": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "sv": {
+          "one": {
+            "integers": [
+              "1",
+              "2",
+              "21",
+              "22",
+              "31",
+              "32",
+              "41",
+              "42"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "3~17",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "sw": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "ta": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "te": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "tg": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "th": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "tk": {
+          "few": {
+            "integers": [
+              "6",
+              "9",
+              "10",
+              "16",
+              "19",
+              "26",
+              "29",
+              "36"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0~5",
+              "7",
+              "8",
+              "11~15",
+              "17",
+              "18",
+              "20",
+              "100"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "tl": {
+          "one": {
+            "integers": [
+              "1"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "2~16",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "tpi": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "tr": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "uk": {
+          "few": {
+            "integers": [
+              "3",
+              "23",
+              "33",
+              "43",
+              "53",
+              "63",
+              "73",
+              "83"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0~2",
+              "4~16",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "und": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "ur": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "uz": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "vec": {
+          "many": {
+            "integers": [
+              "8",
+              "11",
+              "80",
+              "800"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0~7",
+              "9",
+              "10",
+              "12~17",
+              "100",
+              "1000",
+              "10000",
+              "100000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "vi": {
+          "one": {
+            "integers": [
+              "1"
+            ],
+            "more_integers": false,
+            "decimals": [],
+            "more_decimals": false
+          },
+          "other": {
+            "integers": [
+              "0",
+              "2~16",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "yue": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "zh": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        },
+        "zu": {
+          "other": {
+            "integers": [
+              "0~15",
+              "100",
+              "1000",
+              "10000",
+              "100000",
+              "1000000"
+            ],
+            "more_integers": true,
+            "decimals": [],
+            "more_decimals": false
+          }
+        }
+      }
+    }
+  }
+}

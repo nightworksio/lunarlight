@@ -1,0 +1,169 @@
+{
+  "component": "messageformat",
+  "case": "format/direction",
+  "input": {
+    "syntax": "mf2",
+    "format": [
+      {
+        "message": "{1 :number} {x :string}",
+        "locale": "und-IL"
+      },
+      {
+        "message": "{1 :number} {x :string}",
+        "locale": "und-PK"
+      },
+      {
+        "message": "{1 :number} {x :string}",
+        "locale": "pa-PK"
+      },
+      {
+        "message": "{1 :number} {x :string}",
+        "locale": "und-NL"
+      },
+      {
+        "message": "{1 :number} {x :string}",
+        "locale": "pa"
+      },
+      {
+        "message": "{1 :number} {x :string}",
+        "locale": "qaa"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "errors": [],
+        "parts": [
+          {
+            "isolate": "⁧"
+          },
+          {
+            "direction": "rtl",
+            "value": "1"
+          },
+          {
+            "isolate": "⁩"
+          },
+          " ",
+          {
+            "isolate": "⁨"
+          },
+          {
+            "value": "x"
+          },
+          {
+            "isolate": "⁩"
+          }
+        ]
+      },
+      {
+        "errors": [],
+        "parts": [
+          {
+            "isolate": "⁧"
+          },
+          {
+            "direction": "rtl",
+            "value": "1"
+          },
+          {
+            "isolate": "⁩"
+          },
+          " ",
+          {
+            "isolate": "⁨"
+          },
+          {
+            "value": "x"
+          },
+          {
+            "isolate": "⁩"
+          }
+        ]
+      },
+      {
+        "errors": [],
+        "parts": [
+          {
+            "isolate": "⁧"
+          },
+          {
+            "direction": "rtl",
+            "value": "1"
+          },
+          {
+            "isolate": "⁩"
+          },
+          " ",
+          {
+            "isolate": "⁨"
+          },
+          {
+            "value": "x"
+          },
+          {
+            "isolate": "⁩"
+          }
+        ]
+      },
+      {
+        "errors": [],
+        "parts": [
+          {
+            "direction": "ltr",
+            "value": "1"
+          },
+          " ",
+          {
+            "isolate": "⁨"
+          },
+          {
+            "value": "x"
+          },
+          {
+            "isolate": "⁩"
+          }
+        ]
+      },
+      {
+        "errors": [],
+        "parts": [
+          {
+            "direction": "ltr",
+            "value": "1"
+          },
+          " ",
+          {
+            "isolate": "⁨"
+          },
+          {
+            "value": "x"
+          },
+          {
+            "isolate": "⁩"
+          }
+        ]
+      },
+      {
+        "errors": [],
+        "parts": [
+          {
+            "direction": "ltr",
+            "value": "1"
+          },
+          " ",
+          {
+            "isolate": "⁨"
+          },
+          {
+            "value": "x"
+          },
+          {
+            "isolate": "⁩"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -50,6 +50,11 @@
         },
         {
           "required": [
+            "plural_samples"
+          ]
+        },
+        {
+          "required": [
             "plural_categories"
           ]
         },

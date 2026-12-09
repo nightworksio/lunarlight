@@ -18,6 +18,7 @@ is about messages: `mf1` or `mf2`; `style` stands beside `placeholders` and
 | `compare` | Translations, under each source. | The findings of each translation, under it. |
 | `format` | Messages, with what they are written with. | What was written, in the same order. |
 | `cardinal`, `ordinal` | Numbers, under each locale. | The plural category of each number, under it. |
+| `plural_samples` | Locales, under `cardinal` or `ordinal`. | Under each kind and locale, by category: `integers` and `decimals`, the samples as CLDR writes them (a number, or a range `first~last`), and `more_integers` and `more_decimals`, whether CLDR's list goes on past them. |
 | `plural_forms` | Values of gettext's `Plural-Forms` field. | What each is written back as, or its error, under it. |
 | `plural_header` | PO headers: the `msgstr` of the entry with an empty `msgid`. | The same as for `plural_forms`, or `null` when the header has no `Plural-Forms`. |
 | `plural_evaluate` | Counts, under each value of `Plural-Forms`. | The value of the expression for each count, or why it has none, and the form gettext takes, under the count. A text that is no count is answered by the message that refuses it. |
@@ -29,6 +30,15 @@ A place is the first byte of the message in UTF-8, and the one after the last.
 
 The files in `plural/` are the samples CLDR gives of its own rules, under the
 [Unicode License V3](../../crates/lunarlight-messageformat/data/LICENSE.txt).
+A category keeps at most 8 samples of each kind, in CLDR's order; one CLDR
+writes with an exponent, as `1c6`, is left out; and either makes the list go
+on. `plural/samples-locales.json` holds the locales CLDR has no rules of
+their own for: a region has its language's, and a language CLDR does not
+know has `und`'s, `other` alone.
+
+`format/direction.json` holds which way a locale is written where its tag
+names no script: as the script its likely subtags give, so `und-IL` and
+`pa-PK` are written from right to left, and `qaa` from left to right.
 
 ## gettext's `Plural-Forms`
 
