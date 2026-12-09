@@ -6,6 +6,7 @@ namespace Lunarlight\Cassette\Internal;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Cassette\Answered;
 use Lunarlight\Cassette\Asked;
 use Lunarlight\Cassette\Body;
@@ -158,7 +159,7 @@ final class Reader
      *
      * @param list<array{string, string}> $lines
      */
-    private static function has(#[SensitiveParameter] array $lines, string $wanted): bool
+    private static function has(#[SensitiveParameter] array $lines, #[SensitiveParameter] string $wanted): bool
     {
         $named = static fn(#[SensitiveParameter] string $name): bool => Text::sameName($name, $wanted);
 
@@ -193,7 +194,7 @@ final class Reader
             $flag->wrong('`true`');
         }
         $scrubbed = $flag !== null;
-        $given = array_values(array_filter(
+        $given = array_values(Lists::filter(
             ['text', 'base64', 'omitted'],
             static fn(#[SensitiveParameter] string $form): bool => $at->optional($form) !== null,
         ));
