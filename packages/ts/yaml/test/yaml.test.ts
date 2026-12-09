@@ -92,6 +92,25 @@ describe('a document', () => {
         expect(root.item(0)).toBeUndefined();
     });
 
+    test('finds each key of a large mapping without reading the keys before it', () => {
+        const names = [
+            '',
+            '__proto__',
+            'constructor',
+            ...Array.from({ length: 30_000 }, (_, n) => `k${n}`),
+        ];
+        const large = read(names.map((name, n) => `${JSON.stringify(name)}: ${n}\n`).join(''), {
+            values: 100_000,
+        }).root();
+        const started = performance.now();
+        names.forEach((name, n) => {
+            expect((large.value() as Mapping).get(name)?.asInteger()).toBe(BigInt(n));
+        });
+        // Reading the keys in order for each would take seconds; an index takes milliseconds.
+        expect(performance.now() - started).toBeLessThan(1000);
+        expect((large.value() as Mapping).get('toString')).toBeUndefined();
+    });
+
     test('shows nothing of what it says', () => {
         const job = root.get('jobs')?.item(0);
         const [key] = (root.value() as Mapping).members()[0] ?? [];

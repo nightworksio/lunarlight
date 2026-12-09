@@ -249,6 +249,13 @@ export class Sequence {
     }
 }
 
+/**
+ * Each mapping's members by name, built the first time one of its keys is asked for. It is held by
+ * the members a document stores, not by a {@link Mapping}, which every {@link Node.value} makes
+ * anew, so asking one mapping for many keys builds it once.
+ */
+const INDEX = new WeakMap<readonly Member[], ReadonlyMap<string, Member>>();
+
 /** The members of a mapping. */
 export class Mapping {
     readonly #members: readonly Member[];
@@ -264,12 +271,14 @@ export class Mapping {
     }
 
     /**
-     * The value of the key `name`. No mapping has a key twice, so there is one at most. It is found
-     * by reading the keys in order: a caller that asks a large mapping for many keys walks
-     * {@link Mapping.members} once instead.
+     * The value of the key `name`. No mapping has a key twice, so there is one at most. The first
+     * key asked of a mapping builds an index of all of them, so the keys after it are found at once.
      */
     get(name: string): Node | undefined {
-        const member = this.#members.find((held) => held.name === name);
+        const members = this.#members;
+        const index = INDEX.get(members) ?? new Map(members.map((member) => [member.name, member]));
+        INDEX.set(members, index);
+        const member = index.get(name);
         return member === undefined ? undefined : new Node(member.value);
     }
 
