@@ -349,10 +349,7 @@ export function index(step: string): number | undefined {
  * written twice inside single quotes, and `\` escapes the character after it inside double quotes.
  */
 function closing(chars: readonly string[], start: number): number | undefined {
-    let at = start + Array.from(writtenTag(chars, start) ?? '').length;
-    while (' \t\n\r'.includes(chars[at] ?? 'x')) {
-        at++;
-    }
+    const at = own(chars, start);
     const quote = chars[at];
     for (let index = at + 1; index < chars.length; index++) {
         const character = chars[index];
@@ -365,6 +362,25 @@ function closing(chars: readonly string[], start: number): number | undefined {
         }
     }
     return undefined;
+}
+
+/**
+ * Where the scalar whose properties start at `start` starts itself: past its tag, and the white
+ * space and the comments that may stand between a tag and its scalar.
+ */
+function own(chars: readonly string[], start: number): number {
+    let at = start + Array.from(writtenTag(chars, start) ?? '').length;
+    for (;;) {
+        while (' \t\n\r'.includes(chars[at] ?? 'x')) {
+            at++;
+        }
+        if (chars[at] !== '#') {
+            return at;
+        }
+        while (at < chars.length && chars[at] !== '\n' && chars[at] !== '\r') {
+            at++;
+        }
+    }
 }
 
 /** The column of character `at`: how many characters stand before it on its line. */
