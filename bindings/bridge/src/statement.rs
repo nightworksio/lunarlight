@@ -17,7 +17,7 @@
 //!
 //! A host whose options are made apart from the file, before it is read,
 //! checks them where they are made with [`check_options`], and names the
-//! formats with [`formats`] and [`format`].
+//! formats with [`formats`] and [`format()`].
 
 use std::collections::BTreeMap;
 
