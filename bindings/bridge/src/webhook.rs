@@ -83,16 +83,21 @@ pub(crate) fn verifier() -> RustCrypto<()> {
     RustCrypto::verifying().taking_rsa_from(openid::FEWEST_RSA_BITS)
 }
 
-/// What `future` answers when it is polled once. The ports of `crypto` it
-/// awaits answer at once, so a future that is not ready then would wait for
-/// ever, and is answered as a failure of its own.
+/// What `future` answers when it is polled once, its refusal told as
+/// `refused` tells it. The ports of `crypto` it awaits answer at once, so a
+/// future that is not ready then would wait for ever, and is answered as a
+/// failure of its own.
 ///
 /// # Errors
 ///
-/// A [`Failure`] of kind `unanswered`, where the future waits.
-pub(crate) fn at_once<T>(future: impl Future<Output = T>) -> Result<T, Failure> {
+/// The refusal the future answers, as `refused` tells it, or a [`Failure`]
+/// of kind `unanswered`, where the future waits.
+pub(crate) fn at_once<T, E>(
+    future: impl Future<Output = Result<T, E>>,
+    refused: impl FnOnce(E) -> Failure,
+) -> Result<T, Failure> {
     match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
-        Poll::Ready(answer) => Ok(answer),
+        Poll::Ready(answer) => answer.map_err(refused),
         Poll::Pending => Err(Failure::new(
             Failure::UNANSWERED,
             "the engine waited for an answer the bridge never gives",
@@ -200,26 +205,17 @@ pub fn verify(request: &str, body: &[u8]) -> Result<Verified, Failure> {
     let verified = match delivery.method.as_deref().zip(delivery.url.as_deref()) {
         Some((method, url)) => {
             let sent = Sent::new(method, url);
-            at_once(verify_sent(
-                &crypto,
-                &scheme,
-                sent,
-                &headers,
-                body,
-                &keys,
-                delivery.now,
-            ))
+            at_once(
+                verify_sent(&crypto, &scheme, sent, &headers, body, &keys, delivery.now),
+                |refused| refusal(&refused),
+            )
         }
-        None => at_once(lunarlight_webhook::verify(
-            &crypto,
-            &scheme,
-            &headers,
-            body,
-            &keys,
-            delivery.now,
-        )),
-    }?;
-    verified.map(Verified).map_err(|refused| refusal(&refused))
+        None => at_once(
+            lunarlight_webhook::verify(&crypto, &scheme, &headers, body, &keys, delivery.now),
+            |refused| refusal(&refused),
+        ),
+    };
+    verified.map(Verified)
 }
 
 /// The scheme a request names, as `vendor`, or describes, as `scheme`.
@@ -292,11 +288,11 @@ pub fn verify_token(request: &str) -> Result<Verified, Failure> {
         expected.issuers = &issuers;
     }
     let crypto = verifier();
-    at_once(openid::verify(
-        &crypto, &headers, &keys, &expected, pushed.now,
-    ))?
+    at_once(
+        openid::verify(&crypto, &headers, &keys, &expected, pushed.now),
+        |refused| refusal(&refused),
+    )
     .map(Verified)
-    .map_err(|refused| refusal(&refused))
 }
 
 /// Checks the issuer's keys `jwks`, as they are published, as a pushed
@@ -590,8 +586,11 @@ mod tests {
 
     #[test]
     fn a_future_that_waits_is_a_failure_of_its_own() {
-        assert_eq!(at_once(std::future::ready(1)), Ok(1));
-        let failure = at_once(std::future::pending::<()>()).unwrap_err();
+        let told = |kind: &'static str| Failure::new(kind, "refused");
+        assert_eq!(at_once(std::future::ready(Ok::<_, &str>(1)), told), Ok(1));
+        let refused = at_once(std::future::ready(Err::<(), _>("bad_key")), told);
+        assert_eq!(refused.unwrap_err().kind, "bad_key");
+        let failure = at_once(std::future::pending::<Result<(), &str>>(), told).unwrap_err();
         assert_eq!(failure.kind, "unanswered");
     }
 

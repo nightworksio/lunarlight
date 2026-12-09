@@ -20,3 +20,23 @@ pub(crate) fn done<T>(step: Step<T>) -> Result<T, Failure> {
         Step::Asks(task) => panic!("it asked {}", task.question()),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[should_panic(expected = "it asked nothing")]
+    fn a_step_that_is_done_has_asked_nothing() {
+        asked(Step::<()>::Done(Ok(())));
+    }
+
+    #[cfg(feature = "messageformat")]
+    #[test]
+    #[should_panic(expected = "it asked q")]
+    fn a_step_that_asks_is_not_done() {
+        use crate::task::{Answers, Ran, replayed};
+
+        let _ = done(replayed(|_: &Answers| Ran::<()>::Asks("q".to_owned())));
+    }
+}

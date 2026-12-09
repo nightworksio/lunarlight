@@ -13,7 +13,7 @@
 
 use std::ptr;
 
-use serde_json::json;
+use serde_json::{Map, Value, json};
 
 use crate::failure::{Failure, read, tag, written};
 
@@ -46,19 +46,23 @@ impl Tag {
     #[must_use]
     pub fn parts(&self) -> String {
         let variants: Vec<&str> = self.0.variants().collect();
-        let mut parts = json!({
-            "tag": self.0.as_str(),
-            "language": self.0.language(),
-            "extlang": self.0.extlang(),
-            "script": self.0.script(),
-            "region": self.0.region(),
-            "variants": (!variants.is_empty()).then_some(variants),
-            "extensions": self.0.extensions(),
-            "private_use": self.0.private_use(),
-        });
-        if let Some(fields) = parts.as_object_mut() {
-            fields.retain(|_, part| !part.is_null());
-        }
+        let parts: Map<String, Value> = [
+            ("tag", json!(self.0.as_str())),
+            ("language", json!(self.0.language())),
+            ("extlang", json!(self.0.extlang())),
+            ("script", json!(self.0.script())),
+            ("region", json!(self.0.region())),
+            (
+                "variants",
+                json!((!variants.is_empty()).then_some(variants)),
+            ),
+            ("extensions", json!(self.0.extensions())),
+            ("private_use", json!(self.0.private_use())),
+        ]
+        .into_iter()
+        .filter(|(_, part)| !part.is_null())
+        .map(|(name, part)| (name.to_owned(), part))
+        .collect();
         written(&parts)
     }
 

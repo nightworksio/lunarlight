@@ -71,29 +71,28 @@ pub fn sign(request: &str, body: &[u8]) -> Result<String, Failure> {
                 Some(id) => key.with_id(id),
                 None => key,
             };
-            at_once(signed(
-                &signer,
-                &scheme,
-                SendingKey::Shared(&key),
-                &outgoing,
-            ))
+            at_once(
+                signed(&signer, &scheme, SendingKey::Shared(&key), &outgoing),
+                unsigned,
+            )
         }
         Sending::Private { pem, id } => {
             // A key that cannot be read signs nothing, as the packages' own
             // code says of it.
             let private = PrivateKey::from_pem(&Secret::new(pem))
                 .map_err(|_| unsigned(Unsigned::UnusableKey))?;
-            at_once(signed(
-                &signer,
-                &scheme,
-                SendingKey::Private(&private, id.as_deref()),
-                &outgoing,
-            ))
+            at_once(
+                signed(
+                    &signer,
+                    &scheme,
+                    SendingKey::Private(&private, id.as_deref()),
+                    &outgoing,
+                ),
+                unsigned,
+            )
         }
-    }?;
-    headers
-        .map(|headers| written(&headers.headers()))
-        .map_err(unsigned)
+    };
+    headers.map(|headers| written(&headers.headers()))
 }
 
 /// A refusal to sign, as the host is told it. Its message names no key.

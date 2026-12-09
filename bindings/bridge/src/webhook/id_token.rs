@@ -122,9 +122,11 @@ pub fn check_id_token(request: &str) -> Result<IdToken, Failure> {
     let keys = JwkSet::read(presented.jwks.to_string().as_bytes())
         .map_err(|error| refusal(&Refused::from(error)))?;
     let (verifier, clock) = (verifier(), At(presented.now));
-    at_once(rules.check(&verifier, &presented.token, &keys, &clock))?
-        .map(IdToken)
-        .map_err(|refused| refusal(&refused))
+    at_once(
+        rules.check(&verifier, &presented.token, &keys, &clock),
+        |refused| refusal(&refused),
+    )
+    .map(IdToken)
 }
 
 /// An ID token that was checked. What it says is asked for, and never

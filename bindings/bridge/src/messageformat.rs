@@ -703,25 +703,33 @@ impl PluralForms {
     }
 }
 
+/// A finding as the host is told it: its kind, and the fields of each kind
+/// this build knows. A finding of another kind says its kind alone.
 fn form_finding(finding: &FormFinding) -> Json {
-    let kind = finding.name();
-    match finding {
-        FormFinding::Unevaluable { count, error } => {
-            json!({ "kind": kind, "count": count.to_string(), "error": error.kind() })
-        }
-        FormFinding::OutOfRange { count, value } => {
-            json!({ "kind": kind, "count": count.to_string(), "value": value.to_string() })
-        }
-        FormFinding::UnusedForm { form } => json!({ "kind": kind, "form": form }),
-        FormFinding::SharedForm { form, categories } => {
-            json!({ "kind": kind, "form": form, "categories": names(categories) })
-        }
-        FormFinding::SplitCategory { category, forms } => {
-            json!({ "kind": kind, "category": category.name(), "forms": forms })
-        }
-        // A finding this build does not know says its kind.
-        _ => json!({ "kind": kind }),
+    let mut written = serde_json::Map::new();
+    let mut put = |name: &str, value: Json| {
+        written.insert(name.to_owned(), value);
+    };
+    put("kind", json!(finding.name()));
+    if let FormFinding::Unevaluable { count, error } = finding {
+        put("count", json!(count.to_string()));
+        put("error", json!(error.kind()));
     }
+    if let FormFinding::OutOfRange { count, value } = finding {
+        put("count", json!(count.to_string()));
+        put("value", json!(value.to_string()));
+    }
+    if let FormFinding::UnusedForm { form } | FormFinding::SharedForm { form, .. } = finding {
+        put("form", json!(form));
+    }
+    if let FormFinding::SharedForm { categories, .. } = finding {
+        put("categories", json!(names(categories)));
+    }
+    if let FormFinding::SplitCategory { category, forms } = finding {
+        put("category", json!(category.name()));
+        put("forms", json!(forms));
+    }
+    Json::Object(written)
 }
 
 #[cfg(test)]

@@ -68,6 +68,12 @@ fn a_rule_that_cannot_be_made_is_refused_by_its_kind() {
         Redactor::new(r#"{ "shapes": [{ "name": "a", "pattern": "(?i)a" }] }"#).unwrap_err();
     assert_eq!(pattern.detail["name"], "a");
     assert!(pattern.detail["reason"].is_string());
+    // Known values too many to look for at once are about none of them,
+    // and say nothing but their kind and its sentence.
+    let known = failed(RuleError::Known);
+    assert_eq!(known.kind, "known");
+    assert_eq!(known.message, RuleError::Known.to_string());
+    assert!(known.detail.is_empty());
 }
 
 #[test]

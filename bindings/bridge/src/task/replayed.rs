@@ -48,10 +48,11 @@ mod tests {
     use crate::Failure;
     use crate::testing::{asked, done};
 
-    #[test]
-    fn a_replayed_operation_is_run_again_with_every_answer_so_far() {
+    /// An operation that adds the numbers two questions are answered with,
+    /// and counts how often it ran.
+    fn adding() -> Step<(i64, u32)> {
         let mut runs = 0_u32;
-        let step = replayed(move |answers: &Answers| {
+        replayed(move |answers: &Answers| {
             runs = runs.saturating_add(1);
             let mut sum = 0_i64;
             for call in ["first", "second"] {
@@ -67,22 +68,33 @@ mod tests {
                 }
             }
             Ran::Done(Ok((sum, runs)))
-        });
-        let task = asked(step);
+        })
+    }
+
+    #[test]
+    fn a_replayed_operation_is_run_again_with_every_answer_so_far() {
+        let task = asked(adding());
         assert_eq!(task.question(), "first?");
         let task = asked(task.answer(r#"{ "ok": 2 }"#));
         assert_eq!(task.question(), "second?");
         assert_eq!(done(task.answer(r#"{ "ok": 3 }"#)), Ok((5, 3)));
+        // A refusal of the second question is given with the first answer.
+        let task = asked(asked(adding()).answer(r#"{ "ok": 2 }"#));
+        let refused = done(task.answer(r#"{ "error": "unreachable" }"#)).unwrap_err();
+        assert_eq!(refused.message, "the port failed");
     }
 
     #[test]
     fn a_refusal_is_answered_with_its_kind() {
-        let refused = asked(replayed(|answers: &Answers| match answers.get("q") {
-            Some(Answer::Error(kind)) => Ran::Done(Err(Failure::new("refused", kind))),
-            Some(Answer::Ok(_)) => Ran::Done(Ok(())),
-            None => Ran::Asks("q".to_owned()),
-        }));
-        let failure = done(refused.answer(r#"{ "error": "bad_operand" }"#)).unwrap_err();
+        let asking = || {
+            replayed(|answers: &Answers| match answers.get("q") {
+                Some(Answer::Error(kind)) => Ran::Done(Err(Failure::new("refused", kind))),
+                Some(Answer::Ok(_)) => Ran::Done(Ok(())),
+                None => Ran::Asks("q".to_owned()),
+            })
+        };
+        let failure = done(asked(asking()).answer(r#"{ "error": "bad_operand" }"#)).unwrap_err();
         assert_eq!(failure.message, "bad_operand");
+        assert_eq!(done(asked(asking()).answer(r#"{ "ok": null }"#)), Ok(()));
     }
 }
