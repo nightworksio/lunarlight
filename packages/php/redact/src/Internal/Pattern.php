@@ -42,18 +42,15 @@ final readonly class Pattern
     }
 
     /**
-     * Where a match that starts at `from` in `text` ends, `from` where none does, or nothing
-     * where it could not be read. The pattern begins with `\G`, which holds a match to the
-     * place the look starts at.
+     * Where a match that starts at `from` in `text` ends, or nothing where none does or it
+     * could not be read. The pattern begins with `\G`, which holds a match to the place the
+     * look starts at.
      */
     public function reach(#[SensitiveParameter] string $text, int $from): ?int
     {
         $matched = preg_match($this->delimited, $text, $groups, PREG_OFFSET_CAPTURE, $from);
-        if ($matched === false) {
-            return null;
-        }
 
-        return $matched === 1 ? $groups[0][1] + \strlen($groups[0][0]) : $from;
+        return $matched === 1 ? $groups[0][1] + \strlen($groups[0][0]) : null;
     }
 
     /**

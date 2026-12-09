@@ -262,7 +262,9 @@ final readonly class KeyLines
     }
 
     /**
-     * Where the key before `from` in `line` stops going on, at `bound` at the most.
+     * Where the key before `from` in `line` stops going on, at `bound` at the most. The look
+     * always finds a match, if only of nothing, unless it cannot be read, and then the key
+     * goes on to the bound.
      *
      * The look starts at `from` in the whole line rather than in a copy of the part up to
      * the bound, as a line of many bodies would be copied again for each of them. The bound
