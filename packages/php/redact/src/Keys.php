@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Lunarlight\Redact;
 
 use Lunarlight\Bytes\Extension;
+use Lunarlight\Bytes\Pcre;
 use Lunarlight\Native\Redact\Keys as NativeKeys;
 use Lunarlight\Redact\Internal\KeySets;
 use Lunarlight\Redact\Internal\Meaning;
+use Lunarlight\Secret\Withholder;
 use SensitiveParameter;
 
 /**
@@ -27,6 +29,7 @@ final readonly class Keys
     private const int HOLDING = 1;
     private const int ENDING = 2;
     private const int LAST_WORD = 3;
+    private const int WORD = 4;
 
     /**
      * Each entry as it was written, which is the name a report gives it.
@@ -105,15 +108,22 @@ final readonly class Keys
 
     /**
      * The keys that name a credential in an application's configuration, read by the
-     * words in them: `mail.password`, `APP_KEY`, `relay_credentials`.
+     * words in them: `mail.password`, `APP_KEY`, `relay_credentials`, `SESSION_ID`, `qbt_sid`.
+     *
+     * The words are the secret package's, which its {@see Withholder} reads a settings line
+     * by, so a setting is withheld there exactly where it is redacted here: the words of a
+     * credential and of the account it belongs to anywhere in the key, and `sid` as a word of
+     * its own, between characters that are no ASCII letter or digit. Each entry is named in
+     * lower case.
      *
      * Not part of what a {@see Redactor} is made with, because it is too broad for a
      * log: `token_count` holds one of its words.
      */
     public static function settings(): self
     {
-        $entries = self::with([], self::HOLDING, KeySets::SETTING_WORDS);
-        $entries = self::with($entries, self::ENDING, KeySets::SETTING_ENDINGS);
+        $held = array_map(strtolower(...), [...Withholder::CREDENTIAL_WORDS, ...Withholder::ACCOUNT_WORDS]);
+        $entries = self::with([], self::HOLDING, $held);
+        $entries = self::with($entries, self::WORD, array_map(strtolower(...), Withholder::WHOLE_WORDS));
 
         return new self($entries, Extension::answers('redact') ? NativeKeys::settings() : null);
     }
@@ -176,6 +186,7 @@ final readonly class Keys
             $found = match ($how) {
                 self::HOLDING => str_contains($plain, $entry),
                 self::ENDING => str_ends_with($plain, $entry),
+                self::WORD => \in_array($entry, Pcre::pieces('/[^a-z0-9]+/', strtolower($key)), true),
                 default => str_ends_with($plain, $entry)
                     && (Meaning::lastWord($key, $entry) || Meaning::account($key)),
             };

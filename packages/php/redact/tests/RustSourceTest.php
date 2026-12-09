@@ -28,8 +28,6 @@ final class RustSourceTest extends TestCase
         yield 'endings' => ['keys.rs CREDENTIAL_ENDINGS', KeySets::CREDENTIAL_ENDINGS];
         yield 'last words' => ['keys.rs CREDENTIAL_LAST_WORDS', KeySets::CREDENTIAL_LAST_WORDS];
         yield 'private content' => ['keys.rs PRIVATE_CONTENT', KeySets::PRIVATE_CONTENT];
-        yield 'setting words' => ['keys.rs SETTING_WORDS', KeySets::SETTING_WORDS];
-        yield 'setting endings' => ['keys.rs SETTING_ENDINGS', KeySets::SETTING_ENDINGS];
         yield 'results' => ['keys.rs RESULTS', explode('|', Meaning::RESULTS)];
         yield 'units' => ['keys.rs UNITS', explode('|', Meaning::UNITS)];
         yield 'accounts' => ['keys.rs ACCOUNTS', explode('|', Meaning::ACCOUNTS)];

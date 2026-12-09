@@ -40,14 +40,4 @@ final class KeySets
 
     /** Keys whose value is private content rather than a credential. */
     public const array PRIVATE_CONTENT = ['filename', 'original_filename', 'source_filename'];
-
-    /** Words that name a credential wherever they stand in a setting's name. */
-    public const array SETTING_WORDS = ['password', 'passphrase', 'secret', 'token', 'credential'];
-
-    /**
-     * What a setting's name ends with when it holds a credential. `keys` is not
-     * decoration on `key`: `app.previous_keys` does not end with `key`, and a list of
-     * retired keys still opens what was encrypted with them.
-     */
-    public const array SETTING_ENDINGS = ['key', 'keys'];
 }

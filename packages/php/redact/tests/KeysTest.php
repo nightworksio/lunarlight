@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Redact\Tests;
 
 use Lunarlight\Redact\Keys;
+use Lunarlight\Secret\Withholder;
 use PHPUnit\Framework\TestCase;
 
 final class KeysTest extends TestCase
@@ -58,14 +59,32 @@ final class KeysTest extends TestCase
     public function testSettingsAreReadByTheWordsInTheirNames(): void
     {
         foreach ([
-            'mail.password' => 'password',
+            'mail.password' => 'pass',
             'sync.relay_credentials' => 'credential',
             'APP_KEY' => 'key',
-            'app.previous_keys' => 'keys',
+            'app.previous_keys' => 'key',
+            'keyboard.layout' => 'key',
+            'USER' => 'user',
+            'SESSION_ID' => 'session',
+            'AUTH_MODE' => 'auth',
+            'qbt_sid' => 'sid',
+            'SID' => 'sid',
             'app.kind' => null,
-            'keyboard.layout' => null,
+            'INSIDE' => null,
+            'PHPSESSID' => null,
         ] as $key => $entry) {
             self::assertSame($entry, self::entry(Keys::settings(), $key), $key);
+        }
+    }
+
+    public function testSettingsAreTheWithholdersSettings(): void
+    {
+        foreach ([
+            'USER', 'SESSION_ID', 'AUTH_MODE', 'keyboard.layout', 'token_count', 'qbt_sid', 'php.sid', 'SID',
+            'INSIDE', 'SIDE_PANEL', 'PHPSESSID', 'DATA_ROOT', 'TZ', 'app.kind', '', 'bearer', 'X-Cookie-Name',
+            'PRIVATE_KEY_PATH', 'émile_token', 'ésid',
+        ] as $key) {
+            self::assertSame(Withholder::isSecret($key), self::entry(Keys::settings(), $key) !== null, $key);
         }
     }
 
