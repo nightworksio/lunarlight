@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace Lunarlight\Bytes\Tests;
 
 use Closure;
+use LogicException;
 use Lunarlight\Bytes\Pcre;
 use Lunarlight\Bytes\PcreFailed;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use SensitiveParameter;
+use SensitiveParameterValue;
 
 final class PcreTest extends TestCase
 {
@@ -25,6 +28,49 @@ final class PcreTest extends TestCase
             Pcre::replacedBy('/[ab]/', static fn(array $found): string => "[{$found[0]}]", 'a-b-c'),
         );
         self::assertSame('', Pcre::replacedBy('/.+/', static fn(): string => '', 'abc'));
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function callbacks(): iterable
+    {
+        yield 'no match' => ['/x/', 'abc'];
+        yield 'a match at each end' => ['/a/', 'abca'];
+        yield 'empty matches between the characters' => ['/b*/', 'abcb'];
+        yield 'characters of more than one byte' => ['/./u', 'aé€😀'];
+        yield 'a group that is unmatched before one that matches' => ['/(x)?(b)/', 'abc'];
+        yield 'a group that is unmatched at the end' => ['/(b)(x)?/', 'abc'];
+        yield 'named groups' => ['/(?<first>a)(?<second>b)?/', 'aab'];
+        yield 'the whole text' => ['/.*/s', "a\nb"];
+    }
+
+    /** Each match is handed over as `preg_replace_callback` hands it, and replaced where it was. */
+    #[DataProvider('callbacks')]
+    public function testEachMatchIsReplacedAsPregReplaceCallbackReplacesIt(string $pattern, string $text): void
+    {
+        $written = static fn(array $found): string => '<' . json_encode($found, JSON_THROW_ON_ERROR) . '>';
+        self::assertSame(preg_replace_callback($pattern, $written, $text), Pcre::replacedBy($pattern, $written, $text));
+    }
+
+    /** No built-in function's frame holds the text when the replacement throws. */
+    public function testATraceThrownFromTheReplacementHoldsNoText(): void
+    {
+        $ignored = ini_set('zend.exception_ignore_args', '0');
+        $replace = static fn(): string => Pcre::replacedBy(
+            '/s/',
+            static fn(#[SensitiveParameter] array $found): never => throw new LogicException('thrown'),
+            's3cr3t',
+        );
+        try {
+            $replace();
+            self::fail('the replacement was not called');
+        } catch (LogicException $thrown) {
+            $handed = (string) json_encode(array_column($thrown->getTrace(), 'args'), JSON_PARTIAL_OUTPUT_ON_ERROR);
+            $frame = array_find($thrown->getTrace(), static fn(array $frame): bool => $frame['function'] === 'replacedBy');
+            self::assertInstanceOf(SensitiveParameterValue::class, $frame['args'][2] ?? null);
+            self::assertStringNotContainsString('s3cr3t', $handed);
+        } finally {
+            ini_set('zend.exception_ignore_args', (string) $ignored);
+        }
     }
 
     public function testTheEmptyPiecesAreLeftOut(): void

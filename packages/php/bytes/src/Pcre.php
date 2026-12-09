@@ -30,7 +30,11 @@ final class Pcre
     }
 
     /**
-     * `text` with every match of `pattern` replaced by what `replacement` answers for it.
+     * `text` with every match of `pattern` replaced by what `replacement` answers for it, handed
+     * each match as `preg_replace_callback` hands it.
+     *
+     * The matches are found first and replaced in a `foreach`: `preg_replace_callback` keeps its
+     * own frame in a trace thrown from `replacement`, with the whole text in it.
      *
      * @param callable(array<int|string, string>): string $replacement
      *
@@ -42,7 +46,22 @@ final class Pcre
         #[SensitiveParameter]
         string $text,
     ): string {
-        return preg_replace_callback($pattern, $replacement, $text) ?? self::gaveUp();
+        if (preg_match_all($pattern, $text, $sets, PREG_SET_ORDER | PREG_OFFSET_CAPTURE) === false) {
+            self::gaveUp();
+        }
+        $replaced = '';
+        $at = 0;
+        foreach ($sets as $set) {
+            $found = [];
+            foreach ($set as $group => [$part]) {
+                $found[$group] = $part;
+            }
+            [$whole, $start] = $set[0];
+            $replaced .= substr($text, $at, $start - $at) . $replacement($found);
+            $at = $start + \strlen($whole);
+        }
+
+        return $replaced . substr($text, $at);
     }
 
     /**
