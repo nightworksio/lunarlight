@@ -13,16 +13,16 @@ pub(crate) fn find(kind: &str, locale: &Tag) -> Option<&'static str> {
         .find_map(|tag| lines(kind).find_map(|(tags, rest)| has(tags, tag).then_some(rest)))
 }
 
-/// Whether the locale is written from right to left.
-pub(crate) fn is_rtl(locale: &Tag) -> bool {
-    let locale = locale.canonical();
-    if let Some(script) = locale.script() {
-        let script = script.to_ascii_lowercase();
-        return lines("rtl-script").any(|(scripts, _)| has(scripts, &script));
-    }
-    let [region, language] = candidates(&locale);
-    let is = |kind, tag| lines(kind).any(|(tags, _)| has(tags, tag));
-    is("rtl", &region) || (is("rtl", &language) && !is("ltr", &region))
+/// What the line of this `kind` about `und` says: what a locale on no line
+/// of it has.
+pub(crate) fn undetermined(kind: &str) -> Option<&'static str> {
+    lines(kind).find_map(|(tags, rest)| has(tags, "und").then_some(rest))
+}
+
+/// The tags of each line of this `kind`, and the rest of the line.
+#[cfg(test)]
+pub(crate) fn every(kind: &str) -> impl Iterator<Item = (&'static str, &'static str)> {
+    lines(kind)
 }
 
 /// The first field after `kind` on each of its lines, and the rest of the line.
@@ -52,16 +52,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_locale_is_written_in_a_direction() {
-        let rtl = |locale: &str| is_rtl(&locale.parse().unwrap());
-        for locale in [
-            "ar", "he-IL", "iw", "ug", "pa-PK", "az-Arab", "und-Hebr", "sd-PK",
-        ] {
-            assert!(rtl(locale), "{locale}");
-        }
-        for locale in ["nl", "pa", "ar-Latn", "ug-KZ", "sd-IN", "x-ours", "und"] {
-            assert!(!rtl(locale), "{locale}");
-        }
+    fn a_locale_on_no_line_has_what_und_has() {
+        assert!(find("cardinal", &"xx".parse().unwrap()).is_none());
+        assert_eq!(
+            undetermined("cardinal").map(|rules| &rules[..6]),
+            Some("other ")
+        );
+        assert_eq!(undetermined("percent"), None);
     }
 
     #[test]

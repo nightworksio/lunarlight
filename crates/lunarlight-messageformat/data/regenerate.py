@@ -3,7 +3,7 @@
 
     json=https://raw.githubusercontent.com/unicode-org/cldr-json/49.0.0/cldr-json/cldr-core
     cldr="$(mktemp -d)"
-    for file in scriptMetadata supplemental/{plurals,ordinals,likelySubtags,parentLocales}; do
+    for file in supplemental/{plurals,ordinals,parentLocales}; do
         curl -sSf "$json/$file.json" -o "$cldr/$(basename "$file").json"
     done
     curl -sSf https://registry.npmjs.org/cldr-numbers-full/-/cldr-numbers-full-49.0.0.tgz | tar -xz -C "$cldr"
@@ -25,6 +25,10 @@ def supplemental(directory, name):
     return json.loads((directory / f"{name}.json").read_text())["supplemental"]
 
 
+# The most samples of each kind a category keeps, of the nineteen CLDR gives at most.
+MOST = 8
+
+
 def rules(entry):
     """Each category of a language, with its rule and its samples, whole numbers first."""
     for name, text in entry.items():
@@ -38,22 +42,60 @@ def rules(entry):
         yield name.removeprefix("pluralRule-count-"), rule.strip(), [number.strip() for number in numbers][:8]
 
 
+def samples(text):
+    """CLDR's `@integer` and `@decimal` samples of a category, each a list of its entries, a
+    number or a range `first~last`, and whether CLDR's list goes on: where it ends in `…`, or
+    where an entry is left out. An entry written with an exponent, as `1c6`, is left out, since a
+    number of a message has none, and so is every entry past the first `MOST`."""
+    _, *written = text.split("@")
+    found = {"integer": ([], False), "decimal": ([], False)}
+    for sample in written:
+        kind, _, body = sample.partition(" ")
+        entries = [entry.strip() for entry in body.split(",") if entry.strip()]
+        goes_on = "…" in entries
+        entries = [entry for entry in entries if entry != "…"]
+        kept = [entry for entry in entries if "c" not in entry and "e" not in entry]
+        for entry in kept:
+            assert re.fullmatch(r"\d+(\.\d+)?(~\d+(\.\d+)?)?", entry), entry
+        goes_on = goes_on or len(kept) < len(entries) or len(kept) > MOST
+        found[kind] = (kept[:MOST], goes_on)
+    return found
+
+
+def written(listed):
+    """Samples of one kind as a field writes them: the entries with commas between them, and `…`
+    after them where CLDR's list goes on."""
+    entries, goes_on = listed
+    return ",".join(entries) + ("…" if goes_on else "")
+
+
+def category(name, rule, text):
+    """A category as a line writes it: its name, its samples, and its rule."""
+    found = samples(text)
+    field = f"{written(found['integer'])}/{written(found['decimal'])}"
+    return f"{name} {field} {compact(rule)}".strip()
+
+
 def compact(rule):
     return rule.replace(" and ", "&").replace(" or ", "|").replace(" ", "")
 
 
 def plurals(kind, languages, parents):
-    """A line for each set of rules, with the languages that have it."""
+    """A line for each set of rules, with the languages that have it. A language that has the
+    rules of `und` has no line of its own: a locale on no line is answered by `und`'s."""
     lines = {}
     for language, entry in languages.items():
         if entry == languages.get(language.split("-")[0]) and "-" in language:
             continue
         line = ";".join(
-            f"{name} {numbers[0]} {compact(rule)}".strip() for name, rule, numbers in rules(entry)
+            category(name.removeprefix("pluralRule-count-"), text.split("@")[0].strip(), text)
+            for name, text in entry.items()
         )
         children = [tag for tag, parent in parents.items() if parent == language and "-" in parent]
         lines.setdefault(line, []).extend(tag.lower() for tag in [language, *children])
-    return [f"{kind};{' '.join(sorted(tags))};{line}" for line, tags in lines.items() if line != "other 0"]
+    fallback = next(line for line, tags in lines.items() if "und" in tags)
+    lines[fallback] = [tag for tag in lines[fallback] if tag == "und" or "-" in tag]
+    return [f"{kind};{' '.join(sorted(tags))};{line}" for line, tags in lines.items()]
 
 
 def vector(kind, languages):
@@ -75,21 +117,26 @@ def vector(kind, languages):
     )
 
 
-def directions(directory):
-    """The scripts written from right to left, and the tags without a script that are."""
-    metadata = json.loads((directory / "scriptMetadata.json").read_text())["scriptMetadata"]
-    scripts = sorted(script for script, about in metadata.items() if about["rtl"] == "YES")
-    likely = {
-        tag: full.split("-")[1] in scripts
-        for tag, full in supplemental(directory, "likelySubtags")["likelySubtags"].items()
-        if not tag.startswith("und") and not any(len(part) == 4 for part in tag.split("-"))
+def sample_vector(kind, languages):
+    """The samples of every language CLDR has rules for, as `PluralRules::samples` gives them."""
+    answers = {}
+    for language, entry in languages.items():
+        answers[language] = {}
+        for name, text in entry.items():
+            found = samples(text)
+            answers[language][name.removeprefix("pluralRule-count-")] = {
+                "integers": found["integer"][0],
+                "more_integers": found["integer"][1],
+                "decimals": found["decimal"][0],
+                "more_decimals": found["decimal"][1],
+            }
+    text = {
+        "component": "messageformat",
+        "case": f"plural/samples-{kind}",
+        "input": {"plural_samples": {kind: list(answers)}},
+        "expect": {"ok": {kind: answers}},
     }
-    differ = {tag: rtl for tag, rtl in likely.items() if rtl != likely.get(tag.split("-")[0], False) or "-" not in tag}
-    return [
-        f"rtl-script;{' '.join(scripts).lower()}",
-        f"rtl;{' '.join(sorted(tag.lower() for tag, rtl in differ.items() if rtl))}",
-        f"ltr;{' '.join(sorted(tag.lower() for tag, rtl in differ.items() if not rtl and '-' in tag))}",
-    ]
+    (VECTORS / f"samples-{kind}.json").write_text(json.dumps(text, indent=2, ensure_ascii=False) + "\n")
 
 
 def percents(directory):
@@ -120,7 +167,7 @@ def main():
         languages = data[f"plurals-type-{kind}"]
         lines += plurals(kind, languages, parents)
         vector(kind, languages)
-    lines += directions(directory)
+        sample_vector(kind, languages)
     lines += percents(directory / "package/main")
     text = "\n".join([f"cldr;{data['version']['_cldrVersion']}", *lines])
     (HERE / "locales.txt").write_text(f"{text}\n")

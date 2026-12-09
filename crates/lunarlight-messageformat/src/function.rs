@@ -12,14 +12,9 @@ use crate::{FunctionErrorKind, Value, localize, numeric};
 /// Options by name.
 pub type Options = BTreeMap<String, String>;
 
-/// Which way something is read.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Direction {
-    /// From left to right.
-    Ltr,
-    /// From right to left.
-    Rtl,
-}
+/// Which way something is read: `locale`'s, which says it of a language
+/// as well.
+pub use lunarlight_locale::Direction;
 
 /// Functions an application has beside the ones every message can use.
 ///

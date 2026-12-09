@@ -12,7 +12,7 @@ use crate::number::is_number;
 use crate::tree::{Expression, Function, Key, Markup, Operand, Part, Setting, Span, Variant};
 use crate::{
     Arguments, Category, ErrorKind, FunctionErrorKind, MarkupKind, Message, MessageError, Syntax,
-    Value, locales, localize, numeric,
+    Value, localize, numeric,
 };
 
 /// Writes messages of one locale.
@@ -90,7 +90,7 @@ impl<'f> Formatter<'f> {
             declared: BTreeMap::new(),
             told: BTreeSet::new(),
             isolate: self.isolate.unwrap_or(message.syntax() == Syntax::Two),
-            rtl: locales::is_rtl(&self.locale),
+            rtl: self.locale.direction() == Direction::Rtl,
             used: 0,
             written: Formatted::default(),
         };

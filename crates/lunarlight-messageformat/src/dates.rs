@@ -8,7 +8,7 @@ use icu_datetime::options::{Length, TimePrecision};
 use icu_locale_core::extensions::unicode::{Value as Keyword, key, value};
 
 use crate::function::{Asked, Call, Resolved};
-use crate::{FunctionErrorKind, Value, localize, numeric};
+use crate::{FunctionErrorKind, Value, localize};
 
 /// The options that go with a date to the next function for dates. The others
 /// say how one function writes it.
@@ -85,7 +85,7 @@ pub(crate) fn format(name: &str, call: &Call) -> Result<Resolved, FunctionErrorK
     let formatter = formatter.map_err(|_| FunctionErrorKind::UnsupportedOperation)?;
     Ok(Resolved {
         options: asked.options,
-        direction: Some(numeric::direction(call.locale)),
+        direction: Some(call.locale.direction()),
         errors: asked.errors,
         ..Resolved::new(operand.value.clone(), formatter.format(&moment).to_string())
     })

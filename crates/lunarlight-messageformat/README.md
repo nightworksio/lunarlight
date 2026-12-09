@@ -12,7 +12,8 @@ Unicode `MessageFormat` 2 (MF2), through one syntax tree.
   `Functions` answer with a `FunctionErrorKind`, which is any kind of
   error but a syntax error, the reader's, and too many calls, the
   formatter's.
-- `PluralRules` are those of every language in CLDR.
+- `PluralRules` are those of every language in CLDR, with CLDR's
+  samples of the numbers each category is for.
 - `PluralForms` is gettext's `Plural-Forms` header of a PO file: read
   within bounds, evaluated for a count as gettext does, and matched with
   CLDR's categories by `PluralForms::categories`, which says which

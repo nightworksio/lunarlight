@@ -13,12 +13,22 @@ with a `;` before each. Tags are in lower case, with spaces between them.
 
 | Kind | Its fields |
 |------|------------|
-| `cardinal`, `ordinal` | The tags that have these plural rules, then the categories. Each is its name, the first number it is for, and its rule, which `other` does not have. |
-| `rtl-script` | The scripts that are written from right to left. |
-| `rtl` | The tags that are, when they name no script: a language, or a language in a region. |
-| `ltr` | The regions in which such a language is not. |
+| `cardinal`, `ordinal` | The tags that have these plural rules, then the categories. Each is its name, its samples, and its rule, which `other` does not have. |
 | `percent` | The tags that write a percentage like this, with a 0 for the number. The others write `0%`. |
 
-A language that is on no line has `other` alone. A rule is written as in
+A locale that is on no line of a kind of rules has those of `und`: `other`
+alone. A language whose rules are `und`'s has no line, and its region has
+one only where it differs from its language. A rule is written as in
 [CLDR](https://www.unicode.org/reports/tr35/tr35-numbers.html#Language_Plural_Rules),
 with `&` for `and`, `|` for `or`, and no spaces.
+
+The samples are CLDR's `@integer` samples, a `/`, and its `@decimal`
+samples, each a list of entries with commas between them, and `…` after it
+where CLDR's list goes on. An entry is a number, or a range written
+`first~last`, as CLDR writes it. At most 8 of each kind are kept; an entry
+written with an exponent, as `1c6`, is left out, since a number of a message
+has none; and either makes the list go on. The first number of the first
+entry is the first number the category is for.
+
+Which way a locale is written is `lunarlight-locale`'s to say, from the
+script its likely subtags give.

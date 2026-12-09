@@ -10,7 +10,8 @@
 //!   [`Functions`] answer with a [`FunctionErrorKind`], which is any kind of
 //!   error but a syntax error, the reader's, and too many calls, the
 //!   formatter's.
-//! - [`PluralRules`] are those of every language in CLDR.
+//! - [`PluralRules`] are those of every language in CLDR, with CLDR's
+//!   samples of the numbers each category is for.
 //! - [`PluralForms`] is gettext's `Plural-Forms` header of a PO file: read
 //!   within bounds, evaluated for a count as gettext does, and matched with
 //!   CLDR's categories by [`PluralForms::categories`], which says which
@@ -65,7 +66,7 @@ pub use gettext::{
     PluralFormsErrorKind,
 };
 pub use number::{NotANumber, Number};
-pub use plural::{Category, PluralRules};
+pub use plural::{Category, PluralRules, Sample, Samples};
 pub use tree::{
     Attribute, Declaration, Expression, Function, Key, Markup, MarkupKind, Message, Operand, Part,
     Pattern, Select, Setting, Span, Syntax, Text, Variant,

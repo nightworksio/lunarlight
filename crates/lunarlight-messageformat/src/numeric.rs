@@ -8,7 +8,7 @@ use lunarlight_locale::Tag;
 
 use crate::function::{Asked, Call, Resolved};
 use crate::localize::{self, Grouping};
-use crate::{Direction, FunctionErrorKind, Number, PluralRules, Value, locales};
+use crate::{FunctionErrorKind, Number, PluralRules, Value, locales};
 
 /// How many digits after the decimal point are written when a message does not
 /// say, as in ICU and in JavaScript.
@@ -45,17 +45,8 @@ pub(crate) fn plain(number: &Number, locale: &Tag) -> Resolved {
     let mut written = number.decimal().clone();
     asked.round(&mut written, "number");
     Resolved {
-        direction: Some(direction(locale)),
+        direction: Some(locale.direction()),
         ..Resolved::new(number.clone().into(), asked.write(written, locale))
-    }
-}
-
-/// Which way what is written for this locale is read.
-pub(crate) fn direction(locale: &Tag) -> Direction {
-    if locales::is_rtl(locale) {
-        Direction::Rtl
-    } else {
-        Direction::Ltr
     }
 }
 
@@ -87,7 +78,7 @@ pub(crate) fn number(name: &str, call: &Call) -> Result<Resolved, FunctionErrorK
     Ok(Resolved {
         options: asked.options,
         chooses: (!hidden).then_some(chooses),
-        direction: Some(direction(call.locale)),
+        direction: Some(call.locale.direction()),
         errors: asked.errors,
         ..Resolved::new(Value::Number(number), text)
     })

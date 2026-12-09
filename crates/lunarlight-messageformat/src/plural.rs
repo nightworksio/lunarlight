@@ -77,8 +77,11 @@ impl PluralRules {
         Self::of("ordinal", locale)
     }
 
+    /// The rules of `locale`, or of `und`, which a language CLDR has no
+    /// rules for has: `other` alone.
     fn of(kind: &str, locale: &Tag) -> Self {
-        Self(locales::find(kind, locale).unwrap_or("other 0"))
+        let rules = locales::find(kind, locale).or_else(|| locales::undetermined(kind));
+        Self(rules.unwrap_or("other 0/"))
     }
 
     /// The form that goes with `number`. How it is written matters: some
@@ -94,17 +97,103 @@ impl PluralRules {
     /// The forms the language has, each with the first number it is for. One
     /// that is for fractions alone has a fraction there.
     pub fn categories(self) -> impl Iterator<Item = (Category, &'static str)> {
-        self.rules().map(|(category, number, _)| (category, number))
+        self.rules().map(|(category, samples, _)| {
+            let (integers, decimals) = samples.split_once('/').unwrap_or((samples, ""));
+            let first = if integers.is_empty() {
+                decimals
+            } else {
+                integers
+            };
+            (
+                category,
+                first.split([',', '~', '…']).next().unwrap_or(first),
+            )
+        })
     }
 
-    /// The categories, their numbers and their rules. `Other` has no rule.
+    /// The forms the language has, each with CLDR's samples of the numbers
+    /// it is for, so that an editor can show them beside the field of
+    /// each: `one` in Russian is for 1, 21, 31 and more, and `few` for 2 to
+    /// 4, 22 to 24 and more.
+    ///
+    /// The samples are CLDR's `@integer` and `@decimal` entries, at most 8
+    /// of each, in CLDR's order. One that CLDR writes with an exponent, as
+    /// `1c6`, is left out, since a number of a message has none.
+    ///
+    /// ```
+    /// use lunarlight_messageformat::{Category, PluralRules};
+    ///
+    /// let russian = PluralRules::cardinal(&"ru".parse()?);
+    /// let (category, few) = russian.samples().nth(1).unwrap();
+    /// assert_eq!(category, Category::Few);
+    /// assert_eq!((few.integers[0].first, few.integers[0].last), ("2", "4"));
+    /// assert!(few.more_integers);
+    /// # Ok::<(), lunarlight_locale::TagError>(())
+    /// ```
+    pub fn samples(self) -> impl Iterator<Item = (Category, Samples)> {
+        self.rules().map(|(category, samples, _)| {
+            let (integers, decimals) = samples.split_once('/').unwrap_or((samples, ""));
+            let (integers, more_integers) = listed(integers);
+            let (decimals, more_decimals) = listed(decimals);
+            let samples = Samples {
+                integers,
+                more_integers,
+                decimals,
+                more_decimals,
+            };
+            (category, samples)
+        })
+    }
+
+    /// The categories, their samples and their rules. `Other` has no rule.
     fn rules(self) -> impl Iterator<Item = (Category, &'static str, &'static str)> {
         self.0.split(';').filter_map(|rule| {
             let (name, rest) = rule.split_once(' ')?;
-            let (number, rule) = rest.split_once(' ').unwrap_or((rest, ""));
-            Some((Category::named(name)?, number, rule))
+            let (samples, rule) = rest.split_once(' ').unwrap_or((rest, ""));
+            Some((Category::named(name)?, samples, rule))
         })
     }
+}
+
+/// CLDR's samples of the numbers a plural category is for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Samples {
+    /// Whole numbers, at most 8.
+    pub integers: Vec<Sample>,
+    /// Whether CLDR has more whole numbers than these.
+    pub more_integers: bool,
+    /// Numbers with a fraction, at most 8. A language whose category is for
+    /// whole numbers alone has none, and every ordinal is.
+    pub decimals: Vec<Sample>,
+    /// Whether CLDR has more numbers with a fraction than these.
+    pub more_decimals: bool,
+}
+
+/// A number, or a range of them, as CLDR writes a sample: `2~4` is 2, 3 and
+/// 4, and `0.0~1.5` every number with one digit after the point between.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Sample {
+    /// The first number, as CLDR writes it: `1.0` is not `1`.
+    pub first: &'static str,
+    /// The last number, which is the first for a sample that is no range.
+    pub last: &'static str,
+}
+
+/// The samples a field writes, with commas between them, and whether `…`
+/// after them says that CLDR's list goes on.
+fn listed(field: &'static str) -> (Vec<Sample>, bool) {
+    let (entries, more) = field
+        .strip_suffix('…')
+        .map_or((field, false), |entries| (entries, true));
+    let samples = entries
+        .split(',')
+        .filter(|entry| !entry.is_empty())
+        .map(|entry| {
+            let (first, last) = entry.split_once('~').unwrap_or((entry, entry));
+            Sample { first, last }
+        })
+        .collect();
+    (samples, more)
 }
 
 /// What the rules ask of a number. Their names are CLDR's.

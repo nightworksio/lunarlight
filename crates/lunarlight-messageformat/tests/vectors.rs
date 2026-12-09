@@ -12,7 +12,7 @@ mod runner {
     use lunarlight_messageformat::{
         Arguments, Call, Category, Direction, Finding, FormFinding, Formatted, FormattedPart,
         Formatter, FunctionErrorKind, Functions, Message, MessageError, Number, PluralForms,
-        PluralFormsError, PluralRules, Resolved, Span, Syntax, Value as Given,
+        PluralFormsError, PluralRules, Resolved, Sample, Span, Syntax, Value as Given,
     };
     use lunarlight_testkit::vectors::answer_every;
     use serde_json::{Map, Value, json};
@@ -46,6 +46,51 @@ mod runner {
                 .collect();
             Value::Object(answers)
         })
+    }
+
+    /// The samples of each category of each locale, under each kind of rules.
+    fn plural_samples(asked: &Value) -> Value {
+        each(asked, |kind, locales| {
+            let rules: fn(&Tag) -> PluralRules = match kind {
+                "cardinal" => PluralRules::cardinal,
+                "ordinal" => PluralRules::ordinal,
+                other => panic!("{other} is no kind of plural rules"),
+            };
+            let locales = locales.as_array().unwrap().iter();
+            let answers: Map<_, _> = locales
+                .map(|locale| {
+                    let locale = locale.as_str().unwrap();
+                    let samples: Map<_, _> = rules(&locale.parse().unwrap())
+                        .samples()
+                        .map(|(category, samples)| {
+                            let answer = json!({
+                                "integers": written_samples(&samples.integers),
+                                "more_integers": samples.more_integers,
+                                "decimals": written_samples(&samples.decimals),
+                                "more_decimals": samples.more_decimals,
+                            });
+                            (category.name().to_owned(), answer)
+                        })
+                        .collect();
+                    (locale.to_owned(), Value::Object(samples))
+                })
+                .collect();
+            Value::Object(answers)
+        })
+    }
+
+    /// Samples as CLDR writes them: a number, or a range as `first~last`.
+    fn written_samples(samples: &[Sample]) -> Vec<String> {
+        samples
+            .iter()
+            .map(|sample| {
+                if sample.first == sample.last {
+                    sample.first.to_owned()
+                } else {
+                    format!("{}~{}", sample.first, sample.last)
+                }
+            })
+            .collect()
     }
 
     /// A `Plural-Forms` header as it is written back, or its error.
@@ -407,6 +452,7 @@ mod runner {
             }),
             "plural_evaluate" => plural_evaluate(given),
             "plural_categories" => plural_categories(given),
+            "plural_samples" => plural_samples(given),
             "placeholders" => texts(given, |text| placeholders(style(), text)),
             "placeholder_compare" => each(given, |source, translations| {
                 texts(translations, |translation| {
