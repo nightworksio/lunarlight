@@ -50,6 +50,24 @@ final class VectorsTest extends VectorsTestCase
         }];
     }
 
+    /** A step that is no call of the writer's, or two calls, is refused rather than taken as another. */
+    public function testAStepOfAnotherKindIsRefused(): void
+    {
+        foreach (['{"undo": ""}', '{"line": "a", "dedent": ""}', '{}'] as $step) {
+            try {
+                self::written(Input::of('writer', json_decode(
+                    '{"language": "rust", "steps": [' . $step . ']}',
+                    false,
+                    512,
+                    \JSON_THROW_ON_ERROR,
+                )));
+                self::fail("{$step} is taken");
+            } catch (RuntimeException $refused) {
+                self::assertStringStartsWith('a step is one call of line, open', $refused->getMessage());
+            }
+        }
+    }
+
     /** The first directory of the case this test runs, which says what kind of case it is. */
     private function kind(): string
     {
@@ -97,7 +115,7 @@ final class VectorsTest extends VectorsTestCase
         foreach ($input->objects('steps') as $step) {
             $calls = array_values(array_filter(self::STEPS, $step->has(...)));
             if (\count($calls) !== 1) {
-                throw new RuntimeException('a step is one call');
+                throw new RuntimeException('a step is one call of ' . implode(', ', self::STEPS));
             }
             $text = $step->maybe($calls[0]) ?? '';
             match ($calls[0]) {
@@ -109,7 +127,7 @@ final class VectorsTest extends VectorsTestCase
                 'comment' => $writer->comment($text),
                 'blank' => $writer->blank(),
                 'indent' => $writer->indent(),
-                default => $writer->dedent(),
+                'dedent' => $writer->dedent(),
             };
         }
 
