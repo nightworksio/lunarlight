@@ -2,10 +2,9 @@
 
 import { sha256, utf8 } from '@nightworksio/lunarlight-bytes';
 import { base64url } from '@nightworksio/lunarlight-crypto';
-import { Secret } from '@nightworksio/lunarlight-secret';
+import { inspectedAs, Secret } from '@nightworksio/lunarlight-secret';
 
 import { Failure } from './failure.ts';
-import { shownAsJson } from './shown.ts';
 
 /**
  * The bytes a verifier and a state are drawn from: 32, as RFC 7636 asks of a verifier in section
@@ -100,7 +99,7 @@ export class Verifier {
     }
 }
 
-shownAsJson(Verifier, 'Verifier');
+inspectedAs(Verifier, 'Verifier', (one) => one.toJSON());
 
 /**
  * The value a client sends with a browser and expects it back with, so that an answer it did not
@@ -148,4 +147,4 @@ export class State {
     }
 }
 
-shownAsJson(State, 'State');
+inspectedAs(State, 'State', (one) => one.toJSON());

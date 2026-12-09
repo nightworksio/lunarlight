@@ -1,9 +1,8 @@
 // A token held in memory until shortly before it ends.
 
 import type { Clock } from '@nightworksio/lunarlight-clock';
-import type { Secret } from '@nightworksio/lunarlight-secret';
+import { inspectedAs, type Secret } from '@nightworksio/lunarlight-secret';
 
-import { shownAsJson } from './shown.ts';
 import type { Token } from './token.ts';
 
 /** How long before its end a token is no longer sent, by default, in seconds. */
@@ -80,4 +79,4 @@ export class Held {
     }
 }
 
-shownAsJson(Held, 'Held');
+inspectedAs(Held, 'Held', (one) => one.toJSON());

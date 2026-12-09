@@ -1,11 +1,10 @@
 // The token a token endpoint answers with, read.
 
 import { JsonNumber, type JsonObject } from '@nightworksio/lunarlight-json';
-import { Secret } from '@nightworksio/lunarlight-secret';
+import { inspectedAs, Secret } from '@nightworksio/lunarlight-secret';
 
 import { body, count, isCode, object, text } from './answer.ts';
 import { Failure } from './failure.ts';
-import { shownAsJson } from './shown.ts';
 import type { HttpResponse } from './http.ts';
 
 /**
@@ -106,7 +105,7 @@ export class Token {
     }
 }
 
-shownAsJson(Token, 'Token');
+inspectedAs(Token, 'Token', (one) => one.toJSON());
 
 /** What a token is read as, member by member. */
 type Read = { readonly [Name in Exclude<keyof Token, 'toJSON'>]: Token[Name] };
