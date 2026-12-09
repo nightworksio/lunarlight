@@ -73,26 +73,34 @@ export function percentForm(bytes: Uint8Array | string): string {
  * nothing between two `&` is no field.
  */
 export function formFields(written: string | Uint8Array): [string, string][] {
-    // Each byte as the character of its value, so that the form is cut where it is written and each
-    // part decoded as its bytes: a decoder of text would replace half a character that the other
-    // half follows encoded.
+    // The form is cut where it is written and each part decoded as its bytes: a decoder of text
+    // would replace half a character that the other half follows encoded. Each part is a view of
+    // the bytes, so nothing is copied before it is decoded.
     const bytes = typeof written === 'string' ? utf8(written) : written;
-    return Array.from(bytes, (byte) => String.fromCharCode(byte))
-        .join('')
-        .split('&')
-        .filter((field) => field !== '')
-        .map((field) => {
-            const at = field.indexOf('=');
-            return at < 0
-                ? [formDecoded(field), '']
-                : [formDecoded(field.slice(0, at)), formDecoded(field.slice(at + 1))];
-        });
+    const fields: [string, string][] = [];
+    for (let at = 0; at < bytes.length;) {
+        const ampersand = bytes.indexOf(0x26, at);
+        const end = ampersand < 0 ? bytes.length : ampersand;
+        const field = bytes.subarray(at, end);
+        at = end + 1;
+        if (field.length > 0) {
+            const equals = field.indexOf(0x3d);
+            fields.push(
+                equals < 0
+                    ? [formDecoded(field), '']
+                    : [
+                          formDecoded(field.subarray(0, equals)),
+                          formDecoded(field.subarray(equals + 1)),
+                      ],
+            );
+        }
+    }
+    return fields;
 }
 
-/** `part`, one byte a character, with `+` as a space and each `%2F` as its byte, as UTF-8. */
-function formDecoded(part: string): string {
-    const bytes = Uint8Array.from(part.replaceAll('+', ' '), (one) => one.charCodeAt(0));
-    return lossy(percentDecode(bytes));
+/** `part` with `+` as a space and each `%2F` as its byte, as UTF-8. */
+function formDecoded(part: Uint8Array): string {
+    return lossy(decoded(part, true).bytes);
 }
 
 /**
@@ -101,10 +109,7 @@ function formDecoded(part: string): string {
  * `text` may be bytes, which need be no UTF-8, as a body a form was sent in.
  */
 export function percentDecode(text: string | Uint8Array): Bytes {
-    return Uint8Array.from(
-        decoded(typeof text === 'string' ? utf8(text) : text).named,
-        ([byte]) => byte,
-    );
+    return decoded(typeof text === 'string' ? utf8(text) : text, false).bytes;
 }
 
 /**
@@ -113,49 +118,63 @@ export function percentDecode(text: string | Uint8Array): Bytes {
  * of the text whose decoding is no UTF-8.
  */
 export function percentDecodeText(text: string): string {
-    const { named, broken } = decoded(utf8(text));
+    const written = utf8(text);
+    const { bytes, broken } = decoded(written, false);
     if (broken !== undefined) {
         throw new PercentError('escape', broken);
     }
-    const bytes = Uint8Array.from(named, ([byte]) => byte);
     const valid = validUpTo(bytes);
-    const invalid = named[valid];
-    if (invalid !== undefined) {
-        throw new PercentError('text', invalid[1]);
+    if (valid < bytes.length) {
+        throw new PercentError('text', writtenAt(written, valid));
     }
     // Every byte is part of a whole character, so nothing is replaced.
     return lossy(bytes);
 }
 
 /**
- * Each byte `bytes` names, beside the byte it is written at, and the first `%` that starts no
- * escape.
+ * Where in `written`, whose every `%` starts an escape, the decoded byte at `index` is written: each
+ * run of bytes before a `%` is itself and each escape three bytes for one, walked a run at a time.
  */
-function decoded(bytes: Uint8Array): {
-    named: (readonly [number, number])[];
-    broken: number | undefined;
-} {
-    const named: (readonly [number, number])[] = [];
-    let broken: number | undefined;
-    // The byte after an escape's two digits, which are read with it.
-    let next = 0;
-    for (const [at, byte] of bytes.entries()) {
-        if (at < next) {
-            continue;
+function writtenAt(written: Uint8Array, index: number): number {
+    let at = 0;
+    let left = index;
+    for (;;) {
+        const percent = written.indexOf(0x25, at);
+        const plain = (percent < 0 ? written.length : percent) - at;
+        if (plain >= left) {
+            return at + left;
         }
-        const high = digit(bytes[at + 1]);
-        const low = digit(bytes[at + 2]);
+        at += plain + 3;
+        left -= plain + 1;
+    }
+}
+
+/**
+ * The bytes `written` names, `+` among them as a space where `plus` says so, and the first `%` that
+ * starts no escape. They are written into one buffer as long as `written`, which no decoding
+ * outgrows, and a view of what was written is answered.
+ */
+function decoded(written: Uint8Array, plus: boolean): { bytes: Bytes; broken: number | undefined } {
+    const bytes = new Uint8Array(written.length);
+    let length = 0;
+    let broken: number | undefined;
+    for (let at = 0; at < written.length; at += 1) {
+        const byte = written[at] ?? 0;
+        const high = digit(written[at + 1]);
+        const low = digit(written[at + 2]);
         if (byte === 0x25 && high !== undefined && low !== undefined) {
-            named.push([high * 16 + low, at]);
-            next = at + 3;
+            bytes[length] = high * 16 + low;
+            // The two digits are read with it.
+            at += 2;
         } else {
             if (byte === 0x25) {
                 broken ??= at;
             }
-            named.push([byte, at]);
+            bytes[length] = plus && byte === 0x2b ? 0x20 : byte;
         }
+        length += 1;
     }
-    return { named, broken };
+    return { bytes: bytes.subarray(0, length), broken };
 }
 
 /** The value of the hexadecimal digit `byte`, in either case, where it is one. */

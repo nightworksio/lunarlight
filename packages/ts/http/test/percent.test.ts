@@ -119,3 +119,19 @@ test('a field is a name and what follows its first equals sign, each decoded as 
         ['a', '\u00e9'],
     ]);
 });
+
+test('a long text is refused where it goes wrong, and a long form read, in little memory', () => {
+    const before = process.memoryUsage().heapUsed;
+    expect(() => percentDecodeText(`${'a'.repeat(1_000_000)}%41%FF`)).toThrow(
+        expect.objectContaining({ kind: 'text', at: 1_000_003 }),
+    );
+    const fields = formFields(`a=${'%41'.repeat(1_000_000)}&b+c=d+e&&f`);
+    expect(fields.map(([name, value]) => [name, value.length])).toEqual([
+        ['a', 1_000_000],
+        ['b c', 3],
+        ['f', 0],
+    ]);
+    expect(fields[1]).toEqual(['b c', 'd e']);
+    // Holding a pair or a string for each byte took some hundred bytes a byte.
+    expect(process.memoryUsage().heapUsed - before).toBeLessThan(64_000_000);
+});
