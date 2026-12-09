@@ -287,6 +287,15 @@ fn an_expiry_past_400_days_is_held_to_400_days() {
     assert_eq!(jar.len(), 1);
     clock.advance(Duration::from_secs(1));
     assert_eq!(jar.len(), 0);
+    // A cookie a server wrote with a longer `Max-Age` is held to it too.
+    let written = SetCookie::new("w", Secret::new("1".to_owned()))
+        .unwrap()
+        .max_age(u32::MAX);
+    jar.set(url, &written).unwrap();
+    clock.advance(Duration::from_secs(u64::from(MOST_MAX_AGE) - 1));
+    assert_eq!(jar.len(), 1);
+    clock.advance(Duration::from_secs(1));
+    assert_eq!(jar.len(), 0);
     let edge = FakeClock::at(Timestamp::MAX);
     assert_eq!(
         expiry(&cookie("a=1; Max-Age=5"), edge.now()),

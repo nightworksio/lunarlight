@@ -1,8 +1,8 @@
 {
   "component": "http",
-  "case": "cookie/set/path-last-readable-wins",
+  "case": "cookie/set/same-site-unknown-after-a-known-is-the-default",
   "input": {
-    "text": "a=b; Path=/x; Path=y"
+    "text": "a=b; SameSite=STRICT; SameSite=never"
   },
   "expect": {
     "ok": {
@@ -11,7 +11,7 @@
       "expires": null,
       "max_age": null,
       "domain": null,
-      "path": "/x",
+      "path": null,
       "secure": false,
       "http_only": false,
       "same_site": null

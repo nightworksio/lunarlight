@@ -1,8 +1,8 @@
 {
   "component": "http",
-  "case": "cookie/set/same-site-last-readable-wins",
+  "case": "cookie/set/path-unreadable-after-a-readable-is-the-default",
   "input": {
-    "text": "a=b; SameSite=STRICT; SameSite=never"
+    "text": "a=b; Path=/x; Path=y"
   },
   "expect": {
     "ok": {
@@ -14,7 +14,7 @@
       "path": null,
       "secure": false,
       "http_only": false,
-      "same_site": "Strict"
+      "same_site": null
     }
   }
 }

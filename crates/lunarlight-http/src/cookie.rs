@@ -120,10 +120,13 @@ impl SetCookie {
     /// that cannot be read is read past, as are those RFC 6265 does not
     /// name: an `Expires` that is no HTTP date (the form every server
     /// writes; the obsolete ones are not read), a `Max-Age` that is not
-    /// digits with an optional `-` before them, an empty `Domain`, a `Path`
-    /// that does not start with `/`, and a `SameSite` that is none of the
-    /// three. Where an attribute is written twice, the last is the one that
-    /// holds. A `Domain` is kept without a `.` before it and in lower case.
+    /// digits with an optional `-` before them, and an empty `Domain`.
+    /// Where an attribute is written twice, the last is the one that
+    /// holds. A `Path` that does not start with `/` is the default path,
+    /// read as no `Path` (section 5.2.4), and a `SameSite` that is none of
+    /// the three is the default, read as no `SameSite` (RFC 6265bis,
+    /// section 5.6.7), each in the place of one written before it. A
+    /// `Domain` is kept without a `.` before it and in lower case.
     /// A `Max-Age` of none or less takes the cookie away, and is read as 0,
     /// and one past [`MOST_MAX_AGE`] is read as that, as a user agent caps
     /// it.
@@ -159,10 +162,10 @@ impl SetCookie {
                     let domain = value.strip_prefix('.').unwrap_or(value);
                     cookie.domain = Some(domain.to_ascii_lowercase());
                 }
-                "path" if value.starts_with('/') => cookie.path = Some(value.to_owned()),
+                "path" => cookie.path = value.starts_with('/').then(|| value.to_owned()),
                 "secure" => cookie.secure = true,
                 "httponly" => cookie.http_only = true,
-                "samesite" => cookie.same_site = SameSite::read(value).or(cookie.same_site),
+                "samesite" => cookie.same_site = SameSite::read(value),
                 _ => {}
             }
         }
@@ -184,13 +187,16 @@ impl SetCookie {
         self
     }
 
-    /// The cookie, sent to `domain` and the hosts under it.
+    /// The cookie, sent to `domain` and the hosts under it, kept without a
+    /// `.` before it, as [`parse`](Self::parse) keeps one.
     ///
     /// # Errors
     ///
-    /// [`CookieKind::Attribute`] where the domain is empty or holds
-    /// anything but ASCII letters, digits, `-` and `.`.
+    /// [`CookieKind::Attribute`] where the domain is empty, once a `.`
+    /// before it is taken off, or holds anything but ASCII letters, digits,
+    /// `-` and `.`.
     pub fn domain(mut self, domain: &str) -> Result<Self, CookieError> {
+        let domain = domain.strip_prefix('.').unwrap_or(domain);
         let held = !domain.is_empty()
             && domain
                 .bytes()

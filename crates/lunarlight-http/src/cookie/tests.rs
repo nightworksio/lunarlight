@@ -41,13 +41,19 @@ fn a_bare_cookie_has_no_attribute_and_keeps_its_quotes_and_its_empty_value() {
 fn an_attribute_that_cannot_be_read_is_read_past_and_the_last_that_can_holds() {
     let cookie = read(
         "a=b; Expires=tomorrow; Max-Age=1e3; Domain=; Path=docs; SameSite=sometimes; \
-         max-age=10; MAX-AGE=-5; path=/x; PATH=y; samesite=STRICT; samesite=never",
+         max-age=10; MAX-AGE=-5; path=/x; samesite=STRICT",
     );
     assert_eq!(cookie.expires_at(), None);
     assert_eq!(cookie.max_age_seconds(), Some(0));
     assert_eq!(cookie.domain_named(), None);
     assert_eq!(cookie.path_named(), Some("/x"));
     assert_eq!(cookie.same_site_named(), Some(SameSite::Strict));
+    // A path or a same-site that cannot be read is the default, in the
+    // place of the one before it (RFC 6265, section 5.2.4; RFC 6265bis,
+    // section 5.6.7).
+    let reset = read("a=b; Path=/x; PATH=y; SameSite=Strict; samesite=never");
+    assert_eq!(reset.path_named(), None);
+    assert_eq!(reset.same_site_named(), None);
     assert_eq!(
         read("a=b; Max-Age=99999999999999999999").max_age_seconds(),
         Some(MOST_MAX_AGE)
@@ -131,7 +137,9 @@ fn a_name_value_domain_or_path_that_would_not_read_back_is_refused() {
         assert_eq!(refused.kind(), "value", "{bad:?}");
     }
     let cookie = SetCookie::new("a", value("b")).unwrap();
-    for domain in ["", "a b", "a;b", "a/b"] {
+    let dotted = cookie.clone().domain(".Example.com").unwrap();
+    assert_eq!(dotted.domain_named(), Some("example.com"));
+    for domain in ["", ".", "a b", "a;b", "a/b"] {
         assert_eq!(
             cookie.clone().domain(domain).unwrap_err().kind(),
             "attribute"

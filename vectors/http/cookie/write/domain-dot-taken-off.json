@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "cookie/write/domain-dot-taken-off",
+  "input": {
+    "name": "a",
+    "value": "b",
+    "domain": ".Example.com"
+  },
+  "expect": {
+    "ok": "a=b; Domain=example.com"
+  }
+}

@@ -476,7 +476,8 @@ impl Held {
 }
 
 /// When `cookie`, set at `now`, expires: its `Max-Age` from now, or else its
-/// `Expires`, never past [`MOST_MAX_AGE`] from now; nothing where it says
+/// `Expires`, never past [`MOST_MAX_AGE`] from now, as a cookie a server
+/// wrote with a longer `Max-Age` is held to it too; nothing where it says
 /// neither, and lives as long as the jar.
 fn expiry(cookie: &SetCookie, now: Timestamp) -> Option<Timestamp> {
     let after = |seconds: u32| {
@@ -484,7 +485,7 @@ fn expiry(cookie: &SetCookie, now: Timestamp) -> Option<Timestamp> {
             .unwrap_or(Timestamp::MAX)
     };
     match cookie.max_age_seconds() {
-        Some(seconds) => Some(after(seconds)),
+        Some(seconds) => Some(after(seconds.min(MOST_MAX_AGE))),
         None => cookie.expires_at().map(|at| at.min(after(MOST_MAX_AGE))),
     }
 }
