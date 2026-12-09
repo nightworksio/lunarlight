@@ -14,7 +14,7 @@ mod runner {
         Formatter, FunctionErrorKind, Functions, Message, MessageError, Number, PluralForms,
         PluralFormsError, PluralRules, Resolved, Sample, Span, Syntax, Value as Given,
     };
-    use lunarlight_testkit::vectors::{Vector, answer_vectors};
+    use lunarlight_testkit::vectors::Vector;
     use serde_json::{Map, Value, json};
 
     /// What `answer` gives for each entry of an object, under its name.
@@ -444,7 +444,7 @@ mod runner {
 
     #[test]
     fn every_vector_is_answered() {
-        answer_vectors(
+        lunarlight_testkit::vectors::answer_vectors(
             concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/messageformat"),
             "messageformat",
             |vector: Vector| {
