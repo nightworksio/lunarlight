@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Yaml\Internal;
 
+use Lunarlight\Yaml\Style;
 use SensitiveParameter;
 
 /**
@@ -19,8 +20,7 @@ final readonly class Found
      * @param int $start where the scalar's bytes start, or where the collection starts
      * @param int $end where the scalar's bytes end, a block scalar's at its last line that holds
      *                 anything; or where the block mapping's last member ends
-     * @param string $style how the scalar is written: `plain`, `single`, `double`, `literal` or
-     *                      `folded`
+     * @param Style $style how the scalar is written
      * @param bool $flow whether the scalar stands inside a flow collection
      * @param bool $member whether the scalar is a mapping's value
      * @param int $depth how many steps of the path name values that are there
@@ -39,7 +39,7 @@ final readonly class Found
         public int $start,
         public int $end,
         #[SensitiveParameter]
-        public string $style = 'plain',
+        public Style $style = Style::Plain,
         #[SensitiveParameter]
         public string $text = '',
         public bool $flow = false,
@@ -58,7 +58,7 @@ final readonly class Found
         int $start,
         int $end,
         #[SensitiveParameter]
-        string $style,
+        Style $style,
         #[SensitiveParameter]
         string $text,
         bool $flow,

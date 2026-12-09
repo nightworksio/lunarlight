@@ -46,8 +46,7 @@ final class Spell
     public static function scalar(
         #[SensitiveParameter]
         bool|int|string|null $value,
-        #[SensitiveParameter]
-        ?string $old,
+        ?Style $old,
         bool $flow,
     ): string {
         return match (true) {
@@ -55,8 +54,8 @@ final class Spell
             $value === true => 'true',
             $value === false => 'false',
             \is_int($value) => (string) $value,
-            $old === 'double' => self::double($value),
-            $old === 'single' && self::singleFits($value) => self::single($value),
+            $old === Style::Double => self::double($value),
+            $old === Style::Single && self::singleFits($value) => self::single($value),
             self::plainFits($value, $flow) => $value,
             self::singleFits($value) => self::single($value),
             default => self::double($value),

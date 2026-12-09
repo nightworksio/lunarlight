@@ -147,13 +147,13 @@ final class Edit
             return $text;
         }
         // A literal block takes a text as a block where one can hold it.
-        $block = $target->style === 'literal' && \is_string($value) ? Block::literal($text, $target, $value) : null;
+        $block = $target->style === Style::Literal && \is_string($value) ? Block::literal($text, $target, $value) : null;
         if ($block !== null) {
             return substr($text, 0, $target->start) . $block[1] . substr($text, $block[0]);
         }
         $spelled = Spell::scalar($value, $target->style, $target->flow);
         [$start, $end] = [$target->start, $target->end];
-        if ($target->text === '' && $target->style === 'plain' && !$target->tagged) {
+        if ($target->text === '' && $target->style === Style::Plain && !$target->tagged) {
             // The parser places a value of a mapping written as nothing at its key's `:`, white
             // space before the `:` or not, so it is written after the `:`, a space before it.
             if ($target->member && ($text[$start] ?? '') !== ':') {
@@ -200,7 +200,7 @@ final class Edit
         }
         $held = Internal\Scalar::held(
             $target->text,
-            Style::from($target->style),
+            $target->style,
         );
 
         return match (true) {

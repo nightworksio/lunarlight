@@ -141,7 +141,7 @@ final class Walker
             default => self::dash($this->text, $start),
         };
 
-        return Found::scalar($start, $end, $event->style->value, $event->text, $flow, $member, $event->tagged, $holder);
+        return Found::scalar($start, $end, $event->style, $event->text, $flow, $member, $event->tagged, $holder);
     }
 
     /** The mapping `frame` has the key `name`, which starts at `start`. */
