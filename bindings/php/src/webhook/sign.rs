@@ -128,10 +128,10 @@ impl Signer {
         }
         // The pure implementation of the ports, with the host's random
         // bytes, which an Ed25519 signature never draws from.
-        let signer = RustCrypto::new(SystemRandom);
+        let pure = RustCrypto::new(SystemRandom);
         let signed = match &self.key {
             Held::Shared(key) => at_once(lunarlight_webhook::sign(
-                &signer,
+                &pure,
                 &engine,
                 SendingKey::Shared(key),
                 &outgoing,
@@ -142,7 +142,7 @@ impl Signer {
                 let private =
                     EngineKey::from_pem(pem).map_err(|_| unsigned(Unsigned::UnusableKey))?;
                 at_once(lunarlight_webhook::sign(
-                    &signer,
+                    &pure,
                     &engine,
                     SendingKey::Private(&private, id.as_deref()),
                     &outgoing,

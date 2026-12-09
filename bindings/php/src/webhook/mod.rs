@@ -376,16 +376,16 @@ impl Verifier {
             ));
         };
         let keys: lunarlight_webhook::Keys = self.keys.iter().cloned().collect();
-        let verifier = verifier();
+        let pure = verifier();
         let verified = match sent {
             Some(sent) => {
                 let address = lunarlight_webhook::Sent::new(&sent.method, sent.url.expose());
                 at_once(lunarlight_webhook::verify_sent(
-                    &verifier, &engine, address, &headers, body, &keys, now,
+                    &pure, &engine, address, &headers, body, &keys, now,
                 ))
             }
             None => at_once(lunarlight_webhook::verify(
-                &verifier, &engine, &headers, body, &keys, now,
+                &pure, &engine, &headers, body, &keys, now,
             )),
         }?;
         verified
