@@ -5,6 +5,8 @@
 // ignored, never half-read. Reading takes time linear in the text, and a key written again takes
 // the place of the value it had, which a `Map` keeps where it first stood.
 
+import { lossy, textOf } from '@nightworksio/lunarlight-bytes';
+
 import { trimmedEnd } from './trim.ts';
 
 /**
@@ -67,8 +69,6 @@ const WHOLE_DIGITS = 12;
 const FRACTION_DIGITS = 3;
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-const LATIN = new TextDecoder('latin1');
-const UTF8 = new TextDecoder('utf-8', { fatal: true });
 
 const isDigit = (byte: number): boolean => byte >= 0x30 && byte <= 0x39;
 const isLower = (byte: number): boolean => byte >= 0x61 && byte <= 0x7a;
@@ -223,7 +223,8 @@ class Reader {
         if (first === undefined || !keyStart(first)) {
             throw this.#malformed();
         }
-        return LATIN.decode(this.#takeWhile(keyByte));
+        // A key, a token and a byte sequence take ASCII alone, which is read as it is.
+        return lossy(this.#takeWhile(keyByte));
     }
 
     #bare(): Bare {
@@ -236,7 +237,7 @@ class Reader {
         }
         if (byte === 0x2a || (byte !== undefined && isAlpha(byte))) {
             this.#at++;
-            const rest = LATIN.decode(this.#takeWhile(tokenByte));
+            const rest = lossy(this.#takeWhile(tokenByte));
             return { kind: 'token', value: String.fromCodePoint(byte) + rest };
         }
         switch (byte) {
@@ -311,7 +312,7 @@ class Reader {
         if (!this.eat(0x3a)) {
             throw this.#malformed();
         }
-        const value = lenient(LATIN.decode(written));
+        const value = lenient(lossy(written));
         if (value === undefined) {
             throw this.#malformed();
         }
@@ -350,11 +351,11 @@ class Reader {
         for (;;) {
             const byte = this.#take();
             if (byte === 0x22) {
-                try {
-                    return { kind: 'display', value: UTF8.decode(Uint8Array.from(bytes)) };
-                } catch {
+                const value = textOf(Uint8Array.from(bytes));
+                if (value === undefined) {
                     throw this.#malformed();
                 }
+                return { kind: 'display', value };
             }
             if (byte === 0x25) {
                 const high = lowerHex(this.#peek());
