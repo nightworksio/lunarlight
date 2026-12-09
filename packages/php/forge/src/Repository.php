@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Forge;
 
 use Lunarlight\Forge\Internal\Written;
+use Lunarlight\Http\Percent;
 use Lunarlight\Http\Request;
 use SensitiveParameter;
 
@@ -439,6 +440,6 @@ final readonly class Repository
             throw new ForgeError(Kind::BadName);
         }
 
-        return str_replace('%2A', '*', urlencode($name));
+        return Percent::form($name);
     }
 }
