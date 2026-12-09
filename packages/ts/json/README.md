@@ -35,6 +35,10 @@ try {
 - `quoted` writes a string as JSON, as `JSON.stringify` and the Rust crate's
   canonical form write one: the quote, the backslash and the control
   characters escaped, the rest as it is.
+- `NewValue` is a value a caller writes, as the Rust crate's `New` is, and
+  `compact` writes it as compact JSON: no space, an object's members in the
+  order given, strings as `quoted` writes them, and a number and a raw value
+  as they are given. Its JSON shows its kind alone.
 - `Pointer.parse` reads a JSON Pointer (RFC 6901) within the same limits,
   refusing one with a `PointerError` that names the byte and never the text;
   its `toString` writes it back escaped, `pointed` resolves one, and
@@ -47,7 +51,8 @@ double that loses what was written, and says where it stopped in words of its
 own. Only JSON is read: no comments, no comma after the last member, no quotes
 but `"`.
 
-The answers are those of `vectors/json/parse/`, `quoted/` and `pointer/`. Editing a
+The answers are those of `vectors/json/parse/`, `quoted/`, `pointer/` and
+`compact/`. Editing a
 document and its canonical form are the Rust crate's alone.
 
 ## Lunarlight

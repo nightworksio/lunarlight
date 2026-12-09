@@ -12,6 +12,8 @@
  *   one with a key twice as `repeated`.
  * - {@link JsonError} names its reason by the word every language uses, with the byte and the
  *   line it is at, and never quotes the text.
+ * - {@link NewValue} is a value a caller writes, and {@link NewValue.compact} writes it as compact
+ *   JSON, the same bytes the Rust crate's `New::compact` writes.
  * - {@link Pointer} reads a JSON Pointer (RFC 6901) within the same limits and writes it back
  *   escaped; {@link pointed} resolves one and {@link pointerOf} names any value.
  * - {@link Limits} bound the bytes and the depth read.
@@ -27,6 +29,7 @@ export {
     type Node,
 } from './document.ts';
 export { JsonError, type Reason } from './error.ts';
+export { NewValue } from './new.ts';
 export { BYTES, DEPTH, type Limits, parse, read } from './parse.ts';
 export { Pointer, PointerError, type PointerKind, pointed, pointerOf } from './pointer.ts';
 export { quoted } from './write.ts';

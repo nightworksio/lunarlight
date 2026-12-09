@@ -1,11 +1,23 @@
-// What this package answers for a vector of `vectors/json/parse/`, `quoted/` and `pointer/`, here
-// and inside workerd, as the Rust crate's `tests/vectors.rs` describes them.
+// What this package answers for a vector of `vectors/json/parse/`, `quoted/`, `pointer/` and
+// `compact/`, here and inside workerd, as the Rust crate's `tests/vectors.rs` describes them.
 
-import { type Fields, fields, text } from '../../tools/vectors.ts';
-import { type Node, Pointer, PointerError, parse, pointed, quoted } from '../src/index.ts';
+import { type Fields, fields, list, text } from '../../tools/vectors.ts';
+import {
+    NewValue,
+    type Node,
+    Pointer,
+    PointerError,
+    parse,
+    pointed,
+    quoted,
+} from '../src/index.ts';
 
 /** What this package answers for `input`. */
 export function answer(input: Fields): unknown {
+    if ('value' in input) {
+        fields(input, ['value']);
+        return written(input['value']).compact();
+    }
     if ('quote' in input) {
         fields(input, ['quote']);
         return quoted(text(input['quote']));
@@ -31,6 +43,38 @@ export function answer(input: Fields): unknown {
         return pointed(document, Pointer.parse(text(input['pointer'])))?.span ?? null;
     }
     return { duplicates: document.duplicates, values: document.values.map(shown) };
+}
+
+/**
+ * A new value, as a vector writes one: JSON, but for a number, `{ "number" }`, an object,
+ * `{ "object": [[key, value], …] }`, and a raw value, `{ "raw" }`.
+ */
+function written(value: unknown): NewValue {
+    if (value === null) {
+        return NewValue.null();
+    }
+    if (typeof value === 'boolean') {
+        return NewValue.bool(value);
+    }
+    if (typeof value === 'string') {
+        return NewValue.string(value);
+    }
+    if (Array.isArray(value)) {
+        return NewValue.array(value.map(written));
+    }
+    const tagged = fields(value, ['number', 'object', 'raw']);
+    if ('number' in tagged) {
+        return NewValue.number(text(tagged['number']));
+    }
+    if ('raw' in tagged) {
+        return NewValue.raw(text(tagged['raw']));
+    }
+    return NewValue.object(
+        list(tagged['object']).map((member) => {
+            const [key, held] = list(member);
+            return [text(key), written(held)] as const;
+        }),
+    );
 }
 
 function shown(node: Node): unknown {
