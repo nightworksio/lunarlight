@@ -3,7 +3,7 @@
 
 import { ConfigError } from './error.ts';
 import type { Limits } from './limits.ts';
-import { breaks, lineEnd, linesOf } from './lines.ts';
+import { breaks, lineEnd, linesOf, trimmed } from './lines.ts';
 
 /** One region found intact: its owner, where its lines start and end, and its body. */
 type Found = readonly [owner: string, start: number, end: number, body: string];
@@ -30,8 +30,8 @@ export class Regions {
     constructor(opens: string, closes: string, note = '', limits: Limits = {}) {
         const apart = !opens.startsWith(closes) && !closes.startsWith(opens);
         if (
-            opens.trim() === '' ||
-            closes.trim() === '' ||
+            trimmed(opens) === '' ||
+            trimmed(closes) === '' ||
             breaks(opens + closes + note) ||
             !apart
         ) {
@@ -90,6 +90,51 @@ export class Regions {
         if (owner === '') {
             throw new ConfigError('key');
         }
+        linesOf(text, this.limits);
+        const end = lineEnd(text);
+        const written = this.#appended(
+            this.#cleared(text, (named) => named === owner),
+            owner,
+            body,
+            end,
+        );
+        linesOf(written, this.limits);
+        return written;
+    }
+
+    /**
+     * `desired` with every region `onDisk` holds intact carried into it, in order: every region of an
+     * owner the file on disk has one of is taken out of `desired` first, in one pass, and each
+     * owner's last region on disk is written at the end, in the order those stand, each set apart by
+     * a blank line and written with the line end of `desired`'s first line.
+     *
+     * @throws {ConfigError} `too_large` and `too_many_lines` for either file past the limits, or one
+     * the regions would make so, and `body` for a body read intact with a line that starts as an
+     * opening mark without its note
+     */
+    carried(onDisk: string, desired: string): string {
+        linesOf(onDisk, this.limits);
+        linesOf(desired, this.limits);
+        const found = this.#found(onDisk);
+        const last = new Map(found.map(([owner], index) => [owner, index]));
+        const end = lineEnd(desired);
+        let written = this.#cleared(desired, (named) => last.has(named));
+        for (const [index, [owner, , , body]] of found.entries()) {
+            if (last.get(owner) === index) {
+                written = this.#appended(written, owner, body, end);
+            }
+        }
+        linesOf(written, this.limits);
+        return written;
+    }
+
+    /**
+     * `written` with `owner`'s region holding `body` after it, set apart from what is above it by one
+     * blank line, where anything is above it.
+     *
+     * @throws {ConfigError} `body` where a line of the body starts as one of the marks
+     */
+    #appended(written: string, owner: string, body: string, end: string): string {
         if (
             body
                 .split('\n')
@@ -97,66 +142,49 @@ export class Regions {
         ) {
             throw new ConfigError('body');
         }
-        linesOf(text, this.limits);
-        const end = lineEnd(text);
-        let written = this.#cleared(text, owner);
-        if (written !== '') {
-            written += (written.endsWith('\n') ? '' : end) + end;
+        let text = written;
+        if (text !== '') {
+            text += (text.endsWith('\n') ? '' : end) + end;
         }
-        written += this.opening(owner) + end + body;
+        text += this.opening(owner) + end + body;
         if (body !== '' && !body.endsWith('\n')) {
-            written += end;
+            text += end;
         }
-        written += this.closing(owner) + end;
-        linesOf(written, this.limits);
-        return written;
+        return text + this.closing(owner) + end;
     }
 
     /**
-     * `desired` with every region `onDisk` holds intact carried into it, in order.
-     *
-     * @throws {ConfigError} `too_large` and `too_many_lines` for a file on disk past the limits, and
-     * as {@link Regions.put} of each region, whose body read intact is never refused but whose file
-     * may grow past them
-     */
-    carried(onDisk: string, desired: string): string {
-        linesOf(onDisk, this.limits);
-        return this.#found(onDisk).reduce(
-            (text, [owner, , , body]) => this.put(text, owner, body),
-            desired,
-        );
-    }
-
-    /**
-     * `text` with every region of `owner` taken out, in one pass, as the Rust crate takes them out.
+     * `text` with every region of an owner `owns` names taken out, in one pass, as the Rust crate
+     * takes them out.
      *
      * Taking out the first region found and looking again until none is left gives this answer
      * too, as each region taken out is two marks with none between them, which no other region
-     * taken out changes. So each mark kept is held on a stack: a closing line of the owner takes out
-     * the region that the opening line on top of the stack starts, and is kept itself where any
-     * other mark is on top. What stands before a region's opening line, which says whether the
+     * taken out changes. So each mark kept is held on a stack: a closing line of such an owner takes
+     * out the region that the opening line of that owner on top of the stack starts, and is kept
+     * itself where any other mark is on top. What stands before a region's opening line, which says whether the
      * blank line before it goes with it, is what is kept by then.
      */
-    #cleared(text: string, owner: string): string {
-        let kept = '';
-        // Each mark kept: where the region an opening line of the owner starts, or nothing for any
-        // other mark.
-        const marks: (number | undefined)[] = [];
+    #cleared(text: string, owns: (owner: string) => boolean): string {
+        // The lines kept, whole, so that taking a region out takes lines off the end.
+        const kept: string[] = [];
+        // Each mark kept: the owner an opening line names, where `owns` names it, and the line its
+        // region starts on, or nothing for any other mark.
+        const marks: (readonly [string, number] | undefined)[] = [];
         for (const line of lines(text)) {
-            const [mark, named] = this.#mark(line) ?? [];
-            const start = marks.at(-1);
-            if (mark === 'closes' && named === owner && start !== undefined) {
+            const [mark, named = ''] = this.#mark(line) ?? [];
+            const top = marks.at(-1);
+            if (mark === 'closes' && top?.[0] === named) {
                 marks.pop();
-                kept = kept.slice(0, start);
+                kept.length = top[1];
                 continue;
             }
             if (mark !== undefined) {
-                const opened = mark === 'opens' && named === owner;
-                marks.push(opened ? setApart(kept, kept.length) : undefined);
+                const opened = mark === 'opens' && owns(named);
+                marks.push(opened ? [named, setApartIn(kept)] : undefined);
             }
-            kept += line;
+            kept.push(line);
         }
-        return kept;
+        return kept.join('');
     }
 
     /**
@@ -201,6 +229,15 @@ export class Regions {
 /** The lines of `text`, each with its line end. */
 function lines(text: string): string[] {
     return text.split(/(?<=\n)/u).filter((line) => line !== '');
+}
+
+/**
+ * The line of `kept` a region whose opening line comes next starts on: the blank line before it,
+ * where {@link Regions.put} set it apart with one, which a blank line that starts the file is not.
+ */
+function setApartIn(kept: readonly string[]): number {
+    const blank = kept.at(-1) === '\n' || kept.at(-1) === '\r\n';
+    return blank && kept.length > 1 ? kept.length - 1 : kept.length;
 }
 
 /** What stands between `before` and `after` in `line`, where it starts and ends with them. */

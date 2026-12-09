@@ -4,7 +4,7 @@
 import { hex, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { ConfigError } from './error.ts';
-import { breaks, lineEnd } from './lines.ts';
+import { breaks, lineEnd, trimmed } from './lines.ts';
 
 /**
  * Whose a file is, as its first line says: `ours`, with the rest of the file under the marked line,
@@ -42,7 +42,7 @@ export class Marker {
 
     /** @throws {ConfigError} `marks` where the prefix says nothing or holds a line end */
     constructor(prefix: string) {
-        if (prefix.trim() === '' || breaks(prefix)) {
+        if (trimmed(prefix) === '' || breaks(prefix)) {
             throw new ConfigError('marks');
         }
         this.prefix = prefix;
