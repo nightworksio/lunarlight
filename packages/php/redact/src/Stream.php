@@ -40,15 +40,14 @@ use SensitiveParameterValue;
  * - Lines that read as a key's body with no beginning above them, as many as an end that
  *   has none runs back over: 128. One that is not ends them.
  * - What the redaction writes is read again, as often as a whole text is, since removing
- *   one thing can uncover another. Where a private key can be found, each of those readings
- *   holds the line of what it was handed that has not ended: a key that only a later
- *   reading finds goes on into the lines after it, as in a whole text, and what may be of it
- *   is held until it is known. Of that line only what follows its last marker is held,
- *   which is of one line of the text, read whole.
+ *   one thing can uncover another. Each of those readings keeps what its last line left to
+ *   the next, so a private key that only a later reading finds goes on into the lines after
+ *   it, as in a whole text, and no line after it is shown before that reading has read it.
+ *   No text is held for it.
  *
  * So a stream shows a line when the line is over, or the lines of a body when they are, and
- * what is held is never more than those, the longest line for each reading, the piece being
- * read and the length of a known value.
+ * what is held is never more than those, the longest line, the piece being read and the
+ * length of a known value.
  *
  * **Why an overlong line is removed.** It can be neither read whole nor held for ever.
  * Letting it go unread ships whatever is in it, and removing it loses the detail. Losing the
@@ -117,10 +116,10 @@ final readonly class Stream
             return $this->counting($this->native->finish(), $this->native);
         }
         $held = $this->held();
-        $rules = $this->rules();
-        $out = $this->release($held, $rules, \strlen($held->text)) . $this->readAgain($held, $rules, '', true);
+        $out = $this->release($held, $this->rules(), \strlen($held->text));
         $held->overlong = false;
         $held->carried = new Carried();
+        $held->afresh();
 
         return $out;
     }
@@ -217,53 +216,37 @@ final readonly class Stream
         [$written, $held->covered] = $rules->write($held->text, $held->covered, $until, $spans, $this->report);
         $held->drop($until);
 
-        return $this->readAgain($held, $rules, $written, false);
+        return $this->readAgain($held, $rules, $written);
     }
 
     /**
      * What the first reading `written` comes to once it is read again as often as the whole
-     * text is, or as much of it as is known: all of it at the `end` of the text.
+     * text is.
      *
      * Where no private key can go on past its line, nothing is carried from one line to the
-     * next when a text is read again, and what is written is read again at once. Where one
-     * can, each reading after the first reads only the lines of what it is handed that have
-     * ended, and holds the rest until they do. A later reading that reads nothing new, while
-     * none after it holds anything, leaves the rest as it is.
+     * next when a text is read again, and what is written is read again on its own. Where one
+     * can, each reading after the first goes on from what the last line it read left, as
+     * reading the whole text does. A reading that is handed nothing new, as the one before it
+     * changed nothing, and that has no key open, would read nothing either, and is passed over.
      *
-     * What is held is the end of one unended line of what each reading wrote, after its last
-     * marker: a marker is a wall that nothing after it changes how what is before it reads.
-     * Two lines of the text are joined in what is written only where a marker stands for the
-     * break between them, so what follows the last marker is of one line that was read
-     * whole. Each of the {@see Rules::READINGS} holds no more than the longest line, then.
+     * Nothing written is held for it. What is let go of ends where a line of the text does,
+     * and what a reading writes of it ends with a break or a marker, as a break that a reading
+     * removes leaves a marker or joins one. So the next reading reads its lines whole, and a
+     * marker is a wall that nothing after it changes how what is before it reads.
      */
-    private function readAgain(Held $held, Rules $rules, #[SensitiveParameter] string $written, bool $end): string
+    private function readAgain(Held $held, Rules $rules, #[SensitiveParameter] string $written): string
     {
         if (!$rules->followsKeys()) {
             return $rules->redacted($written, 1, $this->report);
         }
-        $deepest = -1;
-        foreach ($held->again as $index => $again) {
-            $deepest = $again->holds() ? $index : $deepest;
-        }
+        // What the first reading wrote is new to the second.
+        $changed = true;
         $text = $written;
-        foreach ($held->again as $index => $again) {
-            $given = $again->unended . $text;
-            $broken = \strlen(rtrim($given, Scan::NO_BREAK));
-            $walled = strrpos($given, $rules->marker, $broken);
-            $ended = match (true) {
-                $end => \strlen($given),
-                $walled === false => $broken,
-                default => $walled + \strlen($rules->marker),
-            };
-            $again->unended = substr($given, $ended);
-            $given = substr($given, 0, $ended);
-            $read = $rules->reading($given, $index + 1, $again->carried, $this->report);
-            if ($end) {
-                $again->carried = new Carried(true);
-            }
-            $text = $read ?? $given;
-            if ($read === null && $index >= $deepest) {
-                break;
+        foreach ($held->again as $index => $carried) {
+            if ($changed || $carried->keepsKey()) {
+                $read = $rules->reading($text, $index + 1, $carried, $this->report);
+                $changed = $read !== null;
+                $text = $read ?? $text;
             }
         }
 

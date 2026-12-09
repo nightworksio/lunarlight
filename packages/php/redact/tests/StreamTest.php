@@ -121,6 +121,12 @@ final class StreamTest extends TestCase
         self::assertSame('[REDACTED]', $stream->push(self::BEGIN . "\n"));
         self::assertSame('', $stream->finish());
         self::assertSame("another\n", $stream->push("another\n"));
+
+        // A key that only a reading after the first found is not open in the next text.
+        $stream = new Redactor(known: ['abab'])->stream();
+        self::assertSame('[REDACTED][REDACTED]', $stream->push('ababMIIEvQIB' . "ADANBgkqhki\n"));
+        self::assertSame('', $stream->finish());
+        self::assertSame("EvQ\n", $stream->push("EvQ\n"));
     }
 
     public function testNothingOfAPrivateKeyIsHeldHoweverLongItIs(): void
