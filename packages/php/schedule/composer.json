@@ -1,0 +1,27 @@
+{
+  "name": "nightworksio/lunarlight-schedule",
+  "description": "Cron expressions and quiet hours read on the wall clock of a time zone, the nights the clocks change included, as the Rust crate reads them",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4",
+    "nightworksio/lunarlight-clock": "self.version"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\Schedule\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\Schedule\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh schedule check",
+    "vectors": "../tools/run.sh schedule vectors"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}
