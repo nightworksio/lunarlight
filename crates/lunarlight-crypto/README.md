@@ -49,6 +49,14 @@ of DER or `MOST_TEXT_BYTES` of text,
 an RSA modulus is at most `MOST_RSA_BYTES`, and the DER reader never
 recurses and never reads past the bytes it was handed.
 
+A key is made from a `Secret` by one rule.
+A constructor that keeps the bytes as they are handed over takes the
+secret by value, so that no second copy of the key is made:
+`PrivateKey::from_pkcs8` and `SharedKey::new`. One that reads the
+bytes into a form of its own takes it by reference, so the secret is
+still the caller's to drop, which zeroes it: every other constructor,
+from `PrivateKey::from_pem` to `AuthSecret::new`.
+
 ## Lunarlight
 
 One of [Lunarlight](../../README.md)'s independent components: take it alone,

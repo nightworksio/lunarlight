@@ -71,7 +71,8 @@ impl PrivateKey {
 
     /// The key a DER PKCS#8 `PrivateKeyInfo` or `OneAsymmetricKey` holds
     /// (RFC 5958): an RSA key, an EC key on P-256 or P-384, or an Ed25519
-    /// key (RFC 8410).
+    /// key (RFC 8410). `der` is kept as it is handed over, the form every
+    /// key is held in, so no copy of the key is made.
     ///
     /// # Errors
     ///
@@ -228,7 +229,8 @@ impl fmt::Display for PrivateKey {
 pub struct SharedKey(Secret<Vec<u8>>);
 
 impl SharedKey {
-    /// The key whose bytes are `secret`'s.
+    /// The key whose bytes are `secret`'s. The secret is kept as it is
+    /// handed over, so no copy of the key is made.
     ///
     /// # Errors
     ///
