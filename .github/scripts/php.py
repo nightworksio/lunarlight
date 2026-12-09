@@ -12,7 +12,7 @@ out and guarded and no other: php.yml sets it to what a push reaches
 
 It writes to $GITHUB_OUTPUT, or prints where there is none: `variants`, the
 components and parts the extension is built without, space separated;
-`shards`, each shard's packages; and `guarded`, the packages of GUARDED it
+`shards`, each shard's name and packages, the groups of kit-php.yml's test tier; and `guarded`, the packages of GUARDED it
 deals out."""
 import json
 import os
@@ -47,7 +47,7 @@ def variants(root: pathlib.Path) -> list[str]:
 
 
 def shards(names: list[str], count: int = SHARDS) -> list[dict[str, object]]:
-    return [{"shard": index, "packages": " ".join(names[index::count])} for index in range(count)
+    return [{"name": f"shard {index}", "packages": " ".join(names[index::count])} for index in range(count)
             if names[index::count]]
 
 

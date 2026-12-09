@@ -70,6 +70,8 @@ class Packages(unittest.TestCase):
     def test_the_php_versions_are_the_ones_php_yml_runs(self):
         php = (whole.ROOT / ".github/workflows/php.yml").read_text()
         matrices = re.findall(r"^        php: (.*)$", php, re.M)
+        # The packages' jobs are kit-php.yml's, which takes its versions as an input.
+        matrices += re.findall(r"^      php-versions: '(.*)'$", php, re.M)
         self.assertTrue(matrices)
         self.assertEqual(set(matrices), {json.dumps(whole.PHP, separators=(", ", ": "))})
 
