@@ -12,10 +12,11 @@ use SensitiveParameter;
  * read alike.
  *
  * {@see Percent::encode()} keeps the unreserved characters and the ones it is told to, and escapes
- * every other byte in upper-case hex, and {@see Percent::form()} writes a value as a form does. {@see Percent::decode()} is lenient, for a text a service
- * wrote, and reads a `%` that is no escape as itself; {@see Percent::decodeText()} is strict, for a
- * value that has to mean one thing, and refuses that `%` and bytes that are no UTF-8. Neither reads
- * `+` as a space: that is a form's rule, not a URL's.
+ * every other byte in upper-case hex, and {@see Percent::form()} writes a value as a form does.
+ * {@see Percent::decode()} is lenient, for a text a service wrote, and reads a `%` that is no
+ * escape as itself; {@see Percent::decodeText()} is strict, for a value that has to mean one thing,
+ * and refuses that `%` and bytes that are no UTF-8. Neither reads `+` as a space: that is a form's
+ * rule, not a URL's.
  */
 final class Percent
 {
