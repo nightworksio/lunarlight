@@ -44,7 +44,7 @@ fuzz_target!(|input: Input| {
             Scheme::SemVer => assert_eq!(&written, *text),
             Scheme::Pep440 | Scheme::Tag => {
                 // A normalized version may be longer than the one read.
-                let longer = Limits::new(limits.length() * 4);
+                let longer = Limits::new(limits.most_length() * 4);
                 let again = Version::read(scheme, &written, &longer).expect("it reads again");
                 assert_eq!(again.to_string(), written);
                 assert_eq!(again.against(version), Standing::Same, "{text:?}");
