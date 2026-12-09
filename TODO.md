@@ -524,6 +524,17 @@ side where their files are disjoint.
       twins, that a workflow runs every wrapper over. The owner's choices:
       it is named `lunarlight-check` and versioned `check-vX` with the
       releases, and it is built from what Q14 proves on Lunarlight first.
+      Phases 1 to 4 are in the tree: the kit's workflows, the fixture
+      projects and their failing twins, the tools' pins in
+      `.github/tools.json`, `lunarlight-check smoke`, and the mutants
+      ledger. Still open: `lunarlight-check`'s other tiers (test,
+      coverage, mutants, supply chain, secrets, vectors) as subcommands;
+      publishing the check binary, with `.github/tools.json` packed inside
+      it, under `check-vX` tags; the GitLab mirror and the Forgejo
+      wrappers; typos pinned in `tools.json` rather than in the smoke
+      action; and a ledger per package for PHP's Infection mutants, which
+      stalls as Rust's did without one (in `packages/php/tools/run.sh`
+      and `.github/scripts/php-shard.sh`).
 
 ---
 
