@@ -1,0 +1,97 @@
+//! `lunarlight_llm`'s reader takes any answer of any provider without
+//! stopping the process.
+//!
+//! The first byte picks the provider, and for a chat server how it was
+//! asked to hold the schema. The second picks the status from those the
+//! providers answer with. The third picks a header the refusals are read
+//! with: none, `Retry-After` or `x-amzn-ErrorType`, whose value is the text
+//! up to the first newline; the rest is the body.
+//!
+//! An answer meets the schema it was asked for. An error is a refusal of
+//! what came back, never of what was asked, has a kind, and quotes no more
+//! than the limits allow.
+
+#![no_main]
+
+use libfuzzer_sys::fuzz_target;
+use lunarlight_http::{Headers, Response};
+use lunarlight_llm::{Api, Ask, ChatFormat, Limits, Message, Schema};
+use serde_json::json;
+
+/// The statuses the second byte picks from.
+const STATUSES: [u16; 14] = [200, 201, 400, 401, 402, 403, 404, 408, 413, 424, 429, 500, 503, 529];
+
+/// The most characters an error quotes here, small so that a body passes
+/// it.
+const EXCERPT: usize = 40;
+
+/// The headers the third byte picks from, beside none.
+const HEADERS: [&str; 2] = ["Retry-After", "x-amzn-ErrorType"];
+
+fn schema() -> Schema {
+    Schema::new(json!({
+        "type": "object",
+        "properties": {
+            "priority": { "type": ["string", "null"], "enum": ["high", "low", null] },
+            "labels": { "type": "array", "items": { "type": "string" } },
+            "score": { "anyOf": [{ "type": "integer" }, { "type": "boolean" }] }
+        },
+        "required": ["priority", "labels", "score"],
+        "additionalProperties": false
+    }))
+    .unwrap()
+}
+
+fn api(pick: u8) -> Api {
+    let limits = Limits::default().answer(1 << 16).depth(16).excerpt(EXCERPT);
+    let api = match pick % 7 {
+        0 => Api::anthropic(),
+        1 => Api::openai(),
+        2 => Api::gemini(),
+        3 => Api::bedrock("https://bedrock-runtime.us-east-1.amazonaws.com").unwrap(),
+        4 => Api::chat("http://localhost:11434/v1").unwrap(),
+        5 => Api::chat("http://localhost:11434/v1")
+            .unwrap()
+            .chat_format(ChatFormat::JsonObject),
+        _ => Api::chat("http://localhost:11434/v1")
+            .unwrap()
+            .chat_format(ChatFormat::Told),
+    };
+    api.limits(limits)
+}
+
+fuzz_target!(|data: &[u8]| {
+    let [first, second, third, rest @ ..] = data else {
+        return;
+    };
+    let ask = Ask::new("test-model", schema(), 64).message(Message::user("Hello"));
+    let call = api(*first).call(&ask).unwrap();
+    let status = STATUSES[usize::from(*second) % STATUSES.len()];
+    let mut headers = Headers::new();
+    let body = match HEADERS.get(usize::from(*third) % 3) {
+        Some(name) => {
+            let split = rest.iter().position(|byte| *byte == b'\n').unwrap_or(rest.len());
+            let (value, body) = rest.split_at(split);
+            headers.add(*name, String::from_utf8_lossy(value).into_owned().into());
+            body.get(1..).unwrap_or_default()
+        }
+        None => rest,
+    };
+    match call.read(&Response::new(status, headers, body)) {
+        Ok(answer) => {
+            assert!(schema().check(answer.value()).is_ok(), "{:?}", answer.value());
+            let _ = (answer.usage(), answer.stop(), answer.model());
+        }
+        Err(error) => {
+            assert!(!error.reason().unasked(), "{error}");
+            let kind = error.kind();
+            assert!(!kind.is_empty());
+            assert!(kind.bytes().all(|byte| byte.is_ascii_lowercase() || byte == b'_'));
+            if let Some(said) = error.said() {
+                assert!(said.as_str().chars().count() <= EXCERPT, "{said}");
+            }
+            assert_eq!(error.at().is_some(), error.keyword().is_some());
+            let _ = (error.to_string(), format!("{error:?}"), error.wait(), error.usage());
+        }
+    }
+});

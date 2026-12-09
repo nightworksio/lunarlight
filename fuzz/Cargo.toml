@@ -28,6 +28,7 @@ lunarlight-forge = { path = "../crates/lunarlight-forge" }
 lunarlight-gateway = { path = "../crates/lunarlight-gateway" }
 lunarlight-glob = { path = "../crates/lunarlight-glob" }
 lunarlight-hls = { path = "../crates/lunarlight-hls" }
+lunarlight-llm = { path = "../crates/lunarlight-llm" }
 lunarlight-http = { path = "../crates/lunarlight-http" }
 lunarlight-json = { path = "../crates/lunarlight-json" }
 lunarlight-locale = { path = "../crates/lunarlight-locale" }
@@ -397,6 +398,24 @@ bench = false
 [[bin]]
 name = "forge_read"
 path = "fuzz_targets/forge_read.rs"
+test = false
+doc = false
+bench = false
+
+# `llm`'s reader, taking any answer of each provider with any status and
+# the headers a refusal is read with.
+[[bin]]
+name = "llm_read"
+path = "fuzz_targets/llm_read.rs"
+test = false
+doc = false
+bench = false
+
+# `llm`'s schema reader over any JSON, and any answer checked against a
+# schema it took.
+[[bin]]
+name = "llm_schema"
+path = "fuzz_targets/llm_schema.rs"
 test = false
 doc = false
 bench = false
