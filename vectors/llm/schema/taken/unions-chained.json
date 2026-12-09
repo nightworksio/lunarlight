@@ -1,0 +1,319 @@
+{
+  "component": "llm",
+  "case": "schema/taken/unions-chained",
+  "input": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "$ref": "#/$defs/u0"
+        }
+      },
+      "required": [
+        "a"
+      ],
+      "additionalProperties": false,
+      "$defs": {
+        "u0": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "v0-0"
+              ]
+            },
+            {
+              "type": "string",
+              "enum": [
+                "v0-1"
+              ]
+            },
+            {
+              "type": "string",
+              "enum": [
+                "v0-2"
+              ]
+            },
+            {
+              "type": "string",
+              "enum": [
+                "v0-3"
+              ]
+            },
+            {
+              "type": "string",
+              "enum": [
+                "v0-4"
+              ]
+            },
+            {
+              "$ref": "#/$defs/u1"
+            }
+          ]
+        },
+        "u1": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "v1-0"
+              ]
+            },
+            {
+              "type": "string",
+              "enum": [
+                "v1-1"
+              ]
+            },
+            {
+              "type": "string",
+              "enum": [
+                "v1-2"
+              ]
+            },
+            {
+              "type": "string",
+              "enum": [
+                "v1-3"
+              ]
+            },
+            {
+              "type": "string",
+              "enum": [
+                "v1-4"
+              ]
+            },
+            {
+              "$ref": "#/$defs/u2"
+            }
+          ]
+        },
+        "u2": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "v2-0"
+              ]
+            },
+            {
+              "type": "string",
+              "enum": [
+                "v2-1"
+              ]
+            },
+            {
+              "type": "string",
+              "enum": [
+                "v2-2"
+              ]
+            },
+            {
+              "type": "string",
+              "enum": [
+                "v2-3"
+              ]
+            },
+            {
+              "type": "string",
+              "enum": [
+                "v2-4"
+              ]
+            },
+            {
+              "$ref": "#/$defs/u3"
+            }
+          ]
+        },
+        "u3": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "v3-0"
+              ]
+            },
+            {
+              "type": "string",
+              "enum": [
+                "v3-1"
+              ]
+            },
+            {
+              "type": "string",
+              "enum": [
+                "v3-2"
+              ]
+            },
+            {
+              "type": "string",
+              "enum": [
+                "v3-3"
+              ]
+            },
+            {
+              "type": "string",
+              "enum": [
+                "v3-4"
+              ]
+            },
+            {
+              "$ref": "#/$defs/u4"
+            }
+          ]
+        },
+        "u4": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "v4-0"
+              ]
+            },
+            {
+              "type": "string",
+              "enum": [
+                "v4-1"
+              ]
+            },
+            {
+              "type": "string",
+              "enum": [
+                "v4-2"
+              ]
+            },
+            {
+              "type": "string",
+              "enum": [
+                "v4-3"
+              ]
+            },
+            {
+              "type": "string",
+              "enum": [
+                "v4-4"
+              ]
+            },
+            {
+              "$ref": "#/$defs/u5"
+            }
+          ]
+        },
+        "u5": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "v5-0"
+              ]
+            },
+            {
+              "type": "string",
+              "enum": [
+                "v5-1"
+              ]
+            },
+            {
+              "type": "string",
+              "enum": [
+                "v5-2"
+              ]
+            },
+            {
+              "type": "string",
+              "enum": [
+                "v5-3"
+              ]
+            },
+            {
+              "type": "string",
+              "enum": [
+                "v5-4"
+              ]
+            },
+            {
+              "$ref": "#/$defs/u6"
+            }
+          ]
+        },
+        "u6": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "v6-0"
+              ]
+            },
+            {
+              "type": "string",
+              "enum": [
+                "v6-1"
+              ]
+            },
+            {
+              "type": "string",
+              "enum": [
+                "v6-2"
+              ]
+            },
+            {
+              "type": "string",
+              "enum": [
+                "v6-3"
+              ]
+            },
+            {
+              "type": "string",
+              "enum": [
+                "v6-4"
+              ]
+            },
+            {
+              "$ref": "#/$defs/u7"
+            }
+          ]
+        },
+        "u7": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "v7-0"
+              ]
+            },
+            {
+              "type": "string",
+              "enum": [
+                "v7-1"
+              ]
+            },
+            {
+              "type": "string",
+              "enum": [
+                "v7-2"
+              ]
+            },
+            {
+              "type": "string",
+              "enum": [
+                "v7-3"
+              ]
+            },
+            {
+              "type": "string",
+              "enum": [
+                "v7-4"
+              ]
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "expect": {
+    "ok": true
+  }
+}

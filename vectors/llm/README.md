@@ -41,8 +41,10 @@ A case's kind is told by its first directory:
   default, `Answer with one JSON value, and nothing else, that meets this
   JSON Schema:`. The schema follows it on a line of its own, as RFC 8785
   writes it.
-- `limits`: `{ "answer", "depth", "excerpt" }`, each left out for its
-  default: 2 MiB, 64 deep and 300 characters.
+- `limits`: `{ "answer", "depth", "excerpt", "steps" }`, each left out for
+  its default: 2 MiB, 64 deep, 300 characters and 4,194,304 steps. Steps
+  are taken from 1; a check takes a step for each value of the answer each
+  time it is checked against a schema.
 
 ## The ask
 
@@ -97,12 +99,15 @@ An error is its kind:
 | `cut_off` | the answer was cut off at its most tokens |
 | `not_json` | what the model wrote is not one JSON value, or holds a key twice |
 | `off_schema` | what the model wrote does not meet the schema, beside `at`, the place in it as a JSON Pointer, and `keyword`, the keyword it does not meet |
+| `too_costly` | what the model wrote takes more steps to check against the schema than `limits` take |
 
 A place is never empty, so `at` is left out where it is the root, whose
 JSON Pointer is the empty text, and `keyword` stands alone. A place in an
 answer is made of the schema's property names and the indexes of arrays,
 never of a key the model wrote: an object with a property the schema
 does not name is off the schema at the object, by `additionalProperties`.
+A schema is refused by `anyOf` where one value would be checked against
+more than 256 of the schemas its unions offer, through every reference.
 
 The subset of JSON Schema, and the reason for each part of it, is written
 on `Schema` in `crates/lunarlight-llm/src/schema.rs`.

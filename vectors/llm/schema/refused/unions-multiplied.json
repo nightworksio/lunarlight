@@ -1,0 +1,201 @@
+{
+  "component": "llm",
+  "case": "schema/refused/unions-multiplied",
+  "input": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "$ref": "#/$defs/u0"
+        }
+      },
+      "required": [
+        "a"
+      ],
+      "additionalProperties": false,
+      "$defs": {
+        "u0": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/u1"
+            },
+            {
+              "$ref": "#/$defs/u1"
+            },
+            {
+              "$ref": "#/$defs/u1"
+            },
+            {
+              "$ref": "#/$defs/u1"
+            },
+            {
+              "$ref": "#/$defs/u1"
+            },
+            {
+              "$ref": "#/$defs/u1"
+            }
+          ]
+        },
+        "u1": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/u2"
+            },
+            {
+              "$ref": "#/$defs/u2"
+            },
+            {
+              "$ref": "#/$defs/u2"
+            },
+            {
+              "$ref": "#/$defs/u2"
+            },
+            {
+              "$ref": "#/$defs/u2"
+            },
+            {
+              "$ref": "#/$defs/u2"
+            }
+          ]
+        },
+        "u2": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/u3"
+            },
+            {
+              "$ref": "#/$defs/u3"
+            },
+            {
+              "$ref": "#/$defs/u3"
+            },
+            {
+              "$ref": "#/$defs/u3"
+            },
+            {
+              "$ref": "#/$defs/u3"
+            },
+            {
+              "$ref": "#/$defs/u3"
+            }
+          ]
+        },
+        "u3": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/u4"
+            },
+            {
+              "$ref": "#/$defs/u4"
+            },
+            {
+              "$ref": "#/$defs/u4"
+            },
+            {
+              "$ref": "#/$defs/u4"
+            },
+            {
+              "$ref": "#/$defs/u4"
+            },
+            {
+              "$ref": "#/$defs/u4"
+            }
+          ]
+        },
+        "u4": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/u5"
+            },
+            {
+              "$ref": "#/$defs/u5"
+            },
+            {
+              "$ref": "#/$defs/u5"
+            },
+            {
+              "$ref": "#/$defs/u5"
+            },
+            {
+              "$ref": "#/$defs/u5"
+            },
+            {
+              "$ref": "#/$defs/u5"
+            }
+          ]
+        },
+        "u5": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/u6"
+            },
+            {
+              "$ref": "#/$defs/u6"
+            },
+            {
+              "$ref": "#/$defs/u6"
+            },
+            {
+              "$ref": "#/$defs/u6"
+            },
+            {
+              "$ref": "#/$defs/u6"
+            },
+            {
+              "$ref": "#/$defs/u6"
+            }
+          ]
+        },
+        "u6": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/u7"
+            },
+            {
+              "$ref": "#/$defs/u7"
+            },
+            {
+              "$ref": "#/$defs/u7"
+            },
+            {
+              "$ref": "#/$defs/u7"
+            },
+            {
+              "$ref": "#/$defs/u7"
+            },
+            {
+              "$ref": "#/$defs/u7"
+            }
+          ]
+        },
+        "u7": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_schema",
+    "at": "/$defs/u4",
+    "keyword": "anyOf"
+  }
+}
