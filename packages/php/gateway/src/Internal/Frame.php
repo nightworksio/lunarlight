@@ -33,7 +33,7 @@ final class Frame
     public static function parse(#[SensitiveParameter] string $text, int $bytes, int $depth): Document
     {
         try {
-            return Json::parse($text, new JsonLimits($bytes, $depth));
+            return Json::parse($text, new JsonLimits()->bytes($bytes)->depth($depth));
         } catch (JsonError $error) {
             $kind = match ($error->reason) {
                 Reason::TooLarge => Kind::TooLarge,
@@ -57,7 +57,7 @@ final class Frame
      */
     public static function read(#[SensitiveParameter] string $text, Limits $limits): Node
     {
-        $document = self::parse($text, $limits->bytes, $limits->depth);
+        $document = self::parse($text, $limits->mostBytes(), $limits->mostDepth());
         $repeated = $document->duplicates[0] ?? null;
         if ($repeated !== null) {
             throw new GatewayError(Kind::Repeated, offset: $repeated[1][0]);

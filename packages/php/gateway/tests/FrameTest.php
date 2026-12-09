@@ -47,19 +47,20 @@ final class FrameTest extends TestCase
         self::assertSame(['repeated', 10], self::refused(static fn() => self::read('{"op": 1, "op": 2}')));
         self::assertSame(['repeated', 15], self::refused(static fn() => self::read('{"d": {"a": 1, "a": 1}, "d": 2}')));
         self::assertSame(['repeated', 10], self::refused(static fn() => self::read('{"é": 1, "é": 2}')));
-        self::assertSame(['too_large', 8], self::refused(static fn() => self::read('{"op": 10}', new Limits(8, 1))));
-        self::assertSame(['too_deep', 5], self::refused(static fn() => self::read('{"d":{}}', new Limits(8, 1))));
-        self::assertSame(['too_deep', 0], self::refused(static fn() => self::read('{}', new Limits(8, 0))));
-        self::assertSame([4 * 1024 * 1024, 128], [new Limits()->bytes, new Limits()->depth]);
-        self::assertSame([0, 9], self::read('{"op": 1}', new Limits(9, 1))->span);
+        $small = new Limits()->bytes(8);
+        self::assertSame(['too_large', 8], self::refused(static fn() => self::read('{"op": 10}', $small->depth(1))));
+        self::assertSame(['too_deep', 5], self::refused(static fn() => self::read('{"d":{}}', $small->depth(1))));
+        self::assertSame(['too_deep', 0], self::refused(static fn() => self::read('{}', $small->depth(0))));
+        self::assertSame([4 * 1024 * 1024, 128], [new Limits()->mostBytes(), new Limits()->mostDepth()]);
+        self::assertSame([0, 9], self::read('{"op": 1}', new Limits()->bytes(9)->depth(1))->span);
         $this->expectExceptionObject(new ValueError('a limit is a count, not -1 or 128'));
-        new Limits(-1);
+        new Limits()->bytes(-1);
     }
 
     public function testALimitOfDepthIsACount(): void
     {
         $this->expectExceptionObject(new ValueError('a limit is a count, not 1 or -1'));
-        new Limits(1, -1);
+        new Limits()->bytes(1)->depth(-1);
     }
 
     /** @return iterable<string, array{string, int}> */

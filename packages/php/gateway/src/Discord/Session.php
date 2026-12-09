@@ -407,7 +407,7 @@ final class Session
             throw new GatewayError(Kind::Reserved);
         }
         try {
-            Frame::parse($data, self::MOST_PAYLOAD_BYTES, $this->settings->limits->depth);
+            Frame::parse($data, self::MOST_PAYLOAD_BYTES, $this->settings->limits->mostDepth());
         } catch (GatewayError $error) {
             throw $error->kind === Kind::TooLarge
                 ? new GatewayError(Kind::Oversized)

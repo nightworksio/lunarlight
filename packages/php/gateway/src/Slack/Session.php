@@ -300,7 +300,7 @@ final class Session
         $carried = '';
         if ($payload !== null) {
             try {
-                Frame::parse($payload, self::MOST_ANSWER_BYTES, $this->settings->limits->depth);
+                Frame::parse($payload, self::MOST_ANSWER_BYTES, $this->settings->limits->mostDepth());
             } catch (GatewayError $error) {
                 throw new GatewayError(Kind::BadPayload, offset: $error->offset);
             }
@@ -516,7 +516,7 @@ final class Session
             return null;
         }
         try {
-            $root = Frame::read($body, new Limits(self::MOST_ANSWER_BYTES, 16));
+            $root = Frame::read($body, new Limits()->bytes(self::MOST_ANSWER_BYTES)->depth(16));
         } catch (GatewayError) {
             return null;
         }

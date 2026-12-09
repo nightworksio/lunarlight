@@ -172,7 +172,7 @@ final class EdgesTest extends TestCase
     {
         $discord = new DiscordSettings();
         $backoff = new Backoff(1, 2, false);
-        $limits = new Limits(1, 1);
+        $limits = new Limits()->bytes(1)->depth(1);
         foreach ([
             $discord->domains(
                 ['example.com'],
@@ -194,7 +194,12 @@ final class EdgesTest extends TestCase
             [SlackSession::API, ['slack.com'], SlackSession::RENEW_BEFORE * 1000],
             [$slack->api, $slack->domains, $slack->renew],
         );
-        self::assertSame([0, 0], [new Limits(0, 0)->bytes, new Limits(0, 0)->depth]);
+        $none = new Limits()->bytes(0)->depth(0);
+        self::assertSame([0, 0], [$none->mostBytes(), $none->mostDepth()]);
+        $bytes = new Limits()->bytes(5);
+        self::assertSame([5, 128], [$bytes->mostBytes(), $bytes->mostDepth()]);
+        $deep = new Limits()->depth(5);
+        self::assertSame([4 * 1024 * 1024, 5], [$deep->mostBytes(), $deep->mostDepth()]);
     }
 
     public function testTimeHoldsToItsEdges(): void

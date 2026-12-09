@@ -251,7 +251,7 @@ final class SlackTest extends TestCase
             'bad_payload',
             DiscordTest::kindOf(static fn() => $session->acknowledge('e', '"' . str_repeat('x', 70_000) . '"')),
         );
-        $shallow = self::opened(new Settings()->limits(new Limits(100, 1)));
+        $shallow = self::opened(new Settings()->limits(new Limits()->bytes(100)->depth(1)));
         self::assertSame('bad_payload', DiscordTest::kindOf(static fn() => $shallow->acknowledge('e', '[[]]')));
         self::assertEquals(
             [Effect::send(1, SecretText::of('{"envelope_id":"e","payload":{"text":"hi"}}'))],

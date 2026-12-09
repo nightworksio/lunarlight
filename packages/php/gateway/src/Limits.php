@@ -14,6 +14,8 @@ use ValueError;
  * a megabyte only for the largest; Slack's envelopes are smaller still. 128 is the depth most JSON
  * readers stop at, so whatever reads a dispatch's data next reads it too. A caller that holds a
  * connection to a larger guild raises it.
+ *
+ * `new Limits()` gives those, and each method that sets a bound answers new limits.
  */
 final readonly class Limits
 {
@@ -23,11 +25,43 @@ final readonly class Limits
      * @throws ValueError where either is below 0
      */
     public function __construct(
-        public int $bytes = 4 * 1024 * 1024,
-        public int $depth = 128,
+        private int $bytes = 4 * 1024 * 1024,
+        private int $depth = 128,
     ) {
         if ($bytes < 0 || $depth < 0) {
             throw new ValueError("a limit is a count, not {$bytes} or {$depth}");
         }
+    }
+
+    /**
+     * The same limits, reading at most `bytes` bytes of a frame, in UTF-8.
+     *
+     * @throws ValueError where it is below 0
+     */
+    public function bytes(int $bytes): self
+    {
+        return new self($bytes, $this->depth);
+    }
+
+    /**
+     * The same limits, reading at most `depth` arrays and objects inside each other.
+     *
+     * @throws ValueError where it is below 0
+     */
+    public function depth(int $depth): self
+    {
+        return new self($this->bytes, $depth);
+    }
+
+    /** The most bytes of a frame read, in UTF-8. */
+    public function mostBytes(): int
+    {
+        return $this->bytes;
+    }
+
+    /** The most arrays and objects inside each other read. */
+    public function mostDepth(): int
+    {
+        return $this->depth;
     }
 }

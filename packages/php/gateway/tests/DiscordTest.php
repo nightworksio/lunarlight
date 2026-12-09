@@ -340,7 +340,7 @@ final class DiscordTest extends TestCase
         self::assertSame('reserved', self::kindOf(static fn() => $session->send(self::at(20), 2, '{}')));
         self::assertSame('reserved', self::kindOf(static fn() => $session->send(self::at(20), 6, '{}')));
         self::assertSame('none', self::kindOf(static fn() => $session->send(self::at(20), 3, '[[[]]]')));
-        $shallow = self::held(self::always(0), new Settings()->limits(new Limits(1000, 2)));
+        $shallow = self::held(self::always(0), new Settings()->limits(new Limits()->bytes(1000)->depth(2)));
         self::assertSame('bad_payload', self::kindOf(static fn() => $shallow->send(self::at(20), 3, '[[[]]]')));
         $sent = 0;
         $refusal = null;

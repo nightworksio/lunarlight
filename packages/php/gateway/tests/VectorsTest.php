@@ -68,7 +68,7 @@ final class VectorsTest extends VectorsTestCase
         $limits = new Limits();
         if ($settings->has('limits')) {
             $bounds = $settings->object('limits');
-            $limits = new Limits($bounds->number('bytes'), $bounds->number('depth'));
+            $limits = new Limits()->bytes($bounds->number('bytes'))->depth($bounds->number('depth'));
         }
 
         return [$backoff, $limits];
