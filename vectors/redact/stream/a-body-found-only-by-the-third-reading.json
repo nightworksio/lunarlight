@@ -1,0 +1,37 @@
+{
+  "component": "redact",
+  "case": "stream/a-body-found-only-by-the-third-reading",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "key",
+          "pattern": "-----(BEGIN|END) (?:[A-Z0-9]{1,16} ){0,2}PRIV<>ATE KEY"
+        },
+        {
+          "name": "start",
+          "pattern": "^z"
+        }
+      ],
+      "known": [
+        {
+          "value": "abab"
+        }
+      ]
+    },
+    "pieces": [
+      "ababzMIIEvQIB<>ADANBgkqhki\n",
+      "EvQ\na b c"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED][REDACTED][REDACTED]a b c",
+      "report": {
+        "known": 1,
+        "shape:key": 1,
+        "shape:start": 1
+      }
+    }
+  }
+}

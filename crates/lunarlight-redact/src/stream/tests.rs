@@ -366,6 +366,29 @@ fn a_stream_reads_again_as_often_as_the_whole_text_where_a_key_can_be_found() {
     }
 }
 
+/// A key that only the third reading finds goes on into the lines after it
+/// in a stream too, where the second reading finds nothing in them: the
+/// first removes a known value, the second a `z` that is then at the start
+/// of what follows the marker, and the third finds a body there.
+#[test]
+fn a_body_found_only_by_the_third_reading_goes_on_into_the_lines_after_it() {
+    let mut shapes = Shape::standard().unwrap();
+    shapes.push(Shape::new("start", "^z").unwrap());
+    let redactor = Redactor::builder()
+        .shapes(shapes)
+        .known(known(&["abab"]))
+        .build()
+        .unwrap();
+    let text = joined("ababzMIIEvQIB<>ADANBgkqhki\nEvQ\na b c");
+    let expected = whole(&redactor, &text);
+    assert_eq!(expected.0, "[REDACTED][REDACTED][REDACTED]a b c");
+    let bytes = text.as_bytes();
+    for at in 0..=bytes.len() {
+        let pieces = [&bytes[..at], &bytes[at..]];
+        assert_eq!(streamed(redactor.stream(), pieces), expected, "cut at {at}");
+    }
+}
+
 /// What the first reading wrote is read again, where a private key can be
 /// found, only as far as a reading finds something or holds something: a
 /// text with nothing in it is read again once, and not as often as a text
