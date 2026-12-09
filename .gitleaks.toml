@@ -94,3 +94,12 @@ condition = "AND"
 targetRules = ["private-key"]
 paths = ['''^packages/php/crypto-rustcrypto/src/(Agreement|Internal/Ecdh)\.php$''']
 regexes = ['''^-----BEGIN EC PRIVATE KEY-----\\n" \. ''']
+
+# crypto's JWS vectors: the compact tokens of RFC 7515's appendices and of
+# RFC 8037, and tokens made for the cases that refuse one, each signed by a
+# key published with its RFC or made for the vector.
+[[allowlists]]
+description = "JWS compact tokens in crypto's vectors"
+condition = "AND"
+targetRules = ["generic-api-key", "jwt"]
+paths = ['''^vectors/crypto/jws/[a-z0-9-]+\.json$''']
