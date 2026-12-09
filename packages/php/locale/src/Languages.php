@@ -7,6 +7,7 @@ namespace Lunarlight\Locale;
 use Lunarlight\Bytes\Extension;
 use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Utf8;
+use Lunarlight\Locale\Internal\Registry;
 use Lunarlight\Locale\Internal\Subtags;
 use Lunarlight\Native\Locale\Languages as NativeLanguages;
 use Lunarlight\Native\Locale\Range as NativeRange;
@@ -21,6 +22,20 @@ use SensitiveParameter;
  */
 final class Languages
 {
+    /**
+     * Whether `code` is a code of ISO 639-1, the two-letter codes of languages, in any case: `nl`
+     * and `NL` are, and `nld` and `nl-BE` are not.
+     *
+     * The deprecated codes `iw`, `in`, `ji`, `jw` and `mo` are not, though {@see Tag::canonical()}
+     * reads each as its successor (`he`, `id`, `yi`, `jv` and `ro`), nor is `bh`, which the
+     * registry replaces with a collection, nor `sh`, which ISO 639-1 withdrew and the registry
+     * keeps without marking it.
+     */
+    public static function isIso6391(#[SensitiveParameter] string $code): bool
+    {
+        return Extension::answers('locale') ? NativeLanguages::isIso6391($code) : Registry::isIso6391($code);
+    }
+
     /**
      * The available tags that any of the ranges matches, in the order of the ranges.
      *

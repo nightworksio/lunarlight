@@ -7,7 +7,9 @@ namespace Lunarlight\Locale;
 use Lunarlight\Bytes\Extension;
 use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Utf8;
+use Lunarlight\Locale\Internal\Cldr;
 use Lunarlight\Locale\Internal\Likely;
+use Lunarlight\Locale\Internal\Names;
 use Lunarlight\Locale\Internal\Registry;
 use Lunarlight\Locale\Internal\Subtags;
 use Lunarlight\Native\Locale\Tag as NativeTag;
@@ -275,6 +277,75 @@ final readonly class Tag implements Stringable
     public function minimize(): self
     {
         return $this->native === null ? Likely::minimize($this) : self::fromNative($this->native->minimize());
+    }
+
+    /**
+     * What CLDR calls the language in English: `Dutch` for `nl`, `Flemish` for `nl-BE`, and
+     * `Traditional Chinese` for `zh-Hant-TW`.
+     *
+     * The tag is first made canonical, so `iw` is named as `he` is. Its name is CLDR's for the
+     * first of its language with its script and region, with its region, with its script, and
+     * alone, that CLDR names, as UTS #35 finds a locale's display name. A region CLDR does not
+     * name the language with is left unsaid: no name of a region is carried. A tag without a
+     * language, as `x-ours`, has no name.
+     */
+    public function englishName(): ?string
+    {
+        return $this->native === null ? Names::english($this) : $this->native->englishName();
+    }
+
+    /**
+     * What CLDR calls the language in that language: `Nederlands` for `nl`, and `français` for
+     * `fr`, in lower case as CLDR writes it. It is found as {@see Tag::englishName()} is, and a
+     * language CLDR has no locale of, as `tl`, has none.
+     */
+    public function ownName(): ?string
+    {
+        return $this->native === null ? Names::own($this) : $this->native->ownName();
+    }
+
+    /**
+     * The language `name` is the English or the own name of, as CLDR names it: `nl` for `Dutch`
+     * and for `Nederlands`, `pt-BR` for `Brazilian Portuguese`.
+     *
+     * A name is matched without its case and its accents, so `NORSK BOKMAL` is `nb`, through the
+     * folding table every implementation reads, and the name must be the whole of `name`: the
+     * spaces around it are the caller's to take away. Bytes that are not UTF-8 name none.
+     */
+    public static function named(#[SensitiveParameter] string $name): ?self
+    {
+        if (Extension::answers('locale')) {
+            $native = NativeTag::named($name);
+
+            return $native === null ? null : self::fromNative($native);
+        }
+        $key = Names::named($name);
+
+        return $key === null ? null : self::read($key);
+    }
+
+    /**
+     * Which way the language is written: as its script is, which is the tag's own or the one
+     * {@see Tag::maximize()} finds likely. `ar` and `pa-PK` are written from right to left, as are
+     * `ar-Arab` and `und-IL`, and `pa`, `ar-Latn` and `en` from left to right.
+     *
+     * CLDR's script metadata says which scripts are written from right to left. A tag whose script
+     * cannot be told, as `x-ours` and a language CLDR knows nothing of, is written from left to
+     * right, since an answer is needed and that is what a page assumes without one.
+     */
+    public function direction(): Direction
+    {
+        if ($this->native !== null) {
+            return Direction::from($this->native->direction());
+        }
+        try {
+            $script = Likely::maximize($this)->script();
+        } catch (TagError) {
+            $script = null;
+        }
+        $script ??= $this->script();
+
+        return $script !== null && Cldr::isRtl($script) ? Direction::Rtl : Direction::Ltr;
     }
 
     /**

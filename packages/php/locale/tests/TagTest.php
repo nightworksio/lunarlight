@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Locale\Tests;
 
 use Lunarlight\Locale\AcceptLanguage;
+use Lunarlight\Locale\Direction;
 use Lunarlight\Locale\Fault;
 use Lunarlight\Locale\Languages;
 use Lunarlight\Locale\Range;
@@ -24,6 +25,7 @@ final class TagTest extends TestCase
         yield ['subtags.txt'];
         yield ['likely.txt'];
         yield ['aliases.txt'];
+        yield ['names.txt'];
     }
 
     #[DataProvider('data')]
@@ -275,6 +277,27 @@ final class TagTest extends TestCase
         );
         $many = AcceptLanguage::read(str_repeat(',', 31) . 'en, nl');
         self::assertSame(['en'], array_map(strval(...), $many->ranges()));
+    }
+
+    public function testALanguageIsNamedAndSaysWhichWayItIsWritten(): void
+    {
+        $tag = Tag::parse('nl-BE');
+        self::assertSame(['Flemish', 'Vlaams'], [$tag->englishName(), $tag->ownName()]);
+        self::assertSame('nl-BE', (string) Tag::named('VLAAMS'));
+        self::assertSame(Direction::Ltr, $tag->direction());
+        self::assertSame(Direction::Rtl, Tag::parse('und-IL')->direction());
+        self::assertSame(Direction::Rtl, Tag::parse('qaa-Arab')->direction());
+        self::assertSame(
+            ['ltr', 'rtl'],
+            array_map(static fn(Direction $one): string => $one->value, Direction::cases()),
+        );
+        self::assertNull(Tag::parse('x-ours')->englishName());
+        self::assertNull(Tag::parse('tl')->ownName());
+        // Bytes that are not UTF-8 name no language, and are no code.
+        self::assertNull(Tag::named("Dutch\xFF"));
+        self::assertNull(Tag::named(''));
+        self::assertFalse(Languages::isIso6391("\xFF\xFE"));
+        self::assertTrue(Languages::isIso6391('NL'));
     }
 
     /** @return array{Fault, ?string, string} */

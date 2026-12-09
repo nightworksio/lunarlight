@@ -35,6 +35,11 @@ final class VectorsTest extends VectorsTestCase
         if ($input->has('likely')) {
             return ['ok' => self::each($input->texts('likely'), self::likely(...))];
         }
+        foreach (['names', 'named', 'direction', 'iso_639_1'] as $asked) {
+            if ($input->has($asked)) {
+                return ['ok' => self::each($input->texts($asked), self::language($asked))];
+            }
+        }
         $available = array_map(Tag::parse(...), $input->texts('available'));
         foreach (['parse', 'canonical', 'validate', 'fallbacks', 'filter', 'lookup', 'accept', 'shortened'] as $asked) {
             if ($input->has($asked)) {
@@ -85,6 +90,24 @@ final class VectorsTest extends VectorsTestCase
                     'lookup' => self::text($accept->lookup($available)),
                 ];
             },
+        };
+    }
+
+    /**
+     * @return Closure(string): mixed what is asked of a language: its names, the one a name is of,
+     *                                its direction or whether a code is ISO 639-1's
+     */
+    private static function language(string $asked): Closure
+    {
+        return match ($asked) {
+            'names' => static function (string $text): array {
+                $tag = Tag::parse($text);
+
+                return ['english' => $tag->englishName(), 'own' => $tag->ownName()];
+            },
+            'named' => static fn(string $text): ?string => self::text(Tag::named($text)),
+            'direction' => static fn(string $text): string => Tag::parse($text)->direction()->value,
+            default => Languages::isIso6391(...),
         };
     }
 

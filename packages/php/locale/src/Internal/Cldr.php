@@ -7,7 +7,8 @@ namespace Lunarlight\Locale\Internal;
 use SensitiveParameter;
 
 /**
- * What CLDR says of likely subtags and of aliases, from two files in `data/`.
+ * What CLDR says of likely subtags, of the direction of scripts, of aliases and of the names of
+ * languages, from three files in `data/`.
  *
  * The files are read where they lie, and nothing in them is taken apart before it is asked
  * for: a word among `key=value` words is found by searching its line for the key, and a
@@ -44,6 +45,12 @@ final class Cldr
         $parts = explode('-', $found);
 
         return \count($parts) === 3 ? [$parts[0] === 'und' ? null : $parts[0], $parts[1], $parts[2]] : null;
+    }
+
+    /** Whether `script`, as a tag writes it, is written from right to left. */
+    public static function isRtl(#[SensitiveParameter] string $script): bool
+    {
+        return \in_array($script, explode(' ', self::line('likely', 'rtl')), true);
     }
 
     /** What replaces a whole tag that is no languageId, such as `i-klingon`, asked in lower case. */

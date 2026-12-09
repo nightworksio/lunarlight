@@ -10,7 +10,7 @@ use SensitiveParameter;
  * What the IANA language subtag registry says, from the files in `data/`.
  *
  * Two files, so that a program that never validates a tag does not read every subtag there
- * is. Everything here is asked in lower case.
+ * is. Everything here but a code of ISO 639-1 is asked in lower case.
  *
  * @internal
  */
@@ -21,6 +21,12 @@ final class Registry
 
     /** @var array<string, array<string, string>> what replaces each subtag, by kind */
     private static array $replacements = [];
+
+    /** Whether `code` is a code of ISO 639-1, in any case. */
+    public static function isIso6391(#[SensitiveParameter] string $code): bool
+    {
+        return \strlen($code) === 2 && \in_array(strtolower($code), self::words('canonical', 'iso-639-1'), true);
+    }
 
     /** Whether `tag` was registered whole, before there were subtags. */
     public static function isGrandfathered(#[SensitiveParameter] string $tag): bool

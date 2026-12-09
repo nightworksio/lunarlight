@@ -4,8 +4,9 @@
 [IANA language subtag registry](https://www.iana.org/assignments/language-subtag-registry),
 which IANA releases under CC0 1.0. Their first line is the registry's own date.
 
-`likely.txt` and `aliases.txt` are what it uses of [CLDR](https://cldr.unicode.org/)'s
-likely subtags and aliases, which Unicode releases under the
+`likely.txt`, `aliases.txt` and `names.txt` are what it uses of
+[CLDR](https://cldr.unicode.org/)'s likely subtags, scripts, aliases and names of
+languages, which Unicode releases under the
 [Unicode License v3](https://www.unicode.org/license.txt). Their first line is
 CLDR's version.
 
