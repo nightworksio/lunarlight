@@ -10,6 +10,7 @@ use Lunarlight\Ci\Asking;
 use Lunarlight\Ci\IdToken;
 use Lunarlight\Ci\IdTokenError;
 use Lunarlight\Ci\Variables;
+use Lunarlight\Ci\Workflow\ActionFile;
 use Lunarlight\Ci\Workflow\Job;
 use Lunarlight\Ci\Workflow\Permissions;
 use Lunarlight\Ci\Workflow\Step;
@@ -29,7 +30,7 @@ use RuntimeException;
 
 /**
  * The vectors of `vectors/ci/` this package carries, whose shapes are written at the head of
- * `crates/lunarlight-ci/tests/vectors.rs`: `id-token/`, `uses/` and `workflow/`. What a job's
+ * `crates/lunarlight-ci/tests/vectors.rs`: `id-token/`, `uses/`, `workflow/` and `action/`. What a job's
  * variables say of its run, the log and the summary, and the results service are the crate's.
  */
 final class VectorsTest extends VectorsTestCase
@@ -37,7 +38,7 @@ final class VectorsTest extends VectorsTestCase
     protected const string COMPONENT = 'ci';
 
     /** The directories this package answers. */
-    private const array CARRIED = ['id-token/', 'uses/', 'workflow/'];
+    private const array CARRIED = ['id-token/', 'uses/', 'workflow/', 'action/'];
 
     /** @return array<string, array{string}> */
     public static function vectors(): array
@@ -69,6 +70,7 @@ final class VectorsTest extends VectorsTestCase
             'id-token' => self::idToken($input),
             'uses' => self::uses($input->text('text')),
             'workflow' => self::workflow($input),
+            'action' => self::action($input),
             default => throw new LogicException("no case of {$this->kind()} is answered here"),
         };
     }
@@ -157,12 +159,32 @@ final class VectorsTest extends VectorsTestCase
         ]];
     }
 
+    private static function options(Input $input): Options
+    {
+        return $input->has('values') ? new Options(values: $input->number('values')) : new Options();
+    }
+
+    /** @return array<string, mixed> */
+    private static function action(Input $input): array
+    {
+        try {
+            $action = ActionFile::read($input->text('text'), self::options($input));
+        } catch (WorkflowError $error) {
+            return ['error' => $error->kind, 'line' => $error->textLine];
+        }
+
+        return ['ok' => [
+            'name' => $action->name,
+            'using' => $action->using,
+            'steps' => array_map(self::step(...), $action->steps),
+        ]];
+    }
+
     /** @return array<string, mixed> */
     private static function workflow(Input $input): array
     {
-        $options = $input->has('values') ? new Options(values: $input->number('values')) : new Options();
         try {
-            $workflow = Workflow::read($input->text('text'), $options);
+            $workflow = Workflow::read($input->text('text'), self::options($input));
         } catch (WorkflowError $error) {
             return ['error' => $error->kind, 'line' => $error->textLine];
         }
@@ -189,14 +211,20 @@ final class VectorsTest extends VectorsTestCase
             'needs' => $job->needs,
             'permissions' => self::permissions($job->permissions),
             'uses' => self::used($job->uses),
-            'steps' => array_map(static fn(Step $step): array => [
-                'line' => $step->line,
-                'id' => $step->id,
-                'name' => $step->name,
-                'if' => $step->condition,
-                'run' => $step->run,
-                'uses' => self::used($step->uses),
-            ], $job->steps),
+            'steps' => array_map(self::step(...), $job->steps),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private static function step(Step $step): array
+    {
+        return [
+            'line' => $step->line,
+            'id' => $step->id,
+            'name' => $step->name,
+            'if' => $step->condition,
+            'run' => $step->run,
+            'uses' => self::used($step->uses),
         ];
     }
 

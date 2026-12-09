@@ -41,6 +41,9 @@ foreach (Workflow::read(file_get_contents('.github/workflows/ci.yml'))->uses() a
   refused as a runner refuses it, and an expression is kept as text,
   never evaluated. A key it has no use for is passed over; one it reads
   is held to the shape a runner takes, and refused at its line otherwise.
+- `ActionFile::read` reads an action's `action.yml` the same way: its
+  name, what `runs.using` it runs on, and a composite action's steps,
+  whose `uses()` a pin check reads beside a workflow's.
 - `Uses::read` reads a `uses:` by the runner's grammar:
   `owner/repository[/path]@ref`, `./path` and `docker://image`. It is
   pinned where what it names cannot change: an action at a full commit in

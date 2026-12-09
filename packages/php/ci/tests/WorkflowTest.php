@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Ci\Tests;
 
 use Lunarlight\Ci\Workflow\Access;
+use Lunarlight\Ci\Workflow\ActionFile;
 use Lunarlight\Ci\Workflow\Permissions;
 use Lunarlight\Ci\Workflow\Used;
 use Lunarlight\Ci\Workflow\Uses;
@@ -102,6 +103,23 @@ final class WorkflowTest extends TestCase
             self::assertInstanceOf(YamlError::class, $yaml->getPrevious());
             self::assertStringStartsWith('Write the file as YAML', $yaml->explain(self::code())->todo);
             self::assertSame('A workflow could not be read.', $yaml->explain(self::code())->what);
+        }
+    }
+
+    public function testACompositeActionGivesEachUsesOfItsSteps(): void
+    {
+        $text = "name: setup\nruns:\n  using: composite\n  steps:\n    - uses: a/b@v1\n    - run: make\n";
+        $action = ActionFile::read($text);
+        self::assertSame(
+            [['a/b@v1', 5]],
+            array_map(static fn(Used $used): array => [$used->text, $used->line], $action->uses()),
+        );
+        self::assertSame(['name' => 'setup', 'using' => 'composite', 'steps' => 2], $action->__debugInfo());
+        try {
+            ActionFile::read("name: a\n");
+            self::fail('an action runs something');
+        } catch (WorkflowError $error) {
+            self::assertSame(['shape', 1], [$error->kind, $error->textLine]);
         }
     }
 }
