@@ -140,6 +140,8 @@ test('a token not in its form is malformed', async () => {
         `${head}.${part('null')}.${signature}`,
         `${head}.${claims}.!!`,
         `${token}=`,
+        // A signature longer than any algorithm makes, told once the key is found.
+        `${head}.${claims}.${Buffer.alloc(1025, 7).toString('base64url')}`,
     ]) {
         const refused = await check(text).catch((error: unknown) => error);
         expect(refused, text).toMatchObject({ kind: 'malformed' });

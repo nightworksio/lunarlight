@@ -207,7 +207,7 @@ export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
     }
     // Before the key is looked for, so no token can choose how it is checked.
     const algorithm = asked(() => token.algorithm(rules.algorithms), WHAT);
-    await signed(token, keys, algorithm);
+    await signed(token, keys, algorithm, WHAT);
     const input = utf8(token.signingInput());
     const until = await believed(claims, rules, secondsOf(check.now));
     // Past the last instant there is, it is accepted for as long as there is time.

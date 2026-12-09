@@ -74,7 +74,7 @@ export async function verifyToken(delivery: TokenDelivery): Promise<Verified> {
     if (token.keyId() === undefined) {
         throw new Refused('unknown_key');
     }
-    await signed(token, keys, algorithm);
+    await signed(token, keys, algorithm, HEADER);
     believe(claims, delivery);
     return { proof: 'presented', id: null, until: null };
 }
@@ -127,10 +127,15 @@ function refused(error: JwsError, what: string): never {
  * algorithm, and is one worth checking with, an RSA key from {@link FEWEST_RSA_BITS} up. Leading
  * zero bytes add no bits, so a short key padded with zeros is still short. Whether an Ed25519 key's
  * bytes are a point worth checking with is the signature check's to say, which refuses one that
- * fits more than one message.
+ * fits more than one message. A signature that is no signature names the token's place, `what`.
  */
-export async function signed(token: Compact, keys: JwkSet, algorithm: Algorithm): Promise<void> {
-    const key = asked(() => token.key(keys, algorithm), '');
+export async function signed(
+    token: Compact,
+    keys: JwkSet,
+    algorithm: Algorithm,
+    what: string,
+): Promise<void> {
+    const key = asked(() => token.key(keys, algorithm), what);
     if (key.public()?.takesFrom(FEWEST_RSA_BITS) !== true) {
         throw new Refused('unusable_key');
     }
@@ -143,7 +148,7 @@ export async function signed(token: Compact, keys: JwkSet, algorithm: Algorithm)
     try {
         await token.verify(checking, algorithm, key);
     } catch (error) {
-        refused(error as JwsError, '');
+        refused(error as JwsError, what);
     }
 }
 
