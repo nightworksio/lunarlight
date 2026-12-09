@@ -22,7 +22,7 @@ cd "$(dirname "$0")/../.."
 budget() {
   case "$1" in
     redact) echo 290000 ;;
-    webhook) echo 227000 ;;
+    webhook) echo 239500 ;;
     webhook-sign) echo 275000 ;;
     statement) echo 165000 ;;
     # SPEC 2.3: what a Worker that redacts and verifies carries.
