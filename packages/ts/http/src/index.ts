@@ -68,6 +68,7 @@ export {
     PercentError,
     type PercentKind,
     UNRESERVED,
+    formFields,
     percentDecode,
     percentDecodeText,
     percentEncode,

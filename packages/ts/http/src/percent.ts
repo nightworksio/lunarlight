@@ -67,6 +67,35 @@ export function percentForm(bytes: Uint8Array | string): string {
 }
 
 /**
+ * The name and the value of each field of `written`, a form, a query or the body a form was sent in,
+ * in the order they are written and decoded as the URL Standard decodes them: `+` is a space, `%2F`
+ * its byte, and what is then no UTF-8 is U+FFFD. A field without `=` has an empty value, and
+ * nothing between two `&` is no field.
+ */
+export function formFields(written: string | Uint8Array): [string, string][] {
+    // Each byte as the character of its value, so that the form is cut where it is written and each
+    // part decoded as its bytes: a decoder of text would replace half a character that the other
+    // half follows encoded.
+    const bytes = typeof written === 'string' ? utf8(written) : written;
+    return Array.from(bytes, (byte) => String.fromCharCode(byte))
+        .join('')
+        .split('&')
+        .filter((field) => field !== '')
+        .map((field) => {
+            const at = field.indexOf('=');
+            return at < 0
+                ? [formDecoded(field), '']
+                : [formDecoded(field.slice(0, at)), formDecoded(field.slice(at + 1))];
+        });
+}
+
+/** `part`, one byte a character, with `+` as a space and each `%2F` as its byte, as UTF-8. */
+function formDecoded(part: string): string {
+    const bytes = Uint8Array.from(part.replaceAll('+', ' '), (one) => one.charCodeAt(0));
+    return lossy(percentDecode(bytes));
+}
+
+/**
  * The bytes `text` writes, each `%` and two hexadecimal digits, in either case, read as the byte
  * they name and anything else as itself: a `%` without two hexadecimal digits after it is a `%`.
  * `text` may be bytes, which need be no UTF-8, as a body a form was sent in.

@@ -4,6 +4,7 @@ import {
     FORM_KEPT,
     PercentError,
     UNRESERVED,
+    formFields,
     percentDecode,
     percentDecodeText,
     percentEncode,
@@ -82,4 +83,39 @@ test('an error says where and never what', () => {
     expect(() => percentDecodeText('%FF')).toThrow(
         'what the text decodes to is not UTF-8, at byte 0',
     );
+});
+
+test('a form is read into its fields in the order they are written, under the names they were sent with', () => {
+    expect(formFields('b=2&a=1&b=3')).toEqual([
+        ['b', '2'],
+        ['a', '1'],
+        ['b', '3'],
+    ]);
+    expect(formFields('a[]=1&a.b=2&a+b=3')).toEqual([
+        ['a[]', '1'],
+        ['a.b', '2'],
+        ['a b', '3'],
+    ]);
+});
+
+test('a field is a name and what follows its first equals sign, each decoded as its bytes', () => {
+    expect(formFields('a=b+c&&d&e=%41%zz%4&=f&g=%ff&h=a=b&i=')).toEqual([
+        ['a', 'b c'],
+        ['d', ''],
+        ['e', 'A%zz%4'],
+        ['', 'f'],
+        ['g', '\ufffd'],
+        ['h', 'a=b'],
+        ['i', ''],
+    ]);
+    expect([formFields(''), formFields('&&')]).toEqual([[], []]);
+    expect(formFields('%3D')).toEqual([['=', '']]);
+    expect(formFields('a%C3=%C3%A9%2B&\u00e9=\u00e9')).toEqual([
+        ['a\ufffd', '\u00e9+'],
+        ['\u00e9', '\u00e9'],
+    ]);
+    // A body is cut as it is written, so half a character the other half follows encoded is whole.
+    expect(formFields(Uint8Array.of(0x61, 0x3d, 0xc3, 0x25, 0x41, 0x39))).toEqual([
+        ['a', '\u00e9'],
+    ]);
 });
