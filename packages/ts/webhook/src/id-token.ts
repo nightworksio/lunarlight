@@ -3,20 +3,24 @@
 // says is believed, and then the claims are held to the rules in the order of the OpenID Connect
 // Core 1.0 checks (3.1.3.7).
 
-import { type Bytes, utf8 } from '@nightworksio/lunarlight-bytes';
-import { PublicKey, fromBase64url } from '@nightworksio/lunarlight-crypto';
-import { ed25519Verifies } from '@nightworksio/lunarlight-crypto-rustcrypto';
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Algorithm } from '@nightworksio/lunarlight-crypto';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
 import { hex, json } from './bytes.ts';
 import { LAST, secondsOf } from './clock.ts';
 import { field, held } from './delivery.ts';
-import { RSA, type TokenAlgorithm, ed25519, rsa, typed } from './openid.ts';
+import { asked, read, setOf, signed } from './openid.ts';
 import { Refused } from './refused.ts';
 import { sha256 } from './signature.ts';
 import type { Verified } from './verified.ts';
 
-export type { TokenAlgorithm } from './openid.ts';
+/**
+ * Every algorithm an ID token is checked with, as the crypto package names it: RS256, the one every
+ * issuer signs with, and Ed25519. Each is asymmetric: a token signed with a shared secret could
+ * have been made by anyone the secret was shared with.
+ */
+export const TOKEN_ALGORITHMS: readonly Algorithm[] = ['RsaPkcs1Sha256', 'Ed25519'];
 
 /** An ID token, and the rules it is held to. */
 export interface IdTokenCheck {
@@ -46,8 +50,11 @@ export interface IdTokenCheck {
     readonly party?: string | undefined;
     /** The nonce the sign-in was started with, which the token has to carry. */
     readonly nonce?: string | undefined;
-    /** The algorithms a token may be signed with: both, unless fewer are named. */
-    readonly algorithms?: readonly TokenAlgorithm[] | undefined;
+    /**
+     * The algorithms a token may be signed with, of {@link TOKEN_ALGORITHMS}, as the crypto package
+     * names them: both, unless fewer are named.
+     */
+    readonly algorithms?: readonly Algorithm[] | undefined;
     /** How far the issuer's clock and this one may differ, in whole seconds: 60 unless given. */
     readonly leeway?: number | undefined;
     /** How long ago, in whole seconds, the user may have signed in, by the token's `auth_time`. */
@@ -69,7 +76,7 @@ export interface Rules {
     readonly audiences: readonly string[];
     readonly party: string | undefined;
     readonly nonce: string | undefined;
-    readonly algorithms: readonly TokenAlgorithm[];
+    readonly algorithms: readonly Algorithm[];
     readonly leeway: number;
     readonly maxAge: number | undefined;
     readonly lifetime: number | undefined;
@@ -79,9 +86,6 @@ export interface Rules {
 
 /** What a refusal of a token that is not in its form names. */
 const WHAT = 'id_token';
-/** The most bytes a token is read from. */
-const MOST = 16 * 1024;
-const ALGORITHMS: readonly TokenAlgorithm[] = ['RS256', 'EdDSA'];
 const LEEWAY = 60;
 const REDACTED = '[REDACTED]';
 
@@ -162,9 +166,9 @@ export function rulesOf(check: IdTokenCheck): Rules {
         }
         return given;
     };
-    const algorithms = check.algorithms ?? ALGORITHMS;
-    if (!algorithms.every((one) => ALGORITHMS.includes(one))) {
-        throw new TypeError(`a token is signed with ${ALGORITHMS.join(' or ')}`);
+    const algorithms = check.algorithms ?? TOKEN_ALGORITHMS;
+    if (!algorithms.every((one) => TOKEN_ALGORITHMS.includes(one))) {
+        throw new TypeError(`a token is signed with ${TOKEN_ALGORITHMS.join(' or ')}`);
     }
     const claims = Object.entries(check.claims ?? {});
     if (!claims.every(([, pattern]) => isText(pattern))) {
@@ -195,32 +199,16 @@ export function rulesOf(check: IdTokenCheck): Rules {
  */
 export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
     const rules = rulesOf(check);
-    const keys = (check.jwks as { keys?: unknown } | null | undefined)?.keys;
-    if (!Array.isArray(keys)) {
-        throw new Refused('unusable_key');
-    }
-    const token = check.token.expose();
-    if (utf8(token).length > MOST) {
-        malformed();
-    }
-    const parts = token.split('.');
-    const [head, claims] = parts.slice(0, 2).map((part) => json(fromBase64url(part)));
-    if (parts.length !== 3 || !isObject(head) || !isObject(claims)) {
+    const keys = setOf(check.jwks);
+    const token = read(check.token.expose(), WHAT);
+    const claims = json(token.payload());
+    if (!isObject(claims)) {
         malformed();
     }
     // Before the key is looked for, so no token can choose how it is checked.
-    const algorithm = rules.algorithms.find((one) => one === field(head, 'alg'));
-    if (algorithm === undefined || held(head, 'crit') !== undefined) {
-        throw new Refused('algorithm');
-    }
-    const key = typed(keys, field(head, 'kid'), algorithm);
-    const checking = algorithm === 'RS256' ? await rsa(key) : ed25519(key);
-    // A token is three parts.
-    const signature = fromBase64url(String(parts[2])) ?? malformed();
-    const signed = utf8(token.slice(0, token.lastIndexOf('.')));
-    if (!(await verified(checking, signed, signature))) {
-        throw new Refused('wrong_signature');
-    }
+    const algorithm = asked(() => token.algorithm(rules.algorithms), WHAT);
+    await signed(token, keys, algorithm);
+    const input = utf8(token.signingInput());
     const until = await believed(claims, rules, secondsOf(check.now));
     // Past the last instant there is, it is accepted for as long as there is time.
     const at = Math.min(until * 1000, LAST);
@@ -230,7 +218,7 @@ export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
         (name) => claimed(claims, name),
         {
             proof: 'presented',
-            id: `openid:${hex(await sha256(signed))}`,
+            id: `openid:${hex(await sha256(input))}`,
             until: new Date(at),
         },
     );
@@ -238,23 +226,6 @@ export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
 
 function malformed(): never {
     throw new Refused('malformed', WHAT);
-}
-
-/** Whether `signature` is the key's over `signed`. */
-async function verified(
-    key: CryptoKey | PublicKey,
-    signed: Bytes,
-    signature: Bytes,
-): Promise<boolean> {
-    if (key instanceof PublicKey) {
-        return ed25519Verifies(key, signed, signature);
-    }
-    try {
-        return await crypto.subtle.verify(RSA.name, key, signature, signed);
-    } catch {
-        // A signature of another length is no signature of the key's, wherever a runtime throws.
-        return false;
-    }
 }
 
 /**

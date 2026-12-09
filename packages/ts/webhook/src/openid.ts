@@ -1,5 +1,12 @@
-import { utf8 } from '@nightworksio/lunarlight-bytes';
-import { PublicKey, fromBase64url } from '@nightworksio/lunarlight-crypto';
+import {
+    type Algorithm,
+    Compact,
+    JwkSet,
+    JwsError,
+    type PublicKey,
+    type SharedKey,
+} from '@nightworksio/lunarlight-crypto';
+import { verify } from '@nightworksio/lunarlight-crypto-rustcrypto';
 
 import { cut, json } from './bytes.ts';
 import { secondsOf } from './clock.ts';
@@ -34,12 +41,16 @@ export interface TokenDelivery {
 const GOOGLE = ['https://accounts.google.com', 'accounts.google.com'];
 const HEADER = 'authorization';
 /** The one algorithm that is accepted. A list would let the token choose. */
-const ALGORITHM = 'RS256';
-export const RSA = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
-/** The most characters a token is read from. */
+const ALGORITHM: Algorithm = 'RsaPkcs1Sha256';
+/** The most bytes a token is read from. */
 const MOST = 16 * 1024;
 /** How many seconds the issuer's clock and this one may differ. */
 const SKEW = 60;
+/**
+ * The fewest bits of an RSA key a token is checked with: a modulus of 256 bytes without its leading
+ * zeros, which is what every implementation measures.
+ */
+const FEWEST_RSA_BITS = 8 * 255 + 1;
 
 /**
  * Verifies that the token a delivery carries is the expected one, signed by its issuer.
@@ -50,121 +61,89 @@ const SKEW = 60;
  * @throws {@link Refused}, which says why the delivery is refused.
  */
 export async function verifyToken(delivery: TokenDelivery): Promise<Verified> {
-    const keys = (delivery.jwks as { keys?: unknown } | null | undefined)?.keys;
-    if (!Array.isArray(keys)) {
-        throw new Refused('unusable_key');
-    }
+    const keys = setOf(delivery.jwks);
     const authorization = one(Array.from(delivery.headers), HEADER);
-    const [scheme, written] = cut(authorization, ' ') ?? malformed();
-    if (scheme.toLowerCase() !== 'bearer' || written.length > MOST) {
-        malformed();
+    const [scheme, written] = cut(authorization, ' ') ?? refused(new JwsError('malformed'), HEADER);
+    if (scheme.toLowerCase() !== 'bearer') {
+        refused(new JwsError('malformed'), HEADER);
     }
-    const parts = written.split('.');
-    const [head, claims] = parts.map((part) => json(fromBase64url(part)));
-    if (head === undefined || claims === undefined || parts.length !== 3) {
-        malformed();
-    }
+    const token = read(written, HEADER);
+    const claims = json(token.payload()) ?? refused(new JwsError('malformed'), HEADER);
     // Before the key is looked for, so no token can choose how it is checked.
-    if (field(head, 'alg') !== ALGORITHM || held(head, 'crit') !== undefined) {
-        throw new Refused('algorithm');
+    const algorithm = asked(() => token.algorithm([ALGORITHM]), HEADER);
+    if (token.keyId() === undefined) {
+        throw new Refused('unknown_key');
     }
-    const key = await verifying(keys, field(head, 'kid'));
-    // A token is three parts.
-    const signature = fromBase64url(String(parts[2])) ?? malformed();
-    const signed = utf8(written.slice(0, written.lastIndexOf('.')));
-    if (!(await crypto.subtle.verify(RSA.name, key, signature, signed))) {
-        throw new Refused('wrong_signature');
-    }
+    await signed(token, keys, algorithm);
     believe(claims, delivery);
     return { proof: 'presented', id: null, until: null };
 }
 
-function malformed(): never {
-    throw new Refused('malformed', HEADER);
-}
-
-/** The key `id`, where there is one and it is for {@link ALGORITHM}. */
-async function verifying(keys: readonly unknown[], id: string | undefined): Promise<CryptoKey> {
-    if (id === undefined) {
-        throw new Refused('unknown_key');
-    }
-    return rsa(typed(keys, id, ALGORITHM));
-}
-
-/** An algorithm a token may be signed with. Every one is asymmetric. */
-export type TokenAlgorithm = 'RS256' | 'EdDSA';
-
-/** The type of key each algorithm is checked with, and its curve where the type has several. */
-const TYPES: Readonly<Record<TokenAlgorithm, readonly [string, string | undefined]>> = {
-    RS256: ['RSA', undefined],
-    EdDSA: ['OKP', 'Ed25519'],
-};
-
 /**
- * The key `id` names, or with no id the only key there is, where it is of the type `algorithm` is
- * checked with, and says it is for no other algorithm and no other use.
+ * The keys an issuer publishes, `jwks` as it was parsed, read as `crypto` reads a JWK set: a member
+ * that cannot be read is passed over, and a set that cannot be read is a key that cannot be used.
  */
-export function typed(
-    keys: readonly unknown[],
-    id: string | undefined,
-    algorithm: TokenAlgorithm,
-): unknown {
-    let key: unknown;
-    if (id === undefined) {
-        key = keys.length === 1 ? keys[0] : undefined;
-    } else {
-        key = keys.find((one) => field(one, 'kid') === id);
-    }
-    if (key === undefined) {
-        throw new Refused('unknown_key');
-    }
-    const is = (name: string, wanted: string) => (field(key, name) ?? wanted) === wanted;
-    const [type, curve] = TYPES[algorithm];
-    if (
-        field(key, 'kty') !== type ||
-        (curve !== undefined && field(key, 'crv') !== curve) ||
-        !is('alg', algorithm) ||
-        !is('use', 'sig')
-    ) {
-        throw new Refused('algorithm');
-    }
-    return key;
-}
-
-/**
- * The RSA key `key` writes, where it is one a signature is checked with, as `PublicKey.takes` says.
- * Its numbers are read as `lunarlight-crypto` reads them, and the key is measured without the zeros
- * in front of them, which add to its bytes and not to its strength: a short key padded with zeros
- * is still short.
- */
-export async function rsa(key: unknown): Promise<CryptoKey> {
-    const [n, e] = [field(key, 'n'), field(key, 'e')];
-    let read: PublicKey | undefined;
+export function setOf(jwks: unknown): JwkSet {
     try {
-        const [modulus, exponent] = [fromBase64url(n ?? ''), fromBase64url(e ?? '')];
-        read = modulus && exponent ? PublicKey.rsa(modulus, exponent) : undefined;
-    } catch {
-        read = undefined;
-    }
-    if (read?.takes() !== true) {
-        throw new Refused('unusable_key');
-    }
-    try {
-        return await crypto.subtle.importKey('spki', read.toSpki(), RSA, false, ['verify']);
+        return JwkSet.read(JSON.stringify(jwks ?? null));
     } catch {
         throw new Refused('unusable_key');
     }
 }
 
-/**
- * The Ed25519 key `key` writes. Whether its 32 bytes are a point worth checking with is the
- * signature check's to say, which refuses one that fits more than one message.
- */
-export function ed25519(key: unknown): PublicKey {
+/** The token `written`, read within its bound, with a refusal of its form naming `what`. */
+export function read(written: string, what: string): Compact {
+    return asked(() => Compact.read(written, MOST), what);
+}
+
+/** What `ask` answers, with what `crypto` refuses a token for as the refusal of a delivery. */
+export function asked<T>(ask: () => T, what: string): T {
     try {
-        return PublicKey.ed25519(fromBase64url(field(key, 'x') ?? '') ?? new Uint8Array());
-    } catch {
+        return ask();
+    } catch (error) {
+        return refused(error as JwsError, what);
+    }
+}
+
+/**
+ * Throws the refusal of a token `crypto` refused, its form named `what`. A key that does not fit
+ * the algorithm is a token signed with an algorithm its key is not for.
+ */
+function refused(error: JwsError, what: string): never {
+    switch (error.kind) {
+        case 'malformed':
+            throw new Refused('malformed', what);
+        case 'unknown_key':
+        case 'unusable_key':
+        case 'wrong_signature':
+            throw new Refused(error.kind);
+        default:
+            throw new Refused('algorithm');
+    }
+}
+
+/**
+ * Refuses a token none of `keys` signed under `algorithm`: the key it names, which fits the
+ * algorithm, and is one worth checking with, an RSA key from {@link FEWEST_RSA_BITS} up. Leading
+ * zero bytes add no bits, so a short key padded with zeros is still short. Whether an Ed25519 key's
+ * bytes are a point worth checking with is the signature check's to say, which refuses one that
+ * fits more than one message.
+ */
+export async function signed(token: Compact, keys: JwkSet, algorithm: Algorithm): Promise<void> {
+    const key = asked(() => token.key(keys, algorithm), '');
+    if (key.public()?.takesFrom(FEWEST_RSA_BITS) !== true) {
         throw new Refused('unusable_key');
+    }
+    const checking = (
+        named: Algorithm,
+        given: SharedKey | PublicKey,
+        message: Uint8Array<ArrayBuffer>,
+        signature: Uint8Array<ArrayBuffer>,
+    ) => verify(named, given, message, signature, FEWEST_RSA_BITS);
+    try {
+        await token.verify(checking, algorithm, key);
+    } catch (error) {
+        refused(error as JwsError, '');
     }
 }
 

@@ -72,8 +72,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Every format read by its own code, which answers where no module is, beside what it hands the
     // wasm module.
     statement: 18_500,
-    // With what it hands the wasm module, the check of an ID token, and the signer.
-    webhook: 9_500,
+    // With what it hands the wasm module, the check of an ID token, and the signer; a token and
+    // its keys are read by `crypto`, and signatures made and checked by `crypto-rustcrypto`.
+    webhook: 9_100,
     // The scanner and the parser of the whole syntax, written again so that every text is read and
     // refused as the Rust crate's parser reads it, the reader of the core schema's values, and the
     // edit that writes one scalar at a path.

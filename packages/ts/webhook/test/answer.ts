@@ -1,9 +1,9 @@
+import { type Algorithm, fromJws } from '@nightworksio/lunarlight-crypto';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
 import {
     type Scheme,
-    type TokenAlgorithm,
     type Verified,
     checkIdToken,
     once,
@@ -65,7 +65,9 @@ async function presented(input: Fields): Promise<Verified> {
         algorithms:
             given['algorithms'] === undefined
                 ? undefined
-                : list(given['algorithms']).map((name) => text(name) as TokenAlgorithm),
+                : list(given['algorithms']).map(
+                      (name): Algorithm => fromJws(text(name)) ?? (text(name) as Algorithm),
+                  ),
         leeway: seconds(given['leeway']),
         maxAge: seconds(given['max_age']),
         lifetime: seconds(given['lifetime']),

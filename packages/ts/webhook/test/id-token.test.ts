@@ -167,8 +167,8 @@ test('a token chooses no algorithm that is not accepted', async () => {
     ]) {
         expect(await kind(signed({}, head)), JSON.stringify(head)).toBe('algorithm');
     }
-    expect(await kind(signed(), { algorithms: ['RS256'] })).toBe('algorithm');
-    expect(await kind(signed(), { algorithms: ['EdDSA'] })).toBe('ok');
+    expect(await kind(signed(), { algorithms: ['RsaPkcs1Sha256'] })).toBe('algorithm');
+    expect(await kind(signed(), { algorithms: ['Ed25519'] })).toBe('ok');
 });
 
 test('a key is the one the token names, or else the only one', async () => {
@@ -186,15 +186,13 @@ test('a key is the one the token names, or else the only one', async () => {
 test('a key is of the type the algorithm is checked with', async () => {
     const token = await signed();
     const keyed = (changes: object) => kind(token, { jwks: { keys: [{ ...edKey, ...changes }] } });
-    for (const changes of [
-        { kty: 'RSA' },
-        { kty: 'EC' },
-        { crv: 'X25519' },
-        { crv: undefined },
-        { alg: 'RS256' },
-        { use: 'enc' },
-    ]) {
+    for (const changes of [{ alg: 'RS256' }, { use: 'enc' }]) {
         expect(await keyed(changes), JSON.stringify(changes)).toBe('algorithm');
+    }
+    // A key that is not read is passed over, and a token that names it names one that cannot be
+    // used.
+    for (const changes of [{ kty: 'RSA' }, { kty: 'EC' }, { crv: 'X25519' }, { crv: undefined }]) {
+        expect(await keyed(changes), JSON.stringify(changes)).toBe('unusable_key');
     }
     expect(await keyed({ alg: 'EdDSA', use: 'sig' })).toBe('ok');
     for (const changes of [
@@ -483,7 +481,7 @@ test('rules that cannot be read are a TypeError', () => {
         audiences: [AUDIENCE],
         party: undefined,
         nonce: undefined,
-        algorithms: ['RS256', 'EdDSA'],
+        algorithms: ['RsaPkcs1Sha256', 'Ed25519'],
         leeway: 60,
         maxAge: undefined,
         lifetime: undefined,

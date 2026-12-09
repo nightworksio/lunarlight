@@ -2,18 +2,11 @@
 
 import { type Bytes, base64 } from '@nightworksio/lunarlight-bytes';
 import { PrivateKey as Read } from '@nightworksio/lunarlight-crypto';
-import { ed25519Signed } from '@nightworksio/lunarlight-crypto-rustcrypto';
+import { ed25519Signed, mac } from '@nightworksio/lunarlight-crypto-rustcrypto';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
 import { hex } from './bytes.ts';
-import {
-    type Algorithm,
-    type Carried,
-    type Row,
-    type Scheme,
-    type Vendor,
-    row,
-} from './catalogue.ts';
+import { type Carried, type Row, type Scheme, type Vendor, row } from './catalogue.ts';
 import { instant } from './clock.ts';
 import { type Key, type Sent, content, exposed, keyBytes, namesASignature } from './delivery.ts';
 import { sha256 } from './signature.ts';
@@ -233,16 +226,9 @@ async function signed(
         vendor.settings !== undefined && key.id !== undefined
             ? [vendor.settings, `key=${key.id},algorithm=${NAMED_KEY}`]
             : undefined;
-    const hash: Algorithm = settings === undefined ? vendor.algorithm : 'SHA-256';
+    // A shared key signs an HMAC, over SHA-1 only where the vendor names it.
+    const hash = settings === undefined && vendor.algorithm === 'SHA-1' ? 'SHA-1' : 'SHA-256';
     return [await mac(hash, secret, covered), settings];
-}
-
-/** The HMAC of `covered` under `secret`. */
-async function mac(hash: Algorithm, secret: Bytes, covered: Bytes): Promise<Bytes> {
-    const imported = await crypto.subtle.importKey('raw', secret, { name: 'HMAC', hash }, false, [
-        'sign',
-    ]);
-    return new Uint8Array(await crypto.subtle.sign('HMAC', imported, covered));
 }
 
 /**

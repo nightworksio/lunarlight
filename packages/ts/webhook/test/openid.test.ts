@@ -175,7 +175,10 @@ test('a key is one that cannot be forged and that any runtime takes', async () =
         { e: '*' },
     ]) {
         const jwks = { keys: [{ ...key, ...more }] };
-        await expect(verifyToken(await delivery({}, { jwks }))).rejects.toMatchObject({
+        await expect(
+            verifyToken(await delivery({}, { jwks })),
+            JSON.stringify(more),
+        ).rejects.toMatchObject({
             kind: 'unusable_key',
         });
     }
@@ -207,7 +210,13 @@ test('a key is one that cannot be forged and that any runtime takes', async () =
         verifyToken(await delivery({}, { jwks: { keys: [{ ...key, n }] } })),
     ).rejects.toMatchObject({ kind: 'wrong_signature' });
     const spki = PublicKey.rsa(new Uint8Array(1024).fill(255), Uint8Array.of(1, 0, 1)).toSpki();
-    expect(tried).toHaveBeenCalledWith('spki', spki, RSA, false, ['verify']);
+    expect(tried).toHaveBeenCalledWith(
+        'spki',
+        spki,
+        { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+        false,
+        ['verify'],
+    );
     tried.mockRejectedValue(new Error('no key'));
     await expect(verifyToken(await delivery())).rejects.toMatchObject({ kind: 'unusable_key' });
 });

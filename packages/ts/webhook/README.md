@@ -2,9 +2,10 @@
 
 Verifies that a webhook delivery is from the vendor it says it is from, with
 WebCrypto alone: in Node, in a browser and in a Cloudflare Worker. An
-issuer's keys are read by `@nightworksio/lunarlight-crypto`, and an Ed25519
+issuer's keys and a signed token are read by `@nightworksio/lunarlight-crypto`,
+as a JWK set that passes over a key it cannot read and as a JWS, and every
 signature is made and checked by `@nightworksio/lunarlight-crypto-rustcrypto`,
-as strictly as the Rust crate. It answers
+Ed25519 as strictly as the Rust crate. It answers
 as the Rust crate `lunarlight-webhook` does, and the shared vectors in
 `vectors/webhook` hold both to that.
 
@@ -76,8 +77,10 @@ const token = await checkIdToken({
 await once(token.verified, store, new Date(Date.now() + 3_600_000));
 ```
 
-Its signature is checked first, with RS256 or EdDSA alone and a key of the
-type its algorithm names; then its issuer, its audiences (each one has to be
+Its signature is checked first, with `algorithms` of `TOKEN_ALGORITHMS`
+(`'RsaPkcs1Sha256'` and `'Ed25519'`, as the crypto package names them) and a
+key of the type its algorithm names, one the token names that the set passed
+over being `unusable_key`; then its issuer, its audiences (each one has to be
 accepted, and a token for several names its party, `azp`), its times give or
 take `leeway` (60 seconds unless given), `maxAge` against `auth_time`, the
 `nonce`, and last each claim's pattern, cut at each `/`, where `*` stands for

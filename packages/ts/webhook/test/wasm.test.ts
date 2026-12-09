@@ -232,7 +232,7 @@ test('an ID token is handed over with its keys and its rules, and read back', as
         audiences: ['a', 'b'],
         party: 'p',
         nonce: 'n',
-        algorithms: ['EdDSA'],
+        algorithms: ['Ed25519'],
         leeway: 0,
         maxAge: 600,
         lifetime: 3600,
