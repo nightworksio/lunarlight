@@ -1,0 +1,16 @@
+{
+  "component": "statement",
+  "case": "coda/too-large",
+  "input": {
+    "op": "read",
+    "format": "coda",
+    "file": "statement.cod",
+    "year": 2026,
+    "limits": {
+      "bytes": 1819
+    }
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

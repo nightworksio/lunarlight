@@ -1,0 +1,20 @@
+{
+  "component": "statement",
+  "case": "csv/revolut/line-at-the-limit",
+  "input": {
+    "op": "check",
+    "format": "revolut-csv",
+    "file": "states-and-fees.csv",
+    "year": 2026,
+    "limits": {
+      "line": 109
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "unchecked": "no_opening"
+      }
+    ]
+  }
+}

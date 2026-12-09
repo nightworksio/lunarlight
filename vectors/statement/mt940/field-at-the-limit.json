@@ -1,0 +1,18 @@
+{
+  "component": "statement",
+  "case": "mt940/field-at-the-limit",
+  "input": {
+    "op": "check",
+    "format": "mt940",
+    "file": "structured-narrative.mt940",
+    "year": 2026,
+    "limits": {
+      "field": 170
+    }
+  },
+  "expect": {
+    "ok": [
+      "balanced"
+    ]
+  }
+}

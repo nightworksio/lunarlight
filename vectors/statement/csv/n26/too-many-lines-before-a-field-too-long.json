@@ -1,0 +1,17 @@
+{
+  "component": "statement",
+  "case": "csv/n26/too-many-lines-before-a-field-too-long",
+  "input": {
+    "op": "read",
+    "format": "n26-csv",
+    "file": "signed.csv",
+    "year": 2026,
+    "limits": {
+      "lines": 1,
+      "field": 25
+    }
+  },
+  "expect": {
+    "error": "too_many_lines"
+  }
+}

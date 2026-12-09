@@ -1,0 +1,16 @@
+{
+  "component": "statement",
+  "case": "camt/too-large",
+  "input": {
+    "op": "read",
+    "format": "camt053",
+    "file": "statement.xml",
+    "year": 2026,
+    "limits": {
+      "bytes": 4282
+    }
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

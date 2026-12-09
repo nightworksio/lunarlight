@@ -1,0 +1,16 @@
+{
+  "component": "statement",
+  "case": "coda/line-too-long",
+  "input": {
+    "op": "read",
+    "format": "coda",
+    "file": "statement.cod",
+    "year": 2026,
+    "limits": {
+      "line": 127
+    }
+  },
+  "expect": {
+    "error": "line_too_long"
+  }
+}

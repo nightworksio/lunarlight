@@ -1,0 +1,16 @@
+{
+  "component": "statement",
+  "case": "paypal/nl/too-large",
+  "input": {
+    "op": "read",
+    "format": "paypal-csv",
+    "file": "payments-fees-and-holds.csv",
+    "year": 2026,
+    "limits": {
+      "bytes": 1531
+    }
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

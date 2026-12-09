@@ -1,0 +1,18 @@
+{
+  "component": "statement",
+  "case": "camt/field-at-the-limit",
+  "input": {
+    "op": "check",
+    "format": "camt053",
+    "file": "statement.xml",
+    "year": 2026,
+    "limits": {
+      "field": 88
+    }
+  },
+  "expect": {
+    "ok": [
+      "balanced"
+    ]
+  }
+}

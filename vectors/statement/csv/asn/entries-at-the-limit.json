@@ -1,0 +1,20 @@
+{
+  "component": "statement",
+  "case": "csv/asn/entries-at-the-limit",
+  "input": {
+    "op": "check",
+    "format": "asn-csv",
+    "file": "with-header.csv",
+    "year": 2026,
+    "limits": {
+      "entries": 2
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "unchecked": "no_opening"
+      }
+    ]
+  }
+}
