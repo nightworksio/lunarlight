@@ -59,11 +59,7 @@ pub(crate) fn written(forge: Forge, response: &Response) -> Result<&[u8], Error>
         (_, status::NOT_FOUND) => Kind::Missing,
         _ => return checked(forge, response),
     };
-    Err(Error::answered(
-        kind,
-        response.status,
-        said(response).map(Quoted::new),
-    ))
+    Err(Error::answered(kind, response.status, said(response)))
 }
 
 /// `body` read as `T`.
@@ -121,16 +117,17 @@ struct Said {
 /// What `response`'s body says of the refusal, where it says anything: its
 /// `message`, or else its `error`, as GitLab names an OAuth refusal; a
 /// message that is not a text, such as GitLab's fields and what is wrong
-/// with each, written as its JSON.
-fn said(response: &Response) -> Option<String> {
+/// with each, written as its JSON. At most [`MOST_SAID`] characters of it
+/// are kept, withheld before they are cut.
+fn said(response: &Response) -> Option<Quoted> {
     let said: Said = serde_json::from_slice(response.body.as_deref()?).ok()?;
     let value = said.message.or(said.error)?;
     let text = match value {
         Value::String(text) => text,
         other => other.to_string(),
     };
-    let text: String = text.chars().take(MOST_SAID).collect();
-    (!text.trim().is_empty()).then_some(text)
+    let excerpt = Quoted::excerpt(&text, MOST_SAID);
+    (!excerpt.as_str().trim().is_empty()).then_some(excerpt)
 }
 
 /// Whether `response` says the forge's rate limit was reached: a `429` on
@@ -152,8 +149,8 @@ fn limited(forge: Forge, response: &Response, said: Option<&str>) -> bool {
 /// the permission; or any other status. Each keeps what the forge said.
 pub(crate) fn refused(forge: Forge, response: &Response) -> Error {
     let said = said(response);
-    if limited(forge, response, said.as_deref()) {
-        return Error::answered(Kind::RateLimited, response.status, said.map(Quoted::new))
+    if limited(forge, response, said.as_ref().map(Quoted::as_str)) {
+        return Error::answered(Kind::RateLimited, response.status, said)
             .waiting(response.rate_limit_wait());
     }
     let kind = match response.status {
@@ -161,7 +158,7 @@ pub(crate) fn refused(forge: Forge, response: &Response) -> Error {
         status::FORBIDDEN => Kind::Forbidden,
         _ => Kind::Answered,
     };
-    Error::answered(kind, response.status, said.map(Quoted::new))
+    Error::answered(kind, response.status, said)
 }
 
 #[cfg(test)]
@@ -349,5 +346,13 @@ mod tests {
         );
         let leaked = said(r#"{"message":"bad token: password=hunter2"}"#).unwrap();
         assert!(!leaked.contains("hunter2"), "{leaked}");
+        // A URL's password is known by the `@` after it, which the cut takes
+        // away: it is withheld before the cut.
+        let password = "x".repeat(MOST_SAID);
+        let cut = said(&format!(
+            r#"{{"message":"refused https://ana:{password}@host.example"}}"#
+        ))
+        .unwrap();
+        assert_eq!(cut, "refused https://[REDACTED]@host.example");
     }
 }
