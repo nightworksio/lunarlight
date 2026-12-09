@@ -73,19 +73,6 @@ export class Limits {
     }
 }
 
-/** Bounds handed over as an object, each one left out the default's. */
-export interface Bounds {
-    readonly bytes?: number;
-    readonly depth?: number;
-}
-
-/** `limits` as {@link Limits}. */
-export function limited(limits: Limits | Bounds): Limits {
-    return limits instanceof Limits
-        ? limits
-        : new Limits(limits.bytes ?? BYTES, limits.depth ?? DEPTH);
-}
-
 /** What an escape after a backslash stands for, but `\u`. */
 const ESCAPES: Readonly<Record<number, string>> = {
     0x22: '"',
@@ -131,21 +118,20 @@ const isDigit = (byte: number | undefined): boolean =>
  * its start is passed over. It throws a {@link JsonError} where the text is longer or deeper than
  * `limits`, or is not JSON.
  */
-export function parse(text: string, limits: Limits | Bounds = new Limits()): Document {
-    const within = limited(limits);
+export function parse(text: string, limits: Limits = new Limits()): Document {
     const bytes = utf8(text);
-    const most = within.mostBytes();
+    const most = limits.mostBytes();
     if (bytes.length > most) {
         throw new JsonError('too_large', bytes, most, most);
     }
-    return new Reader(bytes, within.mostDepth()).document();
+    return new Reader(bytes, limits.mostDepth()).document();
 }
 
 /**
  * What `text` says, read as one JSON value: {@link parse}, then {@link Document.value}, which
  * refuses a text with a key written twice as `repeated`.
  */
-export function read(text: string, limits: Limits | Bounds = new Limits()): Json {
+export function read(text: string, limits: Limits = new Limits()): Json {
     return parse(text, limits).value();
 }
 

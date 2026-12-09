@@ -4,7 +4,7 @@
 import { RefusedAt, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import type { Document, Node } from './document.ts';
-import { type Bounds, Limits, limited } from './parse.ts';
+import { Limits } from './parse.ts';
 
 /** What makes a text no JSON Pointer, by its name in every language. */
 export type PointerKind = 'too_long' | 'too_deep' | 'rooted' | 'escape';
@@ -46,9 +46,8 @@ export class Pointer {
      * `text` read as a pointer, within `limits`: a {@link PointerError} where it is longer or deeper
      * than they take, does not start with `/`, or holds a `~` followed by neither `0` nor `1`.
      */
-    static parse(text: string, limits: Limits | Bounds = new Limits()): Pointer {
-        const within = limited(limits);
-        const bytes = within.mostBytes();
+    static parse(text: string, limits: Limits = new Limits()): Pointer {
+        const bytes = limits.mostBytes();
         if (utf8(text).length > bytes) {
             throw new PointerError('too_long', bytes);
         }
@@ -61,7 +60,7 @@ export class Pointer {
         const tokens: string[] = [];
         let at = 1;
         for (const written of text.slice(1).split('/')) {
-            if (tokens.length === within.mostDepth()) {
+            if (tokens.length === limits.mostDepth()) {
                 throw new PointerError('too_deep', at - 1);
             }
             const broken = /~(?![01])/.exec(written);
