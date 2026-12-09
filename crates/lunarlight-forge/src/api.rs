@@ -49,7 +49,7 @@ pub const MOST_PAGES: usize = 100;
 
 /// The most bytes of an answer read, where the caller sets no other. A page
 /// of a hundred pull requests runs to a megabyte or two.
-pub const MOST_ANSWER: usize = 8 << 20;
+pub const MOST_ANSWER_BYTES: usize = 8 << 20;
 
 /// A forge whose API is asked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -141,7 +141,7 @@ impl Default for Limits {
             page: None,
             items: MOST_ITEMS,
             pages: MOST_PAGES,
-            answer: MOST_ANSWER,
+            answer: MOST_ANSWER_BYTES,
         }
     }
 }
@@ -437,7 +437,7 @@ mod tests {
         assert_eq!(limits.page_on(Forge::Forgejo), 50);
         assert_eq!(limits.most_items(), MOST_ITEMS);
         assert_eq!(limits.most_pages(), MOST_PAGES);
-        assert_eq!(limits.most_answer(), MOST_ANSWER);
+        assert_eq!(limits.most_answer(), MOST_ANSWER_BYTES);
         let set = limits.page(500).items(0).pages(0).answer(9);
         assert_eq!(set.page_on(Forge::Forgejo), MOST_PAGE);
         assert_eq!(set.most_items(), 1);
@@ -470,7 +470,7 @@ mod tests {
                 "Authorization: Bearer t0ken",
             ]
         );
-        assert_eq!(request.most, MOST_ANSWER);
+        assert_eq!(request.most, MOST_ANSWER_BYTES);
         let job = Api::github().token(Token::Job(token()));
         assert!(
             shown(&job.request(Method::Get, "u".into()))
