@@ -1,0 +1,26 @@
+{
+  "component": "forge",
+  "case": "answer/github-400-is-no-conflict",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commit_files": {
+        "branch": "main",
+        "message": "Change a",
+        "files": [
+          {
+            "update": "a",
+            "content": "hi",
+            "revision": "r1"
+          }
+        ]
+      }
+    },
+    "status": 400,
+    "headers": [],
+    "body": "{}"
+  },
+  "expect": {
+    "error": "answered"
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "component": "forge",
+  "case": "request/github-commit-files-reads-the-branch-first",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commit_files": {
+        "branch": "feature/x",
+        "message": "Sync",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          },
+          {
+            "update": "b",
+            "content": "2",
+            "revision": "r1"
+          },
+          {
+            "delete": "c",
+            "revision": "r2"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://api.github.com/repos/acme/app/branches/feature%2Fx",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

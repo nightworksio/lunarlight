@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "answer/github-file-precondition-failed",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commit_files": {
+        "branch": "main",
+        "message": "Drop a",
+        "files": [
+          {
+            "delete": "a",
+            "revision": "r1"
+          }
+        ]
+      }
+    },
+    "status": 412,
+    "headers": [],
+    "body": ""
+  },
+  "expect": {
+    "error": "conflict"
+  }
+}

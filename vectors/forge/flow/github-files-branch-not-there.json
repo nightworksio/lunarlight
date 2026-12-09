@@ -1,0 +1,38 @@
+{
+  "component": "forge",
+  "case": "flow/github-files-branch-not-there",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commit_files": {
+        "branch": "main",
+        "message": "Sync",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          },
+          {
+            "update": "b",
+            "content": "2",
+            "revision": "r1"
+          },
+          {
+            "delete": "c",
+            "revision": "r2"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"message\": \"Branch not found\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "missing"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/file-path-trailing-slash",
+  "input": {
+    "forge": "github",
+    "call": {
+      "file": {
+        "branch": "main",
+        "path": "a/"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_path"
+  }
+}

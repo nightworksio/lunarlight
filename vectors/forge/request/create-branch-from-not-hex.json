@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/create-branch-from-not-hex",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "create_branch": {
+        "name": "state",
+        "from": "0123456789abcdef0123456789abcdef0123456g"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

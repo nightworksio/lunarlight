@@ -1,0 +1,47 @@
+{
+  "component": "forge",
+  "case": "flow/github-file-read-from-its-blob",
+  "input": {
+    "forge": "github",
+    "call": {
+      "file": {
+        "branch": "main",
+        "path": "d/a"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"type\": \"file\", \"sha\": \"b9\", \"size\": 3, \"content\": \"\", \"encoding\": \"none\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "abc"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "path": "d/a",
+        "sha": "b9",
+        "revision": "b9",
+        "base64": "YWJj"
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/contents/d/a?ref=main",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/git/blobs/b9",
+          "body": null
+        }
+      ]
+    }
+  }
+}

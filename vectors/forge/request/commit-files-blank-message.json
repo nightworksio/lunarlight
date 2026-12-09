@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "request/commit-files-blank-message",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commit_files": {
+        "branch": "main",
+        "message": " \n",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

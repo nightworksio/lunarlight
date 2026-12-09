@@ -1,0 +1,24 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-file-empty",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "file": {
+        "branch": "main",
+        "path": "d/a"
+      }
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"type\": \"file\", \"sha\": \"e\", \"size\": 0, \"content\": \"\"}"
+  },
+  "expect": {
+    "ok": {
+      "path": "d/a",
+      "sha": "e",
+      "revision": "e",
+      "base64": ""
+    }
+  }
+}

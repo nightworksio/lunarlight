@@ -1,0 +1,28 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-file",
+  "input": {
+    "forge": "forgejo",
+    "token": {
+      "access": "t0ken"
+    },
+    "call": {
+      "file": {
+        "branch": "main",
+        "path": "é/x"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://codeberg.org/api/v1/repos/acme/app/contents/%C3%A9/x?ref=main",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Authorization: token t0ken"
+      ],
+      "body": null
+    }
+  }
+}

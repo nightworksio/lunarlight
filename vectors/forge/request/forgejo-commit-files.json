@@ -1,0 +1,61 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-commit-files",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "commit_files": {
+        "branch": "main",
+        "message": "Sync",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          },
+          {
+            "update": "b",
+            "content": "2",
+            "revision": "r1"
+          },
+          {
+            "delete": "c",
+            "revision": "r2"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://codeberg.org/api/v1/repos/acme/app/contents",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "branch": "main",
+        "message": "Sync",
+        "files": [
+          {
+            "operation": "create",
+            "path": "a",
+            "content": "MQ=="
+          },
+          {
+            "operation": "update",
+            "path": "b",
+            "content": "Mg==",
+            "sha": "r1"
+          },
+          {
+            "operation": "delete",
+            "path": "c",
+            "sha": "r2"
+          }
+        ]
+      }
+    }
+  }
+}

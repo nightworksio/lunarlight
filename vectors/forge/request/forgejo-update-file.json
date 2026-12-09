@@ -1,0 +1,37 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-update-file",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "commit_files": {
+        "branch": "main",
+        "message": "Change a",
+        "files": [
+          {
+            "update": "a",
+            "base64": "AP8KgA==",
+            "revision": "b1"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "PUT",
+      "url": "https://codeberg.org/api/v1/repos/acme/app/contents/a",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "message": "Change a",
+        "branch": "main",
+        "content": "AP8KgA==",
+        "sha": "b1"
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-branch",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "branch": "main"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://codeberg.org/api/v1/repos/acme/app/branches/main",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

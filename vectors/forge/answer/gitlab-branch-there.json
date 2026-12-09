@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-branch-there",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "create_branch": {
+        "name": "state",
+        "from": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "status": 400,
+    "headers": [],
+    "body": "{\"message\": \"Branch already exists\"}"
+  },
+  "expect": {
+    "error": "conflict"
+  }
+}

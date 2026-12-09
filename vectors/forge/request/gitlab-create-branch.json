@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-create-branch",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "create_branch": {
+        "name": "a b/c",
+        "from": "0123456789abcdef0123456789abcdef01234567"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/branches?branch=a+b%2Fc&ref=0123456789abcdef0123456789abcdef01234567",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {}
+    }
+  }
+}

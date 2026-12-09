@@ -1,0 +1,53 @@
+{
+  "component": "forge",
+  "case": "pages/github-tree-cut-short",
+  "input": {
+    "forge": "github",
+    "call": {
+      "tree": {
+        "reference": "main"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"sha\": \"t\", \"truncated\": true, \"tree\": [{\"path\": \"a\", \"mode\": \"100644\", \"type\": \"blob\", \"sha\": \"1\", \"size\": 1}, {\"path\": \"run\", \"mode\": \"100755\", \"type\": \"blob\", \"sha\": \"2\"}, {\"path\": \"to\", \"mode\": \"120000\", \"type\": \"blob\", \"sha\": \"3\"}, {\"path\": \"sub\", \"mode\": \"040000\", \"type\": \"tree\", \"sha\": \"4\"}, {\"path\": \"sub/mod\", \"mode\": \"160000\", \"type\": \"commit\", \"sha\": \"5\"}, {\"path\": \"odd\", \"mode\": \"100644\", \"type\": \"tag\", \"sha\": \"6\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "path": "a",
+          "sha": "1",
+          "kind": "file"
+        },
+        {
+          "path": "run",
+          "sha": "2",
+          "kind": "executable"
+        },
+        {
+          "path": "to",
+          "sha": "3",
+          "kind": "link"
+        },
+        {
+          "path": "sub",
+          "sha": "4",
+          "kind": "directory"
+        },
+        {
+          "path": "sub/mod",
+          "sha": "5",
+          "kind": "submodule"
+        }
+      ],
+      "whole": false,
+      "asked": [
+        "https://api.github.com/repos/acme/app/git/trees/main?recursive=1"
+      ]
+    }
+  }
+}

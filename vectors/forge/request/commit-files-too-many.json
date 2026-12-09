@@ -1,0 +1,422 @@
+{
+  "component": "forge",
+  "case": "request/commit-files-too-many",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "commit_files": {
+        "branch": "main",
+        "message": "Sync",
+        "files": [
+          {
+            "create": "f0",
+            "content": "x"
+          },
+          {
+            "create": "f1",
+            "content": "x"
+          },
+          {
+            "create": "f2",
+            "content": "x"
+          },
+          {
+            "create": "f3",
+            "content": "x"
+          },
+          {
+            "create": "f4",
+            "content": "x"
+          },
+          {
+            "create": "f5",
+            "content": "x"
+          },
+          {
+            "create": "f6",
+            "content": "x"
+          },
+          {
+            "create": "f7",
+            "content": "x"
+          },
+          {
+            "create": "f8",
+            "content": "x"
+          },
+          {
+            "create": "f9",
+            "content": "x"
+          },
+          {
+            "create": "f10",
+            "content": "x"
+          },
+          {
+            "create": "f11",
+            "content": "x"
+          },
+          {
+            "create": "f12",
+            "content": "x"
+          },
+          {
+            "create": "f13",
+            "content": "x"
+          },
+          {
+            "create": "f14",
+            "content": "x"
+          },
+          {
+            "create": "f15",
+            "content": "x"
+          },
+          {
+            "create": "f16",
+            "content": "x"
+          },
+          {
+            "create": "f17",
+            "content": "x"
+          },
+          {
+            "create": "f18",
+            "content": "x"
+          },
+          {
+            "create": "f19",
+            "content": "x"
+          },
+          {
+            "create": "f20",
+            "content": "x"
+          },
+          {
+            "create": "f21",
+            "content": "x"
+          },
+          {
+            "create": "f22",
+            "content": "x"
+          },
+          {
+            "create": "f23",
+            "content": "x"
+          },
+          {
+            "create": "f24",
+            "content": "x"
+          },
+          {
+            "create": "f25",
+            "content": "x"
+          },
+          {
+            "create": "f26",
+            "content": "x"
+          },
+          {
+            "create": "f27",
+            "content": "x"
+          },
+          {
+            "create": "f28",
+            "content": "x"
+          },
+          {
+            "create": "f29",
+            "content": "x"
+          },
+          {
+            "create": "f30",
+            "content": "x"
+          },
+          {
+            "create": "f31",
+            "content": "x"
+          },
+          {
+            "create": "f32",
+            "content": "x"
+          },
+          {
+            "create": "f33",
+            "content": "x"
+          },
+          {
+            "create": "f34",
+            "content": "x"
+          },
+          {
+            "create": "f35",
+            "content": "x"
+          },
+          {
+            "create": "f36",
+            "content": "x"
+          },
+          {
+            "create": "f37",
+            "content": "x"
+          },
+          {
+            "create": "f38",
+            "content": "x"
+          },
+          {
+            "create": "f39",
+            "content": "x"
+          },
+          {
+            "create": "f40",
+            "content": "x"
+          },
+          {
+            "create": "f41",
+            "content": "x"
+          },
+          {
+            "create": "f42",
+            "content": "x"
+          },
+          {
+            "create": "f43",
+            "content": "x"
+          },
+          {
+            "create": "f44",
+            "content": "x"
+          },
+          {
+            "create": "f45",
+            "content": "x"
+          },
+          {
+            "create": "f46",
+            "content": "x"
+          },
+          {
+            "create": "f47",
+            "content": "x"
+          },
+          {
+            "create": "f48",
+            "content": "x"
+          },
+          {
+            "create": "f49",
+            "content": "x"
+          },
+          {
+            "create": "f50",
+            "content": "x"
+          },
+          {
+            "create": "f51",
+            "content": "x"
+          },
+          {
+            "create": "f52",
+            "content": "x"
+          },
+          {
+            "create": "f53",
+            "content": "x"
+          },
+          {
+            "create": "f54",
+            "content": "x"
+          },
+          {
+            "create": "f55",
+            "content": "x"
+          },
+          {
+            "create": "f56",
+            "content": "x"
+          },
+          {
+            "create": "f57",
+            "content": "x"
+          },
+          {
+            "create": "f58",
+            "content": "x"
+          },
+          {
+            "create": "f59",
+            "content": "x"
+          },
+          {
+            "create": "f60",
+            "content": "x"
+          },
+          {
+            "create": "f61",
+            "content": "x"
+          },
+          {
+            "create": "f62",
+            "content": "x"
+          },
+          {
+            "create": "f63",
+            "content": "x"
+          },
+          {
+            "create": "f64",
+            "content": "x"
+          },
+          {
+            "create": "f65",
+            "content": "x"
+          },
+          {
+            "create": "f66",
+            "content": "x"
+          },
+          {
+            "create": "f67",
+            "content": "x"
+          },
+          {
+            "create": "f68",
+            "content": "x"
+          },
+          {
+            "create": "f69",
+            "content": "x"
+          },
+          {
+            "create": "f70",
+            "content": "x"
+          },
+          {
+            "create": "f71",
+            "content": "x"
+          },
+          {
+            "create": "f72",
+            "content": "x"
+          },
+          {
+            "create": "f73",
+            "content": "x"
+          },
+          {
+            "create": "f74",
+            "content": "x"
+          },
+          {
+            "create": "f75",
+            "content": "x"
+          },
+          {
+            "create": "f76",
+            "content": "x"
+          },
+          {
+            "create": "f77",
+            "content": "x"
+          },
+          {
+            "create": "f78",
+            "content": "x"
+          },
+          {
+            "create": "f79",
+            "content": "x"
+          },
+          {
+            "create": "f80",
+            "content": "x"
+          },
+          {
+            "create": "f81",
+            "content": "x"
+          },
+          {
+            "create": "f82",
+            "content": "x"
+          },
+          {
+            "create": "f83",
+            "content": "x"
+          },
+          {
+            "create": "f84",
+            "content": "x"
+          },
+          {
+            "create": "f85",
+            "content": "x"
+          },
+          {
+            "create": "f86",
+            "content": "x"
+          },
+          {
+            "create": "f87",
+            "content": "x"
+          },
+          {
+            "create": "f88",
+            "content": "x"
+          },
+          {
+            "create": "f89",
+            "content": "x"
+          },
+          {
+            "create": "f90",
+            "content": "x"
+          },
+          {
+            "create": "f91",
+            "content": "x"
+          },
+          {
+            "create": "f92",
+            "content": "x"
+          },
+          {
+            "create": "f93",
+            "content": "x"
+          },
+          {
+            "create": "f94",
+            "content": "x"
+          },
+          {
+            "create": "f95",
+            "content": "x"
+          },
+          {
+            "create": "f96",
+            "content": "x"
+          },
+          {
+            "create": "f97",
+            "content": "x"
+          },
+          {
+            "create": "f98",
+            "content": "x"
+          },
+          {
+            "create": "f99",
+            "content": "x"
+          },
+          {
+            "create": "f100",
+            "content": "x"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "too_many"
+  }
+}

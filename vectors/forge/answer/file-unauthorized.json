@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/file-unauthorized",
+  "input": {
+    "forge": "github",
+    "call": {
+      "file": {
+        "branch": "main",
+        "path": "d/a"
+      }
+    },
+    "status": 401,
+    "headers": [],
+    "body": "{\"message\": \"Bad credentials\"}"
+  },
+  "expect": {
+    "error": "unauthorized"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-tree",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "tree": {
+        "reference": "main",
+        "path": "d"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://codeberg.org/api/v1/repos/acme/app/git/trees/main:d?recursive=true&per_page=50",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

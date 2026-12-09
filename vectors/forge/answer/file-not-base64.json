@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/file-not-base64",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "file": {
+        "branch": "main",
+        "path": "d/a"
+      }
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"type\": \"file\", \"sha\": \"s\", \"size\": 2, \"content\": \"!!\"}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

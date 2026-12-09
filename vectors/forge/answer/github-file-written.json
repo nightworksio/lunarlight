@@ -1,0 +1,27 @@
+{
+  "component": "forge",
+  "case": "answer/github-file-written",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commit_files": {
+        "branch": "main",
+        "message": "Add a",
+        "files": [
+          {
+            "create": "a",
+            "content": "hi"
+          }
+        ]
+      }
+    },
+    "status": 201,
+    "headers": [],
+    "body": "{\"content\": {\"sha\": \"b9\", \"path\": \"a\"}, \"commit\": {\"sha\": \"c9\"}}"
+  },
+  "expect": {
+    "ok": {
+      "commit": "c9"
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-branch",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "branch": "main"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"name\": \"main\", \"commit\": {\"id\": \"c2\"}, \"protected\": false}"
+  },
+  "expect": {
+    "ok": {
+      "name": "main",
+      "sha": "c2",
+      "protected": false
+    }
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-commit-files",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "commit_files": {
+        "branch": "main",
+        "message": "Sync",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          },
+          {
+            "update": "b",
+            "content": "2",
+            "revision": "r1"
+          },
+          {
+            "delete": "c",
+            "revision": "r2"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/commits",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "branch": "main",
+        "commit_message": "Sync",
+        "actions": [
+          {
+            "action": "create",
+            "file_path": "a",
+            "content": "MQ==",
+            "encoding": "base64"
+          },
+          {
+            "action": "update",
+            "file_path": "b",
+            "content": "Mg==",
+            "encoding": "base64",
+            "last_commit_id": "r1"
+          },
+          {
+            "action": "delete",
+            "file_path": "c",
+            "last_commit_id": "r2"
+          }
+        ]
+      }
+    }
+  }
+}

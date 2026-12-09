@@ -1,0 +1,35 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-delete-file",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "commit_files": {
+        "branch": "main",
+        "message": "Drop a",
+        "files": [
+          {
+            "delete": "a",
+            "revision": "b1"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "DELETE",
+      "url": "https://codeberg.org/api/v1/repos/acme/app/contents/a",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "message": "Drop a",
+        "branch": "main",
+        "sha": "b1"
+      }
+    }
+  }
+}

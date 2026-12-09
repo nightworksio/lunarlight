@@ -1,0 +1,29 @@
+{
+  "component": "forge",
+  "case": "request/github-create-branch",
+  "input": {
+    "forge": "github",
+    "call": {
+      "create_branch": {
+        "name": "state",
+        "from": "0123456789abcdef0123456789abcdef01234567"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://api.github.com/repos/acme/app/git/refs",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "ref": "refs/heads/state",
+        "sha": "0123456789abcdef0123456789abcdef01234567"
+      }
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-file-there-where-it-was-to-be-made",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "commit_files": {
+        "branch": "main",
+        "message": "Add a",
+        "files": [
+          {
+            "create": "a",
+            "content": "hi"
+          }
+        ]
+      }
+    },
+    "status": 400,
+    "headers": [],
+    "body": "{\"message\": \"A file with this name already exists\"}"
+  },
+  "expect": {
+    "error": "conflict"
+  }
+}

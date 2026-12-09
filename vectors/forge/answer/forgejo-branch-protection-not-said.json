@@ -1,0 +1,20 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-branch-protection-not-said",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "branch": "main"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"name\": \"main\", \"commit\": {\"id\": \"c3\"}}"
+  },
+  "expect": {
+    "ok": {
+      "name": "main",
+      "sha": "c3",
+      "protected": false
+    }
+  }
+}

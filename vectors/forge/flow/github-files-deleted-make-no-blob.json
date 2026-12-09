@@ -1,0 +1,119 @@
+{
+  "component": "forge",
+  "case": "flow/github-files-deleted-make-no-blob",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commit_files": {
+        "branch": "feature/x",
+        "message": "Drop",
+        "files": [
+          {
+            "delete": "a",
+            "revision": "r1"
+          },
+          {
+            "delete": "b/c",
+            "revision": "r2"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"name\": \"main\", \"commit\": {\"sha\": \"h1\", \"commit\": {\"tree\": {\"sha\": \"t1\"}}}}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"type\": \"file\", \"sha\": \"r1\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"type\": \"file\", \"sha\": \"r2\"}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"t2\"}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"c2\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "commit": "c2"
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/branches/feature%2Fx",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/contents/a?ref=h1",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/contents/b/c?ref=h1",
+          "body": null
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/repos/acme/app/git/trees",
+          "body": {
+            "base_tree": "t1",
+            "tree": [
+              {
+                "path": "a",
+                "mode": "100644",
+                "type": "blob",
+                "sha": null
+              },
+              {
+                "path": "b/c",
+                "mode": "100644",
+                "type": "blob",
+                "sha": null
+              }
+            ]
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/repos/acme/app/git/commits",
+          "body": {
+            "message": "Drop",
+            "tree": "t2",
+            "parents": [
+              "h1"
+            ]
+          }
+        },
+        {
+          "method": "PATCH",
+          "url": "https://api.github.com/repos/acme/app/git/refs/heads/feature/x",
+          "body": {
+            "sha": "c2",
+            "force": false
+          }
+        }
+      ]
+    }
+  }
+}

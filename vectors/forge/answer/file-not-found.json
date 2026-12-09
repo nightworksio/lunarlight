@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/file-not-found",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "file": {
+        "branch": "main",
+        "path": "d/a"
+      }
+    },
+    "status": 404,
+    "headers": [],
+    "body": "{\"message\": \"404 File Not Found\"}"
+  },
+  "expect": {
+    "ok": null
+  }
+}

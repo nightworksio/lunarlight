@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-file-is-a-submodule",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "file": {
+        "branch": "main",
+        "path": "d/a"
+      }
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"type\": \"submodule\", \"sha\": \"s\", \"size\": 0}"
+  },
+  "expect": {
+    "error": "not_a_file"
+  }
+}

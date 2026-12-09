@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/create-branch-from-a-branch",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "create_branch": {
+        "name": "state",
+        "from": "main"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

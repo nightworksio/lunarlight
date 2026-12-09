@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/github-file-is-a-directory",
+  "input": {
+    "forge": "github",
+    "call": {
+      "file": {
+        "branch": "main",
+        "path": "d/a"
+      }
+    },
+    "status": 200,
+    "headers": [],
+    "body": "[{\"type\": \"file\", \"name\": \"x\"}]"
+  },
+  "expect": {
+    "error": "not_a_file"
+  }
+}

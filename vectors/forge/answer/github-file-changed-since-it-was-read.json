@@ -1,0 +1,26 @@
+{
+  "component": "forge",
+  "case": "answer/github-file-changed-since-it-was-read",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commit_files": {
+        "branch": "main",
+        "message": "Change a",
+        "files": [
+          {
+            "update": "a",
+            "content": "hi",
+            "revision": "r1"
+          }
+        ]
+      }
+    },
+    "status": 409,
+    "headers": [],
+    "body": "{\"message\": \"a does not match r1\"}"
+  },
+  "expect": {
+    "error": "conflict"
+  }
+}

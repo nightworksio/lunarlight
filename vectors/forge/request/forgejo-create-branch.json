@@ -1,0 +1,28 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-create-branch",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "create_branch": {
+        "name": "state",
+        "from": "0123456789abcdef0123456789abcdef012345670123456789abcdef01234567"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://codeberg.org/api/v1/repos/acme/app/branches",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "new_branch_name": "state",
+        "old_ref_name": "0123456789abcdef0123456789abcdef012345670123456789abcdef01234567"
+      }
+    }
+  }
+}

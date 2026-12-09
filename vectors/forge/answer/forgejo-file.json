@@ -1,0 +1,24 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-file",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "file": {
+        "branch": "main",
+        "path": "d/a"
+      }
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"type\": \"file\", \"sha\": \"b2\", \"size\": 2, \"content\": \"aGk=\\n\\n\", \"encoding\": \"base64\"}"
+  },
+  "expect": {
+    "ok": {
+      "path": "d/a",
+      "sha": "b2",
+      "revision": "b2",
+      "base64": "aGk="
+    }
+  }
+}

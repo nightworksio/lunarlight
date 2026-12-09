@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-branch-made",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "create_branch": {
+        "name": "state",
+        "from": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "status": 201,
+    "headers": [],
+    "body": "{\"name\": \"state\", \"commit\": {\"id\": \"0123456789abcdef0123456789abcdef01234567\"}}"
+  },
+  "expect": {
+    "ok": {
+      "name": "state",
+      "sha": "0123456789abcdef0123456789abcdef01234567",
+      "protected": false
+    }
+  }
+}

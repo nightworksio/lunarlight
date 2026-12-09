@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "request/github-branch",
+  "input": {
+    "forge": "github",
+    "call": {
+      "branch": "feature/x"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://api.github.com/repos/acme/app/branches/feature%2Fx",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

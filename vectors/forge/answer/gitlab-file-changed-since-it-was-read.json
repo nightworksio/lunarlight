@@ -1,0 +1,26 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-file-changed-since-it-was-read",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "commit_files": {
+        "branch": "main",
+        "message": "Change a",
+        "files": [
+          {
+            "update": "a",
+            "content": "hi",
+            "revision": "r1"
+          }
+        ]
+      }
+    },
+    "status": 400,
+    "headers": [],
+    "body": "{\"message\": \"You are attempting to update a file that has changed since you started editing it.\"}"
+  },
+  "expect": {
+    "error": "conflict"
+  }
+}

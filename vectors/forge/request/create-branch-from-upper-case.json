@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/create-branch-from-upper-case",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "create_branch": {
+        "name": "state",
+        "from": "0123456789ABCDEF0123456789ABCDEF01234567"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

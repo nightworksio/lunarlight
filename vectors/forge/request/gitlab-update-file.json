@@ -1,0 +1,48 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-update-file",
+  "input": {
+    "forge": "gitlab",
+    "token": {
+      "job": "t0ken"
+    },
+    "call": {
+      "commit_files": {
+        "branch": "main",
+        "message": "Change a",
+        "files": [
+          {
+            "update": "d/a",
+            "content": "",
+            "revision": "c1"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/commits",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "JOB-TOKEN: t0ken",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "branch": "main",
+        "commit_message": "Change a",
+        "actions": [
+          {
+            "action": "update",
+            "file_path": "d/a",
+            "content": "",
+            "encoding": "base64",
+            "last_commit_id": "c1"
+          }
+        ]
+      }
+    }
+  }
+}

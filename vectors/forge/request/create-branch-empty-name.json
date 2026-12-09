@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/create-branch-empty-name",
+  "input": {
+    "forge": "github",
+    "call": {
+      "create_branch": {
+        "name": "",
+        "from": "0123456789abcdef0123456789abcdef01234567"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

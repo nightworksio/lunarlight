@@ -1,0 +1,28 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-file-written",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "commit_files": {
+        "branch": "main",
+        "message": "Change a",
+        "files": [
+          {
+            "update": "a",
+            "content": "hi",
+            "revision": "r1"
+          }
+        ]
+      }
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"content\": {\"sha\": \"b9\"}, \"commit\": {\"sha\": \"c7\"}}"
+  },
+  "expect": {
+    "ok": {
+      "commit": "c7"
+    }
+  }
+}

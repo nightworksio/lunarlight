@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "answer/file-written-rate-limited",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commit_files": {
+        "branch": "main",
+        "message": "Add a",
+        "files": [
+          {
+            "create": "a",
+            "content": "hi"
+          }
+        ]
+      }
+    },
+    "status": 403,
+    "headers": [],
+    "body": "{\"message\": \"You have exceeded a secondary rate limit.\"}"
+  },
+  "expect": {
+    "error": "rate_limited"
+  }
+}

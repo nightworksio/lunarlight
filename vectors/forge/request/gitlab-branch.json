@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-branch",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "branch": "feature/x"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/branches/feature%2Fx",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

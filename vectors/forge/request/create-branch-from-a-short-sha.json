@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/create-branch-from-a-short-sha",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "create_branch": {
+        "name": "state",
+        "from": "0123456"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

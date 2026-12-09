@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "request/commit-files-bad-branch",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "commit_files": {
+        "branch": "..",
+        "message": "Sync",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

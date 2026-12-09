@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/branch-without-commit",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "branch": "main"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"name\": \"main\"}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

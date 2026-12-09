@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/tree-bad-path",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "tree": {
+        "reference": "main",
+        "path": "d/"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_path"
+  }
+}

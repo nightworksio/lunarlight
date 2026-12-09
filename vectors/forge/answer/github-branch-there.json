@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/github-branch-there",
+  "input": {
+    "forge": "github",
+    "call": {
+      "create_branch": {
+        "name": "state",
+        "from": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "status": 422,
+    "headers": [],
+    "body": "{\"message\": \"Reference already exists\"}"
+  },
+  "expect": {
+    "error": "conflict"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/tree-empty-reference",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "tree": {
+        "reference": ""
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

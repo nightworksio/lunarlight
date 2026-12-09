@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-file-deleted-at-another-sha",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "commit_files": {
+        "branch": "main",
+        "message": "Drop a",
+        "files": [
+          {
+            "delete": "a",
+            "revision": "r1"
+          }
+        ]
+      }
+    },
+    "status": 400,
+    "headers": [],
+    "body": "{\"message\": \"sha does not match\"}"
+  },
+  "expect": {
+    "error": "conflict"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "answer/github-file-there-where-it-was-to-be-made",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commit_files": {
+        "branch": "main",
+        "message": "Add a",
+        "files": [
+          {
+            "create": "a",
+            "content": "hi"
+          }
+        ]
+      }
+    },
+    "status": 422,
+    "headers": [],
+    "body": "{\"message\": \"Invalid request.\\n\\n\\\"sha\\\" wasn't supplied.\"}"
+  },
+  "expect": {
+    "error": "conflict"
+  }
+}

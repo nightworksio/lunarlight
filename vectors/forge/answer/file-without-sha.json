@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/file-without-sha",
+  "input": {
+    "forge": "github",
+    "call": {
+      "file": {
+        "branch": "main",
+        "path": "d/a"
+      }
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"type\": \"file\", \"size\": 0, \"content\": \"\"}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

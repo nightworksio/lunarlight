@@ -1,0 +1,28 @@
+{
+  "component": "forge",
+  "case": "pages/tree-not-there",
+  "input": {
+    "forge": "github",
+    "call": {
+      "tree": {
+        "reference": "main",
+        "path": "gone"
+      }
+    },
+    "answers": [
+      {
+        "status": 404,
+        "body": "{\"message\": \"Not Found\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "whole": null,
+      "asked": [
+        "https://api.github.com/repos/acme/app/git/trees/main:gone?recursive=1"
+      ]
+    }
+  }
+}

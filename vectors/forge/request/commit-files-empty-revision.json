@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "request/commit-files-empty-revision",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commit_files": {
+        "branch": "main",
+        "message": "Sync",
+        "files": [
+          {
+            "delete": "a",
+            "revision": ""
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

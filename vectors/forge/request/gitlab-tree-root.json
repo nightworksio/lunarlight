@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-tree-root",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "tree": {
+        "reference": "main"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/tree?ref=main&recursive=true&per_page=100",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

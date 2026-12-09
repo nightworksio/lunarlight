@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/branch-made-from-a-commit-not-there",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "create_branch": {
+        "name": "state",
+        "from": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "status": 404,
+    "headers": [],
+    "body": "{\"message\": \"The old branch does not exist\"}"
+  },
+  "expect": {
+    "error": "missing"
+  }
+}

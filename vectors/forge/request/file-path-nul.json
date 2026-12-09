@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/file-path-nul",
+  "input": {
+    "forge": "github",
+    "call": {
+      "file": {
+        "branch": "main",
+        "path": "a/\u0000b"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_path"
+  }
+}

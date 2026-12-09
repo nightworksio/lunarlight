@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "request/commit-files-none",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "commit_files": {
+        "branch": "main",
+        "message": "Sync",
+        "files": []
+      }
+    }
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

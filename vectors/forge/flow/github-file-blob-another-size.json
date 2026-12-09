@@ -1,0 +1,28 @@
+{
+  "component": "forge",
+  "case": "flow/github-file-blob-another-size",
+  "input": {
+    "forge": "github",
+    "call": {
+      "file": {
+        "branch": "main",
+        "path": "d/a"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"type\": \"file\", \"sha\": \"b9\", \"size\": 3, \"content\": \"\", \"encoding\": \"none\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "ab"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

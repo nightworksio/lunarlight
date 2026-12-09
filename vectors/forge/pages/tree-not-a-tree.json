@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "pages/tree-not-a-tree",
+  "input": {
+    "forge": "github",
+    "call": {
+      "tree": {
+        "reference": "main"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

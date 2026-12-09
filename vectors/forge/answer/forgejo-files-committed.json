@@ -1,0 +1,36 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-files-committed",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "commit_files": {
+        "branch": "main",
+        "message": "Sync",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          },
+          {
+            "update": "b",
+            "content": "2",
+            "revision": "r1"
+          },
+          {
+            "delete": "c",
+            "revision": "r2"
+          }
+        ]
+      }
+    },
+    "status": 201,
+    "headers": [],
+    "body": "{\"files\": [], \"commit\": {\"sha\": \"c5\"}}"
+  },
+  "expect": {
+    "ok": {
+      "commit": "c5"
+    }
+  }
+}

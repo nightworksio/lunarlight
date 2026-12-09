@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-file-there-where-it-was-to-be-made",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "commit_files": {
+        "branch": "main",
+        "message": "Add a",
+        "files": [
+          {
+            "create": "a",
+            "content": "hi"
+          }
+        ]
+      }
+    },
+    "status": 422,
+    "headers": [],
+    "body": "{\"message\": \"repository file already exists [path: a]\"}"
+  },
+  "expect": {
+    "error": "conflict"
+  }
+}

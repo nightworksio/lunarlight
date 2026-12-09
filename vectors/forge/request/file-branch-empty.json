@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/file-branch-empty",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "file": {
+        "branch": "",
+        "path": "a"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

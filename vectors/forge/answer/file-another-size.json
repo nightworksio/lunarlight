@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/file-another-size",
+  "input": {
+    "forge": "github",
+    "call": {
+      "file": {
+        "branch": "main",
+        "path": "d/a"
+      }
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"type\": \"file\", \"sha\": \"b1\", \"size\": 3, \"content\": \"aGk=\\n\\n\", \"encoding\": \"base64\"}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

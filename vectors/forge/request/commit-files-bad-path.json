@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "request/commit-files-bad-path",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commit_files": {
+        "branch": "main",
+        "message": "Sync",
+        "files": [
+          {
+            "create": "a/",
+            "content": "1"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_path"
+  }
+}

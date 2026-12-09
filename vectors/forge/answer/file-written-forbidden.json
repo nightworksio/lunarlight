@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "answer/file-written-forbidden",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "commit_files": {
+        "branch": "main",
+        "message": "Add a",
+        "files": [
+          {
+            "create": "a",
+            "content": "hi"
+          }
+        ]
+      }
+    },
+    "status": 403,
+    "headers": [],
+    "body": "{\"message\": \"403 Forbidden\"}"
+  },
+  "expect": {
+    "error": "forbidden"
+  }
+}

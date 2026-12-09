@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "answer/file-written-without-a-commit",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commit_files": {
+        "branch": "main",
+        "message": "Add a",
+        "files": [
+          {
+            "create": "a",
+            "content": "hi"
+          }
+        ]
+      }
+    },
+    "status": 201,
+    "headers": [],
+    "body": "{}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

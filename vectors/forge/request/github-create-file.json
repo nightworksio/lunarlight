@@ -1,0 +1,40 @@
+{
+  "component": "forge",
+  "case": "request/github-create-file",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": "t0ken"
+    },
+    "call": {
+      "commit_files": {
+        "branch": "main",
+        "message": "Add a",
+        "files": [
+          {
+            "create": "d/a b",
+            "content": "hi"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "PUT",
+      "url": "https://api.github.com/repos/acme/app/contents/d/a%20b",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge",
+        "Authorization: Bearer t0ken",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "message": "Add a",
+        "branch": "main",
+        "content": "aGk="
+      }
+    }
+  }
+}
