@@ -5,7 +5,7 @@
     "deadline_ms": 500,
     "answers": [
       {
-        "unanswered": "timed_out"
+        "unanswered": "unconnected"
       }
     ]
   },
@@ -14,7 +14,7 @@
       "sent": 1,
       "waits_ms": [],
       "answer": {
-        "unanswered": "timed_out",
+        "unanswered": "unconnected",
         "attempts": 1
       }
     }

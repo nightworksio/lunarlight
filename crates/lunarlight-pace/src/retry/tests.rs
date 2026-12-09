@@ -54,7 +54,6 @@ fn a_failure_that_may_pass_is_waited_on_doubling_each_time() {
         Ok(answered(500, &[])),
         Ok(answered(502, &[])),
         Ok(answered(599, &[])),
-        unanswered(UnansweredKind::TimedOut),
         unanswered(UnansweredKind::Unconnected),
         unanswered(UnansweredKind::Broken),
     ] {
@@ -80,6 +79,7 @@ fn a_success_or_a_lasting_failure_is_not_sent_again() {
         Ok(answered(501, &[("Retry-After", "1")])),
         Ok(answered(600, &[])),
         unanswered(UnansweredKind::Refused),
+        unanswered(UnansweredKind::TimedOut),
     ] {
         assert_eq!(again(Retry::STANDARD, 0, &answer), None, "{answer:?}");
     }

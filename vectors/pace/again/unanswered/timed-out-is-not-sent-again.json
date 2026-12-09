@@ -1,6 +1,6 @@
 {
   "component": "pace",
-  "case": "again/unanswered/timed-out",
+  "case": "again/unanswered/timed-out-is-not-sent-again",
   "input": {
     "sent": 0,
     "answer": {
@@ -9,7 +9,7 @@
   },
   "expect": {
     "ok": {
-      "wait_ms": 1000
+      "wait_ms": null
     }
   }
 }

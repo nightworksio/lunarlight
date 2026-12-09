@@ -12,8 +12,10 @@ use crate::hint::Hint;
 /// before each after the first.
 ///
 /// What may pass is a failure of the server's own other than `501`, no
-/// connection, a connection that broke off, and no answer in time: a
-/// service still starting, a host restarting, a moment of load. A rate
+/// connection, and a connection that broke off: a service still starting,
+/// a host restarting, a moment of load. A host that took the connection
+/// and did not answer in time is not asked again: asking costs the whole
+/// wait again, and a host too slow once is slow the next time too. A rate
 /// limit passes too, once it resets: a `429`, a `403` that some services
 /// answer for the same, or any answer whose body a [`Hint::rate_limited`]
 /// reads as one, where the answer says when to ask again. A `429` or `403`
@@ -108,11 +110,11 @@ impl Retry {
         let asked = match answer {
             Ok(response) => asked(response, hints),
             Err(error) => match error.unanswered() {
-                UnansweredKind::Unconnected | UnansweredKind::Broken | UnansweredKind::TimedOut => {
-                    Asked::Unsaid
-                }
-                // A refusal is not sent again, and neither is a way to go
-                // unanswered this does not know: it may have been acted on.
+                UnansweredKind::Unconnected | UnansweredKind::Broken => Asked::Unsaid,
+                // A refusal is not sent again, nor is a request that timed
+                // out, which would cost the whole wait again, nor a way to
+                // go unanswered this does not know: it may have been acted
+                // on.
                 _ => Asked::Not,
             },
         };

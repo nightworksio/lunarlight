@@ -1,0 +1,26 @@
+{
+  "component": "pace",
+  "case": "send/a-timeout-is-not-sent-again",
+  "input": {
+    "answers": [
+      {
+        "unanswered": "unconnected"
+      },
+      {
+        "unanswered": "timed_out"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 2,
+      "waits_ms": [
+        1000
+      ],
+      "answer": {
+        "unanswered": "timed_out",
+        "attempts": 2
+      }
+    }
+  }
+}

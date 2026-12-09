@@ -62,7 +62,7 @@ use crate::retry::{Retry, Wait};
 /// # let mut test = std::pin::pin!(async {
 /// let notes = "https://api.example/notes";
 /// let http = ScriptedHttp::default()
-///     .failing(Method::Get, notes, UnansweredKind::TimedOut)
+///     .failing(Method::Get, notes, UnansweredKind::Unconnected)
 ///     .answering(Method::Get, notes, Response::new(503, Headers::new(), ""))
 ///     .answering(Method::Get, notes, Response::new(200, Headers::new(), "[]"));
 /// let clock = FakeClock::default();

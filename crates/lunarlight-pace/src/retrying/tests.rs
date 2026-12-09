@@ -44,12 +44,26 @@ fn sent<H: Http>(
 fn a_request_that_repeats_is_sent_again_after_a_failure_that_may_pass() {
     let http = ScriptedHttp::default()
         .answering(Method::Get, NOTES, status(502))
-        .failing(Method::Get, NOTES, UnansweredKind::TimedOut)
+        .failing(Method::Get, NOTES, UnansweredKind::Broken)
         .answering(Method::Get, NOTES, status(200));
     let (clock, timer) = time();
     let retrying = Retrying::new(&http, &clock, &timer, Retry::STANDARD);
     assert_eq!(sent(&retrying, &timer, get()), Ok(200));
     assert_eq!(timer.waits(), [SECOND, SECOND * 2]);
+    assert_eq!(http.finish(), Ok(()));
+}
+
+#[test]
+fn a_request_that_timed_out_is_not_sent_again_and_one_that_never_connected_is() {
+    let http = ScriptedHttp::default()
+        .failing(Method::Get, NOTES, UnansweredKind::Unconnected)
+        .failing(Method::Get, NOTES, UnansweredKind::TimedOut);
+    let (clock, timer) = time();
+    let retrying = Retrying::new(&http, &clock, &timer, Retry::STANDARD);
+    let error = sent(&retrying, &timer, get()).unwrap_err();
+    assert_eq!(error.unanswered(), UnansweredKind::TimedOut);
+    assert_eq!(error.attempts(), 2);
+    assert_eq!(timer.waits(), [SECOND]);
     assert_eq!(http.finish(), Ok(()));
 }
 
@@ -127,7 +141,8 @@ fn a_failure_not_sent_again_is_handed_on_as_it_came() {
     let (clock, timer) = time();
     for (unanswered, retry) in [
         (UnansweredKind::Refused, Retry::STANDARD),
-        (UnansweredKind::TimedOut, Retry::NEVER),
+        (UnansweredKind::TimedOut, Retry::STANDARD),
+        (UnansweredKind::Broken, Retry::NEVER),
     ] {
         let tried = Tried {
             unanswered,

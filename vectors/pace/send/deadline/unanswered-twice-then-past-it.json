@@ -5,10 +5,10 @@
     "deadline_ms": 2500,
     "answers": [
       {
-        "unanswered": "timed_out"
+        "unanswered": "unconnected"
       },
       {
-        "unanswered": "timed_out"
+        "unanswered": "broken"
       }
     ]
   },
@@ -19,7 +19,7 @@
         1000
       ],
       "answer": {
-        "unanswered": "timed_out",
+        "unanswered": "broken",
         "attempts": 2
       }
     }
