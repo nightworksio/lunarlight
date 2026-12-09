@@ -15,6 +15,9 @@ goes in its place.
 - `Escape` writes text and attribute values, with the file's line ends,
   and refuses a character no spelling makes XML, which `is_char` names,
   rather than write what no reader accepts.
+- `decoding` reads a document's bytes as its text, as XML tells its
+  encoding: UTF-8 or UTF-16, with or without a byte order mark, within
+  a bound of bytes counted before they are decoded.
 
 XML can make a small file large, or make a reader fetch something,
 through a document type that declares entities. No document type is
