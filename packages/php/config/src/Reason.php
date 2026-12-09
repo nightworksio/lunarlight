@@ -21,6 +21,8 @@ enum Reason: string
     case Marks = 'marks';
     /** A region's body holds a line that starts as one of its marks. */
     case Body = 'body';
+    /** A setting opens a quote nothing closes, which the value written would close. */
+    case Unclosed = 'unclosed';
     /** The YAML is refused, for the reason the yaml package names, which is the error's kind. */
     case Yaml = 'yaml';
 
@@ -35,6 +37,7 @@ enum Reason: string
             self::Path => 'the format cannot name the path',
             self::Marks => 'the marks could be read as each other or as nothing',
             self::Body => "the region's body holds a line that starts as a mark",
+            self::Unclosed => 'a quote nothing closes would take the value written',
             self::Yaml => 'the YAML is refused',
         };
     }

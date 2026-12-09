@@ -91,8 +91,9 @@ final class Dotenv
      * after it; where it is set more than once, the last. A new key is added at the end, with the
      * file's line end.
      *
-     * @throws ConfigError `key` for a key Compose would not read, and the bounds of the limits it was
-     *                     read within over the file it would make
+     * @throws ConfigError `key` for a key Compose would not read, `unclosed` where a setting before it
+     *                     opens a quote nothing closes, which the value written would close, and the
+     *                     bounds of the limits it was read within over the file it would make
      */
     public function set(string $key, #[SensitiveParameter] string $value): void
     {
@@ -110,8 +111,37 @@ final class Dotenv
             $text .= "{$first}{$key}={$written}{$end}";
         }
         $read = new self($text, $this->limits);
+        // A quote an earlier setting leaves open, which Compose refuses, would close at a quote the
+        // value is written in: that setting would read otherwise, and so would every one after it.
+        if ($read->others($key) !== $this->others($key)) {
+            $at = 0;
+            foreach ($this->entries as $held) {
+                if (preg_match('/^["\']/', $held['value']->text()) === 1) {
+                    $at = $held['start'];
+                    break;
+                }
+            }
+            throw new ConfigError(Reason::Unclosed, $this->text(), $at);
+        }
         $this->text = $read->text;
         $this->entries = $read->entries;
+    }
+
+    /**
+     * Every setting but those of `key`, in order, each its key, its value and whether it refers.
+     *
+     * @return list<array{string, string, bool}>
+     */
+    private function others(string $key): array
+    {
+        $others = [];
+        foreach ($this->entries as $entry) {
+            if ($entry['key'] !== $key) {
+                $others[] = [$entry['key'], $entry['value']->text(), $entry['value']->refers];
+            }
+        }
+
+        return $others;
     }
 
     /** Takes out the lines that set `key` last, and keeps the lines around them. Says whether there were any. */

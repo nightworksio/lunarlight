@@ -80,6 +80,7 @@ final class ConfigTest extends TestCase
             'the format cannot name the path',
             'the marks could be read as each other or as nothing',
             "the region's body holds a line that starts as a mark",
+            'a quote nothing closes would take the value written',
             'the YAML is refused',
         ], $said);
     }
