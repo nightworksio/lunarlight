@@ -45,8 +45,6 @@
 
 export {
     MOST_GITLAB_NAMES,
-    MOST_NAME,
-    MOST_NUMBER,
     MOST_PATH,
     Api,
     NewIssue,
@@ -55,6 +53,7 @@ export {
     Repository,
 } from './api.ts';
 export { MOST_SAID } from './answer.ts';
+export { MOST_NAME, MOST_NUMBER } from './names.ts';
 export { Branch } from './branch.ts';
 export {
     CHECK_KINDS,

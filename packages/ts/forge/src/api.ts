@@ -1,13 +1,7 @@
 // A forge's API, the repositories below it, and what is asked of them.
 
-import { base64, utf8 } from '@nightworksio/lunarlight-bytes';
-import {
-    Base,
-    type HttpRequest,
-    type Plain,
-    percentEncode,
-    percentForm,
-} from '@nightworksio/lunarlight-http';
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { Base, type HttpRequest, type Plain, percentForm } from '@nightworksio/lunarlight-http';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { type Sent, bodyOf } from './body.ts';
@@ -20,6 +14,7 @@ import {
     ReadFile,
     checkedPath,
     pathSegments,
+    whole,
 } from './files.ts';
 import { Entry } from './tree.ts';
 import { ForgeError } from './error.ts';
@@ -41,6 +36,16 @@ import { PullRequest } from './pull.ts';
 import { Keeping, type On } from './keep.ts';
 import { Listing } from './listing.ts';
 import { trimmedEnd } from './moment.ts';
+import {
+    MOST_NAME,
+    MOST_NUMBER,
+    blank,
+    escaped,
+    marked,
+    numbered,
+    queried,
+    segment,
+} from './names.ts';
 
 /** The JSON the forges other than GitHub answer in, and every body is sent as. */
 const JSON_MEDIA = 'application/json';
@@ -53,16 +58,6 @@ export const MOST_PATH = 1024;
 
 /** The most names a GitLab project's path holds: its top group, 20 subgroups and its own name. */
 export const MOST_GITLAB_NAMES = 22;
-
-/** The most bytes of a tag, a branch or a commit read where it is named in a request. */
-export const MOST_NAME = 1024;
-
-/**
- * The largest number of an issue, a pull request, a comment, a label or a GitLab project that is
- * read or asked for: 2^53 − 1, the largest whole number every language holds exactly, as
- * JavaScript's numbers hold none larger. No forge numbers anything past it.
- */
-export const MOST_NUMBER: number = Number.MAX_SAFE_INTEGER;
 
 /** What a GitLab merge request's title of a draft starts with, which is how one is opened as a draft. */
 const GITLAB_DRAFT = 'Draft: ';
@@ -740,7 +735,7 @@ export class Repository {
                 throw new ForgeError('bad_name');
             }
         }
-        return new Committing(this, branch, change, this.#whole(branch, change));
+        return new Committing(this, branch, change, whole(this, branch, change));
     }
 
     /**
@@ -892,69 +887,6 @@ export class Repository {
         return new Keeping(this, on, line, `${text}\n\n${line}`, list);
     }
 
-    /**
-     * The one request that writes `change` on `branch`, where the forge takes it whole; on GitHub,
-     * of its first file alone, which is all it writes where it is the one file the change writes.
-     */
-    #whole(branch: string, change: Change): HttpRequest {
-        const message = change.message();
-        const files = change.files();
-        const forge = this.forge();
-        if (forge === 'gitlab') {
-            const actions = files.map(({ word, path, content, revision }) => {
-                const action: Record<string, Sent> = { action: word, file_path: path };
-                if (content !== undefined) {
-                    action['content'] = base64(content);
-                    action['encoding'] = 'base64';
-                }
-                if (revision !== undefined) {
-                    action['last_commit_id'] = revision.asStr();
-                }
-                return action;
-            });
-            const body = { branch, commit_message: message, actions };
-            return this.#sealed('POST', '/repository/commits', body);
-        }
-        if (forge === 'forgejo' && files.length > 1) {
-            const changed = files.map(({ word, path, content, revision }) => {
-                const written: Record<string, Sent> = { operation: word, path };
-                if (content !== undefined) {
-                    written['content'] = base64(content);
-                }
-                if (revision !== undefined) {
-                    written['sha'] = revision.asStr();
-                }
-                return written;
-            });
-            return this.#sealed('POST', '/contents', { branch, message, files: changed });
-        }
-        // A change writes a file, which `commitFiles` has made sure of.
-        const [{ word, path, content, revision }] = files as [(typeof files)[number]];
-        let method: 'DELETE' | 'POST' | 'PUT' = 'PUT';
-        if (word === 'delete') {
-            method = 'DELETE';
-        } else if (forge === 'forgejo' && word === 'create') {
-            method = 'POST';
-        }
-        const body: Record<string, Sent> = { message, branch };
-        if (content !== undefined) {
-            body['content'] = base64(content);
-        }
-        if (revision !== undefined) {
-            body['sha'] = revision.asStr();
-        }
-        return this.#sealed(method, `/contents/${pathSegments(path)}`, body);
-    }
-
-    /** A request sending `body` as JSON with `method` to `tail` below it, sealed, as it holds what a file holds. */
-    #sealed(
-        method: 'POST' | 'PUT' | 'DELETE',
-        tail: string,
-        body: Readonly<Record<string, Sent>>,
-    ): HttpRequest {
-        return this.#api.request(method, this.#url + tail, Secret.of(bodyOf(body)));
-    }
-
     /** How many items a page of its listings asks for. */
     #size(): number {
         return this.#api.readWithin().pageOn(this.forge());
@@ -969,68 +901,4 @@ export class Repository {
     #send(tail: string, sent: Readonly<Record<string, Sent>>): HttpRequest {
         return this.#api.request('POST', this.#url + tail, bodyOf(sent));
     }
-}
-
-/**
- * `number`, an issue's, a pull request's or a label's, as a path writes it: a whole number of none
- * or more, and no larger than {@link MOST_NUMBER}.
- *
- * @throws {ForgeError} `bad_name` where it is no such number
- */
-function numbered(number: number): string {
-    if (!Number.isInteger(number) || number < 0 || number > MOST_NUMBER) {
-        throw new ForgeError('bad_name');
-    }
-    return String(number);
-}
-
-/**
- * Whether `marker` may be written inside an HTML comment, and found there alone: a line of no more
- * than {@link MOST_NAME} bytes, not blank, that neither holds `--`, `<` or `>` nor starts or ends
- * with `-`, any of which would end the comment early or leave it open.
- */
-function marked(marker: string): boolean {
-    return (
-        !blank(marker) &&
-        utf8(marker).length <= MOST_NAME &&
-        !marker.includes('--') &&
-        !marker.startsWith('-') &&
-        !marker.endsWith('-') &&
-        !/[<>\n\r]/u.test(marker)
-    );
-}
-
-/** Whether `text` holds nothing but white space. */
-function blank(text: string): boolean {
-    return /^\p{White_Space}*$/u.test(text);
-}
-
-/** `name` as one segment of a path: every byte but a letter, a digit and `-._~` escaped. */
-function escaped(name: string): string {
-    return percentEncode(name);
-}
-
-/**
- * `name`, a tag, a branch or a commit, as one segment of a path.
- *
- * @throws {ForgeError} `bad_name` where it is empty, `.` or `..`, or longer than {@link MOST_NAME}
- */
-function segment(name: string): string {
-    if (['', '.', '..'].includes(name) || utf8(name).length > MOST_NAME) {
-        throw new ForgeError('bad_name');
-    }
-    return escaped(name);
-}
-
-/**
- * `name`, a branch or a commit, as a value of a form's query: a space as `+`, and every byte but a
- * letter, a digit and `*-._` escaped.
- *
- * @throws {ForgeError} `bad_name` where it is empty or longer than {@link MOST_NAME}
- */
-function queried(name: string): string {
-    if (name === '' || utf8(name).length > MOST_NAME) {
-        throw new ForgeError('bad_name');
-    }
-    return percentForm(name);
 }

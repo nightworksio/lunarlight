@@ -591,3 +591,69 @@ function committed(forge: Forge, body: string): Committed {
     const commit = needed(members(root(body), ['commit']), 'commit');
     return new Committed(text(members(commit, ['sha']), 'sha'));
 }
+
+/**
+ * The one request that writes `change` on `branch`, where the forge takes it whole; on GitHub,
+ * of its first file alone, which is all it writes where it is the one file the change writes.
+ *
+ * @internal
+ */
+export function whole(repository: Repository, branch: string, change: Change): HttpRequest {
+    const message = change.message();
+    const files = change.files();
+    const forge = repository.forge();
+    if (forge === 'gitlab') {
+        const actions = files.map(({ word, path, content, revision }) => {
+            const action: Record<string, Sent> = { action: word, file_path: path };
+            if (content !== undefined) {
+                action['content'] = base64(content);
+                action['encoding'] = 'base64';
+            }
+            if (revision !== undefined) {
+                action['last_commit_id'] = revision.asStr();
+            }
+            return action;
+        });
+        const body = { branch, commit_message: message, actions };
+        return sealed(repository, 'POST', '/repository/commits', body);
+    }
+    if (forge === 'forgejo' && files.length > 1) {
+        const changed = files.map(({ word, path, content, revision }) => {
+            const written: Record<string, Sent> = { operation: word, path };
+            if (content !== undefined) {
+                written['content'] = base64(content);
+            }
+            if (revision !== undefined) {
+                written['sha'] = revision.asStr();
+            }
+            return written;
+        });
+        return sealed(repository, 'POST', '/contents', { branch, message, files: changed });
+    }
+    // A change writes a file, which `commitFiles` has made sure of.
+    const [{ word, path, content, revision }] = files as [(typeof files)[number]];
+    let method: 'DELETE' | 'POST' | 'PUT' = 'PUT';
+    if (word === 'delete') {
+        method = 'DELETE';
+    } else if (forge === 'forgejo' && word === 'create') {
+        method = 'POST';
+    }
+    const body: Record<string, Sent> = { message, branch };
+    if (content !== undefined) {
+        body['content'] = base64(content);
+    }
+    if (revision !== undefined) {
+        body['sha'] = revision.asStr();
+    }
+    return sealed(repository, method, `/contents/${pathSegments(path)}`, body);
+}
+
+/** A request sending `body` as JSON with `method` to `tail` below `repository`, sealed, as it holds what a file holds. */
+function sealed(
+    repository: Repository,
+    method: 'POST' | 'PUT' | 'DELETE',
+    tail: string,
+    body: Readonly<Record<string, Sent>>,
+): HttpRequest {
+    return repository.api().request(method, repository.url() + tail, Secret.of(bodyOf(body)));
+}
