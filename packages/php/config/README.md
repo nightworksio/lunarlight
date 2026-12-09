@@ -34,11 +34,12 @@ $marker->check(str_replace('value', 'mine', $written))->standing; // 'changed'
 ```
 
 - `Dotenv` reads an environment file as Docker Compose reads it: `KEY=value`
-  with `export ` or not, a key of ASCII letters, digits, `_`, `.` and `-`,
-  values in double quotes with Compose's escapes, in single quotes, or bare
-  up to ` #`, quotes over several lines, and `$$` for one `$`. A reference
-  such as `${HOME}` is kept as written, and `refers` says there is one. A
-  value is set so that Compose reads back exactly it and expands nothing.
+  with `export` and a space before it or not, a key of ASCII letters,
+  digits, `_`, `.` and `-`, values in double quotes with Compose's escapes,
+  in single quotes, or bare up to a space and a `#`, quotes over several
+  lines, and `$$` for one `$`. A reference such as `${HOME}` is kept as
+  written, and `refers` says there is one. A value is set so that Compose
+  reads back exactly it and expands nothing.
 - `Ini` reads an INI file as Qt's settings do: sections, settings, comments
   after `;` or `#`, a key's groups parted by `\`, and a value wholly in
   double quotes read with `\"` and `\\`. A value is quoted where a reader
