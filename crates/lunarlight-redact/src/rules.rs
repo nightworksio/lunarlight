@@ -79,7 +79,8 @@ pub(crate) struct Carried {
     /// The key whose value is the lines below it.
     below: Option<Below>,
     /// Whether the text was read before. A key at the margin was at the margin
-    /// then, and what is read again may start within a line.
+    /// then, and what is read again may start within a line. Neither a value
+    /// below a key nor a private key goes past its line then.
     again: bool,
 }
 
@@ -454,6 +455,10 @@ impl Rules {
         for (order, shape) in (self.first_shape()..).zip(&self.shapes) {
             let found: Vec<_> = if shape.is_block() {
                 let (mut found, open) = self.key_lines.found(text);
+                // A key read again goes no further than its line, as a value
+                // below a key does not: a stream reads again only what it
+                // lets go of, and the lines after it are not yet there.
+                let open = open.filter(|_| !carried.again);
                 if let Some(last) = found.last_mut() {
                     carried.open = open;
                     if open.is_some() {

@@ -503,3 +503,22 @@ fn the_lines_of_a_key_that_began_are_not_held_as_a_body() {
     assert_eq!(stream.push(full.as_bytes()), b"");
     assert_eq!(stream.held, b"");
 }
+
+/// A body that only a second reading finds, once a known value before it
+/// is removed, ends with its line. A stream reads again only what it lets
+/// go of, so the lines after it are not there to go on into.
+#[test]
+fn a_body_found_only_when_read_again_ends_with_its_line() {
+    let redactor = Redactor::builder().known(known(&["abab"])).build().unwrap();
+    let text = joined("ababMIIEvQIB<>ADANBgkqhki\nEvQ\nnext");
+    let expected = whole(&redactor, &text);
+    assert_eq!(expected.0, "[REDACTED][REDACTED]\nEvQ\nnext");
+    let bytes = text.as_bytes();
+    for size in 1..=bytes.len() {
+        assert_eq!(
+            streamed(redactor.stream(), bytes.chunks(size)),
+            expected,
+            "in pieces of {size}"
+        );
+    }
+}

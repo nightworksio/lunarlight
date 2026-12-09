@@ -1,0 +1,26 @@
+{
+  "component": "redact",
+  "case": "stream/a-body-found-only-when-read-again",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "abab"
+        }
+      ]
+    },
+    "pieces": [
+      "ababMIIEvQIB<>ADANBgkqhki\n",
+      "EvQ"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED][REDACTED]\nEvQ",
+      "report": {
+        "known": 1,
+        "shape:private_key": 1
+      }
+    }
+  }
+}

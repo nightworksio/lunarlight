@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "private-key/a-body-found-only-when-read-again-ends-with-its-line",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "abab"
+        }
+      ]
+    },
+    "text": "ababMIIEvQIB<>ADANBgkqhki\nEvQ"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED][REDACTED]\nEvQ",
+      "report": {
+        "known": 1,
+        "shape:private_key": 1
+      }
+    }
+  }
+}
