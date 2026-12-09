@@ -70,8 +70,10 @@ final readonly class Target
             }
         }
         foreach ($target->rawSegments() as [$start, $segment]) {
-            if (\in_array(substr(Percent::decode($segment), -1), ['.', ' '], true)) {
-                throw new TargetError(TargetKind::Trimmed, $start);
+            foreach (self::pieces($segment) as $piece) {
+                if (\in_array(substr($piece, -1), ['.', ' '], true)) {
+                    throw new TargetError(TargetKind::Trimmed, $start);
+                }
             }
         }
         $at = $pathEnd + 1;
@@ -149,13 +151,29 @@ final readonly class Target
         return $segments;
     }
 
-    /** The first byte of a dot segment, an empty one or a `;` in `path`. */
+    /**
+     * What a segment holds between its slashes and backslashes once decoded, as a server that
+     * decodes them before it reads the path parts it.
+     *
+     * @return list<string>
+     */
+    private static function pieces(#[SensitiveParameter] string $segment): array
+    {
+        return explode('/', str_replace('\\', '/', Percent::decode($segment)));
+    }
+
+    /**
+     * The first byte of a dot segment, an empty one or a `;` in `path`, or of a segment that an
+     * encoded slash or backslash parts into such a piece.
+     */
     private static function segmentFault(#[SensitiveParameter] string $path): ?int
     {
         $at = 1;
         foreach (explode('/', substr($path, 1)) as $segment) {
             $last = $at + \strlen($segment) === \strlen($path);
-            if ($segment === '.' || $segment === '..' || ($segment === '' && !$last)) {
+            $pieces = self::pieces($segment);
+            $parted = \count($pieces) > 1 && array_intersect($pieces, ['', '.', '..']) !== [];
+            if ($segment === '.' || $segment === '..' || ($segment === '' && !$last) || $parted) {
                 return $at;
             }
             $semicolon = strpos($segment, ';');
@@ -169,8 +187,8 @@ final readonly class Target
     }
 
     /**
-     * The first fault of an escape in `raw`: a `%` without two hexadecimal digits, a backslash in
-     * the path, or a byte that needs no escape.
+     * The first fault of an escape in `raw`: a `%` without two hexadecimal digits, a backslash or a
+     * control character in the path, or a byte that needs no escape.
      *
      * @return ?array{TargetKind, int}
      */
@@ -182,9 +200,13 @@ final readonly class Target
             if (strspn($digits, '0123456789abcdefABCDEF') !== 2) {
                 return [TargetKind::Escape, $at];
             }
-            $named = \chr((int) hexdec($digits));
+            $code = (int) hexdec($digits);
+            $named = \chr($code);
             if ($at < $pathEnd && $named === '\\') {
                 return [TargetKind::Segment, $at];
+            }
+            if ($at < $pathEnd && ($code < 0x20 || $code === 0x7F)) {
+                return [TargetKind::Control, $at];
             }
             if ($at < $pathEnd && strspn($named, Percent::UNRESERVED . '%') === 1) {
                 return [TargetKind::NeedlessEscape, $at];
