@@ -1,0 +1,18 @@
+{
+  "component": "crypto",
+  "case": "parts/untagged/big-endian",
+  "input": {
+    "framing": "big_endian",
+    "tag": null,
+    "parts": [
+      "ab",
+      "c"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "hex": "601d5476e2ccfe2c87a2bba7a322659734a05749d5b5aa781f513e4912db0d5f",
+      "half": "601d5476e2ccfe2c87a2bba7a3226597"
+    }
+  }
+}

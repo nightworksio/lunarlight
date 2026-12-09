@@ -1,0 +1,13 @@
+{
+  "component": "crypto",
+  "case": "digest/fifty-six-bytes",
+  "input": {
+    "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "expect": {
+    "ok": {
+      "hex": "b35439a4ac6f0948b6d6f9e3c6af0f5f590ce20f1bde7090ef7970686ec6738a",
+      "half": "b35439a4ac6f0948b6d6f9e3c6af0f5f"
+    }
+  }
+}

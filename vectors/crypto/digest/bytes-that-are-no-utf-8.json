@@ -1,0 +1,13 @@
+{
+  "component": "crypto",
+  "case": "digest/bytes-that-are-no-utf-8",
+  "input": {
+    "hex": "ff00fe80c0"
+  },
+  "expect": {
+    "ok": {
+      "hex": "81669dc81649964fde475aab85f80e904ba99304721c1353e644b7677a16a62e",
+      "half": "81669dc81649964fde475aab85f80e90"
+    }
+  }
+}

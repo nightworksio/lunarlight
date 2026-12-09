@@ -1,0 +1,15 @@
+{
+  "component": "crypto",
+  "case": "parts/untagged/no-parts",
+  "input": {
+    "framing": "little_endian",
+    "tag": null,
+    "parts": []
+  },
+  "expect": {
+    "ok": {
+      "hex": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "half": "e3b0c44298fc1c149afbf4c8996fb924"
+    }
+  }
+}

@@ -140,13 +140,17 @@
 //! - `parts/…`: `input` is `{ "framing", "tag", "parts" }`: the framing by
 //!   its name, `netstring`, `little_endian` or `big_endian`, the domain tag
 //!   and the parts, each a text taken as its bytes of UTF-8. The tag is
-//!   framed first, then each part in its order. A netstring is the part's
+//!   framed first, then each part in its order; a tag of null is none, and
+//!   the parts are framed alone, as `parts/untagged/` asks. A netstring is the part's
 //!   length in bytes in decimal with no leading zero, `:`, its bytes and
 //!   `,`; `little_endian` and `big_endian` write the length as an unsigned
 //!   64-bit integer in eight bytes, least or most significant first, and
 //!   then the bytes. `expect` is `{ "ok": { "hex", "half" } }`: the SHA-256
 //!   of what the framing wrote as 64 lower-case hexadecimal digits, and the
 //!   first 32 of them.
+//! - `digest/…`: `input` is `{ "text" }`, taken as its bytes of UTF-8, or
+//!   `{ "hex" }`, bytes in hex. `expect` is `{ "ok": { "hex", "half" } }`,
+//!   their SHA-256 as `parts/` writes one, with no tag and no framing.
 //! - `bucket/…`: `input` is `{ "experiment", "subject", "count" }`, a count
 //!   from 1 to 2^32 - 1. The digest is that of `parts/` framed
 //!   `big_endian` under the tag `lunarlight-crypto/bucket/1`, with the
@@ -199,8 +203,8 @@ mod runner {
     use lunarlight_crypto::vapid::{self, Claims, Subject, VapidError, VapidKey};
     use lunarlight_crypto::{
         AgreementPrivateKey, AgreementPublicKey, Algorithm, AuthSecret, BoxPrivateKey,
-        BoxPublicKey, Coding, Curve, Framing, Jwk, JwkSet, Limits, Parts, PrivateKey, PublicKey,
-        Sealing, SharedKey, SigningKey, Subscription, bucket, rollout,
+        BoxPublicKey, Coding, Curve, Digest, Framing, Jwk, JwkSet, Limits, Parts, PrivateKey,
+        PublicKey, Sealing, SharedKey, SigningKey, Subscription, bucket, rollout,
     };
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_secret::Secret;
@@ -651,11 +655,27 @@ mod runner {
     /// The digest of `parts/`, whole and half.
     fn parts(input: &Value) -> Value {
         let framing = Framing::from_name(text(&input["framing"])).unwrap();
-        let mut parts = Parts::new(framing, text(&input["tag"]));
+        let mut parts = match input["tag"].as_str() {
+            Some(tag) => Parts::new(framing, tag),
+            None => Parts::untagged(framing),
+        };
         for part in input["parts"].as_array().unwrap() {
             parts.push(text(part));
         }
-        let digest = parts.digest();
+        written(&parts.digest())
+    }
+
+    /// The digest of `digest/`.
+    fn of_bytes(input: &Value) -> Value {
+        let digest = match input.get("hex") {
+            Some(written) => Digest::of(unhex(written)),
+            None => Digest::of(text(&input["text"])),
+        };
+        written(&digest)
+    }
+
+    /// A digest as `parts/` and `digest/` write one, whole and half.
+    fn written(digest: &Digest) -> Value {
         json!({ "hex": digest.hex(), "half": digest.half_hex() })
     }
 
@@ -737,6 +757,8 @@ mod runner {
             vapid_token(input)
         } else if case.starts_with("parts/") {
             Ok(parts(input))
+        } else if case.starts_with("digest/") {
+            Ok(of_bytes(input))
         } else if case.starts_with("bucket/") {
             Ok(in_bucket(input))
         } else if case.starts_with("rollout/") {

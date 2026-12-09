@@ -1,0 +1,18 @@
+{
+  "component": "crypto",
+  "case": "parts/untagged/netstring",
+  "input": {
+    "framing": "netstring",
+    "tag": null,
+    "parts": [
+      "ab",
+      "c"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "hex": "c574c25172ecac17c428975b6e876d2a98a72d84660fc96686f942390b360cd8",
+      "half": "c574c25172ecac17c428975b6e876d2a"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "crypto",
+  "case": "digest/two-blocks",
+  "input": {
+    "text": "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"
+  },
+  "expect": {
+    "ok": {
+      "hex": "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
+      "half": "248d6a61d20638b8e5c026930c3e6039"
+    }
+  }
+}

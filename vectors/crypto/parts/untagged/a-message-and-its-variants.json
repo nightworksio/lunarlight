@@ -1,0 +1,19 @@
+{
+  "component": "crypto",
+  "case": "parts/untagged/a-message-and-its-variants",
+  "input": {
+    "framing": "little_endian",
+    "tag": null,
+    "parts": [
+      "",
+      "text",
+      "Hello"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "hex": "87f093923b17e8e746d700bd09ec1f686524d42b076a612253d5347b51eebd74",
+      "half": "87f093923b17e8e746d700bd09ec1f68"
+    }
+  }
+}

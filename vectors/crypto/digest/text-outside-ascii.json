@@ -1,0 +1,13 @@
+{
+  "component": "crypto",
+  "case": "digest/text-outside-ascii",
+  "input": {
+    "text": "naïve café ✓ 日本語"
+  },
+  "expect": {
+    "ok": {
+      "hex": "665e0abb758d0d2edbf6e90d7eb7cabb92e35bbfb65ef1840bca23594ec4f8bc",
+      "half": "665e0abb758d0d2edbf6e90d7eb7cabb"
+    }
+  }
+}
