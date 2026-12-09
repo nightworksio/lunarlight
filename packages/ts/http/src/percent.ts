@@ -108,20 +108,22 @@ function decoded(bytes: Uint8Array): {
 } {
     const named: (readonly [number, number])[] = [];
     let broken: number | undefined;
-    let at = 0;
-    while (at < bytes.length) {
-        const byte = bytes[at] ?? 0;
+    // The byte after an escape's two digits, which are read with it.
+    let next = 0;
+    for (const [at, byte] of bytes.entries()) {
+        if (at < next) {
+            continue;
+        }
         const high = digit(bytes[at + 1]);
         const low = digit(bytes[at + 2]);
         if (byte === 0x25 && high !== undefined && low !== undefined) {
             named.push([high * 16 + low, at]);
-            at += 3;
+            next = at + 3;
         } else {
             if (byte === 0x25) {
                 broken ??= at;
             }
             named.push([byte, at]);
-            at += 1;
         }
     }
     return { named, broken };
