@@ -8,7 +8,7 @@ import {
     base64url,
 } from '@nightworksio/lunarlight-crypto';
 import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import { vectorsOf } from '../../tools/files.ts';
 import { mac, macHolds, publicOf, sign, verify } from '../src/index.ts';
@@ -153,6 +153,23 @@ describe('the ports', () => {
         const short = PrivateKey.fromPkcs8(new SecretBytes(pkcs8, 'SHORT'));
         expect(await why(publicOf(short))).toEqual(['refused', 'SHORT']);
         expect(await why(sign('RsaPkcs1Sha256', short, message))).toEqual(['refused', 'SHORT']);
+    });
+
+    test('refuse an RSA key WebCrypto does not import, and hold nothing a runtime throws for', async () => {
+        const rsa = verifying(RSA);
+        const signature = await sign('RsaPkcs1Sha256', signing(RSA), message);
+        const imported = vi
+            .spyOn(crypto.subtle, 'importKey')
+            .mockRejectedValueOnce(new Error('no'));
+        expect(await why(verify('RsaPkcs1Sha256', rsa, message, signature))).toEqual([
+            'refused',
+            undefined,
+        ]);
+        imported.mockRestore();
+        const checked = vi.spyOn(crypto.subtle, 'verify').mockRejectedValueOnce(new Error('no'));
+        expect(await verify('RsaPkcs1Sha256', rsa, message, signature)).toBe(false);
+        checked.mockRestore();
+        expect(await verify('RsaPkcs1Sha256', rsa, message, signature)).toBe(true);
     });
 
     test('find that a point off its curve signed nothing', async () => {

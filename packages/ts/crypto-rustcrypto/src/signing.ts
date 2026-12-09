@@ -178,7 +178,11 @@ async function signedBy(
         : undefined;
 }
 
-/** Whether `signature` is the RSA or ECDSA key `key`'s of `message`, as `scheme` checks it. */
+/**
+ * Whether `signature` is the RSA or ECDSA key `key`'s of `message`, as `scheme` checks it. An RSA
+ * key WebCrypto does not import is refused, as the Rust crate refuses one its library does not
+ * take; an ECDSA point it does not import is one not on its curve, which signed nothing.
+ */
 async function holds(
     scheme: Scheme,
     key: PublicKey,
@@ -189,13 +193,21 @@ async function holds(
     if (curve !== undefined && signature.length !== 2 * curveLength(curve)) {
         return false;
     }
+    let imported: CryptoKey;
     try {
-        const imported = await crypto.subtle.importKey('spki', key.toSpki(), scheme[0], false, [
+        imported = await crypto.subtle.importKey('spki', key.toSpki(), scheme[0], false, [
             'verify',
         ]);
+    } catch {
+        if (curve === undefined) {
+            throw new CryptoError('refused');
+        }
+        return false;
+    }
+    try {
         return await crypto.subtle.verify(scheme[1], imported, signature, message);
     } catch {
-        // A point that is not on its curve signed nothing, wherever a runtime throws for it.
+        // A signature of another length is no signature of the key's, wherever a runtime throws.
         return false;
     }
 }
