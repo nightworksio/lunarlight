@@ -50,9 +50,10 @@ pub const MOST_ANSWER: usize = 2 << 20;
 /// dozen deep, and a schema [`MOST_SCHEMA_DEPTH`](crate::MOST_SCHEMA_DEPTH).
 pub const MOST_DEPTH: usize = 64;
 
-/// The deepest a caller may set: the depth most JSON libraries stop at, so
-/// whatever reads an answer next reads it too.
-pub const MOST_DEPTH_SET: usize = 128;
+/// The deepest a caller may set: one less than the 128 most JSON libraries
+/// stop at, `serde_json` among them, which refuses the 128th container it
+/// enters, so whatever reads an answer next reads it too.
+pub const MOST_DEPTH_SET: usize = 127;
 
 /// The most characters of what a provider or a model said that an error
 /// quotes, where the caller sets no other: a sentence or two, never a page.

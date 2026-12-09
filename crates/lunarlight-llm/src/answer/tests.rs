@@ -114,3 +114,15 @@ fn an_answer_too_costly_to_check_keeps_what_it_cost() {
     assert_eq!((error.at(), error.keyword()), (None, None));
     assert_eq!(error.usage().map(|usage| usage.output), Some(4));
 }
+
+#[test]
+fn the_deepest_depth_a_caller_sets_is_read_whole() {
+    let nested = |depth: usize| format!("{}{}", "[".repeat(depth), "]".repeat(depth));
+    let deepest = Limits::default().depth(1_000);
+    assert_eq!(deepest.depth_read(), crate::MOST_DEPTH_SET);
+    assert!(json(&nested(crate::MOST_DEPTH_SET), &deepest).is_ok());
+    assert_eq!(
+        json(&nested(crate::MOST_DEPTH_SET + 1), &deepest),
+        Err(Kind::TooDeep)
+    );
+}

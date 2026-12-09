@@ -157,7 +157,8 @@ pub(crate) fn json(text: &str, limits: &Limits) -> Result<Value, Kind> {
         return Err(Kind::Malformed);
     }
     // The bounded reader took the text, and its depth is no more than the
-    // most a caller may set, which is no deeper than this reader goes.
+    // most a caller may set, which is less than the 128 containers this
+    // reader refuses.
     serde_json::from_str(text).map_err(|_| Kind::Malformed)
 }
 
