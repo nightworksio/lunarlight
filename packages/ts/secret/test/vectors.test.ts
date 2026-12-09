@@ -3,7 +3,7 @@
 import { expect, test } from 'vitest';
 
 import { vectorsOf } from '../../tools/files.ts';
-import { type Fields, failures, fields, list, text } from '../../tools/vectors.ts';
+import { type Fields, failures, fields, kinded, list, text } from '../../tools/vectors.ts';
 import { excerpt, isSecret } from '../src/index.ts';
 import { answered } from './lines.ts';
 
@@ -29,10 +29,7 @@ function answer(input: Fields): unknown {
 }
 
 test('every vector is answered', async () => {
-    const all = vectorsOf('secret').map((vector) => ({
-        ...vector,
-        input: { ...vector.input, kind: vector.path.split('/')[0] },
-    }));
+    const all = kinded(vectorsOf('secret'));
     expect(all.length).toBeGreaterThan(20);
     expect(await failures(all, answer)).toEqual([]);
 });
