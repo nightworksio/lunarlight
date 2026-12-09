@@ -1,0 +1,20 @@
+{
+  "component": "token",
+  "case": "mint/refused/weak-key",
+  "input": {
+    "signing": {
+      "id": "k1",
+      "jwk": {
+        "kty": "oct",
+        "k": "lHXv_NGKft_M30d4hMkX9H3c18cT37BrYPdVcL08yA"
+      }
+    },
+    "purpose": "invite",
+    "lasts": 86400,
+    "now": "2027-01-15T08:00:00Z",
+    "nonce": "000102030405060708090a0b0c0d0e0f"
+  },
+  "expect": {
+    "error": "weak_key"
+  }
+}

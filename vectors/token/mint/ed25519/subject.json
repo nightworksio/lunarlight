@@ -1,0 +1,28 @@
+{
+  "component": "token",
+  "case": "mint/ed25519/subject",
+  "input": {
+    "signing": {
+      "id": "e1",
+      "jwk": {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "d": "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A",
+        "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+      }
+    },
+    "purpose": "magic-link",
+    "lasts": 900,
+    "now": "2027-01-15T08:00:00Z",
+    "nonce": "000102030405060708090a0b0c0d0e0f",
+    "subject": "project-7"
+  },
+  "expect": {
+    "ok": {
+      "token": "v1.e1.magic-link.1800000000.1800000900.AAECAwQFBgcICQoLDA0ODw.cHJvamVjdC03.LneSwy-sXqsqVk2HShE3OXpCABnOq5EEvnpObB30vNaJNTP6rRBL27iG9Oa8ZQ3noFNLY7_Bm5EHwDUmsM7aCQ",
+      "hash": "sha256:3dedebe037ec13f71921d328ae6eba51340c35797a3719f9a2e8dc6eb37e9815",
+      "issued": "2027-01-15T08:00:00Z",
+      "expires": "2027-01-15T08:15:00Z"
+    }
+  }
+}

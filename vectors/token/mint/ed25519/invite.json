@@ -1,0 +1,27 @@
+{
+  "component": "token",
+  "case": "mint/ed25519/invite",
+  "input": {
+    "signing": {
+      "id": "e1",
+      "jwk": {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "d": "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A",
+        "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+      }
+    },
+    "purpose": "invite",
+    "lasts": 86400,
+    "now": "2027-01-15T08:00:00Z",
+    "nonce": "000102030405060708090a0b0c0d0e0f"
+  },
+  "expect": {
+    "ok": {
+      "token": "v1.e1.invite.1800000000.1800086400.AAECAwQFBgcICQoLDA0ODw..loZ8IlrHWTzKc9_9IW5jup7lR64Y4eDjjgrY6pvRL8muUAeouOZGD1GomkeQ30x6NLF5OaCjLwkFUq0Xkp82AA",
+      "hash": "sha256:c188d7aca31ffc3e303f040e716aed1bcbfa425f36f4fc470c858cf7706e71fa",
+      "issued": "2027-01-15T08:00:00Z",
+      "expires": "2027-01-16T08:00:00Z"
+    }
+  }
+}

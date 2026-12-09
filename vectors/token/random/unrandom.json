@@ -1,0 +1,10 @@
+{
+  "component": "token",
+  "case": "random/unrandom",
+  "input": {
+    "drawn": "8b6df8c11847ada8266bad5b8737f94c208c411a3ebe18e27aad31bfb7eb87"
+  },
+  "expect": {
+    "error": "unrandom"
+  }
+}

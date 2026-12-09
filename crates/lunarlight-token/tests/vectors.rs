@@ -1,0 +1,165 @@
+//! The shared vectors of `vectors/token/`, run through this crate and the
+//! pure-Rust implementation of `crypto`'s ports.
+//!
+//! What each kind of case holds and expects is written in
+//! `vectors/token/README.md`, beside the form of a token. Every token and
+//! hash a case expects was worked out by Python's `hmac` and `hashlib`, and
+//! every Ed25519 signature by OpenSSL, so no case expects what this crate
+//! made itself. The Ed25519 key is RFC 8037's appendix A.1, and the P-256
+//! key a case refuses is RFC 7515's appendix A.3.
+
+#[cfg(test)]
+mod runner {
+    use std::time::Duration;
+
+    use jiff::Timestamp;
+    use lunarlight_crypto::Jwk;
+    use lunarlight_crypto_rustcrypto::RustCrypto;
+    use lunarlight_secret::Secret;
+    use lunarlight_testkit::vectors::Vector;
+    use lunarlight_testkit::{FakeClock, FakeRandom, answered};
+    use lunarlight_token::{Error, Expect, Hash, Keys, Mint, Signing, Token};
+    use serde_json::{Value, json};
+
+    fn text(value: &Value) -> &str {
+        value.as_str().unwrap()
+    }
+
+    fn whole(value: &Value) -> u64 {
+        value.as_u64().unwrap()
+    }
+
+    fn unhex(value: &Value) -> Vec<u8> {
+        let text = text(value);
+        (0..text.len())
+            .step_by(2)
+            .map(|at| u8::from_str_radix(&text[at..at + 2], 16).unwrap())
+            .collect()
+    }
+
+    fn time(value: &Value) -> Timestamp {
+        text(value).parse().unwrap()
+    }
+
+    /// An instant as a vector writes it: to the second, in UTC.
+    fn written(at: Timestamp) -> String {
+        at.strftime("%Y-%m-%dT%H:%M:%SZ").to_string()
+    }
+
+    fn crypto() -> RustCrypto<FakeRandom> {
+        RustCrypto::new(FakeRandom::seeded(3))
+    }
+
+    fn jwk(value: &Value) -> Jwk {
+        Jwk::read_secret(&Secret::new(value.to_string())).unwrap()
+    }
+
+    /// The key `entry` names, `{ "id", "jwk" }`, that signs.
+    fn signing(entry: &Value) -> Result<Signing, Error> {
+        let id = text(&entry["id"]);
+        let key = jwk(&entry["jwk"]);
+        match (key.shared(), key.private()) {
+            (Some(shared), _) => Signing::hmac(id, shared.clone()),
+            (_, Some(private)) => Signing::ed25519(id, private.clone()),
+            _ => panic!("{id} is no key that signs"),
+        }
+    }
+
+    /// The keys `entries` name, each `{ "id", "jwk" }`, that read.
+    fn keys(entries: &Value) -> Result<Keys, Error> {
+        entries
+            .as_array()
+            .unwrap()
+            .iter()
+            .try_fold(Keys::new(), |keys, entry| {
+                let id = text(&entry["id"]);
+                let key = jwk(&entry["jwk"]);
+                match (key.shared(), key.public()) {
+                    (Some(shared), _) => keys.hmac(id, shared.clone()),
+                    (_, Some(public)) => keys.ed25519(id, public.clone()),
+                    _ => panic!("{id} is no key that reads"),
+                }
+            })
+    }
+
+    fn mint(input: &Value) -> Result<Value, Error> {
+        let signing = signing(&input["signing"])?;
+        let lasts = Duration::from_secs(whole(&input["lasts"]));
+        let mut asked = Mint::new(text(&input["purpose"]), lasts);
+        if let Some(subject) = input.get("subject") {
+            asked = asked.subject(text(subject));
+        }
+        let random = FakeRandom::of(unhex(&input["nonce"]));
+        let clock = FakeClock::at(time(&input["now"]));
+        let minted = answered(signing.mint(&crypto(), &random, &clock, &asked)).unwrap()?;
+        Ok(json!({
+            "token": minted.token().expose(),
+            "hash": minted.hash().to_string(),
+            "issued": written(minted.issued()),
+            "expires": written(minted.expires()),
+        }))
+    }
+
+    fn read(input: &Value) -> Result<Value, Error> {
+        let keys = keys(&input["keys"])?;
+        let mut expect = Expect::new(text(&input["purpose"]));
+        if let Some(leeway) = input.get("leeway") {
+            expect = expect.leeway(Duration::from_secs(whole(leeway)));
+        }
+        let clock = FakeClock::at(time(&input["now"]));
+        let token = text(&input["token"]);
+        let mut claims = answered(keys.read(&crypto(), &clock, token, &expect)).unwrap()?;
+        if let Some(written) = input.get("written") {
+            claims = claims.once(written.as_bool().unwrap())?;
+        }
+        Ok(json!({
+            "key_id": claims.key_id(),
+            "purpose": claims.purpose(),
+            "issued": written(claims.issued()),
+            "expires": written(claims.expires()),
+            "subject": claims.subject(),
+            "hash": claims.hash().to_string(),
+            "until": written(claims.spend().until()),
+        }))
+    }
+
+    fn hash(path: &str, input: &Value) -> Result<Value, Error> {
+        let token = text(&input["token"]);
+        if path.starts_with("hash/of/") {
+            let hash = Hash::of(token);
+            assert_eq!(Hash::read(&hash.to_string()), Ok(hash));
+            return Ok(json!(hash.to_string()));
+        }
+        let hash = Hash::read(text(&input["written"]))?;
+        Ok(json!(hash.holds(token)))
+    }
+
+    fn random(input: &Value) -> Result<Value, Error> {
+        let token = Token::random(&FakeRandom::of(unhex(&input["drawn"])))?;
+        Ok(json!({ "token": token.expose(), "hash": token.hash().to_string() }))
+    }
+
+    fn answer(path: &str, input: &Value) -> Value {
+        let answer = match path.split('/').next().unwrap() {
+            "mint" => mint(input),
+            "read" | "once" => read(input),
+            "hash" => hash(path, input),
+            "random" => random(input),
+            other => panic!("{other} is no kind of case of token"),
+        };
+        match answer {
+            Ok(answer) => json!({ "ok": answer }),
+            Err(error) => json!({ "error": error.kind() }),
+        }
+    }
+
+    #[test]
+    fn every_vector_is_answered_as_it_expects() {
+        lunarlight_testkit::vectors::answer_vectors(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/token"),
+            "token",
+            |vector: Vector| (vector.expect, answer(&vector.case, &vector.input)),
+        )
+        .unwrap();
+    }
+}

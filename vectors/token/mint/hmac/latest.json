@@ -1,0 +1,25 @@
+{
+  "component": "token",
+  "case": "mint/hmac/latest",
+  "input": {
+    "signing": {
+      "id": "2026-12",
+      "jwk": {
+        "kty": "oct",
+        "k": "g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"
+      }
+    },
+    "purpose": "invite",
+    "lasts": 86400,
+    "now": "5138-11-15T09:46:39Z",
+    "nonce": "000102030405060708090a0b0c0d0e0f"
+  },
+  "expect": {
+    "ok": {
+      "token": "v1.2026-12.invite.99999913599.99999999999.AAECAwQFBgcICQoLDA0ODw..AxhKL6MVHDtHIfJ3GLD2PLYjYFHKQNVCvV4HNZJpJhs",
+      "hash": "sha256:14abeffb44d6c9c3d8766a9ac382f5aaf6ef2c21abde67504875c4f74b7136ef",
+      "issued": "5138-11-15T09:46:39Z",
+      "expires": "5138-11-16T09:46:39Z"
+    }
+  }
+}

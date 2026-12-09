@@ -1,0 +1,25 @@
+{
+  "component": "token",
+  "case": "mint/hmac/at-1970",
+  "input": {
+    "signing": {
+      "id": "2026-12",
+      "jwk": {
+        "kty": "oct",
+        "k": "g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"
+      }
+    },
+    "purpose": "invite",
+    "lasts": 86400,
+    "now": "1970-01-01T00:00:00Z",
+    "nonce": "000102030405060708090a0b0c0d0e0f"
+  },
+  "expect": {
+    "ok": {
+      "token": "v1.2026-12.invite.0.86400.AAECAwQFBgcICQoLDA0ODw.._cECmLub1Ko2o9GjQisrhY43PieNXr9Hvrtp478N5DY",
+      "hash": "sha256:14504906f6fd052689dc9dd67c0777c5fac91820bff20708eb43e78f4c574f45",
+      "issued": "1970-01-01T00:00:00Z",
+      "expires": "1970-01-02T00:00:00Z"
+    }
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "component": "token",
+  "case": "read/ok/rotated-key",
+  "input": {
+    "keys": [
+      {
+        "id": "2026-12",
+        "jwk": {
+          "kty": "oct",
+          "k": "g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"
+        }
+      },
+      {
+        "id": "2026-06",
+        "jwk": {
+          "kty": "oct",
+          "k": "qEyLI8JwSTbRa_gD_eINgmRHfJ83297o9qD4GR1VTa8"
+        }
+      },
+      {
+        "id": "e1",
+        "jwk": {
+          "kty": "OKP",
+          "crv": "Ed25519",
+          "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+        }
+      }
+    ],
+    "token": "v1.2026-06.invite.1800000000.1800086400.LeJk_p-Ufr6vhitNa_4Gdg..pIJ30un5DUP4u1ULLcUTbC_jeOYDTuhvn-ikCYCV0TQ",
+    "purpose": "invite",
+    "now": "2027-01-15T08:00:00Z"
+  },
+  "expect": {
+    "ok": {
+      "key_id": "2026-06",
+      "purpose": "invite",
+      "issued": "2027-01-15T08:00:00Z",
+      "expires": "2027-01-16T08:00:00Z",
+      "subject": null,
+      "hash": "sha256:a82988833bef8469b1d5a9f3534f669a35c9e50d3341beb5174393ecf2438d1b",
+      "until": "2027-01-16T08:01:00Z"
+    }
+  }
+}

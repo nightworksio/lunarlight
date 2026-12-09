@@ -1,0 +1,26 @@
+{
+  "component": "token",
+  "case": "mint/hmac/subject-beyond-ascii",
+  "input": {
+    "signing": {
+      "id": "2026-12",
+      "jwk": {
+        "kty": "oct",
+        "k": "g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"
+      }
+    },
+    "purpose": "invite",
+    "lasts": 86400,
+    "now": "2027-01-15T08:00:00Z",
+    "nonce": "000102030405060708090a0b0c0d0e0f",
+    "subject": "équipe-🐙"
+  },
+  "expect": {
+    "ok": {
+      "token": "v1.2026-12.invite.1800000000.1800086400.AAECAwQFBgcICQoLDA0ODw.w6lxdWlwZS3wn5CZ.bG4uEmscaGMuKecf1GINW-uMdXkOYE53jdTo8LBup2A",
+      "hash": "sha256:ebb9a568aaa76389714f1ed5e1fc0e1bfca8fb891fb79ddc9bd785dfee295cac",
+      "issued": "2027-01-15T08:00:00Z",
+      "expires": "2027-01-16T08:00:00Z"
+    }
+  }
+}

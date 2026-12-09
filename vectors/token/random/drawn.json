@@ -1,0 +1,13 @@
+{
+  "component": "token",
+  "case": "random/drawn",
+  "input": {
+    "drawn": "8b6df8c11847ada8266bad5b8737f94c208c411a3ebe18e27aad31bfb7eb8767"
+  },
+  "expect": {
+    "ok": {
+      "token": "i234wRhHragma61bhzf5TCCMQRo-vhjieq0xv7frh2c",
+      "hash": "sha256:2180adaa18515c8ad1460cec8fbe9ba6626bd78982dc4fb8f44d0f999608f3b5"
+    }
+  }
+}

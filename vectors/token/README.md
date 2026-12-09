@@ -1,0 +1,107 @@
+# token
+
+Short signed tokens for a purpose, with an expiry: minted, read back
+against a ring of keys, spent once, and kept as the SHA-256 of
+themselves. An implementation in any language that writes and reads the
+form below, and answers every case here, makes and opens the same tokens
+as the crate.
+
+Every token and hash a case expects was worked out by Python's `hmac` and
+`hashlib`, and every Ed25519 signature by OpenSSL, so no case expects what
+an implementation under test made itself. The Ed25519 key is RFC 8037's
+appendix A.1; the P-256 key a case refuses is RFC 7515's appendix A.3. No
+key here is a credential.
+
+## The form of a token
+
+A token is eight parts of URL-safe ASCII joined by `.`:
+
+```text
+v1.<key id>.<purpose>.<issued>.<expires>.<nonce>.<subject>.<signature>
+```
+
+| Part | What it is |
+|------|------------|
+| `v1` | The version. A first part of `v` and one or more digits other than `1` is a token of another version, `unknown_version`; any other first part is `malformed`. |
+| key id | 1 to 64 of `A`–`Z`, `a`–`z`, `0`–`9`, `-` and `_`: the id of the key it is signed under. |
+| purpose | 1 to 64 of the same: what the token is for. |
+| issued | Whole seconds since 1970-01-01T00:00:00Z, in decimal, with no sign and no leading zero (`0` itself is written `0`), at most 11 digits, so at most 99 999 999 999. |
+| expires | The same, after `issued` and at most 34 560 000 seconds (400 days) after it. |
+| nonce | 16 random bytes in base64url: 22 characters. |
+| subject | Empty, or 1 to 128 bytes of UTF-8 in base64url. |
+| signature | The HMAC-SHA-256 (32 bytes, 43 characters) or the Ed25519 signature (64 bytes, 86 characters), in base64url, of the bytes of `lunarlight-token` and a line feed (`0x0A`), then the token up to, and not including, its last `.`. |
+
+Base64url is RFC 4648's alphabet of section 5, without padding, and a part
+is taken only as it is written: a character outside the alphabet, an `=`,
+a length no bytes have and a bit set past the last byte are each
+`malformed`. Re-encoding the decoded bytes gives the part back. A token is
+at most 512 bytes; a longer text is `malformed` before its version is
+read.
+
+The algorithm is the key's: a token names none. A key id names an HMAC key
+or an Ed25519 key, and a signature that is not as long as that key's is
+`bad_signature`, without asking a verifier.
+
+## Reading a token
+
+A token is read in this order, and refused at the first step it fails:
+
+1. the purpose expected is a name as above, else `bad_purpose`;
+2. the form above: `malformed` or `unknown_version`;
+3. the key id among the keys: `unknown_key`;
+4. the signature, by that key: `bad_signature`;
+5. the purpose, compared byte for byte with the one expected:
+   `wrong_purpose`;
+6. the time: with `now` its whole second, rounded down, and the leeway in
+   whole seconds (60 where the case names none, and 34 560 000 where it
+   names more), `not_yet_valid` where `now + leeway < issued`, and
+   `expired` where `now >= expires + leeway`;
+7. in `once/`, the store: `already_used` where the write was not the
+   first.
+
+A token that holds is kept, where it is spent once, until `expires +
+leeway`, its `until`.
+
+A token's hash is `sha256:` and the 64 lowercase hex digits of the SHA-256
+of its UTF-8. A kept hash in capitals, without the prefix or of another
+length is `bad_hash`.
+
+## The cases
+
+Times are RFC 3339 in UTC, and an answer writes each to the second, as
+`2027-01-15T08:00:00Z`. A key is `{ "id", "jwk" }`: an `oct` JWK is an
+HMAC key, its bytes `k`; an `OKP` JWK on `Ed25519` is an Ed25519 key, its
+private half where it signs and its public half where it reads.
+
+- `mint/…`: `input` is `{ "signing", "purpose", "lasts", "subject",
+  "now", "nonce" }`: the key that signs, the purpose, how many seconds the
+  token lasts, the subject where there is one, the time the clock reads,
+  and in hex the bytes the implementation draws for the nonce. `expect` is
+  `{ "ok": { "token", "hash", "issued", "expires" } }`. The errors, in the
+  order they are asked: of the key, `bad_key_id` for an id that is not a
+  name, `weak_key` for a shared key shorter than 32 bytes and `wrong_key`
+  for a key that is neither shared nor Ed25519; then `bad_purpose`;
+  `bad_lasts` for less than a second or more than 400 days; `bad_subject`
+  for an empty one or one longer than 128 bytes; `bad_time` for a clock
+  before 1970, or so late that the token would expire past
+  99 999 999 999; and `unrandom` where fewer than 16 bytes are drawn.
+- `read/…`: `input` is `{ "keys", "token", "purpose", "now", "leeway" }`:
+  the keys in the order they are added, the token, the purpose expected,
+  the time the clock reads, and the leeway in seconds where it is not 60.
+  `expect` is `{ "ok": { "key_id", "purpose", "issued", "expires",
+  "subject", "hash", "until" } }`, the subject `null` where there is none,
+  or one of the errors above. Of the keys: `bad_key_id` for an id that is
+  not a name or that two keys have, `weak_key` and `wrong_key`, asked
+  before the token is.
+- `once/…`: as `read/`, and `written`, whether the caller's store took the
+  token's hash as the first to write it. `expect` is as `read/`'s, or
+  `already_used` where it did not; a token is read before its use is.
+- `hash/of/…`: `input` is `{ "token" }`, and `expect` is `{ "ok": "<its
+  hash>" }`.
+- `hash/read/…`: `input` is `{ "written", "token" }`, a kept hash and a
+  presented token. `expect` is `{ "ok": true }` where the hash is the
+  token's, `{ "ok": false }` where it is not, or `bad_hash`.
+- `random/…`: `input` is `{ "drawn" }`, in hex the bytes the
+  implementation draws, and `expect` is `{ "ok": { "token", "hash" } }`:
+  32 of them in base64url and their hash, or `unrandom` where fewer are
+  drawn.

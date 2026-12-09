@@ -1,0 +1,26 @@
+{
+  "component": "token",
+  "case": "mint/hmac/subject",
+  "input": {
+    "signing": {
+      "id": "2026-12",
+      "jwk": {
+        "kty": "oct",
+        "k": "g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"
+      }
+    },
+    "purpose": "invite",
+    "lasts": 86400,
+    "now": "2027-01-15T08:00:00Z",
+    "nonce": "000102030405060708090a0b0c0d0e0f",
+    "subject": "project-7"
+  },
+  "expect": {
+    "ok": {
+      "token": "v1.2026-12.invite.1800000000.1800086400.AAECAwQFBgcICQoLDA0ODw.cHJvamVjdC03.LsFmF-73MEMxEZjq6dsG_RpcFZ4aOPmyJ5BuYyHCP5g",
+      "hash": "sha256:999bc6b4ffd43c2e0af5e7a19a2eeba01d7591b79ae0b4245283ec0044545086",
+      "issued": "2027-01-15T08:00:00Z",
+      "expires": "2027-01-16T08:00:00Z"
+    }
+  }
+}

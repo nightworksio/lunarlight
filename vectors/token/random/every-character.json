@@ -1,0 +1,13 @@
+{
+  "component": "token",
+  "case": "random/every-character",
+  "input": {
+    "drawn": "fbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfb"
+  },
+  "expect": {
+    "ok": {
+      "token": "-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_s",
+      "hash": "sha256:d11835ca7edbd11d612c89ccda97f8054dde4f78485ff5b589336e8bd9e35315"
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "token",
+  "case": "mint/refused/subject-too-long-in-bytes",
+  "input": {
+    "signing": {
+      "id": "2026-12",
+      "jwk": {
+        "kty": "oct",
+        "k": "g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"
+      }
+    },
+    "purpose": "invite",
+    "lasts": 86400,
+    "now": "2027-01-15T08:00:00Z",
+    "nonce": "000102030405060708090a0b0c0d0e0f",
+    "subject": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+  },
+  "expect": {
+    "error": "bad_subject"
+  }
+}

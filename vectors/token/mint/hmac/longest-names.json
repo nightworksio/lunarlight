@@ -1,0 +1,25 @@
+{
+  "component": "token",
+  "case": "mint/hmac/longest-names",
+  "input": {
+    "signing": {
+      "id": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      "jwk": {
+        "kty": "oct",
+        "k": "g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"
+      }
+    },
+    "purpose": "pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",
+    "lasts": 86400,
+    "now": "2027-01-15T08:00:00Z",
+    "nonce": "000102030405060708090a0b0c0d0e0f"
+  },
+  "expect": {
+    "ok": {
+      "token": "v1.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.1800000000.1800086400.AAECAwQFBgcICQoLDA0ODw..QXef7pfnCelZJDA_cQZbIh-IbWnBNKzJTUpSQDf3cmA",
+      "hash": "sha256:02c3d3fe5eb8fe068f45570b5e27a2d3cf3e332197ba0c427c785954d5b0f27d",
+      "issued": "2027-01-15T08:00:00Z",
+      "expires": "2027-01-16T08:00:00Z"
+    }
+  }
+}

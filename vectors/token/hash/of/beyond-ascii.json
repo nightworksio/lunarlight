@@ -1,0 +1,10 @@
+{
+  "component": "token",
+  "case": "hash/of/beyond-ascii",
+  "input": {
+    "token": "équipe-🐙"
+  },
+  "expect": {
+    "ok": "sha256:f1aea2b51ea822d17b92546624bf1ffb27b723de27b1fb4fa05c925c95663547"
+  }
+}

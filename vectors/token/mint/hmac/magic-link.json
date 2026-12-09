@@ -1,0 +1,25 @@
+{
+  "component": "token",
+  "case": "mint/hmac/magic-link",
+  "input": {
+    "signing": {
+      "id": "2026-12",
+      "jwk": {
+        "kty": "oct",
+        "k": "g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"
+      }
+    },
+    "purpose": "magic-link",
+    "lasts": 900,
+    "now": "2027-01-15T08:00:00Z",
+    "nonce": "2de264fe9f947ebeaf862b4d6bfe0676"
+  },
+  "expect": {
+    "ok": {
+      "token": "v1.2026-12.magic-link.1800000000.1800000900.LeJk_p-Ufr6vhitNa_4Gdg..fg1VOUDTyhkAF_ib1LeVP25rSa8dJRBxtHhbqV4WPw4",
+      "hash": "sha256:6bfba041b5b96c04a7fba0942ef6c733ee668146b22dc52aacef070d46f0a52c",
+      "issued": "2027-01-15T08:00:00Z",
+      "expires": "2027-01-15T08:15:00Z"
+    }
+  }
+}
