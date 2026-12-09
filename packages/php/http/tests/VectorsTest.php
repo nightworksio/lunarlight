@@ -7,6 +7,7 @@ namespace Lunarlight\Http\Tests;
 use Lunarlight\Http\Bare;
 use Lunarlight\Http\Base;
 use Lunarlight\Http\BaseError;
+use Lunarlight\Http\CallError;
 use Lunarlight\Http\CookieError;
 use Lunarlight\Http\Cookies;
 use Lunarlight\Http\Headers;
@@ -25,6 +26,7 @@ use Lunarlight\Http\Percent;
 use Lunarlight\Http\PercentError;
 use Lunarlight\Http\Plain;
 use Lunarlight\Http\Reference;
+use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
 use Lunarlight\Http\SameSite;
 use Lunarlight\Http\SetCookie;
@@ -32,6 +34,7 @@ use Lunarlight\Http\Structured;
 use Lunarlight\Http\StructuredError;
 use Lunarlight\Http\Unanswered;
 use Lunarlight\Secret\Secret;
+use Lunarlight\Secret\SecretText;
 use Lunarlight\Tools\Input;
 use Lunarlight\Tools\Vector;
 use Lunarlight\Tools\VectorsTestCase;
@@ -40,8 +43,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Each vector of `vectors/http/date/`, `retry-after/`, `structured/dictionary/`, `host/`,
- * `resolve/`, `base/`, `rate-limit/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/` and
- * `unanswered/`, answered as the Rust crate's `tests/vectors.rs` describes them. The rest of the
+ * `resolve/`, `base/`, `rate-limit/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`,
+ * `unanswered/` and `call/`, answered as the Rust crate's `tests/vectors.rs` describes them. The rest of the
  * crate is Rust's alone.
  */
 final class VectorsTest extends VectorsTestCase
@@ -69,7 +72,8 @@ final class VectorsTest extends VectorsTestCase
                 || str_starts_with($case, 'media/')
                 || str_starts_with($case, 'cookie/')
                 || str_starts_with($case, 'idempotency/')
-                || str_starts_with($case, 'unanswered/'),
+                || str_starts_with($case, 'unanswered/')
+                || str_starts_with($case, 'call/'),
             ARRAY_FILTER_USE_KEY,
         );
     }
@@ -96,6 +100,9 @@ final class VectorsTest extends VectorsTestCase
         }
         if (str_contains($this->case, '/http/link/')) {
             return self::links(new Response(200, self::headers($input), ''));
+        }
+        if (str_contains($this->case, '/http/call/')) {
+            return $this->call($input);
         }
         if (str_contains($this->case, '/http/unanswered/')) {
             $kind = Unanswered::from($input->text('kind'));
@@ -213,6 +220,40 @@ final class VectorsTest extends VectorsTestCase
         }
 
         return ['ok' => ['origin' => $base->origin(), 'path' => $base->path(), 'query' => $base->query()]];
+    }
+
+    /**
+     * The answer to a vector below `call/`: the body of an answer to a JSON call, or why it is
+     * refused, or the headers of a request that sends JSON.
+     *
+     * @return array<string, mixed>
+     */
+    private function call(Input $input): array
+    {
+        $headers = self::headers($input);
+        if (str_contains($this->case, '/call/request/')) {
+            $carried = array_map(
+                static fn(array $header): array => [$header[0], SecretText::of($header[1])],
+                $headers,
+            );
+            $request = (new Request('POST', 'https://api.example/', $carried))->json($input->text('body'));
+
+            return ['ok' => [
+                'headers' => array_map(
+                    static fn(array $header): array => [$header[0], $header[1]->expose()],
+                    $request->headers,
+                ),
+                'body' => $request->body,
+            ]];
+        }
+        self::assertStringContainsString('/call/answer/', $this->case);
+        $body = $input->any('body');
+        self::assertTrue($body === null || \is_string($body));
+        try {
+            return ['ok' => ['body' => (new Response($input->number('status'), $headers, $body))->jsonBody()]];
+        } catch (CallError $refused) {
+            return ['ok' => ['kind' => $refused->kind, 'status' => $refused->status, 'said' => $refused->said]];
+        }
     }
 
     /**

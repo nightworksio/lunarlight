@@ -6,9 +6,9 @@ and for how long, a structured field's dictionary, a host name, a base a
 credential may be sent below, a reference resolved against a base, the
 links a response points onward with and an RFC 3339 timestamp; a
 conversation with a service held as values, which sends nothing itself; and
-a URL read and written as the WHATWG parser does. PHP 8.4 and
-`nightworksio/lunarlight-secret`; ext-intl where a URL's host is beyond
-ASCII.
+a URL read and written as the WHATWG parser does. PHP 8.4,
+`nightworksio/lunarlight-secret` and `nightworksio/lunarlight-bytes`; ext-intl
+where a URL's host is beyond ASCII.
 
 ```php
 use Lunarlight\Http\Base;
@@ -119,6 +119,11 @@ Timestamp::parse('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
 - `Reference::split` parts a text as RFC 3986 does, and
   `Reference::resolve` resolves a reference against a base strictly as its
   section 5.2 says, decoding nothing.
+- A JSON call: `Request::json` sends a body as JSON and asks for JSON back,
+  and `Response::jsonBody` hands the caller's JSON reader the body of a
+  success, or throws a `CallError` for a refusal, one too long or one that
+  is not JSON. A refusal quotes at most 300 characters of its body,
+  withheld whole before it is cut.
 - `HttpError` is nothing answering a request, by the way it went
   unanswered, an `Unanswered`: `unsent` says the request never left, and
   `connected` that a connection was made, so asking again costs the whole

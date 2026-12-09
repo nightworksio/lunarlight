@@ -41,6 +41,27 @@ final readonly class Response
     }
 
     /**
+     * The body of an answer to a JSON call, for the caller's own JSON reader, as the Rust crate's
+     * `Response::json_body` reads it. An answer that names no media type is read as JSON.
+     *
+     * @throws CallError where the status is no success, quoting at most 300 characters of the body,
+     *                   withheld; where the body was longer than the request reads; and where it
+     *                   names a media type that is not JSON, or none that can be read
+     */
+    public function jsonBody(): string
+    {
+        if (!$this->succeeded()) {
+            throw new CallError(CallKind::Status, $this->status, $this->body);
+        }
+        $named = $this->header('content-type');
+        if ($named !== null && MediaType::parse($named)?->isJson() !== true) {
+            throw new CallError(CallKind::NotJson, $this->status);
+        }
+
+        return $this->body ?? throw new CallError(CallKind::TooLong, $this->status);
+    }
+
+    /**
      * The cookies it sets, one for each `Set-Cookie` that reads as one, in the order they were sent,
      * as {@see SetCookie::parse()} reads them.
      *

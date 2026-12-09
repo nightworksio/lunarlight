@@ -49,6 +49,23 @@ final readonly class Request
     ) {}
 
     /**
+     * The same request sending `body`, which is JSON, saying so by its `Content-Type` and asking
+     * for JSON back by its `Accept`, each in place of any it carried.
+     */
+    public function json(#[SensitiveParameter] string $body): self
+    {
+        $headers = array_values(array_filter(
+            $this->headers,
+            static fn(array $header): bool => strcasecmp($header[0], 'content-type') !== 0
+                && strcasecmp($header[0], 'accept') !== 0,
+        ));
+        $headers[] = ['Content-Type', SecretText::of(MediaType::JSON)];
+        $headers[] = ['Accept', SecretText::of(MediaType::JSON)];
+
+        return new self($this->method, $this->url, $headers, $body, $this->mostBytes, $this->repeatable);
+    }
+
+    /**
      * The same request carrying `key` as its `Idempotency-Key`, in place of any it carried, and
      * said to be repeatable: a service that honours the key carries out a request it receives twice
      * once. Whether the service honours it is the caller's to know.
