@@ -42,7 +42,7 @@ const READS: Readonly<Record<string, readonly string[]>> = {
 };
 
 /** The Ed25519 cases of `verify/`, by how their place starts. */
-export const ED25519 = ['verify/ed25519/', 'verify/eddsa'];
+export const ED25519: readonly string[] = ['verify/ed25519/', 'verify/eddsa'];
 
 /**
  * What this package answers for `input`. A case of a kind it does not answer is refused, rather

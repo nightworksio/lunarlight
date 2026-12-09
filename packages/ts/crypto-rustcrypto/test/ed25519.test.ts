@@ -12,6 +12,24 @@ const bytes = (...values: number[]): Bytes => Uint8Array.from(values);
 const decoded = (text: string): Bytes => fromBase64(text) ?? new Uint8Array();
 
 describe('Ed25519', () => {
+    test('a key made from a Buffer signs again and again, and leaves the Buffer as it was', async () => {
+        // `slice` of a Node Buffer is a view of its memory, so a key that took one by `slice` would
+        // be wiped with the seed after its first signature, and the caller's Buffer with it.
+        const given = Buffer.from(decoded(PKCS8));
+        const key = PrivateKey.fromPkcs8(SecretBytes.of(given));
+        const message = new TextEncoder().encode('the message');
+        const pair = await crypto.subtle.importKey('pkcs8', decoded(PKCS8), 'Ed25519', true, [
+            'sign',
+        ]);
+        const x = String(((await crypto.subtle.exportKey('jwk', pair)) as { x?: string }).x);
+        const public_ = PublicKey.ed25519(fromBase64url(x) ?? new Uint8Array());
+        for (let round = 0; round < 2; round += 1) {
+            const signature = (await ed25519Signed(key, message)) ?? new Uint8Array();
+            expect(await ed25519Verifies(public_, message, signature)).toBe(true);
+        }
+        expect(new Uint8Array(given)).toEqual(decoded(PKCS8));
+    });
+
     test('signs and verifies strictly', async () => {
         const key = PrivateKey.fromPkcs8(SecretBytes.of(decoded(PKCS8)));
         const message = new TextEncoder().encode('the message');
