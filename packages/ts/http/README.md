@@ -122,8 +122,9 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
   so the same code runs on any client, a recorded one included: `run` sends
   each request through the caller's function, and a caller may call `start`
   and `answer` itself. An `HttpRequest` is its method, its URL, its headers
-  as `SecretText`, its body and the most bytes of the answer read,
-  `MOST_RESPONSE` where nothing says otherwise. `headerIn` reads a header,
+  as `SecretText`, its body, a `Secret` where it carries a credential, which
+  the client reads through `exposedBody`, and the most bytes of the answer
+  read, `MOST_RESPONSE` where nothing says otherwise. `headerIn` reads a header,
   and `repeats` says whether it may be sent again where it failed in a way
   that may pass, as a `GET` or a `HEAD` may.
 - `split` parts a text as RFC 3986 does, and `resolve` resolves a reference
@@ -143,8 +144,9 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
   A refusal quotes at most 300 characters of its body, withheld whole before
   it is cut.
 - `HttpError` is nothing answering a request, by the way it went unanswered:
-  `unsent` says the request never left, and `connected` that a connection
-  was made, so asking again costs the whole wait again. Its URL and the
+  `unsent` says the request never left, `connected` that a connection was
+  made, so asking again costs the whole wait again, and `unansweredSays`
+  what happened as the end of a sentence. Its URL and the
   client's words are kept with every credential withheld, and `after` counts
   the attempts.
 - `IdempotencyKey.new` takes the name of one attempt at a change, printable

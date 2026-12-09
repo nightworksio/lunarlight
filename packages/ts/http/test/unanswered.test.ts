@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { HttpError, type Unanswered } from '../src/index.ts';
+import { HttpError, type Unanswered, unansweredSays } from '../src/index.ts';
 
 test('each way to go unanswered reads as a sentence', () => {
     const ways: Unanswered[] = ['refused', 'unconnected', 'broken', 'timed_out'];
@@ -9,6 +9,12 @@ test('each way to go unanswered reads as a sentence', () => {
         'https://api.example/ could not be reached: why',
         'https://api.example/ broke off before it answered: why',
         'https://api.example/ did not answer in time: why',
+    ]);
+    expect(ways.map(unansweredSays)).toEqual([
+        'may not be reached',
+        'could not be reached',
+        'broke off before it answered',
+        'did not answer in time',
     ]);
 });
 

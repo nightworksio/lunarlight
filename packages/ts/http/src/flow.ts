@@ -7,7 +7,7 @@
 // through the caller's function, and a caller that sends in its own way calls `start` and then
 // `answer` with each response until it is done.
 
-import type { SecretText } from '@nightworksio/lunarlight-secret';
+import type { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import type { HttpResponse } from './response.ts';
 
@@ -20,8 +20,10 @@ export const MOST_RESPONSE: number = 32 << 20;
 /**
  * One request, as a value: nothing here sends it, so the caller hands it to its own client and the
  * answer back to the flow that asked for it. Its headers are `SecretText`, so a token it carries is
- * not shown where the request is printed. The client reads at most `mostBytes` of the answer, and
- * hands over an `HttpResponse` without its body where the answer is longer.
+ * not shown where the request is printed, and a body that carries a credential, as a form with a
+ * client's secret does, is a `Secret`, as the Rust crate's sealed body is shown by its length alone:
+ * the client reads it through {@link exposedBody}. The client reads at most `mostBytes` of the
+ * answer, and hands over an `HttpResponse` without its body where the answer is longer.
  */
 export interface HttpRequest {
     /** What it does to the resource, in upper case: `GET`, `POST`. */
@@ -30,8 +32,8 @@ export interface HttpRequest {
     readonly url: string;
     /** Each name and value, in the order they are sent. */
     readonly headers: readonly (readonly [string, SecretText])[];
-    /** The body, where the request sends one. */
-    readonly body: string | undefined;
+    /** The body, where the request sends one: a `Secret` where it carries a credential. */
+    readonly body: string | Secret | undefined;
     /** The most bytes of the answer's body that are read, {@link MOST_RESPONSE} where nothing says otherwise. */
     readonly mostBytes: number;
     /**
@@ -48,6 +50,15 @@ export interface HttpRequest {
 export function headerIn(request: HttpRequest, name: string): SecretText | undefined {
     const wanted = lowered(name);
     return request.headers.find(([held]) => lowered(held) === wanted)?.[1];
+}
+
+/**
+ * The body of `request` as it is sent, a `Secret` exposed: for the client that sends it, and for
+ * nothing else.
+ */
+export function exposedBody(request: HttpRequest): string | undefined {
+    const { body } = request;
+    return typeof body === 'object' ? body.expose() : body;
 }
 
 /**

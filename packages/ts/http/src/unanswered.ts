@@ -14,6 +14,11 @@ const SAYS: Readonly<Record<Unanswered, string>> = {
     timed_out: 'did not answer in time',
 };
 
+/** What happened to a request that went `unanswered`, as the end of a sentence. */
+export function unansweredSays(unanswered: Unanswered): string {
+    return SAYS[unanswered];
+}
+
 /** Whether a request that went `unanswered` provably never left, so one that must not be made twice may be. */
 export function unsent(unanswered: Unanswered): boolean {
     return unanswered === 'refused' || unanswered === 'unconnected';
@@ -44,7 +49,7 @@ export class HttpError extends Error {
     constructor(unanswered: Unanswered, url: string, reason: string, attempts = 1) {
         const shown = withoutCredentials(url);
         const said = withheldText(reason);
-        super(`${shown} ${SAYS[unanswered]}: ${said}`);
+        super(`${shown} ${unansweredSays(unanswered)}: ${said}`);
         this.kind = unanswered;
         this.url = shown;
         this.reason = said;

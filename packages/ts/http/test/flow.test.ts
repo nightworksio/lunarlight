@@ -8,6 +8,7 @@ import {
     type HttpResponse,
     MOST_RESPONSE,
     type Step,
+    exposedBody,
     headerIn,
     linksOf,
     repeats,
@@ -72,4 +73,19 @@ test('a request is a value whose headers show nothing they carry', () => {
     expect(repeats(get('https://api.example'))).toBe(true);
     expect(repeats({ ...get('https://api.example'), method: 'HEAD' })).toBe(true);
     expect(MOST_RESPONSE).toBe(32 << 20);
+});
+
+test('a body that carries a credential is a secret the client exposes', () => {
+    const sealed: HttpRequest = {
+        ...get('https://api.example'),
+        body: Secret.of('secret=hunter2'),
+    };
+    expect([exposedBody(sealed), JSON.stringify(sealed)]).toEqual([
+        'secret=hunter2',
+        expect.not.stringContaining('hunter2'),
+    ]);
+    expect([
+        exposedBody({ ...sealed, body: '{}' }),
+        exposedBody(get('https://api.example')),
+    ]).toEqual(['{}', undefined]);
 });

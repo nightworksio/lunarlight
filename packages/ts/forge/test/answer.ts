@@ -2,6 +2,7 @@
 // of `crates/lunarlight-forge/tests/vectors.rs`. What a case does is named by its first directory,
 // which `cases.ts` hands over as `kind`.
 
+import { exposedBody } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
@@ -142,11 +143,12 @@ function repository(input: Fields, named: string): Repository {
 /** The first request the call asks for, as a vector writes it. */
 function request(input: Fields): unknown {
     const asked = flow(repository(input, 'repository'), input['call']).start();
+    const body = exposedBody(asked);
     return {
         method: asked.method,
         url: asked.url,
         headers: asked.headers.map(([name, value]) => `${name}: ${value.expose()}`),
-        body: asked.body === undefined ? null : (JSON.parse(asked.body) as unknown),
+        body: body === undefined ? null : (JSON.parse(body) as unknown),
     };
 }
 
