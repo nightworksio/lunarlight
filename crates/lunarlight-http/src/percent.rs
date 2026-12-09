@@ -4,7 +4,8 @@
 //!
 //! One encoder and two decoders, so that every part of a URL is written and
 //! read alike. [`encode`] keeps the bytes a [`Kept`] set names and escapes
-//! every other, in upper-case hex as RFC 3986 asks of a producer.
+//! every other, in upper-case hex as RFC 3986 asks of a producer, and
+//! [`form`] writes a value as a form does, a space as `+`.
 //! [`decode`] is lenient, for a text a service wrote, and reads a `%` that
 //! is no escape as itself; [`decode_text`] is strict, for a text that has
 //! to mean one thing, and refuses that `%` and bytes that are no UTF-8.
@@ -95,6 +96,18 @@ pub fn encode(bytes: &[u8], kept: Kept) -> String {
         }
     }
     encoded
+}
+
+/// `bytes` as a form writes a value, as the WHATWG URL standard writes
+/// `application/x-www-form-urlencoded`: what [`Kept::FORM`] keeps as it
+/// is, a space as `+`, and every other byte escaped, a `+` among them.
+#[must_use]
+pub fn form(bytes: &[u8]) -> String {
+    bytes
+        .split(|byte| *byte == b' ')
+        .map(|part| encode(part, Kept::FORM))
+        .collect::<Vec<_>>()
+        .join("+")
 }
 
 /// The bytes `text` writes, each `%` and two hexadecimal digits, in either

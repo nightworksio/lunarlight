@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "percent/form/space-is-plus-and-plus-escaped",
+  "input": {
+    "text": "a b+c"
+  },
+  "expect": {
+    "ok": "a+b%2Bc"
+  }
+}

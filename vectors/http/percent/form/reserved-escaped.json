@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "percent/form/reserved-escaped",
+  "input": {
+    "text": "a/b?c=d&e#f%"
+  },
+  "expect": {
+    "ok": "a%2Fb%3Fc%3Dd%26e%23f%25"
+  }
+}

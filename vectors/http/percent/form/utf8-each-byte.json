@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "percent/form/utf8-each-byte",
+  "input": {
+    "text": "é ü"
+  },
+  "expect": {
+    "ok": "%C3%A9+%C3%BC"
+  }
+}

@@ -50,6 +50,14 @@ fn a_form_keeps_a_star_and_escapes_a_tilde() {
 }
 
 #[test]
+fn a_form_writes_a_space_as_a_plus_and_a_plus_escaped() {
+    assert_eq!(form(b"a b+c*~"), "a+b%2Bc*%7E");
+    assert_eq!(form(b"  "), "++");
+    assert_eq!(form("é".as_bytes()), "%C3%A9");
+    assert_eq!(form(b""), "");
+}
+
+#[test]
 fn the_strict_decoder_reads_what_the_lenient_one_does_where_it_is_whole_text() {
     assert_eq!(decode_text("a%2Fb%2fc").unwrap(), "a/b/c");
     assert_eq!(decode_text("caf%C3%A9").unwrap(), "café");

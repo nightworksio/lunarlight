@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "percent/form/star-kept-and-tilde-escaped",
+  "input": {
+    "text": "*-._~"
+  },
+  "expect": {
+    "ok": "*-._%7E"
+  }
+}

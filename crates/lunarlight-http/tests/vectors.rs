@@ -83,6 +83,9 @@
 //!   what a form keeps in place of the unreserved ones: letters, digits and
 //!   `*-._`. `expect` is `{ "ok": <text> }`, the text's UTF-8
 //!   percent-encoded.
+//! - `percent/form/…`: `expect` is `{ "ok": <text> }`, the text's UTF-8
+//!   as a form writes a value: letters, digits and `*-._` as they are, a
+//!   space as `+`, and every other byte escaped.
 //! - `percent/decode/…`: `expect` is `{ "ok": [ … ] }`, the bytes the text
 //!   decodes to, read leniently: a `%` that starts no escape is itself.
 //! - `percent/text/…`: `expect` is `{ "ok": <text> }`, what the text
@@ -766,6 +769,9 @@ mod runner {
             };
             let kept = base.with(kept.as_bytes());
             return json!({ "ok": percent::encode(text.as_bytes(), kept) });
+        }
+        if case.starts_with("percent/form/") {
+            return json!({ "ok": percent::form(text.as_bytes()) });
         }
         if case.starts_with("percent/decode/") {
             return json!({ "ok": percent::decode(text) });

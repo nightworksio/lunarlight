@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "percent/form/empty",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "ok": ""
+  }
+}
