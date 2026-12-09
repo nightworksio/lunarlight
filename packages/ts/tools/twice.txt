@@ -1,0 +1,122 @@
+# The functions written more than once in the TypeScript packages, which
+# twice.test.ts knows of. Each group says why its copies are there: the item
+# of the duplication audit (.docs/todo/quality.md, Q13) that takes them out,
+# or why they stay apart. A copy that is taken out takes its line out with
+# it, and a new copy is never added here: call the one there is.
+
+# Q13.5: lenient base64url is read once, in bytes.
+packages/ts/activitypub/src/keys.ts:exported
+packages/ts/crypto-rustcrypto/src/agreement.ts:coordinate
+
+# Q13.5: http exports its trims for the packages above it.
+packages/ts/activitypub/src/request.ts:trimmed
+packages/ts/config/src/ini.ts:trimmed
+packages/ts/http/src/trim.ts:trimmed
+
+# Q13.5: http exports its trims for the packages above it.
+packages/ts/activitypub/src/request.ts:trimmedEnd
+packages/ts/config/src/ini.ts:trimmedEnd
+packages/ts/http/src/trim.ts:trimmedEnd
+packages/ts/statement/src/own/text.ts:trimmedEnd
+
+# Not in Q13: activitypub's tests catch a refusal's kind the same way.
+packages/ts/activitypub/test/delivery.test.ts:why
+packages/ts/activitypub/test/documents.test.ts:kind
+
+# Not in Q13: three packages' tests read a vector's number the same way;
+# one helper beside the tools' vector reader.
+packages/ts/backoff/test/answer.ts:number
+packages/ts/forge/test/answer.ts:number
+packages/ts/gateway/test/answer.ts:number
+
+# Q13.5: hex is written once, in bytes, which webhook writes again.
+packages/ts/bytes/src/sha256.ts:hex
+packages/ts/webhook/src/bytes.ts:hex
+
+# Q13.14: TS case folding beside `bytes.lower`.
+packages/ts/bytes/src/text.ts:lower
+packages/ts/http/src/retry.ts:lowered
+packages/ts/mail/src/address.ts:lowered
+packages/ts/mail/src/message.ts:lower
+packages/ts/statement/src/own/text.ts:asciiLower
+
+# Q13.5: the strict JSON reader in bytes asks whether a value is an object.
+packages/ts/cassette/src/matching.ts:isObject
+packages/ts/cassette/src/read.ts:isObject
+packages/ts/redact/src/comparison.ts:isObject
+packages/ts/webhook/src/id-token.ts:isObject
+
+# Not in Q13: crypto-rustcrypto's workerd cases are crypto's, written again.
+packages/ts/crypto-rustcrypto/test/workerd.ts:cases
+packages/ts/crypto/test/workerd.ts:cases
+
+# Q13.5: the strict JSON reader, in bytes, bounds its depth once.
+packages/ts/crypto/src/jwk.ts:tooDeep
+packages/ts/webhook/src/bytes.ts:tooDeep
+
+# Q13.5: hex is read once, in bytes; the tests call it.
+packages/ts/crypto/test/answer.ts:unhex
+packages/ts/webhook/test/signed.ts:bytesOf
+
+# Not in Q13: three packages trim one character from a text's end the same
+# way; bytes holds it.
+packages/ts/forge/src/moment.ts:trimmedEnd
+packages/ts/messageformat/src/chars.ts:trimmedEnd
+packages/ts/oauth/src/text.ts:trimmedEnd
+
+# Not in Q13: gateway's Discord and Slack sessions hold a count the same way.
+packages/ts/gateway/src/discord.ts:counted
+packages/ts/gateway/src/slack.ts:counted
+
+# Q13.14: TS case folding beside `bytes.lower`.
+packages/ts/http/src/base.ts:lowered
+packages/ts/http/src/flow.ts:lowered
+packages/ts/http/src/link.ts:lowered
+packages/ts/locale/src/range.ts:lowered
+packages/ts/locale/src/tag.ts:lowered
+
+# Q13.6: one percent-encoder in each language; mail writes its hex again.
+packages/ts/http/src/percent.ts:hex
+packages/ts/mail/src/head.ts:hex
+
+# Q13.5: lines and places matching `Ends::All` are written once, in bytes.
+packages/ts/json/src/error.ts:lineOf
+packages/ts/yaml/src/error.ts:lineOf
+
+# Not in Q13: json and oauth set Node's inspector to their JSON the same way.
+packages/ts/json/src/shown.ts:shownAsJson
+packages/ts/oauth/src/shown.ts:shownAsJson
+
+# Q13.5: http exports its trims for the packages above it.
+packages/ts/locale/src/accept.ts:trimmed
+packages/ts/schedule/src/cron.ts:unpadded
+
+# Q13.14: TS case folding beside `bytes.lower`.
+packages/ts/locale/src/tag.ts:raised
+packages/ts/problem/src/names.ts:shouted
+
+# Not in Q13: three packages' tests catch what was thrown the same way.
+packages/ts/messageformat/test/plural.test.ts:thrown
+packages/ts/redact/test/same.wasm.ts:caught
+packages/ts/sse/test/sse.test.ts:thrown
+
+# Not in Q13: oauth's tests catch a failure's kind the same way.
+packages/ts/oauth/test/discovery.test.ts:kind
+packages/ts/oauth/test/pkce.test.ts:kind
+packages/ts/oauth/test/request.test.ts:kind
+packages/ts/oauth/test/token.test.ts:kind
+
+# Not in Q13: three packages cut a text at its first separator the same way;
+# bytes holds it, as PHP's does.
+packages/ts/problem/src/names.ts:cut
+packages/ts/statement/src/own/amount.ts:cut
+packages/ts/webhook/src/bytes.ts:cut
+
+# Not in Q13: problem's and redact's Rust probes write canonical JSON the
+# same way.
+packages/ts/problem/test/answer.ts:canonical
+packages/ts/redact/test/rust/inputs.ts:canonical
+
+# Q13.5: time and calendar arithmetic is written once, in bytes.
+packages/ts/schedule/src/calendar.ts:leap
+packages/ts/statement/src/own/date.ts:leap
