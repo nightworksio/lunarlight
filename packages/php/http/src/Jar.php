@@ -11,6 +11,7 @@ use Lunarlight\Clock\Clock;
 use Lunarlight\Http\Internal\Kept;
 use Lunarlight\Secret\SecretText;
 use SensitiveParameter;
+use SensitiveParameterValue;
 
 /**
  * A cookie jar, as the Rust crate's `Jar` keeps one: the cookies responses set, kept within bounds
@@ -27,7 +28,9 @@ use SensitiveParameter;
  * past 400 days. It holds at most {@see Jar::PER_KEY} cookies for one origin, or one domain by host,
  * and {@see Jar::TOTAL} in all, RFC 6265's minimums; past either, the expired go first and then the
  * one sent or set longest ago. A dump says how it keeps cookies and how many it holds, and shows no
- * name and no value, and it is not serialised.
+ * name and no value, and it is not serialised. The cookies and the suffixes are held where neither
+ * `var_export` nor a cast to an array reads them: a name, a domain or a path says whose session it
+ * is.
  */
 final class Jar
 {
@@ -48,17 +51,21 @@ final class Jar
 
     private int $total = self::TOTAL;
 
-    /** @var list<string> */
-    private array $suffixes = [];
+    /** The public suffixes the caller named, a list of texts. */
+    private SensitiveParameterValue $suffixes;
 
-    /** @var array<int, Kept> */
-    private array $cookies = [];
+    /** The cookies held, Kept each. */
+    private SensitiveParameterValue $cookies;
 
     /** Counts each cookie set and each header written, which orders what happens to them. */
     private int $tick = 0;
 
     /** An empty jar that keeps cookies by origin and reads the time from `clock`. */
-    public function __construct(private readonly Clock $clock) {}
+    public function __construct(private readonly Clock $clock)
+    {
+        $this->suffixes = new SensitiveParameterValue([]);
+        $this->cookies = new SensitiveParameterValue([]);
+    }
 
     /** The same, keeping cookies as `scope` says. */
     public function scope(Scope $scope): self
@@ -94,12 +101,12 @@ final class Jar
      */
     public function publicSuffixes(#[SensitiveParameter] array $suffixes): self
     {
-        $this->suffixes = array_map(
+        $this->suffixes = new SensitiveParameterValue(array_map(
             static fn(#[SensitiveParameter] string $suffix): string => strtolower(
                 str_starts_with($suffix, '.') ? substr($suffix, 1) : $suffix,
             ),
             $suffixes,
-        );
+        ));
 
         return $this;
     }
@@ -369,13 +376,14 @@ final class Jar
      */
     private function held(): array
     {
-        return $this->cookies;
+        /** @var array<int, Kept> */
+        return $this->cookies->getValue();
     }
 
     /** @param array<int, Kept> $cookies */
     private function hold(#[SensitiveParameter] array $cookies): void
     {
-        $this->cookies = $cookies;
+        $this->cookies = new SensitiveParameterValue($cookies);
     }
 
     /**
@@ -385,7 +393,8 @@ final class Jar
      */
     private function suffixes(): array
     {
-        return $this->suffixes;
+        /** @var list<string> */
+        return $this->suffixes->getValue();
     }
 
     /**

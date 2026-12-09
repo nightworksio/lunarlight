@@ -216,9 +216,12 @@ final class JarTest extends TestCase
     {
         $jar = (new Jar(self::clock()))->publicSuffixes(['co.uk']);
         $jar->set('https://a.example/', self::cookie('session-of-alice=s3cr3t'));
-        $shown = print_r($jar, true) . var_export($jar->__debugInfo(), true);
-        self::assertStringNotContainsString('alice', $shown);
-        self::assertStringNotContainsString('s3cr3t', $shown);
+        $jar->publicSuffixes(['shire.example']);
+        $shown = print_r($jar, true) . var_export($jar, true) . print_r((array) $jar, true)
+            . var_export($jar->__debugInfo(), true) . json_encode($jar);
+        foreach (['alice', 's3cr3t', 'a.example', 'shire'] as $hidden) {
+            self::assertStringNotContainsString($hidden, $shown);
+        }
         self::assertSame(
             ['scope' => Scope::Origin, 'perKey' => 50, 'total' => 3000, 'suffixes' => 1, 'held' => 1],
             $jar->__debugInfo(),
