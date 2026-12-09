@@ -71,14 +71,6 @@ packages/php/gateway/src/Slack/Settings.php:Settings::domains
 packages/php/gateway/src/Discord/Settings.php:Settings::helloWithin
 packages/php/gateway/src/Slack/Settings.php:Settings::helloWithin
 
-# Not in Q13: two errors of http are made the same way.
-packages/php/http/src/HostNameError.php:HostNameError::__construct
-packages/php/http/src/PercentError.php:PercentError::__construct
-
-# Not in Q13: two errors of http are made the same way.
-packages/php/http/src/BaseError.php:BaseError::__construct
-packages/php/http/src/LinkError.php:LinkError::__construct
-
 # Q13.5: lines and places matching `Ends::All` are written once, in bytes.
 packages/php/json/src/JsonError.php:JsonError::__construct
 packages/php/yaml/src/YamlError.php:YamlError::__construct
