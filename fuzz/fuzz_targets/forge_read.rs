@@ -1,8 +1,9 @@
 //! `lunarlight_forge`'s flows read any answer without stopping the process.
 //!
 //! The first byte picks the forge, whether the answer has a `Link`, and
-//! the call: one issue, pull request, commit or release, a listing of any
-//! of them, or a comment written. The second picks the status from a few a
+//! the call: one issue, pull request, commit, release, file or branch, a
+//! listing of any of the first four or a tree, a comment, a pull request or
+//! a branch made, or a change of one file or several written. The second picks the status from a few a
 //! forge answers with. With a `Link`, the text up to the first newline is
 //! its value and the rest is the body; without, all of it is the body.
 //!
@@ -17,7 +18,10 @@ use lunarlight_forge::{Api, Error, Flow, Limits, Repository, Step, Which};
 use lunarlight_http::{Headers, Response};
 
 /// The statuses the second byte picks from.
-const STATUSES: [u16; 8] = [200, 201, 304, 401, 403, 404, 422, 429];
+const STATUSES: [u16; 11] = [200, 201, 304, 400, 401, 403, 404, 409, 412, 422, 429];
+
+/// A commit sha a branch is made from.
+const SHA: &str = "0123456789abcdef0123456789abcdef01234567";
 
 /// The most items a listing reads here, small so that a page reaches it.
 const MOST: usize = 3;
@@ -82,7 +86,10 @@ single!(
     lunarlight_forge::PullRequest,
     lunarlight_forge::Commit,
     lunarlight_forge::Release,
-    lunarlight_forge::Comment
+    lunarlight_forge::Comment,
+    lunarlight_forge::File,
+    lunarlight_forge::Branch,
+    lunarlight_forge::Committed
 );
 
 fn repository(pick: u8) -> Repository {
@@ -114,7 +121,10 @@ fuzz_target!(|data: &[u8]| {
     };
     let response = Response::new(status, headers, body);
     let base = repository.api().base().to_owned();
-    match (first >> 2) % 10 {
+    let revision = || lunarlight_forge::Revision::new(SHA);
+    let one = lunarlight_forge::Change::new("m").update("a/b", b"x", revision());
+    let several = one.clone().create("c", b"").delete("d", revision());
+    match (first >> 2) % 16 {
         0 => answered(repository.issue(7).unwrap(), response, &base, None),
         1 => answered(repository.pull(7).unwrap(), response, &base, None),
         2 => answered(repository.commit("abc").unwrap(), response, &base, None),
@@ -129,7 +139,7 @@ fuzz_target!(|data: &[u8]| {
             &base,
             None,
         ),
-        _ => answered(
+        9 => answered(
             repository
                 .open_pull(&lunarlight_forge::NewPull::new("t", "h", "main"))
                 .unwrap(),
@@ -137,5 +147,11 @@ fuzz_target!(|data: &[u8]| {
             &base,
             None,
         ),
+        10 => answered(repository.file("main", "a/b").unwrap(), response, &base, None),
+        11 => answered(repository.branch("main").unwrap(), response, &base, None),
+        12 => answered(repository.create_branch("b", SHA).unwrap(), response, &base, None),
+        13 => answered(repository.tree("main", Some("a")).unwrap(), response, &base, Some(MOST)),
+        14 => answered(repository.commit_files("main", &one).unwrap(), response, &base, None),
+        _ => answered(repository.commit_files("main", &several).unwrap(), response, &base, None),
     }
 });
