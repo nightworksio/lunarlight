@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace Lunarlight\Tools\Tests;
 
+use Exception;
 use FilesystemIterator;
 use Lunarlight\Bytes\Extension;
+use Lunarlight\Bytes\Refused;
+use Lunarlight\Secret\HoldsSecret;
 use Lunarlight\Tools\Files;
 use Lunarlight\Tools\Package;
 use Lunarlight\Tools\RustConstants;
+use Lunarlight\Tools\VectorsTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
@@ -20,6 +24,7 @@ use ReflectionType;
 use ReflectionUnionType;
 use SensitiveParameter;
 use SplFileInfo;
+use Stringable;
 
 /** What is true of every package, so that no package has to remember it. */
 final class PackagesTest extends TestCase
@@ -388,7 +393,13 @@ final class PackagesTest extends TestCase
             || \in_array($type->getName(), ['array', 'iterable', 'mixed', 'string', 'Throwable'], true);
     }
 
-    /** @return iterable<ReflectionClass<object>> */
+    /**
+     * Every class, interface and trait of the package. A class is final, so that no method of it
+     * is written again where this test does not read it, but for an abstract one the packages
+     * share among themselves (`@internal`), which only their own final classes extend.
+     *
+     * @return iterable<ReflectionClass<object>>
+     */
     private static function classes(Package $package): iterable
     {
         $files = new RecursiveIteratorIterator(
@@ -398,10 +409,44 @@ final class PackagesTest extends TestCase
             self::assertInstanceOf(SplFileInfo::class, $file);
             $path = substr($file->getPathname(), \strlen("{$package->directory}/src/"), -\strlen('.php'));
             $class = array_key_first($package->namespaces()) . str_replace('/', '\\', $path);
-            self::assertTrue(class_exists($class) || interface_exists($class), "{$class} is not where it says");
+            self::assertTrue(
+                class_exists($class) || interface_exists($class) || trait_exists($class),
+                "{$class} is not where it says",
+            );
             $class = new ReflectionClass($class);
-            self::assertTrue($class->isFinal() || $class->isInterface(), "{$class->getName()} can be extended");
+            self::assertTrue(self::isClosed($class), "{$class->getName()} can be extended");
             yield $class;
         }
+    }
+
+    /** @return iterable<string, array{class-string, bool}> */
+    public static function closings(): iterable
+    {
+        yield 'a final class' => [self::class, true];
+        yield 'an interface' => [Stringable::class, true];
+        yield 'a trait' => [HoldsSecret::class, true];
+        yield 'an abstract class the packages share' => [Refused::class, true];
+        yield 'an abstract class for anyone' => [VectorsTestCase::class, false];
+        yield 'a class' => [Exception::class, false];
+    }
+
+    /**
+     * The rule refuses what it should, so that a class passing it is one no other rewrites.
+     *
+     * @param class-string $class
+     */
+    #[DataProvider('closings')]
+    public function testAClassThatCanBeExtendedIsRefused(string $class, bool $closed): void
+    {
+        self::assertSame($closed, self::isClosed(new ReflectionClass($class)));
+    }
+
+    /** @param ReflectionClass<object> $class */
+    private static function isClosed(ReflectionClass $class): bool
+    {
+        return $class->isFinal()
+            || $class->isInterface()
+            || $class->isTrait()
+            || ($class->isAbstract() && str_contains((string) $class->getDocComment(), '@internal'));
     }
 }
