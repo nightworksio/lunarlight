@@ -33,9 +33,9 @@ final class JsonError extends RuntimeException
     ) {
         $this->kind = $reason->value;
         $before = substr($text, 0, $at);
-        // A `\r\n` is counted by its `\n`, so the `\r`s counted are those that end a line alone.
-        $this->textLine = 1 + substr_count($before, "\n")
-            + substr_count(str_replace("\r\n", '', $before), "\r");
+        // A `\r` whose `\n` follows is one end with it, even where the `\n` is the byte itself.
+        $this->textLine = 1 + substr_count($before, "\n") + substr_count($before, "\r")
+            - substr_count(substr($text, 0, $at + 1), "\r\n");
         parent::__construct("line {$this->textLine}: {$reason->says($limit)}");
     }
 }

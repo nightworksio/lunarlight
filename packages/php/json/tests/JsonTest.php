@@ -94,6 +94,10 @@ final class JsonTest extends TestCase
         self::assertSame(2, self::error("\n")->textLine);
         self::assertSame(2, self::error("[\r\n")->textLine);
         self::assertSame(3, self::error("[\r\n\n")->textLine);
+        // A `\r` whose `\n` is the byte refused ends no line of its own, as in Rust.
+        $error = self::error("1\r\n", new Limits(2));
+        self::assertSame(['too_large', 2, 1], [$error->kind, $error->at, $error->textLine]);
+        self::assertSame(2, self::error("1\r\n]", new Limits(3))->textLine);
     }
 
     public function testAKeyWrittenTwiceIsNoticedAndItsValueIsNotGiven(): void
