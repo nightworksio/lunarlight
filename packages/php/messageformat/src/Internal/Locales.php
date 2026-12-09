@@ -6,7 +6,6 @@ namespace Lunarlight\MessageFormat\Internal;
 
 use Lunarlight\Bytes\Lists;
 use Lunarlight\Locale\Tag;
-use SensitiveParameter;
 
 /**
  * What CLDR says of each locale, from `data/locales.txt`. `data/README.md` says what its lines
@@ -33,21 +32,10 @@ final class Locales
         return null;
     }
 
-    /** Whether the locale is written from right to left. */
-    public static function isRtl(Tag $locale): bool
+    /** What the line of this `kind` about `und` says: what a locale on no line of it has. */
+    public static function undetermined(string $kind): ?string
     {
-        $locale = $locale->canonical();
-        $script = $locale->script();
-        $is = static fn(string $kind, #[SensitiveParameter] string $tag): bool => Lists::any(
-            self::lines($kind),
-            static fn(#[SensitiveParameter] array $line): bool => self::has($line[0], $tag),
-        );
-        if ($script !== null) {
-            return $is('rtl-script', strtolower($script));
-        }
-        [$region, $language] = self::candidates($locale);
-
-        return $is('rtl', $region) || ($is('rtl', $language) && !$is('ltr', $region));
+        return Lists::find(self::lines($kind), static fn(array $line): bool => self::has($line[0], 'und'))[1] ?? null;
     }
 
     /**

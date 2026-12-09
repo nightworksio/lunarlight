@@ -51,13 +51,7 @@ final class Numeric
         $written = clone $number;
         self::round($asked, $written, 'number');
 
-        return new Resolved($number, self::write($asked, $written), direction: self::direction($locale));
-    }
-
-    /** Which way what is written for this locale is read. */
-    public static function direction(Tag $locale): string
-    {
-        return Locales::isRtl($locale) ? 'rtl' : 'ltr';
+        return new Resolved($number, self::write($asked, $written), direction: $locale->direction()->value);
     }
 
     /**
@@ -101,7 +95,7 @@ final class Numeric
             $text,
             options: $asked->options,
             chooses: $hidden ? null : $chooses,
-            direction: self::direction($call->locale),
+            direction: $call->locale->direction()->value,
             errors: $asked->errors,
         );
     }

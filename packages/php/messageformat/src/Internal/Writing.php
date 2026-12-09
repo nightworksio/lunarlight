@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\MessageFormat\Internal;
 
+use Lunarlight\Locale\Direction;
 use Lunarlight\Locale\Tag;
 use SensitiveParameter;
 
@@ -71,7 +72,7 @@ final class Writing
         private readonly ?Bridge $functions,
         private readonly bool $isolate,
     ) {
-        $this->rtl = Locales::isRtl($locale);
+        $this->rtl = $locale->direction() === Direction::Rtl;
     }
 
     /**

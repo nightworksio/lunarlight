@@ -1,8 +1,8 @@
 # The CLDR and Unicode data
 
 `locales.txt` is what this package uses of [CLDR](https://cldr.unicode.org/):
-the plural rules of each language, which languages are written from right to
-left, and how each writes a percentage. Its first line is CLDR's release. It is
+the plural rules of each language, with CLDR's samples of each category, and
+how each writes a percentage. Its first line is CLDR's release. It is
 the file of `crates/lunarlight-messageformat/data/`, whose README says what its
 lines hold, and a test holds it to that byte for byte. Never edit it here: take
 a newer release there, and copy the file.

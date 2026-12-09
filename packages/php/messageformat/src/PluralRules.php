@@ -99,6 +99,46 @@ final readonly class PluralRules
         return array_column($this->own()->categories(), 1, 0);
     }
 
+    /**
+     * Its categories, each with CLDR's samples of the numbers it is for, by name, in the order of
+     * CLDR, so that an editor can show them beside the field of each: `one` in Russian is for 1,
+     * 21, 31 and more, and `few` for 2 to 4, 22 to 24 and more. Each kind has at most 8, in CLDR's
+     * order; one CLDR writes with an exponent, as `1c6`, is left out, since a number of a message
+     * has none.
+     *
+     * @return array<string, Samples>
+     */
+    public function samples(): array
+    {
+        if ($this->native !== null) {
+            /**
+             * @var array<string, array{
+             *     integers: list<string>,
+             *     more_integers: bool,
+             *     decimals: list<string>,
+             *     more_decimals: bool,
+             * }> $native
+             */
+            $native = $this->native->samples();
+
+            return array_map(
+                static fn(array $samples): Samples => Samples::written(
+                    $samples['integers'],
+                    $samples['more_integers'],
+                    $samples['decimals'],
+                    $samples['more_decimals'],
+                ),
+                $native,
+            );
+        }
+        $samples = [];
+        foreach ($this->own()->samples() as [$category, $integers, $moreIntegers, $decimals, $moreDecimals]) {
+            $samples[$category] = Samples::written($integers, $moreIntegers, $decimals, $moreDecimals);
+        }
+
+        return $samples;
+    }
+
     private function own(): Plural
     {
         return $this->rules ?? throw new LogicException('rules of their own are the package\'s');

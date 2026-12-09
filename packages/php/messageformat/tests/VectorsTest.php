@@ -10,6 +10,8 @@ use Lunarlight\MessageFormat\Message;
 use Lunarlight\MessageFormat\Number;
 use Lunarlight\MessageFormat\PluralForms;
 use Lunarlight\MessageFormat\PluralRules;
+use Lunarlight\MessageFormat\Sample;
+use Lunarlight\MessageFormat\Samples;
 use Lunarlight\MessageFormat\Unevaluable;
 use Lunarlight\MessageFormat\Unreadable;
 use Lunarlight\Tools\Input;
@@ -92,6 +94,26 @@ final class VectorsTest extends VectorsTestCase
                     },
                 )];
             }
+        }
+        if ($input->has('plural_samples')) {
+            $samples = static fn(string $kind, string $locale): object => (object) array_map(
+                static fn(Samples $samples): array => [
+                    'integers' => self::samples($samples->integers),
+                    'more_integers' => $samples->moreIntegers,
+                    'decimals' => self::samples($samples->decimals),
+                    'more_decimals' => $samples->moreDecimals,
+                ],
+                ($kind === 'cardinal' ? PluralRules::cardinal($locale) : PluralRules::ordinal($locale))->samples(),
+            );
+
+            return ['ok' => self::each(
+                $input,
+                'plural_samples',
+                static fn(string $kind, array $locales): array => array_combine($locales, array_map(
+                    static fn(string $locale): object => $samples($kind, $locale),
+                    $locales,
+                )),
+            )];
         }
         if ($input->has('plural_forms')) {
             return ['ok' => self::texts($input->texts('plural_forms'), static fn(string $text): mixed => self::forms(
@@ -255,6 +277,23 @@ final class VectorsTest extends VectorsTestCase
         }
 
         return $answer;
+    }
+
+    /**
+     * Samples as CLDR writes them: a number, or a range as `first~last`.
+     *
+     * @param list<Sample> $samples
+     *
+     * @return list<string>
+     */
+    private static function samples(array $samples): array
+    {
+        return array_map(
+            static fn(Sample $sample): string => $sample->first === $sample->last
+                ? $sample->first
+                : "{$sample->first}~{$sample->last}",
+            $samples,
+        );
     }
 
     /**

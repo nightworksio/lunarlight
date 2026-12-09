@@ -8,6 +8,7 @@ use Closure;
 use Lunarlight\MessageFormat\Number;
 use Lunarlight\MessageFormat\PluralForms;
 use Lunarlight\MessageFormat\PluralRules;
+use Lunarlight\MessageFormat\Sample;
 use Lunarlight\MessageFormat\Unevaluable;
 use Lunarlight\MessageFormat\Unreadable;
 use PHPUnit\Framework\TestCase;
@@ -44,6 +45,26 @@ final class PluralTest extends TestCase
             PluralRules::ordinal('en')->categories(),
         );
         self::assertSame(['other' => '0'], PluralRules::cardinal('tlh')->categories());
+        self::assertSame(['other' => '0'], PluralRules::cardinal('ja')->categories());
+    }
+
+    public function testEachCategoryHasCldrsSamples(): void
+    {
+        $russian = PluralRules::cardinal('ru')->samples();
+        self::assertSame(['one', 'few', 'many', 'other'], array_keys($russian));
+        self::assertSame(['1', '21', '31', '41', '51', '61', '71', '81'], self::written($russian['one']->integers));
+        self::assertTrue($russian['one']->moreIntegers);
+        self::assertSame([], $russian['one']->decimals);
+        self::assertFalse($russian['one']->moreDecimals);
+        self::assertSame('2', $russian['few']->integers[0]->first);
+        self::assertSame('4', $russian['few']->integers[0]->last);
+        self::assertSame([], $russian['other']->integers);
+        $many = PluralRules::cardinal('fr')->samples()['many'];
+        self::assertSame(['1000000'], self::written($many->integers));
+        self::assertTrue($many->moreIntegers);
+        self::assertSame([], $many->decimals);
+        self::assertTrue($many->moreDecimals);
+        self::assertSame(['other'], array_keys(PluralRules::ordinal('xx')->samples()));
     }
 
     public function testWhatIsNoNumberIsRefused(): void
@@ -167,5 +188,22 @@ final class PluralTest extends TestCase
             return $thrown;
         }
         self::fail("no {$class} was thrown");
+    }
+
+    /**
+     * Samples as CLDR writes them: a number, or a range as `first~last`.
+     *
+     * @param list<Sample> $samples
+     *
+     * @return list<string>
+     */
+    private static function written(array $samples): array
+    {
+        return array_map(
+            static fn(Sample $sample): string => $sample->first === $sample->last
+                ? $sample->first
+                : "{$sample->first}~{$sample->last}",
+            $samples,
+        );
     }
 }

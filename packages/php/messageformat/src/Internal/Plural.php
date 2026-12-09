@@ -27,13 +27,22 @@ final readonly class Plural
     /** The rules for how many there are: 1 file, 2 files. */
     public static function cardinal(Tag $locale): self
     {
-        return new self(Locales::find('cardinal', $locale) ?? 'other 0');
+        return self::of('cardinal', $locale);
     }
 
     /** The rules for which one it is: the 1st, the 2nd. */
     public static function ordinal(Tag $locale): self
     {
-        return new self(Locales::find('ordinal', $locale) ?? 'other 0');
+        return self::of('ordinal', $locale);
+    }
+
+    /**
+     * The rules of `locale`, or of `und`, which a language CLDR has no rules for has: `other`
+     * alone.
+     */
+    private static function of(string $kind, Tag $locale): self
+    {
+        return new self(Locales::find($kind, $locale) ?? Locales::undetermined($kind) ?? 'other 0/');
     }
 
     /**
@@ -67,11 +76,52 @@ final readonly class Plural
      */
     public function categories(): array
     {
-        return Lists::map(static fn(#[SensitiveParameter] array $rule): array => [$rule[0], $rule[1]], $this->rules());
+        $categories = [];
+        foreach ($this->rules() as [$category, $samples]) {
+            [$integers, $decimals] = array_pad(explode('/', $samples, 2), 2, '');
+            $first = $integers !== '' ? $integers : $decimals;
+            $categories[] = [$category, substr($first, 0, strcspn($first, ",~\u{2026}"))];
+        }
+
+        return $categories;
     }
 
     /**
-     * The categories, their numbers and their rules. `other` has no rule.
+     * The forms the language has, each with CLDR's samples of the numbers it is for: whole
+     * numbers and numbers with a fraction, each as CLDR writes it, a number or a range
+     * `first~last`, and whether CLDR's list goes on.
+     *
+     * @return list<array{string, list<string>, bool, list<string>, bool}>
+     */
+    public function samples(): array
+    {
+        $samples = [];
+        foreach ($this->rules() as [$category, $field]) {
+            [$integers, $decimals] = array_pad(explode('/', $field, 2), 2, '');
+            $samples[] = [$category, ...self::listed($integers), ...self::listed($decimals)];
+        }
+
+        return $samples;
+    }
+
+    /**
+     * The samples a field writes, with commas between them, and whether `…` after them says that
+     * CLDR's list goes on.
+     *
+     * @return array{list<string>, bool}
+     */
+    private static function listed(string $field): array
+    {
+        $more = str_ends_with($field, "\u{2026}");
+        $entries = $more ? substr($field, 0, -\strlen("\u{2026}")) : $field;
+
+        $kept = array_filter(explode(',', $entries), static fn(string $entry): bool => $entry !== '');
+
+        return [array_values($kept), $more];
+    }
+
+    /**
+     * The categories, their samples and their rules. `other` has no rule.
      *
      * @return list<array{string, string, string}>
      */
@@ -79,8 +129,8 @@ final readonly class Plural
     {
         $rules = [];
         foreach (explode(';', $this->rules) as $rule) {
-            [$name, $number, $condition] = array_pad(explode(' ', $rule, 3), 3, '');
-            $rules[] = [$name, $number, $condition];
+            [$name, $samples, $condition] = array_pad(explode(' ', $rule, 3), 3, '');
+            $rules[] = [$name, $samples, $condition];
         }
 
         return $rules;
