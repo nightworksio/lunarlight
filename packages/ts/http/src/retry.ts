@@ -1,5 +1,7 @@
 // The wait a response's `Retry-After` asks for, read as the Rust crate `lunarlight-http` reads it.
 
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+
 import { httpDate } from './date.ts';
 import { trimmed } from './trim.ts';
 
@@ -17,8 +19,6 @@ const MOST = 64;
 
 /** The most a wait can be in Rust, 2^64 seconds and less, which the crate refuses past. */
 const LONGEST = 18_446_744_073_709_551_616;
-
-const ENCODER = new TextEncoder();
 
 /**
  * The value of the header `name` in `headers`, in any case of ASCII, where it was sent: the
@@ -46,7 +46,7 @@ export function retryAfter(headers: Headers): number | undefined {
         return undefined;
     }
     const after = trimmed(value, WHITE);
-    if (ENCODER.encode(after).length <= MOST && /^\d+(?:\.\d+)?$/.test(after)) {
+    if (utf8(after).length <= MOST && /^\d+(?:\.\d+)?$/.test(after)) {
         const seconds = Number(after);
         return seconds < LONGEST ? seconds : undefined;
     }

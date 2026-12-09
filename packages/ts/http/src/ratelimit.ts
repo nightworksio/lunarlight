@@ -6,6 +6,8 @@
 // since 1970, a third that moment as an RFC 3339 timestamp, all under the one name. A count of
 // seconds tells its two meanings apart by its size, as `MOMENT_FROM` says.
 
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+
 import { LAST, httpDate } from './date.ts';
 import { type Headers, header } from './retry.ts';
 import { type Timestamp, timestamp } from './timestamp.ts';
@@ -29,8 +31,6 @@ const LONGEST = 18_446_744_073_709_551_616;
 
 /** The largest count, as the Rust crate holds one in 64 bits. */
 const MOST_COUNT = 18_446_744_073_709_551_615n;
-
-const ENCODER = new TextEncoder();
 
 /** The spaces and tabs a field's value may have around it. */
 const SPACE = /[ \t]/;
@@ -74,7 +74,7 @@ function resetOf(headers: Headers, name: string): number | undefined {
         return undefined;
     }
     const text = trimmed(value, SPACE);
-    if (ENCODER.encode(text).length > MOST) {
+    if (utf8(text).length > MOST) {
         return undefined;
     }
     const number = decimal(text);

@@ -1,6 +1,7 @@
 // The links a response points onward with (RFC 8288), read as the Rust crate `lunarlight-http`
 // reads them.
 
+import { utf8 } from '@nightworksio/lunarlight-bytes';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import type { Headers } from './retry.ts';
@@ -26,8 +27,6 @@ const TOKEN = /[!#$%&'*+\-.^_`|~0-9A-Za-z]+/y;
 
 /** A quoted string's rest, after its opening quote, from where it is asked for. */
 const QUOTED = /((?:[^"\\]|\\.)*)"/suy;
-
-const ENCODER = new TextEncoder();
 
 /** Why the links a response points onward with could not be read, by its name in every language. */
 export type LinkFault = 'too_long' | 'too_many' | 'malformed';
@@ -99,7 +98,7 @@ export class Link {
      *   parameters, or is not written as RFC 8288 says
      */
     static parse(text: string): Link[] {
-        if (ENCODER.encode(text).length > Link.MOST_BYTES) {
+        if (utf8(text).length > Link.MOST_BYTES) {
             throw new LinkError('too_long');
         }
         return new Reader(text).links();
@@ -163,7 +162,7 @@ export function linksIn(headers: Headers): Link[] {
         if (lowered(name) !== 'link') {
             continue;
         }
-        length += ENCODER.encode(value).length;
+        length += utf8(value).length;
         if (length > Link.MOST_BYTES) {
             throw new LinkError('too_long');
         }

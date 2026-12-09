@@ -5,7 +5,7 @@
 // ignored, never half-read. Reading takes time linear in the text, and a key written again takes
 // the place of the value it had, which a `Map` keeps where it first stood.
 
-import { lossy, textOf } from '@nightworksio/lunarlight-bytes';
+import { lossy, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { trimmedEnd } from './trim.ts';
 
@@ -88,7 +88,7 @@ const base64Byte = (byte: number): boolean =>
  * written after it. It throws a {@link StructuredError} where the text is no dictionary.
  */
 export function dictionary(text: string): Dictionary {
-    const reader = new Reader(new TextEncoder().encode(text));
+    const reader = new Reader(utf8(text));
     const members = new Map<string, Member>();
     while (!reader.done()) {
         const key = reader.key();

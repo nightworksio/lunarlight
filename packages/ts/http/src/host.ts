@@ -11,6 +11,8 @@
 // nothing is mapped, decoded or normalised. One dot after the last label is the root; it is kept,
 // does not count towards the length, and is no part of comparing.
 
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+
 /** The most bytes of a name, its root's dot left out (RFC 1035, section 2.3.4). */
 export const MOST_BYTES = 253;
 
@@ -66,7 +68,7 @@ export class HostName {
      */
     static of(text: string): HostName {
         const name = unrooted(text);
-        if (new TextEncoder().encode(name).length > MOST_BYTES) {
+        if (utf8(name).length > MOST_BYTES) {
             throw new HostNameError('too_long', MOST_BYTES);
         }
         if (name === '') {

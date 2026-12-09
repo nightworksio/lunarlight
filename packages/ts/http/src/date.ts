@@ -6,6 +6,8 @@
 // to be one, but it is not held against the date: it says nothing the date does not, and services
 // copy examples that name the wrong one.
 
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+
 import { trimmed } from './trim.ts';
 
 /** The longest date read: the form a sender writes is 29 bytes, and anything far longer is not a date. */
@@ -45,7 +47,7 @@ const DATE = new RegExp(
 /** The seconds since 1970 that `text` names, or nothing where it is no date. */
 export function httpDate(text: string): number | undefined {
     let date = trimmed(text, /[ \t]/);
-    if (new TextEncoder().encode(date).length > MOST) {
+    if (utf8(date).length > MOST) {
         return undefined;
     }
     const comma = date.indexOf(',');
