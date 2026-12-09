@@ -1,5 +1,6 @@
-# CodeQL over the workflows, the Rust code, and the JavaScript and TypeScript:
-# the packages, and the scripts some tests run under node or deno.
+# CodeQL over the workflows, the Rust code, and the JavaScript and TypeScript
+# packages, by .github/codeql/codeql-config.yml, which says what it leaves
+# out and why. The report job fails while an alert is open in what it reads.
 name: codeql
 
 on:
@@ -37,6 +38,27 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           build-mode: none
+          config-file: ./.github/codeql/codeql-config.yml
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: "/language:${{ matrix.language }}"
+
+  # Every analysis is uploaded and processed before this job asks GitHub for
+  # the alerts open on the run's ref. An alert dismissed in the repository's
+  # Security tab is not open.
+  report:
+    needs: analyze
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ github.ref }}
+        run: python3 .github/scripts/codeql.py
