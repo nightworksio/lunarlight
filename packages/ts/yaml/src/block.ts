@@ -55,8 +55,13 @@ export function literal(
     const column =
         indent === undefined ? (detected(chars, line, holder) ?? holder + STEP) : holder + indent;
     const end = lastLine(chars, line, column) ?? line;
-    const body = value.replace(/\n+$/u, '');
-    const breaks = value.length - body.length;
+    // Counted from the end: a pattern anchored there tries every run of line
+    // ends, in time that grows with the square of their number.
+    let breaks = 0;
+    while (value[value.length - 1 - breaks] === '\n') {
+        breaks++;
+    }
+    const body = value.slice(0, value.length - breaks);
     const lines = body === '' ? [] : body.split('\n');
     if (indent === undefined && lines.find((each) => each !== '')?.startsWith(' ') === true) {
         indent = column - holder;
