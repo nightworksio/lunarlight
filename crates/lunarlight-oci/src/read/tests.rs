@@ -1,14 +1,10 @@
-use lunarlight_http::Headers;
+use lunarlight_testkit::exchange::{header, response};
 
 use super::*;
 use crate::manifest::Artifact;
 use crate::registry::{Limits, Registry};
 
 const BASE: &str = "https://registry.example/v2/acme/app";
-
-fn answer(status: u16, headers: &[(&str, &str)], body: &[u8]) -> Response {
-    Response::new(status, Headers::received(headers.iter().copied()), body)
-}
 
 fn registry(limits: Limits) -> Registry {
     Registry::at("https://registry.example")
@@ -57,13 +53,13 @@ fn tags_are_paged_by_link_and_by_the_last_of_a_full_page() {
     let (found, asked) = driven(
         session.tags(),
         vec![
-            answer(
+            response(
                 200,
                 &[("Link", r#"</v2/acme/app/tags/list?n=2&last=b>; rel="next""#)],
-                &listing(&["a", "b"]),
+                listing(&["a", "b"]),
             ),
-            answer(200, &[], &listing(&["c", "d"])),
-            answer(200, &[], &listing(&["e"])),
+            response(200, &[], listing(&["c", "d"])),
+            response(200, &[], listing(&["e"])),
         ],
     );
     assert_eq!(
@@ -83,29 +79,32 @@ fn tags_are_paged_by_link_and_by_the_last_of_a_full_page() {
 #[test]
 fn a_listing_ends_at_an_empty_or_short_page_and_a_missing_repository_is_none() {
     let mut session = session(Limits::default().page(2));
-    let (found, _) = driven(session.tags(), vec![answer(200, &[], br#"{"tags":null}"#)]);
+    let (found, _) = driven(
+        session.tags(),
+        vec![response(200, &[], br#"{"tags":null}"#)],
+    );
     assert_eq!(found, Ok(Some(Vec::new())));
     let (found, asked) = driven(
         session.tags(),
         vec![
-            answer(200, &[], &listing(&["a", "b"])),
-            answer(
+            response(200, &[], listing(&["a", "b"])),
+            response(
                 200,
                 &[("Link", r#"<?n=2&last=x>; rel="next""#)],
-                &listing(&[]),
+                listing(&[]),
             ),
         ],
     );
     assert_eq!(tag_names(found.unwrap()).unwrap(), ["a", "b"]);
     assert_eq!(asked.len(), 2);
-    let (found, _) = driven(session.tags(), vec![answer(404, &[], b"")]);
+    let (found, _) = driven(session.tags(), vec![response(404, &[], b"")]);
     assert_eq!(found, Ok(None));
     // A repository that is gone after its first page is no answer.
     let (found, _) = driven(
         session.tags(),
         vec![
-            answer(200, &[], &listing(&["a", "b"])),
-            answer(404, &[], b""),
+            response(200, &[], listing(&["a", "b"])),
+            response(404, &[], b""),
         ],
     );
     assert_eq!(found, Err(Kind::Answered));
@@ -113,8 +112,8 @@ fn a_listing_ends_at_an_empty_or_short_page_and_a_missing_repository_is_none() {
     let (found, asked) = driven(
         session.tags(),
         vec![
-            answer(200, &[("Link", &link)], &listing(&["a"])),
-            answer(200, &[], b"{}"),
+            response(200, &[("Link", &link)], listing(&["a"])),
+            response(200, &[], b"{}"),
         ],
     );
     assert_eq!(tag_names(found.unwrap()).unwrap(), ["a"]);
@@ -130,7 +129,7 @@ fn a_listing_led_to_a_signed_page_prints_no_signature() {
     let mut tags = session.tags();
     tags.start();
     let link = format!(r#"<{BASE}/tags/list?n=1&last=a&sig=hunter2>; rel="next""#);
-    let next = tags.answer(answer(200, &[("Link", &link)], &listing(&["a"])));
+    let next = tags.answer(response(200, &[("Link", &link)], listing(&["a"])));
     assert!(matches!(next, Ok(Step::Send(_))));
     for shown in [format!("{tags:?}"), format!("{tags:#?}")] {
         assert!(shown.starts_with("Tags {"), "{shown}");
@@ -144,46 +143,46 @@ fn a_listing_that_cannot_be_read_is_refused() {
     let mut session = session(Limits::default().page(2).tags(3));
     let long = Response {
         body: None,
-        ..answer(200, &[], b"")
+        ..response(200, &[], b"")
     };
     let elsewhere = r#"<https://elsewhere.example/v2/acme/app/tags/list?last=b>; rel="next""#;
     for (answers, kind) in [
-        (vec![answer(500, &[], b"")], Kind::Answered),
+        (vec![response(500, &[], b"")], Kind::Answered),
         (vec![long], Kind::TooLong),
-        (vec![answer(200, &[], b"[]")], Kind::Malformed),
-        (vec![answer(200, &[], &listing(&["../x"]))], Kind::BadTag),
+        (vec![response(200, &[], b"[]")], Kind::Malformed),
+        (vec![response(200, &[], listing(&["../x"]))], Kind::BadTag),
         (
-            vec![answer(200, &[], &listing(&["a", "a"]))],
+            vec![response(200, &[], listing(&["a", "a"]))],
             Kind::Repeated,
         ),
         (
             vec![
-                answer(200, &[], &listing(&["a", "b"])),
-                answer(200, &[], &listing(&["b", "c"])),
+                response(200, &[], listing(&["a", "b"])),
+                response(200, &[], listing(&["b", "c"])),
             ],
             Kind::Repeated,
         ),
         (
             vec![
-                answer(200, &[], &listing(&["a", "b"])),
-                answer(200, &[], &listing(&["c", "d"])),
+                response(200, &[], listing(&["a", "b"])),
+                response(200, &[], listing(&["c", "d"])),
             ],
             Kind::TooMany,
         ),
         (
-            vec![answer(200, &[("Link", "nonsense")], &listing(&["a"]))],
+            vec![response(200, &[("Link", "nonsense")], listing(&["a"]))],
             Kind::BadLink,
         ),
         (
-            vec![answer(
+            vec![response(
                 200,
                 &[("Link", r#"<http://[>; rel="next""#)],
-                &listing(&["a"]),
+                listing(&["a"]),
             )],
             Kind::BadLink,
         ),
         (
-            vec![answer(200, &[("Link", elsewhere)], &listing(&["a"]))],
+            vec![response(200, &[("Link", elsewhere)], listing(&["a"]))],
             Kind::Elsewhere,
         ),
     ] {
@@ -219,7 +218,7 @@ fn a_manifest_s_digest_is_computed_over_its_bytes() {
     )];
     let (found, asked) = driven(
         session.manifest("3.20").unwrap(),
-        vec![answer(200, &claimed, ALPINE_AMD64.as_bytes())],
+        vec![response(200, &claimed, ALPINE_AMD64.as_bytes())],
     );
     let fetched = found.unwrap().unwrap();
     assert_eq!(fetched.digest(), &computed);
@@ -229,24 +228,24 @@ fn a_manifest_s_digest_is_computed_over_its_bytes() {
 
     let (found, asked) = driven(
         session.manifest(&computed.to_string()).unwrap(),
-        vec![answer(200, &[], ALPINE_AMD64.as_bytes())],
+        vec![response(200, &[], ALPINE_AMD64.as_bytes())],
     );
     assert_eq!(found.unwrap().unwrap().digest(), &computed);
     assert_eq!(asked, [format!("{BASE}/manifests/{computed}")]);
 
     let (found, _) = driven(
         session.manifest(&computed.to_string()).unwrap(),
-        vec![answer(200, &[], b"{\"schemaVersion\":2}")],
+        vec![response(200, &[], b"{\"schemaVersion\":2}")],
     );
     assert_eq!(found, Err(Kind::WrongDigest));
     let (found, _) = driven(
         session.manifest("3.20").unwrap(),
-        vec![answer(404, &[], b"")],
+        vec![response(404, &[], b"")],
     );
     assert_eq!(found, Ok(None));
     let (found, _) = driven(
         session.manifest("3.20").unwrap(),
-        vec![answer(200, &[], b"{}")],
+        vec![response(200, &[], b"{}")],
     );
     assert_eq!(found, Err(Kind::Malformed));
     assert_eq!(session.manifest("a+b").unwrap_err().reason(), Kind::BadTag);
@@ -254,13 +253,6 @@ fn a_manifest_s_digest_is_computed_over_its_bytes() {
     let first = request.start();
     assert_eq!(header(&first, "accept").as_deref(), Some(media::ACCEPT));
     assert_eq!(first.most, crate::MOST_MANIFEST);
-}
-
-fn header(request: &Request, name: &str) -> Option<String> {
-    request
-        .headers
-        .get(name)
-        .map(|value| value.expose().to_string())
 }
 
 #[test]
@@ -277,7 +269,7 @@ fn the_answer_s_media_type_is_read_where_the_body_names_none() {
     );
     let (found, _) = driven(
         session.manifest("v1").unwrap(),
-        vec![answer(
+        vec![response(
             200,
             &[("Content-Type", media::DOCKER_LIST)],
             body.as_bytes(),
@@ -299,8 +291,8 @@ fn an_image_of_a_platform_is_chosen_from_its_index_and_checked() {
     let (found, asked) = driven(
         session.image("3.20", platform.clone()).unwrap(),
         vec![
-            answer(200, &[], index.as_bytes()),
-            answer(200, &[], ALPINE_AMD64.as_bytes()),
+            response(200, &[], index.as_bytes()),
+            response(200, &[], ALPINE_AMD64.as_bytes()),
         ],
     );
     let resolved = found.unwrap().unwrap();
@@ -322,7 +314,7 @@ fn an_image_of_a_platform_is_chosen_from_its_index_and_checked() {
     // A tag that names an image is that image.
     let (found, _) = driven(
         session.image("3.20", platform.clone()).unwrap(),
-        vec![answer(200, &[], ALPINE_AMD64.as_bytes())],
+        vec![response(200, &[], ALPINE_AMD64.as_bytes())],
     );
     let resolved = found.unwrap().unwrap();
     assert_eq!(resolved.index(), None);
@@ -330,14 +322,14 @@ fn an_image_of_a_platform_is_chosen_from_its_index_and_checked() {
 
     let (found, _) = driven(
         session.image("3.20", platform.clone()).unwrap(),
-        vec![answer(404, &[], b"")],
+        vec![response(404, &[], b"")],
     );
     assert_eq!(found, Ok(None));
     let (found, _) = driven(
         session
             .image("3.20", Platform::parse("linux/s390x").unwrap())
             .unwrap(),
-        vec![answer(200, &[], index.as_bytes())],
+        vec![response(200, &[], index.as_bytes())],
     );
     assert_eq!(found.map(|_| ()), Err(Kind::NoPlatform));
 
@@ -354,8 +346,8 @@ fn an_image_of_a_platform_is_chosen_from_its_index_and_checked() {
     let (found, _) = driven(
         session.image("3.20", platform.clone()).unwrap(),
         vec![
-            answer(200, &[], outer.as_bytes()),
-            answer(200, &[], nested.as_bytes()),
+            response(200, &[], outer.as_bytes()),
+            response(200, &[], nested.as_bytes()),
         ],
     );
     assert_eq!(found.map(|_| ()), Err(Kind::WrongForm));
@@ -363,12 +355,18 @@ fn an_image_of_a_platform_is_chosen_from_its_index_and_checked() {
     let short = index_of(&[("linux/amd64", &image, 3)]);
     let (found, _) = driven(
         session.image("3.20", platform.clone()).unwrap(),
-        vec![answer(200, &[], short.as_bytes()), answer(200, &[], b"{}{")],
+        vec![
+            response(200, &[], short.as_bytes()),
+            response(200, &[], b"{}{"),
+        ],
     );
     assert_eq!(found.map(|_| ()), Err(Kind::WrongDigest));
     let (found, _) = driven(
         session.image("3.20", platform).unwrap(),
-        vec![answer(200, &[], index.as_bytes()), answer(200, &[], b"{}")],
+        vec![
+            response(200, &[], index.as_bytes()),
+            response(200, &[], b"{}"),
+        ],
     );
     assert_eq!(found.map(|_| ()), Err(Kind::WrongSize));
     assert_eq!(
@@ -388,7 +386,7 @@ fn a_blob_is_checked_by_its_digest_and_its_size() {
     let digest = config.digest();
     let (found, asked) = driven(
         session.blob(digest, Some(2)).unwrap(),
-        vec![answer(200, &[], &bytes)],
+        vec![response(200, &[], &bytes)],
     );
     assert_eq!(found, Ok(Some(bytes.clone())));
     assert_eq!(asked, [format!("{BASE}/blobs/{digest}")]);
@@ -396,17 +394,17 @@ fn a_blob_is_checked_by_its_digest_and_its_size() {
     assert_eq!(session.blob(digest, None).unwrap().start().most, 16);
     let (found, _) = driven(
         session.blob(digest, None).unwrap(),
-        vec![answer(200, &[], &bytes)],
+        vec![response(200, &[], &bytes)],
     );
     assert_eq!(found, Ok(Some(bytes)));
 
     for (response, kind) in [
-        (answer(200, &[], b"{]"), Kind::WrongDigest),
-        (answer(200, &[], b"{}{}"), Kind::WrongSize),
-        (answer(500, &[], b""), Kind::Answered),
-        (answer(307, &[], b""), Kind::Redirected),
+        (response(200, &[], b"{]"), Kind::WrongDigest),
+        (response(200, &[], b"{}{}"), Kind::WrongSize),
+        (response(500, &[], b""), Kind::Answered),
+        (response(307, &[], b""), Kind::Redirected),
         (
-            answer(401, &[("WWW-Authenticate", "Bearer")], b""),
+            response(401, &[("WWW-Authenticate", "Bearer")], b""),
             Kind::BadChallenge,
         ),
     ] {
@@ -417,16 +415,16 @@ fn a_blob_is_checked_by_its_digest_and_its_size() {
     }
     let (found, _) = driven(
         session.blob(digest, Some(2)).unwrap(),
-        vec![answer(404, &[], b"")],
+        vec![response(404, &[], b"")],
     );
     assert_eq!(found, Ok(None));
     let challenge = r#"Bearer realm="https://registry.example/token",service="registry.example",scope="repository:acme/app:pull""#;
     let (found, asked) = driven(
         session.blob(digest, Some(2)).unwrap(),
         vec![
-            answer(401, &[("WWW-Authenticate", challenge)], b""),
-            answer(200, &[], br#"{"token":"p"}"#),
-            answer(200, &[], b"{}"),
+            response(401, &[("WWW-Authenticate", challenge)], b""),
+            response(200, &[], br#"{"token":"p"}"#),
+            response(200, &[], b"{}"),
         ],
     );
     assert_eq!(found, Ok(Some(b"{}".to_vec())));
@@ -459,7 +457,7 @@ fn a_blob_redirected_where_the_client_would_not_follow_names_where() {
             let mut flow = session.blob(&digest, None).unwrap();
             flow.start();
             let error = flow
-                .answer(answer(status, &[("Location", location)], b""))
+                .answer(response(status, &[("Location", location)], b""))
                 .unwrap_err();
             assert_eq!(error.reason(), Kind::Redirected);
             assert_eq!(error.origin(), origin);
@@ -477,7 +475,7 @@ fn a_blob_is_asked_after_with_a_head_and_found_by_its_length() {
     let asked = flow.start();
     assert_eq!(asked.method, Method::Head);
     assert_eq!(url(&asked), format!("{BASE}/blobs/{digest}"));
-    let held = answer(
+    let held = response(
         200,
         &[("Content-Length", " 2 "), ("Docker-Content-Digest", &named)],
         b"",
@@ -485,10 +483,10 @@ fn a_blob_is_asked_after_with_a_head_and_found_by_its_length() {
     assert!(matches!(flow.answer(held), Ok(Step::Done(Some(2)))));
 
     // A storage service a blob is redirected to names no digest.
-    let stored = answer(200, &[("Content-Length", "2")], b"");
+    let stored = response(200, &[("Content-Length", "2")], b"");
     let (found, _) = driven(session.exists(&digest), vec![stored]);
     assert_eq!(found, Ok(Some(2)));
-    let (found, _) = driven(session.exists(&digest), vec![answer(404, &[], b"")]);
+    let (found, _) = driven(session.exists(&digest), vec![response(404, &[], b"")]);
     assert_eq!(found, Ok(None));
 }
 
@@ -499,30 +497,33 @@ fn a_blob_that_is_not_as_asked_or_has_no_length_is_refused() {
     let other = Digest::sha256(b"other").to_string();
     for (response, kind) in [
         (
-            answer(
+            response(
                 200,
                 &[("Content-Length", "2"), ("Docker-Content-Digest", &other)],
                 b"",
             ),
             Kind::WrongDigest,
         ),
-        (answer(200, &[], b""), Kind::Malformed),
-        (answer(200, &[("Content-Length", "")], b""), Kind::Malformed),
+        (response(200, &[], b""), Kind::Malformed),
         (
-            answer(200, &[("Content-Length", "-2")], b""),
+            response(200, &[("Content-Length", "")], b""),
             Kind::Malformed,
         ),
         (
-            answer(200, &[("Content-Length", "+2")], b""),
+            response(200, &[("Content-Length", "-2")], b""),
             Kind::Malformed,
         ),
         (
-            answer(200, &[("Content-Length", "99999999999999999999")], b""),
+            response(200, &[("Content-Length", "+2")], b""),
             Kind::Malformed,
         ),
-        (answer(500, &[], b""), Kind::Answered),
         (
-            answer(307, &[("Location", "https://elsewhere.example/b")], b""),
+            response(200, &[("Content-Length", "99999999999999999999")], b""),
+            Kind::Malformed,
+        ),
+        (response(500, &[], b""), Kind::Answered),
+        (
+            response(307, &[("Location", "https://elsewhere.example/b")], b""),
             Kind::Redirected,
         ),
     ] {
@@ -532,7 +533,7 @@ fn a_blob_that_is_not_as_asked_or_has_no_length_is_refused() {
     let mut flow = session.exists(&digest);
     flow.start();
     let error = flow
-        .answer(answer(
+        .answer(response(
             302,
             &[("Location", "https://elsewhere.example/b?sig=s")],
             b"",

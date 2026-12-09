@@ -83,6 +83,8 @@ mod read;
 mod reference;
 mod registry;
 mod session;
+#[cfg(test)]
+mod testing;
 
 pub use digest::{Algorithm, Digest, MOST_DIGEST};
 pub use error::{Error, Kind};

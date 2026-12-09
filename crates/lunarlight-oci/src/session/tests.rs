@@ -1,38 +1,21 @@
-use lunarlight_http::Headers;
 use lunarlight_testkit::FakeClock;
+use lunarlight_testkit::exchange::{header, response};
 
 use super::*;
 use crate::registry::Credentials;
+use crate::testing::sent;
 use crate::{Flow, Step};
 
 const REGISTRY: &str = "https://registry.example";
 const MANIFEST: &str = "https://registry.example/v2/acme/app/manifests/v1";
 const CHALLENGE: &str = r#"Bearer realm="https://registry.example/token",service="registry.example",scope="repository:acme/app:pull""#;
 
-fn answer(status: u16, headers: &[(&str, &str)], body: &str) -> Response {
-    Response::new(status, Headers::received(headers.iter().copied()), body)
-}
-
 fn challenged(challenge: &str) -> Response {
-    answer(401, &[("WWW-Authenticate", challenge)], "")
+    response(401, &[("WWW-Authenticate", challenge)], "")
 }
 
 fn registry() -> Registry {
     Registry::at(REGISTRY).unwrap()
-}
-
-fn sent(step: Step<impl std::fmt::Debug>) -> Request {
-    match step {
-        Step::Send(request) => request,
-        Step::Done(found) => panic!("done with {found:?}"),
-    }
-}
-
-fn header(request: &Request, name: &str) -> Option<String> {
-    request
-        .headers
-        .get(name)
-        .map(|value| value.expose().to_string())
 }
 
 /// The kind a manifest's flow fails with after `answers`.
@@ -93,7 +76,7 @@ fn a_bearer_challenge_is_answered_with_an_anonymous_token() {
     assert_eq!(token.most, MOST_TOKEN);
 
     let again = sent(
-        flow.answer(answer(200, &[], r#"{"token":"t0k","expires_in":300}"#))
+        flow.answer(response(200, &[], r#"{"token":"t0k","expires_in":300}"#))
             .unwrap(),
     );
     assert_eq!(again.url.expose().as_str(), MANIFEST);
@@ -116,7 +99,7 @@ fn a_token_once_issued_goes_with_every_later_request() {
         flow.start();
         sent(flow.answer(challenged(CHALLENGE)).unwrap());
         sent(
-            flow.answer(answer(200, &[], r#"{"token":"","access_token":"a"}"#))
+            flow.answer(response(200, &[], r#"{"token":"","access_token":"a"}"#))
                 .unwrap(),
         );
     }
@@ -219,7 +202,7 @@ fn a_challenge_that_cannot_be_read_or_answered_is_refused() {
         );
     }
     assert_eq!(
-        failed(&mut session, vec![answer(401, &[], "")]),
+        failed(&mut session, vec![response(401, &[], "")]),
         (Kind::Unauthorized, Some(401), None)
     );
 }
@@ -240,7 +223,7 @@ fn a_basic_challenge_is_answered_with_the_credentials() {
         Some("Basic cm9ib3Q6cHc=")
     );
     assert_eq!(
-        flow.answer(answer(401, &[], "")).unwrap_err().reason(),
+        flow.answer(response(401, &[], "")).unwrap_err().reason(),
         Kind::Unauthorized
     );
 }
@@ -250,21 +233,24 @@ fn a_token_service_that_issues_no_token_is_refused() {
     let mut session = Session::pull(&registry(), "acme/app").unwrap();
     let long = Response {
         body: None,
-        ..answer(200, &[], "")
+        ..response(200, &[], "")
     };
     for (token, expected) in [
-        (answer(401, &[], ""), (Kind::Unauthorized, Some(401))),
-        (answer(403, &[], ""), (Kind::Unauthorized, Some(403))),
-        (answer(500, &[], ""), (Kind::Answered, Some(500))),
+        (response(401, &[], ""), (Kind::Unauthorized, Some(401))),
+        (response(403, &[], ""), (Kind::Unauthorized, Some(403))),
+        (response(500, &[], ""), (Kind::Answered, Some(500))),
         (long, (Kind::TooLong, None)),
-        (answer(200, &[], "[]"), (Kind::Malformed, None)),
-        (answer(200, &[], r#"{"token":1}"#), (Kind::Malformed, None)),
+        (response(200, &[], "[]"), (Kind::Malformed, None)),
         (
-            answer(200, &[], r#"{"expires_in":300}"#),
+            response(200, &[], r#"{"token":1}"#),
+            (Kind::Malformed, None),
+        ),
+        (
+            response(200, &[], r#"{"expires_in":300}"#),
             (Kind::NoToken, None),
         ),
         (
-            answer(200, &[], r#"{"token":"","access_token":""}"#),
+            response(200, &[], r#"{"token":"","access_token":""}"#),
             (Kind::NoToken, None),
         ),
     ] {
@@ -281,8 +267,8 @@ fn a_credential_refused_after_the_challenge_is_refused() {
             &mut session,
             vec![
                 challenged(CHALLENGE),
-                answer(200, &[], r#"{"token":"t"}"#),
-                answer(status, &[], ""),
+                response(200, &[], r#"{"token":"t"}"#),
+                response(status, &[], ""),
             ],
         );
         assert_eq!(refused, (Kind::Unauthorized, Some(status), None));
@@ -299,7 +285,7 @@ fn holding(session: &mut Session, issued: &str) {
     let mut flow = session.manifest("v1").unwrap();
     flow.start();
     sent(flow.answer(challenged(CHALLENGE)).unwrap());
-    sent(flow.answer(answer(200, &[], issued)).unwrap());
+    sent(flow.answer(response(200, &[], issued)).unwrap());
 }
 
 fn first_url(session: &mut Session) -> String {
@@ -319,7 +305,10 @@ fn a_token_is_asked_for_again_a_margin_before_it_ends_by_the_clock() {
     let mut flow = session.manifest("v2").unwrap();
     let token = flow.start();
     assert_eq!(token.url.expose().as_str(), TOKEN);
-    let again = sent(flow.answer(answer(200, &[], r#"{"token":"n3w"}"#)).unwrap());
+    let again = sent(
+        flow.answer(response(200, &[], r#"{"token":"n3w"}"#))
+            .unwrap(),
+    );
     assert_eq!(again.url.expose().as_str(), SECOND);
     assert_eq!(
         header(&again, "authorization").as_deref(),
@@ -374,14 +363,17 @@ fn a_token_refused_with_403_is_asked_for_once_again() {
     holding(&mut session, r#"{"token":"old"}"#);
     let mut flow = session.manifest("v2").unwrap();
     flow.start();
-    let token = sent(flow.answer(answer(403, &[], "")).unwrap());
+    let token = sent(flow.answer(response(403, &[], "")).unwrap());
     assert_eq!(token.url.expose().as_str(), TOKEN);
-    let again = sent(flow.answer(answer(200, &[], r#"{"token":"new"}"#)).unwrap());
+    let again = sent(
+        flow.answer(response(200, &[], r#"{"token":"new"}"#))
+            .unwrap(),
+    );
     assert_eq!(
         header(&again, "authorization").as_deref(),
         Some("Bearer new")
     );
-    let refused = flow.answer(answer(403, &[], "")).unwrap_err();
+    let refused = flow.answer(response(403, &[], "")).unwrap_err();
     assert_eq!(
         (refused.reason(), refused.status()),
         (Kind::Unauthorized, Some(403))
@@ -392,7 +384,7 @@ fn a_token_refused_with_403_is_asked_for_once_again() {
     let mut session = Session::pull(&basic, "acme/app").unwrap();
     let mut flow = session.manifest("v1").unwrap();
     flow.start();
-    let answered = flow.answer(answer(403, &[], "")).unwrap_err();
+    let answered = flow.answer(response(403, &[], "")).unwrap_err();
     assert_eq!(
         (answered.reason(), answered.status()),
         (Kind::Answered, Some(403))
@@ -418,7 +410,7 @@ fn a_scope_added_is_asked_for_beside_the_session_s_and_renews_a_narrower_token()
         token.url.expose().as_str(),
         "https://registry.example/token?scope=repository%3Aacme%2Fapp%3Apull%2Cpush&scope=repository%3Aacme%2Fbase%3Apull"
     );
-    sent(flow.answer(answer(200, &[], r#"{"token":"t"}"#)).unwrap());
+    sent(flow.answer(response(200, &[], r#"{"token":"t"}"#)).unwrap());
     assert_eq!(first_url(&mut session), SECOND);
     session.widen("repository:acme/other:pull".to_owned());
     assert_eq!(

@@ -1,13 +1,16 @@
 use lunarlight_http::Headers;
+use lunarlight_testkit::exchange::{header, response};
 
 use super::*;
 use crate::manifest::Artifact;
 use crate::registry::Registry;
+use crate::testing::sent;
 
 const BASE: &str = "https://registry.example/v2/acme/app";
 
+/// An answer of `status` with `headers` and no body.
 fn answer(status: u16, headers: &[(&str, &str)]) -> Response {
-    Response::new(status, Headers::received(headers.iter().copied()), "")
+    response(status, headers, "")
 }
 
 fn session() -> Session {
@@ -16,20 +19,6 @@ fn session() -> Session {
         "acme/app",
     )
     .unwrap()
-}
-
-fn sent(step: Step<impl std::fmt::Debug>) -> Request {
-    match step {
-        Step::Send(request) => request,
-        Step::Done(found) => panic!("done with {found:?}"),
-    }
-}
-
-fn header(request: &Request, name: &str) -> Option<String> {
-    request
-        .headers
-        .get(name)
-        .map(|value| value.expose().to_string())
 }
 
 #[test]

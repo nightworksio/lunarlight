@@ -4,11 +4,6 @@
 # or why they stay apart. A copy that is taken out takes its line out with
 # it, and a new copy is never added here: call the one there is.
 
-# Q13.9: a test helper that reads one header of what was asked.
-crates/lunarlight-oci/src/push/tests.rs:header
-crates/lunarlight-oci/src/read/tests.rs:header
-crates/lunarlight-oci/src/session/tests.rs:header
-
 # Not in Q13: arch reads a file into a ReadError four times, where source.rs
 # shares one `read` with the crate; the others call it.
 crates/lunarlight-arch/src/manifests.rs:read
@@ -142,11 +137,6 @@ crates/lunarlight-files-std/src/unix.rs:found
 crates/lunarlight-files/src/port/tests.rs:<Memory as Files>::remove
 crates/lunarlight-testkit/src/conformance/files/tests.rs:<Flat as Files>::remove
 
-# Q13.9: a test answer with received headers and a body.
-crates/lunarlight-forge/src/answer.rs:tests::response
-crates/lunarlight-oci/src/read/tests.rs:answer
-crates/lunarlight-oci/src/session/tests.rs:answer
-
 # Q13.9: forge's and oci's flow tests end a replay the same way.
 crates/lunarlight-forge/tests/flows.rs:replay::Conversation::finish
 crates/lunarlight-oci/tests/flows.rs:replay::Conversation::finish
@@ -185,14 +175,6 @@ crates/lunarlight-http/src/link/tests.rs:parameter
 # Q13.9: xorshift, written in each crate's tests.
 crates/lunarlight-http/src/structured/tests.rs:Draw::next
 crates/lunarlight-json/src/canonical/tests.rs:Draw::next
-
-# Q13.9: a test answer with received headers and an empty body.
-crates/lunarlight-oci/src/push/tests.rs:answer
-crates/lunarlight-pace/src/retry/tests.rs:answered
-
-# Q13.9: oci's tests read what a flow sent the same way.
-crates/lunarlight-oci/src/push/tests.rs:sent
-crates/lunarlight-oci/src/session/tests.rs:sent
 
 # Q13.9: redact's tests expose a list of secrets the same way.
 crates/lunarlight-redact/src/spelling/tests.rs:texts
