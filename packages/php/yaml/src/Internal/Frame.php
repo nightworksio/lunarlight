@@ -11,9 +11,6 @@ namespace Lunarlight\Yaml\Internal;
  */
 final class Frame
 {
-    /** Whether the step after `depth` names one of its values. */
-    public bool $found = false;
-
     /** For a mapping, the key whose value is next. */
     public ?string $key = null;
 

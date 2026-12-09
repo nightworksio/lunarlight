@@ -159,12 +159,13 @@ final class Walker
         $last = $this->open[\count($this->open) - 1] ?? null;
         $before = substr($this->text, 0, $end);
         $flow = $last?->flow === true
-            || ($end > $start && (str_ends_with($before, '[') || str_ends_with($before, '{')));
+            || str_ends_with($before, '[') || str_ends_with($before, '{');
         // A block mapping's event ends where its first entry starts, at its key or at the `?` before
         // it, past any anchor: the column its keys are written at.
         $column = $mapping && !$flow ? self::column($this->text, $end) : null;
         $parent = $last?->column;
-        if ($this->step === null && $parent !== null && $column !== null && $column > $parent) {
+        // A block mapping within another stands deeper than it.
+        if ($this->step === null && $parent !== null && $column !== null) {
             $this->step = $column - $parent;
         }
         $this->open[] = new Frame($mapping, $flow, $start, $depth, $column, $end);
@@ -174,7 +175,9 @@ final class Walker
     private function closed(Frame $closed, int $end): ?Found
     {
         $last = $closed->flow ? $end : $closed->end;
-        if ($closed->depth !== null && !$closed->found) {
+        // A collection on the path that has the next step never closes: the walk ends at the value
+        // that step names, or deeper. One that closes does not have it.
+        if ($closed->depth !== null) {
             return Found::missing(
                 $closed->at,
                 $closed->depth,
@@ -211,7 +214,6 @@ final class Walker
             return [null, $frame->flow];
         }
         $names = $frame->mapping ? $key === $step : self::index($step) === $next;
-        $frame->found = $frame->found || $names;
 
         return [$names ? $frame->depth + 1 : null, $frame->flow];
     }

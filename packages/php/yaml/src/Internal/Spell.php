@@ -112,7 +112,7 @@ final class Spell
             $written .= match (true) {
                 isset(self::ESCAPES[$character]) => self::ESCAPES[$character],
                 preg_match(self::STANDS, $character) === 1 => $character,
-                $code < 0x100 => \sprintf('\\x%02x', $code),
+                $code <= 0x9F => \sprintf('\\x%02x', $code),
                 default => \sprintf('\\u%04x', $code),
             };
         }
