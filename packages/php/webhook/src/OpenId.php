@@ -5,13 +5,17 @@ declare(strict_types=1);
 namespace Lunarlight\Webhook;
 
 use DateTimeInterface;
+use Lunarlight\Bytes\Extension;
 use Lunarlight\Bytes\Utf8;
-use Lunarlight\Crypto\Base64Url;
+use Lunarlight\Crypto\Algorithm;
+use Lunarlight\Crypto\JwkSet;
+use Lunarlight\Native\Webhook\Jwks as NativeJwks;
 use Lunarlight\Native\Webhook\OpenId as NativeOpenId;
 use Lunarlight\Webhook\Internal\Headers;
 use Lunarlight\Webhook\Internal\Json;
 use Lunarlight\Webhook\Internal\Text;
 use Lunarlight\Webhook\Internal\Time;
+use Lunarlight\Webhook\Internal\Token;
 use SensitiveParameter;
 
 /**
@@ -22,15 +26,6 @@ final readonly class OpenId
 {
     /** The header the token is in. */
     private const string HEADER = 'authorization';
-
-    /** The one algorithm that is accepted. A list would let the token choose. */
-    private const string ALGORITHM = 'RS256';
-
-    /** The most bytes a token is read from. */
-    private const int MOST = 16 * 1024;
-
-    /** The most bytes of a signature: those of the largest key. */
-    private const int LONGEST_SIGNATURE = 1024;
 
     /** How many seconds the issuer's clock and this one may differ. */
     private const int SKEW = 60;
@@ -65,39 +60,39 @@ final readonly class OpenId
      * the id in its body.
      *
      * @param array<array<?string>|string> $headers each header's value, or its values, by its name
+     * @param JwkSet $keys the issuer's keys, as the crypto package reads them: a key it cannot read is
+     *                     passed over, and a token that names one is refused as
+     *                     {@see Reason::UnusableKey}
      * @param ?DateTimeInterface $now when the delivery was received. This moment, where it is left out.
      *
      * @throws Refused why the delivery is refused
      */
-    public function verify(#[SensitiveParameter] array $headers, Jwks $keys, ?DateTimeInterface $now = null): Verified
+    public function verify(#[SensitiveParameter] array $headers, JwkSet $keys, ?DateTimeInterface $now = null): Verified
     {
-        $native = $keys->native();
-        if ($native !== null && array_all([...$this->issuers, $this->audience, $this->email], Utf8::is(...))) {
+        if (Extension::answers('webhook')
+            && array_all([...$this->issuers, $this->audience, $this->email], Utf8::is(...))
+        ) {
             return Verified::handed(
                 new NativeOpenId(array_values($this->issuers), $this->audience, $this->email)
-                    ->verify($headers, $native, $now),
+                    ->verify($headers, NativeJwks::read($keys->json()), $now),
             );
         }
         $malformed = new Refused(Reason::Malformed, self::HEADER);
-        [$scheme, $token] = Text::cut(Headers::one($headers, self::HEADER), ' ') ?? throw $malformed;
-        $parts = explode('.', $token);
-        if (strtolower($scheme) !== 'bearer' || \strlen($token) > self::MOST || \count($parts) !== 3) {
+        [$scheme, $written] = Text::cut(Headers::one($headers, self::HEADER), ' ') ?? throw $malformed;
+        if (strtolower($scheme) !== 'bearer') {
             throw $malformed;
         }
-        $head = Json::read(Base64Url::decoded($parts[0]) ?? '') ?? throw $malformed;
-        $claims = Json::read(Base64Url::decoded($parts[1]) ?? '') ?? throw $malformed;
+        $token = Token::read($written, self::HEADER);
+        $claims = Json::read($token->payload()) ?? throw $malformed;
         // Before the key is looked for, so no token can choose how it is checked.
-        if (Json::text($head, 'alg') !== self::ALGORITHM || \array_key_exists('crit', $head)) {
-            throw new Refused(Reason::Algorithm);
+        $algorithm = Token::asked(
+            static fn(): Algorithm => $token->algorithm([Algorithm::RsaPkcs1Sha256]),
+            self::HEADER,
+        );
+        if ($token->keyId() === null) {
+            throw new Refused(Reason::UnknownKey);
         }
-        $key = $keys->pem(Json::text($head, 'kid') ?? throw new Refused(Reason::UnknownKey), self::ALGORITHM);
-        $signature = Base64Url::decoded($parts[2]) ?? throw $malformed;
-        if (\strlen($signature) > self::LONGEST_SIGNATURE) {
-            throw $malformed;
-        }
-        if (openssl_verify("{$parts[0]}.{$parts[1]}", $signature, $key, OPENSSL_ALGO_SHA256) !== 1) {
-            throw new Refused(Reason::WrongSignature);
-        }
+        Token::signed($token, $keys, $algorithm, self::HEADER);
         $this->believe($claims, Time::seconds($now));
 
         return new Verified(Proof::Presented);

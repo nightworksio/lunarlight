@@ -9,13 +9,14 @@ use DateTimeInterface;
 use InvalidArgumentException;
 use Lunarlight\Bytes\Extension;
 use Lunarlight\Bytes\Utf8;
-use Lunarlight\Crypto\Base64Url;
-use Lunarlight\Crypto\PublicKey;
-use Lunarlight\CryptoRustCrypto\Ed25519;
+use Lunarlight\Crypto\Algorithm;
+use Lunarlight\Crypto\JwkSet;
 use Lunarlight\Native\Webhook\IdTokenRules as NativeIdTokenRules;
+use Lunarlight\Native\Webhook\Jwks as NativeJwks;
 use Lunarlight\Webhook\Internal\Claims;
 use Lunarlight\Webhook\Internal\Json;
 use Lunarlight\Webhook\Internal\Time;
+use Lunarlight\Webhook\Internal\Token;
 use SensitiveParameter;
 use SensitiveParameterValue;
 use stdClass;
@@ -33,14 +34,14 @@ use stdClass;
  */
 final readonly class IdTokenRules
 {
-    /** Every algorithm a token is checked with. Each is asymmetric: never `none`, nor a shared secret. */
-    public const array ALGORITHMS = ['RS256', 'EdDSA'];
+    /**
+     * Every algorithm a token is checked with: RS256, the one every issuer signs with, and Ed25519.
+     * Each is asymmetric: never `none`, nor a shared secret.
+     */
+    public const array ALGORITHMS = [Algorithm::RsaPkcs1Sha256, Algorithm::Ed25519];
 
     /** What a refusal of a token that is not in its form names. */
     private const string WHAT = 'id_token';
-
-    /** The most bytes a token is read from. */
-    private const int MOST = 16 * 1024;
 
     /** The last second there is a date for, as the other implementations name it. */
     private const int LAST = 253_402_207_200;
@@ -53,7 +54,7 @@ final readonly class IdTokenRules
 
     private SensitiveParameterValue $nonce;
 
-    /** @var list<string> */
+    /** @var list<Algorithm> */
     private array $algorithms;
 
     /** @var array<string, string> each claim's pattern, by the claim's name, in the order of their bytes */
@@ -71,7 +72,7 @@ final readonly class IdTokenRules
      * @param ?string $party the party the token has to be issued to, its `azp`. Without it, a token
      *                       that names a party is accepted where the party is one of the audiences.
      * @param ?string $nonce the nonce the sign-in was started with, which the token has to carry
-     * @param list<string> $algorithms the algorithms a token may be signed with, of {@see self::ALGORITHMS}
+     * @param list<Algorithm> $algorithms the algorithms a token may be signed with, of {@see self::ALGORITHMS}
      * @param int $leeway how far the issuer's clock and this one may differ, in seconds
      * @param ?int $maxAge how long ago, in seconds, the user may have signed in, by the token's
      *                     `auth_time`. A token without one is refused where this is given.
@@ -101,7 +102,7 @@ final readonly class IdTokenRules
         $this->audiences = self::named($audiences, 'audience');
         $this->nonce = new SensitiveParameterValue($nonce);
         if (!array_all($algorithms, static fn(mixed $one): bool => \in_array($one, self::ALGORITHMS, true))) {
-            throw new InvalidArgumentException('a token is signed with ' . implode(' or ', self::ALGORITHMS));
+            throw new InvalidArgumentException('a token is signed with RS256 or EdDSA');
         }
         $this->algorithms = array_values($algorithms);
         foreach ([$leeway, $maxAge ?? 0, $lifetime ?? 0] as $seconds) {
@@ -130,7 +131,7 @@ final readonly class IdTokenRules
                 $this->audiences,
                 $party,
                 $nonce,
-                $this->algorithms,
+                array_map(static fn(Algorithm $algorithm): string => $algorithm->jws(), $this->algorithms),
                 ['leeway' => $leeway, 'maxAge' => $maxAge, 'lifetime' => $lifetime],
                 $claims,
             )
@@ -149,35 +150,17 @@ final readonly class IdTokenRules
      * @throws Refused why the token is refused, in the order the checks are made: its form, its
      *                 algorithm, its key, its signature, and then what it says
      */
-    public function check(#[SensitiveParameter] string $token, Jwks $keys, ?DateTimeInterface $now = null): IdToken
+    public function check(#[SensitiveParameter] string $token, JwkSet $keys, ?DateTimeInterface $now = null): IdToken
     {
-        $native = $keys->native();
-        if ($this->native !== null && $native !== null) {
-            return IdToken::handed($this->native->check($token, $native, $now));
+        if ($this->native !== null) {
+            return IdToken::handed($this->native->check($token, NativeJwks::read($keys->json()), $now));
         }
-        $malformed = new Refused(Reason::Malformed, self::WHAT);
-        $parts = explode('.', $token);
-        if (\strlen($token) > self::MOST || \count($parts) !== 3) {
-            throw $malformed;
-        }
-        [$head, $body, $written] = $parts;
-        $header = self::object($head) ?? throw $malformed;
-        $claims = self::object($body) ?? throw $malformed;
+        $read = Token::read($token, self::WHAT);
+        $claims = self::object($read->payload()) ?? throw new Refused(Reason::Malformed, self::WHAT);
         // Before the key is looked for, so no token can choose how it is checked.
-        $algorithm = Json::text($header, 'alg');
-        if (!\in_array($algorithm, $this->algorithms, true) || \array_key_exists('crit', $header)) {
-            throw new Refused(Reason::Algorithm);
-        }
-        $key = $keys->typed(Json::text($header, 'kid'), $algorithm);
-        $checking = $algorithm === 'EdDSA' ? Jwks::ed25519($key) : Jwks::rsa($key);
-        $signature = Base64Url::decoded($written) ?? throw $malformed;
-        $signed = "{$head}.{$body}";
-        $holds = $checking instanceof PublicKey
-            ? Ed25519::verifies($checking, $signed, $signature)
-            : openssl_verify($signed, $signature, $checking, OPENSSL_ALGO_SHA256) === 1;
-        if (!$holds) {
-            throw new Refused(Reason::WrongSignature);
-        }
+        $algorithm = Token::asked(fn(): Algorithm => $read->algorithm($this->algorithms), self::WHAT);
+        Token::signed($read, $keys, $algorithm, self::WHAT);
+        $signed = $read->signingInput();
         $until = $this->believed($claims, Time::seconds($now));
         $issuer = $claims['iss'];
         $subject = $claims['sub'];
@@ -297,17 +280,16 @@ final readonly class IdTokenRules
     }
 
     /**
-     * The object `part` writes, as JSON in base64 for a URL, by its names. Nothing where it writes
-     * anything else, a list included. An object within it stays an object, so that no claim that is
-     * an object is read as a list.
+     * The object the JSON `json` writes, by its names. Nothing where it writes anything else, a list
+     * included. An object within it stays an object, so that no claim that is an object is read as a
+     * list.
      *
      * @return ?array<mixed>
      */
-    private static function object(#[SensitiveParameter] string $part): ?array
+    private static function object(#[SensitiveParameter] string $json): ?array
     {
-        $json = Base64Url::decoded($part);
         // Read once as the other implementations read it, and once more to tell an object from a list.
-        if ($json === null || Json::read($json) === null) {
+        if (Json::read($json) === null) {
             return null;
         }
         $value = json_decode($json, false, 512, JSON_THROW_ON_ERROR);

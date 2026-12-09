@@ -47,10 +47,13 @@ try {
   byte differed or what was presented. Its `Reason` is the same word in
   every language.
 - `OpenId` verifies a delivery that carries a signed token, such as Google
-  Pub/Sub push, against the issuer's `Jwks`, which are the caller's to
-  fetch and keep.
+  Pub/Sub push, against the issuer's keys, which are the caller's to fetch
+  and keep, read as a `JwkSet` of `nightworksio/lunarlight-crypto`: a key
+  it cannot read is passed over, and a token that names one is refused as
+  `unusable_key`. The token is read by that package's `Compact`.
 - `IdTokenRules::check` checks an OpenID Connect ID token against the
-  rules its caller states: its signature first (RS256 or EdDSA), then its
+  rules its caller states: its signature first (`Algorithm::RsaPkcs1Sha256`
+  or `Algorithm::Ed25519` of the crypto package), then its
   issuer, its audiences and party, its times, how long ago the user signed
   in, its nonce, and a pattern for each claim named. The `IdToken` it
   answers shows its issuer and nothing it says of whom.
@@ -76,7 +79,7 @@ or serialised with it.
 
 The extension is the Rust engine compiled, and is only faster. Where it is
 loaded and says it is of this package's version, `Verifier`, `Signer`,
-`OpenId`, `Jwks` and `IdTokenRules` hand their work to it, and they answer as they do
+`OpenId` and `IdTokenRules` hand their work to it, and they answer as they do
 without it: nothing in the code that uses them changes, and the vectors are
 run both ways. What the engine has no word for is checked by the code here:
 a `Scheme` made of other parts than a vendor's, `Scheme::body`,

@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Lunarlight\Webhook\Tests;
 
 use DateTimeImmutable;
+use Lunarlight\Crypto\Algorithm;
+use Lunarlight\Crypto\JwkSet;
+use Lunarlight\Crypto\KeyError;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tools\Input;
 use Lunarlight\Tools\Vector;
@@ -12,15 +15,16 @@ use Lunarlight\Tools\VectorsTestCase;
 use Lunarlight\Webhook\Encoding;
 use Lunarlight\Webhook\Hash;
 use Lunarlight\Webhook\IdTokenRules;
-use Lunarlight\Webhook\Jwks;
 use Lunarlight\Webhook\Key;
 use Lunarlight\Webhook\OpenId;
+use Lunarlight\Webhook\Reason;
 use Lunarlight\Webhook\Refused;
 use Lunarlight\Webhook\Scheme;
 use Lunarlight\Webhook\Sent;
 use Lunarlight\Webhook\Vendor;
 use Lunarlight\Webhook\Verified;
 use Lunarlight\Webhook\Verifier;
+use RuntimeException;
 
 /** What an input holds is in `vectors/webhook/README.md`. */
 final class VectorsTest extends VectorsTestCase
@@ -80,7 +84,7 @@ final class VectorsTest extends VectorsTestCase
     {
         $expected = OpenId::google($given->text('audience'), $given->text('email'));
 
-        return $expected->verify($headers, Jwks::read(Vector::json($given->any('jwks'))), $now);
+        return $expected->verify($headers, self::keys($given), $now);
     }
 
     /** The ID token an input presents, held to the rules it states. */
@@ -97,14 +101,35 @@ final class VectorsTest extends VectorsTestCase
             $given->texts('audiences'),
             party: $given->maybe('party'),
             nonce: $given->maybe('nonce'),
-            algorithms: $given->has('algorithms') ? $given->texts('algorithms') : IdTokenRules::ALGORITHMS,
+            algorithms: $given->has('algorithms')
+                ? array_map(
+                    static fn(string $name): Algorithm => Algorithm::fromJws($name)
+                        ?? throw new RuntimeException("no algorithm is named {$name}"),
+                    $given->texts('algorithms'),
+                )
+                : IdTokenRules::ALGORITHMS,
             leeway: $seconds('leeway') ?? 60,
             maxAge: $seconds('max_age'),
             lifetime: $seconds('lifetime'),
             claims: $claims,
         );
 
-        return $rules->check($given->text('token'), Jwks::read(Vector::json($given->any('jwks'))), $now)->verified;
+        return $rules->check($given->text('token'), self::keys($given), $now)->verified;
+    }
+
+    /**
+     * The issuer's keys an input holds, as the crypto package reads them: a set that cannot be read is
+     * a key that cannot be used, as the engine says.
+     *
+     * @throws Refused
+     */
+    private static function keys(Input $given): JwkSet
+    {
+        try {
+            return JwkSet::read(Vector::json($given->any('jwks')));
+        } catch (KeyError) {
+            throw new Refused(Reason::UnusableKey);
+        }
     }
 
     public static function own(Input $scheme): Scheme

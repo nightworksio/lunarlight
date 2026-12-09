@@ -8,10 +8,11 @@ use DateTimeImmutable;
 use InvalidArgumentException;
 use LogicException;
 use Lunarlight\Bytes\Extension;
+use Lunarlight\Crypto\Algorithm;
+use Lunarlight\Crypto\JwkSet;
 use Lunarlight\Webhook\IdToken;
 use Lunarlight\Webhook\IdTokenRules;
 use Lunarlight\Webhook\Internal\Claims;
-use Lunarlight\Webhook\Jwks;
 use Lunarlight\Webhook\Proof;
 use Lunarlight\Webhook\Reason;
 use Lunarlight\Webhook\Refused;
@@ -214,8 +215,11 @@ final class IdTokenTest extends TestCase
         ] as $head) {
             self::assertRefusedAs(Reason::Algorithm, self::signed(head: $head));
         }
-        self::assertRefusedAs(Reason::Algorithm, self::signed(), ['algorithms' => ['RS256']]);
-        self::assertSame(self::ISSUER, self::check(self::signed(), ['algorithms' => ['EdDSA']])->issuer);
+        self::assertRefusedAs(Reason::Algorithm, self::signed(), ['algorithms' => [Algorithm::RsaPkcs1Sha256]]);
+        self::assertSame(self::ISSUER, self::check(self::signed(), ['algorithms' => [Algorithm::Ed25519]])->issuer);
+        // RFC 9864 names the algorithm by its curve.
+        $curved = self::signed(head: ['alg' => 'Ed25519', 'kid' => 'ed']);
+        self::assertSame(self::ISSUER, self::check($curved)->issuer);
     }
 
     public function testAKeyIsTheOneTheTokenNamesOrElseTheOnlyOne(): void
@@ -226,8 +230,10 @@ final class IdTokenTest extends TestCase
         self::assertRefusedAs(Reason::UnknownKey, $unnamed, [], []);
         self::assertRefusedAs(Reason::UnknownKey, self::signed(head: ['alg' => 'EdDSA', 'kid' => 'other']));
         self::assertRefusedAs(Reason::Algorithm, $unnamed, [], [self::$rsaKey]);
-        self::assertRefusedAs(Reason::Algorithm, $unnamed, [], [null]);
-        self::assertRefusedAs(Reason::Algorithm, $unnamed, [], ['key']);
+        // A member that is no key is passed over, and leaves no key to take.
+        self::assertRefusedAs(Reason::UnknownKey, $unnamed, [], [null]);
+        self::assertRefusedAs(Reason::UnknownKey, $unnamed, [], ['key']);
+        self::assertSame(self::ISSUER, self::check($unnamed, [], ['key', self::$edKey])->issuer);
         $named = self::signed(head: ['alg' => 'EdDSA', 'kid' => 'ed']);
         self::assertRefusedAs(Reason::UnknownKey, $named, [], ['ed', null, ['kid' => 'other']]);
     }
@@ -235,10 +241,12 @@ final class IdTokenTest extends TestCase
     /** @return iterable<string, array{array<string, mixed>, Reason}> */
     public static function keys(): iterable
     {
-        yield 'of another type' => [['kty' => 'RSA'], Reason::Algorithm];
-        yield 'of an elliptic curve' => [['kty' => 'EC'], Reason::Algorithm];
-        yield 'on another curve' => [['crv' => 'X25519'], Reason::Algorithm];
-        yield 'on no curve' => [['crv' => null], Reason::Algorithm];
+        // A key that is not read is passed over, and a token that names it names one that cannot be
+        // used.
+        yield 'of another type' => [['kty' => 'RSA'], Reason::UnusableKey];
+        yield 'of an elliptic curve' => [['kty' => 'EC'], Reason::UnusableKey];
+        yield 'on another curve' => [['crv' => 'X25519'], Reason::UnusableKey];
+        yield 'on no curve' => [['crv' => null], Reason::UnusableKey];
         yield 'for another algorithm' => [['alg' => 'RS256'], Reason::Algorithm];
         yield 'for encryption' => [['use' => 'enc'], Reason::Algorithm];
         yield 'too short' => [['x' => 'AAAA'], Reason::UnusableKey];
@@ -492,7 +500,8 @@ final class IdTokenTest extends TestCase
             ['issuers' => [1]],
             ['audiences' => [self::AUDIENCE, null]],
             ['algorithms' => ['none']],
-            ['algorithms' => [['RS256']]],
+            ['algorithms' => ['RS256']],
+            ['algorithms' => [Algorithm::HmacSha256]],
             ['leeway' => -1],
             ['maxAge' => -1],
             ['lifetime' => -1],
@@ -600,9 +609,9 @@ final class IdTokenTest extends TestCase
     }
 
     /** @param ?list<mixed> $keys */
-    private static function jwks(?array $keys = null): Jwks
+    private static function jwks(?array $keys = null): JwkSet
     {
-        return Jwks::read((string) json_encode(['keys' => $keys ?? [self::$edKey, self::$rsaKey]]));
+        return JwkSet::read((string) json_encode(['keys' => $keys ?? [self::$edKey, self::$rsaKey]]));
     }
 
     /**

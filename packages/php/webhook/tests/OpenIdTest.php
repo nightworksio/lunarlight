@@ -6,8 +6,8 @@ namespace Lunarlight\Webhook\Tests;
 
 use DateTimeImmutable;
 use Lunarlight\Bytes\Extension;
-use Lunarlight\Crypto\Base64Url;
-use Lunarlight\Webhook\Jwks;
+use Lunarlight\Crypto\JwkSet;
+use Lunarlight\Crypto\PublicKey;
 use Lunarlight\Webhook\OpenId;
 use Lunarlight\Webhook\Proof;
 use Lunarlight\Webhook\Reason;
@@ -88,9 +88,10 @@ final class OpenIdTest extends TestCase
     {
         $details = openssl_pkey_get_details(self::$key);
         self::assertIsArray($details);
-        $written = static fn(string $modulus, string $exponent): string => Jwks::rsa(
-            ['n' => Base64Url::encoded($modulus), 'e' => Base64Url::encoded($exponent)],
-        );
+        $written = static fn(string $modulus, string $exponent): string => PublicKey::rsa(
+            $modulus,
+            $exponent,
+        )->toPem();
         self::assertSame($details['key'], $written(self::$numbers['n'], self::$numbers['e']));
         foreach (["\x7F", "\x81", "\x01\xFF\xFF\xFF\xFF"] as $exponent) {
             // A modulus whose first bit is not set, which DER writes with no zero before it.
@@ -168,7 +169,8 @@ final class OpenIdTest extends TestCase
             'Bearer' => Reason::Malformed,
             "Bearer {$head}.{$head}!.{$longest}" => Reason::Malformed,
             "Bearer {$head}!.{$head}.{$longest}" => Reason::Malformed,
-            'Bearer ' . self::part('7') . ".{$claims}.{$longest}" => Reason::Algorithm,
+            // A header that is no JSON object is no token's.
+            'Bearer ' . self::part('7') . ".{$claims}.{$longest}" => Reason::Malformed,
             'Bearer ' . self::part('{') . ".{$claims}.{$longest}" => Reason::Malformed,
             "Bearer {$head}.{$claims}." . str_repeat('A', 16 * 1024 - \strlen("{$head}.{$claims}.") + 1)
                 => Reason::Malformed,
@@ -185,11 +187,12 @@ final class OpenIdTest extends TestCase
 
     public function testKeysThatAreNoObjectsAreLeftOut(): void
     {
-        $keys = Jwks::read((string) json_encode(['keys' => ['1', null, ['kid' => 1]]]));
-        VerifierTest::assertRefused(Reason::UnknownKey, static fn(): string => $keys->pem('1', 'RS256'));
-        foreach (['{"keys":{"a":{}}}', '{"keys":1}', '[]', '{'] as $set) {
-            VerifierTest::assertRefused(Reason::UnusableKey, static fn(): Jwks => Jwks::read($set));
-        }
+        $keys = JwkSet::read((string) json_encode(['keys' => ['1', null, ['kid' => 1]]]));
+        self::assertSame(3, $keys->skipped());
+        VerifierTest::assertRefused(
+            Reason::UnknownKey,
+            static fn(): Verified => self::expected()->verify(['Authorization' => 'Bearer ' . self::token()], $keys),
+        );
     }
 
     /**
@@ -223,11 +226,11 @@ final class OpenIdTest extends TestCase
     }
 
     /** @param array{n: string, e: string} $numbers */
-    private static function jwks(array $numbers): Jwks
+    private static function jwks(array $numbers): JwkSet
     {
         $key = ['kid' => '1', 'kty' => 'RSA', 'n' => self::part($numbers['n']), 'e' => self::part($numbers['e'])];
 
-        return Jwks::read((string) json_encode(['keys' => [['kid' => '0'], $key]]));
+        return JwkSet::read((string) json_encode(['keys' => [['kid' => '0'], $key]]));
     }
 
     private static function part(string $bytes): string
