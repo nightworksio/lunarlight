@@ -232,7 +232,10 @@ final readonly class PullRequest
         };
         $upper = strtoupper($title);
         $marked = $forge === Forge::Forgejo
-            && array_any(self::FORGEJO_DRAFTS, static fn(string $mark): bool => str_starts_with($upper, $mark));
+            && array_any(self::FORGEJO_DRAFTS, static fn(
+                #[SensitiveParameter]
+                string $mark,
+            ): bool => str_starts_with($upper, $mark));
 
         return new self(
             $number,

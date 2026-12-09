@@ -34,7 +34,10 @@ final readonly class Account
         if ($forge === Forge::GitLab) {
             $username = Read::text(Read::members($node, ['username']), 'username');
             $bot = str_contains($username, self::TOKEN_BOT)
-                || array_any(self::GITLAB_BOT_ENDS, static fn(string $end): bool => str_ends_with($username, $end));
+                || array_any(self::GITLAB_BOT_ENDS, static fn(
+                    #[SensitiveParameter]
+                    string $end,
+                ): bool => str_ends_with($username, $end));
 
             return new self($username, $bot);
         }

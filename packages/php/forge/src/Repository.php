@@ -141,7 +141,7 @@ final readonly class Repository
                 $forge === Forge::GitLab
                     && !array_any(
                         $issue->labels,
-                        static fn(string $label): bool => str_contains($label, ','),
+                        static fn(#[SensitiveParameter] string $label): bool => str_contains($label, ','),
                     ) => implode(',', $issue->labels),
                 default => throw new ForgeError(Kind::Unsupported),
             };
@@ -324,7 +324,7 @@ final readonly class Repository
             $gitlab ? 'ref' : 'target_commitish' => $release->target,
             'name' => $release->name,
             $gitlab ? 'description' : 'body' => $release->body,
-        ], static fn(?string $value): bool => $value !== null);
+        ], static fn(#[SensitiveParameter] ?string $value): bool => $value !== null);
         if (!$gitlab) {
             $body['draft'] = $release->draft;
             $body['prerelease'] = $release->prerelease;
