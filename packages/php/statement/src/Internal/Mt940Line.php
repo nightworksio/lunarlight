@@ -54,8 +54,11 @@ final readonly class Mt940Line
         int $around,
     ): self|Flaw|string {
         $rest = new Mt940Rest(Text::trim($content));
-        $digit = static fn(string $glyph): bool => \strlen($glyph) === 1 && strspn($glyph, '0123456789') === 1;
-        $capital = static fn(string $glyph): bool => \strlen($glyph) === 1
+        $digit = static fn(
+            #[SensitiveParameter]
+            string $glyph,
+        ): bool => \strlen($glyph) === 1 && strspn($glyph, '0123456789') === 1;
+        $capital = static fn(#[SensitiveParameter] string $glyph): bool => \strlen($glyph) === 1
             && strspn($glyph, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') === 1;
         $valueDigits = $rest->exactly(6, $digit);
         if ($valueDigits === null) {
@@ -76,15 +79,15 @@ final readonly class Mt940Line
         $type = self::kind($rest, $digit, $capital);
         $customer = $rest->upTo(
             self::CUSTOMER_REFERENCE,
-            static fn(string $glyph): bool => $glyph !== '/' && $glyph !== "\n",
+            static fn(#[SensitiveParameter] string $glyph): bool => $glyph !== '/' && $glyph !== "\n",
         );
         $bank = $rest->skip('//') ? $rest->upTo(
             self::BANK_REFERENCE,
-            static fn(string $glyph): bool => $glyph !== "\n",
+            static fn(#[SensitiveParameter] string $glyph): bool => $glyph !== "\n",
         ) : '';
         $supplementary = $rest->skip("\n") ? $rest->upTo(
             self::SUPPLEMENTARY,
-            static fn(string $glyph): bool => $glyph !== "\n",
+            static fn(#[SensitiveParameter] string $glyph): bool => $glyph !== "\n",
         ) : '';
         if (!$rest->done()) {
             return self::SHAPE;
@@ -145,7 +148,10 @@ final readonly class Mt940Line
         if (
             $ahead->exactly(
                 3,
-                static fn(string $glyph): bool => $capital($glyph) || $digit($glyph) || $glyph === ' ',
+                static fn(
+                    #[SensitiveParameter]
+                    string $glyph,
+                ): bool => $capital($glyph) || $digit($glyph) || $glyph === ' ',
             ) === null
         ) {
             return null;

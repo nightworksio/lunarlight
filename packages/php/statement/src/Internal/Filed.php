@@ -43,7 +43,7 @@ final class Filed
     /** @return list<Open> */
     public function finish(): array
     {
-        return array_map(static function (array $filed): Open {
+        return array_map(static function (#[SensitiveParameter] array $filed): Open {
             [$statement, $notBooked] = $filed;
             if ($notBooked > 0) {
                 $statement->remarks[] = ['not_booked' => ['count' => $notBooked]];

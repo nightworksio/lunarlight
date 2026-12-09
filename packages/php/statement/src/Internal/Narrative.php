@@ -165,7 +165,10 @@ final class Narrative
             $from = $start + \strlen($keyword) + 1;
             $end = self::valueEnd($purpose, $from);
             $value = substr($purpose, $from, $end - $from);
-            $found = array_values(array_filter($found, static fn(array $known): bool => $known[0] !== $keyword));
+            $found = array_values(array_filter($found, static fn(
+                #[SensitiveParameter]
+                array $known,
+            ): bool => $known[0] !== $keyword));
             if ($value !== '') {
                 $found[] = [$keyword, $value];
             }

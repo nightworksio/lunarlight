@@ -72,7 +72,10 @@ final class CamtEntry
         $found = self::shares($details, $whole, $debit, $context);
         if (
             $found !== null
-            && Total::of(array_map(static fn(array $share): int => $share[1]->minor, $found))->is($whole->minor)
+            && Total::of(array_map(static fn(
+                #[SensitiveParameter]
+                array $share,
+            ): int => $share[1]->minor, $found))->is($whole->minor)
         ) {
             return self::split($base, $found, $context);
         }
@@ -94,7 +97,7 @@ final class CamtEntry
                 $code->stated('Domn', 'Fmly', 'Cd'),
                 $code->stated('Domn', 'Fmly', 'SubFmlyCd'),
             ],
-            static fn(?string $part): bool => $part !== null,
+            static fn(#[SensitiveParameter] ?string $part): bool => $part !== null,
         );
 
         return $parts === [] ? null : implode('/', $parts);
@@ -113,7 +116,7 @@ final class CamtEntry
     {
         $role = $debit ? 'Cdtr' : 'Dbtr';
         // Since version 8 the party sits one element deeper.
-        $name = static fn(string $named): ?string => $detail->stated('RltdPties', $named, 'Nm')
+        $name = static fn(#[SensitiveParameter] string $named): ?string => $detail->stated('RltdPties', $named, 'Nm')
             ?? $detail->stated('RltdPties', $named, 'Pty', 'Nm');
         $account = "{$role}Acct";
         $agent = "{$role}Agt";

@@ -239,7 +239,7 @@ final class Text
     private static function small(): array
     {
         $small = [];
-        $point = static fn(string $hex): int => (int) hexdec($hex);
+        $point = static fn(#[SensitiveParameter] string $hex): int => (int) hexdec($hex);
         $text = @file_get_contents(\dirname(__DIR__, 2) . '/data/lower.txt');
         $text = \is_string($text) ? $text : throw new RuntimeException('data/lower.txt cannot be read');
         foreach (explode("\n", rtrim($text, "\n")) as $line) {
@@ -247,7 +247,10 @@ final class Text
             if ($fields[0] === 'm') {
                 $small[self::chr($point($fields[1]))] = implode(
                     '',
-                    array_map(static fn(string $one): string => self::chr($point($one)), explode(' ', $fields[2])),
+                    array_map(static fn(
+                        #[SensitiveParameter]
+                        string $one,
+                    ): string => self::chr($point($one)), explode(' ', $fields[2])),
                 );
             } elseif ($fields[0] === 'r') {
                 for ($at = $point($fields[1]); $at <= $point($fields[2]); $at += (int) $fields[3]) {

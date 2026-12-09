@@ -40,7 +40,10 @@ final class Formats
             return self::camt($head);
         }
         $lines = Text::lines($head);
-        if (array_any($lines, static fn(string $line): bool => str_starts_with(Text::trimStart($line), ':20:'))) {
+        if (array_any($lines, static fn(
+            #[SensitiveParameter]
+            string $line,
+        ): bool => str_starts_with(Text::trimStart($line), ':20:'))) {
             return 'mt940';
         }
         if (Coda::heads($lines[0] ?? '')) {

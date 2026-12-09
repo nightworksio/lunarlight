@@ -104,7 +104,7 @@ final class Row
     /** Whether every cell is blank. */
     public function blank(): bool
     {
-        return array_all($this->cells, static fn(string $cell): bool => Text::trim($cell) === '');
+        return array_all($this->cells, static fn(#[SensitiveParameter] string $cell): bool => Text::trim($cell) === '');
     }
 
     /** The cell at `index`, or the empty text where the row is shorter. */

@@ -60,13 +60,16 @@ final class PayPalRollup
         $others = array_values(
             array_filter(
                 array_map(static fn(Money $leg): string => $leg->currency, $legs),
-                static fn(string $other): bool => $other !== $native,
+                static fn(#[SensitiveParameter] string $other): bool => $other !== $native,
             ),
         );
         $first = $others[0] ?? null;
 
         return $restated && $first !== null
-            && array_all($others, static fn(string $other): bool => $other === $first) ? $first : null;
+            && array_all($others, static fn(
+                #[SensitiveParameter]
+                string $other,
+            ): bool => $other === $first) ? $first : null;
     }
 
     /** The one statement of the export, with `held` rows not booked. */
@@ -159,7 +162,10 @@ final class PayPalRollup
         }
         $first = $seen[0] ?? null;
 
-        return array_all($seen, static fn(string $other): bool => $other === $first) ? $first : null;
+        return array_all($seen, static fn(
+            #[SensitiveParameter]
+            string $other,
+        ): bool => $other === $first) ? $first : null;
     }
 
     /** What was charged beside `gross`: what the net leaves of it, or the fee column. */
@@ -243,7 +249,7 @@ final class PayPalRollup
         }
         $ids = array_filter(
             array_map(static fn(PayPalLine $leg): ?string => $leg->id, $conversions),
-            static fn(?string $id): bool => $id !== null,
+            static fn(#[SensitiveParameter] ?string $id): bool => $id !== null,
         );
         $made->note('conversion_ids', implode(' ', $ids));
         $booking = [$made];
