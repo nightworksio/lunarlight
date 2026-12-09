@@ -21,7 +21,7 @@ mod runner {
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_http::Headers;
     use lunarlight_secret::Secret;
-    use lunarlight_testkit::vectors::{answer_every, described};
+    use lunarlight_testkit::vectors::{Vector, described, without_seams};
     use lunarlight_testkit::{FakeClock, FakeSeen, answered};
     use lunarlight_webhook::{
         Encoding, Hash, Key, Keys, Refused, Scheme, Seen, Sent, Verified, openid, vendors, verify,
@@ -35,11 +35,17 @@ mod runner {
         RustCrypto::verifying().taking_rsa_from(openid::FEWEST_RSA_BITS)
     }
 
-    /// Every vector under `vectors/webhook/`, as its case and its text,
-    /// read when the test runs.
-    fn vectors() -> Vec<(String, String)> {
-        let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/webhook");
-        lunarlight_testkit::vectors::read(directory).unwrap()
+    /// Where the vectors of `webhook` are.
+    const VECTORS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/webhook");
+
+    /// Every vector under `vectors/webhook/`, without its seams, read when
+    /// the test runs, for the tests that look over them all at once.
+    fn vectors() -> Vec<Vector> {
+        lunarlight_testkit::vectors::read(VECTORS)
+            .unwrap()
+            .into_iter()
+            .map(|(_, text)| serde_json::from_str(&without_seams(&text)).unwrap())
+            .collect()
     }
 
     fn list(value: &Value) -> impl Iterator<Item = &Value> {
@@ -180,31 +186,31 @@ mod runner {
 
     #[test]
     fn every_vector_is_answered() {
-        answer_every(vectors(), |text| {
-            let mut vector: Value = serde_json::from_str(&text.replace("<>", "")).unwrap();
-            let answer = match answer(&vector["input"]) {
-                Ok(verified) => json!({ "ok": {
-                    "proof": verified.proof().name(),
-                    "id": verified.id(),
-                } }),
-                Err(refused) => json!({ "error": refused.kind() }),
-            };
-            (vector["expect"].take(), answer)
-        })
+        lunarlight_testkit::vectors::answer_vectors_with(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/webhook"),
+            "webhook",
+            |_, text| Some(without_seams(&text)),
+            |vector: Vector| {
+                let answer = match answer(&vector.input) {
+                    Ok(verified) => json!({ "ok": {
+                        "proof": verified.proof().name(),
+                        "id": verified.id(),
+                    } }),
+                    Err(refused) => json!({ "error": refused.kind() }),
+                };
+                (vector.expect, answer)
+            },
+        )
         .unwrap();
     }
 
     #[test]
     fn every_vendor_has_a_vector_it_accepts_and_one_it_refuses() {
-        let vectors: Vec<Value> = vectors()
-            .into_iter()
-            .map(|(_, text)| serde_json::from_str(&text.replace("<>", "")).unwrap())
-            .collect();
+        let vectors = vectors();
         for vendor in vendors::ALL {
             for answer in ["ok", "error"] {
                 let held = vectors.iter().any(|vector| {
-                    vector["input"]["vendor"] == vendor.name()
-                        && vector["expect"].get(answer).is_some()
+                    vector.input["vendor"] == vendor.name() && vector.expect.get(answer).is_some()
                 });
                 assert!(held, "{} has no vector with {answer}", vendor.name());
             }
@@ -346,16 +352,15 @@ mod runner {
         fn every_signed_delivery_is_signed_again_to_the_same_answer() {
             let mut signed: BTreeMap<String, usize> = BTreeMap::new();
             let mut reproduced: BTreeMap<String, usize> = BTreeMap::new();
-            for (case, text) in vectors() {
-                let vector: Value = serde_json::from_str(&text.replace("<>", "")).unwrap();
-                let input = &vector["input"];
+            for vector in vectors() {
+                let (case, input) = (&vector.case, &vector.input);
                 let by_key = input.get("openid").is_none() && input.get("id_token").is_none();
-                if vector["expect"]["ok"]["proof"] != "signed" || !by_key {
+                if vector.expect["ok"]["proof"] != "signed" || !by_key {
                     continue;
                 }
                 let name = scheme(input).name().to_owned();
                 let carried = headers(input);
-                let again = signed_again(&case, input);
+                let again = signed_again(case, input);
                 assert!(!again.is_empty(), "{case}: no key signs it");
                 for (written, keys) in again {
                     let mut sent = input.clone();
@@ -365,7 +370,7 @@ mod runner {
                         answer(&sent).unwrap_or_else(|refused| panic!("{case}: {refused}"));
                     let answered =
                         json!({ "ok": { "proof": verified.proof().name(), "id": verified.id() } });
-                    assert_eq!(answered, vector["expect"], "{case}");
+                    assert_eq!(answered, vector.expect, "{case}");
                     *signed.entry(name.clone()).or_default() += 1;
                     let same = written.headers().iter().all(|(name, value)| {
                         carried
