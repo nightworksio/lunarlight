@@ -34,7 +34,7 @@ use saphyr_parser::{Event, Parser, ScalarStyle};
 
 use crate::document::Held;
 use crate::offsets::Offsets;
-use crate::read::held;
+use crate::read::{held, written_tag};
 use crate::{Error, Kind, Options, read};
 
 mod spell;
@@ -285,8 +285,15 @@ impl Walker<'_, '_> {
                 if anchor != 0 {
                     return Some(Err((Kind::Shared, start)));
                 }
-                let block = matches!(style, ScalarStyle::Literal | ScalarStyle::Folded);
-                let end = if block { trimmed(self.text, end) } else { end };
+                let end = match style {
+                    ScalarStyle::Literal | ScalarStyle::Folded => trimmed(self.text, end),
+                    // The parser's quoted scalar goes on over the comment
+                    // after its closing quote, which is no part of it.
+                    ScalarStyle::SingleQuoted | ScalarStyle::DoubleQuoted => {
+                        closing(self.text, start).unwrap_or(end)
+                    }
+                    ScalarStyle::Plain => end,
+                };
                 let member = self.open.last().is_some_and(|frame| frame.mapping);
                 let text = said.into_owned();
                 let target = Target {
@@ -447,6 +454,33 @@ fn index(step: &str) -> Option<usize> {
     let digits = step.bytes().all(|byte| byte.is_ascii_digit());
     let leading = step.len() > 1 && step.starts_with('0');
     (digits && !leading).then(|| step.parse().ok()).flatten()
+}
+
+/// Where the quoted scalar whose properties start at byte `start` ends:
+/// past its closing quote. A `'` is written twice inside single quotes, and
+/// `\` escapes the character after it inside double quotes.
+fn closing(text: &str, start: usize) -> Option<usize> {
+    let tag = written_tag(text, start).map_or(0, str::len);
+    let own = text.get(start.saturating_add(tag)..)?;
+    let own = own.trim_start_matches([' ', '\t', '\n', '\r']);
+    let at = text.len().saturating_sub(own.len());
+    let quote = own.chars().next()?;
+    let mut characters = own.char_indices().skip(1);
+    while let Some((offset, character)) = characters.next() {
+        match (quote, character) {
+            ('\'', '\'') if own.get(offset.saturating_add(1)..)?.starts_with('\'') => {
+                characters.next();
+            }
+            ('"', '\\') => {
+                characters.next();
+            }
+            (_, closing) if closing == quote => {
+                return Some(at.saturating_add(offset).saturating_add(1));
+            }
+            _ => {}
+        }
+    }
+    None
 }
 
 /// The column of byte `at`: how many bytes stand before it on its line.

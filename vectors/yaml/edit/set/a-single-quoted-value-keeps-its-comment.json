@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/a-single-quoted-value-keeps-its-comment",
+  "input": {
+    "text": "a: 'x''y' # c\nb: 1\n",
+    "path": [
+      "a"
+    ],
+    "value": "it's"
+  },
+  "expect": {
+    "ok": "a: 'it''s' # c\nb: 1\n"
+  }
+}

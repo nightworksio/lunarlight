@@ -430,3 +430,27 @@ fn a_tagged_scalar_is_set_without_its_tag_where_tags_are_taken() {
         Err("tag")
     );
 }
+
+#[test]
+fn a_quoted_value_keeps_the_comment_after_it() {
+    assert_eq!(
+        set_in("a: 'x' # c\n", "a", Scalar::Text("it's")).unwrap(),
+        "a: 'it''s' # c\n"
+    );
+    assert_eq!(
+        set_in("a: \"x\\\"\" # c\n", "a", Scalar::Text("y")).unwrap(),
+        "a: \"y\" # c\n"
+    );
+    assert_eq!(
+        set_in("a: 'x''y' # c\n", "a", Scalar::Text("z")).unwrap(),
+        "a: 'z' # c\n"
+    );
+    let options = Options::new().tags(true);
+    let text = "db: !secret 'x' # kept elsewhere\n";
+    assert_eq!(
+        set(text, &["db"], Scalar::Text("y"), &options).unwrap(),
+        "db: 'y' # kept elsewhere\n"
+    );
+    assert_eq!(closing("'open", 0), None);
+    assert_eq!(closing("x", 9), None);
+}

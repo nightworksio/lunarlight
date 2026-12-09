@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/set/a-tagged-quoted-value-keeps-its-comment",
+  "input": {
+    "text": "db: !secret 'x' # kept elsewhere\n",
+    "tags": true,
+    "path": [
+      "db"
+    ],
+    "value": "y"
+  },
+  "expect": {
+    "ok": "db: 'y' # kept elsewhere\n"
+  }
+}

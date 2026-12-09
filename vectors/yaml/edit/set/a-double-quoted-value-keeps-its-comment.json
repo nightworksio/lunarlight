@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/a-double-quoted-value-keeps-its-comment",
+  "input": {
+    "text": "a: \"x\\\"\" # c\n",
+    "path": [
+      "a"
+    ],
+    "value": "y"
+  },
+  "expect": {
+    "ok": "a: \"y\" # c\n"
+  }
+}
