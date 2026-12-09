@@ -65,7 +65,10 @@ final class PcreTest extends TestCase
             self::fail('the replacement was not called');
         } catch (LogicException $thrown) {
             $handed = (string) json_encode(array_column($thrown->getTrace(), 'args'), JSON_PARTIAL_OUTPUT_ON_ERROR);
-            $frame = array_find($thrown->getTrace(), static fn(array $frame): bool => $frame['function'] === 'replacedBy');
+            $frame = array_find(
+                $thrown->getTrace(),
+                static fn(array $frame): bool => $frame['function'] === 'replacedBy',
+            );
             self::assertInstanceOf(SensitiveParameterValue::class, $frame['args'][2] ?? null);
             self::assertStringNotContainsString('s3cr3t', $handed);
         } finally {

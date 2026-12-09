@@ -79,7 +79,10 @@ final class ListsTest extends TestCase
         $sorted = $items;
         usort($sorted, $order);
         self::assertSame($sorted, Lists::sorted($items, $order));
-        self::assertSame($sorted, Lists::sorted(array_combine(array_map(strval(...), array_keys($items)), $items), $order));
+        self::assertSame(
+            $sorted,
+            Lists::sorted(array_combine(array_map(strval(...), array_keys($items)), $items), $order),
+        );
     }
 
     /** @return iterable<string, array{Closure(Closure): mixed}> */
@@ -110,7 +113,10 @@ final class ListsTest extends TestCase
             self::fail('the callback was not called');
         } catch (LogicException $thrown) {
             self::assertFalse(self::shows($thrown));
-            $frame = array_find($thrown->getTrace(), static fn(array $frame): bool => ($frame['class'] ?? '') === Lists::class);
+            $frame = array_find(
+                $thrown->getTrace(),
+                static fn(array $frame): bool => ($frame['class'] ?? '') === Lists::class,
+            );
             self::assertIsArray($frame);
             self::assertContainsOnlyInstancesOf(SensitiveParameterValue::class, array_filter(
                 $frame['args'] ?? [],
@@ -126,7 +132,10 @@ final class ListsTest extends TestCase
     {
         $ignored = ini_set('zend.exception_ignore_args', '0');
         try {
-            array_map(static fn(#[SensitiveParameter] mixed $item): never => throw new LogicException('thrown'), ['s3cr3t']);
+            array_map(
+                static fn(#[SensitiveParameter] mixed $item): never => throw new LogicException('thrown'),
+                ['s3cr3t'],
+            );
         } catch (LogicException $thrown) {
             self::assertTrue(self::shows($thrown));
         } finally {
