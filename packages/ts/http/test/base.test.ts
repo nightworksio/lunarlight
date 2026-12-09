@@ -198,3 +198,15 @@ test('a text is parted as RFC 3986 parts one', () => {
         fragment: undefined,
     });
 });
+
+test('a port is 16 bits, with any zeros before it', () => {
+    for (const port of ['0', '65535', '065535', '0000000000000000000080', '00']) {
+        expect(Base.new(`https://api.example:${port}/v1`, 'refused').path()).toBe('/v1');
+    }
+    for (const port of ['65536', '99999', '100000', '4294967297', '9'.repeat(40)]) {
+        expect(originOf(`https://api.example:${port}/`)).toBeUndefined();
+        expect(() => Base.new(`https://api.example:${port}/v1`, 'refused')).toThrow(
+            expect.objectContaining({ kind: 'host' }),
+        );
+    }
+});

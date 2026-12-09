@@ -29,7 +29,7 @@ const SAYS: Readonly<Record<BaseFault, string>> = {
     scheme: 'is neither https nor http',
     plain: 'is plain http to a host it may not be sent to',
     login: 'has a login in it',
-    host: 'has no host, or a port that is not a number',
+    host: 'has no host, or a port that is not a number up to 65535',
     query: 'has a query',
     fragment: 'has a fragment',
 };
@@ -204,7 +204,10 @@ function lowered(text: string): string {
     return text.replace(/[A-Z]+/g, (capitals) => capitals.toLowerCase());
 }
 
-/** The host of `authority` and its port, where it has a host and any port is digits. */
+/**
+ * The host of `authority` and its port, where it has a host and any port is digits that name a
+ * port: 65535 at most, with any zeros before.
+ */
 function hostAndPort(authority: string): readonly [string, string | undefined] | undefined {
     let host: string;
     let port: string | undefined;
@@ -224,6 +227,11 @@ function hostAndPort(authority: string): readonly [string, string | undefined] |
         host = at < 0 ? authority : authority.slice(0, at);
         port = at < 0 ? undefined : authority.slice(at + 1);
     }
-    const digits = port === undefined || /^\d+$/.test(port);
+    // A port is 16 bits; its digits are counted before any is read as a number, so a long run of
+    // them is refused without overflow.
+    const significant = port?.replace(/^0+/, '') ?? '';
+    const digits =
+        port === undefined ||
+        (/^\d+$/.test(port) && significant.length <= 5 && Number(significant) <= 65_535);
     return host !== '' && host !== '[]' && digits ? [host, port] : undefined;
 }
