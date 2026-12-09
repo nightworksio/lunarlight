@@ -1,0 +1,30 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/compare/icu",
+  "input": {
+    "style": "icu",
+    "placeholder_compare": {
+      "{n, plural, one {# file} other {# files}}": [
+        "{n, plural, one {one file} other {# files}}",
+        "{n, number}",
+        "{count, plural, one {#} other {#}}"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "{n, plural, one {# file} other {# files}}": {
+        "{n, plural, one {one file} other {# files}}": [
+          ["other_count", "named", "n", 0, 43]
+        ],
+        "{n, number}": [
+          ["other_conversion", "named", "n", 0, 11]
+        ],
+        "{count, plural, one {#} other {#}}": [
+          ["missing", "named", "n", 0, 41],
+          ["unknown", "named", "count", 0, 34]
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/compare/mf2",
+  "input": {
+    "style": "mf2",
+    "placeholder_compare": {
+      "{#b}x{/b} {$n :number}": [
+        "{#b}x",
+        "{$n :string} {#b}y{/b}",
+        "{#b}x{/b} {$n :number}"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "{#b}x{/b} {$n :number}": {
+        "{#b}x": [
+          ["missing", "named", "n", 10, 22],
+          ["other_conversion", "markup", "b", 0, 4]
+        ],
+        "{$n :string} {#b}y{/b}": [
+          ["other_conversion", "named", "n", 0, 12]
+        ],
+        "{#b}x{/b} {$n :number}": []
+      }
+    }
+  }
+}

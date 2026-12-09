@@ -1,0 +1,88 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/find/python-brace",
+  "input": {
+    "style": "python_brace",
+    "placeholders": [
+      "",
+      "{0} of {total}",
+      "{} and {}",
+      "{user.name!r:>{width}} {0[1]} {0[}]} {a:%Y-%m-%d}",
+      "{:{}} {}",
+      "{ } {0]} {.x} {!s} {{x}} }} {{",
+      "{0}{0}{1}",
+      "{a",
+      "{",
+      "{0[",
+      "{a:{b}",
+      "{a!}",
+      "{a!",
+      "}",
+      "{a}}",
+      "{a{b}",
+      "{a.}",
+      "{a[b]c}",
+      "{a!x}",
+      "{a!rr}",
+      "{a:{b:{c}}}",
+      "{a:{b:{{}}}}",
+      "{} {0}",
+      "{0} {}",
+      "{1025}"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "": [],
+      "{0} of {total}": [
+        [0, 3, "positional", 0, "", null],
+        [7, 14, "named", "total", "", null]
+      ],
+      "{} and {}": [
+        [0, 2, "next", 0, "", null],
+        [7, 9, "next", 1, "", null]
+      ],
+      "{user.name!r:>{width}} {0[1]} {0[}]} {a:%Y-%m-%d}": [
+        [0, 22, "named", "user", ".name!r:>{width}", ".name!r"],
+        [14, 21, "named", "width", "", null],
+        [23, 29, "positional", 0, "[1]", "[1]"],
+        [30, 36, "positional", 0, "[}]", "[}]"],
+        [37, 49, "named", "a", ":%Y-%m-%d", null]
+      ],
+      "{:{}} {}": [
+        [0, 5, "next", 0, ":{}", null],
+        [2, 4, "next", 1, "", null],
+        [6, 8, "next", 2, "", null]
+      ],
+      "{ } {0]} {.x} {!s} {{x}} }} {{": [
+        [0, 3, "named", " ", "", null],
+        [4, 8, "named", "0]", "", null],
+        [9, 13, "next", 0, ".x", ".x"],
+        [14, 18, "next", 1, "!s", "!s"]
+      ],
+      "{0}{0}{1}": [
+        [0, 3, "positional", 0, "", null],
+        [3, 6, "positional", 0, "", null],
+        [6, 9, "positional", 1, "", null]
+      ],
+      "{a": {"error": ["unterminated", 0, 2]},
+      "{": {"error": ["unterminated", 0, 1]},
+      "{0[": {"error": ["unterminated", 0, 3]},
+      "{a:{b}": {"error": ["unterminated", 0, 6]},
+      "{a!}": {"error": ["unterminated", 0, 4]},
+      "{a!": {"error": ["unterminated", 0, 3]},
+      "}": {"error": ["unmatched_brace", 0, 1]},
+      "{a}}": {"error": ["unmatched_brace", 3, 4]},
+      "{a{b}": {"error": ["bad_name", 0, 3]},
+      "{a.}": {"error": ["bad_name", 0, 4]},
+      "{a[b]c}": {"error": ["bad_name", 0, 7]},
+      "{a!x}": {"error": ["unknown_conversion", 0, 4]},
+      "{a!rr}": {"error": ["unknown_conversion", 0, 5]},
+      "{a:{b:{c}}}": {"error": ["too_deep", 3, 10]},
+      "{a:{b:{{}}}}": {"error": ["too_deep", 3, 11]},
+      "{} {0}": {"error": ["mixed_arguments", 3, 6]},
+      "{0} {}": {"error": ["mixed_arguments", 4, 6]},
+      "{1025}": {"error": ["too_large", 0, 6]}
+    }
+  }
+}

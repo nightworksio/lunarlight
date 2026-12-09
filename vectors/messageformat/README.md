@@ -7,7 +7,8 @@ An implementation reads the plural rules from `locales.txt` in
 `crates/lunarlight-messageformat/data/`, whose README says what it holds.
 
 `input` has one key that says what is asked. `syntax` stands beside it when that
-is about messages: `mf1` or `mf2`.
+is about messages: `mf1` or `mf2`; `style` stands beside `placeholders` and
+`placeholder_compare`.
 
 | Key | What it has | The answer |
 |-----|-------------|------------|
@@ -21,6 +22,8 @@ is about messages: `mf1` or `mf2`.
 | `plural_header` | PO headers: the `msgstr` of the entry with an empty `msgid`. | The same as for `plural_forms`, or `null` when the header has no `Plural-Forms`. |
 | `plural_evaluate` | Counts, under each value of `Plural-Forms`. | The value of the expression for each count, or why it has none, and the form gettext takes, under the count. A text that is no count is answered by the message that refuses it. |
 | `plural_categories` | Values of `Plural-Forms`, under each locale. | Under each value: `forms`, `names` and `findings`. |
+| `placeholders` | Messages, in the syntax `style` names. | The placeholders of each message, or why it is refused, under it. |
+| `placeholder_compare` | Translations, under each source, in the syntax `style` names. | What is wrong with the placeholders of each translation, under it. |
 
 A place is the first byte of the message in UTF-8, and the one after the last.
 
@@ -124,3 +127,35 @@ add, so a runner has to have them:
 - `:test:select` is the same, but it cannot be written.
 
 A value that cannot be written gives `bad_option`.
+
+## Placeholders
+
+The files in `placeholder/` hold the placeholders of the syntaxes catalogs
+write messages in, as `lunarlight_messageformat::placeholder` reads them.
+They are the crate's alone: the PHP and TypeScript packages, the extension
+and the bridge do not carry it, and their runners pass over this directory.
+
+- `style` is one of `icu`, `mf2`, `laravel`, `mustache`, `i18next`,
+  `vue_i18n`, `printf`, `android`, `apple`, `python_percent` and
+  `python_brace`. What each reads is written on the function of its name.
+- A placeholder is `[start, end, kind, refers, format, conversion]`: its
+  place; `named`, `positional`, `next`, `linked` or `markup`; the name or
+  key it refers to, or for `positional` and `next` the argument's place as
+  a number, counted as its syntax counts (`printf`, `android` and `apple`
+  from 1, the rest from 0); its format, as the message writes it, or `""`;
+  and its conversion, or `null`. Placeholders are in the order of their
+  first byte, the one that holds another first.
+- A refused message is `{ "error": [kind, start, end] }`: `too_long` (over
+  65536 bytes), `too_many` (over 1024 placeholders, at the first past
+  them), `too_large` (an argument past 1024), `unterminated`,
+  `unknown_conversion`, `mixed_arguments`, `not_positional`, `bad_position`,
+  `empty_name`, `bad_name`, `bad_escape`, `unmatched_brace`,
+  `set_delimiters` or `too_deep`; or for `icu` and `mf2` the first error
+  `parse` gives. Only the first is answered.
+- What is wrong with a translation is `[kind, placeholder, refers, start,
+  end]`: `missing`, `unknown`, `other_conversion` or `other_count`; what
+  the placeholders are about, as a placeholder's `kind` and `refers` say,
+  with a `next` answered as the `positional` of its place; and the place of
+  the first of them, in the source for `missing` and in the translation
+  otherwise. The source's `missing` come first, in its order, and then the
+  rest, in the translation's.

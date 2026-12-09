@@ -1,0 +1,68 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/find/python-percent",
+  "input": {
+    "style": "python_percent",
+    "placeholders": [
+      "",
+      "%s, %5.2f, %r and %x",
+      "%(name)s has %(count)d, %(a(b)c)-5s, %()s %%",
+      "%*d %.*f %ld",
+      "50% off",
+      "%a and %c",
+      "%(n)d%%",
+      "%(name",
+      "%(a)",
+      "%",
+      "%5%",
+      "%(a)%",
+      "%lls",
+      "%(a)s %s",
+      "%s %(a)s",
+      "%(a)*d",
+      "%1$s"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "": [],
+      "%s, %5.2f, %r and %x": [
+        [0, 2, "next", 0, "s", "s"],
+        [4, 9, "next", 1, "5.2f", "f"],
+        [11, 13, "next", 2, "r", "s"],
+        [18, 20, "next", 3, "x", "d"]
+      ],
+      "%(name)s has %(count)d, %(a(b)c)-5s, %()s %%": [
+        [0, 8, "named", "name", "s", "s"],
+        [13, 22, "named", "count", "d", "d"],
+        [24, 35, "named", "a(b)c", "-5s", "s"],
+        [37, 41, "named", "", "s", "s"]
+      ],
+      "%*d %.*f %ld": [
+        [0, 3, "next", 1, "*d", "*d"],
+        [4, 8, "next", 3, ".*f", ".*f"],
+        [9, 12, "next", 4, "ld", "d"]
+      ],
+      "50% off": [
+        [2, 5, "next", 0, " o", "d"]
+      ],
+      "%a and %c": [
+        [0, 2, "next", 0, "a", "s"],
+        [7, 9, "next", 1, "c", "c"]
+      ],
+      "%(n)d%%": [
+        [0, 5, "named", "n", "d", "d"]
+      ],
+      "%(name": {"error": ["unterminated", 0, 6]},
+      "%(a)": {"error": ["unterminated", 0, 4]},
+      "%": {"error": ["unterminated", 0, 1]},
+      "%5%": {"error": ["unknown_conversion", 0, 3]},
+      "%(a)%": {"error": ["unknown_conversion", 0, 5]},
+      "%lls": {"error": ["unknown_conversion", 0, 3]},
+      "%(a)s %s": {"error": ["mixed_arguments", 6, 8]},
+      "%s %(a)s": {"error": ["mixed_arguments", 3, 8]},
+      "%(a)*d": {"error": ["mixed_arguments", 0, 6]},
+      "%1$s": {"error": ["unknown_conversion", 0, 3]}
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/compare/laravel",
+  "input": {
+    "style": "laravel",
+    "placeholder_compare": {
+      "You have :count invoice": [
+        "Je hebt :n factuur",
+        "Je hebt :count factuur",
+        ":Count facturen"
+      ],
+      ":name and :Name": [
+        ":NAME",
+        ":name, :name, :name"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "You have :count invoice": {
+        "Je hebt :n factuur": [
+          ["missing", "named", "count", 9, 15],
+          ["unknown", "named", "n", 8, 10]
+        ],
+        "Je hebt :count factuur": [],
+        ":Count facturen": []
+      },
+      ":name and :Name": {
+        ":NAME": [
+          ["other_count", "named", "name", 0, 5]
+        ],
+        ":name, :name, :name": [
+          ["other_count", "named", "name", 0, 5]
+        ]
+      }
+    }
+  }
+}

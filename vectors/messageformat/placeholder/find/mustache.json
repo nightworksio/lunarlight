@@ -1,0 +1,60 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/find/mustache",
+  "input": {
+    "style": "mustache",
+    "placeholders": [
+      "",
+      "Hi {{ user }} and {{{html}}} and {{& raw }}",
+      "{{#items}}{{name}}{{/items}}{{^items}}none{{/items}}{{> footer}}{{! a note }}",
+      "{ x }",
+      "}}",
+      "{x}",
+      "a } b {",
+      "{{ person.name }}",
+      "{{#if cond}}yes{{else}}no{{/if}}",
+      "{{name",
+      "{{{name}}",
+      "{{}}",
+      "{{ }}",
+      "{{#}}",
+      "{{=<% %>=}}"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "": [],
+      "Hi {{ user }} and {{{html}}} and {{& raw }}": [
+        [3, 13, "named", "user", "", null],
+        [18, 28, "named", "html", "{", "&"],
+        [33, 43, "named", "raw", "&", "&"]
+      ],
+      "{{#items}}{{name}}{{/items}}{{^items}}none{{/items}}{{> footer}}{{! a note }}": [
+        [0, 10, "named", "items", "#", "#"],
+        [10, 18, "named", "name", "", null],
+        [18, 28, "named", "items", "/", "/"],
+        [28, 38, "named", "items", "^", "^"],
+        [42, 52, "named", "items", "/", "/"],
+        [52, 64, "named", "footer", ">", ">"]
+      ],
+      "{ x }": [],
+      "}}": [],
+      "{x}": [],
+      "a } b {": [],
+      "{{ person.name }}": [
+        [0, 17, "named", "person.name", "", null]
+      ],
+      "{{#if cond}}yes{{else}}no{{/if}}": [
+        [0, 12, "named", "if cond", "#", "#"],
+        [15, 23, "named", "else", "", null],
+        [25, 32, "named", "if", "/", "/"]
+      ],
+      "{{name": {"error": ["unterminated", 0, 6]},
+      "{{{name}}": {"error": ["unterminated", 0, 9]},
+      "{{}}": {"error": ["empty_name", 0, 4]},
+      "{{ }}": {"error": ["empty_name", 0, 5]},
+      "{{#}}": {"error": ["empty_name", 0, 5]},
+      "{{=<% %>=}}": {"error": ["set_delimiters", 0, 11]}
+    }
+  }
+}

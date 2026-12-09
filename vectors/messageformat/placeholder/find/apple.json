@@ -1,0 +1,65 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/find/apple",
+  "input": {
+    "style": "apple",
+    "placeholders": [
+      "",
+      "%@ has %lld files, %qd, %D %U %O",
+      "%#@files@ in %#@folders@",
+      "%2$#@folders@ hold %1$#@files@",
+      "%1$@ and %2$@",
+      "%d%%",
+      "%.1f%%",
+      "%ld",
+      "%#@files",
+      "%#@@",
+      "%m",
+      "%<PRId64>",
+      "%@ %1$@",
+      "%",
+      "%y"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "": [],
+      "%@ has %lld files, %qd, %D %U %O": [
+        [0, 2, "next", 1, "@", "@"],
+        [7, 11, "next", 2, "lld", "lld"],
+        [19, 22, "next", 3, "qd", "lld"],
+        [24, 26, "next", 4, "D", "d"],
+        [27, 29, "next", 5, "U", "u"],
+        [30, 32, "next", 6, "O", "u"]
+      ],
+      "%#@files@ in %#@folders@": [
+        [0, 9, "next", 1, "#@files@", "#@files@"],
+        [13, 24, "next", 2, "#@folders@", "#@folders@"]
+      ],
+      "%2$#@folders@ hold %1$#@files@": [
+        [0, 13, "positional", 2, "#@folders@", "#@folders@"],
+        [19, 30, "positional", 1, "#@files@", "#@files@"]
+      ],
+      "%1$@ and %2$@": [
+        [0, 4, "positional", 1, "@", "@"],
+        [9, 13, "positional", 2, "@", "@"]
+      ],
+      "%d%%": [
+        [0, 2, "next", 1, "d", "d"]
+      ],
+      "%.1f%%": [
+        [0, 4, "next", 1, ".1f", "f"]
+      ],
+      "%ld": [
+        [0, 3, "next", 1, "ld", "ld"]
+      ],
+      "%#@files": {"error": ["unterminated", 0, 8]},
+      "%#@@": {"error": ["empty_name", 0, 4]},
+      "%m": {"error": ["unknown_conversion", 0, 2]},
+      "%<PRId64>": {"error": ["unknown_conversion", 0, 2]},
+      "%@ %1$@": {"error": ["mixed_arguments", 3, 7]},
+      "%": {"error": ["unterminated", 0, 1]},
+      "%y": {"error": ["unknown_conversion", 0, 2]}
+    }
+  }
+}

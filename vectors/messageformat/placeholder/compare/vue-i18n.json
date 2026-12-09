@@ -1,0 +1,24 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/compare/vue-i18n",
+  "input": {
+    "style": "vue_i18n",
+    "placeholder_compare": {
+      "@:name": [
+        "{name}",
+        "@.capitalize:name"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "@:name": {
+        "{name}": [
+          ["missing", "linked", "name", 0, 6],
+          ["unknown", "named", "name", 0, 6]
+        ],
+        "@.capitalize:name": []
+      }
+    }
+  }
+}

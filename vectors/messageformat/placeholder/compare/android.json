@@ -1,0 +1,23 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/compare/android",
+  "input": {
+    "style": "android",
+    "placeholder_compare": {
+      "%1$s %2$d": [
+        "%2$d %1$s",
+        "%1$s"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "%1$s %2$d": {
+        "%2$d %1$s": [],
+        "%1$s": [
+          ["missing", "positional", 2, 5, 9]
+        ]
+      }
+    }
+  }
+}

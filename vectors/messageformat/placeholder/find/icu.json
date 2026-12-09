@@ -1,0 +1,90 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/find/icu",
+  "input": {
+    "style": "icu",
+    "placeholders": [
+      "",
+      "No placeholders here",
+      "Hello {name}",
+      "Hi {user_name}, :x",
+      "{0} of {1}",
+      "{01}",
+      "{count, plural, offset:1 =0 {No <b>files</b>} one {# file of {name}} other {# files}}",
+      "{n, plural, one {# x} other {# y}}",
+      "{n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}",
+      "{g, select, f {she} m {he} other {they}} came",
+      "{amount, number, ::currency/EUR}",
+      "{d, date, short} at {t, time}",
+      "{n, spellout}",
+      "It''s '{'{name}'}'",
+      "{n, plural, one {{n, number} x} other {{a}}}",
+      "Hello {name",
+      "{a, choice, 0#a}",
+      "}",
+      "{n, plural, one {#}}"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "": [],
+      "No placeholders here": [],
+      "Hello {name}": [
+        [6, 12, "named", "name", "", null]
+      ],
+      "Hi {user_name}, :x": [
+        [3, 14, "named", "user_name", "", null]
+      ],
+      "{0} of {1}": [
+        [0, 3, "positional", 0, "", null],
+        [7, 10, "positional", 1, "", null]
+      ],
+      "{01}": [
+        [0, 4, "named", "01", "", null]
+      ],
+      "{count, plural, offset:1 =0 {No <b>files</b>} one {# file of {name}} other {# files}}": [
+        [0, 85, "named", "count", "plural, offset:1", "plural"],
+        [51, 52, "named", "count", "#", "number"],
+        [61, 67, "named", "name", "", null],
+        [76, 77, "named", "count", "#", "number"]
+      ],
+      "{n, plural, one {# x} other {# y}}": [
+        [0, 34, "named", "n", "plural", "plural"],
+        [17, 18, "named", "n", "#", "number"],
+        [29, 30, "named", "n", "#", "number"]
+      ],
+      "{n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}": [
+        [0, 61, "named", "n", "selectordinal", "selectordinal"],
+        [24, 25, "named", "n", "#", "number"],
+        [34, 35, "named", "n", "#", "number"],
+        [44, 45, "named", "n", "#", "number"],
+        [56, 57, "named", "n", "#", "number"]
+      ],
+      "{g, select, f {she} m {he} other {they}} came": [
+        [0, 40, "named", "g", "select", "select"]
+      ],
+      "{amount, number, ::currency/EUR}": [
+        [0, 32, "named", "amount", "number, ::currency/EUR", "number"]
+      ],
+      "{d, date, short} at {t, time}": [
+        [0, 16, "named", "d", "date, short", "date"],
+        [20, 29, "named", "t", "time", "time"]
+      ],
+      "{n, spellout}": [
+        [0, 13, "named", "n", "spellout", "spellout"]
+      ],
+      "It''s '{'{name}'}'": [
+        [9, 15, "named", "name", "", null]
+      ],
+      "{n, plural, one {{n, number} x} other {{a}}}": [
+        [0, 44, "named", "n", "plural", "plural"],
+        [17, 28, "named", "n", "number", "number"],
+        [39, 42, "named", "a", "", null]
+      ],
+      "Hello {name": {"error": ["syntax_error", 11, 11]},
+      "{a, choice, 0#a}": {"error": ["syntax_error", 4, 10]},
+      "}": [],
+      "{n, plural, one {#}}": {"error": ["missing_fallback_variant", 0, 20]}
+    }
+  }
+}

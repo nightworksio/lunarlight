@@ -1,0 +1,154 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/find/android",
+  "input": {
+    "style": "android",
+    "placeholders": [
+      "",
+      "Hello, <b>%1$s</b>! %2$d new, %3$,.2f, %4$tY, %5$S",
+      "%d%% done%n",
+      "%-5% %5%",
+      "%s",
+      "%S",
+      "%b",
+      "%h",
+      "%c",
+      "%d",
+      "%o",
+      "%X",
+      "%e",
+      "%f",
+      "%G",
+      "%a",
+      "%Tz",
+      "\\u0025s",
+      "\\%d",
+      "\\\\%d",
+      "%\\u0031$s",
+      "\"%s\" and \\'",
+      "%\"s\"",
+      "%  d",
+      "100\\%% \\n\\t\\@\\?",
+      "trailing \\",
+      "%1$s and %1$s",
+      "<xliff:g id=\"n\">%1$d</xliff:g> files",
+      "%1$s %s",
+      "%s and %d",
+      "%s %<s",
+      "%<s",
+      "%0$s",
+      "%1025$s",
+      "%y",
+      "%i",
+      "%.f",
+      "%tq",
+      "%t",
+      "%",
+      "%1$",
+      "\\u00",
+      "\\u00zz",
+      "\\uD800"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "": [],
+      "Hello, <b>%1$s</b>! %2$d new, %3$,.2f, %4$tY, %5$S": [
+        [10, 14, "positional", 1, "s", "s"],
+        [20, 24, "positional", 2, "d", "d"],
+        [30, 37, "positional", 3, ",.2f", "f"],
+        [39, 44, "positional", 4, "tY", "t"],
+        [46, 50, "positional", 5, "S", "s"]
+      ],
+      "%d%% done%n": [
+        [0, 2, "next", 1, "d", "d"]
+      ],
+      "%-5% %5%": [],
+      "%s": [
+        [0, 2, "next", 1, "s", "s"]
+      ],
+      "%S": [
+        [0, 2, "next", 1, "S", "s"]
+      ],
+      "%b": [
+        [0, 2, "next", 1, "b", "b"]
+      ],
+      "%h": [
+        [0, 2, "next", 1, "h", "h"]
+      ],
+      "%c": [
+        [0, 2, "next", 1, "c", "c"]
+      ],
+      "%d": [
+        [0, 2, "next", 1, "d", "d"]
+      ],
+      "%o": [
+        [0, 2, "next", 1, "o", "d"]
+      ],
+      "%X": [
+        [0, 2, "next", 1, "X", "d"]
+      ],
+      "%e": [
+        [0, 2, "next", 1, "e", "f"]
+      ],
+      "%f": [
+        [0, 2, "next", 1, "f", "f"]
+      ],
+      "%G": [
+        [0, 2, "next", 1, "G", "f"]
+      ],
+      "%a": [
+        [0, 2, "next", 1, "a", "f"]
+      ],
+      "%Tz": [
+        [0, 3, "next", 1, "Tz", "t"]
+      ],
+      "\\u0025s": [
+        [0, 7, "next", 1, "s", "s"]
+      ],
+      "\\%d": [
+        [0, 3, "next", 1, "d", "d"]
+      ],
+      "\\\\%d": [
+        [2, 4, "next", 1, "d", "d"]
+      ],
+      "%\\u0031$s": [
+        [0, 9, "positional", 1, "s", "s"]
+      ],
+      "\"%s\" and \\'": [
+        [1, 3, "next", 1, "s", "s"]
+      ],
+      "%\"s\"": [
+        [0, 3, "next", 1, "s", "s"]
+      ],
+      "%  d": [
+        [0, 4, "next", 1, "  d", "d"]
+      ],
+      "100\\%% \\n\\t\\@\\?": [],
+      "trailing \\": [],
+      "%1$s and %1$s": [
+        [0, 4, "positional", 1, "s", "s"],
+        [9, 13, "positional", 1, "s", "s"]
+      ],
+      "<xliff:g id=\"n\">%1$d</xliff:g> files": [
+        [16, 20, "positional", 1, "d", "d"]
+      ],
+      "%1$s %s": {"error": ["not_positional", 5, 7]},
+      "%s and %d": {"error": ["not_positional", 0, 2]},
+      "%s %<s": {"error": ["not_positional", 3, 5]},
+      "%<s": {"error": ["not_positional", 0, 2]},
+      "%0$s": {"error": ["bad_position", 0, 3]},
+      "%1025$s": {"error": ["too_large", 0, 6]},
+      "%y": {"error": ["unknown_conversion", 0, 2]},
+      "%i": {"error": ["unknown_conversion", 0, 2]},
+      "%.f": {"error": ["unknown_conversion", 0, 2]},
+      "%tq": {"error": ["unknown_conversion", 0, 3]},
+      "%t": {"error": ["unterminated", 0, 2]},
+      "%": {"error": ["unterminated", 0, 1]},
+      "%1$": {"error": ["unterminated", 0, 3]},
+      "\\u00": {"error": ["bad_escape", 0, 4]},
+      "\\u00zz": {"error": ["bad_escape", 0, 5]},
+      "\\uD800": {"error": ["bad_escape", 0, 6]}
+    }
+  }
+}

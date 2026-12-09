@@ -1,0 +1,57 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/find/mf2",
+  "input": {
+    "style": "mf2",
+    "placeholders": [
+      "",
+      "Hello {$name}",
+      "Hello {$name :string}",
+      "{$n :number minimumFractionDigits=2 @a}",
+      "Hi {|there|} {:datetime}",
+      "{#link}Read{/link} {#br/}",
+      "\\{$name\\}",
+      ".input {$count :number}\n.match $count\none {{{#link}One{/link} {$count}{#br/}}}\n* {{{$count} items}}",
+      ".local $x = {$y :number} {{{$x} and {$y}}}",
+      "Hello {$name",
+      "{$a :number}{$a :number}"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "": [],
+      "Hello {$name}": [
+        [6, 13, "named", "name", "", null]
+      ],
+      "Hello {$name :string}": [
+        [6, 21, "named", "name", ":string", "string"]
+      ],
+      "{$n :number minimumFractionDigits=2 @a}": [
+        [0, 39, "named", "n", ":number minimumFractionDigits=2 @a", "number"]
+      ],
+      "Hi {|there|} {:datetime}": [],
+      "{#link}Read{/link} {#br/}": [
+        [0, 7, "markup", "link", "#", "open"],
+        [11, 18, "markup", "link", "/", "close"],
+        [19, 25, "markup", "br", "#/", "standalone"]
+      ],
+      "\\{$name\\}": [],
+      ".input {$count :number}\n.match $count\none {{{#link}One{/link} {$count}{#br/}}}\n* {{{$count} items}}": [
+        [44, 51, "markup", "link", "#", "open"],
+        [54, 61, "markup", "link", "/", "close"],
+        [62, 70, "named", "count", "", null],
+        [70, 76, "markup", "br", "#/", "standalone"],
+        [83, 91, "named", "count", "", null]
+      ],
+      ".local $x = {$y :number} {{{$x} and {$y}}}": [
+        [27, 31, "named", "x", "", null],
+        [36, 40, "named", "y", "", null]
+      ],
+      "Hello {$name": {"error": ["syntax_error", 12, 12]},
+      "{$a :number}{$a :number}": [
+        [0, 12, "named", "a", ":number", "number"],
+        [12, 24, "named", "a", ":number", "number"]
+      ]
+    }
+  }
+}

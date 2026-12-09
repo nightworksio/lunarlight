@@ -1,0 +1,25 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/compare/i18next",
+  "input": {
+    "style": "i18next",
+    "placeholder_compare": {
+      "$t(a) {{n, number}}": [
+        "{{n, number}} $t(a)",
+        "{{n}} $t(b)"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "$t(a) {{n, number}}": {
+        "{{n, number}} $t(a)": [],
+        "{{n}} $t(b)": [
+          ["missing", "linked", "a", 0, 5],
+          ["other_conversion", "named", "n", 0, 5],
+          ["unknown", "linked", "b", 6, 11]
+        ]
+      }
+    }
+  }
+}

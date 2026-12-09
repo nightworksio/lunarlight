@@ -1,0 +1,75 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/find/vue-i18n",
+  "input": {
+    "style": "vue_i18n",
+    "placeholders": [
+      "",
+      "{name} and {0} and { spaced } and %{legacy} and {a-b$}",
+      "See @:common.save. Or @.lower:name and @:{'key with space'} {'@'} {'it\\'s'}",
+      "mail@example.com",
+      "@.x",
+      "no apples | one apple | {count} apples",
+      "@",
+      "100% sure",
+      "{a\n}",
+      "{ unclosed",
+      "{}",
+      "{ }",
+      "a } b",
+      "{a b}",
+      "{a{b}}",
+      "{-1}",
+      "{é}",
+      "{'a",
+      "{'a' b}",
+      "@:",
+      "@:.",
+      "@.:x",
+      "@:{name}",
+      "{1025}"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "": [],
+      "{name} and {0} and { spaced } and %{legacy} and {a-b$}": [
+        [0, 6, "named", "name", "", null],
+        [11, 14, "positional", 0, "", null],
+        [19, 29, "named", "spaced", "", null],
+        [34, 43, "named", "legacy", "%", null],
+        [48, 54, "named", "a-b$", "", null]
+      ],
+      "See @:common.save. Or @.lower:name and @:{'key with space'} {'@'} {'it\\'s'}": [
+        [4, 17, "linked", "common.save", "", null],
+        [22, 34, "linked", "name", "lower", null],
+        [39, 59, "linked", "key with space", "", null]
+      ],
+      "mail@example.com": [],
+      "@.x": [],
+      "no apples | one apple | {count} apples": [
+        [24, 31, "named", "count", "", null]
+      ],
+      "@": [],
+      "100% sure": [],
+      "{a\n}": [
+        [0, 4, "named", "a", "", null]
+      ],
+      "{ unclosed": {"error": ["unterminated", 0, 10]},
+      "{}": {"error": ["empty_name", 0, 2]},
+      "{ }": {"error": ["empty_name", 0, 3]},
+      "a } b": {"error": ["unmatched_brace", 2, 3]},
+      "{a b}": {"error": ["bad_name", 0, 4]},
+      "{a{b}}": {"error": ["bad_name", 0, 3]},
+      "{-1}": {"error": ["bad_name", 0, 2]},
+      "{é}": {"error": ["bad_name", 0, 3]},
+      "{'a": {"error": ["unterminated", 0, 3]},
+      "{'a' b}": {"error": ["bad_name", 0, 6]},
+      "@:": {"error": ["empty_name", 0, 2]},
+      "@:.": {"error": ["empty_name", 0, 2]},
+      "@.:x": {"error": ["empty_name", 0, 3]},
+      "@:{name}": {"error": ["bad_name", 0, 8]},
+      "{1025}": {"error": ["too_large", 0, 5]}
+    }
+  }
+}

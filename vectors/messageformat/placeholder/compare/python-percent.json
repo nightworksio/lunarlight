@@ -1,0 +1,23 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/compare/python-percent",
+  "input": {
+    "style": "python_percent",
+    "placeholder_compare": {
+      "%(a)s %(b)d": [
+        "%(b)d %(a)s",
+        "%(b)s %(a)s"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "%(a)s %(b)d": {
+        "%(b)d %(a)s": [],
+        "%(b)s %(a)s": [
+          ["other_conversion", "named", "b", 0, 5]
+        ]
+      }
+    }
+  }
+}

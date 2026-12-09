@@ -1,0 +1,33 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/compare/python-brace",
+  "input": {
+    "style": "python_brace",
+    "placeholder_compare": {
+      "{} {}": [
+        "{1} {0}",
+        "{0}"
+      ],
+      "{name!r}": [
+        "{name}",
+        "{name!r}"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "{} {}": {
+        "{1} {0}": [],
+        "{0}": [
+          ["missing", "positional", 1, 3, 5]
+        ]
+      },
+      "{name!r}": {
+        "{name}": [
+          ["other_conversion", "named", "name", 0, 6]
+        ],
+        "{name!r}": []
+      }
+    }
+  }
+}

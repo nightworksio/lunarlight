@@ -8,6 +8,7 @@
 #[cfg(test)]
 mod runner {
     use lunarlight_locale::Tag;
+    use lunarlight_messageformat::placeholder::{self, Placeholder, PlaceholderKind, Style};
     use lunarlight_messageformat::{
         Arguments, Call, Category, Direction, ErrorKind, Finding, FormFinding, Formatted,
         FormattedPart, Formatter, Functions, Message, MessageError, Number, PluralForms,
@@ -312,17 +313,69 @@ mod runner {
         })
     }
 
+    /// What a placeholder refers to: the name of its kind, and its name, key
+    /// or place.
+    fn refers(kind: &PlaceholderKind) -> [Value; 2] {
+        let value = match kind {
+            PlaceholderKind::Named(name)
+            | PlaceholderKind::Linked(name)
+            | PlaceholderKind::Markup(name) => json!(name),
+            PlaceholderKind::Positional(place) | PlaceholderKind::Next(place) => json!(place),
+            other => panic!("{other:?} has no answer yet"),
+        };
+        [json!(kind.name()), value]
+    }
+
+    /// The placeholders of a text, each its place, what it refers to, its
+    /// format and its conversion, or why it is refused.
+    fn placeholders(style: Style, text: &str) -> Value {
+        style.find(text).map_or_else(
+            |error| json!({ "error": [error.kind(), error.span().start, error.span().end] }),
+            |found| {
+                let found = found.iter().map(|placeholder: &Placeholder| {
+                    let [kind, value] = refers(&placeholder.kind);
+                    let Span { start, end } = placeholder.span.clone();
+                    json!([
+                        start,
+                        end,
+                        kind,
+                        value,
+                        placeholder.format,
+                        placeholder.conversion
+                    ])
+                });
+                found.collect()
+            },
+        )
+    }
+
+    /// What is wrong with a translation's placeholders, each its kind, what
+    /// it refers to and its place.
+    fn mismatches(style: Style, source: &str, translation: &str) -> Value {
+        let asked = style.find(source).unwrap();
+        let given = style.find(translation).unwrap();
+        let found = placeholder::compare(&asked, &given).into_iter();
+        found
+            .map(|mismatch| {
+                let [kind, value] = refers(&mismatch.placeholder);
+                let Span { start, end } = mismatch.span;
+                json!([mismatch.kind.name(), kind, value, start, end])
+            })
+            .collect()
+    }
+
     fn answer(input: &Value, expected: &Value) -> Value {
         let syntax = match input.get("syntax").and_then(Value::as_str) {
             Some("mf1") => Syntax::One,
             _ => Syntax::Two,
         };
         let read = |text: &str| Message::parse(text, syntax).unwrap();
+        let style = || Style::named(input["style"].as_str().unwrap()).unwrap();
         let (asked, given) = input
             .as_object()
             .unwrap()
             .iter()
-            .find(|(key, _)| *key != "syntax")
+            .find(|(key, _)| *key != "syntax" && *key != "style")
             .unwrap();
         match asked.as_str() {
             "parse" => texts(given, |text| parse(text, syntax)),
@@ -354,6 +407,12 @@ mod runner {
             }),
             "plural_evaluate" => plural_evaluate(given),
             "plural_categories" => plural_categories(given),
+            "placeholders" => texts(given, |text| placeholders(style(), text)),
+            "placeholder_compare" => each(given, |source, translations| {
+                texts(translations, |translation| {
+                    mismatches(style(), source, translation)
+                })
+            }),
             other => panic!("{other} is nothing to ask"),
         }
     }

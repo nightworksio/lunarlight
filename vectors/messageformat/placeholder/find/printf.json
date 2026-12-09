@@ -1,0 +1,122 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/find/printf",
+  "input": {
+    "style": "printf",
+    "placeholders": [
+      "",
+      "%s and %d, %.2f, %-5d, %lld and %i",
+      "%2$s %1$05.2f %1$'d",
+      "%u %x %X %o %lf %Lf %C %S %p %n %zu %hhd %Id",
+      "%*d %.*f",
+      "%1$*2$.*3$f",
+      "%<PRId64> %<PRIi32> %<PRIxLEAST8>",
+      "100%% sure %%s",
+      "%m failed",
+      "%5% and %-5%",
+      "50% off",
+      "100% sure",
+      "%1$ off",
+      "%2$s",
+      "%1$s %1$s",
+      "100%",
+      "%",
+      "%1$",
+      "%ll",
+      "%y",
+      "%ü",
+      "%q",
+      "%@",
+      "%<foo>",
+      "%<PRId64",
+      "%s %1$s",
+      "%1$s %s",
+      "%*1$d",
+      "%0$d",
+      "%1$*0$d",
+      "%1025$d",
+      "%99999999999999999999999$d"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "": [],
+      "%s and %d, %.2f, %-5d, %lld and %i": [
+        [0, 2, "next", 1, "s", "s"],
+        [7, 9, "next", 2, "d", "d"],
+        [11, 15, "next", 3, ".2f", "f"],
+        [17, 21, "next", 4, "-5d", "d"],
+        [23, 27, "next", 5, "lld", "lld"],
+        [32, 34, "next", 6, "i", "d"]
+      ],
+      "%2$s %1$05.2f %1$'d": [
+        [0, 4, "positional", 2, "s", "s"],
+        [5, 13, "positional", 1, "05.2f", "f"],
+        [14, 19, "positional", 1, "'d", "d"]
+      ],
+      "%u %x %X %o %lf %Lf %C %S %p %n %zu %hhd %Id": [
+        [0, 2, "next", 1, "u", "u"],
+        [3, 5, "next", 2, "x", "u"],
+        [6, 8, "next", 3, "X", "u"],
+        [9, 11, "next", 4, "o", "u"],
+        [12, 15, "next", 5, "lf", "f"],
+        [16, 19, "next", 6, "Lf", "Lf"],
+        [20, 22, "next", 7, "C", "lc"],
+        [23, 25, "next", 8, "S", "ls"],
+        [26, 28, "next", 9, "p", "p"],
+        [29, 31, "next", 10, "n", "n"],
+        [32, 35, "next", 11, "zu", "zu"],
+        [36, 40, "next", 12, "hhd", "hhd"],
+        [41, 44, "next", 13, "Id", "d"]
+      ],
+      "%*d %.*f": [
+        [0, 3, "next", 2, "*d", "*d"],
+        [4, 8, "next", 4, ".*f", ".*f"]
+      ],
+      "%1$*2$.*3$f": [
+        [0, 11, "positional", 1, "*2$.*3$f", "*2$.*3$f"]
+      ],
+      "%<PRId64> %<PRIi32> %<PRIxLEAST8>": [
+        [0, 9, "next", 1, "<PRId64>", "<PRId64>"],
+        [10, 19, "next", 2, "<PRIi32>", "<PRId32>"],
+        [20, 33, "next", 3, "<PRIxLEAST8>", "<PRIuLEAST8>"]
+      ],
+      "100%% sure %%s": [],
+      "%m failed": [],
+      "%5% and %-5%": [],
+      "50% off": [
+        [2, 5, "next", 1, " o", "u"]
+      ],
+      "100% sure": [
+        [3, 6, "next", 1, " s", "s"]
+      ],
+      "%1$ off": [
+        [0, 5, "positional", 1, " o", "u"]
+      ],
+      "%2$s": [
+        [0, 4, "positional", 2, "s", "s"]
+      ],
+      "%1$s %1$s": [
+        [0, 4, "positional", 1, "s", "s"],
+        [5, 9, "positional", 1, "s", "s"]
+      ],
+      "100%": {"error": ["unterminated", 3, 4]},
+      "%": {"error": ["unterminated", 0, 1]},
+      "%1$": {"error": ["unterminated", 0, 3]},
+      "%ll": {"error": ["unterminated", 0, 3]},
+      "%y": {"error": ["unknown_conversion", 0, 2]},
+      "%ü": {"error": ["unknown_conversion", 0, 3]},
+      "%q": {"error": ["unknown_conversion", 0, 2]},
+      "%@": {"error": ["unknown_conversion", 0, 2]},
+      "%<foo>": {"error": ["unknown_conversion", 0, 6]},
+      "%<PRId64": {"error": ["unterminated", 0, 8]},
+      "%s %1$s": {"error": ["mixed_arguments", 3, 7]},
+      "%1$s %s": {"error": ["mixed_arguments", 5, 7]},
+      "%*1$d": {"error": ["mixed_arguments", 0, 5]},
+      "%0$d": {"error": ["bad_position", 0, 3]},
+      "%1$*0$d": {"error": ["bad_position", 0, 6]},
+      "%1025$d": {"error": ["too_large", 0, 6]},
+      "%99999999999999999999999$d": {"error": ["too_large", 0, 25]}
+    }
+  }
+}

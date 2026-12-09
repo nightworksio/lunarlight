@@ -1,0 +1,57 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/compare/printf",
+  "input": {
+    "style": "printf",
+    "placeholder_compare": {
+      "%s has %d": [
+        "%2$d van %1$s",
+        "%s heeft %s",
+        "%s heeft",
+        "%s %d %d",
+        "%1$s %2$i"
+      ],
+      "%1$s %2$s %3$s": [
+        "%3$s",
+        "%3$s %2$s %1$s %1$s"
+      ],
+      "%*d": [
+        "%*d",
+        "%d"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "%s has %d": {
+        "%2$d van %1$s": [],
+        "%s heeft %s": [
+          ["other_conversion", "positional", 2, 9, 11]
+        ],
+        "%s heeft": [
+          ["missing", "positional", 2, 7, 9]
+        ],
+        "%s %d %d": [
+          ["unknown", "positional", 3, 6, 8]
+        ],
+        "%1$s %2$i": []
+      },
+      "%1$s %2$s %3$s": {
+        "%3$s": [
+          ["missing", "positional", 1, 0, 4],
+          ["missing", "positional", 2, 5, 9]
+        ],
+        "%3$s %2$s %1$s %1$s": [
+          ["other_count", "positional", 1, 10, 14]
+        ]
+      },
+      "%*d": {
+        "%*d": [],
+        "%d": [
+          ["missing", "positional", 2, 0, 3],
+          ["unknown", "positional", 1, 0, 2]
+        ]
+      }
+    }
+  }
+}

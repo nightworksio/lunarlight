@@ -1,0 +1,57 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/find/i18next",
+  "input": {
+    "style": "i18next",
+    "placeholders": [
+      "",
+      "Hi {{ user }} and {{-html}}",
+      "{{val, number(minimumFractionDigits: 2)}} {{text, uppercase, lowercase}} {{- x, number}}",
+      "$t(common.save) and $t(key, {\"count\": {{count}} })",
+      "{{count}} item",
+      "$t(a.b) $t(c:d)",
+      "{ x }",
+      "$ t(x)",
+      "{{a",
+      "$t(a",
+      "$t(a(b)",
+      "{{}}",
+      "{{ , number}}",
+      "$t()"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "": [],
+      "Hi {{ user }} and {{-html}}": [
+        [3, 13, "named", "user", "", null],
+        [18, 27, "named", "html", "-", null]
+      ],
+      "{{val, number(minimumFractionDigits: 2)}} {{text, uppercase, lowercase}} {{- x, number}}": [
+        [0, 41, "named", "val", "number(minimumFractionDigits: 2)", "number"],
+        [42, 72, "named", "text", "uppercase, lowercase", "uppercase,lowercase"],
+        [73, 88, "named", "x", "- number", "number"]
+      ],
+      "$t(common.save) and $t(key, {\"count\": {{count}} })": [
+        [0, 15, "linked", "common.save", "", null],
+        [20, 50, "linked", "key", "{\"count\": {{count}} }", null],
+        [38, 47, "named", "count", "", null]
+      ],
+      "{{count}} item": [
+        [0, 9, "named", "count", "", null]
+      ],
+      "$t(a.b) $t(c:d)": [
+        [0, 7, "linked", "a.b", "", null],
+        [8, 15, "linked", "c:d", "", null]
+      ],
+      "{ x }": [],
+      "$ t(x)": [],
+      "{{a": {"error": ["unterminated", 0, 3]},
+      "$t(a": {"error": ["unterminated", 0, 4]},
+      "$t(a(b)": {"error": ["unterminated", 0, 7]},
+      "{{}}": {"error": ["empty_name", 0, 4]},
+      "{{ , number}}": {"error": ["empty_name", 0, 13]},
+      "$t()": {"error": ["empty_name", 0, 4]}
+    }
+  }
+}

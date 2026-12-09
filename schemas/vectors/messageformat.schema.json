@@ -67,6 +67,16 @@
           "required": [
             "plural_forms"
           ]
+        },
+        {
+          "required": [
+            "placeholders"
+          ]
+        },
+        {
+          "required": [
+            "placeholder_compare"
+          ]
         }
       ],
       "type": "object"

@@ -1,0 +1,23 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/compare/mustache",
+  "input": {
+    "style": "mustache",
+    "placeholder_compare": {
+      "{{#a}}x{{/a}}": [
+        "{{a}}",
+        "{{#a}}y{{/a}}"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "{{#a}}x{{/a}}": {
+        "{{a}}": [
+          ["other_conversion", "named", "a", 0, 5]
+        ],
+        "{{#a}}y{{/a}}": []
+      }
+    }
+  }
+}

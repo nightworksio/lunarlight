@@ -1,0 +1,23 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/compare/apple",
+  "input": {
+    "style": "apple",
+    "placeholder_compare": {
+      "%#@files@": [
+        "%1$#@files@",
+        "%#@folders@"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "%#@files@": {
+        "%1$#@files@": [],
+        "%#@folders@": [
+          ["other_conversion", "positional", 1, 0, 11]
+        ]
+      }
+    }
+  }
+}

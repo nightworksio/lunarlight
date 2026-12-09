@@ -1,0 +1,68 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/find/laravel",
+  "input": {
+    "style": "laravel",
+    "placeholders": [
+      "",
+      "Hello :name, you have :count_new",
+      ":ATTRIBUTE and :Attribute and :userName and :UserName",
+      ":A :_x :naïve (:x)",
+      "Note: done",
+      "At 10:30",
+      "Class::method",
+      "Ratio:1",
+      "é:name",
+      "a:name",
+      ":",
+      ": x",
+      "::name",
+      "{0} none|[1,19] some|[20,*] many",
+      "The :attribute must be at least :min characters.",
+      "Pay <b>now</b>, :name & co",
+      ":名前 and :_"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "": [],
+      "Hello :name, you have :count_new": [
+        [6, 11, "named", "name", "", null],
+        [22, 32, "named", "count_new", "", null]
+      ],
+      ":ATTRIBUTE and :Attribute and :userName and :UserName": [
+        [0, 10, "named", "attribute", "upper", null],
+        [15, 25, "named", "attribute", "first", null],
+        [30, 39, "named", "userName", "", null],
+        [44, 53, "named", "userName", "first", null]
+      ],
+      ":A :_x :naïve (:x)": [
+        [0, 2, "named", "a", "upper", null],
+        [3, 6, "named", "_x", "", null],
+        [7, 14, "named", "naïve", "", null],
+        [16, 18, "named", "x", "", null]
+      ],
+      "Note: done": [],
+      "At 10:30": [],
+      "Class::method": [],
+      "Ratio:1": [],
+      "é:name": [],
+      "a:name": [],
+      ":": [],
+      ": x": [],
+      "::name": [],
+      "{0} none|[1,19] some|[20,*] many": [],
+      "The :attribute must be at least :min characters.": [
+        [4, 14, "named", "attribute", "", null],
+        [32, 36, "named", "min", "", null]
+      ],
+      "Pay <b>now</b>, :name & co": [
+        [16, 21, "named", "name", "", null]
+      ],
+      ":名前 and :_": [
+        [0, 7, "named", "名前", "", null],
+        [12, 14, "named", "_", "", null]
+      ]
+    }
+  }
+}
