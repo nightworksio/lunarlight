@@ -121,6 +121,8 @@ describe('Quiet', () => {
         const stretch = new Stretch(utc('2026-01-15T22:00:00Z'), utc('2026-01-16T07:00:00Z'));
         expect(window.stretch(utc('2026-01-15T22:00:00Z'))).toEqual(stretch);
         expect(stretch.holds(utc('2026-01-15T21:59:59.900Z'))).toBe(false);
+        expect(stretch.holds(stretch.start)).toBe(true);
+        expect(stretch.holds(stretch.end)).toBe(false);
     });
 
     test('there is no stretch past the year 9999', () => {

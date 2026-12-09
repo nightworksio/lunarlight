@@ -28,16 +28,16 @@ export class Schedule {
 
     /** The first instant it fires at after `after`, or nothing before the end of the year 9999. */
     nextAfter(after: Date): Date | undefined {
-        const minute = wallOf(this.zone, after);
-        let from = minute === undefined ? undefined : fromSeconds(seconds(minute) + 60);
+        let from = wallOf(this.zone, after);
         while (from !== undefined) {
             const wall = this.cron.nextWall(from);
             const at = wall === undefined ? undefined : instant(this.zone, wall);
             if (wall === undefined || at === undefined) {
                 return undefined;
             }
-            // A minute the clocks repeat is reached first before `after` where `after` is in its
-            // second pass, and does not fire again.
+            // A minute reached no later than `after` is passed over: the one `after` falls in, and a
+            // minute the clocks repeat, which is reached first before `after` where `after` is in
+            // its second pass, and does not fire again.
             if (at * 1000 > after.getTime()) {
                 return new Date(at * 1000);
             }

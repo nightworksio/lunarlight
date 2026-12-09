@@ -7,6 +7,9 @@ import { MOST_BYTES, bytesOf } from './cron.ts';
 import { ScheduleError } from './error.ts';
 import { formatter, instant, wallOf } from './zone.ts';
 
+/** The minutes in a day. */
+const DAY = 1440;
+
 /** How many days on from the day an instant falls on a stretch is looked for. */
 const DAYS_AHEAD = 3;
 
@@ -79,14 +82,16 @@ export class Quiet {
      */
     stretch(after: Date): Stretch | undefined {
         const today = wallOf(this.zone, after);
+        // The window is as long on the wall clock every day: from its start to its end, past
+        // midnight where the end is before the start.
+        const length = (this.to + DAY - this.from) % DAY;
         for (let count = -1; today !== undefined && count <= DAYS_AHEAD; count += 1) {
             const day = fromSeconds(seconds(at(today, 0)) + count * 86_400);
-            const end =
-                day === undefined
-                    ? undefined
-                    : fromSeconds(seconds(day) + (this.from < this.to ? 0 : 86_400));
-            const start = day === undefined ? undefined : instant(this.zone, at(day, this.from));
-            const finish = end === undefined ? undefined : instant(this.zone, at(end, this.to));
+            const begins = day === undefined ? undefined : at(day, this.from);
+            const ends =
+                begins === undefined ? undefined : fromSeconds(seconds(begins) + length * 60);
+            const start = begins === undefined ? undefined : instant(this.zone, begins);
+            const finish = ends === undefined ? undefined : instant(this.zone, ends);
             if (
                 start !== undefined &&
                 finish !== undefined &&
