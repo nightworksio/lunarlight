@@ -18,8 +18,8 @@ use SensitiveParameter;
  */
 final class SpecialUse
 {
-    /** @var ?array<string, list<string>> */
-    private static ?array $sets = null;
+    /** @var array<string, array<string, list<string>>> */
+    private static array $sets = [];
 
     /**
      * The longest name of the sets `sets` that `name` is or is under, in lower case, or null.
@@ -59,22 +59,26 @@ final class SpecialUse
             && ($start === 0 || $name[$start - 1] === '.');
     }
 
-    /** @return array<string, list<string>> */
-    private static function sets(): array
+    /**
+     * The sets of names in `data/{file}`, by the name of each.
+     *
+     * @return array<string, list<string>>
+     */
+    public static function sets(string $file = 'special-use.txt'): array
     {
-        if (self::$sets === null) {
-            $text = @file_get_contents(\dirname(__DIR__, 2) . '/data/special-use.txt');
+        if (!isset(self::$sets[$file])) {
+            $text = @file_get_contents(\dirname(__DIR__, 2) . "/data/{$file}");
             if (!\is_string($text)) {
-                throw new RuntimeException('data/special-use.txt cannot be read');
+                throw new RuntimeException("data/{$file} cannot be read");
             }
             $sets = [];
             foreach (explode("\n", rtrim($text, "\n")) as $line) {
                 [$set, $names] = explode(' ', $line, 2) + [1 => ''];
                 $sets[$set] = explode(' ', $names);
             }
-            self::$sets = $sets;
+            self::$sets[$file] = $sets;
         }
 
-        return self::$sets;
+        return self::$sets[$file];
     }
 }

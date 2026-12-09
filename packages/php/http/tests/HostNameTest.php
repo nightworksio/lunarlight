@@ -7,8 +7,10 @@ namespace Lunarlight\Http\Tests;
 use Lunarlight\Http\HostName;
 use Lunarlight\Http\HostNameError;
 use Lunarlight\Http\HostNameFault;
+use Lunarlight\Http\Internal\SpecialUse;
 use Lunarlight\Tools\Files;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 final class HostNameTest extends TestCase
 {
@@ -76,5 +78,12 @@ final class HostNameTest extends TestCase
         self::assertNull(HostName::specialUseOf(''));
         self::assertSame('localdomain', HostName::customaryOf('box.localdomain.'));
         self::assertNull(HostName::customaryOf('plan'));
+    }
+
+    public function testAListThatCannotBeReadIsAnError(): void
+    {
+        self::assertContains('localhost', SpecialUse::sets()['registry'] ?? []);
+        $this->expectExceptionObject(new RuntimeException('data/absent.txt cannot be read'));
+        SpecialUse::sets('absent.txt');
     }
 }
