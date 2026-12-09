@@ -1,0 +1,387 @@
+# The kit held to projects that build on Lunarlight: each of kit-rust.yml,
+# kit-ts.yml and kit-php.yml called over its project in examples/ci, as a
+# project calls it, and over that project's twins, each of which breaks one
+# tier (examples/ci/prepare.sh lays a twin over its project). The project as
+# it is passes every tier; each twin passes its test tier, where it has one,
+# and fails the tier it breaks: a test a mutant passes fails mutants, a
+# function no test runs fails coverage, a private key in the history fails
+# secrets, and a misspelling fails smoke. Every call is made with
+# `continue-on-error`, so its jobs pass and its outputs say how each tier
+# ended, and the outcomes job holds those to EXPECTED (kit-outcomes.py).
+#
+# It runs where a change can alter what the kit does: its workflows and
+# actions, the scripts they run, and the projects. test_kit.py holds these
+# paths to every script the kit's workflows and actions name, and EXPECTED
+# to every tier each call runs.
+#
+# The workflows' own checks are not asked of the projects, which hold no
+# workflow; the gate's smoke tier runs them over this repository. Nothing
+# is kept between runs, and mutants and vectors take everything, so each
+# run starts where a project's first run does. The Rust project's coverage
+# leaves out its vector runner, an example no test runs.
+name: kit
+
+on:
+  pull_request:
+    paths: &paths
+      - .github/actions/**
+      - .github/workflows/kit.yml
+      - .github/workflows/kit-*.yml
+      - .github/scripts/kit-*
+      - .github/scripts/advisories.sh
+      - .github/scripts/green-base.sh
+      - .github/scripts/install-tool.sh
+      - .github/scripts/mutants.sh
+      - .github/scripts/rust-cache.sh
+      - .github/scripts/shards.py
+      - .github/scripts/vector_runner.py
+      - examples/ci/**
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# As in ci.yml: a pull request pushed again cancels the run on its old head,
+# and a push to main the run of the push before it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.event_name == 'push' && 'push' || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  # examples/ci/rust as it is, which passes every tier of kit-rust.yml.
+  rust:
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/kit-rust.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+    with:
+      kit-ref: ${{ github.sha }}
+      kit-repository: ${{ github.repository }}
+      caller: rust
+      tiers: smoke test coverage mutants supply-chain secrets vectors
+      working-directory: examples/ci/rust
+      before: ../prepare.sh
+      everything: true
+      continue-on-error: true
+      typos-isolated: true
+      workflows: false
+      cache: false
+      coverage: cargo llvm-cov --all-features --locked --fail-under-lines 100 --ignore-filename-regex 'examples/vectors[.]rs$'
+      vectors-runner: cargo run --quiet --locked --example vectors --
+      vectors-directory: vectors
+      vectors-components: add
+
+  rust-mutant:
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/kit-rust.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+    with:
+      kit-ref: ${{ github.sha }}
+      kit-repository: ${{ github.repository }}
+      caller: rust-mutant
+      tiers: test mutants
+      working-directory: examples/ci/rust
+      before: ../prepare.sh mutant
+      everything: true
+      continue-on-error: true
+      typos-isolated: true
+      workflows: false
+      cache: false
+
+  rust-uncovered:
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/kit-rust.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+    with:
+      kit-ref: ${{ github.sha }}
+      kit-repository: ${{ github.repository }}
+      caller: rust-uncovered
+      tiers: test coverage
+      working-directory: examples/ci/rust
+      before: ../prepare.sh uncovered
+      everything: true
+      continue-on-error: true
+      typos-isolated: true
+      workflows: false
+      cache: false
+      coverage: cargo llvm-cov --all-features --locked --fail-under-lines 100 --ignore-filename-regex 'examples/vectors[.]rs$'
+
+  rust-secret:
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/kit-rust.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+    with:
+      kit-ref: ${{ github.sha }}
+      kit-repository: ${{ github.repository }}
+      caller: rust-secret
+      tiers: secrets
+      working-directory: examples/ci/rust
+      before: ../prepare.sh secret
+      everything: true
+      continue-on-error: true
+      typos-isolated: true
+      workflows: false
+      cache: false
+
+  rust-typo:
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/kit-rust.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+    with:
+      kit-ref: ${{ github.sha }}
+      kit-repository: ${{ github.repository }}
+      caller: rust-typo
+      tiers: smoke
+      working-directory: examples/ci/rust
+      before: ../prepare.sh typo
+      everything: true
+      continue-on-error: true
+      typos-isolated: true
+      workflows: false
+      cache: false
+
+  # examples/ci/ts as it is, which passes every tier of kit-ts.yml.
+  ts:
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/kit-ts.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+    with:
+      kit-ref: ${{ github.sha }}
+      kit-repository: ${{ github.repository }}
+      caller: ts
+      tiers: smoke test coverage mutants supply-chain secrets vectors
+      working-directory: examples/ci/ts
+      before: ../prepare.sh
+      everything: true
+      continue-on-error: true
+      typos-isolated: true
+      workflows: false
+      node-directory: examples/ci/ts
+      vectors-runner: node vectors.ts
+      vectors-directory: vectors
+      vectors-components: add
+
+  ts-mutant:
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/kit-ts.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+    with:
+      kit-ref: ${{ github.sha }}
+      kit-repository: ${{ github.repository }}
+      caller: ts-mutant
+      tiers: test mutants
+      working-directory: examples/ci/ts
+      before: ../prepare.sh mutant
+      everything: true
+      continue-on-error: true
+      typos-isolated: true
+      workflows: false
+      node-directory: examples/ci/ts
+
+  ts-uncovered:
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/kit-ts.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+    with:
+      kit-ref: ${{ github.sha }}
+      kit-repository: ${{ github.repository }}
+      caller: ts-uncovered
+      tiers: test coverage
+      working-directory: examples/ci/ts
+      before: ../prepare.sh uncovered
+      everything: true
+      continue-on-error: true
+      typos-isolated: true
+      workflows: false
+      node-directory: examples/ci/ts
+
+  ts-secret:
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/kit-ts.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+    with:
+      kit-ref: ${{ github.sha }}
+      kit-repository: ${{ github.repository }}
+      caller: ts-secret
+      tiers: secrets
+      working-directory: examples/ci/ts
+      before: ../prepare.sh secret
+      everything: true
+      continue-on-error: true
+      typos-isolated: true
+      workflows: false
+      node-directory: examples/ci/ts
+
+  ts-typo:
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/kit-ts.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+    with:
+      kit-ref: ${{ github.sha }}
+      kit-repository: ${{ github.repository }}
+      caller: ts-typo
+      tiers: smoke
+      working-directory: examples/ci/ts
+      before: ../prepare.sh typo
+      everything: true
+      continue-on-error: true
+      typos-isolated: true
+      workflows: false
+      node-directory: examples/ci/ts
+
+  # examples/ci/php as it is, which passes every tier of kit-php.yml.
+  php:
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/kit-php.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+    with:
+      kit-ref: ${{ github.sha }}
+      kit-repository: ${{ github.repository }}
+      caller: php
+      tiers: smoke test coverage mutants supply-chain secrets vectors
+      working-directory: examples/ci/php
+      before: ../prepare.sh
+      everything: true
+      continue-on-error: true
+      typos-isolated: true
+      workflows: false
+      vectors-runner: php vectors.php
+      vectors-directory: vectors
+      vectors-components: add
+
+  php-mutant:
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/kit-php.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+    with:
+      kit-ref: ${{ github.sha }}
+      kit-repository: ${{ github.repository }}
+      caller: php-mutant
+      tiers: test mutants
+      working-directory: examples/ci/php
+      before: ../prepare.sh mutant
+      everything: true
+      continue-on-error: true
+      typos-isolated: true
+      workflows: false
+
+  php-uncovered:
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/kit-php.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+    with:
+      kit-ref: ${{ github.sha }}
+      kit-repository: ${{ github.repository }}
+      caller: php-uncovered
+      tiers: test coverage
+      working-directory: examples/ci/php
+      before: ../prepare.sh uncovered
+      everything: true
+      continue-on-error: true
+      typos-isolated: true
+      workflows: false
+
+  php-secret:
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/kit-php.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+    with:
+      kit-ref: ${{ github.sha }}
+      kit-repository: ${{ github.repository }}
+      caller: php-secret
+      tiers: secrets
+      working-directory: examples/ci/php
+      before: ../prepare.sh secret
+      everything: true
+      continue-on-error: true
+      typos-isolated: true
+      workflows: false
+
+  php-typo:
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/kit-php.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+    with:
+      kit-ref: ${{ github.sha }}
+      kit-repository: ${{ github.repository }}
+      caller: php-typo
+      tiers: smoke
+      working-directory: examples/ci/php
+      before: ../prepare.sh typo
+      everything: true
+      continue-on-error: true
+      typos-isolated: true
+      workflows: false
+
+  # How each tier of each call ended, against what is expected of it.
+  outcomes:
+    needs: [rust, rust-mutant, rust-uncovered, rust-secret, rust-typo, ts, ts-mutant, ts-uncovered, ts-secret, ts-typo, php, php-mutant, php-uncovered, php-secret, php-typo]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+          EXPECTED: |
+            rust smoke success
+            rust test success
+            rust coverage success
+            rust mutants success
+            rust supply-chain success
+            rust secrets success
+            rust vectors success
+            rust-mutant test success
+            rust-mutant mutants failure
+            rust-uncovered test success
+            rust-uncovered coverage failure
+            rust-secret secrets failure
+            rust-typo smoke failure
+            ts smoke success
+            ts test success
+            ts coverage success
+            ts mutants success
+            ts supply-chain success
+            ts secrets success
+            ts vectors success
+            ts-mutant test success
+            ts-mutant mutants failure
+            ts-uncovered test success
+            ts-uncovered coverage failure
+            ts-secret secrets failure
+            ts-typo smoke failure
+            php smoke success
+            php test success
+            php coverage success
+            php mutants success
+            php supply-chain success
+            php secrets success
+            php vectors success
+            php-mutant test success
+            php-mutant mutants failure
+            php-uncovered test success
+            php-uncovered coverage failure
+            php-secret secrets failure
+            php-typo smoke failure
+        run: python3 .github/scripts/kit-outcomes.py
