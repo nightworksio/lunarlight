@@ -3,11 +3,10 @@
 //! `Box` and an `Arc` of that.
 
 use std::future::{Future, ready};
-use std::pin::pin;
 use std::sync::{Arc, Mutex};
-use std::task::{Context, Poll, Waker};
+use std::task::Poll;
 
-use crate::Boxed;
+use crate::{Boxed, poll_once};
 
 /// What a borrowed argument of a type of the caller's looks like.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -143,13 +142,9 @@ impl Count for Overridden {
     }
 }
 
-/// Polls `future` once, with no executor: these ports answer at once.
+/// What `future` answers: these ports answer at once.
 fn polled<F: Future>(future: F) -> F::Output {
-    let mut future = pin!(future);
-    match future
-        .as_mut()
-        .poll(&mut Context::from_waker(Waker::noop()))
-    {
+    match poll_once(future) {
         Poll::Ready(answer) => answer,
         Poll::Pending => panic!("a note is kept at once"),
     }
@@ -256,4 +251,20 @@ fn a_port_without_a_twin_is_asked_through_every_owner_of_it() {
     assert_eq!(counted(&boxed), (3, 5));
     let shared: Arc<dyn Count + Send> = Arc::new(Overridden);
     assert_eq!(counted(&shared), (3, 5));
+}
+
+#[test]
+fn a_future_is_polled_once() {
+    assert_eq!(poll_once(ready(7)), Poll::Ready(7));
+    assert_eq!(poll_once(std::future::pending::<u8>()), Poll::Pending);
+    let mut turned = false;
+    let turn = std::future::poll_fn(|context| {
+        if turned {
+            return Poll::Ready(());
+        }
+        turned = true;
+        context.waker().wake_by_ref();
+        Poll::Pending
+    });
+    assert_eq!(poll_once(turn), Poll::Pending, "one poll, and no more");
 }

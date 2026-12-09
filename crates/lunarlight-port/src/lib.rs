@@ -38,6 +38,21 @@
 //! [`Boxed`] is the future a twin's methods return. The macro is declarative
 //! and the crate has no dependencies, so it costs a port's crate nothing to
 //! build, on any target.
+//!
+//! [`poll_once`] runs a port's future where nothing else would: a binding
+//! that answers before its call returns, a fuzz target or a test, each with
+//! an implementation that answers at once. It polls the future a single
+//! time, with a waker that does nothing, so no runtime is brought in.
+//!
+//! ```
+//! use std::task::Poll;
+//!
+//! assert_eq!(lunarlight_port::poll_once(async { 7 }), Poll::Ready(7));
+//! assert_eq!(
+//!     lunarlight_port::poll_once(std::future::pending::<u8>()),
+//!     Poll::Pending,
+//! );
+//! ```
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each
@@ -45,7 +60,8 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 use std::future::Future;
-use std::pin::Pin;
+use std::pin::{Pin, pin};
+use std::task::{Context, Poll, Waker};
 
 /// A future boxed, as a trait object's methods return one.
 ///
@@ -53,6 +69,16 @@ use std::pin::Pin;
 /// across threads can hold a trait object's future as readily as the
 /// port's own.
 pub type Boxed<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+
+/// Polls `future` once, with a waker that does nothing, and drops it.
+///
+/// For a host with no executor that runs an implementation which answers at
+/// once: what has not answered by then waits for something that host never
+/// wakes, and [`Poll::Pending`] says so, for the caller to name as its own
+/// failure.
+pub fn poll_once<F: Future>(future: F) -> Poll<F::Output> {
+    pin!(future).poll(&mut Context::from_waker(Waker::noop()))
+}
 
 /// Writes a port: the trait, its forwards for `&`, `Box` and `Arc`, and,
 /// where the twin is named, the `Dyn…` twin with its two `dyn` impls.

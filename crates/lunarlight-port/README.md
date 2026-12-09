@@ -41,6 +41,21 @@ let _wait = chosen.sleep(Duration::from_secs(1));
 and the crate has no dependencies, so it costs a port's crate nothing to
 build, on any target.
 
+`poll_once` runs a port's future where nothing else would: a binding
+that answers before its call returns, a fuzz target or a test, each with
+an implementation that answers at once. It polls the future a single
+time, with a waker that does nothing, so no runtime is brought in.
+
+```rust
+use std::task::Poll;
+
+assert_eq!(lunarlight_port::poll_once(async { 7 }), Poll::Ready(7));
+assert_eq!(
+    lunarlight_port::poll_once(std::future::pending::<u8>()),
+    Poll::Pending,
+);
+```
+
 ## Lunarlight
 
 One of [Lunarlight](../../README.md)'s independent components: take it alone,
