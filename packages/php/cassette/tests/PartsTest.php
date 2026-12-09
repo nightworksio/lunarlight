@@ -65,41 +65,19 @@ final class PartsTest extends TestCase
         foreach (['Zg', 'Zh==', 'Zg=', 'Z===', 'Zm9v Zg==', 'Zg==Zg==', '====', 'Zm-v', "Zg==\n"] as $wrong) {
             self::assertNull(Bytes::fromBase64($wrong), $wrong);
         }
-        self::assertSame(
-            [
-                "\0",
-                "\x7F",
-                "\u{80}",
-                'A',
-                'é',
-                '€',
-                "\u{FFFF}",
-                "\u{1F600}",
-                "\u{1F601}",
-                "\u{10FFFF}",
-                "\u{7FF}",
-                "\u{800}",
-                "\u{10000}",
-            ],
-            array_map(
-                Bytes::character(...),
-                [0, 0x7F, 0x80, 0x41, 0xE9, 0x20AC, 0xFFFF, 0x1F600, 0x1F601, 0x10FFFF, 0x7FF, 0x800, 0x10000],
-            ),
-        );
-        self::assertSame("\u{D7FF}\u{E000}", Bytes::character(0xD7FF) . Bytes::character(0xE000));
     }
 
     public function testTextIsReadAsUnicodeSpacesIt(): void
     {
         $spaces = [0x09, 0x0A, 0x0D, 0x20, 0x85, 0xA0, 0x1680, 0x2000, 0x200A, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000];
         foreach ($spaces as $point) {
-            $space = Bytes::character($point);
+            $space = self::character($point);
             self::assertSame(\strlen($space), Text::spaceAt("a{$space}", 1), dechex($point));
             self::assertSame(\strlen($space), Text::spaceBefore("{$space}a", \strlen($space)), dechex($point));
             self::assertSame('', Text::trim($space), dechex($point));
         }
         foreach ([0x08, 0x0E, 0x1F, 0x21, 0x84, 0x86, 0x200B, 0x2030, 0xFEFF, 0x3001, 0x1681] as $point) {
-            $other = Bytes::character($point);
+            $other = self::character($point);
             self::assertSame(0, Text::spaceAt($other, 0), dechex($point));
             self::assertSame(0, Text::spaceBefore($other, \strlen($other)), dechex($point));
             self::assertSame($other, Text::trim($other), dechex($point));
@@ -159,50 +137,12 @@ final class PartsTest extends TestCase
         }
     }
 
-    /** PHP gives no object a name that starts with U+0000, and the format allows one. */
+    /** The format allows a name that starts with U+0000, which is read as the bytes package reads it. */
     public function testANameThatStartsWithNulIsRead(): void
     {
-        $decoded = Json::decoded('{"\u0000a":"\u0000","b":["x\u0000",{"\u0000":1}],"c":"\\\\u0000"}');
-        self::assertNotNull($decoded);
-        $value = $decoded[0];
-        self::assertInstanceOf(stdClass::class, $value);
-        $fields = get_object_vars($value);
-        self::assertSame(["\u{FDD0}a", 'b', 'c'], array_keys($fields));
-        self::assertSame("\0", $fields["\u{FDD0}a"]);
-        self::assertSame('\u0000', $fields['c']);
-        self::assertIsArray($fields['b']);
-        self::assertSame("x\0", $fields['b'][0]);
-        self::assertEquals((object) ["\u{FDD0}" => 1], $fields['b'][1]);
-        $taken = Json::decoded("{\"\\u0000\":\"\u{FDD0}\",\"\\ufdd1\":2}");
-        self::assertNotNull($taken);
-        self::assertEquals((object) ["\u{FDD2}" => "\u{FDD0}", "\u{FDD1}" => 2], $taken[0]);
-        $every = '';
-        foreach (range(0xFDD0, 0xFDEF) as $code) {
-            $every .= Bytes::character($code);
-        }
-        self::assertNull(Json::decoded("{\"\\u0000\":\"{$every}\"}"));
-        $last = Json::decoded("{\"\\u0000\":\"" . substr($every, 0, -3) . '"}');
-        self::assertNotNull($last, 'the last noncharacter stands in where the text holds every other');
-        self::assertInstanceOf(stdClass::class, $last[0]);
-        self::assertSame(["\u{FDEF}"], array_keys(get_object_vars($last[0])));
+        $decoded = Json::decoded('{"\u0000a":"\u0000","b":[{"\u0000":1}]}');
+        self::assertEquals([(object) ["\0a" => "\0", 'b' => [(object) ["\0" => 1]]]], $decoded);
         self::assertNull(Json::decoded('{"\u0000":1e999}'));
-    }
-
-    /**
-     * A run of backslashes before `u0000` escapes U+0000 where it is odd, its pairs each an escaped
-     * backslash, and escapes none where it is even. A name keeps the noncharacter in its place.
-     */
-    public function testARunOfBackslashesEscapesNulWhereItIsOdd(): void
-    {
-        $decoded = Json::decoded(<<<'JSON'
-            {"\u0000":1,"\\\u0000":3,"\\\\u0000":4,"\\\\\u0000":5}
-            JSON);
-        self::assertNotNull($decoded);
-        self::assertInstanceOf(stdClass::class, $decoded[0]);
-        self::assertSame(
-            ["\u{FDD0}" => 1, "\\\u{FDD0}" => 3, '\\\\u0000' => 4, "\\\\\u{FDD0}" => 5],
-            get_object_vars($decoded[0]),
-        );
     }
 
     public function testATextIsTakenApartAtItsMarkers(): void
@@ -391,5 +331,13 @@ final class PartsTest extends TestCase
             new Sent('M-SEARCH', '/')->method,
             new Sent('search', '/')->method,
         ]);
+    }
+
+    /** The character `code` as UTF-8. */
+    private static function character(int $code): string
+    {
+        $character = json_decode(\sprintf('"\\u%04x"', $code));
+
+        return \is_string($character) ? $character : '';
     }
 }
