@@ -174,8 +174,10 @@ const SAYS: Readonly<Record<Failure, (key: string) => string>> = {
     refused: (key) =>
         `${key} is refused here: its size, or a number in it, is not one this implementation signs, verifies, agrees or seals with`,
     unsealable: (key) => `nothing can be sealed under ${key} here`,
-    unsealed: (key) => `what was sealed under ${key} cannot be opened`,
-    too_long: () => 'the value is longer than it may be to be sealed',
+    unsealed: (key) =>
+        `what was sealed under ${key} cannot be opened: it was sealed under another key, for another purpose or bound to other data, or changed since`,
+    too_long: () =>
+        `the value is longer than the ${MOST_PUSH_BYTES} bytes it may have to be sealed`,
     uncodable: () =>
         'a body is coded in records of at least 18 bytes, under a key id of at most 255 bytes',
 };
