@@ -1,5 +1,7 @@
 // A text read as YAML, within the caller's bounds, as the Rust crate `lunarlight-yaml` reads it.
 
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+
 import { Document, type Held, type Member, type Stored } from './document.ts';
 import { type Reason, YamlError } from './error.ts';
 import { type Event, Parser } from './parser.ts';
@@ -198,7 +200,7 @@ class Reading {
         this.#values = bound(options.values ?? VALUES);
         this.#tags = options.tags === true;
         // A text is read as its UTF-8, where an unpaired surrogate is U+FFFD.
-        this.#text = new TextEncoder().encode(text);
+        this.#text = utf8(text);
         this.#chars = Array.from(text, (c) => (/^[\uD800-\uDFFF]$/u.test(c) ? '\uFFFD' : c));
         this.#starts = [];
         let at = 0;

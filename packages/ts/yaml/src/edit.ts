@@ -6,6 +6,8 @@
 // comment, every blank line and the order the author chose, so a program that changes one setting
 // in a file someone else owns changes the bytes of that one value and no others.
 
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+
 import { YamlError, type Reason } from './error.ts';
 import { utf8Length } from './input.ts';
 import { type Event, Parser } from './parser.ts';
@@ -94,7 +96,7 @@ function edit(
 function refusal(reason: Reason, chars: readonly string[], at: number): YamlError {
     const before = chars.slice(0, at);
     const byte = before.reduce((sum, character) => sum + utf8Length(character), 0);
-    return new YamlError(reason, new TextEncoder().encode(chars.join('')), byte);
+    return new YamlError(reason, utf8(chars.join('')), byte);
 }
 
 /** What a path names in a text that was read, its places counted in characters. */

@@ -317,7 +317,11 @@ importers:
         specifier: workspace:^
         version: link:../secret
 
-  yaml: {}
+  yaml:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
 
 packages:
 

@@ -2,6 +2,8 @@
 // Part of the scanner written after that of `saphyr-parser`, whose licence is in
 // `LICENSE-saphyr-parser.txt`.
 
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+
 import type { Cursor } from './cursor.ts';
 import {
     asHex,
@@ -214,7 +216,7 @@ function scanVerbatimTag(cursor: Cursor, start: Marker): string {
 
 function scanTagShorthandSuffix(cursor: Cursor, head: string, mark: Marker): string {
     // The head's bytes count, and its `!` is not copied.
-    let length = new TextEncoder().encode(head).length;
+    let length = utf8(head).length;
     let suffix = length > 1 ? head.slice(1) : '';
     const input = cursor.input;
     while (isTagChar(input.peek())) {
