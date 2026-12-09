@@ -540,7 +540,9 @@ impl<R: Random> Session<R> {
         };
         let payload = match payload {
             Some(payload) => {
-                let limits = JsonLimits::new(MOST_ANSWER_BYTES, self.settings.limits.most_depth());
+                let limits = JsonLimits::default()
+                    .bytes(MOST_ANSWER_BYTES)
+                    .depth(self.settings.limits.most_depth());
                 let document: Document<'_> = parse(payload, &Options::new().limits(limits))
                     .map_err(|error| Error::new(Reason::Payload).at(error.at()))?;
                 format!(",\"payload\":{}", document.text().trim())
@@ -709,7 +711,9 @@ impl<R: Random> Session<R> {
             .body
             .as_deref()
             .and_then(|body| std::str::from_utf8(body).ok())
-            .and_then(|body| frame::read(body, Limits::new(MOST_ANSWER_BYTES, 16)).ok())
+            .and_then(|body| {
+                frame::read(body, Limits::default().bytes(MOST_ANSWER_BYTES).depth(16)).ok()
+            })
         else {
             return Opened::Again(None);
         };

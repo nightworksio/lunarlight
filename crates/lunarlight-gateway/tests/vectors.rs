@@ -213,7 +213,7 @@ mod runner {
     }
 
     fn limits(settings: &Settings) -> Limits {
-        Bounds::limits(settings.limits, Limits::new)
+        Bounds::set(settings.limits, Limits::bytes, Limits::depth)
     }
 
     fn domains(settings: &Settings) -> Option<Vec<HostName>> {

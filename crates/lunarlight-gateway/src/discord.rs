@@ -655,7 +655,9 @@ impl<R: Random> Session<R> {
         if [HEARTBEAT, IDENTIFY, RESUME].contains(&u64::from(op)) {
             return Err(Error::new(Reason::Reserved));
         }
-        let limits = JsonLimits::new(MOST_PAYLOAD_BYTES, self.settings.limits.most_depth());
+        let limits = JsonLimits::default()
+            .bytes(MOST_PAYLOAD_BYTES)
+            .depth(self.settings.limits.most_depth());
         let document =
             parse(data, &Options::new().limits(limits)).map_err(|error| match error.reason() {
                 Kind::TooLarge { .. } => Error::new(Reason::Oversized),

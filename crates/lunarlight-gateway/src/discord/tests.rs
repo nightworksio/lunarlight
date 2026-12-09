@@ -441,7 +441,7 @@ fn a_frame_not_written_as_discord_writes_one_is_refused_and_changes_nothing() {
     }
     assert_eq!(session.sequence(), Some(1));
     let mut small = session_with(
-        Settings::new().limits(Limits::new(16, 2)),
+        Settings::new().limits(Limits::default().bytes(16).depth(2)),
         FakeRandom::of([]),
     );
     small.start(at(0));

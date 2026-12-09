@@ -424,7 +424,8 @@ fn a_frame_not_written_as_slack_writes_one_is_refused() {
             "{frame}"
         );
     }
-    let unconnected = &mut session_with(Settings::new().limits(Limits::new(4, 1)));
+    let unconnected =
+        &mut session_with(Settings::new().limits(Limits::default().bytes(4).depth(1)));
     assert_eq!(unconnected.received(at(0), FIRST, "not json"), Ok(vec![]));
     unconnected.start();
     unconnected.answered(at(0), &Ok(opened()));
