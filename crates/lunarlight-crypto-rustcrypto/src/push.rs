@@ -318,12 +318,12 @@ impl<R: Random> RustCrypto<R> {
         coding: Coding<'_>,
         plain: &[u8],
     ) -> Result<Vec<u8>, CryptoError> {
+        if coding.record_size < FEWEST_RECORD_BYTES || u8::try_from(coding.key_id.len()).is_err() {
+            return Err(CryptoError::Uncodable);
+        }
         let unsealable = || CryptoError::Unsealable {
             name: key.name().map(str::to_owned),
         };
-        if coding.record_size < FEWEST_RECORD_BYTES || u8::try_from(coding.key_id.len()).is_err() {
-            return Err(unsealable());
-        }
         let salt = self.drawn_salt().ok_or_else(unsealable)?;
         let keys = Keys::derived(&salt, key.secret().expose()).ok_or_else(unsealable)?;
         coded(&keys, &salt, coding, plain, 0).ok_or_else(unsealable)

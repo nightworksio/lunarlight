@@ -327,26 +327,26 @@ fn a_body_is_cut_into_full_records_and_opens_again() {
 #[test]
 fn a_coding_that_cannot_be_written_seals_nothing() {
     let key = shared(RECORDS_KEY);
-    let unsealable = CryptoError::Unsealable {
-        name: Some("IKM".to_owned()),
-    };
+    // Refused as a coding before a byte is asked for, by a source with none.
     assert_eq!(
-        pure()
+        drawing(&[])
             .sealed_coded(&key, Coding::new(17, b""), b"x")
             .unwrap_err(),
-        unsealable
+        CryptoError::Uncodable
     );
     assert_eq!(
-        pure()
+        drawing(&[])
             .sealed_coded(&key, Coding::new(18, &[0; 256]), b"x")
             .unwrap_err(),
-        unsealable
+        CryptoError::Uncodable
     );
     assert_eq!(
         drawing(&[])
             .sealed_coded(&key, Coding::new(18, b""), b"x")
             .unwrap_err(),
-        unsealable
+        CryptoError::Unsealable {
+            name: Some("IKM".to_owned()),
+        }
     );
     let fewest = pure()
         .sealed_coded(&key, Coding::new(18, &[0; 255]), b"xy")
