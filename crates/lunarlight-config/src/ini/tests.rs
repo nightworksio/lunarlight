@@ -192,6 +192,8 @@ fn a_new_section_goes_at_the_end_after_a_blank_line() {
     );
     assert_eq!(set("", Some("b c"), "k", "1"), "[b%20c]\nk=1\n");
     assert_eq!(set("", Some("General"), "k", "1"), "[%General]\nk=1\n");
+    assert_eq!(set("", Some("GENERAL"), "k", "1"), "[%GENERAL]\nk=1\n");
+    assert_eq!(read("[%GENERAL]\nk=1\n").get(Some("GENERAL"), "k"), Some(&text("1")));
 }
 
 #[test]

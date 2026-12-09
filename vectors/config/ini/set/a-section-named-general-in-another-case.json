@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/set/a-section-named-general-in-another-case",
+  "input": {
+    "text": "a=1\n",
+    "section": "general",
+    "key": "b",
+    "value": "2"
+  },
+  "expect": {
+    "ok": "a=1\n\n[%general]\nb=2\n"
+  }
+}

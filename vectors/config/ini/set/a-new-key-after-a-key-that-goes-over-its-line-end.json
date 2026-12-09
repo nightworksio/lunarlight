@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/set/a-new-key-after-a-key-that-goes-over-its-line-end",
+  "input": {
+    "text": "k\\\n=1\n",
+    "section": null,
+    "key": "b",
+    "value": "2"
+  },
+  "expect": {
+    "ok": "k\\\n=1\nb=2\n"
+  }
+}

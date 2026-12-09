@@ -297,10 +297,12 @@ impl Ini {
                     end
                 };
                 let name = qt::escaped_key(name.unwrap_or_default());
-                // Qt writes the section `General` so that it is not read as
-                // the keys in no section.
+                // A section named `General`, in any case, is written after a
+                // `%`, so that it is not read as the keys in no section; Qt
+                // writes `%General`, which reads back in that case alone, so
+                // the name keeps the case it was given.
                 let name = if name.eq_ignore_ascii_case("general") {
-                    "%General".to_owned()
+                    format!("%{name}")
                 } else {
                     name
                 };
@@ -326,7 +328,8 @@ impl Ini {
 
     /// What a new setting of `section` writes between its key and its
     /// value: what the setting before it in the section writes, or the
-    /// last setting of the file, or `=`.
+    /// last setting of the file, or `=`, which is also what it writes where
+    /// that setting's goes over a line end, as one after a last `\\` does.
     fn between(&self, section: Option<&str>) -> &str {
         let of_section = self
             .entries
@@ -335,7 +338,9 @@ impl Ini {
             .find(|entry| self.section_of(entry) == section);
         of_section
             .or_else(|| self.entries.last())
-            .map_or("=", |entry| self.slice(entry.between.clone()))
+            .map(|entry| self.slice(entry.between.clone()))
+            .filter(|between| !between.contains(['\n', '\r']))
+            .unwrap_or("=")
     }
 
     fn section_of(&self, entry: &Entry) -> Option<&str> {
