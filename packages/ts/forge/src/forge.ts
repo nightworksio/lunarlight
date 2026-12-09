@@ -170,7 +170,8 @@ export class Limits {
 
 /**
  * A token a forge is asked with. Its secret is a `Secret`, so it is never shown where the token is
- * printed.
+ * printed, and the token's JSON and what Node's inspector prints say whether it is a job's and
+ * nothing more.
  */
 export class Token {
     /** Whether it is a CI job's own token, which GitLab takes in a header of its own. */
@@ -199,4 +200,20 @@ export class Token {
     static job(secret: Secret): Token {
         return new Token(true, secret);
     }
+
+    /** Whether it is a job's, and its secret's redaction: its JSON, and what Node's inspector prints. */
+    toJSON(): { readonly job: boolean; readonly secret: string } {
+        return { job: this.job, secret: this.secret.redacted() };
+    }
 }
+
+Object.defineProperty(Token.prototype, Symbol.for('nodejs.util.inspect.custom'), {
+    value(
+        this: Token,
+        _depth: number,
+        options: object,
+        inspect: (value: unknown, options: object) => string,
+    ): string {
+        return `Token ${inspect(this.toJSON(), options)}`;
+    },
+});

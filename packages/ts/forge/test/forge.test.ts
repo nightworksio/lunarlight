@@ -169,6 +169,22 @@ describe('an API', () => {
         expect(headerIn(posted, 'authorization')).toBeUndefined();
     });
 
+    test("a token shows whether it is a job's and never its secret", () => {
+        const token = Token.job(Secret.named('CI_JOB_TOKEN', 't0ken'));
+        for (const shown of [
+            JSON.stringify(token),
+            inspect(token),
+            inspect(token, { showHidden: true, depth: 9 }),
+            inspect(token, { customInspect: false, depth: 9 }),
+        ]) {
+            expect(shown).not.toContain('t0ken');
+        }
+        expect(JSON.stringify(token)).toBe('{"job":true,"secret":"[REDACTED:CI_JOB_TOKEN]"}');
+        expect(inspect(Token.access(Secret.of('t0ken')))).toBe(
+            "Token { job: false, secret: '[REDACTED]' }",
+        );
+    });
+
     test('a repository is named below its API, one segment to a name', () => {
         const github = Api.github().repository('acme/app.rs');
         expect(github.url()).toBe('https://api.github.com/repos/acme/app.rs');
