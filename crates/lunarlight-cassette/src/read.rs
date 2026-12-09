@@ -10,7 +10,7 @@ use serde_json::{Map, Value};
 
 use crate::body::{Body, OmittedKind};
 use crate::cassette::{Answered, Asked, Cassette, Exchange};
-use crate::{LONGEST, VERSION};
+use crate::{Limits, VERSION};
 
 /// Why a cassette could not be read.
 ///
@@ -19,8 +19,11 @@ use crate::{LONGEST, VERSION};
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ReadError {
-    /// It is longer than [`LONGEST`].
-    TooLong,
+    /// It is longer than its [`Limits`] let a file be.
+    TooLong {
+        /// The most bytes the limits let a file have.
+        limit: usize,
+    },
     /// It is not JSON.
     NotJson,
     /// It is of another version, or says none.
@@ -43,7 +46,7 @@ impl ReadError {
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
-            Self::TooLong => "too_long",
+            Self::TooLong { .. } => "too_long",
             Self::NotJson => "not_json",
             Self::Version { .. } => "version",
             Self::Invalid { .. } => "invalid",
@@ -54,7 +57,7 @@ impl ReadError {
 impl fmt::Display for ReadError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::TooLong => write!(f, "the cassette is longer than {LONGEST} bytes"),
+            Self::TooLong { limit } => write!(f, "the cassette is longer than {limit} bytes"),
             Self::NotJson => f.write_str("the cassette is not JSON"),
             Self::Version { found: Some(found) } => write!(
                 f,
@@ -144,17 +147,20 @@ impl<'v> At<'v> {
 }
 
 impl Cassette {
-    /// The cassette `json` holds.
+    /// The cassette `json` holds, where it is within `limits`.
     ///
     /// Fields it does not know are passed over, as the format asks of every
-    /// reader.
+    /// reader. Its length is checked before it is decoded.
     ///
     /// # Errors
     ///
-    /// When `json` is no cassette of [`VERSION`].
-    pub fn from_json(json: &str) -> Result<Self, ReadError> {
-        if json.len() > LONGEST {
-            return Err(ReadError::TooLong);
+    /// When `json` is longer than `limits` let it be, or is no cassette of
+    /// [`VERSION`].
+    pub fn from_json(json: &str, limits: Limits) -> Result<Self, ReadError> {
+        if json.len() > limits.bytes {
+            return Err(ReadError::TooLong {
+                limit: limits.bytes,
+            });
         }
         let value: Value = serde_json::from_str(json).or(Err(ReadError::NotJson))?;
         let file = At {

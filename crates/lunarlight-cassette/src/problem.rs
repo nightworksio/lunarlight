@@ -17,7 +17,7 @@ const UNWRITTEN: &str = "The recording was not handed over, so no file holds it.
 impl Explain for ReadError {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
-            Self::TooLong => "Record fewer exchanges in one cassette.",
+            Self::TooLong { .. } => "Record fewer exchanges in one cassette.",
             Self::NotJson => "Record the cassette again: it was cut off, or changed by hand.",
             Self::Version { .. } => {
                 "Record the cassette again, or read it with the version that wrote it."
@@ -75,9 +75,9 @@ mod tests {
     fn each_cassette_that_is_not_read_says_why_and_what_to_do() {
         for (error, todo, detail) in [
             (
-                ReadError::TooLong,
+                ReadError::TooLong { limit: 16 },
                 "Record fewer exchanges in one cassette.",
-                format!("the cassette is longer than {} bytes", crate::LONGEST),
+                "the cassette is longer than 16 bytes".to_owned(),
             ),
             (
                 ReadError::NotJson,

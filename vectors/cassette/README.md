@@ -22,8 +22,11 @@ its value, and a body with its pieces joined. What is not in the file is `null`.
 An implementation that writes cassettes also writes each `file` again, byte for
 byte, from what it read.
 
-The errors are `not_json`, `too_long`, `version` and `invalid`. The vectors are
-all JSON, and none is too long, so they hold the last two.
+The errors are `not_json`, `too_long`, `version` and `invalid`.
+
+| Key | What it holds |
+|-----|---------------|
+| `limits` | There where the test sets how much is read: `bytes`, the most bytes of a file. Where it is not, a reader reads within its defaults, which no vector is near. A vector that sets it is held to the cassette's schema and to writing the file again by none. |
 
 ## `replay/`
 

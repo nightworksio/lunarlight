@@ -16,7 +16,7 @@ mod runner {
 
     use base64::Engine;
     use base64::engine::general_purpose::STANDARD;
-    use lunarlight_cassette::{Body, Cassette, Matching, Replay};
+    use lunarlight_cassette::{Body, Cassette, Limits, Matching, Replay};
     use lunarlight_http::{Http, Method, PathTemplate, Request, Response};
     use lunarlight_secret::SecretText;
     use lunarlight_testkit::answered;
@@ -165,11 +165,21 @@ mod runner {
             let mut vector: Value = serde_json::from_str(&text).unwrap();
             let input = &vector["input"];
             let (text, is_file) = cassette(input);
-            let found = Cassette::from_json(&text);
-            let refused = refuses(&serde_json::from_str(&text).unwrap());
-            assert_eq!(found.is_err(), refused, "{case} by the schema");
-            if is_file {
-                assert_eq!(found.clone().unwrap().to_json().unwrap(), text, "{case}");
+            let limits = input["limits"]["bytes"]
+                .as_u64()
+                .map_or_else(Limits::new, |bytes| {
+                    Limits::new().bytes(usize::try_from(bytes).unwrap())
+                });
+            let found = Cassette::from_json(&text, limits);
+            // The schema says what a cassette is, and nothing of how long a
+            // reader lets one be, so a vector that sets the limits is held
+            // to neither it nor writing the file again.
+            if input.get("limits").is_none() {
+                let refused = refuses(&serde_json::from_str(&text).unwrap());
+                assert_eq!(found.is_err(), refused, "{case} by the schema");
+                if is_file {
+                    assert_eq!(found.clone().unwrap().to_json().unwrap(), text, "{case}");
+                }
             }
             let answer = match found {
                 Err(error) => json!({ "error": error.kind() }),

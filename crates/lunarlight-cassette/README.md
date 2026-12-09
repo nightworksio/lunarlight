@@ -7,7 +7,7 @@ A test against a real service is slow and needs a credential. A recording
 of one is neither, provided the credential never reaches the file.
 
 ```rust
-use lunarlight_cassette::{Cassette, Replay};
+use lunarlight_cassette::{Cassette, Limits, Replay};
 use lunarlight_http::{Method, Request};
 
 let file = r#"{ "version": 1, "exchanges": [{
@@ -15,7 +15,7 @@ let file = r#"{ "version": 1, "exchanges": [{
                  "body": { "text": [] } },
     "response": { "status": 200, "headers": [], "body": { "text": ["[]"] } }
 }] }"#;
-let replay = Replay::new(Cassette::from_json(file)?);
+let replay = Replay::new(Cassette::from_json(file, Limits::new())?);
 // What is tested is handed `&replay`, which is an `Http`.
 assert!(replay.finish().is_err(), "the test has not asked for its notes");
 ```
@@ -25,7 +25,8 @@ assert!(replay.finish().is_err(), "the test has not asked for its notes");
 - `Recorder`, an `Http` around another that keeps what it sends, and
   `Scrub`, which says what is kept of it and what is replaced, with `Ids`
   for the ids that change with every recording.
-- `Cassette`, which is read from a file's text and written to it.
+- `Cassette`, which is read from a file's text within `Limits` and
+  written to it.
 - `Replay`, an `Http` that answers from a cassette, and `Matching`, which
   says which requests are the same.
 - No files. A component reads none, so the text comes from the caller and

@@ -6,7 +6,9 @@ mod tests {
     use std::task::{Context, Poll, Waker};
     use std::time::Duration;
 
-    use lunarlight_cassette::{Body, Cassette, OmittedKind, Recorder, Refused, Replay, Scrub};
+    use lunarlight_cassette::{
+        Body, Cassette, Limits, OmittedKind, Recorder, Refused, Replay, Scrub,
+    };
     use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_testkit::{FakeClock, ScriptedHttp, answered};
@@ -51,7 +53,10 @@ mod tests {
             include_str!("recording/notes.cassette"),
             "the file is:\n{file}"
         );
-        assert_eq!(Cassette::from_json(&file).as_ref(), Ok(&made));
+        assert_eq!(
+            Cassette::from_json(&file, Limits::new()).as_ref(),
+            Ok(&made)
+        );
 
         let replay = Replay::new(made);
         let another = Request::new(Method::Get, NOTES.into()).bearer(Secret::new("test"));
@@ -171,7 +176,7 @@ mod tests {
     #[test]
     fn what_strayed_is_shown_without_its_credentials() {
         let file = include_str!("recording/notes.cassette");
-        let replay = Replay::new(Cassette::from_json(file).unwrap());
+        let replay = Replay::new(Cassette::from_json(file, Limits::new()).unwrap());
         let signed = SecretText::plain(format!("{NOTES}/")).then_secret(Secret::new(KEY));
         let refused = answered(replay.send(Request::new(Method::Put, signed)))
             .unwrap()
@@ -193,7 +198,7 @@ mod tests {
     #[test]
     fn a_request_is_kept_to_its_length_and_its_addresses() {
         let file = include_str!("recording/notes.cassette");
-        let replay = Replay::new(Cassette::from_json(file).unwrap());
+        let replay = Replay::new(Cassette::from_json(file, Limits::new()).unwrap());
         let mut held = asking();
         held.addresses = Some(vec![]);
         let refused = answered(replay.send(held.clone())).unwrap().unwrap_err();

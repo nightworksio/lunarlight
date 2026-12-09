@@ -10,6 +10,7 @@ use lunarlight_secret::{Secret, SecretText, Segment};
 
 use crate::body::{Body, OmittedKind};
 use crate::cassette::{Answered, Asked, Cassette, Exchange, address};
+use crate::limits::Limits;
 use crate::marker::marked;
 use crate::scrub::{Refused, Scrub};
 
@@ -91,8 +92,9 @@ impl<H: Http, C: Clock> Recorder<H, C> {
             .scrubbed(&recorded)?
             .to_json()
             .map_err(Refused::Format)?;
-        // As its file holds it, so that the one read and this one are equal.
-        Cassette::from_json(&json).map_err(Refused::Format)
+        // As its file holds it, so that the one read and this one are equal,
+        // and within the default limits, so that every reader takes it.
+        Cassette::from_json(&json, Limits::new()).map_err(Refused::Format)
     }
 
     fn taken(&self) -> MutexGuard<'_, Taken> {

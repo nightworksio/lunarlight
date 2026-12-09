@@ -5,7 +5,7 @@
 //! of one is neither, provided the credential never reaches the file.
 //!
 //! ```
-//! use lunarlight_cassette::{Cassette, Replay};
+//! use lunarlight_cassette::{Cassette, Limits, Replay};
 //! use lunarlight_http::{Method, Request};
 //!
 //! let file = r#"{ "version": 1, "exchanges": [{
@@ -13,7 +13,7 @@
 //!                  "body": { "text": [] } },
 //!     "response": { "status": 200, "headers": [], "body": { "text": ["[]"] } }
 //! }] }"#;
-//! let replay = Replay::new(Cassette::from_json(file)?);
+//! let replay = Replay::new(Cassette::from_json(file, Limits::new())?);
 //! // What is tested is handed `&replay`, which is an `Http`.
 //! # let request = Request::new(Method::Get, "https://api.example/notes".into());
 //! # drop(lunarlight_http::Http::send(&replay, request));
@@ -26,7 +26,8 @@
 //! - [`Recorder`], an `Http` around another that keeps what it sends, and
 //!   [`Scrub`], which says what is kept of it and what is replaced, with [`Ids`]
 //!   for the ids that change with every recording.
-//! - [`Cassette`], which is read from a file's text and written to it.
+//! - [`Cassette`], which is read from a file's text within [`Limits`] and
+//!   written to it.
 //! - [`Replay`], an `Http` that answers from a cassette, and [`Matching`], which
 //!   says which requests are the same.
 //! - No files. A component reads none, so the text comes from the caller and
@@ -66,6 +67,7 @@ mod credentials;
 mod ids;
 mod json;
 mod leak;
+mod limits;
 mod marker;
 mod matching;
 #[cfg(feature = "problem")]
@@ -82,6 +84,7 @@ pub use body::{Body, OmittedKind};
 pub use cassette::{Answered, Asked, Cassette, Exchange};
 pub use ids::Ids;
 pub use leak::Leaks;
+pub use limits::Limits;
 pub use matching::Matching;
 pub use read::ReadError;
 pub use recorder::Recorder;
@@ -90,6 +93,3 @@ pub use scrub::{Refused, Scrub};
 
 /// The version of the format this writes, and the only one it reads.
 pub const VERSION: u32 = 1;
-
-/// The longest file that is read and written, in bytes: 16 MiB.
-pub const LONGEST: usize = 16 << 20;

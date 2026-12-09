@@ -38,7 +38,11 @@ mod replay {
             let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/cassettes");
             let files = lunarlight_testkit::vectors::files(directory).unwrap();
             let (_, bytes) = files.into_iter().find(|(file, _)| file == name).unwrap();
-            let cassette = Cassette::from_json(std::str::from_utf8(&bytes).unwrap()).unwrap();
+            let cassette = Cassette::from_json(
+                std::str::from_utf8(&bytes).unwrap(),
+                lunarlight_cassette::Limits::new(),
+            )
+            .unwrap();
             let matching = SENT
                 .iter()
                 .fold(Matching::default(), |matching, name| matching.header(name));

@@ -1,0 +1,13 @@
+{
+  "component": "cassette",
+  "case": "read/longer-than-its-limits",
+  "input": {
+    "file": "../files/signed-webhook.cassette",
+    "limits": {
+      "bytes": 801
+    }
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

@@ -8,10 +8,10 @@ use jiff::Timestamp;
 use lunarlight_http::UnansweredKind;
 use serde::Serialize;
 
-use crate::VERSION;
 use crate::body::{Body, pieces};
 use crate::cassette::{Cassette, Exchange};
 use crate::read::ReadError;
+use crate::{Limits, VERSION};
 
 /// The file. Its fields, and those below, are written in the order they are in.
 #[derive(Serialize)]
@@ -118,7 +118,8 @@ impl Cassette {
     /// # Errors
     ///
     /// When what it holds is nothing a reader takes, such as a URL that is not
-    /// absolute: no file is written that cannot be read.
+    /// absolute, or it is longer than the default [`Limits`] let a file be:
+    /// no file is written that a reader with its defaults cannot read.
     pub fn to_json(&self) -> Result<String, ReadError> {
         let file = File {
             version: VERSION,
@@ -127,7 +128,7 @@ impl Cassette {
         };
         let mut json = serde_json::to_string_pretty(&file).or(Err(ReadError::NotJson))?;
         json.push('\n');
-        Self::from_json(&json)?;
+        Self::from_json(&json, Limits::new())?;
         Ok(json)
     }
 }
