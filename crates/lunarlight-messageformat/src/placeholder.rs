@@ -26,8 +26,9 @@
 //!   its place, and never read as text: a translation with a broken
 //!   placeholder is what a check is there to find.
 //! - In ICU, MF2, Python's `str.format` and i18next a placeholder can hold
-//!   another, and both are answered, the outer first. In every other syntax
-//!   they do not overlap.
+//!   another, and in the `printf` family a conversion holds a placeholder
+//!   for each of its stars. Both are answered, the outer first. Otherwise
+//!   placeholders do not overlap.
 
 mod android;
 mod brace;
@@ -200,8 +201,9 @@ lunarlight_named::named!(Style);
 /// and a plural or a select, whose span holds its variants and the
 /// placeholders in them. A `#` in a plural's variant is one too, of the
 /// plural's argument, with the format `#` and the conversion `number`. An
-/// argument whose name is a number with no `0` before it is
-/// [`Positional`](PlaceholderKind::Positional), as ICU takes it. The format
+/// argument whose name is ASCII digits alone is
+/// [`Positional`](PlaceholderKind::Positional), as ICU's `MessagePattern`
+/// takes it, and any other name is a name. The format
 /// is what follows the name's comma, trimmed, and for a plural or a select
 /// its type and offset alone; the conversion is the type, in small letters.
 ///
@@ -210,7 +212,9 @@ lunarlight_named::named!(Style);
 /// # Errors
 ///
 /// A message [`Message::parse`] refuses, as
-/// [`Message`](PlaceholderErrorKind::Message) with its first error.
+/// [`Message`](PlaceholderErrorKind::Message) with its first error; an
+/// argument numbered with a `0` before it, which ICU refuses; and one past
+/// [`MOST_PLACEHOLDERS`].
 pub fn icu(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
     message::icu(text)
 }
@@ -225,8 +229,13 @@ pub fn icu(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
 /// or `#/` and the conversion `open`, `close` or `standalone`. An
 /// expression of a literal alone, `{|text|}`, writes what the message says
 /// and is none; what a declaration or a `.match` says chooses or names, and
-/// writes nothing. [`Message::compare`] holds a translation to the
-/// arguments of its source in full, options included.
+/// writes nothing. A placeholder of a variable that `.input` or `.local`
+/// declares is about the argument the declaration reads, with its function
+/// where the placeholder names none: in `.local $n = {$count :number}`,
+/// `{$n}` is `count` taken as `number`, so that a translation may name its
+/// locals as it likes. A local of a literal reads no argument and is none.
+/// [`Message::compare`] holds a translation to the arguments of its source
+/// in full, options included.
 ///
 /// Reference: <https://unicode.org/reports/tr35/tr35-messageFormat.html>.
 ///
@@ -286,10 +295,11 @@ pub fn mustache(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
 /// The name is what comes before the first comma, trimmed. The format is
 /// what follows that comma, trimmed, after a `-` where the value is written
 /// unescaped; the conversion is the name of each format, before its
-/// parentheses, with a comma between them. A nesting, `$t(key, { … })`, is
+/// parentheses, in small letters as i18next finds it, with a comma between
+/// them. A nesting, `$t(key, { … })`, is
 /// [`Linked`](PlaceholderKind::Linked) and ends at the parenthesis that
 /// closes its own; its format is its options, and a placeholder written in
-/// them is answered after it.
+/// them is answered after it, and ends within its parentheses.
 ///
 /// Reference: <https://www.i18next.com/translation-function/interpolation>,
 /// <https://www.i18next.com/translation-function/formatting> and
@@ -308,18 +318,23 @@ pub fn i18next(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
 ///
 /// A name is a letter or `_` and then letters, digits, `_`, `$` and `-`; a
 /// list's index is digits. Space may stand inside the braces. A literal,
-/// `{'text'}`, writes its text and is none. A linked message's key is
-/// letters, digits, `_`, `-` and `.`, without the full stops at its end,
-/// which end a sentence; `@:{'key'}` names any key. Its format is its
-/// modifier. An `@` that starts neither form is text, and a `|` between
-/// plural forms is text too.
+/// `{'text'}`, writes its text and is none; in it `\\` and `\'` write the
+/// character after the `\`, and `\uXXXX` and `\UXXXXXX` the character of
+/// their digits. A linked message's key is what follows the `:` up to a
+/// brace, an `@`, a `|`, a parenthesis or white space, as vue-i18n's
+/// tokenizer reads it, so a full stop at its end is the key's;
+/// `@:{'key'}` names any key. Its format is its modifier. A `|` between
+/// plural forms is text. An `@` that starts neither form is text too,
+/// where vue-i18n's compiler refuses some: a message that writes an
+/// address, `mail@example.com`, is read as its translator meant it.
 ///
 /// Reference: <https://vue-i18n.intlify.dev/guide/essentials/syntax>.
 ///
 /// # Errors
 ///
-/// A brace that is not closed or closes nothing, a placeholder or a
-/// linked message that names nothing, and a character no name has.
+/// A brace or a literal that is not closed, a brace that closes nothing, a
+/// placeholder or a linked message that names nothing, a character no name
+/// has, and an escape a literal does not have.
 pub fn vue_i18n(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
     template::vue_i18n(text)
 }
@@ -329,16 +344,25 @@ pub fn vue_i18n(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
 ///
 /// A conversion is `%`, an argument's place and `$`, flags of `'-+ #0` and
 /// glibc's `I`, a width of digits, `*` or `*m$`, a precision of `.` and
-/// the same, a size of `hh`, `h`, `l`, `ll`, `j`, `z`, `t` or `L`, and one
-/// of `diouxXfFeEgGaAcspnCS`, or an ISO C 99 macro such as `<PRId64>`.
-/// `%%` and glibc's `%m` take no argument. A space is a flag, so `50% off`
-/// holds `% o`, as it does for C.
+/// the same, a size of `hh`, `h`, `l`, `ll`, `q`, `L`, `j`, `z`, `Z`, `t`
+/// or C 23's `w8` to `w64` and `wf8` to `wf64`, and one of
+/// `diouxXbfFeEgGaAcspnCS`, or an ISO C 99 macro such as `<PRId64>`. `%%`
+/// and glibc's `%m` take no argument. A space is a flag, so `50% off` holds
+/// `% o`, as it does for C.
+///
+/// Each star takes an `int` argument of its own, before the value's, as
+/// gettext counts them, so it is a placeholder of its own within its
+/// conversion: its span and format are the star as written, `*` or `*2$`,
+/// and its conversion is `d`. A translation may so write `%*d` as
+/// `%2$*1$d`.
 ///
 /// The format is what follows the place; the conversion is the type of the
 /// value as one `printf` spelling names it: `d` for `d` and `i`, `u` for
-/// `o`, `u`, `x` and `X`, `f` for every floating conversion, `lc` and `ls`
-/// for `C` and `S`, with the size before it (an `l` before a floating one
-/// says nothing) and a star's argument before that, `*` or `*2$`.
+/// `o`, `u`, `x`, `X` and `b`, `f` for every floating conversion, `lc` and
+/// `ls` for `C` and `S`, with the size before it as gettext takes it:
+/// `ll` for `L`, `ll` and `q` before an integer, `Lf` for any of them
+/// before a floating conversion, before which an `l` says nothing, and `z`
+/// for `Z`.
 ///
 /// References: <https://pubs.opengroup.org/onlinepubs/9799919799/functions/fprintf.html>
 /// and <https://www.gnu.org/software/gettext/manual/html_node/c_002dformat.html>.
@@ -416,10 +440,11 @@ pub fn apple(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
 /// of its own, in pairs), flags of `#0- +`, a width of digits or `*`, a
 /// precision of `.` and the same, one size of `h`, `l` or `L`, which
 /// Python passes over, and one of `diouxXeEfFgGcrsa`. Only `%%` writes a
-/// `%`. Arguments are counted from 0, as Python counts a tuple. The format
-/// is what follows the key; the conversion is `d` for every integer, `f`
-/// for every floating conversion, `c`, and `s` for `s`, `r` and `a`, after
-/// a `*` for each star.
+/// `%`. Arguments are counted from 0, as Python counts a tuple, and each
+/// star takes one before the value's, a placeholder of its own as in
+/// [`printf`]. The format is what follows the key; the conversion is `d`
+/// for every integer, `f` for every floating conversion, `c`, and `s` for
+/// `s`, `r` and `a`.
 ///
 /// Reference: <https://docs.python.org/3/library/stdtypes.html#printf-style-string-formatting>.
 ///
@@ -438,7 +463,8 @@ pub fn python_percent(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> 
 /// A field is read as `CPython` reads it: its name runs to a `!`, a `:` or
 /// the `}`, and what is in square brackets in it is the brackets' own. The
 /// argument is the name up to its first `.` or `[`: none is the next, one
-/// of digits alone a place, from 0, and anything else a name. A field in a
+/// of decimal digits alone, of any script, a place, from 0, and anything
+/// else a name. A field in a
 /// format spec is a placeholder too, and one in its spec is refused, as
 /// Python refuses it. `{{` and `}}` write a brace. The format is what
 /// follows the argument's name; the conversion is the attributes and items
@@ -450,9 +476,10 @@ pub fn python_percent(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> 
 /// # Errors
 ///
 /// A field that is not closed, a `}` that closes nothing, a name with a
-/// `{` or an empty attribute, a conversion but `r`, `s` and `a`, a field
-/// too deep, and a message that takes some arguments by their place and
-/// others in their order.
+/// `{`, an empty attribute or an empty key, a conversion but `r`, `s` and
+/// `a`, a field too deep, a place past [`MOST_PLACEHOLDERS`], and a
+/// message that takes some arguments by their place and others in their
+/// order.
 pub fn python_brace(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
     brace::read(text)
 }
