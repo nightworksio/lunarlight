@@ -30,6 +30,7 @@ export {
     NONCE_BYTES,
     RANDOM_BYTES,
     TOKEN_VERSION,
+    VERSION_PREFIX,
 } from './bounds.ts';
 export { KINDS, type Kind, TokenError, refused, says } from './error.ts';
 export { Hash } from './hash.ts';

@@ -1,9 +1,11 @@
 // A token's parts, written and read one way.
 //
 // A token is eight parts of URL-safe ASCII joined by `.`:
-// `v1.<key id>.<purpose>.<issued>.<expires>.<nonce>.<subject>.<signature>`. Every part has one
+// `llt1.<key id>.<purpose>.<issued>.<expires>.<nonce>.<subject>.<signature>`. Every part has one
 // spelling, so a token has one hash: a number has no leading zero, and a base64url part has no
-// padding and no bit set past its last byte.
+// padding and no bit set past its last byte. The first part starts with `llt` so that a secret
+// scanner finds a token, and is joined to the key id by a `.`, not a `_`: a key id may start with
+// `_`, and no part holds a `.`.
 
 import { type Bytes, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
 import { base64url, fromBase64url } from '@nightworksio/lunarlight-crypto';
@@ -15,14 +17,15 @@ import {
     MOST_TOKEN_BYTES,
     NONCE_BYTES,
     TOKEN_VERSION,
+    VERSION_PREFIX,
 } from './bounds.ts';
 import { TokenError } from './error.ts';
 
 /** A key id or a purpose. */
 const NAME = /^[A-Za-z0-9_-]{1,64}$/;
 
-/** `v` and digits, as a version of any form is written. */
-const VERSIONED = /^v[0-9]+$/;
+/** `VERSION_PREFIX` and digits, as the first part of a token of any version is written. */
+const VERSIONED = new RegExp(`^${VERSION_PREFIX}[0-9]+$`);
 
 /** A second in decimal, with no sign and no leading zero, of at most eleven digits. */
 const SECOND = /^(?:0|[1-9][0-9]{0,10})$/;
@@ -46,8 +49,8 @@ export interface Parts {
 }
 
 /**
- * The parts of `token`; refused as `unknown_version` where its first part is `v` and digits other
- * than `TOKEN_VERSION`'s, and as `malformed` where it is no token of this form.
+ * The parts of `token`; refused as `unknown_version` where its first part is `VERSION_PREFIX` and
+ * digits other than `TOKEN_VERSION`'s, and as `malformed` where it is no token of this form.
  */
 export function read(token: string): Parts {
     if (utf8(token).length > MOST_TOKEN_BYTES) {

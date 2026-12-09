@@ -46,7 +46,7 @@ describe('a token', () => {
         const token = await invite();
         const written = token.expose();
         expect(
-            written.startsWith('v1.k1.invite.1800000000.1800086400.AAAAAAAAAAAAAAAAAAAAAA..'),
+            written.startsWith('llt1.k1.invite.1800000000.1800086400.AAAAAAAAAAAAAAAAAAAAAA..'),
         ).toBe(true);
         for (const shown of [
             String(token),

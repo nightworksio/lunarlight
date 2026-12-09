@@ -19,6 +19,7 @@ import {
     NONCE_BYTES,
     RANDOM_BYTES,
     TOKEN_VERSION,
+    VERSION_PREFIX,
     refused,
     says,
 } from '../src/index.ts';
@@ -40,5 +41,6 @@ test('every bound and every kind is the Rust crate’s', () => {
         NONCE_BYTES,
         RANDOM_BYTES,
         VERSION: TOKEN_VERSION,
+        VERSION_PREFIX,
     }).toEqual(tables('token'));
 });

@@ -1,7 +1,16 @@
 // The bounds of a token's form and of what reads it, the same in every language.
 
-/** The version a token of this form starts with: the form's, not the package's, which is why it is not named `VERSION`. */
-export const TOKEN_VERSION = 'v1';
+/**
+ * What the first part of a token of any version starts with, before the version's digits: letters
+ * no word starts with, so a secret scanner that meets them knows a token is there.
+ */
+export const VERSION_PREFIX = 'llt';
+
+/**
+ * The first part of a token of this form, `VERSION_PREFIX` and the version: the form's, not the
+ * package's, which is why it is not named `VERSION`.
+ */
+export const TOKEN_VERSION = 'llt1';
 
 /**
  * What a token's signature is made over before the token up to its last `.`: a signature made with
@@ -10,7 +19,7 @@ export const TOKEN_VERSION = 'v1';
 export const LABEL = 'lunarlight-token\n';
 
 /**
- * The most bytes a token is read from. The longest a token of this form can be is 438, with an
+ * The most bytes a token is read from. The longest a token of this form can be is 440, with an
  * Ed25519 signature and the longest subject.
  */
 export const MOST_TOKEN_BYTES = 512;

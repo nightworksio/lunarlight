@@ -15,7 +15,7 @@ vi.mock('@nightworksio/lunarlight-crypto-rustcrypto', () => ({
 const key = SharedKey.of(new SecretBytes(new Uint8Array(32).fill(7), 'TOKEN_KEY'));
 const clock = new StoppedClock(new Date(1_800_000_000_000));
 /** A token of the form, its signature 32 bytes, signed by nothing. */
-const FORGED = `v1.k1.invite.1800000000.1800086400.AAAAAAAAAAAAAAAAAAAAAA..${'A'.repeat(43)}`;
+const FORGED = `llt1.k1.invite.1800000000.1800086400.AAAAAAAAAAAAAAAAAAAAAA..${'A'.repeat(43)}`;
 
 test('a signer that fails mints nothing, as crypto', async () => {
     const minting = Signing.hmac('k1', key).mint(

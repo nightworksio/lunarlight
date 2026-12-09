@@ -31,7 +31,7 @@ claims.subject; // 'project-7'
 claims.once(await store.addIfAbsent(claims.spend.hash.toString(), claims.spend.until));
 ```
 
-- A token is `v1.<key id>.<purpose>.<issued>.<expires>.<nonce>.<subject>.<signature>`,
+- A token is `llt1.<key id>.<purpose>.<issued>.<expires>.<nonce>.<subject>.<signature>`,
   URL-safe ASCII, each part written one way, so a token has one hash.
   `vectors/token/README.md` in the repository writes the form whole.
 - `Signing` is the one key new tokens are signed with: HMAC-SHA-256 under
