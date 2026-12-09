@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Secret;
 
+use Lunarlight\Bytes\Lists;
 use JsonSerializable;
 use LogicException;
 use SensitiveParameter;
@@ -56,7 +57,7 @@ final readonly class SecretText implements JsonSerializable, Stringable
     /** The text with every secret's value, for the code that sends it and nothing else. */
     public function expose(): string
     {
-        return implode('', array_map(
+        return implode('', Lists::map(
             static fn(
                 #[SensitiveParameter]
                 string|Secret $segment,

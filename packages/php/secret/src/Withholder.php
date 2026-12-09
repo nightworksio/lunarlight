@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Secret;
 
+use Lunarlight\Bytes\Lists;
 use Closure;
 use Lunarlight\Bytes\Pcre;
 use Lunarlight\Bytes\Text;
@@ -139,7 +140,7 @@ final readonly class Withholder
     {
         $lines = explode("\n", $text);
         $last = array_pop($lines);
-        $lines = array_map(
+        $lines = Lists::map(
             static fn(
                 #[SensitiveParameter]
                 string $line,
