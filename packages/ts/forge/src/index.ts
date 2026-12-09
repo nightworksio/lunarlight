@@ -89,7 +89,7 @@ export {
     GITHUB_VERSION,
     GITLAB_API,
     Limits,
-    MOST_ANSWER,
+    MOST_ANSWER_BYTES,
     MOST_ITEMS,
     MOST_PAGE,
     MOST_PAGES,

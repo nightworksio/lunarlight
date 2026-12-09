@@ -17,7 +17,7 @@ import {
     Issue,
     KINDS,
     Limits,
-    MOST_ANSWER,
+    MOST_ANSWER_BYTES,
     MOST_ITEMS,
     MOST_NUMBER,
     MOST_PAGES,
@@ -108,7 +108,7 @@ describe('an API', () => {
         expect([limits.mostItems(), limits.mostPages(), limits.mostAnswer()]).toEqual([
             MOST_ITEMS,
             MOST_PAGES,
-            MOST_ANSWER,
+            MOST_ANSWER_BYTES,
         ]);
         const set = limits.page(500).items(0).pages(0).answer(9);
         expect([set.pageOn('forgejo'), set.mostItems(), set.mostPages(), set.mostAnswer()]).toEqual(

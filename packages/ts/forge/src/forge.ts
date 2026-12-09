@@ -45,7 +45,7 @@ export const MOST_ITEMS = 1_000;
 export const MOST_PAGES = 100;
 
 /** The most bytes of an answer read, where the caller sets no other. A page of a hundred pull requests runs to a megabyte or two. */
-export const MOST_ANSWER: number = 8 << 20;
+export const MOST_ANSWER_BYTES: number = 8 << 20;
 
 /**
  * A forge, by its name in every language: GitHub, a GitHub Enterprise Server or a GHE.com tenant
@@ -119,7 +119,7 @@ export class Limits {
         page?: number,
         items: number = MOST_ITEMS,
         pages: number = MOST_PAGES,
-        answer: number = MOST_ANSWER,
+        answer: number = MOST_ANSWER_BYTES,
     ) {
         this.#page = page === undefined ? undefined : Math.min(Math.max(page, 1), MOST_PAGE);
         this.#items = Math.max(items, 1);
