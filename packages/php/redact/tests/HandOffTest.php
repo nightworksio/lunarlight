@@ -9,7 +9,9 @@ use Lunarlight\Redact\Keys;
 use Lunarlight\Redact\Redactor;
 use Lunarlight\Redact\Report;
 use Lunarlight\Redact\Shape;
+use Lunarlight\Secret\Secret;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 
 /**
  * A redactor answers the same whichever engine its parts were made for: the extension is
@@ -44,6 +46,26 @@ final class HandOffTest extends TestCase
                 }
             }
         }
+    }
+
+    /**
+     * Where the extension answers, a redactor hands its work to it unless something it was
+     * handed is the package's own or the extension cannot take it: keys made without it, known
+     * values of one name given apart, or a value that is not text.
+     */
+    public function testARedactorHandsItsWorkToTheExtensionWhereItCan(): void
+    {
+        $handed = static fn(Redactor $redactor): bool => new ReflectionProperty(Redactor::class, 'native')
+            ->getValue($redactor) !== null;
+        $answers = Extension::answers('redact');
+        self::assertSame($answers, $handed(new Redactor()));
+        self::assertSame($answers, $handed(new Redactor(keys: Keys::credentials(), known: ['A' => 'abc'])));
+        $own = Extension::without(static fn(): Keys => Keys::credentials());
+        self::assertFalse($handed(new Redactor(keys: $own)));
+        $apart = [Secret::named('A', 'one'), Secret::named('B', 'two'), Secret::named('A', 'three')];
+        self::assertFalse($handed(new Redactor(known: $apart)));
+        self::assertFalse($handed(new Redactor(known: ["\xFF\xFEkey"])));
+        self::assertFalse($handed(Extension::without(static fn(): Redactor => new Redactor())));
     }
 
     public function testKeysMadeByEitherEngineAreJoined(): void
