@@ -40,7 +40,7 @@ use saphyr_parser::{Event, Parser, ScalarStyle};
 
 use crate::document::Held;
 use crate::offsets::Offsets;
-use crate::read::{held, written_tag};
+use crate::read::{held, own};
 use crate::{Error, Kind, Options, read};
 
 mod block;
@@ -501,28 +501,6 @@ fn closing(text: &str, start: usize) -> Option<usize> {
     None
 }
 
-/// Where the scalar whose properties start at byte `start` starts itself:
-/// past its tag, and the white space and the comments that may stand
-/// between a tag and its scalar.
-fn own(text: &str, start: usize) -> usize {
-    let tag = written_tag(text, start).map_or(0, str::len);
-    let mut at = start.saturating_add(tag);
-    loop {
-        let rest = text.get(at..).unwrap_or_default();
-        let past = rest.trim_start_matches([' ', '\t', '\n', '\r']);
-        let comment = if past.starts_with('#') {
-            past.find(['\n', '\r']).unwrap_or(past.len())
-        } else {
-            0
-        };
-        at = at.saturating_add(rest.len().saturating_sub(past.len()));
-        if comment == 0 {
-            return at;
-        }
-        at = at.saturating_add(comment);
-    }
-}
-
 /// The column of byte `at`: how many bytes stand before it on its line.
 fn column(text: &str, at: usize) -> usize {
     let before = text.get(..at).unwrap_or_default();
@@ -655,7 +633,7 @@ fn says(target: &Target, value: Scalar<'_>) -> bool {
         (Ok(Held::Null), Scalar::Null) => true,
         (Ok(Held::Bool(old)), Scalar::Bool(new)) => old == new,
         (Ok(Held::Integer(old)), Scalar::Integer(new)) => old == new,
-        (Ok(Held::String(old)), Scalar::Text(new)) => &*old == new,
+        (Ok(Held::String(old, ..)), Scalar::Text(new)) => &*old == new,
         _ => false,
     }
 }

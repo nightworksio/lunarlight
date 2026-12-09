@@ -1,10 +1,11 @@
 //! A text read as YAML, within the caller's bounds.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
 
 use saphyr_parser::{Event, Parser, ScalarStyle};
 
-use crate::document::{Document, Held, Member, Stored};
+use crate::document::{Document, Held, Member, Stored, Style};
 use crate::offsets::Offsets;
 use crate::scalar::{Plain, plain};
 use crate::{Error, Kind, Options};
@@ -372,7 +373,8 @@ impl Reader<'_> {
             // A tagged scalar is text, whatever its tag says, and its tag
             // is as it is written, which white space and comments alone
             // stand between and the other properties.
-            let node = self.document.node(at, Held::String(text.into()));
+            let held = Held::String(text.into(), Style::of(style), anchor != 0);
+            let node = self.document.node(at, held);
             if let Some(stored) = self.document.nodes.get_mut(node) {
                 stored.tag = written_tag(self.text, at).map(Into::into);
             }
@@ -454,30 +456,59 @@ impl Reader<'_> {
 /// and comments between them. A tag is `!` and what follows up to a space,
 /// a line end or a flow indicator, or a verbatim tag, `!<` up to its `>`.
 pub(crate) fn written_tag(text: &str, at: usize) -> Option<&str> {
-    let mut rest = text.get(at..)?;
-    loop {
-        let end = if rest.starts_with("!<") {
+    properties(text, at, usize::MAX)
+        .0
+        .and_then(|tag| text.get(tag))
+}
+
+/// The properties that start at byte `at` of `text`, an anchor and a tag in
+/// either order, white space and comments between them, up to `most` of
+/// them: where the tag among them is written, and where the last of them
+/// ends, which is `at` where there are none.
+pub(crate) fn properties(text: &str, at: usize, most: usize) -> (Option<Range<usize>>, usize) {
+    let mut tag = None;
+    let mut end = at;
+    let mut start = at;
+    for _ in 0..most {
+        let rest = text.get(start..).unwrap_or_default();
+        let length = if rest.starts_with("!<") {
             rest.find('>')
                 .map_or(rest.len(), |close| close.saturating_add(1))
         } else {
             rest.find([' ', '\t', '\n', '\r', ',', '[', ']', '{', '}'])
                 .unwrap_or(rest.len())
         };
-        let (property, after) = rest.split_at(end);
-        if property.starts_with('!') {
-            return Some(property);
+        let past = start.saturating_add(length);
+        if rest.starts_with('!') {
+            tag = Some(start..past);
+        } else if !rest.starts_with('&') {
+            return (tag, end);
         }
-        if !property.starts_with('&') {
-            return None;
+        end = past;
+        start = blanks(text, past);
+    }
+    (tag, end)
+}
+
+/// Where the scalar whose properties start at byte `at` starts itself: past
+/// them, and the white space and the comments that may stand between them
+/// and it. A scalar with no properties starts at `at`.
+pub(crate) fn own(text: &str, at: usize) -> usize {
+    let (_, end) = properties(text, at, usize::MAX);
+    if end == at { at } else { blanks(text, end) }
+}
+
+/// Byte `at` of `text` moved past white space, line ends and comments.
+fn blanks(text: &str, at: usize) -> usize {
+    let mut at = at;
+    loop {
+        let rest = text.get(at..).unwrap_or_default();
+        let past = rest.trim_start_matches([' ', '\t', '\n', '\r']);
+        at = at.saturating_add(rest.len().saturating_sub(past.len()));
+        if !past.starts_with('#') {
+            return at;
         }
-        rest = after.trim_start_matches([' ', '\t', '\n', '\r']);
-        while let Some(comment) = rest.strip_prefix('#') {
-            let line = comment.find(['\n', '\r']).unwrap_or(comment.len());
-            rest = comment
-                .get(line..)
-                .unwrap_or_default()
-                .trim_start_matches([' ', '\t', '\n', '\r']);
-        }
+        at = at.saturating_add(past.find(['\n', '\r']).unwrap_or(past.len()));
     }
 }
 
@@ -485,14 +516,14 @@ pub(crate) fn written_tag(text: &str, at: usize) -> Option<&str> {
 /// plainly, and text otherwise.
 pub(crate) fn held(text: &str, style: ScalarStyle) -> Result<Held, Kind> {
     if style != ScalarStyle::Plain {
-        return Ok(Held::String(text.into()));
+        return Ok(Held::String(text.into(), Style::of(style), false));
     }
     Ok(match plain(text).map_err(|_| Kind::Overflow)? {
         Plain::Null => Held::Null,
         Plain::Bool(value) => Held::Bool(value),
         Plain::Integer(value) => Held::Integer(value),
         Plain::Float(value) => Held::Float(value),
-        Plain::Text => Held::String(text.into()),
+        Plain::Text => Held::String(text.into(), Style::Plain, false),
     })
 }
 

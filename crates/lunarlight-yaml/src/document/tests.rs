@@ -209,3 +209,83 @@ fn a_value_the_list_does_not_have_reads_as_a_null_in_no_bytes() {
     let copy = document.clone();
     assert_eq!(copy.len(), 2);
 }
+
+/// What of `text` is left from where the value of `a` in it starts its own
+/// text, and how that value is written, tags taken.
+fn own(text: &str) -> (&str, Option<Style>) {
+    let document = read(text, &Options::new().tags(true)).expect("it is read");
+    let value = document.root().get("a").expect("the key is there");
+    let at = value.text_at(text);
+    (text.get(at..).expect("it is in the text"), value.style())
+}
+
+#[test]
+fn a_text_value_s_own_text_starts_past_its_anchor_its_tag_and_its_comments() {
+    for (text, left, style) in [
+        ("a: Kelp", "Kelp", Style::Plain),
+        ("a: &anchor Kelp", "Kelp", Style::Plain),
+        ("a: !!str Kelp", "Kelp", Style::Plain),
+        ("a: &anchor\t!local  'Kelp'", "'Kelp'", Style::Single),
+        ("a: !local &anchor 'Kelp'", "'Kelp'", Style::Single),
+        (
+            "a: !tag # a note\n  # another\r  \"q\"",
+            "\"q\"",
+            Style::Double,
+        ),
+        ("a: &a |\n  b", "|\n  b", Style::Literal),
+        ("a: !t >-\n  b", ">-\n  b", Style::Folded),
+    ] {
+        assert_eq!(own(text), (left, Some(style)), "{text:?}");
+    }
+}
+
+#[test]
+fn white_space_other_than_yaml_s_own_is_part_of_what_it_is_in() {
+    // A no-break space starts a value, and an ideographic space is part of
+    // an anchor's name.
+    assert_eq!(own("a: \u{a0}Kelp").0, "\u{a0}Kelp");
+    assert_eq!(own("a: &a\u{3000}b Kelp").0, "Kelp");
+    assert_eq!(own("a: &a \u{3000}Kelp").0, "\u{3000}Kelp");
+}
+
+#[test]
+fn an_empty_text_is_at_its_quotes_its_mark_or_after_its_own_properties() {
+    for (text, left, style) in [
+        ("a: ''", "''", Style::Single),
+        ("a: !t \"\"", "\"\"", Style::Double),
+        ("a: |\n", "|\n", Style::Literal),
+        ("a: !t >\n", ">\n", Style::Folded),
+        // Written as nothing: what follows is the next key, whatever it
+        // starts with, its own anchor and tag among it.
+        ("a: !t\nb: c", "\nb: c", Style::Plain),
+        ("a: !t # note\n'b': c", " # note\n'b': c", Style::Plain),
+        ("a: !t\n\"\": c", "\n\"\": c", Style::Plain),
+        ("a: !t\n&k b: c", "\n&k b: c", Style::Plain),
+        ("a: !t\n!!str b: c", "\n!!str b: c", Style::Plain),
+        ("a: !t &x\nb: c", "\nb: c", Style::Plain),
+        ("a: &x\n  !t\nb: c", "\nb: c", Style::Plain),
+        ("{a: !t, b: c}", ", b: c}", Style::Plain),
+        ("a: !t", "", Style::Plain),
+    ] {
+        assert_eq!(own(text), (left, Some(style)), "{text:?}");
+    }
+}
+
+#[test]
+fn a_value_that_is_no_text_is_where_it_starts_and_has_no_style() {
+    let text = "a: &x 12\nb: [c]\nc: ~\n";
+    let document = read(text, &Options::new()).expect("it is read");
+    for name in ["a", "b", "c"] {
+        let value = document.root().get(name).expect("the key is there");
+        assert_eq!(value.text_at(text), value.at(), "{name}");
+        assert_eq!(value.style(), None, "{name}");
+    }
+}
+
+/// A text value's style and whether it has an anchor fit beside the text,
+/// so a document of them takes no more memory than one of numbers.
+#[cfg(target_pointer_width = "64")]
+#[test]
+fn a_value_is_held_in_three_words() {
+    assert_eq!(std::mem::size_of::<Held>(), 24);
+}

@@ -3,6 +3,8 @@
 use std::fmt;
 use std::ops::Range;
 
+use crate::read::{own, properties};
+
 /// One YAML document, read.
 ///
 /// Its values are one list, in the order they start in the text, and a
@@ -36,7 +38,9 @@ pub(crate) enum Held {
     Bool(bool),
     Integer(i64),
     Float(f64),
-    String(Box<str>),
+    /// Text, how it is written, and whether it has an anchor, which fit
+    /// beside it at no cost.
+    String(Box<str>, Style, bool),
     Sequence(Range<usize>),
     Mapping(Range<usize>),
 }
@@ -113,7 +117,7 @@ impl<'d> Node<'d> {
             Held::Bool(value) => Value::Bool(*value),
             Held::Integer(value) => Value::Integer(*value),
             Held::Float(value) => Value::Float(*value),
-            Held::String(text) => Value::String(text),
+            Held::String(text, ..) => Value::String(text),
             Held::Sequence(range) => Value::Sequence(Sequence {
                 document,
                 items: document.items.get(range.clone()).unwrap_or_default(),
@@ -135,6 +139,42 @@ impl<'d> Node<'d> {
     #[must_use]
     pub fn at(self) -> usize {
         self.document.stored(self.id).at
+    }
+
+    /// Where the value's own text starts in `text`, the text the document
+    /// was read from: at its quote or its block mark, past its anchor, its
+    /// tag and the white space and comments that may stand between them
+    /// and it. A text value written as nothing after its properties, as
+    /// `a: !secret` is with tags taken, is where a new one would be
+    /// written, after them. Any other value is at [`Node::at`].
+    ///
+    /// The document keeps no text, so a reader that shows where a value
+    /// is written, past what only labels it, hands the text back.
+    #[must_use]
+    pub fn text_at(self, text: &str) -> usize {
+        let stored = self.document.stored(self.id);
+        match &stored.held {
+            // Only its own properties: what follows a value written as
+            // nothing may be the next key's.
+            Held::String(said, Style::Plain, anchored) if said.is_empty() => {
+                let count =
+                    usize::from(stored.tag.is_some()).saturating_add(usize::from(*anchored));
+                properties(text, stored.at, count).1
+            }
+            Held::String(..) => own(text, stored.at),
+            _ => stored.at,
+        }
+    }
+
+    /// How a text value is written: plainly, in quotes or as a block. None
+    /// for a value that is no text, which is written plainly, or is a
+    /// collection.
+    #[must_use]
+    pub fn style(self) -> Option<Style> {
+        match &self.document.stored(self.id).held {
+            Held::String(_, style, _) => Some(*style),
+            _ => None,
+        }
     }
 
     /// The tag the value is written with, as it is written: `!secret`,
@@ -217,6 +257,36 @@ impl fmt::Debug for Node<'_> {
             .field("kind", &self.value().kind())
             .field("at", &self.at())
             .finish()
+    }
+}
+
+/// How a text value is written, so that a program that shows it, or writes
+/// a new one in its place, can say so.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Style {
+    /// Without quotes.
+    Plain,
+    /// Between `'`.
+    Single,
+    /// Between `"`.
+    Double,
+    /// A block that keeps its line ends, after `|`.
+    Literal,
+    /// A block that folds its lines, after `>`.
+    Folded,
+}
+
+impl Style {
+    /// The style `saphyr-parser` reads a scalar in.
+    pub(crate) const fn of(style: saphyr_parser::ScalarStyle) -> Self {
+        match style {
+            saphyr_parser::ScalarStyle::Plain => Self::Plain,
+            saphyr_parser::ScalarStyle::SingleQuoted => Self::Single,
+            saphyr_parser::ScalarStyle::DoubleQuoted => Self::Double,
+            saphyr_parser::ScalarStyle::Literal => Self::Literal,
+            saphyr_parser::ScalarStyle::Folded => Self::Folded,
+        }
     }
 }
 

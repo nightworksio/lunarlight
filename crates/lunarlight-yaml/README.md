@@ -15,7 +15,8 @@ and refuses the rest by name.
   `read_all` every document of a stream.
 - A `Node` is a value and where it starts in the text: a `Value` is
   a null, a boolean, an integer, a float, text, a `Sequence` or a
-  `Mapping`.
+  `Mapping`. Text is written in a `Style`, and `Node::text_at`
+  finds where its own text starts, past its anchor and its tag.
 - `Options` hold the bounds: the bytes and the depth of `Limits`,
   and the number of values.
 - `edit::set` writes a scalar at a path with every other byte of the
