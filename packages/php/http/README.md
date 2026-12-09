@@ -119,6 +119,10 @@ Timestamp::parse('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
 - `Reference::split` parts a text as RFC 3986 does, and
   `Reference::resolve` resolves a reference against a base strictly as its
   section 5.2 says, decoding nothing.
+- `Authorization::read` reads the one `Authorization` a request carries, and
+  `Authorization::parse` one value, as RFC 9110 writes credentials: `is`
+  matches the scheme in any case, `bearer` is a `Bearer` token and `basic`
+  a `Basic` user and password, each a `Secret`, as is every parameter.
 - A JSON call: `Request::json` sends a body as JSON and asks for JSON back,
   and `Response::jsonBody` hands the caller's JSON reader the body of a
   success, or throws a `CallError` for a refusal, one too long or one that

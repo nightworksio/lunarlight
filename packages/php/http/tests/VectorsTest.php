@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http\Tests;
 
+use Lunarlight\Http\Authorization;
 use Lunarlight\Http\Bare;
 use Lunarlight\Http\Base;
 use Lunarlight\Http\BaseError;
@@ -44,8 +45,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 /**
  * Each vector of `vectors/http/date/`, `retry-after/`, `structured/dictionary/`, `host/`,
  * `resolve/`, `base/`, `rate-limit/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`,
- * `unanswered/` and `call/`, answered as the Rust crate's `tests/vectors.rs` describes them. The rest of the
- * crate is Rust's alone.
+ * `unanswered/`, `call/` and `authorization/`, answered as the Rust crate's `tests/vectors.rs`
+ * describes them. The rest of the crate is Rust's alone.
  */
 final class VectorsTest extends VectorsTestCase
 {
@@ -73,7 +74,8 @@ final class VectorsTest extends VectorsTestCase
                 || str_starts_with($case, 'cookie/')
                 || str_starts_with($case, 'idempotency/')
                 || str_starts_with($case, 'unanswered/')
-                || str_starts_with($case, 'call/'),
+                || str_starts_with($case, 'call/')
+                || str_starts_with($case, 'authorization/'),
             ARRAY_FILTER_USE_KEY,
         );
     }
@@ -100,6 +102,21 @@ final class VectorsTest extends VectorsTestCase
         }
         if (str_contains($this->case, '/http/link/')) {
             return self::links(new Response(200, self::headers($input), ''));
+        }
+        if (str_contains($this->case, '/http/authorization/')) {
+            $read = Authorization::read(self::headers($input));
+            $basic = $read?->basic();
+
+            return ['ok' => $read === null ? null : [
+                'scheme' => $read->scheme(),
+                'token68' => $read->token68()?->expose(),
+                'parameters' => array_map(
+                    static fn(array $parameter): array => [$parameter[0], $parameter[1]->expose()],
+                    $read->parameters(),
+                ),
+                'bearer' => $read->bearer()?->expose(),
+                'basic' => $basic === null ? null : [$basic[0]->expose(), $basic[1]->expose()],
+            ]];
         }
         if (str_contains($this->case, '/http/call/')) {
             return $this->call($input);

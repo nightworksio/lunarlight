@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "authorization/read/basic-not-canonical",
+  "input": {
+    "headers": [
+      [
+        "Authorization",
+        "Basic a2V5Oh=="
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "scheme": "Basic",
+      "token68": "a2V5Oh==",
+      "parameters": [],
+      "bearer": null,
+      "basic": null
+    }
+  }
+}
