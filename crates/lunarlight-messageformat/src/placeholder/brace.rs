@@ -107,30 +107,11 @@ impl<'t> Reading<'t> {
         }
         let mut nested = None;
         if let Some(spec_start) = spec {
-            let mut count = 1_usize;
-            let mut braces = false;
-            at = spec_start;
-            loop {
-                match byte(text, at).filter(|_| at < to) {
-                    None => return unterminated(),
-                    Some(b'{') => {
-                        braces = true;
-                        count = after(count, 1);
-                    }
-                    Some(b'}') => {
-                        count = count.saturating_sub(1);
-                        if count == 0 {
-                            break;
-                        }
-                    }
-                    _ => {}
-                }
-                at = char_end(text, at);
-            }
-            close = at;
-            if braces {
-                nested = Some(spec_start..at);
-            }
+            let Some((spec_end, braces)) = spec_end(text, spec_start, to) else {
+                return unterminated();
+            };
+            close = spec_end;
+            nested = braces.then_some(spec_start..spec_end);
         }
         let end = after(close, 1);
         let span = start..end;
@@ -203,4 +184,29 @@ fn accessed(accessor: &str) -> Option<()> {
         };
     }
     Some(())
+}
+
+/// Where the `}` that closes the spec from `from` is, within `to`, and
+/// whether there are fields within it: Python counts its braces, and reads
+/// the fields only after.
+fn spec_end(text: &str, from: usize, to: usize) -> Option<(usize, bool)> {
+    let mut count = 1_usize;
+    let mut braces = false;
+    let mut at = from;
+    loop {
+        match byte(text, at).filter(|_| at < to)? {
+            b'{' => {
+                braces = true;
+                count = after(count, 1);
+            }
+            b'}' => {
+                count = count.saturating_sub(1);
+                if count == 0 {
+                    return Some((at, braces));
+                }
+            }
+            _ => {}
+        }
+        at = char_end(text, at);
+    }
 }

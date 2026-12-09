@@ -131,6 +131,41 @@ enum Directive {
     Found(Placeholder, usize),
 }
 
+/// What a Java conversion is, with the characters it is written with past
+/// its letter.
+enum Conversion {
+    /// Text: `%%` and `%n`.
+    Literal,
+    /// A placeholder, with the type its argument is taken as.
+    Taken(&'static str, usize),
+    /// No conversion Java has.
+    Unknown(usize),
+    /// A date's conversion with no field after it.
+    Unterminated,
+}
+
+/// What the conversion `letter` is, with the character `following` it,
+/// which a date's conversion takes as its field.
+fn conversion(letter: char, following: Option<char>) -> Conversion {
+    match letter {
+        '%' | 'n' => Conversion::Literal,
+        't' | 'T' => match following {
+            None => Conversion::Unterminated,
+            Some(field) if "HIklMSLNpzZsQBbhAaCYyjmdeRTrDFc".contains(field) => {
+                Conversion::Taken("t", 1)
+            }
+            Some(_) => Conversion::Unknown(1),
+        },
+        'b' | 'B' => Conversion::Taken("b", 0),
+        'h' | 'H' => Conversion::Taken("h", 0),
+        's' | 'S' => Conversion::Taken("s", 0),
+        'c' | 'C' => Conversion::Taken("c", 0),
+        'd' | 'o' | 'x' | 'X' => Conversion::Taken("d", 0),
+        'e' | 'E' | 'f' | 'g' | 'G' | 'a' | 'A' => Conversion::Taken("f", 0),
+        _ => Conversion::Unknown(0),
+    }
+}
+
 /// What the `%` that is character `start` of `written` starts. `next` is
 /// the place of the next argument taken in order.
 fn directive(text: &str, written: &[Written], start: usize, next: &mut usize) -> Read<Directive> {
@@ -191,36 +226,24 @@ fn directive(text: &str, written: &[Written], start: usize, next: &mut usize) ->
     {
         at = digits(after(at, 1));
     }
-    let Some(conversion) = character(at) else {
-        return refused(
+    let unterminated = || {
+        refused(
             PlaceholderErrorKind::Unterminated,
             bytes(start, written.len()),
-        );
+        )
     };
-    let mut end = after(at, 1);
-    let unknown = |end: usize| refused(PlaceholderErrorKind::UnknownConversion, bytes(start, end));
-    let kind = match conversion {
-        '%' | 'n' => return Ok(Directive::Literal(end)),
-        't' | 'T' => {
-            let Some(field) = character(end) else {
-                return refused(
-                    PlaceholderErrorKind::Unterminated,
-                    bytes(start, written.len()),
-                );
-            };
-            end = after(end, 1);
-            if !"HIklMSLNpzZsQBbhAaCYyjmdeRTrDFc".contains(field) {
-                return unknown(end);
-            }
-            "t"
+    let Some(letter) = character(at) else {
+        return unterminated();
+    };
+    let end = after(at, 1);
+    let (kind, end) = match conversion(letter, character(end)) {
+        Conversion::Literal => return Ok(Directive::Literal(end)),
+        Conversion::Taken(kind, past) => (kind, after(end, past)),
+        Conversion::Unknown(past) => {
+            let span = bytes(start, after(end, past));
+            return refused(PlaceholderErrorKind::UnknownConversion, span);
         }
-        'b' | 'B' => "b",
-        'h' | 'H' => "h",
-        's' | 'S' => "s",
-        'c' | 'C' => "c",
-        'd' | 'o' | 'x' | 'X' => "d",
-        'e' | 'E' | 'f' | 'g' | 'G' | 'a' | 'A' => "f",
-        _ => return unknown(end),
+        Conversion::Unterminated => return unterminated(),
     };
     let span = bytes(start, end);
     let refers = if let Some(place) = place {
