@@ -57,6 +57,7 @@ jobs:
       vectors: ${{ steps.bases.outputs.vectors }}
       php: ${{ steps.bases.outputs.php }}
       fastly-kv: ${{ steps.bases.outputs.fastly-kv }}
+      ts-mutants: ${{ steps.bases.outputs.ts-mutants }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -71,7 +72,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          for tier in "mutants=mutants" "vectors=vectors" "php=php [0-9.]+" "fastly-kv=fastly-kv-mutants"; do
+          for tier in "mutants=mutants" "vectors=vectors" "php=php [0-9.]+" "fastly-kv=fastly-kv-mutants" "ts-mutants=ts-mutants"; do
             base="$BASE"
             if [ "$EVENT" = push ]; then base="$(.github/scripts/green-base.sh "${tier#*=}" "$BEFORE")"; fi
             echo "${tier%%=*}=${base}" >> "$GITHUB_OUTPUT"
@@ -364,20 +365,24 @@ jobs:
       - if: *installed
         run: pnpm --dir packages/ts run workerd
 
-  # Stryker over every TypeScript package, with the type checker on, takes
-  # about an hour, so it runs nightly and when started by hand. `just ts
-  # mutants` runs the same.
+  # Stryker, with the type checker on: a pull request and a push mutate the
+  # lines changed since their base (the bases job, ts-mutants.sh), and the
+  # nightly run and one started by hand every TypeScript package, which
+  # takes about an hour. `just ts mutants` runs the whole.
   ts-mutants:
-    if: ${{ github.event.schedule == '17 2 * * *' || github.event_name == 'workflow_dispatch' }}
+    needs: bases
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
       - uses: ./.github/actions/pnpm # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
-      - run: pnpm --dir packages/ts run mutants
+      - env:
+          BASE: ${{ needs.bases.outputs.ts-mutants }}
+        run: .github/scripts/ts-mutants.sh "$BASE"
 
   # lunarlight-store-fastly-kv is a workspace of its own, which no other job
   # reaches. fastly-kv.sh runs each gate from inside it, the suite in Viceroy
