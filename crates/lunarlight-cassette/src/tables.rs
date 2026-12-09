@@ -9,8 +9,8 @@ use serde_json::json;
 use crate::VERSION;
 use crate::credentials::{HEADERS, TELLING};
 use crate::json::{NAMED, NAMING};
-use crate::marker::LONGEST;
-use crate::scrub::{KEPT, LONGEST_BODY};
+use crate::marker::MOST_MARKER_CHARS;
+use crate::scrub::{KEPT, MOST_BODY_BYTES};
 
 #[test]
 fn the_tables_are_the_constants() {
@@ -18,8 +18,8 @@ fn the_tables_are_the_constants() {
         .check(&json!({
             "HEADERS": HEADERS,
             "KEPT": KEPT,
-            "LONGEST": LONGEST,
-            "LONGEST_BODY": LONGEST_BODY,
+            "MOST_BODY_BYTES": MOST_BODY_BYTES,
+            "MOST_MARKER_CHARS": MOST_MARKER_CHARS,
             "NAMED": NAMED,
             "NAMING": NAMING,
             "TELLING": TELLING,

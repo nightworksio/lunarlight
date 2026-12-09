@@ -157,9 +157,9 @@ impl Cassette {
     /// When `json` is longer than `limits` let it be, or is no cassette of
     /// [`VERSION`].
     pub fn from_json(json: &str, limits: Limits) -> Result<Self, ReadError> {
-        if json.len() > limits.bytes {
+        if json.len() > limits.most_bytes() {
             return Err(ReadError::TooLong {
-                limit: limits.bytes,
+                limit: limits.most_bytes(),
             });
         }
         let value: Value = serde_json::from_str(json).or(Err(ReadError::NotJson))?;

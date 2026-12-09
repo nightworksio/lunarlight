@@ -48,7 +48,7 @@ impl<'t> Marked<'t> {
 
 /// The longest name a marker has, in characters. A text full of markers that do
 /// not end is not read to its end for each of them.
-pub(crate) const LONGEST: usize = 128;
+pub(crate) const MOST_MARKER_CHARS: usize = 128;
 
 /// `text` with what `change` makes of each piece around its markers.
 pub(crate) fn outside(text: &str, mut change: impl FnMut(&str) -> String) -> String {
@@ -65,7 +65,7 @@ fn named(after: &str) -> Option<&str> {
     let after = after.strip_prefix(':')?;
     let (end, _) = after
         .char_indices()
-        .take(LONGEST + 1)
+        .take(MOST_MARKER_CHARS + 1)
         .take_while(|(_, character)| !character.is_whitespace())
         .find(|(_, character)| *character == ']')?;
     let (name, rest) = after.split_at(end);
@@ -135,7 +135,7 @@ mod tests {
         ] {
             assert_eq!(Marked::new(text).around, [text], "{text}");
         }
-        for (length, names) in [(LONGEST, 1), (LONGEST + 1, 0)] {
+        for (length, names) in [(MOST_MARKER_CHARS, 1), (MOST_MARKER_CHARS + 1, 0)] {
             let text = format!("[REDACTED:{}]", "a".repeat(length));
             assert_eq!(Marked::new(&text).named().count(), names);
         }

@@ -28,8 +28,8 @@
     "sunset",
     "www-authenticate"
   ],
-  "LONGEST": 128,
-  "LONGEST_BODY": 1048576,
+  "MOST_BODY_BYTES": 1048576,
+  "MOST_MARKER_CHARS": 128,
   "NAMED": [
     "value",
     "values"

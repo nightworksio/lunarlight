@@ -61,7 +61,7 @@ fn what_is_no_cassette_is_told_apart() {
 #[test]
 fn a_file_is_read_within_its_limits() {
     let cassette = r#"{"version":1,"exchanges":[]}"#;
-    let most = Limits::new().bytes;
+    let most = Limits::new().most_bytes();
     let longest = cassette.to_owned() + &" ".repeat(most - cassette.len());
     assert!(Cassette::from_json(&longest, Limits::new()).is_ok());
     let error = Cassette::from_json(&(longest + " "), Limits::new()).unwrap_err();

@@ -8,7 +8,7 @@
 /// file past the bound is refused whole.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
-    pub(crate) bytes: usize,
+    bytes: usize,
 }
 
 impl Limits {
@@ -22,11 +22,17 @@ impl Limits {
         Self { bytes: 16 << 20 }
     }
 
-    /// The most bytes of a file that are read.
+    /// The same limits, reading at most `bytes` bytes of a file.
     #[must_use]
     pub const fn bytes(mut self, bytes: usize) -> Self {
         self.bytes = bytes;
         self
+    }
+
+    /// The most bytes of a file that are read.
+    #[must_use]
+    pub const fn most_bytes(self) -> usize {
+        self.bytes
     }
 }
 
@@ -42,8 +48,8 @@ mod tests {
 
     #[test]
     fn the_default_is_sixteen_mebibytes_and_a_caller_sets_its_own() {
-        assert_eq!(Limits::new().bytes, 16_777_216);
+        assert_eq!(Limits::new().most_bytes(), 16_777_216);
         assert_eq!(Limits::new(), Limits::default());
-        assert_eq!(Limits::new().bytes(3).bytes, 3);
+        assert_eq!(Limits::new().bytes(3).most_bytes(), 3);
     }
 }

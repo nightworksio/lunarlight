@@ -35,7 +35,7 @@ pub(crate) const KEPT: &[&str] = &[
 ];
 
 /// The longest body that is kept, unless a [`Scrub`] says otherwise.
-pub(crate) const LONGEST_BODY: usize = 1 << 20;
+pub(crate) const MOST_BODY_BYTES: usize = 1 << 20;
 
 /// What a recording keeps, and what it replaces, before it is written.
 ///
@@ -62,7 +62,7 @@ impl Default for Scrub {
             replace: Vec::new(),
             ids: None,
             headers: KEPT.iter().map(|&name| name.to_owned()).collect(),
-            longest: LONGEST_BODY,
+            longest: MOST_BODY_BYTES,
         }
     }
 }
