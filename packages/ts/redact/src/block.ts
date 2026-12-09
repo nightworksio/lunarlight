@@ -108,26 +108,14 @@ export function keysIn(line: Uint8Array): { found: Range[]; open: Open | undefin
             began = undefined;
         }
     }
-    // How far each key may go: to the next edge the line says is there. A body is no bound, as the
-    // key before it may go on into it. Found from the end in one pass, so a line of many bodies is
-    // not looked along again for each of them.
-    let bound: number | undefined;
-    const bounds = edges
-        .toReversed()
-        .map((each) => {
-            const after = bound;
-            if (!each.bare) {
-                bound = each.start;
-            }
-            return after;
-        })
-        .toReversed();
     // After it, each beginning is a key that goes on as long as its lines read as one. A body the
-    // key before it goes on into is of that key. One it stops short of is a key of its own.
+    // key before it goes on into is of that key. One it stops short of is a key of its own. A key
+    // stops at the first dash, so it never goes on into the edge of the next: only a header takes
+    // one, and the name of one is read as a word of a body before it could be read as a header.
     let reached = 0;
     for (const [at, edge] of edges.entries()) {
         if (at >= ends && !(edge.bare && edge.start < reached)) {
-            const rest = line.subarray(edge.end, bounds[at]);
+            const rest = line.subarray(edge.end);
             const end = edge.end + within.reach(rest);
             open =
                 end === line.length
