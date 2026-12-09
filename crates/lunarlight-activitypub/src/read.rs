@@ -64,7 +64,7 @@ impl Rules {
     #[must_use]
     pub const fn new() -> Self {
         Self {
-            limits: Limits::new(256 * 1024, 32),
+            limits: Limits::new(),
             ids: Ids::new(),
             context: Context::Required,
             media: MediaReading::Strict,
@@ -78,10 +78,11 @@ pub(crate) fn object(body: &[u8], limits: Limits) -> Result<Document<'_>, Error>
         return Err(Kind::TooLarge.into());
     }
     let text = std::str::from_utf8(body).map_err(|_| Kind::NotJson)?;
-    let options = Options::new().limits(lunarlight_json::Limits::new(
-        limits.most_bytes(),
-        limits.most_depth(),
-    ));
+    let options = Options::new().limits(
+        lunarlight_json::Limits::default()
+            .bytes(limits.most_bytes())
+            .depth(limits.most_depth()),
+    );
     // The text is no longer than the limit, which is checked above, so the
     // parser never finds it too long.
     let document =
@@ -243,7 +244,7 @@ mod tests {
         assert_eq!(read(r#"{"a":1,"a":2}"#), Err("repeated"));
         assert_eq!(read(r#"{"b":{"a":1,"a":1}}"#), Err("repeated"));
         let narrow = Rules {
-            limits: Limits::new(16, 2),
+            limits: Limits::new().bytes(16).depth(2),
             ..Rules::new()
         };
         let kind = |text: &str| {
