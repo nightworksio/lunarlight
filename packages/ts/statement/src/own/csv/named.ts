@@ -69,7 +69,7 @@ class Columns {
     }
 
     has(name: string): boolean {
-        return this.find(name) !== undefined;
+        return this.names.includes(normal(name));
     }
 
     find(name: string): number | undefined {
