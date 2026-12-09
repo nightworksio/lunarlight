@@ -1,0 +1,113 @@
+# The CI baseline for a project that builds on Lunarlight
+
+Lunarlight's own gate is made of pieces any project can call: three
+reusable GitHub Actions workflows, one for each language, with the
+composite actions and scripts they run. A project calls them as Lunarlight's
+`ci.yml` and `php.yml` do, and gets the same tiers, held to the same rules.
+`kit.yml` holds each of them to a small project in `examples/ci` and to
+twins of it that each break one tier, so a change to the kit that stops it
+catching what it is meant to catch fails there first.
+
+## What there is
+
+| Workflow | For | Tiers |
+| --- | --- | --- |
+| `.github/workflows/kit-rust.yml` | a Cargo workspace | smoke, test, coverage, mutants, supply-chain, secrets, vectors |
+| `.github/workflows/kit-ts.yml` | a TypeScript project installed with pnpm | the same |
+| `.github/workflows/kit-php.yml` | a PHP project installed with Composer | the same; test runs on each PHP and each group of a list |
+
+Each tier is a job, named `<caller> / <tier>` in a run:
+
+- **smoke** builds nothing: the spelling (typos), the repository's
+  workflows (actionlint and zizmor) and scripts (shellcheck), and the
+  project's own fast commands, `cargo fmt --all --check`, `tsc --noEmit` or
+  `composer validate --strict` by default.
+- **test** runs the suite.
+- **coverage** fails under a floor of lines, 100 by default.
+- **mutants** fails while a mutant of the change survives (cargo-mutants,
+  Stryker or Infection); see [Mutants](#mutants).
+- **supply-chain** reads the advisories of every lockfile git tracks, and
+  for Rust the bans, licences and sources cargo-deny checks.
+- **secrets** runs gitleaks over the history.
+- **vectors** starts the project's vector runner over each component it
+  names and holds its report to the files, as
+  [vectors/README.md](../../vectors/README.md#a-runner) says a runner must
+  report.
+
+Every tier's commands are an input with the plain use of the tool as its
+default, so a project hands its own where it has them, as Lunarlight does.
+The tools the kit installs are pinned by version and by the SHA-256 of their
+release in `.github/scripts/install-tool.sh`.
+
+## Calling the kit
+
+Pin the kit by a commit of Lunarlight, and hand the same commit as
+`kit-ref`, which the jobs check the kit's actions and scripts out at:
+
+```yaml
+jobs:
+  rust:
+    permissions:
+      contents: read
+      actions: read
+    uses: nightworksio/lunarlight/.github/workflows/kit-rust.yml@<commit>
+    with:
+      kit-ref: <commit>
+      tiers: smoke test coverage mutants supply-chain secrets
+```
+
+The job's name is the `caller` input, `rust` by default, `ts` and `php` for
+the other two; a project that names its job otherwise hands its name as
+`caller`, since the mutants and vectors tiers read the runs of their own
+jobs by it. `actions: read` lets them read those runs and their artifacts.
+
+The inputs a project reaches for first:
+
+- `working-directory`, where the project is in the repository;
+- `before`, commands every tier's job runs before its checks;
+- `variables`, `NAME=value` lines set for every tier's commands;
+- `<tier>`, the tier's commands, one to a line, each run whatever the one
+  before it said, the tier failing after all of them where one failed;
+- `vectors-runner`, `vectors-directory` and `vectors-components`, the
+  runner and the components it answers; with no directory, Lunarlight's
+  vectors at `kit-ref` are the ones held to, so the pin of the kit is the
+  pin of the vectors too;
+- `continue-on-error`, under which every job passes and the workflow's
+  outputs say how each tier ended, `<tier>` its outcome and
+  `<tier>-failed` the steps that failed in it.
+
+The projects in [examples/ci](../../examples/ci) are each called with every
+tier in `kit.yml`, and are the smallest shape of a project that passes them:
+one function, its test, a runner of its own vectors, and the tools' own
+configuration.
+
+## Mutants
+
+A pull request mutates the lines its diff adds, against its base.
+
+A push's mutants converge, however big the push is. Each push takes the
+mutants of its change since the last push that kept a ledger, and the
+mutants that push left unproven and no run has proven since, the change's
+first, up to what the shards test in their time (16 shards of about 60);
+the rest is carried to the next push. A mutant is proven when a test
+caught it or it does not build. One that was missed, that timed out, that a
+cancelled shard never reported, or that was carried, stays in the ledger,
+which the push keeps as the artifact `<caller>-mutants-ledger`, and keeps
+the tier red, named in the job's summary, until a run proves it. A mutant
+on a line a later change touches is made anew from the change. A run that
+mutates elsewhere, as Lunarlight's nightly share of every mutant does, keeps
+what it proved as `<caller>-mutants-ledger-proven`, and the next push takes
+those off what is carried. A push with no ledger to read, such as a
+project's first, takes the change since the last commit where its mutants
+passed.
+
+This is the Rust tier. The TypeScript and PHP tiers mutate the change since
+the last commit where their mutants passed.
+
+## What is to come
+
+`lunarlight-check` is the same baseline as one command, for a machine and
+for any CI: it reads the job through `lunarlight-ci`, runs the checks from a
+checksummed manifest of tools, and reports through `lunarlight-doctor` as a
+step summary and SARIF. Wrappers for Forgejo Actions and GitLab CI follow
+the GitHub ones. Until it is released, the workflows above are the kit.
