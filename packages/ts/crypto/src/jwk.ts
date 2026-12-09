@@ -204,11 +204,12 @@ export class JwkSet {
         }
         const keys: Jwk[] = [];
         const skipped: (string | undefined)[] = [];
-        for (const one of listed as unknown[]) {
-            if (!isMembers(one)) {
+        for (const member of listed as unknown[]) {
+            if (typeof member !== 'object' || member === null || Array.isArray(member)) {
                 skipped.push(undefined);
                 continue;
             }
+            const one = member as Members;
             try {
                 keys.push(fromMembers(one, undefined));
             } catch {
@@ -373,12 +374,9 @@ export function parsed(json: Uint8Array): Readonly<Record<string, unknown>> | un
     } catch {
         read = undefined;
     }
-    return isMembers(read) ? read : undefined;
-}
-
-/** Whether `value` is a JSON object. */
-function isMembers(value: unknown): value is Members {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
+    return typeof read === 'object' && read !== null && !Array.isArray(read)
+        ? (read as Members)
+        : undefined;
 }
 
 /** Whether `text` has a list or an object deeper than {@link DEEPEST}, outside of its strings. */
