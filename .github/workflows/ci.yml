@@ -297,6 +297,11 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      # redact's suite builds the Rust probe it compares the crate with, into
+      # the repository's target directory.
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          lock: packages/ts/redact/test/rust/probe/Cargo.lock
       - id: install
         uses: ./.github/actions/pnpm # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
       - if: &installed ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -311,6 +316,7 @@ jobs:
         run: pnpm --dir packages/ts run sizes
       - if: *installed
         run: pnpm --dir packages/ts run workerd
+      - *save
 
   # Stryker, with the type checker on: a pull request and a push mutate the
   # lines changed since their base (the bases job, ts-mutants.sh), and the
