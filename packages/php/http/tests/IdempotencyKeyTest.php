@@ -20,6 +20,8 @@ final class IdempotencyKeyTest extends TestCase
             ['a b ', IdempotencyKeyKind::Character, 3],
             ["a\x01 ", IdempotencyKeyKind::Character, 1],
             ['"abc"', IdempotencyKeyKind::Character, 0],
+            ["a\x1Fb", IdempotencyKeyKind::Character, 1],
+            ["a~\x7F", IdempotencyKeyKind::Character, 2],
         ];
         self::assertSame('a"b"', (string) IdempotencyKey::new('a"b"'));
         foreach ($refusals as [$key, $kind, $at]) {
@@ -30,6 +32,10 @@ final class IdempotencyKeyTest extends TestCase
                 self::assertSame([$kind, $at], [$refused->reason, $refused->at]);
             }
         }
+        self::assertSame(
+            'an idempotency key is printable ASCII and spaces, with no space at an end and no `"` first',
+            IdempotencyKeyKind::Character->says(),
+        );
         $this->expectExceptionMessage('an idempotency key is not empty, at byte 0');
         IdempotencyKey::new('');
     }

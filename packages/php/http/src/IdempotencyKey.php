@@ -40,11 +40,10 @@ final readonly class IdempotencyKey implements Stringable
         if (\strlen($key) > self::MOST_BYTES) {
             throw new IdempotencyKeyError(IdempotencyKeyKind::TooLong, self::MOST_BYTES);
         }
-        if (preg_match('/\A[\x21\x23-\x7E](?:[\x20-\x7E]*[\x21-\x7E])?\z/', $key) !== 1) {
-            $at = \in_array($key[0], [' ', '"'], true)
-                ? 0
-                : strspn($key, implode('', array_map(\chr(...), range(0x20, 0x7E))));
-            throw new IdempotencyKeyError(IdempotencyKeyKind::Character, min($at, \strlen($key) - 1));
+        // The first byte refused: a space or a `"` first, a byte that is no printable ASCII or a space,
+        // or a space last.
+        if (preg_match('/\A[ "]|[^\x20-\x7E]| \z/', $key, $refused, PREG_OFFSET_CAPTURE) === 1) {
+            throw new IdempotencyKeyError(IdempotencyKeyKind::Character, $refused[0][1]);
         }
 
         return new self($key);
