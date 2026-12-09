@@ -2,10 +2,11 @@
 //! type, its name as RFC 2231 and RFC 2047 write one, its content id where
 //! the HTML shows it, and its bytes in base64.
 
-use std::fmt::{self, Write as _};
+use std::fmt;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use lunarlight_http::percent::{Kept, encode};
 
 use crate::address::hides;
 use crate::error::{Error, Kind};
@@ -42,16 +43,17 @@ const MOST_NAME_PART: usize = 127;
 /// besides letters and digits, none of which starts one.
 const NAME_CHARACTERS: &[u8] = b"!#$&-^_.+";
 /// The characters an RFC 2231 value holds as themselves: the `attr-char`
-/// of RFC 5987 §3.2.1, which every reader of RFC 2231 takes.
-const ATTRIBUTE_CHARACTERS: &[u8] = b"!#$&+-.^_`|~";
+/// of RFC 5987 §3.2.1, which every reader of RFC 2231 takes, the
+/// unreserved ones of RFC 3986, the grave accent and `!#$&+^|`.
+const ATTRIBUTE_CHARACTERS: Kept = Kept::UNRESERVED.with(b"!#$&+^`|");
 /// What starts a name in RFC 2231's extended form: its charset and an empty
 /// language.
 const EXTENDED: &str = "UTF-8''";
-/// The characters a `cid:` URL holds as themselves besides letters and
-/// digits: RFC 3986's unreserved ones and the `@`. Every other byte of a
-/// content id is written `%XX` (RFC 2392 §2), so no URL is cut short by a
-/// `#` or a `?`, and none closes the HTML attribute it stands in.
-const URL_CHARACTERS: &[u8] = b"-._~@";
+/// The characters a `cid:` URL holds as themselves: RFC 3986's unreserved
+/// ones and the `@`. Every other byte of a content id is written `%XX`
+/// (RFC 2392 §2), so no URL is cut short by a `#` or a `?`, and none closes
+/// the HTML attribute it stands in.
+const URL_CHARACTERS: Kept = Kept::UNRESERVED.with(b"@");
 
 /// A file a message carries, written as a part of its own (RFC 2183): its
 /// media type, its name, and its bytes in base64.
@@ -153,16 +155,7 @@ impl Attachment {
     #[must_use]
     pub fn url(&self) -> Option<String> {
         let id = self.content_id.as_deref()?;
-        let mut url = String::from("cid:");
-        for &byte in id.as_bytes() {
-            if byte.is_ascii_alphanumeric() || URL_CHARACTERS.contains(&byte) {
-                url.push(char::from(byte));
-            } else {
-                // Writing to a `String` does not fail.
-                let _ = write!(url, "%{byte:02X}");
-            }
-        }
-        Some(url)
+        Some(format!("cid:{}", encode(id.as_bytes(), URL_CHARACTERS)))
     }
 
     /// The part it is written as: its `Content-Type` naming it as RFC 2047
@@ -303,17 +296,8 @@ fn extended(filename: &str) -> Vec<String> {
 
 /// `character` in UTF-8, each byte but an `attr-char` written `%XX`.
 fn percent_encoded(character: char) -> String {
-    let mut written = String::new();
     let mut bytes = [0; 4];
-    for &byte in character.encode_utf8(&mut bytes).as_bytes() {
-        if byte.is_ascii_alphanumeric() || ATTRIBUTE_CHARACTERS.contains(&byte) {
-            written.push(char::from(byte));
-        } else {
-            // Writing to a `String` does not fail.
-            let _ = write!(written, "%{byte:02X}");
-        }
-    }
-    written
+    encode(character.encode_utf8(&mut bytes).as_bytes(), ATTRIBUTE_CHARACTERS)
 }
 
 /// `bytes` in base64 (RFC 2045 §6.8), in lines of [`MOST_BASE64_LINE`]

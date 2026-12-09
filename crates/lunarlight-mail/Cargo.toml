@@ -20,6 +20,9 @@ problem = ["dep:lunarlight-problem"]
 base64.workspace = true
 # The instant a message is dated, written as RFC 5322 §3.3 writes a date.
 jiff.workspace = true
+# A `cid:` URL and a name in RFC 2231's extended form are percent-encoded
+# by http's one encoder, each with the characters it keeps.
+lunarlight-http.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # A password and an access token, and the `AUTH` lines that carry them.
 lunarlight-secret.workspace = true

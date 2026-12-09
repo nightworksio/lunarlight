@@ -42,7 +42,7 @@ fn extended_name(disposition: &str) -> String {
                 bytes.push(u8::from_str_radix(hex, 16).unwrap());
                 rest = &after[2..];
             } else {
-                assert!(byte.is_ascii_alphanumeric() || ATTRIBUTE_CHARACTERS.contains(&byte));
+                assert!(ATTRIBUTE_CHARACTERS.keeps(byte));
                 bytes.push(byte);
                 rest = after;
             }
