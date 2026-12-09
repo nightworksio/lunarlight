@@ -6,6 +6,8 @@
 //! The file holds `vendors`'s constants, so it is checked where that
 //! feature is on, as every test is run in CI.
 
+#![cfg(feature = "vendors")]
+
 use lunarlight_testkit::tables::Tables;
 use serde_json::{Map, Value, json};
 

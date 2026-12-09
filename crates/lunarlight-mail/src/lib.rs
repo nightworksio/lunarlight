@@ -105,7 +105,7 @@ mod message;
 #[cfg(feature = "problem")]
 mod problem;
 mod reply;
-#[cfg(all(test, feature = "vendors"))]
+#[cfg(test)]
 mod tables;
 #[cfg(feature = "vendors")]
 pub mod vendors;
