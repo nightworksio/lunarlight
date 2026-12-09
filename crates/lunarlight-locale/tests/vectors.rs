@@ -15,7 +15,7 @@ mod runner {
         AcceptLanguage, Range, Spelling, Tag, TagError, fallbacks, filter, is_iso_639_1, lookup,
         shortened,
     };
-    use lunarlight_testkit::vectors::{Vector, answer_vectors};
+    use lunarlight_testkit::vectors::Vector;
     use serde_json::{Value, json};
 
     fn texts(value: &Value) -> Vec<&str> {
@@ -252,7 +252,7 @@ mod runner {
 
     #[test]
     fn every_vector_is_answered() {
-        answer_vectors(
+        lunarlight_testkit::vectors::answer_vectors(
             concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/locale"),
             "locale",
             |vector: Vector| (vector.expect, json!({ "ok": answer(&vector.input) })),
