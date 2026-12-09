@@ -28,7 +28,9 @@ use SensitiveParameter;
  * A text written over a literal block is a literal block where one can hold it there: its lines at
  * the column the old ones stood at, the comment after its `|` kept, and the chomping indicator the
  * one that says how the text ends. Where none can, it is written as a text over any other scalar
- * is, in double quotes where it holds a line end.
+ * is, in double quotes where it holds a line end. A folded block, a `>` and its lines, is written
+ * over as any other scalar is: it joins its lines with spaces, so a text in it would need each of
+ * its line ends written twice, and a line that starts with a space keeps the ends around it.
  */
 final class Edit
 {
