@@ -1,0 +1,23 @@
+{
+  "component": "config",
+  "case": "ini/read/a-qt-key-and-value-beyond-the-basic-plane",
+  "input": {
+    "text": "[Preferences]\nName\\%UD83D%UDE00=sea 🌊\n"
+  },
+  "expect": {
+    "ok": {
+      "sections": [
+        "Preferences"
+      ],
+      "settings": [
+        {
+          "section": "Preferences",
+          "key": "Name/😀",
+          "value": {
+            "text": "sea 🌊"
+          }
+        }
+      ]
+    }
+  }
+}

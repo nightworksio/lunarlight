@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/set/a-qt-key-and-value-beyond-the-basic-plane",
+  "input": {
+    "text": "[Preferences]\nName\\A=1\n",
+    "section": "Preferences",
+    "key": "Name/😀",
+    "value": "🌊\u0007"
+  },
+  "expect": {
+    "ok": "[Preferences]\nName\\A=1\nName\\%UD83D%UDE00=🌊\\a\n"
+  }
+}
