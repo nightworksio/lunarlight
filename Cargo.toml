@@ -4,8 +4,10 @@ members = ["crates/*", "bindings/bridge", "bindings/wasm"]
 # The fuzz harness is its own workspace: it builds on nightly with a sanitizer
 # and must not inherit the lints below, since reaching a panic is its purpose.
 # So is the PHP extension, `bindings/php`: it builds against a PHP and
-# libclang, which no command here asks a machine to have.
-exclude = ["bindings/php", "fuzz"]
+# libclang, which no command here asks a machine to have. The project in
+# examples/ci/rust stands for one that builds on Lunarlight from outside it,
+# a package of its own.
+exclude = ["bindings/php", "examples/ci/rust", "fuzz"]
 
 [workspace.package]
 version = "0.0.0"

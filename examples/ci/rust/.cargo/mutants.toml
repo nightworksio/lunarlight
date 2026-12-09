@@ -1,0 +1,3 @@
+# The vector runner is a program the vectors tier starts, which no test runs,
+# so no mutant of it could be caught.
+exclude_globs = ["examples/**"]

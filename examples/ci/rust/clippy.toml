@@ -1,0 +1,2 @@
+# The fixture's lints are clippy's own. This file keeps the repository's,
+# written for its core crates, from being read here.

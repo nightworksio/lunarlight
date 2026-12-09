@@ -1,0 +1,13 @@
+# A project that builds on Lunarlight, as small as one can be: one function,
+# its test, and a runner of its vectors. kit.yml holds kit-rust.yml's tiers
+# to it, and to its twins in ../twins/rust, each of which breaks one tier.
+# It is a package of its own, which the root workspace excludes, and it
+# builds on the toolchain of the repository it sits in.
+[package]
+name = "kit-fixture"
+edition = "2024"
+publish = false
+
+# What the vector runner, an example, reads its cases with.
+[dev-dependencies]
+serde_json = "1"
