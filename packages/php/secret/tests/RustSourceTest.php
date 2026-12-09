@@ -34,9 +34,9 @@ final class RustSourceTest extends TestCase
     public static function constants(): iterable
     {
         $withheld = 'crates/lunarlight-secret/src/withheld';
-        yield 'key markers' => ["{$withheld}/names.rs", 'KEY_MARKERS', Names::KEY_MARKERS];
-        yield 'account markers' => ["{$withheld}/names.rs", 'ACCOUNT_MARKERS', Names::ACCOUNT_MARKERS];
-        yield 'secret words' => ["{$withheld}/names.rs", 'SECRET_WORDS', Names::SECRET_WORDS];
+        yield 'credential words' => ["{$withheld}/names.rs", 'CREDENTIAL_WORDS', Withholder::CREDENTIAL_WORDS];
+        yield 'account words' => ["{$withheld}/names.rs", 'ACCOUNT_WORDS', Withholder::ACCOUNT_WORDS];
+        yield 'whole words' => ["{$withheld}/names.rs", 'WHOLE_WORDS', Withholder::WHOLE_WORDS];
         yield 'secret headers' => ["{$withheld}/names.rs", 'SECRET_HEADERS', Names::SECRET_HEADERS];
         yield 'key length' => ["{$withheld}/address.rs", 'KEY_LENGTH', [Address::KEY_LENGTH]];
         yield 'redacted' => [self::SOURCE, 'REDACTED', [Withholder::REDACTED]];

@@ -41,6 +41,30 @@ final readonly class Withholder
      */
     public const string REDACTED = Secret::REDACTED;
 
+    /**
+     * The words that name a credential itself: a setting called by one is secret, and a path
+     * segment after one is the credential it names.
+     *
+     * With {@see Withholder::ACCOUNT_WORDS} and {@see Withholder::WHOLE_WORDS} they are the one
+     * rule for a setting's name that holds a credential, which {@see Withholder::isSecret()}
+     * answers and the redact package reads an application's settings by.
+     */
+    public const array CREDENTIAL_WORDS = ['KEY', 'PASS', 'SECRET', 'TOKEN', 'PRIVATE', 'CREDENTIAL', 'BEARER'];
+
+    /**
+     * The words that name the account or the sign-in a credential belongs to: a setting called
+     * by one is secret too. A path segment after one is not withheld, because a path names
+     * accounts and sign-ins by their routes.
+     */
+    public const array ACCOUNT_WORDS = ['AUTH', 'USER', 'SESSION', 'COOKIE'];
+
+    /**
+     * Names that are a credential only as a whole word, being too short to look for inside a
+     * longer one: a session cookie is called `SID`, and `INSIDE` is not one. A word of a name
+     * is what stands between characters that are no ASCII letter or digit.
+     */
+    public const array WHOLE_WORDS = ['SID'];
+
     private function __construct(
         /** What is shown in place of a value. */
         public string $marker,
@@ -62,7 +86,11 @@ final readonly class Withholder
         return Text::trimmed($marker) === '' ? null : new self($marker);
     }
 
-    /** Whether a setting's value must be withheld when configuration is displayed. */
+    /**
+     * Whether a setting's value must be withheld when configuration is displayed: its name holds
+     * one of {@see Withholder::CREDENTIAL_WORDS} or {@see Withholder::ACCOUNT_WORDS} anywhere, or
+     * one of {@see Withholder::WHOLE_WORDS} as a word of its own, without regard to case.
+     */
     public static function isSecret(string $name): bool
     {
         return Names::isSecret($name);

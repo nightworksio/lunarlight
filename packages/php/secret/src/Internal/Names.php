@@ -6,6 +6,7 @@ namespace Lunarlight\Secret\Internal;
 
 use Lunarlight\Bytes\Pcre;
 use Lunarlight\Bytes\Text;
+use Lunarlight\Secret\Withholder;
 use SensitiveParameter;
 
 /**
@@ -15,25 +16,6 @@ use SensitiveParameter;
  */
 final class Names
 {
-    /**
-     * The words that name a credential itself: a setting called by one is secret, and a path
-     * segment after one is the credential it names.
-     */
-    public const array KEY_MARKERS = ['KEY', 'PASS', 'SECRET', 'TOKEN', 'PRIVATE', 'CREDENTIAL', 'BEARER'];
-
-    /**
-     * The words that name the account or the sign-in a credential belongs to: a setting called
-     * by one is secret too. A path segment after one is not withheld, because a path names
-     * accounts and sign-ins by their routes.
-     */
-    public const array ACCOUNT_MARKERS = ['AUTH', 'USER', 'SESSION', 'COOKIE'];
-
-    /**
-     * Names that are a credential only as a whole word, being too short to look for inside a
-     * longer one: a session cookie is called `SID`, and `INSIDE` is not one.
-     */
-    public const array SECRET_WORDS = ['SID'];
-
     /**
      * Headers whose whole value is a credential, whatever it is written in. A scheme comes
      * first and the credential second, and a cookie line is a list of pairs, so the rest of
@@ -45,13 +27,13 @@ final class Names
     public static function isSecret(#[SensitiveParameter] string $key): bool
     {
         $upper = strtoupper($key);
-        foreach ([...self::KEY_MARKERS, ...self::ACCOUNT_MARKERS] as $marker) {
+        foreach ([...Withholder::CREDENTIAL_WORDS, ...Withholder::ACCOUNT_WORDS] as $marker) {
             if (str_contains($upper, $marker)) {
                 return true;
             }
         }
 
-        return array_intersect(Pcre::pieces('/[^A-Z0-9]+/', $upper), self::SECRET_WORDS) !== [];
+        return array_intersect(Pcre::pieces('/[^A-Z0-9]+/', $upper), Withholder::WHOLE_WORDS) !== [];
     }
 
     /** Whether a name is a header whose whole value is a credential. */
@@ -97,6 +79,9 @@ final class Names
     {
         $upper = strtoupper($segment);
 
-        return array_any(self::KEY_MARKERS, static fn(string $marker): bool => str_contains($upper, $marker));
+        return array_any(
+            Withholder::CREDENTIAL_WORDS,
+            static fn(string $marker): bool => str_contains($upper, $marker),
+        );
     }
 }
