@@ -1,0 +1,21 @@
+{
+  "component": "lines",
+  "case": "decode/first/high-byte-first-without-a-mark",
+  "input": {
+    "hex": "003c0074006d0078003e000d000a003c00740075003e00e900e9006e003c002f00740075003e000d000a003c002f0074006d0078003e",
+    "most": 64,
+    "first": "<"
+  },
+  "expect": {
+    "ok": {
+      "text": "<tmx>\r\n<tu>één</tu>\r\n</tmx>",
+      "encoding": "utf-16be",
+      "marked": false,
+      "lines": [
+        [0, 14],
+        [14, 42],
+        [42, 54]
+      ]
+    }
+  }
+}

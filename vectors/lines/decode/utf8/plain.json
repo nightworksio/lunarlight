@@ -1,0 +1,19 @@
+{
+  "component": "lines",
+  "case": "decode/utf8/plain",
+  "input": {
+    "hex": "436166c3a90a506c65696e",
+    "most": 64
+  },
+  "expect": {
+    "ok": {
+      "text": "Café\nPlein",
+      "encoding": "utf-8",
+      "marked": false,
+      "lines": [
+        [0, 6],
+        [6, 11]
+      ]
+    }
+  }
+}

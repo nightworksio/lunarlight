@@ -1,0 +1,20 @@
+{
+  "component": "lines",
+  "case": "decode/utf16/low-byte-first",
+  "input": {
+    "hex": "fffe4b006c0069006b000d000a006f0070002000e900",
+    "most": 64,
+    "utf16": true
+  },
+  "expect": {
+    "ok": {
+      "text": "Klik\r\nop é",
+      "encoding": "utf-16le",
+      "marked": true,
+      "lines": [
+        [2, 14],
+        [14, 22]
+      ]
+    }
+  }
+}

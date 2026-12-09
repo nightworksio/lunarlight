@@ -1,0 +1,14 @@
+{
+  "component": "lines",
+  "case": "decode/utf16/lone-half-before-an-odd-byte",
+  "input": {
+    "hex": "fffe00d861",
+    "most": 64,
+    "utf16": true
+  },
+  "expect": {
+    "error": "lone_surrogate",
+    "at": 2,
+    "line": 1
+  }
+}

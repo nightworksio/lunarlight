@@ -1,0 +1,13 @@
+{
+  "component": "lines",
+  "case": "decode/utf8/utf16-mark-not-read-unless-asked",
+  "input": {
+    "hex": "fffe6100",
+    "most": 64
+  },
+  "expect": {
+    "error": "not_utf8",
+    "at": 0,
+    "line": 1
+  }
+}

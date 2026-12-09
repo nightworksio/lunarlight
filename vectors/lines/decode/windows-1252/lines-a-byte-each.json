@@ -1,0 +1,21 @@
+{
+  "component": "lines",
+  "case": "decode/windows-1252/lines-a-byte-each",
+  "input": {
+    "hex": "800d0ae90a",
+    "most": 64,
+    "windows_1252": true
+  },
+  "expect": {
+    "ok": {
+      "text": "€\r\né\n",
+      "encoding": "windows-1252",
+      "marked": false,
+      "lines": [
+        [0, 3],
+        [3, 5],
+        [5, 5]
+      ]
+    }
+  }
+}

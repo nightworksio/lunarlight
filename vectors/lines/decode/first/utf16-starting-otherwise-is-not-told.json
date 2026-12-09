@@ -1,0 +1,19 @@
+{
+  "component": "lines",
+  "case": "decode/first/utf16-starting-otherwise-is-not-told",
+  "input": {
+    "hex": "20003c0061002f003e00",
+    "most": 64,
+    "first": "<"
+  },
+  "expect": {
+    "ok": {
+      "text": " \u0000<\u0000a\u0000/\u0000>\u0000",
+      "encoding": "utf-8",
+      "marked": false,
+      "lines": [
+        [0, 10]
+      ]
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "lines",
+  "case": "decode/utf8/not-utf8-on-its-line",
+  "input": {
+    "hex": "610a62ff",
+    "most": 64
+  },
+  "expect": {
+    "error": "not_utf8",
+    "at": 3,
+    "line": 2
+  }
+}

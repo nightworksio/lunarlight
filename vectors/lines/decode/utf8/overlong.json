@@ -1,0 +1,13 @@
+{
+  "component": "lines",
+  "case": "decode/utf8/overlong",
+  "input": {
+    "hex": "c0af",
+    "most": 64
+  },
+  "expect": {
+    "error": "not_utf8",
+    "at": 0,
+    "line": 1
+  }
+}

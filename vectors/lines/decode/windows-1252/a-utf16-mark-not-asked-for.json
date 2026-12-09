@@ -1,0 +1,19 @@
+{
+  "component": "lines",
+  "case": "decode/windows-1252/a-utf16-mark-not-asked-for",
+  "input": {
+    "hex": "fffe6100",
+    "most": 64,
+    "windows_1252": true
+  },
+  "expect": {
+    "ok": {
+      "text": "ÿþa\u0000",
+      "encoding": "windows-1252",
+      "marked": false,
+      "lines": [
+        [0, 4]
+      ]
+    }
+  }
+}

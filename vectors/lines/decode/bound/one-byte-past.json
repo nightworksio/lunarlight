@@ -1,0 +1,12 @@
+{
+  "component": "lines",
+  "case": "decode/bound/one-byte-past",
+  "input": {
+    "hex": "808080",
+    "most": 2,
+    "windows_1252": true
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "component": "lines",
+  "case": "decode/bound/nothing-under-nothing",
+  "input": {
+    "hex": "",
+    "most": 0
+  },
+  "expect": {
+    "ok": {
+      "text": "",
+      "encoding": "utf-8",
+      "marked": false,
+      "lines": [
+        [0, 0]
+      ]
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "lines",
+  "case": "decode/windows-1252/not-utf8",
+  "input": {
+    "hex": "436166e9208020352c3030209620936f6b9420ff",
+    "most": 64,
+    "windows_1252": true
+  },
+  "expect": {
+    "ok": {
+      "text": "Café € 5,00 – “ok” ÿ",
+      "encoding": "windows-1252",
+      "marked": false,
+      "lines": [
+        [0, 20]
+      ]
+    }
+  }
+}

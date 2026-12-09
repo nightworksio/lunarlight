@@ -2,11 +2,11 @@
 //!
 //! # The shape of a vector
 //!
-//! Every `input` has `text`, and `ends`: `"all"` for `\n`, `\r\n` and a
-//! lone `\r`, or `"newline"` for `\n` and `\r\n` alone. Without `ends`,
-//! every line end counts. A unit is `"byte"`, `"char"` or `"utf16"`. Lines
-//! and columns count from 1, and offsets and ranges are in bytes from 0, a
-//! range as `[start, end]`.
+//! Every `input` has `ends`: `"all"` for `\n`, `\r\n` and a lone `\r`, or
+//! `"newline"` for `\n` and `\r\n` alone. Without `ends`, every line end
+//! counts. Every `input` but a `decode/…` one has `text`. A unit is
+//! `"byte"`, `"char"` or `"utf16"`. Lines and columns count from 1, and
+//! offsets and ranges are in bytes from 0, a range as `[start, end]`.
 //!
 //! - `map/…`: `expect` is `{ "ok": { "lines", "offsets" } }`. `lines` is
 //!   every line of the text, first to last, as `{ "content", "whole" }`:
@@ -21,13 +21,28 @@
 //!   `{ "ok": <offset> }`.
 //! - `line/…`: `input` adds `offset`, which may be past the end. `expect`
 //!   is `{ "ok": <line> }`, found with and without an index.
+//! - `decode/…`: `input` is `hex`, the bytes, and `most`, the most bytes
+//!   read, with `ends`, and what the bytes may be besides UTF-8: `utf16`,
+//!   `true` for UTF-16 told by its byte order mark; `first`, the one ASCII
+//!   character the format starts with, which tells UTF-16 without a mark
+//!   too; and `windows_1252`, `true` for bytes that are not UTF-8 read as
+//!   Windows-1252. Each is off when left out. `expect` is `{ "ok": { "text",
+//!   "encoding", "marked", "lines" } }`: the text, the encoding it was read
+//!   in as WHATWG names it (`utf-8`, `utf-16le`, `utf-16be` or
+//!   `windows-1252`), whether a byte order mark was left out of it, and the
+//!   bytes each line of the text was read from, first to last, as a range
+//!   of the bytes, its line end included. An implementation also reads the
+//!   text's end back to the end of the bytes.
 //!
 //! An error is its kind: `past_end`, `inside_character`, `no_line` or
-//! `no_column`.
+//! `no_column`; and of `decode/…`, `too_large`, `not_utf8`,
+//! `lone_surrogate` or `odd_length`. Each of `decode/…` but `too_large`
+//! names where it is, beside its kind: `at`, the byte of the bytes, its
+//! mark counted, and `line`, the line the text read before it ends on.
 
 #[cfg(test)]
 mod runner {
-    use lunarlight_lines::{Ends, Error, Lines, Position, Unit, line_of, split};
+    use lunarlight_lines::{Decoding, Ends, Error, Lines, Position, Unit, line_of, split};
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -36,6 +51,7 @@ mod runner {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Input {
+        #[serde(default)]
         text: String,
         #[serde(default)]
         ends: Ending,
@@ -43,6 +59,13 @@ mod runner {
         line: Option<usize>,
         column: Option<usize>,
         unit: Option<Counted>,
+        hex: Option<String>,
+        most: Option<usize>,
+        #[serde(default)]
+        utf16: bool,
+        first: Option<char>,
+        #[serde(default)]
+        windows_1252: bool,
     }
 
     #[derive(Deserialize, Default, Clone, Copy)]
@@ -110,6 +133,8 @@ mod runner {
             input.lines().offset(position, input.unit()).map(Json::from)
         } else if case.starts_with("line/") {
             Ok(Json::from(line(input)))
+        } else if case.starts_with("decode/") {
+            return decoded(input);
         } else {
             panic!("{case} is no kind of case this runner knows");
         };
@@ -117,6 +142,54 @@ mod runner {
             Ok(answer) => json!({ "ok": answer }),
             Err(error) => json!({ "error": error.kind() }),
         }
+    }
+
+    /// The text the vector's bytes are read as, or why they are not.
+    fn decoded(input: &Input) -> Json {
+        let hex = input.hex.as_deref().expect("the vector names its bytes");
+        let bytes = hex_bytes(hex);
+        let mut decoding =
+            Decoding::new(input.most.expect("the vector names a bound")).ends(input.ends.into());
+        if input.utf16 {
+            decoding = decoding.utf16();
+        }
+        if let Some(first) = input.first {
+            let first = u8::try_from(first).expect("the first character is one byte");
+            decoding = decoding.starting_with(first);
+        }
+        if input.windows_1252 {
+            decoding = decoding.windows_1252();
+        }
+        match decoding.decode(&bytes) {
+            Ok(decoded) => {
+                let text = decoded.text();
+                assert_eq!(decoded.source_offset(text.len()), bytes.len(), "{hex}");
+                let lines = split(text, input.ends.into()).map(|line| {
+                    let start = decoded.source_offset(line.whole.start);
+                    let end = start + decoded.source_len(line.whole);
+                    json!([start, end])
+                });
+                json!({ "ok": {
+                    "text": text,
+                    "encoding": decoded.encoding().name(),
+                    "marked": decoded.marked(),
+                    "lines": lines.collect::<Vec<_>>(),
+                } })
+            }
+            Err(error) => match (error.at(), error.line()) {
+                (Some(at), Some(line)) => json!({ "error": error.kind(), "at": at, "line": line }),
+                _ => json!({ "error": error.kind() }),
+            },
+        }
+    }
+
+    /// The bytes `hex` writes, two digits each.
+    fn hex_bytes(hex: &str) -> Vec<u8> {
+        assert!(hex.len() % 2 == 0, "{hex} is hex of whole bytes");
+        (0..hex.len())
+            .step_by(2)
+            .map(|at| u8::from_str_radix(&hex[at..at + 2], 16).expect("hex"))
+            .collect()
     }
 
     /// The line of the vector's offset, which the index and the walk agree

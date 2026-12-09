@@ -1,0 +1,18 @@
+{
+  "component": "lines",
+  "case": "decode/utf8/second-mark-is-text",
+  "input": {
+    "hex": "efbbbfefbbbf61",
+    "most": 64
+  },
+  "expect": {
+    "ok": {
+      "text": "\ufeffa",
+      "encoding": "utf-8",
+      "marked": true,
+      "lines": [
+        [3, 7]
+      ]
+    }
+  }
+}

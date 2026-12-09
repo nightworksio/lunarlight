@@ -1,0 +1,19 @@
+{
+  "component": "lines",
+  "case": "decode/windows-1252/the-five-undefined-bytes",
+  "input": {
+    "hex": "818d8f909d",
+    "most": 64,
+    "windows_1252": true
+  },
+  "expect": {
+    "ok": {
+      "text": "\u0081\u008d\u008f\u0090\u009d",
+      "encoding": "windows-1252",
+      "marked": false,
+      "lines": [
+        [0, 5]
+      ]
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "component": "lines",
+  "case": "decode/utf8/empty",
+  "input": {
+    "hex": "",
+    "most": 64
+  },
+  "expect": {
+    "ok": {
+      "text": "",
+      "encoding": "utf-8",
+      "marked": false,
+      "lines": [
+        [0, 0]
+      ]
+    }
+  }
+}

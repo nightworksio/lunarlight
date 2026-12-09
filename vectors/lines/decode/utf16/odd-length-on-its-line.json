@@ -1,0 +1,14 @@
+{
+  "component": "lines",
+  "case": "decode/utf16/odd-length-on-its-line",
+  "input": {
+    "hex": "feff0061000d000a62",
+    "most": 64,
+    "utf16": true
+  },
+  "expect": {
+    "error": "odd_length",
+    "at": 8,
+    "line": 2
+  }
+}

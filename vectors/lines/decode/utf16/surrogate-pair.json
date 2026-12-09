@@ -1,0 +1,20 @@
+{
+  "component": "lines",
+  "case": "decode/utf16/surrogate-pair",
+  "input": {
+    "hex": "fffe61003dd869dc0a006200",
+    "most": 64,
+    "utf16": true
+  },
+  "expect": {
+    "ok": {
+      "text": "a👩\nb",
+      "encoding": "utf-16le",
+      "marked": true,
+      "lines": [
+        [2, 10],
+        [10, 12]
+      ]
+    }
+  }
+}

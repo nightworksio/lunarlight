@@ -1,0 +1,12 @@
+{
+  "component": "lines",
+  "case": "decode/bound/counts-utf16-before-it-is-decoded",
+  "input": {
+    "hex": "fffe6100",
+    "most": 3,
+    "utf16": true
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "lines",
+  "case": "decode/first/odd-length",
+  "input": {
+    "hex": "3c0061",
+    "most": 64,
+    "first": "<"
+  },
+  "expect": {
+    "error": "odd_length",
+    "at": 2,
+    "line": 1
+  }
+}

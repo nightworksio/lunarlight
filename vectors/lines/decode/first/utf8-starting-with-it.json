@@ -1,0 +1,19 @@
+{
+  "component": "lines",
+  "case": "decode/first/utf8-starting-with-it",
+  "input": {
+    "hex": "3c612f3e",
+    "most": 64,
+    "first": "<"
+  },
+  "expect": {
+    "ok": {
+      "text": "<a/>",
+      "encoding": "utf-8",
+      "marked": false,
+      "lines": [
+        [0, 4]
+      ]
+    }
+  }
+}

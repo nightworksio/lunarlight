@@ -1,0 +1,11 @@
+{
+  "component": "lines",
+  "case": "decode/bound/refused-before-a-fault-is-read",
+  "input": {
+    "hex": "ffff",
+    "most": 1
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

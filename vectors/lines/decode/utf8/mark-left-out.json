@@ -1,0 +1,19 @@
+{
+  "component": "lines",
+  "case": "decode/utf8/mark-left-out",
+  "input": {
+    "hex": "efbbbf446174756d0d0a",
+    "most": 64
+  },
+  "expect": {
+    "ok": {
+      "text": "Datum\r\n",
+      "encoding": "utf-8",
+      "marked": true,
+      "lines": [
+        [3, 10],
+        [10, 10]
+      ]
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "lines",
+  "case": "decode/utf8/carriage-return-only-where-newlines-count",
+  "input": {
+    "hex": "610d62ff",
+    "most": 64,
+    "ends": "newline"
+  },
+  "expect": {
+    "error": "not_utf8",
+    "at": 3,
+    "line": 1
+  }
+}

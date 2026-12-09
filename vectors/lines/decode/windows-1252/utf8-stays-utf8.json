@@ -1,0 +1,19 @@
+{
+  "component": "lines",
+  "case": "decode/windows-1252/utf8-stays-utf8",
+  "input": {
+    "hex": "efbbbf636166c3a9",
+    "most": 64,
+    "windows_1252": true
+  },
+  "expect": {
+    "ok": {
+      "text": "café",
+      "encoding": "utf-8",
+      "marked": true,
+      "lines": [
+        [3, 8]
+      ]
+    }
+  }
+}

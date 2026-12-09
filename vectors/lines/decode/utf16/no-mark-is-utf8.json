@@ -1,0 +1,19 @@
+{
+  "component": "lines",
+  "case": "decode/utf16/no-mark-is-utf8",
+  "input": {
+    "hex": "3c0061002f003e00",
+    "most": 64,
+    "utf16": true
+  },
+  "expect": {
+    "ok": {
+      "text": "<\u0000a\u0000/\u0000>\u0000",
+      "encoding": "utf-8",
+      "marked": false,
+      "lines": [
+        [0, 8]
+      ]
+    }
+  }
+}

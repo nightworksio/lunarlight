@@ -1,0 +1,14 @@
+{
+  "component": "lines",
+  "case": "decode/utf16/lone-low-half",
+  "input": {
+    "hex": "feffdc69",
+    "most": 64,
+    "utf16": true
+  },
+  "expect": {
+    "error": "lone_surrogate",
+    "at": 2,
+    "line": 1
+  }
+}
