@@ -28,6 +28,8 @@ final class PercentTest extends TestCase
         self::assertSame('$%26', Percent::encode('$&', "\x24"));
         self::assertSame('aZ09*-._%7E%20%2F', Percent::encode('aZ09*-._~ /', '', Percent::FORM));
         self::assertSame('a*%7E/', Percent::encode('a*~/', '/', Percent::FORM));
+        self::assertSame('a+b%2Bc*%7E', Percent::form('a b+c*~'));
+        self::assertSame(['++', '', '%C3%A9'], [Percent::form('  '), Percent::form(''), Percent::form('é')]);
     }
 
     public function testTheLenientDecoderReadsAnEscapeInEitherCaseAndAnythingElseAsItself(): void

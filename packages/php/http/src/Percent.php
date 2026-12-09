@@ -12,7 +12,7 @@ use SensitiveParameter;
  * read alike.
  *
  * {@see Percent::encode()} keeps the unreserved characters and the ones it is told to, and escapes
- * every other byte in upper-case hex. {@see Percent::decode()} is lenient, for a text a service
+ * every other byte in upper-case hex, and {@see Percent::form()} writes a value as a form does. {@see Percent::decode()} is lenient, for a text a service
  * wrote, and reads a `%` that is no escape as itself; {@see Percent::decodeText()} is strict, for a
  * value that has to mean one thing, and refuses that `%` and bytes that are no UTF-8. Neither reads
  * `+` as a space: that is a form's rule, not a URL's.
@@ -51,6 +51,19 @@ final class Percent
         }
 
         return $encoded;
+    }
+
+    /**
+     * `bytes` as a form writes a value, as the WHATWG URL standard writes
+     * `application/x-www-form-urlencoded`: what {@see Percent::FORM} keeps as it is, a space as `+`,
+     * and every other byte escaped, a `+` among them.
+     */
+    public static function form(#[SensitiveParameter] string $bytes): string
+    {
+        return implode('+', array_map(
+            static fn(string $part): string => self::encode($part, '', self::FORM),
+            explode(' ', $bytes),
+        ));
     }
 
     /**

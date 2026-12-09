@@ -444,6 +444,9 @@ final class VectorsTest extends VectorsTestCase
 
             return ['ok' => Percent::encode($text, $input->maybe('kept') ?? '', $base)];
         }
+        if (str_contains($this->case, '/percent/form/')) {
+            return ['ok' => Percent::form($text)];
+        }
         if (str_contains($this->case, '/percent/decode/')) {
             return ['ok' => array_map(\ord(...), str_split(Percent::decode($text)))];
         }
