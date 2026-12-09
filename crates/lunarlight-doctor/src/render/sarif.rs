@@ -1,8 +1,9 @@
 //! A report as SARIF 2.1.0, for code scanning.
 
 use std::collections::HashMap;
-use std::fmt::{self, Write as _};
+use std::fmt;
 
+use lunarlight_http::percent::{Kept, encode};
 use serde::Serialize;
 
 use super::fingerprint::fingerprints;
@@ -335,7 +336,7 @@ fn place(checked: &Checked, unplaced: Option<&str>) -> Option<Place> {
 /// `file` as a URI reference: every byte outside the unreserved
 /// characters of RFC 3986 and `/` as `%` and two upper-case hex digits.
 fn uri(file: &str) -> String {
-    escaped(file, b"-._~/")
+    encode(file.as_bytes(), Kept::UNRESERVED.with(b"/"))
 }
 
 /// The absolute `directory`, written with `/` or `\`, as the `file://` URI
@@ -347,23 +348,10 @@ fn rooted(directory: &str) -> String {
     if path.is_empty() {
         return String::from("file:///");
     }
-    format!("file:///{}/", escaped(path, b"-._~/:"))
-}
-
-/// `text` with every byte but the letters, the digits and `kept` written
-/// as `%` and two upper-case hex digits.
-fn escaped(text: &str, kept: &[u8]) -> String {
-    let mut uri = String::with_capacity(text.len());
-    for byte in text.bytes() {
-        if byte.is_ascii_alphanumeric() || kept.contains(&byte) {
-            uri.push(char::from(byte));
-        } else {
-            // Writing to a `String` cannot fail, so there is no error to
-            // hand on.
-            let _ = write!(uri, "%{byte:02X}");
-        }
-    }
-    uri
+    format!(
+        "file:///{}/",
+        encode(path.as_bytes(), Kept::UNRESERVED.with(b"/:"))
+    )
 }
 
 /// `message` as a SARIF message's plain text, in which `[text](target)`

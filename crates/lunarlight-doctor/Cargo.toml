@@ -22,6 +22,9 @@ base16ct.workspace = true
 # The escapes of a workflow command, the text a step's summary quotes and
 # the summary kept within its size.
 lunarlight-ci.workspace = true
+# A file's URI and the directory it is resolved against are percent-encoded
+# by http's one encoder, as every other part of a URL is.
+lunarlight-http.workspace = true
 # A check that knows the byte a finding is about turns it into the line and
 # the column of a `Location` with the same count every component keeps.
 lunarlight-lines.workspace = true
