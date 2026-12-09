@@ -507,9 +507,11 @@ lunarlight/
   read and one field written back, `chat` over every kind of profile, a
   text cut into parts that each fit, and HTML read into its three forms),
   two of `json` (`parse` against `serde_json`, and every edit read again),
-  two of `messageformat` (`messageformat_parse`, both syntaxes read,
-  checked and written, and `messageformat_plural_forms`, the
-  `Plural-Forms` reader alone and in a PO header), `locale_read` over
+  three of `messageformat` (`messageformat_parse`, both syntaxes read,
+  checked and written, `messageformat_plural_forms`, the `Plural-Forms`
+  reader alone and in a PO header, and `messageformat_placeholders`, every
+  syntax, each placeholder read back alone from its own bytes, and
+  compared), `locale_read` over
   every reader of `locale`, two of `http` (`http_challenge` over
   `WWW-Authenticate`, and `http_host`, any text held to the host-name
   grammar), two of `yaml` (`yaml_read` within its bounds however its
