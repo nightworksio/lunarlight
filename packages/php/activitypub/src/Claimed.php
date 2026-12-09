@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\ActivityPub;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\ActivityPub\Internal\Read;
 use Lunarlight\Http\Request;
 use SensitiveParameter;
@@ -39,7 +40,7 @@ final readonly class Claimed
         if (!Actor::acting($root)) {
             throw new ActivityPubError('not_actor');
         }
-        $lists = array_any(Actor::listed($root), function (#[SensitiveParameter] mixed $key): bool {
+        $lists = Lists::any(Actor::listed($root), function (#[SensitiveParameter] mixed $key): bool {
             $owner = Actor::ownerOf($key);
 
             return Actor::keyIdOf($key) === $this->keyId && ($owner === null || $owner === $this->owner);

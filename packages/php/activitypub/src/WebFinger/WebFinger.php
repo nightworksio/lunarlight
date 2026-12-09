@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\ActivityPub\WebFinger;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\ActivityPub\ActivityPubError;
 use Lunarlight\ActivityPub\Limits;
 use Lunarlight\ActivityPub\Media;
@@ -44,7 +45,7 @@ final class WebFinger
     ): Request {
         $query = implode('&', [
             'resource=' . Percent::form($resource->uri()),
-            ...array_map(static fn(#[SensitiveParameter] string $rel): string => 'rel=' . Percent::form($rel), $rels),
+            ...Lists::map(static fn(#[SensitiveParameter] string $rel): string => 'rel=' . Percent::form($rel), $rels),
         ]);
 
         return new Request(

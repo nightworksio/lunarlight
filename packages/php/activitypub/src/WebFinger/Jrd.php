@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\ActivityPub\WebFinger;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\ActivityPub\ActivityPubError;
 use Lunarlight\ActivityPub\Internal\Read;
 use Lunarlight\ActivityPub\Internal\Write;
@@ -105,7 +106,7 @@ final readonly class Jrd
         $account = $resource->account !== null;
         $named = $this->subject === null ? $this->aliases : [$this->subject, ...$this->aliases];
 
-        return array_any(
+        return Lists::any(
             $named,
             static fn(
                 #[SensitiveParameter]

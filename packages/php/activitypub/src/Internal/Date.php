@@ -110,7 +110,7 @@ final class Date
      *
      * @param list<string> $names
      */
-    private function name(array $names): int
+    private function name(#[SensitiveParameter] array $names): int
     {
         $three = substr($this->text, $this->at, 3);
         // strtolower changes ASCII letters alone, so a name found is three letters as written.

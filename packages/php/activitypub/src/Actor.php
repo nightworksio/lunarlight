@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\ActivityPub;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\ActivityPub\Internal\Read;
 use Lunarlight\Json\JsonObject;
 use SensitiveParameter;
@@ -156,7 +157,7 @@ final readonly class Actor
         }
         // A key it does not list is found as nothing, which has no PEM, and is refused as `no_key`
         // with a key it lists without one.
-        $found = array_find(self::listed($root), static fn(
+        $found = Lists::find(self::listed($root), static fn(
             #[SensitiveParameter]
             mixed $one,
         ): bool => self::keyIdOf($one) === $keyId);

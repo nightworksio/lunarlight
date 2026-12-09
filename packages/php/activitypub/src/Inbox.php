@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\ActivityPub;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\ActivityPub\Internal\Digest;
 use Lunarlight\Bytes\Text;
 use Lunarlight\Bytes\Utf8;
@@ -71,7 +72,7 @@ final readonly class Inbox
     {
         return new self(
             $this->host,
-            array_map(strtolower(...), $covered),
+            Lists::map(strtolower(...), $covered),
             $this->window,
             $this->most,
             $this->mostCovered,

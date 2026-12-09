@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\ActivityPub;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\ActivityPub\Internal\Date;
 use Lunarlight\ActivityPub\Internal\Digest;
 use Lunarlight\Clock\Clock;
@@ -89,8 +90,8 @@ final class Outbox
                 $covered[] = 'content-type';
             }
         }
-        $signing = array_map(
-            static fn(array $header): array => [$header[0], $header[1]->expose()],
+        $signing = Lists::map(
+            static fn(#[SensitiveParameter] array $header): array => [$header[0], $header[1]->expose()],
             $dated->replacing('Host', SecretText::of(Ids::authorityOf($url)))->headers,
         );
         $header = Presented::header($keyId, $name, $covered);

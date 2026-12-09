@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Lunarlight\ActivityPub;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\ActivityPub\Internal\Base64;
 use Lunarlight\ActivityPub\Internal\Date;
+use Lunarlight\Bytes\Pcre;
 use Lunarlight\Bytes\Text;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Http\Headers;
@@ -158,7 +160,7 @@ final readonly class Presented
         array $headers,
         int $now,
     ): void {
-        if (!array_all($covered, $this->covers(...))) {
+        if (!Lists::all($covered, $this->covers(...))) {
             throw self::refusal('uncovered');
         }
         $created = $this->created[1] ?? null;
@@ -217,7 +219,7 @@ final readonly class Presented
         $created = self::stamp($parameters['created'] ?? null);
         $expires = self::stamp($parameters['expires'] ?? null);
         $unnamed = $created === null ? 'date' : '(created)';
-        $names = array_values(array_filter(
+        $names = array_values(Lists::filter(
             explode(' ', $parameters['headers'] ?? $unnamed),
             static fn(#[SensitiveParameter] string $one): bool => $one !== '',
         ));
@@ -274,7 +276,7 @@ final readonly class Presented
      *
      * @return ?array<string, string>
      */
-    private static function parametersOf(string $header): ?array
+    private static function parametersOf(#[SensitiveParameter] string $header): ?array
     {
         $found = [];
         $rest = trim($header, " \t");
@@ -447,7 +449,7 @@ final readonly class Presented
      */
     private static function joined(#[SensitiveParameter] array $headers, string $name): string
     {
-        $values = array_map(
+        $values = Lists::map(
             static fn(#[SensitiveParameter] string $value): string => self::unfolded(trim($value, " \t")),
             self::all($headers, $name),
         );
@@ -458,28 +460,15 @@ final readonly class Presented
     /**
      * `value` with each line break that space follows, and the space around it, made one space.
      *
-     * Each break is found from where the fold before it ended, as the Rust crate unfolds a value, so
-     * a fold whose space is followed by a break of its own is a second fold, and every byte is read
-     * once. The first break that is no fold, a lone carriage return or one no space follows, is
-     * left where it is, for the signing string to refuse.
+     * A fold whose space is followed by a break of its own is a second fold, as the Rust crate
+     * unfolds a value. A break that is no fold, a lone carriage return or one no space follows, is
+     * left where it is, for the signing string to refuse; so is every fold after it in the crate,
+     * which a refused value never shows. Space before a break is matched from the start of its run
+     * alone, so a long run is read once.
      */
     private static function unfolded(#[SensitiveParameter] string $value): string
     {
-        $out = '';
-        $from = 0;
-        $length = \strlen($value);
-        while (($at = $from + strcspn($value, "\r\n", $from)) < $length) {
-            // A lone carriage return ends nothing, and is followed by no space where it stands.
-            $next = $at + ($value[$at] === "\n" ? 1 : (substr($value, $at, 2) === "\r\n" ? 2 : 0));
-            $folded = $next + strspn($value, " \t", $next);
-            if ($folded === $next) {
-                break;
-            }
-            $out .= rtrim(substr($value, $from, $at - $from), " \t") . ' ';
-            $from = $folded;
-        }
-
-        return $out . substr($value, $from);
+        return Pcre::replaced('/(?:(?<![ \t])[ \t]++)?\r?\n[ \t]++/', ' ', $value);
     }
 
     /**
