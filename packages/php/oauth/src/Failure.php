@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\OAuth;
 
+use Lunarlight\Bytes\Lists;
 use RuntimeException;
 use SensitiveParameter;
 use Throwable;
@@ -69,7 +70,7 @@ final class Failure extends RuntimeException
         ?float $wait,
     ): string {
         $said = $reason->says();
-        $named = array_filter(
+        $named = Lists::filter(
             [$code, $number === null ? null : ($code === null ? (string) $number : "({$number})")],
             static fn(#[SensitiveParameter] ?string $part): bool => $part !== null,
         );

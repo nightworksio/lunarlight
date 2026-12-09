@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\OAuth\Vendors\Microsoft;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\OAuth\Failure;
 use Lunarlight\OAuth\Reason;
 use SensitiveParameter;
@@ -89,7 +90,7 @@ final readonly class Tenant implements Stringable
         $last = $labels[\count($labels) - 1];
 
         return \strlen($text) <= self::MOST_BYTES && \count($labels) > 1
-            && array_all($labels, static fn(
+            && Lists::all($labels, static fn(
                 #[SensitiveParameter]
                 string $label,
             ): bool => \strlen($label) <= self::MOST_LABEL_BYTES

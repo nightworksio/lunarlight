@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\OAuth\Internal;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Http\Percent;
 use Lunarlight\OAuth\Failure;
 use Lunarlight\OAuth\Reason;
@@ -61,7 +62,7 @@ final class Form
     /** Whether it has a parameter named `name`. */
     public function has(string $name): bool
     {
-        return array_any($this->pairs, static fn(#[SensitiveParameter] array $pair): bool => $pair[0] === $name);
+        return Lists::any($this->pairs, static fn(#[SensitiveParameter] array $pair): bool => $pair[0] === $name);
     }
 
     /**
@@ -72,7 +73,7 @@ final class Form
      */
     public function then(self $other): void
     {
-        if (array_any($other->pairs, fn(#[SensitiveParameter] array $pair): bool => $this->has($pair[0]))) {
+        if (Lists::any($other->pairs, fn(#[SensitiveParameter] array $pair): bool => $this->has($pair[0]))) {
             throw new Failure(Reason::Setting);
         }
         $this->pairs = [...$this->pairs, ...$other->pairs];
@@ -81,7 +82,7 @@ final class Form
     /** The parameters, written. */
     public function written(): string
     {
-        return implode('&', array_map(
+        return implode('&', Lists::map(
             static fn(
                 #[SensitiveParameter]
                 array $pair,
