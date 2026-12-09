@@ -30,8 +30,11 @@ class GreenBase(unittest.TestCase):
         (self.root / "fake.py").write_text(FAKE)
 
     def git(self, *arguments: str) -> str:
+        # The history is the test's own, so the person running it is not asked
+        # for what their git configuration asks of a commit.
+        isolated = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
         return subprocess.run(["git", *arguments], cwd=self.root, capture_output=True, text=True,
-                              check=True).stdout.strip()
+                              check=True, env=isolated).stdout.strip()
 
     def base(self, runs: list[tuple[int, str, dict[str, str]]], jobs: str = "mutants",
              fallback: str = "", **more) -> tuple[str, str]:
