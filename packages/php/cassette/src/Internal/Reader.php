@@ -142,19 +142,27 @@ final class Reader
             static fn(At $line): array => $line->text('a header, as `Name: value`', self::header(...)),
         );
         [$body, $text] = self::body($at->field('body'));
-        $has = static fn(#[SensitiveParameter] string $wanted): bool => array_any(
-            $lines,
-            static fn(#[SensitiveParameter] array $line): bool => Text::sameName($line[0], $wanted),
-        );
         $empty = $body->bytes() === '';
-        if ($has('content-length') && !$empty) {
+        if (self::has($lines, 'content-length') && !$empty) {
             $headers->wrong('without `Content-Length`, which an empty body alone has');
         }
-        if ($has('content-encoding') && $text && !$empty) {
+        if (self::has($lines, 'content-encoding') && $text && !$empty) {
             $headers->wrong('without `Content-Encoding`, which a text has not');
         }
 
         return [$lines, $body];
+    }
+
+    /**
+     * Whether one of `lines` is the header `wanted`, its name in any case.
+     *
+     * @param list<array{string, string}> $lines
+     */
+    private static function has(#[SensitiveParameter] array $lines, string $wanted): bool
+    {
+        $named = static fn(#[SensitiveParameter] string $name): bool => Text::sameName($name, $wanted);
+
+        return array_any(array_column($lines, 0), $named);
     }
 
     /** @return array{string, string}|null */
