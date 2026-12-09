@@ -212,7 +212,10 @@ final readonly class Scheme
     {
         return array_any(
             $this->content,
-            static fn(Part|string $part): bool => \in_array($part, [Part::Method, Part::Url, Part::DecodedUrl], true),
+            static fn(
+                #[SensitiveParameter]
+                Part|string $part,
+            ): bool => \in_array($part, [Part::Method, Part::Url, Part::DecodedUrl], true),
         );
     }
 }

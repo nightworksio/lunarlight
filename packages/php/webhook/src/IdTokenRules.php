@@ -101,7 +101,10 @@ final readonly class IdTokenRules
         $this->issuers = self::named($issuers, 'issuer');
         $this->audiences = self::named($audiences, 'audience');
         $this->nonce = new SensitiveParameterValue($nonce);
-        if (!array_all($algorithms, static fn(mixed $one): bool => \in_array($one, self::ALGORITHMS, true))) {
+        if (!array_all($algorithms, static fn(
+            #[SensitiveParameter]
+            mixed $one,
+        ): bool => \in_array($one, self::ALGORITHMS, true))) {
             throw new InvalidArgumentException('a token is signed with RS256 or EdDSA');
         }
         $this->algorithms = array_values($algorithms);
@@ -237,7 +240,10 @@ final readonly class IdTokenRules
     {
         $audience = $claims['aud'] ?? null;
         $named = \is_string($audience) ? [$audience] : $audience;
-        $accepted = fn(mixed $one): bool => \is_string($one) && \in_array($one, $this->audiences, true);
+        $accepted = fn(
+            #[SensitiveParameter]
+            mixed $one,
+        ): bool => \is_string($one) && \in_array($one, $this->audiences, true);
         if (!\is_array($named) || $named === [] || !array_all($named, $accepted)) {
             throw new Refused(Reason::WrongAudience);
         }

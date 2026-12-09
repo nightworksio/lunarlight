@@ -48,7 +48,7 @@ final class Json
     {
         $endless = false;
         $values = [$value];
-        array_walk_recursive($values, static function (mixed $leaf) use (&$endless): void {
+        array_walk_recursive($values, static function (#[SensitiveParameter] mixed $leaf) use (&$endless): void {
             $endless = $endless || \in_array($leaf, [INF, -INF], true);
         });
 
