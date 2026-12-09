@@ -30,7 +30,7 @@ lunarlight-rand.workspace = true
 [dev-dependencies]
 # A URL with a secret in it, to show that a refusal prints none of it.
 lunarlight-secret.workspace = true
-lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand", "vectors"] }
 # The vectors, each a JSON file of one case.
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true

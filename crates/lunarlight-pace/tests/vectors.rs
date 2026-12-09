@@ -45,17 +45,6 @@
 //!   with how many times it was sent where the last went unanswered.
 
 #[cfg(test)]
-mod directory {
-    //! `vectors/pace/`, read when the test runs.
-
-    /// Every vector of `vectors/pace/`, in the order of their cases.
-    pub(crate) fn vectors() -> Vec<(String, String)> {
-        let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/pace");
-        lunarlight_testkit::vectors::read(directory).unwrap()
-    }
-}
-
-#[cfg(test)]
 mod runner {
     use std::future::Future;
     use std::pin::pin;
@@ -66,24 +55,12 @@ mod runner {
     use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
     use lunarlight_pace::{Hint, Jitter, Retry, Retrying};
     use lunarlight_secret::SecretText;
-    use lunarlight_testkit::vectors::answer_every;
+    use lunarlight_testkit::vectors::Vector;
     use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedHttp};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
-    use super::directory;
-
     const URL: &str = "https://api.example/notes";
-
-    /// A vector, as `vectors/README.md` defines one.
-    #[derive(Deserialize)]
-    #[serde(deny_unknown_fields)]
-    struct Vector {
-        component: String,
-        case: String,
-        input: Json,
-        expect: Json,
-    }
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
@@ -289,16 +266,14 @@ mod runner {
 
     #[test]
     fn every_vector_is_answered_as_it_expects() {
-        let cases = directory::vectors()
-            .into_iter()
-            .map(|(path, text)| (path.clone(), (path, text)));
-        answer_every(cases, |(path, text)| {
-            let vector: Vector = serde_json::from_str(&text).unwrap();
-            assert_eq!(vector.component, "pace");
-            assert_eq!(vector.case, path);
-            let answer = answer_case(&vector.case, vector.input);
-            (vector.expect, answer)
-        })
+        lunarlight_testkit::vectors::answer_vectors(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/pace"),
+            "pace",
+            |vector: Vector| {
+                let answer = answer_case(&vector.case, vector.input);
+                (vector.expect, answer)
+            },
+        )
         .unwrap();
     }
 }
