@@ -23,7 +23,8 @@ pub enum Kind {
     BadUrl,
     /// The model's id is empty, `.` or `..`, longer than
     /// [`MOST_MODEL`](crate::MOST_MODEL) bytes, or holds a control
-    /// character.
+    /// character; or, asked of Gemini, is empty, `.` or `..` once the
+    /// `models/` Gemini lists it with is taken off.
     BadModel,
     /// The schema's name is not 1 to 64 ASCII letters, digits, `_` and `-`,
     /// which is what every provider takes.

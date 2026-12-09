@@ -213,6 +213,13 @@ pub struct Ask {
     temperature: Option<f64>,
 }
 
+/// Whether `model` can stand in a URL's path as one segment: Gemini and
+/// Bedrock put it there, and an empty id, `.` or `..` would name another
+/// path once the URL is read, however it is encoded.
+pub(crate) fn in_a_path(model: &str) -> bool {
+    !matches!(model, "" | "." | "..")
+}
+
 impl Ask {
     /// An ask of `model`, held to `schema`, answered within `longest`
     /// tokens, with no message yet.
@@ -317,12 +324,7 @@ impl Ask {
     /// as they say.
     pub(crate) fn checked(&self) -> Result<(), Error> {
         let model = self.model.as_str();
-        if model.is_empty()
-            || model == "."
-            || model == ".."
-            || model.len() > MOST_MODEL
-            || model.chars().any(char::is_control)
-        {
+        if !in_a_path(model) || model.len() > MOST_MODEL || model.chars().any(char::is_control) {
             return Err(Error::new(Kind::BadModel));
         }
         if self.longest == 0

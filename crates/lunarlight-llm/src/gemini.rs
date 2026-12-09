@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 
 use crate::answer::{Said, Usage};
 use crate::api::{Api, Limits};
-use crate::ask::{Ask, Part, Role};
+use crate::ask::{Ask, Part, Role, in_a_path};
 use crate::error::{Error, Kind};
 use crate::write::{KeyIn, base64, post, shape, total};
 
@@ -36,8 +36,22 @@ const FILTERED: [&str; 10] = [
     "PUP_LIMITED_DISABLED",
 ];
 
-/// The request asking `ask` of Gemini's API, the model in its path.
-pub(crate) fn request(api: &Api, ask: &Ask) -> Request {
+/// How Gemini names its models in its own list of them, `models/` before
+/// the id, which a caller may copy from there.
+const NAMED: &str = "models/";
+
+/// The request asking `ask` of Gemini's API, the model in its path, without
+/// the `models/` Gemini writes before it, since the path holds that once.
+///
+/// # Errors
+///
+/// [`Kind::BadModel`] where the id is nothing a path can hold once
+/// `models/` is taken off it.
+pub(crate) fn request(api: &Api, ask: &Ask) -> Result<Request, Error> {
+    let model = ask.model().strip_prefix(NAMED).unwrap_or(ask.model());
+    if !in_a_path(model) {
+        return Err(Error::new(Kind::BadModel));
+    }
     let contents: Vec<Value> = ask
         .messages()
         .iter()
@@ -75,8 +89,14 @@ pub(crate) fn request(api: &Api, ask: &Ask) -> Request {
             json!({ "parts": [{ "text": system }] }),
         );
     }
-    let path = format!("/models/{}:generateContent", encode_segment(ask.model()));
-    post(api, &path, &body, &[], KeyIn::Header("x-goog-api-key"))
+    let path = format!("/models/{}:generateContent", encode_segment(model));
+    Ok(post(
+        api,
+        &path,
+        &body,
+        &[],
+        KeyIn::Header("x-goog-api-key"),
+    ))
 }
 
 #[derive(Deserialize)]

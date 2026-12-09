@@ -45,7 +45,7 @@ impl Api {
             Provider::Anthropic => anthropic::request(self, ask)?,
             Provider::OpenAi => openai::request(self, ask),
             Provider::Chat => chat::request(self, ask),
-            Provider::Gemini => gemini::request(self, ask),
+            Provider::Gemini => gemini::request(self, ask)?,
             Provider::Bedrock => bedrock::request(self, ask),
         };
         Ok(Call {
