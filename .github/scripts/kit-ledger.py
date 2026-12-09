@@ -126,8 +126,11 @@ def remap(listed: list[str], diff: str) -> list[str]:
 
 
 def diff(commit: str) -> str:
+    # A project's mutants name its files from its own directory, which is
+    # the one this runs in, so the diff names them from there too, and
+    # holds nothing outside it.
     run = subprocess.run(["git", "diff", "-U0", "--no-renames", "--no-color", "--src-prefix=a/", "--dst-prefix=b/",
-                          "--no-ext-diff", commit, "HEAD"],
+                          "--no-ext-diff", "--relative", commit, "HEAD"],
                          capture_output=True, text=True, check=False)
     if run.returncode != 0:
         raise Unreadable(f"git cannot diff {commit} with HEAD: {run.stderr.strip()}")

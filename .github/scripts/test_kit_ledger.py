@@ -53,6 +53,19 @@ class Scratch(unittest.TestCase):
         self.enterContext(unittest.mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": str(self.summary)}))
 
 
+class Relative(Scratch):
+    def test_a_project_below_the_root_is_diffed_from_its_own_directory(self):
+        git(self.root, "init", "-q")
+        first = commit(self.root, {"project/src/lib.rs": "a\nc\n", "elsewhere.rs": "a\n"})
+        commit(self.root, {"project/src/lib.rs": "x\nb\nc\n", "elsewhere.rs": "a\nb\n"})
+        self.enterContext(contextlib.chdir(self.root / "project"))
+        found = ledger.diff(first)
+        self.assertIn("+++ b/src/lib.rs\n", found)
+        self.assertNotIn("elsewhere", found)
+        self.assertEqual(ledger.remap(["src/lib.rs:1:1: replace a", "src/lib.rs:2:1: replace c"], found),
+                         ["src/lib.rs:3:1: replace c"])
+
+
 class Remap(unittest.TestCase):
     DIFF = """diff --git a/src/a.rs b/src/a.rs
 --- a/src/a.rs
