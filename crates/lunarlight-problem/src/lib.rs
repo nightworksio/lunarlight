@@ -22,9 +22,10 @@
 //! - [`Explain`], which a component's typed error implements to become a
 //!   problem under the code the caller gives it. The errors of the base
 //!   layer implement it here, because that layer is below this crate and
-//!   cannot name it: `SecretError` always, `lunarlight_lines::Error` with
-//!   the `lines` feature and `lunarlight_rand::RandomError` with the `rand`
-//!   feature, both off by default.
+//!   cannot name it: `SecretError` always, `lunarlight_glob::Error` with
+//!   the `glob` feature, `lunarlight_lines::Error` with the `lines` feature
+//!   and `lunarlight_rand::RandomError` with the `rand` feature, each off by
+//!   default.
 //! - What every problem's wording passes through: [`withheld`], which keeps a
 //!   credential out of it, [`still_failing`], for a failure that survived
 //!   being tried again, and [`plural`], for a count in a sentence.
@@ -43,6 +44,8 @@
 mod code;
 pub mod file;
 mod folded;
+#[cfg(feature = "glob")]
+mod glob;
 #[cfg(feature = "index")]
 pub mod index;
 #[cfg(feature = "lines")]

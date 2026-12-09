@@ -160,6 +160,7 @@ port = ["dep:lunarlight-port"]
 problem = [
   "dep:lunarlight-problem",
   "lunarlight-problem/index",
+  "lunarlight-problem/glob",
   "lunarlight-problem/lines",
   "lunarlight-problem/rand",
   "lunarlight-activitypub?/problem",

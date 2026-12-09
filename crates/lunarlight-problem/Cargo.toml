@@ -15,9 +15,12 @@ publish.workspace = true
 # Off by default, because an application raises problems and only its build
 # publishes the index. `lunarlight-problem-index` is built with it.
 index = ["dep:serde_json", "serde/derive", "serde/std"]
-# `lunarlight_lines::Error` converts into a `Problem`. Here, because the base
+# `lunarlight_glob::Error` converts into a `Problem`. Here, because the base
 # layer names nothing above itself, and off by default, so that explaining a
 # problem never brings in a component its caller does not use.
+glob = ["dep:lunarlight-glob"]
+# `lunarlight_lines::Error` converts into a `Problem`, for the same reason
+# and off by default the same way.
 lines = ["dep:lunarlight-lines"]
 # `lunarlight_rand::RandomError` converts into a `Problem`, for the same
 # reason and off by default the same way.
@@ -31,6 +34,7 @@ required-features = ["index"]
 [dependencies]
 # The doubling wait a `Retry` waits between its tries.
 lunarlight-backoff.workspace = true
+lunarlight-glob = { workspace = true, optional = true }
 lunarlight-lines = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
