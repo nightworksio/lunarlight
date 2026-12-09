@@ -270,3 +270,15 @@ in [quality.md](quality.md).
       (`secretName`, `tokenType`), which the Rust rule does not say: the
       exception moves into `crates/lunarlight-arch/credentials.txt`'s
       reading, so the three languages answer alike.
+- [ ] **The last quotes and decoders written apart.** (agent:
+      `lunarlight-bindings`, S) PHP problem's `Unexplained.php` quotes by
+      `json_encode` and writes `explains nothing:` where Rust's
+      `index/refused.rs` writes `{code:?} explains nothing;`; TS gateway's
+      `address.ts:18` and the Debug-style strings of `discord.ts` and
+      `slack.ts` quote by `JSON.stringify` where PHP's use `debugQuoted`.
+      Each takes `bytes`' `debugQuoted`, with a test of its whole message.
+      And the test helpers `packages/ts/redact/test/rust/inputs.ts:281` and
+      `packages/ts/tools/engines.ts:139` decode without `ignoreBOM`, which
+      can hide a byte order mark a twin drops: they read through `lossy`,
+      and the ESLint rule that keeps `TextDecoder` in `bytes` reaches the
+      tests and tools too.
