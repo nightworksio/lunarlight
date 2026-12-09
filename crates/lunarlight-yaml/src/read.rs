@@ -346,7 +346,7 @@ impl Reader<'_> {
         self.reach(spread)?;
         if anchor != 0 {
             // An alias to a key names the value the key's scalar is.
-            let node = self.document.node(at, held(text, style)?);
+            let node = self.document.node(at, held(text, style, true)?);
             let anchored = Anchored { node, spread };
             self.document.anchors.insert(anchor, anchored);
         }
@@ -380,7 +380,7 @@ impl Reader<'_> {
             }
             node
         } else {
-            self.document.node(at, held(text, style)?)
+            self.document.node(at, held(text, style, anchor != 0)?)
         };
         if anchor != 0 {
             self.document
@@ -513,17 +513,17 @@ fn blanks(text: &str, at: usize) -> usize {
 }
 
 /// What the scalar `text` is: by the core schema where it is written
-/// plainly, and text otherwise.
-pub(crate) fn held(text: &str, style: ScalarStyle) -> Result<Held, Kind> {
+/// plainly, and text otherwise, which says whether it is `anchored`.
+pub(crate) fn held(text: &str, style: ScalarStyle, anchored: bool) -> Result<Held, Kind> {
     if style != ScalarStyle::Plain {
-        return Ok(Held::String(text.into(), Style::of(style), false));
+        return Ok(Held::String(text.into(), Style::of(style), anchored));
     }
     Ok(match plain(text).map_err(|_| Kind::Overflow)? {
         Plain::Null => Held::Null,
         Plain::Bool(value) => Held::Bool(value),
         Plain::Integer(value) => Held::Integer(value),
         Plain::Float(value) => Held::Float(value),
-        Plain::Text => Held::String(text.into(), Style::Plain, false),
+        Plain::Text => Held::String(text.into(), Style::Plain, anchored),
     })
 }
 

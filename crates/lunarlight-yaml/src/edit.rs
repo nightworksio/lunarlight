@@ -633,7 +633,8 @@ fn says(target: &Target, value: Scalar<'_>) -> bool {
         // A tag says something of the value the new one does not.
         return false;
     }
-    match (held(&target.text, target.style), value) {
+    // Whether the target has an anchor says nothing of what it says.
+    match (held(&target.text, target.style, false), value) {
         (Ok(Held::Null), Scalar::Null) => true,
         (Ok(Held::Bool(old)), Scalar::Bool(new)) => old == new,
         (Ok(Held::Integer(old)), Scalar::Integer(new)) => old == new,

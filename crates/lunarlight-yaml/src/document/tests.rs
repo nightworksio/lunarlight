@@ -292,3 +292,24 @@ fn a_value_that_is_no_text_is_where_it_starts_and_has_no_style() {
 fn a_value_is_held_in_three_words() {
     assert_eq!(std::mem::size_of::<Held>(), 24);
 }
+
+/// A text value says whether it has an anchor however it is written, with
+/// a tag or without, as a key or as a value.
+#[test]
+fn a_text_value_says_whether_it_has_an_anchor() {
+    let text = "&k a: &v b\n? &t !x c\n: d\ne: !y f\n";
+    let read = read(text, &Options::new().tags(true)).expect("it is read");
+    let anchored: Vec<bool> = read
+        .nodes
+        .iter()
+        .filter_map(|stored| match &stored.held {
+            Held::String(said, _, anchored) => Some((said.to_string(), *anchored)),
+            _ => None,
+        })
+        .map(|(said, anchored)| {
+            assert!(["a", "b", "c", "d", "f"].contains(&said.as_str()), "{said}");
+            anchored
+        })
+        .collect();
+    assert_eq!(anchored, [true, true, true, false, false]);
+}
