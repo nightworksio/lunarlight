@@ -1,0 +1,9 @@
+{
+  "packageManager": "pnpm",
+  "plugins": ["@stryker-mutator/vitest-runner"],
+  "testRunner": "vitest",
+  "mutate": ["src/**/*.ts"],
+  "thresholds": { "high": 100, "low": 100, "break": 100 },
+  "reporters": ["clear-text", "progress-append-only"],
+  "tempDirName": ".stryker-tmp"
+}

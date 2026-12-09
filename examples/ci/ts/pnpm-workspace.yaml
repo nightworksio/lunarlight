@@ -1,0 +1,24 @@
+# What pnpm installs the fixture with, as the TypeScript packages of the
+# repository are installed (packages/ts/pnpm-workspace.yaml).
+
+# A release waits seven days, in minutes, so a version pulled shortly after it
+# was published is one somebody else has already run.
+minimumReleaseAge: 10080
+minimumReleaseAgeStrict: true
+# No package runs a script when it is installed.
+ignoreScripts: true
+strictDepBuilds: false
+
+# Versions a dependency of the tools is held to, each above the advisory it
+# answers, until the tool that brings it asks for that version itself.
+overrides:
+  # GHSA-6pq8-jhm2-2vcw and three more, which reach qs 6.15 through
+  # @stryker-mutator/core and typed-rest-client.
+  qs: ^6.16.2
+  # GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4 and the proto key that bypasses
+  # the matcher cache's weighting, which reach minimatch 10 and 11.0.9
+  # through @stryker-mutator/core.
+  minimatch: ^11.0.10
+  # GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh and GHSA-w3gc-668g-rf8f, which
+  # reach cross-spawn 7.0 through execa, which @stryker-mutator/core brings.
+  cross-spawn: ^7.1.1

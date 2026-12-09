@@ -1,0 +1,18 @@
+{
+  "name": "kit-fixture",
+  "description": "A project that builds on Lunarlight, as small as one can be, which kit.yml holds kit-ts.yml's tiers to.",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.5.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "@stryker-mutator/core": "^10.1.1",
+    "@stryker-mutator/vitest-runner": "^10.1.1",
+    "@types/node": "^26.6.11",
+    "@vitest/coverage-v8": "^5.1.2",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}
