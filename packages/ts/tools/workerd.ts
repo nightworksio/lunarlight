@@ -1,7 +1,8 @@
 // Runs the vectors of every package inside workerd, the runtime of Cloudflare Workers, without
 // the Node built-ins a Worker may ask for. A package of a component that has no vectors, or whose
 // vectors name files, names the cases it runs there in `test/workerd.ts`, and answers them in
-// `test/answer.ts` as the others do.
+// `test/answer.ts` as the others do, with what a refusal names beside its kind from the `places`
+// that module exports, where it exports one, as its tests do.
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -59,11 +60,14 @@ async function bundled(component: string): Promise<string | undefined> {
     const bundle = await build({
         stdin: {
             contents: `
-                import { answer } from './${component}/test/answer.ts';
+                import * as runner from './${component}/test/answer.ts';
                 import { failures, received } from './tools/vectors.ts';
                 export default {
                     async fetch(request) {
-                        return Response.json(await failures(received(await request.text()), answer));
+                        const vectors = received(await request.text());
+                        // Read by name, so that a module without it bundles without a warning.
+                        const places = Reflect.get(runner, 'places');
+                        return Response.json(await failures(vectors, runner.answer, places));
                     },
                 };`,
             resolveDir: join(import.meta.dirname, '..'),
