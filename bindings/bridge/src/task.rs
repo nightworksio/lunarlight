@@ -50,15 +50,30 @@ impl<T> Task<T> {
     /// The next step, once the question is answered with `answer`:
     /// `{ "ok": <what the port answers> }`, or `{ "error": "<kind>" }` where
     /// the port refused or failed, as the module that asks names its kinds.
-    /// An answer of another shape ends the operation with a failure of kind
-    /// `request`.
+    /// A kind is written as the vectors write one, in lower-case letters,
+    /// digits and `_`, so no words of another system cross with it. An
+    /// answer of another shape ends the operation with a failure of kind
+    /// `request`, which quotes nothing of it.
     #[must_use]
     pub fn answer(self, answer: &str) -> Step<T> {
         match read::<Answer>(answer) {
+            Ok(Answer::Error(kind)) if !named(&kind) => Step::Done(Err(Failure::new(
+                Failure::REQUEST,
+                "an error is answered with its kind, in lower-case letters, digits and `_`",
+            ))),
             Ok(answer) => step(self.machine, Some(answer)),
             Err(failure) => Step::Done(Err(failure)),
         }
     }
+}
+
+/// Whether `kind` is written as a kind is: lower-case letters, digits and
+/// `_`, and something of them.
+fn named(kind: &str) -> bool {
+    !kind.is_empty()
+        && kind
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
 }
 
 /// What a host answers a question with.
@@ -67,9 +82,7 @@ impl<T> Task<T> {
 pub(crate) enum Answer {
     /// What the port answered.
     Ok(Value),
-    /// That the port refused or failed, and how. A port that is another
-    /// system, as a store is, is never quoted: what it says may name how it
-    /// is reached.
+    /// That the port refused or failed, by its kind.
     Error(String),
 }
 
@@ -263,8 +276,14 @@ mod tests {
 
     #[test]
     fn a_port_that_failed_is_the_engines_to_answer_and_its_words_are_not_kept() {
-        let failure = done(asked(adding()).answer(r#"{ "error": "at db.internal:5432" }"#));
+        let failure = done(asked(adding()).answer(r#"{ "error": "unreachable" }"#));
         assert_eq!(failure.unwrap_err().kind, "refused");
+        let words = r#"{ "error": "at db.internal:5432" }"#;
+        let refused = done(asked(adding()).answer(words)).unwrap_err();
+        assert_eq!(refused.kind, "request");
+        assert!(!refused.message.contains("db.internal"), "{refused}");
+        let empty = done(asked(adding()).answer(r#"{ "error": "" }"#)).unwrap_err();
+        assert_eq!(empty.kind, "request");
     }
 
     #[test]

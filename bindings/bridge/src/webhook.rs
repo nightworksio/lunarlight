@@ -30,9 +30,10 @@
 //!
 //! The store remembers `id` until `until`, an instant in RFC 3339, and
 //! answers `{ "ok": true }` where the id is new, `{ "ok": false }` where it
-//! held it already, and `{ "error": "…" }` where it failed. Looking and
-//! remembering are one step, such as an insert that a unique key refuses:
-//! with two, two copies that arrive together are both new.
+//! held it already, and `{ "error": "<kind>" }`, such as `unkept`, where it
+//! failed. Looking and remembering are one step, such as an insert that a
+//! unique key refuses: with two, two copies that arrive together are both
+//! new.
 //!
 //! [`sign`] signs a delivery as its vendor would, in a build with
 //! `webhook-sign`.
@@ -607,8 +608,7 @@ mod tests {
     #[test]
     fn a_store_that_fails_is_never_quoted_and_one_that_cannot_be_read_is_the_hosts_mistake() {
         let task = asked(stripe().once(NOW));
-        let unkept =
-            done(task.answer(r#"{ "error": "postgres://admin:hunter2@db" }"#)).unwrap_err();
+        let unkept = done(task.answer(r#"{ "error": "unreachable" }"#)).unwrap_err();
         assert_eq!(
             (unkept.kind, unkept.message.as_str()),
             (

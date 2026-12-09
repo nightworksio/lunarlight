@@ -472,7 +472,7 @@ mod webhook {
     }
 
     /// The answer of a store that did not answer.
-    const UNANSWERED: &str = r#"{"error":"the store did not answer"}"#;
+    const UNANSWERED: &str = r#"{"error":"unkept"}"#;
 
     /// `seen.insert(id, until)`, with `until` a `Date`, as a promise. A
     /// Worker runs one thread, so the promise is awaited on the one it was

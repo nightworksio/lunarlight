@@ -70,9 +70,10 @@
 //! The host asks its port, and hands what it answered to [`Task::answer`]
 //! as `{ "ok": <answer> }`, or as `{ "error": "<kind>" }` where the port
 //! refused or failed, and is handed the next step. Each module says what
-//! its ports answer. A port that is another system, as a store is, is
-//! never quoted, since what it says may name how it is reached. An answer
-//! of another shape ends the operation as a `request`. A host
+//! its ports answer. A kind is written as the vectors write one, so no
+//! words of another system cross with it: what a store says of its failure
+//! may name how it is reached. An answer of another shape ends the
+//! operation as a `request`. A host
 //! that can be called back runs the same loop, as the wasm module does
 //! with the promises of a JavaScript store.
 //!
