@@ -32,7 +32,7 @@ final class Scalar
     private const string LEAST = '9223372036854775808';
 
     /** A float, as the core schema writes one, without its sign. */
-    private const string FLOAT = '/^(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][-+]?[0-9]+)?$/D';
+    private const string FLOAT = '/^(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?$/D';
 
     /**
      * What the scalar `text` written in `style` is: by the core schema where it is written plainly,

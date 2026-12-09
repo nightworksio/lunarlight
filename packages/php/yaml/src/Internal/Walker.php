@@ -128,7 +128,7 @@ final class Walker
         if ($event->style === Style::Quoted) {
             // The parser's quoted scalar goes on over the comment after its closing quote, which is
             // no part of it.
-            $end = self::closing($this->text, $own) ?? $end;
+            $end = self::closing($this->text, $own);
         }
         if ($event->style === Style::Block) {
             $end = self::trimmed($this->text, $end);
@@ -264,11 +264,19 @@ final class Walker
      * Where the quoted scalar whose quote is at byte `at` ends: past its closing quote. A `'` is
      * written twice inside single quotes, and `\` escapes the character after it inside double quotes.
      */
-    private static function closing(string $text, int $at): ?int
+    private static function closing(string $text, int $at): int
     {
-        $pattern = ($text[$at] ?? '') === "'" ? "/\\G'(?:[^']++|'')*+'/s" : '/\\G"(?:[^"\\\\]++|\\\\.)*+"/s';
+        // Read a run at a time: a pattern that repeats a run or an escape counts each against
+        // PCRE's limits, and without its JIT gives up on a scalar of some hundred thousand escapes.
+        $quote = $text[$at];
+        $stops = $quote === "'" ? "'" : '"\\';
+        do {
+            $at += 1 + strcspn($text, $stops, $at + 1);
+            $escaped = ($text[$at] ?? '') === '\\' || ($quote === "'" && ($text[$at + 1] ?? '') === "'");
+            $at += $escaped ? 1 : 0;
+        } while ($escaped);
 
-        return preg_match($pattern, $text, $found, 0, $at) === 1 ? $at + \strlen($found[0]) : null;
+        return $at + 1;
     }
 
     /** The column of byte `at`: how many bytes stand before it on its line. */

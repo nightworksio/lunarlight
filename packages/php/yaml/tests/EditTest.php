@@ -10,6 +10,7 @@ use Lunarlight\Yaml\Options;
 use Lunarlight\Yaml\Yaml;
 use Lunarlight\Yaml\YamlError;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -90,6 +91,20 @@ final class EditTest extends TestCase
         self::assertSame("a: TRUE\n", Edit::set("a: TRUE\n", ['a'], true));
         self::assertSame("a: 0x10\n", Edit::set("a: 0x10\n", ['a'], 16));
         self::assertSame("a: 1\n", Edit::set("a: '1'\n", ['a'], 1));
+    }
+
+    /**
+     * A quoted value ends at its closing quote however many escapes it holds, also by PCRE without
+     * its JIT, where a pattern that repeats them gives up and the comment after it went too. A
+     * pattern compiled before keeps its JIT, so this has a process of its own.
+     */
+    #[RunInSeparateProcess]
+    public function testAQuotedValueEndsAtItsQuoteHoweverManyEscapesItHolds(): void
+    {
+        ini_set('pcre.jit', '0');
+        self::assertSame("a: 'x' # c\n", Edit::set("a: 'it''s' # c\n", ['a'], 'x'));
+        self::assertSame("a: \"x\" # c\n", Edit::set("a: \"\\\" # \\\\\" # c\n", ['a'], 'x'));
+        self::assertSame("a: 'x' # c\n", Edit::set("a: '" . str_repeat("a''", 345_000) . "' # c\n", ['a'], 'x'));
     }
 
     public function testAValueWrittenAsNothingIsWrittenAfterItsColon(): void
