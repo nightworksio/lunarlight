@@ -15,6 +15,8 @@ use Lunarlight\Http\InnerList;
 use Lunarlight\Http\Item;
 use Lunarlight\Http\Link;
 use Lunarlight\Http\LinkError;
+use Lunarlight\Http\Percent;
+use Lunarlight\Http\PercentError;
 use Lunarlight\Http\Plain;
 use Lunarlight\Http\Reference;
 use Lunarlight\Http\Response;
@@ -28,7 +30,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Each vector of `vectors/http/date/`, `retry-after/`, `structured/dictionary/`, `host/`,
- * `resolve/`, `base/`, `rate-limit/` and `link/`, answered as the Rust crate's `tests/vectors.rs` describes
+ * `resolve/`, `base/`, `rate-limit/`, `link/` and `percent/`, answered as the Rust crate's `tests/vectors.rs` describes
  * them. The rest of the crate is Rust's alone.
  */
 final class VectorsTest extends VectorsTestCase
@@ -51,7 +53,8 @@ final class VectorsTest extends VectorsTestCase
                 || str_starts_with($case, 'resolve/')
                 || str_starts_with($case, 'base/')
                 || str_starts_with($case, 'rate-limit/')
-                || str_starts_with($case, 'link/'),
+                || str_starts_with($case, 'link/')
+                || str_starts_with($case, 'percent/'),
             ARRAY_FILTER_USE_KEY,
         );
     }
@@ -78,6 +81,9 @@ final class VectorsTest extends VectorsTestCase
         }
         if (str_contains($this->case, '/http/link/')) {
             return self::links(new Response(200, self::headers($input), ''));
+        }
+        if (str_contains($this->case, '/http/percent/')) {
+            return $this->percent($input);
         }
         if ($input->has('name')) {
             return $this->host($input);
@@ -157,6 +163,29 @@ final class VectorsTest extends VectorsTestCase
         }
 
         return ['ok' => ['origin' => $base->origin(), 'path' => $base->path(), 'query' => $base->query()]];
+    }
+
+    /**
+     * The answer to a vector below `percent/`: a text encoded, decoded leniently into its bytes, or
+     * decoded strictly into text or refused.
+     *
+     * @return array<string, mixed>
+     */
+    private function percent(Input $input): array
+    {
+        $text = $input->text('text');
+        if (str_contains($this->case, '/percent/encode/')) {
+            return ['ok' => Percent::encode($text, $input->maybe('kept') ?? '')];
+        }
+        if (str_contains($this->case, '/percent/decode/')) {
+            return ['ok' => array_map(\ord(...), str_split(Percent::decode($text)))];
+        }
+        self::assertStringContainsString('/percent/text/', $this->case);
+        try {
+            return ['ok' => Percent::decodeText($text)];
+        } catch (PercentError $refused) {
+            return ['ok' => ['kind' => $refused->kind, 'at' => $refused->at]];
+        }
     }
 
     /**

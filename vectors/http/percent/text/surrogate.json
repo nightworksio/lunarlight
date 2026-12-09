@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "percent/text/surrogate",
+  "input": {
+    "text": "é%ED%A0%80"
+  },
+  "expect": {
+    "ok": {
+      "kind": "text",
+      "at": 2
+    }
+  }
+}

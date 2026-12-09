@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "percent/text/overlong",
+  "input": {
+    "text": "%C0%AF"
+  },
+  "expect": {
+    "ok": {
+      "kind": "text",
+      "at": 0
+    }
+  }
+}

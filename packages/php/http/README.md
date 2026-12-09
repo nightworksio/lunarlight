@@ -119,6 +119,12 @@ Timestamp::parse('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
 - `Reference::split` parts a text as RFC 3986 does, and
   `Reference::resolve` resolves a reference against a base strictly as its
   section 5.2 says, decoding nothing.
+- `Percent::encode` writes bytes percent-encoded, keeping the unreserved
+  characters and any others it is told to; `Percent::decode` reads a text
+  a service wrote into its bytes, a `%` that starts no escape as itself,
+  and `Percent::decodeText` reads a value that has to mean one thing,
+  refusing that `%` and bytes that are no UTF-8 with a `PercentError` that
+  names the byte and never the text.
 - `Url::parse` reads a URL with a host as the WHATWG parser, which browsers
   and WebSocket clients follow, reads one, and `href` writes it back as the
   parser does. For `http`, `https`, `ws`, `wss` and `ftp`: the host in lower
