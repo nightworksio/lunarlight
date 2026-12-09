@@ -6,7 +6,7 @@ import {
     KeyError,
     Subscription as Keys,
 } from '@nightworksio/lunarlight-crypto';
-import { JsonError, parse } from '@nightworksio/lunarlight-json';
+import { JsonError, Limits, parse } from '@nightworksio/lunarlight-json';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { MOST_SUBSCRIPTION_BYTES } from './bounds.ts';
@@ -70,7 +70,7 @@ export class Subscription {
         // The text is held to the bounds and the grammar first, by the reader that keeps to Rust's;
         // what it says is then read as `JSON.parse` keeps a member written twice, the last.
         try {
-            parse(json, { bytes: MOST_SUBSCRIPTION_BYTES, depth: DEPTH });
+            parse(json, new Limits().bytes(MOST_SUBSCRIPTION_BYTES).depth(DEPTH));
         } catch (error) {
             throw error instanceof JsonError ? new WebPushError('subscription') : error;
         }
