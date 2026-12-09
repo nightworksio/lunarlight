@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "private-key/a-body-after-a-beginning-is-of-its-key-and-a-key-after-them-is-another",
+  "input": {
+    "text": "-----BEGIN PRIV<>ATE KEY-----MIIEvQIB<>ADANBgkqhki x -----BEGIN PRIV<>ATE KEY----- y\nnext"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED]x [REDACTED]y\nnext",
+      "report": {
+        "shape:private_key": 2
+      }
+    }
+  }
+}
