@@ -428,7 +428,15 @@ export class Decimal {
                 digits[last] = at(last) + 1;
                 break;
         }
-        // The digit that was raised carries into those before it, as 199 + 1 is 200.
+        this.#carry(digits, last);
+    }
+
+    /**
+     * Carries the digit raised at `last` into those before it, as 199 + 1 is 200, and keeps the
+     * digits that are left.
+     */
+    #carry(digits: number[], last: number): void {
+        const at = (index: number): number => item(digits, index, 0);
         let index = last;
         for (; index >= 0 && at(index) >= 10; index--) {
             digits[index] = 0;

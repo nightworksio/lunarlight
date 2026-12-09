@@ -108,9 +108,11 @@ function source(expression: Expression): string {
     if (operand === undefined) {
         return `:${String(expression.function?.name)}`;
     }
-    return operand.variable
-        ? `$${operand.value}`
-        : `|${operand.value.replaceAll('\\', String.raw`\\`).replaceAll('|', String.raw`\|`)}|`;
+    if (operand.variable) {
+        return `$${operand.value}`;
+    }
+    const literal = operand.value.replaceAll('\\', String.raw`\\`).replaceAll('|', String.raw`\|`);
+    return `|${literal}|`;
 }
 
 export class Writing {
