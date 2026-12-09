@@ -11,6 +11,7 @@
 
 use std::fmt;
 
+use lunarlight_http::percent;
 use lunarlight_secret::Secret;
 
 use crate::error::{Error, Reason};
@@ -103,17 +104,17 @@ impl Form {
 
     /// The parameters, written.
     pub(crate) fn written(&self) -> String {
-        let mut serializer = form_urlencoded::Serializer::new(String::new());
-        for (name, value) in &self.0 {
-            serializer.append_pair(name, value.sent());
-        }
-        serializer.finish()
+        self.0
+            .iter()
+            .map(|(name, value)| format!("{}={}", encoded(name), encoded(value.sent())))
+            .collect::<Vec<_>>()
+            .join("&")
     }
 }
 
-/// `text` written as one value of the form.
+/// `text` written as one value of the form, by the encoder of `http`.
 pub(crate) fn encoded(text: &str) -> String {
-    form_urlencoded::byte_serialize(text.as_bytes()).collect()
+    percent::form(text.as_bytes())
 }
 
 #[cfg(test)]
