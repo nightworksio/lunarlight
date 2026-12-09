@@ -20,13 +20,13 @@ so the source is published. The question is under which terms.
    forbids. The README and [`NOTICE.md`](../../NOTICE.md) say so in plain
    words.
 
-3. **A manifest names the licence by file.** There is no SPDX identifier for
-   version 3.0 yet, so each crate has `license-file = "LICENSE.md"`. The
-   Composer and npm packages will say `Hippocratic-3.0`.
+3. **A manifest names the licence by SPDX's form for one its list lacks:**
+   every crate, Composer and npm package says
+   `LicenseRef-Hippocratic-3.0`, whose text is `LICENSE.md`.
 
-4. **cargo-deny does not judge the workspace's own crates** while they are
-   unpublished. Every dependency is still held to the allow-list of
-   permissive licences in `deny.toml`.
+4. **cargo-deny judges the workspace's own crates as every other;**
+   `deny.toml` allows the id. Every dependency is held to the allow-list
+   of permissive licences in it.
 
 ## Alternatives
 
@@ -55,10 +55,13 @@ than leaving them to find out.
 work under both terms. That is decided in that project's repository, before any
 component is adopted there.
 
-**Publishing to crates.io at 0.1.0 needs each crate to carry the licence
-file,** since `license-file` is resolved per crate. The release package
-handles it, and `deny.toml` gains a `clarify` entry per crate at the same
-time.
+**Each published crate, Composer and npm package carries the licence's
+text.** The release copies `LICENSE.md` into each before it is packaged,
+and a release check fails a package that lacks it.
+
+**A project that builds on Lunarlight needs no `clarify` entry of its
+own** for a Lunarlight crate: its `cargo deny` reads the id from the
+manifest.
 
 ## Related
 
