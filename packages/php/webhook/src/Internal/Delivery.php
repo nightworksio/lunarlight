@@ -256,7 +256,7 @@ final readonly class Delivery
      *
      * @throws Refused
      */
-    private function id(string $header): string
+    private function id(#[SensitiveParameter] string $header): string
     {
         $id = Headers::one($this->headers, $header);
 

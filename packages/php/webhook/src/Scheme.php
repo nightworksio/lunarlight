@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Webhook;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Native\Webhook\Scheme as NativeScheme;
 use Lunarlight\Webhook\Internal\Algorithm;
@@ -36,6 +37,7 @@ final readonly class Scheme
         /** The vendor's name, or the header of a scheme made here. */
         public string $name,
         /** The header the proof is in, or the field of the body. */
+        #[SensitiveParameter]
         public string $header,
         /**
          * What a signature is written after, or, where the proof is {@see Carried::Stamped}, the
@@ -70,6 +72,7 @@ final readonly class Scheme
      * {@see Verified::once()} refuses it the second time.
      */
     public static function body(
+        #[SensitiveParameter]
         string $header,
         string $prefix = '',
         Hash $hash = Hash::Sha256,
@@ -89,8 +92,12 @@ final readonly class Scheme
      * A label is a name and not a value: one that is empty, is `t`, or holds a `,` or a `=` names no
      * signature a delivery can carry, so every delivery is refused under it.
      */
-    public static function stamped(string $header, #[SensitiveParameter] string $label = self::STAMP_LABEL): self
-    {
+    public static function stamped(
+        #[SensitiveParameter]
+        string $header,
+        #[SensitiveParameter]
+        string $label = self::STAMP_LABEL,
+    ): self {
         return self::timed($header, $header, label: $label);
     }
 
@@ -100,7 +107,7 @@ final readonly class Scheme
      * Nothing is signed. Whoever reads one delivery can write the next, so what it says happened is
      * asked of the vendor before it is acted on.
      */
-    public static function token(string $header): self
+    public static function token(#[SensitiveParameter] string $header): self
     {
         return self::shown($header, $header);
     }
@@ -108,6 +115,7 @@ final readonly class Scheme
     /** @internal */
     public static function timed(
         string $name,
+        #[SensitiveParameter]
         string $header,
         Carried $carried = Carried::Stamped,
         Time $time = new Time(),
@@ -127,6 +135,7 @@ final readonly class Scheme
     /** @internal */
     public static function shown(
         string $name,
+        #[SensitiveParameter]
         string $header,
         string $prefix = '',
         Carried $carried = Carried::Whole,
@@ -210,7 +219,7 @@ final readonly class Scheme
     /** @internal Whether a delivery is verified only with how it was {@see Sent}. */
     public function signsAddress(): bool
     {
-        return array_any(
+        return Lists::any(
             $this->content,
             static fn(
                 #[SensitiveParameter]

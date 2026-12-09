@@ -9,6 +9,7 @@ use DateTimeInterface;
 use InvalidArgumentException;
 use Lunarlight\Bytes\Extension;
 use Lunarlight\Bytes\Json;
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Crypto\Algorithm;
 use Lunarlight\Crypto\JwkSet;
@@ -85,11 +86,14 @@ final readonly class IdTokenRules
      *                                  is checked with, or a duration below zero
      */
     public function __construct(
+        #[SensitiveParameter]
         array $issuers,
+        #[SensitiveParameter]
         array $audiences,
         private ?string $party = null,
         #[SensitiveParameter]
         ?string $nonce = null,
+        #[SensitiveParameter]
         array $algorithms = self::ALGORITHMS,
         private int $leeway = 60,
         private ?int $maxAge = null,
@@ -100,7 +104,7 @@ final readonly class IdTokenRules
         $this->issuers = self::named($issuers, 'issuer');
         $this->audiences = self::named($audiences, 'audience');
         $this->nonce = new SensitiveParameterValue($nonce);
-        if (!array_all($algorithms, static fn(
+        if (!Lists::all($algorithms, static fn(
             #[SensitiveParameter]
             mixed $one,
         ): bool => \in_array($one, self::ALGORITHMS, true))) {
@@ -304,7 +308,12 @@ final readonly class IdTokenRules
      */
     private static function named(#[SensitiveParameter] array $given, string $what): array
     {
-        $names = array_values(array_filter($given, \is_string(...)));
+        $names = [];
+        foreach ($given as $name) {
+            if (\is_string($name)) {
+                $names[] = $name;
+            }
+        }
         if ($names === [] || \count($names) !== \count($given)) {
             throw new InvalidArgumentException("an ID token is held to one {$what} at least, each a text");
         }

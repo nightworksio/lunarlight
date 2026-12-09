@@ -22,6 +22,7 @@ final readonly class Time
 
     public function __construct(
         /** The header it is in, or nothing where the signature's own holds it. */
+        #[SensitiveParameter]
         public ?string $header = null,
         /** In seconds, to either side. */
         public int $tolerance = self::FIVE_MINUTES,

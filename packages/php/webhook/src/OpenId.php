@@ -41,6 +41,7 @@ final readonly class OpenId
      *                      for any audience, so without it the sender is anyone.
      */
     public function __construct(
+        #[SensitiveParameter]
         private array $issuers,
         private string $audience,
         #[SensitiveParameter]
