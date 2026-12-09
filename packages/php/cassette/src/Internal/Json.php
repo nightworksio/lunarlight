@@ -99,7 +99,7 @@ final class Json
      * whole, where a pattern that repeats the pair takes a frame of PCRE's stack for each and gives
      * up on a run of some thousands.
      */
-    private static function nulsAs(#[SensitiveParameter] string $text, string $escape): string
+    private static function nulsAs(#[SensitiveParameter] string $text, #[SensitiveParameter] string $escape): string
     {
         $written = '';
         $copied = 0;
