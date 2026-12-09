@@ -8,6 +8,7 @@ use Lunarlight\ActivityPub\ActivityPubError;
 use Lunarlight\ActivityPub\Limits;
 use Lunarlight\ActivityPub\Media;
 use Lunarlight\Bytes\Form;
+use Lunarlight\Http\Percent;
 use Lunarlight\Http\Request;
 use Lunarlight\Secret\SecretText;
 use SensitiveParameter;
@@ -42,8 +43,8 @@ final class WebFinger
         Limits $limits = new Limits(),
     ): Request {
         $query = implode('&', [
-            'resource=' . self::formed($resource->uri()),
-            ...array_map(static fn(string $rel): string => 'rel=' . self::formed($rel), $rels),
+            'resource=' . Percent::form($resource->uri()),
+            ...array_map(static fn(string $rel): string => 'rel=' . Percent::form($rel), $rels),
         ]);
 
         return new Request(
@@ -79,14 +80,5 @@ final class WebFinger
             1 => [Resource::parse($resources[0]), $rels],
             default => throw new ActivityPubError('bad_resource'),
         };
-    }
-
-    /**
-     * `text` as a form writes it in a query: each byte but a letter, a digit and `*-._` escaped,
-     * and a space as `+`.
-     */
-    private static function formed(#[SensitiveParameter] string $text): string
-    {
-        return str_replace('%2A', '*', urlencode($text));
     }
 }
