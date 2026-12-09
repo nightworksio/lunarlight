@@ -9,7 +9,7 @@ import { CREDENTIAL_WORDS } from './names.ts';
  * Headers whose whole value is a credential, whatever it is written in. A scheme comes first and
  * the credential second, and a cookie line is a list of pairs, so the rest of the line goes.
  */
-const SECRET_HEADERS: ReadonlySet<string> = new Set([
+export const SECRET_HEADERS: ReadonlySet<string> = new Set([
     'AUTHORIZATION',
     'PROXY-AUTHORIZATION',
     'COOKIE',
@@ -20,7 +20,7 @@ const SECRET_HEADERS: ReadonlySet<string> = new Set([
  * The shortest run that reads as a key where it stands as a path segment of its own: longer than
  * any word or version a path is built from, and shorter than the keys services put there.
  */
-const KEY_LENGTH = 20;
+export const KEY_LENGTH = 20;
 
 /**
  * What Rust calls white space, which is Unicode's: JavaScript's `\s` also takes U+FEFF and leaves

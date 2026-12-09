@@ -12,6 +12,7 @@ import {
     SecretText,
     WHOLE_WORDS,
 } from '../src/index.ts';
+import { KEY_LENGTH, SECRET_HEADERS } from '../src/login.ts';
 import { answer, templated } from './answer.ts';
 import { cases } from './workerd.ts';
 
@@ -48,13 +49,17 @@ test('the marker is the Rust crate’s', () => {
     expect(Secret.named('A', VALUE).redacted()).toBe(`${String(rust['NAMED'])}A]`);
 });
 
-test('the words a setting is withheld by are the Rust crate’s', () => {
+test('the words a setting is withheld by, and what a login is read by, are the Rust crate’s', () => {
     const rust = tables('secret');
-    expect([CREDENTIAL_WORDS, ACCOUNT_WORDS, WHOLE_WORDS]).toEqual([
-        rust['CREDENTIAL_WORDS'],
-        rust['ACCOUNT_WORDS'],
-        rust['WHOLE_WORDS'],
-    ]);
+    expect([CREDENTIAL_WORDS, ACCOUNT_WORDS, WHOLE_WORDS, [...SECRET_HEADERS], KEY_LENGTH]).toEqual(
+        [
+            rust['CREDENTIAL_WORDS'],
+            rust['ACCOUNT_WORDS'],
+            rust['WHOLE_WORDS'],
+            rust['SECRET_HEADERS'],
+            rust['KEY_LENGTH'],
+        ],
+    );
 });
 
 test('secrets are the same by their name and their whole value', () => {
