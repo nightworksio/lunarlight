@@ -117,6 +117,9 @@ final class EditTest extends TestCase
         self::assertSame("? a\n", Edit::set("? a\n", ['a'], null));
         self::assertSame('no_path', self::refusal("? a\nb: 1\n", 'a'));
         self::assertSame('no_path', self::refusal("{a}\n", 'a'));
+        // The next key begins with a `:` that is no indicator.
+        self::assertSame('no_path', self::refusal("? a\n:b: 1\n", 'a'));
+        self::assertSame('no_path', self::refusal("? a\r\n:b *b:", 'a'));
         self::assertSame('no_path', self::refusal("--- \n...\n", ''));
         self::assertSame('no_path', self::refusal("---\n# alone", ''));
         self::assertSame("- 1 # why\n- b\n", Edit::set("- # why\n- b\n", ['0'], 1));

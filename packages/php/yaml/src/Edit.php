@@ -147,7 +147,9 @@ final class Edit
             return $text;
         }
         // A literal block takes a text as a block where one can hold it.
-        $block = $target->style === Style::Literal && \is_string($value) ? Block::literal($text, $target, $value) : null;
+        $block = $target->style === Style::Literal && \is_string($value)
+            ? Block::literal($text, $target, $value)
+            : null;
         if ($block !== null) {
             return substr($text, 0, $target->start) . $block[1] . substr($text, $block[0]);
         }
@@ -155,8 +157,12 @@ final class Edit
         [$start, $end] = [$target->start, $target->end];
         if ($target->text === '' && $target->style === Style::Plain && !$target->tagged) {
             // The parser places a value of a mapping written as nothing at its key's `:`, white
-            // space before the `:` or not, so it is written after the `:`, a space before it.
-            if ($target->member && ($text[$start] ?? '') !== ':') {
+            // space before the `:` or not, so it is written after the `:`, a space before it. A
+            // value whose key has no `:` is placed at whatever comes next, which can be a `:` that
+            // begins a plain scalar, as `:a` does after `?` alone on its line: that `:` is no
+            // key's, and writing after it would change the scalar.
+            $colon = ($text[$start] ?? '') === ':' && self::endsNothing($text[$start + 1] ?? '', $target->flow);
+            if ($target->member && !$colon) {
                 throw new YamlError(Reason::NoPath, $text, $target->start);
             }
             $start = $target->member ? $start + 1 : self::afterDash($text, $start);
@@ -171,6 +177,17 @@ final class Edit
         }
 
         return substr($text, 0, $start) . $spelled . substr($text, $end);
+    }
+
+    /**
+     * Whether a value written as nothing ends where `next` stands: at white space, a line end or the
+     * end of the text (''), or, in a flow collection, at `,`, `]` or `}`. A `:` before anything else
+     * begins a plain scalar.
+     */
+    private static function endsNothing(string $next, bool $flow): bool
+    {
+        return \in_array($next, ['', ' ', "\t", "\r", "\n"], true)
+            || ($flow && \in_array($next, [',', ']', '}'], true));
     }
 
     /**
