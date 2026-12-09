@@ -81,6 +81,18 @@ impl<const BYTES: usize, const DEPTH: usize> Limits<BYTES, DEPTH> {
     pub const fn depth(self) -> usize {
         self.depth
     }
+
+    /// The most bytes read.
+    #[must_use]
+    pub const fn most_bytes(self) -> usize {
+        self.bytes
+    }
+
+    /// The deepest read.
+    #[must_use]
+    pub const fn most_depth(self) -> usize {
+        self.depth
+    }
 }
 
 /// `BYTES` bytes, `DEPTH` deep.
@@ -113,6 +125,7 @@ mod tests {
         assert_eq!((limits.bytes(), limits.depth()), (1024, 16));
         let set = Reader::new(3, 4);
         assert_eq!((set.bytes(), set.depth()), (3, 4));
+        assert_eq!((set.most_bytes(), set.most_depth()), (3, 4));
         assert_eq!(set, Limits::new(3, 4));
         assert_eq!(format!("{set:?}"), "Limits { bytes: 3, depth: 4 }");
     }
