@@ -1,0 +1,18 @@
+{
+  "component": "schedule",
+  "case": "fires/new-york/spring/every-minute",
+  "input": {
+    "cron": "* * * * *",
+    "zone": "America/New_York",
+    "after": "2026-03-08T06:58:00Z",
+    "count": 4
+  },
+  "expect": {
+    "ok": [
+      "2026-03-08T06:59:00Z",
+      "2026-03-08T07:00:00Z",
+      "2026-03-08T07:01:00Z",
+      "2026-03-08T07:02:00Z"
+    ]
+  }
+}

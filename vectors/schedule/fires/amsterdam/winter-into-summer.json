@@ -1,0 +1,18 @@
+{
+  "component": "schedule",
+  "case": "fires/amsterdam/winter-into-summer",
+  "input": {
+    "cron": "0 4 * * *",
+    "zone": "Europe/Amsterdam",
+    "after": "2026-03-27T00:00:00Z",
+    "count": 4
+  },
+  "expect": {
+    "ok": [
+      "2026-03-27T03:00:00Z",
+      "2026-03-28T03:00:00Z",
+      "2026-03-29T02:00:00Z",
+      "2026-03-30T02:00:00Z"
+    ]
+  }
+}

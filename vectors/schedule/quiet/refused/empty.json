@@ -1,0 +1,12 @@
+{
+  "component": "schedule",
+  "case": "quiet/refused/empty",
+  "input": {
+    "window": "",
+    "zone": "UTC",
+    "at": []
+  },
+  "expect": {
+    "error": "window"
+  }
+}

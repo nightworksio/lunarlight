@@ -23,10 +23,10 @@ pub enum Layer {
     /// and TypeScript, and `glob` in PHP.
     Base,
     /// L1: `http`, `problem`, `locale`, `xml`, `json`, `yaml`, `crypto`,
-    /// `sse`, `version`, and the adapter of `crypto`. `http`, `problem`,
-    /// `locale`, `json`, `yaml`, `sse` and `crypto` also exist in PHP and
-    /// TypeScript, and so does the adapter, which signs and checks Ed25519
-    /// there.
+    /// `sse`, `version`, `schedule`, and the adapter of `crypto`. `http`,
+    /// `problem`, `locale`, `json`, `yaml`, `sse`, `schedule` and `crypto`
+    /// also exist in PHP and TypeScript, and so does the adapter, which signs
+    /// and checks Ed25519 there.
     Values,
     /// L2: `redact`, `webhook`, `statement`, `messageformat`, `facts`,
     /// `markdown`, `aws`, `feed`, `signature`, `oauth`, `codeowners`, `hls`,
@@ -186,6 +186,13 @@ pub const COMPONENTS: &[Component] = &[
     Component {
         siblings: &[PROBLEM],
         ..core("lunarlight-version", Layer::Values)
+    },
+    // Cron expressions and quiet hours on a zone's wall clock, over `jiff`
+    // and `clock`'s port. It names nothing else but `problem`, behind the
+    // same feature.
+    Component {
+        siblings: &[PROBLEM],
+        ..core("lunarlight-schedule", Layer::Values)
     },
     // Signing, verifying and sealing in pure Rust. The libraries it does
     // them with stay out of `crypto`, and out of the list of what a core
@@ -641,7 +648,7 @@ mod tests {
     #[test]
     fn the_core_crates_are_every_component_but_the_adapters_and_the_tooling() {
         let core: Vec<&str> = core_crates().collect();
-        assert_eq!(core.len(), 42);
+        assert_eq!(core.len(), 43);
         assert!(core.contains(&"lunarlight-egress"));
         assert!(
             !core

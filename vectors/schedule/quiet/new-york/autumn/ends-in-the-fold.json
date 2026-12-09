@@ -1,0 +1,32 @@
+{
+  "component": "schedule",
+  "case": "quiet/new-york/autumn/ends-in-the-fold",
+  "input": {
+    "window": "00:30-01:30",
+    "zone": "America/New_York",
+    "at": [
+      "2026-11-01T05:29:00Z",
+      "2026-11-01T05:30:00Z",
+      "2026-11-01T06:10:00Z"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "holds": true,
+        "start": "2026-11-01T04:30:00Z",
+        "end": "2026-11-01T05:30:00Z"
+      },
+      {
+        "holds": false,
+        "start": "2026-11-02T05:30:00Z",
+        "end": "2026-11-02T06:30:00Z"
+      },
+      {
+        "holds": false,
+        "start": "2026-11-02T05:30:00Z",
+        "end": "2026-11-02T06:30:00Z"
+      }
+    ]
+  }
+}

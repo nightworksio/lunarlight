@@ -1,0 +1,33 @@
+{
+  "component": "schedule",
+  "case": "cron/leap-day",
+  "input": {
+    "text": "0 0 29 2 *"
+  },
+  "expect": {
+    "ok": {
+      "minute": [
+        0
+      ],
+      "hour": [
+        0
+      ],
+      "day": [
+        29
+      ],
+      "month": [
+        2
+      ],
+      "weekday": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "either_day": false
+    }
+  }
+}

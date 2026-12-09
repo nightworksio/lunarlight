@@ -1,0 +1,10 @@
+{
+  "component": "schedule",
+  "case": "cron/refused/thirtieth-of-february",
+  "input": {
+    "text": "0 0 30 2 *"
+  },
+  "expect": {
+    "error": "never"
+  }
+}

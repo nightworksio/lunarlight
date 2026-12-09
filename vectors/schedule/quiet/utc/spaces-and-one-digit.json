@@ -1,0 +1,20 @@
+{
+  "component": "schedule",
+  "case": "quiet/utc/spaces-and-one-digit",
+  "input": {
+    "window": " 7:05 -\t9:30 ",
+    "zone": "UTC",
+    "at": [
+      "2026-01-15T08:00:00Z"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "holds": true,
+        "start": "2026-01-15T07:05:00Z",
+        "end": "2026-01-15T09:30:00Z"
+      }
+    ]
+  }
+}

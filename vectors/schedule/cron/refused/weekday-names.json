@@ -1,0 +1,10 @@
+{
+  "component": "schedule",
+  "case": "cron/refused/weekday-names",
+  "input": {
+    "text": "0 0 * * MON-FRI"
+  },
+  "expect": {
+    "error": "name"
+  }
+}

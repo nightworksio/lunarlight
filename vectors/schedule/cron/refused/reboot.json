@@ -1,0 +1,10 @@
+{
+  "component": "schedule",
+  "case": "cron/refused/reboot",
+  "input": {
+    "text": "@reboot"
+  },
+  "expect": {
+    "error": "shortcut"
+  }
+}

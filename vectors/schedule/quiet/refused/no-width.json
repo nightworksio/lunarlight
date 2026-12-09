@@ -1,0 +1,12 @@
+{
+  "component": "schedule",
+  "case": "quiet/refused/no-width",
+  "input": {
+    "window": "22:00-22:00",
+    "zone": "UTC",
+    "at": []
+  },
+  "expect": {
+    "error": "no_width"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "schedule",
+  "case": "fires/apia/a-skipped-day/its-date-alone",
+  "input": {
+    "cron": "0 0 30 12 *",
+    "zone": "Pacific/Apia",
+    "after": "2011-01-01T00:00:00Z",
+    "count": 2
+  },
+  "expect": {
+    "ok": [
+      "2011-12-30T10:00:00Z",
+      "2012-12-29T10:00:00Z"
+    ]
+  }
+}

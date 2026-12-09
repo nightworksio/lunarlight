@@ -1,0 +1,38 @@
+{
+  "component": "schedule",
+  "case": "cron/both-days-narrowed",
+  "input": {
+    "text": "0 0 13 * 5"
+  },
+  "expect": {
+    "ok": {
+      "minute": [
+        0
+      ],
+      "hour": [
+        0
+      ],
+      "day": [
+        13
+      ],
+      "month": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "weekday": [
+        5
+      ],
+      "either_day": true
+    }
+  }
+}

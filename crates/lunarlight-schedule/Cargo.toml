@@ -1,0 +1,36 @@
+[package]
+name = "lunarlight-schedule"
+description = "Cron expressions and quiet hours read on the wall clock of a time zone, the nights the clocks change included"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
+# that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
+[dependencies]
+# Wall clocks, instants and the rules of a zone, which the caller makes from
+# the database it has. No database is named here.
+jiff.workspace = true
+# The now a next time is found after.
+lunarlight-clock.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+
+[dev-dependencies]
+# The zones the tests and the vectors read, from the database `jiff` bundles,
+# so that every machine reads the same rules.
+jiff = { workspace = true, features = ["tzdb-bundle-always"] }
+# Every vector answered, and every wrong answer named at once, and a clock
+# that stands still.
+lunarlight-testkit = { workspace = true, features = ["clock"] }
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

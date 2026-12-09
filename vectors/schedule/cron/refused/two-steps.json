@@ -1,0 +1,10 @@
+{
+  "component": "schedule",
+  "case": "cron/refused/two-steps",
+  "input": {
+    "text": "1/2/3 * * * *"
+  },
+  "expect": {
+    "error": "value"
+  }
+}

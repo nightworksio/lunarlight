@@ -1,0 +1,10 @@
+{
+  "component": "schedule",
+  "case": "cron/refused/no-value",
+  "input": {
+    "text": "0 0 ? * 1"
+  },
+  "expect": {
+    "error": "special"
+  }
+}

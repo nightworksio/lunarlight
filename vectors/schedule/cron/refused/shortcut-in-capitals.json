@@ -1,0 +1,10 @@
+{
+  "component": "schedule",
+  "case": "cron/refused/shortcut-in-capitals",
+  "input": {
+    "text": "@DAILY"
+  },
+  "expect": {
+    "error": "shortcut"
+  }
+}

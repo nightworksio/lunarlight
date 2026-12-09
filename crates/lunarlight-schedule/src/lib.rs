@@ -1,0 +1,60 @@
+//! Layer 1, values: when a cron expression fires and whether a quiet window
+//! holds, read on the wall clock of a time zone, daylight saving included.
+//!
+//! A schedule worked out from an offset is in the wrong hour for half of
+//! every year, and one worked out from a wall clock alone does not know what
+//! to do on the two nights a year the clock is not a line. So every time of
+//! day here is read in a zone, through the time zone database, and the two
+//! nights are answered one way:
+//!
+//! - **A time the clocks skip happens at the instant they jump.** On the
+//!   night the clocks go from two to three, a job set for half past two
+//!   runs at three, rather than not at all; a schedule that names several
+//!   skipped minutes fires once, at the jump.
+//! - **A time the clocks repeat happens the first time it is reached.** On
+//!   the night the clocks go from three back to two, a job set for half past
+//!   two runs once, at the first half past two, rather than twice.
+//!
+//! What is here:
+//!
+//! - [`Cron`]: a five-field expression, or `@hourly`, `@daily`, `@weekly`
+//!   or `@monthly`, read within [`MOST_BYTES`]. Each field takes numbers,
+//!   `*`, ranges `a-b`, steps `/n` after `*`, a range or a number, and
+//!   lists joined by `,`; Sunday is both `0` and `7`. Where both the day of
+//!   the month and the day of the week are narrowed, either is enough, and a
+//!   field that starts with `*` is not narrowed, as Vixie cron reads it.
+//!   Names of months and days, `L`, `W`, `#` and `?`, other shortcuts and a
+//!   sixth field are refused, each with its own [`Error`], and so is an
+//!   expression that names only days its months never have.
+//! - [`Schedule`]: a `Cron` in a zone, with the next instant it fires at
+//!   after another, after a [`Clock`](lunarlight_clock::Clock)'s now, and
+//!   every one after an instant, in order.
+//! - [`Quiet`]: a window of `HH:MM-HH:MM` in a zone, crossing midnight where
+//!   its end is before its start, with whether an instant is inside it and
+//!   the [`Stretch`] of it an instant is in or comes before.
+//!
+//! The zone is a `jiff` [`TimeZone`](jiff::tz::TimeZone), which the caller
+//! makes from the database it has: `TimeZone::get` with a build of `jiff`
+//! that carries one or reads the system's, or `TimeZone::tzif` from the
+//! bytes of a zone's file. Nothing here reaches for a database or for the
+//! host's zone, so the crate builds small for wasm32, and the time "now" is
+//! read only through the clock it is handed. Vectors under
+//! `vectors/schedule/`.
+
+#![forbid(unsafe_code)]
+// An overflow panics in a debug build and wraps in a release one, so each
+// sum is checked or saturating, and says why it cannot pass its bound.
+#![deny(clippy::arithmetic_side_effects)]
+
+mod cron;
+mod error;
+#[cfg(feature = "problem")]
+mod problem;
+mod quiet;
+mod schedule;
+mod zone;
+
+pub use cron::{Cron, MOST_BYTES, SHORTCUTS};
+pub use error::{Error, Field};
+pub use quiet::{Quiet, Stretch};
+pub use schedule::{Fires, Schedule};

@@ -1,0 +1,26 @@
+{
+  "component": "schedule",
+  "case": "quiet/lord-howe/spring/ends-in-the-gap",
+  "input": {
+    "window": "23:00-02:15",
+    "zone": "Australia/Lord_Howe",
+    "at": [
+      "2026-10-03T15:29:00Z",
+      "2026-10-03T15:30:00Z"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "holds": true,
+        "start": "2026-10-03T12:30:00Z",
+        "end": "2026-10-03T15:30:00Z"
+      },
+      {
+        "holds": false,
+        "start": "2026-10-04T12:00:00Z",
+        "end": "2026-10-04T15:15:00Z"
+      }
+    ]
+  }
+}

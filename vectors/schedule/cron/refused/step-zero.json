@@ -1,0 +1,10 @@
+{
+  "component": "schedule",
+  "case": "cron/refused/step-zero",
+  "input": {
+    "text": "*/0 * * * *"
+  },
+  "expect": {
+    "error": "step"
+  }
+}

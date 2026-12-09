@@ -1,0 +1,12 @@
+{
+  "component": "schedule",
+  "case": "quiet/refused/one-digit-minute",
+  "input": {
+    "window": "22:0-07:00",
+    "zone": "UTC",
+    "at": []
+  },
+  "expect": {
+    "error": "window"
+  }
+}

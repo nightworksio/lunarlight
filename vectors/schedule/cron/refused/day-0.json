@@ -1,0 +1,10 @@
+{
+  "component": "schedule",
+  "case": "cron/refused/day-0",
+  "input": {
+    "text": "* * 0 * *"
+  },
+  "expect": {
+    "error": "out_of_bounds"
+  }
+}

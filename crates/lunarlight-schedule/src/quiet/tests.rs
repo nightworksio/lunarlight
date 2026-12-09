@@ -1,0 +1,155 @@
+use jiff::Timestamp;
+use jiff::tz::TimeZone;
+use lunarlight_testkit::FakeClock;
+
+use super::{MOST_BYTES, Quiet};
+use crate::error::Error;
+
+fn utc(text: &str) -> Timestamp {
+    text.parse().unwrap()
+}
+
+fn quiet(text: &str, zone: &str) -> Quiet {
+    Quiet::parse(text, TimeZone::get(zone).unwrap()).unwrap()
+}
+
+/// 2026-01-15, at `hour` UTC: deep winter, so a northern zone is on standard
+/// time.
+fn winter(hour: i64) -> Timestamp {
+    utc("2026-01-15T00:00:00Z")
+        .checked_add(jiff::SignedDuration::from_hours(hour))
+        .unwrap()
+}
+
+#[test]
+fn a_window_reads_as_two_times_of_day() {
+    let read = quiet("22:00-07:00", "UTC");
+    assert_eq!((read.from(), read.to()), (22 * 60, 7 * 60));
+    assert_eq!(read.zone(), &TimeZone::UTC);
+    assert_eq!(read.to_string(), "22:00-07:00");
+    assert_eq!(quiet("7:05-9:30", "UTC").to_string(), "07:05-09:30");
+}
+
+#[test]
+fn a_window_may_be_written_with_spaces_around_its_times() {
+    assert_eq!(
+        quiet(" \t09:30 - 17:45  ", "UTC").to_string(),
+        "09:30-17:45"
+    );
+}
+
+/// Guessing here means silence in the wrong hours, so anything unreadable is
+/// no window rather than an approximation of one.
+#[test]
+fn anything_that_does_not_read_as_a_window_is_no_window() {
+    for (text, error) in [
+        ("", Error::Window),
+        ("22:00", Error::Window),
+        ("22-07", Error::Window),
+        ("ten-eleven", Error::Window),
+        ("22:0-07:00", Error::Window),
+        ("022:00-07:00", Error::Window),
+        ("+2:00-07:00", Error::Window),
+        ("22:00-07:00-08:00", Error::Window),
+        ("25:00-07:00", Error::Time),
+        ("22:60-07:00", Error::Time),
+        ("24:00-07:00", Error::Time),
+    ] {
+        assert_eq!(Quiet::parse(text, TimeZone::UTC), Err(error), "{text:?}");
+    }
+    let long = format!("22:00-07:00{}", " ".repeat(MOST_BYTES));
+    assert_eq!(
+        Quiet::parse(&long, TimeZone::UTC),
+        Err(Error::TooLong { limit: MOST_BYTES })
+    );
+}
+
+/// A window with no width would read as active while muting nothing.
+#[test]
+fn a_window_with_no_width_is_no_window() {
+    assert_eq!(
+        Quiet::parse("22:00-22:00", TimeZone::UTC),
+        Err(Error::NoWidth)
+    );
+}
+
+#[test]
+fn a_daytime_window_holds_between_its_ends() {
+    let window = quiet("09:00-17:00", "UTC");
+    assert!(window.holds(winter(9)), "at nine");
+    assert!(window.holds(winter(16)), "at four");
+    assert!(!window.holds(winter(8)), "before it");
+    assert!(!window.holds(winter(17)), "at its end");
+    assert_eq!(window.ends(winter(10)), Some(winter(17)));
+    assert_eq!(window.ends(winter(18)), None);
+    let next = window.stretch(winter(18)).unwrap();
+    assert_eq!((next.start(), next.end()), (winter(33), winter(41)));
+}
+
+/// The ordinary case, and the one a naive comparison gets backwards.
+#[test]
+fn a_window_across_midnight_is_one_window_and_not_seventeen_hours() {
+    let window = quiet("22:00-07:00", "UTC");
+    assert!(window.holds(winter(23)), "late evening");
+    assert!(window.holds(winter(3)), "small hours");
+    assert!(!window.holds(winter(12)), "the middle of the day");
+    assert!(!window.holds(winter(7)), "at its end");
+    assert_eq!(window.ends(winter(23)), Some(winter(31)));
+    assert_eq!(window.ends(winter(3)), Some(winter(7)));
+}
+
+/// The whole reason the zone is read rather than assumed: the same instant
+/// is a different hour in two places, and the window belongs to the
+/// household.
+#[test]
+fn the_same_instant_falls_differently_in_two_zones() {
+    // 21:30 UTC is 22:30 in Amsterdam in winter: inside there, outside here.
+    let evening = utc("2026-01-15T21:30:00Z");
+    assert!(quiet("22:00-07:00", "Europe/Amsterdam").holds(evening));
+    assert!(!quiet("22:00-07:00", "UTC").holds(evening));
+}
+
+#[test]
+fn whether_it_holds_now_is_read_from_the_clock() {
+    let window = quiet("22:00-07:00", "UTC");
+    assert!(window.holds_now(&FakeClock::at(winter(23))));
+    assert!(!window.holds_now(&FakeClock::at(winter(12))));
+}
+
+/// On 29 March 2026 Amsterdam's clocks go from 02:00 to 03:00, and on 25
+/// October from 03:00 back to 02:00. A window that starts or ends in either
+/// hour is one stretch of time that night.
+#[test]
+fn a_window_is_one_stretch_on_the_nights_the_clocks_change() {
+    let window = quiet("22:00-02:30", "Europe/Amsterdam");
+    let spring = window.stretch(utc("2026-03-28T22:00:00Z")).unwrap();
+    assert_eq!(spring.start(), utc("2026-03-28T21:00:00Z"));
+    assert_eq!(spring.end(), utc("2026-03-29T01:00:00Z"));
+    let autumn = window.stretch(utc("2026-10-24T22:00:00Z")).unwrap();
+    assert_eq!(autumn.end(), utc("2026-10-25T00:30:00Z"));
+    // The second 02:10 is after the stretch ended.
+    assert!(!window.holds(utc("2026-10-25T01:10:00Z")));
+
+    let starting = quiet("02:30-07:00", "Europe/Amsterdam");
+    let spring = starting.stretch(utc("2026-03-28T12:00:00Z")).unwrap();
+    assert_eq!(spring.start(), utc("2026-03-29T01:00:00Z"));
+    assert_eq!(spring.end(), utc("2026-03-29T05:00:00Z"));
+}
+
+/// A window wholly inside the hour the clocks skip has no stretch that night.
+#[test]
+fn a_window_the_clocks_skip_whole_is_passed_over() {
+    let window = quiet("02:10-02:40", "Europe/Amsterdam");
+    let next = window.stretch(utc("2026-03-28T12:00:00Z")).unwrap();
+    assert_eq!(next.start(), utc("2026-03-30T00:10:00Z"));
+    assert!(!window.holds(utc("2026-03-29T01:00:00Z")));
+}
+
+#[test]
+fn there_is_no_stretch_past_the_year_9999() {
+    let window = quiet("22:00-07:00", "UTC");
+    assert_eq!(window.stretch(utc("9999-12-30T08:00:00Z")), None);
+    // The day before `jiff`'s first instant has no stretch it can hold.
+    let first = window.stretch(Timestamp::MIN).unwrap();
+    assert_eq!(first.start(), utc("-009999-01-02T22:00:00Z"));
+}

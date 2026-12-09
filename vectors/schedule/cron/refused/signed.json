@@ -1,0 +1,10 @@
+{
+  "component": "schedule",
+  "case": "cron/refused/signed",
+  "input": {
+    "text": "+5 * * * *"
+  },
+  "expect": {
+    "error": "value"
+  }
+}

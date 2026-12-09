@@ -1,0 +1,10 @@
+{
+  "component": "schedule",
+  "case": "cron/refused/thirty-first-of-short-months",
+  "input": {
+    "text": "0 0 31 4,6,9,11 *"
+  },
+  "expect": {
+    "error": "never"
+  }
+}

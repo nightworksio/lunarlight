@@ -1,0 +1,17 @@
+{
+  "component": "schedule",
+  "case": "fires/utc/weekdays",
+  "input": {
+    "cron": "0 9 * * 1-5",
+    "zone": "UTC",
+    "after": "2026-01-16T10:00:00Z",
+    "count": 3
+  },
+  "expect": {
+    "ok": [
+      "2026-01-19T09:00:00Z",
+      "2026-01-20T09:00:00Z",
+      "2026-01-21T09:00:00Z"
+    ]
+  }
+}

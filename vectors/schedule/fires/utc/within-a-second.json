@@ -1,0 +1,15 @@
+{
+  "component": "schedule",
+  "case": "fires/utc/within-a-second",
+  "input": {
+    "cron": "0 0 * * *",
+    "zone": "UTC",
+    "after": "2025-12-31T23:59:59.5Z",
+    "count": 1
+  },
+  "expect": {
+    "ok": [
+      "2026-01-01T00:00:00Z"
+    ]
+  }
+}

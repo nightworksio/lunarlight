@@ -1,0 +1,10 @@
+{
+  "component": "schedule",
+  "case": "cron/refused/yearly",
+  "input": {
+    "text": "@yearly"
+  },
+  "expect": {
+    "error": "shortcut"
+  }
+}

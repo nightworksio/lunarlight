@@ -1,0 +1,26 @@
+{
+  "component": "schedule",
+  "case": "quiet/amsterdam/spring/wholly-in-the-gap",
+  "input": {
+    "window": "02:10-02:40",
+    "zone": "Europe/Amsterdam",
+    "at": [
+      "2026-03-28T12:00:00Z",
+      "2026-03-29T01:00:00Z"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "holds": false,
+        "start": "2026-03-30T00:10:00Z",
+        "end": "2026-03-30T00:40:00Z"
+      },
+      {
+        "holds": false,
+        "start": "2026-03-30T00:10:00Z",
+        "end": "2026-03-30T00:40:00Z"
+      }
+    ]
+  }
+}

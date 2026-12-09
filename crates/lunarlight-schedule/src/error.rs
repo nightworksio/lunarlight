@@ -1,0 +1,325 @@
+//! Why a text is not a schedule or a quiet window.
+
+use std::fmt;
+
+/// A field of a cron expression, by where it stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Field {
+    /// The first field: the minute, 0 to 59.
+    Minute,
+    /// The second field: the hour, 0 to 23.
+    Hour,
+    /// The third field: the day of the month, 1 to 31.
+    Day,
+    /// The fourth field: the month, 1 to 12.
+    Month,
+    /// The fifth field: the day of the week, 0 to 7, Sunday both first and
+    /// last.
+    Weekday,
+}
+
+impl Field {
+    /// Every field, in the order an expression writes them.
+    pub const ALL: [Self; 5] = [
+        Self::Minute,
+        Self::Hour,
+        Self::Day,
+        Self::Month,
+        Self::Weekday,
+    ];
+
+    /// The field's name, in `snake_case`, as a vector writes it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Minute => "minute",
+            Self::Hour => "hour",
+            Self::Day => "day",
+            Self::Month => "month",
+            Self::Weekday => "weekday",
+        }
+    }
+
+    /// The least and the most value the field takes, both included.
+    #[must_use]
+    pub const fn bounds(self) -> (u8, u8) {
+        match self {
+            Self::Minute => (0, 59),
+            Self::Hour => (0, 23),
+            Self::Day => (1, 31),
+            Self::Month => (1, 12),
+            Self::Weekday => (0, 7),
+        }
+    }
+}
+
+/// Why a text is not a schedule or a quiet window.
+///
+/// Each holds numbers and the field it is about, and nothing of the text, so
+/// any of them may be printed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Error {
+    /// The text is longer than `limit` bytes, which no schedule needs.
+    TooLong {
+        /// The most bytes a text may have.
+        limit: usize,
+    },
+    /// The expression has `found` fields where it needs five.
+    Fields {
+        /// How many fields it has.
+        found: usize,
+    },
+    /// The text starts with `@` and is not one of the four shortcuts:
+    /// `@hourly`, `@daily`, `@weekly` and `@monthly`.
+    Shortcut,
+    /// A field names a month or a day by a word, such as `JAN` or `MON`.
+    /// Only numbers are read, so that one schedule has one spelling and no
+    /// language's names are assumed.
+    Name {
+        /// The field the word is in.
+        field: Field,
+    },
+    /// A field holds `L`, `W`, `#` or `?`, which other dialects of cron read
+    /// (the last day, the nearest weekday, the nth weekday, no value) and
+    /// this one does not: one reader that took them and another that did not
+    /// would fire the same text on different days.
+    Special {
+        /// The field it is in.
+        field: Field,
+    },
+    /// A part of a field is not a number, a range, `*` or one of those with
+    /// a step: empty, signed, or holding something else.
+    Value {
+        /// The field it is in.
+        field: Field,
+    },
+    /// A number is outside its field's bounds.
+    OutOfBounds {
+        /// The field it is in.
+        field: Field,
+    },
+    /// A range starts after it ends, such as `5-1`. Cron has never read one
+    /// as wrapping around, so it is refused rather than guessed.
+    Backwards {
+        /// The field it is in.
+        field: Field,
+    },
+    /// A step is zero, or larger than the field's most value.
+    Step {
+        /// The field it is in.
+        field: Field,
+    },
+    /// The expression names only days its months never have, such as the
+    /// 30th of February, so it would never fire.
+    Never,
+    /// A quiet window is not two times of day joined by `-`, each written
+    /// `H:MM` or `HH:MM`.
+    Window,
+    /// A time of day has an hour past 23 or a minute past 59.
+    Time,
+    /// A quiet window starts and ends at the same minute. It would read as a
+    /// window while muting nothing, so it is none.
+    NoWidth,
+}
+
+impl Error {
+    /// The error's kind, in `snake_case`: what a caller matches on, whatever
+    /// the message is worded as, and what a vector expects.
+    #[must_use]
+    pub const fn kind(self) -> &'static str {
+        match self {
+            Self::TooLong { .. } => "too_long",
+            Self::Fields { .. } => "fields",
+            Self::Shortcut => "shortcut",
+            Self::Name { .. } => "name",
+            Self::Special { .. } => "special",
+            Self::Value { .. } => "value",
+            Self::OutOfBounds { .. } => "out_of_bounds",
+            Self::Backwards { .. } => "backwards",
+            Self::Step { .. } => "step",
+            Self::Never => "never",
+            Self::Window => "window",
+            Self::Time => "time",
+            Self::NoWidth => "no_width",
+        }
+    }
+
+    /// The field the error is about, where it is about one.
+    #[must_use]
+    pub const fn field(self) -> Option<Field> {
+        match self {
+            Self::Name { field }
+            | Self::Special { field }
+            | Self::Value { field }
+            | Self::OutOfBounds { field }
+            | Self::Backwards { field }
+            | Self::Step { field } => Some(field),
+            _ => None,
+        }
+    }
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::TooLong { limit } => write!(f, "the text is longer than {limit} bytes"),
+            Self::Fields { found } => {
+                write!(f, "the expression has {found} fields where it needs five")
+            }
+            Self::Shortcut => {
+                f.write_str("the shortcut is none of @hourly, @daily, @weekly and @monthly")
+            }
+            Self::Name { field } => {
+                write!(
+                    f,
+                    "the {} field names a word where it needs a number",
+                    field.name()
+                )
+            }
+            Self::Special { field } => write!(
+                f,
+                "the {} field holds L, W, # or ?, which this cron does not read",
+                field.name()
+            ),
+            Self::Value { field } => write!(
+                f,
+                "the {} field holds a part that is no number, range or step",
+                field.name()
+            ),
+            Self::OutOfBounds { field } => {
+                let (low, high) = field.bounds();
+                write!(
+                    f,
+                    "the {} field holds a number outside {low} to {high}",
+                    field.name()
+                )
+            }
+            Self::Backwards { field } => {
+                write!(
+                    f,
+                    "the {} field holds a range that starts after it ends",
+                    field.name()
+                )
+            }
+            Self::Step { field } => {
+                let (_, high) = field.bounds();
+                write!(
+                    f,
+                    "the {} field holds a step that is not 1 to {high}",
+                    field.name()
+                )
+            }
+            Self::Never => f.write_str("the expression names only days its months never have"),
+            Self::Window => f.write_str("the window is not two times of day joined by -"),
+            Self::Time => f.write_str("the window holds an hour past 23 or a minute past 59"),
+            Self::NoWidth => f.write_str("the window starts and ends at the same minute"),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_error_has_a_kind_and_a_message_without_the_text() {
+        let errors = [
+            (
+                Error::TooLong { limit: 9 },
+                "too_long",
+                "the text is longer than 9 bytes",
+            ),
+            (
+                Error::Fields { found: 4 },
+                "fields",
+                "the expression has 4 fields where it needs five",
+            ),
+            (
+                Error::Shortcut,
+                "shortcut",
+                "the shortcut is none of @hourly, @daily, @weekly and @monthly",
+            ),
+            (
+                Error::Name {
+                    field: Field::Weekday,
+                },
+                "name",
+                "the weekday field names a word where it needs a number",
+            ),
+            (
+                Error::Special { field: Field::Day },
+                "special",
+                "the day field holds L, W, # or ?, which this cron does not read",
+            ),
+            (
+                Error::Value {
+                    field: Field::Minute,
+                },
+                "value",
+                "the minute field holds a part that is no number, range or step",
+            ),
+            (
+                Error::OutOfBounds { field: Field::Hour },
+                "out_of_bounds",
+                "the hour field holds a number outside 0 to 23",
+            ),
+            (
+                Error::Backwards {
+                    field: Field::Month,
+                },
+                "backwards",
+                "the month field holds a range that starts after it ends",
+            ),
+            (
+                Error::Step {
+                    field: Field::Minute,
+                },
+                "step",
+                "the minute field holds a step that is not 1 to 59",
+            ),
+            (
+                Error::Never,
+                "never",
+                "the expression names only days its months never have",
+            ),
+            (
+                Error::Window,
+                "window",
+                "the window is not two times of day joined by -",
+            ),
+            (
+                Error::Time,
+                "time",
+                "the window holds an hour past 23 or a minute past 59",
+            ),
+            (
+                Error::NoWidth,
+                "no_width",
+                "the window starts and ends at the same minute",
+            ),
+        ];
+        for (error, kind, message) in errors {
+            assert_eq!(error.kind(), kind);
+            assert_eq!(error.to_string(), message);
+        }
+    }
+
+    #[test]
+    fn an_error_about_a_field_names_it() {
+        assert_eq!(Error::Step { field: Field::Day }.field(), Some(Field::Day));
+        assert_eq!(Error::Never.field(), None);
+        assert_eq!(Error::Fields { found: 6 }.field(), None);
+    }
+
+    #[test]
+    fn each_field_has_a_name_and_bounds() {
+        let names: Vec<_> = Field::ALL.iter().map(|field| field.name()).collect();
+        assert_eq!(names, ["minute", "hour", "day", "month", "weekday"]);
+        let bounds: Vec<_> = Field::ALL.iter().map(|field| field.bounds()).collect();
+        assert_eq!(bounds, [(0, 59), (0, 23), (1, 31), (1, 12), (0, 7)]);
+    }
+}
