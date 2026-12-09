@@ -121,6 +121,8 @@ mod spelling;
 mod stream;
 
 #[cfg(test)]
+mod tables;
+#[cfg(test)]
 mod testing;
 
 pub use alike::{Alike, Difference};

@@ -3,7 +3,7 @@
 use lunarlight_secret::withheld::{ACCOUNT_WORDS, CREDENTIAL_WORDS, WHOLE_WORDS};
 
 /// Keys whose value is a credential.
-const CREDENTIALS: &[&str] = &[
+pub(crate) const CREDENTIALS: &[&str] = &[
     "authorization",
     "proxy_authorization",
     "cookie",
@@ -47,7 +47,7 @@ const CREDENTIALS: &[&str] = &[
 /// What the name of a credential ends with, whatever it is for: `DB_PASSWORD`,
 /// `githubToken`, `PGPASSWORD`. An ending and not a word within, so that
 /// `max_tokens`, `csrf_token_name` and `API_KEY_FILE` are none.
-const CREDENTIAL_ENDINGS: &[&str] = &[
+pub(crate) const CREDENTIAL_ENDINGS: &[&str] = &[
     "_password",
     "_passwd",
     "_pwd",
@@ -64,27 +64,27 @@ const CREDENTIAL_ENDINGS: &[&str] = &[
 
 /// The same, where the ending must be a word of its own: `DB_PASS` and `dbPass`,
 /// and neither `bypass` nor `compass`.
-const CREDENTIAL_LAST_WORDS: &[&str] = &["_pass"];
+pub(crate) const CREDENTIAL_LAST_WORDS: &[&str] = &["_pass"];
 
 /// What says how something went, and is no password.
-const RESULTS: &[&str] = &[
+pub(crate) const RESULTS: &[&str] = &[
     "true", "false", "null", "ok", "yes", "no", "done", "passed", "failed", "skipped",
 ];
 
 /// Units a count is written with.
-const UNITS: &[&str] = &["%", "ns", "us", "ms", "s", "m", "h", "Hz", "kHz"];
+pub(crate) const UNITS: &[&str] = &["%", "ns", "us", "ms", "s", "m", "h", "Hz", "kHz"];
 
 /// Accounts and services that have a password, as the end of what is before
 /// `pass`. None of them ends a word that is something else before it, as `com`
 /// does in `compass`.
-const ACCOUNTS: &[&str] = &[
+pub(crate) const ACCOUNTS: &[&str] = &[
     "db", "database", "sql", "postgres", "pg", "mongo", "redis", "rabbitmq", "amqp", "smtp",
     "imap", "mail", "ftp", "ssh", "user", "username", "admin", "root", "api", "http", "https",
     "proxy", "ldap", "vpn", "wifi", "login", "account", "server", "auth", "keystore",
 ];
 
 /// Keys whose value is private content rather than a credential.
-const PRIVATE_CONTENT: &[&str] = &["filename", "original_filename", "source_filename"];
+pub(crate) const PRIVATE_CONTENT: &[&str] = &["filename", "original_filename", "source_filename"];
 
 /// How an entry is compared with a key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

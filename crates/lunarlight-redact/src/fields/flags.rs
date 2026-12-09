@@ -7,10 +7,10 @@ use crate::keys::Keys;
 use crate::scan::{self, is_space};
 
 /// Flags that take a user and a password, `name:password`.
-const LOGINS: &[&str] = &["-u", "-U", "--user", "--proxy-user"];
+pub(crate) const LOGINS: &[&str] = &["-u", "-U", "--user", "--proxy-user"];
 
 /// Commands whose `-p` has the password right after it, with no space.
-const DATABASES: &[&str] = &[
+pub(crate) const DATABASES: &[&str] = &[
     "mysql",
     "mysqldump",
     "mysqladmin",
@@ -21,7 +21,7 @@ const DATABASES: &[&str] = &[
 ];
 
 /// Words between two flags that a sentence is about.
-const BETWEEN: &[&str] = &[
+pub(crate) const BETWEEN: &[&str] = &[
     "or", "and", "with", "without", "before", "after", "not", "plus", "to", "from",
 ];
 

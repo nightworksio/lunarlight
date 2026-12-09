@@ -1,0 +1,64 @@
+// Every pattern and every list of words is the Rust crate's, as the crate's own test writes them
+// into its tables, so the two cannot drift.
+import { expect, test } from 'vitest';
+
+import * as block from '../src/block.ts';
+import * as fields from '../src/fields.ts';
+import * as flags from '../src/flags.ts';
+import * as keys from '../src/keys.ts';
+import { READINGS } from '../src/rules.ts';
+import { LOOK } from '../src/scan.ts';
+import { RANDOM, shapes } from '../src/shape.ts';
+import { LONGEST } from '../src/stream.ts';
+import * as values from '../src/values.ts';
+import { rust } from './rust.ts';
+
+test('the shapes that ship are those of the Rust crate', () => {
+    expect(rust['SHAPES']).toEqual(
+        shapes.map(({ name, pattern, proof }) => [name, pattern, proof ?? null]),
+    );
+});
+
+test.each([
+    ['NAME', block.PRIVATE_KEY.name],
+    ['PATTERN', block.PRIVATE_KEY.pattern],
+    ['RANDOM', RANDOM],
+    ['WITHIN', block.WITHIN],
+    ['HEADER', block.HEADER],
+    ['BODY', block.BODY],
+    ['BODY_START', block.BODY_START],
+    ['NESTED', fields.NESTED],
+    ['PLACE', values.PLACE],
+    ['NEXT', fields.NEXT],
+    ['BELOW', fields.BELOW],
+    ['SOURCE_ENDS', fields.SOURCE_ENDS],
+    ['SOURCE', fields.SOURCE],
+    ['ABOUT', values.ABOUT],
+    ['ONE_WORD', fields.ONE_WORD],
+    ['WORDS', fields.WORDS],
+    ['DATABASES', flags.DATABASES],
+    ['BETWEEN', flags.BETWEEN],
+    ['CREDENTIALS', keys.CREDENTIALS],
+    ['CREDENTIAL_ENDINGS', keys.CREDENTIAL_ENDINGS],
+    ['CREDENTIAL_LAST_WORDS', keys.CREDENTIAL_LAST_WORDS],
+    ['RESULTS', keys.RESULTS],
+    ['UNITS', keys.UNITS],
+    ['ACCOUNTS', keys.ACCOUNTS],
+    ['PRIVATE_CONTENT', keys.PRIVATE_CONTENT],
+    ['LOOK', LOOK],
+    ['SHORTEST_KEY', fields.SHORTEST_KEY],
+    ['SHORTEST_PASSWORD', values.SHORTEST_PASSWORD],
+    ['LONGEST_NAME', values.LONGEST_NAME],
+    ['FULL', block.FULL],
+    ['RUN', block.RUN],
+    ['READINGS', READINGS],
+    ['LONGEST', LONGEST],
+    ['LONGEST_EDGE', block.LONGEST_EDGE],
+])('the Rust crate has the same %s', (name, value) => {
+    expect(value).toEqual(rust[name]);
+});
+
+test('flags that take a login are the same in either case', () => {
+    const logins = (rust['LOGINS'] as string[]).map((flag) => flag.toLowerCase());
+    expect(flags.LOGINS).toEqual(Array.from(new Set(logins)));
+});

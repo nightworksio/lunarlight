@@ -6,7 +6,7 @@ namespace Lunarlight\Redact\Tests;
 
 use Lunarlight\Redact\Redactor;
 use Lunarlight\Redact\Shape;
-use Lunarlight\Tools\RustConstants;
+use Lunarlight\Tools\Tables;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
@@ -79,10 +79,10 @@ final class WorkTest extends TestCase
      */
     private static function pairs(): iterable
     {
-        $parts = array_map(
-            static fn(string|int $part): string => str_replace('<>', '', (string) $part),
-            RustConstants::in('crates/lunarlight-redact/src/testing.rs', 'PARTS'),
-        );
+        $parts = Tables::of('redact')['PARTS'] ?? null;
+        self::assertIsArray($parts);
+        self::assertContainsOnlyString($parts);
+        $parts = array_map(static fn(string $part): string => str_replace('<>', '', $part), $parts);
         self::assertCount(54, $parts);
         foreach (['', ...$parts] as $first) {
             foreach ($parts as $second) {

@@ -53,10 +53,10 @@ pub(crate) const BODY_START: &str = r"(?:^|[^A-Za-z0-9+/=])((?:MII[A-Za-z0-9+/]{
 pub(crate) const RUN: usize = 128;
 
 /// The lines of a key that are not its body.
-const HEADER: &str = r"(?:^|[ \t])(?:Proc-Type|DEK-Info|Version|Comment): ";
+pub(crate) const HEADER: &str = r"(?:^|[ \t])(?:Proc-Type|DEK-Info|Version|Comment): ";
 
 /// A word of a key's body, which may be the end of a string in source code.
-const BODY: &str = r#"^["']?[A-Za-z0-9+/=]+(?:\\+[nr])*["']?[,;\\]*$"#;
+pub(crate) const BODY: &str = r#"^["']?[A-Za-z0-9+/=]+(?:\\+[nr])*["']?[,;\\]*$"#;
 
 /// What only a full line of a key's body is as long as.
 pub(crate) const FULL: usize = 40;

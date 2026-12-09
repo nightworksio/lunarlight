@@ -31,27 +31,27 @@ use crate::keys::{self, Keys};
 use crate::scan::{self, LOOK, is_space};
 use crate::shape::{RANDOM, compiled};
 
-mod flags;
+pub(crate) mod flags;
 mod tags;
 
 /// A list or an object that holds something, and is no place for a value and no
 /// block of source code: a string or a name with a value comes first.
-const NESTED: &str = r#"^[\[{][\[{ \t]*(?:\\*["']|:?[A-Za-z0-9_.-]+[:=])"#;
+pub(crate) const NESTED: &str = r#"^[\[{][\[{ \t]*(?:\\*["']|:?[A-Za-z0-9_.-]+[:=])"#;
 
 /// A place for a value, and not one: `$TOKEN`, `{token}`, `<token>`, `***`.
-const PLACE: &str =
+pub(crate) const PLACE: &str =
     r"^(?:\$\{?[A-Z_][A-Z0-9_]*\}?|\{+[A-Za-z_. ]*\}*|<[A-Za-z_ -]+>|%s|\*+|[|>][+-]?)$";
 
 /// The setting after one that has no value.
-const NEXT: &str = r"^[A-Za-z0-9_.-]+=[^= \t]";
+pub(crate) const NEXT: &str = r"^[A-Za-z0-9_.-]+=[^= \t]";
 
 /// What says that the value is the lines below: the sign that opens a block in
 /// YAML.
-const BELOW: &str = r"^[|>][+0-9-]{0,2}$";
+pub(crate) const BELOW: &str = r"^[|>][+0-9-]{0,2}$";
 
 /// Words that say something about a value and are none, and the schemes that
 /// stand before one.
-const ABOUT: &[&str] = &[
+pub(crate) const ABOUT: &[&str] = &[
     "none",
     "null",
     "nil",
@@ -74,25 +74,25 @@ const ABOUT: &[&str] = &[
 
 /// Schemes that take one word. Such a word may end in `=`, which is no
 /// parameter whose value is the quote after it.
-const ONE_WORD: &[&str] = &["basic", "bearer", "negotiate", "ntlm", "apikey", "dpop"];
+pub(crate) const ONE_WORD: &[&str] = &["basic", "bearer", "negotiate", "ntlm", "apikey", "dpop"];
 
 /// Keys that are words of a language as well. `Het dek: geverfd` is a sentence.
-const WORDS: &[&str] = &["kek", "dek"];
+pub(crate) const WORDS: &[&str] = &["kek", "dek"];
 
 /// The fewest characters a key that encrypts another is written with: 16 bytes.
-const SHORTEST_KEY: usize = 16;
+pub(crate) const SHORTEST_KEY: usize = 16;
 
 /// The fewest characters of a password that is told by how it reads. Less is the
 /// `app1:app1` of a container's user, and the `2nd` of a second pass.
-const SHORTEST_PASSWORD: usize = 8;
+pub(crate) const SHORTEST_PASSWORD: usize = 8;
 
 /// The longest key there is. What is before that belongs to something else.
-const LONGEST_NAME: usize = 64;
+pub(crate) const LONGEST_NAME: usize = 64;
 
 /// What an assignment in source code ends with, and what is in one that calls
 /// something.
-const SOURCE_ENDS: &[u8] = b";";
-const SOURCE: &[u8] = b"([{$";
+pub(crate) const SOURCE_ENDS: &[u8] = b";";
+pub(crate) const SOURCE: &[u8] = b"([{$";
 
 static PATTERNS: LazyLock<Result<Fields, RuleError>> = LazyLock::new(|| {
     let pattern = |text| compiled("key", text);

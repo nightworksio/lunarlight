@@ -8,7 +8,7 @@ use crate::report::Report;
 use crate::rules::{Carried, OVERLONG, READINGS, Rules, Span, breaks, line_end, lines};
 
 /// The longest line that is read whole, unless the caller says otherwise.
-const LONGEST: usize = 64 * 1024;
+pub(crate) const LONGEST: usize = 64 * 1024;
 
 /// Redacts text that arrives in pieces.
 ///

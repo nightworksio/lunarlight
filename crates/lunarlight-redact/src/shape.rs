@@ -31,7 +31,7 @@ mod syntax;
 /// wherever it follows an escape: in `token%3D…` and in a literal `\n…` the
 /// character before the token is a letter. Where a token's own characters could
 /// begin another one, as in a run of `eyJ`, the escapes are named instead.
-const SHAPES: &[(&str, &str, Option<&str>)] = &[
+pub(crate) const SHAPES: &[(&str, &str, Option<&str>)] = &[
     // The one shape that goes on past its line. `block` reads it, and this is
     // where it begins.
     (block::NAME, block::PATTERN, None),
