@@ -31,7 +31,7 @@ LABEL = "ci-red"
 TITLE = "main is red"
 DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
 # The workflows watched, by file, and red.yml's `workflow_run` names them.
-WATCHED = ["ci", "php", "security", "sonar", "fuzz", "whole", "pins", "codeql"]
+WATCHED = ["ci", "php", "security", "sonar", "fuzz", "whole", "pins", "codeql", "release"]
 # How long each scheduled workflow may go without a scheduled run: its
 # period and two hours more, since GitHub starts a scheduled run late when
 # it is busy.
@@ -39,6 +39,7 @@ WINDOWS = {
     "ci": datetime.timedelta(hours=26),
     "fuzz": datetime.timedelta(hours=26),
     "whole": datetime.timedelta(hours=26),
+    "release": datetime.timedelta(hours=26),
     "pins": datetime.timedelta(days=8),
     "codeql": datetime.timedelta(days=8),
 }

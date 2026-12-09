@@ -69,6 +69,10 @@ case "$what" in
     ;;
 esac
 
+# The archive, for the step that attests where it was built.
+if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+  echo "archive=${archive}" >> "$GITHUB_OUTPUT"
+fi
 if [[ "${DRY_RUN:-}" == 1 ]]; then
   echo "release: would attach ${archive} to ${tag}"
   exit 0
