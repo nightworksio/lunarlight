@@ -99,11 +99,6 @@ packages/ts/secret/src/login.ts:cut
 packages/ts/statement/src/own/amount.ts:cut
 packages/ts/webhook/src/bytes.ts:cut
 
-# Not in Q13: problem's and redact's Rust probes write canonical JSON the
-# same way.
-packages/ts/problem/test/answer.ts:canonical
-packages/ts/redact/test/rust/inputs.ts:canonical
-
 # Q13.5: time and calendar arithmetic is written once, in bytes.
 packages/ts/schedule/src/calendar.ts:leap
 packages/ts/statement/src/own/date.ts:leap
