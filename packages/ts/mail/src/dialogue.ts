@@ -1,6 +1,7 @@
 // One SMTP session as values (RFC 5321): it hands out the bytes to send, reads the bytes
 // received, and asks for TLS where it needs it, so any stream on any runtime carries it.
 
+import { upper } from '@nightworksio/lunarlight-bytes';
 import { SecretText } from '@nightworksio/lunarlight-secret';
 
 import type { Auth, Mechanism } from './auth.ts';
@@ -395,9 +396,4 @@ function refusal(reply: Reply, stage: Stage): MailError {
         code: reply.code,
         enhanced: reply.enhanced,
     });
-}
-
-/** `text` with each ASCII small letter as its capital. */
-function upper(text: string): string {
-    return text.replace(/[a-z]/g, (small) => small.toUpperCase());
 }

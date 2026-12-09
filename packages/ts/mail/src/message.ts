@@ -1,5 +1,7 @@
 // A message, written as RFC 5322 and RFC 2045 to 2047 say, and the envelope it is sent in.
 
+import { lower } from '@nightworksio/lunarlight-bytes';
+
 import type { Address, Mailbox, MessageId } from './address.ts';
 import { type Attachment, MIXED_BOUNDARY, RELATED_BOUNDARY } from './attachment.ts';
 import { bytesOf, wellFormed } from './characters.ts';
@@ -456,9 +458,4 @@ function multipart(media: string, boundary: string, parts: readonly Piece[][]): 
 /** A body part's fields and its body in the quoted-printable encoding. */
 function part(media: string, body: string): string {
     return `Content-Type: ${media}; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n${quotedPrintable(body)}`;
-}
-
-/** `text` with each ASCII capital as its small letter. */
-function lower(text: string): string {
-    return text.replace(/[A-Z]/g, (capital) => capital.toLowerCase());
 }

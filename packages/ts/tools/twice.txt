@@ -36,8 +36,6 @@ packages/ts/webhook/src/bytes.ts:hex
 # Q13.14: TS case folding beside `bytes.lower`.
 packages/ts/bytes/src/text.ts:lower
 packages/ts/http/src/retry.ts:lowered
-packages/ts/mail/src/address.ts:lowered
-packages/ts/mail/src/message.ts:lower
 packages/ts/statement/src/own/text.ts:asciiLower
 
 # Q13.5: the strict JSON reader in bytes asks whether a value is an object.

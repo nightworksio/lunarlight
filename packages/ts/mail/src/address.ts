@@ -1,6 +1,8 @@
 // An address, `local@domain`, a mailbox, an address with the name it is shown by, and a message's
 // id, each read from what a person or a configuration writes.
 
+import { lower as lowered } from '@nightworksio/lunarlight-bytes';
+
 import {
     ascii,
     bytesOf,
@@ -89,11 +91,6 @@ export class Address {
     toString(): string {
         return `${this.local}@${this.domain}`;
     }
-}
-
-/** `text` with each ASCII capital as its small letter. */
-function lowered(text: string): string {
-    return text.replace(/[A-Z]/g, (capital) => capital.toLowerCase());
 }
 
 /** A mailbox: an address and the display name it is shown by, if any. */
