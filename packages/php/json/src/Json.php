@@ -133,7 +133,12 @@ final class Json
         foreach ($this->repeats as [$earlier]) {
             $this->slots[$earlier]['shadowed'] = true;
         }
-        usort($this->repeats, static fn(array $one, array $other): int => $one[1] <=> $other[1]);
+        usort($this->repeats, static fn(
+            #[SensitiveParameter]
+            array $one,
+            #[SensitiveParameter]
+            array $other,
+        ): int => $one[1] <=> $other[1]);
         // A value's node holds its children's, which start after it, so the last is made first.
         $nodes = [];
         for ($index = \count($this->slots) - 1; $index >= 0; --$index) {
@@ -148,7 +153,10 @@ final class Json
                 $slot['shadowed'],
             );
         }
-        $duplicates = array_map(static fn(array $repeat): array => [$repeat[2], $repeat[3]], $this->repeats);
+        $duplicates = array_map(static fn(
+            #[SensitiveParameter]
+            array $repeat,
+        ): array => [$repeat[2], $repeat[3]], $this->repeats);
 
         $values = array_map(static fn(int $index): Node => $nodes[$index], array_keys($this->slots));
 

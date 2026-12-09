@@ -41,7 +41,11 @@ final readonly class Node
     {
         return array_reduce(
             $this->path,
-            static fn(Pointer $pointer, int|string $step): Pointer => $pointer->child((string) $step),
+            static fn(
+                Pointer $pointer,
+                #[SensitiveParameter]
+                int|string $step,
+            ): Pointer => $pointer->child((string) $step),
             Pointer::root(),
         );
     }

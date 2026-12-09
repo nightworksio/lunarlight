@@ -82,7 +82,7 @@ final readonly class Pointer
     public function written(): string
     {
         return implode('', array_map(
-            static fn(string $token): string => '/' . strtr($token, ['~' => '~0', '/' => '~1']),
+            static fn(#[SensitiveParameter] string $token): string => '/' . strtr($token, ['~' => '~0', '/' => '~1']),
             $this->parts,
         ));
     }
