@@ -185,7 +185,7 @@ mod runner {
 
     /// The bytes `hex` writes, two digits each.
     fn hex_bytes(hex: &str) -> Vec<u8> {
-        assert!(hex.len() % 2 == 0, "{hex} is hex of whole bytes");
+        assert!(hex.len().is_multiple_of(2), "{hex} is hex of whole bytes");
         (0..hex.len())
             .step_by(2)
             .map(|at| u8::from_str_radix(&hex[at..at + 2], 16).expect("hex"))
