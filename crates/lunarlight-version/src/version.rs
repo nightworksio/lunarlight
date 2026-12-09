@@ -50,6 +50,12 @@ impl Limits {
         self.length
     }
 
+    /// The most bytes a version may have.
+    #[must_use]
+    pub const fn most_length(self) -> usize {
+        self.length
+    }
+
     /// Whether `text` is within the limits and is not empty.
     pub(crate) fn hold(self, text: &str) -> Result<(), Error> {
         if text.len() > self.length {

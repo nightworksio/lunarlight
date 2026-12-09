@@ -77,7 +77,7 @@ fn a_version_newer_than_the_running_one_is_later_and_a_candidate_precedes_its_re
 
 #[test]
 fn the_limit_is_on_the_bytes_read() {
-    assert_eq!(Limits::default().length(), 256);
+    assert_eq!(Limits::default().most_length(), 256);
     for scheme in [
         Scheme::SemVer,
         Scheme::Composer,
