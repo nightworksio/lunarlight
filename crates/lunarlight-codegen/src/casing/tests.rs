@@ -138,7 +138,7 @@ fn a_name_joined_by_marks_splits_back_into_its_words() {
     let pieces = [
         "a", "B", "c", "D", "1", "2", "_", "-", " ", ".", "\u{e9}", "HTTP", "Server", "id", "x9",
     ];
-    let mut random = Random(0x0c0d_e9e0_0c0d_e9e0);
+    let mut random = Random::new(0x0c0d_e9e0_0c0d_e9e0);
     for _ in 0..5_000 {
         let text = random.text(&pieces);
         let found = words(&text);

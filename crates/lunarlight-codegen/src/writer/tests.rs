@@ -190,7 +190,7 @@ fn a_python_docstring_says_its_text_whatever_the_text_holds() {
     let pieces = [
         "a", " ", "\"", "\\", "\n", "\t", "'", "\u{202e}", "\u{e9}", "x", "N", "{",
     ];
-    let mut random = Random(0xd0c5_7a1e_d0c5_7a1e);
+    let mut random = Random::new(0xd0c5_7a1e_d0c5_7a1e);
     for _ in 0..5_000 {
         let text = random.text(&pieces);
         let doc = written(Language::Python, |writer| {
@@ -217,7 +217,7 @@ fn no_comment_holds_what_ends_it_or_hides() {
     let pieces = [
         "a", " ", "*/", "/", "*", "?>", "\n", "\r", "\u{2028}", "\u{202e}", "\u{1b}", "\t",
     ];
-    let mut random = Random(0xc0de_c0de_c0de_c0de);
+    let mut random = Random::new(0xc0de_c0de_c0de_c0de);
     for _ in 0..3_000 {
         let text = random.text(&pieces);
         for language in [

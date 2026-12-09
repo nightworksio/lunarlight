@@ -166,7 +166,7 @@ fn a_literal_reads_back_as_its_text_in_its_language() {
         "\u{e0041}",
         "\u{fffd}",
     ];
-    let mut random = Random(0x11fe_7e11_11fe_7e11);
+    let mut random = Random::new(0x11fe_7e11_11fe_7e11);
     for _ in 0..4_000 {
         let text = random.text(&pieces);
         for language in Language::ALL {

@@ -261,7 +261,7 @@ fn every_name_made_is_one_its_language_takes() {
         "\u{e9}",
         "async",
     ];
-    let mut random = Random(0x5afe_c0de_5afe_c0de);
+    let mut random = Random::new(0x5afe_c0de_5afe_c0de);
     for _ in 0..5_000 {
         let text = random.text(&pieces);
         for language in Language::ALL {
