@@ -93,8 +93,8 @@ struct Declared<'t> {
     public: Option<&'t str>,
     system: Option<&'t str>,
     /// Whether it is written so that a browser reads it in quirks mode
-    /// whatever it says: with no name, or with an identifier not written
-    /// as one.
+    /// whatever it says: with an identifier not written as one. No name is
+    /// a name other than `html`, which is quirks mode by itself.
     forced: bool,
 }
 
@@ -129,7 +129,6 @@ fn declared(inner: &str) -> Declared<'_> {
         .trim_start_matches(is_space_char);
     let mut declared = Declared {
         name,
-        forced: name.is_empty(),
         ..Declared::default()
     };
     if rest.is_empty() {
