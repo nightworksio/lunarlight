@@ -51,7 +51,7 @@ final class PercentTest extends TestCase
         foreach ([['100%', 3, PercentKind::Escape], ['%4g', 0, PercentKind::Escape],
             ['%FF', 0, PercentKind::Text], ['a%C3%28', 1, PercentKind::Text],
             ['%41%E2%82', 3, PercentKind::Text], ['é%ED%A0%80', 2, PercentKind::Text],
-            ["\n%FF", 1, PercentKind::Text]] as [$text, $at, $kind]) {
+            ["\n%FF", 1, PercentKind::Text], ['a%41b%42%FF', 8, PercentKind::Text]] as [$text, $at, $kind]) {
             try {
                 Percent::decodeText($text);
                 self::fail("{$text} was decoded");
