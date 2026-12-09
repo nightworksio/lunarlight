@@ -8,7 +8,7 @@
 
 use base64::Engine as _;
 use base64::engine::general_purpose::{STANDARD, STANDARD_NO_PAD, URL_SAFE, URL_SAFE_NO_PAD};
-use lunarlight_http::percent::{Kept, encode};
+use lunarlight_http::percent::{self, Kept};
 use lunarlight_secret::Secret;
 
 /// One way a text carries a value.
@@ -79,9 +79,9 @@ impl Spelling {
         let bytes = value.as_bytes();
         match self {
             Self::Written => value.to_owned(),
-            Self::Url => encode(bytes, Kept::UNRESERVED),
-            Self::Form => form(bytes),
-            Self::FormSpaced => encode(bytes, Kept::FORM),
+            Self::Url => percent::encode(bytes, Kept::UNRESERVED),
+            Self::Form => percent::form(bytes),
+            Self::FormSpaced => percent::encode(bytes, Kept::FORM),
             Self::Json => json(value),
             Self::Base64 => STANDARD.encode(bytes),
             Self::Base64Unpadded => STANDARD_NO_PAD.encode(bytes),
@@ -141,15 +141,6 @@ fn spelled(secret: &Secret<String>, cased: impl Fn(String) -> Vec<String>) -> Ve
             None => Secret::new(text),
         })
         .collect()
-}
-
-/// `bytes` as a form writes them: a space as `+`.
-fn form(bytes: &[u8]) -> String {
-    bytes
-        .split(|byte| *byte == b' ')
-        .map(|part| encode(part, Kept::FORM))
-        .collect::<Vec<_>>()
-        .join("+")
 }
 
 /// `value` as the inside of a JSON string.
