@@ -8,6 +8,13 @@
 [extend]
 useDefault = true
 
+# The data every tool leaves out alike (test_data.py): each component's
+# vectors, hostile on purpose, and every fixtures directory, which holds
+# what a test is handed as it was published.
+[[allowlists]]
+description = "the vectors of each component, and every fixtures directory"
+paths = ['''^vectors/[^/]+/''', '''(^|/)fixtures/''']
+
 # The redactor's own tests: a password made up for them, after a flag and
 # inside a tag, which the test asserts is found.
 [[allowlists]]

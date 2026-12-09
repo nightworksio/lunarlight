@@ -10,7 +10,9 @@ extend-exclude = [
     "target/",
     "Cargo.lock",
     "LICENSE.md",
+    # The data every tool leaves out alike (test_data.py).
     "vectors/*/",
+    "**/fixtures/",
     # The subtags of the language registry, which read as misspelled words.
     "crates/lunarlight-locale/data/",
     "crates/lunarlight-messageformat/data/",
