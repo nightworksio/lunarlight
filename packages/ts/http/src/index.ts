@@ -70,6 +70,7 @@ export {
     percentDecode,
     percentDecodeText,
     percentEncode,
+    percentForm,
 } from './percent.ts';
 export { type Parts, resolve, split } from './reference.ts';
 export { Target, TargetError, type TargetKind } from './target.ts';

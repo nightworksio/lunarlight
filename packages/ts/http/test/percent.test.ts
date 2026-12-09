@@ -7,6 +7,7 @@ import {
     percentDecode,
     percentDecodeText,
     percentEncode,
+    percentForm,
 } from '../src/index.ts';
 
 test('the unreserved characters are kept and every other byte escaped in capitals', () => {
@@ -24,6 +25,12 @@ test('a set keeps what it is told to, but never a percent or a character past AS
     expect(percentEncode('$&', '$')).toBe('$%26');
     expect(percentEncode('aZ09*-._~ /', '', FORM_KEPT)).toBe('aZ09*-._%7E%20%2F');
     expect(percentEncode('a*~/', '/', FORM_KEPT)).toBe('a*%7E/');
+    expect(percentForm('a b+c*~')).toBe('a+b%2Bc*%7E');
+    expect([percentForm('  '), percentForm(''), percentForm(Uint8Array.of(0xc3, 0xa9))]).toEqual([
+        '++',
+        '',
+        '%C3%A9',
+    ]);
 });
 
 test('the lenient decoder reads an escape in either case and anything else as itself', () => {

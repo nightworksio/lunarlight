@@ -41,6 +41,7 @@ import {
     FORM_KEPT,
     UNRESERVED,
     percentEncode,
+    percentForm,
     type Plain,
     jsonBodyOf,
     withJson,
@@ -441,6 +442,9 @@ function percent(input: Fields, path: string): unknown {
         );
     }
     fields(input, ['case', 'text']);
+    if (path.startsWith('percent/form/')) {
+        return percentForm(text(input['text']));
+    }
     if (path.startsWith('percent/decode/')) {
         return [...percentDecode(text(input['text']))];
     }

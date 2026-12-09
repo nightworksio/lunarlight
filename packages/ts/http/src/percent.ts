@@ -1,6 +1,7 @@
 // Percent-encoding, as RFC 3986 writes it (section 2.1), as the Rust crate's `percent` module
 // writes and reads it: one encoder and two decoders, so that every part of a URL is written and read
-// alike. Neither decoder reads `+` as a space: that is a form's rule, not a URL's.
+// alike, and a form's value written as a form writes it. Neither decoder reads `+` as a space: that
+// is a form's rule, not a URL's.
 
 import { type Bytes, lossy, RefusedAt, utf8 } from '@nightworksio/lunarlight-bytes';
 
@@ -53,6 +54,16 @@ export function percentEncode(
         encoded += held.has(character) ? character : `%${hex(byte)}`;
     }
     return encoded;
+}
+
+/**
+ * `bytes`, or a text's UTF-8, as a form writes a value, as the WHATWG URL standard writes
+ * `application/x-www-form-urlencoded`: what {@link FORM_KEPT} keeps as it is, a space as `+`, and
+ * every other byte escaped, a `+` among them.
+ */
+export function percentForm(bytes: Uint8Array | string): string {
+    // Each `%` written starts an escape, a `%` of the text among them, so a `%20` is a space.
+    return percentEncode(bytes, '', FORM_KEPT).replaceAll('%20', '+');
 }
 
 /**
