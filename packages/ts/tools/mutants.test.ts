@@ -3,6 +3,7 @@
 // comment that disables one names the mutators, and gives its reason after a colon.
 import { globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import { expect, test } from 'vitest';
 
@@ -71,4 +72,27 @@ test('every disabled mutant of the packages says why', () => {
         unexplained(readFileSync(join(here, path), 'utf8')).map((found) => `${path}:${found}`),
     );
     expect(bare).toEqual([]);
+});
+
+/** What a configuration of vitest holds that the test below reads. */
+interface Configured {
+    default: { test?: { include?: string[] } };
+}
+
+/** The configuration in `file`, a plain JavaScript module beside the packages. */
+async function configured(file: string): Promise<Configured['default']> {
+    return ((await import(pathToFileURL(join(here, file)).href)) as Configured).default;
+}
+
+test('the mutants are run against every test of what Stryker mutates, and no other', async () => {
+    const mutants = await configured('vitest.mutants.config.js');
+    const plain = await configured('vitest.config.js');
+    const tests = (include: string[] | undefined): string[] =>
+        globSync(include ?? [], { cwd: here }).sort();
+    const run = tests(mutants.test?.include);
+    expect(run).toEqual(tests(['*/test/**/*.test.ts', 'tools/vectors.test.ts']));
+    expect(run.length).toBeGreaterThan(50);
+    expect(tests(plain.test?.include).filter((path) => !run.includes(path))).toEqual(
+        tests(['tools/*.test.ts']).filter((path) => path !== 'tools/vectors.test.ts'),
+    );
 });
