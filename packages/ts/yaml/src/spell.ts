@@ -20,6 +20,11 @@ export type Scalar = null | boolean | bigint | string;
  */
 const STANDS = /^[\t -~ -‧‪-퟿-﻾＀-�\u{10000}-\u{10FFFF}]*$/u;
 
+/** Whether every character of `text` stands as itself in a line. */
+export function stands(text: string): boolean {
+    return STANDS.test(text);
+}
+
 /** The characters that cannot start a plain scalar, as YAML's indicators, and a space. */
 const INDICATORS = '-?:,[]{}#&*!|>\'"%@` ';
 

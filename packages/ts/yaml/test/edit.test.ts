@@ -109,7 +109,7 @@ describe('a value set', () => {
 
     test('over a block scalar leaves the lines after it', () => {
         const block = 'a: |\n  one\n  two\n\n# next\nb: 1\n';
-        expect(set(block, ['a'], 'three')).toBe('a: three\n\n# next\nb: 1\n');
+        expect(set(block, ['a'], 'three')).toBe('a: |-\n  three\n\n# next\nb: 1\n');
         expect(set('a: >-\n  one\n', ['a'], 'three')).toBe('a: three\n');
     });
 

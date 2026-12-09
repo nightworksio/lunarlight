@@ -85,8 +85,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     webhook: 9_100,
     // The scanner and the parser of the whole syntax, written again so that every text is read and
     // refused as the Rust crate's parser reads it, the reader of the core schema's values, and the
-    // edit that writes one scalar at a path.
-    yaml: 13_500,
+    // edit that writes one scalar at a path, a literal block as a block.
+    yaml: 14_000,
 };
 
 // The components named on the command line, or every one.

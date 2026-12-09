@@ -8,6 +8,7 @@
 
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 
+import { literal } from './block.ts';
 import { YamlError, type Reason } from './error.ts';
 import { utf8Length } from './input.ts';
 import { type Event, Parser } from './parser.ts';
@@ -28,7 +29,10 @@ const STEP = 2;
  * in decimal digits, from 0, without a leading zero. The empty path names the document's own
  * value. Text keeps the style of the value it replaces where that style holds it, and is quoted
  * wherever a reader would take it for anything else. A value that already says what the new one
- * says is left as it is.
+ * says is left as it is. A text written over a literal block is a literal block where one can hold
+ * it there: its lines at the column the old ones stood at, the comment after its `|` kept, and the
+ * chomping indicator the one that says how the text ends; where none can, it is written as a text
+ * over any other scalar is, in double quotes where it holds a line end.
  *
  * @throws {YamlError} whatever {@link read} refuses the text for; `no_path` where a key or an index
  * on the path is not there, `mismatch` where the path steps into a scalar or names an item by what
@@ -114,6 +118,11 @@ type Found =
           readonly member: boolean;
           /** Whether it is written with a tag, which a new value takes the place of. */
           readonly tagged: boolean;
+          /**
+           * The column of what holds it, which a block's indentation indicator counts from: a block
+           * mapping's keys, or the `-` of a block sequence's item where the `-` is on its line.
+           */
+          readonly holder: number | undefined;
       }
     | {
           readonly scalar: false;
@@ -231,6 +240,7 @@ class Walker {
         // part of it.
         const quoted = style === 'single' || style === 'double';
         const last = block ? trimmed(this.#chars, end) : end;
+        const frame = this.#open.at(-1);
         return {
             scalar: true,
             start,
@@ -238,8 +248,14 @@ class Walker {
             style,
             text,
             flow,
-            member: this.#open.at(-1)?.mapping === true,
+            member: frame?.mapping === true,
             tagged,
+            holder:
+                frame === undefined || frame.flow
+                    ? undefined
+                    : frame.mapping
+                      ? frame.column
+                      : dash(this.#chars, start),
         };
     }
 
@@ -398,6 +414,18 @@ function column(chars: readonly string[], at: number): number {
     return at - line;
 }
 
+/**
+ * The column of the `-` that the line of character `start` holds just before it, past white space
+ * alone: that of the item a scalar at `start` is.
+ */
+function dash(chars: readonly string[], start: number): number | undefined {
+    let at = start;
+    while (chars[at - 1] === ' ' || chars[at - 1] === '\t') {
+        at--;
+    }
+    return chars[at - 1] === '-' ? column(chars, at - 1) : undefined;
+}
+
 /** `end` moved back over the white space and the line breaks before it. */
 function trimmed(chars: readonly string[], end: number): number {
     let at = end;
@@ -445,6 +473,14 @@ function replaced(
 ): string {
     if (says(target, value)) {
         return chars.join('');
+    }
+    // A literal block takes a text as a block where one can hold it.
+    const block =
+        target.style === 'literal' && typeof value === 'string'
+            ? literal(chars, own(chars, target.start), target.holder, value, lineEnd(chars))
+            : undefined;
+    if (block !== undefined) {
+        return [...chars.slice(0, target.start), block[1], ...chars.slice(block[0])].join('');
     }
     let spelled = scalar(value, target.style, target.flow);
     let [start, end] = [target.start, target.end];
