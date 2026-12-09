@@ -28,7 +28,7 @@ lunarlight-problem = { workspace = true, optional = true }
 jiff = { workspace = true, features = ["tzdb-bundle-always"] }
 # Every vector answered, and every wrong answer named at once, and a clock
 # that stands still.
-lunarlight-testkit = { workspace = true, features = ["clock"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "vectors"] }
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 
