@@ -53,7 +53,8 @@ $replay->finish(); // throws Strayed where a request was not recorded, or a reco
   it is for, `psr/http-client` with a PSR-7 implementation or
   `symfony/http-client`, which Composer suggests and does not install.
   Nothing that answers is PSR-18's `NetworkExceptionInterface` or Symfony's
-  `TransportException`, as `Unreachable`, with the `Failure` it was.
+  `TransportException`, as `Unreachable`, with how far the request got, as
+  `nightworksio/lunarlight-http`'s `Unanswered` says it.
 - `Cassette::fromJson` and `toJson` read and write the file's text, read within
   `Limits`, 16 MiB unless the caller sets its own.
   Nothing here reads or writes a file.

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Cassette;
 
+use Lunarlight\Http\HttpError;
+use Lunarlight\Http\Unanswered;
 use Lunarlight\Secret\Withholder;
 
 /**
@@ -71,18 +73,19 @@ final class Replay implements Http
     /**
      * Answers as the cassette says.
      *
-     * @throws Unanswered where the cassette holds no answer to `request`, as {@see Failure::Refused},
-     *                    or holds that nothing answered it
+     * @throws HttpError where the cassette holds no answer to `request`, as {@see Unanswered::Refused},
+     *                   or holds that nothing answered it
      */
     public function send(Sent $request): Received
     {
-        $exchange = $this->answering($request) ?? throw new Unanswered(
-            Failure::Refused,
+        $exchange = $this->answering($request) ?? throw new HttpError(
+            Unanswered::Refused,
+            $request->url(),
             'the cassette holds no answer to it',
         );
         $answer = $exchange->answer;
-        if ($answer instanceof Failure) {
-            throw new Unanswered($answer, 'it was recorded as unanswered');
+        if ($answer instanceof Unanswered) {
+            throw new HttpError($answer, $request->url(), 'it was recorded as unanswered');
         }
 
         return new Received($answer->status, $answer->headers(), $answer->body()->bytes());

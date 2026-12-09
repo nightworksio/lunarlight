@@ -7,7 +7,7 @@ namespace Lunarlight\Cassette\Symfony;
 use Closure;
 use Lunarlight\Cassette\Http;
 use Lunarlight\Cassette\Sent;
-use Lunarlight\Cassette\Unanswered;
+use Lunarlight\Http\HttpError;
 use SensitiveParameter;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -109,8 +109,8 @@ final class Client implements HttpClientInterface
         }
         try {
             $received = $http->send(new Sent($method, $url, $headers, self::body($options['body'] ?? '')));
-        } catch (Unanswered $unanswered) {
-            throw new Unreachable($unanswered);
+        } catch (HttpError $error) {
+            throw new Unreachable($error);
         }
 
         return new MockResponse($received->body() ?? '', [

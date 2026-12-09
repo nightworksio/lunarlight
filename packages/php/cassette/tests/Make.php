@@ -10,7 +10,7 @@ use Lunarlight\Cassette\Asked;
 use Lunarlight\Cassette\Body;
 use Lunarlight\Cassette\Cassette;
 use Lunarlight\Cassette\Exchange;
-use Lunarlight\Cassette\Failure;
+use Lunarlight\Http\Unanswered;
 
 /** What the tests of more than one part share. */
 final class Make
@@ -54,7 +54,7 @@ final class Make
      * Everything `value` holds, its values exposed, so that two can be compared. A comparison of
      * the objects themselves sees none of what they hold out of sight, and calls any two equal.
      */
-    public static function exposed(Cassette|Exchange|Asked|Answered|Body|Failure $value): mixed
+    public static function exposed(Cassette|Exchange|Asked|Answered|Body|Unanswered $value): mixed
     {
         return match (true) {
             $value instanceof Cassette => [

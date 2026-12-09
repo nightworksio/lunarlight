@@ -12,7 +12,6 @@ use Lunarlight\Cassette\Answered;
 use Lunarlight\Cassette\Body;
 use Lunarlight\Cassette\Cassette;
 use Lunarlight\Cassette\Exchange;
-use Lunarlight\Cassette\Failure;
 use Lunarlight\Cassette\Matching;
 use Lunarlight\Cassette\Omission;
 use Lunarlight\Cassette\ReadError;
@@ -23,8 +22,9 @@ use Lunarlight\Cassette\Replay;
 use Lunarlight\Cassette\Scrub;
 use Lunarlight\Cassette\Sent;
 use Lunarlight\Cassette\Strayed;
-use Lunarlight\Cassette\Unanswered;
 use Lunarlight\Clock\StoppedClock;
+use Lunarlight\Http\HttpError;
+use Lunarlight\Http\Unanswered;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tools\Files;
 use PHPUnit\Framework\TestCase;
@@ -63,10 +63,10 @@ final class PlayTest extends TestCase
         self::fail('it answered');
     }
 
-    private static function unanswered(Replay $replay, Sent $request): Unanswered
+    private static function unanswered(Replay $replay, Sent $request): HttpError
     {
         $error = self::failure(static fn(): Received => $replay->send($request));
-        self::assertInstanceOf(Unanswered::class, $error);
+        self::assertInstanceOf(HttpError::class, $error);
 
         return $error;
     }
@@ -95,7 +95,7 @@ final class PlayTest extends TestCase
 
     public function testWhatWasRecordedIsReplayedWithoutTheSecret(): void
     {
-        $timedOut = new Unanswered(Failure::TimedOut, 'slow');
+        $timedOut = new HttpError(Unanswered::TimedOut, self::NOTES, 'slow');
         $server = Server::scripted(self::answer('["' . self::KEY . '"]'), $timedOut);
         $recorder = new Recorder($server, self::stopped())->knows(Secret::of(self::KEY));
         self::assertSame('["' . self::KEY . '"]', $recorder->send(self::asking())->body());
@@ -112,7 +112,7 @@ final class PlayTest extends TestCase
             $played->body(),
         ]);
         $failed = self::unanswered($replay, new Sent('GET', self::NOTES));
-        self::assertSame([Failure::TimedOut, 'it was recorded as unanswered'], [$failed->kind, $failed->getMessage()]);
+        self::assertSame([Unanswered::TimedOut, 'it was recorded as unanswered'], [$failed->unanswered, $failed->reason]);
         $replay->finish();
     }
 
@@ -258,10 +258,10 @@ final class PlayTest extends TestCase
     public function testAFailureIsRecordedAsFarAsTheErrorSaysItGot(): void
     {
         $kinds = [
-            [new Unanswered(Failure::Unconnected, 'no'), Failure::Unconnected],
-            [new Unanswered(Failure::Refused, 'no'), Failure::Refused],
-            [new RuntimeException('lost'), Failure::Broken],
-            [new Error('wrong'), Failure::Broken],
+            [new HttpError(Unanswered::Unconnected, self::NOTES, 'no'), Unanswered::Unconnected],
+            [new HttpError(Unanswered::Refused, self::NOTES, 'no'), Unanswered::Refused],
+            [new RuntimeException('lost'), Unanswered::Broken],
+            [new Error('wrong'), Unanswered::Broken],
         ];
         foreach ($kinds as [$error, $kind]) {
             $recorder = new Recorder(Server::scripted($error), self::stopped());
@@ -284,7 +284,7 @@ final class PlayTest extends TestCase
         self::assertSame(self::NOTES . "?\u{FFFD}", $exchange->request->url());
         self::assertSame([['X-A', "a\u{FFFD}b"]], $exchange->request->headers());
         $answer = $exchange->answer;
-        self::assertNotInstanceOf(Failure::class, $answer);
+        self::assertNotInstanceOf(Unanswered::class, $answer);
         self::assertSame([['Content-Type', "b\u{FFFD}"]], $answer->headers());
         self::assertSame(Make::exposed(Body::omitted(Omission::TooLong)), Make::exposed($answer->body()));
     }
@@ -328,9 +328,9 @@ final class PlayTest extends TestCase
     {
         $replay = new Replay(Cassette::fromJson(Files::read(Files::repository(self::FILE))));
         $refused = self::unanswered($replay, new Sent('PUT', self::NOTES . '/token/' . self::KEY));
-        self::assertSame([Failure::Refused, 'the cassette holds no answer to it'], [
-            $refused->kind,
-            $refused->getMessage(),
+        self::assertSame([Unanswered::Refused, 'the cassette holds no answer to it'], [
+            $refused->unanswered,
+            $refused->reason,
         ]);
         $strayed = self::strayed($replay);
         self::assertSame(

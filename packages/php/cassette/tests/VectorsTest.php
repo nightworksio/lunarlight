@@ -8,7 +8,6 @@ use Closure;
 use Lunarlight\Cassette\Body;
 use Lunarlight\Cassette\Cassette;
 use Lunarlight\Cassette\Exchange;
-use Lunarlight\Cassette\Failure;
 use Lunarlight\Cassette\Limits;
 use Lunarlight\Cassette\Matching;
 use Lunarlight\Cassette\ReadError;
@@ -16,7 +15,8 @@ use Lunarlight\Cassette\Received;
 use Lunarlight\Cassette\Replay;
 use Lunarlight\Cassette\Sent;
 use Lunarlight\Cassette\Strayed;
-use Lunarlight\Cassette\Unanswered;
+use Lunarlight\Http\HttpError;
+use Lunarlight\Http\Unanswered;
 use Lunarlight\Tools\Files;
 use Lunarlight\Tools\Input;
 use Lunarlight\Tools\Vector;
@@ -105,7 +105,7 @@ final class VectorsTest extends VectorsTestCase
             'headers' => $request->headers(),
             'body' => self::body($request->body()),
         ]];
-        $read += $answer instanceof Failure ? ['failure' => $answer->value] : ['response' => [
+        $read += $answer instanceof Unanswered ? ['failure' => $answer->value] : ['response' => [
             'status' => $answer->status,
             'headers' => $answer->headers(),
             'body' => self::body($answer->body()),
@@ -223,9 +223,9 @@ final class VectorsTest extends VectorsTestCase
             $before = \count(self::unmatched($replay));
             try {
                 $answers[] = $ask($replay, $request);
-            } catch (Unanswered $unanswered) {
+            } catch (HttpError $unanswered) {
                 $refused = \count(self::unmatched($replay)) > $before;
-                $answers[] = $refused ? null : ['failure' => $unanswered->kind->value];
+                $answers[] = $refused ? null : ['failure' => $unanswered->unanswered->value];
             }
         }
         try {

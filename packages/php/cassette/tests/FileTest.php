@@ -11,11 +11,11 @@ use Lunarlight\Cassette\Answered;
 use Lunarlight\Cassette\Body;
 use Lunarlight\Cassette\Cassette;
 use Lunarlight\Cassette\Exchange;
-use Lunarlight\Cassette\Failure;
 use Lunarlight\Cassette\Internal\Reader;
 use Lunarlight\Cassette\Limits;
 use Lunarlight\Cassette\Omission;
 use Lunarlight\Cassette\ReadError;
+use Lunarlight\Http\Unanswered;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -230,9 +230,9 @@ final class FileTest extends TestCase
         self::assertStringContainsString("\"body\": {\n          \"omitted\": \"secret\"\n        }", $json);
         self::assertStringContainsString('"latency_ms": 7', $json);
         self::assertSame(Make::exposed($cassette), Make::exposed(Cassette::fromJson($json)));
-        $failed = new Cassette([new Exchange(Make::asked('https://a.example/'), Failure::TimedOut)]);
+        $failed = new Cassette([new Exchange(Make::asked('https://a.example/'), Unanswered::TimedOut)]);
         self::assertStringContainsString("\"failure\": \"timed_out\"\n", $failed->toJson());
-        self::assertSame(Failure::TimedOut, Cassette::fromJson($failed->toJson())->exchanges[0]->answer);
+        self::assertSame(Unanswered::TimedOut, Cassette::fromJson($failed->toJson())->exchanges[0]->answer);
         $text = new Cassette(
             [Make::exchange(Make::asked('https://a.example/'), Make::answered(200, "{\"a\":1,\n\"b\":\"/\u{2028}\"}"))],
         );
@@ -395,7 +395,7 @@ final class FileTest extends TestCase
             . '"failure":"refused","latency_ms":4294967295}]}';
         $read = Cassette::fromJson($request('"M-SEARCH"', '"http://a"'))->exchanges[0];
         self::assertSame(
-            [0xFFFF_FFFF, 'M-SEARCH', Failure::Refused],
+            [0xFFFF_FFFF, 'M-SEARCH', Unanswered::Refused],
             [$read->latencyMs, $read->request->method, $read->answer],
         );
         foreach (['"get"', '"-A"', '""', '1', '"A B"', '"G1"'] as $method) {
@@ -459,7 +459,7 @@ final class FileTest extends TestCase
             [Make::exchange(Make::asked($url), Make::answered(404, ''))],
             [Make::exchange($one, Make::answered(200, '')), Make::exchange($one, Make::answered(200, ''))],
             [],
-            [new Exchange($one, Failure::Broken)],
+            [new Exchange($one, Unanswered::Broken)],
             [Make::exchange(new \Lunarlight\Cassette\Asked('POST', $url, [], Body::of('')), Make::answered(200, ''))],
             [Make::exchange(Make::asked("{$url}x"), Make::answered(200, ''))],
             [Make::exchange(Make::asked($url, [['A', 'b']]), Make::answered(200, ''))],
@@ -475,9 +475,9 @@ final class FileTest extends TestCase
         $left = new Exchange($one, new Answered(200, [], Body::omitted(Omission::Secret)));
         self::assertTrue($left->sameAs($left));
         self::assertFalse($left->sameAs(new Exchange($one, new Answered(200, [], Body::omitted(Omission::TooLong)))));
-        $failed = new Exchange($one, Failure::Broken);
-        self::assertTrue($failed->sameAs(new Exchange($one, Failure::Broken)));
-        self::assertFalse($failed->sameAs(new Exchange($one, Failure::Refused)));
+        $failed = new Exchange($one, Unanswered::Broken);
+        self::assertTrue($failed->sameAs(new Exchange($one, Unanswered::Broken)));
+        self::assertFalse($failed->sameAs(new Exchange($one, Unanswered::Refused)));
         self::assertFalse($failed->sameAs($left));
     }
 }

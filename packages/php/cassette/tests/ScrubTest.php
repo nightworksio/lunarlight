@@ -10,13 +10,13 @@ use Lunarlight\Cassette\Asked;
 use Lunarlight\Cassette\Body;
 use Lunarlight\Cassette\Cassette;
 use Lunarlight\Cassette\Exchange;
-use Lunarlight\Cassette\Failure;
 use Lunarlight\Cassette\Ids;
 use Lunarlight\Cassette\Internal\Document;
 use Lunarlight\Cassette\Internal\Leaks;
 use Lunarlight\Cassette\Omission;
 use Lunarlight\Cassette\Refused;
 use Lunarlight\Cassette\Scrub;
+use Lunarlight\Http\Unanswered;
 use Lunarlight\Redact\Gate;
 use Lunarlight\Redact\Keys;
 use Lunarlight\Secret\Secret;
@@ -156,7 +156,7 @@ final class ScrubTest extends TestCase
         ], Leaks::in(self::gate(), new Cassette([$quiet, Make::exchange($request, $response)])));
         self::assertSame(
             [],
-            Leaks::in(self::gate(), new Cassette([$quiet, new Exchange(Make::asked(self::URL), Failure::Broken)])),
+            Leaks::in(self::gate(), new Cassette([$quiet, new Exchange(Make::asked(self::URL), Unanswered::Broken)])),
         );
         self::assertSame(
             ['exchange 1, in the body of the response'],
@@ -168,7 +168,7 @@ final class ScrubTest extends TestCase
         $sent = Make::asked(self::URL, [], Body::of(self::SECRET));
         self::assertSame(
             ['exchange 0, in the body of the request'],
-            Leaks::in(self::gate(), new Cassette([new Exchange($sent, Failure::Broken)])),
+            Leaks::in(self::gate(), new Cassette([new Exchange($sent, Unanswered::Broken)])),
         );
         $masked = Make::asked(self::URL, Make::headers('Cookie: [REDACTED]'));
         self::assertSame([], Leaks::in(self::gate(), new Cassette([Make::exchange($masked, Make::answered(200, ''))])));
@@ -177,7 +177,7 @@ final class ScrubTest extends TestCase
         $named = Make::asked(self::URL, [['X-Name', str_repeat('long', 9)]]);
         self::assertSame(
             ['exchange 0, in a header of the request: X-Name'],
-            Leaks::in(self::gate(), new Cassette([new Exchange($named, Failure::Broken)])),
+            Leaks::in(self::gate(), new Cassette([new Exchange($named, Unanswered::Broken)])),
         );
     }
 
@@ -301,13 +301,13 @@ final class ScrubTest extends TestCase
             Body::of('6666'),
         );
         $made = $scrub->scrubbed(
-            new Cassette([new Exchange($request, Failure::Broken, 9)], new DateTimeImmutable('@0')),
+            new Cassette([new Exchange($request, Unanswered::Broken, 9)], new DateTimeImmutable('@0')),
         );
         $first = $made->exchanges[0];
         self::assertSame(self::URL . '1001?token=[REDACTED]', $first->request->url());
         self::assertSame(Make::headers('X-Id: 1001', 'Cookie: a=[REDACTED]'), $first->request->headers());
         self::assertSame(Make::exposed(Body::of('1002', true)), Make::exposed($first->request->body()));
-        self::assertSame([Failure::Broken, 9], [$first->answer, $first->latencyMs]);
+        self::assertSame([Unanswered::Broken, 9], [$first->answer, $first->latencyMs]);
         self::assertEquals(new DateTimeImmutable('@0'), $made->recordedAt);
         self::assertSame('b [REDACTED:a] b', self::scrubbed(new Scrub()->replacing('a', 'b'), 'a [REDACTED:a] a'));
         self::assertSame('a', self::scrubbed(new Scrub()->replacing('', 'b'), 'a'));
@@ -354,7 +354,7 @@ final class ScrubTest extends TestCase
     }
 
     /** The one exchange of `request` and `answer`, as `scrub` scrubs it. */
-    private static function alone(Scrub $scrub, Asked $request, Answered|Failure $answer): Exchange
+    private static function alone(Scrub $scrub, Asked $request, Answered|Unanswered $answer): Exchange
     {
         return $scrub->scrubbed(new Cassette([new Exchange($request, $answer)]))->exchanges[0];
     }
@@ -465,7 +465,7 @@ final class ScrubTest extends TestCase
             [['Authorization', 'Bearer [REDACTED:KEY]']],
             Body::of('[REDACTED:KEY]'),
         );
-        $made = self::knowing('hunter2')->scrubbed(new Cassette([new Exchange($request, Failure::Refused)]));
+        $made = self::knowing('hunter2')->scrubbed(new Cassette([new Exchange($request, Unanswered::Refused)]));
         self::assertSame(Make::exposed($request), Make::exposed($made->exchanges[0]->request));
     }
 }

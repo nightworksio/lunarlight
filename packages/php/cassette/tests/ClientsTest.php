@@ -9,13 +9,13 @@ use Lunarlight\Cassette\Asked;
 use Lunarlight\Cassette\Body;
 use Lunarlight\Cassette\Cassette;
 use Lunarlight\Cassette\Exchange;
-use Lunarlight\Cassette\Failure;
 use Lunarlight\Cassette\Omission;
 use Lunarlight\Cassette\Psr18;
 use Lunarlight\Cassette\Received;
 use Lunarlight\Cassette\Replay;
 use Lunarlight\Cassette\Sent;
 use Lunarlight\Cassette\Symfony;
+use Lunarlight\Http\Unanswered;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7\Request;
 use PHPUnit\Framework\TestCase;
@@ -48,7 +48,7 @@ final class ClientsTest extends TestCase
             $client->sendRequest($failed);
             self::fail('it was answered');
         } catch (Psr18\Unreachable $unreachable) {
-            self::assertSame(Failure::TimedOut, $unreachable->kind);
+            self::assertSame(Unanswered::TimedOut, $unreachable->kind);
             self::assertSame($failed, $unreachable->getRequest());
             self::assertSame('it was recorded as unanswered', $unreachable->getMessage());
             self::assertNull($unreachable->getPrevious());
@@ -62,7 +62,7 @@ final class ClientsTest extends TestCase
             $client->sendRequest(new Request('GET', 'https://api.example/other?token=hunter2'));
             self::fail('it was answered');
         } catch (Psr18\Unreachable $unreachable) {
-            self::assertSame(Failure::Refused, $unreachable->kind);
+            self::assertSame(Unanswered::Refused, $unreachable->kind);
             self::assertSame('the cassette holds no answer to it', $unreachable->getMessage());
         }
     }
@@ -86,7 +86,7 @@ final class ClientsTest extends TestCase
             $client->request('GET', 'https://api.example/slow');
             self::fail('it was answered');
         } catch (Symfony\Unreachable $unreachable) {
-            self::assertSame(Failure::TimedOut, $unreachable->kind);
+            self::assertSame(Unanswered::TimedOut, $unreachable->kind);
             self::assertSame('it was recorded as unanswered', $unreachable->getMessage());
             self::assertNull($unreachable->getPrevious());
         }
@@ -171,7 +171,7 @@ final class ClientsTest extends TestCase
                     Make::headers('Set-Cookie: a=1', 'Set-Cookie: b=2', 'Content-Type: text/plain'),
                 ),
             ),
-            new Exchange(Make::asked('https://api.example/slow'), Failure::TimedOut),
+            new Exchange(Make::asked('https://api.example/slow'), Unanswered::TimedOut),
             new Exchange(
                 Make::asked('https://api.example/missing'),
                 new Answered(404, [], Body::omitted(Omission::TooLong)),

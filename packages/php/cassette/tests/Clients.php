@@ -8,7 +8,7 @@ use Lunarlight\Cassette\Http;
 use Lunarlight\Cassette\Psr18;
 use Lunarlight\Cassette\Sent;
 use Lunarlight\Cassette\Symfony;
-use Lunarlight\Cassette\Unanswered;
+use Lunarlight\Http\HttpError;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7\Request;
 
@@ -59,7 +59,7 @@ final class Clients
     /**
      * @return array{status: int, body: string}
      *
-     * @throws Unanswered
+     * @throws HttpError
      */
     public static function psr18(Http $http, Sent $request): array
     {
@@ -69,7 +69,7 @@ final class Clients
             $response = new Psr18\Client($http, $factory, $factory)
                 ->sendRequest(new Request($request->method, $request->url(), $headers, $request->body()));
         } catch (Psr18\Unreachable $unreachable) {
-            throw new Unanswered($unreachable->kind, $unreachable->getMessage());
+            throw new HttpError($unreachable->kind, $request->url(), $unreachable->getMessage());
         }
 
         return ['status' => $response->getStatusCode(), 'body' => (string) $response->getBody()];
@@ -78,7 +78,7 @@ final class Clients
     /**
      * @return array{status: int, body: string}
      *
-     * @throws Unanswered
+     * @throws HttpError
      */
     public static function symfony(Http $http, Sent $request): array
     {
@@ -89,7 +89,7 @@ final class Clients
 
             return ['status' => $response->getStatusCode(), 'body' => $response->getContent(false)];
         } catch (Symfony\Unreachable $unreachable) {
-            throw new Unanswered($unreachable->kind, $unreachable->getMessage());
+            throw new HttpError($unreachable->kind, $request->url(), $unreachable->getMessage());
         }
     }
 }

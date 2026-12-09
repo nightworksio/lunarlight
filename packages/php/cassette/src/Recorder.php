@@ -11,6 +11,8 @@ use Lunarlight\Cassette\Internal\Address;
 use Lunarlight\Cassette\Internal\Text;
 use Lunarlight\Clock\Clock;
 use Lunarlight\Clock\SystemClock;
+use Lunarlight\Http\HttpError;
+use Lunarlight\Http\Unanswered;
 use Lunarlight\Secret\Secret;
 use SensitiveParameter;
 use Throwable;
@@ -97,8 +99,8 @@ final class Recorder implements Http
 
     /**
      * Sends through the {@see Http} it wraps, and records the request and what came of it. What
-     * the one it wraps throws is thrown on: an {@see Unanswered} is recorded as its kind of
-     * failure, and anything else as {@see Failure::Broken}.
+     * the one it wraps throws is thrown on: an {@see HttpError} is recorded as how far its request
+     * got, and anything else as {@see Unanswered::Broken}.
      */
     public function send(Sent $request): Received
     {
@@ -111,7 +113,7 @@ final class Recorder implements Http
         try {
             $received = $this->inner->send($request);
         } catch (Throwable $error) {
-            $failure = $error instanceof Unanswered ? $error->kind : Failure::Broken;
+            $failure = $error instanceof HttpError ? $error->unanswered : Unanswered::Broken;
             $this->exchanges[$index] = $this->exchange($asked, $failure, $began);
 
             throw $error;
@@ -170,7 +172,7 @@ final class Recorder implements Http
         throw new LogicException('a recorder is not unserialised: make it with new Recorder');
     }
 
-    private function exchange(Asked $request, Answered|Failure $answer, DateTimeImmutable $began): Exchange
+    private function exchange(Asked $request, Answered|Unanswered $answer, DateTimeImmutable $began): Exchange
     {
         $ended = $this->clock->now();
         $took = intdiv(self::microseconds($ended) - self::microseconds($began), 1000);

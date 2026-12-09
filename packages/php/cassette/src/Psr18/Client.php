@@ -6,7 +6,7 @@ namespace Lunarlight\Cassette\Psr18;
 
 use Lunarlight\Cassette\Http;
 use Lunarlight\Cassette\Sent;
-use Lunarlight\Cassette\Unanswered;
+use Lunarlight\Http\HttpError;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
@@ -57,8 +57,8 @@ final readonly class Client implements ClientInterface
             $received = $this->http->send(
                 new Sent($request->getMethod(), (string) $request->getUri(), $headers, (string) $request->getBody()),
             );
-        } catch (Unanswered $unanswered) {
-            throw new Unreachable($request, $unanswered);
+        } catch (HttpError $error) {
+            throw new Unreachable($request, $error);
         }
         $response = $this->responses->createResponse($received->status);
         foreach ($received->headers() as [$name, $value]) {

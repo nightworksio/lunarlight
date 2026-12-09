@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Cassette;
 
+use Lunarlight\Http\HttpError;
+
 /**
  * What sends a request and hands back what answered it.
  *
@@ -15,7 +17,7 @@ interface Http
     /**
      * The response to `request`.
      *
-     * @throws Unanswered where nothing answered, saying how far the request got
+     * @throws HttpError where nothing answered, saying how far the request got
      */
     public function send(Sent $request): Received;
 }

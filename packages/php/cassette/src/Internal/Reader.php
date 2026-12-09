@@ -11,10 +11,10 @@ use Lunarlight\Cassette\Asked;
 use Lunarlight\Cassette\Body;
 use Lunarlight\Cassette\Cassette;
 use Lunarlight\Cassette\Exchange;
-use Lunarlight\Cassette\Failure;
 use Lunarlight\Cassette\Limits;
 use Lunarlight\Cassette\Omission;
 use Lunarlight\Cassette\ReadError;
+use Lunarlight\Http\Unanswered;
 use SensitiveParameter;
 use stdClass;
 
@@ -99,7 +99,7 @@ final class Reader
         $failure = $at->optional('failure');
         $answer = match (true) {
             $response !== null && $failure === null => self::answered($response),
-            $response === null && $failure !== null => $failure->text('a kind of failure', Failure::tryFrom(...)),
+            $response === null && $failure !== null => $failure->text('a kind of failure', Unanswered::tryFrom(...)),
             default => $at->wrong('a request with either a response or a failure'),
         };
         [$headers, $body] = self::message($request);

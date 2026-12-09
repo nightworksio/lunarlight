@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace Lunarlight\Cassette;
 
+use Lunarlight\Http\Unanswered;
+
 /** One request, and what came of it. */
 final readonly class Exchange
 {
     public function __construct(
         public Asked $request,
         /** The response, or how far the request got that nothing answered. */
-        public Answered|Failure $answer,
+        public Answered|Unanswered $answer,
         /** How many milliseconds the answer took, where the recorder was told to keep that. */
         public ?int $latencyMs = null,
     ) {}
