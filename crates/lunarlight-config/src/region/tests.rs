@@ -87,6 +87,14 @@ fn putting_again_replaces_the_region_rather_than_adding_a_second() {
 }
 
 #[test]
+fn putting_again_replaces_every_region_of_the_owner() {
+    let twice = format!("{}{}", put("", "x", "one\n"), put("", "x", "two\n"));
+    let put = put(&twice, "x", "three\n");
+    assert_eq!(regions().owners(&put), ["x"]);
+    assert_eq!(regions().within(&put, "x"), Some("three\n"));
+}
+
+#[test]
 fn two_owners_keep_two_regions_and_taking_one_leaves_the_other() {
     let both = put(&put(FILE, "plugin a", "a\n"), "plugin b", "b\n");
     assert_eq!(regions().owners(&both), ["plugin a", "plugin b"]);

@@ -161,8 +161,8 @@ impl Regions {
     /// `text` with `owner`'s region holding `body`, set apart at the end of
     /// the file by a blank line.
     ///
-    /// A region the file already holds for that owner is taken out first,
-    /// so there is only ever one. At the end rather than anywhere else,
+    /// Every region the file already holds for that owner is taken out
+    /// first, so there is only ever one. At the end rather than anywhere else,
     /// because the end is the one place in a file that nobody else's line
     /// depends on being next to.
     ///
@@ -186,7 +186,10 @@ impl Regions {
             return Err(Error::asked(Kind::Body));
         }
         let end = line_end(text);
-        let mut written = self.without(text, owner).unwrap_or_else(|| text.to_owned());
+        let mut written = text.to_owned();
+        while let Some(without) = self.without(&written, owner) {
+            written = without;
+        }
         // Set apart from what is above it by one blank line, where anything
         // is above it.
         if !written.is_empty() {

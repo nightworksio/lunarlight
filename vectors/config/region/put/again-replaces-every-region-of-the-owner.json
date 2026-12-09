@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "region/put/again-replaces-every-region-of-the-owner",
+  "input": {
+    "opens": "# >>> app: ",
+    "closes": "# <<< app: ",
+    "note": " (written by app; an edit inside this region is kept, and stops app taking it out)",
+    "text": "# >>> app: x (written by app; an edit inside this region is kept, and stops app taking it out)\none\n# <<< app: x\n# >>> app: x (written by app; an edit inside this region is kept, and stops app taking it out)\ntwo\n# <<< app: x\n",
+    "owner": "x",
+    "body": "three\n"
+  },
+  "expect": {
+    "ok": "# >>> app: x (written by app; an edit inside this region is kept, and stops app taking it out)\nthree\n# <<< app: x\n"
+  }
+}
