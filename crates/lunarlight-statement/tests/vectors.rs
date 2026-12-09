@@ -71,19 +71,12 @@ mod runner {
     use std::collections::BTreeMap;
 
     use lunarlight_statement::{Error, Format, Limits, Options, Statement, detect};
-    use lunarlight_testkit::vectors::answer_every;
+    use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value, json};
 
-    /// A vector, as `vectors/README.md` defines one.
-    #[derive(Deserialize)]
-    #[serde(deny_unknown_fields)]
-    struct Vector {
-        component: String,
-        case: String,
-        input: Input,
-        expect: Value,
-    }
+    /// `vectors/statement/`, read when the test runs.
+    const DIRECTORY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/statement");
 
     /// What a vector asks.
     #[derive(Deserialize)]
@@ -186,8 +179,7 @@ mod runner {
     /// Every file of `vectors/statement/`, by its path below it, read when
     /// the test runs.
     fn files() -> Vec<(String, Vec<u8>)> {
-        let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/statement");
-        lunarlight_testkit::vectors::files(directory).unwrap()
+        lunarlight_testkit::vectors::files(DIRECTORY).unwrap()
     }
 
     /// The page that describes the vectors, which is no input of one.
@@ -197,26 +189,25 @@ mod runner {
     fn every_vector_is_answered_and_every_file_is_the_input_of_one() {
         let files = files();
         let mut inputs = BTreeSet::new();
-        let vectors = files.iter().filter_map(|(path, text)| {
-            let case = path.strip_suffix(".json")?;
-            Some((case, (case, text.as_slice())))
-        });
-        let ran = answer_every(vectors, |(case, text)| {
-            let vector: Vector = serde_json::from_slice(text).unwrap();
-            assert_eq!(vector.component, "statement");
-            assert_eq!(vector.case, case);
-            let Some(file) = &vector.input.file else {
-                assert!(matches!(vector.input.op, Op::Options), "it names no file");
-                return (vector.expect, answer(&vector.input, &[]));
-            };
-            assert!(!matches!(vector.input.op, Op::Options), "it names a file");
-            let directory = case.rsplit_once('/').map_or("", |(directory, _)| directory);
-            let named = format!("{directory}/{file}");
-            let input = files.iter().find(|(path, _)| *path == named);
-            let (_, bytes) = input.unwrap_or_else(|| panic!("it reads {named}, which is no file"));
-            inputs.insert(named);
-            (vector.expect, answer(&vector.input, bytes))
-        })
+        let ran = lunarlight_testkit::vectors::answer_vectors(
+            DIRECTORY,
+            "statement",
+            |vector: Vector<Input>| {
+                let case = vector.case.as_str();
+                let Some(file) = &vector.input.file else {
+                    assert!(matches!(vector.input.op, Op::Options), "it names no file");
+                    return (vector.expect, answer(&vector.input, &[]));
+                };
+                assert!(!matches!(vector.input.op, Op::Options), "it names a file");
+                let directory = case.rsplit_once('/').map_or("", |(directory, _)| directory);
+                let named = format!("{directory}/{file}");
+                let input = files.iter().find(|(path, _)| *path == named);
+                let (_, bytes) =
+                    input.unwrap_or_else(|| panic!("it reads {named}, which is no file"));
+                inputs.insert(named);
+                (vector.expect, answer(&vector.input, bytes))
+            },
+        )
         .unwrap();
         assert!(ran > 0, "vectors/statement holds no vector");
         let unread = files.iter().map(|(path, _)| path.as_str());
