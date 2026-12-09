@@ -1,0 +1,68 @@
+# Work reaches main green: batches are pushed to `next`, and once every gate
+# workflow has passed on a commit there (promote.py), main is moved forward
+# to it, a fast-forward or nothing. The move is pushed with PROMOTE_TOKEN,
+# a token the owner adds with `contents: write`, since a push made with the
+# workflow's own token starts no workflow on main; until it is there, the
+# job says so and moves nothing.
+name: promote
+
+on:
+  # zizmor: ignore[dangerous-triggers] the job checks out the commit by its hash, runs no code of it, and reads only the API
+  workflow_run:
+    workflows: [ci, php, security]
+    types: [completed]
+    branches: [next]
+
+permissions: {}
+
+# One move at a time, the newest last.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    if: ${{ github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - id: token
+        env:
+          TOKEN: ${{ secrets.PROMOTE_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "promote: PROMOTE_TOKEN is not set, so main is not moved"
+            echo "set=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "set=yes" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.token.outputs.set == 'yes'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - if: steps.token.outputs.set == 'yes'
+        id: ready
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if python3 .github/scripts/promote.py "$SHA"; then echo "ready=yes" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.ready.outputs.ready == 'yes'
+        env:
+          TOKEN: ${{ secrets.PROMOTE_TOKEN }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          git fetch --quiet origin "$SHA"
+          if ! git merge-base --is-ancestor HEAD "$SHA"; then
+            echo "::error::${SHA} on next does not descend from main, so main is not moved"
+            exit 1
+          fi
+          git push "https://x-access-token:${TOKEN}@github.com/${REPOSITORY}.git" "${SHA}:refs/heads/main"
+          echo "promote: main is ${SHA}"
