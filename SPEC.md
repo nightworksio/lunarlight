@@ -97,7 +97,7 @@ HTTP fixtures, and `doctor` reports.
    does not allow it. The table it
    reads, `crates/lunarlight-arch/src/table.rs`, places every crate, and a
    crate that is not in it fails too. The rules read the root's workspace
-   and the five the table lists as one (ADR-0006), and fail a manifest with
+   and the four the table lists as one (ADR-0006), and fail a manifest with
    a `[workspace]` table that the list leaves out.
 2. **No runtime in a core crate.** Every core crate builds for
    `wasm32-unknown-unknown` and `wasm32-wasip2`, and CI checks both.
@@ -193,7 +193,7 @@ L3 edges     egress (+ egress-reqwest, egress-fetch, egress-spin)
 L4 proof     testkit · cassette · doctor
 umbrella     lunarlight
 bindings     php (ext-lunarlight) · bridge · wasm (@nightworksio/lunarlight-wasm)
-harnesses    fuzz · problem-probe · redact-probe
+harnesses    fuzz · redact-probe
 ```
 
 A component may use anything in a lower layer, and nothing in its own layer

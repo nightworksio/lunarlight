@@ -37,7 +37,7 @@ class Lockfiles(unittest.TestCase):
         self.assertEqual(sorted(read), sorted(path for path in tracked() if LOCKFILE.search(path)))
         for path in ["Cargo.lock", "bindings/php/Cargo.lock", "fuzz/Cargo.lock",
                      "standalone/lunarlight-store-fastly-kv/Cargo.lock",
-                     "packages/ts/problem/test/rust/probe/Cargo.lock", "packages/ts/pnpm-lock.yaml",
+                     "packages/ts/redact/test/rust/probe/Cargo.lock", "packages/ts/pnpm-lock.yaml",
                      "packages/php/tools/composer.lock", ".github/workerd/package-lock.json"]:
             self.assertIn(path, read)
         self.assertEqual(read["fuzz/Cargo.lock"], "cargo")

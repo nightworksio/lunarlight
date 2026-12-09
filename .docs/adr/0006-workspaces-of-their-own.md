@@ -45,10 +45,9 @@ it needs, or loosen a rule for all crates so that one passes.
 
    `lunarlight-arch` reads every workspace below the root beside the root's
    own, from the list in its table: `bindings/php`, `fuzz`,
-   `standalone/lunarlight-store-fastly-kv`, and the two Rust probes the
-   TypeScript packages' tests ask for answers,
-   `packages/ts/problem/test/rust/probe` and
-   `packages/ts/redact/test/rust/probe`, which nothing but their script
+   `standalone/lunarlight-store-fastly-kv`, and the Rust probe the
+   TypeScript redact package's tests ask for answers,
+   `packages/ts/redact/test/rust/probe`, which nothing but its script
    builds. A manifest with a `[workspace]` table that the list leaves out
    fails, so a workspace cannot leave the rules by not being named. Each is
    held to its own `[workspace.dependencies]`, and commits its lockfile.

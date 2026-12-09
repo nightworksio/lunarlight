@@ -294,10 +294,9 @@ pub(super) const ROWS: &[Component] = &[
         stops_allowed: true,
         ..harness("lunarlight-fuzz")
     },
-    // The programs that answer for the Rust crate, so that the tests of a
-    // TypeScript package can hold their own answers against them. Each is a
+    // The program that answers for the Rust crate, so that the tests of a
+    // TypeScript package can hold their own answers against it. It is a
     // workspace of its own, built by nothing but its script.
-    harness("lunarlight-problem-probe"),
     harness("lunarlight-redact-probe"),
     Component {
         // It reads the manifests and the sources from disk. Its README says

@@ -110,7 +110,6 @@ pub const COMPONENTS: &[Component] = rows::ROWS;
 pub const WORKSPACES: &[&str] = &[
     "bindings/php",
     "fuzz",
-    "packages/ts/problem/test/rust/probe",
     "packages/ts/redact/test/rust/probe",
     "standalone/lunarlight-store-fastly-kv",
 ];

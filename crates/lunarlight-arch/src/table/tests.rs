@@ -154,7 +154,6 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
             "lunarlight-wasm",
             "lunarlight",
             "lunarlight-fuzz",
-            "lunarlight-problem-probe",
             "lunarlight-redact-probe",
         ],
         "every other crate that is not core adapts a component"
