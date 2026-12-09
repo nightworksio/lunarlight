@@ -2,6 +2,8 @@
 //! `lunarlight-crypto`'s fixtures, and the helpers that read them.
 
 use base64::Engine as _;
+#[cfg(all(feature = "ecdsa", feature = "ed25519", feature = "rsa"))]
+use base64::engine::general_purpose::STANDARD;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use lunarlight_crypto::Jwk;
 use lunarlight_testkit::FakeRandom;
@@ -112,9 +114,7 @@ pub fn base64url(text: &str) -> Vec<u8> {
 #[cfg(all(feature = "ecdsa", feature = "ed25519", feature = "rsa"))]
 pub fn base64(body: &str) -> Vec<u8> {
     let joined: String = body.split_whitespace().collect();
-    base64::engine::general_purpose::STANDARD
-        .decode(joined)
-        .unwrap()
+    STANDARD.decode(joined).unwrap()
 }
 
 /// The private key a base64 PKCS#8 body holds, as the secret `name`.
