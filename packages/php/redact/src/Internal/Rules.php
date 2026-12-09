@@ -326,6 +326,10 @@ final readonly class Rules
             foreach ($this->shapes as $position => $shape) {
                 if ($shape->block) {
                     [$found, $open] = $this->keyLines->found($line);
+                    // A key read again goes no further than its line, as a value below a
+                    // key does not: a stream reads again only what it lets go of, and the
+                    // lines after it are not yet there.
+                    $open = $carried->again ? null : $open;
                     $last = array_pop($found);
                     if ($last !== null) {
                         $carried->open = $open;
