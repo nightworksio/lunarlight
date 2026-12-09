@@ -56,7 +56,8 @@ mod problem;
 mod rand;
 mod secret;
 // The one constant the twins read is the index's version.
-#[cfg(all(test, feature = "index"))]
+#[cfg(test)]
+#[cfg(feature = "index")]
 mod tables;
 mod tried;
 
