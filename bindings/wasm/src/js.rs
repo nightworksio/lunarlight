@@ -1,13 +1,12 @@
 //! The glue to the JavaScript host: the classes and functions the module
-//! exports, each a thin turn of what the engine modules answer.
+//! exports, each a thin turn of what the bridge answers.
 //!
 //! It compiles for `wasm32-unknown-unknown` alone, where there is a host to
 //! hand a value to. `vectors.sh` runs every vector through it.
 
 use js_sys::{Error, Reflect};
+use lunarlight_bridge::Failure;
 use wasm_bindgen::prelude::*;
-
-use crate::Failure;
 
 /// The engines this build carries, each with its version, as JSON.
 #[wasm_bindgen]
@@ -17,11 +16,11 @@ pub fn versions() -> String {
 }
 
 /// `failure` as what the host catches: an `Error` with a `kind`.
-fn thrown(failure: Failure) -> JsValue {
-    let error = Error::new(&failure.message);
+fn thrown(Failure { kind, message, .. }: Failure) -> JsValue {
+    let error = Error::new(&message);
     // A property set on an error just made, which nothing else can see yet,
     // is set: `Reflect.set` fails only on a frozen object or a proxy.
-    let _kept = Reflect::set(&error, &"kind".into(), &failure.kind.into());
+    let _kept = Reflect::set(&error, &"kind".into(), &kind.into());
     error.into()
 }
 
@@ -326,24 +325,18 @@ mod statement {
 
 #[cfg(feature = "webhook")]
 mod webhook {
-    use std::future::Future;
-
-    use jiff::Timestamp;
-    use js_sys::{Date, Function, Promise, Reflect};
-    use lunarlight_webhook::openid::IdToken as Checked;
-    use lunarlight_webhook::{Refused, Seen as Port, SeenError, Verified as Engine};
-    use send_wrapper::SendWrapper;
+    use js_sys::{Date, Function, JSON, Promise, Reflect};
+    use lunarlight_bridge::{Step, webhook};
     use wasm_bindgen::prelude::*;
     use wasm_bindgen_futures::JsFuture;
 
     use super::thrown;
-    use crate::{Failure, id_token, webhook};
 
     /// The names of the vendors in the catalogue, as JSON.
     #[wasm_bindgen]
     #[must_use]
     pub fn vendors() -> String {
-        webhook::names()
+        webhook::vendors()
     }
 
     /// The delivery `request`, as JSON, with the body `body`, verified.
@@ -366,7 +359,7 @@ mod webhook {
     #[cfg(feature = "webhook-sign")]
     #[wasm_bindgen]
     pub fn sign(request: &str, body: &[u8]) -> Result<String, JsValue> {
-        webhook::sign::sign(request, body).map_err(thrown)
+        webhook::sign(request, body).map_err(thrown)
     }
 
     /// The token pushed with the delivery `request`, as JSON, verified.
@@ -387,20 +380,22 @@ mod webhook {
     /// An `Error` of the kind of the refusal, or of kind `request`.
     #[wasm_bindgen(js_name = checkIdToken)]
     pub fn check_id_token(request: &str) -> Result<IdToken, JsValue> {
-        id_token::check(request).map(IdToken).map_err(thrown)
+        webhook::check_id_token(request)
+            .map(IdToken)
+            .map_err(thrown)
     }
 
     /// An ID token that was checked. What it says is asked for, and never
     /// shown.
     #[wasm_bindgen]
-    pub struct IdToken(Checked);
+    pub struct IdToken(webhook::IdToken);
 
     #[wasm_bindgen]
     impl IdToken {
         /// `{ "issuer", "subject", "proven" }`, as JSON.
         #[must_use]
         pub fn said(&self) -> String {
-            id_token::said(&self.0)
+            self.0.said()
         }
 
         /// Its claim `name` as text, where it carries one a pattern reads.
@@ -412,20 +407,20 @@ mod webhook {
         /// What was proven, which `once` accepts once.
         #[must_use]
         pub fn verified(&self) -> Verified {
-            Verified(self.0.verified().clone())
+            Verified(self.0.verified())
         }
     }
 
     /// A delivery that is its vendor's.
     #[wasm_bindgen]
-    pub struct Verified(Engine);
+    pub struct Verified(webhook::Verified);
 
     #[wasm_bindgen]
     impl Verified {
         /// `{ "proof", "id", "until" }`, as JSON.
         #[must_use]
         pub fn proven(&self) -> String {
-            webhook::proven(&self.0)
+            self.0.proven()
         }
     }
 
@@ -443,55 +438,51 @@ mod webhook {
     /// instant.
     #[wasm_bindgen]
     pub fn once(verified: &Verified, seen: JsValue, until: String) -> Promise {
-        let verified = verified.0.clone();
+        let mut step = verified.0.once(&until);
         wasm_bindgen_futures::future_to_promise(async move {
-            let until = webhook::instant(&until).map_err(thrown)?;
-            let store = Store(SendWrapper::new(seen));
-            match verified.once(&store, until).await {
-                Ok(kept) => Ok(Verified(kept).into()),
-                // What the store said stays out of what is thrown: it is the
-                // store's own words, and may name where it lives and how it
-                // is logged in to.
-                Err(Refused::Unkept { .. }) => Err(thrown(Failure::new(
-                    "unkept",
-                    "whether the delivery was accepted before could not be kept",
-                ))),
-                Err(refused) => Err(thrown(webhook::refusal(&refused))),
+            // The bridge asks the store through its question loop, and each
+            // question is put to `seen` here, where its promise is awaited.
+            loop {
+                match step {
+                    Step::Done(done) => {
+                        return done.map(|kept| Verified(kept).into()).map_err(thrown);
+                    }
+                    Step::Asks(task) => {
+                        let answer = asked(&seen, task.question()).await;
+                        step = task.answer(answer);
+                    }
+                }
             }
         })
     }
 
-    /// The host's store of the deliveries that were accepted.
-    struct Store(SendWrapper<JsValue>);
-
-    impl Port for Store {
-        fn insert(
-            &self,
-            id: &str,
-            until: Timestamp,
-        ) -> impl Future<Output = Result<bool, SeenError>> + Send {
-            let asked = ask(&self.0, id, until);
-            // A Worker runs one thread, so the promise is awaited on the one
-            // it was made on.
-            SendWrapper::new(async move {
-                let answer = JsFuture::from(asked.map_err(unkept)?)
-                    .await
-                    .map_err(unkept)?;
-                // Only a store that says that a delivery is new makes it one.
-                Ok(answer == JsValue::TRUE)
-            })
+    /// What the host's store answers the question `{ "id", "until" }`, as
+    /// the bridge reads an answer. Only a store that says that a delivery is
+    /// new makes it one, and what the store threw is not kept: the bridge
+    /// says nothing of it.
+    async fn asked(seen: &JsValue, question: &str) -> &'static str {
+        let Ok(promise) = insert(seen, question) else {
+            return UNANSWERED;
+        };
+        match JsFuture::from(promise).await {
+            Ok(answer) if answer == JsValue::TRUE => r#"{"ok":true}"#,
+            Ok(_) => r#"{"ok":false}"#,
+            Err(_) => UNANSWERED,
         }
     }
 
-    fn ask(seen: &JsValue, id: &str, until: Timestamp) -> Result<Promise, JsValue> {
-        let insert: Function = Reflect::get(seen, &"insert".into())?.dyn_into()?;
-        let until = Date::new(&until.to_string().into());
-        let answer = insert.call2(seen, &id.into(), &until)?;
-        Ok(Promise::resolve(&answer))
-    }
+    /// The answer of a store that did not answer.
+    const UNANSWERED: &str = r#"{"error":"the store did not answer"}"#;
 
-    /// What the store threw is not kept: `once` says nothing of it.
-    fn unkept(_: JsValue) -> SeenError {
-        SeenError::new("the store did not answer")
+    /// `seen.insert(id, until)`, with `until` a `Date`, as a promise. A
+    /// Worker runs one thread, so the promise is awaited on the one it was
+    /// made on.
+    fn insert(seen: &JsValue, question: &str) -> Result<Promise, JsValue> {
+        let question = JSON::parse(question)?;
+        let id = Reflect::get(&question, &"id".into())?;
+        let until = Date::new(&Reflect::get(&question, &"until".into())?);
+        let insert: Function = Reflect::get(seen, &"insert".into())?.dyn_into()?;
+        let answer = insert.call2(seen, &id, &until)?;
+        Ok(Promise::resolve(&answer))
     }
 }

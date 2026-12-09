@@ -13,11 +13,16 @@
 //!   which a Worker that only verifies leaves out;
 //! - `statement`: detecting and reading a bank's export, and its self-check.
 //!
-//! What crosses into the module and out of it is JSON and bytes. A value of
-//! the host is never read here, so what a JavaScript value means, such as a
-//! `toJSON` or a `Date`, is settled by the TypeScript package that calls in,
-//! in one place, the same way with and without this module. A failure is a
-//! JavaScript `Error` whose `kind` is the name the kind has in every language.
+//! Every engine is reached through `lunarlight-bridge`, the surface of JSON
+//! and bytes that every binding is a layer over, and this crate is the glue
+//! between it and wasm-bindgen. What crosses into the module and out of it
+//! is JSON and bytes. A value of the host is never read here, so what a
+//! JavaScript value means, such as a `toJSON` or a `Date`, is settled by the
+//! TypeScript package that calls in, in one place, the same way with and
+//! without this module. A failure is a JavaScript `Error` whose `kind` is
+//! the name the kind has in every language. Where the bridge asks the host
+//! a question, as `once` asks the store, the glue puts it to the JavaScript
+//! object it was handed and awaits its promise.
 //!
 //! `versions()` names the engines a build carries, each with its version, so
 //! a package hands its work only to a module that answers as its own code
@@ -26,30 +31,23 @@
 //! package signs with its own code where the module carries no signer.
 //!
 //! The engines answer the shared vectors through this module, by
-//! `vectors.sh`. Off `wasm32-unknown-unknown` the module has no glue, and what
-//! is left is the translation between JSON and the engines, which the suite
-//! tests on the host.
+//! `vectors.sh`. Off `wasm32-unknown-unknown` the module has no glue, and
+//! what is left is `versions()`, which the suite tests on the host.
 
 #![forbid(unsafe_code)]
 
-mod failure;
-#[cfg(feature = "webhook")]
-pub mod id_token;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod js;
-#[cfg(feature = "webhook")]
-pub mod webhook;
-
-pub use failure::Failure;
 
 /// The engines this build carries, by name, each with its version, as JSON:
 /// `{ "redact": "0.1.0", … }`.
 ///
-/// The components are released in lockstep during 0.x (SPEC 6), each at the
-/// workspace's version, which is this crate's too.
+/// They are named from this crate's own features: a build of the whole
+/// workspace turns on in the bridge whatever any crate of it asks for, and
+/// the module carries no more than its features say.
 #[must_use]
 pub fn versions() -> String {
-    let carried: &[&str] = &[
+    lunarlight_bridge::versions_of(&[
         #[cfg(feature = "redact")]
         "redact",
         #[cfg(feature = "statement")]
@@ -58,12 +56,7 @@ pub fn versions() -> String {
         "webhook",
         #[cfg(feature = "webhook-sign")]
         "webhook-sign",
-    ];
-    let versions: serde_json::Map<String, serde_json::Value> = carried
-        .iter()
-        .map(|engine| ((*engine).to_owned(), env!("CARGO_PKG_VERSION").into()))
-        .collect();
-    failure::written(&versions)
+    ])
 }
 
 #[cfg(test)]

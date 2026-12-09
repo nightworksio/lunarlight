@@ -59,7 +59,10 @@ patterns a caller gives, and Aho-Corasick for its keys and known values.
 
 What crosses into the module and out of it is JSON and bytes, so what a
 JavaScript value means is settled by the TS package that calls in, in one
-place, the same with and without the module. A failure is an `Error` whose
+place, the same with and without the module. Every function and class is a
+turn of `lunarlight-bridge`, the surface of JSON and bytes that every binding
+is a layer over, and each of the module's features turns on the bridge's
+feature of the same name. A failure is an `Error` whose
 `kind` is the name the kind has in every language.
 
 - `versions()` answers, as JSON, the engines the build carries, each with
@@ -128,6 +131,6 @@ with `--workerd`, inside workerd through Miniflare, and shows each build to
 the TypeScript packages of the other engines, which refuse it. It needs node
 and what `build.sh` needs.
 
-Off `wasm32-unknown-unknown` the crate has no glue, and what is left is the
-translation between JSON and the engines, which its own tests cover on the
-host.
+Off `wasm32-unknown-unknown` the crate has no glue, and what is left is
+`versions()`. What the engines answer as JSON is `lunarlight-bridge`'s, whose
+own tests cover it on the host and run every vector through it.

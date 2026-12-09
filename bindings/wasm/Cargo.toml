@@ -24,51 +24,19 @@ default = ["engines", "webhook-sign"]
 engines = ["redact", "statement", "webhook"]
 redact = ["lunarlight-bridge/redact"]
 statement = ["lunarlight-bridge/statement"]
-webhook = [
-  "dep:jiff",
-  # The instants a request names are read straight into jiff's types.
-  "jiff/serde",
-  "dep:lunarlight-clock",
-  # What every signature is checked with: the engine takes the port, and the
-  # module hands it the pure implementation.
-  "dep:lunarlight-crypto-rustcrypto",
-  "dep:lunarlight-http",
-  "dep:lunarlight-secret",
-  "dep:lunarlight-webhook",
-]
+webhook = ["lunarlight-bridge/webhook"]
 # The sending side of webhook, so a sender signs with the engine as a
 # receiver verifies with it. A Worker that only verifies leaves it out, and
 # carries no signer and no reader of private keys.
-webhook-sign = [
-  "webhook",
-  # The private key a delivery is signed with, read from its PEM.
-  "dep:lunarlight-crypto",
-  # The source of random bytes the signer is built with, which an Ed25519
-  # signature never draws from.
-  "dep:lunarlight-rand",
-  "lunarlight-webhook/sign",
-]
+webhook-sign = ["webhook", "lunarlight-bridge/webhook-sign"]
 
 [dependencies]
-jiff = { workspace = true, optional = true }
 # The surface every engine is reached through, with the components each
 # feature turns on.
 lunarlight-bridge.workspace = true
-lunarlight-clock = { workspace = true, optional = true }
-lunarlight-crypto = { workspace = true, optional = true }
-# The Ed25519 and RSA of the catalogue and of a token alone: nothing here is
-# signed with ECDSA or sealed, and a Worker would carry the arithmetic of both.
-lunarlight-crypto-rustcrypto = { workspace = true, optional = true, features = ["ed25519", "rsa"] }
-lunarlight-http = { workspace = true, optional = true }
-lunarlight-rand = { workspace = true, optional = true }
-lunarlight-secret = { workspace = true, optional = true }
-lunarlight-webhook = { workspace = true, optional = true }
-serde = { workspace = true, features = ["derive", "std"] }
-# A value is read as deep as the TypeScript package hands one over, which is
-# deeper than serde_json's own bound: redact.rs measures it first. A number is
-# read to its last bit, as `JSON.parse` reads it, so what crosses the module
-# is the number the host wrote.
-serde_json = { workspace = true, features = ["float_roundtrip", "unbounded_depth"] }
+
+[dev-dependencies]
+serde_json.workspace = true
 
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
 js-sys.workspace = true

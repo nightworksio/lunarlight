@@ -10,7 +10,7 @@
 //! and `id` the delivery's own, for a scheme that signs one. The headers that
 //! sign it come back as a list of `[name, value]`.
 //!
-//! It is the `webhook-sign` feature, apart from `webhook`, so that a Worker
+//! It is the `webhook-sign` feature, apart from `webhook`, so that a build
 //! that only verifies carries no signer and no reader of private keys.
 
 use jiff::Timestamp;
@@ -103,7 +103,7 @@ fn unsigned(unsigned: Unsigned) -> Failure {
 
 /// The source of random bytes of a signer that draws none: an Ed25519
 /// signature, the one a private key signs a delivery with, is made from the
-/// key and the message alone. So the module carries no source of them.
+/// key and the message alone. So the bridge carries no source of them.
 struct Unneeded;
 
 impl Random for Unneeded {

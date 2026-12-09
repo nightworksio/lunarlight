@@ -1589,9 +1589,15 @@ version = "0.0.0"
 dependencies = [
  "jiff",
  "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-crypto-rustcrypto",
+ "lunarlight-http",
+ "lunarlight-port",
+ "lunarlight-rand",
  "lunarlight-redact",
  "lunarlight-secret",
  "lunarlight-statement",
+ "lunarlight-webhook",
  "serde",
  "serde_json",
 ]
@@ -2316,18 +2322,9 @@ dependencies = [
 name = "lunarlight-wasm"
 version = "0.0.0"
 dependencies = [
- "jiff",
  "js-sys",
  "lunarlight-bridge",
- "lunarlight-clock",
- "lunarlight-crypto",
- "lunarlight-crypto-rustcrypto",
- "lunarlight-http",
- "lunarlight-rand",
- "lunarlight-secret",
- "lunarlight-webhook",
  "send_wrapper",
- "serde",
  "serde_json",
  "wasm-bindgen",
  "wasm-bindgen-futures",

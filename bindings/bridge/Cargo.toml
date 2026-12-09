@@ -16,8 +16,8 @@ publish.workspace = true
 # clippy and the coverage floor read every line; a binding over the bridge
 # turns on what it carries.
 [features]
-default = ["engines"]
-engines = ["redact", "statement"]
+default = ["engines", "webhook-sign"]
+engines = ["redact", "statement", "webhook"]
 redact = [
   # The instants and durations of the values learned, and the host's clock.
   "dep:jiff",
@@ -26,13 +26,48 @@ redact = [
   "dep:lunarlight-secret",
 ]
 statement = ["dep:lunarlight-statement"]
+webhook = [
+  "dep:jiff",
+  # The instants a request names are read straight into jiff's types.
+  "jiff/serde",
+  "dep:lunarlight-clock",
+  # What every signature is checked with: the engine takes the port, and the
+  # bridge hands it the pure implementation.
+  "dep:lunarlight-crypto-rustcrypto",
+  "dep:lunarlight-http",
+  # The future `once` keeps while the host's store answers.
+  "dep:lunarlight-port",
+  "dep:lunarlight-secret",
+  "dep:lunarlight-webhook",
+]
+# The sending side of webhook, so a sender signs with the engine as a
+# receiver verifies with it. A binding that only verifies leaves it out, and
+# carries no signer and no reader of private keys.
+webhook-sign = [
+  "webhook",
+  # The private key a delivery is signed with, read from its PEM.
+  "dep:lunarlight-crypto",
+  # The source of random bytes the signer is built with, which an Ed25519
+  # signature never draws from.
+  "dep:lunarlight-rand",
+  "lunarlight-webhook/sign",
+]
 
 [dependencies]
 jiff = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
+lunarlight-crypto = { workspace = true, optional = true }
+# The Ed25519 and RSA of the catalogue and of a token alone: nothing here is
+# signed with ECDSA or sealed, and a binding would carry the arithmetic of
+# both.
+lunarlight-crypto-rustcrypto = { workspace = true, optional = true, features = ["ed25519", "rsa"] }
+lunarlight-http = { workspace = true, optional = true }
+lunarlight-port = { workspace = true, optional = true }
+lunarlight-rand = { workspace = true, optional = true }
 lunarlight-redact = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
 lunarlight-statement = { workspace = true, optional = true }
+lunarlight-webhook = { workspace = true, optional = true }
 serde = { workspace = true, features = ["derive", "std"] }
 # A value is read as deep as a package hands one over, which is deeper than
 # serde_json's own bound: redact measures it first. A number is read to its

@@ -19,12 +19,12 @@ use std::time::Duration;
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
 use lunarlight_secret::Secret;
-use lunarlight_webhook::openid::{Algorithm, IdToken, Jwks, Rules};
+use lunarlight_webhook::openid::{Algorithm, Jwks, Rules};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use super::{Verified, at_once, refusal, verifier};
 use crate::failure::{Failure, read, written};
-use crate::webhook::{at_once, proven, refusal, verifier};
 
 /// An ID token and the rules it is held to, as JSON describes them.
 #[derive(Deserialize)]
@@ -61,7 +61,7 @@ impl Clock for At {
 /// A [`Failure`] of the kind of the refusal, or of kind `request` where
 /// `request` cannot be read, names no issuer or no audience, or names an
 /// algorithm no token is checked with.
-pub fn check(request: &str) -> Result<IdToken, Failure> {
+pub fn check_id_token(request: &str) -> Result<IdToken, Failure> {
     let presented: Presented = read(request)?;
     let mut issuers = presented.issuers.into_iter();
     let mut audiences = presented.audiences.into_iter();
@@ -111,16 +111,38 @@ pub fn check(request: &str) -> Result<IdToken, Failure> {
         Jwks::read(presented.jwks.to_string().as_bytes()).map_err(|refused| refusal(&refused))?;
     let (verifier, clock) = (verifier(), At(presented.now));
     at_once(rules.check(&verifier, &presented.token, &keys, &clock))?
+        .map(IdToken)
         .map_err(|refused| refusal(&refused))
 }
 
-/// What a checked token says, as JSON: `{ "issuer", "subject", "proven" }`,
-/// with `proven` what [`proven`] writes of it. Its other claims are asked
-/// for one at a time, by name.
-#[must_use]
-pub fn said(token: &IdToken) -> String {
-    let proven: Value = serde_json::from_str(&proven(token.verified())).unwrap_or_default();
-    written(&json!({ "issuer": token.issuer(), "subject": token.subject(), "proven": proven }))
+/// An ID token that was checked. What it says is asked for, and never
+/// shown.
+#[derive(Debug, Clone)]
+pub struct IdToken(lunarlight_webhook::openid::IdToken);
+
+impl IdToken {
+    /// What it says, as JSON: `{ "issuer", "subject", "proven" }`, with
+    /// `proven` what [`Verified::proven`] writes of it. Its other claims are
+    /// asked for one at a time, by name.
+    #[must_use]
+    pub fn said(&self) -> String {
+        let proven: Value = serde_json::from_str(&self.verified().proven()).unwrap_or_default();
+        written(
+            &json!({ "issuer": self.0.issuer(), "subject": self.0.subject(), "proven": proven }),
+        )
+    }
+
+    /// Its claim `name` as text, where it carries one a pattern reads.
+    #[must_use]
+    pub fn claim(&self, name: &str) -> Option<String> {
+        self.0.claim(name)
+    }
+
+    /// What was proven, which [`Verified::once`] accepts once.
+    #[must_use]
+    pub fn verified(&self) -> Verified {
+        Verified(self.0.verified().clone())
+    }
 }
 
 #[cfg(test)]
@@ -132,7 +154,7 @@ mod tests {
     /// A token of the vectors, signed with Ed25519 by a key made for them
     /// alone, and its issuer's keys.
     fn vector() -> Value {
-        let text = include_str!("../../../vectors/webhook/id-token/accepted-with-ed25519.json");
+        let text = include_str!("../../../../vectors/webhook/id-token/accepted-with-ed25519.json");
         let vector: Value = serde_json::from_str(&text.replace("<>", "")).unwrap();
         vector["input"]["id_token"].clone()
     }
@@ -147,13 +169,13 @@ mod tests {
     }
 
     fn kind(changes: &Value) -> &'static str {
-        check(&request(changes)).unwrap_err().kind
+        check_id_token(&request(changes)).unwrap_err().kind
     }
 
     #[test]
     fn a_token_is_checked_and_what_it_says_is_written() {
-        let token = check(&request(&json!({}))).unwrap();
-        let said: Value = serde_json::from_str(&said(&token)).unwrap();
+        let token = check_id_token(&request(&json!({}))).unwrap();
+        let said: Value = serde_json::from_str(&token.said()).unwrap();
         assert_eq!(said["issuer"], "https://token.actions.example");
         assert_eq!(said["subject"], "repo:org/plugin:ref:refs/heads/main");
         assert_eq!(said["proven"]["proof"], "presented");
@@ -176,7 +198,7 @@ mod tests {
             "lifetime": 310,
             "claims": { "repository": "org/*" },
         });
-        assert!(check(&request(&fine)).is_ok());
+        assert!(check_id_token(&request(&fine)).is_ok());
         for (changes, refused) in [
             (
                 json!({ "issuers": ["https://other.example"] }),
@@ -209,7 +231,7 @@ mod tests {
             assert_eq!(kind(&changes), refused, "{changes}");
         }
         let early = json!({ "now": "2027-01-15T08:05:59Z" });
-        assert!(check(&request(&early)).is_ok());
+        assert!(check_id_token(&request(&early)).is_ok());
     }
 
     #[test]
@@ -223,20 +245,20 @@ mod tests {
         ] {
             assert_eq!(kind(&changes), "request", "{changes}");
         }
-        let failure = check(&request(&json!({ "algorithms": ["HS256"] }))).unwrap_err();
+        let failure = check_id_token(&request(&json!({ "algorithms": ["HS256"] }))).unwrap_err();
         assert!(failure.message.contains("HS256"), "{failure}");
     }
 
     #[test]
     fn the_token_is_quoted_nowhere() {
-        let text = include_str!("../../../vectors/webhook/id-token/signed-by-another-key.json");
+        let text = include_str!("../../../../vectors/webhook/id-token/signed-by-another-key.json");
         let vector: Value = serde_json::from_str(&text.replace("<>", "")).unwrap();
         let forged = vector["input"]["id_token"]["token"].as_str().unwrap();
-        let failure = check(&request(&json!({ "token": forged }))).unwrap_err();
+        let failure = check_id_token(&request(&json!({ "token": forged }))).unwrap_err();
         assert_eq!(failure.kind, "wrong_signature");
         let signature = forged.rsplit_once('.').unwrap().1;
         assert!(!failure.message.contains(signature), "{failure}");
-        let shown = format!("{:?}", check(&request(&json!({}))).unwrap());
+        let shown = format!("{:?}", check_id_token(&request(&json!({}))).unwrap());
         assert!(!shown.contains("org/plugin"), "{shown}");
     }
 }

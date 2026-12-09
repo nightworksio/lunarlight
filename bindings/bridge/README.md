@@ -26,7 +26,11 @@ name, so a binding carries the components it chooses:
   the values learned while the process runs, the gate, the spellings of
   a value and the matching by shape beside it;
 - `statement`: detecting and reading a bank's export, and its
-  self-check.
+  self-check;
+- `webhook`: verifying a delivery or a pushed token, checking an ID token
+  against the rules a caller states, and accepting either once;
+- `webhook-sign`: `webhook`, and signing a delivery as its vendor would,
+  which a binding that only verifies leaves out.
 
 ## Failures
 
@@ -50,6 +54,38 @@ to a build that carries its component at the package's own version, and
 answers with its own code otherwise. A part of a component that is a
 feature of its own is named beside it, so a package does that part with
 its own code where the build leaves it out.
+
+## The question loop
+
+An engine may take a port that only the host can answer, such as a
+store asked whether a delivery was seen before. A host that cannot be
+called back, as a C caller or a module with no imports cannot, answers
+it in a loop instead. An operation that may ask answers a `Step`:
+`Step::Done` with its answer or its failure, or `Step::Asks` with a
+`Task`. The task's `Task::question` is JSON that names the port, the
+call of it, and what the call is given:
+
+```text
+{ "port": "seen", "call": "insert", "id": "stripe:…", "until": "2026-01-01T00:05:00Z" }
+```
+
+The host asks its port, and hands what it answered to `Task::answer`
+as `{ "ok": <answer> }`, or as `{ "error": "<kind>" }` where the port
+refused or failed, and is handed the next step. Each module says what
+its ports answer. A port that is another system, as a store is, is
+never quoted, since what it says may name how it is reached. An answer
+of another shape ends the operation as a `request`. A host
+that can be called back runs the same loop, as the wasm module does
+with the promises of a JavaScript store.
+
+An engine that awaits its port is suspended: its future stands where the
+port's call stands, and goes on from there with the answer.
+
+A port that is read at once and never awaited, a clock, is no question:
+a host that can be called back hands over a function that reads it, and
+one that cannot tells the bridge the time before it calls in. The ports
+of `crypto` are answered by its pure implementation, which answers at
+once, so nothing the bridge checks or signs with asks the host.
 
 ## Lunarlight
 

@@ -1,4 +1,5 @@
-//! Verifying a delivery, described as JSON, with its body as bytes.
+//! Verifying a delivery, described as JSON, with its body as bytes, and
+//! accepting it once.
 //!
 //! ```text
 //! { "vendor": "stripe",
@@ -13,23 +14,44 @@
 //! "encoding": "hex" | "base64" }`, `{ "kind": "stamped", "header",
 //! "label" }`, its signatures named `label`, or `v1` where it is left out,
 //! or `{ "kind": "token", "header" }`. `method` and `url` are what the
-//! delivery was sent to, for a vendor that signs them too. A pushed token is described as
-//! `{ "headers", "jwks", "audience", "email", "issuers", "now" }`, with the
-//! issuer's keys as it publishes them, and `issuers` the names the issuer
-//! calls itself by, Google's where it is left out.
+//! delivery was sent to, for a vendor that signs them too. A pushed token
+//! is described as `{ "headers", "jwks", "audience", "email", "issuers",
+//! "now" }`, with the issuer's keys as it publishes them, and `issuers` the
+//! names the issuer calls itself by, Google's where it is left out. An ID
+//! token is checked by [`check_id_token`].
 //!
-//! Signing a delivery is `sign`'s, a module of its own in a build with
+//! A [`Verified`] delivery is accepted once by [`Verified::once`], which
+//! asks the host's store whether it has seen the delivery, through the
+//! question loop:
+//!
+//! ```text
+//! { "port": "seen", "call": "insert", "id": "stripe:…", "until": "2026-01-01T00:05:00Z" }
+//! ```
+//!
+//! The store remembers `id` until `until`, an instant in RFC 3339, and
+//! answers `{ "ok": true }` where the id is new, `{ "ok": false }` where it
+//! held it already, and `{ "error": "…" }` where it failed. Looking and
+//! remembering are one step, such as an insert that a unique key refuses:
+//! with two, two copies that arrive together are both new.
+//!
+//! [`sign`] signs a delivery as its vendor would, in a build with
 //! `webhook-sign`.
 //!
-//! The engine takes the ports of `crypto`, and the module hands it the pure
+//! The engine takes the ports of `crypto`, and the bridge hands it the pure
 //! implementation of them, which answers at once: each engine's future is
 //! polled once, and is ready.
 
+mod id_token;
 #[cfg(feature = "webhook-sign")]
-pub mod sign;
+mod sign;
+
+pub use id_token::{IdToken, check_id_token};
+#[cfg(feature = "webhook-sign")]
+pub use sign::sign;
 
 use std::future::Future;
 use std::pin::pin;
+use std::sync::Arc;
 use std::task::{Context, Poll, Waker};
 
 use jiff::Timestamp;
@@ -37,16 +59,14 @@ use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
 use lunarlight_webhook::{
-    Encoding, Hash, Key, Keys, Refused, Scheme, Sent, Verified, openid, vendors, verify_sent,
+    Encoding, Hash, Key, Keys, Refused, Scheme, Seen, SeenError, Sent, openid,
+    vendors as catalogue, verify_sent,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::failure::{Failure, read, written};
-
-/// The kind of a failure where an engine waited, which the pure
-/// implementation of the ports never makes it do.
-const UNANSWERED: &str = "unanswered";
+use crate::task::{Answer, Desk, Step, suspended};
 
 /// What every signature is checked with: the pure implementation of the
 /// ports, taking an RSA key from the size every implementation of the
@@ -55,9 +75,9 @@ pub(crate) fn verifier() -> RustCrypto<()> {
     RustCrypto::verifying().taking_rsa_from(openid::FEWEST_RSA_BITS)
 }
 
-/// What `future` answers when it is polled once. The module waits for
-/// nothing, so a future that is not ready then would wait for ever, and is
-/// answered as a failure of its own.
+/// What `future` answers when it is polled once. The ports of `crypto` it
+/// awaits answer at once, so a future that is not ready then would wait for
+/// ever, and is answered as a failure of its own.
 ///
 /// # Errors
 ///
@@ -66,8 +86,8 @@ pub(crate) fn at_once<T>(future: impl Future<Output = T>) -> Result<T, Failure> 
     match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
         Poll::Ready(answer) => Ok(answer),
         Poll::Pending => Err(Failure::new(
-            UNANSWERED,
-            "the engine waited for an answer the module never gives",
+            Failure::UNANSWERED,
+            "the engine waited for an answer the bridge never gives",
         )),
     }
 }
@@ -143,8 +163,8 @@ struct Pushed {
 
 /// The names of the vendors in the catalogue, as JSON.
 #[must_use]
-pub fn names() -> String {
-    written(&vendors::ALL.iter().map(Scheme::name).collect::<Vec<_>>())
+pub fn vendors() -> String {
+    written(&catalogue::ALL.iter().map(Scheme::name).collect::<Vec<_>>())
 }
 
 /// Verifies the delivery `request` describes, whose body is `body`.
@@ -168,12 +188,12 @@ pub fn verify(request: &str, body: &[u8]) -> Result<Verified, Failure> {
             }
         })
         .collect();
-    let verifier = verifier();
+    let crypto = verifier();
     let verified = match delivery.method.as_deref().zip(delivery.url.as_deref()) {
         Some((method, url)) => {
             let sent = Sent::new(method, url);
             at_once(verify_sent(
-                &verifier,
+                &crypto,
                 &scheme,
                 sent,
                 &headers,
@@ -183,7 +203,7 @@ pub fn verify(request: &str, body: &[u8]) -> Result<Verified, Failure> {
             ))
         }
         None => at_once(lunarlight_webhook::verify(
-            &verifier,
+            &crypto,
             &scheme,
             &headers,
             body,
@@ -191,13 +211,13 @@ pub fn verify(request: &str, body: &[u8]) -> Result<Verified, Failure> {
             delivery.now,
         )),
     }?;
-    verified.map_err(|refused| refusal(&refused))
+    verified.map(Verified).map_err(|refused| refusal(&refused))
 }
 
 /// The scheme a request names, as `vendor`, or describes, as `scheme`.
 fn chosen<'a>(vendor: Option<&str>, own: Option<&'a Own>) -> Result<Scheme<'a>, Failure> {
     match (vendor, own) {
-        (Some(name), None) => vendors::named(name).ok_or_else(|| {
+        (Some(name), None) => catalogue::named(name).ok_or_else(|| {
             Failure::new(
                 Failure::REQUEST,
                 format_args!("no vendor is named {name:?}"),
@@ -263,26 +283,98 @@ pub fn verify_token(request: &str) -> Result<Verified, Failure> {
     if pushed.issuers.is_some() {
         expected.issuers = &issuers;
     }
-    let verifier = verifier();
+    let crypto = verifier();
     at_once(openid::verify(
-        &verifier, &headers, &keys, &expected, pushed.now,
+        &crypto, &headers, &keys, &expected, pushed.now,
     ))?
+    .map(Verified)
     .map_err(|refused| refusal(&refused))
 }
 
-/// What was proven, as JSON: `{ "proof": "signed" | "presented", "id",
-/// "until" }`, with `until` in RFC 3339, or `null` where nothing signed a
-/// time.
-#[must_use]
-pub fn proven(verified: &Verified) -> String {
-    let until = verified.until().map(|until| until.to_string());
-    written(&json!({ "proof": verified.proof().name(), "id": verified.id(), "until": until }))
+/// A delivery that is its vendor's.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Verified(lunarlight_webhook::Verified);
+
+impl Verified {
+    /// What was proven, as JSON: `{ "proof": "signed" | "presented", "id",
+    /// "until" }`, with `until` in RFC 3339, or `null` where nothing signed
+    /// a time.
+    #[must_use]
+    pub fn proven(&self) -> String {
+        let until = self.0.until().map(|until| until.to_string());
+        written(&json!({ "proof": self.0.proof().name(), "id": self.0.id(), "until": until }))
+    }
+
+    /// The delivery, unless the host's store was told of it before, which
+    /// the store is asked as a question. It is remembered until `until`, an
+    /// instant in RFC 3339, and never for less long than its signed time is
+    /// accepted. The delivery is lent and not given: it is still the
+    /// caller's after, as a delivery may be accepted once and asked about
+    /// again.
+    ///
+    /// It is done with a [`Failure`] of kind `replayed` where the store held
+    /// the delivery, `unidentified` where nothing says which delivery it is,
+    /// `unkept` where the store failed, and `request` where `until` is no
+    /// instant or the store's answer cannot be read. What a store says of
+    /// its failure is never quoted: it may name where the store lives and
+    /// how it is logged in to.
+    #[must_use]
+    pub fn once(&self, until: &str) -> Step<Self> {
+        let until = match instant(until) {
+            Ok(until) => until,
+            Err(failure) => return Step::Done(Err(failure)),
+        };
+        let desk = Arc::new(Desk::default());
+        let store = Asked(Arc::clone(&desk));
+        let verified = self.0.clone();
+        suspended(desk, async move {
+            match verified.once(&store, until).await {
+                Ok(kept) => Ok(Self(kept)),
+                Err(Refused::Unkept { .. }) => Err(Failure::new(
+                    "unkept",
+                    "whether the delivery was accepted before could not be kept",
+                )),
+                Err(refused) => Err(refusal(&refused)),
+            }
+        })
+    }
+}
+
+/// The host's store of the deliveries that were accepted, asked through
+/// the question loop.
+struct Asked(Arc<Desk>);
+
+impl Seen for Asked {
+    fn insert(
+        &self,
+        id: &str,
+        until: Timestamp,
+    ) -> impl Future<Output = Result<bool, SeenError>> + Send {
+        let question = json!({
+            "port": "seen",
+            "call": "insert",
+            "id": id,
+            "until": until.to_string(),
+        });
+        let asking = self.0.ask(written(&question));
+        let desk = Arc::clone(&self.0);
+        async move {
+            match asking.await {
+                Answer::Ok(Value::Bool(new)) => Ok(new),
+                Answer::Ok(_) => {
+                    desk.unreadable("a store answers true or false");
+                    Err(SeenError::new("the store's answer cannot be read"))
+                }
+                Answer::Error(_) => Err(SeenError::new("the store did not answer")),
+            }
+        }
+    }
 }
 
 /// A refusal, as the host is told it. Its message names a header at most,
 /// and never a value that was presented.
 #[must_use]
-pub fn refusal(refused: &Refused) -> Failure {
+fn refusal(refused: &Refused) -> Failure {
     Failure::new(refused.kind(), refused)
 }
 
@@ -291,7 +383,7 @@ pub fn refusal(refused: &Refused) -> Failure {
 /// # Errors
 ///
 /// A [`Failure`] of kind `request` where it writes none.
-pub fn instant(text: &str) -> Result<Timestamp, Failure> {
+fn instant(text: &str) -> Result<Timestamp, Failure> {
     text.parse()
         .map_err(|_| Failure::new(Failure::REQUEST, "the time is not written in RFC 3339"))
 }
@@ -316,8 +408,8 @@ mod tests {
 
     #[test]
     fn the_catalogue_is_named() {
-        let names: Vec<String> = serde_json::from_str(&names()).unwrap();
-        assert_eq!(names.len(), vendors::ALL.len());
+        let names: Vec<String> = serde_json::from_str(&vendors()).unwrap();
+        assert_eq!(names.len(), catalogue::ALL.len());
         assert!(names.contains(&"stripe".to_owned()));
     }
 
@@ -360,7 +452,7 @@ mod tests {
             request["headers"] = json!([["x-sig", signature]]);
             let verified = verify(&request.to_string(), b"a").unwrap();
             assert_eq!(
-                serde_json::from_str::<Value>(&proven(&verified)).unwrap()["proof"],
+                serde_json::from_str::<Value>(&verified.proven()).unwrap()["proof"],
                 "signed"
             );
         }
@@ -368,7 +460,7 @@ mod tests {
         let mut request: Value = serde_json::from_str(&request(&token)).unwrap();
         request["headers"] = json!([["x-token", "key"]]);
         assert_eq!(
-            proven(&verify(&request.to_string(), b"").unwrap()),
+            verify(&request.to_string(), b"").unwrap().proven(),
             r#"{"id":null,"proof":"presented","until":null}"#
         );
     }
@@ -379,7 +471,7 @@ mod tests {
             let mut delivery: Value = serde_json::from_str(&request(fields)).unwrap();
             delivery["headers"] = json!([header]);
             let verified = verify(&delivery.to_string(), b"a").unwrap();
-            serde_json::from_str::<Value>(&proven(&verified)).unwrap()["until"].clone()
+            serde_json::from_str::<Value>(&verified.proven()).unwrap()["until"].clone()
         };
         // HMAC-SHA256 of "1767225600.a" under "key", as Stripe signs it.
         let stamped = [
@@ -407,7 +499,7 @@ mod tests {
                 "x-sig",
                 "t=1767225600,sha256=0f196ff4496e4f8c3fced4a087407b5905f8c44d70ad356ea5b3ec690318f14f"
             ]]);
-            verify(&request.to_string(), b"a").map(|verified| proven(&verified))
+            verify(&request.to_string(), b"a").map(|verified| verified.proven())
         };
         assert!(labelled(json!("sha256")).is_ok());
         assert_eq!(labelled(json!("v1")).unwrap_err().kind, "malformed");
@@ -466,5 +558,79 @@ mod tests {
     fn an_instant_is_written_in_rfc_3339() {
         assert_eq!(instant(NOW).unwrap().as_second(), 1_767_225_600);
         assert_eq!(instant("yesterday").unwrap_err().kind, "request");
+    }
+
+    /// A delivery Stripe signed, which is identified and accepted until
+    /// five minutes past its signed time.
+    fn stripe() -> Verified {
+        let mut request: Value =
+            serde_json::from_str(&request(&json!({ "vendor": "stripe" }))).unwrap();
+        request["headers"] = json!([[
+            "stripe-signature",
+            "t=1767225600,v1=0f196ff4496e4f8c3fced4a087407b5905f8c44d70ad356ea5b3ec690318f14f"
+        ]]);
+        verify(&request.to_string(), b"a").unwrap()
+    }
+
+    fn asked(step: Step<Verified>) -> crate::Task<Verified> {
+        match step {
+            Step::Asks(task) => task,
+            Step::Done(done) => panic!("it asked nothing: {done:?}"),
+        }
+    }
+
+    fn done(step: Step<Verified>) -> Result<Verified, Failure> {
+        match step {
+            Step::Done(done) => done,
+            Step::Asks(task) => panic!("it asked {}", task.question()),
+        }
+    }
+
+    #[test]
+    fn a_delivery_is_accepted_once_as_the_hosts_store_answers() {
+        let verified = stripe();
+        let task = asked(verified.once("2026-01-01T00:00:00Z"));
+        let question: Value = serde_json::from_str(task.question()).unwrap();
+        let id = verified.0.id().unwrap();
+        assert_eq!(
+            question,
+            json!({ "port": "seen", "call": "insert", "id": id, "until": "2026-01-01T00:05:00Z" })
+        );
+        assert_eq!(done(task.answer(r#"{ "ok": true }"#)), Ok(verified.clone()));
+        // Asked to be remembered longer, it is remembered for as long.
+        let later = asked(verified.once("2026-01-02T00:00:00Z"));
+        assert!(later.question().contains("2026-01-02T00:00:00Z"));
+        let replayed = done(later.answer(r#"{ "ok": false }"#)).unwrap_err();
+        assert_eq!(replayed.kind, "replayed");
+    }
+
+    #[test]
+    fn a_store_that_fails_is_never_quoted_and_one_that_cannot_be_read_is_the_hosts_mistake() {
+        let task = asked(stripe().once(NOW));
+        let unkept =
+            done(task.answer(r#"{ "error": "postgres://admin:hunter2@db" }"#)).unwrap_err();
+        assert_eq!(
+            (unkept.kind, unkept.message.as_str()),
+            (
+                "unkept",
+                "whether the delivery was accepted before could not be kept"
+            )
+        );
+        let task = asked(stripe().once(NOW));
+        let unread = done(task.answer(r#"{ "ok": "yes" }"#)).unwrap_err();
+        assert_eq!(unread.kind, "request");
+        assert_eq!(
+            done(stripe().once("yesterday")).unwrap_err().kind,
+            "request"
+        );
+    }
+
+    #[test]
+    fn a_delivery_nothing_identifies_is_refused_before_the_store_is_asked() {
+        let token = json!({ "scheme": { "kind": "token", "header": "x-token" } });
+        let mut request: Value = serde_json::from_str(&request(&token)).unwrap();
+        request["headers"] = json!([["x-token", "key"]]);
+        let presented = verify(&request.to_string(), b"").unwrap();
+        assert_eq!(done(presented.once(NOW)).unwrap_err().kind, "unidentified");
     }
 }
