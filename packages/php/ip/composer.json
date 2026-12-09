@@ -1,0 +1,26 @@
+{
+  "name": "nightworksio/lunarlight-ip",
+  "description": "IP addresses and CIDR ranges, each read one way and written one way, the IPv4 address an IPv6 one carries, the range a client is counted by, and IANA's special-purpose blocks, as the Rust crate answers them",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\Ip\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\Ip\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh ip check",
+    "vectors": "../tools/run.sh ip vectors"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}
