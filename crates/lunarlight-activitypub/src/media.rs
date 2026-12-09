@@ -1,7 +1,7 @@
 //! The media types and the names `ActivityPub`'s documents are served and
 //! written with.
 
-use lunarlight_http::MediaType;
+use lunarlight_http::{MediaReading, MediaType};
 
 /// The media type an activity is sent as and a document is served and
 /// asked for as.
@@ -29,13 +29,14 @@ pub const PUBLIC: &str = "https://www.w3.org/ns/activitystreams#Public";
 /// an `ActivityPub` document: `application/activity+json` with any
 /// parameters, or `application/ld+json` with a `profile` that names the
 /// Activity Streams context among its URIs. The type is read as http reads
-/// a media type, in any case, and a field that is none is no document.
+/// a media type as `reading` says, in any case, and a field that is none is
+/// no document.
 ///
 /// A server answers a page meant for a browser at the same URL, and a page
 /// read as a document would be read as whatever it happens to say.
 #[must_use]
-pub fn is_activity_json(content_type: Option<&str>) -> bool {
-    let Some(media) = content_type.and_then(MediaType::parse) else {
+pub fn is_activity_json(content_type: Option<&str>, reading: MediaReading) -> bool {
+    let Some(media) = content_type.and_then(|text| MediaType::read(text, reading)) else {
         return false;
     };
     match media.essence() {
@@ -62,7 +63,7 @@ mod tests {
             "application/ld+json; charset=utf-8; profile=\"https://www.w3.org/ns/activitystreams\"",
             "application/ld+json; Profile=\"https://www.w3.org/ns/activitystreams\"",
         ] {
-            assert!(is_activity_json(Some(served)), "{served}");
+            assert!(is_activity_json(Some(served), MediaReading::Strict), "{served}");
         }
         for served in [
             "application/json",
@@ -73,8 +74,11 @@ mod tests {
             "application/activity+json; charset",
             "",
         ] {
-            assert!(!is_activity_json(Some(served)), "{served}");
+            assert!(!is_activity_json(Some(served), MediaReading::Strict), "{served}");
         }
-        assert!(!is_activity_json(None));
+        assert!(!is_activity_json(None, MediaReading::Lenient));
+        let unquoted = "application/ld+json; profile=https://www.w3.org/ns/activitystreams";
+        assert!(!is_activity_json(Some(unquoted), MediaReading::Strict));
+        assert!(is_activity_json(Some(unquoted), MediaReading::Lenient));
     }
 }

@@ -1,0 +1,11 @@
+{
+  "component": "activitypub",
+  "case": "media/lenient/a-parameter-without-a-value",
+  "input": {
+    "content_type": "application/activity+json; charset",
+    "reading": "lenient"
+  },
+  "expect": {
+    "ok": true
+  }
+}

@@ -8,7 +8,7 @@
 //! actor's document is fetched next, and its id must be the URL it is
 //! fetched from.
 
-use lunarlight_http::{HostName, Method, Request};
+use lunarlight_http::{HostName, MediaReading, Method, Request};
 use lunarlight_json::{New, Node, Value};
 use lunarlight_secret::SecretText;
 use url::form_urlencoded;
@@ -412,15 +412,15 @@ impl Jrd {
 
     /// The id of the actor it names: the target of its first `self` link
     /// whose type is `ActivityPub` JSON, as servers write either of its two
-    /// media types.
+    /// media types, each type read as `reading` says.
     ///
     /// # Errors
     ///
     /// [`Kind::NoActor`] where it has no such link.
-    pub fn actor(&self) -> Result<&str, Error> {
+    pub fn actor(&self, reading: MediaReading) -> Result<&str, Error> {
         self.links
             .iter()
-            .filter(|link| link.rel == SELF && is_activity_json(link.kind()))
+            .filter(|link| link.rel == SELF && is_activity_json(link.kind(), reading))
             .find_map(Link::href)
             .ok_or(Kind::NoActor.into())
     }

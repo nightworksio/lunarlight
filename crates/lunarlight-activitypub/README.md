@@ -22,7 +22,8 @@ What is here:
 - `Ids`: what an id may be, and the origin it is on. An id is taken
   only as the URL parser writes it, so ids are compared as they are
   written; `Rules` hold the ids, the `Limits` and the `Context` a
-  document is read with.
+  document is read with, and whether the media type it is answered as
+  is read strictly or leniently.
 - `Actor`, an actor's document, with its inbox and shared inbox held
   to its own origin; `key`, what the document a signature's key id
   names says of that key, `Found` as `Owned` by an actor, or as

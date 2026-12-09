@@ -1,0 +1,11 @@
+{
+  "component": "activitypub",
+  "case": "media/lenient/no-media-type",
+  "input": {
+    "content_type": "application/activity+json; charset=\"utf-8",
+    "reading": "lenient"
+  },
+  "expect": {
+    "ok": false
+  }
+}

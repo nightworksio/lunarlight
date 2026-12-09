@@ -12,6 +12,7 @@
 //! different one, and a check made here would hold of another document than
 //! the one the next reader sees.
 
+use lunarlight_http::MediaReading;
 use lunarlight_json::{Document, Node, Options, Value};
 
 use crate::Ids;
@@ -41,7 +42,8 @@ pub enum Context {
 }
 
 /// What a document is read within: its [`Limits`], the [`Ids`] it and the
-/// documents it names may have, and how one without a context is read.
+/// documents it names may have, how one without a context is read, and how
+/// the media type a server answers it as is read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Rules {
     /// How much of a document is read.
@@ -50,16 +52,22 @@ pub struct Rules {
     pub ids: Ids,
     /// How a document that names no context is read.
     pub context: Context,
+    /// How the `Content-Type` a document is answered with is read: strictly,
+    /// as RFC 9110 writes one, unless a caller that has to take what some
+    /// servers write asks for a lenient reading.
+    pub media: MediaReading,
 }
 
 impl Rules {
-    /// The default limits, HTTPS ids with no port, and a context required.
+    /// The default limits, HTTPS ids with no port, a context required, and
+    /// a media type read strictly.
     #[must_use]
     pub const fn new() -> Self {
         Self {
             limits: Limits::new(256 * 1024, 32),
             ids: Ids::new(),
             context: Context::Required,
+            media: MediaReading::Strict,
         }
     }
 }

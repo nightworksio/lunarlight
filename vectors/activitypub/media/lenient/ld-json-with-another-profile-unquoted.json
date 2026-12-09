@@ -1,0 +1,11 @@
+{
+  "component": "activitypub",
+  "case": "media/lenient/ld-json-with-another-profile-unquoted",
+  "input": {
+    "content_type": "application/ld+json; profile=https://example.org/p",
+    "reading": "lenient"
+  },
+  "expect": {
+    "ok": false
+  }
+}

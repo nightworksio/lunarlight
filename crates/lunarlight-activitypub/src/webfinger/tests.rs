@@ -133,7 +133,10 @@ fn an_answer_names_its_actor_by_its_self_link_of_activitypub_json() {
     assert_eq!(jrd.subject(), Some("acct:ana@social.example"));
     assert_eq!(jrd.aliases().len(), 2);
     assert_eq!(jrd.links().len(), 5);
-    assert_eq!(jrd.actor(), Ok("https://social.example/users/ana"));
+    assert_eq!(
+        jrd.actor(lunarlight_http::MediaReading::Strict),
+        Ok("https://social.example/users/ana")
+    );
     let subscribe = &jrd.links()[4];
     assert_eq!(subscribe.rel(), "http://ostatus.org/schema/1.0/subscribe");
     assert_eq!(
@@ -148,7 +151,7 @@ fn an_answer_names_its_actor_by_its_self_link_of_activitypub_json() {
     assert_eq!(
         Jrd::read(b"{}", Limits::default())
             .unwrap()
-            .actor()
+            .actor(lunarlight_http::MediaReading::Lenient)
             .map_err(|e| e.kind()),
         Err("no_actor")
     );

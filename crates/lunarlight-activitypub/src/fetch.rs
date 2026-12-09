@@ -37,8 +37,9 @@ pub fn fetch(id: &str, rules: &Rules, agent: &str) -> Result<Request, Error> {
 ///
 /// [`Kind::Status`] where the server did not answer with a success,
 /// [`Kind::NotActivityJson`] where it answered another media type, and
-/// [`Kind::TooLarge`] where the body was longer than the request read.
-pub fn answered(response: &Response) -> Result<&[u8], Error> {
+/// [`Kind::TooLarge`] where the body was longer than the request read. Its
+/// `Content-Type` is read as `rules` say.
+pub fn answered<'r>(response: &'r Response, rules: &Rules) -> Result<&'r [u8], Error> {
     if !response.succeeded() {
         return Err(Error::answered(response.status));
     }
@@ -46,7 +47,7 @@ pub fn answered(response: &Response) -> Result<&[u8], Error> {
         .headers
         .get("content-type")
         .map(|value| value.expose().to_string());
-    if !is_activity_json(content_type.as_deref()) {
+    if !is_activity_json(content_type.as_deref(), rules.media) {
         return Err(Kind::NotActivityJson.into());
     }
     response.body.as_deref().ok_or(Kind::TooLarge.into())
@@ -96,21 +97,32 @@ mod tests {
     fn an_answer_is_a_document_when_it_succeeds_as_activity_json_whole() {
         let typed = |kind: &str| Headers::received([("Content-Type", kind)]);
         let ok = Response::new(200, typed("application/activity+json"), "{}");
-        assert_eq!(answered(&ok), Ok(&b"{}"[..]));
+        assert_eq!(answered(&ok, &Rules::new()), Ok(&b"{}"[..]));
         let gone = Response::new(410, typed("application/activity+json"), "");
-        let error = answered(&gone).unwrap_err();
+        let error = answered(&gone, &Rules::new()).unwrap_err();
         assert_eq!((error.kind(), error.status()), ("status", Some(410)));
         let page = Response::new(200, typed("text/html"), "<html>");
         assert_eq!(
-            answered(&page).map_err(|e| e.kind()),
+            answered(&page, &Rules::new()).map_err(|e| e.kind()),
             Err("not_activity_json")
         );
         let untyped = Response::new(200, Headers::new(), "{}");
         assert_eq!(
-            answered(&untyped).map_err(|e| e.kind()),
+            answered(&untyped, &Rules::new()).map_err(|e| e.kind()),
             Err("not_activity_json")
         );
         let long = Response::new(200, typed("application/activity+json"), "{}").within(1);
-        assert_eq!(answered(&long).map_err(|e| e.kind()), Err("too_large"));
+        assert_eq!(answered(&long, &Rules::new()).map_err(|e| e.kind()), Err("too_large"));
+        let unquoted = Response::new(
+            200,
+            typed("application/ld+json; profile=https://www.w3.org/ns/activitystreams"),
+            "{}",
+        );
+        assert!(answered(&unquoted, &Rules::new()).is_err());
+        let lenient = Rules {
+            media: lunarlight_http::MediaReading::Lenient,
+            ..Rules::new()
+        };
+        assert_eq!(answered(&unquoted, &lenient), Ok(&b"{}"[..]));
     }
 }

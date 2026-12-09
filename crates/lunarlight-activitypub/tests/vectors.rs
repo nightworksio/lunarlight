@@ -9,8 +9,9 @@
 //!
 //! - `id/…`: `input` is `{ "id" }`. `expect` is `{ "ok": { "origin",
 //!   "document" } }`: the id's origin, and the id without its fragment.
-//! - `media/…`: `input` is `{ "content_type" }`, or `null` for none.
-//!   `expect` is `{ "ok": <whether it is ActivityPub JSON> }`.
+//! - `media/…`: `input` is `{ "content_type" }`, or `null` for none, and
+//!   may say `reading`: `strict`, as it is where it says nothing, or
+//!   `lenient`. `expect` is `{ "ok": <whether it is ActivityPub JSON> }`.
 //! - `actor/…`: an actor's document, fetched from `id`. `input` is
 //!   `{ "id", "body" }`. `expect` is `{ "ok": { "id", "type",
 //!   "preferred_username", "name", "inbox", "shared_inbox", "delivered",
@@ -90,7 +91,7 @@ mod runner {
     };
     use lunarlight_crypto::Jwk;
     use lunarlight_crypto_rustcrypto::RustCrypto;
-    use lunarlight_http::{Headers, Method, Request, Response};
+    use lunarlight_http::{Headers, MediaReading, Method, Request, Response};
     use lunarlight_secret::SecretText;
     use lunarlight_testkit::vectors::answer_every;
     use lunarlight_testkit::{FakeClock, FakeRandom, answered};
@@ -148,6 +149,7 @@ mod runner {
     #[serde(deny_unknown_fields)]
     struct Typed {
         content_type: Option<String>,
+        reading: Option<String>,
     }
 
     #[derive(Deserialize)]
@@ -260,7 +262,12 @@ mod runner {
 
     fn media(input: Json) -> Json {
         let input: Typed = serde_json::from_value(input).unwrap();
-        json!(media::is_activity_json(input.content_type.as_deref()))
+        let reading = match input.reading.as_deref() {
+            None | Some("strict") => MediaReading::Strict,
+            Some("lenient") => MediaReading::Lenient,
+            Some(other) => panic!("{other} is no reading"),
+        };
+        json!(media::is_activity_json(input.content_type.as_deref(), reading))
     }
 
     fn actor(input: Json) -> Answer {
@@ -407,7 +414,7 @@ mod runner {
                     "subject": jrd.subject(),
                     "aliases": jrd.aliases(),
                     "links": links,
-                    "actor": jrd.actor().ok(),
+                    "actor": jrd.actor(MediaReading::Strict).ok(),
                     "names": names,
                 }))
             }

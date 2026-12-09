@@ -1,0 +1,11 @@
+{
+  "component": "activitypub",
+  "case": "media/ld-json-with-the-profile-unquoted-read-strictly",
+  "input": {
+    "content_type": "application/ld+json; profile=https://www.w3.org/ns/activitystreams",
+    "reading": "strict"
+  },
+  "expect": {
+    "ok": false
+  }
+}
