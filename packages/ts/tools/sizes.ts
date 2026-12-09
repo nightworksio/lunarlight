@@ -12,8 +12,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Rust crate does; its keys are read by `crypto`.
     activitypub: 11_500,
     backoff: 900,
-    // With SHA-256, which a package that needs a digest at once takes from here.
-    bytes: 2_000,
+    // With SHA-256, which a package that needs a digest at once takes from here, and ASCII's case
+    // both ways.
+    bytes: 2_100,
     cassette: 12_000,
     clock: 300,
     // A `.env` and an INI reader and editor, Qt's escapes and typed values with them, regions, the

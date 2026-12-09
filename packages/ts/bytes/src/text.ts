@@ -52,6 +52,11 @@ export function lower(text: string): string {
     return text.replace(/[A-Z]/g, (capital) => capital.toLowerCase());
 }
 
+/** `text` with each ASCII small letter as its capital, and every other character as it is. */
+export function upper(text: string): string {
+    return text.replace(/[a-z]/g, (small) => small.toUpperCase());
+}
+
 // A character that Rust's `{:?}` writes as an escape, as `debugQuoted` says.
 const ESCAPED = /["\\\p{Cc}\p{Cf}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Grapheme_Extend}]|(?! )\p{Zs}/gu;
 // Half a character, which a string of Rust cannot hold.

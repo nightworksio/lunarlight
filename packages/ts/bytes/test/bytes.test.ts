@@ -10,6 +10,7 @@ import {
     joined,
     lossy,
     lower,
+    upper,
     same,
     sha256,
     textOf,
@@ -118,6 +119,9 @@ test('lower case is that of ASCII alone', () => {
     expect(lower('AZ az@[`{')).toBe('az az@[`{');
     expect(lower(`${at(0x212a)}EY ${at(0xc9)}`)).toBe(`${at(0x212a)}ey ${at(0xc9)}`);
     expect(lower('')).toBe('');
+    expect(upper('AZ az@[`{')).toBe('AZ AZ@[`{');
+    expect(upper(`${at(0x131)}k ${at(0xe9)}`)).toBe(`${at(0x131)}K ${at(0xe9)}`);
+    expect(upper('')).toBe('');
 });
 
 test('a text is quoted as Rust quotes a string with `{:?}`', () => {
