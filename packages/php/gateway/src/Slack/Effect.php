@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Gateway\Slack;
 
 use Lunarlight\Gateway\GatewayError;
-use Lunarlight\Gateway\Request;
+use Lunarlight\Http\Request;
 use Lunarlight\Secret\SecretText;
 
 /**
