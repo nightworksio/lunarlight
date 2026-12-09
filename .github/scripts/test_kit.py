@@ -3,6 +3,7 @@ for the test: python3 -m unittest discover .github/scripts"""
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -34,6 +35,84 @@ class Scratch(unittest.TestCase):
         path = self.root / "outputs"
         lines = path.read_text().splitlines() if path.exists() else []
         return dict(line.split("=", 1) for line in lines)
+
+
+KITS = ["kit-rust.yml", "kit-ts.yml", "kit-php.yml"]
+
+
+def kit_job(workflow: str) -> str:
+    """The script of the `kit` job of a kit workflow, which finds where the
+    kit is."""
+    text = (ROOT / ".github/workflows" / workflow).read_text()
+    job = text[text.index("\n  kit:\n"):]
+    lines = job[job.index("        run: |\n"):].splitlines()[1:]
+    return "\n".join(line[10:] for line in lines[:next(i for i, line in enumerate(lines)
+                                                          if line and not line.startswith(" " * 10))])
+
+
+class Where(Scratch):
+    """The kit's actions and scripts are checked out from the repository and
+    the commit the workflow was called at, which the run says, and from no
+    input: an input of a run started by hand would choose the code a job
+    runs where it can write the caches the default branch restores."""
+
+    def where(self, workflow: str, referenced: list[dict]) -> subprocess.CompletedProcess:
+        bin_ = self.root / "bin"
+        bin_.mkdir(exist_ok=True)
+        gh = bin_ / "gh"
+        gh.write_text("#!/usr/bin/env bash\n"
+                      '[[ "$*" == "api repos/acme/app/actions/runs/7" ]] || exit 9\n'
+                      'printf %s "$RUN_JSON"\n')
+        gh.chmod(0o755)
+        return subprocess.run(["bash", "-c", kit_job(workflow)], cwd=self.root, capture_output=True, text=True,
+                              check=False, env={**os.environ, "PATH": f"{bin_}:{os.environ['PATH']}",
+                                                "RUN_JSON": json.dumps({"referenced_workflows": referenced}),
+                                                "GITHUB_REPOSITORY": "acme/app", "RUN": "7", "OWN": "c0ffee",
+                                                "WORKFLOW": workflow, "GITHUB_OUTPUT": str(self.root / "outputs")})
+
+    def test_a_kit_the_run_lists_is_checked_out_from_where_it_lists_it(self):
+        for workflow in KITS:
+            with self.subTest(workflow=workflow):
+                listed = {"path": f"{REPOSITORY}/.github/workflows/{workflow}@abc123", "sha": "abc123"}
+                other = {"path": "acme/app/.github/workflows/build.yml@refs/heads/main", "sha": "c0ffee"}
+                run = self.where(workflow, [other, listed, listed])
+                self.assertEqual(run.returncode, 0, run.stderr)
+                self.assertEqual(self.outputs(), {"repository": REPOSITORY, "commit": "abc123"})
+                (self.root / "outputs").unlink()
+
+    def test_a_kit_called_from_its_own_repository_unlisted_is_the_run_s_own(self):
+        run = self.where("kit-rust.yml", [])
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(self.outputs(), {"repository": "acme/app", "commit": "c0ffee"})
+
+    def test_a_kit_called_at_two_commits_is_refused(self):
+        run = self.where("kit-ts.yml", [
+            {"path": f"{REPOSITORY}/.github/workflows/kit-ts.yml@{sha}", "sha": sha} for sha in ["abc", "def"]])
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("calls kit-ts.yml at more than one commit", run.stdout)
+        self.assertEqual(self.outputs(), {})
+
+    def test_the_three_kits_find_themselves_alike(self):
+        self.assertEqual(len({kit_job(workflow) for workflow in KITS}), 1)
+        for workflow in KITS:
+            text = (ROOT / ".github/workflows" / workflow).read_text()
+            self.assertIn(f"          WORKFLOW: {workflow}\n", text)
+
+    def test_every_job_needs_the_kit_and_checks_it_out_from_where_it_was_found(self):
+        for workflow in KITS:
+            with self.subTest(workflow=workflow):
+                text = (ROOT / ".github/workflows" / workflow).read_text()
+                self.assertNotIn("inputs.kit-", text)
+                jobs = re.findall(r"^  ([a-z-]+):\n((?:    .*\n|\n)*)", text[text.index("\njobs:\n"):], re.M)
+                self.assertGreater(len(jobs), 5)
+                for name, job in jobs:
+                    if name != "kit":
+                        self.assertRegex(job, re.compile(r"^    needs: (kit|\[kit, [a-z, -]+\])$", re.M), name)
+                checkouts = text.count("path: .lunarlight-kit\n")
+                self.assertEqual(text.count("          repository: ${{ needs.kit.outputs.repository }}\n"
+                                            "          ref: ${{ needs.kit.outputs.commit }}\n"
+                                            "          path: .lunarlight-kit\n"), checkouts)
+                self.assertGreater(checkouts, 0)
 
 
 class Run(Scratch):

@@ -131,7 +131,7 @@ class Workflow(unittest.TestCase):
             with self.subTest(call=name):
                 language = given["working-directory"].removeprefix("examples/ci/")
                 self.assertEqual(given["uses"], f"kit-{language}.yml")
-                self.assertEqual(given["kit-ref"], "${{ github.sha }}")
+                self.assertNotIn("kit-ref", given)
                 self.assertEqual(given["continue-on-error"], "true")
                 self.assertEqual(given["everything"], "true")
                 self.assertEqual(given["caller"], name)

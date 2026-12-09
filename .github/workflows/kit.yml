@@ -62,8 +62,6 @@ jobs:
       actions: read
     uses: ./.github/workflows/kit-rust.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
     with:
-      kit-ref: ${{ github.sha }}
-      kit-repository: ${{ github.repository }}
       caller: rust
       tiers: smoke test coverage mutants supply-chain secrets vectors
       working-directory: examples/ci/rust
@@ -84,8 +82,6 @@ jobs:
       actions: read
     uses: ./.github/workflows/kit-rust.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
     with:
-      kit-ref: ${{ github.sha }}
-      kit-repository: ${{ github.repository }}
       caller: rust-mutant
       tiers: test mutants
       working-directory: examples/ci/rust
@@ -102,8 +98,6 @@ jobs:
       actions: read
     uses: ./.github/workflows/kit-rust.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
     with:
-      kit-ref: ${{ github.sha }}
-      kit-repository: ${{ github.repository }}
       caller: rust-uncovered
       tiers: test coverage
       working-directory: examples/ci/rust
@@ -121,8 +115,6 @@ jobs:
       actions: read
     uses: ./.github/workflows/kit-rust.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
     with:
-      kit-ref: ${{ github.sha }}
-      kit-repository: ${{ github.repository }}
       caller: rust-secret
       tiers: secrets
       working-directory: examples/ci/rust
@@ -139,8 +131,6 @@ jobs:
       actions: read
     uses: ./.github/workflows/kit-rust.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
     with:
-      kit-ref: ${{ github.sha }}
-      kit-repository: ${{ github.repository }}
       caller: rust-typo
       tiers: smoke
       working-directory: examples/ci/rust
@@ -158,8 +148,6 @@ jobs:
       actions: read
     uses: ./.github/workflows/kit-ts.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
     with:
-      kit-ref: ${{ github.sha }}
-      kit-repository: ${{ github.repository }}
       caller: ts
       tiers: smoke test coverage mutants supply-chain secrets vectors
       working-directory: examples/ci/ts
@@ -179,8 +167,6 @@ jobs:
       actions: read
     uses: ./.github/workflows/kit-ts.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
     with:
-      kit-ref: ${{ github.sha }}
-      kit-repository: ${{ github.repository }}
       caller: ts-mutant
       tiers: test mutants
       working-directory: examples/ci/ts
@@ -197,8 +183,6 @@ jobs:
       actions: read
     uses: ./.github/workflows/kit-ts.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
     with:
-      kit-ref: ${{ github.sha }}
-      kit-repository: ${{ github.repository }}
       caller: ts-uncovered
       tiers: test coverage
       working-directory: examples/ci/ts
@@ -215,8 +199,6 @@ jobs:
       actions: read
     uses: ./.github/workflows/kit-ts.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
     with:
-      kit-ref: ${{ github.sha }}
-      kit-repository: ${{ github.repository }}
       caller: ts-secret
       tiers: secrets
       working-directory: examples/ci/ts
@@ -233,8 +215,6 @@ jobs:
       actions: read
     uses: ./.github/workflows/kit-ts.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
     with:
-      kit-ref: ${{ github.sha }}
-      kit-repository: ${{ github.repository }}
       caller: ts-typo
       tiers: smoke
       working-directory: examples/ci/ts
@@ -252,8 +232,6 @@ jobs:
       actions: read
     uses: ./.github/workflows/kit-php.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
     with:
-      kit-ref: ${{ github.sha }}
-      kit-repository: ${{ github.repository }}
       caller: php
       tiers: smoke test coverage mutants supply-chain secrets vectors
       working-directory: examples/ci/php
@@ -272,8 +250,6 @@ jobs:
       actions: read
     uses: ./.github/workflows/kit-php.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
     with:
-      kit-ref: ${{ github.sha }}
-      kit-repository: ${{ github.repository }}
       caller: php-mutant
       tiers: test mutants
       working-directory: examples/ci/php
@@ -289,8 +265,6 @@ jobs:
       actions: read
     uses: ./.github/workflows/kit-php.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
     with:
-      kit-ref: ${{ github.sha }}
-      kit-repository: ${{ github.repository }}
       caller: php-uncovered
       tiers: test coverage
       working-directory: examples/ci/php
@@ -306,8 +280,6 @@ jobs:
       actions: read
     uses: ./.github/workflows/kit-php.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
     with:
-      kit-ref: ${{ github.sha }}
-      kit-repository: ${{ github.repository }}
       caller: php-secret
       tiers: secrets
       working-directory: examples/ci/php
@@ -323,8 +295,6 @@ jobs:
       actions: read
     uses: ./.github/workflows/kit-php.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
     with:
-      kit-ref: ${{ github.sha }}
-      kit-repository: ${{ github.repository }}
       caller: php-typo
       tiers: smoke
       working-directory: examples/ci/php

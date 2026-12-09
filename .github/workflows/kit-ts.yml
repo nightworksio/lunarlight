@@ -8,23 +8,16 @@
 # examples/ci/ts; .docs/guides/ci-baseline.md says how a project calls it.
 #
 # Each tier is a job, `<caller> / <tier>` in a run, made as kit-rust.yml
-# makes its jobs: the project and the kit at `kit-ref` checked out, what the
-# tier needs set up, its commands each run whatever the one before said, and
-# the job ended by the outcome of every check in it, or passed with its
-# outcome in the workflow's outputs under `continue-on-error`.
+# makes its jobs: the project and the kit at the commit this workflow was
+# called at checked out, what the tier needs set up, its commands each run
+# whatever the one before said, and the job ended by the outcome of every
+# check in it, or passed with its outcome in the workflow's outputs under
+# `continue-on-error`.
 name: kit-ts
 
 on:
   workflow_call:
     inputs:
-      kit-ref:
-        description: The commit of the kit's actions and scripts, the one after `@` in `uses:`
-        type: string
-        required: true
-      kit-repository:
-        description: The repository the kit is checked out from
-        type: string
-        default: nightworksio/lunarlight
       caller:
         description: The name of the job that calls this workflow, which names its jobs in a run, so a tier's green base reads its own jobs alone
         type: string
@@ -108,7 +101,7 @@ on:
         type: string
         default: ""
       vectors-directory:
-        description: The directory of the vectors in the project, or empty for Lunarlight's own at `kit-ref`
+        description: The directory of the vectors in the project, or empty for Lunarlight's own at the kit's commit
         type: string
         default: ""
       vectors-components:
@@ -166,9 +159,47 @@ env:
   KIT: ${{ github.workspace }}/.lunarlight-kit
 
 jobs:
+  # Where the kit is: the repository and the commit this workflow was
+  # called at, which the run lists among the workflows it calls, or, for a
+  # workflow called with `./` from its own repository, which a run need not
+  # list, the run's own. Every job checks the kit's actions and scripts out
+  # from there, so they are the ones of the workflow that runs them, and no
+  # input, which a run started by hand sets, chooses the code a job runs
+  # where it can write the caches the default branch restores.
+  kit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      repository: ${{ steps.kit.outputs.repository }}
+      commit: ${{ steps.kit.outputs.commit }}
+    steps:
+      - id: kit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.run_id }}
+          OWN: ${{ github.workflow_sha }}
+          WORKFLOW: kit-ts.yml
+        run: |
+          set -euo pipefail
+          run="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN}")"
+          found="$(jq -r --arg file "/.github/workflows/${WORKFLOW}@" \
+            '[.referenced_workflows[]? | select(.path | contains($file)) | "\(.path | split($file)[0]) \(.sha)"] | unique | .[]' <<<"$run")"
+          if [[ -z "$found" ]]; then
+            found="${GITHUB_REPOSITORY} ${OWN}"
+          elif [[ "$found" == *$'\n'* ]]; then
+            echo "::error::kit: this run calls ${WORKFLOW} at more than one commit, ${found//$'\n'/, }, and which is this one cannot be told"
+            exit 1
+          fi
+          read -r repository commit <<<"$found"
+          printf 'repository=%s\ncommit=%s\n' "$repository" "$commit" >> "$GITHUB_OUTPUT"
+          echo "kit: ${WORKFLOW} of ${repository} at ${commit}"
+
   # The commit mutants and vectors hold a change against (kit-base.sh), as
   # kit-rust.yml finds its own.
   bases:
+    needs: kit
     if: ${{ contains(format(' {0} ', inputs.tiers), ' mutants ') || contains(format(' {0} ', inputs.tiers), ' vectors ') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -188,8 +219,8 @@ jobs:
       - &kit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: ${{ inputs.kit-repository }}
-          ref: ${{ inputs.kit-ref }}
+          repository: ${{ needs.kit.outputs.repository }}
+          ref: ${{ needs.kit.outputs.commit }}
           path: .lunarlight-kit
           sparse-checkout: .github
           persist-credentials: false
@@ -209,6 +240,7 @@ jobs:
           done
 
   smoke:
+    needs: kit
     if: ${{ contains(format(' {0} ', inputs.tiers), ' smoke ') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -253,6 +285,7 @@ jobs:
         run: '"${KIT}/.github/scripts/kit-verdict.sh"'
 
   test:
+    needs: kit
     if: ${{ contains(format(' {0} ', inputs.tiers), ' test ') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -281,6 +314,7 @@ jobs:
         uses: ./.lunarlight-kit/.github/actions/rust-cache-save # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
 
   coverage:
+    needs: kit
     if: ${{ contains(format(' {0} ', inputs.tiers), ' coverage ') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -302,7 +336,7 @@ jobs:
       - *verdict
 
   mutants:
-    needs: bases
+    needs: [kit, bases]
     if: ${{ contains(format(' {0} ', inputs.tiers), ' mutants ') }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -328,6 +362,7 @@ jobs:
       - *verdict
 
   supply-chain:
+    needs: kit
     if: ${{ contains(format(' {0} ', inputs.tiers), ' supply-chain ') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -354,7 +389,7 @@ jobs:
       - *verdict
 
   vectors:
-    needs: bases
+    needs: [kit, bases]
     if: ${{ contains(format(' {0} ', inputs.tiers), ' vectors ') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -366,8 +401,8 @@ jobs:
       - if: ${{ inputs.vectors-directory != '' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: ${{ inputs.kit-repository }}
-          ref: ${{ inputs.kit-ref }}
+          repository: ${{ needs.kit.outputs.repository }}
+          ref: ${{ needs.kit.outputs.commit }}
           path: .lunarlight-kit
           sparse-checkout: .github
           persist-credentials: false
@@ -376,8 +411,8 @@ jobs:
       - if: ${{ inputs.vectors-directory == '' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: ${{ inputs.kit-repository }}
-          ref: ${{ inputs.kit-ref }}
+          repository: ${{ needs.kit.outputs.repository }}
+          ref: ${{ needs.kit.outputs.commit }}
           path: .lunarlight-kit
           sparse-checkout: |
             .github
@@ -402,6 +437,7 @@ jobs:
       - *verdict
 
   secrets:
+    needs: kit
     if: ${{ contains(format(' {0} ', inputs.tiers), ' secrets ') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10

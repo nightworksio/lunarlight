@@ -41,8 +41,7 @@ release in `.github/scripts/install-tool.sh`.
 
 ## Calling the kit
 
-Pin the kit by a commit of Lunarlight, and hand the same commit as
-`kit-ref`, which the jobs check the kit's actions and scripts out at:
+Pin the kit by a commit of Lunarlight:
 
 ```yaml
 jobs:
@@ -52,14 +51,21 @@ jobs:
       actions: read
     uses: nightworksio/lunarlight/.github/workflows/kit-rust.yml@<commit>
     with:
-      kit-ref: <commit>
       tiers: smoke test coverage mutants supply-chain secrets
 ```
+
+Each call's first job, `<caller> / kit`, finds the repository and the
+commit the workflow was called at in the run's list of the workflows it
+calls, and every other job checks the kit's actions and scripts out from
+there. They are always the ones of the workflow that runs them: no input
+chooses the code a job runs, so no run started by hand can have a job run
+other code where it writes the caches the default branch restores.
 
 The job's name is the `caller` input, `rust` by default, `ts` and `php` for
 the other two; a project that names its job otherwise hands its name as
 `caller`, since the mutants and vectors tiers read the runs of their own
-jobs by it. `actions: read` lets them read those runs and their artifacts.
+jobs by it. `actions: read` lets the kit job read the run, and those tiers the runs
+and their artifacts.
 
 The inputs a project reaches for first:
 
@@ -70,8 +76,8 @@ The inputs a project reaches for first:
   before it said, the tier failing after all of them where one failed;
 - `vectors-runner`, `vectors-directory` and `vectors-components`, the
   runner and the components it answers; with no directory, Lunarlight's
-  vectors at `kit-ref` are the ones held to, so the pin of the kit is the
-  pin of the vectors too;
+  vectors at the kit's commit are the ones held to, so the pin of the kit
+  is the pin of the vectors too;
 - `continue-on-error`, under which every job passes and the workflow's
   outputs say how each tier ended, `<tier>` its outcome and
   `<tier>-failed` the steps that failed in it.

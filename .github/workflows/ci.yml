@@ -159,8 +159,6 @@ jobs:
       actions: read
     uses: ./.github/workflows/kit-rust.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
     with:
-      kit-ref: ${{ github.sha }}
-      kit-repository: ${{ github.repository }}
       tiers: ${{ (github.event_name == 'push' || github.event_name == 'pull_request') && 'smoke test coverage supply-chain mutants vectors' || 'smoke test coverage supply-chain vectors' }}
       php-tools: packages/php/tools
       node-directory: packages/ts
@@ -391,8 +389,6 @@ jobs:
       actions: read
     uses: ./.github/workflows/kit-ts.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
     with:
-      kit-ref: ${{ github.sha }}
-      kit-repository: ${{ github.repository }}
       tiers: test mutants
       node-directory: packages/ts
       # redact's suite builds the Rust probe it compares the crate with, into
