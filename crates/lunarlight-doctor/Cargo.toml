@@ -54,7 +54,7 @@ boon.workspace = true
 # (src/schema.rs): nothing that depends on this crate builds schemars.
 schemars.workspace = true
 # A future polled once, for the tests of checks that answer at once or never.
-lunarlight-testkit.workspace = true
+lunarlight-testkit = { workspace = true, features = ["vectors"] }
 
 [lints]
 workspace = true

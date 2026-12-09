@@ -49,40 +49,20 @@
 //!
 //! # How the vectors are read
 //!
-//! A core crate reads no file, tests included, so the whole of
-//! `vectors/doctor/` is built into this test, and a vector added there is
-//! run with no list to add it to. A file that is added while nothing else
-//! changes is seen at the next clean build.
+//! The whole of `vectors/doctor/` is read when the test runs, through
+//! testkit, so a vector added there is run with no list to add it to and
+//! no build to make first.
 
 use std::fmt::Write as _;
 
 use lunarlight_doctor::{Evidence, Finding, Location, Markdown, Report};
 use lunarlight_secret::{Secret, SecretText};
+use lunarlight_testkit::vectors::Vector;
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 
-#[cfg(test)]
-mod directory {
-    //! `vectors/doctor/`, read when the test runs.
-
-    /// Every vector of `vectors/doctor/`, in the order of their cases.
-    pub(crate) fn vectors() -> Vec<(String, String)> {
-        let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/doctor");
-        lunarlight_testkit::vectors::read(directory).unwrap()
-    }
-}
-
-use directory::vectors;
-
-/// A vector, as `vectors/README.md` defines one.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Vector {
-    component: String,
-    case: String,
-    input: Input,
-    expect: Value,
-}
+/// `vectors/doctor/`, read when each test runs.
+const VECTORS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/doctor");
 
 /// The report a vector describes, and how its renderings for a CI are
 /// asked for.
@@ -256,11 +236,13 @@ fn answers(input: &Input) -> Option<[(&'static str, String); 6]> {
 
 /// Every vector of `vectors/doctor/` that can be read, by its case. One
 /// that cannot fails `every_vector_is_answered_as_it_expects`.
+#[cfg(test)]
 fn reports() -> Vec<(String, Input, Value)> {
-    vectors()
+    lunarlight_testkit::vectors::read(VECTORS)
+        .unwrap()
         .into_iter()
         .filter_map(|(case, text)| {
-            let Vector { input, expect, .. } = serde_json::from_str(&text).ok()?;
+            let Vector { input, expect, .. } = serde_json::from_str::<Vector<Input>>(&text).ok()?;
             Some((case, input, expect))
         })
         .collect()
@@ -285,25 +267,20 @@ fn held(text: &str) -> String {
 
 #[test]
 fn every_vector_is_answered_as_it_expects() {
-    let mut expected = Vec::new();
-    let mut answered = Vec::new();
-    for (case, text) in vectors() {
-        let vector: Vector = serde_json::from_str(&text).unwrap();
-        assert_eq!(
-            (vector.component.as_str(), vector.case.as_str()),
-            ("doctor", case.as_str())
-        );
+    lunarlight_testkit::vectors::answer_vectors(VECTORS, "doctor", |vector: Vector<Input>| {
         let expect = vector.expect["ok"].as_object().unwrap();
-        assert_eq!(expect.len(), 6, "{case}");
+        assert_eq!(expect.len(), 6, "every rendering is expected");
+        let mut expected = Vec::new();
+        let mut answered = Vec::new();
         for (key, answer) in answers(&vector.input).unwrap() {
-            let label = format!("vectors/doctor/{case}.json: {key}");
-            expected.push((label.clone(), held(expect[key].as_str().unwrap())));
-            answered.push((label, held(&answer)));
+            expected.push((key, held(expect[key].as_str().unwrap())));
+            answered.push((key, held(&answer)));
         }
-    }
-    expected.sort();
-    answered.sort();
-    assert_eq!(answered, expected);
+        expected.sort();
+        answered.sort();
+        (json!(expected), json!(answered))
+    })
+    .unwrap();
 }
 
 #[test]
@@ -343,7 +320,8 @@ fn a_finding_that_warns_or_fails_without_its_sentences_is_no_vector() {
 
 #[test]
 fn the_directory_holds_vectors_and_each_is_read_by_its_case() {
-    let cases: Vec<String> = vectors().into_iter().map(|(case, _)| case).collect();
+    let vectors = lunarlight_testkit::vectors::read(VECTORS).unwrap();
+    let cases: Vec<String> = vectors.into_iter().map(|(case, _)| case).collect();
     assert!(cases.len() >= 17, "{cases:?}");
     for case in [
         "empty",
