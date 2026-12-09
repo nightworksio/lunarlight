@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "cookie/write/domain-slash",
+  "input": {
+    "name": "a",
+    "value": "b",
+    "domain": "a/b"
+  },
+  "expect": {
+    "error": "attribute"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "cookie/write/value-beyond-ascii",
+  "input": {
+    "name": "a",
+    "value": "é"
+  },
+  "expect": {
+    "error": "value"
+  }
+}

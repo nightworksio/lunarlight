@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "cookie/set/expires-obsolete-form-read-past",
+  "input": {
+    "text": "a=b; Expires=Wednesday, 09-Jun-21 10:18:14 GMT"
+  },
+  "expect": {
+    "ok": {
+      "name": "a",
+      "value": "b",
+      "expires": null,
+      "max_age": null,
+      "domain": null,
+      "path": null,
+      "secure": false,
+      "http_only": false,
+      "same_site": null
+    }
+  }
+}

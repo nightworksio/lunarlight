@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "cookie/set/max-age-last-wins",
+  "input": {
+    "text": "a=b; Max-Age=10; max-age=20"
+  },
+  "expect": {
+    "ok": {
+      "name": "a",
+      "value": "b",
+      "expires": null,
+      "max_age": 20,
+      "domain": null,
+      "path": null,
+      "secure": false,
+      "http_only": false,
+      "same_site": null
+    }
+  }
+}

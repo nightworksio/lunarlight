@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "cookie/set/tabs-around",
+  "input": {
+    "text": "\ta\t=\tb\t;\tSecure"
+  },
+  "expect": {
+    "ok": {
+      "name": "a",
+      "value": "b",
+      "expires": null,
+      "max_age": null,
+      "domain": null,
+      "path": null,
+      "secure": true,
+      "http_only": false,
+      "same_site": null
+    }
+  }
+}

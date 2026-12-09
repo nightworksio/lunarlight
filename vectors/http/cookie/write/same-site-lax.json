@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "cookie/write/same-site-lax",
+  "input": {
+    "name": "a",
+    "value": "b",
+    "same_site": "Lax"
+  },
+  "expect": {
+    "ok": "a=b; SameSite=Lax"
+  }
+}

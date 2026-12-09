@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "cookie/set/same-site-last-readable-wins",
+  "input": {
+    "text": "a=b; SameSite=STRICT; SameSite=never"
+  },
+  "expect": {
+    "ok": {
+      "name": "a",
+      "value": "b",
+      "expires": null,
+      "max_age": null,
+      "domain": null,
+      "path": null,
+      "secure": false,
+      "http_only": false,
+      "same_site": "Strict"
+    }
+  }
+}

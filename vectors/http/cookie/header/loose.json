@@ -1,0 +1,27 @@
+{
+  "component": "http",
+  "case": "cookie/header/loose",
+  "input": {
+    "text": " SID=31d4; lang=en-US;;flag; =x;  a = \"b\" ; SID=again "
+  },
+  "expect": {
+    "ok": [
+      [
+        "SID",
+        "31d4"
+      ],
+      [
+        "lang",
+        "en-US"
+      ],
+      [
+        "a",
+        "\"b\""
+      ],
+      [
+        "SID",
+        "again"
+      ]
+    ]
+  }
+}

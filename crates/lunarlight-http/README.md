@@ -27,6 +27,10 @@ What is here:
   `Link`s it points onward with. `http_date` reads the dates.
 - The `Challenge`s a response asks for a credential with, in its
   `WWW-Authenticate`.
+- `cookie`s (RFC 6265): a `SetCookie` a service answered with, read
+  as a user agent reads one and written as a server writes one, and the
+  `cookies` of a request's `Cookie` header, written by
+  `cookie_header`; each value held as a secret.
 - `structured` field values (RFC 9651), the grammar newer fields are
   written in, read and written: lists, dictionaries and items, with
   their parameters.

@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "cookie/header/equals-in-value",
+  "input": {
+    "text": "a=b=c"
+  },
+  "expect": {
+    "ok": [
+      [
+        "a",
+        "b=c"
+      ]
+    ]
+  }
+}

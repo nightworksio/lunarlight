@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "cookie/set/max-age-plus-read-past",
+  "input": {
+    "text": "a=b; Max-Age=+5"
+  },
+  "expect": {
+    "ok": {
+      "name": "a",
+      "value": "b",
+      "expires": null,
+      "max_age": null,
+      "domain": null,
+      "path": null,
+      "secure": false,
+      "http_only": false,
+      "same_site": null
+    }
+  }
+}

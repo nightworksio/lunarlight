@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "cookie/pairs/two",
+  "input": {
+    "pairs": [
+      [
+        "SID",
+        "31d4"
+      ],
+      [
+        "lang",
+        "en"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": "SID=31d4; lang=en"
+  }
+}

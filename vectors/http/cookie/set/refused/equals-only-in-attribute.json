@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "cookie/set/refused/equals-only-in-attribute",
+  "input": {
+    "text": "a; b=c"
+  },
+  "expect": {
+    "ok": null
+  }
+}

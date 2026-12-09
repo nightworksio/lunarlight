@@ -6,6 +6,7 @@ use std::time::Duration;
 use jiff::Timestamp;
 
 use crate::challenge::{self, Challenge, ChallengeError};
+use crate::cookie::SetCookie;
 use crate::date::{http_date, structured_date};
 use crate::headers::Headers;
 use crate::link::{Link, LinkError, MOST_BYTES, MOST_LINKS};
@@ -61,6 +62,16 @@ impl Response {
     #[must_use]
     pub const fn succeeded(&self) -> bool {
         status::succeeded(self.status)
+    }
+
+    /// The cookies it sets, one for each `Set-Cookie` that reads as one, in
+    /// the order they were sent, as [`SetCookie::parse`] reads them.
+    #[must_use]
+    pub fn cookies(&self) -> Vec<SetCookie> {
+        self.headers
+            .all("set-cookie")
+            .filter_map(|value| SetCookie::parse(&value.expose()))
+            .collect()
     }
 
     /// What its body is, as its `Content-Type` says: nothing where it says

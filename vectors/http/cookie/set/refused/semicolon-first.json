@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "cookie/set/refused/semicolon-first",
+  "input": {
+    "text": "; a=b"
+  },
+  "expect": {
+    "ok": null
+  }
+}

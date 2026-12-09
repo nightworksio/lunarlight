@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "cookie/write/max-age-zero",
+  "input": {
+    "name": "a",
+    "value": "b",
+    "max_age": 0
+  },
+  "expect": {
+    "ok": "a=b; Max-Age=0"
+  }
+}

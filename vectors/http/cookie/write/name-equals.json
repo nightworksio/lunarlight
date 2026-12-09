@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "cookie/write/name-equals",
+  "input": {
+    "name": "a=b",
+    "value": "b"
+  },
+  "expect": {
+    "error": "name"
+  }
+}

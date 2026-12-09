@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "cookie/set/expires-unreadable-keeps-earlier",
+  "input": {
+    "text": "a=b; Expires=Wed, 09 Jun 2021 10:18:14 GMT; Expires=never"
+  },
+  "expect": {
+    "ok": {
+      "name": "a",
+      "value": "b",
+      "expires": 1623233894,
+      "max_age": null,
+      "domain": null,
+      "path": null,
+      "secure": false,
+      "http_only": false,
+      "same_site": null
+    }
+  }
+}

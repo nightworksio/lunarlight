@@ -1,0 +1,233 @@
+use super::*;
+
+fn read(text: &str) -> SetCookie {
+    SetCookie::parse(text).unwrap()
+}
+
+#[test]
+fn a_set_cookie_is_read_with_every_attribute_rfc_6265_names() {
+    let cookie = read(
+        " SID = 31d4d96e407aad42 ; Expires=Wed, 09 Jun 2021 10:18:14 GMT; Max-Age=3600; \
+         Domain=.Example.COM; Path=/docs; Secure; HttpOnly; SameSite=lax; Priority=High",
+    );
+    assert_eq!(cookie.name(), "SID");
+    assert_eq!(cookie.value().expose(), "31d4d96e407aad42");
+    assert_eq!(
+        cookie.expires_at().map(Timestamp::as_second),
+        Some(1_623_233_894)
+    );
+    assert_eq!(cookie.max_age_seconds(), Some(3600));
+    assert_eq!(cookie.domain_named(), Some("example.com"));
+    assert_eq!(cookie.path_named(), Some("/docs"));
+    assert!(cookie.is_secure() && cookie.is_http_only());
+    assert_eq!(cookie.same_site_named(), Some(SameSite::Lax));
+}
+
+#[test]
+fn a_bare_cookie_has_no_attribute_and_keeps_its_quotes_and_its_empty_value() {
+    let cookie = read("a=\"b c\"");
+    assert_eq!(cookie.value().expose(), "\"b c\"");
+    assert_eq!(cookie.expires_at(), None);
+    assert_eq!(cookie.max_age_seconds(), None);
+    assert_eq!(cookie.domain_named(), None);
+    assert_eq!(cookie.path_named(), None);
+    assert!(!cookie.is_secure() && !cookie.is_http_only());
+    assert_eq!(cookie.same_site_named(), None);
+    assert_eq!(read("a=").value().expose(), "");
+    assert_eq!(read("a=b=c").value().expose(), "b=c");
+}
+
+#[test]
+fn an_attribute_that_cannot_be_read_is_read_past_and_the_last_that_can_holds() {
+    let cookie = read(
+        "a=b; Expires=tomorrow; Max-Age=1e3; Domain=; Path=docs; SameSite=sometimes; \
+         max-age=10; MAX-AGE=-5; path=/x; PATH=y; samesite=STRICT; samesite=never",
+    );
+    assert_eq!(cookie.expires_at(), None);
+    assert_eq!(cookie.max_age_seconds(), Some(0));
+    assert_eq!(cookie.domain_named(), None);
+    assert_eq!(cookie.path_named(), Some("/x"));
+    assert_eq!(cookie.same_site_named(), Some(SameSite::Strict));
+    assert_eq!(
+        read("a=b; Max-Age=99999999999999999999").max_age_seconds(),
+        Some(MOST_MAX_AGE)
+    );
+    assert_eq!(
+        read("a=b; Max-Age=-99999999999999999999").max_age_seconds(),
+        Some(0)
+    );
+    assert_eq!(read("a=b; Max-Age=-").max_age_seconds(), None);
+    assert_eq!(
+        read("a=b; Max-Age=34560000").max_age_seconds(),
+        Some(34_560_000)
+    );
+    assert_eq!(
+        read("a=b; Max-Age=34560001").max_age_seconds(),
+        Some(MOST_MAX_AGE)
+    );
+    assert_eq!(read("a=b; Max-Age=+5").max_age_seconds(), None);
+    assert_eq!(
+        read("a=b; Expires=Wed, 09 Jun 2021 10:18:14 GMT; Expires=never")
+            .expires_at()
+            .map(Timestamp::as_second),
+        Some(1_623_233_894)
+    );
+    assert_eq!(
+        read("a=b; SameSite=None").same_site_named(),
+        Some(SameSite::None)
+    );
+}
+
+#[test]
+fn a_text_without_a_name_or_past_the_bound_is_no_cookie() {
+    for refused in ["", "a", "=b", "  =b", "; a=b", "a; b=c"] {
+        assert_eq!(SetCookie::parse(refused), None, "{refused:?}");
+    }
+    let most = format!("a={}", "b".repeat(MOST_BYTES - 2));
+    assert!(SetCookie::parse(&most).is_some());
+    assert_eq!(SetCookie::parse(&format!("{most}b")), None);
+}
+
+#[test]
+fn a_cookie_is_written_as_a_server_writes_one_with_its_value_held() {
+    let at = Timestamp::from_second(1_623_233_894).unwrap();
+    let cookie = SetCookie::new("SID", Secret::new("31d4d96e407aad42".to_owned()))
+        .unwrap()
+        .expires(at)
+        .max_age(3600)
+        .domain("Example.com")
+        .unwrap()
+        .path("/docs")
+        .unwrap()
+        .secure()
+        .http_only()
+        .same_site(SameSite::Strict);
+    let header = cookie.header();
+    assert_eq!(
+        header.expose().as_str(),
+        "SID=31d4d96e407aad42; Expires=Wed, 09 Jun 2021 10:18:14 GMT; Max-Age=3600; \
+         Domain=example.com; Path=/docs; Secure; HttpOnly; SameSite=Strict"
+    );
+    assert_eq!(
+        header.redacted(),
+        "SID=[REDACTED]; Expires=Wed, 09 Jun 2021 10:18:14 GMT; Max-Age=3600; \
+         Domain=example.com; Path=/docs; Secure; HttpOnly; SameSite=Strict"
+    );
+    assert_eq!(SetCookie::parse(&header.expose()), Some(cookie));
+    let bare = SetCookie::new("a", Secret::new(String::new())).unwrap();
+    assert_eq!(bare.header().expose().as_str(), "a=");
+}
+
+#[test]
+fn a_name_value_domain_or_path_that_would_not_read_back_is_refused() {
+    let value = |text: &str| Secret::new(text.to_owned());
+    for name in ["", "a b", "a;b", "a=b", "é", "a\"b"] {
+        let refused = SetCookie::new(name, value("v")).unwrap_err();
+        assert_eq!(refused.reason(), CookieKind::Name, "{name:?}");
+        assert_eq!(refused.kind(), "name");
+    }
+    for bad in ["a b", "a;b", "a,b", "a\"b", "a\\b", "é", "a\nb", "\u{7f}"] {
+        let refused = SetCookie::new("a", value(bad)).unwrap_err();
+        assert_eq!(refused.kind(), "value", "{bad:?}");
+    }
+    let cookie = SetCookie::new("a", value("b")).unwrap();
+    for domain in ["", "a b", "a;b", "a/b"] {
+        assert_eq!(
+            cookie.clone().domain(domain).unwrap_err().kind(),
+            "attribute"
+        );
+    }
+    for path in ["", "docs", "/a;b", "/a\nb"] {
+        assert_eq!(cookie.clone().path(path).unwrap_err().kind(), "attribute");
+    }
+}
+
+#[test]
+fn neither_a_cookie_nor_an_error_shows_a_value() {
+    let cookie = read("SID=s3cr3t; Path=/");
+    assert!(!format!("{cookie:?}").contains("s3cr3t"));
+    let refused = SetCookie::new("a", Secret::new("s3 cr3t".to_owned())).unwrap_err();
+    assert!(!refused.to_string().contains("s3"));
+    assert!(!format!("{refused:?}").contains("s3"));
+    assert_eq!(
+        refused.to_string(),
+        "a cookie's value is printable ASCII without a space, `\"`, `,`, `;` or `\\`"
+    );
+    assert_eq!(
+        CookieError(CookieKind::Name).to_string(),
+        "a cookie's name is a token"
+    );
+    assert!(
+        CookieError(CookieKind::Attribute)
+            .to_string()
+            .starts_with("a cookie's domain")
+    );
+}
+
+#[test]
+fn a_cookie_header_is_read_pair_by_pair() {
+    let read = cookies(" SID=31d4; lang=en-US;;flag; =x;  a = \"b\" ; SID=again ");
+    let shown: Vec<(&str, &str)> = read
+        .iter()
+        .map(|(name, value)| (name.as_str(), value.expose().as_str()))
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            ("SID", "31d4"),
+            ("lang", "en-US"),
+            ("a", "\"b\""),
+            ("SID", "again")
+        ]
+    );
+    assert_eq!(cookies("").len(), 0);
+    let most = format!("a={}", "b".repeat(MOST_HEADER_BYTES - 2));
+    assert_eq!(cookies(&most).len(), 1);
+    assert_eq!(cookies(&format!("{most}b")).len(), 0);
+}
+
+#[test]
+fn a_cookie_header_is_written_with_its_values_held() {
+    let (one, two) = (Secret::new("31d4".to_owned()), Secret::new("en".to_owned()));
+    let header = cookie_header([("SID", &one), ("lang", &two)]).unwrap();
+    assert_eq!(header.expose().as_str(), "SID=31d4; lang=en");
+    assert_eq!(header.redacted(), "SID=[REDACTED]; lang=[REDACTED]");
+    assert_eq!(cookie_header([]).unwrap().expose().as_str(), "");
+    let space = Secret::new("a b".to_owned());
+    assert_eq!(
+        cookie_header([("a b", &one)]).unwrap_err().reason(),
+        CookieKind::Name
+    );
+    assert_eq!(
+        cookie_header([("a", &space)]).unwrap_err().reason(),
+        CookieKind::Value
+    );
+}
+
+#[test]
+fn a_response_reads_every_cookie_it_sets() {
+    use crate::{Headers, Response};
+    let response = Response::new(
+        200,
+        Headers::received([
+            ("Set-Cookie", "a=1; Path=/"),
+            ("Content-Type", "text/plain"),
+            ("set-cookie", "no cookie"),
+            ("SET-COOKIE", "b=2"),
+        ]),
+        "",
+    );
+    let names: Vec<String> = response
+        .cookies()
+        .iter()
+        .map(|cookie| cookie.name().to_owned())
+        .collect();
+    assert_eq!(names, ["a", "b"]);
+}
+
+#[test]
+fn same_site_is_written_as_rfc_6265bis_writes_it() {
+    assert_eq!(SameSite::Strict.written(), "Strict");
+    assert_eq!(SameSite::Lax.written(), "Lax");
+    assert_eq!(SameSite::None.written(), "None");
+}

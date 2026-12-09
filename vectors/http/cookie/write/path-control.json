@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "cookie/write/path-control",
+  "input": {
+    "name": "a",
+    "value": "b",
+    "path": "/a\u0001"
+  },
+  "expect": {
+    "error": "attribute"
+  }
+}

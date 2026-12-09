@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "cookie/write/value-newline",
+  "input": {
+    "name": "a",
+    "value": "b\nc"
+  },
+  "expect": {
+    "error": "value"
+  }
+}

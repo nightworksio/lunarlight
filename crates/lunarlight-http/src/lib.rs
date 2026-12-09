@@ -25,6 +25,10 @@
 //!   [`Link`]s it points onward with. [`http_date`] reads the dates.
 //! - The [`Challenge`]s a response asks for a credential with, in its
 //!   `WWW-Authenticate`.
+//! - [`cookie`]s (RFC 6265): a [`SetCookie`] a service answered with, read
+//!   as a user agent reads one and written as a server writes one, and the
+//!   [`cookies`] of a request's `Cookie` header, written by
+//!   [`cookie_header`]; each value held as a secret.
 //! - [`structured`] field values (RFC 9651), the grammar newer fields are
 //!   written in, read and written: lists, dictionaries and items, with
 //!   their parameters.
@@ -68,6 +72,7 @@
 pub mod base;
 mod capped;
 pub mod challenge;
+pub mod cookie;
 mod date;
 mod error;
 mod field;
@@ -95,6 +100,7 @@ mod testing;
 pub use base::{Base, BaseError, Plain};
 pub use capped::{Capped, TooLong};
 pub use challenge::{Challenge, ChallengeError};
+pub use cookie::{CookieError, CookieKind, SameSite, SetCookie, cookie_header, cookies};
 pub use date::http_date;
 pub use error::{HttpError, UnansweredKind};
 pub use flow::{Flow, Step, run};

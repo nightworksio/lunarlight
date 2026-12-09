@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "cookie/pairs/name-space",
+  "input": {
+    "pairs": [
+      [
+        "a b",
+        "1"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "name"
+  }
+}

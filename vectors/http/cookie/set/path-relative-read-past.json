@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "cookie/set/path-relative-read-past",
+  "input": {
+    "text": "a=b; Path=docs"
+  },
+  "expect": {
+    "ok": {
+      "name": "a",
+      "value": "b",
+      "expires": null,
+      "max_age": null,
+      "domain": null,
+      "path": null,
+      "secure": false,
+      "http_only": false,
+      "same_site": null
+    }
+  }
+}

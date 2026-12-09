@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "cookie/set/path-last-readable-wins",
+  "input": {
+    "text": "a=b; Path=/x; Path=y"
+  },
+  "expect": {
+    "ok": {
+      "name": "a",
+      "value": "b",
+      "expires": null,
+      "max_age": null,
+      "domain": null,
+      "path": "/x",
+      "secure": false,
+      "http_only": false,
+      "same_site": null
+    }
+  }
+}

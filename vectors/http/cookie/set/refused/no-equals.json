@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "cookie/set/refused/no-equals",
+  "input": {
+    "text": "a"
+  },
+  "expect": {
+    "ok": null
+  }
+}

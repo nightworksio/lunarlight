@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "cookie/header/empty",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "ok": []
+  }
+}

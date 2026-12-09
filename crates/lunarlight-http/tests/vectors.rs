@@ -96,6 +96,24 @@
 //! whether it is XML, each parameter as its name in lower case and its
 //! value as written, and the type as a `Content-Type` writes it.
 //!
+//! A case of `cookie/` is a cookie read or written.
+//!
+//! - `cookie/set/…`: `input` has `text`, one `Set-Cookie` value. `expect`
+//!   is `{ "ok": null }` where it is no cookie, and otherwise
+//!   `{ "ok": { "name", "value", "expires", "max_age", "domain", "path",
+//!   "secure", "http_only", "same_site" } }`, each attribute `null` where
+//!   it has none: `expires` in seconds since 1970, `max_age` in seconds,
+//!   `same_site` as `Strict`, `Lax` or `None`.
+//! - `cookie/header/…`: `input` has `text`, a `Cookie` header, and
+//!   `expect` is `{ "ok": [ … ] }`, each name and value in order.
+//! - `cookie/write/…`: `input` has `name` and `value`, and may have
+//!   `expires`, `max_age`, `domain`, `path`, `secure`, `http_only` and
+//!   `same_site` as `cookie/set/` writes them. `expect` is
+//!   `{ "ok": <the Set-Cookie value> }`, or the kind of the refusal:
+//!   `name`, `value` or `attribute`.
+//! - `cookie/pairs/…`: `input` has `pairs`, each a name and a value, and
+//!   `expect` is `{ "ok": <the Cookie header> }`, or `name` or `value`.
+//!
 //! An error is its kind. A template is refused as `too_long`, `relative`,
 //! `character`, `empty_segment`, `dot_segment`, `unclosed`, `unopened`,
 //! `nested`, `name`, `repeated` or `adjacent`; it is not filled as
@@ -127,6 +145,8 @@ mod runner {
     use lunarlight_http::{
         Base, Headers, HostName, Link, MediaType, PathTemplate, Plain, Response, http_date,
     };
+    use lunarlight_http::{CookieError, SameSite, SetCookie, cookie_header, cookies};
+    use lunarlight_secret::Secret;
     use lunarlight_testkit::vectors::answer_every;
     use serde::Deserialize;
     use serde_json::{Map, Value as Json, json};
@@ -162,6 +182,15 @@ mod runner {
         url: Option<String>,
         status: Option<u16>,
         kept: Option<String>,
+        value: Option<String>,
+        expires: Option<i64>,
+        max_age: Option<u32>,
+        domain: Option<String>,
+        path: Option<String>,
+        secure: Option<bool>,
+        http_only: Option<bool>,
+        same_site: Option<String>,
+        pairs: Option<Vec<(String, String)>>,
     }
 
     /// The answer to a vector of `case`, as a vector holds it.
@@ -209,12 +238,10 @@ mod runner {
             return json!({ "ok": { "limited": response.rate_limited(), "wait": wait } });
         }
         if case.starts_with("link/") {
-            let headers = input.headers.clone().expect("the vector names headers");
-            let response = Response::new(200, Headers::received(headers), "");
-            return match response.links() {
-                Ok(links) => json!({ "ok": links.iter().map(link_of).collect::<Vec<_>>() }),
-                Err(refused) => json!({ "error": refused.kind() }),
-            };
+            return links(input);
+        }
+        if case.starts_with("cookie/") {
+            return cookie(case, input);
         }
         if case.starts_with("media/") {
             return media(input);
@@ -266,7 +293,17 @@ mod runner {
         }
     }
 
-    /// A member of a dictionary, as a vector holds it.
+    /// The answer to a vector below `link/`.
+    fn links(input: &Input) -> Json {
+        let headers = input.headers.clone().expect("the vector names headers");
+        let response = Response::new(200, Headers::received(headers), "");
+        match response.links() {
+            Ok(links) => json!({ "ok": links.iter().map(link_of).collect::<Vec<_>>() }),
+            Err(refused) => json!({ "error": refused.kind() }),
+        }
+    }
+
+    /// A link, as a vector holds it.
     fn link_of(link: &Link) -> Json {
         let parameters = link
             .parameters()
@@ -344,6 +381,86 @@ mod runner {
             } }),
             Err(refused) => json!({ "error": refused.kind() }),
         }
+    }
+
+    /// The answer to a vector of `case` below `cookie/`.
+    fn cookie(case: &str, input: &Input) -> Json {
+        if case.starts_with("cookie/set/") {
+            let text = input.text.as_deref().expect("the vector names a text");
+            let read = SetCookie::parse(text).map(|cookie| {
+                json!({
+                    "name": cookie.name(),
+                    "value": cookie.value().expose(),
+                    "expires": cookie.expires_at().map(jiff::Timestamp::as_second),
+                    "max_age": cookie.max_age_seconds(),
+                    "domain": cookie.domain_named(),
+                    "path": cookie.path_named(),
+                    "secure": cookie.is_secure(),
+                    "http_only": cookie.is_http_only(),
+                    "same_site": cookie.same_site_named().map(SameSite::written),
+                })
+            });
+            return json!({ "ok": read });
+        }
+        if case.starts_with("cookie/header/") {
+            let text = input.text.as_deref().expect("the vector names a text");
+            let pairs = cookies(text);
+            let pairs = pairs
+                .iter()
+                .map(|(name, value)| json!([name, value.expose()]));
+            return json!({ "ok": pairs.collect::<Vec<_>>() });
+        }
+        let written = if case.starts_with("cookie/pairs/") {
+            let pairs = input.pairs.as_ref().expect("the vector names pairs");
+            let held: Vec<(&str, Secret<String>)> = pairs
+                .iter()
+                .map(|(name, value)| (name.as_str(), Secret::new(value.clone())))
+                .collect();
+            cookie_header(held.iter().map(|(name, value)| (*name, value)))
+                .map(|header| header.expose().to_string())
+        } else {
+            assert!(
+                case.starts_with("cookie/write/"),
+                "{case} is no kind of case this runner knows"
+            );
+            written_cookie(input).map(|cookie| cookie.header().expose().to_string())
+        };
+        match written {
+            Ok(text) => json!({ "ok": text }),
+            Err(refused) => json!({ "error": refused.kind() }),
+        }
+    }
+
+    /// The cookie a case of `cookie/write/` names.
+    fn written_cookie(input: &Input) -> Result<SetCookie, CookieError> {
+        let name = input.name.as_deref().expect("the vector names a name");
+        let value = input.value.clone().expect("the vector names a value");
+        let mut cookie = SetCookie::new(name, Secret::new(value))?;
+        if let Some(at) = input.expires {
+            cookie = cookie.expires(jiff::Timestamp::from_second(at).expect("a moment"));
+        }
+        if let Some(seconds) = input.max_age {
+            cookie = cookie.max_age(seconds);
+        }
+        if let Some(domain) = &input.domain {
+            cookie = cookie.domain(domain)?;
+        }
+        if let Some(path) = &input.path {
+            cookie = cookie.path(path)?;
+        }
+        if input.secure == Some(true) {
+            cookie = cookie.secure();
+        }
+        if input.http_only == Some(true) {
+            cookie = cookie.http_only();
+        }
+        Ok(match input.same_site.as_deref() {
+            Some("Strict") => cookie.same_site(SameSite::Strict),
+            Some("Lax") => cookie.same_site(SameSite::Lax),
+            Some("None") => cookie.same_site(SameSite::None),
+            Some(other) => panic!("no such SameSite: {other}"),
+            None => cookie,
+        })
     }
 
     /// The answer to a vector below `media/`.

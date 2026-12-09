@@ -1,0 +1,18 @@
+{
+  "component": "http",
+  "case": "cookie/write/every-attribute",
+  "input": {
+    "name": "SID",
+    "value": "31d4d96e407aad42",
+    "expires": 1623233894,
+    "max_age": 3600,
+    "domain": "Example.com",
+    "path": "/docs",
+    "secure": true,
+    "http_only": true,
+    "same_site": "Strict"
+  },
+  "expect": {
+    "ok": "SID=31d4d96e407aad42; Expires=Wed, 09 Jun 2021 10:18:14 GMT; Max-Age=3600; Domain=example.com; Path=/docs; Secure; HttpOnly; SameSite=Strict"
+  }
+}

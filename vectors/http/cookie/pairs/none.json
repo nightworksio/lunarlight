@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "cookie/pairs/none",
+  "input": {
+    "pairs": []
+  },
+  "expect": {
+    "ok": ""
+  }
+}

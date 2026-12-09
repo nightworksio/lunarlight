@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "cookie/write/domain-empty",
+  "input": {
+    "name": "a",
+    "value": "b",
+    "domain": ""
+  },
+  "expect": {
+    "error": "attribute"
+  }
+}

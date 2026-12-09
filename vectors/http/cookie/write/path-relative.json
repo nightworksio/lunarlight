@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "cookie/write/path-relative",
+  "input": {
+    "name": "a",
+    "value": "b",
+    "path": "docs"
+  },
+  "expect": {
+    "error": "attribute"
+  }
+}

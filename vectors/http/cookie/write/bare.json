@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "cookie/write/bare",
+  "input": {
+    "name": "a",
+    "value": "b"
+  },
+  "expect": {
+    "ok": "a=b"
+  }
+}

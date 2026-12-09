@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "cookie/write/value-backslash",
+  "input": {
+    "name": "a",
+    "value": "b\\c"
+  },
+  "expect": {
+    "error": "value"
+  }
+}

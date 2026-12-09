@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "cookie/set/same-site-none",
+  "input": {
+    "text": "a=b; SameSite=None; Secure"
+  },
+  "expect": {
+    "ok": {
+      "name": "a",
+      "value": "b",
+      "expires": null,
+      "max_age": null,
+      "domain": null,
+      "path": null,
+      "secure": true,
+      "http_only": false,
+      "same_site": "None"
+    }
+  }
+}

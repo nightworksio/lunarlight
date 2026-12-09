@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "cookie/set/domain-dot-taken-off",
+  "input": {
+    "text": "a=b; Domain=.a.example"
+  },
+  "expect": {
+    "ok": {
+      "name": "a",
+      "value": "b",
+      "expires": null,
+      "max_age": null,
+      "domain": "a.example",
+      "path": null,
+      "secure": false,
+      "http_only": false,
+      "same_site": null
+    }
+  }
+}

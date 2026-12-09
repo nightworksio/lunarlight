@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "cookie/set/equals-in-value",
+  "input": {
+    "text": "a=b=c"
+  },
+  "expect": {
+    "ok": {
+      "name": "a",
+      "value": "b=c",
+      "expires": null,
+      "max_age": null,
+      "domain": null,
+      "path": null,
+      "secure": false,
+      "http_only": false,
+      "same_site": null
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "cookie/set/max-age-past-400-days-capped",
+  "input": {
+    "text": "a=b; Max-Age=34560001"
+  },
+  "expect": {
+    "ok": {
+      "name": "a",
+      "value": "b",
+      "expires": null,
+      "max_age": 34560000,
+      "domain": null,
+      "path": null,
+      "secure": false,
+      "http_only": false,
+      "same_site": null
+    }
+  }
+}

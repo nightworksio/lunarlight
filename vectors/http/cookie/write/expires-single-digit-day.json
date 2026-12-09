@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "cookie/write/expires-single-digit-day",
+  "input": {
+    "name": "a",
+    "value": "b",
+    "expires": 0
+  },
+  "expect": {
+    "ok": "a=b; Expires=Thu, 01 Jan 1970 00:00:00 GMT"
+  }
+}

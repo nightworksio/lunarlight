@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "cookie/set/refused/space-name",
+  "input": {
+    "text": "  =b"
+  },
+  "expect": {
+    "ok": null
+  }
+}
