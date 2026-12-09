@@ -27,15 +27,16 @@ final readonly class Schedule
     public function nextAfter(DateTimeImmutable $after): ?DateTimeImmutable
     {
         $seconds = $after->getTimestamp();
-        $from = Wall::of($this->zone, $after)->nextMinute();
+        $from = Wall::of($this->zone, $after);
         while ($from !== null) {
             $wall = $this->cron->nextWall($from);
             $at = $wall === null ? null : Zone::instant($this->zone, $wall);
             if ($wall === null || $at === null) {
                 return null;
             }
-            // A minute the clocks repeat is reached first before `after` where `after` is in its
-            // second pass, and does not fire again.
+            // A minute reached no later than `after` is passed over: the one `after` falls in, and a
+            // minute the clocks repeat, which is reached first before `after` where `after` is in
+            // its second pass, and does not fire again.
             if ($at > $seconds) {
                 return new DateTimeImmutable("@{$at}");
             }

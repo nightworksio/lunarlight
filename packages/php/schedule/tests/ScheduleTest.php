@@ -148,6 +148,8 @@ final class ScheduleTest extends TestCase
         $stretch = new Stretch(self::utc('2026-01-15T22:00:00Z'), self::utc('2026-01-16T07:00:00Z'));
         self::assertEquals($stretch, $window->stretch(self::utc('2026-01-15T22:00:00Z')));
         self::assertFalse($stretch->holds(self::utc('2026-01-15T21:59:59.9Z')));
+        self::assertTrue($stretch->holds($stretch->start));
+        self::assertFalse($stretch->holds($stretch->end));
     }
 
     public function testThereIsNoStretchPastTheYear9999(): void

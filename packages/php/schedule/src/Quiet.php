@@ -23,6 +23,9 @@ use Stringable;
  */
 final readonly class Quiet implements Stringable
 {
+    /** The minutes in a day. */
+    private const int DAY = 1440;
+
     /** How many days on from the day an instant falls on a stretch is looked for. */
     private const int DAYS_AHEAD = 3;
 
@@ -73,11 +76,15 @@ final readonly class Quiet implements Stringable
     {
         $seconds = $after->getTimestamp();
         $today = Wall::of($this->zone, $after)->at(0);
+        // The window is as long on the wall clock every day: from its start to its end, past
+        // midnight where the end is before the start.
+        $length = ($this->to + self::DAY - $this->from) % self::DAY;
         for ($days = -1; $days <= self::DAYS_AHEAD; ++$days) {
             $day = $today->plusDays($days);
-            $end = $day === null ? null : $day->plusDays($this->from < $this->to ? 0 : 1);
-            $start = $day === null ? null : Zone::instant($this->zone, $day->at($this->from));
-            $finish = $end === null ? null : Zone::instant($this->zone, $end->at($this->to));
+            $begins = $day === null ? null : $day->at($this->from);
+            $ends = $begins === null ? null : Wall::fromSeconds($begins->seconds() + $length * 60);
+            $start = $begins === null ? null : Zone::instant($this->zone, $begins);
+            $finish = $ends === null ? null : Zone::instant($this->zone, $ends);
             if ($start !== null && $finish !== null && $finish > $seconds && $start < $finish) {
                 return new Stretch(new DateTimeImmutable("@{$start}"), new DateTimeImmutable("@{$finish}"));
             }
