@@ -251,10 +251,10 @@ mod runner {
                 ),
                 Json::Array(_) => panic!("{case}: a value is a scalar"),
             };
-            let edited = if how.starts_with("put/") {
-                edit::put(&input.text, &path, value, &options)
-            } else {
-                edit::set(&input.text, &path, value, &options)
+            let edited = match how.split('/').next() {
+                Some("put") => edit::put(&input.text, &path, value, &options),
+                Some("set") => edit::set(&input.text, &path, value, &options),
+                _ => panic!("{case} is no kind of edit this runner knows"),
             };
             answered(edited.map(Json::String))
         } else if case.starts_with("where/") {
