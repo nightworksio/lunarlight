@@ -283,7 +283,10 @@ class Reading {
                     return 'tag';
                 }
                 if (event.kind === 'Scalar') {
-                    const tag = event.tagged ? writtenTag(this.#chars, index) : undefined;
+                    // A tag the parser read is always written, as nothing but white space and
+                    // comments stand between the properties; `!` stands for one that could not be
+                    // told otherwise.
+                    const tag = event.tagged ? (writtenTag(this.#chars, index) ?? '!') : undefined;
                     return mapping === undefined
                         ? this.#scalar(event.text, event.style, event.anchor, at, tag)
                         : this.#key(mapping, event.text, event.style, event.anchor, at);
@@ -494,7 +497,7 @@ function bound(limit: number): number {
 
 /**
  * The tag written among the properties that start at character `index` of `chars`: an anchor and a
- * tag, in either order, before the scalar. A tag is `!` and what follows up to a space, a line end
+ * tag, in either order, before the scalar, white space and comments between them. A tag is `!` and what follows up to a space, a line end
  * or a flow indicator, or a verbatim tag, `!<` up to its `>`. @internal
  */
 export function writtenTag(chars: readonly string[], index: number): string | undefined {
@@ -518,9 +521,21 @@ export function writtenTag(chars: readonly string[], index: number): string | un
         if (!property.startsWith('&')) {
             return undefined;
         }
-        at = end;
-        while (' \t\n\r'.includes(chars[at] ?? 'x')) {
-            at++;
+        at = skipBlank(chars, end);
+        while (chars[at] === '#') {
+            while (at < chars.length && chars[at] !== '\n' && chars[at] !== '\r') {
+                at++;
+            }
+            at = skipBlank(chars, at);
         }
     }
+}
+
+/** Where the white space from `at` on ends. */
+function skipBlank(chars: readonly string[], at: number): number {
+    let index = at;
+    while (' \t\n\r'.includes(chars[index] ?? 'x')) {
+        index++;
+    }
+    return index;
 }
