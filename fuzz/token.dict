@@ -1,7 +1,7 @@
 # The parts a token is written in, for the token target:
 # cargo +nightly fuzz run --fuzz-dir fuzz token_read -- -dict=fuzz/token.dict
-"v1."
-"v2."
+"llt1."
+"llt2."
 "k1."
 "e1."
 "invite."
