@@ -11,7 +11,7 @@ publish.workspace = true
 
 [dev-dependencies]
 # The vectors answered.
-lunarlight-testkit.workspace = true
+lunarlight-testkit = { workspace = true, features = ["vectors"] }
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 
