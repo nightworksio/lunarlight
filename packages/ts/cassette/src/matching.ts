@@ -1,7 +1,7 @@
 import { same, textOf } from '@nightworksio/lunarlight-bytes';
+import { formFields } from '@nightworksio/lunarlight-http';
 
 import { type Body, bytesOf } from './body.ts';
-import { formPairs } from './bytes.ts';
 import { type Asked, address } from './cassette.ts';
 import { alone, covers } from './marker.ts';
 import { parsed } from './parse.ts';
@@ -171,7 +171,7 @@ function fitsSegment(texts: readonly string[], part: string): boolean {
 
 /** Each value of `key` in `query`, decoded. */
 function values(query: string, key: string): string[] {
-    return formPairs(query)
+    return formFields(query)
         .filter(([name]) => name === key)
         .map(([, value]) => value);
 }

@@ -14,7 +14,6 @@ import { expect, test } from 'vitest';
 import { Held } from '../src/index.ts';
 
 import { pieces } from '../src/body.ts';
-import { formPairs } from '../src/bytes.ts';
 import { type Recording, address, over, sameExchange, shown } from '../src/cassette.ts';
 import { carries, held, masked } from '../src/credentials.ts';
 import { Given, Ids } from '../src/ids.ts';
@@ -72,13 +71,6 @@ test('bytes are UTF-8, Base64 and a form as every writer writes them', () => {
     expect(fromLenientBase64('Zg==')).toEqual(utf8('f'));
     expect(fromLenientBase64('Z')).toEqual(new Uint8Array());
     expect(fromLenientBase64('Z!g')).toEqual(utf8('f'));
-    expect(formPairs('a=b+c&&d&e=%41%zz%4&=f&g=%ff')).toEqual([
-        ['a', 'b c'],
-        ['d', ''],
-        ['e', 'A%zz%4'],
-        ['', 'f'],
-        ['g', at(0xfffd)],
-    ]);
 });
 
 test('text is read as Unicode spaces it, and a name ignores the case of ASCII alone', () => {
