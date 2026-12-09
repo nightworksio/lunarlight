@@ -19,7 +19,7 @@ use crate::read::ReadError;
 /// The response headers that are kept: those that say something about the
 /// answer itself. Most others are of the servers it came through, and change
 /// with every answer.
-const KEPT: &[&str] = &[
+pub(crate) const KEPT: &[&str] = &[
     "allow",
     "content-encoding",
     "content-type",
@@ -35,7 +35,7 @@ const KEPT: &[&str] = &[
 ];
 
 /// The longest body that is kept, unless a [`Scrub`] says otherwise.
-const LONGEST_BODY: usize = 1 << 20;
+pub(crate) const LONGEST_BODY: usize = 1 << 20;
 
 /// What a recording keeps, and what it replaces, before it is written.
 ///

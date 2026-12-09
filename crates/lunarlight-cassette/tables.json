@@ -1,0 +1,44 @@
+{
+  "HEADERS": [
+    "api-key",
+    "apikey",
+    "authorization",
+    "cookie",
+    "private-token",
+    "proxy-authorization",
+    "set-cookie",
+    "x-access-token",
+    "x-amz-security-token",
+    "x-api-key",
+    "x-auth-token",
+    "x-goog-api-key",
+    "x-vault-token"
+  ],
+  "KEPT": [
+    "allow",
+    "content-encoding",
+    "content-type",
+    "deprecation",
+    "etag",
+    "last-modified",
+    "link",
+    "location",
+    "retry-after",
+    "set-cookie",
+    "sunset",
+    "www-authenticate"
+  ],
+  "LONGEST": 128,
+  "LONGEST_BODY": 1048576,
+  "NAMED": [
+    "value",
+    "values"
+  ],
+  "NAMING": [
+    "name",
+    "key",
+    "header"
+  ],
+  "TELLING": 16,
+  "VERSION": 1
+}

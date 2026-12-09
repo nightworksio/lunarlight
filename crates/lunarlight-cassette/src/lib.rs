@@ -77,6 +77,8 @@ mod recorder;
 mod replay;
 mod scrub;
 #[cfg(test)]
+mod tables;
+#[cfg(test)]
 mod testing;
 mod write;
 

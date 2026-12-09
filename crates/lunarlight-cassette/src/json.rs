@@ -25,9 +25,9 @@ pub(crate) trait Rewrite {
 }
 
 /// The members that name what the member `value` beside them is.
-const NAMING: [&str; 3] = ["name", "key", "header"];
+pub(crate) const NAMING: [&str; 3] = ["name", "key", "header"];
 /// The members that hold what is named beside them.
-const NAMED: [&str; 2] = ["value", "values"];
+pub(crate) const NAMED: [&str; 2] = ["value", "values"];
 
 /// `text` as `by` rewrites it, or nothing where it is no JSON document: an
 /// object or a list.

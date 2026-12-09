@@ -48,7 +48,7 @@ impl<'t> Marked<'t> {
 
 /// The longest name a marker has, in characters. A text full of markers that do
 /// not end is not read to its end for each of them.
-const LONGEST: usize = 128;
+pub(crate) const LONGEST: usize = 128;
 
 /// `text` with what `change` makes of each piece around its markers.
 pub(crate) fn outside(text: &str, mut change: impl FnMut(&str) -> String) -> String {

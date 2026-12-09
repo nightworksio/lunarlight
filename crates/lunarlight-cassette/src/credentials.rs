@@ -9,7 +9,7 @@ use lunarlight_secret::REDACTED;
 use crate::marker::alone;
 
 /// Headers whose value is a credential.
-const HEADERS: &[&str] = &[
+pub(crate) const HEADERS: &[&str] = &[
     "api-key",
     "apikey",
     "authorization",
@@ -27,7 +27,7 @@ const HEADERS: &[&str] = &[
 
 /// How long a credential is that nobody said was a secret, before it is looked
 /// for elsewhere. A cookie may say `nl`, and that is in every other word.
-const TELLING: usize = 16;
+pub(crate) const TELLING: usize = 16;
 
 /// Whether the header `name` carries a credential.
 pub(crate) fn carries(name: &str) -> bool {
