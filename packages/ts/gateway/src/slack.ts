@@ -11,7 +11,7 @@
 import { Backoff } from '@nightworksio/lunarlight-backoff';
 import { debugQuoted, utf8 } from '@nightworksio/lunarlight-bytes';
 import { quoted } from '@nightworksio/lunarlight-json';
-import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
+import { Secret, SecretText, inspectedAsRedacted } from '@nightworksio/lunarlight-secret';
 
 import { type Random, draw } from './draw.ts';
 import { hostNames, under, wss } from './address.ts';
@@ -295,11 +295,7 @@ export class Envelope {
     }
 }
 
-Object.defineProperty(Envelope.prototype, Symbol.for('nodejs.util.inspect.custom'), {
-    value(this: Envelope): string {
-        return this.redacted();
-    },
-});
+inspectedAsRedacted(Envelope);
 
 /**
  * What the caller does next, as a session tells it. A session holds two connections while it

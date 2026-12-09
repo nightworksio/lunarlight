@@ -14,7 +14,7 @@
 import { Backoff, share } from '@nightworksio/lunarlight-backoff';
 import { debugQuoted, utf8 } from '@nightworksio/lunarlight-bytes';
 import { quoted } from '@nightworksio/lunarlight-json';
-import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
+import { Secret, SecretText, inspectedAsRedacted } from '@nightworksio/lunarlight-secret';
 
 import { type Random, draw } from './draw.ts';
 import { hostNames, queryOf, under, withQuery, wss } from './address.ts';
@@ -350,11 +350,7 @@ export class Resumable {
     }
 }
 
-Object.defineProperty(Resumable.prototype, Symbol.for('nodejs.util.inspect.custom'), {
-    value(this: Resumable): string {
-        return this.redacted();
-    },
-});
+inspectedAsRedacted(Resumable);
 
 /**
  * One event Discord dispatched: its name, its sequence number and its data.
@@ -409,11 +405,7 @@ export class Dispatch {
     }
 }
 
-Object.defineProperty(Dispatch.prototype, Symbol.for('nodejs.util.inspect.custom'), {
-    value(this: Dispatch): string {
-        return this.redacted();
-    },
-});
+inspectedAsRedacted(Dispatch);
 
 /** What the caller does next, as a session tells it. */
 export type Effect =
