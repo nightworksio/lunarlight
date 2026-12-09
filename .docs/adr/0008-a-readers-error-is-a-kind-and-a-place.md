@@ -59,8 +59,11 @@ the line, and the caller shows the line if it may be shown.
 **The same error is safe in a log, a `Problem` and a vector,** with no
 redaction step that could be forgotten.
 
-**`statement` keeps the rule without the shape.** Its error names a line
-or a limit and never the file's content, in an enum of its own.
+**`statement` and `schedule` keep the rule without the shape.** Each has
+an enum of its own and never the text in it: `statement`'s error names a
+line or a limit, and `schedule`'s the field of a cron expression it is
+about, or a limit, without a `Place`, since an expression is one short
+line.
 
 **A reader keeps its own line-end rule,** and says which in its
 documentation: a line is counted as the format's own tools count it.
