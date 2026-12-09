@@ -21,6 +21,10 @@
 //! An error is its kind: `too_long`, `fields`, `shortcut`, `name`,
 //! `special`, `value`, `out_of_bounds`, `backwards`, `step` and `never` for
 //! an expression; `window`, `time`, `no_width` and `too_long` for a window.
+//! `name`, `special`, `value`, `out_of_bounds`, `backwards` and `step` are
+//! about a field, which the vector names beside the kind:
+//! `{ "error": "out_of_bounds", "field": "hour" }`, the field one of
+//! `minute`, `hour`, `day`, `month` and `weekday`.
 //!
 //! # Where the cases come from
 //!
@@ -47,7 +51,7 @@ mod directory {
 mod runner {
     use jiff::Timestamp;
     use jiff::tz::TimeZone;
-    use lunarlight_schedule::{Cron, Field, Quiet, Schedule};
+    use lunarlight_schedule::{Cron, Error, Field, Quiet, Schedule};
     use lunarlight_testkit::vectors::answer_every;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -87,6 +91,15 @@ mod runner {
         at: Vec<String>,
     }
 
+    /// A refusal as a vector expects it: its kind, and the field it is
+    /// about where it is about one.
+    fn refused(error: Error) -> Json {
+        match error.field() {
+            Some(field) => json!({ "error": error.kind(), "field": field.name() }),
+            None => json!({ "error": error.kind() }),
+        }
+    }
+
     fn zone(name: &str) -> TimeZone {
         TimeZone::get(name).unwrap()
     }
@@ -106,7 +119,7 @@ mod runner {
                 answer.insert("either_day".to_owned(), json!(cron.either_day()));
                 json!({ "ok": answer })
             }
-            Err(error) => json!({ "error": error.kind() }),
+            Err(error) => refused(error),
         }
     }
 
@@ -122,7 +135,7 @@ mod runner {
                     .collect();
                 json!({ "ok": times })
             }
-            Err(error) => json!({ "error": error.kind() }),
+            Err(error) => refused(error),
         }
     }
 
@@ -146,7 +159,7 @@ mod runner {
                     .collect();
                 json!({ "ok": answers })
             }
-            Err(error) => json!({ "error": error.kind() }),
+            Err(error) => refused(error),
         }
     }
 

@@ -5,6 +5,7 @@
     "text": "0 0 * JAN *"
   },
   "expect": {
-    "error": "name"
+    "error": "name",
+    "field": "month"
   }
 }

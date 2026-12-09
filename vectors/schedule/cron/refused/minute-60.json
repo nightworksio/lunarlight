@@ -5,6 +5,7 @@
     "text": "60 * * * *"
   },
   "expect": {
-    "error": "out_of_bounds"
+    "error": "out_of_bounds",
+    "field": "minute"
   }
 }

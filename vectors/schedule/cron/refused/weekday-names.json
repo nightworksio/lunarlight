@@ -5,6 +5,7 @@
     "text": "0 0 * * MON-FRI"
   },
   "expect": {
-    "error": "name"
+    "error": "name",
+    "field": "weekday"
   }
 }

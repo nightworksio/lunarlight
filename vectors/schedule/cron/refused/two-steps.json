@@ -5,6 +5,7 @@
     "text": "1/2/3 * * * *"
   },
   "expect": {
-    "error": "value"
+    "error": "value",
+    "field": "minute"
   }
 }

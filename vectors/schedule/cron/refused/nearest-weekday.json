@@ -5,6 +5,7 @@
     "text": "0 0 15W * *"
   },
   "expect": {
-    "error": "special"
+    "error": "special",
+    "field": "day"
   }
 }

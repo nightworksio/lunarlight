@@ -5,6 +5,7 @@
     "text": "* * 0 * *"
   },
   "expect": {
-    "error": "out_of_bounds"
+    "error": "out_of_bounds",
+    "field": "day"
   }
 }

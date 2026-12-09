@@ -5,6 +5,7 @@
     "text": "5-1 * * * *"
   },
   "expect": {
-    "error": "backwards"
+    "error": "backwards",
+    "field": "minute"
   }
 }
