@@ -3,7 +3,7 @@
 // alike, and a form's value written as a form writes it. Neither decoder reads `+` as a space: that
 // is a form's rule, not a URL's.
 
-import { type Bytes, lossy, RefusedAt, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, lossy, RefusedAt, utf8, validUpTo } from '@nightworksio/lunarlight-bytes';
 
 /** The unreserved characters (RFC 3986, section 2.3), which mean the same escaped or not. */
 export const UNRESERVED = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
@@ -88,12 +88,14 @@ export function percentDecodeText(text: string): string {
     if (broken !== undefined) {
         throw new PercentError('escape', broken);
     }
-    const invalid = firstInvalid(named);
+    const bytes = Uint8Array.from(named, ([byte]) => byte);
+    const valid = validUpTo(bytes);
+    const invalid = named[valid];
     if (invalid !== undefined) {
-        throw new PercentError('text', invalid);
+        throw new PercentError('text', invalid[1]);
     }
     // Every byte is part of a whole character, so nothing is replaced.
-    return lossy(Uint8Array.from(named, ([byte]) => byte));
+    return lossy(bytes);
 }
 
 /**
@@ -136,56 +138,6 @@ function digit(byte: number | undefined): number | undefined {
     // Only `A` to `F` and `a` to `f` fold to `a` to `f`.
     const lower = byte | 0x20;
     return lower >= 0x61 && lower <= 0x66 ? lower - 0x57 : undefined;
-}
-
-/**
- * Where the first byte of `named` that starts no whole character of UTF-8 is written, as Rust finds
- * it, or nothing where each is part of one.
- */
-function firstInvalid(named: readonly (readonly [number, number])[]): number | undefined {
-    let start = 0;
-    let left = 0;
-    let [low, high] = [0x80, 0xbf];
-    for (const [byte, at] of named) {
-        if (left === 0) {
-            const [length, first, last] = shape(byte);
-            if (length === 0) {
-                return at;
-            }
-            [start, left, low, high] = [at, length - 1, first, last];
-        } else if (byte < low || byte > high) {
-            return start;
-        } else {
-            [left, low, high] = [left - 1, 0x80, 0xbf];
-        }
-    }
-    return left === 0 ? undefined : start;
-}
-
-/** How long a character that starts with `lead` is, and the range its second byte is in. */
-function shape(lead: number): readonly [number, number, number] {
-    if (lead < 0x80) {
-        return [1, 0x80, 0xbf];
-    }
-    if (lead >= 0xc2 && lead <= 0xdf) {
-        return [2, 0x80, 0xbf];
-    }
-    if (lead === 0xe0) {
-        return [3, 0xa0, 0xbf];
-    }
-    if (lead === 0xed) {
-        return [3, 0x80, 0x9f];
-    }
-    if (lead >= 0xe1 && lead <= 0xef) {
-        return [3, 0x80, 0xbf];
-    }
-    if (lead === 0xf0) {
-        return [4, 0x90, 0xbf];
-    }
-    if (lead === 0xf4) {
-        return [4, 0x80, 0x8f];
-    }
-    return lead >= 0xf1 && lead <= 0xf3 ? [4, 0x80, 0xbf] : [0, 0, 0];
 }
 
 /** `byte` as two upper-case hexadecimal digits. */
