@@ -531,7 +531,7 @@ impl fmt::Display for IdTokenError {
             ),
             IdTokenKind::NotGranted => write!(
                 f,
-                "{ci} hands this job no {GITHUB_REQUEST_URL} and {GITHUB_REQUEST_TOKEN}; grant the job id-token: write"
+                "{ci} hands this job no {GITHUB_REQUEST_URL} and {GITHUB_REQUEST_TOKEN}; give the job write access to id-token in its permissions"
             ),
             IdTokenKind::Address => write!(
                 f,

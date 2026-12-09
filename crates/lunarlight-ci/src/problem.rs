@@ -146,6 +146,7 @@ mod tests {
         let none = Variables::default();
         let unsupported: Variables = [("BUILD_TAG", "j")].into_iter().collect();
         let gitlab: Variables = [("GITLAB_CI", "true")].into_iter().collect();
+        let ungranted: Variables = [("GITHUB_ACTIONS", "true")].into_iter().collect();
         let plain: Variables = [
             ("GITHUB_ACTIONS", "true"),
             ("ACTIONS_ID_TOKEN_REQUEST_URL", "http://t.example"),
@@ -158,6 +159,7 @@ mod tests {
             (&none, Ask::new(), "Run the job on a CI"),
             (&unsupported, Ask::new(), "Run the job on a CI"),
             (&gitlab, Ask::new(), "Give the job its ID token"),
+            (&ungranted, Ask::new(), "Give the job its ID token"),
             (&plain, Ask::new(), "Run the job where"),
             (&audience, Ask::new().variable("T").audience("a"), "Ask for the audience"),
             (&audience, Ask::new().variable("T").audience("a").variable("U"), "Give the job"),
