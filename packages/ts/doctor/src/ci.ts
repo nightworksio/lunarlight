@@ -1,6 +1,7 @@
 // A report for a CI: the Markdown of a step's summary, a SARIF log and GitLab's Code Quality
 // report. What a report says is the same as in its text and its JSON: only who reads it differs.
 import { hex, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
+import { percentEncode } from '@nightworksio/lunarlight-http';
 import { shownLines } from '@nightworksio/lunarlight-shown';
 
 import type { Status } from './finding.ts';
@@ -136,7 +137,7 @@ const ROOT = '%SRCROOT%';
  */
 function rooted(directory: string): string {
     const path = withoutSlashes(directory.replaceAll('\\', '/'));
-    return path === '' ? 'file:///' : `file:///${uri(path).replaceAll('%3A', ':')}/`;
+    return path === '' ? 'file:///' : `file:///${percentEncode(path, '/:')}/`;
 }
 
 /**
@@ -157,14 +158,7 @@ function withoutSlashes(path: string): string {
 
 /** `file` as a URI reference: every byte outside RFC 3986's unreserved characters and `/` as `%XX`. */
 function uri(file: string): string {
-    let uri = '';
-    for (const byte of utf8(file)) {
-        const character = String.fromCodePoint(byte);
-        uri += /[\w\-.~/]/.test(character)
-            ? character
-            : `%${byte.toString(16).toUpperCase().padStart(2, '0')}`;
-    }
-    return uri;
+    return percentEncode(file, '/');
 }
 
 /** Where the result or the issue of `checked` is: its finding's file, or `unplaced`. */
