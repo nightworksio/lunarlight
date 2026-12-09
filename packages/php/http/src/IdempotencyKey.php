@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http;
 
+use Lunarlight\Bytes\Pcre;
 use SensitiveParameter;
 use Stringable;
 
@@ -42,8 +43,9 @@ final readonly class IdempotencyKey implements Stringable
         }
         // The first byte refused: a space or a `"` first, a byte that is no printable ASCII or a space,
         // or a space last.
-        if (preg_match('/\A[ "]|[^\x20-\x7E]| \z/', $key, $refused, PREG_OFFSET_CAPTURE) === 1) {
-            throw new IdempotencyKeyError(IdempotencyKeyKind::Character, $refused[0][1]);
+        $refused = Pcre::at('/\A[ "]|[^\x20-\x7E]| \z/', $key);
+        if ($refused !== null) {
+            throw new IdempotencyKeyError(IdempotencyKeyKind::Character, $refused);
         }
 
         return new self($key);

@@ -7,6 +7,7 @@ namespace Lunarlight\Http;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use LogicException;
+use Lunarlight\Bytes\Pcre;
 use Lunarlight\Clock\Clock;
 use Lunarlight\Http\Internal\Kept;
 use Lunarlight\Secret\SecretText;
@@ -152,7 +153,11 @@ final class Jar
         $value = $cookie->value()->expose();
         $path = $cookie->pathNamed() ?? self::defaultPath($place['path']);
         $written = $cookie->domainNamed() ?? '';
-        if (preg_grep('/[\x00-\x08\x0A-\x1F\x7F]/', [$name, $value, $path, $written]) !== []) {
+        $controlled = static fn(#[SensitiveParameter] string $part): bool => Pcre::at(
+            '/[\x00-\x08\x0A-\x1F\x7F]/',
+            $part,
+        ) !== null;
+        if (array_any([$name, $value, $path, $written], $controlled)) {
             throw new JarError(JarKind::Character);
         }
         if (\strlen($name) + \strlen($value) > SetCookie::MOST_BYTES) {
