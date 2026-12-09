@@ -168,7 +168,9 @@ Timestamp::parse('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
   (`Jar::PER_KEY`, 50, and `Jar::TOTAL`, 3000), the one used longest ago
   going first.
 - `MediaType::parse` reads a `Content-Type` as RFC 9110 writes one, or is
-  null where it cannot: `essence` is its base value in lower case, `suffix`
+  null where it cannot, and `MediaType::read` with `MediaReading::Lenient`
+  also takes a parameter with no value or an unquoted value no token holds,
+  as some servers write them: `essence` is its base value in lower case, `suffix`
   its structured syntax suffix, and `isJson` and `isXml` tell JSON and XML
   by name or by `+json` and `+xml`. `Response::mediaType` reads one, and
   the class names the JSON, problem, form, octet-stream, XML, text and HTML

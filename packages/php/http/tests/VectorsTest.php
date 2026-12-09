@@ -26,6 +26,7 @@ use Lunarlight\Http\Jar;
 use Lunarlight\Http\JarError;
 use Lunarlight\Http\Link;
 use Lunarlight\Http\LinkError;
+use Lunarlight\Http\MediaReading;
 use Lunarlight\Http\MediaType;
 use Lunarlight\Http\Percent;
 use Lunarlight\Http\PercentError;
@@ -165,7 +166,7 @@ final class VectorsTest extends VectorsTestCase
             return $this->cookie($input);
         }
         if (str_contains($this->case, '/http/media/')) {
-            $media = MediaType::parse($input->text('text'));
+            $media = MediaType::read($input->text('text'), MediaReading::from($input->maybe('reading') ?? 'strict'));
 
             return ['ok' => $media === null ? null : [
                 'essence' => $media->essence(),

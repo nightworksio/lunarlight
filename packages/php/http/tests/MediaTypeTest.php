@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http\Tests;
 
+use Lunarlight\Http\MediaReading;
 use Lunarlight\Http\MediaType;
 use Lunarlight\Http\Response;
 use PHPUnit\Framework\TestCase;
@@ -78,5 +79,26 @@ final class MediaTypeTest extends TestCase
         self::assertTrue($typed('application/problem+json')->mediaType()?->isJson());
         self::assertNull($typed('not a type')->mediaType());
         self::assertNull((new Response(200, [], ''))->mediaType());
+    }
+
+    public function testALenientReadingTakesAParameterNoGrammarReads(): void
+    {
+        $lenient = static fn(string $text): ?MediaType => MediaType::read($text, MediaReading::Lenient);
+        $profiled = 'application/ld+json; Profile=https://www.w3.org/ns/activitystreams';
+        self::assertNull(MediaType::parse($profiled));
+        self::assertSame('https://www.w3.org/ns/activitystreams', $lenient($profiled)?->parameter('profile'));
+        $spoken = static fn(string $text): ?string => $lenient($text)?->written();
+        self::assertSame('text/plain', $spoken('text/plain; charset'));
+        self::assertSame('text/plain; a=b', $spoken('text/plain; charset ; a=b'));
+        self::assertSame('text/plain; charset=utf-8', $spoken('text/plain; charset =  utf-8 '));
+        self::assertSame('text/plain; charset=""', $spoken('text/plain; charset='));
+        self::assertSame('*/*; q="0.5 junk"', $spoken('*/*;q=0.5 junk'));
+        self::assertSame('a/b; c=d', $spoken('a/b; c="d"'));
+        $refused = ['', 'text', 'text/', 'text/ plain', "t\xC3\xA9/x", 'a/b; c=d"e', 'a/b; c="d', 'a/b; c="d"e',
+            'a/b; =c', "a/b; c=\xC3\xA9", "a/b; c=d\x7F", 'a/b c'];
+        foreach ($refused as $text) {
+            self::assertNull($lenient($text), $text);
+        }
+        self::assertNull($lenient('a/b' . str_repeat('; p=v', MediaType::MOST_PARAMETERS + 1)));
     }
 }

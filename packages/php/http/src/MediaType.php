@@ -69,6 +69,16 @@ final readonly class MediaType
      */
     public static function parse(#[SensitiveParameter] string $text): ?self
     {
+        return self::read($text, MediaReading::Strict);
+    }
+
+    /**
+     * `text` read as a media type as `reading` says, strictly as {@see MediaType::parse()} reads it
+     * or leniently, within the same bounds; null where it is not one.
+     */
+    public static function read(#[SensitiveParameter] string $text, MediaReading $reading): ?self
+    {
+        $lenient = $reading === MediaReading::Lenient;
         if (\strlen($text) > self::MOST_BYTES) {
             return null;
         }
@@ -100,21 +110,50 @@ final readonly class MediaType
                 return null;
             }
             $name = Field::token($text, $at);
-            if ($name === null || ($text[$at] ?? '') !== '=') {
+            if ($name === null) {
+                return null;
+            }
+            if ($lenient) {
+                $at += strspn($text, " \t", $at);
+                if ($at === \strlen($text) || $text[$at] === ';') {
+                    continue;
+                }
+            }
+            if (($text[$at] ?? '') !== '=') {
                 return null;
             }
             ++$at;
+            if ($lenient) {
+                $at += strspn($text, " \t", $at);
+            }
             if (($text[$at] ?? '') === '"') {
                 ++$at;
                 $value = Field::quoted($text, $at);
             } else {
-                $value = Field::token($text, $at);
+                $value = $lenient ? self::loose($text, $at) : Field::token($text, $at);
             }
             if ($value === null) {
                 return null;
             }
             $parameters[] = [strtolower($name), $value];
         }
+    }
+
+    /**
+     * An unquoted value read leniently from `at`, which it moves past it: up to the next `;`,
+     * without the space at its end, where every byte is printable ASCII, a space or a tab and none
+     * is a `"`, which would start a string it does not close.
+     */
+    private static function loose(#[SensitiveParameter] string $text, int &$at): ?string
+    {
+        $length = strcspn($text, ';', $at);
+        $value = rtrim(substr($text, $at, $length), " \t");
+        if (preg_match('/\A[\t !#-~]*\z/', $value) !== 1) {
+            return null;
+        }
+        $at += $length;
+
+        return $value;
     }
 
     /**
