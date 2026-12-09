@@ -19,7 +19,7 @@ import type { Attachment } from '../attachment.ts';
 import { bytesOf, control, hostName } from '../characters.ts';
 import type { MailError } from '../error.ts';
 import { type Message, type Parts, type Written, partsOf } from '../message.ts';
-import { MOST_ANSWER, type Sent, read } from './answer.ts';
+import { MOST_ANSWER_BYTES, type Sent, read } from './answer.ts';
 import { type Provider, VendorError } from './error.ts';
 
 /** Postmark's API. */
@@ -350,7 +350,7 @@ function post(settings: Settings, path: string, kind: string, body: string): Htt
         url: SecretText.of(`${settings.base}${path}`),
         headers,
         body,
-        mostBytes: MOST_ANSWER,
+        mostBytes: MOST_ANSWER_BYTES,
     };
 }
 

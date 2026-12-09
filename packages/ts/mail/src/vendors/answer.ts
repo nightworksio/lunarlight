@@ -20,7 +20,7 @@ import { type Provider, VendorError, type VendorKind } from './error.ts';
  * The most bytes of an answer that are read, which a request asks its client to read at most: an id
  * or a refusal is a few hundred bytes, and a longer one is read as one with nothing in it.
  */
-export const MOST_ANSWER: number = 64 * 1024;
+export const MOST_ANSWER_BYTES: number = 64 * 1024;
 /** How deep an answer is read: an id is a member of the top object, and a code one object below. */
 const MOST_DEPTH = 8;
 /** The most bytes of a provider's id for a message that is kept. */
@@ -47,7 +47,7 @@ export interface Sent {
  */
 export function read(provider: Provider, response: HttpResponse): Sent {
     const body = typeof response.body === 'string' ? utf8(response.body) : response.body;
-    const document = body !== null && body.length <= MOST_ANSWER ? objectOf(body) : undefined;
+    const document = body !== null && body.length <= MOST_ANSWER_BYTES ? objectOf(body) : undefined;
     if (succeeded(response)) {
         return { provider, id: provider === 'graph' ? undefined : identified(provider, document) };
     }
@@ -82,7 +82,7 @@ function objectOf(body: Uint8Array): JsonObject | undefined {
         return undefined;
     }
     try {
-        const value = parse(text, { bytes: MOST_ANSWER, depth: MOST_DEPTH }).value();
+        const value = parse(text, { bytes: MOST_ANSWER_BYTES, depth: MOST_DEPTH }).value();
         return value instanceof JsonObject ? value : undefined;
     } catch {
         return undefined;

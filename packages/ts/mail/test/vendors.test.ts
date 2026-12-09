@@ -11,7 +11,7 @@ import * as vendors from '../src/vendors.ts';
 import {
     Api,
     type Extras,
-    MOST_ANSWER,
+    MOST_ANSWER_BYTES,
     MOST_CODE,
     MOST_ID,
     type Provider,
@@ -268,7 +268,7 @@ test('a success is read from bytes, and an id that cannot be kept is dropped', (
         new Uint8Array([0x7b, 0xff, 0x7d]),
         '["id"]',
         `{"id":"${'i'.repeat(MOST_ID + 1)}"}`,
-        `{"id":"x","pad":"${' '.repeat(MOST_ANSWER)}"}`,
+        `{"id":"x","pad":"${' '.repeat(MOST_ANSWER_BYTES)}"}`,
     ]) {
         expect(answered('resend', 200, body)).toBeUndefined();
     }
