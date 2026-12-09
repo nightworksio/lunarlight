@@ -274,33 +274,14 @@ jobs:
         with:
           before: ${{ inputs.before }}
           working-directory: ${{ inputs.working-directory }}
-      - id: typos
-        if: ${{ inputs.typos }}
+      - id: checks
         continue-on-error: true
-        uses: crate-ci/typos@276087d9a4f06398b3e04825487805e2d7375888 # v1.52.2
+        uses: ./.lunarlight-kit/.github/actions/kit-smoke # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
-          files: ${{ inputs.working-directory }}
-          isolated: ${{ inputs.typos-isolated }}
-      # actionlint and zizmor, pinned by version and SHA-256 in
-      # install-tool.sh, so what runs is what was read, and the runner's own
-      # shellcheck over every script git tracks.
-      - if: ${{ inputs.workflows }}
-        run: |
-          "${KIT}/.github/scripts/install-tool.sh" actionlint
-          "${KIT}/.github/scripts/install-tool.sh" zizmor
-      - id: workflows
-        if: ${{ inputs.workflows }}
-        continue-on-error: true
-        uses: ./.lunarlight-kit/.github/actions/kit-run # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
-        env:
-          GH_TOKEN: ${{ github.token }}
-        with:
-          commands: |
-            actionlint
-            zizmor .
-            git ls-files -z '*.sh' | xargs -0 --no-run-if-empty shellcheck
+          typos: ${{ inputs.typos }}
+          typos-isolated: ${{ inputs.typos-isolated }}
+          workflows: ${{ inputs.workflows }}
           working-directory: ${{ inputs.working-directory }}
-          title: workflows
       - id: run
         continue-on-error: true
         uses: ./.lunarlight-kit/.github/actions/kit-run # zizmor: ignore[self-repository] the $/ form is one actionlint refuses

@@ -1,0 +1,58 @@
+# The checks every smoke tier of the kit runs beside the project's own
+# commands, each whatever the one before said: the spelling, by typos, and
+# the repository's workflows and scripts, by actionlint and zizmor, pinned by
+# version and SHA-256 in install-tool.sh so what runs is what was read, and
+# by the runner's own shellcheck over every script git tracks. It fails
+# after both have run where either failed. It is used from the kit's
+# checkout, at .lunarlight-kit, which every job of kit-*.yml makes first.
+name: kit-smoke
+description: The spelling, the workflows and the scripts, checked for a smoke tier of the kit
+inputs:
+  typos:
+    description: Whether the spelling is checked
+    default: "true"
+  typos-isolated:
+    description: Whether typos ignores every configuration file, for a project inside another repository's tree
+    default: "false"
+  workflows:
+    description: Whether the workflows and the scripts are checked
+    default: "true"
+  working-directory:
+    description: The project's directory
+    default: "."
+runs:
+  using: composite
+  steps:
+    - id: typos
+      if: inputs.typos == 'true'
+      continue-on-error: true
+      uses: crate-ci/typos@276087d9a4f06398b3e04825487805e2d7375888 # v1.52.2
+      with:
+        files: ${{ inputs.working-directory }}
+        isolated: ${{ inputs.typos-isolated }}
+    - if: inputs.workflows == 'true'
+      shell: bash
+      run: |
+        "${GITHUB_ACTION_PATH}/../../scripts/install-tool.sh" actionlint
+        "${GITHUB_ACTION_PATH}/../../scripts/install-tool.sh" zizmor
+    - id: workflows
+      if: inputs.workflows == 'true'
+      continue-on-error: true
+      uses: ./.lunarlight-kit/.github/actions/kit-run # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+      env:
+        GH_TOKEN: ${{ github.token }}
+      with:
+        commands: |
+          actionlint
+          zizmor .
+          git ls-files -z '*.sh' | xargs -0 --no-run-if-empty shellcheck
+        working-directory: ${{ inputs.working-directory }}
+        title: workflows
+    - if: steps.typos.outcome == 'failure' || steps.workflows.outcome == 'failure'
+      shell: bash
+      env:
+        TYPOS: ${{ steps.typos.outcome }}
+        WORKFLOWS: ${{ steps.workflows.outcome }}
+      run: |
+        echo "::error::smoke: typos ended in ${TYPOS:-nothing}, and the workflows' checks in ${WORKFLOWS:-nothing}"
+        exit 1
