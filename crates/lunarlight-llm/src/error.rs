@@ -6,7 +6,7 @@ use std::time::Duration;
 use lunarlight_http::{HttpError, UnansweredKind};
 use lunarlight_secret::withheld::Quoted;
 
-use crate::answer::Usage;
+use crate::answer::{Usage, word};
 
 /// What went wrong.
 ///
@@ -242,9 +242,10 @@ impl Error {
         }
     }
 
-    /// The same error, with the provider's word for why the model stopped
-    /// and the tokens it counted.
+    /// The same error, with the provider's word for why the model stopped,
+    /// where it is one ([`word`]), and the tokens it counted.
     pub(crate) fn stopped(self, stop: Option<String>, usage: Option<Usage>) -> Self {
+        let stop = word(stop);
         let stopped =
             (stop.is_some() || usage.is_some()).then(|| Box::new(Stopped { stop, usage }));
         Self { stopped, ..self }
@@ -321,7 +322,8 @@ impl Error {
 
     /// The provider's own word for why the model stopped, where an answer
     /// came with one: `refusal`, `max_tokens`, `SAFETY`, `length` and the
-    /// like.
+    /// like, kept where it is a word of at most
+    /// [`MOST_STOP`](crate::MOST_STOP) bytes.
     #[must_use]
     pub fn stop(&self) -> Option<&str> {
         self.stopped

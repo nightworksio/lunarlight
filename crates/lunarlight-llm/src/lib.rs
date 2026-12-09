@@ -102,7 +102,7 @@ mod refusal;
 mod schema;
 mod write;
 
-pub use answer::{Answer, Usage};
+pub use answer::{Answer, MOST_STOP, Usage};
 pub use api::{
     ANTHROPIC_API, ANTHROPIC_VERSION, Api, BEDROCK_ENDPOINT, BEDROCK_SERVICE, ChatFormat,
     GEMINI_API, Limits, MOST_ANSWER, MOST_DEPTH, MOST_DEPTH_SET, MOST_EXCERPT, OPENAI_API,

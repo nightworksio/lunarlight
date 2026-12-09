@@ -106,16 +106,6 @@ fn an_excerpt_withholds_a_credential_before_it_is_cut() {
 }
 
 #[test]
-fn an_answer_too_costly_to_check_keeps_what_it_cost() {
-    let error = said(r#"{"title":"Hi"}"#)
-        .answer(&schema(), &Limits::default().steps(1))
-        .unwrap_err();
-    assert_eq!(error.reason(), Kind::TooCostly);
-    assert_eq!((error.at(), error.keyword()), (None, None));
-    assert_eq!(error.usage().map(|usage| usage.output), Some(4));
-}
-
-#[test]
 fn the_deepest_depth_a_caller_sets_is_read_whole() {
     let nested = |depth: usize| format!("{}{}", "[".repeat(depth), "]".repeat(depth));
     let deepest = Limits::default().depth(1_000);
@@ -125,4 +115,45 @@ fn the_deepest_depth_a_caller_sets_is_read_whole() {
         json(&nested(crate::MOST_DEPTH_SET + 1), &deepest),
         Err(Kind::TooDeep)
     );
+}
+
+#[test]
+fn a_stop_that_is_no_word_is_not_kept() {
+    let kept = |stop: &str| {
+        let mut said = said(r#"{"title":"Hi"}"#);
+        said.stop = Some(stop.to_owned());
+        said.answer(&schema(), &Limits::default())
+            .unwrap()
+            .stop()
+            .map(str::to_owned)
+    };
+    assert_eq!(kept("end_turn").as_deref(), Some("end_turn"));
+    assert_eq!(kept("model.v1-2").as_deref(), Some("model.v1-2"));
+    for stop in [
+        "",
+        "two words",
+        "password=hunter2",
+        &"s".repeat(MOST_STOP + 1),
+    ] {
+        assert_eq!(kept(stop), None, "{stop}");
+    }
+    assert_eq!(
+        kept(&"s".repeat(MOST_STOP)).map(|stop| stop.len()),
+        Some(MOST_STOP)
+    );
+    let mut long = said("no json");
+    long.stop = Some("x".repeat(100_000));
+    let error = long.answer(&schema(), &Limits::default()).unwrap_err();
+    assert_eq!(error.stop(), None);
+    assert!(error.to_string().len() < 1_000);
+}
+
+#[test]
+fn an_answer_too_costly_to_check_keeps_what_it_cost() {
+    let error = said(r#"{"title":"Hi"}"#)
+        .answer(&schema(), &Limits::default().steps(1))
+        .unwrap_err();
+    assert_eq!(error.reason(), Kind::TooCostly);
+    assert_eq!((error.at(), error.keyword()), (None, None));
+    assert_eq!(error.usage().map(|usage| usage.output), Some(4));
 }

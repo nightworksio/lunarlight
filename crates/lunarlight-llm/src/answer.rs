@@ -8,6 +8,24 @@ use crate::api::Limits;
 use crate::error::{Error, Kind};
 use crate::schema::Schema;
 
+/// The longest word for why a model stopped that is kept, in bytes: every
+/// provider's is a word of a few letters, such as `end_turn` or
+/// `MAX_TOKENS`.
+pub const MOST_STOP: usize = 64;
+
+/// `stop`, where it is a word a provider writes: at most [`MOST_STOP`]
+/// ASCII letters, digits, `_`, `-` and `.`. Anything else a server wrote
+/// there is not kept, so that an error, which shows the word, never shows
+/// what a server may have put in its place, of any length.
+pub(crate) fn word(stop: Option<String>) -> Option<String> {
+    stop.filter(|stop| {
+        (1..=MOST_STOP).contains(&stop.len())
+            && stop
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.'))
+    })
+}
+
 /// The tokens a provider counted for one answer.
 ///
 /// `input` is every token of the prompt, those read from a cache included:
@@ -57,7 +75,8 @@ impl Answer {
     }
 
     /// The provider's own word for why the model stopped, such as
-    /// `end_turn`, `completed`, `stop` or `STOP`, where it gave one.
+    /// `end_turn`, `completed`, `stop` or `STOP`, where it gave one that is
+    /// a word of at most [`MOST_STOP`] bytes.
     #[must_use]
     pub fn stop(&self) -> Option<&str> {
         self.stop.as_deref()
@@ -126,7 +145,7 @@ impl Said {
         Ok(Answer {
             value,
             usage: self.usage,
-            stop: self.stop,
+            stop: word(self.stop),
             model: self.model,
         })
     }
