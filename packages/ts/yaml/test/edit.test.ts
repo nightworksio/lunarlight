@@ -24,7 +24,7 @@ const steps = (path: string): string[] => (path === '' ? [] : path.split('.'));
 /** The kind `text` is refused with where `path` is set, or put. */
 function refusal(text: string, path: string, adds = false): string {
     try {
-        (adds ? put : set)(text, steps(path), null);
+        (adds ? put : set)(text, steps(path), 1n);
     } catch (error) {
         if (error instanceof YamlError) {
             return error.kind;
@@ -92,6 +92,12 @@ describe('a value set', () => {
         expect(set('a:\nb: 1\n', ['a'], 'x')).toBe('a: x\nb: 1\n');
         expect(set('a: # why\n', ['a'], 1n)).toBe('a: 1 # why\n');
         expect(set('- \n- b\n', ['0'], 'x')).toBe('- x\n- b\n');
+        expect(set('-\n- b\n', ['0'], 'x')).toBe('- x\n- b\n');
+        expect(set('{a: , b: 1}\n', ['a'], 2n)).toBe('{a: 2 , b: 1}\n');
+        expect(set('? a\n', ['a'], null)).toBe('? a\n');
+        expect(refusal('? a\nb: 1\n', 'a')).toBe('no_path');
+        expect(refusal('{a}\n', 'a')).toBe('no_path');
+        expect(refusal('--- \n...\n', '')).toBe('no_path');
     });
 
     test('over a block scalar leaves the lines after it', () => {

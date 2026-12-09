@@ -385,7 +385,13 @@ export function afterLine(chars: readonly string[], end: number): number {
     return at + (chars[at] === '\r' && chars[at + 1] === '\n' ? 2 : 1);
 }
 
-/** The text with the target written as `value`, or as it is where it says the same already. */
+/**
+ * The text with the target written as `value`, or as it is where it says the same already.
+ *
+ * @throws {YamlError} `no_path` for a value written as nothing that no new value has a place after:
+ * one whose key has no `:` after it, as `? a` and `{a}` are written, or one that stands at the start
+ * of a line, as the value of a document that says nothing
+ */
 function replaced(
     chars: readonly string[],
     target: Found & { scalar: true },
@@ -395,24 +401,26 @@ function replaced(
         return chars.join('');
     }
     let spelled = scalar(value, target.style, target.flow);
-    let start = target.start;
-    if (target.start === target.end) {
+    let [start, end] = [target.start, target.end];
+    if (target.text === '' && target.style === 'plain') {
         // A value written as nothing stands just after its key, before the `:`, so it is written
         // after the `:`, a space before it.
         let at = start;
         while (chars[at] === ' ' || chars[at] === '\t') {
             at++;
         }
-        if (target.member && chars[at] === ':') {
-            start = at + 1;
+        if (target.member && chars[at] !== ':') {
+            throw refusal('no_path', chars, target.start);
         }
-        if (chars[start - 1] !== ' ' && chars[start - 1] !== '\t') {
-            spelled = ` ${spelled}`;
+        start = target.member ? at + 1 : start;
+        const before = chars[start - 1];
+        if (before === '\n' || before === '\r') {
+            throw refusal('no_path', chars, target.start);
         }
+        end = start;
+        spelled = before === ' ' || before === '\t' ? spelled : ` ${spelled}`;
     }
-    return [...chars.slice(0, start), spelled, ...chars.slice(Math.max(target.end, start))].join(
-        '',
-    );
+    return [...chars.slice(0, start), spelled, ...chars.slice(end)].join('');
 }
 
 /** Whether the target already says what `value` says. */
