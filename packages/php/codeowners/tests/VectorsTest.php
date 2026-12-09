@@ -84,14 +84,6 @@ final class VectorsTest extends VectorsTestCase
         }];
     }
 
-    /** The first directory of the case this test runs, which says what kind of case it is. */
-    private function kind(): string
-    {
-        $path = $this->providedData()[0] ?? null;
-
-        return \is_string($path) ? basename(\dirname($path, 2)) : '';
-    }
-
     /** The limits a vector sets, each the default where it is left out. */
     private static function limits(Input $bounds): Limits
     {
