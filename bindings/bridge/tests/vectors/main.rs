@@ -1,0 +1,23 @@
+//! Every vector of the engines the bridge carries, answered through its
+//! surface of JSON and bytes on the host.
+//!
+//! Each module reads the whole of `vectors/<component>/` when the test
+//! runs, through `lunarlight-testkit`, and answers each vector as a binding
+//! over the bridge would: the request written as JSON, the answer read back
+//! from JSON, and every question the bridge asks answered by a host of the
+//! test's own. What a vector's `input` and `expect` hold is in the
+//! component's `README.md` under `vectors/`, for every implementation that
+//! reads them. A binding over the bridge answers the vectors as these do,
+//! so a language whose package holds the same shapes needs nothing of its
+//! own to be right.
+
+#[cfg(test)]
+mod locale;
+#[cfg(test)]
+mod messageformat;
+#[cfg(test)]
+mod redact;
+#[cfg(test)]
+mod statement;
+#[cfg(test)]
+mod webhook;

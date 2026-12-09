@@ -1,0 +1,282 @@
+//! `vectors/webhook/`, through the bridge's `webhook` module.
+//!
+//! A delivery is verified as a binding hands it over: the request as JSON
+//! and the body as bytes. Where a vector lists what was seen, the delivery
+//! is accepted once through the question loop, of a store this test keeps.
+//! In a build with `webhook-sign`, every delivery a vector accepts as
+//! signed is signed again through the bridge, with each of its keys at the
+//! time it carries, and verified back to the same answer; the two schemes
+//! signed with Ed25519, whose vectors hold public keys alone, are signed
+//! with the key of the first example of RFC 8032.
+
+#![cfg(feature = "webhook")]
+
+use std::collections::BTreeSet;
+
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use lunarlight_bridge::webhook::{Verified, check_id_token, verify, verify_token};
+use lunarlight_bridge::{Failure, Step};
+use lunarlight_testkit::vectors::answer_every;
+use serde_json::{Map, Value, json};
+
+/// Every vector under `vectors/webhook/`, as its case and its text.
+fn vectors() -> Vec<(String, String)> {
+    let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/webhook");
+    lunarlight_testkit::vectors::read(directory).unwrap()
+}
+
+fn vector(text: &str) -> Value {
+    serde_json::from_str(&text.replace("<>", "")).unwrap()
+}
+
+/// The body of `input`, as text or as bytes.
+fn body(input: &Value) -> Vec<u8> {
+    input["body"].as_str().map_or_else(
+        || {
+            STANDARD
+                .decode(input["body_base64"].as_str().unwrap())
+                .unwrap()
+        },
+        |body| body.as_bytes().to_vec(),
+    )
+}
+
+/// `input` with only the keys the bridge reads of a delivery.
+fn delivery(input: &Value) -> String {
+    let fields = [
+        "vendor", "scheme", "headers", "keys", "now", "method", "url",
+    ];
+    let kept: Map<String, Value> = fields
+        .iter()
+        .filter_map(|field| Some(((*field).to_owned(), input.get(*field)?.clone())))
+        .collect();
+    Value::Object(kept).to_string()
+}
+
+/// A store of the deliveries that were accepted, which answers the
+/// bridge's questions.
+struct Store(BTreeSet<String>);
+
+impl Store {
+    fn answer(&mut self, question: &str) -> &'static str {
+        let question: Value = serde_json::from_str(question).unwrap();
+        assert_eq!(
+            (&question["port"], &question["call"]),
+            (&json!("seen"), &json!("insert"))
+        );
+        if self.0.insert(question["id"].as_str().unwrap().to_owned()) {
+            r#"{ "ok": true }"#
+        } else {
+            r#"{ "ok": false }"#
+        }
+    }
+}
+
+/// The delivery, accepted once where the input lists what was seen.
+fn once(input: &Value, verified: Verified) -> Result<Verified, Failure> {
+    let Some(listed) = input.get("seen") else {
+        return Ok(verified);
+    };
+    let ids = listed.as_array().unwrap().iter();
+    let mut store = Store(ids.map(|id| id.as_str().unwrap().to_owned()).collect());
+    let mut step = verified.once(input["now"].as_str().unwrap());
+    loop {
+        match step {
+            Step::Done(done) => return done,
+            Step::Asks(task) => {
+                let answer = store.answer(task.question());
+                step = task.answer(answer);
+            }
+        }
+    }
+}
+
+fn answer(input: &Value) -> Result<Verified, Failure> {
+    if let Some(given) = input.get("openid") {
+        let pushed = json!({
+            "headers": input["headers"],
+            "jwks": given["jwks"],
+            "audience": given["audience"],
+            "email": given["email"],
+            "now": input["now"],
+        });
+        return verify_token(&pushed.to_string());
+    }
+    if let Some(given) = input.get("id_token") {
+        let mut presented = given.clone();
+        presented["now"] = input["now"].clone();
+        let token = check_id_token(&presented.to_string())?;
+        return once(input, token.verified());
+    }
+    once(input, verify(&delivery(input), &body(input))?)
+}
+
+fn proven(verified: &Verified) -> Value {
+    let proven: Value = serde_json::from_str(&verified.proven()).unwrap();
+    json!({ "proof": proven["proof"], "id": proven["id"] })
+}
+
+#[test]
+fn every_webhook_vector_is_answered_through_the_bridge() {
+    let ran = answer_every(vectors(), |text| {
+        let mut vector = vector(&text);
+        let answer = match answer(&vector["input"]) {
+            Ok(verified) => json!({ "ok": proven(&verified) }),
+            Err(failure) => json!({ "error": failure.kind }),
+        };
+        (vector["expect"].take(), answer)
+    })
+    .unwrap();
+    assert!(ran > 0, "vectors/webhook holds no vector");
+}
+
+/// The sending side, held by the vectors that verify.
+#[cfg(feature = "webhook-sign")]
+mod signed {
+    use std::collections::BTreeMap;
+
+    use lunarlight_bridge::webhook::{sign, vendors};
+
+    use super::*;
+
+    /// RFC 8032's first key, as PKCS#8, and its public half.
+    const PEM: &str = "-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIJ1hsZ3v/VpguoRK9JLsLMREScVpezJpGXA7rAMcrn9g\n-----END PRIVATE KEY-----\n";
+    const PUBLIC: &str = "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a";
+
+    /// The schemes signed with Ed25519, whose vectors hold public keys.
+    const ED25519: [&str; 2] = ["discord", "standard_webhooks_asymmetric"];
+
+    /// The time a delivery's headers carry, as Unix seconds or, where it is
+    /// too large to be seconds, milliseconds: in a header of its own, as a
+    /// `t=` entry, or before a `;`. In RFC 3339, as the bridge reads it.
+    fn signed_at(headers: &[(String, String)]) -> Option<String> {
+        let digits = |text: &str| -> Option<i64> {
+            (!text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit()))
+                .then(|| text.parse().ok())
+                .flatten()
+        };
+        let found = headers.iter().find_map(|(name, value)| {
+            if name.to_ascii_lowercase().contains("timestamp") {
+                return digits(value);
+            }
+            value
+                .split(',')
+                .find_map(|entry| entry.trim().strip_prefix("t=").and_then(digits))
+                .or_else(|| value.split_once(';').and_then(|(time, _)| digits(time)))
+        })?;
+        let at = if found > 100_000_000_000 {
+            jiff::Timestamp::from_millisecond(found).ok()?
+        } else {
+            jiff::Timestamp::from_second(found).ok()?
+        };
+        Some(at.to_string())
+    }
+
+    fn headers(input: &Value) -> Vec<(String, String)> {
+        serde_json::from_value(input["headers"].clone()).unwrap()
+    }
+
+    /// The name of the scheme `input` verifies with.
+    fn scheme(input: &Value) -> Option<&str> {
+        input["vendor"].as_str()
+    }
+
+    /// The delivery of `input` signed again through the bridge, each time
+    /// with a key it is to be verified with, and those keys.
+    fn signed_again(case: &str, input: &Value) -> Vec<(Value, Value)> {
+        let carried = headers(input);
+        let mut signing = json!({
+            "at": signed_at(&carried).unwrap_or_else(|| input["now"].as_str().unwrap().to_owned()),
+        });
+        for field in ["vendor", "scheme", "method", "url"] {
+            if let Some(given) = input.get(field) {
+                signing[field] = given.clone();
+            }
+        }
+        if let Some((_, id)) = carried
+            .iter()
+            .find(|(name, _)| name.eq_ignore_ascii_case("webhook-id"))
+        {
+            signing["id"] = json!(id);
+        }
+        let body = body(input);
+        let keys = input["keys"].as_array().unwrap();
+        if scheme(input).is_some_and(|name| ED25519.contains(&name)) {
+            let id = keys.iter().find_map(|key| key["id"].as_str());
+            signing["key"] = json!({ "pem": PEM, "id": id });
+            let public = if scheme(input) == Some("discord") {
+                PUBLIC.to_owned()
+            } else {
+                let bytes = base16ct::lower::decode_vec(PUBLIC).unwrap();
+                format!("whpk_{}", STANDARD.encode(bytes))
+            };
+            let written = sign(&signing.to_string(), &body).unwrap();
+            return vec![(json(&written), json!([{ "secret": public, "id": id }]))];
+        }
+        keys.iter()
+            .filter_map(|key| {
+                signing["key"] = json!({ "secret": key["secret"], "id": key.get("id") });
+                match sign(&signing.to_string(), &body) {
+                    Ok(written) => Some((json(&written), input["keys"].clone())),
+                    Err(failure) if failure.kind == "unusable_key" => None,
+                    Err(failure) => panic!("{case}: {failure}"),
+                }
+            })
+            .collect()
+    }
+
+    fn json(text: &str) -> Value {
+        serde_json::from_str(text).unwrap()
+    }
+
+    #[test]
+    fn every_signed_delivery_is_signed_again_through_the_bridge_to_the_same_answer() {
+        let mut signed: BTreeMap<String, usize> = BTreeMap::new();
+        let mut reproduced: BTreeMap<String, usize> = BTreeMap::new();
+        for (case, text) in vectors() {
+            let vector = vector(&text);
+            let input = &vector["input"];
+            let by_key = input.get("openid").is_none() && input.get("id_token").is_none();
+            if vector["expect"]["ok"]["proof"] != "signed" || !by_key {
+                continue;
+            }
+            let name = scheme(input).unwrap_or("own").to_owned();
+            let carried = headers(input);
+            let again = signed_again(&case, input);
+            assert!(!again.is_empty(), "{case}: no key signs it");
+            for (written, keys) in again {
+                let mut sent = input.clone();
+                sent["headers"] = written.clone();
+                sent["keys"] = keys;
+                let verified = answer(&sent).unwrap_or_else(|failure| panic!("{case}: {failure}"));
+                assert_eq!(
+                    json!({ "ok": proven(&verified) }),
+                    vector["expect"],
+                    "{case}"
+                );
+                *signed.entry(name.clone()).or_default() += 1;
+                let written: Vec<(String, String)> = serde_json::from_value(written).unwrap();
+                let same = written.iter().all(|(name, value)| {
+                    carried
+                        .iter()
+                        .any(|(own, its)| own.eq_ignore_ascii_case(name) && its == value)
+                });
+                if same {
+                    *reproduced.entry(name.clone()).or_default() += 1;
+                }
+            }
+        }
+        let names: Vec<String> = serde_json::from_str(&vendors()).unwrap();
+        for name in names {
+            let presented =
+                json!({ "vendor": name, "key": { "secret": "x" }, "at": "1970-01-01T00:00:00Z" });
+            if sign(&presented.to_string(), b"").is_err_and(|failure| failure.kind == "presented") {
+                continue;
+            }
+            assert!(signed.contains_key(&name), "{name} is signed by no vector");
+            let exact = ED25519.contains(&name.as_str()) || reproduced.contains_key(&name);
+            assert!(exact, "{name} is signed as no vector carries it");
+        }
+    }
+}

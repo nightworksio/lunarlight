@@ -1587,6 +1587,8 @@ dependencies = [
 name = "lunarlight-bridge"
 version = "0.0.0"
 dependencies = [
+ "base16ct",
+ "base64",
  "jiff",
  "lunarlight-clock",
  "lunarlight-crypto",
@@ -1599,6 +1601,7 @@ dependencies = [
  "lunarlight-redact",
  "lunarlight-secret",
  "lunarlight-statement",
+ "lunarlight-testkit",
  "lunarlight-webhook",
  "serde",
  "serde_json",

@@ -96,6 +96,15 @@
 //! one that cannot tells the bridge the time before it calls in. The ports
 //! of `crypto` are answered by its pure implementation, which answers at
 //! once, so nothing the bridge checks or signs with asks the host.
+//!
+//! # Vectors
+//!
+//! `tests/vectors` answers every vector of each component the bridge
+//! carries through this surface on the host, as a binding over it hands
+//! them across: each request written as JSON, each answer read back from
+//! JSON, and each question answered by a host of the test's own, the
+//! application's functions of the conformance suite among them. A binding
+//! over the bridge is then glue alone, and answers as the bridge does.
 
 #![forbid(unsafe_code)]
 #![deny(clippy::arithmetic_side_effects)]

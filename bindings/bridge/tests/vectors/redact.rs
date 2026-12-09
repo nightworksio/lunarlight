@@ -1,0 +1,258 @@
+//! `vectors/redact/`, through the bridge's `redact` module.
+
+#![cfg(feature = "redact")]
+
+use jiff::Timestamp;
+use lunarlight_bridge::Failure;
+use lunarlight_bridge::redact::{Alike, Gate, Learned, Redactor, Stream, Told, spellings};
+use lunarlight_testkit::vectors::{answer_every, described};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+/// Every vector under `vectors/redact/`, as its case and its text.
+fn vectors() -> Vec<(String, String)> {
+    let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/redact");
+    lunarlight_testkit::vectors::read(directory).unwrap()
+}
+
+/// The vector `text` is, without its seams.
+fn vector(text: &str) -> Value {
+    serde_json::from_str(&text.replace("<>", "")).unwrap()
+}
+
+/// `text`, read however deep it nests.
+fn deep(text: &str) -> Value {
+    let mut reader = serde_json::Deserializer::from_str(text);
+    reader.disable_recursion_limit();
+    Value::deserialize(&mut reader).unwrap()
+}
+
+/// The rules of `input`, as the bridge reads them: none is what ships.
+fn rules(input: &Value) -> String {
+    match &input["rules"] {
+        Value::Null => "{}".to_owned(),
+        rules => rules.to_string(),
+    }
+}
+
+/// The milliseconds since the Unix epoch of the instant `text` writes, as
+/// a host's date gives them.
+fn millis(text: &Value) -> f64 {
+    let at: Timestamp = text.as_str().unwrap().parse().unwrap();
+    let seconds = f64::from(u32::try_from(at.as_second()).unwrap());
+    seconds * 1000.0 + f64::from(at.subsec_millisecond())
+}
+
+/// What a gate of the secrets `input` gives answers.
+fn gated(input: &Value) -> Result<Value, Failure> {
+    let gate = Gate::new(&input["gate"].to_string())?;
+    let checked = if let Some(text) = input["finds"].as_str() {
+        return Ok(Value::Bool(gate.finds(text.as_bytes())));
+    } else if let Some(text) = input["checked"].as_str() {
+        gate.check(text)
+    } else {
+        let redactor = Redactor::new(&rules(input))?;
+        gate.redacted(&redactor, input["redacted"].as_str().unwrap())
+    }?;
+    Ok(json!({ "text": checked }))
+}
+
+/// The first difference of two values, as `given` compares them.
+fn compared(given: &Value) -> Result<Value, Failure> {
+    let (uuids, hex, moments) = match given.get("fresh") {
+        None => (true, vec![32], true),
+        Some(fresh) => (
+            fresh["uuids"].as_bool().unwrap_or(true),
+            fresh.get("hex").map_or_else(
+                || vec![32],
+                |hex| {
+                    hex.as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|digits| u32::try_from(digits.as_u64().unwrap()).unwrap())
+                        .collect()
+                },
+            ),
+            fresh["moments"].as_bool().unwrap_or(true),
+        ),
+    };
+    let alike = Alike::new(uuids, &hex, moments);
+    let difference = alike.difference(&given["held"].to_string(), &given["taken"].to_string())?;
+    Ok(json!({ "difference": deep(&difference) }))
+}
+
+/// The answer of each step to values learned as `input` says.
+fn learning(input: &Value) -> Result<Value, Failure> {
+    let given = &input["learned"];
+    let shortest = u32::try_from(given["shortest"].as_u64().unwrap()).unwrap();
+    let mut learned = Learned::new(&rules(input), shortest)?;
+    let told = Told::new();
+    if let Some(now) = given.get("timed") {
+        told.set(millis(now));
+        learned = learned.told(&told);
+    }
+    if let Some(many) = given.get("many") {
+        learned = learned.crowded_past(u32::try_from(many.as_u64().unwrap()).unwrap())?;
+    }
+    let seconds = |given: &Value| f64::from(i32::try_from(given.as_i64().unwrap()).unwrap());
+    if let Some(margin) = given.get("margin") {
+        learned = learned.margin(seconds(margin))?;
+    }
+    if let Some(retained) = given.get("retained") {
+        learned = learned.retained(seconds(retained))?;
+    }
+    if given["spelled"].as_bool() == Some(true) {
+        learned = learned.spelled();
+    }
+    let mut answers = Vec::new();
+    for step in input["steps"].as_array().unwrap() {
+        let (what, given) = step.as_object().unwrap().iter().next().unwrap();
+        answers.push(match what.as_str() {
+            "keep" => {
+                learned.keep(&given.to_string())?;
+                Value::Null
+            }
+            "keep_until" => {
+                let secret = json!({ "value": given["value"], "name": given.get("name") });
+                learned.keep_until(&secret.to_string(), millis(&given["expires"]))?;
+                Value::Null
+            }
+            "sent" => {
+                learned.sent(&given.to_string())?;
+                Value::Null
+            }
+            "at" => {
+                told.set(millis(given));
+                Value::Null
+            }
+            "crowded" => json!(learned.crowded()),
+            "text" => deep(&learned.redactor()?.text(given.as_str().unwrap())),
+            other => panic!("{other} is no step"),
+        });
+    }
+    Ok(Value::Array(answers))
+}
+
+fn streamed<'p>(mut stream: Stream, pieces: impl Iterator<Item = &'p [u8]>) -> Value {
+    let mut out = Vec::new();
+    for piece in pieces {
+        out.extend(stream.push(piece));
+    }
+    out.extend(stream.finish());
+    json!({ "text": String::from_utf8(out).unwrap(), "report": deep(&stream.report()) })
+}
+
+fn text(redactor: &Redactor, text: &str) -> Value {
+    let answer = deep(&redactor.text(text));
+    let once = answer["text"].as_str().unwrap();
+    let again = deep(&redactor.text(once));
+    assert_eq!(again, json!({ "text": once, "report": {} }));
+    for at in 0..=text.len() {
+        let (first, second) = text.as_bytes().split_at(at);
+        let pieces = [first, second].into_iter();
+        assert_eq!(
+            streamed(redactor.stream(None), pieces),
+            answer,
+            "cut at {at}"
+        );
+    }
+    answer
+}
+
+fn value(redactor: &Redactor, given: &str) -> Result<Value, Failure> {
+    let answer = deep(&redactor.value(given)?);
+    let again = deep(&redactor.value(&answer["value"].to_string())?);
+    assert_eq!(again["value"], answer["value"]);
+    assert_eq!(again["report"], json!({}));
+    Ok(answer)
+}
+
+/// The JSON text `described` stands for: one too large to write out.
+fn repeat(described: &Value) -> String {
+    let times = usize::try_from(described["times"].as_u64().unwrap()).unwrap();
+    let item = described["value"].to_string();
+    format!("[{}]", vec![item; times].join(","))
+}
+
+/// The JSON text `described` stands for: one too deep to write out, and
+/// so written out here as text, with no call per level.
+fn nest(described: &Value) -> String {
+    let levels = usize::try_from(described["levels"].as_u64().unwrap()).unwrap();
+    let (open, close) = if described::in_lists(described).unwrap() {
+        ("[", "]")
+    } else {
+        (r#"{"a":"#, "}")
+    };
+    let nested = format!(
+        "{}{}{}",
+        open.repeat(levels),
+        described["value"],
+        close.repeat(levels)
+    );
+    match described["under"].as_str() {
+        Some(key) => format!("{{{}:{nested}}}", json!(key)),
+        None => nested,
+    }
+}
+
+/// The answer to `input`, or the failure it is refused with.
+fn answer(input: &Value) -> Result<Value, Failure> {
+    if let Some(value) = input["spell"].as_str() {
+        return Ok(json!({
+            "spellings": deep(&spellings(value, false)),
+            "either_case": deep(&spellings(value, true)),
+        }));
+    } else if input.get("gate").is_some() {
+        return gated(input);
+    } else if let Some(given) = input.get("alike") {
+        return compared(given);
+    } else if input.get("learned").is_some() {
+        return learning(input);
+    }
+    let redactor = Redactor::new(&rules(input))?;
+    Ok(if let Some(given) = input.get("value") {
+        value(&redactor, &given.to_string())?
+    } else if let Some(given) = input.get("nested") {
+        let mut answer = value(&redactor, &nest(given))?;
+        answer["nested"] = described::described(given, &answer["value"].take()).unwrap();
+        answer.as_object_mut().unwrap().remove("value");
+        answer
+    } else if let Some(given) = input.get("repeated") {
+        let mut answer = value(&redactor, &repeat(given))?;
+        answer["repeated"] = described::repeated(&answer["value"].take()).unwrap();
+        answer.as_object_mut().unwrap().remove("value");
+        answer
+    } else if let Some(given) = input["text"].as_str() {
+        text(&redactor, given)
+    } else if input.get("pieces").is_some() {
+        let longest = input["longest_line"]
+            .as_u64()
+            .map(|longest| usize::try_from(longest).unwrap());
+        let pieces = described::texts(&input["pieces"]).unwrap();
+        streamed(
+            redactor.stream(longest),
+            pieces.into_iter().map(str::as_bytes),
+        )
+    } else {
+        let lines = described::texts(&input["lines"]).unwrap();
+        assert!(!lines.is_empty(), "there is nothing to redact");
+        lines
+            .into_iter()
+            .filter(|line| deep(&redactor.text(line))["text"] != *line)
+            .collect()
+    })
+}
+
+#[test]
+fn every_redact_vector_is_answered_through_the_bridge() {
+    let ran = answer_every(vectors(), |text| {
+        let mut vector = vector(&text);
+        let answer = match answer(&vector["input"]) {
+            Ok(answer) => json!({ "ok": answer }),
+            Err(failure) => json!({ "error": failure.kind }),
+        };
+        (vector["expect"].take(), answer)
+    })
+    .unwrap();
+    assert!(ran > 0, "vectors/redact holds no vector");
+}

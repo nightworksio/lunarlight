@@ -1,0 +1,319 @@
+//! `vectors/messageformat/`, through the bridge's `messageformat` module.
+//!
+//! The functions of the conformance suite, which its README describes, are
+//! the application's own: the bridge asks them through the question loop,
+//! and this test answers as a host does.
+
+#![cfg(feature = "messageformat")]
+
+use std::collections::BTreeMap;
+
+use lunarlight_bridge::Step;
+use lunarlight_bridge::messageformat::{Message, PluralForms, PluralRules};
+use lunarlight_testkit::vectors::{answer_every, described};
+use serde_json::{Map, Value, json};
+
+/// Every vector under `vectors/messageformat/`, as its case and its text.
+fn vectors() -> Vec<(String, String)> {
+    let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/messageformat");
+    lunarlight_testkit::vectors::read(directory).unwrap()
+}
+
+fn json(text: &str) -> Value {
+    serde_json::from_str(text).unwrap()
+}
+
+/// What `answer` gives for each entry of an object, under its name.
+fn each(asked: &Value, answer: impl Fn(&str, &Value) -> Value) -> Value {
+    let answers = asked.as_object().unwrap().iter();
+    let answers: Map<_, _> = answers
+        .map(|(name, asked)| (name.clone(), answer(name, asked)))
+        .collect();
+    Value::Object(answers)
+}
+
+/// What `answer` gives for each of the texts, under the text.
+fn texts(texts: &Value, answer: impl Fn(&str) -> Value) -> Value {
+    let answers: Map<_, _> = described::texts(texts)
+        .unwrap()
+        .into_iter()
+        .map(|text| (text.to_owned(), answer(text)))
+        .collect();
+    Value::Object(answers)
+}
+
+/// An error or a finding of the bridge's, as a list of its fields in the
+/// order a vector writes them.
+fn listed(object: &Value, fields: &[&str]) -> Value {
+    fields.iter().map(|field| object[*field].clone()).collect()
+}
+
+fn errors(errors: &Value) -> Value {
+    let errors = errors.as_array().unwrap().iter();
+    errors
+        .map(|error| listed(error, &["kind", "start", "end"]))
+        .collect()
+}
+
+fn findings(found: &str) -> Value {
+    let found = json(found);
+    let found = found.as_array().unwrap().iter();
+    found
+        .map(|finding| listed(finding, &["kind", "name", "start", "end"]))
+        .collect()
+}
+
+fn parse(text: &str, syntax: &str) -> Value {
+    Message::parse(text, syntax).map_or_else(
+        |failure| errors(&Value::from(failure.detail)["errors"]),
+        |_| json!(true),
+    )
+}
+
+fn arguments(message: &Message) -> Value {
+    let arguments = json(&message.arguments());
+    each(&arguments, |_, argument| {
+        listed(argument, &["kinds", "start", "end"])
+    })
+}
+
+fn plural(
+    asked: &Value,
+    rules: fn(&str) -> Result<PluralRules, lunarlight_bridge::Failure>,
+) -> Value {
+    each(asked, |locale, numbers| {
+        let rules = rules(locale).unwrap();
+        texts(numbers, |number| json!(rules.category(number).unwrap()))
+    })
+}
+
+/// A `Plural-Forms` header as it is written back, or its error.
+fn plural_forms(read: Result<PluralForms, lunarlight_bridge::Failure>) -> Value {
+    read.map_or_else(
+        |failure| errors(&Value::from(failure.detail)["errors"])[0].clone(),
+        |forms| json!(forms.written()),
+    )
+}
+
+/// The value of the expression for each count, or why it has none, and the
+/// form gettext takes, under the count; a text that is no count by the
+/// message that refuses it.
+fn plural_evaluate(asked: &Value) -> Value {
+    each(asked, |value, counts| {
+        let forms = PluralForms::parse(value).unwrap();
+        texts(counts, |count| match forms.form(count) {
+            Err(refused) => json!(refused.message),
+            Ok(form) => {
+                let value = forms
+                    .evaluate(count)
+                    .unwrap_or_else(|failure| failure.kind.to_owned());
+                json!([value, form])
+            }
+        })
+    })
+}
+
+fn form_finding(finding: &Value) -> Value {
+    let fields: &[&str] = match finding["kind"].as_str().unwrap() {
+        "unevaluable" => &["kind", "count", "error"],
+        "out_of_range" => &["kind", "count", "value"],
+        "unused_form" => &["kind", "form"],
+        "shared_form" => &["kind", "form", "categories"],
+        "split_category" => &["kind", "category", "forms"],
+        other => panic!("{other} has no answer yet"),
+    };
+    listed(finding, fields)
+}
+
+fn plural_categories(asked: &Value) -> Value {
+    each(asked, |locale, values| {
+        texts(values, |value| {
+            let mapping = json(
+                &PluralForms::parse(value)
+                    .unwrap()
+                    .categories(locale)
+                    .unwrap(),
+            );
+            let found = mapping["findings"].as_array().unwrap().iter();
+            let findings: Vec<Value> = found.map(form_finding).collect();
+            json!({ "forms": mapping["forms"], "names": mapping["names"], "findings": findings })
+        })
+    })
+}
+
+/// The functions of the conformance suite, answered as a host answers the
+/// bridge's question about one.
+fn tested(question: &Value) -> Value {
+    let (writes, chooses) = match question["name"].as_str().unwrap() {
+        "test:function" => (true, true),
+        "test:format" => (true, false),
+        "test:select" => (false, true),
+        _ => return json!({ "ok": null }),
+    };
+    let refused = |kind: &str| json!({ "error": kind });
+    let operand = &question["operand"];
+    let written = match &operand["value"] {
+        Value::Object(number) => number["number"].as_str().unwrap().to_owned(),
+        Value::String(text) => text.clone(),
+        _ => return refused("bad_operand"),
+    };
+    // A text that is no number is a bad operand, as MF2 reads a number.
+    if PluralRules::cardinal("en")
+        .unwrap()
+        .category(&written)
+        .is_err()
+    {
+        return refused("bad_operand");
+    }
+    let mut options: BTreeMap<String, String> =
+        serde_json::from_value(operand["options"].clone()).unwrap_or_default();
+    options.extend(
+        serde_json::from_value::<BTreeMap<String, String>>(question["options"].clone()).unwrap(),
+    );
+    let option = |name: &str| options.get(name).map_or("", String::as_str);
+    let (whole, fraction) = written.split_once('.').unwrap_or((&written, "0"));
+    let (text, keys) = match option("decimalPlaces") {
+        "" | "0" => (whole.to_owned(), vec!["1"]),
+        "1" => (format!("{whole}.{}", &fraction[..1]), vec!["1.0", "1"]),
+        _ => return refused("bad_option"),
+    };
+    let keys: Vec<&str> = keys.into_iter().filter(|_| written == "1").collect();
+    let mut errors = Vec::new();
+    let (writes, chooses) = match option("fails") {
+        "" | "never" => (writes, chooses),
+        "format" => (false, chooses),
+        "select" => (writes, false),
+        "always" => (false, false),
+        _ => {
+            errors.push("bad_option");
+            (writes, chooses)
+        }
+    };
+    let mut resolved = json!({
+        "value": { "number": written },
+        "options": options,
+        "chooses": chooses.then_some(keys),
+        "errors": errors,
+    });
+    if writes {
+        resolved["text"] = json!(text);
+    } else {
+        resolved["text_error"] = json!("bad_option");
+    }
+    json!({ "ok": resolved })
+}
+
+/// `message` written with `request`, every question answered by
+/// [`tested`].
+fn formatted(message: &Message, request: &Value) -> Value {
+    let mut step = message.format(&request.to_string());
+    loop {
+        match step {
+            Step::Done(done) => return json(&done.unwrap()),
+            Step::Asks(task) => {
+                let answer = tested(&json(task.question()));
+                step = task.answer(&answer.to_string());
+            }
+        }
+    }
+}
+
+/// What is asked of a message that is written: all that `expected` has.
+fn written(asked: &Value, syntax: &str, expected: &Value) -> Value {
+    let missing = [
+        (cfg!(feature = "messageformat-dates"), "dates"),
+        (cfg!(feature = "messageformat-lists"), "lists"),
+        (cfg!(feature = "messageformat-numbers"), "numbers"),
+    ];
+    if missing.contains(&(false, asked["needs"].as_str().unwrap_or_default())) {
+        return expected.clone();
+    }
+    let mut request = json!({
+        "locale": asked["locale"].as_str().unwrap_or("en"),
+        "arguments": asked.get("arguments").cloned().unwrap_or(json!({})),
+        "functions": ["test:function", "test:format", "test:select"],
+    });
+    if let Some(isolate) = asked.get("isolate") {
+        request["isolate"] = isolate.clone();
+    }
+    let answer = match Message::parse(asked["message"].as_str().unwrap(), syntax) {
+        Ok(message) => formatted(&message, &request),
+        Err(failure) => {
+            json!({ "text": "", "parts": [], "errors": Value::from(failure.detail)["errors"] })
+        }
+    };
+    let kinds: Vec<Value> = answer["errors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|error| error["kind"].clone())
+        .collect();
+    each(expected, |question, expected| match question {
+        "text" => answer["text"].clone(),
+        "parts" => answer["parts"].clone(),
+        "errors" => errors(&answer["errors"]),
+        "an_error" => {
+            let mut allowed = expected.as_array().unwrap().iter();
+            if allowed.any(|kind| kinds.contains(kind)) {
+                return expected.clone();
+            }
+            json!(kinds)
+        }
+        other => panic!("{other} is nothing to ask"),
+    })
+}
+
+fn answer(input: &Value, expected: &Value) -> Value {
+    let syntax = input["syntax"].as_str().unwrap_or("mf2");
+    let read = |text: &str| Message::parse(text, syntax).unwrap();
+    let (asked, given) = input
+        .as_object()
+        .unwrap()
+        .iter()
+        .find(|(key, _)| *key != "syntax")
+        .unwrap();
+    match asked.as_str() {
+        "parse" => texts(given, |text| parse(text, syntax)),
+        "arguments" => texts(given, |text| arguments(&read(text))),
+        "check" => each(given, |locale, messages| {
+            texts(messages, |text| {
+                findings(&read(text).check(locale).unwrap())
+            })
+        }),
+        "compare" => each(given, |source, messages| {
+            texts(messages, |text| {
+                findings(&read(text).compare(&read(source)))
+            })
+        }),
+        "format" => {
+            let expected = expected.as_array().unwrap();
+            let asked = given.as_array().unwrap();
+            assert_eq!(asked.len(), expected.len());
+            let asked = asked.iter().zip(expected);
+            asked
+                .map(|(asked, expected)| written(asked, syntax, expected))
+                .collect()
+        }
+        "cardinal" => plural(given, PluralRules::cardinal),
+        "ordinal" => plural(given, PluralRules::ordinal),
+        "plural_forms" => texts(given, |text| plural_forms(PluralForms::parse(text))),
+        "plural_header" => texts(given, |text| match PluralForms::from_header(text) {
+            Ok(None) => Value::Null,
+            read => plural_forms(read.map(Option::unwrap)),
+        }),
+        "plural_evaluate" => plural_evaluate(given),
+        "plural_categories" => plural_categories(given),
+        other => panic!("{other} is nothing to ask"),
+    }
+}
+
+#[test]
+fn every_messageformat_vector_is_answered_through_the_bridge() {
+    let ran = answer_every(vectors(), |text| {
+        let mut vector = json(&text);
+        let answer = json!({ "ok": answer(&vector["input"], &vector["expect"]["ok"]) });
+        (vector["expect"].take(), answer)
+    })
+    .unwrap();
+    assert!(ran > 0, "vectors/messageformat holds no vector");
+}

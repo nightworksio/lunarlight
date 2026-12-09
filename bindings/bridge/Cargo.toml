@@ -97,5 +97,14 @@ serde = { workspace = true, features = ["derive", "std"] }
 # wrote.
 serde_json = { workspace = true, features = ["float_roundtrip", "unbounded_depth"] }
 
+[dev-dependencies]
+# The public half of RFC 8032's key, written in hex, and the bodies and
+# bytes the vectors write in base64.
+base16ct.workspace = true
+base64.workspace = true
+jiff.workspace = true
+# The vectors, read whole when the test runs.
+lunarlight-testkit = { workspace = true, features = ["described"] }
+
 [lints]
 workspace = true
