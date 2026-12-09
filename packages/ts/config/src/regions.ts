@@ -69,7 +69,7 @@ export class Regions {
 
     /**
      * `text` with `owner`'s region holding `body`, set apart at the end of the file by a blank line.
-     * A region the file holds for that owner is taken out first.
+     * Every region the file holds for that owner is taken out first, so there is only ever one.
      *
      * @throws {ConfigError} `line_break` where the owner holds a line end, `key` where it is empty,
      * and `body` where a line of the body starts as one of the marks
@@ -89,7 +89,11 @@ export class Regions {
             throw new ConfigError('body');
         }
         const end = lineEnd(text);
-        let written = this.without(text, owner) ?? text;
+        let written = text;
+        for (let without = this.without(written, owner); without !== undefined;) {
+            written = without;
+            without = this.without(written, owner);
+        }
         if (written !== '') {
             written += (written.endsWith('\n') ? '' : end) + end;
         }
