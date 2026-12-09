@@ -1,6 +1,8 @@
 // A five-field cron expression, or one of the four shortcuts that stand for one, and the
 // wall-clock minutes it names.
 
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+
 import { LAST_YEAR, type Wall, daysIn, weekday } from './calendar.ts';
 import { BOUNDS, type Field, ScheduleError } from './error.ts';
 
@@ -20,7 +22,7 @@ const HORIZON_YEARS = 400;
 
 /** The bytes `text` has as UTF-8. */
 export function bytesOf(text: string): number {
-    return new TextEncoder().encode(text).length;
+    return utf8(text).length;
 }
 
 /**
