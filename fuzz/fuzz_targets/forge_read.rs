@@ -3,9 +3,10 @@
 //! The first byte picks the forge, whether the answer has a `Link`, and
 //! the call: one issue, pull request, commit, release, file or branch, a
 //! listing of any of the first four or a tree, a comment, a pull request or
-//! a branch made, or a change of one file or several written. The second picks the status from a few a
-//! forge answers with. With a `Link`, the text up to the first newline is
-//! its value and the rest is the body; without, all of it is the body.
+//! a branch made, or a change of one file or several written. The second
+//! picks the status from a few a forge answers with. With a `Link`, the
+//! text up to the first newline is its value and the rest is the body;
+//! without, all of it is the body.
 //!
 //! A listing's next page is below the API it was asked of, and what it
 //! found is within the most items it reads. An item read is one that was
