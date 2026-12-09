@@ -69,175 +69,10 @@ fn a_name_is_what_every_provider_takes() {
     assert!(schema.named(&"a".repeat(MOST_NAME)).is_ok());
 }
 
-#[test]
-fn a_schema_outside_the_subset_is_refused_by_its_place_and_keyword() {
-    let cases: Vec<(Value, &str, &str)> = vec![
-        (json!(true), "", "type"),
-        (
-            json!({ "type": "array", "items": { "type": "string" } }),
-            "",
-            "type",
-        ),
-        (json!({ "type": ["object", "null"] }), "", "type"),
-        (
-            json!({ "type": "object", "properties": {}, "required": [] }),
-            "",
-            "additionalProperties",
-        ),
-        (
-            json!({ "type": "object", "properties": {}, "additionalProperties": true, "required": [] }),
-            "",
-            "additionalProperties",
-        ),
-        (
-            json!({ "type": "object", "properties": {}, "additionalProperties": false }),
-            "",
-            "required",
-        ),
-        (
-            json!({ "type": "object", "required": [], "additionalProperties": false }),
-            "",
-            "properties",
-        ),
-        (
-            json!({ "type": "object", "properties": { "a": { "type": "string" } }, "required": [], "additionalProperties": false }),
-            "",
-            "required",
-        ),
-        (
-            json!({ "type": "object", "properties": { "a": { "type": "string" } }, "required": ["a", "a"], "additionalProperties": false }),
-            "",
-            "required",
-        ),
-        (
-            json!({ "type": "object", "properties": {}, "required": [1], "additionalProperties": false }),
-            "",
-            "required",
-        ),
-        (
-            object(json!({ "a": { "type": "string", "minLength": 1 } })),
-            "/properties/a",
-            "minLength",
-        ),
-        (
-            object(json!({ "a": { "type": "string", "format": "email" } })),
-            "/properties/a",
-            "format",
-        ),
-        (
-            object(json!({ "a": { "oneOf": [{ "type": "string" }] } })),
-            "/properties/a",
-            "oneOf",
-        ),
-        (object(json!({ "a": {} })), "/properties/a", "type"),
-        (object(json!({ "a": 1 })), "/properties/a", "type"),
-        (
-            object(json!({ "a": { "type": "date" } })),
-            "/properties/a",
-            "type",
-        ),
-        (
-            object(json!({ "a": { "type": ["string", "number"] } })),
-            "/properties/a",
-            "type",
-        ),
-        (
-            object(json!({ "a": { "type": ["null", "null"] } })),
-            "/properties/a",
-            "type",
-        ),
-        (
-            object(json!({ "a": { "type": ["string"] } })),
-            "/properties/a",
-            "type",
-        ),
-        (
-            object(json!({ "a": { "type": "string", "anyOf": [] } })),
-            "/properties/a",
-            "type",
-        ),
-        (
-            object(json!({ "a": { "anyOf": [] } })),
-            "/properties/a",
-            "anyOf",
-        ),
-        (
-            object(json!({ "a": { "anyOf": [{ "type": "string" }], "items": {} } })),
-            "/properties/a",
-            "items",
-        ),
-        (
-            object(json!({ "a": { "type": "string", "enum": [] } })),
-            "/properties/a",
-            "enum",
-        ),
-        (
-            object(json!({ "a": { "type": "string", "enum": "x" } })),
-            "/properties/a",
-            "enum",
-        ),
-        (
-            object(json!({ "a": { "type": "string", "enum": ["x", "x"] } })),
-            "/properties/a",
-            "enum",
-        ),
-        (
-            object(json!({ "a": { "type": "string", "enum": ["x", null] } })),
-            "/properties/a",
-            "enum",
-        ),
-        (
-            object(json!({ "a": { "type": "string", "enum": [1] } })),
-            "/properties/a",
-            "enum",
-        ),
-        (
-            object(json!({ "a": { "type": "number", "enum": [1] } })),
-            "/properties/a",
-            "enum",
-        ),
-        (
-            object(json!({ "a": { "type": "string", "items": {} } })),
-            "/properties/a",
-            "items",
-        ),
-        (
-            object(json!({ "a": { "type": "array" } })),
-            "/properties/a",
-            "items",
-        ),
-        (
-            object(json!({ "a": { "type": "array", "items": [{ "type": "string" }] } })),
-            "/properties/a",
-            "items",
-        ),
-        (
-            object(json!({ "a": { "type": "string", "description": 3 } })),
-            "/properties/a",
-            "description",
-        ),
-        (
-            object(json!({ "a": { "$ref": "#/$defs/missing" } })),
-            "/properties/a",
-            "$ref",
-        ),
-        (
-            object(json!({ "a": { "$ref": "https://example.com/schema" } })),
-            "/properties/a",
-            "$ref",
-        ),
-        (
-            object(json!({ "a": { "$ref": "#/$defs/x", "type": "string" } })),
-            "/properties/a",
-            "type",
-        ),
-        (
-            object(json!({ "a": { "type": "object", "$defs": {} } })),
-            "/properties/a",
-            "$defs",
-        ),
-    ];
-    for (schema, at, keyword) in cases {
+/// Each of `cases`, a schema and the keyword it is refused by, refused at
+/// `at`.
+fn each_refused(at: &str, cases: Vec<(Value, &str)>) {
+    for (schema, keyword) in cases {
         let shown = schema.to_string();
         assert_eq!(
             refused_at(schema),
@@ -245,6 +80,135 @@ fn a_schema_outside_the_subset_is_refused_by_its_place_and_keyword() {
             "{shown}"
         );
     }
+}
+
+#[test]
+fn a_root_that_is_no_strict_object_is_refused_by_its_keyword() {
+    each_refused(
+        "",
+        vec![
+            (json!(true), "type"),
+            (
+                json!({ "type": "array", "items": { "type": "string" } }),
+                "type",
+            ),
+            (json!({ "type": ["object", "null"] }), "type"),
+            (
+                json!({ "type": "object", "properties": {}, "required": [] }),
+                "additionalProperties",
+            ),
+            (
+                json!({ "type": "object", "properties": {}, "additionalProperties": true, "required": [] }),
+                "additionalProperties",
+            ),
+            (
+                json!({ "type": "object", "properties": {}, "additionalProperties": false }),
+                "required",
+            ),
+            (
+                json!({ "type": "object", "required": [], "additionalProperties": false }),
+                "properties",
+            ),
+            (
+                json!({ "type": "object", "properties": { "a": { "type": "string" } }, "required": [], "additionalProperties": false }),
+                "required",
+            ),
+            (
+                json!({ "type": "object", "properties": { "a": { "type": "string" } }, "required": ["a", "a"], "additionalProperties": false }),
+                "required",
+            ),
+            (
+                json!({ "type": "object", "properties": {}, "required": [1], "additionalProperties": false }),
+                "required",
+            ),
+        ],
+    );
+}
+
+#[test]
+fn a_keyword_outside_the_subset_is_refused_where_it_is() {
+    let property = |schema: Value| object(json!({ "a": schema }));
+    each_refused(
+        "/properties/a",
+        vec![
+            (
+                property(json!({ "type": "string", "minLength": 1 })),
+                "minLength",
+            ),
+            (
+                property(json!({ "type": "string", "format": "email" })),
+                "format",
+            ),
+            (
+                property(json!({ "oneOf": [{ "type": "string" }] })),
+                "oneOf",
+            ),
+            (property(json!({})), "type"),
+            (property(json!(1)), "type"),
+            (
+                property(json!({ "type": "string", "description": 3 })),
+                "description",
+            ),
+            (property(json!({ "type": "object", "$defs": {} })), "$defs"),
+            (property(json!({ "type": "string", "items": {} })), "items"),
+            (property(json!({ "type": "array" })), "items"),
+            (
+                property(json!({ "type": "array", "items": [{ "type": "string" }] })),
+                "items",
+            ),
+        ],
+    );
+}
+
+#[test]
+fn a_type_or_a_choice_outside_the_subset_is_refused_where_it_is() {
+    let property = |schema: Value| object(json!({ "a": schema }));
+    each_refused(
+        "/properties/a",
+        vec![
+            (property(json!({ "type": "date" })), "type"),
+            (property(json!({ "type": ["string", "number"] })), "type"),
+            (property(json!({ "type": ["null", "null"] })), "type"),
+            (property(json!({ "type": ["string"] })), "type"),
+            (property(json!({ "type": "string", "anyOf": [] })), "type"),
+            (property(json!({ "anyOf": [] })), "anyOf"),
+            (
+                property(json!({ "anyOf": [{ "type": "string" }], "items": {} })),
+                "items",
+            ),
+            (property(json!({ "$ref": "#/$defs/missing" })), "$ref"),
+            (
+                property(json!({ "$ref": "https://example.com/schema" })),
+                "$ref",
+            ),
+            (
+                property(json!({ "$ref": "#/$defs/x", "type": "string" })),
+                "type",
+            ),
+        ],
+    );
+}
+
+#[test]
+fn an_enum_is_a_list_of_distinct_texts_of_a_string() {
+    let property = |schema: Value| object(json!({ "a": schema }));
+    each_refused(
+        "/properties/a",
+        vec![
+            (property(json!({ "type": "string", "enum": [] })), "enum"),
+            (property(json!({ "type": "string", "enum": "x" })), "enum"),
+            (
+                property(json!({ "type": "string", "enum": ["x", "x"] })),
+                "enum",
+            ),
+            (
+                property(json!({ "type": "string", "enum": ["x", null] })),
+                "enum",
+            ),
+            (property(json!({ "type": "string", "enum": [1] })), "enum"),
+            (property(json!({ "type": "number", "enum": [1] })), "enum"),
+        ],
+    );
 }
 
 #[test]

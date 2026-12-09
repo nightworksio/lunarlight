@@ -18,141 +18,143 @@ type Case = (
     Kind,
 );
 
+/// A refusal of each provider, as its documentation writes one.
+const CASES: [Case; 22] = [
+    (
+        429,
+        &[],
+        r#"{"type":"error","error":{"type":"rate_limit_error","message":"slow"}}"#,
+        Kind::RateLimited,
+    ),
+    (
+        429,
+        &[],
+        r#"{"type":"error","error":{"type":"rate_limit_error","message":"cap","details":{"error_code":"enforced_spend_limit_reached"}}}"#,
+        Kind::Quota,
+    ),
+    (
+        529,
+        &[],
+        r#"{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}"#,
+        Kind::Overloaded,
+    ),
+    (
+        400,
+        &[],
+        r#"{"type":"error","error":{"type":"invalid_request_error","message":"prompt is too long: 210000 tokens > 200000 maximum"}}"#,
+        Kind::ContextTooLong,
+    ),
+    (
+        400,
+        &[],
+        r#"{"type":"error","error":{"type":"invalid_request_error","message":"model: unknown"}}"#,
+        Kind::Rejected,
+    ),
+    (
+        401,
+        &[],
+        r#"{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}"#,
+        Kind::Unauthorized,
+    ),
+    (
+        402,
+        &[],
+        r#"{"type":"error","error":{"type":"billing_error","message":"pay"}}"#,
+        Kind::Quota,
+    ),
+    (
+        500,
+        &[],
+        r#"{"type":"error","error":{"type":"api_error","message":"oops"}}"#,
+        Kind::ServerError,
+    ),
+    (
+        429,
+        &[],
+        r#"{"error":{"message":"You exceeded your current quota","type":"insufficient_quota","code":"insufficient_quota"}}"#,
+        Kind::Quota,
+    ),
+    (
+        503,
+        &[],
+        r#"{"error":{"message":"busy","type":"service_unavailable_error","code":"server_is_overloaded"}}"#,
+        Kind::Overloaded,
+    ),
+    (
+        400,
+        &[],
+        r#"{"error":{"message":"too long","type":"invalid_request_error","code":"context_length_exceeded"}}"#,
+        Kind::ContextTooLong,
+    ),
+    (
+        400,
+        &[],
+        r#"{"error":{"message":"This model's maximum context length is 8192 tokens.","type":"BadRequestError","code":400}}"#,
+        Kind::ContextTooLong,
+    ),
+    (
+        400,
+        &[],
+        r#"{"error":{"code":400,"message":"API key not valid.","status":"INVALID_ARGUMENT","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"API_KEY_INVALID"}]}}"#,
+        Kind::Unauthorized,
+    ),
+    (
+        400,
+        &[],
+        r#"{"error":{"code":400,"message":"The input token count (1200000) exceeds the maximum number of tokens allowed (1048576).","status":"INVALID_ARGUMENT"}}"#,
+        Kind::ContextTooLong,
+    ),
+    (
+        429,
+        &[],
+        r#"{"error":{"code":429,"message":"quota","status":"RESOURCE_EXHAUSTED"}}"#,
+        Kind::RateLimited,
+    ),
+    (
+        503,
+        &[],
+        r#"{"error":{"code":503,"message":"overloaded","status":"UNAVAILABLE"}}"#,
+        Kind::Overloaded,
+    ),
+    (
+        429,
+        &[(
+            "x-amzn-ErrorType",
+            "ThrottlingException:http://internal.amazon.com/coral/com.amazon.bedrock/",
+        )],
+        r#"{"message":"Too many requests"}"#,
+        Kind::RateLimited,
+    ),
+    (
+        429,
+        &[("x-amzn-ErrorType", "ModelNotReadyException")],
+        r#"{"message":"not ready"}"#,
+        Kind::Overloaded,
+    ),
+    (
+        403,
+        &[("x-amzn-ErrorType", "AccessDeniedException")],
+        r#"{"Message":"denied"}"#,
+        Kind::Unauthorized,
+    ),
+    (
+        400,
+        &[("x-amzn-ErrorType", "ValidationException")],
+        r#"{"message":"Input is too long for requested model."}"#,
+        Kind::ContextTooLong,
+    ),
+    (
+        424,
+        &[("x-amzn-ErrorType", "ModelErrorException")],
+        r#"{"message":"failed"}"#,
+        Kind::ServerError,
+    ),
+    (502, &[], "<html>Bad gateway</html>", Kind::ServerError),
+];
+
 #[test]
 fn each_provider_s_words_tell_the_kind_before_its_status() {
-    let cases: [Case; 22] = [
-        (
-            429,
-            &[],
-            r#"{"type":"error","error":{"type":"rate_limit_error","message":"slow"}}"#,
-            Kind::RateLimited,
-        ),
-        (
-            429,
-            &[],
-            r#"{"type":"error","error":{"type":"rate_limit_error","message":"cap","details":{"error_code":"enforced_spend_limit_reached"}}}"#,
-            Kind::Quota,
-        ),
-        (
-            529,
-            &[],
-            r#"{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}"#,
-            Kind::Overloaded,
-        ),
-        (
-            400,
-            &[],
-            r#"{"type":"error","error":{"type":"invalid_request_error","message":"prompt is too long: 210000 tokens > 200000 maximum"}}"#,
-            Kind::ContextTooLong,
-        ),
-        (
-            400,
-            &[],
-            r#"{"type":"error","error":{"type":"invalid_request_error","message":"model: unknown"}}"#,
-            Kind::Rejected,
-        ),
-        (
-            401,
-            &[],
-            r#"{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}"#,
-            Kind::Unauthorized,
-        ),
-        (
-            402,
-            &[],
-            r#"{"type":"error","error":{"type":"billing_error","message":"pay"}}"#,
-            Kind::Quota,
-        ),
-        (
-            500,
-            &[],
-            r#"{"type":"error","error":{"type":"api_error","message":"oops"}}"#,
-            Kind::ServerError,
-        ),
-        (
-            429,
-            &[],
-            r#"{"error":{"message":"You exceeded your current quota","type":"insufficient_quota","code":"insufficient_quota"}}"#,
-            Kind::Quota,
-        ),
-        (
-            503,
-            &[],
-            r#"{"error":{"message":"busy","type":"service_unavailable_error","code":"server_is_overloaded"}}"#,
-            Kind::Overloaded,
-        ),
-        (
-            400,
-            &[],
-            r#"{"error":{"message":"too long","type":"invalid_request_error","code":"context_length_exceeded"}}"#,
-            Kind::ContextTooLong,
-        ),
-        (
-            400,
-            &[],
-            r#"{"error":{"message":"This model's maximum context length is 8192 tokens.","type":"BadRequestError","code":400}}"#,
-            Kind::ContextTooLong,
-        ),
-        (
-            400,
-            &[],
-            r#"{"error":{"code":400,"message":"API key not valid.","status":"INVALID_ARGUMENT","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"API_KEY_INVALID"}]}}"#,
-            Kind::Unauthorized,
-        ),
-        (
-            400,
-            &[],
-            r#"{"error":{"code":400,"message":"The input token count (1200000) exceeds the maximum number of tokens allowed (1048576).","status":"INVALID_ARGUMENT"}}"#,
-            Kind::ContextTooLong,
-        ),
-        (
-            429,
-            &[],
-            r#"{"error":{"code":429,"message":"quota","status":"RESOURCE_EXHAUSTED"}}"#,
-            Kind::RateLimited,
-        ),
-        (
-            503,
-            &[],
-            r#"{"error":{"code":503,"message":"overloaded","status":"UNAVAILABLE"}}"#,
-            Kind::Overloaded,
-        ),
-        (
-            429,
-            &[(
-                "x-amzn-ErrorType",
-                "ThrottlingException:http://internal.amazon.com/coral/com.amazon.bedrock/",
-            )],
-            r#"{"message":"Too many requests"}"#,
-            Kind::RateLimited,
-        ),
-        (
-            429,
-            &[("x-amzn-ErrorType", "ModelNotReadyException")],
-            r#"{"message":"not ready"}"#,
-            Kind::Overloaded,
-        ),
-        (
-            403,
-            &[("x-amzn-ErrorType", "AccessDeniedException")],
-            r#"{"Message":"denied"}"#,
-            Kind::Unauthorized,
-        ),
-        (
-            400,
-            &[("x-amzn-ErrorType", "ValidationException")],
-            r#"{"message":"Input is too long for requested model."}"#,
-            Kind::ContextTooLong,
-        ),
-        (
-            424,
-            &[("x-amzn-ErrorType", "ModelErrorException")],
-            r#"{"message":"failed"}"#,
-            Kind::ServerError,
-        ),
-        (502, &[], "<html>Bad gateway</html>", Kind::ServerError),
-    ];
-    for (code, headers, body, expected) in cases {
+    for (code, headers, body, expected) in CASES {
         assert_eq!(kind(code, headers, body), expected, "{code} {body}");
     }
     assert_eq!(kind(413, &[], ""), Kind::ContextTooLong);
