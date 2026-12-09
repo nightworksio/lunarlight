@@ -40,9 +40,9 @@ url.workspace = true
 zeroize.workspace = true
 
 [dev-dependencies]
-# Every vector answered, and every wrong answer named at once, and random
-# bytes the tests chose.
-lunarlight-testkit = { workspace = true, features = ["rand"] }
+# Every vector answered, and every wrong answer named at once, random bytes
+# the tests chose, and the tables the twins read, written.
+lunarlight-testkit = { workspace = true, features = ["rand", "tables"] }
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 

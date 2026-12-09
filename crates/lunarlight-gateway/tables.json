@@ -1,0 +1,58 @@
+{
+  "discord": {
+    "AFRESH_FROM": 1000,
+    "AFRESH_SPREAD": 4000,
+    "BEAT": 41250,
+    "DISPATCH": 0,
+    "DOMAIN": "discord.gg",
+    "ENDING_CLOSE": 1000,
+    "FATAL": [
+      4004,
+      4010,
+      4011,
+      4012,
+      4013,
+      4014
+    ],
+    "GATEWAY": "wss://gateway.discord.gg/?v=10&encoding=json",
+    "HEARTBEAT": 1,
+    "HEARTBEAT_ACK": 11,
+    "HELLO": 10,
+    "HELLO_WITHIN": 20000,
+    "IDENTIFY": 2,
+    "INVALID_SESSION": 9,
+    "MOST_PAYLOAD_BYTES": 4096,
+    "MOST_SENT": 120,
+    "RATE_WINDOW": 60000,
+    "RECONNECT": 7,
+    "RESUME": 6,
+    "RESUMING_CLOSE": 4200,
+    "SHORTEST_BEAT": 1000,
+    "UNRESUMABLE": [
+      4007,
+      4009
+    ]
+  },
+  "slack": {
+    "API": "https://slack.com/api/",
+    "CLOSE": 1000,
+    "DOMAIN": "slack.com",
+    "HELLO_WITHIN": 10000,
+    "LINK_DISABLED": "link_disabled",
+    "MOST_ANSWER_BYTES": 65536,
+    "MOST_CODE": 64,
+    "OPEN": "apps.connections.open",
+    "REFUSED": [
+      "invalid_auth",
+      "not_authed",
+      "account_inactive",
+      "token_revoked",
+      "token_expired",
+      "not_allowed_token_type",
+      "missing_scope",
+      "no_permission"
+    ],
+    "RENEW_BEFORE": 300000,
+    "SHORTEST_LIFETIME": 600000
+  }
+}

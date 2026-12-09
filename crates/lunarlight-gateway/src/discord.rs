@@ -62,21 +62,21 @@ pub const RESUMING_CLOSE: u16 = 4200;
 pub const ENDING_CLOSE: u16 = 1000;
 
 /// An event Discord dispatches.
-const DISPATCH: u64 = 0;
+pub(crate) const DISPATCH: u64 = 0;
 /// A beat, sent by either side.
-const HEARTBEAT: u64 = 1;
+pub(crate) const HEARTBEAT: u64 = 1;
 /// The bot naming itself.
-const IDENTIFY: u64 = 2;
+pub(crate) const IDENTIFY: u64 = 2;
 /// A session taken up again.
-const RESUME: u64 = 6;
+pub(crate) const RESUME: u64 = 6;
 /// Discord asking the session to reconnect.
-const RECONNECT: u64 = 7;
+pub(crate) const RECONNECT: u64 = 7;
 /// Discord refusing the session.
-const INVALID_SESSION: u64 = 9;
+pub(crate) const INVALID_SESSION: u64 = 9;
 /// Discord greeting the connection with how often to beat.
-const HELLO: u64 = 10;
+pub(crate) const HELLO: u64 = 10;
 /// Discord acknowledging a beat.
-const HEARTBEAT_ACK: u64 = 11;
+pub(crate) const HEARTBEAT_ACK: u64 = 11;
 
 /// How long a session waits for Discord's greeting on a connection it
 /// opened, unless it is told otherwise.
@@ -92,23 +92,23 @@ const HEARTBEAT_ACK: u64 = 11;
 pub const HELLO_WITHIN: Duration = Duration::from_secs(20);
 
 /// How often to beat where Discord's greeting names no interval it can be.
-const BEAT: Duration = Duration::from_millis(41_250);
+pub(crate) const BEAT: Duration = Duration::from_millis(41_250);
 /// The shortest interval a session beats at, whatever Discord's greeting
 /// names: a greeting that asks for a beat each millisecond would otherwise
 /// have the session spend its rate limit on beats alone.
-const SHORTEST_BEAT: Duration = Duration::from_secs(1);
+pub(crate) const SHORTEST_BEAT: Duration = Duration::from_secs(1);
 /// The shortest wait before identifying afresh after Discord refused a
 /// session; Discord asks for a wait of one to five seconds.
-const AFRESH_FROM: Duration = Duration::from_secs(1);
+pub(crate) const AFRESH_FROM: Duration = Duration::from_secs(1);
 /// How far the wait before identifying afresh is spread past the shortest.
-const AFRESH_SPREAD: Duration = Duration::from_secs(4);
+pub(crate) const AFRESH_SPREAD: Duration = Duration::from_secs(4);
 /// The close codes after which reconnecting cannot help: the token was
 /// refused, the shard or the API version is wrong, or the intents are not
 /// allowed.
-const FATAL: [u16; 6] = [4004, 4010, 4011, 4012, 4013, 4014];
+pub(crate) const FATAL: [u16; 6] = [4004, 4010, 4011, 4012, 4013, 4014];
 /// The close codes after which the session cannot be taken up again: the
 /// sequence sent was wrong, or the session timed out.
-const UNRESUMABLE: [u16; 2] = [4007, 4009];
+pub(crate) const UNRESUMABLE: [u16; 2] = [4007, 4009];
 
 /// How the bot names itself to Discord when it identifies.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

@@ -4,9 +4,24 @@ import { Backoff } from '@nightworksio/lunarlight-backoff';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test } from 'vitest';
 
+import { tables } from '../../tools/files.ts';
 import { GatewayError, Limits, discord, slack } from '../src/index.ts';
 
 const at = (milliseconds: number) => new Date(milliseconds);
+
+test('every bound, address and close code a platform exports is the Rust crate’s', () => {
+    // The Rust crate writes the constants of each platform under its name, and a wait in
+    // milliseconds, as a wait is counted here.
+    for (const [platform, exported] of Object.entries({ discord, slack })) {
+        const rust = tables('gateway')[platform] as Readonly<Record<string, unknown>>;
+        const named: Readonly<Record<string, unknown>> = exported;
+        const constants = Object.keys(named).filter((name) => /^[A-Z_]+$/.test(name));
+        expect(constants.length, platform).toBeGreaterThan(5);
+        for (const name of constants) {
+            expect(named[name], `${platform} ${name}`).toEqual(rust[name]);
+        }
+    }
+});
 
 /** A source of random bytes that has none to give. */
 const none = () => {

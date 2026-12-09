@@ -39,7 +39,7 @@ pub const DOMAIN: &str = "slack.com";
 
 /// The method of Slack's Web API that answers with an address to connect
 /// to.
-const OPEN: &str = "apps.connections.open";
+pub(crate) const OPEN: &str = "apps.connections.open";
 
 /// The most bytes of the answer to the request for a connection that are
 /// read: it is a small object with one address in it.
@@ -75,15 +75,15 @@ pub const RENEW_BEFORE: Duration = Duration::from_mins(5);
 /// ends. Slack limits how often a connection may be asked for, and a
 /// session that renewed one of a few seconds would ask that often; one
 /// that is to last less than this is left for Slack to end.
-const SHORTEST_LIFETIME: Duration = Duration::from_mins(10);
+pub(crate) const SHORTEST_LIFETIME: Duration = Duration::from_mins(10);
 
 /// The reason a disconnect gives where Socket Mode was turned off for the
 /// app.
-const LINK_DISABLED: &str = "link_disabled";
+pub(crate) const LINK_DISABLED: &str = "link_disabled";
 
 /// The error codes with which Slack refuses the token itself, or what it is
 /// allowed to do: asking again with the same token is refused again.
-const REFUSED: [&str; 8] = [
+pub(crate) const REFUSED: [&str; 8] = [
     "invalid_auth",
     "not_authed",
     "account_inactive",
@@ -95,7 +95,7 @@ const REFUSED: [&str; 8] = [
 ];
 
 /// The longest error code a refusal is named by.
-const MOST_CODE: usize = 64;
+pub(crate) const MOST_CODE: usize = 64;
 
 /// Where a session asks for a connection, where it connects, how long it
 /// waits before it asks again, and how much of a frame it reads.
