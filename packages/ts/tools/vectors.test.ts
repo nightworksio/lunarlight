@@ -1,9 +1,10 @@
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { expect, test } from 'vitest';
 
-import { CRATE_ONLY, repository, vectorsOf } from './files.ts';
+import { CRATE_ONLY, crateOnlyIn, repository, vectorsOf } from './files.ts';
 import { failures, fields, list, optional, received, sent, text, vector } from './vectors.ts';
 
 const written = (input: object, expect: object, more = {}, component = 'a') =>
@@ -106,4 +107,18 @@ test('a vector the crate alone answers is passed over', () => {
     const paths = vectorsOf('messageformat').map(({ path }) => path);
     expect(paths.length).toBeGreaterThan(0);
     expect(paths.filter((path) => path.startsWith('placeholder/'))).toEqual([]);
+});
+
+test('a marker names the vectors below its directory, and one at the top names them all', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'lunarlight-crate-only-'));
+    try {
+        expect(crateOnlyIn(directory)).toEqual([]);
+        mkdirSync(join(directory, 'a/b'), { recursive: true });
+        writeFileSync(join(directory, 'a/b', CRATE_ONLY), '# the crate alone\n');
+        expect(crateOnlyIn(directory)).toEqual(['a/b/']);
+        writeFileSync(join(directory, CRATE_ONLY), '# the crate alone\n');
+        expect(crateOnlyIn(directory).sort()).toEqual(['', 'a/b/']);
+    } finally {
+        rmSync(directory, { recursive: true, force: true });
+    }
 });

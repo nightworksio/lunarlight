@@ -27,14 +27,22 @@ export const components: readonly string[] = globSync('*/package.json', { cwd: h
 export const CRATE_ONLY = 'CRATE-ONLY.md';
 
 /**
+ * The directories under `directory` marked {@link CRATE_ONLY}, each as the prefix of the paths of
+ * the vectors below it: a marker at the top marks every vector, which the empty prefix names.
+ */
+export function crateOnlyIn(directory: string): string[] {
+    return globSync(`**/${CRATE_ONLY}`, { cwd: directory }).map((marker) =>
+        dirname(marker) === '.' ? '' : `${dirname(marker)}/`,
+    );
+}
+
+/**
  * Every vector of `component` a twin answers, by reading its directory, so that none is left off a
  * list, but for those below a directory marked {@link CRATE_ONLY}.
  */
 export function vectorsOf(component: string): Vector[] {
     const directory = join(repository, 'vectors', component);
-    const crateOnly = globSync(`**/${CRATE_ONLY}`, { cwd: directory }).map(
-        (marker) => `${dirname(marker)}/`,
-    );
+    const crateOnly = crateOnlyIn(directory);
     const found = globSync('**/*.json', { cwd: directory })
         .filter((path) => !crateOnly.some((below) => path.startsWith(below)))
         .sort()
