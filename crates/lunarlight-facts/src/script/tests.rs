@@ -528,9 +528,17 @@ fn a_name_with_half_of_a_surrogate_pair_keeps_its_digits() {
         r#"import a from "\ud800�"; enum E { "\udc00" = 1 }"#,
         Dialect::TypeScript,
     );
-    let imported: Vec<_> = facts.imports.iter().map(|one| one.from.as_deref()).collect();
+    let imported: Vec<_> = facts
+        .imports
+        .iter()
+        .map(|one| one.from.as_deref())
+        .collect();
     assert_eq!(imported, [Some("\u{fffd}d800\u{fffd}fffd")]);
-    let names: Vec<_> = facts.declarations.iter().map(|one| one.name.as_deref()).collect();
+    let names: Vec<_> = facts
+        .declarations
+        .iter()
+        .map(|one| one.name.as_deref())
+        .collect();
     assert_eq!(names, [Some("E"), Some("\u{fffd}dc00")]);
 }
 
@@ -549,9 +557,16 @@ fn a_key_is_what_it_writes_and_a_method_is_a_function() {
     let values: Vec<_> = elements.iter().map(|element| &element.value.kind).collect();
     assert_eq!(values.get(3), Some(&&crate::Kind::Function));
     let facts = read(source, Dialect::TypeScript);
-    let methods: Vec<_> = facts.declarations.iter().map(|one| one.name.as_deref()).collect();
+    let methods: Vec<_> = facts
+        .declarations
+        .iter()
+        .map(|one| one.name.as_deref())
+        .collect();
     assert_eq!(methods, [Some("1000000000000000000000"), Some("6")]);
-    let keyed = facts.strings.iter().filter(|one| one.position == crate::Position::Key);
+    let keyed = facts
+        .strings
+        .iter()
+        .filter(|one| one.position == crate::Position::Key);
     assert_eq!(keyed.count(), 1);
 }
 
@@ -561,6 +576,13 @@ fn a_module_named_by_a_string_may_have_no_body() {
         r#"declare module "m"; declare module "n" { const a: 1; } namespace a.b {}"#,
         Dialect::Declarations,
     );
-    let names: Vec<_> = facts.declarations.iter().map(|one| one.name.as_deref()).collect();
-    assert_eq!(names, [Some("m"), Some("n"), Some("a"), Some("a"), Some("b")]);
+    let names: Vec<_> = facts
+        .declarations
+        .iter()
+        .map(|one| one.name.as_deref())
+        .collect();
+    assert_eq!(
+        names,
+        [Some("m"), Some("n"), Some("a"), Some("a"), Some("b")]
+    );
 }

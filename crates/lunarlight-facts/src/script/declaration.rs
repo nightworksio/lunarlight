@@ -5,12 +5,12 @@ use oxc_ast::ast::{
     BindingPattern, BlockStatement, CatchClause, Class, ClassElement, ComputedMemberExpression,
     Declaration, Decorator, ExportAllDeclaration, ExportDefaultDeclaration,
     ExportDefaultDeclarationKind, ExportFromDeclaration, ExportNamedDeclaration, Expression,
-    ForInStatement,
-    ForOfStatement, ForStatement, ForStatementInit, FormalParameter, Function, FunctionBody,
-    ImportDeclaration, ImportDeclarationSpecifier, PropertyKey, ReturnStatement, StringLiteral,
-    SwitchStatement, TSClassImplements, TSExportAssignment, TSImportEqualsDeclaration,
-    TSExternalModuleDeclaration, TSInterfaceDeclaration, TSInterfaceHeritage,
-    TSModuleReference, TSNamespaceDeclaration, TSNamespaceDeclarationBody, TSSignature, TSType, TSTypeAnnotation, ThrowStatement, VariableDeclaration,
+    ForInStatement, ForOfStatement, ForStatement, ForStatementInit, FormalParameter, Function,
+    FunctionBody, ImportDeclaration, ImportDeclarationSpecifier, PropertyKey, ReturnStatement,
+    StringLiteral, SwitchStatement, TSClassImplements, TSExportAssignment,
+    TSExternalModuleDeclaration, TSImportEqualsDeclaration, TSInterfaceDeclaration,
+    TSInterfaceHeritage, TSModuleReference, TSNamespaceDeclaration, TSNamespaceDeclarationBody,
+    TSSignature, TSType, TSTypeAnnotation, ThrowStatement, VariableDeclaration,
     VariableDeclarationKind, VariableDeclarator,
 };
 use oxc_ast_visit::{Visit, walk};
@@ -464,9 +464,15 @@ impl<'arena> Reader<'_, '_> {
     /// another.
     fn namespace(&mut self, module: &TSNamespaceDeclaration<'arena>) {
         let name = Some(module.id.name.to_string());
-        self.declare(Kind::Module, name, module.span, |reader| match &module.body {
-            TSNamespaceDeclarationBody::TSNamespaceDeclaration(inner) => reader.namespace(inner),
-            TSNamespaceDeclarationBody::TSModuleBlock(block) => reader.visit_ts_module_block(block),
+        self.declare(Kind::Module, name, module.span, |reader| {
+            match &module.body {
+                TSNamespaceDeclarationBody::TSNamespaceDeclaration(inner) => {
+                    reader.namespace(inner)
+                }
+                TSNamespaceDeclarationBody::TSModuleBlock(block) => {
+                    reader.visit_ts_module_block(block)
+                }
+            }
         });
     }
 
