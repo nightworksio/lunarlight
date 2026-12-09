@@ -364,7 +364,10 @@ final readonly class Presented
             throw self::refusal('nothing');
         }
         $legacy = $algorithm !== null && (self::NAMED[$algorithm] ?? false);
-        $stamped = static function (#[SensitiveParameter] ?string $given) use ($legacy): string {
+        $stamped = static function (
+            #[SensitiveParameter]
+            ?string $given,
+        ) use ($legacy): string {
             if ($legacy) {
                 throw self::refusal('legacy');
             }

@@ -84,7 +84,10 @@ final readonly class Actor
         if (!\in_array($kind, self::TYPES, true)) {
             throw new ActivityPubError('not_actor');
         }
-        $own = static fn(#[SensitiveParameter] ?string $found): ?string => $found !== null
+        $own = static fn(
+            #[SensitiveParameter]
+            ?string $found,
+        ): ?string => $found !== null
             && $rules->ids->sameOrigin($found, $id) ? $found : null;
         $inbox = $own(Read::text($root, 'inbox')) ?? throw new ActivityPubError('no_inbox');
         $endpoints = Read::member($root, 'endpoints');
