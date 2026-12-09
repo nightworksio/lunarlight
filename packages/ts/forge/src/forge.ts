@@ -1,6 +1,6 @@
 // The forges, the limits a forge's answers are read within, and the tokens it takes.
 
-import type { Secret } from '@nightworksio/lunarlight-secret';
+import { inspectedAs, type Secret } from '@nightworksio/lunarlight-secret';
 
 /**
  * GitHub's own REST API. A GitHub Enterprise Server's is at `https://<host>/api/v3`, and a GHE.com
@@ -207,13 +207,4 @@ export class Token {
     }
 }
 
-Object.defineProperty(Token.prototype, Symbol.for('nodejs.util.inspect.custom'), {
-    value(
-        this: Token,
-        _depth: number,
-        options: object,
-        inspect: (value: unknown, options: object) => string,
-    ): string {
-        return `Token ${inspect(this.toJSON(), options)}`;
-    },
-});
+inspectedAs(Token, 'Token', (one) => one.toJSON());
