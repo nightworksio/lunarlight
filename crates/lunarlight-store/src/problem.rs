@@ -54,6 +54,21 @@ impl Explain for MigrateError {
     }
 }
 
+/// A lease's lifetime is the program's own choice, so the fault is its to
+/// change; nothing was taken, so nothing waits on it.
+#[cfg(feature = "lease")]
+impl Explain for crate::lease::NoLifetime {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "A lease could not be made for the lifetime given.",
+            "Nothing was taken, so the work it was to guard is not started.",
+            "Give the lease a lifetime longer than none, and shorter than a clock can count.",
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -136,5 +151,30 @@ mod tests {
             assert_eq!(problem.todo(), todo);
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
         }
+    }
+
+    #[cfg(feature = "lease")]
+    #[test]
+    fn a_lease_of_no_lifetime_says_what_a_lifetime_is() {
+        let problem = crate::NoLifetime.explain(STORE);
+        assert_eq!(problem.code(), STORE);
+        assert_eq!(
+            problem.what(),
+            "A lease could not be made for the lifetime given."
+        );
+        assert_eq!(
+            problem.means(),
+            "Nothing was taken, so the work it was to guard is not started."
+        );
+        assert_eq!(
+            problem.todo(),
+            "Give the lease a lifetime longer than none, and shorter than a clock can count."
+        );
+        assert_eq!(
+            problem.detail(),
+            Some(
+                "a lease holds for more than no time, and for less than a lifetime a clock can count"
+            )
+        );
     }
 }
