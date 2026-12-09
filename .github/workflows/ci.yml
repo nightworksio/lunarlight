@@ -6,8 +6,8 @@
 # TypeScript packages, the fastly-kv workspace, each crate built by itself,
 # and mutation testing in shards. Formatting, spelling, the workflows, the
 # suite, coverage, the dependency audits, the mutants and the vectors are
-# the kit's tiers (kit-rust.yml), which the rust job calls as a project that
-# builds on Lunarlight calls them. The PHP packages and the ext-lunarlight
+# the kit's tiers (kit-rust.yml, kit-ts.yml), which the rust and ts jobs
+# call as a project that builds on Lunarlight calls them. The PHP packages and the ext-lunarlight
 # workspace are php.yml's. The benchmarks run nightly, every mutant over a
 # week of nights in whole.yml, and the fuzz targets in fuzz.yml. `just ci`
 # runs the same steps locally, in its own order, all but these: the
@@ -59,7 +59,6 @@ jobs:
       actions: read
     outputs:
       fastly-kv: ${{ steps.bases.outputs.fastly-kv }}
-      ts-mutants: ${{ steps.bases.outputs.ts-mutants }}
       commits: ${{ steps.bases.outputs.commits }}
       ts: ${{ steps.bases.outputs.ts }}
     steps:
@@ -76,7 +75,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          for tier in "fastly-kv=fastly-kv-mutants" "ts-mutants=ts-mutants" "commits=commits" "ts=ts"; do
+          for tier in "fastly-kv=fastly-kv-mutants" "commits=commits" "ts=ts"; do
             base="$BASE"
             if [ "$EVENT" = push ]; then base="$(.github/scripts/green-base.sh "${tier#*=}" "$BEFORE")"; fi
             echo "${tier%%=*}=${base}" >> "$GITHUB_OUTPUT"
@@ -371,71 +370,43 @@ jobs:
       - run: .github/scripts/wasm-bindgen.sh --install
       - run: cargo nextest run --locked -p lunarlight-store-deno-kv --run-ignored only
 
-  # The TypeScript packages: types, what they publish, lint, format, coverage
-  # and sizes, and then their vectors inside workerd. `just ts` and `just ts
-  # workerd` run the same. Each is a step of its own that runs whatever the
-  # one before it said, so one failure does not hide the rest; `types` builds
-  # what `published` and `sizes` read.
+  # The TypeScript packages through the kit (kit-ts.yml), called as any
+  # project calls it. The test tier runs the types, what each package would
+  # publish, lint, format, the tests of the packages the change reaches,
+  # their source held to the floor, the sizes and the vectors inside
+  # workerd, each whatever the one before said; `just ts` and `just ts
+  # workerd` run the same. The mutants tier is Stryker, with the type
+  # checker on, over the lines changed since the last commit where `ts /
+  # mutants` passed or a pull request's base (ts-mutants.sh), and on the
+  # nightly run and one started by hand over every package, which takes
+  # about an hour; `just ts mutants` runs the whole.
   ts:
     needs: reach
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/kit-ts.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+    with:
+      kit-ref: ${{ github.sha }}
+      kit-repository: ${{ github.repository }}
+      tiers: test mutants
+      node-directory: packages/ts
       # redact's suite builds the Rust probe it compares the crate with, into
       # the repository's target directory.
-      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
-        with:
-          lock: packages/ts/redact/test/rust/probe/Cargo.lock
-      - id: install
-        uses: ./.github/actions/pnpm # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
-      - if: &installed ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: pnpm --dir packages/ts run types
-      # What each package would publish, its manifest and its types as each
-      # resolver reads them, by publint and attw, over what `types` built.
-      - if: *installed
-        run: pnpm --dir packages/ts run published
-      - if: *installed
-        run: pnpm --dir packages/ts run lint
-      - if: *installed
-        run: pnpm --dir packages/ts run format
-      # The tests of the packages the push reaches, their source held to the
-      # floor, or every package's and the tools'.
-      - if: *installed
-        env:
-          EVERYTHING: ${{ needs.reach.outputs.ts-everything }}
-          ONLY: ${{ needs.reach.outputs.ts }}
-        run: |
-          if [ "$EVERYTHING" = true ]; then exec pnpm --dir packages/ts run test; fi
-          if [ -z "$ONLY" ]; then echo "The push reaches no TypeScript package."; exit 0; fi
-          LUNARLIGHT_PACKAGES="$ONLY" pnpm --dir packages/ts run test
-      - if: *installed
-        run: pnpm --dir packages/ts run sizes
-      - if: *installed
-        run: pnpm --dir packages/ts run workerd
-      - *save
-
-  # Stryker, with the type checker on: a pull request and a push mutate the
-  # lines changed since their base (the bases job, ts-mutants.sh), and the
-  # nightly run and one started by hand every TypeScript package, which
-  # takes about an hour. `just ts mutants` runs the whole.
-  ts-mutants:
-    needs: bases
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: ./.github/actions/pnpm # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
-      - env:
-          BASE: ${{ needs.bases.outputs.ts-mutants }}
-        run: .github/scripts/ts-mutants.sh "$BASE"
+      cargo-lock: packages/ts/redact/test/rust/probe/Cargo.lock
+      variables: |
+        EVERYTHING=${{ needs.reach.outputs.ts-everything }}
+        ONLY=${{ needs.reach.outputs.ts }}
+      test: |
+        pnpm --dir packages/ts run types
+        # What each package would publish, its manifest and its types as each resolver reads them, by publint and attw, over what `types` built.
+        pnpm --dir packages/ts run published
+        pnpm --dir packages/ts run lint
+        pnpm --dir packages/ts run format
+        if [ "$EVERYTHING" = true ]; then pnpm --dir packages/ts run test; elif [ -n "$ONLY" ]; then LUNARLIGHT_PACKAGES="$ONLY" pnpm --dir packages/ts run test; else echo "The push reaches no TypeScript package."; fi
+        pnpm --dir packages/ts run sizes
+        pnpm --dir packages/ts run workerd
+      mutants: .github/scripts/ts-mutants.sh "$BASE"
 
   # lunarlight-store-fastly-kv is a workspace of its own, which no other job
   # reaches. fastly-kv.sh runs each gate from inside it, the suite in Viceroy
@@ -715,7 +686,7 @@ jobs:
   # Every job's result, as a table in the run's summary and as ci-report.json,
   # kept for a month (report.py). It fails where a job failed.
   report:
-    needs: [bases, clippy, reach, commits, rust, postgres, workerd, dynamodb, wasmtime, spin, deno-kv, ts, ts-mutants, fastly-kv, fastly-kv-mutants, docs, bench, msrv, wasm, alone, unused, links, markdown, lines, signed-off, scripts]
+    needs: [bases, clippy, reach, commits, rust, postgres, workerd, dynamodb, wasmtime, spin, deno-kv, ts, fastly-kv, fastly-kv-mutants, docs, bench, msrv, wasm, alone, unused, links, markdown, lines, signed-off, scripts]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

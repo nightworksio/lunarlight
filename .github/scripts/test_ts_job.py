@@ -1,6 +1,7 @@
-"""ci.yml's ts job runs each part of the packages' `check` as a step of its
-own that runs whatever the one before it said, so one failure does not hide
-the others: python3 -m unittest discover .github/scripts"""
+"""ci.yml's ts job hands the kit each part of the packages' `check` as a
+command of its test tier, which kit-run.sh runs whatever the one before it
+said, so one failure does not hide the others:
+python3 -m unittest discover .github/scripts"""
 import json
 import pathlib
 import re
@@ -18,18 +19,24 @@ def job(name: str) -> str:
 
 
 class Steps(unittest.TestCase):
-    def test_each_part_of_check_is_a_step_that_runs_after_a_failure(self):
+    def test_each_part_of_check_is_a_command_of_the_kit_s_test_tier(self):
         scripts = json.loads((ROOT / "packages/ts/package.json").read_text())["scripts"]
         parts = re.findall(r"pnpm run ([\w-]+)", scripts["check"])
         self.assertTrue(parts)
         steps = job("ts")
+        self.assertIn("uses: ./.github/workflows/kit-ts.yml", steps)
         self.assertNotIn("run check", steps)
-        blocks = steps.split("\n      - ")
+        block = re.search(r"^      test: \|\n((?:        .*\n)+)", steps, re.M)
+        self.assertIsNotNone(block)
+        commands = [line.strip() for line in block.group(1).splitlines() if not line.strip().startswith("#")]
         for part in parts:
             with self.subTest(part=part):
-                self.assertTrue(any(re.match(r"if: (\*installed|&installed .*)\n", block)
-                                    and f"pnpm --dir packages/ts run {part}" in block for block in blocks))
-        self.assertIn("&installed ${{ !cancelled() && steps.install.outcome == 'success' }}", steps)
+                self.assertTrue(any(f"pnpm --dir packages/ts run {part}" in command for command in commands))
+
+    def test_the_kit_runs_the_test_tier_s_commands_each_after_a_failure(self):
+        kit = (ROOT / ".github/workflows/kit-ts.yml").read_text()
+        self.assertIn("          commands: ${{ inputs.test }}\n", kit)
+        self.assertIn("kit-run", kit)
 
 
 if __name__ == "__main__":
