@@ -33,7 +33,7 @@ final class Read
     public static function root(#[SensitiveParameter] string $body): Node
     {
         try {
-            return Json::parse($body, new Limits(\strlen($body), self::DEPTH))->root();
+            return Json::parse($body, new Limits()->bytes(\strlen($body))->depth(self::DEPTH))->root();
         } catch (JsonError) {
             throw self::malformed();
         }
