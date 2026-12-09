@@ -60,7 +60,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use lunarlight_locale::Tag;
 use lunarlight_messageformat::{
     Arguments, Call, Category, Direction, Finding, FormFinding, FormattedPart, Formatter,
-    FunctionErrorKind, Functions, MessageError, Number, Resolved, Syntax, Value,
+    FunctionErrorKind, Functions, MessageError, Number, Resolved, Sample, Syntax, Value,
 };
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
@@ -561,6 +561,42 @@ impl PluralRules {
             .collect();
         written(&categories)
     }
+
+    /// CLDR's samples of the numbers each category is for, by name, as
+    /// JSON: `integers` and `decimals`, each as CLDR writes them, a number
+    /// or a range `first~last`, and `more_integers` and `more_decimals`,
+    /// whether CLDR's list goes on past them.
+    #[must_use]
+    pub fn samples(&self) -> String {
+        let samples: BTreeMap<&str, Json> = self
+            .0
+            .samples()
+            .map(|(category, samples)| {
+                let answer = json!({
+                    "integers": written_samples(&samples.integers),
+                    "more_integers": samples.more_integers,
+                    "decimals": written_samples(&samples.decimals),
+                    "more_decimals": samples.more_decimals,
+                });
+                (category.name(), answer)
+            })
+            .collect();
+        written(&samples)
+    }
+}
+
+/// Samples as CLDR writes them: a number, or a range as `first~last`.
+fn written_samples(samples: &[Sample]) -> Vec<String> {
+    samples
+        .iter()
+        .map(|sample| {
+            if sample.first == sample.last {
+                sample.first.to_owned()
+            } else {
+                format!("{}~{}", sample.first, sample.last)
+            }
+        })
+        .collect()
 }
 
 /// What a `Plural-Forms` field says: how many forms a language has, and

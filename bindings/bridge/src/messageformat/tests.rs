@@ -265,6 +265,12 @@ fn a_locale_counts_and_orders_by_its_plural_rules() {
     assert_eq!(ordinal.category("2"), Ok("two"));
     let categories = read_json(&cardinal.categories());
     assert!(categories["one"].is_string() && categories["other"].is_string());
+    let samples = read_json(&PluralRules::cardinal("ru").unwrap().samples());
+    assert_eq!(samples["few"]["integers"][0], "2~4");
+    assert_eq!(samples["one"]["integers"][1], "21");
+    assert_eq!(samples["one"]["more_integers"], true);
+    assert_eq!(samples["one"]["decimals"], json!([]));
+    assert_eq!(samples["one"]["more_decimals"], false);
     assert_eq!(PluralRules::cardinal("-").unwrap_err().kind, "malformed");
     assert_eq!(PluralRules::ordinal("-").unwrap_err().kind, "malformed");
 }

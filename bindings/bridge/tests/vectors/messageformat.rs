@@ -84,6 +84,26 @@ fn plural(
     })
 }
 
+/// The samples of each category of each locale, under each kind of rules.
+fn plural_samples(asked: &Value) -> Value {
+    each(asked, |kind, locales| {
+        let rules = match kind {
+            "cardinal" => PluralRules::cardinal,
+            "ordinal" => PluralRules::ordinal,
+            other => panic!("{other} is no kind of plural rules"),
+        };
+        let locales = locales.as_array().unwrap().iter();
+        let answers: serde_json::Map<_, _> = locales
+            .map(|locale| {
+                let locale = locale.as_str().unwrap();
+                let samples = rules(locale).unwrap().samples();
+                (locale.to_owned(), serde_json::from_str(&samples).unwrap())
+            })
+            .collect();
+        Value::Object(answers)
+    })
+}
+
 /// A `Plural-Forms` header as it is written back, or its error.
 fn plural_forms(read: Result<PluralForms, lunarlight_bridge::Failure>) -> Value {
     read.map_or_else(
@@ -300,6 +320,7 @@ fn answer(input: &Value, expected: &Value) -> Value {
         }),
         "plural_evaluate" => plural_evaluate(given),
         "plural_categories" => plural_categories(given),
+        "plural_samples" => plural_samples(given),
         other => panic!("{other} is nothing to ask"),
     }
 }
