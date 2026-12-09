@@ -187,7 +187,7 @@ final class DiscordTest extends TestCase
         self::assertSame(1, $session->sequence());
         self::assertSame('wss://resume.discord.gg/', $resumable->url());
         self::assertSame(
-            'Resumable { sessionId: [REDACTED], sequence: 1, url: wss://resume.discord.gg/ }',
+            'Resumable { id: [REDACTED], sequence: 1, url: Some("wss://resume.discord.gg/") }',
             (string) $resumable,
         );
         self::assertSame(
@@ -201,7 +201,7 @@ final class DiscordTest extends TestCase
             [
                 null,
                 '{"sessionId":"[REDACTED]","sequence":2,"url":null}',
-                'Resumable { sessionId: [REDACTED], sequence: 2, url: none }',
+                'Resumable { id: [REDACTED], sequence: 2, url: None }',
             ],
             [$bare->url(), json_encode($bare), (string) $bare],
         );

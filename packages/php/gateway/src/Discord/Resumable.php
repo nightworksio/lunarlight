@@ -72,11 +72,13 @@ final readonly class Resumable implements JsonSerializable, Stringable
         return $this->url;
     }
 
-    /** It with its session id redacted. */
+    /** It with its session id redacted, written as the Rust crate's `Debug` writes it. */
     public function __toString(): string
     {
-        return "Resumable { sessionId: {$this->sessionId->redacted()}, sequence: {$this->sequence}, url: "
-            . ($this->url() ?? 'none') . ' }';
+        $url = $this->url();
+
+        return "Resumable { id: {$this->sessionId->redacted()}, sequence: {$this->sequence}, url: "
+            . ($url === null ? 'None' : "Some(\"{$url}\")") . ' }';
     }
 
     /**
