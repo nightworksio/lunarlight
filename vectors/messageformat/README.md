@@ -100,6 +100,11 @@ A part that is not text is an object with one of `value`, `isolate`, `fallback`,
 and for markup `open`, `close` and `standalone`. It can have an `id`, a
 `direction` (`ltr` or `rtl`) and `options`.
 
+A message calls the application's functions, those that are not MF2's own, at
+most 64 times when it is written, whether or not there is one of the name: a
+call past that is not made, and is a `too_many_calls` error at its place, written
+as its fallback. `format/calls.json` holds the bound and one past it.
+
 ## The conformance suite
 
 The files in `conformance/` are Unicode's own tests of MessageFormat 2, under

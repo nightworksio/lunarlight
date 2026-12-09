@@ -1,0 +1,47 @@
+{
+  "component": "messageformat",
+  "case": "format/calls",
+  "input": {
+    "syntax": "mf2",
+    "format": [
+      {
+        "message": "{1 :test:function}{2 :test:function}{3 :test:function}{4 :test:function}{5 :test:function}{6 :test:function}{7 :test:function}{8 :test:function}{9 :test:function}{10 :test:function}{11 :test:function}{12 :test:function}{13 :test:function}{14 :test:function}{15 :test:function}{16 :test:function}{17 :test:function}{18 :test:function}{19 :test:function}{20 :test:function}{21 :test:function}{22 :test:function}{23 :test:function}{24 :test:function}{25 :test:function}{26 :test:function}{27 :test:function}{28 :test:function}{29 :test:function}{30 :test:function}{31 :test:function}{32 :test:function}{33 :test:function}{34 :test:function}{35 :test:function}{36 :test:function}{37 :test:function}{38 :test:function}{39 :test:function}{40 :test:function}{41 :test:function}{42 :test:function}{43 :test:function}{44 :test:function}{45 :test:function}{46 :test:function}{47 :test:function}{48 :test:function}{49 :test:function}{50 :test:function}{51 :test:function}{52 :test:function}{53 :test:function}{54 :test:function}{55 :test:function}{56 :test:function}{57 :test:function}{58 :test:function}{59 :test:function}{60 :test:function}{61 :test:function}{62 :test:function}{63 :test:function}{64 :test:function}",
+        "locale": "en",
+        "isolate": false
+      },
+      {
+        "message": "{1 :test:function}{2 :test:function}{3 :test:function}{4 :test:function}{5 :test:function}{6 :test:function}{7 :test:function}{8 :test:function}{9 :test:function}{10 :test:function}{11 :test:function}{12 :test:function}{13 :test:function}{14 :test:function}{15 :test:function}{16 :test:function}{17 :test:function}{18 :test:function}{19 :test:function}{20 :test:function}{21 :test:function}{22 :test:function}{23 :test:function}{24 :test:function}{25 :test:function}{26 :test:function}{27 :test:function}{28 :test:function}{29 :test:function}{30 :test:function}{31 :test:function}{32 :test:function}{33 :test:function}{34 :test:function}{35 :test:function}{36 :test:function}{37 :test:function}{38 :test:function}{39 :test:function}{40 :test:function}{41 :test:function}{42 :test:function}{43 :test:function}{44 :test:function}{45 :test:function}{46 :test:function}{47 :test:function}{48 :test:function}{49 :test:function}{50 :test:function}{51 :test:function}{52 :test:function}{53 :test:function}{54 :test:function}{55 :test:function}{56 :test:function}{57 :test:function}{58 :test:function}{59 :test:function}{60 :test:function}{61 :test:function}{62 :test:function}{63 :test:function}{64 :test:function}{65 :test:function}",
+        "locale": "en",
+        "isolate": false
+      },
+      {
+        "message": "{1 :x:y}{2 :x:y}{3 :x:y}{4 :x:y}{5 :x:y}{6 :x:y}{7 :x:y}{8 :x:y}{9 :x:y}{10 :x:y}{11 :x:y}{12 :x:y}{13 :x:y}{14 :x:y}{15 :x:y}{16 :x:y}{17 :x:y}{18 :x:y}{19 :x:y}{20 :x:y}{21 :x:y}{22 :x:y}{23 :x:y}{24 :x:y}{25 :x:y}{26 :x:y}{27 :x:y}{28 :x:y}{29 :x:y}{30 :x:y}{31 :x:y}{32 :x:y}{33 :x:y}{34 :x:y}{35 :x:y}{36 :x:y}{37 :x:y}{38 :x:y}{39 :x:y}{40 :x:y}{41 :x:y}{42 :x:y}{43 :x:y}{44 :x:y}{45 :x:y}{46 :x:y}{47 :x:y}{48 :x:y}{49 :x:y}{50 :x:y}{51 :x:y}{52 :x:y}{53 :x:y}{54 :x:y}{55 :x:y}{56 :x:y}{57 :x:y}{58 :x:y}{59 :x:y}{60 :x:y}{61 :x:y}{62 :x:y}{63 :x:y}{64 :x:y}{65 :x:y}",
+        "locale": "en",
+        "isolate": false
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "text": "12345678910111213141516171819202122232425262728293031323334353637383940414243444546474849505152535455565758596061626364",
+        "errors": []
+      },
+      {
+        "text": "12345678910111213141516171819202122232425262728293031323334353637383940414243444546474849505152535455565758596061626364{|65|}",
+        "errors": [
+          [
+            "too_many_calls",
+            1207,
+            1226
+          ]
+        ]
+      },
+      {
+        "an_error": [
+          "too_many_calls"
+        ]
+      }
+    ]
+  }
+}

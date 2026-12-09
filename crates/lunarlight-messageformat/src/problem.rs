@@ -22,7 +22,7 @@ impl Explain for MessageError {
                 WRITTEN,
                 "Check the values the message is given, and what it does with them.",
             ),
-            ErrorKind::TooLong | ErrorKind::TooDeep => (
+            ErrorKind::TooLong | ErrorKind::TooDeep | ErrorKind::TooManyCalls => (
                 "There is more in it than a message may have.",
                 "Make several messages of it.",
             ),
@@ -84,6 +84,7 @@ mod tests {
             (ErrorKind::UnsupportedOperation, WRITTEN, check),
             (ErrorKind::TooLong, long, "Make several messages of it."),
             (ErrorKind::TooDeep, long, "Make several messages of it."),
+            (ErrorKind::TooManyCalls, long, "Make several messages of it."),
             (
                 ErrorKind::DuplicateVariant,
                 "Nothing is written of it.",

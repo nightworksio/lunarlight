@@ -55,6 +55,10 @@ pub enum ErrorKind {
     BadVariantKey,
     /// The function cannot do what this option asks.
     UnsupportedOperation,
+    /// The message calls the application's functions more often than
+    /// [`Formatter::MOST_CALLS`](crate::Formatter::MOST_CALLS), and the calls
+    /// past it are not made.
+    TooManyCalls,
 }
 
 impl ErrorKind {
@@ -78,6 +82,7 @@ impl ErrorKind {
             Self::BadOption => "bad_option",
             Self::BadVariantKey => "bad_variant_key",
             Self::UnsupportedOperation => "unsupported_operation",
+            Self::TooManyCalls => "too_many_calls",
         }
     }
 }
@@ -104,6 +109,13 @@ impl fmt::Display for ErrorKind {
             Self::BadOption => "the function cannot take these options",
             Self::BadVariantKey => "the key is neither a number nor a plural category",
             Self::UnsupportedOperation => "the function cannot do what its options ask",
+            Self::TooManyCalls => {
+                let most = crate::Formatter::MOST_CALLS;
+                return write!(
+                    f,
+                    "the message calls the application's functions over {most} times"
+                );
+            }
         };
         f.write_str(words)
     }

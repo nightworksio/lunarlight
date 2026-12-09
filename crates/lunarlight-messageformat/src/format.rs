@@ -1,5 +1,6 @@
 //! Writing a message.
 
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::rc::Rc;
@@ -37,6 +38,14 @@ impl<'f> Formatter<'f> {
     /// short message can use a long value very often.
     pub const MOST: usize = 1_048_576;
 
+    /// How many times one message calls the application's functions: a
+    /// call past it is not made, and is an error of its own. No message a
+    /// translator writes calls them as often, and a host that is asked each
+    /// call across a boundary that cannot call back writes the message once
+    /// for each one, so the bound is what keeps a message of
+    /// [`Message::LONGEST`] from being written thousands of times.
+    pub const MOST_CALLS: usize = 64;
+
     /// Writes messages of this locale.
     #[must_use]
     pub fn new(locale: Tag) -> Self {
@@ -70,8 +79,13 @@ impl<'f> Formatter<'f> {
     /// the place of it, in braces, and what was wrong is in the errors.
     #[must_use]
     pub fn format(&self, message: &Message, arguments: &Arguments) -> Formatted {
+        let counted = Counted {
+            functions: self.functions,
+            left: Cell::new(Self::MOST_CALLS),
+        };
         let mut writing = Writing {
             formatter: self,
+            functions: &counted,
             arguments,
             declared: BTreeMap::new(),
             told: BTreeSet::new(),
@@ -161,8 +175,27 @@ struct Found<'w> {
     from: Vec<&'w str>,
 }
 
+/// The application's functions, each call of them counted, and none made
+/// once [`Formatter::MOST_CALLS`] were.
+struct Counted<'f> {
+    functions: &'f dyn Functions,
+    left: Cell<usize>,
+}
+
+impl Functions for Counted<'_> {
+    fn call(&self, name: &str, call: &Call) -> Option<Result<Resolved, ErrorKind>> {
+        let Some(left) = self.left.get().checked_sub(1) else {
+            return Some(Err(ErrorKind::TooManyCalls));
+        };
+        self.left.set(left);
+        self.functions.call(name, call)
+    }
+}
+
 struct Writing<'w> {
     formatter: &'w Formatter<'w>,
+    /// The application's functions, counted.
+    functions: &'w dyn Functions,
     arguments: &'w Arguments,
     declared: BTreeMap<&'w str, Found<'w>>,
     /// The declared variables whose errors are in the answer.
@@ -365,7 +398,7 @@ impl<'w> Writing<'w> {
             options,
             variable,
         };
-        let answer = function::call(&function.name, &call, self.formatter.functions);
+        let answer = function::call(&function.name, &call, self.functions);
         let mut errors = Vec::new();
         found.id = id;
         found.value = match answer {
