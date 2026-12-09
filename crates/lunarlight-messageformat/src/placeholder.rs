@@ -320,9 +320,10 @@ pub fn i18next(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
 /// list's index is digits. Space may stand inside the braces. A literal,
 /// `{'text'}`, writes its text and is none; in it `\\` and `\'` write the
 /// character after the `\`, and `\uXXXX` and `\UXXXXXX` the character of
-/// their digits. A linked message's key is what follows the `:` up to a
-/// brace, an `@`, a `|`, a parenthesis or white space, as vue-i18n's
-/// tokenizer reads it, so a full stop at its end is the key's;
+/// their digits. A linked message's key is what follows the `:` and any
+/// tabs after it, up to a brace, an `@`, a `|`, a parenthesis, a space, a
+/// tab or a line feed, as vue-i18n's tokenizer reads it, so a full stop at
+/// its end is the key's;
 /// `@:{'key'}` names any key. Its format is its modifier. A `|` between
 /// plural forms is text. An `@` that starts neither form is text too,
 /// where vue-i18n's compiler refuses some: a message that writes an
@@ -362,7 +363,8 @@ pub fn vue_i18n(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
 /// `ls` for `C` and `S`, with the size before it as gettext takes it:
 /// `ll` for `L`, `ll` and `q` before an integer, `Lf` for any of them
 /// before a floating conversion, before which an `l` says nothing, and `z`
-/// for `Z`.
+/// for `Z`. Only `l` is a size of `c` and `s`, and a size says nothing of
+/// `p`, `C` and `S`.
 ///
 /// References: <https://pubs.opengroup.org/onlinepubs/9799919799/functions/fprintf.html>
 /// and <https://www.gnu.org/software/gettext/manual/html_node/c_002dformat.html>.
@@ -370,9 +372,9 @@ pub fn vue_i18n(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
 /// # Errors
 ///
 /// A conversion that the message ends in or that ends in another
-/// character, argument 0 or one past [`MOST_PLACEHOLDERS`], a macro that
-/// is none of C's, and a message that takes some arguments by their place
-/// and others in their order.
+/// character, a `c` or an `s` with a size but `l`, argument 0 or one past
+/// [`MOST_PLACEHOLDERS`], a macro that is none of C's, and a message that
+/// takes some arguments by their place and others in their order.
 pub fn printf(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
     printf::read(text, printf::Dialect::C)
 }
@@ -428,7 +430,8 @@ pub fn android(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
 /// # Errors
 ///
 /// What [`printf`] refuses, but for its macros and `%m`, which Foundation
-/// does not have, and a variable that is not closed or names nothing.
+/// does not have, and for the sizes of `c` and `s`, which are gettext's;
+/// and a variable that is not closed or names nothing.
 pub fn apple(text: &str) -> Result<Vec<Placeholder>, PlaceholderError> {
     printf::read(text, printf::Dialect::Apple)
 }
