@@ -262,10 +262,7 @@ fn entry(text: &str, lines: &[Line], line: Line, next: &mut usize) -> Option<Ent
             // The lines up to the one the closing quote is on are the
             // setting's too.
             let mut last = line;
-            while last.end <= closing {
-                let Some(more) = lines.get(*next).copied() else {
-                    break;
-                };
+            while let Some(more) = lines.get(*next).copied().filter(|_| last.end <= closing) {
                 last = more;
                 *next = next.saturating_add(1);
             }
