@@ -1,5 +1,7 @@
 //! A value a caller writes into a document.
 
+use std::fmt;
+
 use crate::scan;
 
 /// A value to write into a document, in the document's own style.
@@ -7,7 +9,7 @@ use crate::scan;
 /// A number is given as it is to be spelled, so that `1.50` is written as
 /// `1.50`, and is refused unless JSON spells numbers so. An array or object
 /// is laid out as the document lays out its own.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub enum New<'v> {
     /// `null`.
     Null,
@@ -22,6 +24,28 @@ pub enum New<'v> {
     /// An object of these, its members in this order. A key given twice is
     /// written twice.
     Object(Vec<(&'v str, New<'v>)>),
+}
+
+impl New<'_> {
+    /// The kind's name, as its `Debug` writes it.
+    const fn kind(&self) -> &'static str {
+        match self {
+            Self::Null => "null",
+            Self::Bool(_) => "bool",
+            Self::Number(_) => "number",
+            Self::String(_) => "string",
+            Self::Array(_) => "array",
+            Self::Object(_) => "object",
+        }
+    }
+}
+
+impl fmt::Debug for New<'_> {
+    /// The kind alone, and not what the value says: it may be a credential
+    /// on its way into a file.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.kind())
+    }
 }
 
 impl<'v> From<&'v str> for New<'v> {

@@ -1,10 +1,15 @@
 use super::*;
-use crate::{Options, parse};
+use crate::{New, Options, parse};
 
 const TEXT: &str = r#"{"a": "old", "b": {"c": "d"}, "n": [ 1, true, null ], "\u0061": "new"}"#;
 
 fn document(text: &str) -> Document<'_> {
     parse(text, &Options::new()).expect("it is JSON")
+}
+
+/// What a node of `kind` over `span` prints.
+fn shown(kind: &str, span: Range<usize>) -> String {
+    format!("Node {{ kind: {kind:?}, span: {span:?} }}")
 }
 
 #[test]
@@ -17,15 +22,15 @@ fn every_value_knows_its_bytes_and_what_it_is() {
     assert_eq!(
         found,
         [
-            ("object 0..70".to_owned(), TEXT),
-            ("string 6..11".to_owned(), "\"old\""),
-            ("object 18..28".to_owned(), "{\"c\": \"d\"}"),
-            ("string 24..27".to_owned(), "\"d\""),
-            ("array 35..52".to_owned(), "[ 1, true, null ]"),
-            ("number 37..38".to_owned(), "1"),
-            ("bool 40..44".to_owned(), "true"),
-            ("null 46..50".to_owned(), "null"),
-            ("string 64..69".to_owned(), "\"new\""),
+            (shown("object", 0..70), TEXT),
+            (shown("string", 6..11), "\"old\""),
+            (shown("object", 18..28), "{\"c\": \"d\"}"),
+            (shown("string", 24..27), "\"d\""),
+            (shown("array", 35..52), "[ 1, true, null ]"),
+            (shown("number", 37..38), "1"),
+            (shown("bool", 40..44), "true"),
+            (shown("null", 46..50), "null"),
+            (shown("string", 64..69), "\"new\""),
         ]
     );
     let values: Vec<Value<'_>> = document.nodes().skip(4).map(|node| node.value()).collect();
@@ -210,14 +215,61 @@ fn a_document_quotes_a_text_as_it_writes_its_own() {
 
 #[test]
 fn nothing_a_document_holds_is_printed_by_debug() {
-    let document = document(r#"{"password": "hunter2"}"#);
-    let printed = format!("{document:?} {:?}", document.root());
+    let document = document(
+        r#"{"access_token": "hunter2", "hunter3": [4545, {"pin": true}], "refresh": null}"#,
+    );
+    let root = document.root();
+    let token = root.get(Step::Key("access_token")).expect("a token");
+    let keyed = root.get(Step::Key("hunter3")).expect("a member");
+    let Value::Object(object) = root.value() else {
+        panic!("an object");
+    };
+    let Value::Array(array) = keyed.value() else {
+        panic!("an array");
+    };
+    let key = keyed.key().expect("a key");
+    let number = array.get(0).expect("a number");
+    let new = New::Object(vec![(
+        "hunter5",
+        New::Array(vec![New::String("hunter6"), New::Number("4546")]),
+    )]);
+    let printers: [&dyn fmt::Debug; 11] = [
+        &document,
+        &root,
+        &root.value(),
+        &object,
+        &token,
+        &token.value(),
+        &key,
+        &array,
+        &number.value(),
+        &new,
+        &New::String("hunter7"),
+    ];
+    let printed: Vec<String> = printers.iter().map(|one| format!("{one:?}")).collect();
     assert_eq!(
         printed,
-        "Document { bytes: 23, values: 2, .. } object 0..23"
+        [
+            "Document { bytes: 78, values: 7, .. }",
+            "Node { kind: \"object\", span: 0..78 }",
+            "object",
+            "Object { members: 3 }",
+            "Node { kind: \"string\", span: 17..26 }",
+            "string",
+            "Key { span: 28..37 }",
+            "Array { items: 2 }",
+            "number",
+            "object",
+            "string",
+        ]
     );
-    let value = document.root().value();
-    assert!(!format!("{value:?}").contains("hunter2"));
+    for one in printers {
+        for shown in [format!("{one:?}"), format!("{one:#?}")] {
+            for secret in ["hunter", "4545", "4546", "pin", "true", "access", "refresh"] {
+                assert!(!shown.contains(secret), "{shown} shows {secret}");
+            }
+        }
+    }
 }
 
 #[test]

@@ -65,6 +65,20 @@ pub(crate) enum What {
     Array(Range<usize>),
 }
 
+impl What {
+    /// The kind's name, as [`Node`]'s `Debug` writes it.
+    const fn kind(&self) -> &'static str {
+        match self {
+            Self::Null => "null",
+            Self::Bool(_) => "bool",
+            Self::Number => "number",
+            Self::String(_) => "string",
+            Self::Object(_) => "object",
+            Self::Array(_) => "array",
+        }
+    }
+}
+
 /// A JSON text read into a tree that knows where every value and every key
 /// is written, and what each string says.
 ///
@@ -345,18 +359,13 @@ impl<'a> Node<'a> {
 }
 
 impl fmt::Debug for Node<'_> {
-    /// Its kind and its bytes' range, and not what it says: a document may
-    /// hold a credential.
+    /// Which kind of value it is and its bytes' range, and not what it
+    /// says: a document may hold a credential.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let kind = match self.slot.what {
-            What::Null => "null",
-            What::Bool(_) => "bool",
-            What::Number => "number",
-            What::String(_) => "string",
-            What::Object(_) => "object",
-            What::Array(_) => "array",
-        };
-        write!(f, "{kind} {:?}", self.slot.span)
+        f.debug_struct("Node")
+            .field("kind", &self.slot.what.kind())
+            .field("span", &self.slot.span)
+            .finish()
     }
 }
 
@@ -369,7 +378,7 @@ impl PartialEq for Node<'_> {
 impl Eq for Node<'_> {}
 
 /// What a value is, and what it says.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Value<'a> {
     /// `null`.
     Null,
@@ -386,9 +395,31 @@ pub enum Value<'a> {
     Object(Object<'a>),
 }
 
+impl Value<'_> {
+    /// The kind's name, as its `Debug` writes it.
+    const fn kind(&self) -> &'static str {
+        match self {
+            Self::Null => "null",
+            Self::Bool(_) => "bool",
+            Self::Number(_) => "number",
+            Self::String(_) => "string",
+            Self::Array(_) => "array",
+            Self::Object(_) => "object",
+        }
+    }
+}
+
+impl fmt::Debug for Value<'_> {
+    /// The kind alone, and not what the value says: a string of a token
+    /// response is the token.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.kind())
+    }
+}
+
 /// An object, with its members in the order they are written, every member
 /// that repeats a key among them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Object<'a> {
     node: Node<'a>,
 }
@@ -428,8 +459,17 @@ impl<'a> Object<'a> {
     }
 }
 
+impl fmt::Debug for Object<'_> {
+    /// How many members it has, and not what they say.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Object")
+            .field("members", &self.len())
+            .finish()
+    }
+}
+
 /// An array, with its elements in the order they are written.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Array<'a> {
     node: Node<'a>,
 }
@@ -466,8 +506,15 @@ impl<'a> Array<'a> {
     }
 }
 
+impl fmt::Debug for Array<'_> {
+    /// How many elements it has, and not what they say.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Array").field("items", &self.len()).finish()
+    }
+}
+
 /// The key of a member, where it is written and what it says.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Key<'a> {
     span: Range<usize>,
     raw: &'a str,
@@ -491,6 +538,14 @@ impl<'a> Key<'a> {
     #[must_use]
     pub const fn name(&self) -> &'a str {
         self.name
+    }
+}
+
+impl fmt::Debug for Key<'_> {
+    /// Where it is written, and not what it says: an object may be keyed
+    /// by a token.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Key").field("span", &self.span).finish()
     }
 }
 
