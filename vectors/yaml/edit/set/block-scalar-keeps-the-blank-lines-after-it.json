@@ -9,6 +9,6 @@
     "value": "three"
   },
   "expect": {
-    "ok": "a: three\n\n# next\nb: 1\n"
+    "ok": "a: |-\n  three\n\n# next\nb: 1\n"
   }
 }

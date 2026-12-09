@@ -52,7 +52,7 @@ pub(crate) fn key(name: &str) -> String {
 /// Whether `character` stands in a line as itself in every reader: one
 /// YAML prints, that ends no line in YAML 1.1 either (`U+0085`, `U+2028`
 /// and `U+2029` do there), and is no byte order mark.
-fn stands(character: char) -> bool {
+pub(super) fn stands(character: char) -> bool {
     matches!(character,
         '\t'
         | ' '..='~'

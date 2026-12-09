@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "edit/set/literal-block-that-is-the-document-goes-double",
+  "input": {
+    "text": "|\n  x\n",
+    "path": [],
+    "value": "y\n"
+  },
+  "expect": {
+    "ok": "\"y\\n\"\n"
+  }
+}

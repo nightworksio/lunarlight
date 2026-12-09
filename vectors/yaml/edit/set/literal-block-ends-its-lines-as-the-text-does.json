@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/literal-block-ends-its-lines-as-the-text-does",
+  "input": {
+    "text": "a: |\r\n  x\r\n  y\r\nb: 1\r\n",
+    "path": [
+      "a"
+    ],
+    "value": "c\nd\n"
+  },
+  "expect": {
+    "ok": "a: |\r\n  c\r\n  d\r\nb: 1\r\n"
+  }
+}

@@ -1,0 +1,213 @@
+//! Text written over a literal block as a literal block, where one can
+//! hold it.
+//!
+//! An author who wrote a value as a block, a `|` and its lines below it,
+//! chose to read it as lines, so a new text is written the same way: at the
+//! column the block's lines stood at, with its line ends, and with the
+//! comment after its `|` where it has one. The chomping indicator is the
+//! one that says how the new text ends: `-` for no line end, none for one,
+//! `+` for more. The indentation indicator the block was written with is
+//! kept, and one is written where the text's first line that holds anything
+//! starts with a space, which would otherwise be read as indentation.
+//!
+//! A block cannot hold every text. A carriage return in it would read back
+//! as a line feed, and a character that does not stand as itself cannot be
+//! written at all. Nor is a block written where how it reads depends on
+//! what this writer does not know: where the block is not a value of a
+//! block mapping or an item of a block sequence whose `-` is on its line,
+//! as the document's own value is, since an indentation indicator counts
+//! from the column of what holds the block and readers count differently
+//! for a document's own value; where an indicator would pass 9; and where
+//! blank lines after the block would join a text that keeps its last line
+//! ends. Such a text is written as any other is.
+
+use super::{STEP, Target, line_end, own, spell};
+
+/// The bytes of `text` from the target's start to the end of its block's
+/// last line, and the block that takes their place, or none where a block
+/// cannot hold `value` there.
+pub(super) fn literal(text: &str, target: &Target, value: &str) -> Option<(usize, String)> {
+    if !value
+        .chars()
+        .all(|character| character == '\n' || spell::stands(character))
+    {
+        return None;
+    }
+    let holder = target.holder?;
+    let header = Header::read(text, own(text, target.start))?;
+    let rest = text.get(header.end..)?;
+    let line = header
+        .end
+        .saturating_add(rest.find(['\n', '\r']).unwrap_or(rest.len()));
+    let column = match header.indent {
+        Some(indent) => holder.saturating_add(indent),
+        // A block of no lines says nothing of where its lines start.
+        None => detected(text, line, holder).unwrap_or(holder.saturating_add(STEP)),
+    };
+    let end = last_line(text, line, column).unwrap_or(line);
+    let body = value.trim_end_matches('\n');
+    let breaks = value.len().saturating_sub(body.len());
+    let lines: Vec<&str> = if body.is_empty() {
+        Vec::new()
+    } else {
+        body.split('\n').collect()
+    };
+    let indent = match header.indent {
+        Some(indent) => Some(indent),
+        None if spaced(&lines) => {
+            let indent = column.saturating_sub(holder);
+            if indent > 9 {
+                return None;
+            }
+            Some(indent)
+        }
+        None => None,
+    };
+    let chomping = match (lines.is_empty(), breaks) {
+        (_, 0) => "-",
+        (false, 1) => "",
+        _ => {
+            if blank_after(text, end) {
+                return None;
+            }
+            "+"
+        }
+    };
+    let ending = line_end(text);
+    let mut written = String::from("|");
+    if let Some(indent) = indent {
+        written.push_str(&indent.to_string());
+    }
+    written.push_str(chomping);
+    written.push_str(text.get(header.end..line).unwrap_or_default());
+    let margin = " ".repeat(column);
+    for each in &lines {
+        written.push_str(ending);
+        if !each.is_empty() {
+            written.push_str(&margin);
+            written.push_str(each);
+        }
+    }
+    // The line end after the block's last line is the text's own, and is
+    // the text's last break; a block of no lines has none of its own.
+    let extra = if lines.is_empty() {
+        breaks
+    } else {
+        breaks.saturating_sub(1)
+    };
+    for _ in 0..extra {
+        written.push_str(ending);
+    }
+    // At the end of the text, a reader counts the line end the block's last
+    // line does not have, but not an empty line after it: the line end that
+    // would follow the block, and end the last of them, is written.
+    if end == text.len() && extra > 0 {
+        written.push_str(ending);
+    }
+    Some((end, written))
+}
+
+/// A block's header: the indentation indicator it was written with, and
+/// where its indicators end.
+struct Header {
+    indent: Option<usize>,
+    end: usize,
+}
+
+impl Header {
+    /// The header of the literal block whose `|` is at byte `at`, or none
+    /// where none is there.
+    fn read(text: &str, at: usize) -> Option<Self> {
+        let rest = text.get(at..)?.strip_prefix('|')?;
+        let mut indent = None;
+        let mut end = at.saturating_add(1);
+        for character in rest.chars().take(2) {
+            match character {
+                '1'..='9' => {
+                    indent = character
+                        .to_digit(10)
+                        .and_then(|digit| usize::try_from(digit).ok());
+                }
+                '+' | '-' => {}
+                _ => break,
+            }
+            end = end.saturating_add(1);
+        }
+        Some(Self { indent, end })
+    }
+}
+
+/// The lines of `text` from byte `from`, a line end before each, with
+/// where each starts and ends.
+fn lines(text: &str, from: usize) -> impl Iterator<Item = (usize, &str)> {
+    let mut at = from;
+    std::iter::from_fn(move || {
+        let rest = text.get(at..)?;
+        let skip = if rest.starts_with("\r\n") {
+            2
+        } else if rest.starts_with(['\n', '\r']) {
+            1
+        } else {
+            return None;
+        };
+        let start = at.saturating_add(skip);
+        let line = text.get(start..)?;
+        let line = line.get(..line.find(['\n', '\r']).unwrap_or(line.len()))?;
+        at = start.saturating_add(line.len());
+        Some((start, line))
+    })
+}
+
+/// The column the block whose header line ends at `line` writes its lines
+/// at, as a reader detects it: that of its first line holding more than
+/// spaces. None where it has no such line, its first being one that stands
+/// no deeper than what holds the block, at `holder`, and so ends it.
+fn detected(text: &str, line: usize, holder: usize) -> Option<usize> {
+    let (_, first) =
+        lines(text, line).find(|(_, each)| !each.trim_start_matches(' ').is_empty())?;
+    let column = margin(first);
+    (column > holder).then_some(column)
+}
+
+/// How many spaces `line` starts with.
+fn margin(line: &str) -> usize {
+    line.len()
+        .saturating_sub(line.trim_start_matches(' ').len())
+}
+
+/// Where the block whose header line ends at `line`, its lines at
+/// `column`, ends: past the last of its lines that holds more than its
+/// margin. None where it has none. A line of spaces alone deeper than the
+/// margin is one of its lines, and a blank line one only where a line of
+/// it follows.
+fn last_line(text: &str, line: usize, column: usize) -> Option<usize> {
+    let mut last = None;
+    for (start, each) in lines(text, line) {
+        if each.len() > column && margin(each) >= column {
+            last = Some(start.saturating_add(each.len()));
+        } else if !each.trim_start_matches(' ').is_empty() {
+            break;
+        }
+    }
+    last
+}
+
+/// Whether the line after the one that ends at `end` is blank, and so
+/// would be read as a line end of a block that keeps them.
+fn blank_after(text: &str, end: usize) -> bool {
+    lines(text, end).next().is_some_and(|(start, each)| {
+        start < text.len() && each.trim_matches([' ', '\t']).is_empty()
+    })
+}
+
+/// Whether the first of `lines` that holds anything starts with a space,
+/// which a reader would take for the block's indentation.
+fn spaced(lines: &[&str]) -> bool {
+    lines
+        .iter()
+        .find(|line| !line.is_empty())
+        .is_some_and(|line| line.starts_with(' '))
+}
+
+#[cfg(test)]
+mod tests;

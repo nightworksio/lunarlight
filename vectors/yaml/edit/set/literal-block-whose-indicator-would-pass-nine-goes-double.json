@@ -1,0 +1,18 @@
+{
+  "component": "yaml",
+  "case": "edit/set/literal-block-whose-indicator-would-pass-nine-goes-double",
+  "input": {
+    "text": "a:\n  b:\n    c:\n      d:\n        e: |\n                  x\n",
+    "path": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e"
+    ],
+    "value": " y\n"
+  },
+  "expect": {
+    "ok": "a:\n  b:\n    c:\n      d:\n        e: \" y\\n\"\n"
+  }
+}

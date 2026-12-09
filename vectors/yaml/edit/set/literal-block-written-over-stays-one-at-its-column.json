@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/literal-block-written-over-stays-one-at-its-column",
+  "input": {
+    "text": "title: |\n    a\n    b\nx: y\n",
+    "path": [
+      "title"
+    ],
+    "value": "c\nd\n"
+  },
+  "expect": {
+    "ok": "title: |\n    c\n    d\nx: y\n"
+  }
+}

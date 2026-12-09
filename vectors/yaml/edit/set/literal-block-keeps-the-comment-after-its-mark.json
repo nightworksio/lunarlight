@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/literal-block-keeps-the-comment-after-its-mark",
+  "input": {
+    "text": "a: |-  # kept\n  x\nb: 1\n",
+    "path": [
+      "a"
+    ],
+    "value": "y\nz\n"
+  },
+  "expect": {
+    "ok": "a: |  # kept\n  y\n  z\nb: 1\n"
+  }
+}

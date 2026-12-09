@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/literal-block-at-the-end-of-the-text-has-its-line-end-counted",
+  "input": {
+    "text": "a: |\n  x",
+    "path": [
+      "a"
+    ],
+    "value": "y\n"
+  },
+  "expect": {
+    "ok": "a: |\n  y"
+  }
+}

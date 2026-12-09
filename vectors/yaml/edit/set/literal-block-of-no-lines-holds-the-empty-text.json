@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/literal-block-of-no-lines-holds-the-empty-text",
+  "input": {
+    "text": "a: |\n  x\nb: 1\n",
+    "path": [
+      "a"
+    ],
+    "value": ""
+  },
+  "expect": {
+    "ok": "a: |-\nb: 1\n"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/literal-block-holds-a-tab-after-its-margin",
+  "input": {
+    "text": "a: |\n  x\n",
+    "path": [
+      "a"
+    ],
+    "value": "\ty\n"
+  },
+  "expect": {
+    "ok": "a: |\n  \ty\n"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/literal-block-clips-a-text-with-one-line-end",
+  "input": {
+    "text": "a: |+\n  x\n\nb: 1\n",
+    "path": [
+      "a"
+    ],
+    "value": "y\n"
+  },
+  "expect": {
+    "ok": "a: |\n  y\n\nb: 1\n"
+  }
+}

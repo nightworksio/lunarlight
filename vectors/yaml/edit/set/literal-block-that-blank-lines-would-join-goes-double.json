@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/literal-block-that-blank-lines-would-join-goes-double",
+  "input": {
+    "text": "a: |\n  x\n \nb: 1\n",
+    "path": [
+      "a"
+    ],
+    "value": "y\n\n"
+  },
+  "expect": {
+    "ok": "a: \"y\\n\\n\"\n \nb: 1\n"
+  }
+}

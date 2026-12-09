@@ -207,6 +207,11 @@ fn a_block_scalar_is_replaced_and_the_blank_lines_after_it_stay() {
     let text = "a: |\n  one\n  two\n\n# next\nb: 1\n";
     assert_eq!(
         set_in(text, "a", Scalar::Text("three")).unwrap(),
+        "a: |-\n  three\n\n# next\nb: 1\n"
+    );
+    let text = "a: >\n  one\n  two\n\n# next\nb: 1\n";
+    assert_eq!(
+        set_in(text, "a", Scalar::Text("three")).unwrap(),
         "a: three\n\n# next\nb: 1\n"
     );
 }

@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/set/literal-block-takes-the-place-of-its-tag",
+  "input": {
+    "text": "a: !t |\n  x\n",
+    "path": [
+      "a"
+    ],
+    "value": "y\n",
+    "tags": true
+  },
+  "expect": {
+    "ok": "a: |\n  y\n"
+  }
+}

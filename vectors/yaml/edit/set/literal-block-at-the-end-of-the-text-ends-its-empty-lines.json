@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/literal-block-at-the-end-of-the-text-ends-its-empty-lines",
+  "input": {
+    "text": "a: |\n  x",
+    "path": [
+      "a"
+    ],
+    "value": "y\n\n"
+  },
+  "expect": {
+    "ok": "a: |+\n  y\n\n"
+  }
+}

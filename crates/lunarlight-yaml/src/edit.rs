@@ -25,6 +25,12 @@
 //! ends with. A value that already says what the new one says, however it
 //! is written, is left as it is.
 //!
+//! A text written over a literal block is a literal block where one can
+//! hold it there: its lines at the column the old ones stood at, the
+//! comment after its `|` kept, and the chomping indicator the one that says
+//! how the text ends. Where none can, it is written as a text over any
+//! other scalar is, in double quotes where it holds a line end.
+//!
 //! Where [`Options::tags`](crate::Options::tags) takes tags, a tagged
 //! scalar is read, and a value set over it takes the place of its tag too:
 //! the new value is what the caller wrote, and a tag such as `!secret`
@@ -37,6 +43,7 @@ use crate::offsets::Offsets;
 use crate::read::{held, written_tag};
 use crate::{Error, Kind, Options, read};
 
+mod block;
 mod spell;
 
 /// A value written at a path.
@@ -192,6 +199,11 @@ struct Target {
     /// Whether it is written with a tag, which its bytes start with and a
     /// new value takes the place of.
     tagged: bool,
+    /// The column of what holds it, which a block's indentation indicator
+    /// counts from: a block mapping's keys, or the `-` of a block
+    /// sequence's item where the `-` is on the scalar's line. None where
+    /// neither is.
+    holder: Option<usize>,
 }
 
 /// Where a block mapping is added a key: the column its keys start at,
@@ -295,6 +307,11 @@ impl Walker<'_, '_> {
                     ScalarStyle::Plain => end,
                 };
                 let member = self.open.last().is_some_and(|frame| frame.mapping);
+                let holder = match self.open.last() {
+                    Some(frame) if frame.mapping => frame.column,
+                    Some(frame) if !frame.flow => dash(self.text, start),
+                    _ => None,
+                };
                 let text = said.into_owned();
                 let target = Target {
                     start,
@@ -304,6 +321,7 @@ impl Walker<'_, '_> {
                     flow,
                     member,
                     tagged: tag.is_some(),
+                    holder,
                 };
                 Some(Ok(Found::Scalar(target)))
             }
@@ -514,6 +532,15 @@ fn column(text: &str, at: usize) -> usize {
     at.saturating_sub(line)
 }
 
+/// The column of the `-` that the line of byte `start` holds just before
+/// it, past white space alone: that of the item a scalar at `start` is.
+fn dash(text: &str, start: usize) -> Option<usize> {
+    let before = text.get(..start)?.trim_end_matches([' ', '\t']);
+    before
+        .ends_with('-')
+        .then(|| column(text, before.len().saturating_sub(1)))
+}
+
 /// `end` moved back over the white space and the line breaks before it.
 fn trimmed(text: &str, end: usize) -> usize {
     let before = text.get(..end).unwrap_or_default();
@@ -558,6 +585,14 @@ fn after_line(text: &str, end: usize) -> usize {
 fn replaced(text: &str, target: &Target, value: Scalar<'_>) -> Result<String, Error> {
     if says(target, value) {
         return Ok(text.to_owned());
+    }
+    // A literal block takes a text as a block where one can hold it.
+    if let (ScalarStyle::Literal, Scalar::Text(new)) = (target.style, value)
+        && let Some((end, block)) = block::literal(text, target, new)
+    {
+        let before = text.get(..target.start).unwrap_or_default();
+        let after = text.get(end..).unwrap_or_default();
+        return Ok(format!("{before}{block}{after}"));
     }
     let spelled = spell::scalar(value, Some(target.style), target.flow);
     let nothing = target.text.is_empty() && target.style == ScalarStyle::Plain && !target.tagged;

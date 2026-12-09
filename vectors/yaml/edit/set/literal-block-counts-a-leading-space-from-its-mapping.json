@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/set/literal-block-counts-a-leading-space-from-its-mapping",
+  "input": {
+    "text": "a:\n  b: |\n      x\n",
+    "path": [
+      "a",
+      "b"
+    ],
+    "value": "\n  y\n"
+  },
+  "expect": {
+    "ok": "a:\n  b: |4\n\n        y\n"
+  }
+}

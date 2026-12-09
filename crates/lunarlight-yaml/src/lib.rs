@@ -101,7 +101,9 @@
 //! and only that value's bytes change. [`edit`] reads the text as [`read`]
 //! does, finds the scalar a path names, and writes the new value in its
 //! place, in the style the old one was written in where that style holds
-//! it. A key that [`edit::put`] adds goes in a line of its own after the
+//! it: a text written over a literal block, a `|` and its lines, is a
+//! literal block at the same column, its chomping indicator saying how the
+//! text ends. A key that [`edit::put`] adds goes in a line of its own after the
 //! last member of its block mapping, at the column of its keys, with the
 //! text's own line end. What it refuses:
 //!

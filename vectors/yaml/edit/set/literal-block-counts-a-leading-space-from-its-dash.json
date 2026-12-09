@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/literal-block-counts-a-leading-space-from-its-dash",
+  "input": {
+    "text": "- |\n  x\n- a: |\n    x\n",
+    "path": [
+      "0"
+    ],
+    "value": " y\n"
+  },
+  "expect": {
+    "ok": "- |2\n   y\n- a: |\n    x\n"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/set/literal-block-keeps-its-indentation-indicator",
+  "input": {
+    "text": "a:\n- |1\n  x\n",
+    "path": [
+      "a",
+      "0"
+    ],
+    "value": "y"
+  },
+  "expect": {
+    "ok": "a:\n- |1-\n y\n"
+  }
+}

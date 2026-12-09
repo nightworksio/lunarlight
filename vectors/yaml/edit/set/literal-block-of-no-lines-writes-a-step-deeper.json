@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/set/literal-block-of-no-lines-writes-a-step-deeper",
+  "input": {
+    "text": "c:\n  a: |-\n  b: 1\n",
+    "path": [
+      "c",
+      "a"
+    ],
+    "value": "x\n"
+  },
+  "expect": {
+    "ok": "c:\n  a: |\n    x\n  b: 1\n"
+  }
+}

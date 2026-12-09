@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/literal-block-whose-dash-is-a-line-before-goes-double",
+  "input": {
+    "text": "-\n  |\n   x\n",
+    "path": [
+      "0"
+    ],
+    "value": "y\n"
+  },
+  "expect": {
+    "ok": "-\n  \"y\\n\"\n"
+  }
+}

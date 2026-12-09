@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/literal-block-cannot-hold-a-carriage-return",
+  "input": {
+    "text": "a: |\n  x\nb: 1\n",
+    "path": [
+      "a"
+    ],
+    "value": "y\r\n"
+  },
+  "expect": {
+    "ok": "a: \"y\\r\\n\"\nb: 1\n"
+  }
+}
