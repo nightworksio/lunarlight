@@ -1,0 +1,15 @@
+{
+  "component": "pace",
+  "case": "outcome/a-broken-connection-is-a-failure",
+  "input": {
+    "answer": {
+      "unanswered": "broken"
+    }
+  },
+  "expect": {
+    "ok": {
+      "outcome": "failed",
+      "after_ms": null
+    }
+  }
+}

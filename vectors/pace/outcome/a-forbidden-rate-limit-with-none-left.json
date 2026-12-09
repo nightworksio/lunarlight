@@ -1,0 +1,21 @@
+{
+  "component": "pace",
+  "case": "outcome/a-forbidden-rate-limit-with-none-left",
+  "input": {
+    "answer": {
+      "status": 403,
+      "headers": [
+        [
+          "X-RateLimit-Remaining",
+          "0"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "outcome": "throttled",
+      "after_ms": null
+    }
+  }
+}

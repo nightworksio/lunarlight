@@ -1,0 +1,24 @@
+{
+  "component": "pace",
+  "case": "outcome/a-forbidden-whose-wait-a-hint-reads",
+  "input": {
+    "hints": [
+      {
+        "path": [
+          "retry_in"
+        ],
+        "unit": "seconds"
+      }
+    ],
+    "answer": {
+      "status": 403,
+      "body": "{\"retry_in\":3}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "outcome": "throttled",
+      "after_ms": 3000
+    }
+  }
+}

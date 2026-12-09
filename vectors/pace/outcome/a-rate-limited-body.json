@@ -1,0 +1,31 @@
+{
+  "component": "pace",
+  "case": "outcome/a-rate-limited-body",
+  "input": {
+    "hints": [
+      {
+        "path": [
+          "errors",
+          "type"
+        ],
+        "rate_limited": "RATE_LIMITED"
+      },
+      {
+        "path": [
+          "wait"
+        ],
+        "unit": "millis"
+      }
+    ],
+    "answer": {
+      "status": 200,
+      "body": "{\"errors\":[{\"type\":\"RATE_LIMITED\"}],\"wait\":1500}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "outcome": "throttled",
+      "after_ms": 1500
+    }
+  }
+}

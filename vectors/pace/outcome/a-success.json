@@ -1,0 +1,15 @@
+{
+  "component": "pace",
+  "case": "outcome/a-success",
+  "input": {
+    "answer": {
+      "status": 200
+    }
+  },
+  "expect": {
+    "ok": {
+      "outcome": "answered",
+      "after_ms": null
+    }
+  }
+}

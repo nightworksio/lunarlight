@@ -1,0 +1,15 @@
+{
+  "component": "pace",
+  "case": "outcome/a-bad-request-is-the-caller-s",
+  "input": {
+    "answer": {
+      "status": 400
+    }
+  },
+  "expect": {
+    "ok": {
+      "outcome": "answered",
+      "after_ms": null
+    }
+  }
+}

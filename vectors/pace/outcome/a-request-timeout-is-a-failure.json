@@ -1,0 +1,15 @@
+{
+  "component": "pace",
+  "case": "outcome/a-request-timeout-is-a-failure",
+  "input": {
+    "answer": {
+      "status": 408
+    }
+  },
+  "expect": {
+    "ok": {
+      "outcome": "failed",
+      "after_ms": null
+    }
+  }
+}

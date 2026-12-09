@@ -1,0 +1,21 @@
+{
+  "component": "pace",
+  "case": "outcome/too-many-requests-naming-seconds",
+  "input": {
+    "answer": {
+      "status": 429,
+      "headers": [
+        [
+          "Retry-After",
+          "120"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "outcome": "throttled",
+      "after_ms": 120000
+    }
+  }
+}

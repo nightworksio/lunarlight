@@ -1,0 +1,15 @@
+{
+  "component": "pace",
+  "case": "outcome/unavailable-is-a-failure",
+  "input": {
+    "answer": {
+      "status": 503
+    }
+  },
+  "expect": {
+    "ok": {
+      "outcome": "failed",
+      "after_ms": null
+    }
+  }
+}

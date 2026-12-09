@@ -1,0 +1,30 @@
+{
+  "component": "pace",
+  "case": "outcome/a-hint-s-wait-before-retry-after",
+  "input": {
+    "hints": [
+      {
+        "path": [
+          "retry_in"
+        ],
+        "unit": "seconds"
+      }
+    ],
+    "answer": {
+      "status": 429,
+      "headers": [
+        [
+          "Retry-After",
+          "9"
+        ]
+      ],
+      "body": "{\"retry_in\":2}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "outcome": "throttled",
+      "after_ms": 2000
+    }
+  }
+}

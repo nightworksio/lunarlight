@@ -4,8 +4,9 @@
 //! waits first: the waits an answer names in `Retry-After`, in its
 //! rate-limit fields and in its body, the doubling wait the sender chooses
 //! where it names none, how a jittered wait is taken, and the deadline no
-//! wait is taken past. How far a wait is moved for a given draw is held by
-//! `vectors/backoff/`, where the rule is.
+//! wait is taken past, and what an answer is to a circuit breaker. How far
+//! a wait is moved for a given draw, and what a breaker does with an
+//! outcome, are held by `vectors/backoff/`, where the rules are.
 //!
 //! # The shapes
 //!
@@ -43,6 +44,11 @@
 //!   sent, which is every answer of the case, each wait taken in order, and
 //!   the answer it came to, `{ "status" }`, or `{ "unanswered", "attempts" }`
 //!   with how many times it was sent where the last went unanswered.
+//! - `outcome/…`: `input` is `{ "hints", "answer" }`. `expect` is
+//!   `{ "ok": { "outcome", "after_ms" } }`: what the answer is to a
+//!   breaker, one of `answered`, `failed`, `throttled` and `untold`, and
+//!   for `throttled` the wait it names, `null` where it names none and for
+//!   every other outcome.
 
 #[cfg(test)]
 mod runner {
@@ -53,7 +59,7 @@ mod runner {
 
     use jiff::{SignedDuration, Timestamp};
     use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
-    use lunarlight_pace::{Hint, Jitter, Retry, Retrying};
+    use lunarlight_pace::{Hint, Jitter, Outcome, Retry, Retrying, outcome};
     use lunarlight_secret::SecretText;
     use lunarlight_testkit::vectors::Vector;
     use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedHttp};
@@ -256,10 +262,31 @@ mod runner {
         } })
     }
 
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Counted {
+        #[serde(default)]
+        hints: Vec<Hinted>,
+        answer: Answer,
+    }
+
+    fn counted(input: Json) -> Json {
+        let input: Counted = serde_json::from_value(input).unwrap();
+        let answer = answer(input.answer)
+            .map_err(|kind| HttpError::new(kind, &SecretText::plain(URL), "the vector says so"));
+        let counted = outcome(&answer, &hints(input.hints));
+        let after = match counted {
+            Outcome::Throttled(after) => after.map(millis),
+            _ => None,
+        };
+        json!({ "ok": { "outcome": counted.name(), "after_ms": after } })
+    }
+
     fn answer_case(case: &str, input: Json) -> Json {
         match case.split('/').next() {
             Some("again") => again(input),
             Some("send") => send(input),
+            Some("outcome") => counted(input),
             _ => panic!("{case}: no such kind of case"),
         }
     }

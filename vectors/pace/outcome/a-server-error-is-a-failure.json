@@ -1,0 +1,15 @@
+{
+  "component": "pace",
+  "case": "outcome/a-server-error-is-a-failure",
+  "input": {
+    "answer": {
+      "status": 500
+    }
+  },
+  "expect": {
+    "ok": {
+      "outcome": "failed",
+      "after_ms": null
+    }
+  }
+}

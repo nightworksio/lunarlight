@@ -1,0 +1,21 @@
+{
+  "component": "pace",
+  "case": "outcome/unavailable-naming-a-wait-is-a-failure",
+  "input": {
+    "answer": {
+      "status": 503,
+      "headers": [
+        [
+          "Retry-After",
+          "30"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "outcome": "failed",
+      "after_ms": null
+    }
+  }
+}

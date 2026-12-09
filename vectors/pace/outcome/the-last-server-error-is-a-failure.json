@@ -1,0 +1,15 @@
+{
+  "component": "pace",
+  "case": "outcome/the-last-server-error-is-a-failure",
+  "input": {
+    "answer": {
+      "status": 599
+    }
+  },
+  "expect": {
+    "ok": {
+      "outcome": "failed",
+      "after_ms": null
+    }
+  }
+}

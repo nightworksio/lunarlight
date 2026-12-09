@@ -1,0 +1,25 @@
+{
+  "component": "pace",
+  "case": "outcome/a-rate-limited-body-naming-no-wait",
+  "input": {
+    "hints": [
+      {
+        "path": [
+          "errors",
+          "type"
+        ],
+        "rate_limited": "RATE_LIMITED"
+      }
+    ],
+    "answer": {
+      "status": 200,
+      "body": "{\"errors\":[{\"type\":\"RATE_LIMITED\"}]}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "outcome": "throttled",
+      "after_ms": null
+    }
+  }
+}

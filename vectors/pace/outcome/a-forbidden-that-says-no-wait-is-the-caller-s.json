@@ -1,0 +1,15 @@
+{
+  "component": "pace",
+  "case": "outcome/a-forbidden-that-says-no-wait-is-the-caller-s",
+  "input": {
+    "answer": {
+      "status": 403
+    }
+  },
+  "expect": {
+    "ok": {
+      "outcome": "answered",
+      "after_ms": null
+    }
+  }
+}

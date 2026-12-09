@@ -1,0 +1,15 @@
+{
+  "component": "pace",
+  "case": "outcome/a-not-found-is-the-caller-s",
+  "input": {
+    "answer": {
+      "status": 404
+    }
+  },
+  "expect": {
+    "ok": {
+      "outcome": "answered",
+      "after_ms": null
+    }
+  }
+}

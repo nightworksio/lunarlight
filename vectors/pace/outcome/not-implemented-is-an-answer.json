@@ -1,0 +1,15 @@
+{
+  "component": "pace",
+  "case": "outcome/not-implemented-is-an-answer",
+  "input": {
+    "answer": {
+      "status": 501
+    }
+  },
+  "expect": {
+    "ok": {
+      "outcome": "answered",
+      "after_ms": null
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "pace",
+  "case": "outcome/too-many-requests-naming-no-wait",
+  "input": {
+    "answer": {
+      "status": 429
+    }
+  },
+  "expect": {
+    "ok": {
+      "outcome": "throttled",
+      "after_ms": null
+    }
+  }
+}

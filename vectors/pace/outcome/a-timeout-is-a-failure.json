@@ -1,0 +1,15 @@
+{
+  "component": "pace",
+  "case": "outcome/a-timeout-is-a-failure",
+  "input": {
+    "answer": {
+      "unanswered": "timed_out"
+    }
+  },
+  "expect": {
+    "ok": {
+      "outcome": "failed",
+      "after_ms": null
+    }
+  }
+}

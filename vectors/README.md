@@ -210,7 +210,7 @@ validator, and is written from the row.
 | `messageformat` | [`messageformat/README.md`](messageformat/README.md) | the key of `input`: `format`, `parse`, `check`, `compare`, `arguments`, `cardinal`, `ordinal`, `plural_samples`, `plural_categories`, `plural_evaluate`, `plural_header`, `plural_forms`, `placeholders` or `placeholder_compare` |
 | `oauth` | the head of `crates/lunarlight-oauth/tests/vectors.rs` | the directories: `request/`, `token/`, `refusal/`, `held/`, `assertion/`, `pkce/`, `authorization/`, `callback/`, `discovery/url/`, `discovery/read/`, or `vendors/microsoft/endpoints/`, `vendors/microsoft/tenant/`, `vendors/microsoft/scope/`, `vendors/google/table/` or `vendors/google/audience/`, which [`oauth/vendors/README.md`](oauth/vendors/README.md) cites the vendors' pages for |
 | `oci` | the head of `crates/lunarlight-oci/tests/vectors.rs` | the directory: `reference/`, `digest/`, `platform/`, `manifest/`, `challenge/`, `tags/`, `exists/`, `mount/` or `renewal/` |
-| `pace` | the head of `crates/lunarlight-pace/tests/vectors.rs` | the directory: `again/` or `send/` |
+| `pace` | the head of `crates/lunarlight-pace/tests/vectors.rs` | the directory: `again/`, `send/` or `outcome/` |
 | `problem` | the head of `crates/lunarlight-problem/tests/vectors.rs` | the directory: `document/`, `folded/`, `declared/` or `retry/` |
 | `redact` | [`redact/README.md`](redact/README.md) | the key beside `rules`: `text`, `value`, `nested`, `repeated`, `pieces`, `lines`, `spell`, `gate`, `alike` or `learned` |
 | `schedule` | the head of `crates/lunarlight-schedule/tests/vectors.rs` | the directory: `cron/`, `fires/` or `quiet/` |

@@ -1,0 +1,21 @@
+{
+  "component": "pace",
+  "case": "outcome/a-forbidden-rate-limit-naming-a-wait",
+  "input": {
+    "answer": {
+      "status": 403,
+      "headers": [
+        [
+          "Retry-After",
+          "30"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "outcome": "throttled",
+      "after_ms": 30000
+    }
+  }
+}
