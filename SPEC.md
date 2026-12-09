@@ -181,7 +181,7 @@ L1 values    http · problem · locale · xml · json · yaml · sse · version
              crypto (+ crypto-rustcrypto)
 L2 engines   redact · webhook · statement · messageformat · facts · markdown
              aws · feed · signature · oauth · codeowners · hls · ci · oci
-             mail · gateway · forge
+             mail · gateway · forge · config
 L3 edges     egress (+ egress-reqwest, egress-fetch, egress-spin)
              pace
              store (+ store-js, store-<backend>, store-fastly-kv)
@@ -246,7 +246,8 @@ Each layer's components are described in a file of their own:
   `crypto-rustcrypto`.
 - [L2 engines](.docs/spec/l2.md): `redact`, `webhook`, `statement`,
   `messageformat`, `facts`, `markdown`, `aws`, `feed`, `signature`,
-  `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`, `gateway`, `forge`.
+  `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`, `gateway`, `forge`,
+  `config`.
 - [L3 edges](.docs/spec/l3.md): `egress`, `pace`, `store`, `store-js`,
   `files`, `files-std` and `activitypub`, which stands above the engines
   because it checks a signature through `signature`.
@@ -269,7 +270,7 @@ otherwise.
 | `secret`, `clock`, `shown`, `backoff`, `problem`, `json`, `http`, `codegen`, `schedule`, `crypto` (+ `crypto-rustcrypto`) | package | package | no | no | Values, small in every language: crossing into a binding costs more than the work. |
 | `oauth`, `mail`, `gateway`, `forge`, `activitypub` | package | package | no | no | Requests and answers, sessions and documents: a few kilobytes read or written for each message, which crossing into a binding costs more than. |
 | `cassette`, `doctor` | package | package | no | no | Formats a test or a tool in any language writes and reads. |
-| `yaml`, `sse` | package | package | no | no | Text read where the application is: a configuration a person wrote, read once, or an event stream, read a chunk at a time. Each package answers the vectors with its own code, and neither binding carries them. |
+| `yaml`, `sse`, `config` | package | package | no | no | Text read where the application is: a configuration a person wrote, read once or edited a value at a time, or an event stream, read a chunk at a time. Each package answers the vectors with its own code, and neither binding carries them. |
 | `glob`, `codeowners` | package | no | no | no | A PHP application asks who owns the paths a change touches, as the forge asks it; a file is read once and is small, which crossing into a binding costs more than. No TypeScript application asks it. |
 | every other component | no | no | no | no | Rust only (ADR-0007). |
 
@@ -332,7 +333,7 @@ Each feature of the module has a size budget, gzipped, and
   index), `-locale`, `-messageformat`, `-secret`, `-clock`, `-shown`,
   `-backoff`, `-json`, `-http`, `-crypto`, `-crypto-rustcrypto`, `-oauth`,
   `-mail`, `-gateway`, `-forge`, `-activitypub`, `-yaml`, `-sse`, `-glob`,
-  `-codeowners`, `-codegen` and `-schedule`.
+  `-codeowners`, `-codegen`, `-schedule` and `-config`.
   `-bytes` holds what the packages share, the check of the extension's
   version among it, and is no API of its own.
 - `-secret` holds the `Secret` no printer, dump or serialiser shows, and
@@ -414,7 +415,7 @@ lunarlight/
     lunarlight-port/ -yaml/ -glob/ -sse/ -version/ -oauth/
     lunarlight-codeowners/ -hls/ -ci/ -oci/ -files/ -files-std/ -shown/
     lunarlight-backoff/ -mail/ -gateway/ -forge/ -activitypub/ -codegen/
-    lunarlight-schedule/
+    lunarlight-schedule/ -config/
     lunarlight-arch/      architecture tests (2.1, manifests, vectors, versions,
                           READMEs), the table that places every crate, and a
                           binary that prints the core crates, engines, READMEs
@@ -438,7 +439,7 @@ lunarlight/
                           markdown, json, yaml, feed, hls, crypto, signature,
                           messageformat, locale, glob, http, sse, version,
                           oauth, codeowners, oci, mail, gateway, activitypub,
-                          forge, schedule
+                          forge, schedule, config
   deny.toml clippy.toml rustfmt.toml cliff.toml typos.toml lychee.toml justfile
   LICENSE.md (Hippocratic 3.0) NOTICE.md SECURITY.md CONTRIBUTING.md CODE_OF_CONDUCT.md
 ```
@@ -488,7 +489,9 @@ lunarlight/
   `Plural-Forms` reader alone and in a PO header), `locale_read` over
   every reader of `locale`, two of `http` (`http_challenge` over
   `WWW-Authenticate`, and `http_host`, any text held to the host-name
-  grammar), `yaml_read` within its bounds however its aliases multiply,
+  grammar), two of `yaml` (`yaml_read` within its bounds however its
+  aliases multiply, and `yaml_edit`, every `set` and `put` read again
+  holding what it wrote with every other value as it was),
   `glob_match` against a matcher worked out from the definition,
   `sse_feed` cut into chunks anywhere, `version_read` (its order is an
   order), `schedule_read` (an expression and a window read from any
@@ -506,8 +509,11 @@ lunarlight/
   attachment's name and type written so that each reads back as itself),
   two of `gateway` (`gateway_discord` and `gateway_slack`, any frame,
   close and time in any order against what a session promises),
-  `activitypub_read` (any document another server sends) and `forge_read`
-  (any answer to any of a forge's calls).
+  `activitypub_read` (any document another server sends), `forge_read`
+  (any answer to any of a forge's calls) and `config_edit` (a `.env` and an
+  INI file read back as themselves, a value set read back with every other
+  setting as it was, a region put and taken out, and a marked file the
+  caller's until a byte of it changes).
   The `fuzz` workflow runs each of them every night, from the inputs the
   nights before kept, and an input that takes longer than 30 seconds is a
   finding as a panic is.
