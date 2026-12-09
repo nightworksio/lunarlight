@@ -1,10 +1,20 @@
-// The cases `tools/workerd.ts` runs inside workerd: the Ed25519 cases of `vectors/crypto/verify/`,
-// which this package answers for the crypto package, as the Rust adapter answers them for the core
-// crate. Each case carries its path in its input.
+// The cases `tools/workerd.ts` runs inside workerd: the Ed25519 cases of `vectors/crypto/verify/`
+// and every case of the key agreement, the push messages and the coding, which this package answers
+// for the crypto package, as the Rust adapter answers them for the core crate. Each case carries its
+// path in its input.
 import { vectorsOf } from '../../tools/files.ts';
 import type { Vector } from '../../tools/vectors.ts';
 
-const OURS = ['verify/ed25519/', 'verify/eddsa'];
+const OURS = [
+    'verify/ed25519/',
+    'verify/eddsa',
+    'agree/',
+    'agreement-public/',
+    'push-seal/',
+    'push-open/',
+    'coded-seal/',
+    'coded-open/',
+];
 
 /** Each vector this package answers. */
 export function cases(): Vector[] {
