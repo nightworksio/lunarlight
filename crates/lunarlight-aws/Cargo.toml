@@ -30,7 +30,7 @@ url.workspace = true
 zeroize.workspace = true
 
 [dev-dependencies]
-lunarlight-testkit = { workspace = true, features = ["http", "secret"] }
+lunarlight-testkit = { workspace = true, features = ["http", "secret", "vectors"] }
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 
