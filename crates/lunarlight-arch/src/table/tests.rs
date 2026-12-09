@@ -9,6 +9,7 @@ fn the_layers_are_ordered_as_spec_2_2_orders_them() {
     assert!(Layer::Proof < Layer::Umbrella);
     assert!(Layer::Umbrella < Layer::Bindings);
     assert!(Layer::Bindings < Layer::Harnesses);
+    assert!(Layer::Harnesses < Layer::Tools);
 }
 
 #[test]

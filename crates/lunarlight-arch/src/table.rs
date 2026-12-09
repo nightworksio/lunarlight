@@ -64,6 +64,10 @@ pub enum Layer {
     /// where another language's tests ask. They may name any component, and
     /// nothing names them.
     Harnesses,
+    /// Above the harnesses: the programs a project that builds on Lunarlight
+    /// runs, made of components. `check` is the quality baseline of its CI.
+    /// They may name any component, and nothing names them.
+    Tools,
     /// Outside the order: the tooling that checks the workspace. It names no
     /// component but `testkit`, for its tests, and no component names it.
     Tooling,
