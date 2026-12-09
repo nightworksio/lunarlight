@@ -116,23 +116,19 @@ struct Header {
 
 impl Header {
     /// The header of the literal block whose `|` is at byte `at`, or none
-    /// where none is there.
+    /// where none is there. A header has two indicators at most, which the
+    /// reader checked.
     fn read(text: &str, at: usize) -> Option<Self> {
         let rest = text.get(at..)?.strip_prefix('|')?;
-        let mut indent = None;
-        let mut end = at.saturating_add(1);
-        for character in rest.chars().take(2) {
-            match character {
-                '1'..='9' => {
-                    indent = character
-                        .to_digit(10)
-                        .and_then(|digit| usize::try_from(digit).ok());
-                }
-                '+' | '-' => {}
-                _ => break,
-            }
-            end = end.saturating_add(1);
-        }
+        let length = rest
+            .find(|character| !"+-123456789".contains(character))
+            .unwrap_or(rest.len());
+        let indicators = rest.get(..length)?;
+        let indent = indicators
+            .chars()
+            .find_map(|character| character.to_digit(10))
+            .and_then(|digit| usize::try_from(digit).ok());
+        let end = at.saturating_add(1).saturating_add(length);
         Some(Self { indent, end })
     }
 }
