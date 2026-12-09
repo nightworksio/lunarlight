@@ -1,15 +1,18 @@
 //! The `printf` family: C's as GNU gettext reads it, Apple's, and Python's
 //! `%` operator.
 
-use super::scan::{Found, Read, after, bounded, byte, char_end, position, refused, run, slice};
+use super::scan::{
+    Found, Read, after, bounded, byte, char_end, closing, position, refused, run, slice,
+};
 use super::{Placeholder, PlaceholderErrorKind, PlaceholderKind};
 use crate::Span;
 
 /// Which `printf` a message is written for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Dialect {
-    /// C's, with the additions GNU gettext reads: glibc's `I` flag and
-    /// `%m`, and the macros of `<inttypes.h>`.
+    /// C's, with the additions GNU gettext reads: glibc's `I` flag, `%m`,
+    /// the sizes `q` and `Z`, C 23's `%b` and sizes `wN` and `wfN`, and the
+    /// macros of `<inttypes.h>`.
     C,
     /// Foundation's: C's with `%@`, `q`, `D`, `U`, `O` and the variables of
     /// a `.stringsdict`.
@@ -31,7 +34,7 @@ impl Dialect {
     /// The conversions that take an argument.
     fn conversions(self) -> &'static [u8] {
         match self {
-            Self::C => b"diouxXfFeEgGaAcspnCS",
+            Self::C => b"diouxXbfFeEgGaAcspnCS",
             Self::Apple => b"diouxXfFeEgGaAcspnCS@DUO",
             Self::Python => b"diouxXeEfFgGcrsa",
         }
@@ -92,8 +95,8 @@ impl Numbering {
 enum Directive {
     /// Text, such as `%%`, which ends here.
     Literal(usize),
-    /// A placeholder.
-    Found(Placeholder),
+    /// A placeholder, and those of its starred within it.
+    Found(Placeholder, Vec<Placeholder>),
 }
 
 /// The placeholders of `text`, written for `dialect`.
@@ -110,9 +113,12 @@ pub(super) fn read(text: &str, dialect: Dialect) -> Read<Vec<Placeholder>> {
         };
         at = match directive {
             Directive::Literal(end) => end,
-            Directive::Found(placeholder) => {
+            Directive::Found(placeholder, starred) => {
                 let end = placeholder.span.end;
                 found.push(placeholder)?;
+                for star in starred {
+                    found.push(star)?;
+                }
                 end
             }
         };
@@ -134,8 +140,12 @@ fn unknown<T>(text: &str, start: usize, at: usize) -> Read<T> {
     )
 }
 
-/// A star's argument: the next in order, or the one of its place.
-type Star = Option<usize>;
+/// A star: the bytes it is written in, and the place of its argument, or
+/// `None` for the next in order.
+struct Star {
+    span: Span,
+    place: Option<usize>,
+}
 
 /// The width or the precision at `at`: digits, or a star with or without a
 /// place. Where it ends, and its star.
@@ -146,45 +156,59 @@ fn amount(text: &str, at: usize, start: usize, place: bool) -> Read<(usize, Opti
     let digits = after(at, 1);
     let end = run(text, digits, |next| next.is_ascii_digit());
     if !place || end == digits || byte(text, end) != Some(b'$') {
-        return Ok((digits, Some(None)));
+        let star = Star {
+            span: at..digits,
+            place: None,
+        };
+        return Ok((digits, Some(star)));
     }
     let span = start..after(end, 1);
     let number = position(text, digits..end, span.clone())?;
     if number == 0 {
         return refused(PlaceholderErrorKind::BadPosition, span);
     }
-    Ok((after(end, 1), Some(Some(number))))
+    let star = Star {
+        span: at..after(end, 1),
+        place: Some(number),
+    };
+    Ok((after(end, 1), Some(star)))
 }
 
-/// How a star is written in a conversion: `*` for the next argument, `*2$`
-/// for the second.
-fn star(star: Star) -> String {
-    star.map_or_else(|| "*".to_owned(), |place| format!("*{place}$"))
-}
-
-/// The arguments the stars take, in their order, and then the value's: by
-/// its place, or the next in order.
+/// The arguments the starred take, in their order, each a placeholder of an
+/// `int`, as C and Python take a star's; and then the value's: by its
+/// place, or the next in order. A refusal is about the whole directive at
+/// `span`.
 fn take(
+    text: &str,
     numbering: &mut Numbering,
-    stars: &[Star],
+    starred: &[Star],
     place: Option<usize>,
     span: &Span,
-) -> Read<PlaceholderKind> {
-    for star in stars {
-        match star {
-            Some(_) => numbering.named(span)?,
-            None => {
-                numbering.ordered(span)?;
+) -> Read<(PlaceholderKind, Vec<Placeholder>)> {
+    let mut taken = Vec::new();
+    for star in starred {
+        let kind = match star.place {
+            Some(place) => {
+                numbering.named(span)?;
+                PlaceholderKind::Positional(place)
             }
-        }
+            None => PlaceholderKind::Next(numbering.ordered(span)?),
+        };
+        taken.push(Placeholder {
+            span: star.span.clone(),
+            kind,
+            format: slice(text, star.span.clone()).to_owned(),
+            conversion: Some("d".to_owned()),
+        });
     }
-    match place {
+    let kind = match place {
         Some(place) => {
             numbering.named(span)?;
-            Ok(PlaceholderKind::Positional(place))
+            PlaceholderKind::Positional(place)
         }
-        None => numbering.ordered(span).map(PlaceholderKind::Next),
-    }
+        None => PlaceholderKind::Next(numbering.ordered(span)?),
+    };
+    Ok((kind, taken))
 }
 
 /// A directive of C or Apple at `start`.
@@ -211,21 +235,13 @@ fn c(text: &str, start: usize, dialect: Dialect, numbering: &mut Numbering) -> R
     let flags = dialect.flags();
     at = run(text, at, |next| flags.contains(&next));
     let mut starred = Vec::new();
-    let mut written = String::new();
     let (end, width) = amount(text, at, start, true)?;
     at = end;
-    if let Some(width) = width {
-        starred.push(width);
-        written.push_str(&star(width));
-    }
+    starred.extend(width);
     if byte(text, at) == Some(b'.') {
         let (end, precision) = amount(text, after(at, 1), start, true)?;
         at = end;
-        if let Some(precision) = precision {
-            starred.push(precision);
-            written.push('.');
-            written.push_str(&star(precision));
-        }
+        starred.extend(precision);
     }
     let size = size(text, at, dialect);
     at = after(at, size.len());
@@ -237,28 +253,32 @@ fn c(text: &str, start: usize, dialect: Dialect, numbering: &mut Numbering) -> R
         b'%' => return Ok(Directive::Literal(end)),
         b'm' if dialect == Dialect::C => return Ok(Directive::Literal(end)),
         b'<' if dialect == Dialect::C => {
-            return macro_(text, start, at, &written, place, &starred, numbering);
+            return macro_(text, start, at, place, &starred, numbering);
         }
         letter if dialect.conversions().contains(&letter) => letter,
         _ => return unknown(text, start, at),
     };
     let span = start..end;
-    let kind = take(numbering, &starred, place, &span)?;
-    written.push_str(&c_type(size, letter));
-    Ok(Directive::Found(Placeholder {
+    let (kind, starred) = take(text, numbering, &starred, place, &span)?;
+    let placeholder = Placeholder {
         format: slice(text, format..end).to_owned(),
         span,
         kind,
-        conversion: Some(written),
-    }))
+        conversion: Some(c_type(size, letter)),
+    };
+    Ok(Directive::Found(placeholder, starred))
 }
 
 /// The size of a C or Apple conversion at `at`, as it is written.
 fn size(text: &str, at: usize, dialect: Dialect) -> &str {
     let rest = text.get(at..).unwrap_or_default();
     let sizes: &[&str] = match dialect {
+        Dialect::C => &[
+            "hh", "ll", "h", "l", "j", "z", "Z", "t", "L", "q", "w8", "w16", "w32", "w64", "wf8",
+            "wf16", "wf32", "wf64",
+        ],
         Dialect::Apple => &["hh", "ll", "h", "l", "j", "z", "t", "L", "q"],
-        Dialect::C | Dialect::Python => &["hh", "ll", "h", "l", "j", "z", "t", "L"],
+        Dialect::Python => &[],
     };
     sizes
         .iter()
@@ -267,11 +287,14 @@ fn size(text: &str, at: usize, dialect: Dialect) -> &str {
         .unwrap_or_default()
 }
 
-/// The type of a C or Apple value, as one `printf` spelling names it.
+/// The type of a C or Apple value, as one `printf` spelling names it, with
+/// the sizes gettext takes for one written as one: `L`, `ll` and `q` are
+/// `ll` before an integer and `L` before a floating conversion, before
+/// which an `l` says nothing, and `Z` is `z`.
 fn c_type(size: &str, conversion: u8) -> String {
     let letter = match conversion {
         b'd' | b'i' | b'D' => "d",
-        b'o' | b'u' | b'x' | b'X' | b'U' | b'O' => "u",
+        b'o' | b'u' | b'x' | b'X' | b'b' | b'U' | b'O' => "u",
         b'c' => "c",
         b's' => "s",
         b'p' => "p",
@@ -279,11 +302,17 @@ fn c_type(size: &str, conversion: u8) -> String {
         b'@' => "@",
         b'C' => return "lc".to_owned(),
         b'S' => return "ls".to_owned(),
-        // Every floating conversion, which is all that is left. An `l`
-        // before one says nothing, as C 99 says.
-        _ => return if size == "L" { "Lf" } else { "f" }.to_owned(),
+        // Every floating conversion, which is all that is left.
+        _ => {
+            let long = matches!(size, "L" | "ll" | "q");
+            return if long { "Lf" } else { "f" }.to_owned();
+        }
     };
-    let size = if size == "q" { "ll" } else { size };
+    let size = match size {
+        "L" | "q" => "ll",
+        "Z" => "z",
+        other => other,
+    };
     format!("{size}{letter}")
 }
 
@@ -293,9 +322,8 @@ fn macro_(
     text: &str,
     start: usize,
     at: usize,
-    prefix: &str,
     place: Option<usize>,
-    taken: &[Star],
+    starred: &[Star],
     numbering: &mut Numbering,
 ) -> Read<Directive> {
     let Some(length) = text.get(at..).and_then(|rest| rest.find('>')) else {
@@ -307,14 +335,15 @@ fn macro_(
         return refused(PlaceholderErrorKind::UnknownConversion, start..end);
     };
     let span = start..end;
-    let kind = take(numbering, taken, place, &span)?;
+    let (kind, starred) = take(text, numbering, starred, place, &span)?;
     let width = name.get(4..).unwrap_or_default();
-    Ok(Directive::Found(Placeholder {
+    let placeholder = Placeholder {
         format: slice(text, after(start, 1)..end).to_owned(),
         span,
         kind,
-        conversion: Some(format!("{prefix}<PRI{letter}{width}>")),
-    }))
+        conversion: Some(format!("<PRI{letter}{width}>")),
+    };
+    Ok(Directive::Found(placeholder, starred))
 }
 
 /// The type a macro's name gives, `d` or `u`, where it is one of C's.
@@ -351,14 +380,15 @@ fn variable(
     if length == 0 {
         return refused(PlaceholderErrorKind::EmptyName, span);
     }
-    let kind = take(numbering, &[], place, &span)?;
+    let (kind, starred) = take(text, numbering, &[], place, &span)?;
     let written = slice(text, at..end).to_owned();
-    Ok(Directive::Found(Placeholder {
+    let placeholder = Placeholder {
         span,
         kind,
         conversion: Some(written.clone()),
         format: written,
-    }))
+    };
+    Ok(Directive::Found(placeholder, starred))
 }
 
 /// A directive of Python's `%` operator at `start`.
@@ -369,27 +399,21 @@ fn python(text: &str, start: usize, numbering: &mut Numbering) -> Read<Directive
     }
     let mut key = None;
     if byte(text, at) == Some(b'(') {
-        let close = closing(text, at).map_or_else(|| unterminated(text, start), Ok)?;
+        let close = closing(text, after(at, 1), text.len(), *b"()")
+            .map_or_else(|| unterminated(text, start), Ok)?;
         key = Some(slice(text, after(at, 1)..close).to_owned());
         at = after(close, 1);
     }
     let format = at;
     at = run(text, at, |next| Dialect::Python.flags().contains(&next));
-    let mut starred = 0_usize;
-    let mut written = String::new();
+    let mut starred = Vec::new();
     let (end, width) = amount(text, at, start, false)?;
     at = end;
-    if width.is_some() {
-        starred = after(starred, 1);
-        written.push('*');
-    }
+    starred.extend(width);
     if byte(text, at) == Some(b'.') {
         let (end, precision) = amount(text, after(at, 1), start, false)?;
         at = end;
-        if precision.is_some() {
-            starred = after(starred, 1);
-            written.push_str(".*");
-        }
+        starred.extend(precision);
     }
     if matches!(byte(text, at), Some(b'h' | b'l' | b'L')) {
         at = after(at, 1);
@@ -402,45 +426,27 @@ fn python(text: &str, start: usize, numbering: &mut Numbering) -> Read<Directive
     }
     let end = after(at, 1);
     let span = start..end;
-    let kind = match key {
+    let (kind, starred) = match key {
         Some(key) => {
-            if starred > 0 {
+            if !starred.is_empty() {
                 return refused(PlaceholderErrorKind::MixedArguments, span);
             }
             numbering.named(&span)?;
-            PlaceholderKind::Named(key)
+            (PlaceholderKind::Named(key), Vec::new())
         }
-        None => take(numbering, &vec![None; starred], None, &span)?,
+        None => take(text, numbering, &starred, None, &span)?,
     };
-    written.push_str(match conversion {
+    let conversion = match conversion {
         b'd' | b'i' | b'o' | b'u' | b'x' | b'X' => "d",
         b'c' => "c",
         b's' | b'r' | b'a' => "s",
         _ => "f",
-    });
-    Ok(Directive::Found(Placeholder {
+    };
+    let placeholder = Placeholder {
         format: slice(text, format..end).to_owned(),
         span,
         kind,
-        conversion: Some(written),
-    }))
-}
-
-/// The `)` that closes the `(` at `open`, with the parentheses between in
-/// pairs, as Python reads a key.
-fn closing(text: &str, open: usize) -> Option<usize> {
-    let mut depth = 0_usize;
-    for (offset, next) in text.as_bytes().get(open..)?.iter().enumerate() {
-        match next {
-            b'(' => depth = after(depth, 1),
-            b')' => {
-                depth = depth.saturating_sub(1);
-                if depth == 0 {
-                    return Some(after(open, offset));
-                }
-            }
-            _ => {}
-        }
-    }
-    None
+        conversion: Some(conversion.to_owned()),
+    };
+    Ok(Directive::Found(placeholder, starred))
 }
