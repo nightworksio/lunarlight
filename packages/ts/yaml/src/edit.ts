@@ -71,10 +71,6 @@ function edit(
     let written: string;
     try {
         read(text, options);
-        const directive = reserved(chars);
-        if (directive !== undefined) {
-            throw refusal('syntax', chars, directive);
-        }
         const found = new Walker(chars, path).walk();
         if (found.scalar) {
             written = replaced(chars, found, value);
@@ -441,23 +437,6 @@ function afterDash(chars: readonly string[], start: number): number | undefined 
     }
     const dash = onLine.slice(0, hash).lastIndexOf('-');
     return dash < 0 ? undefined : line + dash + 1;
-}
-
-/**
- * Where a reserved directive, any but `%YAML` and `%TAG`, holds a character beyond ASCII, in
- * characters. The parser counts the rest of such a line in bytes where it counts characters
- * everywhere else, so no place after it can be told, and a text with one is not edited.
- */
-function reserved(chars: readonly string[]): number | undefined {
-    let at = 0;
-    for (const line of chars.join('').split(/(?<=\n)/u)) {
-        const name = /^%([^ \t\r\n]*)/u.exec(line)?.[1];
-        if (name !== undefined && name !== 'YAML' && name !== 'TAG' && /[^\0-\x7F]/u.test(line)) {
-            return at;
-        }
-        at += Array.from(line).length;
-    }
-    return undefined;
 }
 
 /** Whether the target already says what `value` says. */
