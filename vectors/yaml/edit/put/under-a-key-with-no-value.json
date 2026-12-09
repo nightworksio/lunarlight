@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/put/under-a-key-with-no-value",
+  "input": {
+    "text": "a:\n",
+    "path": [
+      "a",
+      "b"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "error": "mismatch"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/same-integer-another-spelling",
+  "input": {
+    "text": "a: 0o17\n",
+    "path": [
+      "a"
+    ],
+    "value": 15
+  },
+  "expect": {
+    "ok": "a: 0o17\n"
+  }
+}

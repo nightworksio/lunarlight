@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/a-text-the-reader-refuses",
+  "input": {
+    "text": "a: !!str 1\n",
+    "path": [
+      "a"
+    ],
+    "value": 2
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

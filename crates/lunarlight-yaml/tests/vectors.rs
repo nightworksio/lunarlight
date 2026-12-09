@@ -15,6 +15,11 @@
 //!   from 1. Only what this reader refuses of YAML is asked here. Where a
 //!   text that is not YAML is refused is the parser's own answer, and no
 //!   vector holds it.
+//! - `edit/set/…` and `edit/put/…`: the text with the scalar at `path`
+//!   written as `value`, by `edit::set` or by `edit::put`. `input` also
+//!   has `path`, a list of steps, and `value`: `null`, a boolean, an
+//!   integer as below, or a string. `expect` is `{ "ok": <text> }`, or the
+//!   kind of the error.
 //!
 //! # The shape of a value
 //!
@@ -48,6 +53,7 @@ mod directory {
 #[cfg(test)]
 mod runner {
     use lunarlight_testkit::vectors::answer_every;
+    use lunarlight_yaml::edit::{self, Scalar};
     use lunarlight_yaml::{Document, Error, Limits, Node, Options, Value, read, read_all};
     use serde::Deserialize;
     use serde_json::{Map, Value as Json, json};
@@ -70,6 +76,11 @@ mod runner {
     struct Input {
         text: String,
         limits: Option<Bounds>,
+        /// The steps to the value an edit writes.
+        path: Option<Vec<String>>,
+        /// The value an edit writes, which may be `null`.
+        #[serde(default)]
+        value: Json,
     }
 
     /// The bounds a vector reads within.
@@ -213,6 +224,27 @@ mod runner {
                 let values: Vec<Json> = documents.iter().map(Document::root).map(value).collect();
                 Json::Array(values)
             }))
+        } else if let Some(how) = case.strip_prefix("edit/") {
+            let path: Vec<&str> = input.path.iter().flatten().map(String::as_str).collect();
+            let value = match &input.value {
+                Json::Null => Scalar::Null,
+                Json::Bool(value) => Scalar::Bool(*value),
+                Json::String(text) => Scalar::Text(text),
+                Json::Number(number) => Scalar::Integer(number.as_i64().expect("an integer")),
+                Json::Object(tagged) => Scalar::Integer(
+                    tagged["$integer"]
+                        .as_str()
+                        .and_then(|decimal| decimal.parse().ok())
+                        .expect("an integer written as text"),
+                ),
+                Json::Array(_) => panic!("{case}: a value is a scalar"),
+            };
+            let edited = if how.starts_with("put/") {
+                edit::put(&input.text, &path, value, &options)
+            } else {
+                edit::set(&input.text, &path, value, &options)
+            };
+            answered(edited.map(Json::String))
         } else if case.starts_with("where/") {
             match read(&input.text, &options) {
                 Ok(document) => json!({ "ok": { "read": value(document.root()) } }),

@@ -1,0 +1,335 @@
+use super::*;
+use crate::Limits;
+
+fn set_in(text: &str, path: &str, value: Scalar<'_>) -> Result<String, &'static str> {
+    let path: Vec<&str> = if path.is_empty() {
+        Vec::new()
+    } else {
+        path.split('.').collect()
+    };
+    set(text, &path, value, &Options::new()).map_err(|error| error.kind())
+}
+
+fn put_in(text: &str, path: &str, value: Scalar<'_>) -> Result<String, &'static str> {
+    let path: Vec<&str> = path.split('.').collect();
+    put(text, &path, value, &Options::new()).map_err(|error| error.kind())
+}
+
+/// A configuration a person keeps, with a comment for every setting.
+const KEPT: &str = "\
+# Where each curator is reached.
+sonarr:
+  main:
+    base_url: http://sonarr:8989 # the address inside the stack
+    api_key: old
+    include:
+      - template: sonarr-quality-definition-series
+
+# Film.
+radarr:
+  main:
+    base_url: 'http://radarr:7878'
+    api_key: \"old\"
+";
+
+#[test]
+fn a_value_set_changes_its_own_bytes_and_no_others() {
+    let written = set_in(
+        KEPT,
+        "sonarr.main.base_url",
+        Scalar::Text("http://other:8989"),
+    )
+    .unwrap();
+    assert_eq!(
+        written,
+        KEPT.replace("http://sonarr:8989 #", "http://other:8989 #"),
+        "the comment after the value stays on its line"
+    );
+    let written = set_in(KEPT, "sonarr.main.api_key", Scalar::Text("new")).unwrap();
+    assert_eq!(written, KEPT.replacen("api_key: old", "api_key: new", 1));
+}
+
+#[test]
+fn a_quoted_value_stays_in_its_quotes() {
+    let written = set_in(KEPT, "radarr.main.base_url", Scalar::Text("http://it's:1")).unwrap();
+    assert!(
+        written.contains("base_url: 'http://it''s:1'\n"),
+        "{written}"
+    );
+    let written = set_in(KEPT, "radarr.main.api_key", Scalar::Text("a\"b")).unwrap();
+    assert!(written.contains("api_key: \"a\\\"b\"\n"), "{written}");
+    let written = set_in(KEPT, "radarr.main.base_url", Scalar::Text("two\nlines")).unwrap();
+    assert!(written.contains("base_url: \"two\\nlines\"\n"), "{written}");
+}
+
+#[test]
+fn a_plain_value_is_quoted_where_it_would_read_as_something_else() {
+    let cases = [
+        ("yes", "yes"),
+        ("true", "'true'"),
+        ("12", "'12'"),
+        ("~", "'~'"),
+        ("", "''"),
+        ("a: b", "'a: b'"),
+        ("- item", "'- item'"),
+        ("tab\there", "'tab\there'"),
+        ("bell\u{7}", "\"bell\\a\""),
+    ];
+    for (value, spelled) in cases {
+        let written = set_in("a: x\n", "a", Scalar::Text(value)).unwrap();
+        assert_eq!(written, format!("a: {spelled}\n"), "{value:?}");
+        let read = read(&written, &Options::new()).unwrap();
+        assert_eq!(
+            read.root().get("a").and_then(crate::Node::as_str),
+            Some(value)
+        );
+    }
+}
+
+#[test]
+fn a_typed_value_is_written_plainly_whatever_was_there() {
+    assert_eq!(
+        set_in("a: 'x'\n", "a", Scalar::Integer(-8)).unwrap(),
+        "a: -8\n"
+    );
+    assert_eq!(
+        set_in("a: \"x\"\n", "a", Scalar::Bool(true)).unwrap(),
+        "a: true\n"
+    );
+    assert_eq!(
+        set_in("a: x\n", "a", Scalar::Bool(false)).unwrap(),
+        "a: false\n"
+    );
+    assert_eq!(set_in("a: x\n", "a", Scalar::Null).unwrap(), "a: null\n");
+}
+
+#[test]
+fn a_value_that_says_the_same_is_left_as_it_is() {
+    for (text, value) in [
+        ("a: 'x' # c\n", Scalar::Text("x")),
+        ("a: ~\n", Scalar::Null),
+        ("a: TRUE\n", Scalar::Bool(true)),
+        ("a: 0x10\n", Scalar::Integer(16)),
+    ] {
+        assert_eq!(set_in(text, "a", value).unwrap(), text);
+    }
+    assert_eq!(
+        set_in("a: '1'\n", "a", Scalar::Integer(1)).unwrap(),
+        "a: 1\n"
+    );
+}
+
+#[test]
+fn a_value_written_as_nothing_is_written_after_its_colon() {
+    assert_eq!(
+        set_in("a:\nb: 1\n", "a", Scalar::Text("x")).unwrap(),
+        "a: x\nb: 1\n"
+    );
+    assert_eq!(
+        set_in("a: # why\n", "a", Scalar::Integer(1)).unwrap(),
+        "a: 1 # why\n"
+    );
+    assert_eq!(
+        set_in("- \n- b\n", "0", Scalar::Text("x")).unwrap(),
+        "- x\n- b\n"
+    );
+}
+
+#[test]
+fn a_block_scalar_is_replaced_and_the_blank_lines_after_it_stay() {
+    let text = "a: |\n  one\n  two\n\n# next\nb: 1\n";
+    assert_eq!(
+        set_in(text, "a", Scalar::Text("three")).unwrap(),
+        "a: three\n\n# next\nb: 1\n"
+    );
+}
+
+#[test]
+fn a_value_in_a_flow_collection_is_quoted_where_flow_reads_it_otherwise() {
+    assert_eq!(
+        set_in("a: {b: c}\n", "a.b", Scalar::Text("d,e")).unwrap(),
+        "a: {b: 'd,e'}\n"
+    );
+    assert_eq!(
+        set_in("a: [x, y]\n", "a.1", Scalar::Text("z")).unwrap(),
+        "a: [x, z]\n"
+    );
+}
+
+#[test]
+fn the_document_itself_and_items_are_reached_by_the_path() {
+    assert_eq!(set_in("old\n", "", Scalar::Text("new")).unwrap(), "new\n");
+    let text = "- name: a\n  port: 1\n- name: b\n  port: 2\n";
+    assert_eq!(
+        set_in(text, "1.port", Scalar::Integer(3)).unwrap(),
+        "- name: a\n  port: 1\n- name: b\n  port: 3\n"
+    );
+}
+
+#[test]
+fn a_path_that_leads_nowhere_is_refused_by_why() {
+    assert_eq!(set_in("a: 1\n", "b", Scalar::Null), Err("no_path"));
+    assert_eq!(set_in("a: [1]\n", "a.1", Scalar::Null), Err("no_path"));
+    assert_eq!(set_in("a: [1]\n", "a.01", Scalar::Null), Err("mismatch"));
+    assert_eq!(set_in("a: [1]\n", "a.x", Scalar::Null), Err("mismatch"));
+    assert_eq!(set_in("a: 1\n", "a.b", Scalar::Null), Err("mismatch"));
+    assert_eq!(set_in("a: {b: 1}\n", "a", Scalar::Null), Err("not_scalar"));
+    assert_eq!(set_in("a: {b: 1}\n", "", Scalar::Null), Err("not_scalar"));
+    assert_eq!(set_in("a: &x 1\nb: *x\n", "b", Scalar::Null), Err("shared"));
+    assert_eq!(set_in("a: &x 1\nb: *x\n", "a", Scalar::Null), Err("shared"));
+    assert_eq!(set_in("a: &x {c: 1}\n", "a.c", Scalar::Null), Err("shared"));
+    assert_eq!(set_in("a: *x\n", "a", Scalar::Null), Err("syntax"));
+    assert_eq!(set_in("# nothing\n", "a", Scalar::Null), Err("empty"));
+}
+
+#[test]
+fn the_path_is_looked_for_past_values_beside_it() {
+    let text = "a: &x [1, {b: 2}]\nc: *x\nd:\n  - e: |\n      f\n  - g\nh: i\n";
+    assert_eq!(
+        set_in(text, "h", Scalar::Text("j")).unwrap(),
+        text.replace("h: i", "h: j")
+    );
+}
+
+#[test]
+fn a_key_put_is_added_after_the_last_member_of_its_mapping() {
+    let written = put_in(KEPT, "sonarr.main.quality", Scalar::Text("web")).unwrap();
+    assert_eq!(
+        written,
+        KEPT.replace(
+            "      - template: sonarr-quality-definition-series\n",
+            "      - template: sonarr-quality-definition-series\n    quality: web\n"
+        )
+    );
+    let written = put_in(KEPT, "lidarr.main.api_key", Scalar::Text("k")).unwrap();
+    assert_eq!(written, format!("{KEPT}lidarr:\n  main:\n    api_key: k\n"));
+}
+
+#[test]
+fn a_mapping_made_on_the_way_is_indented_as_the_text_indents() {
+    let text = "a:\n    b: 1\n";
+    assert_eq!(
+        put_in(text, "a.c.d", Scalar::Integer(2)).unwrap(),
+        "a:\n    b: 1\n    c:\n        d: 2\n"
+    );
+    assert_eq!(
+        put_in("a: 1\n", "b.c", Scalar::Integer(2)).unwrap(),
+        "a: 1\nb:\n  c: 2\n"
+    );
+}
+
+#[test]
+fn a_key_put_takes_the_text_s_line_end_and_ends_a_last_line_first() {
+    assert_eq!(
+        put_in("a: 1\r\n", "b", Scalar::Integer(2)).unwrap(),
+        "a: 1\r\nb: 2\r\n"
+    );
+    assert_eq!(
+        put_in("a: 1\rc: 3", "b", Scalar::Integer(2)).unwrap(),
+        "a: 1\rc: 3\rb: 2\r"
+    );
+    assert_eq!(
+        put_in("a: 1", "b", Scalar::Integer(2)).unwrap(),
+        "a: 1\nb: 2\n"
+    );
+    assert_eq!(
+        put_in("a: 1 # c", "b", Scalar::Integer(2)).unwrap(),
+        "a: 1 # c\nb: 2\n"
+    );
+}
+
+#[test]
+fn a_key_put_after_a_block_scalar_leaves_the_block_its_line_breaks() {
+    let text = "m:\n  a: |+\n    x\n\n# after\n";
+    assert_eq!(
+        put_in(text, "m.b", Scalar::Integer(1)).unwrap(),
+        "m:\n  a: |+\n    x\n\n  b: 1\n# after\n"
+    );
+}
+
+#[test]
+fn a_key_put_into_a_mapping_of_a_sequence_takes_the_column_of_its_keys() {
+    let text = "- a: 1\n- b: 2\n";
+    assert_eq!(
+        put_in(text, "0.c", Scalar::Integer(3)).unwrap(),
+        "- a: 1\n  c: 3\n- b: 2\n"
+    );
+}
+
+#[test]
+fn a_key_put_into_a_text_with_no_document_starts_its_mapping() {
+    assert_eq!(put_in("", "a", Scalar::Integer(1)).unwrap(), "a: 1\n");
+    assert_eq!(
+        put_in("# settings", "a.b", Scalar::Integer(1)).unwrap(),
+        "# settings\na:\n  b: 1\n"
+    );
+    assert_eq!(
+        put(" \n", &[], Scalar::Null, &Options::new()).map_err(|error| error.kind()),
+        Err("empty")
+    );
+}
+
+#[test]
+fn a_new_key_is_quoted_where_it_would_read_as_something_else() {
+    assert_eq!(
+        put_in("a: 1\n", "<<", Scalar::Integer(2)).unwrap(),
+        "a: 1\n'<<': 2\n"
+    );
+    assert_eq!(
+        put_in("a: 1\n", "1", Scalar::Integer(2)).unwrap(),
+        "a: 1\n'1': 2\n"
+    );
+    assert_eq!(
+        put_in("a: 1\n", "b\nc", Scalar::Integer(2)).unwrap(),
+        "a: 1\n\"b\\nc\": 2\n"
+    );
+}
+
+#[test]
+fn a_key_is_never_added_to_a_flow_mapping_or_an_item_to_a_sequence() {
+    assert_eq!(put_in("a: {b: 1}\n", "a.c", Scalar::Null), Err("flow"));
+    assert_eq!(put_in("a: [1]\n", "a.1", Scalar::Null), Err("no_path"));
+    assert_eq!(put_in("a: [1]\n", "a.x", Scalar::Null), Err("mismatch"));
+    assert_eq!(put_in("a:\n", "a.b", Scalar::Null), Err("mismatch"));
+}
+
+#[test]
+fn an_edit_that_would_pass_the_bounds_is_refused() {
+    let options = Options::new().limits(Limits::new(8, 4));
+    let refused = set("a: 1\n", &["a"], Scalar::Text("longer"), &options).unwrap_err();
+    assert_eq!(refused.kind(), "too_large");
+    let refused = set(
+        "a: 1\n",
+        &["a"],
+        Scalar::Null,
+        &Options::new().limits(Limits::new(2, 4)),
+    );
+    assert_eq!(refused.map_err(|error| error.kind()), Err("too_large"));
+}
+
+#[test]
+fn an_error_names_where_the_path_stops() {
+    let refused = set("a:\n  b: 1\n", &["a", "c"], Scalar::Null, &Options::new()).unwrap_err();
+    assert_eq!((refused.at(), refused.line()), (5, 2));
+}
+
+#[test]
+fn a_scalar_shows_its_kind_and_not_what_it_says() {
+    assert_eq!(format!("{:?}", Scalar::Text("secret")), "string");
+    assert_eq!(format!("{:?}", Scalar::Integer(1)), "integer");
+    assert_eq!(format!("{:?}", Scalar::Bool(true)), "bool");
+    assert_eq!(format!("{:?}", Scalar::Null), "null");
+}
+
+#[test]
+fn the_helpers_answer_at_the_edges_of_a_text() {
+    assert_eq!(index("0"), Some(0));
+    assert_eq!(index("10"), Some(10));
+    assert_eq!(index(""), None);
+    assert_eq!(index("99999999999999999999999"), None);
+    assert_eq!(after_line("a", 0), 0);
+    assert_eq!(after_line("a\nb", 1), 2);
+    assert_eq!(line_end("a"), "\n");
+    assert_eq!(column("ab\ncd", 4), 1);
+    assert_eq!(trimmed("a \n\n", 4), 1);
+}

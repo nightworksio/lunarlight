@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "edit/put/new-section-at-the-end",
+  "input": {
+    "text": "# Where each curator is reached.\nsonarr:\n  main:\n    base_url: http://sonarr:8989 # the address inside the stack\n    api_key: old\n    include:\n      - template: sonarr-quality-definition-series\n\n# Film.\nradarr:\n  main:\n    base_url: 'http://radarr:7878'\n    api_key: \"old\"\n",
+    "path": [
+      "lidarr",
+      "main",
+      "api_key"
+    ],
+    "value": "k"
+  },
+  "expect": {
+    "ok": "# Where each curator is reached.\nsonarr:\n  main:\n    base_url: http://sonarr:8989 # the address inside the stack\n    api_key: old\n    include:\n      - template: sonarr-quality-definition-series\n\n# Film.\nradarr:\n  main:\n    base_url: 'http://radarr:7878'\n    api_key: \"old\"\nlidarr:\n  main:\n    api_key: k\n"
+  }
+}

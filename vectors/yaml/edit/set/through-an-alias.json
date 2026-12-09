@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/through-an-alias",
+  "input": {
+    "text": "a: &x 1\nb: *x\n",
+    "path": [
+      "b"
+    ],
+    "value": 2
+  },
+  "expect": {
+    "error": "shared"
+  }
+}

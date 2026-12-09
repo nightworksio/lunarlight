@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/text-read-as-boolean-is-quoted",
+  "input": {
+    "text": "a: x\n",
+    "path": [
+      "a"
+    ],
+    "value": "true"
+  },
+  "expect": {
+    "ok": "a: 'true'\n"
+  }
+}

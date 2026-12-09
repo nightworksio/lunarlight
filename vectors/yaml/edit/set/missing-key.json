@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/missing-key",
+  "input": {
+    "text": "a: 1\n",
+    "path": [
+      "b"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "error": "no_path"
+  }
+}

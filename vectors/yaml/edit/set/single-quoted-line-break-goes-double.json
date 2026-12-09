@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/single-quoted-line-break-goes-double",
+  "input": {
+    "text": "a: 'x'\n",
+    "path": [
+      "a"
+    ],
+    "value": "x\ny"
+  },
+  "expect": {
+    "ok": "a: \"x\\ny\"\n"
+  }
+}

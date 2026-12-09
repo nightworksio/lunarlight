@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/put/last-line-ended-first",
+  "input": {
+    "text": "a: 1 # c",
+    "path": [
+      "b"
+    ],
+    "value": 2
+  },
+  "expect": {
+    "ok": "a: 1 # c\nb: 2\n"
+  }
+}

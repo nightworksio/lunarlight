@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "edit/put/indented-as-the-text-indents",
+  "input": {
+    "text": "a:\n    b: 1\n",
+    "path": [
+      "a",
+      "c",
+      "d"
+    ],
+    "value": 2
+  },
+  "expect": {
+    "ok": "a:\n    b: 1\n    c:\n        d: 2\n"
+  }
+}

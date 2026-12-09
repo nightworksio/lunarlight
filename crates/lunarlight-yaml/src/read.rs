@@ -91,7 +91,7 @@ fn documents(text: &str, options: &Options, stream: Stream) -> Result<Vec<Docume
 
 /// Where a character is in bytes. The parser counts characters, and a
 /// place is a byte.
-struct Offsets {
+pub(crate) struct Offsets {
     /// The byte each character starts at, for a text that is not ASCII
     /// alone: in one that is, a character is a byte.
     starts: Option<Vec<usize>>,
@@ -100,7 +100,7 @@ struct Offsets {
 }
 
 impl Offsets {
-    fn new(text: &str) -> Self {
+    pub(crate) fn new(text: &str) -> Self {
         let starts = (!text.is_ascii()).then(|| text.char_indices().map(|(at, _)| at).collect());
         Self {
             starts,
@@ -109,7 +109,7 @@ impl Offsets {
     }
 
     /// The byte the character `index` starts at.
-    fn byte(&self, index: usize) -> usize {
+    pub(crate) fn byte(&self, index: usize) -> usize {
         match &self.starts {
             Some(starts) => starts.get(index).copied().unwrap_or(self.end),
             None => index.min(self.end),
@@ -460,7 +460,7 @@ impl Reader {
 
 /// What the scalar `text` is: by the core schema where it is written
 /// plainly, and text otherwise.
-fn held(text: &str, style: ScalarStyle) -> Result<Held, Kind> {
+pub(crate) fn held(text: &str, style: ScalarStyle) -> Result<Held, Kind> {
     if style != ScalarStyle::Plain {
         return Ok(Held::String(text.into()));
     }

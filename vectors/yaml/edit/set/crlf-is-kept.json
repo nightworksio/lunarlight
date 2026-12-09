@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/crlf-is-kept",
+  "input": {
+    "text": "a: 1\r\nb: 2\r\n",
+    "path": [
+      "b"
+    ],
+    "value": 3
+  },
+  "expect": {
+    "ok": "a: 1\r\nb: 3\r\n"
+  }
+}

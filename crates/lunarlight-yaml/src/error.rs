@@ -64,6 +64,22 @@ pub enum Kind {
         /// The most bytes the caller allows.
         limit: usize,
     },
+    /// A path to edit names a key or an index the text does not have. A
+    /// key that is not there is added only where it is asked for, and an
+    /// item never is.
+    NoPath,
+    /// A path to edit steps into a scalar, or names an item of a sequence
+    /// by what is no index.
+    Mismatch,
+    /// A path to edit names a sequence or a mapping, where only a scalar is
+    /// written over.
+    NotScalar,
+    /// A path to edit reaches its value through an alias or an anchor: a
+    /// change there would change every value that names it too.
+    Shared,
+    /// A key would be added to a flow mapping, such as `{a: 1}`. Keys are
+    /// added to a block mapping alone, each in a line of its own.
+    Flow,
 }
 
 impl Kind {
@@ -85,6 +101,11 @@ impl Kind {
             Self::TooDeep { .. } => "too_deep",
             Self::TooMany { .. } => "too_many",
             Self::TooLong { .. } => "too_long",
+            Self::NoPath => "no_path",
+            Self::Mismatch => "mismatch",
+            Self::NotScalar => "not_scalar",
+            Self::Shared => "shared",
+            Self::Flow => "flow",
         }
     }
 }
@@ -114,6 +135,11 @@ impl fmt::Display for Kind {
                 f,
                 "the values say more than {limit} bytes once the aliases are expanded"
             ),
+            Self::NoPath => f.write_str("the path names no value"),
+            Self::Mismatch => f.write_str("the path steps into a value of another kind"),
+            Self::NotScalar => f.write_str("the path names a sequence or a mapping"),
+            Self::Shared => f.write_str("the path reaches its value through an alias or an anchor"),
+            Self::Flow => f.write_str("a key would be added to a flow mapping"),
         }
     }
 }

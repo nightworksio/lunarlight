@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/put/mapping-in-a-sequence-takes-its-column",
+  "input": {
+    "text": "- a: 1\n- b: 2\n",
+    "path": [
+      "0",
+      "c"
+    ],
+    "value": 3
+  },
+  "expect": {
+    "ok": "- a: 1\n  c: 3\n- b: 2\n"
+  }
+}

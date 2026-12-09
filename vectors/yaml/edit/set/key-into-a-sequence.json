@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/set/key-into-a-sequence",
+  "input": {
+    "text": "a: [1]\n",
+    "path": [
+      "a",
+      "b"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "error": "mismatch"
+  }
+}

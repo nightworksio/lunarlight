@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/put/into-comments-alone",
+  "input": {
+    "text": "# settings",
+    "path": [
+      "a",
+      "b"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "ok": "# settings\na:\n  b: 1\n"
+  }
+}

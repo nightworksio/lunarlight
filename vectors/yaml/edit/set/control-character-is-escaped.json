@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/control-character-is-escaped",
+  "input": {
+    "text": "a: x\n",
+    "path": [
+      "a"
+    ],
+    "value": "\u0001\u0085\u2028\ufeff"
+  },
+  "expect": {
+    "ok": "a: \"\\x01\\x85\\u2028\\ufeff\"\n"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/put/existing-key-is-set",
+  "input": {
+    "text": "a: 1\n",
+    "path": [
+      "a"
+    ],
+    "value": 2
+  },
+  "expect": {
+    "ok": "a: 2\n"
+  }
+}

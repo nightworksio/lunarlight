@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "edit/set/large-integer",
+  "input": {
+    "text": "a: x\n",
+    "path": [
+      "a"
+    ],
+    "value": {
+      "$integer": "9223372036854775807"
+    }
+  },
+  "expect": {
+    "ok": "a: 9223372036854775807\n"
+  }
+}

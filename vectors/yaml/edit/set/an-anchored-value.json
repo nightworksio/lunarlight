@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/an-anchored-value",
+  "input": {
+    "text": "a: &x 1\nb: *x\n",
+    "path": [
+      "a"
+    ],
+    "value": 2
+  },
+  "expect": {
+    "error": "shared"
+  }
+}

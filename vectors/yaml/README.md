@@ -14,6 +14,14 @@ A vector's case says what is asked of the text.
 | `read/…` | The one document of the text. | `{ "ok": <value> }`, or the kind of the error. |
 | `stream/…`, `suite/…` | Every document of the text. | `{ "ok": [<value>, …] }`, or the kind of the error. |
 | `where/…` | A text that is refused, and where. | `{ "ok": { "error", "at", "line" } }`: the kind, the byte from 0 and the line from 1. |
+| `edit/set/…` | The text with the scalar at `path` written as `value`. | `{ "ok": <text> }`, or the kind of the error. |
+| `edit/put/…` | The same, with the keys on the way that a block mapping does not have added. | `{ "ok": <text> }`, or the kind of the error. |
+
+An edit's `input` also has `path`, a list of steps, each a key or, where the
+value is a sequence, an index in decimal digits; and `value`, which is
+`null`, a boolean, an integer as below, or a string. The text it expects is
+compared byte for byte: every byte the edit does not change is in it as it
+was.
 
 A line ends at `\n`, `\r\n` or `\r`. Only what this reader refuses of YAML is
 asked under `where/`. Where a text that is not YAML is refused is the answer
@@ -39,7 +47,8 @@ forms are never taken for a mapping.
 ## The kinds
 
 `syntax`, `empty`, `documents`, `tag`, `merge_key`, `key`, `duplicate_key`,
-`alias`, `overflow`, `too_large`, `too_many`, `too_long` and `too_deep`.
+`alias`, `overflow`, `too_large`, `too_many`, `too_long` and `too_deep`; and,
+for an edit, `no_path`, `mismatch`, `not_scalar`, `shared` and `flow`.
 `crates/lunarlight-yaml` says what each refuses, and which is named where a
 text has more than one fault.
 

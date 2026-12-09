@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/put/after-a-block-that-keeps-its-breaks",
+  "input": {
+    "text": "m:\n  a: |+\n    x\n\n# after\n",
+    "path": [
+      "m",
+      "b"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "ok": "m:\n  a: |+\n    x\n\n  b: 1\n# after\n"
+  }
+}

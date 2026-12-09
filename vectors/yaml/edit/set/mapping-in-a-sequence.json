@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/set/mapping-in-a-sequence",
+  "input": {
+    "text": "- name: a\n  port: 1\n- name: b\n  port: 2\n",
+    "path": [
+      "1",
+      "port"
+    ],
+    "value": 3
+  },
+  "expect": {
+    "ok": "- name: a\n  port: 1\n- name: b\n  port: 3\n"
+  }
+}

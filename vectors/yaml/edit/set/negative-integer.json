@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/negative-integer",
+  "input": {
+    "text": "a: x\n",
+    "path": [
+      "a"
+    ],
+    "value": -1
+  },
+  "expect": {
+    "ok": "a: -1\n"
+  }
+}

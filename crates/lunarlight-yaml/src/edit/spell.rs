@@ -1,0 +1,140 @@
+//! How a new scalar and a new key are written, so that each reads back as
+//! itself.
+//!
+//! A value is written in the style the value it replaces was written in
+//! where that style can hold it, so a file whose author quoted every string
+//! keeps quoting them. Text is written plainly only where the core schema
+//! reads it back as the same text and no reader could take it for anything
+//! else; in single quotes where it holds no line break and nothing that
+//! does not print; and in double quotes, which hold anything, otherwise.
+//! The rules are a little stricter than YAML's own, so that a reader of
+//! YAML 1.1, which breaks lines at more characters, reads the same text.
+
+use std::fmt::Write as _;
+
+use saphyr_parser::ScalarStyle;
+
+use super::Scalar;
+use crate::scalar::{Plain, plain};
+
+/// `value` as it is written where a scalar written in `old` stood, or
+/// under a new key where there was none. `flow` says the scalar stands
+/// inside a flow collection, where `,`, `[`, `]`, `{` and `}` end a plain
+/// one.
+pub(crate) fn scalar(value: Scalar<'_>, old: Option<ScalarStyle>, flow: bool) -> String {
+    match value {
+        Scalar::Null => "null".to_owned(),
+        Scalar::Bool(true) => "true".to_owned(),
+        Scalar::Bool(false) => "false".to_owned(),
+        Scalar::Integer(number) => number.to_string(),
+        Scalar::Text(text) => match old {
+            Some(ScalarStyle::DoubleQuoted) => double(text),
+            Some(ScalarStyle::SingleQuoted) if single_fits(text) => single(text),
+            _ if plain_fits(text, flow) => text.to_owned(),
+            _ if single_fits(text) => single(text),
+            _ => double(text),
+        },
+    }
+}
+
+/// `name` as a key of a block mapping is written: plainly where it reads
+/// back as itself and is no merge key, quoted otherwise.
+pub(crate) fn key(name: &str) -> String {
+    if name != "<<" && plain_fits(name, false) {
+        name.to_owned()
+    } else if single_fits(name) {
+        single(name)
+    } else {
+        double(name)
+    }
+}
+
+/// Whether `character` stands in a line as itself in every reader: one
+/// YAML prints, that ends no line in YAML 1.1 either (`U+0085`, `U+2028`
+/// and `U+2029` do there), and is no byte order mark.
+fn stands(character: char) -> bool {
+    matches!(character,
+        '\t'
+        | ' '..='~'
+        | '\u{A0}'..='\u{2027}'
+        | '\u{202A}'..='\u{D7FF}'
+        | '\u{E000}'..='\u{FEFE}'
+        | '\u{FF00}'..='\u{FFFD}'
+        | '\u{10000}'..='\u{10FFFF}')
+}
+
+/// Whether `text` can be written between single quotes: every character
+/// stands as itself.
+fn single_fits(text: &str) -> bool {
+    text.chars().all(stands)
+}
+
+/// The characters that cannot start a plain scalar, as YAML's indicators.
+const INDICATORS: &[char] = &[
+    '-', '?', ':', ',', '[', ']', '{', '}', '#', '&', '*', '!', '|', '>', '\'', '"', '%', '@', '`',
+];
+
+/// The characters that end a plain scalar inside a flow collection.
+const FLOW: &[char] = &[',', '[', ']', '{', '}', ':'];
+
+/// Whether `text` can be written plainly: the core schema reads it as
+/// text, not a null, a boolean or a number; it starts with no indicator
+/// and no space, ends with no space and no `:`, holds no tab, no `: `, no
+/// ` #` and nothing that does not stand as itself, and is no document
+/// marker. Inside a flow collection it holds none of `,[]{}:` either.
+fn plain_fits(text: &str, flow: bool) -> bool {
+    let Some(first) = text.chars().next() else {
+        return false;
+    };
+    matches!(plain(text), Ok(Plain::Text))
+        && !INDICATORS.contains(&first)
+        && first != ' '
+        && !text.ends_with([' ', ':'])
+        && !text.contains(['\t'])
+        && !text.contains(": ")
+        && !text.contains(" #")
+        && !text.starts_with("...")
+        && text.chars().all(stands)
+        && !(flow && text.contains(FLOW))
+}
+
+/// `text` between single quotes, each quote in it written twice.
+fn single(text: &str) -> String {
+    format!("'{}'", text.replace('\'', "''"))
+}
+
+/// `text` between double quotes, with `"` and `\` escaped, and every
+/// character that does not stand as itself, the tab among them, written as
+/// YAML's escape for it.
+fn double(text: &str) -> String {
+    let mut written = String::with_capacity(text.len().saturating_add(2));
+    written.push('"');
+    for character in text.chars() {
+        match character {
+            '"' => written.push_str("\\\""),
+            '\\' => written.push_str("\\\\"),
+            '\0' => written.push_str("\\0"),
+            '\u{7}' => written.push_str("\\a"),
+            '\u{8}' => written.push_str("\\b"),
+            '\t' => written.push_str("\\t"),
+            '\n' => written.push_str("\\n"),
+            '\u{B}' => written.push_str("\\v"),
+            '\u{C}' => written.push_str("\\f"),
+            '\r' => written.push_str("\\r"),
+            '\u{1B}' => written.push_str("\\e"),
+            other if stands(other) => written.push(other),
+            // Writing to a `String` cannot fail, so the result says nothing.
+            other if u32::from(other) < 0x100 => {
+                let _ = write!(written, "\\x{:02x}", u32::from(other));
+            }
+            other => {
+                let _ = write!(written, "\\u{:04x}", u32::from(other));
+            }
+        }
+    }
+    written.push('"');
+    written
+}
+
+#[cfg(test)]
+mod tests;

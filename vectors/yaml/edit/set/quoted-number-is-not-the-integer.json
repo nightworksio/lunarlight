@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/quoted-number-is-not-the-integer",
+  "input": {
+    "text": "a: '15'\n",
+    "path": [
+      "a"
+    ],
+    "value": 15
+  },
+  "expect": {
+    "ok": "a: 15\n"
+  }
+}

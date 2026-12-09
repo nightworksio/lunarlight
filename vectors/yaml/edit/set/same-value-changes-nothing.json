@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/same-value-changes-nothing",
+  "input": {
+    "text": "a: 'x'   # kept\n",
+    "path": [
+      "a"
+    ],
+    "value": "x"
+  },
+  "expect": {
+    "ok": "a: 'x'   # kept\n"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/boolean-is-plain",
+  "input": {
+    "text": "a: \"x\"\n",
+    "path": [
+      "a"
+    ],
+    "value": false
+  },
+  "expect": {
+    "ok": "a: false\n"
+  }
+}

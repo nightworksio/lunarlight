@@ -1,0 +1,563 @@
+//! A scalar set at a path, with every other byte of the text as it was.
+//!
+//! A file of settings that a person keeps by hand says why each setting is
+//! what it is in the comments around it. A writer that reads the values
+//! and writes them out again loses every comment, every blank line and the
+//! order the author chose, so a program that changes one setting in a file
+//! someone else owns changes the bytes of that one value and no others.
+//!
+//! [`set`] writes a new value over a scalar a path names. [`put`] does the
+//! same and, where the path names keys a block mapping does not have yet,
+//! adds them, each in a line of its own after the mapping's last member,
+//! at the mapping's indentation. Either reads the text with [`read`] first,
+//! so what the reader refuses is refused here, and reads the text it
+//! writes again, so an edit that would pass the bounds is refused too.
+//!
+//! A path is a list of steps. A step names a key of a mapping, or, where
+//! the value is a sequence, the item at an index written in decimal digits,
+//! from 0, without a leading zero. The empty path names the document's own
+//! value.
+//!
+//! What is written follows the text: a new value takes the style of the
+//! one it replaces where that style can hold it, a new key the indentation
+//! of the keys beside it and, for a mapping made on the way, the step the
+//! text indents by, and a new line the line end the text's first line
+//! ends with. A value that already says what the new one says, however it
+//! is written, is left as it is.
+
+use saphyr_parser::{Event, Parser, ScalarStyle};
+
+use crate::document::Held;
+use crate::read::{Offsets, held};
+use crate::{Error, Kind, Options, read};
+
+mod spell;
+
+/// A value written at a path.
+///
+/// Text is written so that it reads back as that text: plainly where
+/// nothing would read it as anything else, quoted where something would.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Scalar<'v> {
+    /// `null`.
+    Null,
+    /// `true` or `false`.
+    Bool(bool),
+    /// An integer, written in decimal.
+    Integer(i64),
+    /// Text.
+    Text(&'v str),
+}
+
+impl Scalar<'_> {
+    /// The kind's name: `null`, `bool`, `integer` or `string`.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Null => "null",
+            Self::Bool(_) => "bool",
+            Self::Integer(_) => "integer",
+            Self::Text(_) => "string",
+        }
+    }
+}
+
+impl std::fmt::Debug for Scalar<'_> {
+    /// The kind alone, and not what the value says: it may be a credential
+    /// on its way into a file.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.kind())
+    }
+}
+
+/// `text` with the scalar `path` names written as `value`.
+///
+/// # Errors
+///
+/// Whatever [`read`] refuses the text for. [`Kind::NoPath`] where a key or
+/// an index on the path is not there, [`Kind::Mismatch`] where the path
+/// steps into a scalar, or names a sequence's item by what is no index,
+/// [`Kind::NotScalar`] where the path names a sequence or a mapping, and
+/// [`Kind::Shared`] where it reaches its value through an alias or an
+/// anchor, which would change other values with it. The bounds of
+/// `options` over the text that would be written, as [`read`] refuses it.
+pub fn set(
+    text: &str,
+    path: &[&str],
+    value: Scalar<'_>,
+    options: &Options,
+) -> Result<String, Error> {
+    edit(text, path, value, options, false)
+}
+
+/// `text` with the scalar `path` names written as `value`, as [`set`]
+/// writes it, and with the keys on the way that a block mapping does not
+/// have added, each as a mapping within the one before. A text that holds
+/// no document, such as one of comments alone, is an empty mapping.
+///
+/// # Errors
+///
+/// As [`set`], but for a key that is not there, which is added.
+/// [`Kind::Flow`] where the key would be added to a flow mapping, such as
+/// `{a: 1}`, and [`Kind::NoPath`] where an index is not there: no item is
+/// added to a sequence.
+pub fn put(
+    text: &str,
+    path: &[&str],
+    value: Scalar<'_>,
+    options: &Options,
+) -> Result<String, Error> {
+    edit(text, path, value, options, true)
+}
+
+fn edit(
+    text: &str,
+    path: &[&str],
+    value: Scalar<'_>,
+    options: &Options,
+    adds: bool,
+) -> Result<String, Error> {
+    let written = match read(text, options) {
+        Err(error) if adds && error.reason() == Kind::Empty && !path.is_empty() => {
+            let place = Place {
+                column: 0,
+                step: STEP,
+                end: text.len(),
+            };
+            added(text, &place, path, value)
+        }
+        Err(error) => return Err(error),
+        Ok(_) => match walk(text, path).map_err(|(kind, at)| Error::new(kind, text, at))? {
+            Found::Scalar(scalar) => replaced(text, &scalar, value),
+            Found::Missing {
+                depth,
+                place: Some(place),
+                ..
+            } if adds => added(text, &place, path.get(depth..).unwrap_or_default(), value),
+            Found::Missing {
+                place: None,
+                mapping: true,
+                at,
+                ..
+            } if adds => return Err(Error::new(Kind::Flow, text, at)),
+            Found::Missing { at, .. } => return Err(Error::new(Kind::NoPath, text, at)),
+        },
+    };
+    read(&written, options)?;
+    Ok(written)
+}
+
+/// How far a mapping made on the way is indented within the one it is in,
+/// where the text has no block mapping within another to say.
+const STEP: usize = 2;
+
+/// What a path names in a text that was read.
+enum Found {
+    /// A scalar, which is replaced.
+    Scalar(Target),
+    /// A key or an index a collection on the path does not have.
+    Missing {
+        /// Where the collection starts.
+        at: usize,
+        /// How many steps of the path name values that are there.
+        depth: usize,
+        /// Whether the collection is a mapping, which is missing a key.
+        mapping: bool,
+        /// Where a key would be added, for a block mapping. A flow mapping
+        /// and a sequence have none.
+        place: Option<Place>,
+    },
+}
+
+/// The scalar a path names.
+struct Target {
+    /// Where its bytes start and end. A block scalar ends with its last
+    /// line that holds anything, so the blank lines after it stay.
+    start: usize,
+    end: usize,
+    style: ScalarStyle,
+    /// What it says.
+    text: String,
+    /// Whether it stands inside a flow collection.
+    flow: bool,
+    /// Whether it is a mapping's value, which a value written as nothing
+    /// is written after the `:` of.
+    member: bool,
+}
+
+/// Where a block mapping is added a key: the column its keys start at,
+/// the step a mapping within it is indented by, and where its last member
+/// ends.
+struct Place {
+    column: usize,
+    step: usize,
+    end: usize,
+}
+
+/// A sequence or a mapping that is open while the path is looked for.
+struct Frame {
+    mapping: bool,
+    flow: bool,
+    /// Where it starts.
+    at: usize,
+    /// How many steps of the path name it, where it is on the path.
+    depth: Option<usize>,
+    /// Whether the step after `depth` names one of its values.
+    found: bool,
+    /// For a mapping, the key whose value is next.
+    key: Option<String>,
+    /// For a sequence, the index of the next item.
+    index: usize,
+    /// The column its first key starts at, for a block mapping.
+    column: Option<usize>,
+    /// The column of the block mapping it is a value of.
+    parent: Option<usize>,
+    /// Where its last value ends.
+    end: usize,
+}
+
+/// What a path names in `text`, which [`read`] reads. An error is its
+/// kind and the byte it is at.
+fn walk(text: &str, path: &[&str]) -> Result<Found, (Kind, usize)> {
+    let mut walker = Walker {
+        text,
+        path,
+        offsets: Offsets::new(text),
+        open: Vec::new(),
+        step: None,
+    };
+    // The document's own value is on the path, so the walk ends at the
+    // value the path names, or at a collection on the path that closes
+    // without the next step: a text that reads has one or the other.
+    Parser::new_from_str(text)
+        .map_while(Result::ok)
+        .find_map(|(event, span)| {
+            let start = walker.offsets.byte(span.start.index());
+            let end = walker.offsets.byte(span.end.index());
+            walker.take(event, start, end)
+        })
+        .unwrap_or(Err((Kind::NoPath, 0)))
+}
+
+/// The walk of a text's events, looking for what a path names.
+struct Walker<'t, 'p> {
+    text: &'t str,
+    path: &'p [&'p str],
+    offsets: Offsets,
+    open: Vec<Frame>,
+    /// How far the text indents a block mapping within another, once a
+    /// mapping has shown it.
+    step: Option<usize>,
+}
+
+impl Walker<'_, '_> {
+    /// Takes in one event, from `start` to `end`: what the path names, once
+    /// it is found.
+    fn take(
+        &mut self,
+        event: Event<'_>,
+        start: usize,
+        end: usize,
+    ) -> Option<Result<Found, (Kind, usize)>> {
+        match event {
+            Event::Scalar(name, ..) if awaits_key(&self.open) => {
+                self.key(name.into_owned(), start);
+                None
+            }
+            Event::Scalar(said, style, anchor, _) => {
+                let (depth, flow) = slot(&mut self.open, self.path);
+                let Some(depth) = depth else {
+                    // A block scalar ends past the blank lines after it,
+                    // which stay with it where a key is added after it: a
+                    // block that keeps its last line breaks reads them as
+                    // its own.
+                    ended(&mut self.open, end);
+                    return None;
+                };
+                if depth < self.path.len() {
+                    return Some(Err((Kind::Mismatch, start)));
+                }
+                if anchor != 0 {
+                    return Some(Err((Kind::Shared, start)));
+                }
+                let block = matches!(style, ScalarStyle::Literal | ScalarStyle::Folded);
+                let end = if block { trimmed(self.text, end) } else { end };
+                let member = self.open.last().is_some_and(|frame| frame.mapping);
+                let text = said.into_owned();
+                let target = Target {
+                    start,
+                    end,
+                    style,
+                    text,
+                    flow,
+                    member,
+                };
+                Some(Ok(Found::Scalar(target)))
+            }
+            Event::Alias(_) => {
+                if slot(&mut self.open, self.path).0.is_some() {
+                    return Some(Err((Kind::Shared, start)));
+                }
+                ended(&mut self.open, end);
+                None
+            }
+            Event::SequenceStart(anchor, _) | Event::MappingStart(anchor, _) => {
+                let mapping = matches!(event, Event::MappingStart(..));
+                self.opened(mapping, anchor, start, end).err().map(Err)
+            }
+            Event::SequenceEnd | Event::MappingEnd => self.closed(end).map(Ok),
+            Event::StreamStart
+            | Event::StreamEnd
+            | Event::DocumentStart(_)
+            | Event::DocumentEnd
+            | Event::Nothing => None,
+        }
+    }
+
+    /// The innermost mapping has the key `name`, which starts at `start`.
+    fn key(&mut self, name: String, start: usize) {
+        let Some(frame) = self.open.last_mut() else {
+            return;
+        };
+        if !frame.flow && frame.column.is_none() {
+            let column = column(self.text, start);
+            if let (None, Some(parent)) = (self.step, frame.parent) {
+                self.step = column.checked_sub(parent).filter(|step| *step > 0);
+            }
+            frame.column = Some(column);
+        }
+        frame.key = Some(name);
+    }
+
+    /// A sequence or a mapping opens, from `start` to `end`.
+    fn opened(
+        &mut self,
+        mapping: bool,
+        anchor: usize,
+        start: usize,
+        end: usize,
+    ) -> Result<(), (Kind, usize)> {
+        let (depth, _) = slot(&mut self.open, self.path);
+        if let Some(depth) = depth {
+            if depth == self.path.len() {
+                return Err((Kind::NotScalar, start));
+            }
+            if anchor != 0 {
+                return Err((Kind::Shared, start));
+            }
+            let step = self.path.get(depth).copied().unwrap_or_default();
+            if !mapping && index(step).is_none() {
+                return Err((Kind::Mismatch, start));
+            }
+        }
+        // A flow collection's event ends past its bracket; a block
+        // collection's is empty, or ends at its first key after an anchor.
+        let before = self.text.get(..end).unwrap_or_default();
+        let flow = end > start && before.ends_with(['[', '{']);
+        let parent = self
+            .open
+            .last()
+            .filter(|frame| frame.mapping && !frame.flow)
+            .and_then(|frame| frame.column);
+        self.open.push(Frame {
+            mapping,
+            flow,
+            at: start,
+            depth,
+            found: false,
+            key: None,
+            index: 0,
+            column: None,
+            parent: parent.filter(|_| mapping && !flow),
+            end,
+        });
+        Ok(())
+    }
+
+    /// The innermost collection closes, its event ending at `end`: what
+    /// the path names, where it is a collection on the path that does not
+    /// have the next step.
+    fn closed(&mut self, end: usize) -> Option<Found> {
+        let closed = self.open.pop()?;
+        let last = if closed.flow { end } else { closed.end };
+        if let (Some(depth), false) = (closed.depth, closed.found) {
+            let place = (closed.mapping && !closed.flow).then(|| Place {
+                column: closed.column.unwrap_or_default(),
+                step: self.step.unwrap_or(STEP),
+                end: last,
+            });
+            return Some(Found::Missing {
+                at: closed.at,
+                depth,
+                mapping: closed.mapping,
+                place,
+            });
+        }
+        ended(&mut self.open, last);
+        None
+    }
+}
+
+/// Whether the next scalar is a key of the innermost mapping.
+fn awaits_key(open: &[Frame]) -> bool {
+    open.last()
+        .is_some_and(|frame| frame.mapping && frame.key.is_none())
+}
+
+/// Where the value the text stands at is on the path: how many steps of it
+/// name the value, where they all do, and whether it stands in a flow
+/// collection. The innermost collection moves on to its next key or item.
+fn slot(open: &mut [Frame], path: &[&str]) -> (Option<usize>, bool) {
+    let Some(frame) = open.last_mut() else {
+        return (Some(0), false);
+    };
+    let key = frame.key.take();
+    let next = frame.index;
+    frame.index = frame.index.saturating_add(1);
+    let Some(depth) = frame.depth else {
+        return (None, frame.flow);
+    };
+    let Some(&step) = path.get(depth) else {
+        return (None, frame.flow);
+    };
+    let names = if frame.mapping {
+        key.as_deref() == Some(step)
+    } else {
+        index(step) == Some(next)
+    };
+    frame.found |= names;
+    (names.then(|| depth.saturating_add(1)), frame.flow)
+}
+
+/// The innermost collection's last value ends at `end`.
+fn ended(open: &mut [Frame], end: usize) {
+    if let Some(frame) = open.last_mut() {
+        frame.end = frame.end.max(end);
+    }
+}
+
+/// The index `step` names: decimal digits without a leading zero.
+fn index(step: &str) -> Option<usize> {
+    let digits = !step.is_empty() && step.bytes().all(|byte| byte.is_ascii_digit());
+    let leading = step.len() > 1 && step.starts_with('0');
+    (digits && !leading).then(|| step.parse().ok()).flatten()
+}
+
+/// The column of byte `at`: how many bytes stand before it on its line.
+fn column(text: &str, at: usize) -> usize {
+    let before = text.get(..at).unwrap_or_default();
+    let line = before
+        .rfind(['\n', '\r'])
+        .map_or(0, |at| at.saturating_add(1));
+    at.saturating_sub(line)
+}
+
+/// `end` moved back over the white space and the line breaks before it.
+fn trimmed(text: &str, end: usize) -> usize {
+    let before = text.get(..end).unwrap_or_default();
+    before.trim_end_matches([' ', '\t', '\n', '\r']).len()
+}
+
+/// The line end of the text's first line, or `\n` for a text of one line.
+fn line_end(text: &str) -> &'static str {
+    match text.find(['\n', '\r']) {
+        Some(at) if text.get(at..).is_some_and(|rest| rest.starts_with("\r\n")) => "\r\n",
+        Some(at) if text.get(at..).is_some_and(|rest| rest.starts_with('\r')) => "\r",
+        _ => "\n",
+    }
+}
+
+/// Where the line `end` is on ends, past its line end, or `end` itself
+/// where a line starts there.
+fn after_line(text: &str, end: usize) -> usize {
+    let before = text.get(..end).unwrap_or_default();
+    if end == 0 || before.ends_with(['\n', '\r']) {
+        return end;
+    }
+    let rest = text.get(end..).unwrap_or_default();
+    match rest.find(['\n', '\r']) {
+        Some(at) if rest.get(at..).is_some_and(|rest| rest.starts_with("\r\n")) => {
+            end.saturating_add(at).saturating_add(2)
+        }
+        Some(at) => end.saturating_add(at).saturating_add(1),
+        None => text.len(),
+    }
+}
+
+/// `text` with the target written as `value`, or as it is where the
+/// target already says what `value` does.
+fn replaced(text: &str, target: &Target, value: Scalar<'_>) -> String {
+    if says(target, value) {
+        return text.to_owned();
+    }
+    let spelled = spell::scalar(value, Some(target.style), target.flow);
+    let (start, spelled) = if target.start == target.end {
+        // A value written as nothing stands just after its key, before the
+        // `:`, so it is written after the `:`, a space before it.
+        let rest = text.get(target.start..).unwrap_or_default();
+        let colon = rest
+            .find(|character: char| character != ' ' && character != '\t')
+            .filter(|at| target.member && rest.get(*at..).is_some_and(|rest| rest.starts_with(':')))
+            .map_or(target.start, |at| {
+                target.start.saturating_add(at).saturating_add(1)
+            });
+        let spaced = text
+            .get(..colon)
+            .is_some_and(|before| before.ends_with([' ', '\t']));
+        (
+            colon,
+            if spaced {
+                spelled
+            } else {
+                format!(" {spelled}")
+            },
+        )
+    } else {
+        (target.start, spelled)
+    };
+    let end = target.end.max(start);
+    let before = text.get(..start).unwrap_or_default();
+    let after = text.get(end..).unwrap_or_default();
+    format!("{before}{spelled}{after}")
+}
+
+/// Whether the target already says what `value` says.
+fn says(target: &Target, value: Scalar<'_>) -> bool {
+    match (held(&target.text, target.style), value) {
+        (Ok(Held::Null), Scalar::Null) => true,
+        (Ok(Held::Bool(old)), Scalar::Bool(new)) => old == new,
+        (Ok(Held::Integer(old)), Scalar::Integer(new)) => old == new,
+        (Ok(Held::String(old)), Scalar::Text(new)) => &*old == new,
+        _ => false,
+    }
+}
+
+/// `text` with the keys of `path` added after the last member of the block
+/// mapping at `place`, each a mapping within the one before but the last,
+/// which holds `value`.
+fn added(text: &str, place: &Place, path: &[&str], value: Scalar<'_>) -> String {
+    let end = line_end(text);
+    let at = after_line(text, place.end);
+    let mut lines = String::new();
+    if at == text.len() && !text.is_empty() && !text.ends_with(['\n', '\r']) {
+        lines.push_str(end);
+    }
+    let mut indent = place.column;
+    for (number, name) in path.iter().enumerate() {
+        lines.push_str(&" ".repeat(indent));
+        lines.push_str(&spell::key(name));
+        lines.push(':');
+        if number.saturating_add(1) == path.len() {
+            lines.push(' ');
+            lines.push_str(&spell::scalar(value, None, false));
+        }
+        lines.push_str(end);
+        indent = indent.saturating_add(place.step);
+    }
+    let before = text.get(..at).unwrap_or_default();
+    let after = text.get(at..).unwrap_or_default();
+    format!("{before}{lines}{after}")
+}
+
+#[cfg(test)]
+mod tests;

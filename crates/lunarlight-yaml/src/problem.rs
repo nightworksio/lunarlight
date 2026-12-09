@@ -8,6 +8,9 @@ use crate::{Error, Kind};
 /// What it means that a text passes a limit: it is only ever read here.
 const LARGER: &str = file::larger(Held::Read);
 
+/// What it means that an edit is refused: the file is as it was.
+const UNCHANGED: &str = "The file was not changed.";
+
 /// What a text that is YAML, and more than this reader takes, is.
 const BEYOND: &str = "The YAML says more than this application reads.";
 
@@ -58,6 +61,21 @@ impl Explain for Error {
                 "The YAML is larger than this application takes.",
                 LARGER,
                 SPLIT,
+            ),
+            Kind::NoPath | Kind::Mismatch | Kind::NotScalar => (
+                "The YAML holds no setting where this application writes one.",
+                UNCHANGED,
+                "Check that the file is the one the application expects, and set the value by hand.",
+            ),
+            Kind::Shared => (
+                "The setting is shared with others through an anchor.",
+                UNCHANGED,
+                "Write the value out where the alias names it, or set it by hand.",
+            ),
+            Kind::Flow => (
+                "The setting would be added inside braces.",
+                UNCHANGED,
+                "Write the mapping as a block, a key on each line, or add the setting by hand.",
             ),
         };
         Problem::new(code, what, means, todo).with_detail(&self.to_string())
@@ -216,6 +234,39 @@ mod tests {
                 SPLIT,
             ),
         ]);
+    }
+
+    #[test]
+    fn an_edit_that_is_refused_leaves_the_file_as_it_was() {
+        use crate::edit::{Scalar, put, set};
+        let options = Options::new();
+        let missing = "The YAML holds no setting where this application writes one.";
+        let cases = [
+            ("a: 1\n", "b", "no_path", missing),
+            ("a: 1\n", "a.b", "mismatch", missing),
+            ("a: [1]\n", "a", "not_scalar", missing),
+            (
+                "a: &x 1\n",
+                "a",
+                "shared",
+                "The setting is shared with others through an anchor.",
+            ),
+            (
+                "a: {b: 1}\n",
+                "a.c",
+                "flow",
+                "The setting would be added inside braces.",
+            ),
+        ];
+        for (text, path, kind, what) in cases {
+            let path: Vec<&str> = path.split('.').collect();
+            let edited = if kind == "flow" { put } else { set };
+            let error = edited(text, &path, Scalar::Null, &options).expect_err("it is refused");
+            assert_eq!(error.kind(), kind, "{text}");
+            let problem = error.explain(NO_FILE);
+            assert_eq!(problem.what(), what, "{text}");
+            assert_eq!(problem.means(), UNCHANGED, "{text}");
+        }
     }
 
     #[test]

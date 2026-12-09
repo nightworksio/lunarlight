@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/yes-is-text-and-stays-plain",
+  "input": {
+    "text": "a: x\n",
+    "path": [
+      "a"
+    ],
+    "value": "yes"
+  },
+  "expect": {
+    "ok": "a: yes\n"
+  }
+}

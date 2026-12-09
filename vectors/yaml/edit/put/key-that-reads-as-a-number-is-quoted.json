@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/put/key-that-reads-as-a-number-is-quoted",
+  "input": {
+    "text": "a: 1\n",
+    "path": [
+      "1"
+    ],
+    "value": 2
+  },
+  "expect": {
+    "ok": "a: 1\n'1': 2\n"
+  }
+}

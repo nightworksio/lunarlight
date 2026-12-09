@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/indicator-first-is-quoted",
+  "input": {
+    "text": "a: x\n",
+    "path": [
+      "a"
+    ],
+    "value": "*b"
+  },
+  "expect": {
+    "ok": "a: '*b'\n"
+  }
+}

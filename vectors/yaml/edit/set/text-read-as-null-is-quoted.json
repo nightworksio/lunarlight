@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/text-read-as-null-is-quoted",
+  "input": {
+    "text": "a: x\n",
+    "path": [
+      "a"
+    ],
+    "value": "~"
+  },
+  "expect": {
+    "ok": "a: '~'\n"
+  }
+}

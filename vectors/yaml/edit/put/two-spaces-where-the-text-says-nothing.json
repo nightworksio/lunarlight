@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/put/two-spaces-where-the-text-says-nothing",
+  "input": {
+    "text": "a: 1\n",
+    "path": [
+      "b",
+      "c"
+    ],
+    "value": 2
+  },
+  "expect": {
+    "ok": "a: 1\nb:\n  c: 2\n"
+  }
+}

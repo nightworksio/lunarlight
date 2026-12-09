@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/text-read-as-integer-is-quoted",
+  "input": {
+    "text": "a: x\n",
+    "path": [
+      "a"
+    ],
+    "value": "012"
+  },
+  "expect": {
+    "ok": "a: '012'\n"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/past-aliases-beside-the-path",
+  "input": {
+    "text": "a: &x [1, {b: 2}]\nc: *x\nh: i\n",
+    "path": [
+      "h"
+    ],
+    "value": "j"
+  },
+  "expect": {
+    "ok": "a: &x [1, {b: 2}]\nc: *x\nh: j\n"
+  }
+}

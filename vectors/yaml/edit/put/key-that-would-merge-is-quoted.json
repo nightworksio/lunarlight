@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/put/key-that-would-merge-is-quoted",
+  "input": {
+    "text": "a: 1\n",
+    "path": [
+      "<<"
+    ],
+    "value": 2
+  },
+  "expect": {
+    "ok": "a: 1\n'<<': 2\n"
+  }
+}

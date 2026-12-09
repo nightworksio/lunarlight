@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "edit/set/document-itself",
+  "input": {
+    "text": "--- old\n",
+    "path": [],
+    "value": "new"
+  },
+  "expect": {
+    "ok": "--- new\n"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/value-written-as-nothing",
+  "input": {
+    "text": "a:\nb: 1\n",
+    "path": [
+      "a"
+    ],
+    "value": "x"
+  },
+  "expect": {
+    "ok": "a: x\nb: 1\n"
+  }
+}

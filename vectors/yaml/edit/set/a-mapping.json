@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/a-mapping",
+  "input": {
+    "text": "a: {b: 1}\n",
+    "path": [
+      "a"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "error": "not_scalar"
+  }
+}

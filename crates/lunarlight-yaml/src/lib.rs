@@ -16,6 +16,10 @@
 //!   [`Mapping`].
 //! - [`Options`] hold the bounds: the bytes and the depth of [`Limits`],
 //!   and the number of values.
+//! - [`edit::set`] writes a scalar at a path with every other byte of the
+//!   text as it was, comments and blank lines among them, and
+//!   [`edit::put`] adds the keys on the way that a block mapping does not
+//!   have.
 //! - An [`Error`] says what is wrong, where, and on which line, and never
 //!   quotes the document. With the `problem` feature, which is off by
 //!   default, it explains itself as a `lunarlight_problem::Problem`.
@@ -85,6 +89,37 @@
 //! Flow collections nest at most 255 deep in the parser, whatever the
 //! limits say; a text that passes that is refused as [`Kind::Syntax`].
 //!
+//! # Editing
+//!
+//! A file of settings someone else owns is changed one value at a time,
+//! and only that value's bytes change. [`edit`] reads the text as [`read`]
+//! does, finds the scalar a path names, and writes the new value in its
+//! place, in the style the old one was written in where that style holds
+//! it. A key that [`edit::put`] adds goes in a line of its own after the
+//! last member of its block mapping, at the column of its keys, with the
+//! text's own line end. What it refuses:
+//!
+//! | The path | Is refused as |
+//! |----------|---------------|
+//! | names a key or an index that is not there (a key, with [`edit::set`]) | [`Kind::NoPath`] |
+//! | steps into a scalar, or names an item by what is no index | [`Kind::Mismatch`] |
+//! | names a sequence or a mapping | [`Kind::NotScalar`] |
+//! | reaches its value through an alias or an anchor | [`Kind::Shared`] |
+//! | would add a key to a flow mapping | [`Kind::Flow`] |
+//!
+//! ```
+//! use lunarlight_yaml::Options;
+//! use lunarlight_yaml::edit::{Scalar, put, set};
+//!
+//! let text = "# Where the service is reached.\nservice:\n  url: http://a:80 # inside\n";
+//! let options = Options::new();
+//! let changed = set(text, &["service", "url"], Scalar::Text("http://b:80"), &options)?;
+//! assert_eq!(changed, "# Where the service is reached.\nservice:\n  url: http://b:80 # inside\n");
+//! let added = put(&changed, &["service", "port"], Scalar::Integer(80), &options)?;
+//! assert!(added.ends_with("  url: http://b:80 # inside\n  port: 80\n"));
+//! # Ok::<(), lunarlight_yaml::Error>(())
+//! ```
+//!
 //! ```
 //! use lunarlight_yaml::{Kind, Options, Value, read};
 //!
@@ -118,6 +153,7 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod document;
+pub mod edit;
 mod error;
 mod options;
 #[cfg(feature = "problem")]

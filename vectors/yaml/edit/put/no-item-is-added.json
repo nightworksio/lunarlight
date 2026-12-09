@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/put/no-item-is-added",
+  "input": {
+    "text": "a: [1]\n",
+    "path": [
+      "a",
+      "1"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "error": "no_path"
+  }
+}

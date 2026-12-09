@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/block-scalar-keeps-the-blank-lines-after-it",
+  "input": {
+    "text": "a: |\n  one\n  two\n\n# next\nb: 1\n",
+    "path": [
+      "a"
+    ],
+    "value": "three"
+  },
+  "expect": {
+    "ok": "a: three\n\n# next\nb: 1\n"
+  }
+}

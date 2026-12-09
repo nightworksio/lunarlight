@@ -1,0 +1,19 @@
+{
+  "component": "yaml",
+  "case": "edit/put/past-the-bounds",
+  "input": {
+    "text": "a: 1\n",
+    "limits": {
+      "bytes": 6,
+      "depth": 64,
+      "values": 100000
+    },
+    "path": [
+      "b"
+    ],
+    "value": 2
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

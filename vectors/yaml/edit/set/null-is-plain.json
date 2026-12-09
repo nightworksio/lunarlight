@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/null-is-plain",
+  "input": {
+    "text": "a: x\n",
+    "path": [
+      "a"
+    ],
+    "value": null
+  },
+  "expect": {
+    "ok": "a: null\n"
+  }
+}

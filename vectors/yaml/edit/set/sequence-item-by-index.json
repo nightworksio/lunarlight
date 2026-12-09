@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/set/sequence-item-by-index",
+  "input": {
+    "text": "a: [x, y]\n",
+    "path": [
+      "a",
+      "1"
+    ],
+    "value": "z"
+  },
+  "expect": {
+    "ok": "a: [x, z]\n"
+  }
+}

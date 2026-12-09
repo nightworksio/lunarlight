@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/set/flow-mapping-value-is-quoted-for-flow",
+  "input": {
+    "text": "a: {b: c}\n",
+    "path": [
+      "a",
+      "b"
+    ],
+    "value": "d,e"
+  },
+  "expect": {
+    "ok": "a: {b: 'd,e'}\n"
+  }
+}

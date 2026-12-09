@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/tab-is-single-quoted",
+  "input": {
+    "text": "a: x\n",
+    "path": [
+      "a"
+    ],
+    "value": "b\tc"
+  },
+  "expect": {
+    "ok": "a: 'b\tc'\n"
+  }
+}

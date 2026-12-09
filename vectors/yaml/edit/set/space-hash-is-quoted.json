@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/space-hash-is-quoted",
+  "input": {
+    "text": "a: x\n",
+    "path": [
+      "a"
+    ],
+    "value": "b #c"
+  },
+  "expect": {
+    "ok": "a: 'b #c'\n"
+  }
+}

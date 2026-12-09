@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/integer-is-plain",
+  "input": {
+    "text": "a: 'x'\n",
+    "path": [
+      "a"
+    ],
+    "value": 8080
+  },
+  "expect": {
+    "ok": "a: 8080\n"
+  }
+}

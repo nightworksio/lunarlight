@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/set/missing-index",
+  "input": {
+    "text": "a: [1]\n",
+    "path": [
+      "a",
+      "1"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "error": "no_path"
+  }
+}
