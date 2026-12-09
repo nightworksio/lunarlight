@@ -11,7 +11,7 @@
 //! its refusals its own way, and answers with an id of its own or none.
 //! That is written here once, from each provider's own documentation, which
 //! each item cites, so the message a caller writes once with
-//! [`Message`](crate::Message) is sent through any of them.
+//! [`Message`] is sent through any of them.
 //!
 //! - [`Api`], a [`Provider`]'s API at its base, with the credential its
 //!   requests carry, each a [`Secret`] that no `Debug` shows, and what the
