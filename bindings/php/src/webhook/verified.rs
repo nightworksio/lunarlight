@@ -2,8 +2,7 @@
 
 use std::cell::RefCell;
 use std::future::{Future, ready};
-use std::pin::pin;
-use std::task::{Context, Poll, Waker};
+use std::task::Poll;
 
 use ext_php_rs::convert::IntoZval;
 use ext_php_rs::flags::ClassFlags;
@@ -11,6 +10,7 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendClassObject, ZendObject, Zval};
 use ext_php_rs::zend::ExecutorGlobals;
 use jiff::Timestamp;
+use lunarlight_port::poll_once;
 use lunarlight_webhook::{Refused, Seen, SeenError};
 use send_wrapper::SendWrapper;
 
@@ -84,14 +84,11 @@ impl Verified {
         }));
         // The store answers at once, so the engine's future is ready when it
         // is first asked; one that is not is a store that did not answer.
-        let answered = {
-            let mut once = pin!(verified.once(&store, asked));
-            match once.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
-                Poll::Ready(answered) => answered,
-                Poll::Pending => Err(Refused::Unkept {
-                    reason: SeenError::new("the store did not answer"),
-                }),
-            }
+        let answered = match poll_once(verified.once(&store, asked)) {
+            Poll::Ready(answered) => answered,
+            Poll::Pending => Err(Refused::Unkept {
+                reason: SeenError::new("the store did not answer"),
+            }),
         };
         match answered {
             Ok(_) => Ok(self_),

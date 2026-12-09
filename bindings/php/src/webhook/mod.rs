@@ -21,8 +21,7 @@ mod time;
 mod verified;
 
 use std::future::Future;
-use std::pin::pin;
-use std::task::{Context, Poll, Waker};
+use std::task::Poll;
 
 use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::flags::ClassFlags;
@@ -30,6 +29,7 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
+use lunarlight_port::poll_once;
 use lunarlight_secret::Secret;
 use lunarlight_webhook::{Encoding, Hash, Refused, openid, vendors};
 
@@ -66,7 +66,7 @@ fn verifier() -> RustCrypto<()> {
 /// nothing, so a future that is not ready then would wait for ever, and is
 /// an `Error`, which no caller can have caused.
 fn at_once<T>(future: impl Future<Output = T>) -> PhpResult<T> {
-    match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
+    match poll_once(future) {
         Poll::Ready(answer) => Ok(answer),
         Poll::Pending => Err(failure::failed(
             "the engine did not answer",
