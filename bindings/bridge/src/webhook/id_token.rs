@@ -47,6 +47,14 @@ struct Presented {
     now: Timestamp,
 }
 
+/// Whether `name` names an algorithm an ID token is checked with, as JWS
+/// names it: a host that reads its rules from values of its own refuses
+/// another where it reads them.
+#[must_use]
+pub fn is_token_algorithm(name: &str) -> bool {
+    Algorithm::from_jws(name).is_some_and(|named| ALGORITHMS.contains(&named))
+}
+
 /// The instant the request names, as the check reads the time.
 struct At(Timestamp);
 
@@ -251,6 +259,14 @@ mod tests {
         }
         let failure = check_id_token(&request(&json!({ "algorithms": ["HS256"] }))).unwrap_err();
         assert!(failure.message.contains("HS256"), "{failure}");
+    }
+
+    #[test]
+    fn the_algorithms_a_token_is_checked_with_are_told() {
+        assert!(is_token_algorithm("EdDSA"));
+        assert!(is_token_algorithm("RS256"));
+        assert!(!is_token_algorithm("HS256"));
+        assert!(!is_token_algorithm("none"));
     }
 
     #[test]

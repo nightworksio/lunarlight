@@ -38,6 +38,12 @@
 //! [`sign`] signs a delivery as its vendor would, in a build with
 //! `webhook-sign`.
 //!
+//! A refusal that names what it is about, the header or the claim that is
+//! missing, repeated, malformed or wrong, carries it as `what` in its
+//! detail, from which a package builds its own error. A host whose issuer's
+//! keys are a value of their own, read before they are used, checks them
+//! with [`check_jwks`] where they are read.
+//!
 //! The engine takes the ports of `crypto`, and the bridge hands it the pure
 //! implementation of them, which answers at once: each engine's future is
 //! polled once, and is ready.
@@ -46,7 +52,7 @@ mod id_token;
 #[cfg(feature = "webhook-sign")]
 mod sign;
 
-pub use id_token::{IdToken, check_id_token};
+pub use id_token::{IdToken, check_id_token, is_token_algorithm};
 #[cfg(feature = "webhook-sign")]
 pub use sign::sign;
 
@@ -293,6 +299,19 @@ pub fn verify_token(request: &str) -> Result<Verified, Failure> {
     .map_err(|refused| refusal(&refused))
 }
 
+/// Checks the issuer's keys `jwks`, as they are published, as a pushed
+/// token or an ID token reads them.
+///
+/// # Errors
+///
+/// A [`Failure`] of the kind of the refusal where they are not a JSON
+/// object with a list of `keys`.
+pub fn check_jwks(jwks: &[u8]) -> Result<(), Failure> {
+    JwkSet::read(jwks)
+        .map(drop)
+        .map_err(|error| refusal(&Refused::from(error)))
+}
+
 /// A delivery that is its vendor's.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Verified(lunarlight_webhook::Verified);
@@ -373,11 +392,19 @@ impl Seen for Asked {
     }
 }
 
-/// A refusal, as the host is told it. Its message names a header at most,
-/// and never a value that was presented.
+/// A refusal, as the host is told it, with what it is about as `what`
+/// where it names that. Its message names a header at most, and never a
+/// value that was presented.
 #[must_use]
 fn refusal(refused: &Refused) -> Failure {
-    Failure::new(refused.kind(), refused)
+    let failure = Failure::new(refused.kind(), refused);
+    match refused {
+        Refused::Missing { what }
+        | Refused::Repeated { what }
+        | Refused::Malformed { what }
+        | Refused::WrongClaim { what } => failure.with("what", what.as_str()),
+        _ => failure,
+    }
 }
 
 /// The instant `text` writes in RFC 3339.
@@ -548,6 +575,17 @@ mod tests {
         };
         assert_eq!(issued(json!(["https://issuer.example"])), "malformed");
         assert_eq!(issued(json!("one")), "request");
+    }
+
+    #[test]
+    fn a_refusal_says_what_it_is_about_and_the_issuers_keys_are_checked_alone() {
+        let missing = verify(&request(&json!({ "vendor": "github" })), b"").unwrap_err();
+        assert_eq!(missing.kind, "missing");
+        assert!(missing.detail["what"].is_string());
+        let late = refusal(&Refused::Unidentified);
+        assert!(late.detail.is_empty());
+        assert_eq!(check_jwks(br#"{ "keys": [] }"#), Ok(()));
+        assert_eq!(check_jwks(b"[]").unwrap_err().kind, "unusable_key");
     }
 
     #[test]
