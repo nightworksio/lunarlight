@@ -1,9 +1,9 @@
-use lunarlight_http::{Headers, Request, Response};
 use serde_json::json;
 
 use super::*;
 use crate::api::Api;
-use lunarlight_http::{Flow, Step};
+use crate::testing::{answered, shown};
+use lunarlight_http::Flow;
 
 const GITHUB_RELEASE: &str = r#"{
   "id": 1, "tag_name": "v1.2.0", "name": "1.2.0", "body": "Notes", "draft": false,
@@ -17,22 +17,6 @@ const GITLAB_RELEASE: &str = r#"{
   "upcoming_release": true,
   "_links": {"self": "https://gitlab.com/g/p/-/releases/v2.0.0"}
 }"#;
-
-fn shown(request: &Request) -> (String, Value) {
-    let body = match request.body.as_slice() {
-        [] => Value::Null,
-        body => serde_json::from_slice(body).unwrap(),
-    };
-    (request.url.expose().to_string(), body)
-}
-
-fn found<F: Flow<Error = Error>>(mut flow: F, status: u16, body: &str) -> Result<F::Output, Error> {
-    flow.start();
-    match flow.answer(Response::new(status, Headers::new(), body))? {
-        Step::Done(found) => Ok(found),
-        Step::Send(request) => panic!("asked for {request}"),
-    }
-}
 
 #[test]
 fn a_release_is_read_as_each_forge_describes_it() {
@@ -141,9 +125,12 @@ fn releases_are_listed_and_read_by_tag_where_each_forge_keeps_them() {
     }
     let github = Api::github().repository("a/b").unwrap();
     assert_eq!(github.release("").unwrap_err().reason(), Kind::BadName);
-    assert_eq!(found(github.release("v9").unwrap(), 404, "").unwrap(), None);
+    assert_eq!(
+        answered(github.release("v9").unwrap(), 404, "").unwrap(),
+        None
+    );
     assert!(
-        found(github.release("v1.2.0").unwrap(), 200, GITHUB_RELEASE)
+        answered(github.release("v1.2.0").unwrap(), 200, GITHUB_RELEASE)
             .unwrap()
             .is_some()
     );
@@ -191,6 +178,6 @@ fn a_release_is_published_as_each_forge_takes_one() {
         github.publish(&NewRelease::new(" ")).unwrap_err().reason(),
         Kind::Empty
     );
-    let published = found(gitlab.publish(&release).unwrap(), 201, GITLAB_RELEASE).unwrap();
+    let published = answered(gitlab.publish(&release).unwrap(), 201, GITLAB_RELEASE).unwrap();
     assert_eq!(published.tag(), "v2.0.0");
 }

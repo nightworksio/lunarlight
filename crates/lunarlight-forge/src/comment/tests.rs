@@ -1,23 +1,7 @@
-use lunarlight_http::{Headers, Request, Response};
-
 use super::*;
 use crate::api::Api;
-use lunarlight_http::{Flow, Step};
-
-fn shown(request: &Request) -> (String, Value) {
-    (
-        request.url.expose().to_string(),
-        serde_json::from_slice(&request.body).unwrap(),
-    )
-}
-
-fn found<F: Flow<Error = Error>>(mut flow: F, status: u16, body: &str) -> Result<F::Output, Error> {
-    flow.start();
-    match flow.answer(Response::new(status, Headers::new(), body))? {
-        Step::Done(found) => Ok(found),
-        Step::Send(request) => panic!("asked for {request}"),
-    }
-}
+use crate::testing::{answered, shown};
+use lunarlight_http::Flow;
 
 #[test]
 fn a_comment_is_written_where_each_forge_keeps_them() {
@@ -61,7 +45,7 @@ fn a_comment_is_written_where_each_forge_keeps_them() {
 fn a_comment_is_read_as_each_forge_describes_it() {
     let github = Api::github().repository("a/b").unwrap();
     let hub = r#"{"id": 42, "body": "Thanks", "user": {"login": "octocat"}, "html_url": "https://github.com/a/b/issues/5#issuecomment-42", "created_at": "2026-01-01T00:00:00Z"}"#;
-    let comment = found(github.comment_on_issue(5, "Thanks").unwrap(), 201, hub).unwrap();
+    let comment = answered(github.comment_on_issue(5, "Thanks").unwrap(), 201, hub).unwrap();
     assert_eq!(comment.id(), 42);
     assert_eq!(comment.body(), "Thanks");
     assert_eq!(comment.author().map(Account::login), Some("octocat"));
@@ -72,7 +56,7 @@ fn a_comment_is_read_as_each_forge_describes_it() {
     assert_eq!(comment.created().to_string(), "2026-01-01T00:00:00Z");
     let gitlab = Api::gitlab().repository("a/b").unwrap();
     let note = r#"{"id": 7, "body": null, "author": {"username": "root"}, "created_at": "2026-01-01T00:00:00Z"}"#;
-    let comment = found(gitlab.comment_on_pull(5, "Thanks").unwrap(), 201, note).unwrap();
+    let comment = answered(gitlab.comment_on_pull(5, "Thanks").unwrap(), 201, note).unwrap();
     assert_eq!((comment.id(), comment.body(), comment.url()), (7, "", None));
     for (forge, body) in [
         (Forge::GitHub, r#"{"id": 1, "created_at": "then"}"#),
@@ -86,7 +70,7 @@ fn a_comment_is_read_as_each_forge_describes_it() {
             "{body}"
         );
     }
-    let error = found(
+    let error = answered(
         github.comment_on_issue(5, "x").unwrap(),
         403,
         r#"{"message":"Resource not accessible by integration"}"#,

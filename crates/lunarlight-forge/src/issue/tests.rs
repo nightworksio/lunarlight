@@ -1,8 +1,9 @@
-use lunarlight_http::{Headers, Request, Response};
+use lunarlight_http::{Headers, Response};
 
 use super::*;
 use crate::api::{Api, Limits};
-use lunarlight_http::{Flow, Step};
+use crate::testing::{found, shown};
+use lunarlight_http::Flow;
 
 const GITHUB_ISSUE: &str = r#"{
   "number": 7, "title": "Crash", "body": "It crashes.", "state": "closed",
@@ -24,24 +25,6 @@ const GITLAB_ISSUE: &str = r#"{
 
 fn response(status: u16, body: &str) -> Response {
     Response::new(status, Headers::new(), body)
-}
-
-/// The URL a request is sent to, and its body read as JSON, which is the
-/// same whatever order its keys are written in.
-fn shown(request: &Request) -> (String, Value) {
-    let body = match request.body.as_slice() {
-        [] => Value::Null,
-        body => serde_json::from_slice(body).unwrap(),
-    };
-    (request.url.expose().to_string(), body)
-}
-
-fn found<F: Flow<Error = Error>>(mut flow: F, answer: Response) -> Result<F::Output, Error> {
-    flow.start();
-    match flow.answer(answer)? {
-        Step::Done(found) => Ok(found),
-        Step::Send(request) => panic!("asked for {request}"),
-    }
 }
 
 #[test]

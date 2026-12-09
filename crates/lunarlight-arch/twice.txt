@@ -148,20 +148,6 @@ crates/lunarlight-forge/src/answer.rs:tests::response
 crates/lunarlight-oci/src/read/tests.rs:answer
 crates/lunarlight-oci/src/session/tests.rs:answer
 
-# Q13.9: forge's tests run a flow to its end the same way.
-crates/lunarlight-forge/src/comment/tests.rs:found
-crates/lunarlight-forge/src/commit/tests.rs:found
-crates/lunarlight-forge/src/release/tests.rs:found
-
-# Q13.9: forge's tests run a flow to its end the same way.
-crates/lunarlight-forge/src/issue/tests.rs:found
-crates/lunarlight-forge/src/pull/tests.rs:found
-
-# Q13.9: forge's tests show what a flow sent the same way.
-crates/lunarlight-forge/src/issue/tests.rs:shown
-crates/lunarlight-forge/src/pull/tests.rs:shown
-crates/lunarlight-forge/src/release/tests.rs:shown
-
 # Q13.9: forge's and oci's flow tests end a replay the same way.
 crates/lunarlight-forge/tests/flows.rs:replay::Conversation::finish
 crates/lunarlight-oci/tests/flows.rs:replay::Conversation::finish

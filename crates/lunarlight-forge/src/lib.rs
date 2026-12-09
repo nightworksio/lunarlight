@@ -76,6 +76,8 @@ mod release;
 mod repository;
 mod single;
 mod state;
+#[cfg(test)]
+mod testing;
 
 pub use account::Account;
 pub use answer::MOST_SAID;

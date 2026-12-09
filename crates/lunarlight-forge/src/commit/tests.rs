@@ -1,9 +1,8 @@
-use lunarlight_http::{Headers, Response};
-
 use super::*;
 use crate::api::Api;
 use crate::error::Kind;
-use lunarlight_http::{Flow, Step};
+use crate::testing::answered;
+use lunarlight_http::Flow;
 
 const GITHUB_COMMIT: &str = r#"{
   "sha": "abc123", "html_url": "https://github.com/a/b/commit/abc123",
@@ -22,14 +21,6 @@ const GITLAB_COMMIT: &str = r#"{
   "committer_name": "Bob", "committer_email": "bob@example.com", "committed_date": "2026-01-01T00:00:00Z",
   "parent_ids": ["p1"], "web_url": "https://gitlab.com/g/p/-/commit/def456"
 }"#;
-
-fn found<F: Flow<Error = Error>>(mut flow: F, status: u16, body: &str) -> Result<F::Output, Error> {
-    flow.start();
-    match flow.answer(Response::new(status, Headers::new(), body))? {
-        Step::Done(found) => Ok(found),
-        Step::Send(request) => panic!("asked for {request}"),
-    }
-}
 
 #[test]
 fn a_commit_is_read_as_github_and_forgejo_describe_it() {
@@ -169,13 +160,13 @@ fn commits_are_listed_from_a_branch_and_read_where_each_forge_keeps_them() {
         Kind::BadName
     );
     assert_eq!(github.commit("..").unwrap_err().reason(), Kind::BadName);
-    let commit = found(github.commit("abc123").unwrap(), 200, GITHUB_COMMIT).unwrap();
+    let commit = answered(github.commit("abc123").unwrap(), 200, GITHUB_COMMIT).unwrap();
     assert_eq!(
         commit.map(|commit| commit.sha().to_owned()).as_deref(),
         Some("abc123")
     );
     assert_eq!(
-        found(github.commit("abc123").unwrap(), 404, "").unwrap(),
+        answered(github.commit("abc123").unwrap(), 404, "").unwrap(),
         None
     );
 }
