@@ -57,7 +57,10 @@ final readonly class SecretText implements JsonSerializable, Stringable
     public function expose(): string
     {
         return implode('', array_map(
-            static fn(string|Secret $segment): string => \is_string($segment) ? $segment : $segment->expose(),
+            static fn(
+                #[SensitiveParameter]
+                string|Secret $segment,
+            ): string => \is_string($segment) ? $segment : $segment->expose(),
             $this->segments,
         ));
     }

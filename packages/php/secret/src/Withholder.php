@@ -129,7 +129,10 @@ final readonly class Withholder
         $lines = explode("\n", $text);
         $last = array_pop($lines);
         $lines = array_map(
-            static fn(string $line): string => str_ends_with($line, "\r") ? substr($line, 0, -1) : $line,
+            static fn(
+                #[SensitiveParameter]
+                string $line,
+            ): string => str_ends_with($line, "\r") ? substr($line, 0, -1) : $line,
             $lines,
         );
         if ($last !== '') {
@@ -349,7 +352,10 @@ final readonly class Withholder
      */
     private function paired(#[SensitiveParameter] string $word): string
     {
-        return Pcre::replacedBy('/[^&;]+/', fn(array $pair): string => $this->joined($pair[0]) ?? $pair[0], $word);
+        return Pcre::replacedBy('/[^&;]+/', fn(
+            #[SensitiveParameter]
+            array $pair,
+        ): string => $this->joined($pair[0]) ?? $pair[0], $word);
     }
 
     /**
