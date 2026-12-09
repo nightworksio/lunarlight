@@ -2,7 +2,13 @@
 
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 import { quoted } from '@nightworksio/lunarlight-json';
-import { Base, type HttpRequest, type Plain } from '@nightworksio/lunarlight-http';
+import {
+    Base,
+    type HttpRequest,
+    type Plain,
+    percentEncode,
+    percentForm,
+} from '@nightworksio/lunarlight-http';
 import { SecretText } from '@nightworksio/lunarlight-secret';
 
 import { byBytes } from './compact.ts';
@@ -718,21 +724,9 @@ function blank(text: string): boolean {
     return /^\p{White_Space}*$/u.test(text);
 }
 
-/** `text` with every byte of its UTF-8 but those `kept` holds escaped, as `%` and two capitals. */
-function percentEncoded(text: string, kept: RegExp): string {
-    let encoded = '';
-    for (const byte of utf8(text)) {
-        const character = String.fromCodePoint(byte);
-        encoded += kept.test(character)
-            ? character
-            : `%${byte.toString(16).toUpperCase().padStart(2, '0')}`;
-    }
-    return encoded;
-}
-
 /** `name` as one segment of a path: every byte but a letter, a digit and `-._~` escaped. */
 function escaped(name: string): string {
-    return percentEncoded(name, /^[A-Za-z0-9\-._~]$/);
+    return percentEncode(name);
 }
 
 /**
@@ -757,5 +751,5 @@ function queried(name: string): string {
     if (name === '' || utf8(name).length > MOST_NAME) {
         throw new ForgeError('bad_name');
     }
-    return percentEncoded(name, /^[A-Za-z0-9*\-._ ]$/).replaceAll(' ', '+');
+    return percentForm(name);
 }
