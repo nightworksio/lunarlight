@@ -8,7 +8,9 @@ them is real.
 
 A case's kind is told by its first directory:
 
-- `request/…`: `input` holds the API and `ask`. `expect` is `{ "ok": {
+- `request/…`: `input` holds the API and `ask`. A Gemini model may be
+  named as Gemini lists it, `models/<id>`, and is asked at
+  `/models/<id>:generateContent` all the same. `expect` is `{ "ok": {
   "method", "url", "headers", "body" } }`: the request, its headers as
   `Name: value` in order with the key in full, and its body as the JSON it
   holds. Two bodies are the same where they say the same.
@@ -75,7 +77,7 @@ An error is its kind:
 | Kind | Where |
 |------|-------|
 | `bad_url` | the base is not `https`, or plain `http` to a host allowed, or has a login, a query or a fragment |
-| `bad_model` | the model's id is empty, `.`, `..`, longer than 512 bytes, or holds a control character |
+| `bad_model` | the model's id is empty, `.`, `..`, longer than 512 bytes, or holds a control character, or, asked of Gemini, is empty, `.` or `..` once the `models/` Gemini lists it with is taken off |
 | `bad_name` | the schema's name is not 1 to 64 ASCII letters, digits, `_` and `-` |
 | `bad_schema` | the schema is outside the subset, beside `at`, the place in the schema as a JSON Pointer, and `keyword`, the keyword there |
 | `bad_messages` | no message, the first or the last not the user's, two of one role after each other, an empty message, or an image in the model's |
