@@ -119,9 +119,7 @@ final class Walker
         if ($event->anchor !== 0) {
             throw new YamlError(Reason::Shared, $this->text, $start);
         }
-        // The scalar's own first byte, past the tag it may be written with.
-        $own = $start + \strlen(Reading::writtenTag($this->text, $start) ?? '');
-        $own += strspn($this->text, " \t\r\n", $own);
+        $own = self::own($this->text, $start);
         $style = match ($event->style) {
             Style::Plain => 'plain',
             Style::Quoted => ($this->text[$own] ?? '') === '"' ? 'double' : 'single',
@@ -138,6 +136,22 @@ final class Walker
         $member = ($this->open[\count($this->open) - 1] ?? null)?->mapping === true;
 
         return Found::scalar($start, $end, $style, $event->text, $flow, $member, $event->tagged);
+    }
+
+    /**
+     * Where the scalar whose properties start at byte `start` starts itself: past its tag, and the
+     * white space and the comments that may stand between a tag and its scalar.
+     */
+    private static function own(string $text, int $start): int
+    {
+        $at = $start + \strlen(Reading::writtenTag($text, $start) ?? '');
+        while (true) {
+            $at += strspn($text, " \t\r\n", $at);
+            if (($text[$at] ?? '') !== '#') {
+                return $at;
+            }
+            $at += strcspn($text, "\r\n", $at);
+        }
     }
 
     /** The mapping `frame` has the key `name`, which starts at `start`. */
