@@ -51,8 +51,8 @@
 /// one spelling every language and every vector writes, and a second
 /// spelling taken would be a second name.
 ///
-/// `$set` has an associated constant `ALL`, an array or a slice of every
-/// value, and a method `name(self) -> &'static str`.
+/// `$set` has an associated constant `ALL`, an array of every value, and a
+/// method `name(self) -> &'static str`.
 #[macro_export]
 macro_rules! named {
     ($set:ty) => {
