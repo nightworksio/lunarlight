@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Lunarlight\ActivityPub\WebFinger;
 
-use Lunarlight\Bytes\Lists;
 use Lunarlight\ActivityPub\ActivityPubError;
 use Lunarlight\ActivityPub\Internal\Read;
 use Lunarlight\ActivityPub\Internal\Write;
 use Lunarlight\ActivityPub\Limits;
 use Lunarlight\ActivityPub\Media;
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Http\MediaReading;
 use SensitiveParameter;
 

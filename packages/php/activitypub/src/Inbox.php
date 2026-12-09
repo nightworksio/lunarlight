@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\ActivityPub;
 
-use Lunarlight\Bytes\Lists;
 use Lunarlight\ActivityPub\Internal\Digest;
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Text;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Clock\Clock;

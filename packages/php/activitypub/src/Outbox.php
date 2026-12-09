@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Lunarlight\ActivityPub;
 
-use Lunarlight\Bytes\Lists;
 use Lunarlight\ActivityPub\Internal\Date;
 use Lunarlight\ActivityPub\Internal\Digest;
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Clock\Clock;
 use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;

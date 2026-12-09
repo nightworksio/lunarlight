@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Lunarlight\ActivityPub;
 
-use Lunarlight\Bytes\Lists;
 use Lunarlight\ActivityPub\Internal\Base64;
 use Lunarlight\ActivityPub\Internal\Date;
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Pcre;
 use Lunarlight\Bytes\Text;
 use Lunarlight\Bytes\Utf8;

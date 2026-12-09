@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Lunarlight\ActivityPub\WebFinger;
 
-use Lunarlight\Bytes\Lists;
 use Lunarlight\ActivityPub\ActivityPubError;
 use Lunarlight\ActivityPub\Limits;
 use Lunarlight\ActivityPub\Media;
 use Lunarlight\Bytes\Form;
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Http\Percent;
 use Lunarlight\Http\Request;
 use Lunarlight\Secret\SecretText;

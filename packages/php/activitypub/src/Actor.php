@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\ActivityPub;
 
-use Lunarlight\Bytes\Lists;
 use Lunarlight\ActivityPub\Internal\Read;
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Json\JsonObject;
 use SensitiveParameter;
 
