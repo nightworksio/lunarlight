@@ -1727,11 +1727,14 @@ dependencies = [
 name = "lunarlight-ci"
 version = "0.0.0"
 dependencies = [
+ "base64 0.23.1",
  "lunarlight-http",
+ "lunarlight-lines",
  "lunarlight-problem",
  "lunarlight-secret",
  "lunarlight-shown",
  "lunarlight-testkit",
+ "lunarlight-yaml",
  "serde_json",
 ]
 

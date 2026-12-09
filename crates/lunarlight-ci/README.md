@@ -1,8 +1,9 @@
 # lunarlight-ci
 
 Layer 2, engines: which CI a job runs in, read from a map of its
-variables, and what a job writes to its CI's log and step summary, with
-nothing in it read as a command or as markup.
+variables; what a job writes to its CI's log and step summary, with
+nothing in it read as a command or as markup; the run's own ID token;
+GitHub Actions' cache and artifacts; and a workflow file read.
 
 A tool that runs in CI asks the same few things of every CI: which one
 it is in, what it builds, for which pull request, and where its outputs
@@ -30,15 +31,38 @@ set an output or stop every command after it. Here both are values:
 - `Inline` and `Summary`: text quoted in a step's summary that is no
   Markdown, and a summary that keeps within the size a runner takes
   (`STEP_SUMMARY`), saying what it left out.
+- `id_token`, the run's own OIDC ID token from what its CI hands the
+  job: held in a variable on GitLab CI, which a job's `id_tokens`
+  names, and on `CircleCI`, or the `Asking` request GitHub Actions and
+  Azure Pipelines answer one to. The token is a
+  `Secret`, which a caller hands to `oauth`
+  as a client assertion or the subject of a token exchange, for a cloud
+  that trusts the CI in place of a stored key.
+- `results`, GitHub Actions' results service, which its toolkit
+  reaches and nothing documents: the requests that look up, reserve and
+  keep a cache entry and make, keep, list and delete an artifact, the
+  answers read, and the upload to the signed address the service gives.
+- `workflow`, a GitHub Actions workflow read through `lunarlight-yaml`
+  within its bounds: its triggers, its permissions, its jobs, and each
+  `uses:` with what it names by the runner's grammar, whether it is
+  pinned to a full commit, and the line it is on, for a check to name.
+  An expression is kept as text and never evaluated.
 
-Nothing here prints or decides what is worth printing: each is a
-string or a `Display`, and the caller writes it where its CI reads it.
+Every token, and every address that grants what it names, is held as a
+`Secret`: no `Debug`, `Display` or error shows one.
+
+Nothing here prints or decides what is worth printing, and nothing
+sends a request: each is a string, a `Display` or a request as a value,
+and the caller writes it where its CI reads it, or sends it.
 
 The answers are in `vectors/ci/`, for every implementation that reads
 them.
 
-With the `problem` feature, which is off by default, `OutputError`
-explains itself as a `lunarlight_problem::Problem`.
+With the `problem` feature, which is off by default, `OutputError`,
+`IdTokenError`, `ResultsError`,
+`UsesError` and
+`WorkflowError` each explain themselves as a
+`lunarlight_problem::Problem`.
 
 ## Lunarlight
 

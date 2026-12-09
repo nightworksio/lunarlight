@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-ci"
-description = "Which CI a job runs in, read from a map of its variables, and what a job writes to its CI's log and step summary, with nothing in it read as a command or as markup"
+description = "Which CI a job runs in, read from its variables; what a job writes to its CI's log and step summary, read as no command or markup; the run's own ID token; GitHub Actions' cache and artifacts; and workflow files read"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -15,9 +15,14 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
+# The claims of the run's ID token are read from its base64url, to check it
+# is a JWT and names the audience asked.
+base64.workspace = true
 # A project's name in a run's URL is percent-encoded by http's one encoder,
 # so it is written as every other part of a URL is.
 lunarlight-http.workspace = true
+# The line a value of a workflow is on, for a finding to name.
+lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # A value to mask is a secret, and so is the command that masks it.
 lunarlight-secret.workspace = true
@@ -25,6 +30,9 @@ lunarlight-secret.workspace = true
 # character, and every one that shows as nothing, as its escape. Its list of
 # the format characters is the one a log drops.
 lunarlight-shown.workspace = true
+# A workflow file is a stranger's YAML, read within bounds, its anchors
+# resolved and its merge keys refused, as a runner refuses them.
+lunarlight-yaml.workspace = true
 # The event a GitHub-style runner hands a job, which names the default
 # branch and the repository a pull request comes from.
 serde_json.workspace = true

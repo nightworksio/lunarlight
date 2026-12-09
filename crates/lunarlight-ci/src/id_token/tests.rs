@@ -1,0 +1,394 @@
+use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use lunarlight_http::{Headers, Method, UnansweredKind};
+
+use super::*;
+
+/// An invented JWT whose claims are `claims`.
+fn jwt(claims: &str) -> String {
+    let part = |text: &str| URL_SAFE_NO_PAD.encode(text);
+    format!(
+        "{}.{}.{}",
+        part(r#"{"alg":"RS256","typ":"JWT"}"#),
+        part(claims),
+        part("an invented signature")
+    )
+}
+
+fn variables(pairs: &[(&str, &str)]) -> Variables {
+    pairs.iter().copied().collect()
+}
+
+fn github(more: &[(&str, &str)]) -> Variables {
+    let mut pairs = vec![
+        ("GITHUB_ACTIONS", "true"),
+        (GITHUB_REQUEST_URL, "https://token.example/idtoken?api-version=2.0"),
+        (GITHUB_REQUEST_TOKEN, "an-invented-request-token"),
+    ];
+    pairs.extend_from_slice(more);
+    variables(&pairs)
+}
+
+fn azure(more: &[(&str, &str)]) -> Variables {
+    let mut pairs = vec![
+        ("TF_BUILD", "True"),
+        (AZURE_REQUEST_URL, "https://dev.example/acme/_apis/oidctoken"),
+        (AZURE_ACCESS_TOKEN, "an-invented-access-token"),
+    ];
+    pairs.extend_from_slice(more);
+    variables(&pairs)
+}
+
+fn asked(variables: &Variables, ask: &Ask) -> Asking {
+    match id_token(variables, ask).unwrap() {
+        Found::Asked(asking) => asking,
+        Found::Held(_) => panic!("held, not asked"),
+    }
+}
+
+fn held(variables: &Variables, ask: &Ask) -> String {
+    match id_token(variables, ask).unwrap() {
+        Found::Held(token) => token.expose().clone(),
+        Found::Asked(_) => panic!("asked, not held"),
+    }
+}
+
+fn kind(variables: &Variables, ask: &Ask) -> IdTokenKind {
+    id_token(variables, ask).unwrap_err().reason()
+}
+
+fn answer(status: u16, body: &str) -> Response {
+    Response::new(status, Headers::new(), body)
+}
+
+fn header(request: &Request, name: &str) -> Option<String> {
+    request.headers.get(name).map(|value| value.expose().to_string())
+}
+
+#[test]
+fn github_is_asked_for_the_audience_with_its_request_token() {
+    let asking = asked(&github(&[]), &Ask::new().audience("https://sts.example/a b"));
+    let request = asking.request();
+    assert_eq!(asking.ci(), Ci::GithubActions);
+    assert_eq!(request.method, Method::Get);
+    assert_eq!(
+        request.url.expose().as_str(),
+        "https://token.example/idtoken?api-version=2.0&audience=https%3A%2F%2Fsts.example%2Fa%20b"
+    );
+    assert_eq!(
+        header(&request, "authorization").as_deref(),
+        Some("Bearer an-invented-request-token")
+    );
+    assert_eq!(header(&request, "accept").as_deref(), Some("application/json"));
+    assert_eq!(request.most, MOST_ANSWER_BYTES);
+}
+
+#[test]
+fn a_url_with_no_query_takes_the_audience_as_its_query_and_none_is_added_unasked() {
+    let bare = github(&[(GITHUB_REQUEST_URL, "https://token.example/idtoken")]);
+    let asking = asked(&bare, &Ask::new().audience("aud"));
+    assert_eq!(
+        asking.request().url.expose().as_str(),
+        "https://token.example/idtoken?audience=aud"
+    );
+    let asking = asked(&bare, &Ask::new());
+    assert_eq!(asking.request().url.expose().as_str(), "https://token.example/idtoken");
+}
+
+#[test]
+fn the_request_shows_neither_its_url_nor_its_token() {
+    let asking = asked(&github(&[]), &Ask::new());
+    let shown = format!("{asking:?} {}", asking.request());
+    assert!(!shown.contains("an-invented-request-token"), "{shown}");
+    assert!(!shown.contains("idtoken"), "{shown}");
+}
+
+#[test]
+fn forgejo_and_gitea_are_asked_as_github_is_where_their_runner_sets_the_variables() {
+    for (marker, ci) in [
+        ("FORGEJO_ACTIONS", Ci::ForgejoActions),
+        ("GITEA_ACTIONS", Ci::GiteaActions),
+    ] {
+        let asking = asked(&github(&[(marker, "true")]), &Ask::new());
+        assert_eq!(asking.ci(), ci);
+    }
+}
+
+#[test]
+fn a_github_job_not_granted_the_token_is_told_so() {
+    let ungranted = variables(&[("GITHUB_ACTIONS", "true")]);
+    assert_eq!(kind(&ungranted, &Ask::new()), IdTokenKind::NotGranted);
+    let half = variables(&[("GITHUB_ACTIONS", "true"), (GITHUB_REQUEST_URL, "https://t.example")]);
+    assert_eq!(kind(&half, &Ask::new()), IdTokenKind::NotGranted);
+}
+
+#[test]
+fn a_token_is_asked_of_https_alone_or_of_this_machine() {
+    let plain = github(&[(GITHUB_REQUEST_URL, "http://token.example/idtoken")]);
+    assert_eq!(kind(&plain, &Ask::new()), IdTokenKind::Address);
+    let local = github(&[(GITHUB_REQUEST_URL, "http://localhost:8080/idtoken")]);
+    assert!(id_token(&local, &Ask::new()).is_ok());
+    let login = github(&[(GITHUB_REQUEST_URL, "https://user:pass@token.example/")]);
+    assert_eq!(kind(&login, &Ask::new()), IdTokenKind::Address);
+}
+
+#[test]
+fn github_s_answer_is_read_under_value() {
+    let token = jwt(r#"{"aud":"aud","sub":"repo:acme/app"}"#);
+    let asking = asked(&github(&[]), &Ask::new().audience("aud"));
+    let read = asking.read(&answer(200, &format!(r#"{{"count":1,"value":"{token}"}}"#)));
+    assert_eq!(read.unwrap().expose(), &token);
+}
+
+#[test]
+fn an_answer_that_is_no_success_is_refused_with_what_was_said_withheld() {
+    let asking = asked(&github(&[]), &Ask::new());
+    let token = ["ghp", "_0123456789abcdef", "ABCDEF0123456789abcd"].concat();
+    let error = asking
+        .read(&answer(403, &format!(r#"{{"message":"Bad credentials","token":"{token}"}}"#)))
+        .unwrap_err();
+    assert_eq!(error.reason(), IdTokenKind::Refused);
+    assert_eq!(error.status(), Some(403));
+    let said = error.said().unwrap();
+    assert!(!said.contains(&token), "{said}");
+    assert!(error.to_string().starts_with("GitHub Actions refused the request for an ID token with 403: "));
+    assert!(std::error::Error::source(&error).is_some());
+}
+
+#[test]
+fn an_answer_with_no_token_is_unanswered() {
+    let asking = asked(&github(&[]), &Ask::new());
+    for body in ["not json", "{}", r#"{"value":""}"#, r#"{"value":7}"#, "[]"] {
+        let error = asking.read(&answer(200, body)).unwrap_err();
+        assert_eq!(error.reason(), IdTokenKind::Unanswered, "{body}");
+    }
+    let mut html = answer(200, "{}");
+    html.headers.add("Content-Type", SecretText::plain("text/html"));
+    assert_eq!(asking.read(&html).unwrap_err().reason(), IdTokenKind::Unanswered);
+}
+
+#[test]
+fn an_answer_longer_than_is_read_is_too_long() {
+    let asking = asked(&github(&[]), &Ask::new());
+    let long = answer(200, &"x".repeat(MOST_ANSWER_BYTES + 1)).within(MOST_ANSWER_BYTES);
+    assert_eq!(asking.read(&long).unwrap_err().reason(), IdTokenKind::TooLong);
+}
+
+#[test]
+fn the_flow_asks_once_and_reads_the_answer() {
+    let token = jwt(r#"{"aud":"a"}"#);
+    let mut asking = asked(&github(&[]), &Ask::new());
+    assert_eq!(asking.start(), asking.request());
+    let Step::Done(read) = asking
+        .answer(answer(200, &format!(r#"{{"value":"{token}"}}"#)))
+        .unwrap()
+    else {
+        panic!("one request is enough");
+    };
+    assert_eq!(read.expose(), &token);
+}
+
+#[test]
+fn nothing_answering_is_unreachable() {
+    let url = SecretText::plain("https://token.example");
+    let error = IdTokenError::from(HttpError::new(UnansweredKind::Unconnected, &url, "refused"));
+    assert_eq!(error.reason(), IdTokenKind::Unreachable);
+    assert!(error.http().is_some());
+    assert!(std::error::Error::source(&error).is_some());
+    assert!(
+        error
+            .to_string()
+            .starts_with("the request for an ID token went unanswered: ")
+    );
+}
+
+#[test]
+fn azure_is_asked_for_the_service_connection_with_the_access_token() {
+    let found = azure(&[(AZURE_SERVICE_CONNECTION, "conn 1")]);
+    let request = asked(&found, &Ask::new()).request();
+    assert_eq!(request.method, Method::Post);
+    assert_eq!(
+        request.url.expose().as_str(),
+        "https://dev.example/acme/_apis/oidctoken?api-version=7.1&serviceConnectionId=conn%201"
+    );
+    assert_eq!(
+        header(&request, "authorization").as_deref(),
+        Some("Bearer an-invented-access-token")
+    );
+    assert_eq!(header(&request, "content-type").as_deref(), Some("application/json"));
+    let named = asked(&found, &Ask::new().service_connection("other")).request();
+    assert!(named.url.expose().as_str().ends_with("&serviceConnectionId=other"));
+}
+
+#[test]
+fn azure_s_answer_is_read_under_oidc_token_and_checked_for_the_audience() {
+    let token = jwt(r#"{"aud":"api://AzureADTokenExchange"}"#);
+    let body = format!(r#"{{"oidcToken":"{token}"}}"#);
+    let found = azure(&[(AZURE_SERVICE_CONNECTION, "conn")]);
+    let asking = asked(&found, &Ask::new().audience("api://AzureADTokenExchange"));
+    assert_eq!(asking.read(&answer(200, &body)).unwrap().expose(), &token);
+    let elsewhere = asked(&found, &Ask::new().audience("api://elsewhere"));
+    assert_eq!(
+        elsewhere.read(&answer(200, &body)).unwrap_err().reason(),
+        IdTokenKind::Audience
+    );
+}
+
+#[test]
+fn azure_with_no_service_connection_or_no_access_token_is_told_what_to_give() {
+    let unnamed = id_token(&azure(&[]), &Ask::new()).unwrap_err();
+    assert_eq!(unnamed.reason(), IdTokenKind::Unnamed);
+    assert!(unnamed.to_string().contains(AZURE_SERVICE_CONNECTION));
+    let unmapped = variables(&[("TF_BUILD", "True"), (AZURE_REQUEST_URL, "https://d.example")]);
+    let error = id_token(&unmapped, &Ask::new()).unwrap_err();
+    assert_eq!(error.reason(), IdTokenKind::NotGranted);
+    assert!(error.to_string().contains("System.AccessToken"), "{error}");
+    let insecure = azure(&[
+        (AZURE_SERVICE_CONNECTION, "c"),
+        (AZURE_REQUEST_URL, "ftp://d.example"),
+    ]);
+    assert_eq!(kind(&insecure, &Ask::new()), IdTokenKind::Address);
+}
+
+#[test]
+fn gitlab_holds_the_token_in_the_variable_the_caller_names() {
+    let token = jwt(r#"{"aud":["https://a.example","https://b.example"]}"#);
+    let gitlab = variables(&[("GITLAB_CI", "true"), ("SIGSTORE_ID_TOKEN", &token)]);
+    let ask = Ask::new().variable("SIGSTORE_ID_TOKEN");
+    assert_eq!(held(&gitlab, &ask), token);
+    assert_eq!(held(&gitlab, &ask.clone().audience("https://b.example")), token);
+    assert_eq!(
+        kind(&gitlab, &ask.audience("https://c.example")),
+        IdTokenKind::Audience
+    );
+    let unnamed = id_token(&gitlab, &Ask::new()).unwrap_err();
+    assert_eq!(unnamed.reason(), IdTokenKind::Unnamed);
+    assert!(unnamed.to_string().contains("id_tokens"), "{unnamed}");
+    assert_eq!(
+        kind(&gitlab, &Ask::new().variable("NOT_THERE")),
+        IdTokenKind::NotSet
+    );
+}
+
+#[test]
+fn circleci_holds_the_newer_token_first() {
+    let old = jwt(r#"{"aud":"org"}"#);
+    let new = jwt(r#"{"aud":"org","v":2}"#);
+    let both = variables(&[
+        ("CIRCLECI", "true"),
+        ("CIRCLE_OIDC_TOKEN", &old),
+        ("CIRCLE_OIDC_TOKEN_V2", &new),
+    ]);
+    assert_eq!(held(&both, &Ask::new()), new);
+    let first = variables(&[("CIRCLECI", "true"), ("CIRCLE_OIDC_TOKEN", &old)]);
+    assert_eq!(held(&first, &Ask::new().audience("org")), old);
+    let none = variables(&[("CIRCLECI", "true")]);
+    assert_eq!(kind(&none, &Ask::new()), IdTokenKind::NotSet);
+}
+
+#[test]
+fn a_named_variable_is_read_on_any_ci_and_none_is_asked() {
+    let token = jwt("{}");
+    let github = github(&[("MY_TOKEN", &token)]);
+    assert_eq!(held(&github, &Ask::new().variable("MY_TOKEN")), token);
+    let jenkins = variables(&[("BUILD_TAG", "jenkins-app-7"), ("MY_TOKEN", &token)]);
+    assert_eq!(held(&jenkins, &Ask::new().variable("MY_TOKEN")), token);
+}
+
+#[test]
+fn a_ci_with_no_token_here_and_no_ci_are_each_told() {
+    for marker in [("BUILDKITE", "true"), ("BITBUCKET_BUILD_NUMBER", "7"), ("BUILD_TAG", "j")] {
+        let error = id_token(&variables(&[marker]), &Ask::new()).unwrap_err();
+        assert_eq!(error.reason(), IdTokenKind::Unsupported, "{marker:?}");
+        assert!(error.ci().is_some());
+    }
+    let error = id_token(&variables(&[]), &Ask::new()).unwrap_err();
+    assert_eq!(error.reason(), IdTokenKind::NoCi);
+    assert_eq!(error.ci(), None);
+}
+
+#[test]
+fn a_token_that_is_no_jwt_is_unreadable() {
+    let part = |text: &str| URL_SAFE_NO_PAD.encode(text);
+    let header = part(r#"{"alg":"none"}"#);
+    let claims = part("{}");
+    let cases = [
+        "not.a.jwt".to_owned(),
+        format!("{header}.{claims}"),
+        format!("{header}.{claims}."),
+        format!("{header}.{claims}.c2ln.more"),
+        format!("{header}.{}.c2ln", part("[1]")),
+        format!("{}.{claims}.c2ln", part("[1]")),
+        format!("{header}.{claims}=.c2ln"),
+        format!("{header}.{claims}.c2ln=="),
+        format!("{header}.{claims}.{}", "c".repeat(MOST_ID_TOKEN_BYTES)),
+    ];
+    for token in cases {
+        let gitlab = variables(&[("GITLAB_CI", "true"), ("T", &token)]);
+        assert_eq!(
+            kind(&gitlab, &Ask::new().variable("T")),
+            IdTokenKind::Unreadable,
+            "{token}"
+        );
+    }
+}
+
+#[test]
+fn a_token_with_no_audience_is_not_meant_for_one_asked() {
+    for claims in ["{}", r#"{"aud":7}"#, r#"{"aud":[7]}"#] {
+        let token = jwt(claims);
+        let gitlab = variables(&[("GITLAB_CI", "true"), ("T", &token)]);
+        assert_eq!(
+            kind(&gitlab, &Ask::new().variable("T").audience("a")),
+            IdTokenKind::Audience,
+            "{claims}"
+        );
+    }
+}
+
+#[test]
+fn a_token_held_is_a_secret_that_shows_nothing() {
+    let token = jwt("{}");
+    let gitlab = variables(&[("GITLAB_CI", "true"), ("T", &token)]);
+    let Found::Held(secret) = id_token(&gitlab, &Ask::new().variable("T")).unwrap() else {
+        panic!("held");
+    };
+    assert!(!format!("{secret:?} {secret}").contains(&token));
+}
+
+#[test]
+fn every_kind_has_its_name_and_says_what_to_do() {
+    let all = [
+        (IdTokenKind::NoCi, "no_ci", None),
+        (IdTokenKind::Unsupported, "unsupported", Some(Ci::Jenkins)),
+        (IdTokenKind::Unnamed, "unnamed", Some(Ci::GitlabCi)),
+        (IdTokenKind::Unnamed, "unnamed", Some(Ci::AzurePipelines)),
+        (IdTokenKind::NotSet, "not_set", Some(Ci::Circleci)),
+        (IdTokenKind::NotGranted, "not_granted", Some(Ci::GithubActions)),
+        (IdTokenKind::NotGranted, "not_granted", Some(Ci::AzurePipelines)),
+        (IdTokenKind::Address, "address", Some(Ci::GithubActions)),
+        (IdTokenKind::Refused, "refused", Some(Ci::GithubActions)),
+        (IdTokenKind::TooLong, "too_long", Some(Ci::GithubActions)),
+        (IdTokenKind::Unanswered, "unanswered", Some(Ci::AzurePipelines)),
+        (IdTokenKind::Unreadable, "unreadable", Some(Ci::GitlabCi)),
+        (IdTokenKind::Audience, "audience", Some(Ci::Circleci)),
+        (IdTokenKind::Unreachable, "unreachable", None),
+    ];
+    for (reason, name, ci) in all {
+        let error = IdTokenError::new(reason, ci);
+        assert_eq!(error.kind(), name);
+        assert_eq!(error.ci(), ci);
+        assert_eq!(error.status(), None);
+        assert_eq!(error.said(), None);
+        assert!(std::error::Error::source(&error).is_none());
+        let said = error.to_string();
+        assert_ne!(said, "");
+        if let Some(ci) = ci {
+            assert!(said.contains(ci.title()) || reason == IdTokenKind::Unreachable, "{said}");
+        }
+    }
+    assert_eq!(
+        IdTokenError::new(IdTokenKind::Refused, None).to_string(),
+        "the CI refused the request for an ID token"
+    );
+}

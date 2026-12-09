@@ -129,6 +129,22 @@ impl Ci {
         }
     }
 
+    /// Its name as its makers write it, for a sentence that names it.
+    #[must_use]
+    pub const fn title(self) -> &'static str {
+        match self {
+            Self::GithubActions => "GitHub Actions",
+            Self::ForgejoActions => "Forgejo Actions",
+            Self::GiteaActions => "Gitea Actions",
+            Self::GitlabCi => "GitLab CI",
+            Self::Buildkite => "Buildkite",
+            Self::Circleci => "CircleCI",
+            Self::AzurePipelines => "Azure Pipelines",
+            Self::BitbucketPipelines => "Bitbucket Pipelines",
+            Self::Jenkins => "Jenkins",
+        }
+    }
+
     /// The CI the job runs in, by the variable each sets in every job it
     /// runs; nothing where it is none of these.
     #[must_use]

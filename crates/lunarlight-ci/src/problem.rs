@@ -1,8 +1,11 @@
-//! A step's output that could not be written, explained.
+//! Each error of the crate, explained.
 
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::command::OutputError;
+use crate::id_token::{IdTokenError, IdTokenKind};
+use crate::results::{ResultsError, ResultsKind};
+use crate::workflow::{UsesError, WorkflowError, WorkflowKind};
 
 /// The name and the delimiter are the caller's own, and nothing of the
 /// value is shown: the error holds its kind alone.
@@ -18,6 +21,84 @@ impl Explain for OutputError {
             code,
             "A step's output could not be written.",
             "Nothing was written, so no later step reads it.",
+            todo,
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
+/// What the CI said of a refusal is in the detail, withheld; no token, no
+/// request token and no URL is in any part of it.
+impl Explain for IdTokenError {
+    fn explain(&self, code: Code) -> Problem {
+        let todo = match self.reason() {
+            IdTokenKind::NoCi | IdTokenKind::Unsupported => {
+                "Run the job on a CI that issues ID tokens, or name the variable that holds one."
+            }
+            IdTokenKind::Unnamed | IdTokenKind::NotSet | IdTokenKind::NotGranted => {
+                "Give the job its ID token as its CI's documentation says, and name what the CI leaves to the job."
+            }
+            IdTokenKind::Address => "Run the job where the CI's address for ID tokens is https.",
+            IdTokenKind::Audience => {
+                "Ask for the audience the token is made for, or have the CI make it for the one asked."
+            }
+            _ => "Ask again; if the CI answers the same, read what it said.",
+        };
+        Problem::new(
+            code,
+            "The run's ID token could not be had.",
+            "Nothing that takes the token is reached without it.",
+            todo,
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
+/// The error holds its kind alone, and nothing of the text.
+impl Explain for UsesError {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "A uses: names nothing a runner runs.",
+            "The runner refuses the workflow before any of its jobs starts.",
+            "Write it as owner/repository[/path]@ref, ./path or docker://image, with no expression.",
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
+/// The error names the line, and quotes nothing of the text.
+impl Explain for WorkflowError {
+    fn explain(&self, code: Code) -> Problem {
+        let todo = match self.reason() {
+            WorkflowKind::Shape => "Write the value at that line in the shape the runner reads.",
+            _ => "Write the file as YAML within the bounds it is read in, with no merge key.",
+        };
+        Problem::new(
+            code,
+            "A workflow could not be read.",
+            "Nothing in it is checked.",
+            todo,
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
+/// What the service said of a refusal is in the detail, withheld; no
+/// token and no signed address is in any part of it.
+impl Explain for ResultsError {
+    fn explain(&self, code: Code) -> Problem {
+        let todo = match self.reason() {
+            ResultsKind::NotSet | ResultsKind::NoRun => {
+                "Pass on the ACTIONS_RESULTS_URL and ACTIONS_RUNTIME_TOKEN the runner hands an action."
+            }
+            ResultsKind::Address => "Reach the results service and its storage over https.",
+            _ => "Ask again; GitHub changes the service as its toolkit changes, so check the toolkit if it answers the same.",
+        };
+        Problem::new(
+            code,
+            "The results service could not be asked.",
+            "Nothing was saved to or restored from the cache, and no artifact was kept.",
             todo,
         )
         .with_detail(&self.to_string())
@@ -54,5 +135,72 @@ mod tests {
             assert_eq!(problem.todo(), todo, "{error:?}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
         }
+    }
+
+    #[test]
+    fn each_new_error_says_what_it_means_and_what_to_do() {
+        use crate::job::Variables;
+        use crate::workflow::{Options, Uses, Workflow};
+        use crate::{Ask, id_token};
+
+        let none = Variables::default();
+        let unsupported: Variables = [("BUILD_TAG", "j")].into_iter().collect();
+        let gitlab: Variables = [("GITLAB_CI", "true")].into_iter().collect();
+        let plain: Variables = [
+            ("GITHUB_ACTIONS", "true"),
+            ("ACTIONS_ID_TOKEN_REQUEST_URL", "http://t.example"),
+            ("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "t"),
+        ]
+        .into_iter()
+        .collect();
+        let audience: Variables = [("GITLAB_CI", "true"), ("T", "e30.e30.c2ln")].into_iter().collect();
+        for (variables, ask, todo) in [
+            (&none, Ask::new(), "Run the job on a CI"),
+            (&unsupported, Ask::new(), "Run the job on a CI"),
+            (&gitlab, Ask::new(), "Give the job its ID token"),
+            (&plain, Ask::new(), "Run the job where"),
+            (&audience, Ask::new().variable("T").audience("a"), "Ask for the audience"),
+            (&audience, Ask::new().variable("T").audience("a").variable("U"), "Give the job"),
+        ] {
+            let error = id_token(variables, &ask).unwrap_err();
+            let problem = error.explain(NO_OUTPUT);
+            assert_eq!(problem.what(), "The run's ID token could not be had.");
+            assert!(problem.todo().starts_with(todo), "{error:?}");
+            assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+        }
+        let unreachable = crate::IdTokenError::from(lunarlight_http::HttpError::new(
+            lunarlight_http::UnansweredKind::Unconnected,
+            &lunarlight_secret::SecretText::plain("https://t.example"),
+            "down",
+        ));
+        assert!(unreachable.explain(NO_OUTPUT).todo().starts_with("Ask again"));
+
+        let uses = Uses::read("").unwrap_err().explain(NO_OUTPUT);
+        assert_eq!(uses.what(), "A uses: names nothing a runner runs.");
+
+        let shape = Workflow::read("jobs: []", &Options::new()).unwrap_err();
+        assert!(shape.explain(NO_OUTPUT).todo().starts_with("Write the value"));
+        let yaml = Workflow::read("a: [", &Options::new()).unwrap_err();
+        let problem = yaml.explain(NO_OUTPUT);
+        assert!(problem.todo().starts_with("Write the file as YAML"));
+        assert_eq!(problem.what(), "A workflow could not be read.");
+
+        let unset = crate::results::Results::from_variables(&none).unwrap_err();
+        assert!(unset.explain(NO_OUTPUT).todo().starts_with("Pass on"));
+        let address = crate::results::Results::new(
+            "http://r.example",
+            lunarlight_secret::Secret::new(String::new()),
+        )
+        .unwrap_err();
+        assert!(address.explain(NO_OUTPUT).todo().starts_with("Reach"));
+        let refused = crate::results::read_finalized(&lunarlight_http::Response::new(
+            500,
+            lunarlight_http::Headers::new(),
+            "down",
+        ))
+        .unwrap_err();
+        let problem = refused.explain(NO_OUTPUT);
+        assert!(problem.todo().starts_with("Ask again"));
+        assert_eq!(problem.what(), "The results service could not be asked.");
     }
 }
