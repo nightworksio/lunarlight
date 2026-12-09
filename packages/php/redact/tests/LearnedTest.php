@@ -114,6 +114,26 @@ final class LearnedTest extends TestCase
         self::assertSame('[REDACTED]', $before->redactor()->text('another value'));
     }
 
+    /**
+     * The first and the last microsecond there is are times a value is held until, and the one
+     * past the last is not: those are the bounds of the Rust crate's clock.
+     */
+    public function testTheFirstAndTheLastMomentThereIsAreTimesAndTheNextIsNot(): void
+    {
+        $first = -377_705_023_201;
+        $last = 253_402_207_200;
+        $held = static function (string $expires): mixed {
+            $learned = new Learned(8)->timed(new StoppedClock(new DateTimeImmutable('@0')))->margin(0);
+            $learned->keepUntil(Secret::of(self::SECRET), new DateTimeImmutable($expires));
+
+            return $learned->__debugInfo()['values'];
+        };
+        $until = static fn(int|string $until): array => [['value' => '[REDACTED]', 'until' => $until]];
+        self::assertSame($until($first * 1_000_000), $held("@{$first}"));
+        self::assertSame($until($last * 1_000_000 + 999_999), $held("@{$last}.999999"));
+        self::assertSame($until('ever'), $held('@' . ($last + 1)));
+    }
+
     public function testAValueIsLetGoAfterItsTimeAndThenNoLongerCrowds(): void
     {
         $clock = new StoppedClock(new DateTimeImmutable('@0'));
