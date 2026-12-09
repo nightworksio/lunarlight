@@ -84,6 +84,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-named"
+version = "0.0.0"
+
+[[package]]
 name = "lunarlight-port"
 version = "0.0.0"
 
@@ -96,6 +100,7 @@ dependencies = [
  "jiff",
  "lunarlight-clock",
  "lunarlight-http",
+ "lunarlight-named",
  "lunarlight-secret",
  "regex",
  "serde",

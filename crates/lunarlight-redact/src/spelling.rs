@@ -43,6 +43,9 @@ pub enum Spelling {
     Base64UrlUnpadded,
 }
 
+// `Spelling::named`, the spelling whose name is the one asked for.
+lunarlight_named::named!(Spelling);
+
 impl Spelling {
     /// Every spelling, in the order [`spellings`] answers them in.
     pub const ALL: [Self; 9] = [

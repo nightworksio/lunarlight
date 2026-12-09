@@ -140,3 +140,11 @@ fn a_url_and_a_form_escape_in_upper_case_and_keep_what_each_keeps() {
     assert_eq!(Spelling::FormSpaced.of("a~*\u{1f} é"), "a%7E*%1F%20%C3%A9");
     assert_eq!(Spelling::Form.of("a~*\u{1f} é"), "a%7E*%1F+%C3%A9");
 }
+
+#[test]
+fn every_spelling_is_found_by_its_name() {
+    for spelling in Spelling::ALL {
+        assert_eq!(Spelling::named(spelling.name()), Some(spelling));
+    }
+    assert_eq!(Spelling::named("Base64"), None);
+}

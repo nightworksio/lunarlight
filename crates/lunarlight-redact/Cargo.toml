@@ -15,6 +15,8 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
+# A spelling found by the name every language writes it as.
+lunarlight-named.workspace = true
 aho-corasick.workspace = true
 # The spellings of a known value, and the gate's reading of a text.
 base64.workspace = true
