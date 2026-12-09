@@ -107,7 +107,7 @@ final readonly class JwkSigner implements Signer
         $signed = $pkcs1
             ? openssl_sign($input, $signature, $made, $hash)
             : openssl_private_encrypt(
-                self::pss($hash, $input, intdiv($bits + 7, 8)),
+                self::pss($hash, $input, $bits),
                 $signature,
                 $made,
                 OPENSSL_NO_PADDING,
@@ -126,16 +126,22 @@ final readonly class JwkSigner implements Signer
     }
 
     /**
-     * The encoded message of RSASSA-PSS (RFC 8017, section 9.1.1) for a key of `length` bytes, with
-     * MGF1 over the same hash and a salt as long as the hash, as RFC 7518 asks in section 3.5.
+     * The encoded message of RSASSA-PSS (RFC 8017, section 9.1.1) for a key whose modulus has
+     * `bits` bits, with MGF1 over the same hash and a salt as long as the hash, as RFC 7518 asks in
+     * section 3.5, as wide as the modulus, which is how OpenSSL takes it.
+     *
+     * The message has a bit fewer than the modulus, so that it is a number below it: its bytes are
+     * those that bits less one fill, and the bits of the first above those are cleared. Where the
+     * modulus has one bit past whole bytes, the message is a byte shorter, and a zero leads it.
      */
     private static function pss(
         #[SensitiveParameter]
         string $hash,
         #[SensitiveParameter]
         string $input,
-        int $length,
+        int $bits,
     ): string {
+        $length = intdiv($bits + 6, 8);
         $digest = hash($hash, $input, true);
         $salt = random_bytes(\strlen($digest));
         $h = hash($hash, str_repeat("\0", 8) . $digest . $salt, true);
@@ -145,10 +151,9 @@ final readonly class JwkSigner implements Signer
             $mask .= hash($hash, $h . pack('N', $counter), true);
         }
         $masked = $db ^ substr($mask, 0, \strlen($db));
-        // The first bit of the message is cleared, so it is a number below the modulus.
-        $masked[0] = \chr(\ord($masked[0]) & 0x7F);
+        $masked[0] = \chr(\ord($masked[0]) & 0xFF >> 8 * $length - $bits + 1);
 
-        return $masked . $h . "\xbc";
+        return str_pad($masked . $h . "\xbc", intdiv($bits + 7, 8), "\0", STR_PAD_LEFT);
     }
 
     /** @throws Unsigned */

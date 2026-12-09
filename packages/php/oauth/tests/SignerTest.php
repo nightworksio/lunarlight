@@ -26,6 +26,27 @@ final class SignerTest extends TestCase
 {
     private const string INPUT = "\x01\x02\x03";
 
+    /**
+     * An RSA key whose modulus has 2049 bits, one past whole bytes, made for this test: OpenSSL
+     * makes none of that size, as it makes a key of an odd size a bit smaller.
+     */
+    private const string RSA_2049 = '{"kty":"RSA","n":"AYQom3sWWl7v4QLO1Jn5-64XXmsl3cuhFNpjG2xSfWnXOzYfYwRj_qp9xkoSO3'
+        . 'rfk9F2iIJ0MHjcU7-gqQ3DqLXGzVpR_cCS5JL_qKdfiSUGcZOV3HaTb3bzDLXduegOSX50D2KqcxHSSYGcGDVlfQMTWwWNmRAweDSAwh'
+        . '_xSbCIoVHKKWDG6BXiLVrFKh3r3lVFSkPrUxT4RfErkQiX5FO7ESOoZwquhy5UoIHkIZYvdvdhcPyaoEoEKjGZ1OGfAYiusBUu9MUqa8'
+        . 'qYM4unE4rb8dl8E_FfDfMw_Ub46f0wfQ-sGuI2Vit9y4YyQ0_XwF9h6VUZbte2thxO7RzkeD0","e":"AQAB","d":"EMBhOBEBOhhSI'
+        . 'U6PIEyzOZJ_8acts5cHu7EL7ZiAbxaUfe521dQBmUFaUwyxt8jPAVAt7gCuWC5HXagaWPdjtYyXL4RbAM-WFmilfQEDfdnnAZPgctbuu'
+        . 'DcfCk4_sq3DKuDpX7xewPB5WaLvQdwCZs_pXWD8r7_XwDRPrGnmYJGN6xJ0cdpcDcWYiUfTSJxzpZcbQl9xLUhrRSTBJXib-5JFRxPJU'
+        . '2ZxuYCT5XGXtddkf9AF6rm4VeOLvu147rBMKHr8hA8GMRhlqfoyDNJMcBu-KnLHuXVugcX0ZzXuxrOJC632sivZfVU95DFeBHct2hFqX'
+        . '4dSY1b4uOOYiMmPQQ","p":"AaVGySEGIBmr3hzh9aByPWFRaojjmOcuMpkNMeYAl3L-28a1s-8TVWNmk1fZIPASpFCj1_ImLWWNRFpu'
+        . 'TPd22UCiOmVSKNwbFnPU-IY1adjed_h9OgBtyABVNCOUKD6-8Cdnw1cluBXNAr8c3aZ2cYPRgJ2kx4opI0WNNAGhMopt","q":"6-ABx'
+        . 'TIuEiLIsLh_twIVtbPNpQhXKz1t6yR6eLdJWtZ-XYa_55TkJ-sl9UuM7qViz4GPjdr0euLGe3PmoOEz3GfvRNgf7hzTLu1W5wWmvlUet'
+        . 'QGKBKX4gh5abK0VGQIAhBHHLjoyMO9qbybPes0pkHeesuDVBgVvgCPJ5yJSAxE","dp":"3JyFF1Yt2UO3vUhXaP5qRlxsfeMyX15CAQ'
+        . 'R37QrCROZSEW12HOzy-mrtHkQGi7I3ekNTAuwbOeMQuIqqo60JeF98VTMBUsKcr2wH-cBe_cMC8I4jobXb1tDHzRn5OWKkQP6FvU1zaX'
+        . 'dCyPJE4LeGGpHL2MJB_IgugG3BnljcLsE","dq":"ThYaf-3c0qQxTE_H-A34oe6kZb4dHXN4sB-ja9NBtZDMxKmXXlMsNQrjxhD81wR'
+        . 'pcciyfYO-6--nRbdY4mmrgYvm6iOibnGceCyaWGDGkrwbLlEUH_XSD0F9Lf0evuiqww4fom4hr5GS6rkudrj0yZ7QKufDnfqurv0qGhq'
+        . 'CjAE","qi":"unQVSowYZgSivBpKRM-jo3LMul1zrqYlCcPxC6HT2EQXpjFMbpZ4t1WVC3ppZpGjp2XqZjhLg7ko3QPbyLPcFfZfw6t2'
+        . 'VktTYEMMAu0cNCw4gJikga6KeMXJIWTZMUqa-q2WXyWVYgsbvX4qW16BxvZdSuchxH8fFJhH6fjfb7U"}';
+
     private static function b64(string $bytes): string
     {
         return rtrim(strtr(base64_encode($bytes), '+/', '-_'), '=');
@@ -123,11 +144,23 @@ final class SignerTest extends TestCase
         return JwkSigner::of(Secret::of(json_encode($jwk, JSON_THROW_ON_ERROR)));
     }
 
-    /** Whether the RSASSA-PSS `signature` of `input` verifies under `key` (RFC 8017, section 9.1.2). */
+    /**
+     * Whether the RSASSA-PSS `signature` of `input` verifies under `key` (RFC 8017, sections 8.1.2
+     * and 9.1.2), with a salt as long as the hash.
+     *
+     * The message has a bit fewer than the modulus: whatever is above them is zero, and so is a
+     * whole byte before it where the modulus has one bit past whole bytes.
+     */
     private static function pss(OpenSSLAsymmetricKey $key, string $hash, string $input, string $signature): bool
     {
         openssl_public_decrypt($signature, $em, $key, OPENSSL_NO_PADDING);
         self::assertIsString($em);
+        $bits = self::details($key)['bits'];
+        self::assertIsInt($bits);
+        $width = intdiv($bits + 6, 8);
+        $before = substr($em, 0, -$width);
+        $em = substr($em, -$width);
+        $top = 0xFF >> 8 * $width - $bits + 1;
         $length = \strlen(hash($hash, '', true));
         $db = substr($em, 0, -$length - 1);
         $h = substr($em, -$length - 1, $length);
@@ -136,10 +169,11 @@ final class SignerTest extends TestCase
             $mask .= hash($hash, $h . pack('N', $counter), true);
         }
         $db = $db ^ substr($mask, 0, \strlen($db));
-        $db[0] = \chr(\ord($db[0]) & 0x7F);
+        $db[0] = \chr(\ord($db[0]) & $top);
         $salt = substr($db, -$length);
 
-        return $em[-1] === "\xbc" && $db[-$length - 1] === "\x01"
+        return trim($before, "\0") === '' && \ord($em[0]) <= $top && $em[-1] === "\xbc"
+            && substr($db, 0, -$length) === str_repeat("\0", \strlen($db) - $length - 1) . "\x01"
             && hash_equals($h, hash($hash, str_repeat("\0", 8) . hash($hash, $input, true) . $salt, true));
     }
 
@@ -183,6 +217,38 @@ final class SignerTest extends TestCase
                 $signature = self::signer($ed)->sign($algorithm, self::INPUT);
                 // Ed25519 signs one way alone, so the signature is the one sodium makes with the key.
                 self::assertSame(sodium_crypto_sign_detached(self::INPUT, $edSecret), $signature);
+            }
+        }
+    }
+
+    public function testAPssSignatureHasABitFewerThanTheModulusOfAnySize(): void
+    {
+        $decoded = json_decode(self::RSA_2049, true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsArray($decoded);
+        [$jwk, $numbers] = [[], []];
+        // OpenSSL calls the numbers as the JWK does, but for those of the Chinese remainder theorem.
+        $called = ['dp' => 'dmp1', 'dq' => 'dmq1', 'qi' => 'iqmp'];
+        foreach ($decoded as $name => $value) {
+            self::assertIsString($value);
+            $jwk[(string) $name] = $value;
+            $numbers[$called[$name] ?? $name] = self::unb64($value);
+        }
+        unset($numbers['kty']);
+        $made = openssl_pkey_new(['rsa' => $numbers]);
+        self::assertInstanceOf(OpenSSLAsymmetricKey::class, $made);
+        self::assertSame(2049, self::details($made)['bits']);
+        $keys = [[$jwk, self::public($made)], self::rsa(2048), self::rsa(2050), self::rsa(2054)];
+        self::assertSame(
+            [2049, 2048, 2050, 2054],
+            array_map(static fn(array $key): mixed => self::details($key[1])['bits'], $keys),
+        );
+        // A bit of the message's first byte set or cleared that should not be is found once in two
+        // signatures, so each key signs 24 times.
+        foreach ($keys as [$private, $public]) {
+            $signer = self::signer($private);
+            for ($run = 0; $run < 24; ++$run) {
+                $signature = $signer->sign(Algorithm::RsaPssSha256, (string) $run);
+                self::assertTrue(self::pss($public, 'sha256', (string) $run, $signature));
             }
         }
     }
