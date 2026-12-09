@@ -48,7 +48,9 @@ fn only_what_could_open_a_container_is_counted() {
     // and only once its label is closed.
     let gfm = Options::new().gfm().limits(Limits::new(1 << 20, 1));
     assert!(markers("[^a]: x", &gfm).is_ok());
-    assert!(markers("[^a]: [^b]: x", &gfm).is_err());
+    let error = markers("[^a]: [^b]: x", &gfm).expect_err("it is refused");
+    assert_eq!(error.reason(), Kind::TooDeep { limit: 1 });
+    assert_eq!(error.at(), 0);
     assert!(markers("[^a [^b]: x", &gfm).is_ok());
     assert!(markers("[^a [^b x", &gfm).is_ok());
     assert!(markers("[a]: [^b]: x", &gfm).is_ok());
@@ -344,7 +346,9 @@ fn a_footnote_s_label_ends_at_the_first_bracket_no_backslash_escapes() {
         "[^a b]: > x",
     ] {
         assert!(markers(line, &gfm(2)).is_ok(), "{line:?}");
-        assert!(markers(line, &gfm(1)).is_err(), "{line:?}");
+        let error = markers(line, &gfm(1)).expect_err("it is refused");
+        assert_eq!(error.reason(), Kind::TooDeep { limit: 1 }, "{line:?}");
+        assert_eq!(error.at(), 0, "{line:?}");
     }
     // A bracket with no colon after it ends the label, and no definition
     // is opened.
