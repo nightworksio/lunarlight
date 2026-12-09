@@ -1,0 +1,95 @@
+import { inspect } from 'node:util';
+
+import { Secret } from '@nightworksio/lunarlight-secret';
+import { expect, test } from 'vitest';
+
+import {
+    AgreementPrivateKey,
+    AgreementPublicKey,
+    AuthSecret,
+    CryptoError,
+    KeyError,
+    Subscription,
+    fromBase64url,
+} from '../src/index.ts';
+
+/** The browser's key pair and authentication secret of RFC 8291, section 5. */
+const RECEIVER =
+    'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4';
+const RECEIVER_PRIVATE = 'q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94';
+const AUTH = 'BTBZMqHH6r4Tts7J_aSIgg';
+
+function refusal(read: () => unknown): KeyError {
+    try {
+        read();
+    } catch (error) {
+        if (error instanceof KeyError) {
+            return error;
+        }
+        throw error;
+    }
+    throw new Error('it was read');
+}
+
+test('a public key is an uncompressed point', () => {
+    const key = AgreementPublicKey.fromBase64url(RECEIVER);
+    expect(key.base64url()).toBe(RECEIVER);
+    expect(key.bytes()[0]).toBe(4);
+    expect(AgreementPublicKey.of(key.bytes()).base64url()).toBe(RECEIVER);
+    expect(refusal(() => AgreementPublicKey.of(new Uint8Array(64).fill(4))).kind).toBe('invalid');
+    expect(refusal(() => AgreementPublicKey.of(new Uint8Array(65).fill(2))).kind).toBe(
+        'unsupported',
+    );
+    expect(refusal(() => AgreementPublicKey.fromBase64url(`${RECEIVER}=`)).kind).toBe('encoding');
+    expect(refusal(() => AgreementPublicKey.fromBase64url(` ${RECEIVER}`)).kind).toBe('encoding');
+});
+
+test('a private key and an auth secret show their name alone', () => {
+    const key = AgreementPrivateKey.fromBase64url(Secret.named('PUSH_KEY', RECEIVER_PRIVATE));
+    expect(key.name()).toBe('PUSH_KEY');
+    expect(key.exposeBytes()).toEqual(fromBase64url(RECEIVER_PRIVATE));
+    expect([String(key), JSON.stringify(key), inspect(key)]).toEqual([
+        '[REDACTED:PUSH_KEY]',
+        '"[REDACTED:PUSH_KEY]"',
+        '[REDACTED:PUSH_KEY]',
+    ]);
+    const auth = AuthSecret.of(new Uint8Array(16).fill(1));
+    expect([auth.name(), String(auth)]).toEqual([undefined, '[REDACTED]']);
+    expect(AgreementPrivateKey.fromBase64url(Secret.of(RECEIVER_PRIVATE)).name()).toBeUndefined();
+    const bytes = key.exposeBytes();
+    bytes[0] = 0;
+    expect(key.exposeBytes()[0]).toBe(0xab);
+});
+
+test('a key or a secret of another length or spelling is refused by its name', () => {
+    for (const length of [31, 33]) {
+        const error = refusal(() => AgreementPrivateKey.of(new Uint8Array(length), 'K'));
+        expect([error.kind, error.secretName]).toEqual(['invalid', 'K']);
+    }
+    const unread = refusal(() => AuthSecret.fromBase64url(Secret.named('AUTH', 'BTBZ+qHH')));
+    expect([unread.kind, unread.secretName]).toEqual(['encoding', 'AUTH']);
+    const short = refusal(() => AuthSecret.fromBase64url(Secret.named('AUTH', 'BTBZ')));
+    expect([short.kind, short.secretName]).toEqual(['invalid', 'AUTH']);
+});
+
+test('a subscription is read from what the Push API hands out', () => {
+    const read = Subscription.fromBase64url(RECEIVER, Secret.named('AUTH', AUTH));
+    expect(read.public.base64url()).toBe(RECEIVER);
+    expect(read.auth.name()).toBe('AUTH');
+    expect(JSON.stringify(read)).not.toContain(AUTH);
+});
+
+test('each failure names its kind and the secret', () => {
+    const error = new CryptoError('unsealed', 'PUSH_KEY');
+    expect([error.kind, error.secretName, error.name, error.message]).toEqual([
+        'unsealed',
+        'PUSH_KEY',
+        'CryptoError',
+        'what was sealed under the key PUSH_KEY cannot be opened',
+    ]);
+    expect(new CryptoError('refused').message).toBe('the key is refused here');
+    expect(new CryptoError('unsealable').message).toBe('nothing can be sealed under the key here');
+    expect(new CryptoError('too_long').message).toBe(
+        'the value is longer than it may be to be sealed',
+    );
+});

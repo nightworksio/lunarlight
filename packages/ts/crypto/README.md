@@ -63,9 +63,17 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
   secret of an HMAC, is shown the same way.
 - `signatureFromDer` and `signatureToDer` turn an ECDSA signature between
   DER and the fixed length JWS and WebCrypto write.
+- `AgreementPublicKey` and `AgreementPrivateKey` are the halves of an ECDH
+  key pair on P-256, an uncompressed point and a scalar, read from their
+  bytes or from base64url as Web Push hands out `p256dh`; `AuthSecret` is a
+  subscription's `auth` and `Subscription` the two a sender is handed. The
+  private halves are shown as `PrivateKey` is. Agreeing a secret and sealing
+  a push message with them are `@nightworksio/lunarlight-crypto-rustcrypto`'s.
 - `KeyError` says why a key is refused, by the kind every language names it
   with: `armour`, `encoding`, `json`, `unsupported`, `invalid` or
-  `too_large`. It names the secret, never the key.
+  `too_large`. It names the secret, never the key. `CryptoError` says why
+  what the adapter was asked was not done: `refused`, `unsealable`,
+  `unsealed` or `too_long`.
 
 A secret's bytes leave a key only through a method whose name starts with
 `expose`, so that every place they do is found by its name.

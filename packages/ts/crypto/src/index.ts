@@ -6,6 +6,9 @@
  *   PEM or a JWK and written back as each; {@link PrivateKey}, read from PKCS#8, PKCS#1, SEC1, PEM
  *   or a JWK and held as PKCS#8; and {@link SharedKey}, the secret of an HMAC. A key that cannot be
  *   read is refused when it is made, with a {@link KeyError} that names why and never the key.
+ * - {@link AgreementPublicKey} and {@link AgreementPrivateKey}, the halves of an ECDH key pair on
+ *   P-256, {@link AuthSecret} and {@link Subscription}, what Web Push hands a sender, and
+ *   {@link CryptoError}, why the adapter did not agree or seal.
  * - The {@link Algorithm} table, the ECDSA signature in its two forms, and base64url in its one
  *   spelling. Ed25519 is signed and verified by `@nightworksio/lunarlight-crypto-rustcrypto`, as
  *   the Rust adapter is beside the core crate.
@@ -28,6 +31,17 @@ export {
     keyOf,
     kindOf,
 } from './algorithm.ts';
+export {
+    AGREEMENT_PRIVATE_LENGTH,
+    AGREEMENT_PUBLIC_LENGTH,
+    AUTH_LENGTH,
+    AgreementPrivateKey,
+    AgreementPublicKey,
+    AuthSecret,
+    CryptoError,
+    type Failure,
+    Subscription,
+} from './agreement.ts';
 export { base64url, fromBase64url } from './base64url.ts';
 export { signatureFromDer, signatureToDer } from './ecdsa.ts';
 export { KeyError, type Reason } from './error.ts';
