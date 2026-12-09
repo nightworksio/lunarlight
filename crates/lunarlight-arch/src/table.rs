@@ -265,6 +265,8 @@ pub const ALLOWS: &[Allows<Layer>] = &[
     Allows {
         layer: Layer::Values,
         outside: &[
+            // The digest of framed parts `crypto` takes, in hexadecimal.
+            "base16ct",
             "base64",
             "jiff",
             "quick-xml",
@@ -273,6 +275,9 @@ pub const ALLOWS: &[Allows<Layer>] = &[
             "saphyr-parser",
             "serde",
             "serde_json",
+            // SHA-256, the one primitive `crypto` computes itself: a digest
+            // that is kept needs the one answer every library gives.
+            "sha2",
             "zeroize",
         ],
     },

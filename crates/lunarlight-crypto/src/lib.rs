@@ -1,5 +1,6 @@
 //! Layer 1, values: the ports a signature is made and checked through, a
-//! value sealed and a secret agreed, and the keys they take.
+//! value sealed and a secret agreed, the keys they take, and a digest of
+//! framed parts.
 //!
 //! A signature needs a library, and which one is the host's choice: one that
 //! builds natively, one that builds for a component, or the host's own Web
@@ -54,6 +55,17 @@
 //!   carries it.
 //! - [`KeyError`] and [`CryptoError`], why a key cannot be read and why a
 //!   port could not do what it was asked.
+//! - [`Parts`], one SHA-256 of a named domain tag and a list of parts, each
+//!   framed as its [`Framing`] says so that no two lists are the same
+//!   bytes, and the [`Digest`] it gives, written as hex whole or half. A
+//!   digest that is kept cannot change, so the framing is named by the
+//!   caller: netstrings, or a length as eight bytes in either byte order.
+//!   Beside it, [`bucket`], a subject's stable bucket in an experiment, and
+//!   [`rollout`], whether a percentage rollout reaches a subject, each read
+//!   from such a digest with no modulo bias. SHA-256 is the one primitive
+//!   this crate computes itself rather than through a port: it has one
+//!   answer, which every library gives, and a digest that is kept needs
+//!   that answer and no host's choice.
 //!
 //! Every reader is bounded: a key is read from at most [`MOST_KEY_BYTES`]
 //! of DER or [`MOST_TEXT_BYTES`] of text,
@@ -75,11 +87,13 @@
 
 mod agreement;
 mod algorithm;
+mod bucket;
 mod der;
 mod ecdsa;
 mod error;
 mod jwk;
 pub mod jws;
+mod parts;
 mod pem;
 mod port;
 mod private;
@@ -99,8 +113,10 @@ pub use agreement::{
     AgreementPublicKey,
 };
 pub use algorithm::{Algorithm, Curve, KeyKind};
+pub use bucket::{bucket, rollout};
 pub use error::{CryptoError, KeyError, Reason};
 pub use jwk::{Jwk, JwkSet, Limits};
+pub use parts::{DIGEST_LENGTH, Digest, Framing, Parts};
 pub use port::{
     BoxSealer, DynBoxSealer, DynKeyAgreement, DynPushSealer, DynSealer, DynSigner, DynVerifier,
     KeyAgreement, NONCE_LENGTH, PushSealer, Sealer, Sealing, Signer, TAG_LENGTH, Verifier,

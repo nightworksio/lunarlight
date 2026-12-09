@@ -1138,11 +1138,13 @@ dependencies = [
 name = "lunarlight-crypto"
 version = "0.0.0"
 dependencies = [
+ "base16ct",
  "base64",
  "jiff",
  "lunarlight-port",
  "lunarlight-secret",
  "serde_json",
+ "sha2",
  "zeroize",
 ]
 

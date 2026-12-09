@@ -15,6 +15,8 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
+# A digest of parts written in lower-case hexadecimal.
+base16ct.workspace = true
 # How a PEM body and a JWK's members are written.
 base64.workspace = true
 # The time a VAPID token is made at, which the caller's clock gives.
@@ -27,6 +29,9 @@ lunarlight-secret.workspace = true
 # Reading a JWK and a JWK set, which are JSON. The text is bounded before it
 # is read, and the parser bounds how deep it goes.
 serde_json.workspace = true
+# The digest of parts, and the buckets read from it: SHA-256 has one answer,
+# so it is computed here and not through a port.
+sha2.workspace = true
 # Zeroing the buffers a private key passes through on its way into a secret.
 zeroize.workspace = true
 
