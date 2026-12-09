@@ -54,7 +54,7 @@ fn the_engines_are_the_crates_of_layer_two() {
 }
 
 #[test]
-fn a_clippy_toml_of_its_own_is_for_the_adapters_the_tooling_two_ports_the_golden_files_and_the_check() {
+fn its_own_clippy_toml_is_for_adapters_tooling_two_ports_golden_files_and_the_check() {
     let own: Vec<&str> = COMPONENTS
         .iter()
         .filter(|component| component.bans == Bans::Own)
