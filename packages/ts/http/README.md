@@ -5,9 +5,9 @@ wait a `Retry-After` asks for, whether a response refuses for a rate limit
 and for how long, a structured field's dictionary, a host name, a base a
 credential may be sent below, a reference resolved against a base, the
 links a response points onward with and an RFC 3339 timestamp; and a
-conversation with a service held as values, which sends nothing itself.
-`@nightworksio/lunarlight-secret` alone, and nothing of Node's: it runs in a
-Worker as it does in Node.
+conversation with a service held as values, which sends nothing itself. It
+needs `@nightworksio/lunarlight-bytes` and `@nightworksio/lunarlight-secret`,
+and nothing of Node's: it runs in a Worker as it does in Node.
 
 ```ts
 import {
