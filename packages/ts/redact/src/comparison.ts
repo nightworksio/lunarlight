@@ -1,6 +1,8 @@
 // The package's own comparison by shape, for a host that has no module, or a module of another
 // version, and for a value the module does not read.
 
+import { Pointer } from '@nightworksio/lunarlight-json';
+
 /**
  * How deep a document in a string is read: the depth the Rust crate's JSON reader reads to, so that
  * a text deeper than that is no document in any language.
@@ -28,16 +30,16 @@ export class Comparison {
 
     /** The pointers of the first difference. */
     first(held: unknown, taken: unknown): string[] | undefined {
-        const unread: Step[] = [{ held, taken, at: '' }];
+        const unread: Step[] = [{ held, taken, at: Pointer.root() }];
         for (let step = unread.pop(); step !== undefined; step = unread.pop()) {
             if (!('held' in step)) {
-                return [step.at];
+                return [step.at.toString()];
             }
             const { held, taken, at } = step;
             if (typeof held === 'string' && typeof taken === 'string') {
                 const within = this.#texts(held, taken);
                 if (within !== undefined) {
-                    return [at, ...within];
+                    return [at.toString(), ...within];
                 }
             } else if (Array.isArray(held) && Array.isArray(taken)) {
                 items(unread, held, taken, at);
@@ -45,7 +47,7 @@ export class Comparison {
                 members(unread, held, taken, at);
             } else if (held !== taken) {
                 // Equal as numbers, so that `-0` is `0`, as every language has it.
-                return [at];
+                return [at.toString()];
             }
         }
         return undefined;
@@ -75,8 +77,8 @@ export class Comparison {
 
 /** A comparison still to be made, or a difference found while those before it were still to be. */
 type Step =
-    | { readonly held: unknown; readonly taken: unknown; readonly at: string }
-    | { readonly at: string };
+    | { readonly held: unknown; readonly taken: unknown; readonly at: Pointer }
+    | { readonly at: Pointer };
 
 /**
  * Adds to `unread` the comparisons of two lists at `at`, item by item with the first on top, under
@@ -86,14 +88,14 @@ function items(
     unread: Step[],
     held: readonly unknown[],
     taken: readonly unknown[],
-    at: string,
+    at: Pointer,
 ): void {
     if (held.length !== taken.length) {
-        unread.push({ at: `${at}/${Math.min(held.length, taken.length)}` });
+        unread.push({ at: at.child(String(Math.min(held.length, taken.length))) });
     }
     const shared = held.slice(0, taken.length);
     for (let index = shared.length - 1; index >= 0; index--) {
-        unread.push({ held: held[index], taken: taken[index], at: `${at}/${index}` });
+        unread.push({ held: held[index], taken: taken[index], at: at.child(String(index)) });
     }
 }
 
@@ -105,10 +107,10 @@ function members(
     unread: Step[],
     held: Readonly<Record<string, unknown>>,
     taken: Readonly<Record<string, unknown>>,
-    at: string,
+    at: Pointer,
 ): void {
     for (const name of names(held, taken).reverse()) {
-        const place = `${at}/${name.replaceAll('~', '~0').replaceAll('/', '~1')}`;
+        const place = at.child(name);
         unread.push(
             Object.hasOwn(held, name) && Object.hasOwn(taken, name)
                 ? { held: held[name], taken: taken[name], at: place }
