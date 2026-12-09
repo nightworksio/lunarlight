@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\OAuth;
 
-use Lunarlight\Bytes\Lists;
 use DateTimeImmutable;
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Crypto\Algorithm;
 use Lunarlight\Crypto\Jws;
