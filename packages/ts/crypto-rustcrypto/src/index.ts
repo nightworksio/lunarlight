@@ -13,13 +13,4 @@
 
 export { agreed, agreementPublic } from './agreement.ts';
 export { ed25519Signed, ed25519Verifies, ed25519Weak } from './ed25519.ts';
-export {
-    FEWEST_RECORD_BYTES,
-    MOST_PUSH_BYTES,
-    PUSH_RECORD_SIZE,
-    type Random,
-    openCoded,
-    openPush,
-    sealCoded,
-    sealPush,
-} from './push.ts';
+export { type Random, openCoded, openPush, sealCoded, sealPush } from './push.ts';

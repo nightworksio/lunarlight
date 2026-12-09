@@ -8,23 +8,18 @@ import {
     AgreementPublicKey,
     type AuthSecret,
     CryptoError,
+    FEWEST_RECORD_BYTES,
+    MOST_PUSH_BYTES,
+    PUSH_RECORD_SIZE,
+    SALT_LENGTH,
     type SharedKey,
     type Subscription,
 } from '@nightworksio/lunarlight-crypto';
 
 import { agree, half, imported, privateKey, publicKey, takes, throwing } from './agreement.ts';
 
-/** The record size a push message's header names. */
-export const PUSH_RECORD_SIZE = 4096;
-
-/** The most bytes a push message and its padding may have together. */
-export const MOST_PUSH_BYTES = 3993;
-
-/** The least record size the coding allows. */
-export const FEWEST_RECORD_BYTES = 18;
-
 /** The bytes of a salt and of a tag. */
-const SALT = 16;
+const SALT = SALT_LENGTH;
 const TAG = 16;
 
 /** How many times a scalar is drawn before the source is taken to give none. */
