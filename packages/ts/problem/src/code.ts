@@ -1,3 +1,5 @@
+import { debugQuoted } from '@nightworksio/lunarlight-bytes';
+
 /**
  * How much a problem matters.
  *
@@ -115,24 +117,20 @@ export class Code {
      * defaults. A code made this way is in no registry, and so in no index: {@link codes} makes the
      * codes of a project.
      *
-     * @throws TypeError where the declaration explains nothing, names no severity there is, or
-     * exits as a success or as a shell would.
+     * @throws TypeError where the declaration explains nothing, which is also where it exits as a
+     * success or as a shell would, in the words of the Rust crate with the code quoted as it quotes
+     * it, or where it names no severity there is.
      */
     static declared(declaration: Declaration): Code {
         const { code, status, title, docs, severity = 'error', exit = FAILURE } = declaration;
-        if (!explained(code, status, title, docs)) {
+        if (!explained(code, status, title, docs) || !exitsWith(exit)) {
             throw new TypeError(
-                `${code} explains nothing: a code is letters, digits, - and _, its status is from 400 to 599, and its title and docs are not blank`,
+                `${debugQuoted(code)} explains nothing; a code is letters, digits, - and _, its status is from 400 to 599, its exit code from 1 to 125, and its title and docs are not blank`,
             );
         }
         if (!SEVERITIES.includes(severity)) {
             throw new TypeError(
                 `${code} has no severity there is: it is one of ${SEVERITIES.join(', ')}`,
-            );
-        }
-        if (!exitsWith(exit)) {
-            throw new TypeError(
-                `${code} exits as a success or as a shell would: a code exits with 1 to 125`,
             );
         }
         return new Code(Object.freeze({ ...declaration, severity, exit }));

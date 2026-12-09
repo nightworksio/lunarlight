@@ -54,7 +54,9 @@ test('an exit code is from 1 to 125, which a shell reads as nothing else', () =>
     );
     const declared = { code: 'A', status: 400, title: 't', docs: 'd', index: 'i' };
     expect(() => Code.declared({ ...declared, exit: 126 })).toThrow(
-        new TypeError('A exits as a success or as a shell would: a code exits with 1 to 125'),
+        new TypeError(
+            `"A" explains nothing; a code is letters, digits, - and _, its status is from 400 to 599, its exit code from 1 to 125, and its title and docs are not blank`,
+        ),
     );
     expect(() => Code.declared({ ...declared, severity: 'fatal' as never })).toThrow(
         new TypeError(
@@ -103,8 +105,23 @@ test('a code that explains nothing is no declaration', () => {
 test('a code that explains nothing, or that is taken, is not declared', () => {
     const index = 'https://acme.example/errors';
     expect(() => codes(index, { OK: { status: 200, title: 'a', docs: 'b' } })).toThrow(
-        'OK explains nothing',
+        new TypeError(
+            `"OK" explains nothing; a code is letters, digits, - and _, its status is from 400 to 599, its exit code from 1 to 125, and its title and docs are not blank`,
+        ),
     );
+    for (const [code, quoted] of [
+        ['', '""'],
+        ['A\n', '"A\\n"'],
+        ['é', '"é"'],
+        ['A\u0001', '"A\\u{1}"'],
+        ['A\u00a0', '"A\\u{a0}"'],
+    ]) {
+        expect(() => Code.declared({ code, status: 400, title: 't', docs: 'd', index })).toThrow(
+            new TypeError(
+                `${quoted} explains nothing; a code is letters, digits, - and _, its status is from 400 to 599, its exit code from 1 to 125, and its title and docs are not blank`,
+            ),
+        );
+    }
     expect(() =>
         codes(index, {
             ONE: { code: 'X', status: 400, title: 'a', docs: 'b' },

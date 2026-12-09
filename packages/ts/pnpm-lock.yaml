@@ -252,6 +252,9 @@ importers:
       '@nightworksio/lunarlight-backoff':
         specifier: workspace:^
         version: link:../backoff
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
       '@nightworksio/lunarlight-secret':
         specifier: workspace:^
         version: link:../secret
