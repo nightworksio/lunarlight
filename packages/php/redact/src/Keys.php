@@ -219,8 +219,15 @@ final readonly class Keys
     }
 
     /** Whether the entry `entry`, compared as `how` says, holds `key`, which is `plain` compared. */
-    private static function holds(int $how, string $entry, #[SensitiveParameter] string $key, string $plain): bool
-    {
+    private static function holds(
+        int $how,
+        #[SensitiveParameter]
+        string $entry,
+        #[SensitiveParameter]
+        string $key,
+        #[SensitiveParameter]
+        string $plain,
+    ): bool {
         return match ($how) {
             self::HOLDING, self::SETTING => str_contains($plain, $entry),
             self::ENDING => str_ends_with($plain, $entry),
