@@ -134,8 +134,13 @@ final class VectorsTest extends VectorsTestCase
         return new DateTimeImmutable($written);
     }
 
+    /** `at` as `jiff` writes an instant: a year outside 0 to 9999 with its sign and six digits. */
     private static function written(DateTimeImmutable $at): string
     {
-        return $at->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z');
+        $utc = $at->setTimezone(new DateTimeZone('UTC'));
+        $year = (int) $utc->format('Y');
+        $written = $year >= 0 && $year <= 9999 ? $utc->format('Y') : \sprintf('%+07d', $year);
+
+        return $written . $utc->format('-m-d\TH:i:s\Z');
     }
 }

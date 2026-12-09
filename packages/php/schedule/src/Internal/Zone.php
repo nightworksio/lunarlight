@@ -17,8 +17,12 @@ use SensitiveParameter;
  */
 final class Zone
 {
-    /** The first and the last instant, in seconds from 1970, that the Rust crate's `jiff` holds. */
-    private const int FIRST = -377_705_023_201;
+    /**
+     * The first whole minute and the last instant, in seconds from 1970, that the Rust crate's `jiff`
+     * holds. Its first instant is a second before that minute, which no wall clock stands for: a
+     * wall clock is a whole minute, and no zone's offset then is a whole minute and a second.
+     */
+    private const int FIRST = -377_705_023_200;
 
     private const int LAST = 253_402_207_200;
 
@@ -69,7 +73,8 @@ final class Zone
      */
     private static function jump(#[SensitiveParameter] array $transitions, int $local): int
     {
-        [$jump, $before] = $transitions[0];
+        // The first transition is where the offset is the one it is from, so no clock jumps there.
+        [$jump, $before] = array_shift($transitions);
         foreach ($transitions as [$instant, $after]) {
             if ($local >= $instant + $before && $local < $instant + $after) {
                 $jump = $instant;
