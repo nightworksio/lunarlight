@@ -963,7 +963,6 @@ dependencies = [
  "base64",
  "jiff",
  "lunarlight-clock",
- "lunarlight-http",
  "lunarlight-secret",
  "regex",
  "serde",
