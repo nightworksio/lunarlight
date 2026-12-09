@@ -1,0 +1,46 @@
+{
+  "case": "inbox/ed25519/a-covered-header-folded-twice",
+  "component": "activitypub",
+  "expect": {
+    "ok": {
+      "actor": "https://keys.example/actors/ana",
+      "key_id": "https://keys.example/keys/7",
+      "type": "Announce"
+    }
+  },
+  "input": {
+    "body": "{\"@context\":\"https://www.w3.org/ns/activitystreams\",\"actor\":\"https://keys.example/actors/ana\",\"object\":\"https://mastodon.example/users/ana/statuses/1\",\"type\":\"Announce\"}",
+    "headers": [
+      [
+        "Host",
+        "inbox.example"
+      ],
+      [
+        "Date",
+        "Fri, 15 Jan 2027 08:00:00 GMT"
+      ],
+      [
+        "Digest",
+        "SHA-256=0FFVq0n+ifNeTfSBKisxVpyFpZRTj7VilzOK1V/j2+8="
+      ],
+      [
+        "Content-Type",
+        "application/activity+json"
+      ],
+      [
+        "X-A",
+        "a\n \n b"
+      ],
+      [
+        "Signature",
+        "keyId=\"https://keys.example/keys/7\",algorithm=\"hs2019\",headers=\"(request-target) host date digest x-a\",signature=\"AgXqLrNyHjAcmZiigptwLQG7KrquEYrPQyx683c1FlC+XkZw6SqIgW4NdMwhjp7Ma7yy1tD57gX4kYRnNFtJDA==\""
+      ]
+    ],
+    "host": "inbox.example",
+    "key_document": "{\"@context\":[\"https://www.w3.org/ns/activitystreams\",\"https://w3id.org/security/v1\"],\"id\":\"https://keys.example/keys/7\",\"owner\":\"https://keys.example/actors/ana\",\"publicKeyPem\":\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\\n-----END PUBLIC KEY-----\\n\",\"type\":\"Key\"}",
+    "method": "POST",
+    "now": "2027-01-15T08:00:00Z",
+    "owner_document": "{\"@context\":[\"https://www.w3.org/ns/activitystreams\",\"https://w3id.org/security/v1\"],\"id\":\"https://keys.example/actors/ana\",\"inbox\":\"https://keys.example/actors/ana/inbox\",\"publicKey\":[{\"id\":\"https://keys.example/keys/7\",\"owner\":\"https://keys.example/actors/ana\"}],\"type\":\"Application\"}",
+    "path": "/inbox"
+  }
+}
