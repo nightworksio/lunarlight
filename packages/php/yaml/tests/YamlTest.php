@@ -114,6 +114,49 @@ final class YamlTest extends TestCase
         self::assertNull($root->item(0));
     }
 
+    public function testAMappingFindsEachKeyAndKeepsTheOrderTheyAreWritten(): void
+    {
+        // Keys an array holds by number, written among others.
+        $names = ['b', '1', '', '01', '-1', 'a', '0'];
+        $text = implode('', array_map(
+            static fn(string $name, int $n): string => "'{$name}': {$n}\n",
+            $names,
+            array_keys($names),
+        ));
+        $mapping = Yaml::read($text)->root()->value();
+        self::assertInstanceOf(Mapping::class, $mapping);
+        foreach ($names as $n => $name) {
+            self::assertSame($n, $mapping->get($name)?->asInt(), $name);
+        }
+        self::assertNull($mapping->get('2'));
+        $written = array_map(static fn(array $member): string => $member[0]->name(), $mapping->members());
+        self::assertSame($names, $written);
+        self::assertSame(Reason::DuplicateKey, self::refusal("1: a\n'1': b\n")->reason);
+    }
+
+    public function testAMappingFindsEachKeyWithoutReadingTheKeysBeforeIt(): void
+    {
+        // The fastest of a few rounds of asking a mapping of `size` keys for each of them.
+        $lookups = static function (int $size): float {
+            $names = array_map(static fn(int $n): string => "k{$n}", range(0, $size - 1));
+            $text = implode('', array_map(static fn(string $name): string => "{$name}: 1\n", $names));
+            $root = Yaml::read($text, new Options(values: 100_000))->root();
+            $fastest = INF;
+            for ($round = 0; $round < 5; $round++) {
+                $started = hrtime(true);
+                foreach ($names as $name) {
+                    $root->get($name);
+                }
+                $fastest = min($fastest, hrtime(true) - $started);
+            }
+
+            return $fastest;
+        };
+        // Eight times the keys take eight times as long found by key, and sixty-four times as long
+        // reading the keys in order; a ratio says so on a runner of any speed.
+        self::assertLessThan(24, $lookups(8_000) / $lookups(1_000));
+    }
+
     public function testNothingShowsWhatItSays(): void
     {
         $document = Yaml::read(self::TEXT);

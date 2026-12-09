@@ -14,11 +14,12 @@ final class Open
     /** @var list<Stored> its items, for a sequence */
     public array $items = [];
 
-    /** @var list<Member> its members so far, for a mapping */
+    /**
+     * @var array<array-key, Member> its members so far, for a mapping, in the order they are written
+     *                               and each by its key: so a key written twice is found as the text
+     *                               is read, and any key asked for later is found at once
+     */
     public array $members = [];
-
-    /** @var array<string, true> every key so far, to find one written twice */
-    public array $names = [];
 
     /** Whether a key is next, for a mapping. */
     public bool $keyNext;

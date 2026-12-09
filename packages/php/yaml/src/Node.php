@@ -72,7 +72,7 @@ final readonly class Node
             return new Sequence($value);
         }
 
-        /** @var list<Member> $value */
+        /** @var array<array-key, Member> $value */
         return new Mapping($value);
     }
 

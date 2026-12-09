@@ -101,7 +101,7 @@ final class Building
             $last->items[] = $node;
         } else {
             // A mapping is put a value only once its key is read.
-            $last->members[] = new Member($last->key, $last->keyAt, $node);
+            $last->members[$last->key] = new Member($last->key, $last->keyAt, $node);
             $last->keyNext = true;
         }
     }

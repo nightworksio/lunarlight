@@ -207,10 +207,10 @@ final class Reading
         if ($event->style === Style::Plain && $text === '<<') {
             return Reason::MergeKey;
         }
-        if (isset($last->names[$text])) {
+        // Every key before this one has its member, its value read before this key.
+        if (isset($last->members[$text])) {
             return Reason::DuplicateKey;
         }
-        $last->names[$text] = true;
         $spread = new Spread(1, \strlen($text));
         $refused = $this->reach($spread);
         if ($refused !== null) {

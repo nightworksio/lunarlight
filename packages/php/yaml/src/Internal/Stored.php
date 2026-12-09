@@ -20,7 +20,7 @@ final class Stored
      * The value is the scalar, the items of a sequence or the members of a mapping.
      *
      * @param 'null'|'bool'|'integer'|'float'|'string'|'sequence'|'mapping' $kind
-     * @param bool|int|float|string|list<Stored>|list<Member>|null $value
+     * @param bool|int|float|string|list<Stored>|array<array-key, Member>|null $value
      */
     public function __construct(
         public readonly int $at,

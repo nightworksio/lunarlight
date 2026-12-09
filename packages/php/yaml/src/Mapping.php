@@ -15,7 +15,7 @@ final readonly class Mapping implements Countable
     private SensitiveParameterValue $members;
 
     /**
-     * @param list<Member> $members
+     * @param array<array-key, Member> $members each by its key, in the order they are written
      *
      * @internal
      */
@@ -31,19 +31,14 @@ final readonly class Mapping implements Countable
     }
 
     /**
-     * The value of the key `name`. No mapping has a key twice, so there is one at most. It is found
-     * by reading the keys in order: a caller that asks a large mapping for many keys walks
-     * {@see Mapping::members()} once instead.
+     * The value of the key `name`. No mapping has a key twice, so there is one at most. The members
+     * are held by their keys, so it is found at once, however many keys the mapping has.
      */
     public function get(#[SensitiveParameter] string $name): ?Node
     {
-        foreach ($this->stored() as $member) {
-            if ($member->name === $name) {
-                return new Node($member->value);
-            }
-        }
+        $member = $this->stored()[$name] ?? null;
 
-        return null;
+        return $member === null ? null : new Node($member->value);
     }
 
     /**
@@ -55,7 +50,7 @@ final readonly class Mapping implements Countable
     {
         return array_map(
             static fn(Member $member): array => [new Key($member->name, $member->at), new Node($member->value)],
-            $this->stored(),
+            array_values($this->stored()),
         );
     }
 
@@ -65,10 +60,10 @@ final readonly class Mapping implements Countable
         return ['members' => $this->count()];
     }
 
-    /** @return list<Member> */
+    /** @return array<array-key, Member> */
     private function stored(): array
     {
-        /** @var list<Member> */
+        /** @var array<array-key, Member> */
         return $this->members->getValue();
     }
 }
