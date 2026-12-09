@@ -1,0 +1,26 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-keep-comment-on-a-pull",
+  "input": {
+    "forge": "gitlab",
+    "page": 30,
+    "call": {
+      "keep_comment": {
+        "pull": 7,
+        "marker": "report",
+        "body": "All passed."
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/merge_requests/7/notes?sort=asc&order_by=created_at&per_page=30",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

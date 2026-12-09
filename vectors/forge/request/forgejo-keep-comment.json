@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-keep-comment",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "keep_comment": {
+        "issue": 7,
+        "marker": "report",
+        "body": "All passed."
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://codeberg.org/api/v1/repos/acme/app/issues/7/comments",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

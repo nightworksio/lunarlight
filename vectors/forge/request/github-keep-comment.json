@@ -1,0 +1,26 @@
+{
+  "component": "forge",
+  "case": "request/github-keep-comment",
+  "input": {
+    "forge": "github",
+    "call": {
+      "keep_comment": {
+        "pull": 7,
+        "marker": "report",
+        "body": "All passed."
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://api.github.com/repos/acme/app/issues/7/comments?per_page=100",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

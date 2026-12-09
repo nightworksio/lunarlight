@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "pages/github-check-without-a-status",
+  "input": {
+    "forge": "github",
+    "call": {
+      "checks": "c1"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"check_runs\": [{\"name\": \"x\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

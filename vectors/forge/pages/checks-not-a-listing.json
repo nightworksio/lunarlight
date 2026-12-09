@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "pages/checks-not-a-listing",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "checks": "c1"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

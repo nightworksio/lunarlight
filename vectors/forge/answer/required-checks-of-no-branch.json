@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/required-checks-of-no-branch",
+  "input": {
+    "forge": "github",
+    "call": {
+      "required_checks": "gone"
+    },
+    "status": 404,
+    "headers": [],
+    "body": "{\"message\": \"Branch not found\"}"
+  },
+  "expect": {
+    "ok": null
+  }
+}

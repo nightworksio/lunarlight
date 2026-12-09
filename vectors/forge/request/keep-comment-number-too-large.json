@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "request/keep-comment-number-too-large",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "keep_comment": {
+        "pull": 9007199254740992,
+        "marker": "report",
+        "body": "All passed."
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

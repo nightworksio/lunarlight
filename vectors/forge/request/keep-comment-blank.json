@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "request/keep-comment-blank",
+  "input": {
+    "forge": "github",
+    "call": {
+      "keep_comment": {
+        "issue": 1,
+        "marker": "report",
+        "body": " \n"
+      }
+    }
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

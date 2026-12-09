@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "request/keep-comment-marker-two-dashes",
+  "input": {
+    "forge": "github",
+    "call": {
+      "keep_comment": {
+        "issue": 1,
+        "marker": "a--b",
+        "body": "All passed."
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

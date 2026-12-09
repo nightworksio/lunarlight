@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-checks",
+  "input": {
+    "forge": "gitlab",
+    "page": 20,
+    "call": {
+      "checks": "c1"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/commits/c1/statuses?per_page=20",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

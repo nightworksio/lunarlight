@@ -1,0 +1,42 @@
+{
+  "component": "forge",
+  "case": "flow/github-required-checks-unprotected",
+  "input": {
+    "forge": "github",
+    "call": {
+      "required_checks": "main"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"name\": \"main\", \"protected\": false, \"protection\": {\"enabled\": false, \"required_status_checks\": {\"enforcement_level\": \"off\", \"contexts\": [], \"checks\": []}}}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "[]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "checks": [],
+        "pipeline": false
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/branches/main",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/rules/branches/main?per_page=100",
+          "body": null
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "component": "forge",
+  "case": "pages/github-checks-runs-by-link",
+  "input": {
+    "forge": "github",
+    "call": {
+      "checks": "c1"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"check_runs\": [{\"name\": \"a\", \"status\": \"completed\", \"conclusion\": \"neutral\"}]}",
+        "link": "<https://api.github.com/repos/acme/app/commits/c1/check-runs?per_page=1&page=2>; rel=\"next\""
+      },
+      {
+        "status": 200,
+        "body": "{\"check_runs\": [{\"name\": \"b\", \"status\": \"completed\", \"conclusion\": \"skipped\"}]}"
+      },
+      {
+        "status": 200,
+        "body": "{\"check_runs\": []}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\": \"pending\", \"statuses\": []}"
+      }
+    ],
+    "page": 1
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "name": "a",
+          "kind": "run",
+          "state": "passed",
+          "said": "neutral",
+          "url": null,
+          "description": null,
+          "allowed_to_fail": false
+        },
+        {
+          "name": "b",
+          "kind": "run",
+          "state": "passed",
+          "said": "skipped",
+          "url": null,
+          "description": null,
+          "allowed_to_fail": false
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://api.github.com/repos/acme/app/commits/c1/check-runs?per_page=1",
+        "https://api.github.com/repos/acme/app/commits/c1/check-runs?per_page=1&page=2",
+        "https://api.github.com/repos/acme/app/commits/c1/check-runs?per_page=1&page=3",
+        "https://api.github.com/repos/acme/app/commits/c1/status?per_page=1"
+      ]
+    }
+  }
+}

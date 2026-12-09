@@ -1,0 +1,42 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-required-checks-none",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "required_checks": "main"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"name\": \"main\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"id\": 1}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "checks": [],
+        "pipeline": false
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/branches/main",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp",
+          "body": null
+        }
+      ]
+    }
+  }
+}

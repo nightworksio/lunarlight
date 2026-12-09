@@ -1,0 +1,40 @@
+{
+  "component": "forge",
+  "case": "pages/github-checks-without-statuses",
+  "input": {
+    "forge": "github",
+    "call": {
+      "checks": "c1"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"check_runs\": [{\"name\": \"a\", \"status\": \"completed\", \"conclusion\": \"neutral\"}]}"
+      },
+      {
+        "status": 404,
+        "body": ""
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "name": "a",
+          "kind": "run",
+          "state": "passed",
+          "said": "neutral",
+          "url": null,
+          "description": null,
+          "allowed_to_fail": false
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://api.github.com/repos/acme/app/commits/c1/check-runs?per_page=100",
+        "https://api.github.com/repos/acme/app/commits/c1/status?per_page=100"
+      ]
+    }
+  }
+}

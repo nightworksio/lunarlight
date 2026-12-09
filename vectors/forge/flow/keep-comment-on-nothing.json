@@ -1,0 +1,33 @@
+{
+  "component": "forge",
+  "case": "flow/keep-comment-on-nothing",
+  "input": {
+    "forge": "github",
+    "call": {
+      "keep_comment": {
+        "issue": 404,
+        "marker": "report",
+        "body": "All passed."
+      }
+    },
+    "answers": [
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"message\": \"Not Found\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/issues/404/comments?per_page=100",
+          "body": null
+        }
+      ]
+    }
+  }
+}

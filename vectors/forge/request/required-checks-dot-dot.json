@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/required-checks-dot-dot",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "required_checks": ".."
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

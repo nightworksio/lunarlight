@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/required-checks-refused",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "required_checks": "main"
+    },
+    "status": 403,
+    "headers": [],
+    "body": "{\"message\": \"403 Forbidden\"}"
+  },
+  "expect": {
+    "error": "forbidden"
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "component": "forge",
+  "case": "pages/github-checks-runs-then-statuses",
+  "input": {
+    "forge": "github",
+    "call": {
+      "checks": "c1"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"total_count\": 3, \"check_runs\": [{\"name\": \"build\", \"status\": \"completed\", \"conclusion\": \"success\", \"html_url\": \"https://github.com/acme/app/runs/1\", \"output\": {\"title\": \"Built\", \"summary\": \"s\"}}, {\"name\": \"lint\", \"status\": \"in_progress\", \"conclusion\": null, \"html_url\": null}, {\"name\": \"audit\", \"status\": \"completed\", \"conclusion\": \"action_required\"}]}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\": \"failure\", \"statuses\": [{\"context\": \"ci/legacy\", \"state\": \"error\", \"description\": \"Broke\", \"target_url\": \"https://ci.example/1\"}, {\"context\": \"ci/docs\", \"state\": \"pending\", \"description\": null, \"target_url\": null}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "name": "build",
+          "kind": "run",
+          "state": "passed",
+          "said": "success",
+          "url": "https://github.com/acme/app/runs/1",
+          "description": "Built",
+          "allowed_to_fail": false
+        },
+        {
+          "name": "lint",
+          "kind": "run",
+          "state": "pending",
+          "said": "in_progress",
+          "url": null,
+          "description": null,
+          "allowed_to_fail": false
+        },
+        {
+          "name": "audit",
+          "kind": "run",
+          "state": "failed",
+          "said": "action_required",
+          "url": null,
+          "description": null,
+          "allowed_to_fail": false
+        },
+        {
+          "name": "ci/legacy",
+          "kind": "status",
+          "state": "failed",
+          "said": "error",
+          "url": "https://ci.example/1",
+          "description": "Broke",
+          "allowed_to_fail": false
+        },
+        {
+          "name": "ci/docs",
+          "kind": "status",
+          "state": "pending",
+          "said": "pending",
+          "url": null,
+          "description": null,
+          "allowed_to_fail": false
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://api.github.com/repos/acme/app/commits/c1/check-runs?per_page=100",
+        "https://api.github.com/repos/acme/app/commits/c1/status?per_page=100"
+      ]
+    }
+  }
+}

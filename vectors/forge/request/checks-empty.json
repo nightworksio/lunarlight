@@ -1,0 +1,13 @@
+{
+  "component": "forge",
+  "case": "request/checks-empty",
+  "input": {
+    "forge": "github",
+    "call": {
+      "checks": ""
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

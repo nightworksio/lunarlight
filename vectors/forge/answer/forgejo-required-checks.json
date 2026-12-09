@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-required-checks",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "required_checks": "main"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"name\": \"main\", \"protected\": true, \"enable_status_check\": true, \"status_check_contexts\": [\"ci/build\", \"ci/*\", \"ci/build\"]}"
+  },
+  "expect": {
+    "ok": {
+      "checks": [
+        "ci/build",
+        "ci/*"
+      ],
+      "pipeline": false
+    }
+  }
+}

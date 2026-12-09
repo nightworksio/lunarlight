@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-keep-comment-on-an-issue",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "keep_comment": {
+        "issue": 7,
+        "marker": "report",
+        "body": "All passed."
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/issues/7/notes?sort=asc&order_by=created_at&per_page=100",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge"
+      ],
+      "body": null
+    }
+  }
+}

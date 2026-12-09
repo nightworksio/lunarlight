@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "pages/checks-refused",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "checks": "c1"
+    },
+    "answers": [
+      {
+        "status": 401,
+        "body": "{\"message\": \"token is required\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "unauthorized"
+  }
+}

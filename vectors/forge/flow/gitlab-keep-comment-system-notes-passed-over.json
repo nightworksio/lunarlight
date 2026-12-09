@@ -1,0 +1,57 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-keep-comment-system-notes-passed-over",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "keep_comment": {
+        "issue": 7,
+        "marker": "report",
+        "body": "All passed."
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "[{\"id\": 1, \"body\": \"mentioned <!-- report -->\", \"author\": {\"username\": \"ci-bot\"}, \"system\": true, \"created_at\": \"2026-01-01T00:00:00Z\"}]"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"id\": 5, \"body\": \"All passed.\\n\\n<!-- report -->\", \"author\": {\"username\": \"ci-bot\"}, \"system\": false, \"created_at\": \"2026-01-01T00:00:00Z\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "kept": "made",
+        "comment": {
+          "id": 5,
+          "body": "All passed.\n\n<!-- report -->",
+          "author": {
+            "login": "ci-bot",
+            "bot": true
+          },
+          "url": null,
+          "created": "2026-01-01T00:00:00Z"
+        }
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/issues/7/notes?sort=asc&order_by=created_at&per_page=100",
+          "body": null
+        },
+        {
+          "method": "POST",
+          "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/issues/7/notes",
+          "body": {
+            "body": "All passed.\n\n<!-- report -->"
+          }
+        }
+      ]
+    }
+  }
+}

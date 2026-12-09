@@ -1,0 +1,29 @@
+{
+  "component": "forge",
+  "case": "flow/keep-comment-written-as-no-comment",
+  "input": {
+    "forge": "github",
+    "call": {
+      "keep_comment": {
+        "issue": 7,
+        "marker": "report",
+        "body": "All passed."
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "[]"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

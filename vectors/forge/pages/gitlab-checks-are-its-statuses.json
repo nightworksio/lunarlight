@@ -1,0 +1,89 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-checks-are-its-statuses",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "checks": "c1"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 1, \"name\": \"test\", \"status\": \"success\", \"allow_failure\": false, \"target_url\": \"https://gitlab.com/acme/app/-/jobs/1\"}, {\"id\": 2, \"name\": \"flaky\", \"status\": \"failed\", \"allow_failure\": true, \"description\": \"it flakes\"}, {\"id\": 3, \"name\": \"deploy\", \"status\": \"manual\", \"allow_failure\": true}, {\"id\": 4, \"name\": \"approve\", \"status\": \"manual\", \"allow_failure\": false}, {\"id\": 5, \"name\": \"docs\", \"status\": \"skipped\"}, {\"id\": 6, \"name\": \"old\", \"status\": \"canceled\"}, {\"id\": 7, \"name\": \"slow\", \"status\": \"running\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "name": "test",
+          "kind": "status",
+          "state": "passed",
+          "said": "success",
+          "url": "https://gitlab.com/acme/app/-/jobs/1",
+          "description": null,
+          "allowed_to_fail": false
+        },
+        {
+          "name": "flaky",
+          "kind": "status",
+          "state": "failed",
+          "said": "failed",
+          "url": null,
+          "description": "it flakes",
+          "allowed_to_fail": true
+        },
+        {
+          "name": "deploy",
+          "kind": "status",
+          "state": "passed",
+          "said": "manual",
+          "url": null,
+          "description": null,
+          "allowed_to_fail": true
+        },
+        {
+          "name": "approve",
+          "kind": "status",
+          "state": "pending",
+          "said": "manual",
+          "url": null,
+          "description": null,
+          "allowed_to_fail": false
+        },
+        {
+          "name": "docs",
+          "kind": "status",
+          "state": "passed",
+          "said": "skipped",
+          "url": null,
+          "description": null,
+          "allowed_to_fail": false
+        },
+        {
+          "name": "old",
+          "kind": "status",
+          "state": "failed",
+          "said": "canceled",
+          "url": null,
+          "description": null,
+          "allowed_to_fail": false
+        },
+        {
+          "name": "slow",
+          "kind": "status",
+          "state": "pending",
+          "said": "running",
+          "url": null,
+          "description": null,
+          "allowed_to_fail": false
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://gitlab.com/api/v4/projects/acme%2Fapp/repository/commits/c1/statuses?per_page=100"
+      ]
+    }
+  }
+}

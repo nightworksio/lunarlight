@@ -1,0 +1,58 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-checks-are-its-combined-status",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "checks": "main"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"state\": \"warning\", \"total_count\": 3, \"statuses\": [{\"id\": 1, \"context\": \"ci/build\", \"status\": \"success\", \"target_url\": \"https://ci.example/b\", \"description\": \"ok\"}, {\"id\": 2, \"context\": \"ci/lint\", \"status\": \"warning\"}, {\"id\": 3, \"context\": \"ci/test\", \"status\": \"failure\"}]}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\": \"\", \"statuses\": null}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "name": "ci/build",
+          "kind": "status",
+          "state": "passed",
+          "said": "success",
+          "url": "https://ci.example/b",
+          "description": "ok",
+          "allowed_to_fail": false
+        },
+        {
+          "name": "ci/lint",
+          "kind": "status",
+          "state": "passed",
+          "said": "warning",
+          "url": null,
+          "description": null,
+          "allowed_to_fail": false
+        },
+        {
+          "name": "ci/test",
+          "kind": "status",
+          "state": "failed",
+          "said": "failure",
+          "url": null,
+          "description": null,
+          "allowed_to_fail": false
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://codeberg.org/api/v1/repos/acme/app/commits/main/status?limit=50",
+        "https://codeberg.org/api/v1/repos/acme/app/commits/main/status?limit=50&page=2"
+      ]
+    }
+  }
+}
