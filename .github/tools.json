@@ -1,5 +1,5 @@
 {
-  "$comment": "The tools the kit installs, each pinned by its version and by the SHA-256 of its release asset: the one its release lists, or where it lists none, the one first downloaded. install-tool.sh installs from here, and pins.py asks whether each is behind. `{version}` in a URL or a member is the version.",
+  "$comment": "The tools the kit installs, each pinned by its version and by the SHA-256 of its release asset: the one its release lists, or where it lists none, the one first downloaded. install-tool.sh installs from here, pins.py asks whether each is behind, and lunarlight-check holds a tool it runs to its pin. `{version}` in a URL or a member is the version.",
   "tools": {
     "cargo-nextest": {
       "version": "0.9.152",
