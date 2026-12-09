@@ -24,10 +24,9 @@ use crate::response::Response;
 /// service's reason is a sentence or two; a page of HTML is not one.
 pub const MOST_SAID: usize = 300;
 
-/// The most bytes of a refusal's body that are read to make its excerpt:
-/// enough that a credential which begins inside the excerpt is read whole
-/// and withheld before the excerpt is cut, and little enough that a long
-/// body costs nothing.
+/// The most bytes of a refusal's body that are read as UTF-8 to make its
+/// excerpt, which reads ahead of its cut as [`Quoted::excerpt`] does: a
+/// long body costs nothing.
 const MOST_READ: usize = 4096;
 
 impl Request {
@@ -86,16 +85,7 @@ impl Response {
 /// excerpt holds part of is withheld whole.
 fn excerpt(body: &[u8]) -> Quoted {
     let read = body.get(..MOST_READ).unwrap_or(body);
-    let withheld = Quoted::new(String::from_utf8_lossy(read));
-    // Withholding what is already withheld leaves it as it is, so the cut
-    // excerpt is kept as it was cut.
-    Quoted::new(
-        withheld
-            .as_str()
-            .chars()
-            .take(MOST_SAID)
-            .collect::<String>(),
-    )
+    Quoted::excerpt(&String::from_utf8_lossy(read), MOST_SAID)
 }
 
 /// Why the answer to a JSON call is not the JSON it should be.
