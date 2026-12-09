@@ -342,3 +342,37 @@ fn every_finding_of_a_header_says_what_it_is_about() {
         ]
     );
 }
+
+#[test]
+fn a_message_asks_no_more_questions_than_it_may_call_functions() {
+    let calls = |count: usize| -> String {
+        let each: Vec<String> = (0..count)
+            .map(|number| format!("{{{number} :shop:price}}"))
+            .collect();
+        each.concat()
+    };
+    let most = Formatter::MOST_CALLS;
+    let message = Message::parse(&calls(most + 1_000), "mf2").unwrap();
+    let mut asked = 0_usize;
+    let mut step = priced(&message);
+    let written = loop {
+        match step {
+            Step::Done(done) => break read_json(&done.unwrap()),
+            Step::Asks(task) => {
+                asked = asked.saturating_add(1);
+                let operand = read_json(task.question())["operand"]["value"].clone();
+                let answer = json!({ "ok": { "value": operand, "text": "x" } });
+                step = task.answer(&answer.to_string());
+            }
+        }
+    };
+    assert_eq!(asked, most);
+    let kinds: Vec<&str> = written["errors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|error| error["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(kinds, vec!["too_many_calls"; 1_000]);
+    assert_eq!(kind("too_many_calls"), Ok(ErrorKind::TooManyCalls));
+}

@@ -50,7 +50,9 @@
 //! `null`, and the kinds of what is wrong though there is an answer. Only
 //! `value` and `text` or `text_error` are needed. A function is asked of
 //! again with the same question each time the message is written, so it
-//! answers the same.
+//! answers the same. A message calls the application's functions
+//! `Formatter::MOST_CALLS` times at most, so it asks no more questions than
+//! that, and is written no more often.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -68,7 +70,7 @@ use crate::task::{Answer, Answers, Ran, Step, replayed};
 
 /// The kinds of error an application's function may answer with. A syntax
 /// error is the reader's alone.
-const KINDS: [ErrorKind; 15] = [
+const KINDS: [ErrorKind; 16] = [
     ErrorKind::TooLong,
     ErrorKind::TooDeep,
     ErrorKind::VariantKeyMismatch,
@@ -84,6 +86,7 @@ const KINDS: [ErrorKind; 15] = [
     ErrorKind::BadOption,
     ErrorKind::BadVariantKey,
     ErrorKind::UnsupportedOperation,
+    ErrorKind::TooManyCalls,
 ];
 
 /// The locale `text` writes.
@@ -366,6 +369,11 @@ impl Functions for Asked<'_> {
         }
         // What no answer would be, which the run that is thrown away writes.
         let standing = Some(Err(ErrorKind::UnsupportedOperation));
+        // A run that asks or fails is thrown away, so no question is written
+        // for a call after it: each run costs one question at most.
+        if self.missing.borrow().is_some() || self.unreadable.borrow().is_some() {
+            return standing;
+        }
         let question = written(&json!({
             "port": "functions",
             "call": "call",
