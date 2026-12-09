@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/set/literal-block-writes-both-indicators-before-its-comment",
+  "input": {
+    "text": "a:\n  b: |  # kept\n      x\n",
+    "path": [
+      "a",
+      "b"
+    ],
+    "value": "  y"
+  },
+  "expect": {
+    "ok": "a:\n  b: |4-  # kept\n        y\n"
+  }
+}

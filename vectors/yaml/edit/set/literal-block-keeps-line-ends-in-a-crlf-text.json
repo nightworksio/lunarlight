@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/literal-block-keeps-line-ends-in-a-crlf-text",
+  "input": {
+    "text": "a: |\r\n  x\r\nb: 1\r\n",
+    "path": [
+      "a"
+    ],
+    "value": "y\n\n"
+  },
+  "expect": {
+    "ok": "a: |+\r\n  y\r\n\r\nb: 1\r\n"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/literal-block-finds-its-column-past-a-line-of-spaces",
+  "input": {
+    "text": "a: |\n \n  x\nb: 1\n",
+    "path": [
+      "a"
+    ],
+    "value": "y\n"
+  },
+  "expect": {
+    "ok": "a: |\n  y\nb: 1\n"
+  }
+}

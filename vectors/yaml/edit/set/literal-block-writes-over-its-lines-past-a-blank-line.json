@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/literal-block-writes-over-its-lines-past-a-blank-line",
+  "input": {
+    "text": "a: |\n  x\n \n  z\nb: 1\n",
+    "path": [
+      "a"
+    ],
+    "value": "y\n"
+  },
+  "expect": {
+    "ok": "a: |\n  y\nb: 1\n"
+  }
+}

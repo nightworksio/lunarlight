@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/literal-block-whose-indicator-is-nine",
+  "input": {
+    "text": "a: |\n         x\n",
+    "path": [
+      "a"
+    ],
+    "value": " y\n"
+  },
+  "expect": {
+    "ok": "a: |9\n          y\n"
+  }
+}
