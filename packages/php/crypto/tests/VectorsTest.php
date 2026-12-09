@@ -88,7 +88,7 @@ final class VectorsTest extends VectorsTestCase
         $cases = array_keys(self::vectors());
         foreach ([
             'algorithm/jws/', 'algorithm/http/', 'key/public/', 'key/private/', 'key/takes/', 'ecdsa/from-der/',
-            'ecdsa/to-der/', 'jwk-set/', 'jws/', 'vapid/key/', 'vapid/subject/',
+            'ecdsa/to-der/', 'jwk-set/', 'jws/', 'vapid/key/', 'vapid/subject/', 'parts/', 'bucket/', 'rollout/',
         ] as $part) {
             self::assertNotEmpty(
                 array_filter($cases, static fn(string $case): bool => str_starts_with($case, $part)),
