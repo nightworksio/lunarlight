@@ -42,7 +42,10 @@ export function literal(
     }
     // A header has two indicators at most, which the reader checked.
     let header = mark + 1;
-    while (INDICATORS.includes(chars[header] ?? ' ')) {
+    for (const character of chars.slice(mark + 1, mark + 3)) {
+        if (!INDICATORS.includes(character)) {
+            break;
+        }
         header++;
     }
     const digit = chars
