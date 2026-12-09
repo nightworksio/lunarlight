@@ -93,7 +93,7 @@ mod tests {
     #[test]
     fn the_system_clock_agrees_with_the_standard_library() {
         let before = SystemTime::now();
-        let read = SystemTime::from(SystemClock.now());
+        let read = SystemTime::try_from(SystemClock.now()).unwrap();
         let after = SystemTime::now();
         // A minute either way allows for a clock stepped mid-test.
         let slack = Duration::from_secs(60);

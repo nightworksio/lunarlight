@@ -12,7 +12,8 @@ lunarlight_port::port! {
     /// The answer is a point on the UTC time line, with no zone and no calendar:
     /// a component that needs a date asks its caller which zone it is in. A
     /// caller that holds a `std::time::SystemTime` converts with
-    /// `SystemTime::from(timestamp)`, which cannot fail.
+    /// `SystemTime::try_from(timestamp)`, which fails only for an instant
+    /// beyond the platform's `SystemTime`, and no clock answers one.
     ///
     /// Nothing here promises that a later call answers a later instant. A wall
     /// clock is set by its host, and a host steps it back. A component that
@@ -86,9 +87,9 @@ mod tests {
     }
 
     #[test]
-    fn an_instant_becomes_a_system_time_without_failing() {
+    fn an_instant_becomes_a_system_time() {
         // What a caller that kept `SystemTime` does with a `Clock`'s answer.
-        let wall = SystemTime::from(Stopped.now());
+        let wall = SystemTime::try_from(Stopped.now()).unwrap();
         assert_eq!(
             wall,
             SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000)

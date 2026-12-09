@@ -20,7 +20,7 @@ pub(crate) fn when(text: &str) -> Option<Timestamp> {
     let civil = || {
         let civil = text.parse::<DateTime>().ok()?;
         civil
-            .to_zoned(TimeZone::UTC)
+            .to_zoned_datetime(TimeZone::UTC)
             .ok()
             .map(|zoned| zoned.timestamp())
     };
