@@ -81,6 +81,12 @@ impl fmt::Display for Failure {
 
 impl std::error::Error for Failure {}
 
+/// The request `json` holds, read as `T`.
+#[cfg(feature = "statement")]
+pub(crate) fn read<'a, T: serde::Deserialize<'a>>(json: &'a str) -> Result<T, Failure> {
+    serde_json::from_str(json).map_err(|error| Failure::request(&error))
+}
+
 /// `value` as JSON. Nothing that is handed out here can fail to be written:
 /// every type is a tree of strings, numbers and lists.
 pub(crate) fn written(value: &impl serde::Serialize) -> String {
@@ -105,7 +111,9 @@ mod tests {
     }
 
     #[test]
-    fn what_is_written_is_json() {
+    fn what_is_read_is_what_was_written() {
+        #[cfg(feature = "statement")]
+        assert_eq!(read::<Vec<u8>>("[1,2]"), Ok(vec![1, 2]));
         assert_eq!(written(&vec![1, 2]), "[1,2]");
     }
 

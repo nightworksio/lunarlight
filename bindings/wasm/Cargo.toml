@@ -29,7 +29,7 @@ redact = [
   "dep:lunarlight-redact",
   "dep:lunarlight-secret",
 ]
-statement = ["dep:lunarlight-statement"]
+statement = ["lunarlight-bridge/statement"]
 webhook = [
   "dep:jiff",
   # The instants a request names are read straight into jiff's types.
@@ -57,6 +57,9 @@ webhook-sign = [
 
 [dependencies]
 jiff = { workspace = true, optional = true }
+# The surface every engine is reached through, with the components each
+# feature turns on.
+lunarlight-bridge.workspace = true
 lunarlight-clock = { workspace = true, optional = true }
 lunarlight-crypto = { workspace = true, optional = true }
 # The Ed25519 and RSA of the catalogue and of a token alone: nothing here is
@@ -66,7 +69,6 @@ lunarlight-http = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, optional = true }
 lunarlight-redact = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
-lunarlight-statement = { workspace = true, optional = true }
 lunarlight-webhook = { workspace = true, optional = true }
 serde = { workspace = true, features = ["derive", "std"] }
 # A value is read as deep as the TypeScript package hands one over, which is

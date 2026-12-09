@@ -20,7 +20,10 @@ from its rules or a message read once: a binding keeps the object as a
 handle. Each takes its request as JSON, whose shape its module's doc
 writes, and bytes where the engine reads bytes, and answers JSON, bytes,
 a number or another object. Each component is behind a feature of its
-name, so a binding carries the components it chooses.
+name, so a binding carries the components it chooses:
+
+- `statement`: detecting and reading a bank's export, and its
+  self-check.
 
 ## Failures
 

@@ -17,11 +17,11 @@ pub fn versions() -> String {
 }
 
 /// `failure` as what the host catches: an `Error` with a `kind`.
-fn thrown(Failure { kind, message }: Failure) -> JsValue {
-    let error = Error::new(&message);
+fn thrown(failure: Failure) -> JsValue {
+    let error = Error::new(&failure.message);
     // A property set on an error just made, which nothing else can see yet,
     // is set: `Reflect.set` fails only on a frozen object or a proxy.
-    let _kept = Reflect::set(&error, &"kind".into(), &kind.into());
+    let _kept = Reflect::set(&error, &"kind".into(), &failure.kind.into());
     error.into()
 }
 
@@ -323,16 +323,16 @@ mod redact {
 
 #[cfg(feature = "statement")]
 mod statement {
+    use lunarlight_bridge::statement;
     use wasm_bindgen::prelude::*;
 
     use super::thrown;
-    use crate::statement;
 
     /// The name of the format `bytes` are in, if they are in one.
     #[wasm_bindgen]
     #[must_use]
     pub fn detect(bytes: &[u8]) -> Option<String> {
-        statement::detected(bytes)
+        statement::detect(bytes)
     }
 
     /// `{ "format", "statements", "checks" }`, as JSON.
@@ -342,7 +342,7 @@ mod statement {
     /// An `Error` of the reader's kind, or of kind `request`.
     #[wasm_bindgen(js_name = readStatements)]
     pub fn read_statements(bytes: &[u8], options: &str) -> Result<String, JsValue> {
-        statement::statements(bytes, options).map_err(thrown)
+        statement::read_statements(bytes, options).map_err(thrown)
     }
 }
 

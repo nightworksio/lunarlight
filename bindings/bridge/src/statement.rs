@@ -1,4 +1,5 @@
-//! Reading a bank's export, with options written as JSON.
+//! Detecting the format of a bank's export from its bytes, and reading it
+//! with options written as JSON.
 //!
 //! ```text
 //! { "format": "mt940", "year": 2026, "ceilings": { "bytes": 65536 } }
@@ -16,7 +17,7 @@
 
 use std::collections::BTreeMap;
 
-use lunarlight_statement::{Ceilings, Format, Options, Statement, detect};
+use lunarlight_statement::{Ceilings, Format, Options, Statement};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -37,8 +38,8 @@ struct Given {
 
 /// The format `bytes` are in, by its name, without reading the whole file.
 #[must_use]
-pub fn detected(bytes: &[u8]) -> Option<String> {
-    detect(bytes).map(|format| format.name().to_owned())
+pub fn detect(bytes: &[u8]) -> Option<String> {
+    lunarlight_statement::detect(bytes).map(|format| format.name().to_owned())
 }
 
 /// Every statement of the file, and the self-check of each:
@@ -55,7 +56,7 @@ pub fn detected(bytes: &[u8]) -> Option<String> {
 /// limit and never content of the file, or of kind `request` where `options`
 /// cannot be read, give a year or a ceiling no reader takes, or name a
 /// ceiling or a format there is not.
-pub fn statements(bytes: &[u8], options: &str) -> Result<String, Failure> {
+pub fn read_statements(bytes: &[u8], options: &str) -> Result<String, Failure> {
     let given: Given = read(options)?;
     let mut options = Options::in_given_year(given.year.as_i64())
         .map_err(|refused| Failure::new(Failure::REQUEST, refused))?;
@@ -103,8 +104,8 @@ mod tests {
 
     #[test]
     fn a_file_is_detected_by_the_name_of_its_format() {
-        assert_eq!(detected(MT940).as_deref(), Some("mt940"));
-        assert_eq!(detected(b"hello"), None);
+        assert_eq!(detect(MT940).as_deref(), Some("mt940"));
+        assert_eq!(detect(b"hello"), None);
     }
 
     #[test]
@@ -113,7 +114,7 @@ mod tests {
             r#"{ "year": 2026 }"#,
             r#"{ "year": 2026, "format": "mt940" }"#,
         ] {
-            let read: Value = serde_json::from_str(&statements(MT940, options).unwrap()).unwrap();
+            let read: Value = serde_json::from_str(&read_statements(MT940, options).unwrap()).unwrap();
             assert_eq!(read["format"], "mt940");
             let count = read["statements"].as_array().unwrap().len();
             assert!(count > 0);
@@ -124,19 +125,19 @@ mod tests {
     #[test]
     fn a_ceiling_is_kept_and_a_failure_has_the_readers_kind() {
         let low = r#"{ "year": 2026, "ceilings": { "bytes": 8 } }"#;
-        assert_eq!(statements(MT940, low).unwrap_err().kind, "too_large");
+        assert_eq!(read_statements(MT940, low).unwrap_err().kind, "too_large");
         let named = r#"{ "year": 2026, "format": "mt940", "ceilings": { "bytes": 8 } }"#;
-        assert_eq!(statements(MT940, named).unwrap_err().kind, "too_large");
+        assert_eq!(read_statements(MT940, named).unwrap_err().kind, "too_large");
         let every = r#"{ "year": 2026, "ceilings": { "line": 1, "lines": 1, "field": 1, "entries": 1, "depth": 1 } }"#;
-        assert_ne!(statements(MT940, every).unwrap_err().kind, "request");
+        assert_ne!(read_statements(MT940, every).unwrap_err().kind, "request");
     }
 
     #[test]
     fn options_that_cannot_be_read_are_the_callers_mistake() {
-        let kind = |options: &str| statements(MT940, options).unwrap_err().kind;
+        let kind = |options: &str| read_statements(MT940, options).unwrap_err().kind;
         assert_eq!(kind(r#"{ "year": 2026, "format": "pdf" }"#), "request");
         assert_eq!(kind(r#"{ "year": 2026, "more": 1 }"#), "request");
-        let said = |options: &str| statements(MT940, options).unwrap_err().message;
+        let said = |options: &str| read_statements(MT940, options).unwrap_err().message;
         assert_eq!(
             said(r#"{ "year": 2026, "format": "MT940\u0007" }"#),
             r#"there is no format "MT940\u{7}""#
@@ -150,7 +151,7 @@ mod tests {
     #[test]
     fn a_year_or_a_ceiling_of_any_shape_is_refused_in_the_crates_words() {
         let refused = |options: &str| {
-            let failure = statements(MT940, options).unwrap_err();
+            let failure = read_statements(MT940, options).unwrap_err();
             assert_eq!(failure.kind, "request");
             failure.message
         };
@@ -182,7 +183,7 @@ mod tests {
             refused(r#"{ "year": 2026, "ceilings": { "bytes": -1 }, "format": "pdf" }"#),
             "a ceiling is a whole number of zero or more"
         );
-        let read = statements(MT940, r#"{ "year": 2026, "ceilings": null }"#);
+        let read = read_statements(MT940, r#"{ "year": 2026, "ceilings": null }"#);
         assert!(read.is_ok());
     }
 
@@ -191,7 +192,7 @@ mod tests {
         const UNBALANCED: &[u8] =
             include_bytes!("../../../vectors/statement/mt940/unbalanced.mt940");
         let answer = |bytes| -> Value {
-            serde_json::from_str(&statements(bytes, r#"{ "year": 2026 }"#).unwrap()).unwrap()
+            serde_json::from_str(&read_statements(bytes, r#"{ "year": 2026 }"#).unwrap()).unwrap()
         };
         assert_eq!(answer(MT940)["checks"][0], "balanced");
         assert!(answer(UNBALANCED)["checks"][0]["unbalanced"]["difference"]["minor"].is_i64());

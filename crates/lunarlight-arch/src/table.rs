@@ -360,8 +360,10 @@ pub const COMPONENTS: &[Component] = &[
     Row::new(BRIDGE, Layer::Bindings, Role::Host),
     // The engines as one WebAssembly module: glue to a JavaScript host,
     // built and run there by its own step rather than as a core crate.
-    // Its README is written by hand, as the PHP extension's is.
+    // Its README is written by hand, as the PHP extension's is. It reaches
+    // every engine through the bridge, a binding of its own layer.
     Component {
+        siblings: &[BRIDGE],
         readme_by_hand: true,
         ..Row::new("lunarlight-wasm", Layer::Bindings, Role::Host)
     },

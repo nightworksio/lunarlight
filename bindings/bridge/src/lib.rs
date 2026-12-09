@@ -18,7 +18,10 @@
 //! handle. Each takes its request as JSON, whose shape its module's doc
 //! writes, and bytes where the engine reads bytes, and answers JSON, bytes,
 //! a number or another object. Each component is behind a feature of its
-//! name, so a binding carries the components it chooses.
+//! name, so a binding carries the components it chooses:
+//!
+//! - `statement`: detecting and reading a bank's export, and its
+//!   self-check.
 //!
 //! # Failures
 //!
@@ -47,6 +50,8 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod failure;
+#[cfg(feature = "statement")]
+pub mod statement;
 
 pub use failure::Failure;
 
@@ -57,7 +62,10 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// The components this build carries, and the parts of them that are
 /// features of their own.
-const CARRIED: &[&str] = &[];
+const CARRIED: &[&str] = &[
+    #[cfg(feature = "statement")]
+    "statement",
+];
 
 /// The components this build carries, by name, each with its version, as
 /// JSON: `{ "redact": "0.1.0", … }`.
@@ -84,11 +92,8 @@ mod tests {
     #[test]
     fn every_component_carried_is_named_with_the_version_of_the_build() {
         let versions: serde_json::Value = serde_json::from_str(&super::versions()).unwrap();
-        let expected: serde_json::Map<String, serde_json::Value> = super::CARRIED
-            .iter()
-            .map(|component| ((*component).to_owned(), super::VERSION.into()))
-            .collect();
-        assert_eq!(versions, serde_json::Value::Object(expected));
+        let version = super::VERSION;
+        assert_eq!(versions, serde_json::json!({ "statement": version }));
         assert_eq!(
             super::versions_of(&["redact", "webhook"]),
             format!(r#"{{"redact":"{0}","webhook":"{0}"}}"#, super::VERSION)

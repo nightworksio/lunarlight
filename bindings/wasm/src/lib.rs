@@ -39,8 +39,6 @@ pub mod id_token;
 mod js;
 #[cfg(feature = "redact")]
 pub mod redact;
-#[cfg(feature = "statement")]
-pub mod statement;
 #[cfg(feature = "webhook")]
 pub mod webhook;
 
