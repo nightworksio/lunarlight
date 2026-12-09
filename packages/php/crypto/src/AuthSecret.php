@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace Lunarlight\Crypto;
 
 use JsonSerializable;
-use LogicException;
 use Lunarlight\Crypto\Internal\Held;
+use Lunarlight\Secret\HoldsSecret;
 use Lunarlight\Secret\Secret;
-use SensitiveParameter;
 use Stringable;
 
 /**
@@ -18,10 +17,15 @@ use Stringable;
  */
 final readonly class AuthSecret implements JsonSerializable, Stringable
 {
+    use HoldsSecret;
+
     /** The bytes of an authentication secret. */
     public const int LENGTH = 16;
 
-    private function __construct(private Secret $secret) {}
+    private function __construct(Secret $secret)
+    {
+        $this->secret = $secret;
+    }
 
     /**
      * The secret whose bytes are `secret`'s, named after it.
@@ -43,45 +47,9 @@ final readonly class AuthSecret implements JsonSerializable, Stringable
         return new self(Held::read($secret, self::LENGTH, true));
     }
 
-    /** The name of the secret it was read from, where it has one. */
-    public function name(): ?string
-    {
-        return $this->secret->name;
-    }
-
     /** Its bytes, still a secret. */
     public function secret(): Secret
     {
         return $this->secret;
-    }
-
-    /** The redaction, as the secret's own writes it. */
-    public function __toString(): string
-    {
-        return $this->secret->redacted();
-    }
-
-    /** The redaction, as the secret's own writes it. */
-    public function jsonSerialize(): string
-    {
-        return $this->secret->redacted();
-    }
-
-    /** @return array{secret: string} the secret's name, never its bytes */
-    public function __debugInfo(): array
-    {
-        return ['secret' => $this->secret->redacted()];
-    }
-
-    /** @return never */
-    public function __serialize(): array
-    {
-        throw new LogicException('an auth secret is not serialised: expose its secret where it has to be sent');
-    }
-
-    /** @param array<mixed> $data */
-    public function __unserialize(#[SensitiveParameter] array $data): never
-    {
-        throw new LogicException('an auth secret is not unserialised: make it from its secret');
     }
 }

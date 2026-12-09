@@ -53,7 +53,8 @@ Algorithm::fromHttp('rsa-pss-sha512')?->key(); // KeyKind::Rsa
   cannot be read is refused when it is made. Printing, dumping and encoding
   it as JSON show its kind and the secret's name, never the key, and it
   cannot be serialised; `SharedKey`, the secret of an HMAC, is shown the
-  same way.
+  same way. Each key uses `HoldsSecret` of `nightworksio/lunarlight-secret`,
+  so every key is shown one way.
 - `Curve::signatureFromDer` and `signatureToDer` turn an ECDSA signature
   between the DER that OpenSSL writes and the fixed length JWS writes.
 - `AgreementPublicKey` and `AgreementPrivateKey` are the halves of an

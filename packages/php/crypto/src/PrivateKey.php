@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Lunarlight\Crypto;
 
 use JsonSerializable;
-use LogicException;
 use Lunarlight\Crypto\Internal\Der;
 use Lunarlight\Crypto\Internal\Pem;
+use Lunarlight\Secret\HoldsSecret;
 use Lunarlight\Secret\Secret;
 use SensitiveParameter;
 use Stringable;
@@ -24,6 +24,8 @@ use Stringable;
  */
 final readonly class PrivateKey implements JsonSerializable, Stringable
 {
+    use HoldsSecret;
+
     /** The bytes of an Ed25519 private key, its seed. */
     public const int ED25519_SEED_LENGTH = 32;
 
@@ -33,7 +35,10 @@ final readonly class PrivateKey implements JsonSerializable, Stringable
     /** The DER of version 1 of an EC private key, the only one there is. */
     private const string EC_VERSION = "\x02\x01\x01";
 
-    private function __construct(private KeyKind $kind, private Secret $der) {}
+    private function __construct(private KeyKind $kind, Secret $der)
+    {
+        $this->secret = $der;
+    }
 
     /**
      * The key the one PEM block in `text` holds: a `PRIVATE KEY`, which is PKCS#8, an
@@ -173,12 +178,6 @@ final readonly class PrivateKey implements JsonSerializable, Stringable
         return $this->kind;
     }
 
-    /** The name of the secret the key was read from, where it has one. */
-    public function name(): ?string
-    {
-        return $this->der->name;
-    }
-
     /**
      * The key as PKCS#8 DER, for the implementation that signs with it. A secret's bytes leave a
      * key only through a method whose name starts with `expose`, so that every place they do is
@@ -186,7 +185,7 @@ final readonly class PrivateKey implements JsonSerializable, Stringable
      */
     public function exposePkcs8(): Secret
     {
-        return $this->der;
+        return $this->secret;
     }
 
     /**
@@ -201,33 +200,21 @@ final readonly class PrivateKey implements JsonSerializable, Stringable
         }
         // The kind was read from this structure, so each part of it is where it was then: the
         // seed is the 32 bytes of an `OCTET STRING`, after its tag and its length.
-        $info = new Der(Der::whole($this->der->expose(), Der::SEQUENCE) ?? '');
+        $info = new Der(Der::whole($this->secret->expose(), Der::SEQUENCE) ?? '');
         $info->version();
         $info->element(Der::SEQUENCE);
 
         $seed = substr($info->element(Der::OCTET_STRING) ?? '', 2);
 
-        return $this->der->name === null ? Secret::of($seed) : Secret::named($this->der->name, $seed);
+        return $this->secret->name === null ? Secret::of($seed) : Secret::named($this->secret->name, $seed);
     }
 
     /** The key as a `PRIVATE KEY` PEM block, a secret named as the key is. */
     public function toPem(): Secret
     {
-        $block = Pem::armour($this->der->expose(), Pem::PRIVATE_KEY);
+        $block = Pem::armour($this->secret->expose(), Pem::PRIVATE_KEY);
 
-        return $this->der->name === null ? Secret::of($block) : Secret::named($this->der->name, $block);
-    }
-
-    /** The redaction, as the secret's own writes it. */
-    public function __toString(): string
-    {
-        return $this->der->redacted();
-    }
-
-    /** The redaction, as the secret's own writes it. */
-    public function jsonSerialize(): string
-    {
-        return $this->der->redacted();
+        return $this->secret->name === null ? Secret::of($block) : Secret::named($this->secret->name, $block);
     }
 
     /**
@@ -237,27 +224,7 @@ final readonly class PrivateKey implements JsonSerializable, Stringable
      */
     public function __debugInfo(): array
     {
-        return ['kind' => $this->kind->name(), 'der' => $this->der->redacted()];
-    }
-
-    /**
-     * A serialised key is its bytes written to wherever the text goes, so there is none.
-     *
-     * @return never
-     */
-    public function __serialize(): array
-    {
-        throw new LogicException('a private key is not serialised: write it with toPem where it has to be kept');
-    }
-
-    /**
-     * Nor is one made from a serialised text, which could hold anything at all.
-     *
-     * @param array<mixed> $data
-     */
-    public function __unserialize(#[SensitiveParameter] array $data): never
-    {
-        throw new LogicException('a private key is not unserialised: read it with PrivateKey::fromPem');
+        return ['kind' => $this->kind->name(), 'der' => $this->secret->redacted()];
     }
 
     /**
