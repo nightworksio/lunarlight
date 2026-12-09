@@ -329,6 +329,9 @@ in the order below, side by side where their files are disjoint.
       in origin mode a widening `Domain` keeps the cookie, held to the
       origin that set it, and the caller names the public suffixes. The
       jar is in the tree in every language.
+      A media type is read strictly by default, as RFC 9110 writes it,
+      with a lenient reading a caller may choose for peers that send
+      unquoted parameters; activitypub and oci offer the choice.
 - [ ] **P8.7 What other copies hold that ours lack.** (agent:
       `lunarlight-extractor`, M) `problem`: severity, a cause chain,
       `retry_after`, the same problem folded with a count, an exit code per
