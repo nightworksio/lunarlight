@@ -3,7 +3,7 @@
 // written twice is refused. Whatever is not as it is read is `malformed`.
 
 import { textOf } from '@nightworksio/lunarlight-bytes';
-import { type Node, parse } from '@nightworksio/lunarlight-json';
+import { Limits, type Node, parse } from '@nightworksio/lunarlight-json';
 
 import { ForgeError } from './error.ts';
 import { Moment } from './moment.ts';
@@ -31,7 +31,7 @@ export function bodyText(body: Uint8Array | string): string {
 /** The value `body` is, read whole, where it is JSON. */
 export function root(body: string): Node {
     try {
-        return parse(body, { bytes: Number.MAX_SAFE_INTEGER, depth: DEPTH }).root();
+        return parse(body, new Limits().bytes(Number.MAX_SAFE_INTEGER).depth(DEPTH)).root();
     } catch {
         throw malformed();
     }
