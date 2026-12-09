@@ -61,8 +61,11 @@ Algorithm::fromHttp('rsa-pss-sha512')?->key(); // KeyKind::Rsa
   ECDH key pair on P-256, an uncompressed point and a scalar, read from
   their bytes or from base64url as Web Push hands out `p256dh`; `AuthSecret`
   is a subscription's `auth` and `Subscription` the two a sender is handed.
-  The private halves are shown as `PrivateKey` is. Agreeing a secret and
-  sealing a push message with them are `nightworksio/lunarlight-crypto-rustcrypto`'s.
+  The private halves are shown as `PrivateKey` is. `Coding` names the
+  bounds of RFC 8188's coding and of a push message in it, as the crate's
+  constants do: `SALT_LENGTH`, `FEWEST_RECORD_BYTES`, `PUSH_RECORD_SIZE`
+  and `MOST_PUSH_BYTES`. Agreeing a secret and sealing a push message with
+  them are `nightworksio/lunarlight-crypto-rustcrypto`'s.
 - `KeyError` says why a key is refused, by the kind every language names
   it with: `armour`, `encoding`, `json`, `unsupported`, `invalid` or
   `too_large`. It names the secret, never the key. `CryptoError` says why

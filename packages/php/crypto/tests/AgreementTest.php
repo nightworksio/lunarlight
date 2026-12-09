@@ -8,12 +8,14 @@ use LogicException;
 use Lunarlight\Crypto\AgreementPrivateKey;
 use Lunarlight\Crypto\AgreementPublicKey;
 use Lunarlight\Crypto\AuthSecret;
+use Lunarlight\Crypto\Coding;
 use Lunarlight\Crypto\CryptoError;
 use Lunarlight\Crypto\Failure;
 use Lunarlight\Crypto\KeyError;
 use Lunarlight\Crypto\Reason;
 use Lunarlight\Crypto\Subscription;
 use Lunarlight\Secret\Secret;
+use Lunarlight\Tools\RustConstants;
 use PHPUnit\Framework\TestCase;
 
 final class AgreementTest extends TestCase
@@ -128,5 +130,20 @@ final class AgreementTest extends TestCase
             'the value is longer than it may be to be sealed',
             new CryptoError(Failure::TooLong)->getMessage(),
         );
+    }
+
+    /** The bounds of the coding are the crate's, so no implementation writes past what another reads. */
+    public function testTheBoundsOfTheCodingAreTheCrates(): void
+    {
+        $push = 'crates/lunarlight-crypto/src/push.rs';
+        foreach ([
+            'SALT_LENGTH' => Coding::SALT_LENGTH,
+            'FEWEST_RECORD_BYTES' => Coding::FEWEST_RECORD_BYTES,
+            'PUSH_RECORD_SIZE' => Coding::PUSH_RECORD_SIZE,
+            'MOST_PUSH_BYTES' => Coding::MOST_PUSH_BYTES,
+            'AUTH_LENGTH' => AuthSecret::LENGTH,
+        ] as $name => $value) {
+            self::assertSame([$value], RustConstants::in($push, $name), $name);
+        }
     }
 }
