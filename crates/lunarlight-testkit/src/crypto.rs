@@ -21,8 +21,9 @@ const RSA_EXPONENT: [u8; 3] = [1, 0, 1];
 /// The first byte of an elliptic curve point written with both coordinates.
 const UNCOMPRESSED: u8 = 0x04;
 
-/// A [`Signer`], a [`Verifier`], a [`Sealer`] and a [`BoxSealer`] that do
-/// no cryptography.
+/// A [`Signer`], a [`Verifier`], a [`Sealer`], a [`BoxSealer`], a
+/// [`KeyAgreement`](lunarlight_crypto::KeyAgreement) and a
+/// [`PushSealer`](lunarlight_crypto::PushSealer) that do no cryptography.
 ///
 /// It is for the test of what stands around a signature or a sealed value:
 /// that the right key, algorithm, message, purpose and bound data reach the
@@ -48,6 +49,18 @@ const UNCOMPRESSED: u8 = 0x04;
 ///   unchanged. Its first 32 bytes count up from one as the nonce does.
 ///   The public half of a box's private key is a stand-in made from its
 ///   bytes, which [`BoxSealer::box_public`] answers.
+/// - Two agreement keys agree the same secret whichever side asks, where
+///   each is handed the stand-in public half of the other, which
+///   [`KeyAgreement::agreement_public`](lunarlight_crypto::KeyAgreement::agreement_public)
+///   answers.
+/// - A push message and a coded body start with a header as the content
+///   coding writes one: a salt that counts up from one, the record size and
+///   the key id, which for a push message is a stand-in public half made
+///   for it. Each opens only under its keys, unchanged, and without its
+///   padding; a push message and its padding past
+///   [`MOST_PUSH_BYTES`](lunarlight_crypto::MOST_PUSH_BYTES) are
+///   [`CryptoError::TooLong`], and a record size or a key id the coding
+///   cannot write is [`CryptoError::Unsealable`].
 ///
 /// The public half it answers for a private key is a stand-in made from the
 /// key's bytes, not the half the key has outside a test: only this fake pairs
@@ -224,7 +237,7 @@ impl FakeCrypto {
         Self::default()
     }
 
-    /// Fails the next call of any of the four ports with `error`, with
+    /// Fails the next call of any of its ports with `error`, with
     /// nothing signed, checked, sealed or opened.
     pub fn fail_next(&self, error: CryptoError) {
         self.0.lock().fails = Some(error);
@@ -415,5 +428,6 @@ impl BoxSealer for FakeCrypto {
     }
 }
 
+mod push;
 #[cfg(test)]
 mod tests;
