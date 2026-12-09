@@ -505,13 +505,16 @@ fn closing(text: &str, start: usize) -> Option<usize> {
     None
 }
 
-/// The column of byte `at`: how many bytes stand before it on its line.
+/// The column of byte `at`: how many bytes stand before it on its line,
+/// past a byte order mark that starts the line, which is no part of it to
+/// the parser.
 fn column(text: &str, at: usize) -> usize {
     let before = text.get(..at).unwrap_or_default();
     let line = before
         .rfind(['\n', '\r'])
         .map_or(0, |at| at.saturating_add(1));
-    at.saturating_sub(line)
+    let own = before.get(line..).unwrap_or_default();
+    own.trim_start_matches('\u{feff}').len()
 }
 
 /// The column of the `-` that the line of byte `start` holds just before

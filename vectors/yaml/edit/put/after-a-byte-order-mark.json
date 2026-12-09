@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/put/after-a-byte-order-mark",
+  "input": {
+    "text": "\ufeffa: 1\n",
+    "path": [
+      "b"
+    ],
+    "value": 2
+  },
+  "expect": {
+    "ok": "\ufeffa: 1\nb: 2\n"
+  }
+}

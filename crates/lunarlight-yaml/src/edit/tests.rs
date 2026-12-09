@@ -404,6 +404,9 @@ fn the_helpers_answer_at_the_edges_of_a_text() {
     assert_eq!(after_line("a\nb", 1), 2);
     assert_eq!(line_end("a"), "\n");
     assert_eq!(column("ab\ncd", 4), 1);
+    assert_eq!(column("\u{feff}ab", 4), 1, "a byte order mark is no part of its line");
+    assert_eq!(column("a\n\u{feff}\u{feff}b", 8), 0);
+    assert_eq!(column("a\u{feff}b", 4), 4, "one past a line's start is");
     assert_eq!(trimmed("a \n\n", 4), 1);
 }
 
@@ -458,4 +461,19 @@ fn a_quoted_value_keeps_the_comment_after_it() {
     );
     assert_eq!(closing("'open", 0), None);
     assert_eq!(closing("x", 9), None);
+}
+
+/// A key put beside the first of a text that starts with a byte order mark
+/// stands at the column of the keys, which the mark is no part of.
+#[test]
+fn a_key_is_put_at_the_column_of_keys_after_a_byte_order_mark() {
+    let options = Options::new();
+    assert_eq!(
+        put("\u{feff}: :", &["new", "web"], Scalar::Text("x"), &options),
+        Ok("\u{feff}: :\nnew:\n  web: x\n".to_owned())
+    );
+    assert_eq!(
+        put("\u{feff}a: 1\n", &["b"], Scalar::Integer(2), &options),
+        Ok("\u{feff}a: 1\nb: 2\n".to_owned())
+    );
 }

@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/put/beside-a-key-written-as-nothing-after-a-byte-order-mark",
+  "input": {
+    "text": "\ufeff: :",
+    "path": [
+      "new",
+      "web"
+    ],
+    "value": "x"
+  },
+  "expect": {
+    "ok": "\ufeff: :\nnew:\n  web: x\n"
+  }
+}
