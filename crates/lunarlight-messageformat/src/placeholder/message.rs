@@ -84,13 +84,23 @@ fn select_format(rest: &str, kind: &str) -> String {
     format!("{kind}, offset:{digits}")
 }
 
+/// The variable an expression takes, if it takes one.
+fn variable(expression: &Expression) -> Option<&String> {
+    match &expression.operand {
+        Some(Operand::Variable(name)) => Some(name),
+        _ => None,
+    }
+}
+
 fn one(text: &str, pattern: &[Part], found: &mut Found) -> Read<()> {
     for part in pattern {
         match part {
-            Part::Expression(expression) => {
-                let Some(Operand::Variable(name)) = &expression.operand else {
-                    continue;
-                };
+            Part::Expression(
+                expression @ Expression {
+                    operand: Some(Operand::Variable(name)),
+                    ..
+                },
+            ) => {
                 let written = slice(text, expression.span.clone());
                 let (format, conversion) = if written == "#" {
                     ("#".to_owned(), Some("number".to_owned()))
@@ -106,14 +116,10 @@ fn one(text: &str, pattern: &[Part], found: &mut Found) -> Read<()> {
                 })?;
             }
             Part::Select(select) => {
-                let named = select
-                    .selectors
-                    .first()
-                    .and_then(|selector| match &selector.operand {
-                        Some(Operand::Variable(name)) => Some(name),
-                        _ => None,
-                    });
-                if let Some(name) = named {
+                // An ICU select is always on an argument, which is what it
+                // takes.
+                let on = select.selectors.first().and_then(variable);
+                on.map(|name| {
                     let (kind, rest) = head(slice(text, select.span.clone()));
                     let kind = kind.unwrap_or_default();
                     found.push(Placeholder {
@@ -121,13 +127,14 @@ fn one(text: &str, pattern: &[Part], found: &mut Found) -> Read<()> {
                         kind: argument(name),
                         format: select_format(rest, &kind),
                         conversion: Some(kind),
-                    })?;
-                }
+                    })
+                })
+                .transpose()?;
                 for variant in &select.variants {
                     one(text, &variant.pattern, found)?;
                 }
             }
-            Part::Text(_) | Part::Markup(_) => {}
+            Part::Text(_) | Part::Markup(_) | Part::Expression(_) => {}
         }
     }
     Ok(())
@@ -157,20 +164,22 @@ fn after_variable<'t>(text: &'t str, expression: &Expression) -> &'t str {
 fn two(text: &str, pattern: &[Part], found: &mut Found) -> Read<()> {
     for part in pattern {
         match part {
-            Part::Expression(expression) => {
-                let Some(Operand::Variable(name)) = &expression.operand else {
-                    continue;
-                };
-                found.push(Placeholder {
-                    span: expression.span.clone(),
-                    kind: PlaceholderKind::Named(name.clone()),
-                    format: after_variable(text, expression).to_owned(),
-                    conversion: expression
-                        .function
-                        .as_ref()
-                        .map(|function| function.name.clone()),
-                })?;
-            }
+            // An expression of a literal alone, or of a function alone,
+            // takes no argument.
+            Part::Expression(expression) => variable(expression)
+                .map(|name| {
+                    found.push(Placeholder {
+                        span: expression.span.clone(),
+                        kind: PlaceholderKind::Named(name.clone()),
+                        format: after_variable(text, expression).to_owned(),
+                        conversion: expression
+                            .function
+                            .as_ref()
+                            .map(|function| function.name.clone()),
+                    })
+                })
+                .transpose()
+                .map(drop)?,
             Part::Markup(markup) => {
                 let format = match markup.kind {
                     crate::MarkupKind::Open => "#",

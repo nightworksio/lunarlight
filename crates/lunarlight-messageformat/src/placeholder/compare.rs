@@ -62,29 +62,47 @@ fn refers(placeholder: &Placeholder) -> PlaceholderKind {
     }
 }
 
-/// The placeholders of a message, by what they refer to, each with the
-/// first of them and how many take it as each conversion.
+/// The placeholders of a message, by what they refer to.
 #[derive(Default)]
 struct Uses<'p> {
-    order: Vec<PlaceholderKind>,
-    by: BTreeMap<PlaceholderKind, (&'p Placeholder, BTreeMap<Option<&'p str>, usize>)>,
+    by: BTreeMap<PlaceholderKind, Use<'p>>,
+}
+
+/// The placeholders of a message that refer to one argument.
+struct Use<'p> {
+    /// Where the first of them is among the message's arguments.
+    order: usize,
+    /// The first of them.
+    first: &'p Placeholder,
+    /// How many take it as each conversion.
+    conversions: BTreeMap<Option<&'p str>, usize>,
 }
 
 impl<'p> Uses<'p> {
     fn of(placeholders: &'p [Placeholder]) -> Self {
-        let mut uses = Self::default();
+        let mut by = BTreeMap::new();
         for placeholder in placeholders {
-            let refers = refers(placeholder);
-            let (_, conversions) = uses.by.entry(refers.clone()).or_insert_with(|| {
-                uses.order.push(refers);
-                (placeholder, BTreeMap::new())
+            let order = by.len();
+            let taken = by.entry(refers(placeholder)).or_insert_with(|| Use {
+                order,
+                first: placeholder,
+                conversions: BTreeMap::new(),
             });
-            let count = conversions
+            let count = taken
+                .conversions
                 .entry(placeholder.conversion.as_deref())
                 .or_default();
             *count = count.saturating_add(1);
         }
-        uses
+        Self { by }
+    }
+
+    /// What the message refers to, in the order of the first placeholder
+    /// of each.
+    fn ordered(&self) -> Vec<(&PlaceholderKind, &Use<'p>)> {
+        let mut ordered: Vec<_> = self.by.iter().collect();
+        ordered.sort_by_key(|(_, taken)| taken.order);
+        ordered
     }
 }
 
@@ -115,29 +133,28 @@ pub fn compare(source: &[Placeholder], translation: &[Placeholder]) -> Vec<Misma
     let asked = Uses::of(source);
     let given = Uses::of(translation);
     let mut found = Vec::new();
-    for refers in &asked.order {
-        if let (None, Some((first, _))) = (given.by.get(refers), asked.by.get(refers)) {
+    for (refers, needs) in asked.ordered() {
+        if !given.by.contains_key(refers) {
             found.push(Mismatch {
                 kind: MismatchKind::Missing,
                 placeholder: refers.clone(),
-                span: first.span.clone(),
+                span: needs.first.span.clone(),
             });
         }
     }
-    for refers in &given.order {
-        let Some((first, has)) = given.by.get(refers) else {
-            continue;
-        };
+    for (refers, has) in given.ordered() {
         let kind = match asked.by.get(refers) {
             None => MismatchKind::Unknown,
-            Some((_, needs)) if !needs.keys().eq(has.keys()) => MismatchKind::OtherConversion,
-            Some((_, needs)) if needs != has => MismatchKind::OtherCount,
+            Some(needs) if !needs.conversions.keys().eq(has.conversions.keys()) => {
+                MismatchKind::OtherConversion
+            }
+            Some(needs) if needs.conversions != has.conversions => MismatchKind::OtherCount,
             Some(_) => continue,
         };
         found.push(Mismatch {
             kind,
             placeholder: refers.clone(),
-            span: first.span.clone(),
+            span: has.first.span.clone(),
         });
     }
     found
