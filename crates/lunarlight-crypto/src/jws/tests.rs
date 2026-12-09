@@ -118,12 +118,6 @@ fn a_published_token_is_read_into_its_parts() {
 fn a_token_out_of_its_form_is_malformed() {
     let good = token(r#"{"alg":"HS256"}"#, "{}", b"good");
     assert!(Compact::read(&good).is_ok());
-    let long = token(r#"{"alg":"HS256"}"#, "{}", &[0; MOST_SIGNATURE_BYTES + 1]);
-    let longest = token(r#"{"alg":"HS256"}"#, "{}", &[0; MOST_SIGNATURE_BYTES]);
-    assert!(
-        Compact::read(&longest).is_ok(),
-        "the longest signature there is"
-    );
     for written in [
         "",
         "e30",
@@ -136,7 +130,6 @@ fn a_token_out_of_its_form_is_malformed() {
         "e31.e30.Z29vZA",
         "W10.e30.Z29vZA",
         "bm9wZQ.e30.Z29vZA",
-        &long,
     ] {
         assert_eq!(
             Compact::read(written).unwrap_err(),
@@ -255,6 +248,18 @@ fn a_signature_is_checked_through_the_verifier() {
         answered(read(&good).verify(&Fake, Algorithm::Ed25519, key)),
         Err(JwsError::UnfitKey),
         "a key that does not fit is not handed to the verifier",
+    );
+    let longest = token(r#"{"alg":"HS256"}"#, "{}", &[0; MOST_SIGNATURE_BYTES]);
+    let long = token(r#"{"alg":"HS256"}"#, "{}", &[0; MOST_SIGNATURE_BYTES + 1]);
+    assert_eq!(
+        answered(read(&longest).verify(&Fake, hs, key)),
+        Err(JwsError::WrongSignature),
+        "the longest signature there is is checked",
+    );
+    assert_eq!(
+        answered(read(&long).verify(&Fake, hs, key)),
+        Err(JwsError::Malformed),
+        "a longer one is no signature, whatever the key",
     );
     let x = member(&jwk(RFC8037), "x");
     let text = format!(r#"{{"keys":[{{"kty":"OKP","crv":"Ed25519","x":"{x}"}}]}}"#);

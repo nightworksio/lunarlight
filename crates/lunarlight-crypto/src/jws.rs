@@ -11,7 +11,8 @@
 //! - The token is read within a bound, in exactly three parts, each in the
 //!   one spelling of base64url JWS writes, and the header is a JSON object.
 //!   A signature longer than the longest any algorithm here makes is no
-//!   signature, whatever key is named.
+//!   signature, whatever key is named; it is told once the key is, so that
+//!   a key that cannot be used is said first.
 //! - The algorithm is the header's `alg`, and is taken only where the caller
 //!   accepts it: a list a token chooses from is a token that chooses how it
 //!   is checked. A header that marks any member as critical, with `crit`,
@@ -56,8 +57,9 @@ pub const MOST_SIGNATURE_BYTES: usize = MOST_RSA_BITS.div_ceil(8);
 #[non_exhaustive]
 pub enum JwsError {
     /// The token is not in its form: longer than is read, not three parts,
-    /// a part that is not base64url, a header that is not a JSON object, or
-    /// a signature longer than any algorithm makes.
+    /// a part that is not base64url, or a header that is not a JSON object;
+    /// or, once its key is found, a signature longer than any algorithm
+    /// makes.
     Malformed,
     /// The header names an algorithm that is not accepted, or none, or marks
     /// a member as critical.
@@ -190,8 +192,8 @@ impl<'a> Compact<'a> {
     /// # Errors
     ///
     /// [`JwsError::Malformed`] where it is longer, is not three parts each
-    /// in base64url without padding, has a header that is not a JSON object,
-    /// or a signature longer than [`MOST_SIGNATURE_BYTES`].
+    /// in base64url without padding, or has a header that is not a JSON
+    /// object.
     pub fn read_within(token: &'a str, most: usize) -> Result<Self, JwsError> {
         if token.len() > most {
             return Err(JwsError::Malformed);
@@ -212,9 +214,6 @@ impl<'a> Compact<'a> {
         };
         let payload = decoded(body)?;
         let signature = decoded(written)?;
-        if signature.len() > MOST_SIGNATURE_BYTES {
-            return Err(JwsError::Malformed);
-        }
         // Three parts and two dots: what is signed ends at the second.
         let signed = token
             .get(..head.len().saturating_add(body.len()).saturating_add(1))
@@ -309,9 +308,10 @@ impl<'a> Compact<'a> {
     /// # Errors
     ///
     /// [`JwsError::UnfitKey`] where the key does not fit the algorithm,
-    /// [`JwsError::UnusableKey`] where the verifier refuses the key or the
-    /// algorithm, and [`JwsError::WrongSignature`] where the signature does
-    /// not hold.
+    /// [`JwsError::Malformed`] where the signature is longer than
+    /// [`MOST_SIGNATURE_BYTES`], [`JwsError::UnusableKey`] where the verifier
+    /// refuses the key or the algorithm, and [`JwsError::WrongSignature`]
+    /// where the signature does not hold.
     pub fn verify<'s>(
         &'s self,
         verifier: &'s impl Verifier,
@@ -331,6 +331,9 @@ impl<'a> Compact<'a> {
     ) -> Result<(), JwsError> {
         if !key.fits(algorithm) {
             return Err(JwsError::UnfitKey);
+        }
+        if self.signature.len() > MOST_SIGNATURE_BYTES {
+            return Err(JwsError::Malformed);
         }
         let holds = verifier
             .verify(
