@@ -68,6 +68,8 @@ pub mod rust;
 mod scope;
 #[cfg(feature = "script")]
 pub mod script;
+#[cfg(test)]
+mod testing;
 mod value;
 
 pub use facts::{

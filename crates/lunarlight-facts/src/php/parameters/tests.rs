@@ -1,22 +1,6 @@
 use crate::php::read;
-use crate::{Facts, Kind, Location, Parameter};
-
-/// What each argument of each call of `facts` is: the parameter it is, as
-/// its declaration and its place, or its text.
-fn passed<'source>(
-    source: &'source str,
-    facts: &Facts,
-) -> Vec<Vec<Result<(usize, usize), &'source str>>> {
-    let text = |at: Location| at.text(source).unwrap();
-    let call = |call: &crate::Call| {
-        let argument = |argument: &crate::Argument| match argument.value.kind {
-            Kind::Parameter { declaration, index } => Ok((declaration, index)),
-            _ => Err(text(argument.value.at)),
-        };
-        call.arguments.iter().map(argument).collect()
-    };
-    facts.calls.iter().map(call).collect()
-}
+use crate::testing::passed;
+use crate::{Facts, Kind, Parameter};
 
 /// The names of the parameters of the declaration at `place`.
 fn names(facts: &Facts, place: usize) -> Vec<Option<&str>> {

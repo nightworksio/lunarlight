@@ -90,19 +90,6 @@ crates/lunarlight-egress/tests/ports/following.rs:moved
 crates/lunarlight-facts/src/blade.rs:Reader::find
 crates/lunarlight-facts/src/script/vue.rs:Reader::next
 
-# Q13.9: facts' tests of each language's parameters share one helper.
-crates/lunarlight-facts/src/php/parameters/tests.rs:passed
-crates/lunarlight-facts/src/rust/parameters/tests.rs:passed
-crates/lunarlight-facts/src/script/parameters/tests.rs:passed
-
-# Q13.9: facts' tests of PHP and Rust nest a source the same way.
-crates/lunarlight-facts/src/php/tests.rs:deep
-crates/lunarlight-facts/src/rust/tests.rs:deep
-
-# Q13.9: facts' tests of Rust and script read a shape the same way.
-crates/lunarlight-facts/src/rust/tests.rs:shape
-crates/lunarlight-facts/src/script/tests.rs:shape
-
 # Not in Q13: the error of each reader with a place prints it the same way;
 # one `Debug` for an error with a `Place`, beside `Place`.
 crates/lunarlight-feed/src/error.rs:<Error as Debug>::fmt

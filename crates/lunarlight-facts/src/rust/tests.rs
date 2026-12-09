@@ -1,22 +1,11 @@
 //! What the vectors cannot hold: sources that are generated, and the tree.
 
 use super::*;
+use crate::testing::{deep, shape};
 
 /// How often something is repeated to find a reader that calls itself once
 /// for each.
 const OFTEN: usize = 5_000;
-
-/// The facts of `source`, read on a stack that is enough for the frames of a
-/// debug build at the weight a source may have, and not for one frame each
-/// time something is repeated [`OFTEN`].
-fn deep(source: String) -> Facts {
-    std::thread::Builder::new()
-        .stack_size(16 * 1024 * 1024)
-        .spawn(move || read(&source))
-        .unwrap()
-        .join()
-        .unwrap()
-}
 
 /// `repeated` around or beside itself: what is between its braces, often.
 fn many(repeated: &str, often: usize) -> String {
@@ -44,7 +33,7 @@ fn what_lies_side_by_side_may_go_on_for_ever() {
         "fn f() { ‹vec![a, b]; › }",
         "trait T { ‹fn f(&self) -> A; › }",
     ] {
-        let facts = deep(many(repeated, OFTEN));
+        let facts = deep(read, many(repeated, OFTEN));
         assert_eq!(facts.errors, [], "{repeated}");
     }
 }
@@ -75,7 +64,7 @@ fn what_nests_for_ever_is_an_error() {
         "fn f(a: ‹fn() -> ›B) {}",
         "type A = ‹B<›C;",
     ] {
-        let facts = deep(many(repeated, OFTEN));
+        let facts = deep(read, many(repeated, OFTEN));
         assert!(!facts.errors.is_empty(), "{repeated}");
     }
 }
@@ -89,18 +78,18 @@ fn what_nests_as_code_does_is_read() {
         ("fn f() { ‹!›a }", 100),
         ("fn f() { ‹if a {} else ›{} }", 100),
     ] {
-        let facts = deep(many(repeated, often));
+        let facts = deep(read, many(repeated, often));
         assert_eq!(facts.errors, [], "{repeated}");
     }
     let nested = format!("fn f() {{ {}'a'{} }}", "g(".repeat(40), ")".repeat(40));
-    assert_eq!(deep(nested).calls.len(), 40);
+    assert_eq!(deep(read, nested).calls.len(), 40);
 }
 
 #[test]
 fn macros_in_macros_are_read_until_they_are_too_deep() {
     let nested = |often: usize| {
         let (open, close) = ("a!(".repeat(often), ")".repeat(often));
-        deep(format!("fn f() {{ {open}\"b\"{close} }}"))
+        deep(read, format!("fn f() {{ {open}\"b\"{close} }}"))
     };
     // Its string literals are found however deep they are.
     for (often, calls) in [(1, 1), (5, 5), (OFTEN, 9)] {
@@ -222,20 +211,6 @@ fn given(body: &str) -> (String, Vec<crate::Value>) {
     let call = facts.calls.into_iter().next().unwrap();
     let values = call.arguments.into_iter().map(|given| given.value);
     (source, values.collect())
-}
-
-/// `value` written out: a joined value as `+[…]`, a choice as `?[…]`, and
-/// anything else as its text.
-fn shape(source: &str, value: &crate::Value) -> String {
-    let inner = |values: &[crate::Value]| {
-        let each: Vec<_> = values.iter().map(|value| shape(source, value)).collect();
-        each.join(", ")
-    };
-    match &value.kind {
-        crate::Kind::Joined(values) => format!("+[{}]", inner(values)),
-        crate::Kind::Choice(values) => format!("?[{}]", inner(values)),
-        _ => value.at.text(source).unwrap().to_owned(),
-    }
 }
 
 /// The shapes of the arguments of the first call of `body`.
@@ -360,7 +335,7 @@ fn a_format_that_cannot_be_taken_apart_is_a_call() {
 fn a_row_of_joined_values_is_one_value() {
     // A longer row is too deep for the parser, and an error.
     let often = 200;
-    let facts = deep(many("fn f() { g(a‹ + b›); }", often));
+    let facts = deep(read, many("fn f() { g(a‹ + b›); }", often));
     assert_eq!(facts.errors, []);
     let value = &facts
         .calls

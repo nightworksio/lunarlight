@@ -1,23 +1,12 @@
 //! What the vectors cannot hold: sources that are generated, and the tree.
 
 use super::*;
+use crate::testing::deep;
 use crate::{Element, Kind, MOST_DEPTH, Position, Quote, Step, Value};
 
 /// How often a construct is repeated to find a reader that calls itself once
 /// for each.
 const OFTEN: usize = 20_000;
-
-/// The facts of `source`, read on a stack that is enough for the frames of a
-/// debug build at the parser's own depth, and not for one frame each time
-/// something is repeated [`OFTEN`].
-fn deep(source: String) -> Facts {
-    std::thread::Builder::new()
-        .stack_size(16 * 1024 * 1024)
-        .spawn(move || read(&source))
-        .unwrap()
-        .join()
-        .unwrap()
-}
 
 /// The places of every value in `value` that is not an array, in order.
 fn leaves(value: &Value, found: &mut Vec<Location>) {
@@ -44,7 +33,10 @@ fn an_expression_may_go_on_for_ever() {
     ] {
         let (before, rest) = repeated.split_once('{').unwrap();
         let (middle, after) = rest.split_once('}').unwrap();
-        let facts = deep(format!("<?php {before}{}{after}", middle.repeat(OFTEN)));
+        let facts = deep(
+            read,
+            format!("<?php {before}{}{after}", middle.repeat(OFTEN)),
+        );
         let found = (facts.calls.len(), facts.strings.len());
         assert_eq!(found, (calls, strings), "{repeated} {:?}", facts.errors);
         assert!(facts.errors.is_empty(), "{repeated} {:?}", facts.errors);
@@ -85,7 +77,7 @@ fn a_source_that_nests_for_ever_is_read_up_to_where_it_is_too_deep() {
         "use A\\{",
     ] {
         let source = format!("<?php f('before'); {}", opening.repeat(OFTEN / 10));
-        let facts = deep(source);
+        let facts = deep(read, source);
         assert_eq!(
             facts.strings.first().unwrap().text.value(),
             Some("before"),
@@ -99,7 +91,7 @@ fn a_source_that_nests_for_ever_is_read_up_to_where_it_is_too_deep() {
 fn the_deepest_source_is_read_and_one_deeper_is_not() {
     let nested = |depth: usize| {
         let source = format!("<?php {}'x'{};", "[".repeat(depth), "]".repeat(depth));
-        deep(source)
+        deep(read, source)
     };
     let deepest = nested(tokens::MOST);
     assert_eq!((deepest.strings.len(), deepest.errors.len()), (1, 0));
@@ -113,7 +105,7 @@ fn the_deepest_source_is_read_and_one_deeper_is_not() {
 fn brackets_side_by_side_and_brackets_too_many_do_not_nest() {
     for brackets in ["f();", "[1];", "{}", "#[A] fn () => 1;", "f());"] {
         let source = format!("<?php {}g('x');", brackets.repeat(tokens::MOST + 1));
-        let facts = deep(source);
+        let facts = deep(read, source);
         assert_eq!(facts.strings.len(), 1, "{brackets}");
         let deep = facts
             .errors
@@ -277,7 +269,7 @@ fn what_may_be_there_is_a_choice() {
 
 #[test]
 fn a_long_row_of_joined_values_takes_no_stack() {
-    let facts = deep(format!("<?php f({}'x');", "'x' . ".repeat(OFTEN)));
+    let facts = deep(read, format!("<?php f({}'x');", "'x' . ".repeat(OFTEN)));
     let value = &facts
         .calls
         .first()
@@ -290,7 +282,7 @@ fn a_long_row_of_joined_values_takes_no_stack() {
         panic!()
     };
     assert_eq!(parts.len(), OFTEN + 1);
-    let facts = deep(format!("<?php f({}'x');", "$a ?: ".repeat(OFTEN)));
+    let facts = deep(read, format!("<?php f({}'x');", "$a ?: ".repeat(OFTEN)));
     let value = &facts
         .calls
         .first()

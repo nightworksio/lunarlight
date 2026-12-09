@@ -2,6 +2,7 @@
 //! what a source weighs.
 
 use super::*;
+use crate::testing::shape;
 
 /// How often something is repeated to find a reader that calls itself once
 /// for each.
@@ -451,20 +452,6 @@ fn given(source: &str) -> Vec<crate::Value> {
         .into_iter()
         .map(|given| given.value)
         .collect()
-}
-
-/// `value` written out: a joined value as `+[…]`, a choice as `?[…]`, and
-/// anything else as its text.
-fn shape(source: &str, value: &crate::Value) -> String {
-    let inner = |values: &[crate::Value]| {
-        let each: Vec<_> = values.iter().map(|value| shape(source, value)).collect();
-        each.join(", ")
-    };
-    match &value.kind {
-        crate::Kind::Joined(values) => format!("+[{}]", inner(values)),
-        crate::Kind::Choice(values) => format!("?[{}]", inner(values)),
-        _ => value.at.text(source).unwrap().to_owned(),
-    }
 }
 
 #[test]
