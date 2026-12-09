@@ -42,7 +42,7 @@ final readonly class Index implements Stringable
     private const string LARGEST = '18446744073709551615';
 
     /** @param list<Code> $codes */
-    private function __construct(private array $codes) {}
+    private function __construct(#[SensitiveParameter] private array $codes) {}
 
     /** The index of the codes a project declares, by family and then by number. */
     public static function of(Code ...$codes): self
@@ -258,7 +258,9 @@ final readonly class Index implements Stringable
     private static function fields(
         #[SensitiveParameter]
         mixed $read,
+        #[SensitiveParameter]
         array $required,
+        #[SensitiveParameter]
         array $optional,
         string $what,
     ): array {
