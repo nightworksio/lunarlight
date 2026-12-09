@@ -221,12 +221,6 @@ impl Rules {
         }
     }
 
-    /// Whether a private key may go on past its line, which only its own
-    /// shape lets it.
-    pub(crate) fn follows_keys(&self) -> bool {
-        self.shapes.iter().any(Shape::is_block)
-    }
-
     /// Whether a line is read whole or not at all, which is so when there are
     /// shapes or keys: a pattern has no length to hold back.
     pub(crate) fn by_line(&self) -> bool {

@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "stream/a-key-read-again-takes-no-value-below-it",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "one\ntwo"
+        },
+        {
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": " a=\"b&one\ntwo secret: |\n  Token"
+  },
+  "expect": {
+    "ok": {
+      "text": " a=\"b&[REDACTED] secret: |\n  Token",
+      "report": {
+        "known": 1
+      }
+    }
+  }
+}
