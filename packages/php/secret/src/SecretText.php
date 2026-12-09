@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Lunarlight\Secret;
 
-use Lunarlight\Bytes\Lists;
 use JsonSerializable;
 use LogicException;
+use Lunarlight\Bytes\Lists;
 use SensitiveParameter;
 use Stringable;
 

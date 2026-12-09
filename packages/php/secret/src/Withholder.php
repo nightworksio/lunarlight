@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Secret;
 
-use Lunarlight\Bytes\Lists;
 use Closure;
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Pcre;
 use Lunarlight\Bytes\Text;
 use Lunarlight\Bytes\Utf8;
