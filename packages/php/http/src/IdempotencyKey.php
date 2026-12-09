@@ -11,8 +11,9 @@ use Stringable;
  * The name of one attempt at a change, as an `Idempotency-Key` carries it and as the Rust crate's
  * `IdempotencyKey` holds it, so that a service that receives a request twice carries it out once.
  *
- * It is printable ASCII and spaces, with no space at either end, so that it cannot end the header
- * it travels in and every service reads it as written. It is no credential, so it is shown.
+ * It is printable ASCII and spaces, with no space at either end and no `"` first, so that it cannot
+ * end the header it travels in and every service reads it as written: a key written bare that
+ * started with a quote would be read as a quoted string. It is no credential, so it is shown.
  */
 final readonly class IdempotencyKey implements Stringable
 {
@@ -28,8 +29,8 @@ final readonly class IdempotencyKey implements Stringable
      * `key`, checked.
      *
      * @throws IdempotencyKeyError where it is empty, longer than {@see IdempotencyKey::MOST_BYTES},
-     *                             or holds a byte that is not printable ASCII or a space, or a space
-     *                             at an end, naming the byte it is at
+     *                             or holds a byte that is not printable ASCII or a space, a space at
+     *                             an end or a `"` first, naming the byte it is at
      */
     public static function new(#[SensitiveParameter] string $key): self
     {
@@ -39,8 +40,10 @@ final readonly class IdempotencyKey implements Stringable
         if (\strlen($key) > self::MOST_BYTES) {
             throw new IdempotencyKeyError(IdempotencyKeyKind::TooLong, self::MOST_BYTES);
         }
-        if (preg_match('/\A[\x21-\x7E](?:[\x20-\x7E]*[\x21-\x7E])?\z/', $key) !== 1) {
-            $at = $key[0] === ' ' ? 0 : strspn($key, implode('', array_map(\chr(...), range(0x20, 0x7E))));
+        if (preg_match('/\A[\x21\x23-\x7E](?:[\x20-\x7E]*[\x21-\x7E])?\z/', $key) !== 1) {
+            $at = \in_array($key[0], [' ', '"'], true)
+                ? 0
+                : strspn($key, implode('', array_map(\chr(...), range(0x20, 0x7E))));
             throw new IdempotencyKeyError(IdempotencyKeyKind::Character, min($at, \strlen($key) - 1));
         }
 

@@ -16,7 +16,12 @@ final class IdempotencyKeyTest extends TestCase
     public function testAKeyIsShownAsWrittenAndRefusedWhereItGoesWrong(): void
     {
         self::assertSame('order 17', (string) IdempotencyKey::new('order 17'));
-        $refusals = [['a b ', IdempotencyKeyKind::Character, 3], ["a\x01 ", IdempotencyKeyKind::Character, 1]];
+        $refusals = [
+            ['a b ', IdempotencyKeyKind::Character, 3],
+            ["a\x01 ", IdempotencyKeyKind::Character, 1],
+            ['"abc"', IdempotencyKeyKind::Character, 0],
+        ];
+        self::assertSame('a"b"', (string) IdempotencyKey::new('a"b"'));
         foreach ($refusals as [$key, $kind, $at]) {
             try {
                 IdempotencyKey::new($key);
