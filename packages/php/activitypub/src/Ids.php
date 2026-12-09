@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\ActivityPub;
 
 use Lunarlight\Http\Base;
+use Lunarlight\Http\HostName;
 use Lunarlight\Http\Url;
 use SensitiveParameter;
 
@@ -17,8 +18,14 @@ use SensitiveParameter;
  * origin could pass for one spelling while the fetch reached another. So an id is taken only where
  * it is written exactly as the WHATWG URL parser writes it back: its scheme and host in lower
  * case, no dot segment, and no default port. Its host is a name, never an
- * address, and has no empty label, and it carries no user or password, which would be sent to
- * whoever serves the id.
+ * address, and it carries no user or password, which would be sent to whoever serves the id.
+ *
+ * The host is held to the host-name grammar `HostName` reads, as a WebFinger account's is, and
+ * not to the URL parser's wider one: a label is letters, digits and hyphens, at most 63 bytes,
+ * neither beginning nor ending with a hyphen. The URL parser takes `_` and a label of any
+ * length, which a resolver refuses or another server reads apart, so an id with such a host would
+ * name a document no one can fetch alike. The root's dot is no part of an id either:
+ * `social.example.` is a second spelling of `social.example`.
  */
 final readonly class Ids
 {
@@ -68,7 +75,8 @@ final readonly class Ids
             && $url->href() === $id
             && ($this->ports || $url->port() === null)
             && !$url->hasLogin()
-            && !\in_array('', explode('.', $url->host()), true);
+            && HostName::is($url->host())
+            && !str_ends_with($url->host(), '.');
 
         return $sound ? $url : null;
     }

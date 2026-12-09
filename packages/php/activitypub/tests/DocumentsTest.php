@@ -315,6 +315,8 @@ final class DocumentsTest extends TestCase
     {
         $ids = new Ids();
         self::assertSame('https://xn--caf-dma.example', $ids->origin('https://xn--caf-dma.example/a?b=c#d'));
+        $longest = 'https://' . str_repeat('a', 63) . '.example';
+        self::assertSame($longest, $ids->origin("{$longest}/"));
         $any = new Ids(true, true);
         self::assertSame('http://a.example:8080', $any->origin('http://a.example:8080/'));
         self::assertNull($ids->origin('https://a.example:8443/'));
@@ -322,7 +324,9 @@ final class DocumentsTest extends TestCase
         $wrongs = [
             'https://0x7f.1/', 'https://a..b/', 'https://A.example/', 'https://a.example:443/',
             'https://a.example/%2E/', 'https://a.example/a b', 'https://a.example', 'https://ana@a.example/',
-            'wss://a.example/', 'https://10.0.0.1/', 'https://a.example./',
+            'wss://a.example/', 'https://10.0.0.1/', 'https://a.example./', 'https://a_b.example/',
+            'https://-a.example/', 'https://a-.example/', 'https://' . str_repeat('a', 64) . '.example/',
+            'https://' . str_repeat('a.', 127) . 'a/',
         ];
         foreach ($wrongs as $wrong) {
             self::assertNull($any->origin($wrong), $wrong);
