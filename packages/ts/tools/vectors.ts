@@ -16,6 +16,12 @@ export type Fields = Readonly<Record<string, unknown>>;
 export type Answer = (input: Fields) => unknown;
 
 /**
+ * The places a refusal names beside its kind, under the keys its component's vectors expect, as
+ * `schedule` names the field of an expression. A component whose vectors expect none has none.
+ */
+export type Places = (error: unknown) => Readonly<Record<string, unknown>>;
+
+/**
  * The components whose vectors have a seam, `<>`, in a text that may hold a credential's shape, to
  * keep a secret scanner from reading it, as `vectors/README.md` names them. In every other
  * component a `<>` is what it is.
@@ -72,12 +78,19 @@ export function optional(value: unknown): string | undefined {
     return value === undefined ? undefined : text(value);
 }
 
-/** What went wrong with each vector that `answer` does not answer as expected. */
-export async function failures(vectors: readonly Vector[], answer: Answer): Promise<string[]> {
+/**
+ * What went wrong with each vector that `answer` does not answer as expected, a refusal named by its
+ * kind and the places `places` reads of it.
+ */
+export async function failures(
+    vectors: readonly Vector[],
+    answer: Answer,
+    places: Places = () => ({}),
+): Promise<string[]> {
     const failed: string[] = [];
     // One after another: an answer may lean on what an earlier one left behind.
     for (const { path, input, expect } of vectors) {
-        const answered = await outcome(answer, input);
+        const answered = await outcome(answer, input, places);
         if (sorted(answered) !== sorted(expect)) {
             failed.push(`${path}\n  expected ${sorted(expect)}\n  answered ${sorted(answered)}`);
         }
@@ -85,13 +98,13 @@ export async function failures(vectors: readonly Vector[], answer: Answer): Prom
     return failed;
 }
 
-async function outcome(answer: Answer, input: Fields): Promise<unknown> {
+async function outcome(answer: Answer, input: Fields, places: Places): Promise<unknown> {
     try {
         return { ok: await answer(input) };
     } catch (error) {
         // An error without a kind is none of the component's, and no vector expects it.
         const { kind } = error as { readonly kind?: unknown };
-        return kind === undefined ? { thrown: String(error) } : { error: kind };
+        return kind === undefined ? { thrown: String(error) } : { error: kind, ...places(error) };
     }
 }
 

@@ -68,6 +68,17 @@ test('an answer is its value or the kind of its error, in any order of fields', 
     ]);
 });
 
+test('a refusal is named by its kind and the places the component reads of it', async () => {
+    const answer = () => {
+        throw new Kind();
+    };
+    const vectors = [written({}, { error: 'wrong', field: 'hour' })];
+    expect(await failures(vectors, answer, () => ({ field: 'hour' }))).toEqual([]);
+    expect(await failures(vectors, answer)).toEqual([
+        'a/case.json\n  expected {"error":"wrong","field":"hour"}\n  answered {"error":"wrong"}',
+    ]);
+});
+
 test('vectors sent to another runtime are received as they are, a negative zero among them', () => {
     const vectors = [
         { path: 'a', input: { n: -0, m: [0, -0], text: 'negative zero' }, expect: { ok: '-0' } },
