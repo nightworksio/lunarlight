@@ -68,8 +68,9 @@ export function get(
     if (format === 'ini') {
         const [section, key] = sectionAndKey(path);
         const value = Ini.read(text, limits).get(section, key);
-        if (value?.kind === 'bytes') {
-            return textOf(value.bytes() ?? new Uint8Array());
+        const bytes = value?.bytes();
+        if (bytes !== undefined) {
+            return textOf(bytes);
         }
         return value?.kind === 'text' ? value.said() : undefined;
     }

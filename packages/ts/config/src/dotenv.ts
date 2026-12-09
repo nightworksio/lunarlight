@@ -111,8 +111,12 @@ export class Dotenv {
         // A quote an earlier setting leaves open, which Compose refuses, would close at a quote the
         // value is written in: that setting would read otherwise, and so would every one after it.
         if (read.#others(key) !== this.#others(key)) {
-            const open = this.#entries.find((held) => /^["']/u.test(held.value.text));
-            const at = utf8(text.slice(0, open?.start ?? 0)).length;
+            // The setting whose quote is left open is the first that starts with a quote: nothing
+            // but a quote nothing closes changes how the settings after it read.
+            const open = this.#entries
+                .filter((held) => /^["']/u.test(held.value.text))
+                .reduce((first, held) => Math.min(first, held.start), text.length);
+            const at = utf8(text.slice(0, open)).length;
             throw new ConfigError('unclosed', placed(utf8(text), at));
         }
         this.#become(read);

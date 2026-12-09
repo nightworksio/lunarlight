@@ -51,7 +51,7 @@ export function closed(text: string, at: number): readonly [DotenvValue, number]
     let inside = '';
     let escaping = false;
     for (let index = at + 1; index < text.length; index++) {
-        const character = text[index] ?? '';
+        const character = text.charAt(index);
         if (character === quote && !escaping) {
             if (quote === "'") {
                 return [new DotenvValue(inside, false), index];

@@ -5,7 +5,7 @@ import { utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { ConfigError, placed } from './error.ts';
 import type { Limits } from './limits.ts';
-import { lineEnd, lineStart, linesOf, removedFrom } from './lines.ts';
+import { breaks, lineEnd, lineStart, linesOf, removedFrom } from './lines.ts';
 import { escaped, escapedKey, IniValue, unescaped, unescapedKey } from './qt.ts';
 
 /** A character Qt trims from a key and a section's name. */
@@ -217,28 +217,25 @@ export class Ini {
         const text = this.#text;
         const end = lineEnd(text);
         let line = `${key}${this.#between(section)}${written}${end}`;
-        const header =
-            section === undefined
-                ? -1
-                : this.#headers.findLastIndex((held) => held.name === section);
+        const last = [...this.#headers.entries()].findLast(([, held]) => held.name === section);
         let at: number;
-        if (section !== undefined && header < 0) {
-            const gap = text === '' || text.endsWith(end + end) ? '' : end;
-            const name = escapedKey(section);
-            // Qt writes the section `General` so that it is not read as the keys in no section.
-            const header = name.toLowerCase() === 'general' ? '%General' : name;
-            at = text.length;
-            line = `${gap}[${header}]${end}${line}`;
-        } else if (section === undefined) {
+        if (section === undefined) {
             const global = this.#entries.findLast((entry) => this.#sectionOf(entry) === undefined);
             at = global?.end ?? this.#firstHeaderStart() ?? text.length;
+        } else if (last === undefined) {
+            const gap = text === '' || text.endsWith(end + end) ? '' : end;
+            const name = escapedKey(section);
+            // A section named `General`, in any case, is written after a `%`, so that it is not read
+            // as the keys in no section; Qt writes `%General`, which reads back in that case alone,
+            // so the name keeps the case it was given.
+            const header = name.toLowerCase() === 'general' ? `%${name}` : name;
+            at = text.length;
+            line = `${gap}[${header}]${end}${line}`;
         } else {
+            const [header, held] = last;
             at = this.#entries
                 .filter((entry) => entry.header === header)
-                .reduce(
-                    (most, entry) => Math.max(most, entry.end),
-                    this.#headers[header]?.end ?? 0,
-                );
+                .reduce((most, entry) => Math.max(most, entry.end), held.end);
         }
         const ended = at < text.length || text === '' || text.endsWith('\n');
         return [text.slice(0, at) + (ended ? '' : end) + line + text.slice(at), at];
@@ -262,7 +259,9 @@ export class Ini {
         const chosen =
             this.#entries.findLast((entry) => this.#sectionOf(entry) === section) ??
             this.#entries.at(-1);
-        return chosen === undefined ? '=' : this.#text.slice(chosen.keyEnd, chosen.raw);
+        const between = chosen === undefined ? '=' : this.#text.slice(chosen.keyEnd, chosen.raw);
+        // A setting's that goes over a line end, as one after a last `\` does, is not copied.
+        return breaks(between) ? '=' : between;
     }
 
     #sectionOf(entry: Entry): string | undefined {
@@ -333,7 +332,7 @@ function logical(text: string, at: number): Logical | undefined {
 }
 
 function skipBlank(text: string, at: number): number {
-    while (at < text.length && ' \t\n\r\v\f'.includes(text[at] ?? '')) {
+    while (at < text.length && ' \t\n\r\v\f'.includes(text.charAt(at))) {
         at += 1;
     }
     return at;

@@ -120,7 +120,7 @@ function held(numbers: number[]): number[] {
 export function unescapedKey(written: string): string {
     let out = '';
     for (let at = 0; at < written.length;) {
-        const unit = written[at++] ?? '';
+        const unit = written.charAt(at++);
         if (unit === '\\') {
             out += '/';
             continue;
@@ -147,7 +147,7 @@ export function escapedKey(key: string): string {
     let out = '';
     for (let at = 0; at < key.length; at++) {
         const unit = key.charCodeAt(at);
-        const character = key[at] ?? '';
+        const character = key.charAt(at);
         if (character === '/') {
             out += '\\';
         } else if (/^[A-Za-z0-9_.-]$/u.test(character)) {
@@ -168,16 +168,18 @@ function hex(unit: number, width: number): string {
 
 /** @internal The value the text after a key's `=` says, as Qt reads it. */
 export function unescaped(raw: string): IniValue {
-    const [items, list] = itemsOf(raw);
-    const values = items.map((item) => typed(wellFormed(item)));
-    return list ? IniValue.list(values) : (values[0] ?? IniValue.text(''));
+    const [items, last] = itemsOf(raw);
+    const value = typed(wellFormed(last));
+    return items === undefined
+        ? value
+        : IniValue.list([...items.map((item) => typed(wellFormed(item))), value]);
 }
 
 /**
- * The items of a value, as `iniUnescapedStringList` reads them, and whether a `,` outside quotes
- * makes them a list.
+ * The items of a value, as `iniUnescapedStringList` reads them: those before the last, where a `,`
+ * outside quotes makes them a list, and the last, which a value always has.
  */
-function itemsOf(raw: string): [string[], boolean] {
+function itemsOf(raw: string): [string[] | undefined, string] {
     const items: string[] = [];
     let item = '';
     let list = false;
@@ -186,14 +188,14 @@ function itemsOf(raw: string): [string[], boolean] {
     let at = skipSpaces(raw, 0);
     let keep = 0;
     while (at < raw.length) {
-        const unit = raw[at++] ?? '';
+        const unit = raw.charAt(at++);
         if (unit === '\\') {
             if (at >= raw.length) {
                 // A `\` that ends the value ends it with no spaces chopped.
                 keep = item.length;
                 break;
             }
-            const [pushed, next] = escape(raw, at + 1, raw[at] ?? '');
+            const [pushed, next] = escape(raw, at + 1, raw.charAt(at));
             item += pushed;
             at = next;
             keep = item.length;
@@ -212,8 +214,7 @@ function itemsOf(raw: string): [string[], boolean] {
             item += unit;
         }
     }
-    items.push(quoted ? item : chop(item, keep));
-    return [items, list];
+    return [list ? items : undefined, quoted ? item : chop(item, keep)];
 }
 
 const NAMED: Readonly<Record<string, string>> = {
@@ -384,6 +385,10 @@ export function escaped(value: IniValue): string | undefined {
 
 /** The text Qt makes of a value that is no list, as `variantToString` makes it. */
 function spelled(value: IniValue): string {
+    const bytes = value.bytes();
+    if (bytes !== undefined) {
+        return `@ByteArray(${latin1(bytes)})`;
+    }
     const said = value.said() ?? '';
     const numbers = value.numbers().join(' ');
     switch (value.kind) {
@@ -394,8 +399,6 @@ function spelled(value: IniValue): string {
             return said.startsWith('@') ? `@${said}` : said;
         case 'kept':
             return said;
-        case 'bytes':
-            return `@ByteArray(${latin1(value.bytes() ?? new Uint8Array())})`;
         case 'rect':
             return `@Rect(${numbers})`;
         case 'size':
@@ -430,7 +433,7 @@ function escapedString(text: string): string {
     let digitEscaped = false;
     for (let at = 0; at < text.length; at++) {
         const unit = text.charCodeAt(at);
-        const character = text[at] ?? '';
+        const character = text.charAt(at);
         if (digitEscaped && /^[0-9a-fA-F]$/u.test(character)) {
             out += `\\x${unit.toString(16)}`;
             continue;
