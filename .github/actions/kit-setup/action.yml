@@ -1,14 +1,15 @@
 # What a tier's job of the kit has before its checks: the kit's own
 # checkout kept out of what git and the tools that read `.gitignore` see,
-# PHP and Composer, Node and pnpm with the project's dependencies, the tools
-# install-tool.sh pins, and the project's own commands. It is used from the
+# PHP and Composer with the project's dependencies, Node and pnpm with the
+# project's dependencies, the tools install-tool.sh pins, and the project's
+# own commands. It is used from the
 # kit's checkout, at .lunarlight-kit, which every job of kit-*.yml makes
 # first, so the actions it names are that checkout's.
 name: kit-setup
 description: What a tier's job of the kit has before its checks
 inputs:
   setup:
-    description: What is set up, space separated, of `php`, `node` and `node-modules` (Node and the dependencies)
+    description: What is set up, space separated, of `php`, `composer` (PHP and the dependencies), `node` and `node-modules` (Node and the dependencies)
     default: ""
   tools:
     description: The tools install-tool.sh installs, space separated
@@ -36,7 +37,7 @@ runs:
   steps:
     - shell: bash
       run: echo ".lunarlight-kit/" >> "$(git rev-parse --git-path info/exclude)"
-    - if: contains(format(' {0} ', inputs.setup), ' php ')
+    - if: contains(format(' {0} ', inputs.setup), ' php ') || contains(format(' {0} ', inputs.setup), ' composer ')
       uses: ./.lunarlight-kit/.github/actions/php # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
       with:
         php-version: ${{ inputs.php-version }}
@@ -47,6 +48,10 @@ runs:
       with:
         directory: ${{ inputs.node-directory }}
         install: ${{ contains(format(' {0} ', inputs.setup), ' node-modules ') }}
+    - if: contains(format(' {0} ', inputs.setup), ' composer ')
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: composer install --no-interaction --no-progress
     - if: inputs.tools != ''
       shell: bash
       env:
