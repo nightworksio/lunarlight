@@ -112,7 +112,10 @@ final class PlayTest extends TestCase
             $played->body(),
         ]);
         $failed = self::unanswered($replay, new Sent('GET', self::NOTES));
-        self::assertSame([Unanswered::TimedOut, 'it was recorded as unanswered'], [$failed->unanswered, $failed->reason]);
+        self::assertSame(
+            [Unanswered::TimedOut, 'it was recorded as unanswered'],
+            [$failed->unanswered, $failed->reason],
+        );
         $replay->finish();
     }
 
