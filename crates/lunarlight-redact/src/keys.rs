@@ -1,6 +1,6 @@
 //! Keys whose value is removed whatever it looks like.
 
-use lunarlight_secret::withheld::{ACCOUNT_WORDS, CREDENTIAL_WORDS, WHOLE_WORDS};
+use lunarlight_secret::withheld::{ACCOUNT_WORDS, CREDENTIAL_WORDS, WHOLE_WORDS, plain_name};
 
 /// Keys whose value is a credential.
 pub(crate) const CREDENTIALS: &[&str] = &[
@@ -234,14 +234,14 @@ impl Keys {
 
     /// Which entry `key` is, the first where it is several.
     pub(crate) fn position(&self, key: &str) -> Option<usize> {
-        let compared = plain(key);
+        let compared = plain_name(key);
         self.0.iter().position(|entry| entry.holds(key, &compared))
     }
 
     /// Whether one of [`Keys::settings`] among these holds `key`, whichever
     /// entry is first: its value then goes whatever it says.
     pub(crate) fn is_setting(&self, key: &str) -> bool {
-        let compared = plain(key);
+        let compared = plain_name(key);
         self.0
             .iter()
             .any(|entry| entry.setting && entry.holds(key, &compared))
@@ -254,7 +254,7 @@ impl Keys {
                 .iter()
                 .map(|written| Entry {
                     how,
-                    plain: plain(written.as_ref()),
+                    plain: plain_name(written.as_ref()),
                     written: written.as_ref().to_owned(),
                     setting: false,
                 })
@@ -348,14 +348,6 @@ fn has_last_word(key: &str, word: &str) -> bool {
         !before.is_ascii_alphabetic()
             || (before.is_ascii_lowercase() && first.is_some_and(u8::is_ascii_uppercase))
     })
-}
-
-/// `key` as it is compared: in lower case, without what separates its words.
-fn plain(key: &str) -> String {
-    key.chars()
-        .filter(|character| !matches!(character, '_' | '-' | ' '))
-        .map(|character| character.to_ascii_lowercase())
-        .collect()
 }
 
 #[cfg(test)]
