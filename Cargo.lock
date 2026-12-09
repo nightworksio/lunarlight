@@ -1832,9 +1832,9 @@ dependencies = [
 name = "lunarlight-doctor"
 version = "0.0.0"
 dependencies = [
- "base16ct",
  "boon",
  "lunarlight-ci",
+ "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-lines",
  "lunarlight-port",
@@ -1845,7 +1845,6 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
- "sha2",
 ]
 
 [[package]]

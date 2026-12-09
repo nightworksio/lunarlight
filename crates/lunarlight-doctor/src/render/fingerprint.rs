@@ -1,14 +1,13 @@
 //! What a finding is known by from one run to the next.
 
 use std::collections::HashMap;
-use std::fmt::Write as _;
 
-use sha2::{Digest, Sha256};
+use lunarlight_crypto::{Framing, Parts};
 
 use crate::report::{Checked, Report};
 
-/// What the parts of a fingerprint begin with, so that no other digest of
-/// the same parts is taken for one.
+/// What the parts of a fingerprint are framed under, so that no other
+/// digest of the same parts is taken for one.
 const TAG: &str = "lunarlight-doctor/fingerprint/1";
 
 /// The fingerprint of each check of `report`, in the order of its checks.
@@ -30,11 +29,12 @@ const TAG: &str = "lunarlight-doctor/fingerprint/1";
 /// therefore its own, which a service that drops all but one of a
 /// fingerprint needs.
 ///
-/// The parts are written as netstrings (`<length>:<bytes>,`, the length
-/// in bytes of UTF-8, in decimal), so no two lists of parts are written
-/// the same way, and the fingerprint is the SHA-256 of what they make, as
-/// 64 lower-case hex digits. A finding that points at no file has the
-/// empty file.
+/// The fingerprint is `crypto`'s digest of these parts under the tag
+/// `lunarlight-doctor/fingerprint/1`, framed as netstrings
+/// (`<length>:<bytes>,`, the length in bytes of UTF-8, in decimal), the
+/// tag first, as 64 lower-case hex digits. A service keeps the
+/// fingerprints it has seen, so the framing and the tag stay as they are.
+/// A finding that points at no file has the empty file.
 pub(crate) fn fingerprints(report: &Report) -> Vec<String> {
     let mut seen: HashMap<(&str, &str, &str), usize> = HashMap::new();
     report
@@ -47,7 +47,6 @@ pub(crate) fn fingerprints(report: &Report) -> Vec<String> {
             let occurrence = *before;
             *before = occurrence.saturating_add(1);
             digest(&[
-                TAG,
                 report.name(),
                 checked.id(),
                 file,
@@ -66,14 +65,14 @@ fn file(checked: &Checked) -> &str {
         .map_or("", crate::location::Location::file)
 }
 
-/// The SHA-256 of `parts` written as netstrings, in lower-case hex.
+/// The digest of `parts` under [`TAG`], framed as netstrings, in
+/// lower-case hex.
 fn digest(parts: &[&str]) -> String {
-    let mut written = String::new();
-    for part in parts {
-        // Writing to a `String` cannot fail, so there is no error to hand on.
-        let _ = write!(written, "{}:{part},", part.len());
-    }
-    base16ct::lower::encode_string(&Sha256::digest(written.as_bytes()))
+    parts
+        .iter()
+        .fold(Parts::new(Framing::Netstring, TAG), Parts::part)
+        .digest()
+        .hex()
 }
 
 #[cfg(test)]
@@ -89,10 +88,10 @@ mod tests {
         report.push("a", "A", Finding::ok("fine"));
         assert_eq!(
             fingerprints(&report),
-            [digest(&[TAG, "doctor", "a", "", "fine", "0"])]
+            [digest(&["doctor", "a", "", "fine", "0"])]
         );
         assert_eq!(
-            digest(&[TAG, "doctor", "a", "", "fine", "0"]),
+            digest(&["doctor", "a", "", "fine", "0"]),
             "a719384987db054d7d47384ad0be46af75965c1437f72fc114a07481f5d2c3ed"
         );
     }
@@ -163,8 +162,7 @@ mod tests {
         );
         report.push("other", "Other", key(3));
         let printed = fingerprints(&report);
-        let parts =
-            |id, file, what, occurrence| digest(&[TAG, "doctor", id, file, what, occurrence]);
+        let parts = |id, file, what, occurrence| digest(&["doctor", id, file, what, occurrence]);
         assert_eq!(printed[0], parts("key", "app.toml", "what", "0"));
         assert_eq!(printed[1], parts("key", "", "what", "0"));
         assert_eq!(printed[2], parts("key", "app.toml", "what", "1"));

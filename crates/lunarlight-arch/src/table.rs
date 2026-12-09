@@ -334,16 +334,11 @@ pub const ALLOWS: &[Allows<Layer>] = &[
         layer: Layer::Proof,
         outside: &[
             "aho-corasick",
-            // The fingerprint's digest `doctor` writes in hexadecimal.
-            "base16ct",
             "base64",
             "form_urlencoded",
             "jiff",
             "serde",
             "serde_json",
-            // The fingerprint `doctor` gives a finding in SARIF and in a
-            // Code Quality report.
-            "sha2",
         ],
     },
 ];

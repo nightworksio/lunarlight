@@ -17,11 +17,13 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
-# The fingerprint's digest written in lower-case hexadecimal.
-base16ct.workspace = true
 # The escapes of a workflow command, the text a step's summary quotes and
 # the summary kept within its size.
 lunarlight-ci.workspace = true
+# The fingerprint of a finding in SARIF and in a Code Quality report:
+# crypto's digest of its parts, framed as netstrings, as the PHP and
+# TypeScript twins take it from their own crypto.
+lunarlight-crypto.workspace = true
 # A file's URI and the directory it is resolved against are percent-encoded
 # by http's one encoder, as every other part of a URL is.
 lunarlight-http.workspace = true
@@ -37,9 +39,6 @@ lunarlight-secret.workspace = true
 # The rule every value of the text report is shown by, which a tool that
 # prints names it did not write takes from here as well.
 lunarlight-shown.workspace = true
-# The fingerprint of a finding in SARIF and in a Code Quality report, which
-# the same digest is in the PHP and TypeScript twins.
-sha2.workspace = true
 # The report is written as JSON by the types that hold it, so the field
 # names are declared once. `std` is named because the workspace takes serde
 # without it, and a report is made of `String` and `Vec`.
