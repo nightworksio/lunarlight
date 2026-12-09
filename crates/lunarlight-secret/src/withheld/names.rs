@@ -25,9 +25,10 @@ pub const CREDENTIAL_WORDS: &[&str] = &[
 pub const ACCOUNT_WORDS: &[&str] = &["AUTH", "USER", "SESSION", "COOKIE"];
 
 /// Names that are a credential only as a whole word, being too short to look for
-/// inside a longer one: a session cookie is called `SID`, and `INSIDE` is not one. A
-/// word of a name is what stands between characters that are no ASCII letter or digit.
-pub const WHOLE_WORDS: &[&str] = &["SID"];
+/// inside a longer one: a session cookie is called `SID`, and `INSIDE` is not one; PHP
+/// calls its own `PHPSESSID`, which holds no word of the lists above. A word of a name
+/// is what stands between characters that are no ASCII letter or digit.
+pub const WHOLE_WORDS: &[&str] = &["SID", "PHPSESSID"];
 
 /// Headers whose whole value is a credential, whatever it is written in.
 ///
@@ -42,15 +43,22 @@ const SECRET_HEADERS: &[&str] = &[
 ];
 
 /// Whether a setting's value must be withheld when configuration is displayed: its name
-/// holds one of [`CREDENTIAL_WORDS`] or [`ACCOUNT_WORDS`] anywhere, or one of
-/// [`WHOLE_WORDS`] as a word of its own, without regard to case.
+/// holds one of [`CREDENTIAL_WORDS`] or [`ACCOUNT_WORDS`] anywhere, read without its
+/// `_`, `-` and spaces, or one of [`WHOLE_WORDS`] as a word of its own, without regard
+/// to case. A name is read without what separates its words as `lunarlight-redact`
+/// reads a key, so `TO_KEN` is withheld as it is redacted: the two answer alike, and a
+/// name cut in two keeps its credential no more than one written whole.
 #[must_use]
 pub fn is_secret(key: &str) -> bool {
     let upper = key.to_ascii_uppercase();
+    let joined: String = upper
+        .chars()
+        .filter(|character| !matches!(character, '_' | '-' | ' '))
+        .collect();
     CREDENTIAL_WORDS
         .iter()
         .chain(ACCOUNT_WORDS)
-        .any(|marker| upper.contains(marker))
+        .any(|marker| joined.contains(marker))
         || upper
             .split(|character: char| !character.is_ascii_alphanumeric())
             .any(|word| WHOLE_WORDS.contains(&word))
