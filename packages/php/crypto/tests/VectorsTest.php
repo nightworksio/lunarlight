@@ -6,12 +6,15 @@ namespace Lunarlight\Crypto\Tests;
 
 use LogicException;
 use Lunarlight\Crypto\Algorithm;
+use Lunarlight\Crypto\Bucket;
 use Lunarlight\Crypto\Compact;
 use Lunarlight\Crypto\Curve;
+use Lunarlight\Crypto\Framing;
 use Lunarlight\Crypto\Jwk;
 use Lunarlight\Crypto\JwkSet;
 use Lunarlight\Crypto\JwsError;
 use Lunarlight\Crypto\KeyError;
+use Lunarlight\Crypto\Parts;
 use Lunarlight\Crypto\PrivateKey;
 use Lunarlight\Crypto\PublicKey;
 use Lunarlight\Crypto\SharedKey;
@@ -28,13 +31,13 @@ use RuntimeException;
 use stdClass;
 
 /**
- * Each vector of `vectors/crypto/algorithm/`, `key/`, `ecdsa/`, `jwk-set/`, `jws/`, `vapid/key/`
- * and `vapid/subject/`, answered as the Rust crate's `tests/vectors.rs` describes them. Signing,
- * sealing and every check of a signature are the ports': the Ed25519 cases of `verify/`, the
- * agreement, the push messages, the coding and VAPID's tokens are answered by
- * `nightworksio/lunarlight-crypto-rustcrypto`'s own runner, as the Rust adapter answers them for
- * the core crate. A case of any other kind is refused rather than answered as one
- * it resembles.
+ * Each vector of `vectors/crypto/algorithm/`, `key/`, `ecdsa/`, `jwk-set/`, `jws/`, `vapid/key/`,
+ * `vapid/subject/`, `parts/`, `bucket/` and `rollout/`, answered as the Rust crate's
+ * `tests/vectors.rs` describes them. Signing, sealing and every check of a signature are the
+ * ports': the Ed25519 cases of `verify/`, the agreement, the push messages, the coding and VAPID's
+ * tokens are answered by `nightworksio/lunarlight-crypto-rustcrypto`'s own runner, as the Rust
+ * adapter answers them for the core crate. A case of any other kind is refused rather than
+ * answered as one it resembles.
  *
  * Where a private key is read, its public half is worked out by OpenSSL, as the Rust runner has
  * the implementation of the ports work it out, and is written as this package writes a public key.
@@ -66,7 +69,10 @@ final class VectorsTest extends VectorsTestCase
             || str_starts_with($case, 'jwk-set/')
             || str_starts_with($case, 'jws/')
             || str_starts_with($case, 'vapid/key/')
-            || str_starts_with($case, 'vapid/subject/');
+            || str_starts_with($case, 'vapid/subject/')
+            || str_starts_with($case, 'parts/')
+            || str_starts_with($case, 'bucket/')
+            || str_starts_with($case, 'rollout/');
     }
 
     #[Override]
@@ -113,6 +119,17 @@ final class VectorsTest extends VectorsTestCase
                 str_starts_with($this->case, 'jws/') => self::token($input),
                 str_starts_with($this->case, 'vapid/key/') => self::vapid($input),
                 str_starts_with($this->case, 'vapid/subject/') => Subject::of($input->text('subject'))->text,
+                str_starts_with($this->case, 'parts/') => self::parts($input),
+                str_starts_with($this->case, 'bucket/') => Bucket::of(
+                    $input->text('experiment'),
+                    $input->text('subject'),
+                    $input->number('count'),
+                ),
+                str_starts_with($this->case, 'rollout/') => Bucket::rollout(
+                    $input->text('name'),
+                    $input->text('subject'),
+                    $input->number('percent'),
+                ),
                 default => throw new LogicException("no case of {$this->case} is answered here"),
             }];
         } catch (KeyError|JwsError|VapidError $error) {
@@ -126,6 +143,18 @@ final class VectorsTest extends VectorsTestCase
         $this->case = 'verify/eddsa';
         $this->expectException(LogicException::class);
         $this->answer(Vector::read(array_values(self::vectors())[0][0])->input);
+    }
+
+    /** @return array{hex: string, half: string} the digest of `parts/`, whole and half */
+    private static function parts(Input $input): array
+    {
+        $parts = new Parts(Framing::from($input->text('framing')), $input->text('tag'));
+        foreach ($input->texts('parts') as $part) {
+            $parts->part($part);
+        }
+        $digest = $parts->digest();
+
+        return ['hex' => $digest->hex(), 'half' => $digest->halfHex()];
     }
 
     /** @return array{keys: list<array{id: ?string, kind: string}>, skipped: list<?string>} */
