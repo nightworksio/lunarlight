@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Config\Internal;
 
+use Lunarlight\Bytes\Utf8;
 use Lunarlight\Config\ConfigError;
 use Lunarlight\Config\Limits;
 use Lunarlight\Config\Reason;
@@ -108,10 +109,7 @@ final class Lines
         if (!$read) {
             throw new ConfigError(Reason::NotUtf8);
         }
-        // The text with each byte that is no part of a character made `?` is the text up to the
-        // first such byte, and differs there.
-        $at = strspn($text ^ mb_scrub($text, 'UTF-8'), "\0");
-        throw new ConfigError(Reason::NotUtf8, $text, $at);
+        throw new ConfigError(Reason::NotUtf8, $text, Utf8::validUpTo($text));
     }
 
     /** Whether `text` holds a line end of any kind, which what is written into one line cannot. */

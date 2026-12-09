@@ -199,6 +199,15 @@ final class ConfigTest extends TestCase
     {
         $read = self::refusal(static fn(): Ini => Ini::read("a=1\nb=\xff\xfe\n"));
         self::assertSame(['not_utf8', 6, 2], [$read->kind, $read->at, $read->textLine]);
+        $substitute = mb_substitute_character();
+        mb_substitute_character(0xFFFD);
+        try {
+            // A piece cut short of the replacement character's own bytes is placed where it starts.
+            $cut = self::refusal(static fn(): Ini => Ini::read("a=\xEF\xBFa\n"));
+            self::assertSame(['not_utf8', 2], [$cut->kind, $cut->at]);
+        } finally {
+            mb_substitute_character($substitute);
+        }
         $ini = Ini::read("a=1\n");
         foreach ([
             static fn() => $ini->set(null, "k\xff", 'v'),
