@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-lines"
-description = "Where a byte offset is in a text, as a line and a column, and the way back"
+description = "Where a byte offset is in a text, as a line and a column, and the way back, and text read from bytes"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -1,7 +1,7 @@
 # lunarlight-lines
 
 Layer 0, base: where a byte offset is in a text, as a line and a column,
-and the way back.
+and the way back, and text read from bytes.
 
 A parser knows where a thing is in bytes, and a person, an editor and an
 annotation want a line and a column. Every tool that reports a place in
@@ -18,6 +18,9 @@ past the end. They are answered here once.
 - `Place` is where a reader that refuses a text says the fault is: the
   byte and its line, written `line 3`. `Limits` are the bytes and the
   depth a reader takes on, with the reader's own defaults.
+- `Decoding` reads bytes as text: UTF-8, UTF-16 in either byte order,
+  or Windows-1252 for old exports, within a bound of bytes, into a
+  `Decoded` text that knows the bytes each part was read from.
 
 ## Line ends
 
@@ -35,6 +38,24 @@ A column is counted from 1 in the `Unit` the caller asks for: bytes,
 characters, or UTF-16 code units, which the Language Server Protocol and
 JavaScript count in.
 
+## Text from bytes
+
+A file from another tool is bytes, and says what it is written in only
+by how it starts, if at all: a byte order mark, a first character that
+is half zeros in UTF-16, or bytes that are not UTF-8 because they were
+written in Windows-1252. `Decoding` reads those signs in one order,
+which the reader of each format chooses from, so that readers of
+different formats read one file alike.
+
+Nothing is replaced. A byte that is not UTF-8, and half of a UTF-16
+surrogate pair without the other half, are each a `DecodeError` that
+says where, so text read here is the text that was sent. A bound counts
+the bytes before they are decoded, so it holds whatever they decode
+into. Windows-1252 is read as WHATWG's encoding standard reads it: its
+five bytes that Microsoft's table leaves undefined, `0x81`, `0x8D`,
+`0x8F`, `0x90` and `0x9D`, are the control characters of their number,
+so every byte is a character, as it is in every browser.
+
 ## What has no answer
 
 Nothing here panics. An offset past the end of the text, an offset that
@@ -47,8 +68,8 @@ where the text stops.
 ## Credentials
 
 A text may hold anything its author wrote, a credential included. The
-`Debug` of `Lines` and of `Split` says how long the text is and never
-what it says, and everything else here is numbers.
+`Debug` of `Lines`, `Split` and `Decoded` says how long the text is
+and never what it says, and everything else here is numbers.
 
 ```rust
 use lunarlight_lines::{Lines, Position, Unit};
