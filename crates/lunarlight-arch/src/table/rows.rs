@@ -51,6 +51,9 @@ pub(super) const ROWS: &[Component] = &[
     // How long to wait before trying again, and the share of a wait a draw
     // moves it by. It names nothing: the caller brings the draw.
     core("lunarlight-backoff", Layer::Base),
+    // A closed set of values, each written as one name and found again by
+    // it, through one declarative macro. It names nothing.
+    core("lunarlight-named", Layer::Base),
     // The plumbing every port has: the boxed future, the twin and the
     // forwards, written by one declarative macro. It names nothing, so the
     // ports of its own layer are written with it.

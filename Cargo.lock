@@ -1499,6 +1499,7 @@ dependencies = [
  "lunarlight-mail",
  "lunarlight-markdown",
  "lunarlight-messageformat",
+ "lunarlight-named",
  "lunarlight-oauth",
  "lunarlight-oci",
  "lunarlight-pace",
@@ -2001,6 +2002,10 @@ dependencies = [
  "lunarlight-testkit",
  "serde_json",
 ]
+
+[[package]]
+name = "lunarlight-named"
+version = "0.0.0"
 
 [[package]]
 name = "lunarlight-oauth"

@@ -1,0 +1,13 @@
+[package]
+name = "lunarlight-named"
+description = "A closed set of values, each written as one name and found again by it"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

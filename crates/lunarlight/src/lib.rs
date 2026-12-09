@@ -58,6 +58,9 @@ pub use lunarlight_glob as glob;
 #[cfg(feature = "lines")]
 pub use lunarlight_lines as lines;
 
+#[cfg(feature = "named")]
+pub use lunarlight_named as named;
+
 #[cfg(feature = "port")]
 pub use lunarlight_port as port;
 

@@ -41,6 +41,7 @@ base = [
   "clock",
   "glob",
   "lines",
+  "named",
   "port",
   "rand",
   "secret",
@@ -146,6 +147,7 @@ messageformat = [
   "lunarlight-messageformat/lists",
   "lunarlight-messageformat/numbers",
 ]
+named = ["dep:lunarlight-named"]
 oauth = [
   "dep:lunarlight-oauth",
   "lunarlight-oauth/vendors",
@@ -254,6 +256,7 @@ lunarlight-locale = { workspace = true, optional = true }
 lunarlight-mail = { workspace = true, optional = true }
 lunarlight-markdown = { workspace = true, optional = true }
 lunarlight-messageformat = { workspace = true, optional = true }
+lunarlight-named = { workspace = true, optional = true }
 lunarlight-oauth = { workspace = true, optional = true }
 lunarlight-oci = { workspace = true, optional = true }
 lunarlight-pace = { workspace = true, optional = true }

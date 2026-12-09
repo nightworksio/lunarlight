@@ -59,6 +59,7 @@ lunarlight-locale = { path = "crates/lunarlight-locale" }
 lunarlight-mail = { path = "crates/lunarlight-mail" }
 lunarlight-markdown = { path = "crates/lunarlight-markdown" }
 lunarlight-messageformat = { path = "crates/lunarlight-messageformat" }
+lunarlight-named = { path = "crates/lunarlight-named" }
 lunarlight-oauth = { path = "crates/lunarlight-oauth" }
 lunarlight-oci = { path = "crates/lunarlight-oci" }
 lunarlight-pace = { path = "crates/lunarlight-pace" }
