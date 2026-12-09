@@ -131,6 +131,10 @@ describe('a token', () => {
         expect(read.signingInput()).toBe(written.slice(0, written.lastIndexOf('.')));
         expect(new TextDecoder().decode(read.payload())).toBe('{"sub":"someone"}');
         expect(new TextDecoder().decode(read.signature())).toBe('good');
+        read.payload().fill(0);
+        read.signature().fill(0);
+        expect(new TextDecoder().decode(read.payload())).toBe('{"sub":"someone"}');
+        expect(new TextDecoder().decode(read.signature())).toBe('good');
         expect([read.keyId(), read.member('alg'), read.member('nope')]).toEqual([
             'one',
             'HS256',

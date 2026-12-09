@@ -172,14 +172,14 @@ export class Compact {
         return this.member('kid');
     }
 
-    /** The payload's bytes. */
+    /** The payload's bytes, a copy: what a caller changes in it is not what is checked. */
     payload(): Bytes {
-        return this.#payload;
+        return this.#payload.slice();
     }
 
-    /** The signature's bytes. */
+    /** The signature's bytes, a copy: what a caller changes in it is not what is checked. */
     signature(): Bytes {
-        return this.#signature;
+        return this.#signature.slice();
     }
 
     /**
@@ -243,7 +243,7 @@ export class Compact {
         }
         let holds: boolean;
         try {
-            holds = await verify(algorithm, key.verifying(), utf8(this.#signed), this.#signature);
+            holds = await verify(algorithm, key.verifying(), utf8(this.#signed), this.signature());
         } catch {
             throw new JwsError('unusable_key');
         }
