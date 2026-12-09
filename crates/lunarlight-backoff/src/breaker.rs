@@ -221,13 +221,11 @@ impl Breaker {
     }
 
     /// Whether `admission` let through the trial that holds the breaker:
-    /// one with a pause behind it, whose hold has not been taken over.
-    /// Every trial holds it until a later instant than the one before, so
-    /// the instant tells them apart.
+    /// one whose hold has not been taken over, or given up by the breaker
+    /// closing. Every trial holds it until a later instant than the one
+    /// before, so the instant tells them apart.
     fn is_trial(&self, admission: Admission) -> bool {
-        self.open_until.is_some()
-            && admission.kind == AdmissionKind::Trial
-            && self.trial_until == Some(admission.until)
+        admission.kind == AdmissionKind::Trial && self.trial_until == Some(admission.until)
     }
 
     /// Lets the next request go as the trial, where `trial` held it.
@@ -255,11 +253,10 @@ impl Breaker {
 }
 
 /// `now` in whole milliseconds since 1970, held to the instants a breaker
-/// holds: one before 1970 is 1970.
+/// holds: one before 1970 is 1970. The latest timestamp, at the end of the
+/// year 9999, is long before the latest instant.
 fn instant(now: Timestamp) -> u64 {
-    u64::try_from(now.as_millisecond())
-        .unwrap_or(0)
-        .min(MOST_INSTANT_MS)
+    u64::try_from(now.as_millisecond()).unwrap_or(0)
 }
 
 /// The instant `ms` milliseconds after 1970, or the latest a timestamp

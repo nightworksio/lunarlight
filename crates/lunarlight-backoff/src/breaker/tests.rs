@@ -358,6 +358,7 @@ fn every_instant_is_held_to_the_latest_a_breaker_holds() {
     assert_eq!(trial.until(), Some(Timestamp::MAX));
     // A time before 1970 is 1970.
     assert_eq!(instant(at(-5)), 0);
+    assert!(instant(Timestamp::MAX) < MOST_INSTANT_MS);
     assert_eq!(timestamp(u64::MAX), Timestamp::MAX);
 }
 
