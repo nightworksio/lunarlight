@@ -135,7 +135,8 @@ final class Recorder implements Http
         $values = array_map(static fn(Secret $secret): string => $secret->expose(), $this->secrets);
         $scrub = $this->scrub->knowing(...$values);
         try {
-            // As its file holds it, so that the one read and this one are equal.
+            // As its file holds it, so that the one read and this one are equal, and within the
+            // default limits, so that every reader takes it.
             return Cassette::fromJson($scrub->scrubbed($recorded)->toJson());
         } catch (ReadError $error) {
             throw Refused::format($error);

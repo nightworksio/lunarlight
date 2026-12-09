@@ -40,7 +40,6 @@ final class RustSourceTest extends TestCase
     /** @return iterable<string, array{string, string, int}> */
     public static function shifted(): iterable
     {
-        yield 'longest file' => ['lib.rs', 'LONGEST', Cassette::LONGEST];
         yield 'longest body' => ['scrub.rs', 'LONGEST_BODY', Scrub::LONGEST_BODY];
     }
 

@@ -34,10 +34,10 @@ final class ReadError extends RuntimeException
         parent::__construct($message);
     }
 
-    /** The file is longer than {@see Cassette::LONGEST}. */
-    public static function tooLong(): self
+    /** The file is longer than its limits let a file be: `limit` bytes. */
+    public static function tooLong(int $limit): self
     {
-        return new self('too_long', 'the cassette is longer than ' . Cassette::LONGEST . ' bytes');
+        return new self('too_long', "the cassette is longer than {$limit} bytes");
     }
 
     /** The file is not JSON. */

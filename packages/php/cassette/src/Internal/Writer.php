@@ -11,6 +11,7 @@ use Lunarlight\Cassette\Answered;
 use Lunarlight\Cassette\Body;
 use Lunarlight\Cassette\Cassette;
 use Lunarlight\Cassette\Exchange;
+use Lunarlight\Cassette\Limits;
 use Lunarlight\Cassette\ReadError;
 use SensitiveParameter;
 
@@ -47,7 +48,8 @@ final class Writer
             static fn(array $indent): string => str_repeat(' ', \strlen($indent[0]) >> 1),
             $json,
         ) . "\n";
-        Reader::read($json);
+        // No file is written that a reader with its default limits cannot read.
+        Reader::read($json, new Limits());
 
         return $json;
     }

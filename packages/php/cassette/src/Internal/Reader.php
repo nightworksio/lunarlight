@@ -12,6 +12,7 @@ use Lunarlight\Cassette\Body;
 use Lunarlight\Cassette\Cassette;
 use Lunarlight\Cassette\Exchange;
 use Lunarlight\Cassette\Failure;
+use Lunarlight\Cassette\Limits;
 use Lunarlight\Cassette\Omission;
 use Lunarlight\Cassette\ReadError;
 use SensitiveParameter;
@@ -35,17 +36,17 @@ final class Reader
     private const string TOKEN = "/\\A[A-Za-z0-9!#$%&'*+.^_`|~-]+\\z/";
 
     /**
-     * The exchanges `json` holds, and when they were recorded. Fields it does not know are
-     * passed over, as the format asks.
+     * The exchanges `json` holds, and when they were recorded, where it is within `limits`.
+     * Fields it does not know are passed over, as the format asks.
      *
      * @return array{list<Exchange>, ?DateTimeImmutable}
      *
      * @throws ReadError where `json` is no cassette of {@see Cassette::VERSION}
      */
-    public static function read(#[SensitiveParameter] string $json): array
+    public static function read(#[SensitiveParameter] string $json, Limits $limits): array
     {
-        if (\strlen($json) > Cassette::LONGEST) {
-            throw ReadError::tooLong();
+        if (\strlen($json) > $limits->bytes) {
+            throw ReadError::tooLong($limits->bytes);
         }
         $document = Json::decoded($json) ?? throw ReadError::notJson();
         $value = $document[0];

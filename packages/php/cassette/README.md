@@ -54,7 +54,8 @@ $replay->finish(); // throws Strayed where a request was not recorded, or a reco
   `symfony/http-client`, which Composer suggests and does not install.
   Nothing that answers is PSR-18's `NetworkExceptionInterface` or Symfony's
   `TransportException`, as `Unreachable`, with the `Failure` it was.
-- `Cassette::fromJson` and `toJson` read and write the file's text.
+- `Cassette::fromJson` and `toJson` read and write the file's text, read within
+  `Limits`, 16 MiB unless the caller sets its own.
   Nothing here reads or writes a file.
 - A request, a response and a body hold their URL, headers and bytes where
   no dump, `var_export` or cast to an array shows them, and are read

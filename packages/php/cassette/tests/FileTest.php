@@ -6,12 +6,14 @@ namespace Lunarlight\Cassette\Tests;
 
 use Closure;
 use DateTimeImmutable;
+use InvalidArgumentException;
 use Lunarlight\Cassette\Answered;
 use Lunarlight\Cassette\Body;
 use Lunarlight\Cassette\Cassette;
 use Lunarlight\Cassette\Exchange;
 use Lunarlight\Cassette\Failure;
 use Lunarlight\Cassette\Internal\Reader;
+use Lunarlight\Cassette\Limits;
 use Lunarlight\Cassette\Omission;
 use Lunarlight\Cassette\ReadError;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -113,16 +115,33 @@ final class FileTest extends TestCase
         ]);
     }
 
-    public function testAFileHasALongestLengthInBytes(): void
+    public function testAFileIsReadWithinItsLimitsInBytes(): void
     {
         $cassette = '{"version":1,"exchanges":[]}';
-        $longest = $cassette . str_repeat(' ', Cassette::LONGEST - \strlen($cassette));
+        $longest = $cassette . str_repeat(' ', Limits::BYTES - \strlen($cassette));
         self::assertSame([], Cassette::fromJson($longest)->exchanges);
         $error = self::refusal("{$longest} ");
         self::assertSame(
             ['too_long', 'the cassette is longer than 16777216 bytes'],
             [$error->kind, $error->getMessage()],
         );
+        $set = new Limits(\strlen($cassette));
+        self::assertSame([], Cassette::fromJson($cassette, $set)->exchanges);
+        try {
+            Cassette::fromJson("{$cassette} ", $set);
+            self::fail('a cassette past its limits is read');
+        } catch (ReadError $error) {
+            self::assertSame('the cassette is longer than 28 bytes', $error->getMessage());
+        }
+        try {
+            Cassette::fromJson('not json', new Limits(7));
+            self::fail('a text past its limits is read');
+        } catch (ReadError $error) {
+            self::assertSame('too_long', $error->kind, 'the length is checked before the text is read');
+        }
+        self::assertSame(0, (new Limits(0))->bytes);
+        $this->expectException(InvalidArgumentException::class);
+        new Limits(-1);
     }
 
     public function testAWholeNumberMayHaveAPoint(): void

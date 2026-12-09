@@ -23,9 +23,6 @@ final readonly class Cassette
     /** The version of the format this writes, and the only one it reads. */
     public const int VERSION = 1;
 
-    /** The longest file that is read and written, in bytes: 16 MiB. */
-    public const int LONGEST = 16 << 20;
-
     /**
      * What stands in place of a secret, and of each credential scrubbing takes out: the marker
      * of the secret package, so a scan for it finds what any component took out.
@@ -45,14 +42,15 @@ final readonly class Cassette
     ) {}
 
     /**
-     * The cassette `json` holds. Fields it does not know are passed over, as the format asks of
-     * every reader.
+     * The cassette `json` holds, where it is within `limits`. Fields it does not know are passed
+     * over, as the format asks of every reader. Its length is checked before it is decoded.
      *
-     * @throws ReadError where `json` is no cassette of {@see Cassette::VERSION}
+     * @throws ReadError where `json` is longer than `limits` let it be, or is no cassette of
+     *                   {@see Cassette::VERSION}
      */
-    public static function fromJson(#[SensitiveParameter] string $json): self
+    public static function fromJson(#[SensitiveParameter] string $json, Limits $limits = new Limits()): self
     {
-        [$exchanges, $recordedAt] = Reader::read($json);
+        [$exchanges, $recordedAt] = Reader::read($json, $limits);
 
         return new self($exchanges, $recordedAt);
     }
@@ -61,7 +59,8 @@ final readonly class Cassette
      * The cassette as its file holds it, ending in a newline. The same cassette is the same text
      * wherever it is written.
      *
-     * @throws ReadError where it holds what no reader takes, such as a URL that is not absolute
+     * @throws ReadError where it holds what no reader takes, such as a URL that is not absolute,
+     *                   or is longer than the default {@see Limits} let a file be
      */
     public function toJson(): string
     {

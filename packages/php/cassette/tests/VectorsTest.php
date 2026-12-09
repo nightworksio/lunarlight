@@ -9,6 +9,7 @@ use Lunarlight\Cassette\Body;
 use Lunarlight\Cassette\Cassette;
 use Lunarlight\Cassette\Exchange;
 use Lunarlight\Cassette\Failure;
+use Lunarlight\Cassette\Limits;
 use Lunarlight\Cassette\Matching;
 use Lunarlight\Cassette\ReadError;
 use Lunarlight\Cassette\Received;
@@ -38,12 +39,15 @@ final class VectorsTest extends VectorsTestCase
         $matching = self::matching($input->object('matching'));
         $repeating = $input->any('repeating') === true;
         $inOrder = $input->any('in_order') === true;
+        $limited = $input->has('limits');
+        $limits = $limited ? new Limits($input->object('limits')->number('bytes')) : new Limits();
         try {
-            $cassette = Cassette::fromJson($text);
+            $cassette = Cassette::fromJson($text, $limits);
         } catch (ReadError $refused) {
             return ['error' => $refused->kind];
         }
-        if ($file !== null) {
+        // A vector that sets the limits is not held to writing the file again.
+        if ($file !== null && !$limited) {
             self::assertSame($text, $cassette->toJson(), 'the file is written as it was read');
         }
 
