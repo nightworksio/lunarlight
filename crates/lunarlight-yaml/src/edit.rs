@@ -24,16 +24,12 @@
 //! text indents by, and a new line the line end the text's first line
 //! ends with. A value that already says what the new one says, however it
 //! is written, is left as it is.
-//!
-//! The parser counts the rest of a line of a reserved directive, any but
-//! `%YAML` and `%TAG`, in bytes where it counts characters everywhere else,
-//! so where such a line holds a character beyond ASCII no place after it
-//! can be told, and the text is refused as [`Kind::Syntax`] there.
 
 use saphyr_parser::{Event, Parser, ScalarStyle};
 
 use crate::document::Held;
-use crate::read::{Offsets, held};
+use crate::offsets::Offsets;
+use crate::read::held;
 use crate::{Error, Kind, Options, read};
 
 mod spell;
@@ -132,7 +128,6 @@ fn edit(
             added(text, &place, path, value)
         }
         Err(error) => return Err(error),
-        Ok(_) if let Some(at) = reserved(text) => return Err(Error::new(Kind::Syntax, text, at)),
         Ok(_) => match walk(text, path).map_err(|(kind, at)| Error::new(kind, text, at))? {
             Found::Scalar(scalar) => replaced(text, &scalar, value)?,
             Found::Missing {
@@ -435,24 +430,6 @@ fn ended(open: &mut [Frame], end: usize) {
     if let Some(frame) = open.last_mut() {
         frame.end = frame.end.max(end);
     }
-}
-
-/// Where a reserved directive, any but `%YAML` and `%TAG`, holds a character
-/// beyond ASCII. The parser counts the rest of such a line in bytes where it
-/// counts characters everywhere else, so no place after it can be told, and
-/// a text with one is not edited.
-fn reserved(text: &str) -> Option<usize> {
-    let mut at = 0_usize;
-    for line in text.split_inclusive('\n') {
-        let name = line
-            .strip_prefix('%')
-            .and_then(|rest| rest.split([' ', '\t', '\r', '\n']).next());
-        if name.is_some_and(|name| name != "YAML" && name != "TAG") && !line.is_ascii() {
-            return Some(at);
-        }
-        at = at.saturating_add(line.len());
-    }
-    None
 }
 
 /// The index `step` names: decimal digits without a leading zero.

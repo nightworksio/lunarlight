@@ -632,23 +632,6 @@ fn a_place_is_a_byte_in_a_text_that_is_not_ascii() {
 }
 
 #[test]
-fn a_character_index_is_its_byte_and_one_past_the_end_is_the_end() {
-    let ascii = Offsets::new("abc");
-    assert!(ascii.starts.is_none(), "a character is a byte");
-    assert_eq!(
-        (ascii.byte(0), ascii.byte(2), ascii.byte(3), ascii.byte(9)),
-        (0, 2, 3, 3)
-    );
-    let wide = Offsets::new("aé€b");
-    assert_eq!(wide.starts.as_deref(), Some(&[0, 1, 3, 6][..]));
-    assert_eq!(
-        (wide.byte(0), wide.byte(1), wide.byte(2), wide.byte(3)),
-        (0, 1, 3, 6)
-    );
-    assert_eq!((wide.byte(4), wide.byte(99)), (7, 7));
-}
-
-#[test]
 fn outside_a_mapping_no_key_is_awaited_kept_or_repeated() {
     let mut building = Building::default();
     assert!(!building.awaits_key());

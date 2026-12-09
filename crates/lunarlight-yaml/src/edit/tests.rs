@@ -168,18 +168,14 @@ fn a_key_put_takes_the_column_of_an_explicit_key_s_question_mark() {
 }
 
 #[test]
-fn a_text_whose_reserved_directive_holds_more_than_ascii_is_not_edited() {
+fn a_text_whose_reserved_directive_holds_more_than_ascii_is_edited_where_its_value_is() {
     assert_eq!(
-        set_in("%FOO \u{1F600} b\n--- a\n", "", Scalar::Null),
-        Err("syntax")
+        set_in("%FOO \u{1F600} b\n--- a\n", "", Scalar::Null).unwrap(),
+        "%FOO \u{1F600} b\n--- null\n"
     );
     assert_eq!(
         set_in("%YAML 1.2 # \u{e9}\n--- a\n", "", Scalar::Null).unwrap(),
         "%YAML 1.2 # \u{e9}\n--- null\n"
-    );
-    assert_eq!(
-        set_in("%FOO b\n--- \u{e9}\n", "", Scalar::Null).unwrap(),
-        "%FOO b\n--- null\n"
     );
 }
 

@@ -155,6 +155,7 @@
 mod document;
 pub mod edit;
 mod error;
+mod offsets;
 mod options;
 #[cfg(feature = "problem")]
 mod problem;

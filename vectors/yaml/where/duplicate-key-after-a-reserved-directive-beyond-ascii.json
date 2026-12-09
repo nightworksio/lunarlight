@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "where/duplicate-key-after-a-reserved-directive-beyond-ascii",
+  "input": {
+    "text": "%FOO 😀 b\n--- {a: 1, a: 2}\n"
+  },
+  "expect": {
+    "ok": {
+      "error": "duplicate_key",
+      "at": 23,
+      "line": 2
+    }
+  }
+}

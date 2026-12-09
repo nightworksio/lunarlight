@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use saphyr_parser::{Event, Parser, ScalarStyle};
 
 use crate::document::{Document, Held, Member, Stored};
+use crate::offsets::Offsets;
 use crate::scalar::{Plain, plain};
 use crate::{Error, Kind, Options};
 
@@ -87,34 +88,6 @@ fn documents(text: &str, options: &Options, stream: Stream) -> Result<Vec<Docume
             .map_err(|kind| Error::new(kind, text, at))?;
     }
     Ok(documents)
-}
-
-/// Where a character is in bytes. The parser counts characters, and a
-/// place is a byte.
-pub(crate) struct Offsets {
-    /// The byte each character starts at, for a text that is not ASCII
-    /// alone: in one that is, a character is a byte.
-    starts: Option<Vec<usize>>,
-    /// The length of the text, which is where a character past its end is.
-    end: usize,
-}
-
-impl Offsets {
-    pub(crate) fn new(text: &str) -> Self {
-        let starts = (!text.is_ascii()).then(|| text.char_indices().map(|(at, _)| at).collect());
-        Self {
-            starts,
-            end: text.len(),
-        }
-    }
-
-    /// The byte the character `index` starts at.
-    pub(crate) fn byte(&self, index: usize) -> usize {
-        match &self.starts {
-            Some(starts) => starts.get(index).copied().unwrap_or(self.end),
-            None => index.min(self.end),
-        }
-    }
 }
 
 /// How much a value holds once its aliases are expanded: how many values,

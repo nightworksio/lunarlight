@@ -7,6 +7,6 @@
     "value": null
   },
   "expect": {
-    "error": "syntax"
+    "ok": "%FOO 😀 b\n--- null\n"
   }
 }
