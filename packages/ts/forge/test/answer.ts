@@ -146,7 +146,7 @@ function request(input: Fields): unknown {
     const body = exposedBody(asked);
     return {
         method: asked.method,
-        url: asked.url,
+        url: asked.url.expose(),
         headers: asked.headers.map(([name, value]) => `${name}: ${value.expose()}`),
         body: body === undefined ? null : (JSON.parse(body) as unknown),
     };
@@ -188,13 +188,13 @@ function driven(
     asking: Flow<unknown>,
     answers: readonly HttpResponse[],
 ): { readonly found: unknown; readonly asked: string[] } {
-    const asked = [asking.start().url];
+    const asked = [asking.start().url.expose()];
     for (const response of answers) {
         const step = asking.answer(response);
         if (step.act === 'done') {
             return { found: written(step.found), asked };
         }
-        asked.push(step.request.url);
+        asked.push(step.request.url.expose());
     }
     throw new Error('the flow asked for more than was answered');
 }

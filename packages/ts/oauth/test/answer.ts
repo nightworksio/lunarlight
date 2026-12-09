@@ -153,7 +153,7 @@ function request(input: Fields): unknown {
     const sent = made.request(text(input['endpoint']), client(input['client']));
     return {
         method: sent.method,
-        url: sent.url,
+        url: sent.url.expose(),
         headers: sent.headers.map(([name, value]) => [name, value.expose()]),
         body: exposedBody(sent),
     };

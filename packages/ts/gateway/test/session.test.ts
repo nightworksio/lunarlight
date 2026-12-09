@@ -353,7 +353,7 @@ describe('a Slack session', () => {
             new slack.Settings().api('https://proxy.example/api'),
         );
         const request = session.opening();
-        expect([request.method, request.url, request.mostBytes]).toEqual([
+        expect([request.method, request.url.expose(), request.mostBytes]).toEqual([
             'POST',
             'https://proxy.example/api/apps.connections.open',
             65_536,
@@ -363,10 +363,9 @@ describe('a Slack session', () => {
             ['Authorization', 'Bearer [REDACTED]'],
         ]);
         expect(
-            new slack.Session(
-                Secret.of('x'),
-                new slack.Settings().api('https://p.example/'),
-            ).opening().url,
+            new slack.Session(Secret.of('x'), new slack.Settings().api('https://p.example/'))
+                .opening()
+                .url.expose(),
         ).toBe('https://p.example/apps.connections.open');
     });
 

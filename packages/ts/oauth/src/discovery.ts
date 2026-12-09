@@ -108,7 +108,7 @@ export class WellKnown {
 function fetching(url: string): HttpRequest {
     return {
         method: 'GET',
-        url,
+        url: SecretText.of(url),
         headers: [['Accept', SecretText.of('application/json')]],
         body: undefined,
         mostBytes: MOST_ANSWER_BYTES,

@@ -122,8 +122,8 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
   `{ act: 'send', request }` or `{ act: 'done', found }`. It sends nothing,
   so the same code runs on any client, a recorded one included: `run` sends
   each request through the caller's function, and a caller may call `start`
-  and `answer` itself. An `HttpRequest` is its method, its URL, its headers
-  as `SecretText`, its body, a `Secret` where it carries a credential, which
+  and `answer` itself. An `HttpRequest` is its method, its URL and its
+  headers as `SecretText`, so a token in either is never printed, its body, a `Secret` where it carries a credential, which
   the client reads through `exposedBody`, and the most bytes of the answer
   read, `MOST_RESPONSE` where nothing says otherwise. `headerIn` reads a header,
   `replacing` sets one alone, in place of any of its name, and `repeats` says

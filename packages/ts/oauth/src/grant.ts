@@ -238,7 +238,7 @@ export class Grant {
         const authorization = client.authorization();
         return {
             method: 'POST',
-            url,
+            url: SecretText.of(url),
             headers: [
                 ['Content-Type', SecretText.of('application/x-www-form-urlencoded')],
                 ['Accept', SecretText.of('application/json')],

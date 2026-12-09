@@ -241,7 +241,13 @@ export class Api {
         if (body !== undefined) {
             headers.push(['Content-Type', SecretText.of(JSON_MEDIA)]);
         }
-        return { method, url, headers, body, mostBytes: this.#limits.mostAnswer() };
+        return {
+            method,
+            url: SecretText.of(url),
+            headers,
+            body,
+            mostBytes: this.#limits.mostAnswer(),
+        };
     }
 }
 

@@ -1,6 +1,6 @@
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { type HttpRequest, exposedBody, headerIn } from '@nightworksio/lunarlight-http';
-import { Secret } from '@nightworksio/lunarlight-secret';
+import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
 import {
@@ -65,7 +65,7 @@ const owned = new Owned(KEY, ACTOR, PublicKey.fromPem(PEM));
 
 /** A request of `method` to `url` with no headers, sending `body`, reading one byte of the answer. */
 function asked(method: string, url: string, body?: string): HttpRequest {
-    return { method, url, headers: [], body, mostBytes: 1 };
+    return { method, url: SecretText.of(url), headers: [], body, mostBytes: 1 };
 }
 
 test('a delivery signed by the outbox is taken by the inbox as its sender’s', async () => {
@@ -153,7 +153,7 @@ test('a delivery is verified only with the key it names, of the algorithm it nam
     if (checked !== undefined) {
         await expect(checked.verify(owned, rules())).rejects.toMatchObject({ kind: 'forged' });
     }
-    expect(signed.fetch(rules(), 'tester/1.0').url).toBe(ACTOR);
+    expect(signed.fetch(rules(), 'tester/1.0').url.expose()).toBe(ACTOR);
 });
 
 test('a fetch is signed with no digest, and a request that names no id is not signed', async () => {
@@ -177,7 +177,7 @@ test('a fetch is signed with no digest, and a request that names no id is not si
     expect(headerIn(other, 'signature')?.expose()).toContain(
         'headers="(request-target) host date digest"',
     );
-    expect(other.url).toBe('foo://Social.Example:8443/in/../inbox');
+    expect(other.url.expose()).toBe('foo://Social.Example:8443/in/../inbox');
     for (const url of ['mailto:ana@social.example', 'not a url', 'foo:///inbox']) {
         await expect(outbox.sign(asked('POST', url), KEY, key, clock)).rejects.toMatchObject({
             kind: 'bad_id',

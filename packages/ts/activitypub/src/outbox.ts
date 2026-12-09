@@ -46,7 +46,7 @@ export function delivery(inbox: string, activity: Body, ids: Ids, agent: string)
     }
     return {
         method: 'POST',
-        url: inbox,
+        url: SecretText.of(inbox),
         headers: [
             ['Content-Type', SecretText.of(ACTIVITY_JSON)],
             ['User-Agent', SecretText.of(agent)],
@@ -72,7 +72,7 @@ export async function sign(
     clock: Clock,
 ): Promise<HttpRequest> {
     const now = clock.now();
-    const url = parsed(request.url);
+    const url = parsed(request.url.expose());
     if (url === undefined || url.host === '') {
         throw refused('bad_id');
     }

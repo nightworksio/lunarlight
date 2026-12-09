@@ -27,7 +27,7 @@ export function fetch(id: string, rules: Rules, agent: string): HttpRequest {
     }
     return {
         method: 'GET',
-        url: documentOf(id),
+        url: SecretText.of(documentOf(id)),
         headers: [
             ['Accept', SecretText.of(ACTIVITY_JSON)],
             ['User-Agent', SecretText.of(agent)],

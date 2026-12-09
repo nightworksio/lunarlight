@@ -16,7 +16,7 @@ test('a key is shown as written, and refused where it goes wrong', () => {
 test('a request carries its key once and may be sent again', () => {
     const request = {
         method: 'POST',
-        url: 'https://api.example/charges',
+        url: SecretText.of('https://api.example/charges'),
         headers: [
             ['idempotency-key', SecretText.of('old')],
             ['Accept', SecretText.of('application/json')],
@@ -31,7 +31,7 @@ test('a request carries its key once and may be sent again', () => {
         ['Accept', 'application/json'],
         ['Idempotency-Key', 'try-1'],
     ]);
-    expect([keyed.method, keyed.url, keyed.mostBytes]).toEqual([
+    expect([keyed.method, keyed.url.expose(), keyed.mostBytes]).toEqual([
         'POST',
         'https://api.example/charges',
         1,

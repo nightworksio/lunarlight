@@ -158,7 +158,7 @@ export function request(
     ].join('&');
     return {
         method: 'GET',
-        url: `https://${resource.host}${WELL_KNOWN}?${query}`,
+        url: SecretText.of(`https://${resource.host}${WELL_KNOWN}?${query}`),
         headers: [
             ['Accept', SecretText.of(JRD_JSON)],
             ['User-Agent', SecretText.of(agent)],

@@ -338,7 +338,7 @@ function slackSession(
                     return {
                         open: {
                             method: effect.request.method,
-                            url: effect.request.url,
+                            url: effect.request.url.expose(),
                             headers: effect.request.headers.map(([name, value]) => [
                                 name,
                                 value.expose(),

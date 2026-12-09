@@ -48,7 +48,7 @@ function version(rel: string): string | undefined {
 function asking(url: string, agent: string, limits: Limits): HttpRequest {
     return {
         method: 'GET',
-        url: url,
+        url: SecretText.of(url),
         headers: [
             ['Accept', SecretText.of(JSON_TYPE)],
             ['User-Agent', SecretText.of(agent)],

@@ -147,7 +147,7 @@ describe('a grant', () => {
             .withSecret('z', Secret.of('hidden'))
             .request(endpoint, Client.basic('app', Secret.of('s')));
         expect(request.method).toBe('POST');
-        expect(request.url).toBe(endpoint);
+        expect(request.url.expose()).toBe(endpoint);
         expect(request.mostBytes).toBe(65_536);
         expect(request.headers.map(([name]) => name)).toEqual([
             'Content-Type',
@@ -237,9 +237,9 @@ describe('a grant', () => {
         expect(kind(() => Grant.clientCredentials().request(plain, Client.unnamed()))).toBe(
             'bad_url',
         );
-        expect(Grant.clientCredentials().allowingHttp().request(plain, Client.unnamed()).url).toBe(
-            plain,
-        );
+        expect(
+            Grant.clientCredentials().allowingHttp().request(plain, Client.unnamed()).url.expose(),
+        ).toBe(plain);
         expect(
             kind(() =>
                 Grant.clientCredentials().request('http://localhost:1/token', Client.unnamed()),

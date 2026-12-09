@@ -75,7 +75,7 @@ test('a WebFinger request asks for its resource and relations, and a query is re
         'tester/1.0',
         new Limits(10),
     );
-    expect(request.url).toBe(
+    expect(request.url.expose()).toBe(
         'https://social.example/.well-known/webfinger?resource=acct%3Aanab%40social.example&rel=self&rel=a+b%2F%C3%A9',
     );
     expect([headerIn(request, 'accept')?.expose(), request.mostBytes]).toEqual([
@@ -147,12 +147,12 @@ test('a JRD is read, asked for its actor and what it names, and written with its
 
 test('NodeInfo is discovered, read and written', () => {
     const discovered = nodeinfo.discover('social.example', 'tester/1.0');
-    expect([discovered.url, headerIn(discovered, 'accept')?.expose()]).toEqual([
+    expect([discovered.url.expose(), headerIn(discovered, 'accept')?.expose()]).toEqual([
         'https://social.example/.well-known/nodeinfo',
         'application/json',
     ]);
     const located = nodeinfo.Located.read(nodeinfo.links('https://social.example/nodeinfo/2.1'));
-    expect([located.version, located.fetch('a').url]).toEqual([
+    expect([located.version, located.fetch('a').url.expose()]).toEqual([
         '2.1',
         'https://social.example/nodeinfo/2.1',
     ]);
@@ -334,7 +334,7 @@ test('an actor lists only the keys that are objects with an id and a PEM', () =>
     const found = key(actorOf(['https://social.example/key', listed]), KEY_ID, rules());
     expect(found).toEqual(new Owned(KEY_ID, ANA, PublicKey.fromPem(PEM)));
     const claimed = new Claimed(KEY_ID, ANA, PublicKey.fromPem(PEM));
-    expect(claimed.fetch(rules(), 'tester/1.0').url).toBe(ANA);
+    expect(claimed.fetch(rules(), 'tester/1.0').url.expose()).toBe(ANA);
     expect(claimed.confirm(actorOf(['https://social.example/key', listed]), rules()).actor).toBe(
         ANA,
     );

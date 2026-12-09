@@ -252,12 +252,14 @@ describe('an API', () => {
                 'bad_name',
             );
         }
-        expect(github.issue(MOST_NUMBER).start().url).toMatch(/\/issues\/9007199254740991$/);
-        expect(github.commits('feature/a b&c*~..').start().url).toMatch(
+        expect(github.issue(MOST_NUMBER).start().url.expose()).toMatch(
+            /\/issues\/9007199254740991$/,
+        );
+        expect(github.commits('feature/a b&c*~..').start().url.expose()).toMatch(
             /&sha=feature%2Fa\+b%26c\*%7E\.\.$/,
         );
-        expect(github.commit('v1.0/rc').start().url).toMatch(/\/commits\/v1\.0%2Frc$/);
-        expect(Api.codeberg().repository('a/b').commit('x').start().url).toMatch(
+        expect(github.commit('v1.0/rc').start().url.expose()).toMatch(/\/commits\/v1\.0%2Frc$/);
+        expect(Api.codeberg().repository('a/b').commit('x').start().url.expose()).toMatch(
             /\/git\/commits\/x$/,
         );
     });
@@ -283,8 +285,10 @@ describe('an API', () => {
                 .openIssue(new NewIssue('t').labelIds([3, 4]))
                 .start().body,
         ).toBe('{"labels":[3,4],"title":"t"}');
-        expect(github.commentOnIssue(1, 'hi').start().url).toMatch(/\/issues\/1\/comments$/);
-        expect(Api.gitlab().repository('a/b').commentOnPull(1, 'hi').start().url).toMatch(
+        expect(github.commentOnIssue(1, 'hi').start().url.expose()).toMatch(
+            /\/issues\/1\/comments$/,
+        );
+        expect(Api.gitlab().repository('a/b').commentOnPull(1, 'hi').start().url.expose()).toMatch(
             /\/merge_requests\/1\/notes$/,
         );
     });
@@ -421,7 +425,7 @@ describe('an answer', () => {
             .repository('a/b')
             .releases()
             .run((request) => {
-                asked.push(request.url);
+                asked.push(request.url.expose());
                 return Promise.resolve(
                     response(200, asked.length < 3 ? '[{"tag_name":"v","html_url":"u"}]' : '[]'),
                 );
@@ -595,10 +599,10 @@ describe('a moment', () => {
         ]);
         expect(moment.toDate()).toEqual(at);
         expect(JSON.stringify({ at: moment })).toBe('{"at":"1969-12-31T23:59:59.25Z"}');
-        expect(Api.gitlab().repository('a/b').issues('open').since(moment).start().url).toMatch(
-            /&updated_after=1969-12-31T23:59:59\.25Z$/,
-        );
-        expect(Api.github().repository('a/b').issues('all').since(at).start().url).toMatch(
+        expect(
+            Api.gitlab().repository('a/b').issues('open').since(moment).start().url.expose(),
+        ).toMatch(/&updated_after=1969-12-31T23:59:59\.25Z$/);
+        expect(Api.github().repository('a/b').issues('all').since(at).start().url.expose()).toMatch(
             /&since=1969-12-31T23:59:59\.25Z$/,
         );
     });
@@ -612,14 +616,13 @@ describe('a listing', () => {
             .releases();
         const page = '[{"tag_name":"v","html_url":"u"}]';
         const first = listing.start();
-        expect(first.url).toBe('https://ghe.example/api/v3/repos/a/b/releases?per_page=1');
+        expect(first.url.expose()).toBe('https://ghe.example/api/v3/repos/a/b/releases?per_page=1');
         const next = listing.answer(
             response(200, page, [['Link', '<releases?per_page=1&page=2>; rel=next']]),
         );
-        expect(next).toMatchObject({
-            act: 'send',
-            request: { url: 'https://ghe.example/api/v3/repos/a/b/releases?per_page=1&page=2' },
-        });
+        expect(next.act === 'send' && next.request.url.expose()).toBe(
+            'https://ghe.example/api/v3/repos/a/b/releases?per_page=1&page=2',
+        );
         expect(
             kindOf(() => listing.answer(response(200, page, [['Link', '<http://[>; rel=next']]))),
         ).toBe('bad_link');
@@ -650,10 +653,10 @@ describe('a listing', () => {
         expect(kindOf(() => listing.answer(response(500)))).toBe('answered');
         const forgejo = Api.codeberg().repository('a/b').releases();
         forgejo.start();
-        expect(forgejo.answer(response(200, page))).toMatchObject({
-            act: 'send',
-            request: { url: 'https://codeberg.org/api/v1/repos/a/b/releases?limit=50&page=2' },
-        });
+        const following = forgejo.answer(response(200, page));
+        expect(following.act === 'send' && following.request.url.expose()).toBe(
+            'https://codeberg.org/api/v1/repos/a/b/releases?limit=50&page=2',
+        );
         expect(kindOf(() => forgejo.answer(response(404)))).toBe('answered');
         forgejo.start();
         expect(forgejo.answer(response(404))).toEqual({ act: 'done', found: undefined });

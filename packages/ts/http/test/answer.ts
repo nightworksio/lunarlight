@@ -350,7 +350,7 @@ function call(input: Fields, path: string): unknown {
         const request = withJson(
             {
                 method: 'POST',
-                url: 'https://api.example/',
+                url: SecretText.of('https://api.example/'),
                 headers: headers.map(([name, value]) => [name, SecretText.of(value)] as const),
                 body: undefined,
                 mostBytes: 1,

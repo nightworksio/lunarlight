@@ -382,7 +382,7 @@ export class Session {
     opening(): HttpRequest {
         return {
             method: 'POST',
-            url: `${this.#settings.api}${OPEN}`,
+            url: SecretText.of(`${this.#settings.api}${OPEN}`),
             headers: [
                 ['Content-Type', SecretText.of('application/x-www-form-urlencoded')],
                 ['Authorization', SecretText.of('Bearer ').thenSecret(this.#token)],

@@ -42,7 +42,7 @@ describe('where metadata is published', () => {
 
     test('is asked for with a GET', () => {
         const request = WellKnown.OPENID_CONFIGURATION.request('https://i.example');
-        expect([request.method, request.url, request.body, request.mostBytes]).toEqual([
+        expect([request.method, request.url.expose(), request.body, request.mostBytes]).toEqual([
             'GET',
             'https://i.example/.well-known/openid-configuration',
             undefined,
@@ -51,9 +51,9 @@ describe('where metadata is published', () => {
         expect(request.headers.map(([name, value]) => [name, value.expose()])).toEqual([
             ['Accept', 'application/json'],
         ]);
-        expect(WellKnown.OPENID_CONFIGURATION.requestAllowingHttp('http://i.example').url).toBe(
-            'http://i.example/.well-known/openid-configuration',
-        );
+        expect(
+            WellKnown.OPENID_CONFIGURATION.requestAllowingHttp('http://i.example').url.expose(),
+        ).toBe('http://i.example/.well-known/openid-configuration');
         expect(kind(() => WellKnown.OPENID_CONFIGURATION.request('http://i.example'))).toBe(
             'bad_url',
         );

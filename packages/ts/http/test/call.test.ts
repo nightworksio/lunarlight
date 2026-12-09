@@ -1,3 +1,4 @@
+import { SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
 import { CallError, jsonBodyOf, withJson } from '../src/index.ts';
@@ -6,7 +7,7 @@ test('a JSON request keeps what else it was', () => {
     const request = withJson(
         {
             method: 'POST',
-            url: 'https://api.example/',
+            url: SecretText.of('https://api.example/'),
             headers: [],
             body: undefined,
             mostBytes: 10,

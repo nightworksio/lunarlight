@@ -4,7 +4,7 @@
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import type { HttpRequest } from '@nightworksio/lunarlight-http';
-import { Secret } from '@nightworksio/lunarlight-secret';
+import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
 import {
@@ -167,8 +167,8 @@ async function inbox(input: Fields): Promise<unknown> {
         new StoppedClock(new Date(text(given['now']))),
     );
     const asked = signed.fetch(rules, 'vectors');
-    if (asked.url !== documentOf(signed.keyId())) {
-        throw new Error(`the key is fetched from ${asked.url}`);
+    if (asked.url.expose() !== documentOf(signed.keyId())) {
+        throw new Error(`the key is fetched from ${asked.url.expose()}`);
     }
     const found = key(text(given['key_document']), signed.keyId(), rules);
     const owned =
@@ -186,7 +186,7 @@ function finger(sort: string, input: Fields): unknown {
                 list(rels).map(text),
                 'vectors',
             );
-            return { url: asked.url };
+            return { url: asked.url.expose() };
         }
         case 'asked': {
             const { query } = fields(input, ['query']);
@@ -290,7 +290,7 @@ async function delivered(sort: string, input: Fields): Promise<unknown> {
         sort === 'sign'
             ? {
                   method: 'POST',
-                  url: text(given['url']),
+                  url: SecretText.of(text(given['url'])),
                   headers: [],
                   body: text(given['body']),
                   mostBytes: 1,
@@ -312,7 +312,7 @@ async function delivered(sort: string, input: Fields): Promise<unknown> {
     );
     return {
         method: signed.method,
-        url: signed.url,
+        url: signed.url.expose(),
         headers: signed.headers.map(([name, value]) => [name, value.expose()]),
     };
 }

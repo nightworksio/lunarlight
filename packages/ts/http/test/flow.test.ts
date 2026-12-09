@@ -1,4 +1,6 @@
 // A conversation with a service held as values, run with any client.
+import { inspect } from 'node:util';
+
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
@@ -17,7 +19,13 @@ import {
 } from '../src/index.ts';
 
 function get(url: string): HttpRequest {
-    return { method: 'GET', url, headers: [], body: undefined, mostBytes: MOST_RESPONSE };
+    return {
+        method: 'GET',
+        url: SecretText.of(url),
+        headers: [],
+        body: undefined,
+        mostBytes: MOST_RESPONSE,
+    };
 }
 
 test('a flow follows each page it is pointed to until it is done', async () => {
@@ -37,7 +45,7 @@ test('a flow follows each page it is pointed to until it is done', async () => {
     };
     const asked: string[] = [];
     const found = await run(pages, (request) => {
-        asked.push(request.url);
+        asked.push(request.url.expose());
         const page = asked.length + 1;
         return Promise.resolve({
             status: 200,
@@ -59,7 +67,7 @@ test('a flow follows each page it is pointed to until it is done', async () => {
 test('a request is a value whose headers show nothing they carry', () => {
     const request: HttpRequest = {
         method: 'POST',
-        url: 'https://api.example/a',
+        url: SecretText.of('https://api.example/a'),
         headers: [
             ['Authorization', SecretText.of('Bearer ').thenSecret(Secret.of('t'))],
             ['authorization', SecretText.of('x')],
@@ -91,7 +99,7 @@ test('a header is set alone, in place of any of its name in any case', () => {
         ['X-Kept', 'k'],
         ['ACCEPT', 'z'],
     ]);
-    expect([replaced.url, replaced.mostBytes, replaced.repeatable]).toEqual([
+    expect([replaced.url.expose(), replaced.mostBytes, replaced.repeatable]).toEqual([
         'https://a.example/',
         MOST_RESPONSE,
         true,
@@ -112,4 +120,21 @@ test('a body that carries a credential is a secret the client exposes', () => {
         exposedBody({ ...sealed, body: '{}' }),
         exposedBody(get('https://api.example')),
     ]).toEqual(['{}', undefined]);
+});
+
+test('a request whose URL carries a token shows none of it', () => {
+    const url = SecretText.of('https://api.telegram.example/bot')
+        .thenSecret(Secret.of('123:hunter2'))
+        .then('/send');
+    const request: HttpRequest = {
+        ...get('https://api.example'),
+        url,
+        headers: [['Authorization', SecretText.of('Bearer ').thenSecret(Secret.of('t0k'))]],
+    };
+    expect(request.url.expose()).toBe('https://api.telegram.example/bot123:hunter2/send');
+    const shown = `${JSON.stringify(request)}${inspect(request, { depth: 9 })}${String(request.url)}`;
+    expect(shown).not.toContain('hunter2');
+    expect(shown).not.toContain('t0k');
+    expect(shown).toContain('https://api.telegram.example/bot[REDACTED]/send');
+    expect(JSON.stringify(replacing(request, 'X', SecretText.of('x')))).not.toContain('hunter2');
 });
