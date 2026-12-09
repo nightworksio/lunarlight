@@ -347,7 +347,8 @@ fn arguments(text: &str, at: usize) -> Vec<i32> {
 /// and decimal digits that 32 bits hold, white space at its edges left out;
 /// 0 for anything else.
 fn number(item: &str) -> i32 {
-    let trimmed = item.trim_matches(|character: char| character.is_ascii_whitespace());
+    // Qt trims what `QChar::isSpace` calls space, Unicode's white space.
+    let trimmed = item.trim();
     let digits = trimmed.strip_prefix(['+', '-']).unwrap_or(trimmed);
     if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
         return 0;
@@ -401,9 +402,11 @@ fn spelled(value: &Value) -> String {
 
 /// `text` as `iniEscapedString` writes it.
 fn escaped_string(text: &str) -> String {
-    // A byte array and a binary stream are written a character a byte, each
-    // past ASCII as its code; anything else as UTF-8.
-    let codec = !(text.starts_with("@ByteArray(") || text.starts_with("@Variant("));
+    // A byte array and a binary stream, a date's among them, are written a
+    // character a byte, each past ASCII as its code; anything else as UTF-8.
+    let codec = !["@ByteArray(", "@Variant(", "@DateTime("]
+        .iter()
+        .any(|prefix| text.starts_with(prefix));
     let mut out = String::with_capacity(text.len());
     let mut quotes = false;
     let mut digit_escaped = false;

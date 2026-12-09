@@ -1,0 +1,54 @@
+{
+  "component": "config",
+  "case": "ini/read/geometry-numbers",
+  "input": {
+    "text": "z=@Size(007 3)\nv=@Size(\u000b5 3)\np=@Point(-0 1)\nu=@Size(\u00a05 3　)\n"
+  },
+  "expect": {
+    "ok": {
+      "sections": [],
+      "settings": [
+        {
+          "section": null,
+          "key": "z",
+          "value": {
+            "size": [
+              7,
+              3
+            ]
+          }
+        },
+        {
+          "section": null,
+          "key": "v",
+          "value": {
+            "size": [
+              5,
+              3
+            ]
+          }
+        },
+        {
+          "section": null,
+          "key": "p",
+          "value": {
+            "point": [
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "section": null,
+          "key": "u",
+          "value": {
+            "size": [
+              5,
+              3
+            ]
+          }
+        }
+      ]
+    }
+  }
+}
