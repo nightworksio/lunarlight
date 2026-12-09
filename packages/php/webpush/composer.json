@@ -1,0 +1,33 @@
+{
+  "name": "nightworksio/lunarlight-webpush",
+  "description": "A Web Push message as the whole request a push service takes: the payload sealed for the browser, TTL, Urgency, Topic and the VAPID authorization, and the push service's answer read",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4",
+    "ext-openssl": "*",
+    "nightworksio/lunarlight-clock": "self.version",
+    "nightworksio/lunarlight-crypto": "self.version",
+    "nightworksio/lunarlight-crypto-rustcrypto": "self.version",
+    "nightworksio/lunarlight-http": "self.version",
+    "nightworksio/lunarlight-problem": "self.version",
+    "nightworksio/lunarlight-secret": "self.version"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\WebPush\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\WebPush\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh webpush check",
+    "vectors": "../tools/run.sh webpush vectors"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}
