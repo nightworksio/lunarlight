@@ -203,15 +203,15 @@ fn it_says_what_a_change_reaches() {
     let output = asked_with(
         &["affected"],
         &root,
-        "crates/lunarlight-glob/src/lib.rs\n\nREADME.md\n",
+        "crates/lunarlight-files/src/lib.rs\n\nREADME.md\n",
     );
     assert!(output.status.success());
     let named = lines(&output.stdout);
-    assert!(named.contains(&"crate lunarlight-glob"));
-    assert!(named.contains(&"vectors glob"));
+    assert!(named.contains(&"crate lunarlight-files"));
+    assert!(named.contains(&"vectors files"));
     assert!(
         named.contains(&"crate lunarlight-redact"),
-        "its tests use the test kit, which uses glob"
+        "its tests use the test kit, which uses files"
     );
     assert!(!named.contains(&"php redact"));
     assert!(!named.contains(&"vectors redact"));
