@@ -52,6 +52,8 @@ lunarlight-crypto = { workspace = true, optional = true }
 lunarlight-egress = { workspace = true, optional = true }
 lunarlight-files = { workspace = true, optional = true }
 lunarlight-http = { workspace = true, optional = true }
+# How a test polls a future once, which every fake answers within.
+lunarlight-port.workspace = true
 lunarlight-rand = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
 lunarlight-store = { workspace = true, optional = true }

@@ -8,14 +8,11 @@
 
 use std::fmt;
 use std::future::Future;
-use std::pin::pin;
-use std::task::{Context, Poll, Waker};
+use std::task::Poll;
 
 /// Polls `future` once, with a waker that does nothing, and drops it. For the
 /// test that asks whether a future waits, as well as what it answers.
-pub fn poll_once<F: Future>(future: F) -> Poll<F::Output> {
-    pin!(future).poll(&mut Context::from_waker(Waker::noop()))
-}
+pub use lunarlight_port::poll_once;
 
 /// What `future` answers when it is polled once: for a future made of fakes,
 /// which answer at once.
