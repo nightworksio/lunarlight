@@ -150,9 +150,8 @@ final readonly class Breaker implements JsonSerializable
             return $this;
         }
         $now = self::instant($now);
-        $trial = $this->openUntil !== null
-            && $admission->kind === AdmissionKind::Trial
-            && $this->trialUntil === $admission->until;
+        // The trial that holds it, whose hold was not taken over: each holds it until a later instant.
+        $trial = $admission->kind === AdmissionKind::Trial && $this->trialUntil === $admission->until;
 
         return match ($outcome->kind) {
             OutcomeKind::Answered => self::closed(),
