@@ -168,6 +168,18 @@ final class YamlTest extends TestCase
         self::assertStringNotContainsString('secret', (string) $error);
     }
 
+    /**
+     * Only a flow node may follow a tab after `:`, so an entry there is refused where it starts,
+     * before the key on the line above it is.
+     */
+    public function testAnEntryAfterATabAndAColonIsRefusedWhereItStarts(): void
+    {
+        $error = self::refusal("[a\n:\t- b]");
+        self::assertSame(Reason::Syntax, $error->reason);
+        self::assertSame(5, $error->at);
+        self::assertSame(2, $error->textLine);
+    }
+
     public function testACarriageReturnAloneEndsALineAndOneBeforeALineFeedDoesNot(): void
     {
         self::assertSame(2, self::refusal("a: 1\rb: !!str c")->textLine);
