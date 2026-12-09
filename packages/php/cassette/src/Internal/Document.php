@@ -94,7 +94,7 @@ final class Document
     /** @param list<string> $of */
     private static function isOneOf(#[SensitiveParameter] string $name, #[SensitiveParameter] array $of): bool
     {
-        return array_any($of, static fn(string $one): bool => Text::sameName($name, $one));
+        return array_any($of, static fn(#[SensitiveParameter] string $one): bool => Text::sameName($name, $one));
     }
 
     private static function members(#[SensitiveParameter] string $inner, Rewrite $by): string
@@ -111,7 +111,7 @@ final class Document
         if ($found === []) {
             return $inner;
         }
-        $announced = array_any($found, static function (array $member) use ($by): bool {
+        $announced = array_any($found, static function (#[SensitiveParameter] array $member) use ($by): bool {
             $said = self::isOneOf($member[1], self::NAMING) ? Json::string($member[2]) : null;
 
             return $said !== null && $by->announces($said);
@@ -139,7 +139,10 @@ final class Document
             }
         }
 
-        return implode(',', array_map(static fn(string $item): string => self::value($item, $by), $all));
+        return implode(',', array_map(static fn(
+            #[SensitiveParameter]
+            string $item,
+        ): string => self::value($item, $by), $all));
     }
 
     /**

@@ -22,9 +22,15 @@ final class Strayed extends RuntimeException
         public readonly array $unused,
     ) {
         $lines = [
-            ...array_map(static fn(string $request): string => "asked, and not recorded: {$request}", $unmatched),
+            ...array_map(static fn(
+                #[SensitiveParameter]
+                string $request,
+            ): string => "asked, and not recorded: {$request}", $unmatched),
             ...array_map(
-                static fn(array $unused): string => "recorded, and not asked: {$unused[1]} (exchange {$unused[0]})",
+                static fn(
+                    #[SensitiveParameter]
+                    array $unused,
+                ): string => "recorded, and not asked: {$unused[1]} (exchange {$unused[0]})",
                 $unused,
             ),
         ];

@@ -48,7 +48,14 @@ final class Client implements HttpClientInterface
     public function __construct(Http $http)
     {
         $this->client = new MockHttpClient(
-            static fn(string $method, string $url, array $options): MockResponse
+            static fn(
+                #[SensitiveParameter]
+                string $method,
+                #[SensitiveParameter]
+                string $url,
+                #[SensitiveParameter]
+                array $options,
+            ): MockResponse
                 => self::answered($http, $method, $url, $options),
         );
     }

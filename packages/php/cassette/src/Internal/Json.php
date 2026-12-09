@@ -124,7 +124,10 @@ final class Json
             return str_replace($stand, "\0", $value);
         }
         if (\is_array($value)) {
-            return array_map(static fn(mixed $item): mixed => self::restored($item, $stand), $value);
+            return array_map(static fn(
+                #[SensitiveParameter]
+                mixed $item,
+            ): mixed => self::restored($item, $stand), $value);
         }
         if ($value instanceof stdClass) {
             foreach (get_object_vars($value) as $name => $held) {

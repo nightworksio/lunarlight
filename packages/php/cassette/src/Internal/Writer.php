@@ -46,7 +46,7 @@ final class Writer
         // spaces a line opens with is an indent, and half as long is two spaces a level.
         $json = Pcre::replacedBy(
             '/^ ++/m',
-            static fn(array $indent): string => str_repeat(' ', \strlen($indent[0]) >> 1),
+            static fn(#[SensitiveParameter] array $indent): string => str_repeat(' ', \strlen($indent[0]) >> 1),
             $json,
         ) . "\n";
         // No file is written that a reader with its default limits cannot read.

@@ -33,7 +33,10 @@ final class Refused extends RuntimeException
      */
     public static function leak(#[SensitiveParameter] array $places): self
     {
-        $listed = implode('', array_map(static fn(string $place): string => "\n- {$place}", $places));
+        $listed = implode('', array_map(static fn(
+            #[SensitiveParameter]
+            string $place,
+        ): string => "\n- {$place}", $places));
 
         return new self('leak', "the cassette would hold a credential:{$listed}", $places);
     }

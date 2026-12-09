@@ -59,7 +59,7 @@ final class Redact implements Message
 
     public function line(#[SensitiveParameter] string $text): string
     {
-        return Marked::outside($text, fn(string $piece): string => $this->redactor->text($piece));
+        return Marked::outside($text, fn(#[SensitiveParameter] string $piece): string => $this->redactor->text($piece));
     }
 
     public function header(string $name, #[SensitiveParameter] string $value): string

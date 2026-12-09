@@ -106,7 +106,7 @@ final class Reader
         $method = $request->field('method')->text('a method', self::method(...));
         $url = $request->field('url')->text(
             'an absolute URL without a login or a fragment',
-            static fn(string $url): ?string => self::isAddress($url) ? $url : null,
+            static fn(#[SensitiveParameter] string $url): ?string => self::isAddress($url) ? $url : null,
         );
         $latency = $at->optional('latency_ms')?->number('a number of milliseconds', 0xFFFF_FFFF);
 
@@ -142,9 +142,9 @@ final class Reader
             static fn(At $line): array => $line->text('a header, as `Name: value`', self::header(...)),
         );
         [$body, $text] = self::body($at->field('body'));
-        $has = static fn(string $wanted): bool => array_any(
+        $has = static fn(#[SensitiveParameter] string $wanted): bool => array_any(
             $lines,
-            static fn(array $line): bool => Text::sameName($line[0], $wanted),
+            static fn(#[SensitiveParameter] array $line): bool => Text::sameName($line[0], $wanted),
         );
         $empty = $body->bytes() === '';
         if ($has('content-length') && !$empty) {
@@ -187,7 +187,7 @@ final class Reader
         $scrubbed = $flag !== null;
         $given = array_values(array_filter(
             ['text', 'base64', 'omitted'],
-            static fn(string $form): bool => $at->optional($form) !== null,
+            static fn(#[SensitiveParameter] string $form): bool => $at->optional($form) !== null,
         ));
         if (\count($given) !== 1) {
             $at->wrong('a body in one of its forms: `text`, `base64` or `omitted`');
@@ -203,7 +203,10 @@ final class Reader
 
     private static function piece(At $piece): string
     {
-        return $piece->text('a piece of text', static fn(string $text): ?string => $text === '' ? null : $text);
+        return $piece->text('a piece of text', static fn(
+            #[SensitiveParameter]
+            string $text,
+        ): ?string => $text === '' ? null : $text);
     }
 
     private static function base64(#[SensitiveParameter] string $text): ?string

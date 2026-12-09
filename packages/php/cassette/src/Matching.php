@@ -115,7 +115,7 @@ final class Matching
             ? Marked::covers($query, $askedQuery)
             : array_all(
                 $this->query,
-                static fn(string $key): bool => self::sameEach(
+                static fn(#[SensitiveParameter] string $key): bool => self::sameEach(
                     self::values($query, $key),
                     self::values($askedQuery, $key),
                 ),
@@ -166,7 +166,7 @@ final class Matching
     {
         return \count($recorded) === \count($asked) && array_all(
             $recorded,
-            static fn(string $one, int $at): bool => Marked::covers($one, $asked[$at]),
+            static fn(#[SensitiveParameter] string $one, int $at): bool => Marked::covers($one, $asked[$at]),
         );
     }
 
@@ -227,7 +227,7 @@ final class Matching
         if (\is_array($recorded)) {
             return \is_array($asked) && \count($recorded) === \count($asked) && array_all(
                 $recorded,
-                static fn(mixed $one, int $at): bool => self::says($one, $asked[$at]),
+                static fn(#[SensitiveParameter] mixed $one, int $at): bool => self::says($one, $asked[$at]),
             );
         }
         if ($recorded instanceof stdClass) {
@@ -236,7 +236,7 @@ final class Matching
 
             return $given !== null && \count($names) === \count($given) && array_all(
                 $names,
-                static fn(mixed $held, int|string $name): bool => \array_key_exists($name, $given)
+                static fn(#[SensitiveParameter] mixed $held, int|string $name): bool => \array_key_exists($name, $given)
                     && self::says($held, $given[$name]),
             );
         }
