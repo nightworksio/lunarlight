@@ -1,5 +1,5 @@
 // What this package answers for a vector of `vectors/http/date/`, `retry-after/`,
-// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/` and `authorization/`, here and inside
+// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/` and `target/`, here and inside
 // workerd, as the Rust crate's `tests/vectors.rs` describes them.
 
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
@@ -25,6 +25,8 @@ import {
     type SameSite,
     SetCookie,
     StructuredError,
+    Target,
+    TargetError,
     dictionary,
     httpDate,
     linksOf,
@@ -86,6 +88,23 @@ export function answer(input: Fields): unknown {
                   parameters: media.parameters(),
                   written: media.written(),
               };
+    }
+    if (path.startsWith('target/')) {
+        fields(input, ['case', 'target']);
+        try {
+            const target = Target.read(text(input['target']));
+            return {
+                path: target.path(),
+                query: target.query() ?? null,
+                segments: target.segments(),
+                pairs: target.pairs().map(([name, value]) => [name, value ?? null]),
+            };
+        } catch (refused) {
+            if (refused instanceof TargetError) {
+                return { kind: refused.kind, at: refused.at };
+            }
+            throw refused;
+        }
     }
     if (path.startsWith('authorization/')) {
         fields(input, ['case', 'headers']);

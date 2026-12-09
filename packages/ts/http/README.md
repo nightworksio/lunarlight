@@ -128,6 +128,11 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
   that may pass, as a `GET` or a `HEAD` may.
 - `split` parts a text as RFC 3986 does, and `resolve` resolves a reference
   against a base strictly as its section 5.2 says, decoding nothing.
+- `Target.read` takes a request's target only in the one normal form every
+  reader agrees on, within 8,000 bytes or the bound given, and refuses any
+  other with a `TargetError` naming the rule and the byte: `segments` decodes
+  each segment once, a `%2F` kept inside it, and `pairs` gives the query's
+  parameters as they came.
 - `Authorization.read` reads the one `Authorization` a request carries, and
   `Authorization.parse` one value, as RFC 9110 writes credentials: `is`
   matches the scheme in any case, `bearer` is a `Bearer` token and `basic` a
@@ -172,7 +177,7 @@ every runtime this runs in has; nothing here stands in for it.
 The answers are those of `vectors/http/date/`, `retry-after/`,
 `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`,
 `link/`, `percent/`, `media/read/`, `cookie/`, `idempotency/`,
-`unanswered/`, `call/` and `authorization/read/`. The rest of the crate, its other fields, its request builders and
+`unanswered/`, `call/`, `authorization/read/` and `target/read/`. The rest of the crate, its other fields, its request builders and
 its port for a client, is Rust's alone.
 
 ## Lunarlight
