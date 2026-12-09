@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "target/read/refused/doubled-encoded-slash",
+  "input": {
+    "target": "/a/b%2F%2Fc"
+  },
+  "expect": {
+    "ok": {
+      "kind": "segment",
+      "at": 3
+    }
+  }
+}

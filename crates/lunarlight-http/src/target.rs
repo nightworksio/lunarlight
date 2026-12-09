@@ -7,11 +7,15 @@
 //! and the other not, the gate checks one path and the service serves
 //! another. So a target is taken only in a form that decodes to one path:
 //! no dot segment, no doubled slash, no `;` parameter, no encoded
-//! backslash, no percent-encoding of a byte that needs none, no byte
-//! outside what a URL's path and query are made of, no segment that a
-//! server trimming dots or spaces reads as another, and no query
-//! parameter whose name is encoded. What a gate and a service read in it
-//! can then differ only by the reserved characters an encoding keeps.
+//! backslash or control character, no percent-encoding of a byte that
+//! needs none, no byte outside what a URL's path and query are made of, no
+//! segment that a server trimming dots or spaces reads as another, and no
+//! query parameter whose name is encoded. An encoded slash is kept inside
+//! its segment, as `AC%2FDC` names one artist, but a server that decodes
+//! it before it resolves dot segments reads `a%2F..%2Fb` as `b`: so what
+//! stands between encoded slashes is held to the rules of a segment too.
+//! What a gate and a service read in it can then differ only by the
+//! reserved characters an encoding keeps.
 
 use std::fmt;
 
@@ -160,11 +164,15 @@ impl Target {
     }
 
     /// The first byte of a segment that a server trimming a trailing dot or
-    /// space reads as another: one whose decoding ends in either.
+    /// space reads as another: one whose decoding ends in either, before an
+    /// encoded slash or backslash or at its end.
     fn trimmed_fault(&self) -> Option<usize> {
         self.raw_segments().find_map(|(start, segment)| {
             let decoded = percent::decode(segment);
-            matches!(decoded.last(), Some(b'.' | b' ')).then_some(start)
+            pieces(&decoded)
+                .iter()
+                .any(|piece| matches!(piece.last(), Some(b'.' | b' ')))
+                .then_some(start)
         })
     }
 
@@ -189,12 +197,20 @@ impl fmt::Display for Target {
     }
 }
 
-/// The first byte of a dot segment, an empty one or a `;` in `path`.
+/// The first byte of a dot segment, an empty one or a `;` in `path`, or
+/// of a segment that an encoded slash or backslash parts into such a
+/// piece.
 fn segment_fault(path: &str) -> Option<usize> {
     let mut at: usize = 1;
     for segment in path.get(1..).unwrap_or_default().split('/') {
         let last = at.saturating_add(segment.len()) == path.len();
-        if matches!(segment, "." | "..") || (segment.is_empty() && !last) {
+        let decoded = percent::decode(segment);
+        let pieces = pieces(&decoded);
+        let parted = pieces.len() > 1
+            && pieces
+                .iter()
+                .any(|piece| matches!(*piece, b"" | b"." | b".."));
+        if matches!(segment, "." | "..") || (segment.is_empty() && !last) || parted {
             return Some(at);
         }
         if let Some(semicolon) = segment.find(';') {
@@ -205,8 +221,15 @@ fn segment_fault(path: &str) -> Option<usize> {
     None
 }
 
+/// What a decoded segment holds between its slashes and backslashes, as a
+/// server that decodes them before it reads the path parts it.
+fn pieces(decoded: &[u8]) -> Vec<&[u8]> {
+    decoded.split(|byte| matches!(byte, b'/' | b'\\')).collect()
+}
+
 /// The first fault of an escape in `raw`: a `%` without two hexadecimal
-/// digits, a backslash in the path, or a byte that needs no escape.
+/// digits, a backslash or a control character in the path, or a byte that
+/// needs no escape.
 fn escape_fault(raw: &str, path_end: usize) -> Option<(TargetKind, usize)> {
     raw.match_indices('%').find_map(|(at, _)| {
         let digits = raw
@@ -220,6 +243,9 @@ fn escape_fault(raw: &str, path_end: usize) -> Option<(TargetKind, usize)> {
         }
         if at < path_end && named == b'\\' {
             return Some((TargetKind::Segment, at));
+        }
+        if at < path_end && named.is_ascii_control() {
+            return Some((TargetKind::Control, at));
         }
         let needless = percent::Kept::UNRESERVED.keeps(named) || named == b'%';
         (at < path_end && needless).then_some((TargetKind::NeedlessEscape, at))
@@ -259,19 +285,24 @@ pub enum TargetKind {
     /// It is not a path from the root, or carries a fragment.
     NotOrigin,
     /// A `.` or `..` segment, an empty segment but the last, a `;`, or an
-    /// encoded backslash in the path.
+    /// encoded backslash in the path; or a segment that an encoded slash or
+    /// backslash parts into a `.`, a `..` or an empty piece.
     Segment,
     /// A byte a URL's path or query is not made of.
     Character,
     /// A `%` not followed by two hexadecimal digits.
     Escape,
+    /// A percent-encoding in the path of a control character, `%00` to
+    /// `%1F` or `%7F`, which a server may end a path at or split a line at.
+    Control,
     /// A percent-encoding in the path of an unreserved character or of
     /// `%` itself.
     NeedlessEscape,
     /// A segment's escapes decode to no UTF-8.
     Text,
-    /// A segment whose decoding ends in a dot or a space, which a server
-    /// trimming either reads as another.
+    /// A segment whose decoding ends in a dot or a space, at its end or
+    /// before an encoded slash or backslash, which a server trimming either
+    /// reads as another.
     Trimmed,
     /// A query parameter whose name holds a percent-encoding.
     EncodedName,
@@ -287,6 +318,7 @@ impl TargetKind {
             Self::Segment => "segment",
             Self::Character => "character",
             Self::Escape => "escape",
+            Self::Control => "control",
             Self::NeedlessEscape => "needless_escape",
             Self::Text => "text",
             Self::Trimmed => "trimmed",
@@ -301,13 +333,17 @@ impl fmt::Display for TargetKind {
             Self::TooLong => "the target is longer than is read",
             Self::NotOrigin => "a target is a path from the root, without a fragment",
             Self::Segment => {
-                "a target's path holds no dot segment, empty segment, `;` or encoded backslash"
+                "a target's path holds no dot segment, empty segment, `;` or encoded backslash, \
+                 encoded slashes included"
             }
             Self::Character => "a target holds only what a URL's path and query are made of",
             Self::Escape => "a `%` is not followed by two hexadecimal digits",
+            Self::Control => "a target's path escapes no control character",
             Self::NeedlessEscape => "a target's path escapes no unreserved character and no `%`",
             Self::Text => "a segment of the target's path decodes to no UTF-8",
-            Self::Trimmed => "a segment of the target's path ends in a dot or a space",
+            Self::Trimmed => {
+                "a segment of the target's path ends in a dot or a space, encoded slashes included"
+            }
             Self::EncodedName => "a query parameter's name holds no escape",
         })
     }

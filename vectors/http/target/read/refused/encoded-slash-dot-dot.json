@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "target/read/refused/encoded-slash-dot-dot",
+  "input": {
+    "target": "/public%2F..%2Fadmin"
+  },
+  "expect": {
+    "ok": {
+      "kind": "segment",
+      "at": 1
+    }
+  }
+}

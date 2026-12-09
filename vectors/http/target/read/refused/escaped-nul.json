@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "target/read/refused/escaped-nul",
+  "input": {
+    "target": "/a%00b"
+  },
+  "expect": {
+    "ok": {
+      "kind": "control",
+      "at": 2
+    }
+  }
+}

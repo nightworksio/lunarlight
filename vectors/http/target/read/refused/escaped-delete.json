@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "target/read/refused/escaped-delete",
+  "input": {
+    "target": "/a%7F"
+  },
+  "expect": {
+    "ok": {
+      "kind": "control",
+      "at": 2
+    }
+  }
+}

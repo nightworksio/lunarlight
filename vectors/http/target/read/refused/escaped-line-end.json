@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "target/read/refused/escaped-line-end",
+  "input": {
+    "target": "/a%0D%0Ab"
+  },
+  "expect": {
+    "ok": {
+      "kind": "control",
+      "at": 2
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "target/read/refused/dot-dot-before-encoded-backslash",
+  "input": {
+    "target": "/a/..%5Cb"
+  },
+  "expect": {
+    "ok": {
+      "kind": "segment",
+      "at": 3
+    }
+  }
+}

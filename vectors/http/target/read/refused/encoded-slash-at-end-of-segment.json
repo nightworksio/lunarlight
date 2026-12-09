@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "target/read/refused/encoded-slash-at-end-of-segment",
+  "input": {
+    "target": "/a/b%2F"
+  },
+  "expect": {
+    "ok": {
+      "kind": "segment",
+      "at": 3
+    }
+  }
+}

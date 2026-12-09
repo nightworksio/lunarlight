@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "target/read/refused/trailing-dot-before-encoded-slash",
+  "input": {
+    "target": "/b/a.%2Fc"
+  },
+  "expect": {
+    "ok": {
+      "kind": "trimmed",
+      "at": 3
+    }
+  }
+}

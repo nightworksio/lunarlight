@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "target/read/refused/trailing-space-before-encoded-slash",
+  "input": {
+    "target": "/b/a%20%2Fc"
+  },
+  "expect": {
+    "ok": {
+      "kind": "trimmed",
+      "at": 3
+    }
+  }
+}
