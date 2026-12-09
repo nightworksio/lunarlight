@@ -630,3 +630,121 @@ Every **(owner)** item below is decided; take it as written here.
         has 11 bytes of its budget left. The recommendation, for the owner
         to choose: raise the `bytes` budget by the loop's size and share
         it from there.
+
+## Q12 The review of 2026-12-09
+
+A review of the components that landed on 2026-12-08 and 2026-12-09 and of
+the architecture across the tree. The owner's choices are written into
+the items they decide.
+
+- [ ] **Q12.1 `webhook` takes the crypto port.** (agent:
+      `lunarlight-extractor`, M) `crates/lunarlight-webhook/Cargo.toml:31`
+      names `lunarlight-crypto-rustcrypto` as a dependency and `check.rs:211`
+      and `sign.rs:271` build it, where `signature`, `oauth` and
+      `activitypub` take `&impl Verifier`. The owner's choice: `webhook`
+      takes a `Verifier`, and a `Signer` behind `sign`, with the adapter a
+      dev-dependency; and an arch rule lets a core crate name an adapter
+      only as a dev-dependency.
+- [ ] **Q12.2 Rule 1 holds TypeScript's dependencies too.** (agent:
+      `lunarlight-architect`, S) PHP's `PackagesTest::refusal` refuses a
+      `require` at or above a package's layer; nothing reads a TS
+      `package.json`. Change: a `packages/ts/tools` test that mirrors it,
+      with the layers read from `table.rs`.
+- [ ] **Q12.3 A TS secret holds bytes.** (agent: `lunarlight-bindings`, M)
+      `packages/ts/secret/src/secret.ts:35` holds text only, so the TS key
+      constructors (`PrivateKey.fromPkcs8/fromPkcs1/fromSec1`,
+      `SharedKey.of`, `AgreementPrivateKey.of`, `AuthSecret.of`) take a
+      bare `Uint8Array`. The owner's choice: a `SecretBytes` in the secret
+      package, which those constructors take as Rust and PHP take `Secret`,
+      and beside which the four copies of `Held` become one.
+- [ ] **Q12.4 crypto's refusals say what was refused.** (agent:
+      `lunarlight-extractor`, S) A record size below 18 or a key id past
+      255 bytes is `Unsealable`, documented as no random bytes or no
+      cipher (`crypto/src/error.rs:143`), and `Refused` reads "not one this
+      implementation signs or verifies with" for a point off the curve.
+      Change: a bad coding is refused as a kind of its own, and `Refused`
+      covers agreeing and sealing, in every language, with vectors.
+- [ ] **Q12.5 `config` explains a YAML refusal as yaml does.** (agent:
+      `lunarlight-extractor`, S) `crates/lunarlight-config/src/problem.rs:50`
+      answers every `Kind::Yaml` as unreadable while turning on
+      `yaml/problem`. Change: it hands the kind to yaml's explanation.
+- [ ] **Q12.6 The twins name the same things alike.** (agent:
+      `lunarlight-bindings`, S) PHP's `Lunarlight\Yaml\Limits` is Rust's and
+      TS's `Options`; the public half of a key agreement is
+      `publicHalf`, `agreementPublic` and `agreement_public`; the push
+      constants are in core `crypto` in Rust and in the adapter packages in
+      PHP and TS. Change: one name for each, the constants in `crypto`.
+- [ ] **Q12.7 PHP `Agreement`'s plumbing is internal.** (agent:
+      `lunarlight-bindings`, S) `packages/php/crypto-rustcrypto/src/Agreement.php`
+      publishes `agree()`, which returns the raw agreed secret, and
+      `private()`, an OpenSSL key that prints. Change: they move under
+      `Internal\`.
+- [ ] **Q12.8 A `Secret` is taken by value or by reference by one rule.**
+      (agent: `lunarlight-extractor`, S) `PrivateKey::from_pkcs8` and
+      `SharedKey::new` take it by value, the other constructors by
+      reference. Change: by value where the bytes are kept as handed, by
+      reference where they are copied, written in the crate doc.
+- [ ] **Q12.9 A value a reader read does not print.** (agent:
+      `lunarlight-extractor`, M) Rule 3: yaml's `Document`, `Node` and
+      `Value` print a kind only, but `json::Value` derives `Debug`
+      (`json/src/document.rs:372`), as do `xml`'s `Document`, `Attribute`
+      and `Text` and `markdown::front::Field`, so `dbg!` of a token
+      response prints the token. Change: a `Debug` of kind and span on
+      each, with a test on each printer.
+- [ ] **Q12.10 Error places and fields are answers the vectors hold.**
+      (agent: `lunarlight-extractor`, then `lunarlight-bindings`, S)
+      `config::Error`'s `at()` and `line()` and `schedule::Error`'s field
+      are answered by all three languages and held by no vector. Change:
+      config's error vectors answer `{error, at, line}` and schedule's
+      `{error, field}`, and every runner follows.
+- [ ] **Q12.11 The redact digests are vectors or run live.** (agent:
+      `lunarlight-bindings`, M) `packages/ts/redact/test/rust/expected.txt`
+      is a second parity channel, rewritten by hand when the crate's
+      answers change. Change: each case behind a changed digest is a
+      vector, and the comparison runs against the probe in CI.
+- [ ] **Q12.12 Each crypto adapter package answers its own vectors.**
+      (agent: `lunarlight-bindings`, S) PHP's core `crypto` runner answers
+      the Ed25519 cases through the adapter, so the adapter's mutation run
+      lacks them; TS's adapter answers them itself. Change: as TS does.
+- [ ] **Q12.13 One conformance suite for the crypto ports.** (agent:
+      `lunarlight-extractor`, M) `Signer`, `Verifier`, `Sealer`,
+      `BoxSealer`, `KeyAgreement` and `PushSealer` each have `RustCrypto`
+      and testkit's `FakeCrypto`, whose contract is prose. Change:
+      `crypto_conformance` cases in testkit run against both and are
+      offered to any adapter, as `files`, `kv`, `lease` and `sql` have.
+- [ ] **Q12.14 A runner refuses a kind it does not know.** (agent: per
+      runner, S) yaml's Rust and TS runners answer anything under `edit/`
+      that is not `put/` as `set`; PHP schedule answers any input as a
+      window, PHP codegen an unknown step as `dedent`, PHP push vectors
+      fall through to `openedCoded`, and the TS crypto adapter answers any
+      case outside `READS` as an Ed25519 check. Change: each names every
+      kind and throws on the rest.
+- [ ] **Q12.15 `Regions` is bounded and linear.** (agent:
+      `lunarlight-extractor`, then `lunarlight-bindings`, S)
+      `config/src/region.rs:190` rescans and copies the whole text once
+      per region of an owner, in all three languages, and takes no
+      `Limits`. Change: `Limits`, one pass with a stack of open marks, and
+      vectors of nested regions of one owner at the bound. Its doc
+      (`region.rs:235`) says an open pairs with the first close of its
+      owner, where every implementation drops it at any close: the doc
+      follows the code, with a vector of a stray close between.
+- [ ] **Q12.16 SPEC names every component, and says which have twins.**
+      (agent: `lunarlight-architect`, S) `lunarlight-config` is in the
+      table and TODO but not in SPEC, `l2.md` or the fuzz lists; five
+      headings say "Rust only" of components with packages (`glob`,
+      `yaml`, `sse`, `codeowners`), and yaml's and crypto's sections lag
+      their code. Change: the docs, and an arch rule that SPEC 2.2's
+      diagram, SPEC 2.3's table and each `lN.md` heading name exactly the
+      table's components, "(Rust only)" exactly where there is no package.
+- [ ] **Q12.17 Rule 4 holds at a pushed batch.** (agent:
+      `lunarlight-architect`, S) AGENTS.md asks for vectors "in the same
+      PR" and for one package per commit, which a component with twins
+      cannot both keep. The owner's choice: every implementation passes
+      the vectors at the last commit of a pushed batch, each commit
+      builds, and `vectors-touched` checks the pushed range.
+- [ ] **Q12.18 ADR-0008 names `schedule` beside `statement`.** (agent:
+      `lunarlight-architect`, S) `schedule::Error` keeps the rule without a
+      `Place`, as `statement` does.
+- [ ] **Q12.19 Boxes that landed.** Q1.1, Q1.3, Q1.4, Q1.5, Q1.6, Q2.4,
+      Q3.1, Q9.2, Q9.4 and Q9.5 are in the tree and are ticked with the
+      first batch that passes.
