@@ -237,8 +237,9 @@ carries but leaves out of its default or its layer's feature.
 The bindings and the harnesses, which run the components to prove them (the
 fuzz targets, and the probes that answer for Rust in TypeScript tests), stand
 above it: they may use any component and the `lunarlight` crate, and none
-uses them, but that `wasm` reaches every engine through `bridge`, the
-surface of JSON and bytes that a binding to any language is a layer over.
+uses them, but that `php` and `wasm` reach every engine through `bridge`,
+the surface of JSON and bytes that a binding to any language is a layer
+over.
 Nothing else uses the `lunarlight` crate.
 `lunarlight-arch` is tooling outside them: it uses no component and none uses it.
 
@@ -263,7 +264,8 @@ Each layer's components are described in a file of their own:
 A binding carries a component where Rust is its engine in that language.
 Where it does, the component's package hands its work over whenever the
 binding loads at the package's own version, and answers with its own code
-otherwise.
+otherwise. Every binding is glue over `bridge`; a port only the host can
+answer is asked through its question loop.
 
 | Component | PHP | TypeScript | `ext-lunarlight` | wasm module | Why |
 |-----------|-----|------------|------------------|-------------|-----|
