@@ -120,7 +120,7 @@ final class Bridge
             throw new ValueError("{$direction} is no direction; it is ltr or rtl");
         }
         $errors = \is_array($answer['errors'] ?? null)
-            ? array_map(self::kind(...), self::texts($answer['errors']))
+            ? Lists::map(self::kind(...), self::texts($answer['errors']))
             : [];
 
         // The value is read last, as the extension reads it, so that each says the same of an answer with two faults.
