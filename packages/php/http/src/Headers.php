@@ -58,7 +58,13 @@ final class Headers
         if ($after === null) {
             return null;
         }
-        $after = preg_replace('/^' . self::WHITE_SPACE . '+|' . self::WHITE_SPACE . '+$/uD', '', $after);
+        // The run at the end is tried only where a run starts: tried at every character, a long run
+        // inside the field is read again from each of its characters by PCRE without its JIT.
+        $after = preg_replace(
+            '/^' . self::WHITE_SPACE . '++|(?<!' . self::WHITE_SPACE . ')' . self::WHITE_SPACE . '++$/uD',
+            '',
+            $after,
+        );
         if ($after === null) {
             return null;
         }

@@ -31,4 +31,21 @@ final class TimestampTest extends TestCase
             self::assertNull(Timestamp::parse($text), $text);
         }
     }
+
+    /**
+     * Annotations are read as RFC 9557 writes them, however many parts a time zone's name has and
+     * however many keys follow it: no part, key or value takes a frame of PCRE's stack.
+     */
+    public function testAnnotationsAreReadHoweverManyThereAre(): void
+    {
+        $moment = '2026-01-01T00:00:00Z';
+        foreach (['[!Europe/Amsterdam]', '[a=b-c-d][_x-1=Y]', '[a' . str_repeat('/a', 20_000) . ']'
+            . str_repeat('[u-ca=x-y]', 20_000), '[a=b' . str_repeat('-c', 20_000) . ']'] as $annotations) {
+            self::assertSame([1_767_225_600, 0], Timestamp::parse($moment . $annotations), $annotations);
+        }
+        foreach (['[Europe/]', '[Europe//Amsterdam]', '[Europe/Amsterdam', '[a=b-]', '[a=]', '[=b]', '[A=b]',
+            '[Etc/GMT+1][a=b', '[a/b][c=d]x', '[a][!b=c]'] as $annotations) {
+            self::assertNull(Timestamp::parse($moment . $annotations), $annotations);
+        }
+    }
 }

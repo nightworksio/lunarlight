@@ -76,7 +76,9 @@ final readonly class IdempotencyKey implements Stringable
         }
         $value = trim($sent[0][1], " \t");
         if (str_starts_with($value, '"')) {
-            if (preg_match('/\A"((?:[^"\\\\]|\\\\["\\\\])*)"\z/', $value, $quoted) !== 1) {
+            // A run of plain bytes, or an escape, is taken whole and never given back, which no
+            // match needs, so that a long string takes no frame of PCRE's stack for each byte.
+            if (preg_match('/\A"((?:[^"\\\\]++|\\\\["\\\\])*+)"\z/', $value, $quoted) !== 1) {
                 return null;
             }
             $value = (string) preg_replace('/\\\\(.)/', '$1', $quoted[1]);

@@ -40,11 +40,20 @@ final class Timestamp
         . '([0-9]{2})(?:(:?)([0-9]{2})(?:\6([0-9]{2})(?:[.,]([0-9]{1,9}))?)?)?'
         . '(?:[Zz]|([+-])([0-9]{2})(?:(:?)([0-9]{2})(?:\12([0-9]{2})(?:[.,]([0-9]{1,9}))?)?)?)(\[.*)?$/D';
 
-    /** A part of a time zone's name in an annotation, as RFC 9557 writes one. */
-    private const string ZONE_PART = '[_.A-Za-z][_.+\-0-9A-Za-z]*';
+    /** What a part of a time zone's name in an annotation starts with, as RFC 9557 writes one. */
+    private const string ZONE_STARTS = '_.ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 
-    /** An annotation of a key and its values, flagged `!` where it is critical. */
-    private const string ANNOTATION = '/^\[(!?)[_a-z][_\-0-9a-z]*=[0-9A-Za-z]+(?:-[0-9A-Za-z]+)*\]/';
+    /** What the rest of a part of a time zone's name is made of. */
+    private const string ZONE_GOES_ON = '_.+-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+
+    /** What the key of an annotation starts with. */
+    private const string KEY_STARTS = '_abcdefghijklmnopqrstuvwxyz';
+
+    /** What the rest of the key of an annotation is made of. */
+    private const string KEY_GOES_ON = '_-0123456789abcdefghijklmnopqrstuvwxyz';
+
+    /** What a value of an annotation is made of; its values are parted by `-`. */
+    private const string VALUE = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 
     /**
      * The moment `text` names, as its seconds since 1970 and the nanoseconds after them, from 0 to
@@ -122,24 +131,66 @@ final class Timestamp
                 return false;
             }
             $at = \strlen($zone[0]);
-        } elseif (preg_match('/^\[!?' . self::ZONE_PART . '/', $rest, $first) === 1) {
+        } else {
+            $start = str_starts_with($rest, '[!') ? 2 : 1;
+            $end = self::zonePart($rest, $start);
             // A name followed by `=` is a key: there is no time zone, and the key is read below.
-            if (substr($rest, \strlen($first[0]), 1) !== '=') {
-                if (preg_match('/^\[!?' . self::ZONE_PART . '(?:\/' . self::ZONE_PART . ')*\]/', $rest, $zone) !== 1) {
+            if ($end > $start && ($rest[$end] ?? '') !== '=') {
+                while (($rest[$end] ?? '') === '/' && ($next = self::zonePart($rest, $end + 1)) > $end + 1) {
+                    $end = $next;
+                }
+                if (($rest[$end] ?? '') !== ']') {
                     return false;
                 }
-                $at = \strlen($zone[0]);
+                $at = $end + 1;
             }
         }
         // Anything else that opens with a bracket is read as a key, and refused as none.
         while ($at < \strlen($rest)) {
-            if (preg_match(self::ANNOTATION, substr($rest, $at), $annotation) !== 1 || $annotation[1] === '!') {
+            $at = self::annotation($rest, $at);
+            if ($at === null) {
                 return false;
             }
-            $at += \strlen($annotation[0]);
         }
 
         return true;
+    }
+
+    /**
+     * Where the part of a time zone's name at byte `at` of `text` ends, or `at` where none starts
+     * there. The parts, the keys and the values are read a run of bytes at a time: a pattern that
+     * repeats a part takes a frame of PCRE's stack for each, and gives up on some thousands.
+     */
+    private static function zonePart(#[SensitiveParameter] string $text, int $at): int
+    {
+        return strspn($text, self::ZONE_STARTS, $at, 1) === 1
+            ? $at + 1 + strspn($text, self::ZONE_GOES_ON, $at + 1)
+            : $at;
+    }
+
+    /**
+     * Where the annotation of a key and its values at byte `at` of `text` ends, or null where none
+     * starts there or it is critical: a `!` is no start of a key.
+     */
+    private static function annotation(#[SensitiveParameter] string $text, int $at): ?int
+    {
+        if (($text[$at] ?? '') !== '[' || strspn($text, self::KEY_STARTS, $at + 1, 1) !== 1) {
+            return null;
+        }
+        $end = $at + 2 + strspn($text, self::KEY_GOES_ON, $at + 2);
+        if (($text[$end] ?? '') !== '=') {
+            return null;
+        }
+        // The `=` before the first value, and the `-` before each after it.
+        do {
+            $value = strspn($text, self::VALUE, $end + 1);
+            if ($value === 0) {
+                return null;
+            }
+            $end += 1 + $value;
+        } while (($text[$end] ?? '') === '-');
+
+        return ($text[$end] ?? '') === ']' ? $end + 1 : null;
     }
 
     /** The nanoseconds a fraction's digits name, or 0 where it has none. */

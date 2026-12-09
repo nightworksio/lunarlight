@@ -59,6 +59,22 @@ final class HttpTest extends TestCase
         }
     }
 
+    /**
+     * A long run of white space inside the field is read once, also by PCRE without its JIT, which
+     * would read it again from each of its characters were its end tried at every one.
+     */
+    public function testALongRunOfWhiteSpaceInARetryAfterIsReadOnce(): void
+    {
+        $run = str_repeat(" \u{3000}", 100_000);
+        $jit = ini_set('pcre.jit', '0');
+        try {
+            self::assertSame(5.0, Headers::retryAfter([['Retry-After', "{$run}5{$run}"]]));
+            self::assertNull(Headers::retryAfter([['Retry-After', "5{$run}5{$run}"]]));
+        } finally {
+            ini_set('pcre.jit', (string) $jit);
+        }
+    }
+
     public function testAWaitIsMeasuredFromTheResponseDateToTheOneItNames(): void
     {
         $headers = [['Date', 'Sun, 06 Nov 1994 08:49:37 GMT'], ['Retry-After', 'Sun, 06 Nov 1994 08:51:37 GMT']];
