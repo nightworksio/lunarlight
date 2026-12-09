@@ -13,6 +13,21 @@ use Lunarlight\Tools\Files;
 use Lunarlight\Tools\Package;
 use Lunarlight\Tools\RustConstants;
 use Lunarlight\Tools\VectorsTestCase;
+use PhpParser\Node;
+use PhpParser\Node\Attribute;
+use PhpParser\Node\AttributeGroup;
+use PhpParser\Node\ComplexType;
+use PhpParser\Node\Expr\ArrowFunction;
+use PhpParser\Node\Expr\Closure;
+use PhpParser\Node\Expr\Variable;
+use PhpParser\Node\FunctionLike;
+use PhpParser\Node\Identifier;
+use PhpParser\Node\Name;
+use PhpParser\Node\NullableType;
+use PhpParser\Node\Param;
+use PhpParser\Node\UnionType;
+use PhpParser\NodeFinder;
+use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
@@ -302,7 +317,112 @@ final class PackagesTest extends TestCase
             }
         }
 
+        foreach (self::closureParameters($package) as $place => $parameter) {
+            if (self::isShownInAClosure($parameter)) {
+                $shown[] = $place;
+            }
+        }
+
         self::assertSame([], $shown, 'give it #[\SensitiveParameter]');
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function closures(): iterable
+    {
+        yield 'a text' => ['static fn(string $text): int => 1;', true];
+        yield 'nothing said of its type' => ['static fn($any): int => 1;', true];
+        yield 'a text or nothing' => ['function (?string $text): void {};', true];
+        yield 'a list or a number' => ['static fn(array|int $either): int => 1;', true];
+        yield 'a text kept out' => ['static fn(#[SensitiveParameter] string $text): int => 1;', false];
+        yield 'a text kept out by its whole name' => [
+            'static fn(#[\SensitiveParameter] string $text): int => 1;',
+            false,
+        ];
+        yield 'a number' => ['static fn(int $count): int => 1;', false];
+        yield 'an object' => ['static fn(Secret $key): int => 1;', false];
+        yield 'both kinds of object at once' => ['static fn(Secret&Stringable $key): int => 1;', false];
+        yield 'a name a programmer wrote' => ['static fn(string $name): int => 1;', false];
+    }
+
+    /**
+     * A closure's parameter is in a stack trace as a method's is, so it is held to the same
+     * rule: it holds no text, or keeps it out.
+     */
+    #[DataProvider('closures')]
+    public function testAClosureSParameterIsShownWhereItHoldsText(string $code, bool $shown): void
+    {
+        $parsed = (new ParserFactory())->createForNewestSupportedVersion()->parse("<?php {$code}");
+        self::assertIsArray($parsed);
+        $closure = (new NodeFinder())->findFirst($parsed, self::isClosure(...));
+        self::assertInstanceOf(FunctionLike::class, $closure);
+        $parameter = $closure->getParams()[0] ?? null;
+        self::assertInstanceOf(Param::class, $parameter);
+        self::assertSame($shown, self::isShownInAClosure($parameter));
+    }
+
+    /**
+     * Every parameter of every closure and arrow function under the package's `src`, by its file,
+     * line and name.
+     *
+     * @return iterable<string, Param>
+     */
+    private static function closureParameters(Package $package): iterable
+    {
+        $parser = (new ParserFactory())->createForNewestSupportedVersion();
+        $files = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator("{$package->directory}/src", FilesystemIterator::SKIP_DOTS),
+        );
+        foreach ($files as $file) {
+            self::assertInstanceOf(SplFileInfo::class, $file);
+            $parsed = $parser->parse(Files::read($file->getPathname()));
+            self::assertIsArray($parsed);
+            $path = substr($file->getPathname(), \strlen("{$package->directory}/"));
+            foreach ((new NodeFinder())->find($parsed, self::isClosure(...)) as $closure) {
+                self::assertInstanceOf(FunctionLike::class, $closure);
+                foreach ($closure->getParams() as $parameter) {
+                    $name = $parameter->var instanceof Variable && \is_string($parameter->var->name)
+                        ? $parameter->var->name
+                        : '';
+                    yield "{$path}:{$parameter->getStartLine()} fn(\${$name})" => $parameter;
+                }
+            }
+        }
+    }
+
+    private static function isClosure(Node $node): bool
+    {
+        return $node instanceof Closure || $node instanceof ArrowFunction;
+    }
+
+    private static function isShownInAClosure(Param $parameter): bool
+    {
+        $name = $parameter->var instanceof Variable ? $parameter->var->name : null;
+        $kept = array_any(
+            $parameter->attrGroups,
+            static fn(AttributeGroup $group): bool => array_any(
+                $group->attrs,
+                static fn(Attribute $attribute): bool => $attribute->name->toString() === SensitiveParameter::class,
+            ),
+        );
+
+        return !$kept
+            && !\in_array($name, self::WRITTEN_BY_A_PROGRAMMER, true)
+            && self::writtenHoldsText($parameter->type);
+    }
+
+    /** Whether a type as it is written may hold a text, as {@see self::holdsText()} reads one. */
+    private static function writtenHoldsText(Identifier|Name|ComplexType|null $type): bool
+    {
+        if ($type instanceof UnionType) {
+            return array_any($type->types, self::writtenHoldsText(...));
+        }
+        if ($type instanceof NullableType) {
+            return self::writtenHoldsText($type->type);
+        }
+
+        return $type === null
+            || (($type instanceof Identifier || $type instanceof Name)
+                && \in_array($type->toString(), ['array', 'iterable', 'mixed', 'string', 'Throwable'], true));
     }
 
     /**
