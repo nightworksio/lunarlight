@@ -50,12 +50,14 @@ mod runner {
         inert, masks, output,
     };
     use lunarlight_secret::Secret;
-    use lunarlight_testkit::vectors::answer_every;
+    use lunarlight_testkit::vectors::Vector;
     use serde_json::{Value, json};
 
+    /// `vectors/ci/`, read when each test runs.
+    const VECTORS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/ci");
+
     fn vectors() -> Vec<(String, String)> {
-        let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/ci");
-        lunarlight_testkit::vectors::read(directory).unwrap()
+        lunarlight_testkit::vectors::read(VECTORS).unwrap()
     }
 
     fn text<'v>(input: &'v Value, name: &str) -> &'v str {
@@ -193,14 +195,12 @@ mod runner {
 
     #[test]
     fn every_vector_is_answered() {
-        answer_every(vectors(), |text| {
-            let mut vector: Value = serde_json::from_str(&text).unwrap();
-            let case = vector["case"].as_str().unwrap().to_owned();
-            let answer = match answer(&case, &vector["input"]) {
+        lunarlight_testkit::vectors::answer_vectors(VECTORS, "ci", |vector: Vector| {
+            let answer = match answer(&vector.case, &vector.input) {
                 Ok(answer) => json!({ "ok": answer }),
                 Err(kind) => json!({ "error": kind }),
             };
-            (vector["expect"].take(), answer)
+            (vector.expect, answer)
         })
         .unwrap();
     }

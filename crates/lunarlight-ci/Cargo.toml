@@ -31,7 +31,7 @@ serde_json.workspace = true
 
 [dev-dependencies]
 # Every vector answered, and every wrong answer named at once.
-lunarlight-testkit.workspace = true
+lunarlight-testkit = { workspace = true, features = ["vectors"] }
 
 [lints]
 workspace = true
