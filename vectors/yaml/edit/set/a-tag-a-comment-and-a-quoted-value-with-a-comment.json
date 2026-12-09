@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/set/a-tag-a-comment-and-a-quoted-value-with-a-comment",
+  "input": {
+    "text": "a: !t # c\n  \"x\" # d\nb: 1\n",
+    "path": [
+      "a"
+    ],
+    "value": "new",
+    "tags": true
+  },
+  "expect": {
+    "ok": "a: \"new\" # d\nb: 1\n"
+  }
+}

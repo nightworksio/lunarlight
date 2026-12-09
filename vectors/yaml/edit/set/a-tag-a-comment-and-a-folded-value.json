@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/set/a-tag-a-comment-and-a-folded-value",
+  "input": {
+    "text": "a: !t # c\n  >\n  x\nb: 1\n",
+    "path": [
+      "a"
+    ],
+    "value": "new\nline",
+    "tags": true
+  },
+  "expect": {
+    "ok": "a: \"new\\nline\"\nb: 1\n"
+  }
+}

@@ -460,10 +460,8 @@ fn index(step: &str) -> Option<usize> {
 /// past its closing quote. A `'` is written twice inside single quotes, and
 /// `\` escapes the character after it inside double quotes.
 fn closing(text: &str, start: usize) -> Option<usize> {
-    let tag = written_tag(text, start).map_or(0, str::len);
-    let own = text.get(start.saturating_add(tag)..)?;
-    let own = own.trim_start_matches([' ', '\t', '\n', '\r']);
-    let at = text.len().saturating_sub(own.len());
+    let at = own(text, start);
+    let own = text.get(at..)?;
     let quote = own.chars().next()?;
     let mut characters = own.char_indices().skip(1);
     while let Some((offset, character)) = characters.next() {
@@ -481,6 +479,28 @@ fn closing(text: &str, start: usize) -> Option<usize> {
         }
     }
     None
+}
+
+/// Where the scalar whose properties start at byte `start` starts itself:
+/// past its tag, and the white space and the comments that may stand
+/// between a tag and its scalar.
+fn own(text: &str, start: usize) -> usize {
+    let tag = written_tag(text, start).map_or(0, str::len);
+    let mut at = start.saturating_add(tag);
+    loop {
+        let rest = text.get(at..).unwrap_or_default();
+        let past = rest.trim_start_matches([' ', '\t', '\n', '\r']);
+        let comment = if past.starts_with('#') {
+            past.find(['\n', '\r']).unwrap_or(past.len())
+        } else {
+            0
+        };
+        at = at.saturating_add(rest.len().saturating_sub(past.len()));
+        if comment == 0 {
+            return at;
+        }
+        at = at.saturating_add(comment);
+    }
 }
 
 /// The column of byte `at`: how many bytes stand before it on its line.
