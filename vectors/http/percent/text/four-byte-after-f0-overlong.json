@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "percent/text/four-byte-after-f0-overlong",
+  "input": {
+    "text": "%F0%80%80%80"
+  },
+  "expect": {
+    "ok": {
+      "kind": "text",
+      "at": 0
+    }
+  }
+}

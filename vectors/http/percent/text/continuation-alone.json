@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "percent/text/continuation-alone",
+  "input": {
+    "text": "a%80"
+  },
+  "expect": {
+    "ok": {
+      "kind": "text",
+      "at": 1
+    }
+  }
+}

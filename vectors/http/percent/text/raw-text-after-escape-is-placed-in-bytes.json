@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "percent/text/raw-text-after-escape-is-placed-in-bytes",
+  "input": {
+    "text": "é%FF"
+  },
+  "expect": {
+    "ok": {
+      "kind": "text",
+      "at": 2
+    }
+  }
+}

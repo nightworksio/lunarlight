@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "percent/text/two-broken-escapes-first-named",
+  "input": {
+    "text": "1%2%"
+  },
+  "expect": {
+    "ok": {
+      "kind": "escape",
+      "at": 1
+    }
+  }
+}

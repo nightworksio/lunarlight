@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "percent/text/three-byte-common",
+  "input": {
+    "text": "%E2%82%AC"
+  },
+  "expect": {
+    "ok": "€"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "percent/text/lead-past-f4",
+  "input": {
+    "text": "%F5%80%80%80"
+  },
+  "expect": {
+    "ok": {
+      "kind": "text",
+      "at": 0
+    }
+  }
+}

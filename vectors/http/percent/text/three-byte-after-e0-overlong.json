@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "percent/text/three-byte-after-e0-overlong",
+  "input": {
+    "text": "%E0%80%80"
+  },
+  "expect": {
+    "ok": {
+      "kind": "text",
+      "at": 0
+    }
+  }
+}

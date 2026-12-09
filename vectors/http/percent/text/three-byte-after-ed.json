@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "percent/text/three-byte-after-ed",
+  "input": {
+    "text": "%ED%9F%BF"
+  },
+  "expect": {
+    "ok": "퟿"
+  }
+}

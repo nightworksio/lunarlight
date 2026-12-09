@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "percent/text/four-byte-after-f1",
+  "input": {
+    "text": "%F1%80%80%80"
+  },
+  "expect": {
+    "ok": "񀀀"
+  }
+}

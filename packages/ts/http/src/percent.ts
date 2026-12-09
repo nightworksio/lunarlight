@@ -2,7 +2,7 @@
 // writes and reads it: one encoder and two decoders, so that every part of a URL is written and read
 // alike. Neither decoder reads `+` as a space: that is a form's rule, not a URL's.
 
-import { type Bytes, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
 
 /** The unreserved characters (RFC 3986, section 2.3), which mean the same escaped or not. */
 export const UNRESERVED = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
@@ -54,7 +54,7 @@ export function percentEncode(bytes: Uint8Array | string, kept = ''): string {
  * they name and anything else as itself: a `%` without two hexadecimal digits after it is a `%`.
  */
 export function percentDecode(text: string): Bytes {
-    return decoded(utf8(text)).bytes;
+    return Uint8Array.from(decoded(text).named, ([byte]) => byte);
 }
 
 /**
@@ -63,81 +63,75 @@ export function percentDecode(text: string): Bytes {
  * of the text whose decoding is no UTF-8.
  */
 export function percentDecodeText(text: string): string {
-    const written = utf8(text);
-    const { bytes, places, broken } = decoded(written);
+    const { named, broken } = decoded(text);
     if (broken !== undefined) {
         throw new PercentError('escape', broken);
     }
-    const valid = validUpTo(bytes);
-    if (valid < bytes.length) {
-        throw new PercentError('text', places[valid] ?? written.length);
+    const invalid = firstInvalid(named);
+    if (invalid !== undefined) {
+        throw new PercentError('text', invalid);
     }
-    // Every byte is part of a whole character, so the text is there.
-    return textOf(bytes) ?? '';
+    // Every byte is part of a whole character, so nothing is replaced.
+    return lossy(Uint8Array.from(named, ([byte]) => byte));
 }
 
-/** The bytes `written` names, where in it each was written, and the first `%` that starts no escape. */
-function decoded(written: Uint8Array): {
-    bytes: Bytes;
-    places: number[];
+/**
+ * Each byte `text` names, beside the byte of its UTF-8 it is written at, and the first `%` that
+ * starts no escape.
+ */
+function decoded(text: string): {
+    named: (readonly [number, number])[];
     broken: number | undefined;
 } {
-    const bytes: number[] = [];
-    const places: number[] = [];
+    const named: (readonly [number, number])[] = [];
     let broken: number | undefined;
-    for (let at = 0; at < written.length;) {
-        const byte = written[at] ?? 0;
-        places.push(at);
-        const high = digit(written[at + 1]);
-        const low = digit(written[at + 2]);
-        if (byte === 0x25 && high !== undefined && low !== undefined) {
-            bytes.push(high * 16 + low);
+    let at = 0;
+    for (const [piece] of text.matchAll(/%[0-9A-Fa-f]{2}|[^%]+|%/gu)) {
+        if (piece === '%') {
+            broken ??= at;
+            named.push([0x25, at]);
+            at += 1;
+        } else if (piece.startsWith('%')) {
+            named.push([Number.parseInt(piece.slice(1), 16), at]);
             at += 3;
         } else {
-            if (byte === 0x25) {
-                broken ??= at;
+            for (const byte of utf8(piece)) {
+                named.push([byte, at]);
+                at += 1;
             }
-            bytes.push(byte);
-            at += 1;
         }
     }
-    return { bytes: Uint8Array.from(bytes), places, broken };
+    return { named, broken };
 }
 
-/** The value of the hexadecimal digit `byte`, in either case. */
-function digit(byte: number | undefined): number | undefined {
-    if (byte === undefined) {
-        return undefined;
-    }
-    const value = Number.parseInt(String.fromCharCode(byte), 16);
-    return Number.isNaN(value) ? undefined : value;
-}
-
-/** How many bytes from the first of `bytes` are whole characters of UTF-8, as Rust counts them. */
-function validUpTo(bytes: Uint8Array): number {
-    let at = 0;
-    while (at < bytes.length) {
-        const lead = bytes[at] ?? 0;
-        const [length, low, high] = shape(lead);
-        if (length === 0) {
-            return at;
-        }
-        for (let next = 1; next < length; next += 1) {
-            const byte = bytes[at + next];
-            const [from, to] = next === 1 ? [low, high] : [0x80, 0xbf];
-            if (byte === undefined || byte < from || byte > to) {
+/**
+ * Where the first byte of `named` that starts no whole character of UTF-8 is written, as Rust finds
+ * it, or nothing where each is part of one.
+ */
+function firstInvalid(named: readonly (readonly [number, number])[]): number | undefined {
+    let start = 0;
+    let left = 0;
+    let [low, high] = [0x80, 0xbf];
+    for (const [byte, at] of named) {
+        if (left === 0) {
+            const [length, first, last] = shape(byte);
+            if (length === 0) {
                 return at;
             }
+            [start, left, low, high] = [at, length - 1, first, last];
+        } else if (byte < low || byte > high) {
+            return start;
+        } else {
+            [left, low, high] = [left - 1, 0x80, 0xbf];
         }
-        at += length;
     }
-    return at;
+    return left === 0 ? undefined : start;
 }
 
 /** How long a character that starts with `lead` is, and the range its second byte is in. */
-function shape(lead: number): [number, number, number] {
+function shape(lead: number): readonly [number, number, number] {
     if (lead < 0x80) {
-        return [1, 0, 0];
+        return [1, 0x80, 0xbf];
     }
     if (lead >= 0xc2 && lead <= 0xdf) {
         return [2, 0x80, 0xbf];
