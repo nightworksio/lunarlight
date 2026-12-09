@@ -415,13 +415,8 @@ fn reached(code: &str, tail: &str, kind: SourceType) -> bool {
 
 #[test]
 fn a_deep_tail_after_any_code_is_weighed_or_not_read() {
-    let mut seed: u64 = 0x2545_f491_4f6c_dd1d;
-    let mut next = |most: usize| {
-        seed ^= seed << 13;
-        seed ^= seed >> 7;
-        seed ^= seed << 17;
-        usize::try_from(seed >> 33).unwrap() % most
-    };
+    let mut seeded = lunarlight_testkit::Seeded::new(0x2545_f491_4f6c_dd1d);
+    let mut next = |most: usize| seeded.below(most);
     for _ in 0..3_000 {
         let mut code = String::new();
         for _ in 0..=next(12) {
