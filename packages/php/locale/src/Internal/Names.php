@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Locale\Internal;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Pcre;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Locale\Tag;
@@ -75,7 +76,11 @@ final class Names
         $keys = explode(' ', Cldr::line('names', 'keys'));
         $names = explode('|', Cldr::line('names', $kind));
         foreach ([[$script, $region], [null, $region], [$script, null], [null, null]] as $form) {
-            $key = implode('-', array_filter([$language, ...$form], static fn(?string $part): bool => $part !== null));
+            $parts = Lists::filter(
+                [$language, ...$form],
+                static fn(#[SensitiveParameter] ?string $part): bool => $part !== null,
+            );
+            $key = implode('-', $parts);
             $at = array_search($key, $keys, true);
             if (\is_int($at) && ($names[$at] ?? '') !== '') {
                 return $names[$at];
