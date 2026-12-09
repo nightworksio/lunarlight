@@ -393,13 +393,16 @@ final class Jar
         return (int) $time->format('U') * self::MICROSECONDS + (int) $time->format('u');
     }
 
-    /** When `cookie`, set at `now`, expires: its `Max-Age` from now, or else its `Expires`, held to 400 days. */
+    /**
+     * When `cookie`, set at `now`, expires: its `Max-Age` from now, or else its `Expires`, held to 400
+     * days, as a cookie written with a longer `Max-Age` is too.
+     */
     private static function expiry(SetCookie $cookie, int $now): ?int
     {
         $after = static fn(int $seconds): int => min($now + $seconds * self::MICROSECONDS, self::LAST);
         $maxAge = $cookie->maxAgeSeconds();
         if ($maxAge !== null) {
-            return $after($maxAge);
+            return $after(min($maxAge, SetCookie::MOST_MAX_AGE));
         }
         $expires = $cookie->expiresAt();
 

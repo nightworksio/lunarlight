@@ -52,8 +52,10 @@ final readonly class SetCookie
     /**
      * One `Set-Cookie` value read as a user agent reads it (RFC 6265, section 5.2); null where it is
      * longer than {@see SetCookie::MOST_BYTES}, or has no `=` or an empty name before its first `;`.
-     * An attribute that cannot be read is read past, and the last that can holds; a `Max-Age` is 0
-     * for none or less and at most {@see SetCookie::MOST_MAX_AGE}.
+     * An attribute that cannot be read is read past, and the last that can holds, but a `Path` that
+     * does not start with `/` and a `SameSite` that is none of the three are the default, read as
+     * none in the place of the one before (RFC 6265, section 5.2.4; RFC 6265bis, section 5.6.7); a
+     * `Max-Age` is 0 for none or less and at most {@see SetCookie::MOST_MAX_AGE}.
      */
     public static function parse(#[SensitiveParameter] string $text): ?self
     {
@@ -78,9 +80,9 @@ final readonly class SetCookie
                 $attribute === 'domain' && $value !== '' => ['domain' => strtolower(
                     str_starts_with($value, '.') ? substr($value, 1) : $value,
                 )] + $read,
-                $attribute === 'path' && str_starts_with($value, '/') => ['path' => $value] + $read,
+                $attribute === 'path' => ['path' => str_starts_with($value, '/') ? $value : null] + $read,
                 $attribute === 'secure', $attribute === 'httponly' => [$attribute => true] + $read,
-                $attribute === 'samesite' => ['samesite' => SameSite::read($value) ?? $read['samesite']] + $read,
+                $attribute === 'samesite' => ['samesite' => SameSite::read($value)] + $read,
                 default => $read,
             };
         }
@@ -111,13 +113,15 @@ final readonly class SetCookie
     }
 
     /**
-     * The cookie, sent to `domain` and the hosts under it.
+     * The cookie, sent to `domain` and the hosts under it, kept without a `.` before it as
+     * {@see SetCookie::parse()} keeps one.
      *
-     * @throws CookieError where the domain is empty or holds anything but ASCII letters, digits, `-`
-     *                     and `.`
+     * @throws CookieError where the domain is empty, once a `.` before it is taken off, or holds
+     *                     anything but ASCII letters, digits, `-` and `.`
      */
     public function domain(#[SensitiveParameter] string $domain): self
     {
+        $domain = str_starts_with($domain, '.') ? substr($domain, 1) : $domain;
         if (preg_match('/\A[A-Za-z0-9.-]+\z/', $domain) !== 1) {
             throw new CookieError(CookieKind::Attribute);
         }

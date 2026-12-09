@@ -60,7 +60,10 @@ final class CookieTest extends TestCase
     public function testADomainOrAPathThatWouldNotReadBackIsRefused(): void
     {
         $cookie = SetCookie::new('a', Secret::of('b'));
-        $refused = ['domain' => ['', 'a b', 'a/b'], 'path' => ['', 'docs', '/a;b', "/a\x7F", "/a\u{85}"]];
+        self::assertSame('example.com', $cookie->domain('.Example.com')->domainNamed());
+        $read = SetCookie::parse('a=b; Path=/x; Path=y; SameSite=Strict; SameSite=never');
+        self::assertSame([null, null], [$read?->pathNamed(), $read?->sameSiteNamed()]);
+        $refused = ['domain' => ['', '.', 'a b', 'a/b'], 'path' => ['', 'docs', '/a;b', "/a\x7F", "/a\u{85}"]];
         foreach ($refused as $kind => $bad) {
             foreach ($bad as $value) {
                 try {

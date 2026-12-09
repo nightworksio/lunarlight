@@ -149,6 +149,12 @@ final class JarTest extends TestCase
         self::assertSame('s=1', self::sent($jar, $url));
         $jar->set($url, self::cookie('s=; Max-Age=0'));
         self::assertTrue($jar->isEmpty());
+        $written = new Jar($clock);
+        $written->set($url, SetCookie::new('w', Secret::of('1'))->maxAge(PHP_INT_MAX));
+        $clock->advance(400 * 86_400_000 - 1);
+        self::assertSame(1, $written->len());
+        $clock->advance(1);
+        self::assertSame(0, $written->len());
         $last = new Jar(new StoppedClock(new DateTimeImmutable('@253402207200')));
         $last->set($url, self::cookie('a=1; Max-Age=5'));
         self::assertSame(1, $last->len());
