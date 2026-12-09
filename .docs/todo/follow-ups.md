@@ -260,3 +260,13 @@ in [quality.md](quality.md).
       `Secret`. Published content (forge's bodies, ActivityPub objects,
       markdown documents) prints, and what routinely carries a credential
       does not, as the owner chose.
+- [ ] **A future is polled once in one place, and the word list says what
+      a name is.** (agent: `lunarlight-extractor`, then
+      `lunarlight-architect`, S) Polling a future once with a waker that
+      does nothing is written in testkit (`answered`), the wasm binding and
+      the PHP extension (`at_once`, and inline in `verified.rs`) and two
+      fuzz targets: one helper in `port`, which they all may name. The PHP
+      and TS rule-3 tests pass over a name that ends in `name` or `type`
+      (`secretName`, `tokenType`), which the Rust rule does not say: the
+      exception moves into `crates/lunarlight-arch/credentials.txt`'s
+      reading, so the three languages answer alike.
