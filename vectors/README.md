@@ -35,7 +35,7 @@ Every `.json` file below a component's directory is a vector, at any depth,
 except one whose name, or the name of a directory it is in, begins with
 `.`, which no vector's does. A file directly in `vectors/`, such as this
 one, is not. A file below a
-component's directory that is not `.json` is one of three things:
+component's directory that is not `.json` is one of four things:
 
 - input a vector names by its path, such as a bank's export beside the
   vector that expects its statement;
@@ -45,7 +45,13 @@ component's directory that is not `.json` is one of three things:
   the suite AWS publishes, or the script that wrote a published suite into
   vectors (`messageformat/conformance/convert.py`). A directory with a
   licence of its own is under that licence; every other file here is under
-  the repository's [licence](../LICENSE.md).
+  the repository's [licence](../LICENSE.md);
+- a `CRATE-ONLY.md`, which says why the vectors below its directory are
+  the crate's alone, as `messageformat/placeholder/` is: what no binding or
+  twin carries. Every binding and twin passes over them through the reader
+  its language's tools share (`lunarlight_testkit::vectors::shared`,
+  `Vector::paths`, `vectorsOf`), so none lists them again, and the crate's
+  runner answers them with the rest.
 
 ## The format
 
@@ -187,7 +193,7 @@ validator, and is written from the row.
 | `facts` | the head of `crates/lunarlight-facts/tests/vectors.rs` | `input.language`: `blade`, `javascript`, `php`, `rust`, `tsx`, `typescript` or `vue` |
 | `feed` | the head of `crates/lunarlight-feed/tests/vectors.rs` | one kind: a feed read |
 | `files` | the head of `crates/lunarlight-files/tests/vectors.rs` | the directory: `below/` |
-| `forge` | the head of `crates/lunarlight-forge/tests/vectors.rs` | the directory: `repository/`, `request/`, `answer/` or `pages/` |
+| `forge` | the head of `crates/lunarlight-forge/tests/vectors.rs` | the directory: `repository/`, `request/`, `answer/`, `pages/` or `flow/` |
 | `gateway` | the head of `crates/lunarlight-gateway/tests/vectors.rs` | the directory: `discord/` or `slack/` |
 | `glob` | the head of `crates/lunarlight-glob/tests/vectors.rs` | the directory: `match/` or `below/` |
 | `hls` | the head of `crates/lunarlight-hls/tests/vectors.rs` | the directory: `read/`, `rewrite/` or `value/` |
