@@ -21,6 +21,7 @@ use Lunarlight\Mail\Recipients;
 use Lunarlight\Mail\Replies;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tools\Input;
+use Lunarlight\Tools\Vector;
 use Lunarlight\Tools\VectorsTestCase;
 use RuntimeException;
 
@@ -32,6 +33,22 @@ use RuntimeException;
 final class VectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'mail';
+
+    /**
+     * Every vector but those of `vendors/`, a provider's HTTP request and its answer, which the
+     * crate's `vendors` feature and the TypeScript twin answer: a PHP application sends through
+     * a provider's own SDK, and this package holds the message and the SMTP dialogue alone.
+     *
+     * @return array<string, array{string}>
+     */
+    public static function vectors(): array
+    {
+        return array_filter(
+            Vector::paths(self::COMPONENT),
+            static fn(string $case): bool => !str_starts_with($case, 'vendors/'),
+            ARRAY_FILTER_USE_KEY,
+        );
+    }
 
     protected function answer(Input $input): array
     {
