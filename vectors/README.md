@@ -24,8 +24,10 @@ vectors/<component>/<case>.json
 where it is: its path below the component's directory, with `/` between the
 parts and without `.json`.
 
-Every `.json` file below a component's directory is a vector, at any depth.
-A file directly in `vectors/`, such as this one, is not. A file below a
+Every `.json` file below a component's directory is a vector, at any depth,
+except one whose name, or the name of a directory it is in, begins with
+`.`, which no vector's does. A file directly in `vectors/`, such as this
+one, is not. A file below a
 component's directory that is not `.json` is one of three things:
 
 - input a vector names by its path, such as a bank's export beside the
@@ -97,13 +99,23 @@ names which a key takes:
 
 ### Numbers, times, places
 
-- A number a component works out is an integer within ±(2⁵³ − 1), so a
-  reader that holds every number as a double holds it exactly. Any other
-  number is in an answer only where an input's number is handed back as it
-  was given (`redact`'s `value` cases), and it is the double its JSON text
-  reads as. Where an answer holds an integer beyond that or a float, its
-  component writes it as a tagged string, as `yaml` writes
-  `{ "$integer": "<decimal>" }` and `{ "$float": "<text>" }`.
+- An integer in an input is one a double holds exactly, and one in an
+  answer is within ±(2⁵³ − 1), so a reader that holds every number as a
+  double holds each as it is written. An input holds an integer past
+  ±2⁵³, such as 2⁵³ or 2⁶³ themselves, only to ask that a number past what
+  a component takes is refused. A number with a fraction or an
+  exponent is the double its JSON text reads as, in an answer where a
+  component's shape names one (`activitypub`'s `after`, in seconds) or
+  where an input's number is handed back as it was given (`redact`'s
+  `value` cases). Where an answer holds an integer beyond that bound or a
+  float whose text matters, its component writes it as a tagged string, as
+  `yaml` writes `{ "$integer": "<decimal>" }` and `{ "$float": "<text>" }`,
+  and an input that hands a component such a number to work with writes it
+  as a string.
+- `-0.0` in an input is negative zero, and a reader keeps its sign, as the
+  JSON readers of Rust, PHP, JavaScript and Python do. No answer holds
+  `-0`: a component whose answer tells it apart from `0` writes it as text,
+  as `messageformat` formats it as `"-0"`.
 - A number whose spelling matters is a string that keeps it, as `json`
   writes a number as it is written. An amount of money is an integer of
   minor units beside its currency, never a fraction.
@@ -233,7 +245,9 @@ The format on this page changes only with
 and its `every_vector_is_valid_against_the_published_schema` test holds them
 to the schema an outside implementation is handed. A second test there
 refuses with the schema every file the rule refuses, so the two cannot drift
-apart.
+apart. Its `every_vector_is_read_alike_in_every_language` test holds the
+numbers and names above: an integer a double does not hold, an answer of
+`-0`, and a name that begins with `.` all fail it.
 
 ## Running them
 

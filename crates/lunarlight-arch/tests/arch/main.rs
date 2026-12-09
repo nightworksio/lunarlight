@@ -6,6 +6,8 @@ mod binary;
 #[cfg(test)]
 mod held;
 #[cfg(test)]
+mod outside;
+#[cfg(test)]
 mod reading;
 #[cfg(test)]
 mod schema;

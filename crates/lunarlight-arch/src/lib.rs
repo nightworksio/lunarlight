@@ -24,6 +24,8 @@
 //!   withheld by the one type, and a fixed bound that is named `MOST_…`.
 //! - [`vectors`] reads the shared test vectors, so every implementation is
 //!   handed files of one format.
+//! - [`readers`] reads the numbers and the names of the vectors, so a
+//!   reader in every language reads each alike.
 //! - [`runners`] reads the Rust runner of each component's vectors, and the
 //!   build script beside it, so no vector is passed over for not being
 //!   listed or for having just been added.
@@ -58,6 +60,7 @@ pub mod graph;
 pub mod layout;
 pub mod lints;
 pub mod manifests;
+pub mod readers;
 pub mod readmes;
 pub mod runners;
 pub mod shape;
