@@ -146,9 +146,9 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
 - `HttpError` is nothing answering a request, by the way it went unanswered:
   `unsent` says the request never left, `connected` that a connection was
   made, so asking again costs the whole wait again, and `unansweredSays`
-  what happened as the end of a sentence. Its URL and the
-  client's words are kept with every credential withheld, and `after` counts
-  the attempts.
+  what happened as the end of a sentence; `UNANSWERED` lists every way.
+  Its URL and the client's words are kept with every credential withheld,
+  and `after` counts the attempts.
 - `IdempotencyKey.new` takes the name of one attempt at a change, printable
   ASCII and spaces within up to 255 bytes, and `fromRandom` writes sixteen
   drawn bytes as a version 4 UUID; `idempotent` carries one on a request and

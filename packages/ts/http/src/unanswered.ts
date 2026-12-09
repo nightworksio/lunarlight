@@ -14,6 +14,9 @@ const SAYS: Readonly<Record<Unanswered, string>> = {
     timed_out: 'did not answer in time',
 };
 
+/** Every way a request goes unanswered, in the order Rust lists them, for a reader to hold a name to. */
+export const UNANSWERED: readonly Unanswered[] = Object.freeze(Object.keys(SAYS) as Unanswered[]);
+
 /** What happened to a request that went `unanswered`, as the end of a sentence. */
 export function unansweredSays(unanswered: Unanswered): string {
     return SAYS[unanswered];

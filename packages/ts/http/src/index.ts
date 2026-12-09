@@ -92,5 +92,12 @@ export {
     StructuredError,
     dictionary,
 } from './structured.ts';
-export { HttpError, type Unanswered, connected, unansweredSays, unsent } from './unanswered.ts';
+export {
+    HttpError,
+    UNANSWERED,
+    type Unanswered,
+    connected,
+    unansweredSays,
+    unsent,
+} from './unanswered.ts';
 export { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP, type Timestamp, timestamp } from './timestamp.ts';

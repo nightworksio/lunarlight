@@ -1,9 +1,10 @@
 import { expect, test } from 'vitest';
 
-import { HttpError, type Unanswered, unansweredSays } from '../src/index.ts';
+import { HttpError, UNANSWERED, type Unanswered, unansweredSays } from '../src/index.ts';
 
 test('each way to go unanswered reads as a sentence', () => {
     const ways: Unanswered[] = ['refused', 'unconnected', 'broken', 'timed_out'];
+    expect([UNANSWERED, Object.isFrozen(UNANSWERED)]).toEqual([ways, true]);
     expect(ways.map((way) => new HttpError(way, 'https://api.example/', 'why').message)).toEqual([
         'https://api.example/ may not be reached: why',
         'https://api.example/ could not be reached: why',
