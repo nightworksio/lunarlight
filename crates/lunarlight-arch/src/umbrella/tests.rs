@@ -29,6 +29,7 @@ const TABLE: Table<u8> = Table {
     allows: &[],
     refused: &[],
     dev_only: &["x-fake"],
+    runs_fakes: &[],
     tested_with: &["x-fake"],
     optional_only: &[],
     unpublished: false,

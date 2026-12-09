@@ -207,6 +207,7 @@ fn the_table_names_the_fakes_problem_and_the_runtimes() {
     assert_eq!(TABLE.file, "crates/lunarlight-arch/src/table.rs");
     assert_eq!(TABLE.prefix, "lunarlight-");
     assert_eq!(TABLE.dev_only, [TESTKIT]);
+    assert_eq!(TABLE.runs_fakes, ["lunarlight-fuzz"]);
     assert_eq!(TABLE.tested_with, [TESTKIT, CASSETTE]);
     assert_eq!(TABLE.optional_only, [PROBLEM]);
     let runtimes: Vec<&str> = TABLE.runtimes.iter().map(|reach| reach.name).collect();

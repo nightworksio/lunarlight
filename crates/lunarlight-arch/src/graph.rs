@@ -299,8 +299,9 @@ fn listed(from: &Fact, to: &Fact) -> bool {
 
 /// What is wrong with one dependency by the name it names, whatever its
 /// layer: an outside crate the layer of a core crate does not list, a
-/// refused crate, a dev-only crate that is shipped, and an optional-only
-/// crate that is required.
+/// refused crate, a dev-only crate that is shipped but by a crate that runs
+/// fakes as a normal dependency, and an optional-only crate that is
+/// required.
 fn named(table: &Facts, from: &Fact, dependency: &Dependency) -> Vec<Violation> {
     let mut found = Vec::new();
     let unlisted = from.role == Role::Core
@@ -326,7 +327,8 @@ fn named(table: &Facts, from: &Fact, dependency: &Dependency) -> Vec<Violation> 
             what: reach.what,
         });
     }
-    if table.dev_only.contains(&to.as_str()) && shipped {
+    let runs_fakes = table.runs_fakes.contains(&from.as_str()) && dependency.kind == Kind::Normal;
+    if table.dev_only.contains(&to.as_str()) && shipped && !runs_fakes {
         found.push(Violation::Shipped {
             from: from.clone(),
             to: to.clone(),

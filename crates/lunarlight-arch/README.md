@@ -92,6 +92,7 @@ const TABLE: Table<Layer> = Table {
     allows: &[Allows { layer: Layer::Model, outside: &["serde"] }],
     refused: &[Reach { name: "reqwest", what: "an HTTP client" }],
     dev_only: &[],
+    runs_fakes: &[],
     tested_with: &[],
     optional_only: &[],
     unpublished: true,

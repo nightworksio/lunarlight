@@ -351,6 +351,9 @@ pub const TABLE: Table<Layer> = Table {
     allows: ALLOWS,
     refused: &[],
     dev_only: &[TESTKIT],
+    // A fuzz target is a test run as a program, so the fuzz workspace takes
+    // testkit's fakes as a dependency of its own (SPEC 2.2, exception 4).
+    runs_fakes: &["lunarlight-fuzz"],
     tested_with: &[TESTKIT, CASSETTE],
     optional_only: &[PROBLEM],
     // Nothing is published before 0.1.0, which the root manifest says for

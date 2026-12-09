@@ -211,6 +211,7 @@ const fn listing(workspaces: &'static [&'static str]) -> Table<u8> {
         allows: &[],
         refused: &[],
         dev_only: &[],
+        runs_fakes: &[],
         tested_with: &[],
         optional_only: &[],
         unpublished: false,

@@ -319,6 +319,32 @@ fn the_fakes_are_never_shipped() {
 }
 
 #[test]
+fn the_fuzz_harness_runs_the_fakes_as_a_dependency_of_its_own() {
+    let workspace = with("lunarlight-fuzz", dependency(TESTKIT, Kind::Normal));
+    assert_eq!(violations(&TABLE, &workspace), []);
+    // As a build-dependency it ships them no test runs.
+    let workspace = with("lunarlight-fuzz", dependency(TESTKIT, Kind::Build));
+    assert_eq!(
+        violations(&TABLE, &workspace),
+        [Violation::Shipped {
+            from: "lunarlight-fuzz".to_owned(),
+            to: TESTKIT.to_owned(),
+            kind: Kind::Build
+        }]
+    );
+    // Another program above every component does not.
+    let workspace = with("lunarlight-redact-probe", dependency(TESTKIT, Kind::Normal));
+    assert_eq!(
+        violations(&TABLE, &workspace),
+        [Violation::Shipped {
+            from: "lunarlight-redact-probe".to_owned(),
+            to: TESTKIT.to_owned(),
+            kind: Kind::Normal
+        }]
+    );
+}
+
+#[test]
 fn the_tooling_names_no_component_and_no_component_names_it() {
     let workspace = with(
         "lunarlight-arch",
@@ -551,6 +577,7 @@ const FOREIGN: Table<Tier> = Table {
         what: "an HTTP client",
     }],
     dev_only: &[],
+    runs_fakes: &[],
     tested_with: &[],
     optional_only: &[],
     unpublished: true,

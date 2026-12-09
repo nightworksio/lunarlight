@@ -165,6 +165,10 @@ pub struct Table<L: 'static> {
     pub refused: &'static [Reach],
     /// The crates that are only ever a dev-dependency.
     pub dev_only: &'static [&'static str],
+    /// The crates that may name one of [`Table::dev_only`] as a normal
+    /// dependency all the same: a fuzz target is a test run as a program,
+    /// and takes the fakes a test takes as a dependency of its own.
+    pub runs_fakes: &'static [&'static str],
     /// The crates any crate may name as a dev-dependency, whatever its
     /// layer: what tests are written with, such as the fakes of a port,
     /// which are how the crate that declares the port tests itself. Cargo
@@ -266,6 +270,8 @@ pub(crate) struct Facts {
     pub refused: &'static [Reach],
     /// [`Table::dev_only`].
     pub dev_only: &'static [&'static str],
+    /// [`Table::runs_fakes`].
+    pub runs_fakes: &'static [&'static str],
     /// [`Table::tested_with`].
     pub tested_with: &'static [&'static str],
     /// [`Table::optional_only`].
@@ -333,6 +339,7 @@ impl<L> Table<L> {
             runtimes: self.runtimes,
             refused: self.refused,
             dev_only: self.dev_only,
+            runs_fakes: self.runs_fakes,
             tested_with: self.tested_with,
             optional_only: self.optional_only,
             unpublished: self.unpublished,
@@ -399,6 +406,7 @@ mod tests {
             what: "a client",
         }],
         dev_only: &["d"],
+        runs_fakes: &["r"],
         tested_with: &["t"],
         optional_only: &["o"],
         unpublished: true,
@@ -477,6 +485,7 @@ mod tests {
         assert_eq!(facts.runtimes, TABLE.runtimes);
         assert_eq!(facts.refused, TABLE.refused);
         assert_eq!(facts.dev_only, ["d"]);
+        assert_eq!(facts.runs_fakes, ["r"]);
         assert_eq!(facts.tested_with, ["t"]);
         assert_eq!(facts.optional_only, ["o"]);
         assert!(facts.unpublished);

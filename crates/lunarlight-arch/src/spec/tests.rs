@@ -408,6 +408,7 @@ const TABLE: Table<u8> = Table {
     allows: &[],
     refused: &[],
     dev_only: &[],
+    runs_fakes: &[],
     tested_with: &[],
     optional_only: &[],
     unpublished: false,
