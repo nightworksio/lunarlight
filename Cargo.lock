@@ -1782,6 +1782,7 @@ name = "lunarlight-crypto"
 version = "0.0.0"
 dependencies = [
  "base64 0.23.1",
+ "jiff",
  "lunarlight-crypto-rustcrypto",
  "lunarlight-port",
  "lunarlight-problem",

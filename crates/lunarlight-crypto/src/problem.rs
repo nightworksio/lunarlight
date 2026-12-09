@@ -1,9 +1,11 @@
 //! A key that cannot be read, a signature or a sealed value that cannot be
-//! made, and a token that is refused, explained.
+//! made, a token that is refused, and a VAPID token that cannot be signed,
+//! explained.
 
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::jws::JwsError;
+use crate::vapid::VapidError;
 use crate::{CryptoError, KeyError, Reason};
 
 /// What it means that a key cannot be read.
@@ -101,6 +103,40 @@ impl Explain for JwsError {
         };
         Problem::new(code, what, "Nothing the token says was believed.", todo)
             .with_detail(&self.to_string())
+    }
+}
+
+impl Explain for VapidError {
+    fn explain(&self, code: Code) -> Problem {
+        let (what, todo) = match self {
+            Self::Curve => (
+                "The key is not one a VAPID token is signed with.",
+                "Make a key on P-256, such as a Web Push library makes, and give that one.",
+            ),
+            Self::Unpaired => (
+                "The key carries no public half.",
+                "Give the key as a JWK, as the pair of base64url texts a Web Push library writes, or as PEM written with its public point, as OpenSSL writes it.",
+            ),
+            Self::Subject => (
+                "The contact is not a mail or web address.",
+                "Give a mailto: address, such as mailto:push@example.com, or an https: address of a page that says who to contact.",
+            ),
+            Self::Audience => (
+                "The push service is not named by its origin.",
+                "Name the push service by the scheme and host of the subscription's endpoint, such as https://push.example.net.",
+            ),
+            Self::Lifetime => (
+                "The token would not last as long as a push service allows.",
+                "Ask for a token that lasts at least a second and at most 24 hours; 12 hours is usual.",
+            ),
+        };
+        Problem::new(
+            code,
+            what,
+            "No token was signed, and nothing was sent.",
+            todo,
+        )
+        .with_detail(&self.to_string())
     }
 }
 
@@ -202,6 +238,27 @@ mod tests {
             assert_eq!(problem.what(), what);
             assert!(problem.todo().contains(todo), "{error:?}");
             assert_ne!(problem.means(), "");
+            assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+        }
+    }
+
+    #[test]
+    fn each_refusal_of_a_vapid_token_says_what_happened_and_what_to_do() {
+        let cases = [
+            (VapidError::Curve, "P-256"),
+            (VapidError::Unpaired, "public point"),
+            (VapidError::Subject, "mailto:push@example.com"),
+            (VapidError::Audience, "https://push.example.net"),
+            (VapidError::Lifetime, "24 hours"),
+        ];
+        for (error, todo) in cases {
+            let problem = error.explain(NO_KEY);
+            assert_eq!(
+                problem.means(),
+                "No token was signed, and nothing was sent."
+            );
+            assert!(problem.todo().contains(todo), "{error:?}");
+            assert_ne!(problem.what(), "");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
         }
     }

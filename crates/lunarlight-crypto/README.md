@@ -47,6 +47,13 @@ What is here:
   `aes128gcm` content coding and of Web Push's messages in it (RFC
   8291), with `Subscription`, `AuthSecret` and `Coding`, what a
   body is sealed for.
+- `vapid`, how an application server names itself to a push service
+  (RFC 8292): its key on P-256, read from any form a private key is
+  read from or from the base64url pair Web Push libraries hand out, the
+  token signed through `Signer` for a push service's origin, good for
+  at most a day by the clock the caller hands in and naming a
+  `mailto:` or `https:` contact, and the `vapid t=…, k=…` value that
+  carries it.
 - `KeyError` and `CryptoError`, why a key cannot be read and why a
   port could not do what it was asked.
 

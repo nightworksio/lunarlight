@@ -195,6 +195,27 @@ impl PrivateKey {
         &self.der
     }
 
+    /// The public point an elliptic curve key carries beside its private
+    /// value, as RFC 5915 writes it in the key's own structure: what
+    /// OpenSSL, Web Crypto and a JWK read here all write. Nothing for a key
+    /// of another kind, or one written without it.
+    pub(crate) fn ec_point(&self) -> Option<Vec<u8>> {
+        let mut info = Reader::new(der::whole(self.der.expose(), SEQUENCE)?);
+        info.version()?;
+        let mut algorithm = Reader::new(info.element(SEQUENCE)?);
+        if algorithm.element(OID)? != der::EC_PUBLIC_KEY {
+            return None;
+        }
+        let mut key = Reader::new(der::whole(info.element(OCTET_STRING)?, SEQUENCE)?);
+        key.version()?;
+        key.element(OCTET_STRING)?;
+        key.optional(CONTEXT_0);
+        let public = key.optional(CONTEXT_1)?;
+        der::whole(public, BIT_STRING)
+            .and_then(der::bits)
+            .map(<[u8]>::to_vec)
+    }
+
     /// The key as a `PRIVATE KEY` PEM block, a secret named as the key is.
     #[must_use]
     pub fn to_pem(&self) -> Secret<String> {
