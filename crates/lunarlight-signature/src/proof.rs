@@ -311,18 +311,21 @@ pub fn unproved(
         }
         written.push((*name, (*value).to_owned()));
     }
-    let mut quoted: Vec<(String, String)> = written
-        .into_iter()
-        .map(|(name, value)| (read.quote(name), read.quote(&value)))
+    let context = member(&members, CONTEXT)
+        .map(|context| context.canonical(Integers::Exact))
+        .transpose()
+        .map_err(|error| Unproven::Uncanonical(error.reason()))?;
+    let mut proof: Vec<(&str, New<'_>)> = written
+        .iter()
+        .map(|(name, value)| (*name, New::String(value)))
         .collect();
-    if let Some(context) = member(&members, CONTEXT) {
-        let context = context
-            .canonical(Integers::Exact)
-            .map_err(|error| Unproven::Uncanonical(error.reason()))?;
-        quoted.push((read.quote(CONTEXT), context));
-    }
-    let proof = object(quoted.iter().map(|(name, value)| (&**name, &**value)));
-    let bare = object(without(&members, PROOF));
+    proof.extend(
+        context
+            .as_deref()
+            .map(|context| (CONTEXT, New::Raw(context))),
+    );
+    let proof = New::Object(proof).compact();
+    let bare = New::Object(without(&members, PROOF).collect()).compact();
     let message = [hash(&proof, limits)?, hash(&bare, limits)?].concat();
     // The proof's place is found by letting the document lay out a member
     // of its name, and reading where its value went.
@@ -514,13 +517,17 @@ pub fn shown(document: &str, limits: Limits) -> Result<Shown, Unproven> {
         return Err(Unproven::Context);
     }
     // The document is hashed with the proof's context in place of its own.
-    let bare = object(written(&members).filter(|(name, ..)| *name != PROOF).map(
-        |(name, key, value)| match context {
-            Some(context) if name == CONTEXT => (key, context.raw()),
-            _ => (key, value),
-        },
-    ));
-    let options = object(without(&proof, PROOF_VALUE));
+    let bare = New::Object(
+        written(&members)
+            .filter(|(name, _)| *name != PROOF)
+            .map(|(name, value)| match context {
+                Some(context) if name == CONTEXT => (name, New::Raw(context.raw())),
+                _ => (name, New::Raw(value)),
+            })
+            .collect(),
+    )
+    .compact();
+    let options = New::Object(without(&proof, PROOF_VALUE).collect()).compact();
     let message = [hash(&options, limits)?, hash(&bare, limits)?].concat();
     Ok(Shown {
         options: named(&proof)
@@ -575,41 +582,23 @@ fn member<'a>(members: &[Node<'a>], name: &str) -> Option<Node<'a>> {
         .map(|(_, value)| value)
 }
 
-/// Each of `members` with what its key says, and its key and its value as
-/// they are written.
-fn written<'a, 'n>(
-    members: &'n [Node<'a>],
-) -> impl Iterator<Item = (&'a str, &'a str, &'a str)> + 'n {
-    members.iter().filter_map(|member| {
-        let key = member.key()?;
-        Some((key.name(), key.raw(), member.raw()))
-    })
+/// Each of `members` with what its key says, and its value as it is
+/// written.
+fn written<'a, 'n>(members: &'n [Node<'a>]) -> impl Iterator<Item = (&'a str, &'a str)> + 'n {
+    members
+        .iter()
+        .filter_map(|member| Some((member.key()?.name(), member.raw())))
 }
 
-/// The key and the value of each of `members` but those named `name`, as
-/// they are written.
+/// Each of `members` but those named `name`, with what its key says and
+/// its value as it is written.
 fn without<'a, 'n>(
     members: &'n [Node<'a>],
     name: &'n str,
-) -> impl Iterator<Item = (&'a str, &'a str)> + 'n {
+) -> impl Iterator<Item = (&'a str, New<'a>)> + 'n {
     written(members)
-        .filter(move |(held, ..)| *held != name)
-        .map(|(_, key, value)| (key, value))
-}
-
-/// An object of `members`, each a key and a value as JSON writes them.
-fn object<'a>(members: impl IntoIterator<Item = (&'a str, &'a str)>) -> String {
-    let mut out = String::from("{");
-    for (key, value) in members {
-        if out.len() > 1 {
-            out.push(',');
-        }
-        out.push_str(key);
-        out.push(':');
-        out.push_str(value);
-    }
-    out.push('}');
-    out
+        .filter(move |(held, _)| *held != name)
+        .map(|(held, value)| (held, New::Raw(value)))
 }
 
 /// The SHA-256 of `text`'s canonical form.
