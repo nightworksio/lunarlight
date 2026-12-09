@@ -6,12 +6,14 @@ namespace Lunarlight\OAuth;
 
 use InvalidArgumentException;
 use Lunarlight\Crypto\Algorithm;
+use Lunarlight\Crypto\CryptoError;
 use Lunarlight\Crypto\Jwk;
 use Lunarlight\Crypto\KeyError;
 use Lunarlight\Crypto\KeyKind;
 use Lunarlight\Crypto\PrivateKey;
 use Lunarlight\Crypto\PublicKey;
 use Lunarlight\Crypto\SharedKey;
+use Lunarlight\CryptoRustCrypto\Ecdsa;
 use Lunarlight\CryptoRustCrypto\Ed25519;
 use Lunarlight\Secret\Secret;
 use OpenSSLAsymmetricKey;
@@ -19,8 +21,8 @@ use SensitiveParameter;
 
 /**
  * A {@see Signer} with a private key or a shared secret written as a JWK (RFC 7517, RFC 8037),
- * signing with what PHP has: `hash_hmac` for HMAC, OpenSSL for RSA and ECDSA, and sodium for
- * Ed25519.
+ * signing with what PHP has: `hash_hmac` for HMAC, OpenSSL for RSA, and the crypto adapter for
+ * ECDSA, through OpenSSL, and Ed25519, through sodium.
  *
  * The JWK is read as `lunarlight-crypto` reads it, once, when the signer is made, and its key is
  * held as a secret, which never prints.
@@ -65,7 +67,7 @@ final readonly class JwkSigner implements Signer
 
         return match ($algorithm) {
             Algorithm::Ed25519 => $this->ed25519($key, $input),
-            Algorithm::EcdsaP256Sha256, Algorithm::EcdsaP384Sha384 => $this->ecdsa($algorithm, $hash, $key, $input),
+            Algorithm::EcdsaP256Sha256, Algorithm::EcdsaP384Sha384 => self::ecdsa($algorithm, $key, $input),
             default => self::rsa($algorithm, $hash, $key, $input),
         };
     }
@@ -156,29 +158,22 @@ final readonly class JwkSigner implements Signer
         return str_pad($masked . $h . "\xbc", intdiv($bits + 7, 8), "\0", STR_PAD_LEFT);
     }
 
-    /** @throws Unsigned */
-    private function ecdsa(
-        Algorithm $algorithm,
-        #[SensitiveParameter]
-        string $hash,
-        PrivateKey $key,
-        #[SensitiveParameter]
-        string $input,
-    ): string {
-        $der = '';
-        // A signature OpenSSL could not make is none, which the check below refuses as it refuses
-        // one made with a public half that is not the key's own.
-        openssl_sign($input, $der, self::openssl($key), $hash);
-        $der = \is_string($der) ? $der : '';
-        // A key whose public half is not its own is refused, as it would sign what no one checks:
-        // OpenSSL takes the halves as they are given.
-        $public = $this->public === null ? false : openssl_pkey_get_public($this->public->toPem());
-        $curve = $algorithm->key()->curve();
-        if ($public === false || $curve === null || openssl_verify($input, $der, $public, $hash) !== 1) {
+    /**
+     * The ECDSA signature of `input`, as the crypto adapter makes it: checked by the point the key
+     * carries, which is the JWK's own, before it is handed out, since OpenSSL takes the halves as
+     * they are given and a key whose point is not its own would sign what no one checks.
+     *
+     * @throws Unsigned
+     */
+    private static function ecdsa(Algorithm $algorithm, PrivateKey $key, #[SensitiveParameter] string $input): string
+    {
+        try {
+            $signature = Ecdsa::signed($algorithm, $key, $input);
+        } catch (CryptoError) {
             throw Unsigned::refused();
         }
 
-        return $curve->signatureFromDer($der) ?? throw Unsigned::refused();
+        return $signature ?? throw Unsigned::refused();
     }
 
     /** @throws Unsigned */
