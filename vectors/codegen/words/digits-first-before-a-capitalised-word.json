@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "words/digits-first-before-a-capitalised-word",
+  "input": {
+    "text": "2Fa"
+  },
+  "expect": {
+    "ok": {
+      "words": [
+        "2",
+        "Fa"
+      ]
+    }
+  }
+}

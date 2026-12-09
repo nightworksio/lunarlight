@@ -1,0 +1,23 @@
+{
+  "component": "codegen",
+  "case": "writer/python/docstring-block",
+  "input": {
+    "language": "python",
+    "steps": [
+      {
+        "open": "def f():"
+      },
+      {
+        "doc": "First \"line\"\n\nThird\u202e."
+      },
+      {
+        "line": "pass"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "def f():\n    \"\"\"First \"line\"\n\n    Third\\u202e.\n    \"\"\"\n    pass\n"
+    }
+  }
+}

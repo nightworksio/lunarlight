@@ -1,0 +1,29 @@
+{
+  "component": "codegen",
+  "case": "writer/rust/dedent-stops-at-none",
+  "input": {
+    "language": "rust",
+    "steps": [
+      {
+        "dedent": null
+      },
+      {
+        "dedent": null
+      },
+      {
+        "line": "x"
+      },
+      {
+        "indent": null
+      },
+      {
+        "line": "y"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "x\n    y\n"
+    }
+  }
+}

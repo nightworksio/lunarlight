@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "reserved/php/variable",
+  "input": {
+    "language": "php",
+    "place": "variable"
+  },
+  "expect": {
+    "ok": {
+      "words": [
+        "this"
+      ]
+    }
+  }
+}

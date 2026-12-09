@@ -47,6 +47,7 @@ base = [
   "shown",
 ]
 values = [
+  "codegen",
   "crypto",
   "http",
   "json",
@@ -102,6 +103,7 @@ backoff = ["dep:lunarlight-backoff"]
 cassette = ["dep:lunarlight-cassette"]
 ci = ["dep:lunarlight-ci"]
 clock = ["dep:lunarlight-clock"]
+codegen = ["dep:lunarlight-codegen"]
 codeowners = ["dep:lunarlight-codeowners"]
 crypto = ["dep:lunarlight-crypto"]
 crypto-rustcrypto = [
@@ -223,6 +225,7 @@ lunarlight-backoff = { workspace = true, optional = true }
 lunarlight-cassette = { workspace = true, optional = true }
 lunarlight-ci = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
+lunarlight-codegen = { workspace = true, optional = true }
 lunarlight-codeowners = { workspace = true, optional = true }
 lunarlight-crypto = { workspace = true, optional = true }
 lunarlight-crypto-rustcrypto = { workspace = true, optional = true }

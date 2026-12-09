@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "identifier/rust/acronym-type",
+  "input": {
+    "language": "rust",
+    "place": "type",
+    "casing": "pascal",
+    "text": "HTTPServer"
+  },
+  "expect": {
+    "ok": {
+      "name": "HttpServer"
+    }
+  }
+}

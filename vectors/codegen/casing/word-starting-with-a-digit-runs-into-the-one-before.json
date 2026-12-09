@@ -1,0 +1,16 @@
+{
+  "component": "codegen",
+  "case": "casing/word-starting-with-a-digit-runs-into-the-one-before",
+  "input": {
+    "text": "user 2fa"
+  },
+  "expect": {
+    "ok": {
+      "camel": "user2fa",
+      "kebab": "user-2fa",
+      "pascal": "User2fa",
+      "screaming_snake": "USER_2FA",
+      "snake": "user_2fa"
+    }
+  }
+}

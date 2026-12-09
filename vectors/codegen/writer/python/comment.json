@@ -1,0 +1,23 @@
+{
+  "component": "codegen",
+  "case": "writer/python/comment",
+  "input": {
+    "language": "python",
+    "steps": [
+      {
+        "line": "x = 1"
+      },
+      {
+        "line": "y = 2"
+      },
+      {
+        "comment": "Note:\t\u0085"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "x = 1\ny = 2\n# Note:\t\\x85\n"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "identifier/php/keyword-function",
+  "input": {
+    "language": "php",
+    "place": "function",
+    "casing": "camel",
+    "text": "list"
+  },
+  "expect": {
+    "ok": {
+      "name": "list_"
+    }
+  }
+}

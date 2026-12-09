@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/python/fewer-escapes",
+  "input": {
+    "language": "python",
+    "text": "say \"hi\""
+  },
+  "expect": {
+    "ok": {
+      "literal": "'say \"hi\"'"
+    }
+  }
+}

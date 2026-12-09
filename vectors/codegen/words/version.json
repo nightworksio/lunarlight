@@ -1,0 +1,16 @@
+{
+  "component": "codegen",
+  "case": "words/version",
+  "input": {
+    "text": "v1.2.3"
+  },
+  "expect": {
+    "ok": {
+      "words": [
+        "v1",
+        "2",
+        "3"
+      ]
+    }
+  }
+}

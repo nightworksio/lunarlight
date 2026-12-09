@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "identifier/php/this-variable",
+  "input": {
+    "language": "php",
+    "place": "variable",
+    "casing": "camel",
+    "text": "this"
+  },
+  "expect": {
+    "ok": {
+      "name": "this_"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "unreserved/python/capitalised-keyword",
+  "input": {
+    "language": "python",
+    "place": "variable",
+    "word": "None"
+  },
+  "expect": {
+    "ok": {
+      "reserved": true,
+      "name": "None_"
+    }
+  }
+}

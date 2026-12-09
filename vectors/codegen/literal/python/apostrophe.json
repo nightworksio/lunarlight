@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/python/apostrophe",
+  "input": {
+    "language": "python",
+    "text": "it's"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"it's\""
+    }
+  }
+}

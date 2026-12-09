@@ -1,0 +1,20 @@
+{
+  "component": "codegen",
+  "case": "writer/rust/code-kept-as-it-is",
+  "input": {
+    "language": "rust",
+    "steps": [
+      {
+        "indent": null
+      },
+      {
+        "line": "a  \r\nb\rc\n\nd\n"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "    a  \n    b\n    c\n\n    d\n"
+    }
+  }
+}

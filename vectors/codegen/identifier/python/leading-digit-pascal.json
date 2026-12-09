@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "identifier/python/leading-digit-pascal",
+  "input": {
+    "language": "python",
+    "place": "type",
+    "casing": "pascal",
+    "text": "2FA code"
+  },
+  "expect": {
+    "ok": {
+      "name": "_2faCode"
+    }
+  }
+}

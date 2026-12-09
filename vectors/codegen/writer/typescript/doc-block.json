@@ -1,0 +1,20 @@
+{
+  "component": "codegen",
+  "case": "writer/typescript/doc-block",
+  "input": {
+    "language": "typescript",
+    "steps": [
+      {
+        "indent": null
+      },
+      {
+        "doc": "First.\n\n  Indented\u2028text.\r\n**/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "  /**\n   * First.\n   *\n   *   Indented\\u2028text.\n   * **\\/\n   */\n"
+    }
+  }
+}

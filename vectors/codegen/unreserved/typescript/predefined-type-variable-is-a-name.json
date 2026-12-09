@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "unreserved/typescript/predefined-type-variable-is-a-name",
+  "input": {
+    "language": "typescript",
+    "place": "variable",
+    "word": "string"
+  },
+  "expect": {
+    "ok": {
+      "reserved": false,
+      "name": "string"
+    }
+  }
+}

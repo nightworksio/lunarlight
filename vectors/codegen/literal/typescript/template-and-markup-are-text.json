@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/typescript/template-and-markup-are-text",
+  "input": {
+    "language": "typescript",
+    "text": "${x} `y` </script> <!--"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"${x} `y` </script> <!--\""
+    }
+  }
+}

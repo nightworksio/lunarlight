@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "identifier/php/type-name-class",
+  "input": {
+    "language": "php",
+    "place": "type",
+    "casing": "pascal",
+    "text": "int"
+  },
+  "expect": {
+    "ok": {
+      "name": "Int_"
+    }
+  }
+}

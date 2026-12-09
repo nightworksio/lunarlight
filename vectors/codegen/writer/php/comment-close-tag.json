@@ -1,0 +1,17 @@
+{
+  "component": "codegen",
+  "case": "writer/php/comment-close-tag",
+  "input": {
+    "language": "php",
+    "steps": [
+      {
+        "comment": "c ?> d ?>?>"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "// c ?\\> d ?\\>?\\>\n"
+    }
+  }
+}

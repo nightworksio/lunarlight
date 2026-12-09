@@ -1,0 +1,16 @@
+{
+  "component": "codegen",
+  "case": "casing/one-letter-words",
+  "input": {
+    "text": "x y"
+  },
+  "expect": {
+    "ok": {
+      "camel": "xY",
+      "kebab": "x-y",
+      "pascal": "XY",
+      "screaming_snake": "X_Y",
+      "snake": "x_y"
+    }
+  }
+}

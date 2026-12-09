@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "words/digit-before-a-capitalised-word",
+  "input": {
+    "text": "Int32Array"
+  },
+  "expect": {
+    "ok": {
+      "words": [
+        "Int32",
+        "Array"
+      ]
+    }
+  }
+}

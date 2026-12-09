@@ -1,0 +1,20 @@
+{
+  "component": "codegen",
+  "case": "writer/php/doc-block",
+  "input": {
+    "language": "php",
+    "steps": [
+      {
+        "indent": null
+      },
+      {
+        "doc": "First.\n\n  Indented\u2028text.\r\n**/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "    /**\n     * First.\n     *\n     *   Indented\\u{2028}text.\n     * **\\/\n     */\n"
+    }
+  }
+}

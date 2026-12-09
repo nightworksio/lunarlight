@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/rust/line-ends-and-tab",
+  "input": {
+    "language": "rust",
+    "text": "line\nnext\r\tend"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"line\\nnext\\r\\tend\""
+    }
+  }
+}

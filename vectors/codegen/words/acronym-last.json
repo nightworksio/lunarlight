@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "words/acronym-last",
+  "input": {
+    "text": "userID"
+  },
+  "expect": {
+    "ok": {
+      "words": [
+        "user",
+        "ID"
+      ]
+    }
+  }
+}

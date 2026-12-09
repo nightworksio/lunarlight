@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "unreserved/rust/self-cannot-be-raw",
+  "input": {
+    "language": "rust",
+    "place": "variable",
+    "word": "self"
+  },
+  "expect": {
+    "ok": {
+      "reserved": true,
+      "name": "self_"
+    }
+  }
+}

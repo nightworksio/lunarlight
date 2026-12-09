@@ -1,0 +1,26 @@
+{
+  "component": "codegen",
+  "case": "writer/typescript/two-spaces",
+  "input": {
+    "language": "typescript",
+    "steps": [
+      {
+        "open": "export class Note {"
+      },
+      {
+        "doc": "What it says."
+      },
+      {
+        "line": "text: string;"
+      },
+      {
+        "close": "}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "export class Note {\n  /** What it says. */\n  text: string;\n}\n"
+    }
+  }
+}

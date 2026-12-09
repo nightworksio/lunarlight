@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "identifier/rust/no-words",
+  "input": {
+    "language": "rust",
+    "place": "variable",
+    "casing": "snake",
+    "text": "--"
+  },
+  "expect": {
+    "ok": {
+      "name": null
+    }
+  }
+}

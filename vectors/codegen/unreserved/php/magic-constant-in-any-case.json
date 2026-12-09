@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "unreserved/php/magic-constant-in-any-case",
+  "input": {
+    "language": "php",
+    "place": "function",
+    "word": "__line__"
+  },
+  "expect": {
+    "ok": {
+      "reserved": true,
+      "name": "__line___"
+    }
+  }
+}

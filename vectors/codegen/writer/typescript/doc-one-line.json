@@ -1,0 +1,23 @@
+{
+  "component": "codegen",
+  "case": "writer/typescript/doc-one-line",
+  "input": {
+    "language": "typescript",
+    "steps": [
+      {
+        "doc": "Ends here */ not."
+      },
+      {
+        "doc": ""
+      },
+      {
+        "module_doc": "@module notes"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "/** Ends here *\\/ not. */\n/** */\n/** @module notes */\n"
+    }
+  }
+}

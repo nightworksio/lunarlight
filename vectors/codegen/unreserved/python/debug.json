@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "unreserved/python/debug",
+  "input": {
+    "language": "python",
+    "place": "variable",
+    "word": "__debug__"
+  },
+  "expect": {
+    "ok": {
+      "reserved": true,
+      "name": "__debug___"
+    }
+  }
+}

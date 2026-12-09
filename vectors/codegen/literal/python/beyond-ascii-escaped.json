@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "literal/python/beyond-ascii-escaped",
+  "input": {
+    "language": "python",
+    "text": "caf\u00e9 \ud83d\ude00",
+    "ascii": true,
+    "quote": "single"
+  },
+  "expect": {
+    "ok": {
+      "literal": "'caf\\xe9 \\U0001f600'"
+    }
+  }
+}

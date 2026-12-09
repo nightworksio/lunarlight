@@ -1,0 +1,17 @@
+{
+  "component": "codegen",
+  "case": "writer/php/comment-hidden",
+  "input": {
+    "language": "php",
+    "steps": [
+      {
+        "comment": "tab\tthen\u001b[2J"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "// tab\tthen\\u{1b}[2J\n"
+    }
+  }
+}

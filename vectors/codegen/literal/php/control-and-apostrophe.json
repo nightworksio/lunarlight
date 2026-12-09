@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "literal/php/control-and-apostrophe",
+  "input": {
+    "language": "php",
+    "text": "\u001b'",
+    "quote": "single"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"\\u{1b}'\""
+    }
+  }
+}

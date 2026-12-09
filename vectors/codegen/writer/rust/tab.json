@@ -1,0 +1,24 @@
+{
+  "component": "codegen",
+  "case": "writer/rust/tab",
+  "input": {
+    "language": "rust",
+    "steps": [
+      {
+        "open": "mod a {"
+      },
+      {
+        "line": "fn b() {}"
+      },
+      {
+        "close": "}"
+      }
+    ],
+    "indent": "tab"
+  },
+  "expect": {
+    "ok": {
+      "text": "mod a {\n\tfn b() {}\n}\n"
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "codegen",
+  "case": "writer/typescript/comment",
+  "input": {
+    "language": "typescript",
+    "steps": [
+      {
+        "comment": "a\u2028b // c */"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "// a\\u2028b // c */\n"
+    }
+  }
+}

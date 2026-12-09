@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "identifier/python/keyword-after-casing",
+  "input": {
+    "language": "python",
+    "place": "variable",
+    "casing": "pascal",
+    "text": "none"
+  },
+  "expect": {
+    "ok": {
+      "name": "None_"
+    }
+  }
+}

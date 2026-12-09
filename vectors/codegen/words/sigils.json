@@ -1,0 +1,16 @@
+{
+  "component": "codegen",
+  "case": "words/sigils",
+  "input": {
+    "text": "$ref @type #id"
+  },
+  "expect": {
+    "ok": {
+      "words": [
+        "ref",
+        "type",
+        "id"
+      ]
+    }
+  }
+}

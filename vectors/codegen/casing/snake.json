@@ -1,0 +1,16 @@
+{
+  "component": "codegen",
+  "case": "casing/snake",
+  "input": {
+    "text": "user_id"
+  },
+  "expect": {
+    "ok": {
+      "camel": "userId",
+      "kebab": "user-id",
+      "pascal": "UserId",
+      "screaming_snake": "USER_ID",
+      "snake": "user_id"
+    }
+  }
+}

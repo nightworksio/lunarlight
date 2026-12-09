@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "words/marks-only",
+  "input": {
+    "text": "--"
+  },
+  "expect": {
+    "ok": {
+      "words": []
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "unreserved/php/keyword-function-upper-case",
+  "input": {
+    "language": "php",
+    "place": "function",
+    "word": "LIST"
+  },
+  "expect": {
+    "ok": {
+      "reserved": true,
+      "name": "LIST_"
+    }
+  }
+}

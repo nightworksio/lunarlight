@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "identifier/rust/self-type",
+  "input": {
+    "language": "rust",
+    "place": "type",
+    "casing": "pascal",
+    "text": "self"
+  },
+  "expect": {
+    "ok": {
+      "name": "Self_"
+    }
+  }
+}

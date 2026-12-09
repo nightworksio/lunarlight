@@ -1,0 +1,16 @@
+{
+  "component": "codegen",
+  "case": "words/brand-split-where-its-case-changes",
+  "input": {
+    "text": "OAuth2Token"
+  },
+  "expect": {
+    "ok": {
+      "words": [
+        "O",
+        "Auth2",
+        "Token"
+      ]
+    }
+  }
+}

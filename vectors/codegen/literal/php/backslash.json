@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "literal/php/backslash",
+  "input": {
+    "language": "php",
+    "text": "a\\b",
+    "quote": "single"
+  },
+  "expect": {
+    "ok": {
+      "literal": "'a\\\\b'"
+    }
+  }
+}

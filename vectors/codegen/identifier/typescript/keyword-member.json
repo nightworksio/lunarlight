@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "identifier/typescript/keyword-member",
+  "input": {
+    "language": "typescript",
+    "place": "member",
+    "casing": "camel",
+    "text": "class"
+  },
+  "expect": {
+    "ok": {
+      "name": "class"
+    }
+  }
+}

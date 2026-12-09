@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "identifier/typescript/proto-loses-its-underscores",
+  "input": {
+    "language": "typescript",
+    "place": "member",
+    "casing": "camel",
+    "text": "__proto__"
+  },
+  "expect": {
+    "ok": {
+      "name": "proto"
+    }
+  }
+}

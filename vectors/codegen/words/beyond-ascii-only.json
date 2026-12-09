@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "words/beyond-ascii-only",
+  "input": {
+    "text": "\u540d\u524d"
+  },
+  "expect": {
+    "ok": {
+      "words": []
+    }
+  }
+}

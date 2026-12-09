@@ -1,0 +1,20 @@
+{
+  "component": "codegen",
+  "case": "writer/python/coding-in-code-kept",
+  "input": {
+    "language": "python",
+    "steps": [
+      {
+        "line": "# -*- coding: utf-8 -*-"
+      },
+      {
+        "comment": "coding: x"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "# -*- coding: utf-8 -*-\n# coding : x\n"
+    }
+  }
+}

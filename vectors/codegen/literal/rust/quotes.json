@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/rust/quotes",
+  "input": {
+    "language": "rust",
+    "text": "it's \"so\""
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"it's \\\"so\\\"\""
+    }
+  }
+}

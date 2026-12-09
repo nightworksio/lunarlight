@@ -138,6 +138,7 @@ by a key of its `input`.
 | `backoff` | the head of `crates/lunarlight-backoff/tests/vectors.rs` | the directory: `wait/`, `jitter/` or `share/` |
 | `cassette` | [`cassette/README.md`](cassette/README.md) | the directory: `read/` or `replay/` |
 | `ci` | the head of `crates/lunarlight-ci/tests/vectors.rs` | the directory: `job/`, `annotation/`, `mask/`, `output/`, `inert/`, `continuing/`, `log/`, `inline/` or `summary/` |
+| `codegen` | the head of `crates/lunarlight-codegen/tests/vectors.rs` | the directory: `words/`, `casing/`, `reserved/`, `unreserved/`, `identifier/`, `literal/` or `writer/` |
 | `codeowners` | [`codeowners/README.md`](codeowners/README.md) | the directory: `read/`, `compiled/` or `owners/` |
 | `doctor` | the head of `crates/lunarlight-doctor/tests/vectors.rs` | one kind: a report written six ways |
 | `facts` | the head of `crates/lunarlight-facts/tests/vectors.rs` | `input.language` |

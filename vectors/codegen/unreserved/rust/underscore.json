@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "unreserved/rust/underscore",
+  "input": {
+    "language": "rust",
+    "place": "variable",
+    "word": "_"
+  },
+  "expect": {
+    "ok": {
+      "reserved": true,
+      "name": "__"
+    }
+  }
+}

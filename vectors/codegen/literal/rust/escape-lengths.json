@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "literal/rust/escape-lengths",
+  "input": {
+    "language": "rust",
+    "text": "\u00ff\u0100\uffff\ud800\udc00",
+    "ascii": true
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"\\u{ff}\\u{100}\\u{ffff}\\u{10000}\""
+    }
+  }
+}

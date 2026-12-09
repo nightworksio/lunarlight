@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/php/quotes-and-dollar",
+  "input": {
+    "language": "php",
+    "text": "say \"$x\""
+  },
+  "expect": {
+    "ok": {
+      "literal": "'say \"$x\"'"
+    }
+  }
+}

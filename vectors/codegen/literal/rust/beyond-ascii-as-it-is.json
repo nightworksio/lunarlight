@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/rust/beyond-ascii-as-it-is",
+  "input": {
+    "language": "rust",
+    "text": "caf\u00e9 \ud83d\ude00"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"caf\u00e9 \ud83d\ude00\""
+    }
+  }
+}

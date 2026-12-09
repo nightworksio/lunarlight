@@ -1474,6 +1474,7 @@ dependencies = [
  "lunarlight-cassette",
  "lunarlight-ci",
  "lunarlight-clock",
+ "lunarlight-codegen",
  "lunarlight-codeowners",
  "lunarlight-crypto",
  "lunarlight-crypto-rustcrypto",
@@ -1616,6 +1617,16 @@ dependencies = [
  "jiff",
  "js-sys",
  "lunarlight-port",
+]
+
+[[package]]
+name = "lunarlight-codegen"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-shown",
+ "lunarlight-testkit",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/rust/controls",
+  "input": {
+    "language": "rust",
+    "text": "\u0000\u001b\u007f\u0085"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"\\u{0}\\u{1b}\\u{7f}\\u{85}\""
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "literal/typescript/escape-lengths",
+  "input": {
+    "language": "typescript",
+    "text": "\u00ff\u0100\uffff\ud800\udc00",
+    "ascii": true
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"\\xff\\u0100\\uffff\\u{10000}\""
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/python/invisible",
+  "input": {
+    "language": "python",
+    "text": "\u2028\udb40\udc41"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"\\u2028\\U000e0041\""
+    }
+  }
+}

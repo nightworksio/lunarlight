@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/rust/backslash",
+  "input": {
+    "language": "rust",
+    "text": "a\\b"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"a\\\\b\""
+    }
+  }
+}

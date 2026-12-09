@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "unreserved/typescript/strict-mode-word",
+  "input": {
+    "language": "typescript",
+    "place": "variable",
+    "word": "let"
+  },
+  "expect": {
+    "ok": {
+      "reserved": true,
+      "name": "let_"
+    }
+  }
+}

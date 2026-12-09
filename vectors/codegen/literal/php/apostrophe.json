@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "literal/php/apostrophe",
+  "input": {
+    "language": "php",
+    "text": "it's",
+    "quote": "single"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"it's\""
+    }
+  }
+}

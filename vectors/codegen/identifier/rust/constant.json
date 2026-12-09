@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "identifier/rust/constant",
+  "input": {
+    "language": "rust",
+    "place": "function",
+    "casing": "screaming_snake",
+    "text": "user id"
+  },
+  "expect": {
+    "ok": {
+      "name": "USER_ID"
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "codegen",
+  "case": "writer/python/docstring-one-line",
+  "input": {
+    "language": "python",
+    "steps": [
+      {
+        "doc": "Say \"hi\""
+      },
+      {
+        "doc": "a\\b \"\"\" c"
+      },
+      {
+        "doc": ""
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "\"\"\"Say \"hi\\\"\"\"\"\n\"\"\"a\\\\b \"\\\"\\\" c\"\"\"\n\"\"\"\"\"\"\n"
+    }
+  }
+}

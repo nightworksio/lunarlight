@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "identifier/rust/words-around-a-keyword",
+  "input": {
+    "language": "rust",
+    "place": "function",
+    "casing": "snake",
+    "text": "async fn"
+  },
+  "expect": {
+    "ok": {
+      "name": "async_fn"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "codegen",
+  "case": "casing/screaming-snake",
+  "input": {
+    "text": "SCREAMING_SNAKE"
+  },
+  "expect": {
+    "ok": {
+      "camel": "screamingSnake",
+      "kebab": "screaming-snake",
+      "pascal": "ScreamingSnake",
+      "screaming_snake": "SCREAMING_SNAKE",
+      "snake": "screaming_snake"
+    }
+  }
+}

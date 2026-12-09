@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/typescript/spaces-that-are-not-a-space",
+  "input": {
+    "language": "typescript",
+    "text": "\u00a0\u3000 "
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"\\xa0\\u3000 \""
+    }
+  }
+}

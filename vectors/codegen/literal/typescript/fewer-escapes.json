@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/typescript/fewer-escapes",
+  "input": {
+    "language": "typescript",
+    "text": "say \"hi\""
+  },
+  "expect": {
+    "ok": {
+      "literal": "'say \"hi\"'"
+    }
+  }
+}

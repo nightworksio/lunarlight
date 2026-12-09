@@ -1,0 +1,16 @@
+{
+  "component": "codegen",
+  "case": "casing/acronym-between-words",
+  "input": {
+    "text": "XMLHttpRequest"
+  },
+  "expect": {
+    "ok": {
+      "camel": "xmlHttpRequest",
+      "kebab": "xml-http-request",
+      "pascal": "XmlHttpRequest",
+      "screaming_snake": "XML_HTTP_REQUEST",
+      "snake": "xml_http_request"
+    }
+  }
+}

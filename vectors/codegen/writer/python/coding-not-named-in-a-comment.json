@@ -1,0 +1,23 @@
+{
+  "component": "codegen",
+  "case": "writer/python/coding-not-named-in-a-comment",
+  "input": {
+    "language": "python",
+    "steps": [
+      {
+        "comment": "-*- coding: latin-1 -*-"
+      },
+      {
+        "doc": "# vim: set fileencoding=latin-1"
+      },
+      {
+        "comment": "coding: latin-1"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "# -*- coding : latin-1 -*-\n\"\"\"# vim: set fileencoding=latin-1\"\"\"\n# coding: latin-1\n"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "codegen",
+  "case": "casing/empty",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "ok": {
+      "camel": "",
+      "kebab": "",
+      "pascal": "",
+      "screaming_snake": "",
+      "snake": ""
+    }
+  }
+}

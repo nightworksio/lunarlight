@@ -1,0 +1,26 @@
+{
+  "component": "codegen",
+  "case": "writer/rust/doc-and-module-doc",
+  "input": {
+    "language": "rust",
+    "steps": [
+      {
+        "module_doc": "The notes."
+      },
+      {
+        "blank": null
+      },
+      {
+        "doc": "First line.  \n\nSecond */ line\u202e\u001b\tend.\n"
+      },
+      {
+        "doc": ""
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "//! The notes.\n\n/// First line.\n///\n/// Second */ line\\u{202e}\\u{1b}\tend.\n///\n"
+    }
+  }
+}

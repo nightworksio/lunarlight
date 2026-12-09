@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/python/line-ends-and-tab",
+  "input": {
+    "language": "python",
+    "text": "a\nb\r\tc"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"a\\nb\\r\\tc\""
+    }
+  }
+}

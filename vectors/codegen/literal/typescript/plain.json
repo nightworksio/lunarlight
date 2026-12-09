@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/typescript/plain",
+  "input": {
+    "language": "typescript",
+    "text": "plain"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"plain\""
+    }
+  }
+}

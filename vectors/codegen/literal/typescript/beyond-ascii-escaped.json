@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "literal/typescript/beyond-ascii-escaped",
+  "input": {
+    "language": "typescript",
+    "text": "caf\u00e9 \u03b1 \ud83d\ude00",
+    "ascii": true
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"caf\\xe9 \\u03b1 \\u{1f600}\""
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "identifier/php/keyword-variable",
+  "input": {
+    "language": "php",
+    "place": "variable",
+    "casing": "camel",
+    "text": "class"
+  },
+  "expect": {
+    "ok": {
+      "name": "class"
+    }
+  }
+}

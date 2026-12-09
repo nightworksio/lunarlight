@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "words/dotted-capital-i-parts-words",
+  "input": {
+    "text": "lower\u0130Upper"
+  },
+  "expect": {
+    "ok": {
+      "words": [
+        "lower",
+        "Upper"
+      ]
+    }
+  }
+}

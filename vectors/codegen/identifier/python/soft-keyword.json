@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "identifier/python/soft-keyword",
+  "input": {
+    "language": "python",
+    "place": "variable",
+    "casing": "snake",
+    "text": "match"
+  },
+  "expect": {
+    "ok": {
+      "name": "match"
+    }
+  }
+}

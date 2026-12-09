@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "unreserved/rust/reserved-for-later-raw",
+  "input": {
+    "language": "rust",
+    "place": "function",
+    "word": "gen"
+  },
+  "expect": {
+    "ok": {
+      "reserved": true,
+      "name": "r#gen"
+    }
+  }
+}

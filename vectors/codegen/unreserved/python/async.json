@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "unreserved/python/async",
+  "input": {
+    "language": "python",
+    "place": "function",
+    "word": "async"
+  },
+  "expect": {
+    "ok": {
+      "reserved": true,
+      "name": "async_"
+    }
+  }
+}

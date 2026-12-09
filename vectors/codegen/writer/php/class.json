@@ -1,0 +1,38 @@
+{
+  "component": "codegen",
+  "case": "writer/php/class",
+  "input": {
+    "language": "php",
+    "steps": [
+      {
+        "line": "<?php"
+      },
+      {
+        "blank": null
+      },
+      {
+        "doc": "A note.\n\n@internal"
+      },
+      {
+        "line": "final class Note"
+      },
+      {
+        "open": "{"
+      },
+      {
+        "doc": "What it says."
+      },
+      {
+        "line": "public string $text;"
+      },
+      {
+        "close": "}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "<?php\n\n/**\n * A note.\n *\n * @internal\n */\nfinal class Note\n{\n    /** What it says. */\n    public string $text;\n}\n"
+    }
+  }
+}

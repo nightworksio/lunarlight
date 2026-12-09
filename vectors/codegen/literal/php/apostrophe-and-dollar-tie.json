@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "literal/php/apostrophe-and-dollar-tie",
+  "input": {
+    "language": "php",
+    "text": "it's $1",
+    "quote": "single"
+  },
+  "expect": {
+    "ok": {
+      "literal": "'it\\'s $1'"
+    }
+  }
+}

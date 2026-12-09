@@ -1,0 +1,16 @@
+{
+  "component": "codegen",
+  "case": "words/acronym-between-words",
+  "input": {
+    "text": "XMLHttpRequest"
+  },
+  "expect": {
+    "ok": {
+      "words": [
+        "XML",
+        "Http",
+        "Request"
+      ]
+    }
+  }
+}

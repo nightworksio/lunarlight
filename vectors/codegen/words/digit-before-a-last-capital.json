@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "words/digit-before-a-last-capital",
+  "input": {
+    "text": "Vector3D"
+  },
+  "expect": {
+    "ok": {
+      "words": [
+        "Vector3D"
+      ]
+    }
+  }
+}

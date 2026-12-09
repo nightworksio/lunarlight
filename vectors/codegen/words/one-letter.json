@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "words/one-letter",
+  "input": {
+    "text": "x"
+  },
+  "expect": {
+    "ok": {
+      "words": [
+        "x"
+      ]
+    }
+  }
+}

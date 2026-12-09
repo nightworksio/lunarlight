@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "identifier/typescript/predefined-type-after-casing",
+  "input": {
+    "language": "typescript",
+    "place": "type",
+    "casing": "camel",
+    "text": "String"
+  },
+  "expect": {
+    "ok": {
+      "name": "string_"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "unreserved/typescript/keyword-member-is-a-name",
+  "input": {
+    "language": "typescript",
+    "place": "member",
+    "word": "class"
+  },
+  "expect": {
+    "ok": {
+      "reserved": false,
+      "name": "class"
+    }
+  }
+}

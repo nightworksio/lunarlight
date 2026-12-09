@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "literal/typescript/tie-takes-the-preferred-single",
+  "input": {
+    "language": "typescript",
+    "text": "'\"",
+    "quote": "single"
+  },
+  "expect": {
+    "ok": {
+      "literal": "'\\'\"'"
+    }
+  }
+}

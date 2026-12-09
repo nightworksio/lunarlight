@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/typescript/beyond-ascii-as-it-is",
+  "input": {
+    "language": "typescript",
+    "text": "caf\u00e9 \ud83d\ude00"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"caf\u00e9 \ud83d\ude00\""
+    }
+  }
+}

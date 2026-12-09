@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "identifier/typescript/keyword-variable",
+  "input": {
+    "language": "typescript",
+    "place": "variable",
+    "casing": "camel",
+    "text": "class"
+  },
+  "expect": {
+    "ok": {
+      "name": "class_"
+    }
+  }
+}

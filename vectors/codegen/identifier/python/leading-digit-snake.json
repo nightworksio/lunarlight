@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "identifier/python/leading-digit-snake",
+  "input": {
+    "language": "python",
+    "place": "variable",
+    "casing": "snake",
+    "text": "2FA code"
+  },
+  "expect": {
+    "ok": {
+      "name": "_2fa_code"
+    }
+  }
+}

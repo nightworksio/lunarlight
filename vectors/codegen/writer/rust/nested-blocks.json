@@ -1,0 +1,32 @@
+{
+  "component": "codegen",
+  "case": "writer/rust/nested-blocks",
+  "input": {
+    "language": "rust",
+    "steps": [
+      {
+        "open": "fn main() {"
+      },
+      {
+        "open": "if ready {"
+      },
+      {
+        "line": "go();\nstop();"
+      },
+      {
+        "blank": null
+      },
+      {
+        "close": "}"
+      },
+      {
+        "close": "}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "fn main() {\n    if ready {\n        go();\n        stop();\n\n    }\n}\n"
+    }
+  }
+}

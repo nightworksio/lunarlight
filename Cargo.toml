@@ -31,6 +31,7 @@ lunarlight-backoff = { path = "crates/lunarlight-backoff" }
 lunarlight-cassette = { path = "crates/lunarlight-cassette" }
 lunarlight-ci = { path = "crates/lunarlight-ci" }
 lunarlight-clock = { path = "crates/lunarlight-clock" }
+lunarlight-codegen = { path = "crates/lunarlight-codegen" }
 lunarlight-codeowners = { path = "crates/lunarlight-codeowners" }
 lunarlight-crypto = { path = "crates/lunarlight-crypto" }
 lunarlight-crypto-rustcrypto = { path = "crates/lunarlight-crypto-rustcrypto", default-features = false }

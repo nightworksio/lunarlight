@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "identifier/php/keyword-class",
+  "input": {
+    "language": "php",
+    "place": "type",
+    "casing": "pascal",
+    "text": "class"
+  },
+  "expect": {
+    "ok": {
+      "name": "Class_"
+    }
+  }
+}

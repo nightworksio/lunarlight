@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "words/digit-carries-on-its-word",
+  "input": {
+    "text": "utf8 base64url"
+  },
+  "expect": {
+    "ok": {
+      "words": [
+        "utf8",
+        "base64url"
+      ]
+    }
+  }
+}

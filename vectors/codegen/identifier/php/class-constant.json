@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "identifier/php/class-constant",
+  "input": {
+    "language": "php",
+    "place": "member",
+    "casing": "screaming_snake",
+    "text": "class"
+  },
+  "expect": {
+    "ok": {
+      "name": "CLASS_"
+    }
+  }
+}

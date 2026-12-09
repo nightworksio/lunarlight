@@ -1,0 +1,16 @@
+{
+  "component": "codegen",
+  "case": "casing/kebab",
+  "input": {
+    "text": "already-kebab-case"
+  },
+  "expect": {
+    "ok": {
+      "camel": "alreadyKebabCase",
+      "kebab": "already-kebab-case",
+      "pascal": "AlreadyKebabCase",
+      "screaming_snake": "ALREADY_KEBAB_CASE",
+      "snake": "already_kebab_case"
+    }
+  }
+}

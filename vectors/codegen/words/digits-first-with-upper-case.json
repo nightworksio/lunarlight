@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "words/digits-first-with-upper-case",
+  "input": {
+    "text": "2FA"
+  },
+  "expect": {
+    "ok": {
+      "words": [
+        "2FA"
+      ]
+    }
+  }
+}

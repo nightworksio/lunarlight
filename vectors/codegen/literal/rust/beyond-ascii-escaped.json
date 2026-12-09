@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "literal/rust/beyond-ascii-escaped",
+  "input": {
+    "language": "rust",
+    "text": "caf\u00e9 \ud83d\ude00",
+    "ascii": true
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"caf\\u{e9} \\u{1f600}\""
+    }
+  }
+}

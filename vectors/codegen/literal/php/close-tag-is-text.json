@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/php/close-tag-is-text",
+  "input": {
+    "language": "php",
+    "text": "?>"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"?>\""
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "literal/php/beyond-ascii-escaped",
+  "input": {
+    "language": "php",
+    "text": "caf\u00e9",
+    "quote": "single",
+    "ascii": true
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"caf\\u{e9}\""
+    }
+  }
+}

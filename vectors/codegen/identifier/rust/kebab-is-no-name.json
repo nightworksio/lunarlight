@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "identifier/rust/kebab-is-no-name",
+  "input": {
+    "language": "rust",
+    "place": "variable",
+    "casing": "kebab",
+    "text": "user id"
+  },
+  "expect": {
+    "ok": {
+      "name": null
+    }
+  }
+}

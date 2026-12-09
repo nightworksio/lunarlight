@@ -1,0 +1,16 @@
+{
+  "component": "codegen",
+  "case": "casing/numbers-only",
+  "input": {
+    "text": "1 2 3"
+  },
+  "expect": {
+    "ok": {
+      "camel": "1_2_3",
+      "kebab": "1-2-3",
+      "pascal": "1_2_3",
+      "screaming_snake": "1_2_3",
+      "snake": "1_2_3"
+    }
+  }
+}

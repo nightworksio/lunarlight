@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/rust/plain",
+  "input": {
+    "language": "rust",
+    "text": "plain"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"plain\""
+    }
+  }
+}

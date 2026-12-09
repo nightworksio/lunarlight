@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/python/escape-like-text",
+  "input": {
+    "language": "python",
+    "text": "\\N{DASH}"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"\\\\N{DASH}\""
+    }
+  }
+}

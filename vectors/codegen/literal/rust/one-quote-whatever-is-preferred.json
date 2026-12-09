@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "literal/rust/one-quote-whatever-is-preferred",
+  "input": {
+    "language": "rust",
+    "text": "it's \"so\"",
+    "quote": "single"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"it's \\\"so\\\"\""
+    }
+  }
+}

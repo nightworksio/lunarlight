@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "unreserved/typescript/arguments-binding",
+  "input": {
+    "language": "typescript",
+    "place": "variable",
+    "word": "arguments"
+  },
+  "expect": {
+    "ok": {
+      "reserved": true,
+      "name": "arguments_"
+    }
+  }
+}

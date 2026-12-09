@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/rust/spaces-that-are-not-a-space",
+  "input": {
+    "language": "rust",
+    "text": "\u00a0\u3000 "
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"\\u{a0}\\u{3000} \""
+    }
+  }
+}

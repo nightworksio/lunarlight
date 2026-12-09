@@ -23,10 +23,10 @@ pub enum Layer {
     /// and TypeScript, and `glob` in PHP.
     Base,
     /// L1: `http`, `problem`, `locale`, `xml`, `json`, `yaml`, `crypto`,
-    /// `sse`, `version`, `schedule`, and the adapter of `crypto`. `http`,
-    /// `problem`, `locale`, `json`, `yaml`, `sse`, `schedule` and `crypto`
-    /// also exist in PHP and TypeScript, and so does the adapter, which signs
-    /// and checks Ed25519 there.
+    /// `sse`, `version`, `schedule`, `codegen`, and the adapter of
+    /// `crypto`. `http`, `problem`, `locale`, `json`, `yaml`, `sse`,
+    /// `schedule` and `crypto` also exist in PHP and TypeScript, and so
+    /// does the adapter, which signs and checks Ed25519 there.
     Values,
     /// L2: `redact`, `webhook`, `statement`, `messageformat`, `facts`,
     /// `markdown`, `aws`, `feed`, `signature`, `oauth`, `codeowners`, `hls`,
@@ -194,6 +194,10 @@ pub const COMPONENTS: &[Component] = &[
         siblings: &[PROBLEM],
         ..core("lunarlight-schedule", Layer::Values)
     },
+    // What a code generator writes for each language: names, string
+    // literals, and lines with doc comments. It names nothing but `shown`,
+    // in the layer below, for the characters it escapes.
+    core("lunarlight-codegen", Layer::Values),
     // Signing, verifying and sealing in pure Rust. The libraries it does
     // them with stay out of `crypto`, and out of the list of what a core
     // crate of the layer may name. It needs no runtime and no C compiler,
@@ -648,7 +652,7 @@ mod tests {
     #[test]
     fn the_core_crates_are_every_component_but_the_adapters_and_the_tooling() {
         let core: Vec<&str> = core_crates().collect();
-        assert_eq!(core.len(), 43);
+        assert_eq!(core.len(), 44);
         assert!(core.contains(&"lunarlight-egress"));
         assert!(
             !core

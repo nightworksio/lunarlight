@@ -1,0 +1,16 @@
+{
+  "component": "codegen",
+  "case": "casing/beyond-ascii-dropped",
+  "input": {
+    "text": "caf\u00e9"
+  },
+  "expect": {
+    "ok": {
+      "camel": "caf",
+      "kebab": "caf",
+      "pascal": "Caf",
+      "screaming_snake": "CAF",
+      "snake": "caf"
+    }
+  }
+}

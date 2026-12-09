@@ -1,0 +1,16 @@
+{
+  "component": "codegen",
+  "case": "casing/digit-after-an-acronym",
+  "input": {
+    "text": "getHTTP2Response"
+  },
+  "expect": {
+    "ok": {
+      "camel": "getHttp2Response",
+      "kebab": "get-http2-response",
+      "pascal": "GetHttp2Response",
+      "screaming_snake": "GET_HTTP2_RESPONSE",
+      "snake": "get_http2_response"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "words/screaming-snake",
+  "input": {
+    "text": "ALL_CAPS"
+  },
+  "expect": {
+    "ok": {
+      "words": [
+        "ALL",
+        "CAPS"
+      ]
+    }
+  }
+}

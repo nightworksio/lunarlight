@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "identifier/rust/keyword-field",
+  "input": {
+    "language": "rust",
+    "place": "member",
+    "casing": "snake",
+    "text": "Type"
+  },
+  "expect": {
+    "ok": {
+      "name": "r#type"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "identifier/python/true-class",
+  "input": {
+    "language": "python",
+    "place": "type",
+    "casing": "pascal",
+    "text": "true"
+  },
+  "expect": {
+    "ok": {
+      "name": "True_"
+    }
+  }
+}

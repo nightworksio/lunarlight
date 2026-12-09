@@ -1,0 +1,16 @@
+{
+  "component": "codegen",
+  "case": "casing/digits-beside-digits-kept-apart",
+  "input": {
+    "text": "v1.2 beta"
+  },
+  "expect": {
+    "ok": {
+      "camel": "v1_2Beta",
+      "kebab": "v1-2-beta",
+      "pascal": "V1_2Beta",
+      "screaming_snake": "V1_2_BETA",
+      "snake": "v1_2_beta"
+    }
+  }
+}

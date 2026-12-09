@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "unreserved/rust/async-raw",
+  "input": {
+    "language": "rust",
+    "place": "variable",
+    "word": "async"
+  },
+  "expect": {
+    "ok": {
+      "reserved": true,
+      "name": "r#async"
+    }
+  }
+}

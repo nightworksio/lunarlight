@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "unreserved/php/type-name-function-is-a-name",
+  "input": {
+    "language": "php",
+    "place": "function",
+    "word": "string"
+  },
+  "expect": {
+    "ok": {
+      "reserved": false,
+      "name": "string"
+    }
+  }
+}

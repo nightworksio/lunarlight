@@ -1,0 +1,16 @@
+{
+  "component": "codegen",
+  "case": "words/beyond-ascii-parts-words",
+  "input": {
+    "text": "caf\u00e9 na\u00efve"
+  },
+  "expect": {
+    "ok": {
+      "words": [
+        "caf",
+        "na",
+        "ve"
+      ]
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "unreserved/php/enum-type",
+  "input": {
+    "language": "php",
+    "place": "type",
+    "word": "enum"
+  },
+  "expect": {
+    "ok": {
+      "reserved": true,
+      "name": "enum_"
+    }
+  }
+}

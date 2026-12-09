@@ -1,0 +1,70 @@
+//! Layer 1, values: what a code generator writes for each language it
+//! writes, so that what it writes compiles and says what it was given.
+//!
+//! A generator of SDKs, of typed accessors or of a plugin's code takes
+//! names and texts from a description someone else wrote, and writes them
+//! into code in several languages. Each such generator writes the same
+//! few pieces again, and each gets a different one wrong: a field called
+//! `type` that does not compile in Rust, a class called `List` that does
+//! not in PHP, `IPv4` cased two ways in two languages, a description with
+//! `*/` in it that ends a comment early, a `$` that PHP works out as a
+//! variable, a right-to-left override that shows a literal backwards. They
+//! are written once here, for [`Language::Rust`], [`Language::TypeScript`],
+//! [`Language::Php`] and [`Language::Python`]:
+//!
+//! - [`words`] and [`Casing`]: a name split into words and joined in any
+//!   case, by one rule for acronyms and digits.
+//! - [`Language::reserved`], [`Language::unreserved`] and
+//!   [`Language::identifier`]: the words a name cannot be in each
+//!   [`Place`], each list cited, and a name kept clear of them.
+//! - [`Language::literal`]: a string literal that reads back as exactly its
+//!   text, in a [`Style`] where the language leaves a choice.
+//! - [`Writer`]: lines indented by an [`Indent`], with doc comments and
+//!   comments in the form of each language, which nothing in their text
+//!   can end early.
+//!
+//! The answers are in `vectors/codegen/`, for every implementation that
+//! reads them, and the PHP and TypeScript packages give the same.
+//!
+//! ```
+//! use lunarlight_codegen::{Casing, Language, Place, Style, Writer};
+//!
+//! let field = "type";
+//! let name = Language::Rust.identifier(field, Casing::Snake, Place::Member);
+//! assert_eq!(name.as_deref(), Some("r#type"));
+//!
+//! let mut writer = Writer::new(Language::TypeScript);
+//! writer
+//!     .doc("What kind of note it is.")
+//!     .line(&format!(
+//!         "const KIND = {};",
+//!         Language::TypeScript.literal("it's new", Style::default())
+//!     ));
+//! assert_eq!(
+//!     writer.finish(),
+//!     "/** What kind of note it is. */\nconst KIND = \"it's new\";\n",
+//! );
+//! ```
+
+#![forbid(unsafe_code)]
+// A writer counts its lines and its depth, and an overflow there panics in
+// a debug build and wraps in a release one. Each count saturates, and a
+// depth of more levels than memory holds is never reached.
+#![deny(clippy::arithmetic_side_effects)]
+
+mod casing;
+mod escape;
+mod language;
+mod literal;
+#[cfg(test)]
+mod random;
+#[cfg(test)]
+mod read;
+mod reserved;
+mod writer;
+
+pub use casing::{Casing, words};
+pub use language::Language;
+pub use literal::{Quote, Style};
+pub use reserved::Place;
+pub use writer::{Indent, Writer};

@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/typescript/both-quotes",
+  "input": {
+    "language": "typescript",
+    "text": "it's \"so\""
+  },
+  "expect": {
+    "ok": {
+      "literal": "'it\\'s \"so\"'"
+    }
+  }
+}

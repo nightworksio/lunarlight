@@ -1,0 +1,16 @@
+{
+  "component": "codegen",
+  "case": "casing/capital-after-a-digit",
+  "input": {
+    "text": "Vector3D"
+  },
+  "expect": {
+    "ok": {
+      "camel": "vector3d",
+      "kebab": "vector3d",
+      "pascal": "Vector3d",
+      "screaming_snake": "VECTOR3D",
+      "snake": "vector3d"
+    }
+  }
+}

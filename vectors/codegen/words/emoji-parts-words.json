@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "words/emoji-parts-words",
+  "input": {
+    "text": "a\ud83d\ude00b"
+  },
+  "expect": {
+    "ok": {
+      "words": [
+        "a",
+        "b"
+      ]
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "words/one-capital-before-a-word",
+  "input": {
+    "text": "ABc"
+  },
+  "expect": {
+    "ok": {
+      "words": [
+        "A",
+        "Bc"
+      ]
+    }
+  }
+}

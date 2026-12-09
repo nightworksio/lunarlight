@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "unreserved/php/class-member-in-any-case",
+  "input": {
+    "language": "php",
+    "place": "member",
+    "word": "CLASS"
+  },
+  "expect": {
+    "ok": {
+      "reserved": true,
+      "name": "CLASS_"
+    }
+  }
+}

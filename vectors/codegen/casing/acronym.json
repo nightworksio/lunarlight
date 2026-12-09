@@ -1,0 +1,16 @@
+{
+  "component": "codegen",
+  "case": "casing/acronym",
+  "input": {
+    "text": "HTTPServer"
+  },
+  "expect": {
+    "ok": {
+      "camel": "httpServer",
+      "kebab": "http-server",
+      "pascal": "HttpServer",
+      "screaming_snake": "HTTP_SERVER",
+      "snake": "http_server"
+    }
+  }
+}

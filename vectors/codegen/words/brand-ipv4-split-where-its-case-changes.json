@@ -1,0 +1,16 @@
+{
+  "component": "codegen",
+  "case": "words/brand-ipv4-split-where-its-case-changes",
+  "input": {
+    "text": "IPv4Address"
+  },
+  "expect": {
+    "ok": {
+      "words": [
+        "I",
+        "Pv4",
+        "Address"
+      ]
+    }
+  }
+}

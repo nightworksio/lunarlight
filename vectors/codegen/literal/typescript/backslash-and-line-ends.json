@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/typescript/backslash-and-line-ends",
+  "input": {
+    "language": "typescript",
+    "text": "a\\b\n\r\t"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"a\\\\b\\n\\r\\t\""
+    }
+  }
+}

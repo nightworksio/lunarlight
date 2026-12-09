@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "literal/php/beyond-ascii-as-it-is",
+  "input": {
+    "language": "php",
+    "text": "caf\u00e9",
+    "quote": "single"
+  },
+  "expect": {
+    "ok": {
+      "literal": "'caf\u00e9'"
+    }
+  }
+}

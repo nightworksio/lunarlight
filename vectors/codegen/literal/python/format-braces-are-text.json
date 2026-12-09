@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/python/format-braces-are-text",
+  "input": {
+    "language": "python",
+    "text": "{name} %s"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"{name} %s\""
+    }
+  }
+}

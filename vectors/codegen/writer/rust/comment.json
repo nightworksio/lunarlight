@@ -1,0 +1,17 @@
+{
+  "component": "codegen",
+  "case": "writer/rust/comment",
+  "input": {
+    "language": "rust",
+    "steps": [
+      {
+        "comment": "a\u2028b\n\nc ?> d"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "// a\\u{2028}b\n//\n// c ?> d\n"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/php/dollar-escaped-in-double-quotes",
+  "input": {
+    "language": "php",
+    "text": "\u202e$x"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"\\u{202e}\\$x\""
+    }
+  }
+}

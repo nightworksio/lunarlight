@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/typescript/tie-takes-the-preferred",
+  "input": {
+    "language": "typescript",
+    "text": "'\""
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"'\\\"\""
+    }
+  }
+}

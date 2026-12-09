@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/php/controls",
+  "input": {
+    "language": "php",
+    "text": "\u0000\u0085\u00a0"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"\\u{0}\\u{85}\\u{a0}\""
+    }
+  }
+}

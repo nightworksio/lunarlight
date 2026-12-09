@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "identifier/python/keyword-member",
+  "input": {
+    "language": "python",
+    "place": "member",
+    "casing": "snake",
+    "text": "from"
+  },
+  "expect": {
+    "ok": {
+      "name": "from_"
+    }
+  }
+}

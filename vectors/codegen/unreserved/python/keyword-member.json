@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "unreserved/python/keyword-member",
+  "input": {
+    "language": "python",
+    "place": "member",
+    "word": "class"
+  },
+  "expect": {
+    "ok": {
+      "reserved": true,
+      "name": "class_"
+    }
+  }
+}

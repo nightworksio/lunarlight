@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "literal/php/line-end-takes-double-quotes",
+  "input": {
+    "language": "php",
+    "text": "line\n",
+    "quote": "single"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"line\\n\""
+    }
+  }
+}

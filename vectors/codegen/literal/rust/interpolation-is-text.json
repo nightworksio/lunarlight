@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/rust/interpolation-is-text",
+  "input": {
+    "language": "rust",
+    "text": "${x} #{y} {z} $w {{}}"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"${x} #{y} {z} $w {{}}\""
+    }
+  }
+}

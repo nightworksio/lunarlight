@@ -1,0 +1,21 @@
+{
+  "component": "codegen",
+  "case": "writer/python/tab",
+  "input": {
+    "language": "python",
+    "steps": [
+      {
+        "open": "class A:"
+      },
+      {
+        "line": "pass"
+      }
+    ],
+    "indent": "tab"
+  },
+  "expect": {
+    "ok": {
+      "text": "class A:\n\tpass\n"
+    }
+  }
+}

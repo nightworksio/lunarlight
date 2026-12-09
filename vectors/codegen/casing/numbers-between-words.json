@@ -1,0 +1,16 @@
+{
+  "component": "codegen",
+  "case": "casing/numbers-between-words",
+  "input": {
+    "text": "page 2 of 10"
+  },
+  "expect": {
+    "ok": {
+      "camel": "page2Of10",
+      "kebab": "page-2-of-10",
+      "pascal": "Page2Of10",
+      "screaming_snake": "PAGE_2_OF_10",
+      "snake": "page_2_of_10"
+    }
+  }
+}

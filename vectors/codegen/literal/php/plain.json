@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/php/plain",
+  "input": {
+    "language": "php",
+    "text": "plain"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"plain\""
+    }
+  }
+}

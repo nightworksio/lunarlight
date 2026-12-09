@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "unreserved/typescript/constructor-member",
+  "input": {
+    "language": "typescript",
+    "place": "member",
+    "word": "constructor"
+  },
+  "expect": {
+    "ok": {
+      "reserved": true,
+      "name": "constructor_"
+    }
+  }
+}

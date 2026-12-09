@@ -1,0 +1,15 @@
+{
+  "component": "codegen",
+  "case": "identifier/typescript/camel-variable",
+  "input": {
+    "language": "typescript",
+    "place": "variable",
+    "casing": "camel",
+    "text": "the-class"
+  },
+  "expect": {
+    "ok": {
+      "name": "theClass"
+    }
+  }
+}

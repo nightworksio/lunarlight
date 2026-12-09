@@ -1,0 +1,17 @@
+{
+  "component": "codegen",
+  "case": "reserved/typescript/member",
+  "input": {
+    "language": "typescript",
+    "place": "member"
+  },
+  "expect": {
+    "ok": {
+      "words": [
+        "__proto__",
+        "constructor",
+        "prototype"
+      ]
+    }
+  }
+}

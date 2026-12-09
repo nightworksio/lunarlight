@@ -1,0 +1,16 @@
+{
+  "component": "codegen",
+  "case": "words/digit-after-an-acronym",
+  "input": {
+    "text": "getHTTP2Response"
+  },
+  "expect": {
+    "ok": {
+      "words": [
+        "get",
+        "HTTP2",
+        "Response"
+      ]
+    }
+  }
+}

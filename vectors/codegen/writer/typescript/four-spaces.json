@@ -1,0 +1,26 @@
+{
+  "component": "codegen",
+  "case": "writer/typescript/four-spaces",
+  "input": {
+    "language": "typescript",
+    "steps": [
+      {
+        "open": "{"
+      },
+      {
+        "line": "a;"
+      },
+      {
+        "close": "}"
+      }
+    ],
+    "indent": {
+      "spaces": 4
+    }
+  },
+  "expect": {
+    "ok": {
+      "text": "{\n    a;\n}\n"
+    }
+  }
+}

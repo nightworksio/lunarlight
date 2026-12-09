@@ -1,0 +1,14 @@
+{
+  "component": "codegen",
+  "case": "words/dunder",
+  "input": {
+    "text": "__init__"
+  },
+  "expect": {
+    "ok": {
+      "words": [
+        "init"
+      ]
+    }
+  }
+}

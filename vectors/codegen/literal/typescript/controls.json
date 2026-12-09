@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "literal/typescript/controls",
+  "input": {
+    "language": "typescript",
+    "text": "\u00001\u001b\u007f\u0085"
+  },
+  "expect": {
+    "ok": {
+      "literal": "\"\\x001\\x1b\\x7f\\x85\""
+    }
+  }
+}

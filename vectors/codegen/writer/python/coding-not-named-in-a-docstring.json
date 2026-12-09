@@ -1,0 +1,17 @@
+{
+  "component": "codegen",
+  "case": "writer/python/coding-not-named-in-a-docstring",
+  "input": {
+    "language": "python",
+    "steps": [
+      {
+        "doc": "\n# coding=latin-1\n# coding=latin-1"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "\"\"\"\n# coding =latin-1\n# coding=latin-1\n\"\"\"\n"
+    }
+  }
+}
