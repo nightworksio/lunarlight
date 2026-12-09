@@ -15,8 +15,8 @@
  *   looked up in a set and its signature checked through the implementation of the ports a caller
  *   hands over; {@link signingInput}, {@link compact} and {@link sign} write one.
  * - The {@link Algorithm} table, the ECDSA signature in its two forms, and base64url in its one
- *   spelling. Ed25519 is signed and verified by `@nightworksio/lunarlight-crypto-rustcrypto`, as
- *   the Rust adapter is beside the core crate.
+ *   spelling. Every signature is made and checked by `@nightworksio/lunarlight-crypto-rustcrypto`,
+ *   as the Rust adapter is beside the core crate.
  */
 
 export {

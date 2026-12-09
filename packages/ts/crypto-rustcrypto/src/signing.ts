@@ -1,0 +1,253 @@
+// Signatures made and checked with WebCrypto, as the Rust crate's implementation of the `Signer`
+// and `Verifier` ports makes and checks them: the one place in these packages that asks WebCrypto
+// to sign or verify. A key is checked before WebCrypto is asked, so a key every implementation
+// refuses is refused here too, by the same name.
+
+import { type Bytes, fromLenientBase64 } from '@nightworksio/lunarlight-bytes';
+import {
+    type Algorithm,
+    CryptoError,
+    FEWEST_RSA_BITS,
+    type Hash,
+    type KeyKind,
+    type PrivateKey,
+    PublicKey,
+    SharedKey,
+    curveLength,
+    curveOf,
+    fits,
+    hashOf,
+    keyOf,
+} from '@nightworksio/lunarlight-crypto';
+
+import { ed25519Signed, ed25519Verifies } from './ed25519.ts';
+
+/** A hash an HMAC is made over: SHA-1 beside the ports' three, for the senders that still sign with it. */
+export type MacHash = Hash | 'SHA-1';
+
+/** What WebCrypto imports a key of an RSA or ECDSA algorithm as, and signs and verifies with it as. */
+type Scheme = readonly [
+    RsaHashedImportParams | EcKeyImportParams,
+    RsaPssParams | EcdsaParams | string,
+];
+
+/**
+ * The HMAC of `message` under the bytes `key`, over `hash`. It is what the ports sign an HMAC with,
+ * and SHA-1 besides, which nothing new is signed with and the ports do not name.
+ */
+export async function mac(hash: MacHash, key: Bytes, message: Bytes): Promise<Bytes> {
+    return new Uint8Array(await crypto.subtle.sign('HMAC', await hmacKey(hash, key), message));
+}
+
+/**
+ * Whether `signature` is the HMAC of `message` under the bytes `key` over `hash`, compared by
+ * WebCrypto in time that says nothing of where the two differ.
+ */
+export async function macHolds(
+    hash: MacHash,
+    key: Bytes,
+    message: Bytes,
+    signature: Bytes,
+): Promise<boolean> {
+    return crypto.subtle.verify('HMAC', await hmacKey(hash, key), signature, message);
+}
+
+/**
+ * The signature of `message` by `key` under `algorithm`, as the `Signer` port makes it: an ECDSA
+ * signature is `r` and `s` at the full length of the curve, and an RSA-PSS one is salted with as
+ * many bytes as its hash has.
+ *
+ * It throws a `CryptoError` of `wrong_key` where the key is not of the kind the algorithm takes,
+ * and of `refused` where the key is refused: an RSA key the crypto package's key does not take, a
+ * private key whose public half is not its own, or one WebCrypto does not import.
+ */
+export async function sign(
+    algorithm: Algorithm,
+    key: SharedKey | PrivateKey,
+    message: Bytes,
+): Promise<Bytes> {
+    const name = key.name();
+    if (!fits(algorithm, kindOf(key))) {
+        throw new CryptoError('wrong_key', name, algorithm);
+    }
+    const refused = new CryptoError('refused', name);
+    let signature: Bytes | undefined;
+    try {
+        if (key instanceof SharedKey) {
+            signature = await withBytes(key.exposeBytes(), (secret) =>
+                mac(hashOf(algorithm), secret, message),
+            );
+        } else if (algorithm === 'Ed25519') {
+            signature = await ed25519Signed(key, message);
+        } else {
+            signature = await signedBy(algorithm, key, message);
+        }
+    } catch {
+        throw refused;
+    }
+    return signature ?? reject(refused);
+}
+
+/**
+ * Whether `signature` is `key`'s signature of `message` under `algorithm`, as the `Verifier` port
+ * checks it. A signature that does not hold is `false`, and so is one that cannot be read as a
+ * signature at all, and one by a point that is not on its curve.
+ *
+ * It throws a `CryptoError` of `wrong_key` where the key is not of the kind the algorithm takes,
+ * and of `refused` for an RSA key that is not taken from `fewestRsaBits` up, as the crypto
+ * package's key says: a caller that has promised to take what another verifier takes moves the
+ * floor, as the Rust crate's `taking_rsa_from` does.
+ */
+export async function verify(
+    algorithm: Algorithm,
+    key: SharedKey | PublicKey,
+    message: Bytes,
+    signature: Bytes,
+    fewestRsaBits: number = FEWEST_RSA_BITS,
+): Promise<boolean> {
+    if (!fits(algorithm, kindOf(key))) {
+        throw new CryptoError(
+            'wrong_key',
+            key instanceof SharedKey ? key.name() : undefined,
+            algorithm,
+        );
+    }
+    if (key instanceof SharedKey) {
+        return withBytes(key.exposeBytes(), (secret) =>
+            macHolds(hashOf(algorithm), secret, message, signature),
+        );
+    }
+    if (algorithm === 'Ed25519') {
+        return ed25519Verifies(key, message, signature);
+    }
+    if (!key.takesFrom(fewestRsaBits)) {
+        throw new CryptoError('refused');
+    }
+    return holds(schemeOf(algorithm), key, message, signature);
+}
+
+/**
+ * The public half of `key`, as the `Signer` port works it out: what is published so that others
+ * can check what it signs. It throws a `CryptoError` of `refused` where WebCrypto does not import
+ * the key, and for an RSA key the crypto package's key does not take.
+ */
+export async function publicOf(key: PrivateKey): Promise<PublicKey> {
+    const kind = key.kind();
+    const refused = new CryptoError('refused', key.name());
+    let half: PublicKey;
+    try {
+        const imported = await withBytes(key.exposePkcs8(), (pkcs8) =>
+            crypto.subtle.importKey('pkcs8', pkcs8, importedAs(kind), true, ['sign']),
+        );
+        const jwk = (await crypto.subtle.exportKey('jwk', imported)) as Record<string, unknown>;
+        // WebCrypto writes every number of a key in base64url.
+        const number = (member: string) =>
+            fromLenientBase64(String(jwk[member]).replaceAll('-', '+').replaceAll('_', '/'));
+        const curve = curveOf(kind);
+        if (kind === 'rsa') {
+            half = PublicKey.rsa(number('n'), number('e'));
+        } else if (curve === undefined) {
+            half = PublicKey.ed25519(number('x'));
+        } else {
+            half = PublicKey.ec(curve, Uint8Array.from([0x04, ...number('x'), ...number('y')]));
+        }
+    } catch {
+        throw refused;
+    }
+    return half.takes() ? half : reject(refused);
+}
+
+/**
+ * The signature of `message` by the RSA or ECDSA key `key`, or nothing where it is refused. An RSA
+ * key is taken where its public half is; an ECDSA key signs only what its public half checks, as a
+ * key whose public half is not its own would sign what no one checks.
+ */
+async function signedBy(
+    algorithm: Algorithm,
+    key: PrivateKey,
+    message: Bytes,
+): Promise<Bytes | undefined> {
+    const half = await publicOf(key);
+    const scheme = schemeOf(algorithm);
+    const made = await withBytes(key.exposePkcs8(), (pkcs8) =>
+        crypto.subtle.importKey('pkcs8', pkcs8, scheme[0], false, ['sign']),
+    );
+    const signature = new Uint8Array(await crypto.subtle.sign(scheme[1], made, message));
+    return keyOf(algorithm) === 'rsa' || (await holds(scheme, half, message, signature))
+        ? signature
+        : undefined;
+}
+
+/** Whether `signature` is the RSA or ECDSA key `key`'s of `message`, as `scheme` checks it. */
+async function holds(
+    scheme: Scheme,
+    key: PublicKey,
+    message: Bytes,
+    signature: Bytes,
+): Promise<boolean> {
+    const curve = curveOf(key.kind());
+    if (curve !== undefined && signature.length !== 2 * curveLength(curve)) {
+        return false;
+    }
+    try {
+        const imported = await crypto.subtle.importKey('spki', key.toSpki(), scheme[0], false, [
+            'verify',
+        ]);
+        return await crypto.subtle.verify(scheme[1], imported, signature, message);
+    } catch {
+        // A point that is not on its curve signed nothing, wherever a runtime throws for it.
+        return false;
+    }
+}
+
+/** What WebCrypto imports a key of `algorithm` as, and signs and verifies with it as. */
+function schemeOf(algorithm: Algorithm): Scheme {
+    const hash = hashOf(algorithm);
+    const curve = curveOf(keyOf(algorithm));
+    if (curve !== undefined) {
+        return [
+            { name: 'ECDSA', namedCurve: curve },
+            { name: 'ECDSA', hash },
+        ];
+    }
+    if (algorithm.startsWith('RsaPss')) {
+        // RFC 7518 asks for a salt as long as the hash, in section 3.5.
+        return [
+            { name: 'RSA-PSS', hash },
+            { name: 'RSA-PSS', saltLength: Number(hash.slice(4)) / 8 },
+        ];
+    }
+    return [{ name: 'RSASSA-PKCS1-v1_5', hash }, 'RSASSA-PKCS1-v1_5'];
+}
+
+/** What WebCrypto imports a private key of `kind` as, to read its public half. */
+function importedAs(kind: KeyKind): RsaHashedImportParams | EcKeyImportParams | string {
+    const curve = curveOf(kind);
+    if (kind === 'rsa') {
+        return { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
+    }
+    return curve === undefined ? 'Ed25519' : { name: 'ECDSA', namedCurve: curve };
+}
+
+/** The kind of `key`. */
+function kindOf(key: SharedKey | PrivateKey | PublicKey): KeyKind {
+    return key instanceof SharedKey ? 'shared' : key.kind();
+}
+
+/** WebCrypto's HMAC key of the bytes `key` over `hash`. */
+function hmacKey(hash: MacHash, key: Bytes): Promise<CryptoKey> {
+    return crypto.subtle.importKey('raw', key, { name: 'HMAC', hash }, false, ['sign', 'verify']);
+}
+
+/** What `use` makes of the copy of a secret `bytes`, which is wiped once it is done. */
+async function withBytes<T>(bytes: Bytes, use: (bytes: Bytes) => Promise<T>): Promise<T> {
+    try {
+        return await use(bytes);
+    } finally {
+        bytes.fill(0);
+    }
+}
+
+function reject(error: CryptoError): never {
+    throw error;
+}

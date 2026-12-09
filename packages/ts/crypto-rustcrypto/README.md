@@ -1,24 +1,40 @@
 # @nightworksio/lunarlight-crypto-rustcrypto
 
-Ed25519 signed and verified with WebCrypto, as strictly as the Rust crate
-`lunarlight-crypto-rustcrypto` checks it, and keys agreed and push messages
-sealed with it, byte for byte as that crate writes them, for the keys
-`@nightworksio/lunarlight-crypto` reads. It depends on that package and on
+The ports of the Rust crate `lunarlight-crypto-rustcrypto` carried out with
+WebCrypto, for the keys `@nightworksio/lunarlight-crypto` reads: signatures
+made and checked as that crate makes and checks them, Ed25519 as strictly,
+and keys agreed and push messages sealed byte for byte as it writes them.
+It is the one place the TypeScript packages ask WebCrypto to sign or
+verify. It depends on that package and on
 `@nightworksio/lunarlight-bytes`, and on nothing of Node's, so it runs in a
 Worker as it does in Node.
 
 ```ts
 import { PrivateKey, PublicKey } from '@nightworksio/lunarlight-crypto';
-import { ed25519Signed, ed25519Verifies } from '@nightworksio/lunarlight-crypto-rustcrypto';
+import { publicOf, sign, verify } from '@nightworksio/lunarlight-crypto-rustcrypto';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
-const key = PrivateKey.fromPem(Secret.named('WEBHOOK_KEY', pem));
-const signature = await ed25519Signed(key, message); // undefined for a key of another kind
+const key = PrivateKey.fromPem(Secret.named('SIGNING_KEY', pem));
+const signature = await sign('EcdsaP256Sha256', key, message); // r and s, as JWS writes them
 
 const published = PublicKey.fromPem(pem);
-await ed25519Verifies(published, message, signature);
+await verify('EcdsaP256Sha256', published, message, signature); // true
+(await publicOf(key)).equals(published); // true
 ```
 
+- `sign` and `verify` are the `Signer` and `Verifier` ports, for every
+  algorithm the crate names: HMAC under a `SharedKey`, RSASSA-PKCS1-v1_5
+  and RSASSA-PSS, ECDSA on P-256 and P-384 with `r` and `s` at the length of
+  the curve, and Ed25519. Each throws a `CryptoError` of the kind Rust
+  names: `wrong_key` for a key of another kind than the algorithm takes,
+  and `refused` for an RSA key the crypto package's key does not take, a
+  private key whose public half is not its own, or one WebCrypto does not
+  import. A signature that does not hold is `false`, and so is one that is
+  no signature at all. `verify` takes the fewest bits of an RSA key it
+  checks with as its last argument, where a caller has promised to take
+  what another verifier takes. `publicOf` is a private key's public half.
+- `mac` and `macHolds` make and compare an HMAC over the bytes of a key,
+  SHA-1 among its hashes, for the senders that still sign with it.
 - `ed25519Verifies` refuses what a strict verifier refuses, before WebCrypto
   is asked: a key or a signature's point of small order, and a coordinate
   that is not reduced (`ed25519Weak`). RFC 8032 lets a verifier take them,
@@ -51,10 +67,10 @@ const body = await sealPush(to, new TextEncoder().encode('{"wake":true}'), 32);
 
 The crypto package keeps what reads a key and names an algorithm; this one
 is what signs and verifies with a key, as the Rust adapter is beside the
-core crate. Its answers are the Ed25519 cases of `vectors/crypto/verify/`
-and every case of `agree/`, `agreement-public/`, `push-seal/`, `push-open/`,
+core crate. Its answers are every case of `vectors/crypto/sign/`,
+`verify/`, `agree/`, `agreement-public/`, `push-seal/`, `push-open/`,
 `coded-seal/` and `coded-open/`, here and inside workerd. Its budget is
-2,500 bytes.
+3,300 bytes.
 
 ## Lunarlight
 

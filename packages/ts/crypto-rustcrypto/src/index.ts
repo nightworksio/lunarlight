@@ -1,8 +1,13 @@
 /**
- * Ed25519 signed and verified with WebCrypto, as strictly as the Rust crate
- * `lunarlight-crypto-rustcrypto` checks it, and keys agreed and push messages sealed with it, byte
- * for byte as that crate writes them, for the keys `@nightworksio/lunarlight-crypto` reads.
+ * The Rust crate `lunarlight-crypto-rustcrypto`'s ports carried out with WebCrypto, for the keys
+ * `@nightworksio/lunarlight-crypto` reads: signatures made and checked as that crate makes and
+ * checks them, Ed25519 as strictly, and keys agreed and push messages sealed byte for byte as it
+ * writes them. It is the one place the packages ask WebCrypto to sign or verify.
  *
+ * - {@link sign} and {@link verify} are the `Signer` and `Verifier` ports: every algorithm the
+ *   crate names, refused as `wrong_key`, `refused` or `unsupported` as the crate refuses it, with a
+ *   `CryptoError`. {@link publicOf} is a private key's public half, and {@link mac} and
+ *   {@link macHolds} an HMAC over the bytes of a key, SHA-1 among its hashes.
  * - {@link ed25519Verifies} refuses what a strict verifier refuses before WebCrypto is asked, and
  *   {@link ed25519Weak} says which points those are.
  * - {@link ed25519Signed} signs with the seed a private key exposes.
@@ -14,3 +19,4 @@
 export { agreed, agreementPublic } from './agreement.ts';
 export { ed25519Signed, ed25519Verifies, ed25519Weak } from './ed25519.ts';
 export { type Random, openCoded, openPush, sealCoded, sealPush } from './push.ts';
+export { type MacHash, mac, macHolds, publicOf, sign, verify } from './signing.ts';

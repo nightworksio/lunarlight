@@ -5,9 +5,8 @@ The keys a signature is made and checked with, read as the Rust crate
 HTTP Message Signatures give them. It depends on
 `@nightworksio/lunarlight-bytes` and `@nightworksio/lunarlight-secret`, and
 on nothing of Node's, so it runs in a Worker as it does in Node.
-`@nightworksio/lunarlight-crypto-rustcrypto` signs and verifies with
-Ed25519 with the keys it reads, as the Rust adapter is beside the core
-crate.
+`@nightworksio/lunarlight-crypto-rustcrypto` signs and verifies with the
+keys it reads, as the Rust adapter is beside the core crate.
 
 ```ts
 import {
@@ -104,10 +103,9 @@ Every reader is bounded, as the crate's is: a key is read from at most
 32 KiB of DER or 64 KiB of text, and an RSA modulus is at most 16384 bits.
 
 The answers are those of `vectors/crypto/algorithm/`, `key/`, `ecdsa/`,
-`jwk-set/` and `jws/`;
-the Ed25519 cases of `verify/` are the adapter's. Signing and checking with RSA, ECDSA and
-HMAC, sealing and the sealed box are the ports of the crate, whose
-implementations are Rust's and the runtime's.
+`jwk-set/` and `jws/`; those of `sign/` and `verify/` are the adapter's.
+Sealing and the sealed box are the ports of the crate, whose
+implementations are Rust's.
 
 ## Lunarlight
 

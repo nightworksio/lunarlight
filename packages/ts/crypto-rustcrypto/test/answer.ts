@@ -1,6 +1,7 @@
-// What this package answers for an Ed25519 case of `vectors/crypto/verify/`, here and inside
-// workerd, as the Rust crate's `tests/vectors.rs` describes it: whether the signature holds, and
-// `wrong_key` where the key is not of the kind the algorithm takes, as the port refuses it.
+// What this package answers for a case of `vectors/crypto/sign/` and `verify/`, here and inside
+// workerd, as the Rust crate's `tests/vectors.rs` describes it: the signature, or whether it holds,
+// and the refusals of the ports; and every case of the agreement, the push messages and the
+// coding.
 
 import { type Bytes, base64, fromBase64, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
@@ -10,7 +11,6 @@ import {
     Jwk,
     SharedKey,
     Subscription,
-    fits,
     fromJws,
 } from '@nightworksio/lunarlight-crypto';
 import { SecretBytes } from '@nightworksio/lunarlight-secret';
@@ -19,17 +19,14 @@ import { type Fields, fields, text } from '../../tools/vectors.ts';
 import {
     agreed,
     agreementPublic,
-    ed25519Verifies,
     openCoded,
     openPush,
+    publicOf,
     sealCoded,
     sealPush,
+    sign,
+    verify,
 } from '../src/index.ts';
-
-/** A key handed to an algorithm that does not take its kind, as the port refuses it. */
-class WrongKey extends Error {
-    readonly kind = 'wrong_key';
-}
 
 /** What each kind of case of the agreement, the push messages and the coding reads of its input. */
 const READS: Readonly<Record<string, readonly string[]>> = {
@@ -41,8 +38,8 @@ const READS: Readonly<Record<string, readonly string[]>> = {
     'coded-open': ['under', 'sealed'],
 };
 
-/** The Ed25519 cases of `verify/`, by how their place starts. */
-export const ED25519: readonly string[] = ['verify/ed25519/', 'verify/eddsa'];
+/** The cases of the ports that sign and verify, by how their place starts. */
+export const SIGNATURES: readonly string[] = ['sign/', 'verify/'];
 
 /**
  * What this package answers for `input`. A case of a kind it does not answer is refused, rather
@@ -55,7 +52,10 @@ export async function answer(input: Fields): Promise<unknown> {
     if (reads !== undefined) {
         return base64(await pushed(kind, fields(input, ['case', ...reads])));
     }
-    if (ED25519.some((part) => path.startsWith(part))) {
+    if (path.startsWith('sign/')) {
+        return signed(input);
+    }
+    if (path.startsWith('verify/')) {
         return verified(input);
     }
     throw new RangeError(`no case of ${path} is answered here`);
@@ -110,20 +110,50 @@ function drawing(drawn: string): (bytes: Uint8Array<ArrayBuffer>) => void {
     };
 }
 
-/** What this package answers for an Ed25519 case of `verify/`. */
+/**
+ * What this package answers for a case of `sign/`: the signature, where the algorithm makes the
+ * same one every time, and otherwise one that holds by the key's public half and for no other
+ * message.
+ */
+async function signed(input: Fields): Promise<unknown> {
+    fields(input, ['case', 'algorithm', 'key', 'message', 'text']);
+    const algorithm = fromJws(text(input['algorithm'])) ?? never();
+    const key = Jwk.read(JSON.stringify(input['key']));
+    const signing = key.signing() ?? never();
+    const message = messageOf(input);
+    const signature = await sign(algorithm, signing, message);
+    if (!/^(?:PS|ES)/.test(text(input['algorithm']))) {
+        return base64(signature);
+    }
+    if (signing instanceof SharedKey) {
+        return never();
+    }
+    const half = await publicOf(signing);
+    if (
+        !(await verify(algorithm, half, message, signature)) ||
+        (await verify(algorithm, half, utf8('another message'), signature))
+    ) {
+        throw new TypeError('a signature holds by its public half and for its message alone');
+    }
+    return null;
+}
+
+/** What this package answers for a case of `verify/`: whether the signature holds. */
 async function verified(input: Fields): Promise<unknown> {
     fields(input, ['case', 'algorithm', 'key', 'message', 'text', 'signature']);
-    const algorithm = fromJws(text(input['algorithm']));
+    const algorithm = fromJws(text(input['algorithm'])) ?? never();
     const key = Jwk.read(JSON.stringify(input['key']));
-    if (algorithm === undefined || !fits(algorithm, key.kind())) {
-        throw new WrongKey();
-    }
-    const public_ = key.public();
-    if (public_ === undefined) {
-        throw new TypeError('a key to verify with has a public half');
-    }
-    const message = 'text' in input ? utf8(text(input['text'])) : bytes(input['message']);
-    return ed25519Verifies(public_, message, bytes(input['signature']));
+    return verify(algorithm, key.verifying(), messageOf(input), bytes(input['signature']));
+}
+
+/** The message a vector signs: its bytes, or its text as it is. */
+function messageOf(input: Fields): Bytes {
+    return 'text' in input ? utf8(text(input['text'])) : bytes(input['message']);
+}
+
+/** What a vector does not hold, which no answer is made of. */
+function never(): never {
+    throw new TypeError('the vector does not hold what its case asks for');
 }
 
 function bytes(value: unknown): Bytes {

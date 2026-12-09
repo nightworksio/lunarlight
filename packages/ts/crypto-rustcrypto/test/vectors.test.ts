@@ -1,13 +1,13 @@
 import { expect, test } from 'vitest';
 
 import { failures } from '../../tools/vectors.ts';
-import { ED25519, answer } from './answer.ts';
+import { SIGNATURES, answer } from './answer.ts';
 import { cases } from './workerd.ts';
 
-test('every Ed25519 case of verify/ and every case of the agreement, the push messages and the coding is answered', async () => {
+test('every case of sign/ and verify/ and every case of the agreement, the push messages and the coding is answered', async () => {
     const vectors = cases();
     for (const part of [
-        ...ED25519,
+        ...SIGNATURES,
         'agree/',
         'agreement-public/',
         'push-seal/',
@@ -21,7 +21,7 @@ test('every Ed25519 case of verify/ and every case of the agreement, the push me
 });
 
 test('a case of a kind this package does not answer is refused', async () => {
-    for (const path of ['sign/hs256', 'verify/es256', 'seal/a-value']) {
+    for (const path of ['seal/a-value', 'box-open/a-value', 'key/takes/of-1024-bits']) {
         await expect(answer({ case: path })).rejects.toThrow(RangeError);
     }
 });

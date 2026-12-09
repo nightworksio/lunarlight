@@ -25,9 +25,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // The DER and PEM of every key, the JWK reader with its strict JSON, the algorithm table, and the
     // keys of an agreement and of a push subscription.
     crypto: 6_000,
-    // Ed25519 checked strictly before WebCrypto is asked, and signed with a key's seed; ECDH on
-    // P-256, and the records of the aes128gcm coding and of a push message.
-    'crypto-rustcrypto': 2_500,
+    // Every signature of the ports made and checked with WebCrypto, Ed25519 checked strictly
+    // before WebCrypto is asked; ECDH on P-256, and the records of the aes128gcm coding and of a
+    // push message.
+    'crypto-rustcrypto': 3_300,
     doctor: 6_000,
     // Each forge's requests and answers read as the Rust crate reads them; its links, its flows and
     // its timestamps are `http`'s.

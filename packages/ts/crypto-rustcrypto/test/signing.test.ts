@@ -1,0 +1,206 @@
+import { hex, utf8 } from '@nightworksio/lunarlight-bytes';
+import {
+    CryptoError,
+    Jwk,
+    PrivateKey,
+    PublicKey,
+    SharedKey,
+    base64url,
+} from '@nightworksio/lunarlight-crypto';
+import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
+import { describe, expect, test } from 'vitest';
+
+import { vectorsOf } from '../../tools/files.ts';
+import { mac, macHolds, publicOf, sign, verify } from '../src/index.ts';
+
+/** The JWK the vector `path` of `vectors/crypto/` signs or verifies with, as JSON. */
+function keyOf(path: string): Record<string, unknown> {
+    const found = vectorsOf('crypto').find((one) => one.path.replace(/\.json$/, '') === path);
+    return (found?.input['key'] ?? {}) as Record<string, unknown>;
+}
+
+function jwk(members: Record<string, unknown>, name = 'SIGNING_JWK'): Jwk {
+    return Jwk.readSecret(Secret.named(name, JSON.stringify(members)));
+}
+
+function signing(members: Record<string, unknown>): PrivateKey {
+    const key = jwk(members).private();
+    if (key === undefined) {
+        throw new TypeError('the JWK holds a private key');
+    }
+    return key;
+}
+
+function verifying(members: Record<string, unknown>): PublicKey {
+    const key = jwk(members).public();
+    if (key === undefined) {
+        throw new TypeError('the JWK holds a public key');
+    }
+    return key;
+}
+
+async function why(answer: Promise<unknown>): Promise<unknown> {
+    try {
+        return await answer;
+    } catch (error) {
+        return error instanceof CryptoError ? [error.kind, error.secretName] : error;
+    }
+}
+
+const message = utf8('the message');
+const EC = keyOf('sign/es256');
+const RSA = keyOf('sign/rs256');
+const ED = keyOf('sign/eddsa');
+
+describe('an HMAC', () => {
+    test('is made over each hash, SHA-1 among them, and compared whole', async () => {
+        // RFC 2202's second case, and RFC 4231's second.
+        const key = utf8('Jefe');
+        const data = utf8('what do ya want for nothing?');
+        expect(hex(await mac('SHA-1', key, data))).toBe('effcdf6ae5eb2fa2d27416d5f184df9c259a7c79');
+        const sha256 = await mac('SHA-256', key, data);
+        expect(hex(sha256)).toBe(
+            '5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843',
+        );
+        expect(await macHolds('SHA-256', key, data, sha256)).toBe(true);
+        expect(await macHolds('SHA-256', key, data, sha256.subarray(1))).toBe(false);
+        expect(await macHolds('SHA-256', utf8('other'), data, sha256)).toBe(false);
+    });
+
+    test('is signed and checked under a shared key, and wipes the copy it was handed', async () => {
+        const key = SharedKey.of(SecretBytes.of(utf8('Jefe')));
+        const signature = await sign('HmacSha256', key, message);
+        expect(await verify('HmacSha256', key, message, signature)).toBe(true);
+        expect(await verify('HmacSha384', key, message, signature)).toBe(false);
+    });
+});
+
+describe('the ports', () => {
+    test('refuse a key of another kind than the algorithm takes, by its name', async () => {
+        const key = SharedKey.of(new SecretBytes(utf8('k'), 'HMAC_KEY'));
+        expect(await why(sign('Ed25519', key, message))).toEqual(['wrong_key', 'HMAC_KEY']);
+        expect(await why(verify('RsaPkcs1Sha256', key, message, message))).toEqual([
+            'wrong_key',
+            'HMAC_KEY',
+        ]);
+        const ec = verifying(EC);
+        expect(await why(verify('EcdsaP384Sha384', ec, message, message))).toEqual([
+            'wrong_key',
+            undefined,
+        ]);
+        expect(await why(sign('RsaPkcs1Sha256', signing(EC), message))).toEqual([
+            'wrong_key',
+            'SIGNING_JWK',
+        ]);
+    });
+
+    test('sign what the public half checks, with every family of keys', async () => {
+        for (const [members, algorithm] of [
+            [EC, 'EcdsaP256Sha256'],
+            [RSA, 'RsaPssSha256'],
+            [RSA, 'RsaPkcs1Sha512'],
+            [ED, 'Ed25519'],
+        ] as const) {
+            const key = signing(members);
+            const half = await publicOf(key);
+            expect(half.equals(verifying(members))).toBe(true);
+            const signature = await sign(algorithm, key, message);
+            expect(await verify(algorithm, half, message, signature)).toBe(true);
+            expect(await verify(algorithm, half, utf8('another'), signature)).toBe(false);
+        }
+    });
+
+    test('take an ECDSA signature at the length of its curve alone', async () => {
+        const key = signing(EC);
+        const signature = await sign('EcdsaP256Sha256', key, message);
+        expect(signature).toHaveLength(64);
+        const half = verifying(EC);
+        const longer = Uint8Array.from([...signature, 0]);
+        expect(await verify('EcdsaP256Sha256', half, message, longer)).toBe(false);
+    });
+
+    test('refuse a private key whose public half is not its own', async () => {
+        const other = keyOf('sign/es384');
+        const mismatched = { ...EC, d: base64url(new Uint8Array(32).fill(7)) };
+        expect(await why(sign('EcdsaP256Sha256', signing(mismatched), message))).toEqual([
+            'refused',
+            'SIGNING_JWK',
+        ]);
+        expect(other['crv']).toBe('P-384');
+    });
+
+    test('refuse an RSA key that is not taken, and move the floor where asked', async () => {
+        const short = verifying(keyOf('verify/rs256-by-a-key-of-1024-bits'));
+        expect(await why(verify('RsaPkcs1Sha256', short, message, message))).toEqual([
+            'refused',
+            undefined,
+        ]);
+        expect(await verify('RsaPkcs1Sha256', short, message, message, 1024)).toBe(false);
+    });
+
+    test('refuse an RSA key shorter than is taken, to sign and to show its public half', async () => {
+        const pair = await crypto.subtle.generateKey(
+            {
+                name: 'RSASSA-PKCS1-v1_5',
+                modulusLength: 1024,
+                publicExponent: Uint8Array.of(1, 0, 1),
+                hash: 'SHA-256',
+            },
+            true,
+            ['sign', 'verify'],
+        );
+        const pkcs8 = new Uint8Array(await crypto.subtle.exportKey('pkcs8', pair.privateKey));
+        const short = PrivateKey.fromPkcs8(new SecretBytes(pkcs8, 'SHORT'));
+        expect(await why(publicOf(short))).toEqual(['refused', 'SHORT']);
+        expect(await why(sign('RsaPkcs1Sha256', short, message))).toEqual(['refused', 'SHORT']);
+    });
+
+    test('find that a point off its curve signed nothing', async () => {
+        const off = verifying(keyOf('verify/es256-by-a-point-off-the-curve'));
+        expect(await verify('EcdsaP256Sha256', off, message, new Uint8Array(64))).toBe(false);
+    });
+
+    test('refuse a key WebCrypto does not take, by its name', async () => {
+        // The RSA key of eight small numbers, which reads as PKCS#1 and is no key a signature is
+        // made with.
+        const toy = PrivateKey.fromPkcs1(
+            new SecretBytes(
+                Uint8Array.of(
+                    0x30,
+                    0x1c,
+                    0x02,
+                    0x01,
+                    0x00,
+                    0x02,
+                    0x02,
+                    0x00,
+                    0xc5,
+                    0x02,
+                    0x01,
+                    0x03,
+                    0x02,
+                    0x01,
+                    0x05,
+                    0x02,
+                    0x01,
+                    0x07,
+                    0x02,
+                    0x01,
+                    0x0b,
+                    0x02,
+                    0x01,
+                    0x0d,
+                    0x02,
+                    0x01,
+                    0x11,
+                    0x02,
+                    0x01,
+                    0x13,
+                ),
+                'TOY',
+            ),
+        );
+        expect(await why(publicOf(toy))).toEqual(['refused', 'TOY']);
+        expect(await why(sign('RsaPkcs1Sha256', toy, message))).toEqual(['refused', 'TOY']);
+    });
+});
