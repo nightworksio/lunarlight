@@ -159,6 +159,8 @@ describe('a token', () => {
             'e31.e30.Z29vZA',
             'W10.e30.Z29vZA',
             'bm9wZQ.e30.Z29vZA',
+            token('{"alg":"HS256","kid":1}', '{}', utf8('good')),
+            token('{"alg":"HS256","kid":null}', '{}', utf8('good')),
         ]) {
             expect(() => Compact.read(written), written).toThrow(
                 expect.objectContaining({ kind: 'malformed', name: 'JwsError' }),
@@ -200,7 +202,6 @@ describe('a token', () => {
         };
         expect(kind('{"kid":"one"}', one)).toBe('one');
         expect(kind('{}', one)).toBe('one');
-        expect(kind('{"kid":1}', one)).toBe('one');
         expect(kind('{"kid":"other"}', one)).toBe('unknown_key');
         expect(kind('{"kid":"gone"}', one)).toBe('unusable_key');
         expect(kind('{"kid":"one"}', one, 'RsaPkcs1Sha256')).toBe('unfit_key');

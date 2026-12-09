@@ -5,7 +5,7 @@
 // A token is three parts in base64url, joined by dots: a header, the payload and the signature,
 // where the signature is made over the first two as they are written. The token is read within a
 // bound, in exactly three parts, each in the one spelling of base64url JWS writes, and the header
-// is a JSON object. The algorithm is the header's `alg`, taken only where the caller accepts it,
+// is a JSON object whose `kid`, where it has one, is text (section 4.1.4). The algorithm is the header's `alg`, taken only where the caller accepts it,
 // and a header that marks a member as critical asks for an extension not understood here
 // (section 4.1.11). The key is the one the header's `kid` names in a JWK set, or with no `kid` the
 // only key the set holds, and it has to fit the algorithm. A signature longer than the longest any
@@ -133,7 +133,7 @@ export class Compact {
     /**
      * The token `token`, of at most `most` bytes. It throws a {@link JwsError} of `malformed`
      * where it is longer, is not three parts each in base64url without padding, or has a header
-     * that is not a JSON object.
+     * that is not a JSON object or whose `kid` is there and not text.
      */
     static read(token: string, most: number = MOST_COMPACT_BYTES): Compact {
         const parts = token.split('.');
@@ -147,6 +147,11 @@ export class Compact {
             Bytes,
         ];
         const header = parsed(head) ?? malformed();
+        // A key is named by text alone: a `kid` of another type names no key, and is not read as
+        // naming none.
+        if (Object.hasOwn(header, 'kid') && typeof header['kid'] !== 'string') {
+            malformed();
+        }
         const signed = token.slice(0, token.lastIndexOf('.'));
         return new Compact(signed, header, [body, written]);
     }
@@ -162,7 +167,7 @@ export class Compact {
         return typeof value === 'string' ? value : undefined;
     }
 
-    /** The key the header names, its `kid`, where it names one as text. */
+    /** The key the header names, its `kid`, where it names one. */
     keyId(): string | undefined {
         return this.member('kid');
     }

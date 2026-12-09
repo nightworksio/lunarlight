@@ -16,6 +16,7 @@ import {
     LIMITS,
     PrivateKey,
     PublicKey,
+    SharedKey,
     fromBase64url,
     fromHttp,
     fromJws,
@@ -34,7 +35,7 @@ export async function answer(input: Fields): Promise<unknown> {
         return jwkSet(input);
     }
     if (path.startsWith('jws/')) {
-        fields(input, ['case', 'token', 'accepted', 'jwks', 'most']);
+        fields(input, ['case', 'token', 'accepted', 'jwks', 'most', 'verify']);
         return jws(input);
     }
     if (path.startsWith('algorithm/')) {
@@ -105,7 +106,7 @@ function jwkSet(input: Fields): unknown {
     return { keys: set.keys().map(described), skipped };
 }
 
-function jws(input: Fields): unknown {
+async function jws(input: Fields): Promise<unknown> {
     const accepted = list(input['accepted']).map(
         (name): Algorithm => fromJws(text(name)) ?? never(),
     );
@@ -116,11 +117,38 @@ function jws(input: Fields): unknown {
     );
     const algorithm = token.algorithm(accepted);
     const key = token.key(keys, algorithm);
+    if (input['verify'] === true) {
+        await token.verify(hmac, algorithm, key);
+    }
     return {
         algorithm: jwsNameOf(algorithm),
         key: described(key),
         payload: base64(token.payload()),
     };
+}
+
+/**
+ * Whether `signature` is the HMAC over SHA-256 of `message` under `key`, as WebCrypto checks it:
+ * the cases that check a signature are signed with HS256, which needs no implementation of the
+ * ports, whose code is another package's.
+ */
+async function hmac(
+    algorithm: Algorithm,
+    key: SharedKey | PublicKey,
+    message: Uint8Array<ArrayBuffer>,
+    signature: Uint8Array<ArrayBuffer>,
+): Promise<boolean> {
+    if (algorithm !== 'HmacSha256' || !(key instanceof SharedKey)) {
+        throw new TypeError('a case that checks a signature is signed with HS256');
+    }
+    const imported = await crypto.subtle.importKey(
+        'raw',
+        key.exposeBytes(),
+        { name: 'HMAC', hash: 'SHA-256' },
+        false,
+        ['verify'],
+    );
+    return crypto.subtle.verify('HMAC', imported, signature, message);
 }
 
 function publicKey(form: string, written: unknown): unknown {
