@@ -43,7 +43,7 @@ pub fn discover(host: &str, agent: &str, limits: Limits) -> Request {
     )
     .accepting(JSON)
     .identified(agent)
-    .at_most(limits.bytes())
+    .at_most(limits.most_bytes())
 }
 
 /// Where a server's `NodeInfo` document is, by its discovery document.
@@ -109,7 +109,7 @@ impl Located {
         Request::new(Method::Get, SecretText::plain(self.href.as_str()))
             .accepting(JSON)
             .identified(agent)
-            .at_most(limits.bytes())
+            .at_most(limits.most_bytes())
     }
 }
 

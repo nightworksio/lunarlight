@@ -188,7 +188,7 @@ pub fn request(resource: &Resource, rels: &[&str], agent: &str, limits: Limits) 
     Request::new(Method::Get, SecretText::plain(url))
         .accepting(JRD_JSON)
         .identified(agent)
-        .at_most(limits.bytes())
+        .at_most(limits.most_bytes())
 }
 
 /// What a request to [`WELL_KNOWN`] with the query `query` asks: its

@@ -26,7 +26,7 @@ pub fn fetch(id: &str, rules: &Rules, agent: &str) -> Result<Request, Error> {
         Request::new(Method::Get, SecretText::plain(document_of(id)))
             .accepting(ACTIVITY_JSON)
             .identified(agent)
-            .at_most(rules.limits.bytes()),
+            .at_most(rules.limits.most_bytes()),
     )
 }
 
