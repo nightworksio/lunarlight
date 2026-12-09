@@ -1,8 +1,6 @@
 // The media types and the names ActivityPub's documents are served and written with.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
-
-import { trim, trimmed } from './request.ts';
+import { MediaType } from '@nightworksio/lunarlight-http';
 
 /** The media type an activity is sent as and a document is served and asked for as. */
 export const ACTIVITY_JSON = 'application/activity+json';
@@ -25,31 +23,19 @@ export const PUBLIC = 'https://www.w3.org/ns/activitystreams#Public';
 /**
  * Whether a document answered with the `Content-Type` `contentType` is an ActivityPub document:
  * `application/activity+json` with any parameters, or `application/ld+json` with a `profile` that
- * names the Activity Streams context among its URIs. The type is read in any case.
+ * names the Activity Streams context among its URIs. The type is read as the http package reads a
+ * media type, in any case, and a field that is none is no document.
  *
  * A server answers a page meant for a browser at the same URL, and a page read as a document would
  * be read as whatever it happens to say.
  */
 export function isActivityJson(contentType: string | undefined): boolean {
-    if (contentType === undefined) {
-        return false;
-    }
-    const at = contentType.indexOf(';');
-    const kind = at < 0 ? contentType : contentType.slice(0, at);
-    const parameters = at < 0 ? '' : contentType.slice(at + 1);
-    switch (lower(trim(kind))) {
+    const media = contentType === undefined ? undefined : MediaType.parse(contentType);
+    switch (media?.essence()) {
         case ACTIVITY_JSON:
             return true;
         case 'application/ld+json':
-            return parameters.split(';').some((parameter) => {
-                const profile = trim(parameter);
-                return (
-                    profile.startsWith('profile=') &&
-                    trimmed(profile.slice('profile='.length), /"/)
-                        .split(' ')
-                        .some((uri) => uri === STREAMS)
-                );
-            });
+            return (media.parameter('profile') ?? '').split(' ').includes(STREAMS);
         default:
             return false;
     }
