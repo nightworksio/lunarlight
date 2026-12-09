@@ -29,7 +29,7 @@ final class PushTest extends TestCase
 
     private static function subscription(): Subscription
     {
-        return new Subscription(Agreement::publicHalf(self::receiver()), self::auth());
+        return new Subscription(Agreement::agreementPublic(self::receiver()), self::auth());
     }
 
     private static function auth(): \Lunarlight\Crypto\AuthSecret
@@ -94,7 +94,7 @@ final class PushTest extends TestCase
         self::assertFalse(Agreement::takes(str_repeat("\1", 31)));
         self::assertNull(Agreement::private(str_repeat("\0", 32)));
         self::assertNull(Agreement::public(str_repeat("\4", 65)));
-        $error = self::failure(static fn() => Agreement::publicHalf(
+        $error = self::failure(static fn() => Agreement::agreementPublic(
             AgreementPrivateKey::of(Secret::named('ZERO', str_repeat("\0", 32))),
         ));
         self::assertSame([Failure::Refused, 'ZERO'], [$error->failure, $error->secretName]);

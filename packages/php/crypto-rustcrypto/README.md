@@ -26,15 +26,18 @@ Ed25519::verifies($public, $message, $signature);
 - `Ed25519::signed` signs with the seed the key exposes, and wipes the copy
   it signed with.
 - `Agreement::agreed` is ECDH on P-256, the `x` coordinate of the point two
-  keys make, and `Agreement::publicHalf` a scalar's point; a point off the
-  curve and a scalar that is zero or not below its order are `refused`.
+  keys make, and `Agreement::agreementPublic` a scalar's point; a point off
+  the curve and a scalar that is zero or not below its order are
+  `refused`.
 - `Push::sealedPush` seals a Web Push message for a `Subscription` as RFC
   8291 has it, in RFC 8188's `aes128gcm` coding, with the padding asked
   for; `Push::openedPush` opens one for a browser's key and `auth` secret.
   `Push::sealedCoded` and `Push::openedCoded` are the coding alone, under
   keying material. Each throws a `CryptoError` of the kind Rust names:
   `too_long` past 3993 bytes, `refused`, `unsealable`, `unsealed`, or
-  `uncodable` for a record size below 18 or a key id past 255 bytes. A
+  `uncodable` for a record size below 18 or a key id past 255 bytes. The
+  bounds are the crypto package's `Coding` constants, as they are the
+  crate's. A
   message key and a salt are drawn from the host unless a source of bytes
   is handed in, as a test does.
 

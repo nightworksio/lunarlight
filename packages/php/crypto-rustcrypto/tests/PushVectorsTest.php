@@ -97,7 +97,7 @@ final class PushVectorsTest extends VectorsTestCase
 
         return match ($case) {
             'agree' => Agreement::agreed($private(), AgreementPublicKey::of($text('public')))->expose(),
-            'agreement-public' => Agreement::publicHalf($private())->bytes,
+            'agreement-public' => Agreement::agreementPublic($private())->bytes,
             'push-seal' => Push::sealedPush(
                 new Subscription(AgreementPublicKey::of($text('public')), $auth()),
                 $text('plain'),

@@ -49,11 +49,12 @@ final class Agreement
     }
 
     /**
-     * The public half of `key`, uncompressed.
+     * The public half of `key`, uncompressed: what is handed out so that others can agree a secret
+     * with it.
      *
      * @throws CryptoError as `refused` where `key` is not a scalar of the curve
      */
-    public static function publicHalf(AgreementPrivateKey $key): AgreementPublicKey
+    public static function agreementPublic(AgreementPrivateKey $key): AgreementPublicKey
     {
         $private = self::private($key->secret()->expose()) ?? throw new CryptoError(Failure::Refused, $key->name());
 

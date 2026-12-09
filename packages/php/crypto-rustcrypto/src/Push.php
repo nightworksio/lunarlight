@@ -8,6 +8,7 @@ use Closure;
 use Lunarlight\Crypto\AgreementPrivateKey;
 use Lunarlight\Crypto\AgreementPublicKey;
 use Lunarlight\Crypto\AuthSecret;
+use Lunarlight\Crypto\Coding;
 use Lunarlight\Crypto\CryptoError;
 use Lunarlight\Crypto\Failure;
 use Lunarlight\Crypto\KeyError;
@@ -27,21 +28,12 @@ use Throwable;
  * from the keying material under the salt by HKDF-SHA256, the record's number put into the nonce's
  * last bytes. A push message's keying material is derived from the secret a key pair made for it
  * agrees with the browser's key, under the browser's `auth` secret; its key id is that key pair's
- * public half and its record size {@see self::PUSH_RECORD_SIZE}.
+ * public half and its record size {@see Coding::PUSH_RECORD_SIZE}.
  */
 final class Push
 {
-    /** The record size a push message's header names. */
-    public const int PUSH_RECORD_SIZE = 4096;
-
-    /** The most bytes a push message and its padding may have together. */
-    public const int MOST_PUSH_BYTES = 3993;
-
-    /** The least record size the coding allows. */
-    public const int FEWEST_RECORD_BYTES = 18;
-
     /** The bytes of a salt and of a tag. */
-    private const int SALT = 16;
+    private const int SALT = Coding::SALT_LENGTH;
 
     private const int TAG = 16;
 
@@ -57,7 +49,7 @@ final class Push
      *
      * @param ?Closure(int): string $random
      *
-     * @throws CryptoError as `too_long` past {@see self::MOST_PUSH_BYTES}, which is asked first;
+     * @throws CryptoError as `too_long` past {@see Coding::MOST_PUSH_BYTES}, which is asked first;
      *                     `refused` for a browser key off the curve; `unsealable` where `random` gives no
      *                     bytes or four draws give no scalar
      */
@@ -68,7 +60,7 @@ final class Push
         int $padding = 0,
         ?Closure $random = null,
     ): string {
-        if ($padding < 0 || \strlen($plain) > self::MOST_PUSH_BYTES - $padding) {
+        if ($padding < 0 || \strlen($plain) > Coding::MOST_PUSH_BYTES - $padding) {
             throw new CryptoError(Failure::TooLong);
         }
         $browser = Agreement::public($to->public->bytes) ?? throw new CryptoError(Failure::Refused);
@@ -80,7 +72,7 @@ final class Push
         $secret = Agreement::agree($private, $browser) ?? throw $unsealable;
         $keying = self::keying($to->auth, $secret, $to->public, $message);
 
-        return self::coded($keying, $salt, self::PUSH_RECORD_SIZE, $message->bytes, $plain, $padding);
+        return self::coded($keying, $salt, Coding::PUSH_RECORD_SIZE, $message->bytes, $plain, $padding);
     }
 
     /**
@@ -137,7 +129,7 @@ final class Push
         string $plain,
         ?Closure $random = null,
     ): string {
-        if ($recordSize < self::FEWEST_RECORD_BYTES || $recordSize > 0xFFFF_FFFF || \strlen($keyId) > 255) {
+        if ($recordSize < Coding::FEWEST_RECORD_BYTES || $recordSize > 0xFFFF_FFFF || \strlen($keyId) > 255) {
             throw new CryptoError(Failure::Uncodable);
         }
         $salt = self::drawn($random, self::SALT) ?? throw new CryptoError(Failure::Unsealable, $key->name());
@@ -261,7 +253,7 @@ final class Push
         $recordSize = unpack('N', $sealed, self::SALT)[1] ?? 0;
         $length = \ord($sealed[self::SALT + 4]);
         $keyId = substr($sealed, self::SALT + 5, $length);
-        if (!\is_int($recordSize) || $recordSize < self::FEWEST_RECORD_BYTES || \strlen($keyId) !== $length) {
+        if (!\is_int($recordSize) || $recordSize < Coding::FEWEST_RECORD_BYTES || \strlen($keyId) !== $length) {
             return null;
         }
 
