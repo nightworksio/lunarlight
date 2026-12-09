@@ -37,6 +37,7 @@
     "glob": "Base",
     "hls": "Engines",
     "http": "Values",
+    "ip": "Base",
     "json": "Values",
     "lines": "Base",
     "llm": "Engines",

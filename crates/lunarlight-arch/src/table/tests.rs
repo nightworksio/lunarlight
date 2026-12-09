@@ -15,7 +15,7 @@ fn the_layers_are_ordered_as_spec_2_2_orders_them() {
 #[test]
 fn the_core_crates_are_every_component_but_the_adapters_and_the_tooling() {
     let core: Vec<&str> = core_crates().collect();
-    assert_eq!(core.len(), 49);
+    assert_eq!(core.len(), 50);
     assert!(core.contains(&"lunarlight-egress"));
     assert!(
         !core

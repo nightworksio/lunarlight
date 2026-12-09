@@ -1574,6 +1574,7 @@ dependencies = [
  "lunarlight-glob",
  "lunarlight-hls",
  "lunarlight-http",
+ "lunarlight-ip",
  "lunarlight-json",
  "lunarlight-lines",
  "lunarlight-llm",
@@ -2032,6 +2033,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-ip"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-testkit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "lunarlight-json"
 version = "0.0.0"
 dependencies = [
@@ -2197,6 +2207,7 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-backoff",
  "lunarlight-glob",
+ "lunarlight-ip",
  "lunarlight-lines",
  "lunarlight-rand",
  "lunarlight-secret",

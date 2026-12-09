@@ -23,9 +23,9 @@
 //!   problem under the code the caller gives it. The errors of the base
 //!   layer implement it here, because that layer is below this crate and
 //!   cannot name it: `SecretError` always, `lunarlight_glob::Error` with
-//!   the `glob` feature, `lunarlight_lines::Error` with the `lines` feature
-//!   and `lunarlight_rand::RandomError` with the `rand` feature, each off by
-//!   default.
+//!   the `glob` feature, `lunarlight_lines::Error` with the `lines` feature,
+//!   `lunarlight_rand::RandomError` with the `rand` feature and
+//!   `lunarlight_ip::Error` with the `ip` feature, each off by default.
 //! - What every problem's wording passes through: [`withheld`], which keeps a
 //!   credential out of it, [`still_failing`], for a failure that survived
 //!   being tried again, and [`plural`], for a count in a sentence.
@@ -48,6 +48,8 @@ mod folded;
 mod glob;
 #[cfg(feature = "index")]
 pub mod index;
+#[cfg(feature = "ip")]
+mod ip;
 #[cfg(feature = "lines")]
 mod lines;
 pub mod plural;

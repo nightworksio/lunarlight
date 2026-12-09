@@ -1,0 +1,69 @@
+//! Layer 0, base: IP addresses and the ranges they are listed in, each
+//! read one way and written one way.
+//!
+//! An allow list, a ban, a rate limit and a check of where a request may
+//! go all compare addresses, and each that reads them for itself reads a
+//! different set of spellings. Two spellings of one range are two bans of
+//! it, a range written with bits past its prefix matches what its writer
+//! did not mean, and a client counted by its whole IPv6 address is a new
+//! client with every request, since one household has a whole `/64`. It is
+//! written here once, with no other component and nothing but the
+//! addresses `core::net` has:
+//!
+//! - [`read`]: an address as RFC 4291 writes IPv6 and four decimal numbers
+//!   write IPv4, and nothing else. A zone, as in `fe80::1%eth0`, is refused
+//!   by a kind of its own: it says which of this machine's links an
+//!   address is on, which means nothing to any other machine, so an
+//!   address with one is no address to list or to count by.
+//! - [`Range`]: a range in CIDR notation, `192.0.2.0/24`. A range written
+//!   with a bit set past its prefix is refused: `10.0.0.1/8` is a slip of a
+//!   writer who meant one host or meant `10.0.0.0/8`, and reading it as
+//!   either widens or narrows a list behind its writer's back.
+//!   [`Range::around`] masks those bits away on purpose, for an address
+//!   the caller already holds. A range matches an address whatever form the
+//!   address was written in, an IPv4 address and its IPv4-mapped IPv6 form
+//!   being one host.
+//! - [`key`]: the range a client is counted by: an IPv4 address on its
+//!   own, an IPv6 address by its `/64`.
+//! - [`Carried`]: the IPv4 address an IPv6 one carries, and the form it
+//!   carries it in: mapped, compatible, translated, NAT64, 6to4, Teredo or
+//!   ISATAP. A connection to such an address ends at the IPv4 one.
+//! - [`special`]: the blocks of IANA's registries of special-purpose
+//!   addresses that hold an address, with what each registry says of
+//!   them. The registries are read from `data/special.txt`, which
+//!   `data/regenerate.py` writes from IANA's own files.
+//!
+//! An address is written as `core::net` writes it, which for IPv6 is the
+//! form RFC 5952 recommends: in lower case, without a zero before a digit,
+//! with the longest run of two or more zero groups, the first of equals,
+//! written as `::`, and an IPv4-mapped address with its IPv4 part in dotted
+//! decimal, `::ffff:192.0.2.1`. A range is its first address, a slash and
+//! its prefix, so one range has one spelling.
+//!
+//! Every text is held to a length before it is read, and nothing read
+//! allocates. An error is the kind of fault alone, and holds nothing of the
+//! text.
+//!
+//! The answers are in `vectors/ip/`, for every implementation that reads
+//! them.
+
+#![forbid(unsafe_code)]
+// An overflow panics in a debug build and wraps in a release one, so each
+// sum and shift is checked or saturating, and says why it cannot pass its
+// bound.
+#![deny(clippy::arithmetic_side_effects)]
+
+mod carried;
+mod error;
+mod range;
+mod read;
+mod special;
+
+pub use carried::Carried;
+pub use error::Error;
+pub use range::{KEY_PREFIX_V6, Range, key};
+pub use read::{MOST_ADDRESS_BYTES, MOST_RANGE_BYTES, read};
+pub use special::{Special, special};
+
+#[cfg(test)]
+mod tables;

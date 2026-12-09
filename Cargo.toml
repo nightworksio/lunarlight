@@ -56,6 +56,7 @@ lunarlight-gateway = { path = "crates/lunarlight-gateway" }
 lunarlight-glob = { path = "crates/lunarlight-glob" }
 lunarlight-hls = { path = "crates/lunarlight-hls" }
 lunarlight-http = { path = "crates/lunarlight-http" }
+lunarlight-ip = { path = "crates/lunarlight-ip" }
 lunarlight-json = { path = "crates/lunarlight-json" }
 lunarlight-lines = { path = "crates/lunarlight-lines" }
 lunarlight-llm = { path = "crates/lunarlight-llm" }

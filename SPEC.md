@@ -180,7 +180,7 @@ the entry.
 
 ```
 L0 base      secret · clock · rand · lines · glob · port · shown · backoff
-             named
+             named · ip
 L1 values    http · problem · locale · xml · json · yaml · sse · version
              codegen · schedule
              crypto (+ crypto-rustcrypto)
@@ -255,7 +255,7 @@ none uses it.
 Each layer's components are described in a file of their own:
 
 - [L0 base](.docs/spec/l0.md): `secret`, `clock`, `rand`, `port`, `lines`,
-  `glob`, `shown`, `backoff`, `named`.
+  `glob`, `shown`, `backoff`, `named`, `ip`.
 - [L1 values](.docs/spec/l1.md): `http`, `problem`, `locale`, `xml`,
   `json`, `yaml`, `sse`, `version`, `codegen`, `schedule`, `crypto` and
   `crypto-rustcrypto`.

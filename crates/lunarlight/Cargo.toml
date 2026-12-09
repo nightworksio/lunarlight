@@ -41,6 +41,7 @@ base = [
   "backoff",
   "clock",
   "glob",
+  "ip",
   "lines",
   "named",
   "port",
@@ -137,6 +138,7 @@ gateway = ["dep:lunarlight-gateway"]
 glob = ["dep:lunarlight-glob"]
 hls = ["dep:lunarlight-hls"]
 http = ["dep:lunarlight-http"]
+ip = ["dep:lunarlight-ip"]
 json = ["dep:lunarlight-json"]
 lines = ["dep:lunarlight-lines"]
 llm = ["dep:lunarlight-llm"]
@@ -169,6 +171,7 @@ problem = [
   "dep:lunarlight-problem",
   "lunarlight-problem/index",
   "lunarlight-problem/glob",
+  "lunarlight-problem/ip",
   "lunarlight-problem/lines",
   "lunarlight-problem/rand",
   "lunarlight-activitypub?/problem",
@@ -267,6 +270,7 @@ lunarlight-gateway = { workspace = true, optional = true }
 lunarlight-glob = { workspace = true, optional = true }
 lunarlight-hls = { workspace = true, optional = true }
 lunarlight-http = { workspace = true, optional = true }
+lunarlight-ip = { workspace = true, optional = true }
 lunarlight-json = { workspace = true, optional = true }
 lunarlight-lines = { workspace = true, optional = true }
 lunarlight-llm = { workspace = true, optional = true }

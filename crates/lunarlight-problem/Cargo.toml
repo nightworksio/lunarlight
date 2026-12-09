@@ -25,6 +25,9 @@ lines = ["dep:lunarlight-lines"]
 # `lunarlight_rand::RandomError` converts into a `Problem`, for the same
 # reason and off by default the same way.
 rand = ["dep:lunarlight-rand"]
+# `lunarlight_ip::Error` converts into a `Problem`, for the same reason and
+# off by default the same way.
+ip = ["dep:lunarlight-ip"]
 
 [[bin]]
 name = "lunarlight-problem-index"
@@ -35,6 +38,7 @@ required-features = ["index"]
 # The doubling wait a `Retry` waits between its tries.
 lunarlight-backoff.workspace = true
 lunarlight-glob = { workspace = true, optional = true }
+lunarlight-ip = { workspace = true, optional = true }
 lunarlight-lines = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, optional = true }
 lunarlight-secret.workspace = true

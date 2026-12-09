@@ -55,6 +55,9 @@ pub use lunarlight_clock as clock;
 #[cfg(feature = "glob")]
 pub use lunarlight_glob as glob;
 
+#[cfg(feature = "ip")]
+pub use lunarlight_ip as ip;
+
 #[cfg(feature = "lines")]
 pub use lunarlight_lines as lines;
 

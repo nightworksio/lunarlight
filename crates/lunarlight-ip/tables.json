@@ -1,0 +1,13 @@
+{
+  "KEY_PREFIX_V6": 64,
+  "KINDS": [
+    "empty",
+    "too_long",
+    "zone",
+    "address",
+    "prefix",
+    "host_bits"
+  ],
+  "MOST_ADDRESS_BYTES": 45,
+  "MOST_RANGE_BYTES": 49
+}

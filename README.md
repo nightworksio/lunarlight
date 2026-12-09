@@ -29,7 +29,7 @@ in Spin.
 
 | Layer | Components |
 |---|---|
-| base | `secret` · `clock` · `rand` · `lines` · `glob` · `port` · `shown` · `backoff` |
+| base | `secret` · `clock` · `rand` · `lines` · `glob` · `port` · `shown` · `backoff` · `ip` |
 | values | `http` · `problem` · `locale` · `xml` · `json` · `yaml` · `sse` · `version` · `schedule` · `codegen` · `crypto` (+ an adapter) |
 | engines | `redact` · `webhook` · `statement` · `messageformat` · `facts` · `markdown` · `aws` · `feed` · `signature` · `oauth` · `codeowners` · `hls` · `ci` · `oci` · `mail` · `gateway` · `forge` · `config` · `llm` · `token` · `webpush` |
 | edges | `egress` (+ reqwest, Workers fetch, Spin adapters) · `pace` · `store` (+ an adapter per backend) · `files` (+ the host's file system) · `activitypub` |
