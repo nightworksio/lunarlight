@@ -112,12 +112,10 @@ final class Likely
         }
         $language = $id->language ?? 'und';
         $found = null;
+        // A part that is not there leaves an empty subtag in the key, which no key of CLDR has, so
+        // that lookup finds nothing, and those left are asked in the order CLDR gives them.
         foreach ([[$script, $region], [$script], [$region], []] as $lookup) {
-            $key = implode(
-                '-',
-                array_filter([$language, ...$lookup], static fn(?string $part): bool => $part !== null),
-            );
-            $found = Cldr::likely($key);
+            $found = Cldr::likely(implode('-', [$language, ...$lookup]));
             if ($found !== null) {
                 break;
             }
