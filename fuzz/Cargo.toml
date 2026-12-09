@@ -251,6 +251,15 @@ test = false
 doc = false
 bench = false
 
+# `messageformat::placeholder` in every syntax, each placeholder read back
+# alone from its own bytes, and compared.
+[[bin]]
+name = "messageformat_placeholders"
+path = "fuzz_targets/messageformat_placeholders.rs"
+test = false
+doc = false
+bench = false
+
 # Every reader of `locale`: a tag, a range, an `Accept-Language` header and
 # the other systems' spellings of a language.
 [[bin]]

@@ -1,0 +1,105 @@
+//! `lunarlight_messageformat::placeholder` reads any text in every syntax
+//! without stopping the process, and what it reads keeps what the module
+//! says of it.
+//!
+//! The first byte of the input says which syntax the rest is read in. A text
+//! that is refused says where, in a span that lies within the text on the
+//! boundaries of its characters. A text that is read gives its placeholders
+//! in the order of their first byte, each within the text and either after
+//! the ones before it or within one that holds it, and each read alone from
+//! its own bytes is the same placeholder again: the first of that slice,
+//! over the whole of it, with its kind, format and conversion. An ICU `#`,
+//! which means a number only within a plural, is the one that is not read
+//! alone. The placeholders of a text compared with themselves differ in
+//! nothing, and compared with those of another text of the same syntax give
+//! each mismatch a place within the text it is about.
+
+#![no_main]
+
+use libfuzzer_sys::fuzz_target;
+use lunarlight_messageformat::placeholder::{
+    MismatchKind, Placeholder, PlaceholderError, PlaceholderKind, Style, compare,
+};
+
+fuzz_target!(|data: &[u8]| {
+    let Some((first, rest)) = data.split_first() else {
+        return;
+    };
+    let Ok(text) = std::str::from_utf8(rest) else {
+        return;
+    };
+    let style = Style::ALL[usize::from(*first) % Style::ALL.len()];
+    let Some(found) = read(text, style.find(text)) else {
+        return;
+    };
+    held(style, text, &found);
+
+    // The text against the first half of it, where most of a message's
+    // placeholders are missing from the other.
+    let mut half = text.len() / 2;
+    while !text.is_char_boundary(half) {
+        half -= 1;
+    }
+    let other = &text[..half];
+    if let Some(given) = read(other, style.find(other)) {
+        for mismatch in compare(&found, &given) {
+            let within = if mismatch.kind == MismatchKind::Missing {
+                text
+            } else {
+                other
+            };
+            let span = &mismatch.span;
+            assert!(span.start < span.end && span.end <= within.len(), "{span:?}");
+            assert!(!mismatch.kind.name().is_empty());
+        }
+    }
+});
+
+/// The placeholders that were read, after a refusal, if any, was found to
+/// be in its place and to say its reason.
+fn read(
+    text: &str,
+    read: Result<Vec<Placeholder>, PlaceholderError>,
+) -> Option<Vec<Placeholder>> {
+    read.map_err(|error| {
+        let span = error.span();
+        assert!(span.start <= span.end && span.end <= text.len(), "{span:?}");
+        assert!(text.is_char_boundary(span.start) && text.is_char_boundary(span.end));
+        assert_eq!(error.kind(), error.reason().name());
+        assert!(error.to_string().starts_with(&error.reason().to_string()));
+    })
+    .ok()
+}
+
+fn held(style: Style, text: &str, found: &[Placeholder]) {
+    let mut start = 0;
+    let mut ends: Vec<usize> = Vec::new();
+    for placeholder in found {
+        let span = placeholder.span.clone();
+        assert!(span.start < span.end && span.end <= text.len(), "{span:?}");
+        assert!(text.is_char_boundary(span.start) && text.is_char_boundary(span.end));
+        assert!(span.start >= start, "{span:?} is before the one ahead of it");
+        start = span.start;
+        ends.retain(|end| *end > span.start);
+        assert!(ends.iter().all(|end| span.end <= *end), "{span:?} overlaps");
+        ends.push(span.end);
+
+        let written = &text[span];
+        if style == Style::Icu && written == "#" {
+            continue;
+        }
+        let again = style.find(written).expect("a placeholder reads alone");
+        let alone = again.first().expect("a placeholder reads as one");
+        assert_eq!(alone.span, 0..written.len(), "{written:?}");
+        // A placeholder that takes the next argument takes the first when it
+        // is read alone.
+        let next = |kind: &PlaceholderKind| matches!(kind, PlaceholderKind::Next(_));
+        assert!(
+            alone.kind == placeholder.kind || (next(&alone.kind) && next(&placeholder.kind)),
+            "{written:?}"
+        );
+        assert_eq!(alone.format, placeholder.format, "{written:?}");
+        assert_eq!(alone.conversion, placeholder.conversion, "{written:?}");
+    }
+    assert!(compare(found, found).is_empty());
+}
