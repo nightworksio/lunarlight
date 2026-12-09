@@ -124,8 +124,9 @@ final class Push
      *
      * @param ?Closure(int): string $random
      *
-     * @throws CryptoError as `unsealable` for a record size below 18, a key id past 255 bytes, or no
-     *                     bytes drawn
+     * @throws CryptoError as `uncodable` for a record size below 18 or past 2^32 - 1 or a key id past
+     *                     255 bytes, which is asked before anything is drawn, and as `unsealable` where
+     *                     no bytes are drawn
      */
     public static function sealedCoded(
         SharedKey $key,
@@ -136,11 +137,10 @@ final class Push
         string $plain,
         ?Closure $random = null,
     ): string {
-        $unsealable = new CryptoError(Failure::Unsealable, $key->name());
         if ($recordSize < self::FEWEST_RECORD_BYTES || $recordSize > 0xFFFF_FFFF || \strlen($keyId) > 255) {
-            throw $unsealable;
+            throw new CryptoError(Failure::Uncodable);
         }
-        $salt = self::drawn($random, self::SALT) ?? throw $unsealable;
+        $salt = self::drawn($random, self::SALT) ?? throw new CryptoError(Failure::Unsealable, $key->name());
 
         return self::coded($key->secret()->expose(), $salt, $recordSize, $keyId, $plain, 0);
     }

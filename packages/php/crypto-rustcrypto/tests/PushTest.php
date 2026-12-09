@@ -75,10 +75,14 @@ final class PushTest extends TestCase
         $tooLong = self::failure(static fn() => Push::sealedPush(self::subscription(), 'x', PHP_INT_MAX));
         self::assertSame(Failure::TooLong, $tooLong->failure);
         $key = SharedKey::of(Secret::named('IKM', 'keying material'));
+        // Refused as a coding before a byte is asked for, of a source that has none.
+        $none = static fn(int $count): string => '';
         foreach ([[17, ''], [0x1_0000_0000, ''], [18, str_repeat('i', 256)]] as [$recordSize, $keyId]) {
-            $error = self::failure(static fn() => Push::sealedCoded($key, $recordSize, $keyId, 'x'));
-            self::assertSame([Failure::Unsealable, 'IKM'], [$error->failure, $error->secretName]);
+            $error = self::failure(static fn() => Push::sealedCoded($key, $recordSize, $keyId, 'x', $none));
+            self::assertSame([Failure::Uncodable, null], [$error->failure, $error->secretName]);
         }
+        $error = self::failure(static fn() => Push::sealedCoded($key, 18, '', 'x', $none));
+        self::assertSame([Failure::Unsealable, 'IKM'], [$error->failure, $error->secretName]);
         self::assertSame(21 + 255 + 17, \strlen(Push::sealedCoded($key, 0xFFFF_FFFF, str_repeat('i', 255), '')));
     }
 

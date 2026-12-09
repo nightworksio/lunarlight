@@ -33,7 +33,8 @@ Ed25519::verifies($public, $message, $signature);
   for; `Push::openedPush` opens one for a browser's key and `auth` secret.
   `Push::sealedCoded` and `Push::openedCoded` are the coding alone, under
   keying material. Each throws a `CryptoError` of the kind Rust names:
-  `too_long` past 3993 bytes, `refused`, `unsealable` or `unsealed`. A
+  `too_long` past 3993 bytes, `refused`, `unsealable`, `unsealed`, or
+  `uncodable` for a record size below 18 or a key id past 255 bytes. A
   message key and a salt are drawn from the host unless a source of bytes
   is handed in, as a test does.
 
