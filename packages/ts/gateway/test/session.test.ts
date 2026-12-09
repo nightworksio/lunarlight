@@ -120,7 +120,7 @@ describe('a Discord session', () => {
         expect(session.sequence()).toBe(1);
         expect(resumable?.url()).toBe('wss://resume.discord.gg/');
         const shown =
-            'Resumable { sessionId: [REDACTED], sequence: 1, url: wss://resume.discord.gg/ }';
+            'Resumable { id: [REDACTED], sequence: 1, url: Some("wss://resume.discord.gg/") }';
         expect(String(resumable)).toBe(shown);
         expect(inspect(resumable)).toBe(shown);
         expect(JSON.stringify(resumable)).toBe(
@@ -130,7 +130,7 @@ describe('a Discord session', () => {
         expect([bare.url(), JSON.stringify(bare), String(bare)]).toEqual([
             undefined,
             '{"sessionId":"[REDACTED]","sequence":2,"url":null}',
-            'Resumable { sessionId: [REDACTED], sequence: 2, url: none }',
+            'Resumable { id: [REDACTED], sequence: 2, url: None }',
         ]);
         expect(kindOf(() => new discord.Resumable(Secret.of('s'), 2, 'https://a.example'))).toBe(
             'bad_url',
