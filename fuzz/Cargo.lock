@@ -815,6 +815,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-ip",
  "lunarlight-json",
+ "lunarlight-lines",
  "lunarlight-llm",
  "lunarlight-locale",
  "lunarlight-mail",

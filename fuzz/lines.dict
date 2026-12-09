@@ -1,0 +1,18 @@
+# The marks and the halves text from bytes is told by, for the lines target:
+# cargo +nightly fuzz run --fuzz-dir fuzz lines_decode -- -dict=fuzz/lines.dict
+"\xEF\xBB\xBF"
+"\xFF\xFE"
+"\xFE\xFF"
+"<\x00"
+"\x00<"
+"\x3D\xD8\x69\xDC"
+"\xD8\x3D\xDC\x69"
+"\x00\xD8"
+"\x00\xDC"
+"\r\x00\n\x00"
+"\x00\r\x00\n"
+"\xC3\xA9"
+"\xE2\x82\xAC"
+"\x80"
+"\x81"
+"\x9D"

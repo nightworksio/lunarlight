@@ -33,6 +33,7 @@ lunarlight-llm = { path = "../crates/lunarlight-llm" }
 lunarlight-http = { path = "../crates/lunarlight-http" }
 lunarlight-ip = { path = "../crates/lunarlight-ip" }
 lunarlight-json = { path = "../crates/lunarlight-json" }
+lunarlight-lines = { path = "../crates/lunarlight-lines" }
 lunarlight-locale = { path = "../crates/lunarlight-locale" }
 # With `vendors`, which is off by default: any answer of each provider is a
 # target of its own.
@@ -229,6 +230,14 @@ bench = false
 [[bin]]
 name = "outward_literal"
 path = "fuzz_targets/outward_literal.rs"
+test = false
+doc = false
+bench = false
+
+# `lines`' Decoding of any bytes, with each of its choices.
+[[bin]]
+name = "lines_decode"
+path = "fuzz_targets/lines_decode.rs"
 test = false
 doc = false
 bench = false
