@@ -4,7 +4,8 @@
 // and each property is judged by its name and its type: a class's property, a parameter that is
 // one, and the property of an interface or of an object type wherever it is written. A property
 // whose name holds the words of a line of the arch rule's list holds what it is named for in the
-// `secret` package's `Secret` or `SecretText`, whose string, JSON and inspection are a redaction.
+// `secret` package's `Secret`, `SecretText` or `SecretBytes`, whose string, JSON and inspection
+// are a redaction.
 // A class with such a property, or a private field named for one, says how it is shown, by a
 // `toJSON` and by the hook Node's inspector asks for, so that what it holds next to the credential
 // is never printed with it.
@@ -37,6 +38,9 @@ const here = join(import.meta.dirname, '..');
 
 /** The words that name a credential, which the arch rule over the Rust sources reads too. */
 const WORDS = 'crates/lunarlight-arch/credentials.txt';
+
+/** The types of the `secret` package whose every showing is a redaction. */
+const REDACTING = ['Secret', 'SecretText', 'SecretBytes'];
 
 /** What, after a credential's words, makes a name say what one is called or of what kind. */
 const ABOUT = ['name', 'type'];
@@ -206,7 +210,7 @@ class Reader {
         );
     }
 
-    /** Whether `type` is, or holds, the `secret` package's `Secret` or `SecretText`. */
+    /** Whether `type` is, or holds, one of the `secret` package's {@link REDACTING} types. */
     #redacting(type: ts.Type, seen: Set<ts.Type>): boolean {
         if (seen.has(type)) {
             return false;
@@ -215,7 +219,7 @@ class Reader {
         const named = [type.symbol, type.aliasSymbol].some(
             (symbol) =>
                 symbol !== undefined &&
-                ['Secret', 'SecretText'].includes(symbol.name) &&
+                REDACTING.includes(symbol.name) &&
                 (symbol.declarations ?? []).some((declaration) =>
                     declaration.getSourceFile().fileName.startsWith(join(here, 'secret/src/')),
                 ),
@@ -537,7 +541,8 @@ test.each([
 });
 
 /** What a source of a package here opens with, to name the types it holds. */
-const OPENING = "import { Secret, SecretText } from '@nightworksio/lunarlight-secret';\n";
+const OPENING =
+    "import { Secret, SecretBytes, SecretText } from '@nightworksio/lunarlight-secret';\n";
 
 /** What says how a class is shown. */
 const SHOWN = "    toJSON(): string { return ''; }\n";
@@ -656,6 +661,17 @@ const FIXTURES: readonly (readonly [string, string, Judged])[] = [
         'a list of secrets',
         'export interface A { readonly tokens: readonly Secret[] }',
         { bare: [], unredacted: [] },
+    ],
+    [
+        'secret bytes held by a class that says nothing',
+        'export class A {\n    readonly signingKey = new SecretBytes(new Uint8Array());\n}',
+        {
+            bare: [],
+            unredacted: [
+                'f.ts:2 A has no toJSON',
+                "f.ts:2 A gives Node's inspector nothing to show",
+            ],
+        },
     ],
     [
         'the name of a secret',
