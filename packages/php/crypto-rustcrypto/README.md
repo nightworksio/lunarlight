@@ -1,8 +1,10 @@
 # nightworksio/lunarlight-crypto-rustcrypto
 
 Ed25519 signed and verified with sodium, as strictly as the Rust crate
-`lunarlight-crypto-rustcrypto` checks it, for the keys
-`nightworksio/lunarlight-crypto` reads. PHP 8.4 with ext-sodium.
+`lunarlight-crypto-rustcrypto` checks it, and keys agreed and push messages
+sealed with OpenSSL, byte for byte as it writes them, for the keys
+`nightworksio/lunarlight-crypto` reads. PHP 8.4 with ext-sodium and
+ext-openssl.
 
 ```php
 use Lunarlight\Crypto\PrivateKey;
@@ -23,11 +25,34 @@ Ed25519::verifies($public, $message, $signature);
   them, and each lets one signature fit more than one message.
 - `Ed25519::signed` signs with the seed the key exposes, and wipes the copy
   it signed with.
+- `Agreement::agreed` is ECDH on P-256, the `x` coordinate of the point two
+  keys make, and `Agreement::publicHalf` a scalar's point; a point off the
+  curve and a scalar that is zero or not below its order are `refused`.
+- `Push::sealedPush` seals a Web Push message for a `Subscription` as RFC
+  8291 has it, in RFC 8188's `aes128gcm` coding, with the padding asked
+  for; `Push::openedPush` opens one for a browser's key and `auth` secret.
+  `Push::sealedCoded` and `Push::openedCoded` are the coding alone, under
+  keying material. Each throws a `CryptoError` of the kind Rust names:
+  `too_long` past 3993 bytes, `refused`, `unsealable` or `unsealed`. A
+  message key and a salt are drawn from the host unless a source of bytes
+  is handed in, as a test does.
+
+```php
+use Lunarlight\Crypto\Subscription;
+use Lunarlight\CryptoRustCrypto\Push;
+use Lunarlight\Secret\Secret;
+
+$to = Subscription::fromBase64url($keys['p256dh'], Secret::named('PUSH_AUTH', $keys['auth']));
+$body = Push::sealedPush($to, json_encode(['wake' => true]), padding: 32);
+// POST $body to the endpoint with `Content-Encoding: aes128gcm`
+```
 
 The crypto package keeps what reads a key and names an algorithm; this one
 is what signs and verifies with a key, as the Rust adapter is beside the
 core crate. Its answers are the Ed25519 cases of `vectors/crypto/verify/`,
-which the crypto package's runner asks of it.
+which the crypto package's runner asks of it, and every case of `agree/`,
+`agreement-public/`, `push-seal/`, `push-open/`, `coded-seal/` and
+`coded-open/`, which its own runner asks.
 
 ## Lunarlight
 

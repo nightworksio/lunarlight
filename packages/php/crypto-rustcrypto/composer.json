@@ -1,6 +1,6 @@
 {
   "name": "nightworksio/lunarlight-crypto-rustcrypto",
-  "description": "Ed25519 signed and verified with sodium, as strictly as the Rust implementation of the crypto ports checks it",
+  "description": "Ed25519 signed and verified with sodium, as strictly as the Rust implementation of the crypto ports checks it, and keys agreed and push messages sealed with OpenSSL as it seals them",
   "type": "library",
   "license": "LicenseRef-Hippocratic-3.0",
   "require": {
@@ -9,6 +9,7 @@
     "nightworksio/lunarlight-secret": "self.version"
   },
   "suggest": {
+    "ext-openssl": "To agree keys on P-256 and to seal push messages",
     "ext-sodium": "To sign and to verify with Ed25519"
   },
   "autoload": {
