@@ -139,6 +139,11 @@ describe('a value set', () => {
 
     test('that would pass the bounds is refused', () => {
         expect(() => set('a: 1\n', ['a'], 'longer', { bytes: 8 })).toThrow('longer than 8 bytes');
+        expect(() => put('a: 1\n', ['b'], null, { bytes: -1 })).toThrow(RangeError);
+    });
+
+    test('in a text with an unpaired surrogate, which reads as U+FFFD', () => {
+        expect(set('a: \uD800 b\nc: d\n', ['c'], 'e')).toBe('a: \uD800 b\nc: e\n');
     });
 });
 

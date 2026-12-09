@@ -12,7 +12,7 @@ import { type Event, Parser } from './parser.ts';
 import { type Options, read } from './read.ts';
 import { plain } from './scalar.ts';
 import { key, type Scalar, scalar } from './spell.ts';
-import type { ScalarStyle } from './tokens.ts';
+import type { ScalarStyle, Span } from './tokens.ts';
 
 export type { Scalar } from './spell.ts';
 
@@ -170,14 +170,14 @@ class Walker {
     walk(): Found {
         // A text is read as its UTF-8, where an unpaired surrogate is U+FFFD.
         const parser = new Parser(this.#chars.map((c) => (/^[\uD800-\uDFFF]$/u.test(c) ? '�' : c)));
-        for (let parsed = parser.next(); parsed !== undefined; parsed = parser.next()) {
-            const [event, span] = parsed;
+        for (;;) {
+            // A text that reads has the value or the collection the walk ends at, before its end.
+            const [event, span] = parser.next() as readonly [Event, Span];
             const found = this.#take(event, span.start.index, span.end.index);
             if (found !== undefined) {
                 return found;
             }
         }
-        throw refusal('no_path', this.#chars, 0);
     }
 
     #take(event: Event, start: number, end: number): Found | undefined {
@@ -202,7 +202,8 @@ class Walker {
                 return undefined;
             case 'SequenceEnd':
             case 'MappingEnd':
-                return this.#closed(end);
+                // An end has the collection it ends open.
+                return this.#open.splice(-1).map((closed) => this.#closed(closed, end))[0];
             default:
                 return undefined;
         }
@@ -286,12 +287,8 @@ class Walker {
         });
     }
 
-    /** The innermost collection closes, its event ending at `end`. */
-    #closed(end: number): Found | undefined {
-        const closed = this.#open.pop();
-        if (closed === undefined) {
-            return undefined;
-        }
+    /** The innermost collection, `closed`, closes, its event ending at `end`. */
+    #closed(closed: Frame, end: number): Found | undefined {
         const last = closed.flow ? end : closed.end;
         if (closed.depth !== undefined && !closed.found) {
             return {
