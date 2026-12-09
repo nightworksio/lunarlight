@@ -79,8 +79,9 @@ zeroize = { workspace = true, optional = true }
 # Reading the published examples the tests are held to.
 base64.workspace = true
 lunarlight-secret.workspace = true
-# A source of random bytes a test chose, and futures polled with no runtime.
-lunarlight-testkit = { workspace = true, features = ["rand"] }
+# A source of random bytes a test chose, futures polled with no runtime, and
+# the suites every implementation of the ports passes.
+lunarlight-testkit = { workspace = true, features = ["crypto", "rand"] }
 serde_json.workspace = true
 
 [lints]
