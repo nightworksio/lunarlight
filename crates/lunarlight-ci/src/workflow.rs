@@ -12,6 +12,8 @@
 //! What it is for is a check over a repository's workflows, such as
 //! whether each action is pinned to a full commit: every `uses:` is read
 //! by [`Uses::read`], and keeps the line it is on, for a finding to name.
+//! A composite action's metadata file, `action.yml`, runs steps as a job
+//! does, and [`ActionFile`] reads it the same way.
 
 mod uses;
 
@@ -59,15 +61,9 @@ impl Workflow {
     /// a job or a step is not a mapping, or a value it reads is not in the
     /// shape a runner takes. Each names the line it is on.
     pub fn read(text: &str, options: &Options) -> Result<Self, WorkflowError> {
-        let document = lunarlight_yaml::read(text, options).map_err(|error| WorkflowError {
-            kind: WorkflowKind::Yaml(error.reason()),
-            line: error.line(),
-        })?;
-        let reading = Reading {
-            lines: Lines::with_ends(text, Ends::All),
-        };
-        let root = document.root();
-        let top = reading.mapping(root)?;
+        let document = document(text, options)?;
+        let reading = Reading::of(text);
+        let top = reading.mapping(document.root())?;
         let jobs = match top.get("jobs") {
             Some(jobs) => reading
                 .mapping(jobs)?
@@ -363,12 +359,98 @@ impl Used {
     }
 }
 
+/// An action's metadata file, `action.yml`: its name, what it runs on, and
+/// for a composite action, its steps.
+///
+/// A composite action runs its steps as a job does, so every `uses:` of
+/// one is as much the repository's as a workflow's, and a pin check reads
+/// both.
+///
+/// ```
+/// use lunarlight_ci::workflow::{ActionFile, Options};
+///
+/// let text = "name: setup\nruns:\n  using: composite\n  steps:\n    - uses: actions/cache@v4\n";
+/// let action = ActionFile::read(text, &Options::new())?;
+/// assert_eq!(action.using(), Some("composite"));
+/// let used = action.uses().next().expect("one step uses an action");
+/// assert_eq!((used.text(), used.line(), used.pinned()), ("actions/cache@v4", 5, false));
+/// # Ok::<(), lunarlight_ci::workflow::WorkflowError>(())
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ActionFile {
+    name: Option<String>,
+    using: Option<String>,
+    steps: Vec<Step>,
+}
+
+impl ActionFile {
+    /// The action `text` holds, read within `options`, as
+    /// [`Workflow::read`] reads a workflow: a key it has no use for is
+    /// passed over, and one it reads is held to the shape a runner takes.
+    ///
+    /// # Errors
+    ///
+    /// As [`Workflow::read`] refuses a workflow, and [`WorkflowKind::Shape`]
+    /// where the file has no `runs` mapping, which every action has.
+    pub fn read(text: &str, options: &Options) -> Result<Self, WorkflowError> {
+        let document = document(text, options)?;
+        let reading = Reading::of(text);
+        let root = document.root();
+        let top = reading.mapping(root)?;
+        let runs = top.get("runs").ok_or_else(|| reading.shape(root))?;
+        let runs = reading.mapping(runs)?;
+        Ok(Self {
+            name: reading.text(top.get("name"))?,
+            using: reading.text(runs.get("using"))?,
+            steps: reading.steps(runs.get("steps"))?,
+        })
+    }
+
+    /// Its `name`, as written.
+    #[must_use]
+    pub fn name(&self) -> Option<&str> {
+        self.name.as_deref()
+    }
+
+    /// What it runs on, as its `runs.using` says: `composite`, `docker`, or
+    /// a version of Node such as `node20`.
+    #[must_use]
+    pub fn using(&self) -> Option<&str> {
+        self.using.as_deref()
+    }
+
+    /// Its steps, in order: a composite action's.
+    #[must_use]
+    pub fn steps(&self) -> &[Step] {
+        &self.steps
+    }
+
+    /// Every `uses:` of its steps, in the order they are written.
+    pub fn uses(&self) -> impl Iterator<Item = &Used> {
+        self.steps.iter().filter_map(|step| step.uses.as_ref())
+    }
+}
+
+/// The document `text` holds, read by `yaml` within `options`.
+fn document(text: &str, options: &Options) -> Result<lunarlight_yaml::Document, WorkflowError> {
+    lunarlight_yaml::read(text, options).map_err(|error| WorkflowError {
+        kind: WorkflowKind::Yaml(error.reason()),
+        line: error.line(),
+    })
+}
+
 /// The document, read into the workflow's parts, each refusal at its line.
 struct Reading<'t> {
     lines: Lines<'t>,
 }
 
 impl Reading<'_> {
+    fn of(text: &str) -> Reading<'_> {
+        Reading {
+            lines: Lines::with_ends(text, Ends::All),
+        }
+    }
+
     fn line(&self, node: Node<'_>) -> usize {
         self.lines.line_of(node.at())
     }
@@ -499,18 +581,7 @@ impl Reading<'_> {
 
     fn job(&self, id: &str, at: usize, node: Node<'_>) -> Result<Job, WorkflowError> {
         let job = self.mapping(node)?;
-        let steps = match job.get("steps") {
-            Some(steps) => {
-                let Value::Sequence(steps) = steps.value() else {
-                    return Err(self.shape(steps));
-                };
-                steps
-                    .items()
-                    .map(|step| self.step(step))
-                    .collect::<Result<_, _>>()?
-            }
-            None => Vec::new(),
-        };
+        let steps = self.steps(job.get("steps"))?;
         Ok(Job {
             id: id.to_owned(),
             line: self.lines.line_of(at),
@@ -523,6 +594,17 @@ impl Reading<'_> {
             uses: self.used(job.get("uses"))?,
             steps,
         })
+    }
+
+    /// `steps`: nothing, or a list of steps.
+    fn steps(&self, node: Option<Node<'_>>) -> Result<Vec<Step>, WorkflowError> {
+        let Some(node) = node else {
+            return Ok(Vec::new());
+        };
+        let Value::Sequence(steps) = node.value() else {
+            return Err(self.shape(node));
+        };
+        steps.items().map(|step| self.step(step)).collect()
     }
 
     fn step(&self, node: Node<'_>) -> Result<Step, WorkflowError> {

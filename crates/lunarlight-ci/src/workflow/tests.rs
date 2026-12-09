@@ -241,3 +241,66 @@ fn what_yaml_refuses_is_refused_by_yaml_s_kind() {
     );
     assert_eq!(WorkflowKind::Shape.name(), "shape");
 }
+
+#[test]
+fn a_composite_action_is_read_with_its_steps_and_each_uses() {
+    let text = "\
+name: setup
+description: Sets up the toolchain
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@8e5e7e5ab8b370d6c329ec480221332ada57f0ab
+    - run: make
+      shell: bash
+    - uses: ./.github/actions/inner
+";
+    let action = ActionFile::read(text, &Options::new()).unwrap();
+    assert_eq!(
+        (action.name(), action.using()),
+        (Some("setup"), Some("composite"))
+    );
+    assert_eq!(action.steps().len(), 3);
+    assert_eq!(action.steps()[1].run(), Some("make"));
+    let found: Vec<(&str, usize, bool)> = action
+        .uses()
+        .map(|used| (used.text(), used.line(), used.pinned()))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            (
+                "actions/cache@8e5e7e5ab8b370d6c329ec480221332ada57f0ab",
+                6,
+                true
+            ),
+            ("./.github/actions/inner", 9, true),
+        ]
+    );
+}
+
+#[test]
+fn an_action_that_runs_no_steps_has_none() {
+    let node = ActionFile::read(
+        "runs:\n  using: node20\n  main: index.js\n",
+        &Options::new(),
+    )
+    .unwrap();
+    assert_eq!((node.name(), node.using()), (None, Some("node20")));
+    assert_eq!(node.steps(), []);
+    assert_eq!(node.uses().count(), 0);
+}
+
+#[test]
+fn an_action_file_is_refused_where_a_runner_refuses_it() {
+    let refused = |text: &str| {
+        let error = ActionFile::read(text, &Options::new()).unwrap_err();
+        (error.kind(), error.line())
+    };
+    assert_eq!(refused("name: a\n"), ("shape", 1));
+    assert_eq!(refused("runs: composite\n"), ("shape", 1));
+    assert_eq!(refused("runs:\n  steps: {}\n"), ("shape", 2));
+    assert_eq!(refused("runs:\n  using: [a]\n"), ("shape", 2));
+    assert_eq!(refused("- a\n"), ("shape", 1));
+    assert_eq!(refused("runs: [\n"), ("syntax", 2));
+}

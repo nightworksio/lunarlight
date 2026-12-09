@@ -46,7 +46,9 @@ set an output or stop every command after it. Here both are values:
   within its bounds: its triggers, its permissions, its jobs, and each
   `uses:` with what it names by the runner's grammar, whether it is
   pinned to a full commit, and the line it is on, for a check to name.
-  An expression is kept as text and never evaluated.
+  An expression is kept as text and never evaluated. A composite
+  action's `action.yml` runs steps as a job does, and is read the same
+  way.
 
 Every token, and every address that grants what it names, is held as a
 `Secret`: no `Debug`, `Display` or error shows one.
