@@ -27,3 +27,6 @@ export const AZURE_API_VERSION = '7.1';
 
 /** The variables CircleCI holds a job's token in, the newer first. */
 export const CIRCLECI_TOKENS: readonly string[] = ['CIRCLE_OIDC_TOKEN_V2', 'CIRCLE_OIDC_TOKEN'];
+
+/** The variable Bitbucket Pipelines holds a step's token in, set where the step says `oidc: true`. */
+export const BITBUCKET_TOKEN = 'BITBUCKET_STEP_OIDC_TOKEN';

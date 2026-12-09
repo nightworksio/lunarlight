@@ -21,6 +21,7 @@ import {
     AZURE_API_VERSION,
     AZURE_REQUEST_URL,
     AZURE_SERVICE_CONNECTION,
+    BITBUCKET_TOKEN,
     CIRCLECI_TOKENS,
     GITHUB_REQUEST_TOKEN,
     GITHUB_REQUEST_URL,
@@ -52,7 +53,7 @@ export interface Ask {
 /**
  * The run's ID token, held in a variable, or the request that asks its CI for one: a variable the
  * caller names first, then GitHub Actions' request (Forgejo's and Gitea's where their runner sets
- * the same variables), CircleCI's variables, and Azure Pipelines' request.
+ * the same variables), CircleCI's and Bitbucket Pipelines' variables, and Azure Pipelines' request.
  *
  * @throws IdTokenError where no CI here runs the job, its CI hands no token in a way read here, the
  *   caller has to name the variable or the service connection, the variable is not set, the
@@ -76,6 +77,8 @@ export function idToken(variables: Variables, ask: Ask = {}): Secret | Asking {
             throw new IdTokenError('unnamed', ci);
         case 'circleci':
             return held(variables, CIRCLECI_TOKENS, ask, ci);
+        case 'bitbucket_pipelines':
+            return held(variables, [BITBUCKET_TOKEN], ask, ci);
         case 'azure_pipelines':
             return azure(variables, ask);
         default:

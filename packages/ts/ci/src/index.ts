@@ -4,7 +4,7 @@
  *
  * - {@link idToken} reads which way the job's CI hands it its token from the variables the caller
  *   hands over, never the environment itself: held in a variable on GitLab CI, which the job's
- *   `id_tokens` names, and on CircleCI, or the {@link Asking} request that GitHub Actions (and
+ *   `id_tokens` names, on CircleCI and on Bitbucket Pipelines, or the {@link Asking} request that GitHub Actions (and
  *   Forgejo and Gitea where their runner sets the same variables) and Azure Pipelines answer, a
  *   flow of one request.
  * - The token is a `Secret`, checked to be a JWT of at most {@link MOST_ID_TOKEN_BYTES} whose claims
@@ -20,6 +20,7 @@ export {
     AZURE_API_VERSION,
     AZURE_REQUEST_URL,
     AZURE_SERVICE_CONNECTION,
+    BITBUCKET_TOKEN,
     CIRCLECI_TOKENS,
     GITHUB_REQUEST_TOKEN,
     GITHUB_REQUEST_URL,

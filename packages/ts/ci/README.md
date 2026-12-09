@@ -15,8 +15,9 @@ const token = found instanceof Asking ? await run(found, send) : found; // send:
 
 - `idToken` reads which way the job's CI hands it its token from the
   variables the caller hands over: held in a variable on GitLab CI,
-  which the job's `id_tokens` names (`{ variable }`), and on CircleCI,
-  its second version first; or the `Asking` request that GitHub Actions
+  which the job's `id_tokens` names (`{ variable }`), on CircleCI, its
+  second version first, and on Bitbucket Pipelines, for a step that says
+  `oidc: true`; or the `Asking` request that GitHub Actions
   (and Forgejo and Gitea, where their runner sets the same variables) and
   Azure Pipelines (`{ serviceConnection }`, or the one its task names)
   answer with a token, a flow of one request.
