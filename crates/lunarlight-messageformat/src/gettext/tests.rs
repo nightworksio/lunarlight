@@ -21,7 +21,10 @@ fn the_fields_are_read_in_either_order_with_or_without_the_last_semicolon() {
 
 #[test]
 fn a_field_that_gettext_would_not_find_is_refused_where_it_is() {
-    let long = format!("nplurals=2; plural={}n", " ".repeat(PluralForms::MOST_BYTES));
+    let long = format!(
+        "nplurals=2; plural={}n",
+        " ".repeat(PluralForms::MOST_BYTES)
+    );
     let longest = format!(
         "nplurals=2; plural={}n",
         " ".repeat(PluralForms::MOST_BYTES - 20)
