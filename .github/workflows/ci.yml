@@ -595,6 +595,21 @@ jobs:
         run: .github/scripts/alone.sh --on "$PLACE"
       - *save
 
+  # No crate of any workspace names a dependency it does not use: cargo
+  # machete reads every manifest below the root, and a crate whose use it
+  # cannot see names it in its manifest's ignored list, with why. `just
+  # unused` runs the same.
+  unused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: .github/scripts/install-tool.sh cargo-machete
+      - run: cargo machete --with-metadata .
+
   # Licences, bans and sources. Advisories are the advisories job's alone.
   deny:
     runs-on: ubuntu-latest
@@ -892,7 +907,7 @@ jobs:
   # Every job's result, as a table in the run's summary and as ci-report.json,
   # kept for a month (report.py). It fails where a job failed.
   report:
-    needs: [bases, fmt, clippy, reach, commits, test, postgres, workerd, dynamodb, wasmtime, spin, deno-kv, ts, ts-mutants, fastly-kv, fastly-kv-mutants, coverage, docs, bench, msrv, wasm, alone, deny, advisories, vectors, typos, links, markdown, lines, signed-off, scripts, workflows, mutants-shard, mutants]
+    needs: [bases, fmt, clippy, reach, commits, test, postgres, workerd, dynamodb, wasmtime, spin, deno-kv, ts, ts-mutants, fastly-kv, fastly-kv-mutants, coverage, docs, bench, msrv, wasm, alone, unused, deny, advisories, vectors, typos, links, markdown, lines, signed-off, scripts, workflows, mutants-shard, mutants]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

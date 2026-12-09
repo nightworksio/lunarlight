@@ -4,7 +4,7 @@
 # one it lists; where it lists none, the one first downloaded.
 set -euo pipefail
 
-tool="${1:?usage: install-tool.sh <cargo-nextest|cargo-llvm-cov|cargo-deny|cargo-audit|cargo-mutants|cargo-hack|cargo-fuzz|gitleaks|wasmtime|deno|viceroy|spin|pnpm|wasm-opt>}"
+tool="${1:?usage: install-tool.sh <cargo-nextest|cargo-llvm-cov|cargo-deny|cargo-audit|cargo-mutants|cargo-hack|cargo-fuzz|cargo-machete|gitleaks|wasmtime|deno|viceroy|spin|pnpm|wasm-opt>}"
 
 # A tool that runs from beside the files of its archive keeps the whole of
 # it, and its command is linked into ~/.cargo/bin.
@@ -52,6 +52,12 @@ case "$tool" in
     url="https://github.com/rust-fuzz/cargo-fuzz/releases/download/${version}/cargo-fuzz-${version}-x86_64-unknown-linux-musl.tar.gz"
     sha256="b5b704018b63e0f151c17a057ac53b5111e1db545d1b9f72fee79f08a545931c"
     member="cargo-fuzz"
+    ;;
+  cargo-machete)
+    version="0.10.1"
+    url="https://github.com/bnjbvr/cargo-machete/releases/download/v${version}/cargo-machete-v${version}-x86_64-unknown-linux-musl.tar.gz"
+    sha256="785d381985140ffa172246d82089adeb7f2eb9c774d961c48f77a4494023afb5"
+    member="cargo-machete-v${version}-x86_64-unknown-linux-musl/cargo-machete"
     ;;
   gitleaks)
     version="8.30.1"
