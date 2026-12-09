@@ -108,8 +108,10 @@ codeowners = ["dep:lunarlight-codeowners"]
 crypto = ["dep:lunarlight-crypto"]
 crypto-rustcrypto = [
   "dep:lunarlight-crypto-rustcrypto",
+  "lunarlight-crypto-rustcrypto/ecdh",
   "lunarlight-crypto-rustcrypto/ecdsa",
   "lunarlight-crypto-rustcrypto/ed25519",
+  "lunarlight-crypto-rustcrypto/push",
   "lunarlight-crypto-rustcrypto/rsa",
   "lunarlight-crypto-rustcrypto/seal",
   "lunarlight-crypto-rustcrypto/sealed-box",

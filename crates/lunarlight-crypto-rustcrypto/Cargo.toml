@@ -15,7 +15,10 @@ publish.workspace = true
 # big numbers each cost a module that must stay small more than it can
 # spare. HMAC is always there. An algorithm whose feature is off is
 # answered as one that is not carried out here.
-default = ["ecdsa", "ed25519", "rsa", "seal", "sealed-box"]
+default = ["ecdh", "ecdsa", "ed25519", "push", "rsa", "seal", "sealed-box"]
+# Elliptic curve Diffie-Hellman on P-256, with the arithmetic its ECDSA is
+# made with.
+ecdh = ["dep:lunarlight-secret", "dep:p256", "dep:zeroize"]
 # ECDSA on P-256 and P-384.
 ecdsa = ["dep:p256", "dep:p384", "asymmetric"]
 # Ed25519.
@@ -25,6 +28,9 @@ rsa = ["dep:rsa", "asymmetric"]
 # On with any of the three above, and not for a caller to name: there is an
 # algorithm that signs with a private key.
 asymmetric = []
+# Bodies sealed in RFC 8188's aes128gcm content coding, and Web Push's
+# messages in it (RFC 8291), and opened again.
+push = ["dep:aes-gcm", "dep:hkdf", "ecdh"]
 # Sealing and opening values.
 seal = ["dep:aes-gcm", "dep:hkdf", "dep:lunarlight-secret", "dep:zeroize"]
 # Sealing values in libsodium's sealed box, and opening them.
@@ -39,7 +45,7 @@ sealed-box = [
 ]
 
 [dependencies]
-# What a sealed value is written with.
+# What a sealed value and a coded body are written with.
 aes-gcm = { workspace = true, optional = true }
 # The nonce of a sealed box.
 blake2 = { workspace = true, optional = true }

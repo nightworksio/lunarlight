@@ -1,7 +1,7 @@
 //! The ports of `lunarlight-crypto` carried out in pure Rust, with the
 //! `RustCrypto` libraries.
 //!
-//! [`RustCrypto`] signs, verifies and seals. Nothing in it is C or assembly
+//! [`RustCrypto`] signs, verifies, seals and agrees secrets. Nothing in it is C or assembly
 //! that a target has to have a compiler for, so it builds wherever a core
 //! crate does, `wasm32-unknown-unknown` and `wasm32-wasip2` among them. It
 //! has no source of random bytes of its own: a nonce, a salt and the
@@ -15,7 +15,10 @@
 //! [`RustCrypto::signed`], [`RustCrypto::public_half`],
 //! [`RustCrypto::verified`], [`RustCrypto::sealed`],
 //! [`RustCrypto::opened`], [`RustCrypto::sealed_box`],
-//! [`RustCrypto::opened_box`] and [`RustCrypto::box_public_half`].
+//! [`RustCrypto::opened_box`], [`RustCrypto::box_public_half`],
+//! [`RustCrypto::agreed`], [`RustCrypto::agreement_public_half`],
+//! [`RustCrypto::sealed_push`], [`RustCrypto::opened_push`],
+//! [`RustCrypto::sealed_coded`] and [`RustCrypto::opened_coded`].
 //!
 //! # What it takes, and what it refuses
 //!
@@ -37,6 +40,12 @@
 //!   recipient's key that is a point of small order is
 //!   [`CryptoError::Refused`](lunarlight_crypto::CryptoError::Refused), as
 //!   libsodium refuses it.
+//! - A key agreement on P-256 takes a public point only where it is on the
+//!   curve, and a private scalar only where it is not zero and is below the
+//!   curve's order; either otherwise is
+//!   [`CryptoError::Refused`](lunarlight_crypto::CryptoError::Refused). A
+//!   push message's own key is drawn as 32 bytes, read big-endian, and
+//!   drawn again where they are not such a scalar.
 //! - A private key is read from its PKCS#8 by the library that signs with
 //!   it. One that carries a public key that is not its own is refused, and
 //!   so is one whose version says it carries a public key and does not.
@@ -44,21 +53,26 @@
 //! # Features
 //!
 //! Each family of algorithms is a feature, all on by default: `rsa`,
-//! `ecdsa`, `ed25519`, `seal` for sealing, and `sealed-box` for
-//! libsodium's sealed box, which a build without it does not carry out at
-//! all. A build that turns one off
+//! `ecdsa`, `ed25519`, `seal` for sealing, `sealed-box` for libsodium's
+//! sealed box, `ecdh` for the key agreement and `push` for the content
+//! coding and Web Push, each of the last three a build without it does not
+//! carry out at all. A build that turns one off
 //! leaves its arithmetic out, and answers its algorithms as
 //! [`CryptoError::Unsupported`](lunarlight_crypto::CryptoError::Unsupported).
 //! HMAC is always there.
 
 #![forbid(unsafe_code)]
 
+#[cfg(feature = "ecdh")]
+mod agreement;
 #[cfg(feature = "ecdsa")]
 mod ecdsa;
 #[cfg(feature = "ed25519")]
 mod ed25519;
 #[cfg(feature = "rsa")]
 mod keys;
+#[cfg(feature = "push")]
+mod push;
 #[cfg(feature = "rsa")]
 mod random;
 mod scheme;
