@@ -18,20 +18,6 @@ pub(crate) fn known(values: &[&str]) -> Vec<Secret<String>> {
     values.iter().copied().map(Secret::new).collect()
 }
 
-/// Numbers that look random and are the same on every run, so a text that
-/// fails a test fails it again.
-pub(crate) struct Numbers(pub(crate) u64);
-
-impl Numbers {
-    /// The next number below `most`.
-    pub(crate) fn below(&mut self, most: usize) -> usize {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        usize::try_from(self.0.checked_rem(most as u64).unwrap()).unwrap()
-    }
-}
-
 thread_local! {
     /// How many bytes the rules have looked at on this thread.
     pub(crate) static LOOKED: Cell<usize> = const { Cell::new(0) };

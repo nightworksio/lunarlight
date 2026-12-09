@@ -1,9 +1,11 @@
+use lunarlight_testkit::Seeded;
+
 use super::*;
 use crate::block::{LONGEST_EDGE, RUN};
 use crate::keys::Keys;
 use crate::redactor::Redactor;
 use crate::shape::Shape;
-use crate::testing::{Numbers, joined, known, looks};
+use crate::testing::{joined, known, looks};
 
 /// What `stream` answers for `pieces`, put together, and what it reported.
 fn streamed<'p>(
@@ -154,7 +156,7 @@ fn any_text_is_redacted_the_same_whole_twice_and_in_pieces() {
         Shape::new("end", "c$").unwrap(),
         Shape::new("pair", r"b\[?b").unwrap(),
     ];
-    let mut numbers = Numbers(0x9E37_79B9_7F4A_7C15);
+    let mut numbers = Seeded::new(0x9E37_79B9_7F4A_7C15);
     for _ in 0..300 {
         let chosen: Vec<&str> = (0..numbers.below(4))
             .map(|_| values[numbers.below(values.len())])
@@ -234,7 +236,7 @@ fn keys_and_private_keys_are_redacted_the_same_whole_twice_and_in_pieces() {
         .known(known(&["one\ntwo", "QUJD"]))
         .build()
         .unwrap();
-    let mut numbers = Numbers(0x2545_F491_4F6C_DD1D);
+    let mut numbers = Seeded::new(0x2545_F491_4F6C_DD1D);
     for _ in 0..1_500 {
         let text: String = (0..numbers.below(16))
             .map(|_| joined(PARTS[numbers.below(PARTS.len())]))
