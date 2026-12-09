@@ -1,7 +1,8 @@
 # nightworksio/lunarlight-crypto-rustcrypto
 
 Ed25519 signed and verified with sodium, as strictly as the Rust crate
-`lunarlight-crypto-rustcrypto` checks it, and keys agreed and push messages
+`lunarlight-crypto-rustcrypto` checks it, ECDSA signed with OpenSSL,
+refusing a key as it refuses one, and keys agreed and push messages
 sealed with OpenSSL, byte for byte as it writes them, for the keys
 `nightworksio/lunarlight-crypto` reads. PHP 8.4 with ext-sodium and
 ext-openssl.
@@ -25,6 +26,12 @@ Ed25519::verifies($public, $message, $signature);
   them, and each lets one signature fit more than one message.
 - `Ed25519::signed` signs with the seed the key exposes, and wipes the copy
   it signed with.
+- `Ecdsa::signed` signs with ES256 or ES384 at the fixed length JWS
+  writes, and answers nothing for a key off the algorithm's curve. OpenSSL
+  signs with a private value whatever point is written beside it, so each
+  signature is checked by that point before it is handed out, and a key
+  whose point is not its own is `refused`, as the Rust adapter refuses it
+  when it reads the key. A VAPID token is signed with it.
 - `Agreement::agreed` is ECDH on P-256, the `x` coordinate of the point two
   keys make, and `Agreement::agreementPublic` a scalar's point; a point off
   the curve and a scalar that is zero or not below its order are
@@ -54,9 +61,11 @@ $body = Push::sealedPush($to, json_encode(['wake' => true]), padding: 32);
 The crypto package keeps what reads a key and names an algorithm; this one
 is what signs and verifies with a key, as the Rust adapter is beside the
 core crate. Its own runner asks it the Ed25519 cases of
-`vectors/crypto/verify/` and every case of `agree/`, `agreement-public/`,
-`push-seal/`, `push-open/`, `coded-seal/` and `coded-open/`, and refuses a
-case of any other kind.
+`vectors/crypto/verify/`, the ECDSA cases of `sign/`, and every case of
+`agree/`, `agreement-public/`, `push-seal/`, `push-open/`, `coded-seal/`,
+`coded-open/` and `vapid/token/`, and refuses a case of any other kind.
+An ECDSA signature is random, so it is checked by the key and not
+compared.
 
 ## Lunarlight
 
