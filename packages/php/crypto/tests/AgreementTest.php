@@ -111,7 +111,15 @@ final class AgreementTest extends TestCase
         $error = new CryptoError(Failure::Unsealed, 'PUSH_KEY');
         self::assertSame(['unsealed', 'PUSH_KEY'], [$error->kind, $error->secretName]);
         self::assertSame('what was sealed under the key PUSH_KEY cannot be opened', $error->getMessage());
-        self::assertSame('the key is refused here', new CryptoError(Failure::Refused)->getMessage());
+        self::assertSame(
+            'the key is refused here: its size, or a number in it, is not one this implementation signs, verifies, '
+                . 'agrees or seals with',
+            new CryptoError(Failure::Refused)->getMessage(),
+        );
+        self::assertSame(
+            'a body is coded in records of at least 18 bytes, under a key id of at most 255 bytes',
+            new CryptoError(Failure::Uncodable)->getMessage(),
+        );
         self::assertSame(
             'nothing can be sealed under the key here',
             new CryptoError(Failure::Unsealable)->getMessage(),
