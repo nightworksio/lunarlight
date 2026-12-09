@@ -1,5 +1,6 @@
 // Why a request could not be written or a forge's answer was refused, by the same kinds as in Rust.
 
+import { type Unanswered, unansweredSays } from '@nightworksio/lunarlight-http';
 import { type Code, type Explain, Problem, withheldText } from '@nightworksio/lunarlight-problem';
 
 /** What went wrong, by the name it has in every language. */
@@ -40,21 +41,6 @@ const SAYS: Readonly<Record<Kind, string>> = {
 
 /** Every kind, in the order Rust lists them. */
 export const KINDS: readonly Kind[] = Object.keys(SAYS) as Kind[];
-
-/**
- * Why nothing answered a request, as the caller's client tells it: it may not reach the host its
- * URL names (`refused`), no connection was made (`unconnected`), the connection broke off
- * (`broken`), or the host did not answer in time (`timed_out`).
- */
-export type Unanswered = 'refused' | 'unconnected' | 'broken' | 'timed_out';
-
-/** What happened to a request nothing answered, as the end of a sentence. */
-const HAPPENED: Readonly<Record<Unanswered, string>> = {
-    refused: 'may not be reached',
-    unconnected: 'could not be reached',
-    broken: 'broke off before it answered',
-    timed_out: 'did not answer in time',
-};
 
 /** What an error holds beside its kind, each where it is part of it. */
 export interface Context {
@@ -187,7 +173,7 @@ export class ForgeError extends Error implements Explain {
 function sentence(kind: Kind, { status, origin, wait, said, unanswered }: Context): string {
     let says = SAYS[kind];
     if (unanswered !== undefined) {
-        return `${says}: the forge ${HAPPENED[unanswered]}`;
+        return `${says}: the forge ${unansweredSays(unanswered)}`;
     }
     if (status !== undefined) {
         says += ` (${status})`;
@@ -202,9 +188,4 @@ function sentence(kind: Kind, { status, origin, wait, said, unanswered }: Contex
         says += `: ${said}`;
     }
     return says;
-}
-
-/** Whether a request nothing answered provably never left, so one that must not be made twice may be made again. */
-export function unsent(why: Unanswered): boolean {
-    return why === 'refused' || why === 'unconnected';
 }

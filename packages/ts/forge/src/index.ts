@@ -37,7 +37,7 @@ export {
     Repository,
 } from './api.ts';
 export { MOST_SAID } from './answer.ts';
-export { type Context, ForgeError, KINDS, type Kind, type Unanswered, unsent } from './error.ts';
+export { type Context, ForgeError, KINDS, type Kind } from './error.ts';
 export {
     AGENT,
     CODEBERG_API,
@@ -66,9 +66,11 @@ export {
     type HttpResponse,
     type Send,
     type Step,
+    type Unanswered,
     headerIn,
     repeats,
     run,
+    unsent,
 } from '@nightworksio/lunarlight-http';
 export { Account, Person } from './account.ts';
 export { Comment, Commit, Issue, Release } from './items.ts';
