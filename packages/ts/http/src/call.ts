@@ -5,7 +5,7 @@
 import { lossy, utf8 } from '@nightworksio/lunarlight-bytes';
 import { SecretText, withheldText } from '@nightworksio/lunarlight-secret';
 
-import type { HttpRequest } from './flow.ts';
+import { type HttpRequest, replacing } from './flow.ts';
 import { JSON_TYPE, MediaType } from './media.ts';
 import { type HttpResponse, headerOf, succeeded } from './response.ts';
 
@@ -49,16 +49,8 @@ export class CallError extends Error {
  * by its `Accept`, each in place of any it carried.
  */
 export function withJson(request: HttpRequest, body: string): HttpRequest {
-    const kept = request.headers.filter(([name]) => !/^(?:content-type|accept)$/i.test(name));
-    return {
-        ...request,
-        headers: [
-            ...kept,
-            ['Content-Type', SecretText.of(JSON_TYPE)],
-            ['Accept', SecretText.of(JSON_TYPE)],
-        ],
-        body,
-    };
+    const typed = replacing(request, 'Content-Type', SecretText.of(JSON_TYPE));
+    return { ...replacing(typed, 'Accept', SecretText.of(JSON_TYPE)), body };
 }
 
 /**

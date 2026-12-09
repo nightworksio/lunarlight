@@ -53,6 +53,16 @@ export function headerIn(request: HttpRequest, name: string): SecretText | undef
 }
 
 /**
+ * `request` with the header `name`, in any case of ASCII, set to `value` alone, after the headers it
+ * keeps, as the Rust crate's `Request::replacing` sets it.
+ */
+export function replacing(request: HttpRequest, name: string, value: SecretText): HttpRequest {
+    const wanted = lowered(name);
+    const kept = request.headers.filter(([held]) => lowered(held) !== wanted);
+    return { ...request, headers: [...kept, [name, value]] };
+}
+
+/**
  * The body of `request` as it is sent, a `Secret` exposed: for the client that sends it, and for
  * nothing else.
  */

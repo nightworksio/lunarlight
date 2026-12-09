@@ -12,6 +12,7 @@ import {
     headerIn,
     linksOf,
     repeats,
+    replacing,
     run,
 } from '../src/index.ts';
 
@@ -73,6 +74,29 @@ test('a request is a value whose headers show nothing they carry', () => {
     expect(repeats(get('https://api.example'))).toBe(true);
     expect(repeats({ ...get('https://api.example'), method: 'HEAD' })).toBe(true);
     expect(MOST_RESPONSE).toBe(32 << 20);
+});
+
+test('a header is set alone, in place of any of its name in any case', () => {
+    const request: HttpRequest = {
+        ...get('https://a.example/'),
+        headers: [
+            ['Accept', SecretText.of('x')],
+            ['X-Kept', SecretText.of('k')],
+            ['accept', SecretText.of('y')],
+        ],
+        repeatable: true,
+    };
+    const replaced = replacing(request, 'ACCEPT', SecretText.of('z'));
+    expect(replaced.headers.map(([name, value]) => [name, value.expose()])).toEqual([
+        ['X-Kept', 'k'],
+        ['ACCEPT', 'z'],
+    ]);
+    expect([replaced.url, replaced.mostBytes, replaced.repeatable]).toEqual([
+        'https://a.example/',
+        MOST_RESPONSE,
+        true,
+    ]);
+    expect(request.headers).toHaveLength(3);
 });
 
 test('a body that carries a credential is a secret the client exposes', () => {

@@ -5,7 +5,7 @@
 import { lower, RefusedAt, utf8 } from '@nightworksio/lunarlight-bytes';
 import { SecretText } from '@nightworksio/lunarlight-secret';
 
-import type { HttpRequest } from './flow.ts';
+import { type HttpRequest, replacing } from './flow.ts';
 import type { Headers } from './retry.ts';
 import { trimmed } from './trim.ts';
 
@@ -115,10 +115,8 @@ export class IdempotencyKey {
  * repeatable: a service that honours the key carries out a request it receives twice once.
  */
 export function idempotent(request: HttpRequest, key: IdempotencyKey): HttpRequest {
-    const headers = request.headers.filter(([name]) => lower(name) !== 'idempotency-key');
     return {
-        ...request,
-        headers: [...headers, [IDEMPOTENCY_HEADER, SecretText.of(key.asStr())]],
+        ...replacing(request, IDEMPOTENCY_HEADER, SecretText.of(key.asStr())),
         repeatable: true,
     };
 }

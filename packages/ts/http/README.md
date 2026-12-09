@@ -125,8 +125,9 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
   as `SecretText`, its body, a `Secret` where it carries a credential, which
   the client reads through `exposedBody`, and the most bytes of the answer
   read, `MOST_RESPONSE` where nothing says otherwise. `headerIn` reads a header,
-  and `repeats` says whether it may be sent again where it failed in a way
-  that may pass, as a `GET` or a `HEAD` may.
+  `replacing` sets one alone, in place of any of its name, and `repeats` says
+  whether it may be sent again where it failed in a way that may pass, as a
+  `GET` or a `HEAD` may.
 - `split` parts a text as RFC 3986 does, and `resolve` resolves a reference
   against a base strictly as its section 5.2 says, decoding nothing.
 - `Target.read` takes a request's target only in the one normal form every
