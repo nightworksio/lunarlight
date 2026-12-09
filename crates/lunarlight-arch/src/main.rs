@@ -13,6 +13,9 @@
 //! `README.md` to. `vector-schema <component>` prints the JSON Schema of a
 //! component's vectors that its row in `vectors/README.md` gives, which is
 //! what the rules hold `schemas/vectors/<component>.schema.json` to.
+//!
+//! `affected` reads the paths a change touched, one to a line, and prints
+//! what they reach (`lunarlight_arch::affected`), which CI's jobs follow.
 
 #![forbid(unsafe_code)]
 
@@ -20,7 +23,7 @@ use std::io::Write;
 use std::path::Path;
 use std::process::ExitCode;
 
-use lunarlight_arch::{Workspace, kinds, readmes, table};
+use lunarlight_arch::{Workspace, affected, kinds, readmes, table};
 
 /// The README of the crate in `directory`, as its crate doc gives it, or
 /// why it cannot be written.
@@ -52,10 +55,23 @@ fn vector_schema(component: &str) -> Result<String, String> {
         .ok_or_else(|| format!("{} has no row for `{component}`", kinds::README))
 }
 
+/// What the paths on the standard input reach, in the workspace the binary
+/// is started in, or why it cannot be told.
+fn reach() -> Result<String, String> {
+    let paths = std::io::read_to_string(std::io::stdin())
+        .map_err(|error| format!("the paths could not be read: {error}"))?;
+    let root = Path::new(".");
+    let workspace = Workspace::read(root).map_err(|error| error.to_string())?;
+    let graph = affected::graph(root, &workspace).map_err(|error| error.to_string())?;
+    let paths: Vec<&str> = paths.lines().filter(|line| !line.is_empty()).collect();
+    Ok(affected::reached(&paths, &graph).lines())
+}
+
 fn main() -> ExitCode {
     let asked = match (std::env::args().nth(1).as_deref(), std::env::args().nth(2)) {
         (Some("readme"), Some(directory)) => Some(readme(&directory)),
         (Some("vector-schema"), Some(component)) => Some(vector_schema(&component)),
+        (Some("affected"), None) => Some(reach()),
         _ => None,
     };
     if let Some(asked) = asked {
@@ -87,7 +103,7 @@ fn main() -> ExitCode {
             }
         },
         _ => {
-            let usage = "usage: lunarlight-arch <core|engines|js|readme <crate directory>|vector-schema <component>>\n";
+            let usage = "usage: lunarlight-arch <core|engines|js|affected|readme <crate directory>|vector-schema <component>>\n";
             // Nothing is left to do when the usage itself cannot be written.
             let _ = std::io::stderr().write_all(usage.as_bytes());
             return ExitCode::from(2);

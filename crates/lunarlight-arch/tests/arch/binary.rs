@@ -112,7 +112,7 @@ fn it_says_how_it_is_used_when_asked_anything_else() {
         assert_eq!(
             lines(&output.stderr),
             [
-                "usage: lunarlight-arch <core|engines|js|readme <crate directory>|vector-schema <component>>"
+                "usage: lunarlight-arch <core|engines|js|affected|readme <crate directory>|vector-schema <component>>"
             ]
         );
     }
@@ -181,4 +181,47 @@ fn it_says_why_a_vector_schema_cannot_be_written() {
     }));
     let output = asked(&["vector-schema"]);
     assert_eq!(output.status.code(), Some(2));
+}
+
+fn asked_with(arguments: &[&str], directory: &Path, input: &str) -> Output {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_lunarlight-arch"))
+        .args(arguments)
+        .current_dir(directory)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .expect("the binary runs");
+    std::io::Write::write_all(child.stdin.as_mut().expect("its input"), input.as_bytes())
+        .expect("the paths are written");
+    child.wait_with_output().expect("the binary ends")
+}
+
+#[test]
+fn it_says_what_a_change_reaches() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let output = asked_with(
+        &["affected"],
+        &root,
+        "crates/lunarlight-glob/src/lib.rs\n\nREADME.md\n",
+    );
+    assert!(output.status.success());
+    let named = lines(&output.stdout);
+    assert!(named.contains(&"crate lunarlight-glob"));
+    assert!(named.contains(&"vectors glob"));
+    assert!(
+        named.contains(&"crate lunarlight-redact"),
+        "its tests use the test kit, which uses glob"
+    );
+    assert!(!named.contains(&"php redact"));
+    assert!(!named.contains(&"vectors redact"));
+    let output = asked_with(&["affected"], &root, "Cargo.lock\n");
+    assert_eq!(lines(&output.stdout), ["everything"]);
+}
+
+#[test]
+fn it_fails_to_say_what_a_change_reaches_outside_a_workspace() {
+    let output = asked_with(&["affected"], &std::env::temp_dir(), "Cargo.lock\n");
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(output.stdout, b"");
 }
