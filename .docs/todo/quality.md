@@ -747,7 +747,16 @@ the items they decide.
       `Place`, as `statement` does.
 - [ ] **Q12.19 Boxes that landed.** Q1.1, Q1.3, Q1.4, Q1.5, Q1.6, Q2.4,
       Q3.1, Q9.2, Q9.4 and Q9.5 are in the tree and are ticked with the
-      first batch that passes.
+      first batch that passes. A sweep found these in the tree as well,
+      ticked the same way: Q1.2, Q2.1, Q2.3, Q2.5, Q3.2, Q3.3, Q3.4, Q3.5,
+      Q4.1 to Q4.9, Q5.1, Q5.4, Q5.5, Q6.2, Q6.3, Q6.4, Q7.1, Q7.2, Q8.2,
+      Q9.1, Q9.3, Q9.6 and Q10.1 to Q10.3, Q8.1 once the advisories job is
+      seen to run `composer audit`, and the follow-ups on markdown-rs's
+      crash, one crypto stack, crypto's vectors, aws's suite and presigning,
+      `Languages::shortened`, locale's refusal of text that is not UTF-8,
+      egress's `Origins`, `NotAHost` and strict addresses, `FakeFiles`,
+      http's `HEAD`, oauth's vendors and twins, the redact gate's twins, the
+      `Shown` crate, credential words, and the TS hand-off.
 
 ## Q13 The duplication audit of 2026-12-09
 
