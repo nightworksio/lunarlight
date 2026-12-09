@@ -15,6 +15,8 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
+# A file's content, which every forge reads and writes as base64.
+base64.workspace = true
 # A forge found by the name it is written as.
 lunarlight-named.workspace = true
 # The times a forge writes when an issue, a pull request, a commit or a

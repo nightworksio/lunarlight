@@ -1,0 +1,548 @@
+use lunarlight_http::Flow;
+use lunarlight_testkit::exchange::{done, response};
+use serde_json::json;
+
+use super::*;
+use crate::api::{Api, Limits};
+use crate::testing::{answered, first, shown};
+
+fn github() -> Repository {
+    Api::github().repository("a/b").unwrap()
+}
+
+fn gitlab() -> Repository {
+    Api::gitlab().repository("a/b").unwrap()
+}
+
+fn forgejo() -> Repository {
+    Api::codeberg().repository("a/b").unwrap()
+}
+
+/// What GitHub and Forgejo answer for a file holding `content`.
+fn content(sha: &str, content: &[u8]) -> String {
+    let text = encoded(content);
+    let (head, tail) = text.split_at(text.len() / 2);
+    json!({ "type": "file", "sha": sha, "size": content.len(), "content": format!("{head}\n{tail}\n") })
+        .to_string()
+}
+
+#[test]
+fn a_file_is_asked_for_at_its_branch_each_forge_its_own_way() {
+    let cases = [
+        (
+            github(),
+            "https://api.github.com/repos/a/b/contents/dir/a%20b.json?ref=feature%2Fx",
+        ),
+        (
+            forgejo(),
+            "https://codeberg.org/api/v1/repos/a/b/contents/dir/a%20b.json?ref=feature%2Fx",
+        ),
+        (
+            gitlab(),
+            "https://gitlab.com/api/v4/projects/a%2Fb/repository/files/dir%2Fa%20b.json?ref=feature%2Fx",
+        ),
+    ];
+    for (repository, url) in cases {
+        let request = first(repository.file("feature/x", "dir/a b.json").unwrap());
+        assert_eq!(request.method, Method::Get);
+        assert_eq!(shown(&request), (url.to_owned(), Value::Null));
+    }
+}
+
+#[test]
+fn a_file_is_read_with_its_sha_and_what_replaces_it() {
+    let bytes = [0, 0xff, b'\n', 0x80, b'x'];
+    for repository in [github(), forgejo()] {
+        let read = repository.file("main", "a/b").unwrap();
+        let file = answered(read, 200, &content("b1", &bytes))
+            .unwrap()
+            .unwrap();
+        assert_eq!(file.path(), "a/b");
+        assert_eq!(file.sha(), "b1");
+        assert_eq!(file.revision(), &Revision::new("b1"));
+        assert_eq!(file.content(), bytes);
+        let empty = json!({ "type": "file", "sha": "e", "size": 0, "content": "" }).to_string();
+        let read = repository.file("main", "a/b").unwrap();
+        assert_eq!(
+            answered(read, 200, &empty).unwrap().unwrap().into_content(),
+            b""
+        );
+        let gone = answered(repository.file("main", "a/b").unwrap(), 404, "");
+        assert_eq!(gone.unwrap(), None);
+    }
+    let lab = json!({
+        "blob_id": "b2", "last_commit_id": "c2", "size": 2, "encoding": "base64",
+        "content": encoded(b"hi"),
+    });
+    let file = answered(gitlab().file("main", "x").unwrap(), 200, &lab.to_string());
+    let file = file.unwrap().unwrap();
+    assert_eq!((file.sha(), file.revision().as_str()), ("b2", "c2"));
+    assert_eq!(file.content(), b"hi");
+    assert!(!format!("{file:?}").contains("hi"));
+    assert!(format!("{file:?}").contains("2 bytes"));
+}
+
+#[test]
+fn what_is_not_a_file_s_contents_is_refused() {
+    let cases = [
+        (github(), "[]", Kind::NotAFile),
+        (
+            github(),
+            r#"{"type":"dir","sha":"d","size":0}"#,
+            Kind::NotAFile,
+        ),
+        (
+            forgejo(),
+            r#"{"type":"symlink","sha":"l","size":3}"#,
+            Kind::NotAFile,
+        ),
+        (github(), r#"{"type":"file","sha":"s"}"#, Kind::Malformed),
+        (
+            github(),
+            r#"{"type":"file","sha":"s","size":9,"content":"aGk="}"#,
+            Kind::Malformed,
+        ),
+        (
+            forgejo(),
+            r#"{"type":"file","sha":"s","size":2,"content":"!!"}"#,
+            Kind::Malformed,
+        ),
+        (
+            forgejo(),
+            r#"{"type":"file","sha":"s","size":2,"content":null}"#,
+            Kind::TooLong,
+        ),
+        (
+            gitlab(),
+            r#"{"blob_id":"b","last_commit_id":"c","size":2,"encoding":"text","content":"hi"}"#,
+            Kind::Malformed,
+        ),
+        (gitlab(), "{}", Kind::Malformed),
+    ];
+    for (repository, body, kind) in cases {
+        let read = repository.file("main", "x").unwrap();
+        assert_eq!(
+            answered(read, 200, body).unwrap_err().reason(),
+            kind,
+            "{body}"
+        );
+    }
+    let refused = answered(github().file("main", "x").unwrap(), 401, "");
+    assert_eq!(refused.unwrap_err().reason(), Kind::Unauthorized);
+}
+
+#[test]
+fn github_s_file_past_what_its_answer_holds_is_read_from_its_blob() {
+    let mut read = github().file("main", "big").unwrap();
+    read.start();
+    let without = r#"{"type":"file","sha":"b9","size":3,"content":"","encoding":"none"}"#;
+    let Step::Send(blob) = read.answer(response(200, &[], without)).unwrap() else {
+        panic!("the blob is not asked for");
+    };
+    assert_eq!(
+        blob.url.expose().as_str(),
+        "https://api.github.com/repos/a/b/git/blobs/b9"
+    );
+    assert_eq!(
+        blob.headers
+            .get("accept")
+            .map(|value| value.expose().to_string()),
+        Some(GITHUB_RAW.to_owned())
+    );
+    let file = done(read.answer(response(200, &[], "abc")).unwrap()).unwrap();
+    let file = file.unwrap();
+    assert_eq!(
+        (file.path(), file.sha(), file.content()),
+        ("big", "b9", &b"abc"[..])
+    );
+
+    let mut read = github().file("main", "big").unwrap();
+    read.start();
+    read.answer(response(200, &[], without)).unwrap();
+    let short = read.answer(response(200, &[], "ab")).unwrap_err();
+    assert_eq!(short.reason(), Kind::Malformed);
+    let mut read = github().file("main", "big").unwrap();
+    read.start();
+    read.answer(response(200, &[], without)).unwrap();
+    assert!(matches!(read.start().url.expose().as_str(), url if url.contains("/contents/")));
+    let file = done(read.answer(response(200, &[], content("s", b"x"))).unwrap()).unwrap();
+    assert_eq!(file.unwrap().content(), b"x");
+
+    let small = Api::github()
+        .limits(Limits::default().answer(2))
+        .repository("a/b")
+        .unwrap();
+    let over = answered(small.file("main", "big").unwrap(), 200, without);
+    assert_eq!(over.unwrap_err().reason(), Kind::TooLong);
+}
+
+#[test]
+fn a_path_is_names_joined_by_slashes() {
+    let longest = format!("a/{}", "b".repeat(MOST_FILE_PATH - 2));
+    for path in ["a", "a/b.c", ".github/x", "a..b/c", longest.as_str()] {
+        assert_eq!(checked_path(path).unwrap(), path);
+    }
+    let long = format!("a/{}", "b".repeat(MOST_FILE_PATH - 1));
+    for path in [
+        "",
+        "/a",
+        "a/",
+        "a//b",
+        "./a",
+        "a/../b",
+        "a/\0",
+        long.as_str(),
+    ] {
+        assert_eq!(
+            checked_path(path).unwrap_err().reason(),
+            Kind::BadPath,
+            "{path:?}"
+        );
+    }
+    assert_eq!(path_segments("a b/c%d/é"), "a%20b/c%25d/%C3%A9");
+    let refused = github().file("main", "a//b").unwrap_err();
+    assert_eq!(refused.reason(), Kind::BadPath);
+    assert_eq!(github().file("", "a").unwrap_err().reason(), Kind::BadName);
+}
+
+#[test]
+fn a_change_is_refused_before_it_is_sent_where_it_names_nothing_to_write() {
+    let one = || Change::new("Keep it").create("a", "1");
+    let many = (0..=MOST_CHANGED).fold(Change::new("m"), |change, n| {
+        change.create(&format!("f{n}"), "x")
+    });
+    let cases = [
+        ("main", Change::new("Keep it"), Kind::Empty),
+        ("main", Change::new(" \n").create("a", "1"), Kind::Empty),
+        ("..", one(), Kind::BadName),
+        ("main", one().create("a", "2"), Kind::TooMany),
+        ("main", many, Kind::TooMany),
+        ("main", one().create("b/", "2"), Kind::BadPath),
+        ("main", one().delete("b", Revision::new("")), Kind::BadName),
+        (
+            "main",
+            one().update("b", "2", Revision::new("r".repeat(MOST_NAME + 1))),
+            Kind::BadName,
+        ),
+    ];
+    for (branch, change, kind) in cases {
+        let refused = github().commit_files(branch, &change).unwrap_err();
+        assert_eq!(refused.reason(), kind, "{change:?}");
+    }
+    let most = (1..MOST_CHANGED).fold(one(), |change, n| change.create(&format!("f{n}"), "x"));
+    assert_eq!(most.len(), MOST_CHANGED);
+    assert!(github().commit_files("main", &most).is_ok());
+    assert!(Change::new("m").is_empty());
+    assert_eq!(one().message(), "Keep it");
+}
+
+#[test]
+fn a_change_shows_no_file_s_content() {
+    let change = Change::new("m")
+        .create("a", "hunter2")
+        .update("b", "hunter3", Revision::new("r1"))
+        .delete("c", Revision::new("r2"));
+    let shown = format!("{change:?}");
+    assert!(!shown.contains("hunter"), "{shown}");
+    for part in ["create", "update", "delete", "\"a\"", "7 bytes", "r1", "r2"] {
+        assert!(shown.contains(part), "{part} in {shown}");
+    }
+}
+
+/// What the first request of `change` on `repository` is sent as: its
+/// method, its URL and its body.
+fn sent(repository: &Repository, change: &Change) -> (Method, String, Value) {
+    let request = first(repository.commit_files("main", change).unwrap());
+    assert!(request.sealed || request.method == Method::Get);
+    let (url, body) = shown(&request);
+    (request.method, url, body)
+}
+
+#[test]
+fn one_file_is_written_through_the_contents_api_on_github_and_forgejo() {
+    let hi = encoded(b"hi");
+    let made = Change::new("Add").create("d/a b", "hi");
+    let replaced = Change::new("Change").update("x", "hi", Revision::new("s1"));
+    let removed = Change::new("Drop").delete("x", Revision::new("s1"));
+    let github_api = "https://api.github.com/repos/a/b/contents";
+    let forgejo_api = "https://codeberg.org/api/v1/repos/a/b/contents";
+    let cases = [
+        (
+            github(),
+            &made,
+            Method::Put,
+            format!("{github_api}/d/a%20b"),
+            json!({ "message": "Add", "branch": "main", "content": hi }),
+        ),
+        (
+            github(),
+            &replaced,
+            Method::Put,
+            format!("{github_api}/x"),
+            json!({ "message": "Change", "branch": "main", "content": hi, "sha": "s1" }),
+        ),
+        (
+            github(),
+            &removed,
+            Method::Delete,
+            format!("{github_api}/x"),
+            json!({ "message": "Drop", "branch": "main", "sha": "s1" }),
+        ),
+        (
+            forgejo(),
+            &made,
+            Method::Post,
+            format!("{forgejo_api}/d/a%20b"),
+            json!({ "message": "Add", "branch": "main", "content": hi }),
+        ),
+        (
+            forgejo(),
+            &replaced,
+            Method::Put,
+            format!("{forgejo_api}/x"),
+            json!({ "message": "Change", "branch": "main", "content": hi, "sha": "s1" }),
+        ),
+        (
+            forgejo(),
+            &removed,
+            Method::Delete,
+            format!("{forgejo_api}/x"),
+            json!({ "message": "Drop", "branch": "main", "sha": "s1" }),
+        ),
+    ];
+    for (repository, change, method, url, body) in cases {
+        assert_eq!(sent(&repository, change), (method, url, body));
+        let flow = repository.commit_files("main", change).unwrap();
+        let wrote = answered(flow, 201, r#"{"content":null,"commit":{"sha":"c9"}}"#).unwrap();
+        assert_eq!(wrote.commit(), "c9");
+    }
+}
+
+#[test]
+fn several_files_are_one_commit_on_gitlab_and_forgejo() {
+    let change = Change::new("Sync")
+        .create("a", "1")
+        .update("b", "2", Revision::new("r1"))
+        .delete("c", Revision::new("r2"));
+    let (method, url, body) = sent(&gitlab(), &change);
+    assert_eq!(method, Method::Post);
+    assert_eq!(
+        url,
+        "https://gitlab.com/api/v4/projects/a%2Fb/repository/commits"
+    );
+    assert_eq!(
+        body,
+        json!({ "branch": "main", "commit_message": "Sync", "actions": [
+            { "action": "create", "file_path": "a", "content": encoded(b"1"), "encoding": "base64" },
+            { "action": "update", "file_path": "b", "content": encoded(b"2"), "encoding": "base64", "last_commit_id": "r1" },
+            { "action": "delete", "file_path": "c", "last_commit_id": "r2" },
+        ] })
+    );
+    let wrote = answered(
+        gitlab().commit_files("main", &change).unwrap(),
+        201,
+        r#"{"id":"c1"}"#,
+    );
+    assert_eq!(wrote.unwrap().commit(), "c1");
+    let one = Change::new("One").delete("c", Revision::new("r2"));
+    let (_, url, body) = sent(&gitlab(), &one);
+    assert!(url.ends_with("/repository/commits"));
+    assert_eq!(
+        body["actions"],
+        json!([{ "action": "delete", "file_path": "c", "last_commit_id": "r2" }])
+    );
+
+    let (method, url, body) = sent(&forgejo(), &change);
+    assert_eq!(method, Method::Post);
+    assert_eq!(url, "https://codeberg.org/api/v1/repos/a/b/contents");
+    assert_eq!(
+        body,
+        json!({ "branch": "main", "message": "Sync", "files": [
+            { "operation": "create", "path": "a", "content": encoded(b"1") },
+            { "operation": "update", "path": "b", "content": encoded(b"2"), "sha": "r1" },
+            { "operation": "delete", "path": "c", "sha": "r2" },
+        ] })
+    );
+}
+
+#[test]
+fn a_write_the_branch_does_not_expect_is_a_conflict() {
+    let change = Change::new("m").update("x", "2", Revision::new("r"));
+    for (repository, status, kind) in [
+        (github(), 409, Kind::Conflict),
+        (github(), 422, Kind::Conflict),
+        (forgejo(), 422, Kind::Conflict),
+        (gitlab(), 400, Kind::Conflict),
+        (gitlab(), 404, Kind::Missing),
+        (forgejo(), 403, Kind::Forbidden),
+    ] {
+        let flow = repository.commit_files("main", &change).unwrap();
+        let refused = answered(flow, status, r#"{"message":"no"}"#).unwrap_err();
+        assert_eq!(refused.reason(), kind, "{status}");
+    }
+    let unread = answered(github().commit_files("main", &change).unwrap(), 201, "{}");
+    assert_eq!(unread.unwrap_err().reason(), Kind::Malformed);
+}
+
+/// A request, as its method, its URL and its body.
+type Asked = (Method, String, Value);
+
+/// The method, the URL and the body of each request `flow` asks for, each
+/// handed the next of `answers`, and what it found.
+fn driven(mut flow: Committing, answers: &[(u16, &str)]) -> (Vec<Asked>, Result<Committed, Error>) {
+    let request = flow.start();
+    let (url, body) = shown(&request);
+    let mut asked = vec![(request.method, url, body)];
+    for (status, body) in answers {
+        match flow.answer(response(*status, &[], body)) {
+            Err(error) => return (asked, Err(error)),
+            Ok(Step::Done(found)) => return (asked, Ok(found)),
+            Ok(Step::Send(request)) => {
+                let (url, body) = shown(&request);
+                asked.push((request.method, url, body));
+            }
+        }
+    }
+    panic!("the flow asked for more than was answered: {asked:?}");
+}
+
+const BRANCH: &str = r#"{"name":"main","commit":{"sha":"h1","commit":{"tree":{"sha":"t1"}}}}"#;
+
+fn several() -> Change {
+    Change::new("Sync")
+        .create("a", "1")
+        .update("d/b", "2", Revision::new("r1"))
+        .delete("c", Revision::new("r2"))
+}
+
+#[test]
+fn several_files_on_github_are_compared_at_the_head_and_committed_from_it() {
+    let flow = github().commit_files("main", &several()).unwrap();
+    let (asked, found) = driven(
+        flow,
+        &[
+            (200, BRANCH),
+            (404, ""),
+            (200, r#"{"type":"file","sha":"r1"}"#),
+            (200, r#"{"type":"file","sha":"r2"}"#),
+            (201, r#"{"sha":"b1"}"#),
+            (201, r#"{"sha":"b2"}"#),
+            (201, r#"{"sha":"t2"}"#),
+            (201, r#"{"sha":"c2"}"#),
+            (200, r#"{"ref":"refs/heads/main","object":{"sha":"c2"}}"#),
+        ],
+    );
+    assert_eq!(found.unwrap().commit(), "c2");
+    let api = "https://api.github.com/repos/a/b";
+    let expected = [
+        (Method::Get, format!("{api}/branches/main"), Value::Null),
+        (Method::Get, format!("{api}/contents/a?ref=h1"), Value::Null),
+        (
+            Method::Get,
+            format!("{api}/contents/d/b?ref=h1"),
+            Value::Null,
+        ),
+        (Method::Get, format!("{api}/contents/c?ref=h1"), Value::Null),
+        (
+            Method::Post,
+            format!("{api}/git/blobs"),
+            json!({ "content": encoded(b"1"), "encoding": "base64" }),
+        ),
+        (
+            Method::Post,
+            format!("{api}/git/blobs"),
+            json!({ "content": encoded(b"2"), "encoding": "base64" }),
+        ),
+        (
+            Method::Post,
+            format!("{api}/git/trees"),
+            json!({ "base_tree": "t1", "tree": [
+            { "path": "a", "mode": "100644", "type": "blob", "sha": "b1" },
+            { "path": "d/b", "mode": "100644", "type": "blob", "sha": "b2" },
+            { "path": "c", "mode": "100644", "type": "blob", "sha": null },
+        ] }),
+        ),
+        (
+            Method::Post,
+            format!("{api}/git/commits"),
+            json!({ "message": "Sync", "tree": "t2", "parents": ["h1"] }),
+        ),
+        (
+            Method::Patch,
+            format!("{api}/git/refs/heads/main"),
+            json!({ "sha": "c2", "force": false }),
+        ),
+    ];
+    assert_eq!(asked, expected);
+}
+
+#[test]
+fn several_files_on_github_that_the_head_does_not_hold_as_expected_are_a_conflict() {
+    let cases: [&[(u16, &str)]; 6] = [
+        &[(200, BRANCH), (200, r#"{"type":"file","sha":"new"}"#)],
+        &[(200, BRANCH), (404, ""), (404, "")],
+        &[
+            (200, BRANCH),
+            (404, ""),
+            (200, r#"{"type":"file","sha":"r9"}"#),
+        ],
+        &[(200, BRANCH), (404, ""), (200, "[]")],
+        &[
+            (200, BRANCH),
+            (404, ""),
+            (200, r#"{"type":"dir","sha":"r1"}"#),
+        ],
+        &[
+            (200, BRANCH),
+            (404, ""),
+            (200, r#"{"type":"file","sha":"r1"}"#),
+            (200, r#"{"type":"file","sha":"r2"}"#),
+            (201, r#"{"sha":"b1"}"#),
+            (201, r#"{"sha":"b2"}"#),
+            (201, r#"{"sha":"t2"}"#),
+            (201, r#"{"sha":"c2"}"#),
+            (422, r#"{"message":"Update is not a fast forward"}"#),
+        ],
+    ];
+    for answers in cases {
+        let flow = github().commit_files("main", &several()).unwrap();
+        let (_, found) = driven(flow, answers);
+        assert_eq!(found.unwrap_err().reason(), Kind::Conflict, "{answers:?}");
+    }
+    let flow = github().commit_files("main", &several()).unwrap();
+    let (_, found) = driven(flow, &[(404, "")]);
+    assert_eq!(found.unwrap_err().reason(), Kind::Missing);
+    let flow = github().commit_files("main", &several()).unwrap();
+    let (_, found) = driven(flow, &[(200, BRANCH), (403, "")]);
+    assert_eq!(found.unwrap_err().reason(), Kind::Forbidden);
+    let flow = github().commit_files("main", &several()).unwrap();
+    let (_, found) = driven(flow, &[(200, BRANCH), (404, ""), (200, "{")]);
+    assert_eq!(found.unwrap_err().reason(), Kind::Malformed);
+}
+
+#[test]
+fn several_files_on_github_that_write_no_blob_go_to_the_tree_at_once() {
+    let change = Change::new("Drop")
+        .delete("a", Revision::new("r1"))
+        .delete("b", Revision::new("r2"));
+    let mut flow = github().commit_files("main", &change).unwrap();
+    let (asked, found) = driven(
+        github().commit_files("main", &change).unwrap(),
+        &[
+            (200, BRANCH),
+            (200, r#"{"type":"file","sha":"r1"}"#),
+            (200, r#"{"type":"file","sha":"r2"}"#),
+            (201, r#"{"sha":"t2"}"#),
+            (201, r#"{"sha":"c2"}"#),
+            (200, "{}"),
+        ],
+    );
+    assert_eq!(found.unwrap().commit(), "c2");
+    assert!(
+        asked
+            .get(3)
+            .is_some_and(|(_, url, _)| url.ends_with("/git/trees"))
+    );
+    let shown = shown(&flow.start());
+    assert!(shown.0.ends_with("/branches/main"));
+}

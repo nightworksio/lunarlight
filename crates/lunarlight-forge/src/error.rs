@@ -25,8 +25,16 @@ pub enum Kind {
     /// longer than is read, or a number asked for is larger than
     /// [`MOST_NUMBER`](crate::MOST_NUMBER).
     BadName,
-    /// A title, a comment, or a pull request's branch is empty.
+    /// A file's path is empty, starts or ends with `/`, holds an empty,
+    /// `.` or `..` name or a NUL, or is longer than
+    /// [`MOST_FILE_PATH`](crate::MOST_FILE_PATH).
+    BadPath,
+    /// A title, a comment, a commit's message, a pull request's branch or
+    /// a change of files is empty.
     Empty,
+    /// A change names more files than
+    /// [`MOST_CHANGED`](crate::MOST_CHANGED), or names one twice.
+    TooMany,
     /// The forge's API cannot do what was asked of it.
     Unsupported,
     /// An answer is not the JSON it should be.
@@ -45,6 +53,18 @@ pub enum Kind {
     Forbidden,
     /// The forge's rate limit was reached.
     RateLimited,
+    /// What was read at a path is not a file: a directory, a link or a
+    /// submodule.
+    NotAFile,
+    /// A write compared what it names with what the branch holds, and they
+    /// differ: a file changed since it was read, is there where it was to
+    /// be made or is gone, a branch to be made is there, or the branch
+    /// moved on while the commit was made. Nothing was written; what is
+    /// there now is read again before a write is tried again.
+    Conflict,
+    /// What a write names is not there: the repository, the branch, or the
+    /// commit a branch is made from.
+    Missing,
     /// The forge answered with a status this does not read as an answer.
     Answered,
     /// Nothing answered, as the client's [`UnansweredKind`] says.
@@ -60,7 +80,9 @@ impl Kind {
             Self::BadUrl => "bad_url",
             Self::BadRepository => "bad_repository",
             Self::BadName => "bad_name",
+            Self::BadPath => "bad_path",
             Self::Empty => "empty",
+            Self::TooMany => "too_many",
             Self::Unsupported => "unsupported",
             Self::Malformed => "malformed",
             Self::TooLong => "too_long",
@@ -69,6 +91,9 @@ impl Kind {
             Self::Unauthorized => "unauthorized",
             Self::Forbidden => "forbidden",
             Self::RateLimited => "rate_limited",
+            Self::NotAFile => "not_a_file",
+            Self::Conflict => "conflict",
+            Self::Missing => "missing",
             Self::Answered => "answered",
             Self::Unanswered(_) => "unanswered",
         }
@@ -84,8 +109,12 @@ impl fmt::Display for Kind {
             Self::BadRepository => {
                 "the repository's path is not the names its forge takes, joined by `/`"
             }
-            Self::BadName => "the tag, branch, commit or number names nothing a forge is asked for",
-            Self::Empty => "the title, the comment or the branch is empty",
+            Self::BadName => {
+                "the tag, branch, commit, marker or number names nothing a forge is asked for"
+            }
+            Self::BadPath => "the file's path is not names joined by `/`, none of them empty",
+            Self::Empty => "the title, the comment, the message, the branch or the change is empty",
+            Self::TooMany => "the change names more files than one commit takes, or one twice",
             Self::Unsupported => "the forge's API cannot do what was asked",
             Self::Malformed => "the forge's answer is not the JSON it should be",
             Self::TooLong => "the forge's answer is longer than is read",
@@ -94,6 +123,9 @@ impl fmt::Display for Kind {
             Self::Unauthorized => "the forge asks for a token that was not given or was refused",
             Self::Forbidden => "the token may not do what was asked",
             Self::RateLimited => "the forge's rate limit was reached",
+            Self::NotAFile => "what is at the path is not a file",
+            Self::Conflict => "the branch holds other than the write expected",
+            Self::Missing => "the repository, the branch or the commit the write names is not there",
             Self::Answered => "the forge answered with a status that is no answer to what was asked",
             Self::Unanswered(_) => "nothing answered",
         })
@@ -252,7 +284,9 @@ mod tests {
             (Kind::BadUrl, "bad_url"),
             (Kind::BadRepository, "bad_repository"),
             (Kind::BadName, "bad_name"),
+            (Kind::BadPath, "bad_path"),
             (Kind::Empty, "empty"),
+            (Kind::TooMany, "too_many"),
             (Kind::Unsupported, "unsupported"),
             (Kind::Malformed, "malformed"),
             (Kind::TooLong, "too_long"),
@@ -261,6 +295,9 @@ mod tests {
             (Kind::Unauthorized, "unauthorized"),
             (Kind::Forbidden, "forbidden"),
             (Kind::RateLimited, "rate_limited"),
+            (Kind::NotAFile, "not_a_file"),
+            (Kind::Conflict, "conflict"),
+            (Kind::Missing, "missing"),
             (Kind::Answered, "answered"),
             (Kind::Unanswered(UnansweredKind::TimedOut), "unanswered"),
         ];
@@ -300,7 +337,7 @@ mod tests {
         let bare = Error::new(Kind::Empty);
         assert_eq!(
             bare.to_string(),
-            "the title, the comment or the branch is empty"
+            "the title, the comment, the message, the branch or the change is empty"
         );
         assert_eq!(
             (bare.status(), bare.origin(), bare.wait(), bare.said()),

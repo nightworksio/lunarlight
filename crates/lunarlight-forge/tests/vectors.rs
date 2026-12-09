@@ -31,6 +31,11 @@
 //!   the repository is not there; whether that is all the forge lists, or
 //!   `null` where the repository is not there; and
 //!   the URL of every page asked for.
+//! - `flow/…`: `input` adds `call`, and `answers`, each `{ "status",
+//!   "headers", "body" }`, `headers` as in `answer/…`, handed to the call's
+//!   requests in turn. `expect` is `{ "ok": { "found", "asked" } }`: what
+//!   it found, written as in `answer/…`, and every request it asked for,
+//!   each `{ "method", "url", "body" }` as in `request/…`.
 //!
 //! A `call` is an object of one key:
 //!
@@ -42,6 +47,12 @@
 //!   "head", "base", "body", "draft" }`; `publish` `{ "tag", "target",
 //!   "name", "body", "draft", "prerelease" }`; `comment_on_issue` and
 //!   `comment_on_pull` `{ "number", "body" }`.
+//! - `file` `{ "branch", "path" }`; `branch`: a name; `create_branch` `{
+//!   "name", "from" }`; `tree` `{ "reference", "path" }`, `path` left out
+//!   for the root.
+//! - `commit_files` `{ "branch", "message", "files" }`, each file `{
+//!   "create" }`, `{ "update", "revision" }` or `{ "delete", "revision" }`
+//!   with its path, and what it holds as `content`, a text, or `base64`.
 //!
 //! An item is written as JSON, each time as RFC 3339 in UTC or `null`:
 //!
@@ -55,7 +66,11 @@
 //!   "parents", "url" }`, each person `{ "name", "email", "at" }`;
 //! - a release: `{ "tag", "name", "body", "draft", "prerelease",
 //!   "upcoming", "url", "created", "published" }`;
-//! - a comment: `{ "id", "body", "author", "url", "created" }`.
+//! - a comment: `{ "id", "body", "author", "url", "created" }`;
+//! - a file: `{ "path", "sha", "revision", "base64" }`, its bytes as
+//!   base64; a commit a change made: `{ "commit" }`; a branch: `{ "name",
+//!   "sha", "protected" }`; and an entry of a tree, among the `found` of
+//!   `pages/…`: `{ "path", "sha", "kind" }`.
 //!
 //! A number, of a `call` or a `project`, is a whole number of none or more,
 //! as this crate takes one, and one past `MOST_NUMBER`, 2^53 − 1, is
@@ -67,11 +82,13 @@
 
 #[cfg(test)]
 mod runner {
+    use base64::Engine as _;
+    use base64::engine::general_purpose::STANDARD;
     use jiff::Timestamp;
     use lunarlight_forge::{
-        Account, Api, Comment, Commit, Create, Error, Flow, Forge, Get, Issue, Limits, List,
-        Listed, NewIssue, NewPull, NewRelease, Person, PullRequest, Release, Repository, Step,
-        Token, Which,
+        Account, Api, Branch, Change, Comment, Commit, Committed, Committing, Create, Entry, Error,
+        File, Flow, Forge, Get, Issue, Limits, List, Listed, NewIssue, NewPull, NewRelease, Person,
+        PullRequest, ReadFile, Release, Repository, Revision, Step, Token, Which,
     };
     use lunarlight_http::{Headers, Request, Response};
     use lunarlight_secret::Secret;
@@ -124,7 +141,9 @@ mod runner {
     struct Page {
         status: u16,
         link: Option<String>,
-        body: String,
+        #[serde(default)]
+        headers: Vec<(String, String)>,
+        body: Option<String>,
     }
 
     #[derive(Deserialize, Default)]
@@ -163,6 +182,60 @@ mod runner {
     }
 
     #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Placed {
+        branch: String,
+        path: String,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Made {
+        name: String,
+        from: String,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Treed {
+        reference: String,
+        path: Option<String>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Changing {
+        branch: String,
+        message: String,
+        files: Vec<Changed>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Changed {
+        create: Option<String>,
+        update: Option<String>,
+        delete: Option<String>,
+        content: Option<String>,
+        base64: Option<String>,
+        revision: Option<String>,
+    }
+
+    impl Changed {
+        fn bytes(&self) -> Vec<u8> {
+            match (&self.content, &self.base64) {
+                (Some(text), _) => text.clone().into_bytes(),
+                (None, Some(text)) => STANDARD.decode(text).unwrap(),
+                (None, None) => Vec::new(),
+            }
+        }
+
+        fn revision(&self) -> Revision {
+            Revision::new(self.revision.clone().unwrap_or_default())
+        }
+    }
+
+    #[derive(Deserialize)]
     #[serde(deny_unknown_fields, rename_all = "snake_case")]
     enum Call {
         Issues(Listing),
@@ -178,6 +251,11 @@ mod runner {
         Publish(Opened),
         CommentOnIssue(Commented),
         CommentOnPull(Commented),
+        File(Placed),
+        CommitFiles(Changing),
+        Branch(String),
+        CreateBranch(Made),
+        Tree(Treed),
     }
 
     /// A flow of any call.
@@ -194,6 +272,11 @@ mod runner {
         Pulled(Create<PullRequest>),
         Published(Create<Release>),
         Comment(Create<Comment>),
+        File(ReadFile),
+        Committing(Committing),
+        Branch(Get<Branch>),
+        Branched(Create<Branch>),
+        Tree(List<Entry>),
     }
 
     fn text(text: Option<&String>) -> &str {
@@ -274,7 +357,48 @@ mod runner {
             Call::CommentOnPull(said) => {
                 Flowing::Comment(repository.comment_on_pull(said.number, &said.body)?)
             }
+            Call::File(placed) => Flowing::File(repository.file(&placed.branch, &placed.path)?),
+            Call::CommitFiles(changing) => {
+                let change = changing.files.iter().fold(
+                    Change::new(&changing.message),
+                    |change, file| match (&file.create, &file.update, &file.delete) {
+                        (Some(path), None, None) => change.create(path, file.bytes()),
+                        (None, Some(path), None) => {
+                            change.update(path, file.bytes(), file.revision())
+                        }
+                        (None, None, Some(path)) => change.delete(path, file.revision()),
+                        _ => panic!("a file is created, updated or deleted"),
+                    },
+                );
+                Flowing::Committing(repository.commit_files(&changing.branch, &change)?)
+            }
+            Call::Branch(name) => Flowing::Branch(repository.branch(&name)?),
+            Call::CreateBranch(made) => {
+                Flowing::Branched(repository.create_branch(&made.name, &made.from)?)
+            }
+            Call::Tree(treed) => {
+                Flowing::Tree(repository.tree(&treed.reference, treed.path.as_deref())?)
+            }
         })
+    }
+
+    fn file(file: &File) -> Json {
+        json!({
+            "path": file.path(), "sha": file.sha(), "revision": file.revision().as_str(),
+            "base64": STANDARD.encode(file.content()),
+        })
+    }
+
+    fn committed(committed: &Committed) -> Json {
+        json!({ "commit": committed.commit() })
+    }
+
+    fn branch(branch: &Branch) -> Json {
+        json!({ "name": branch.name(), "sha": branch.sha(), "protected": branch.protected() })
+    }
+
+    fn entry(entry: &Entry) -> Json {
+        json!({ "path": entry.path(), "sha": entry.sha(), "kind": entry.kind().name() })
     }
 
     fn time(at: Option<Timestamp>) -> Json {
@@ -343,22 +467,32 @@ mod runner {
         request.url.expose().to_string()
     }
 
-    /// What `flow` makes of `answers`, written by `write`, and the URL of
-    /// each request it asked for.
+    /// A request as a `flow/…` case writes it.
+    fn asked_json(request: &Request) -> Json {
+        let body: Json = match request.body.as_slice() {
+            [] => Json::Null,
+            body => serde_json::from_slice(body).unwrap(),
+        };
+        json!({ "method": request.method.as_str(), "url": url(request), "body": body })
+    }
+
+    /// What `flow` makes of `answers`, written by `write`, and each request
+    /// it asked for.
     fn driven<F: Flow<Error = Error>>(
         mut flow: F,
         answers: Vec<Response>,
         write: impl Fn(F::Output) -> Json,
-    ) -> (Result<Json, Error>, Vec<String>) {
-        let mut asked = vec![url(&flow.start())];
+    ) -> (Result<Json, Error>, Vec<Request>) {
+        let mut asked = vec![flow.start()];
         for response in answers {
             match flow.answer(response) {
                 Err(error) => return (Err(error), asked),
-                Ok(Step::Send(next)) => asked.push(url(&next)),
+                Ok(Step::Send(next)) => asked.push(next),
                 Ok(Step::Done(found)) => return (Ok(write(found)), asked),
             }
         }
-        panic!("the flow asked for more than was answered: {asked:?}");
+        let urls: Vec<String> = asked.iter().map(url).collect();
+        panic!("the flow asked for more than was answered: {urls:?}");
     }
 
     fn one<T>(write: fn(&T) -> Json) -> impl Fn(Option<T>) -> Json {
@@ -390,10 +524,15 @@ mod runner {
                 Self::Pulled(flow) => flow.start(),
                 Self::Published(flow) => flow.start(),
                 Self::Comment(flow) => flow.start(),
+                Self::File(flow) => flow.start(),
+                Self::Committing(flow) => flow.start(),
+                Self::Branch(flow) => flow.start(),
+                Self::Branched(flow) => flow.start(),
+                Self::Tree(flow) => flow.start(),
             }
         }
 
-        fn driven(self, answers: Vec<Response>) -> (Result<Json, Error>, Vec<String>) {
+        fn driven(self, answers: Vec<Response>) -> (Result<Json, Error>, Vec<Request>) {
             match self {
                 Self::Issues(flow) => driven(flow, answers, listed(|i: &Issue| json!(i.number()))),
                 Self::Pulls(flow) => {
@@ -409,6 +548,11 @@ mod runner {
                 Self::Pulled(flow) => driven(flow, answers, |found| pull(&found)),
                 Self::Published(flow) => driven(flow, answers, |found| release(&found)),
                 Self::Comment(flow) => driven(flow, answers, |found| comment(&found)),
+                Self::File(flow) => driven(flow, answers, one(file)),
+                Self::Committing(flow) => driven(flow, answers, |found| committed(&found)),
+                Self::Branch(flow) => driven(flow, answers, one(branch)),
+                Self::Branched(flow) => driven(flow, answers, |found| branch(&found)),
+                Self::Tree(flow) => driven(flow, answers, listed(entry)),
             }
         }
     }
@@ -501,13 +645,32 @@ mod runner {
                             .map(|link| ("Link".to_owned(), link))
                             .into_iter()
                             .collect();
-                        Response::new(page.status, Headers::received(link), page.body)
+                        Response::new(page.status, Headers::received(link), page.body.unwrap())
                     })
                     .collect();
                 let (found, asked) = flow(&repository, input.call.unwrap())?.driven(answers);
                 let mut found = found?;
-                found["asked"] = json!(asked);
+                found["asked"] = json!(asked.iter().map(url).collect::<Vec<_>>());
                 Ok(found)
+            }
+            Some("flow") => {
+                let repository = repository(&input)?;
+                let answers = input
+                    .answers
+                    .unwrap()
+                    .into_iter()
+                    .map(|page| {
+                        let headers = Headers::received(page.headers);
+                        match page.body {
+                            Some(body) => Response::new(page.status, headers, body),
+                            None => Response::new(page.status, headers, " ").within(0),
+                        }
+                    })
+                    .collect();
+                let (found, asked) = flow(&repository, input.call.unwrap())?.driven(answers);
+                Ok(
+                    json!({ "found": found?, "asked": asked.iter().map(asked_json).collect::<Vec<_>>() }),
+                )
             }
             _ => panic!("{case}: no such kind of case"),
         }

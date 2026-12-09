@@ -32,6 +32,40 @@ pub(crate) fn checked(forge: Forge, response: &Response) -> Result<&[u8], Error>
         .ok_or_else(|| Error::new(Kind::TooLong))
 }
 
+/// The status a forge answers a write whose condition, such as an
+/// `If-Match`, failed.
+const PRECONDITION_FAILED: u16 = 412;
+
+/// The body of `response` to a write that is compared with what the branch
+/// holds, where it succeeded; else the refusal it is.
+///
+/// A conflict is told by each forge's own statuses: `409` and `412` on
+/// every forge; `422` on GitHub and Forgejo, which GitHub answers a file
+/// made where one is, or a branch moved on from the head a commit was made
+/// on, and Forgejo a sha that is not the file's; and `400` on GitLab, which
+/// it answers a file made where one is or changed since the commit named,
+/// and on Forgejo, which answers it a file removed at another sha. A `404`
+/// is what the write names not there.
+///
+/// # Errors
+///
+/// [`Kind::Conflict`] and [`Kind::Missing`] as above, and as [`checked`]
+/// says otherwise.
+pub(crate) fn written(forge: Forge, response: &Response) -> Result<&[u8], Error> {
+    let kind = match (forge, response.status) {
+        (_, status::CONFLICT | PRECONDITION_FAILED)
+        | (Forge::GitHub | Forge::Forgejo, status::UNPROCESSABLE)
+        | (Forge::GitLab | Forge::Forgejo, status::BAD_REQUEST) => Kind::Conflict,
+        (_, status::NOT_FOUND) => Kind::Missing,
+        _ => return checked(forge, response),
+    };
+    Err(Error::answered(
+        kind,
+        response.status,
+        said(response).map(Quoted::new),
+    ))
+}
+
 /// `body` read as `T`.
 ///
 /// # Errors
@@ -149,6 +183,38 @@ mod tests {
         );
         assert_eq!(json::<Vec<u8>>(b"[1]").unwrap(), [1]);
         assert_eq!(json::<Vec<u8>>(b"{").unwrap_err().reason(), Kind::Malformed);
+    }
+
+    #[test]
+    fn a_write_s_conflict_is_told_by_each_forge_s_statuses() {
+        let cases = [
+            (Forge::GitHub, 409, Kind::Conflict),
+            (Forge::GitLab, 409, Kind::Conflict),
+            (Forge::Forgejo, 412, Kind::Conflict),
+            (Forge::GitHub, 422, Kind::Conflict),
+            (Forge::Forgejo, 422, Kind::Conflict),
+            (Forge::GitLab, 422, Kind::Answered),
+            (Forge::GitLab, 400, Kind::Conflict),
+            (Forge::Forgejo, 400, Kind::Conflict),
+            (Forge::GitHub, 400, Kind::Answered),
+            (Forge::GitLab, 404, Kind::Missing),
+            (Forge::GitHub, 403, Kind::Forbidden),
+            (Forge::GitHub, 429, Kind::RateLimited),
+        ];
+        for (forge, status, kind) in cases {
+            let body = r#"{"message":"is at 1a2b but expected 3c4d"}"#;
+            let error = written(forge, &response(status, &[], body)).unwrap_err();
+            assert_eq!(error.reason(), kind, "{forge:?} {status}");
+            assert_eq!(error.status(), Some(status));
+            assert_eq!(
+                error.said().map(Quoted::as_str),
+                Some("is at 1a2b but expected 3c4d")
+            );
+        }
+        assert_eq!(
+            written(Forge::GitLab, &response(201, &[], "{}")).unwrap(),
+            b"{}"
+        );
     }
 
     #[test]

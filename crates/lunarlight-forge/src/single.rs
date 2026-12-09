@@ -2,13 +2,17 @@
 
 use lunarlight_http::{Flow, Request, Response, Step, status};
 
-use crate::answer::checked;
+use crate::answer::{checked, written};
 use crate::api::Forge;
 use crate::error::{Error, Kind};
 
 /// What reads one item: nothing where the answer is not one of the items
 /// asked for, as GitHub answers a pull request asked for as an issue.
 pub(crate) type ReadOne<T> = fn(Forge, &[u8]) -> Result<Option<T>, Error>;
+
+/// What tells an answer read from a refusal: [`checked`], or for a write
+/// compared with what the branch holds, [`written`].
+type Told = for<'r> fn(Forge, &'r Response) -> Result<&'r [u8], Error>;
 
 /// The flow that reads one item: it, or nothing where the forge has none,
 /// or shows none to the token.
@@ -57,6 +61,7 @@ pub struct Create<T> {
     forge: Forge,
     request: Request,
     read: ReadOne<T>,
+    told: Told,
 }
 
 impl<T> Create<T> {
@@ -65,6 +70,17 @@ impl<T> Create<T> {
             forge,
             request,
             read,
+            told: checked,
+        }
+    }
+
+    /// The flow of a write the forge compares with what the branch holds,
+    /// whose conflicts it tells by its own statuses, as [`written`] reads
+    /// them.
+    pub(crate) fn compared(forge: Forge, request: Request, read: ReadOne<T>) -> Self {
+        Self {
+            told: written,
+            ..Self::new(forge, request, read)
         }
     }
 }
@@ -81,9 +97,11 @@ impl<T> Flow for Create<T> {
     ///
     /// Where the forge refuses, as it does a repository the token may not
     /// write to with `404` or `403` and a pull request whose branch has one
-    /// open with `422`, or answers what is too long or not what it made.
+    /// open with `422`, or answers what is too long or not what it made. A
+    /// write compared with what the branch holds is refused as a
+    /// [`Kind::Conflict`] or a [`Kind::Missing`] by the forge's statuses.
     fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
-        (self.read)(self.forge, checked(self.forge, &response)?)?
+        (self.read)(self.forge, (self.told)(self.forge, &response)?)?
             .map(Step::Done)
             .ok_or_else(|| Error::new(Kind::Malformed))
     }

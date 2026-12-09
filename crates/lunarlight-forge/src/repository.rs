@@ -144,6 +144,17 @@ impl Repository {
             .header("Content-Type", SecretText::plain(media::JSON))
             .body(body.to_string())
     }
+
+    /// A request sending `body`, which holds what a file holds, as JSON to
+    /// `tail` below it with `method`: shown by its length alone where
+    /// bodies are shown, since a file may hold anything, a credential
+    /// among it.
+    pub(crate) fn sealed(&self, method: Method, tail: &str, body: &Value) -> Request {
+        self.api
+            .request(method, self.below(tail))
+            .header("Content-Type", SecretText::plain(media::JSON))
+            .sealed_body(body.to_string())
+    }
 }
 
 /// Whether `name` names something as one segment of a path: it is not

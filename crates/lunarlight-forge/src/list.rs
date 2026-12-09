@@ -14,6 +14,43 @@ use crate::repository::Repository;
 /// it lists in all, which tells a full page from the last.
 pub(crate) type ReadPage<T> = fn(Forge, &[u8]) -> Result<(Vec<T>, usize), Error>;
 
+/// What reads one page of what lies below a path, which it is handed: a
+/// tree whose entries a forge names from the directory listed, not from
+/// the repository's root.
+pub(crate) type ReadBelow<T> = fn(Forge, &str, &[u8]) -> Result<Page<T>, Error>;
+
+/// One page as a [`ReadBelow`] reads it.
+pub(crate) struct Page<T> {
+    /// The items it lists that are asked for.
+    pub(crate) items: Vec<T>,
+    /// How many it lists in all.
+    pub(crate) listed: usize,
+    /// Where the listing stands after it.
+    pub(crate) end: End,
+}
+
+/// Where a listing stands after a page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum End {
+    /// The next page is found as any listing's is.
+    Paged,
+    /// The page is all the forge lists: GitHub answers a tree whole, in
+    /// one page.
+    Last,
+    /// The forge listed only part of it and lists no more, as GitHub cuts
+    /// a tree short past its own limit.
+    Cut,
+}
+
+/// How a listing's pages are read.
+#[derive(Debug)]
+enum Reader<T> {
+    /// By a reader of items alone.
+    Items(ReadPage<T>),
+    /// By a reader of what lies below the path it holds.
+    Below(ReadBelow<T>, String),
+}
+
 /// What a listing found: its items in the order the forge listed them, and
 /// whether they are all it lists.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -57,7 +94,7 @@ impl<T> Listed<T> {
 #[derive(Debug)]
 pub struct List<T> {
     repository: Repository,
-    read: ReadPage<T>,
+    read: Reader<T>,
     first: String,
     url: String,
     pages: usize,
@@ -68,6 +105,21 @@ impl<T> List<T> {
     /// The listing of `tail` below `repository`, which names its query, each
     /// page read by `read`.
     pub(crate) fn new(repository: &Repository, tail: &str, read: ReadPage<T>) -> Self {
+        Self::reading(repository, tail, Reader::Items(read))
+    }
+
+    /// The listing of `tail` below `repository`, each page read by `read`,
+    /// which is handed `below`, the path the listing is of.
+    pub(crate) fn below(
+        repository: &Repository,
+        tail: &str,
+        read: ReadBelow<T>,
+        below: &str,
+    ) -> Self {
+        Self::reading(repository, tail, Reader::Below(read, below.to_owned()))
+    }
+
+    fn reading(repository: &Repository, tail: &str, read: Reader<T>) -> Self {
         let first = repository.below(tail);
         Self {
             repository: repository.clone(),
@@ -156,12 +208,24 @@ impl<T> Flow for List<T> {
             return Ok(Step::Done(None));
         }
         let forge = self.repository.forge();
-        let (items, listed) = (self.read)(forge, checked(forge, &response)?)?;
-        self.found.extend(items);
+        let body = checked(forge, &response)?;
+        let page = match &self.read {
+            Reader::Items(read) => {
+                let (items, listed) = read(forge, body)?;
+                Page {
+                    items,
+                    listed,
+                    end: End::Paged,
+                }
+            }
+            Reader::Below(read, below) => read(forge, below, body)?,
+        };
+        self.found.extend(page.items);
         let limits = *self.repository.api().read_within();
-        let next = match listed {
-            0 => None,
-            _ => self.next(&response, listed)?,
+        let next = match (page.listed, page.end) {
+            (_, End::Cut) => return Ok(self.done(false)),
+            (0, _) | (_, End::Last) => None,
+            (listed, End::Paged) => self.next(&response, listed)?,
         };
         let Some(next) = next else {
             return Ok(self.done(true));

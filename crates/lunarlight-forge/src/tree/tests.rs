@@ -1,0 +1,153 @@
+use lunarlight_http::{Flow, Step};
+use lunarlight_testkit::exchange::response;
+
+use super::*;
+use crate::api::{Api, Limits};
+use crate::error::Kind;
+use crate::list::Listed;
+use crate::testing::{answered, first};
+
+fn url(flow: List<Entry>) -> String {
+    first(flow).url.expose().to_string()
+}
+
+#[test]
+fn a_tree_is_asked_for_below_its_path_each_forge_its_own_way() {
+    let github = Api::github().repository("a/b").unwrap();
+    assert_eq!(
+        url(github.tree("feature/x", Some("dir/a b")).unwrap()),
+        "https://api.github.com/repos/a/b/git/trees/feature%2Fx:dir/a%20b?recursive=1"
+    );
+    assert_eq!(
+        url(github.tree("main", None).unwrap()),
+        "https://api.github.com/repos/a/b/git/trees/main?recursive=1"
+    );
+    let forgejo = Api::codeberg().repository("a/b").unwrap();
+    assert_eq!(
+        url(forgejo.tree("main", Some("d")).unwrap()),
+        "https://codeberg.org/api/v1/repos/a/b/git/trees/main:d?recursive=true&per_page=50"
+    );
+    let gitlab = Api::gitlab()
+        .limits(Limits::default().page(20))
+        .repository("a/b")
+        .unwrap();
+    assert_eq!(
+        url(gitlab.tree("feature/x", Some("dir/a b")).unwrap()),
+        "https://gitlab.com/api/v4/projects/a%2Fb/repository/tree?path=dir%2Fa+b&ref=feature%2Fx&recursive=true&per_page=20"
+    );
+    assert_eq!(
+        url(gitlab.tree("main", None).unwrap()),
+        "https://gitlab.com/api/v4/projects/a%2Fb/repository/tree?ref=main&recursive=true&per_page=20"
+    );
+    assert_eq!(github.tree("", None).unwrap_err().reason(), Kind::BadName);
+    assert_eq!(gitlab.tree("", None).unwrap_err().reason(), Kind::BadName);
+    let refused = github.tree("main", Some("/d")).unwrap_err();
+    assert_eq!(refused.reason(), Kind::BadPath);
+}
+
+fn found(listed: Option<Listed<Entry>>) -> (Vec<(String, String, EntryKind)>, bool) {
+    let listed = listed.unwrap();
+    let whole = listed.whole();
+    let entries = listed
+        .into_items()
+        .into_iter()
+        .map(|entry| {
+            (
+                entry.path().to_owned(),
+                entry.sha().to_owned(),
+                entry.kind(),
+            )
+        })
+        .collect();
+    (entries, whole)
+}
+
+const GITHUB_TREE: &str = r#"{"sha":"t","truncated":false,"tree":[
+  {"path":"a","mode":"100644","type":"blob","sha":"1"},
+  {"path":"run","mode":"100755","type":"blob","sha":"2"},
+  {"path":"to","mode":"120000","type":"blob","sha":"3"},
+  {"path":"sub","mode":"040000","type":"tree","sha":"4"},
+  {"path":"sub/mod","mode":"160000","type":"commit","sha":"5"},
+  {"path":"odd","mode":"100644","type":"tag","sha":"6"}
+]}"#;
+
+#[test]
+fn github_answers_a_tree_whole_or_cut_short_in_one_page() {
+    let github = Api::github()
+        .limits(Limits::default().page(2))
+        .repository("a/b")
+        .unwrap();
+    let (entries, whole) =
+        found(answered(github.tree("main", Some("d")).unwrap(), 200, GITHUB_TREE).unwrap());
+    assert!(whole);
+    let expected = [
+        ("d/a", "1", EntryKind::File),
+        ("d/run", "2", EntryKind::Executable),
+        ("d/to", "3", EntryKind::Link),
+        ("d/sub", "4", EntryKind::Directory),
+        ("d/sub/mod", "5", EntryKind::Submodule),
+    ];
+    let expected: Vec<_> = expected
+        .iter()
+        .map(|(path, sha, kind)| ((*path).to_owned(), (*sha).to_owned(), *kind))
+        .collect();
+    assert_eq!(entries, expected);
+    let (entries, _) =
+        found(answered(github.tree("main", None).unwrap(), 200, GITHUB_TREE).unwrap());
+    assert_eq!(entries.first().map(|entry| entry.0.as_str()), Some("a"));
+    let cut = GITHUB_TREE.replace(r#""truncated":false"#, r#""truncated":true"#);
+    let (entries, whole) = found(answered(github.tree("main", None).unwrap(), 200, &cut).unwrap());
+    assert_eq!((entries.len(), whole), (5, false));
+    assert_eq!(
+        answered(github.tree("main", Some("gone")).unwrap(), 404, "").unwrap(),
+        None
+    );
+    let unread = answered(github.tree("main", None).unwrap(), 200, "[]");
+    assert_eq!(unread.unwrap_err().reason(), Kind::Malformed);
+}
+
+#[test]
+fn forgejo_and_gitlab_page_a_tree() {
+    let forgejo = Api::codeberg().repository("a/b").unwrap();
+    let mut tree = forgejo.tree("main", Some("d")).unwrap();
+    tree.start();
+    let page = r#"{"sha":"t","truncated":true,"page":1,"total_count":2,"tree":[{"path":"x","mode":"100644","type":"blob","sha":"1"}]}"#;
+    let Step::Send(next) = tree.answer(response(200, &[], page)).unwrap() else {
+        panic!("the next page is not asked for");
+    };
+    assert_eq!(
+        next.url.expose().as_str(),
+        "https://codeberg.org/api/v1/repos/a/b/git/trees/main:d?recursive=true&per_page=50&page=2"
+    );
+    let last = r#"{"sha":"t","truncated":false,"page":2,"total_count":2,"tree":null}"#;
+    let Step::Done(listed) = tree.answer(response(200, &[], last)).unwrap() else {
+        panic!("the listing goes on");
+    };
+    let (entries, whole) = found(listed);
+    assert_eq!(
+        entries,
+        [("d/x".to_owned(), "1".to_owned(), EntryKind::File)]
+    );
+    assert!(whole);
+
+    let gitlab = Api::gitlab().repository("a/b").unwrap();
+    let body = r#"[{"id":"1","name":"x","type":"blob","path":"d/x","mode":"100644"},
+                   {"id":"2","name":"e","type":"tree","path":"d/e","mode":"040000"}]"#;
+    let (entries, whole) =
+        found(answered(gitlab.tree("main", Some("d")).unwrap(), 200, body).unwrap());
+    assert_eq!(entries.len(), 2);
+    assert_eq!(
+        entries.get(1).map(|entry| entry.2),
+        Some(EntryKind::Directory)
+    );
+    assert!(whole);
+}
+
+#[test]
+fn each_kind_of_entry_has_its_name() {
+    let names: Vec<&str> = EntryKind::ALL.iter().map(|kind| kind.name()).collect();
+    assert_eq!(
+        names,
+        ["file", "executable", "link", "directory", "submodule"]
+    );
+}

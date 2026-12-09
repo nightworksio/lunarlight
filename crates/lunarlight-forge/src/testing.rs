@@ -16,6 +16,11 @@ pub(crate) fn shown(request: &Request) -> (String, Value) {
     (request.url.expose().to_string(), body)
 }
 
+/// The first request `flow` asks for.
+pub(crate) fn first<F: Flow>(mut flow: F) -> Request {
+    flow.start()
+}
+
 /// What `flow` finds once it is started and handed `answer`, where it then
 /// asks for nothing more.
 pub(crate) fn found<F: Flow<Error = Error>>(

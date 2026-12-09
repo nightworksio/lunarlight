@@ -1,6 +1,6 @@
 //! Layer 2, engines: GitHub's, GitLab's and Forgejo's REST APIs as
 //! requests and answers, for the issues, pull requests, commits and
-//! releases of a repository.
+//! releases of a repository, and the files on its branches.
 //!
 //! Nothing here sends a request. A [`Flow`] asks for each request it needs
 //! sent and reads each answer, so the same code runs on any client, in any
@@ -37,10 +37,27 @@
 //!   [`Commit`]s and [`Release`]s, page by page, as [`Listed`]; [`Get`] of
 //!   one of them; and [`Create`], which opens a [`NewIssue`] or a
 //!   [`NewPull`], publishes a [`NewRelease`], or writes a [`Comment`].
+//! - Files on a branch: [`ReadFile`] reads a [`File`] with the
+//!   [`Revision`] a write names to replace it, and [`Committing`] writes a
+//!   [`Change`] of one file or several as one commit, each file made only
+//!   where none is and replaced or removed only at the revision it names,
+//!   which is the compare-and-set; a [`Branch`] read, or made from a
+//!   commit; and the [`Entry`]s of a tree, however deep, as a [`List`].
 //! - The answers, read into one shape whichever forge wrote them: an
 //!   issue's or a pull request's [`State`], its [`Account`]s, a commit's
 //!   [`Person`]s. A forge that has no word for something says nothing of
 //!   it, and a request it has no way to take is refused before it is sent.
+//!
+//! A write is refused as a [`Kind::Conflict`] where the branch does not
+//! hold what it expects, as each forge tells by its own statuses, and
+//! nothing is written. A blob sha is the hash of a file's content, so a file written
+//! back as it was carries the sha it had before: a caller that must tell
+//! every write from every other writes something new into each, such as a
+//! count or a random id beside its value. GitLab compares the last commit
+//! that changed a file in place of its sha, and GitHub takes several files
+//! only through its Git data API, which compares each at the branch's head
+//! and moves the branch on from that head alone. A file's content is sent
+//! as a sealed body, shown by its length alone, and no `Debug` shows it.
 //!
 //! A listing follows each page's `Link` to the next, as RFC 8288 writes it,
 //! only below the API it was asked of, where its token may go; a link
@@ -64,9 +81,11 @@
 mod account;
 mod answer;
 mod api;
+mod branch;
 mod comment;
 mod commit;
 mod error;
+mod file;
 mod issue;
 mod list;
 #[cfg(feature = "problem")]
@@ -78,6 +97,7 @@ mod single;
 mod state;
 #[cfg(test)]
 mod testing;
+mod tree;
 
 pub use account::Account;
 pub use answer::MOST_SAID;
@@ -85,9 +105,13 @@ pub use api::{
     AGENT, Api, CODEBERG_API, FORGEJO_PAGE, Forge, GITHUB_API, GITHUB_MEDIA, GITHUB_VERSION,
     GITLAB_API, Limits, MOST_ANSWER, MOST_ITEMS, MOST_PAGE, MOST_PAGES, Token,
 };
+pub use branch::Branch;
 pub use comment::Comment;
 pub use commit::{Commit, Person};
 pub use error::{Error, Kind};
+pub use file::{
+    Change, Committed, Committing, File, MOST_CHANGED, MOST_FILE_PATH, ReadFile, Revision,
+};
 pub use issue::{Issue, NewIssue};
 pub use list::{List, Listed};
 pub use lunarlight_http::{Flow, Step, run};
@@ -96,3 +120,4 @@ pub use release::{NewRelease, Release};
 pub use repository::{MOST_GITLAB_NAMES, MOST_NAME, MOST_NUMBER, MOST_PATH, Repository};
 pub use single::{Create, Get};
 pub use state::{State, Which};
+pub use tree::{Entry, EntryKind};
