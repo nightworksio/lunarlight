@@ -649,3 +649,43 @@ fn inline_parts_are_counted_among_the_attachments_and_held_to_the_bound() {
     assert_eq!(error.reason(), Kind::TooLarge);
     assert_eq!(error.sizes(), Some((length, length - 1)));
 }
+
+#[test]
+fn a_message_prints_no_subject_body_or_field_it_says() {
+    let message = message()
+        .subject("Your code is hunter1")
+        .text("Sign in: https://example.org/in?token=hunter2")
+        .html("<a href=\"https://example.org/in?token=hunter3\">in</a>")
+        .field(
+            "List-Unsubscribe",
+            "<https://example.org/out?token=hunter4>",
+        )
+        .unwrap();
+    let written = message.written(1 << 20).unwrap();
+    let printers: [&dyn fmt::Debug; 2] = [&message, &written];
+    for one in printers {
+        for shown in [format!("{one:?}"), format!("{one:#?}")] {
+            assert!(!shown.contains("hunter"), "{shown}");
+            assert!(!shown.contains("token"), "{shown}");
+        }
+    }
+    let shown = format!("{message:?}");
+    for part in [
+        "subject_bytes: 20",
+        "text_bytes: 45",
+        "html_bytes: Some(53)",
+        "fields: 1",
+        "local: \"releases\"",
+        "local: \"ops\"",
+    ] {
+        assert!(shown.contains(part), "{shown} lacks {part}");
+    }
+    let envelope = format!("{:?}", written.envelope());
+    assert_eq!(
+        format!("{written:?}"),
+        format!(
+            "Written {{ bytes: {}, envelope: {envelope} }}",
+            written.text().len()
+        )
+    );
+}

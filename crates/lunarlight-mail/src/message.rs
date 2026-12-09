@@ -309,7 +309,7 @@ fn same_id(one: &str, other: &str) -> bool {
 /// [`Mailbox`], read and checked, and every text of a field is written so
 /// that it ends no line: no text it is handed adds a field, a recipient or
 /// a part.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Message {
     from: Mailbox,
     reply_to: Option<Mailbox>,
@@ -647,8 +647,32 @@ fn multipart<'message>(
     pieces
 }
 
+impl fmt::Debug for Message {
+    /// Whom it is from and to, how it threads and what it attaches, and
+    /// how long its subject, its bodies and how many its own fields are,
+    /// and not what they say: a message holds a sign-in link or a code as
+    /// often as anything.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Message")
+            .field("from", &self.from)
+            .field("reply_to", &self.reply_to)
+            .field("recipients", &self.recipients)
+            .field("subject_bytes", &self.subject.len())
+            .field("text_bytes", &self.text.len())
+            .field("html_bytes", &self.html.as_ref().map(String::len))
+            .field("id", &self.id)
+            .field("in_reply_to", &self.in_reply_to)
+            .field("references", &self.references)
+            .field("date", &self.date)
+            .field("blind", &self.blind)
+            .field("fields", &self.fields.len())
+            .field("attachments", &self.attachments)
+            .finish()
+    }
+}
+
 /// A message as written, and the envelope it is sent in.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Written {
     text: String,
     envelope: Envelope,
@@ -672,6 +696,16 @@ impl Written {
     #[must_use]
     pub fn into_parts(self) -> (String, Envelope) {
         (self.text, self.envelope)
+    }
+}
+
+impl fmt::Debug for Written {
+    /// How long the message is and its envelope, and not what it says.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Written")
+            .field("bytes", &self.text.len())
+            .field("envelope", &self.envelope)
+            .finish()
     }
 }
 
