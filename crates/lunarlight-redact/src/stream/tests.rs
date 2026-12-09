@@ -130,6 +130,17 @@ fn a_stream_that_finished_can_begin_again() {
     assert_eq!(stream.push(b"12345"), b"[REDACTED]");
     assert_eq!(stream.finish(), b"");
     assert_eq!(stream.push(b"123\n"), b"123\n");
+    // A key that only a reading after the first found is not open in the
+    // next text.
+    let mut stream = Redactor::builder()
+        .known(known(&["abab"]))
+        .build()
+        .unwrap()
+        .stream();
+    let key = joined("ababMIIEvQIB<>ADANBgkqhki\n");
+    assert_eq!(stream.push(key.as_bytes()), b"[REDACTED][REDACTED]");
+    assert_eq!(stream.finish(), b"");
+    assert_eq!(stream.push(b"EvQ\n"), b"EvQ\n");
 }
 
 /// Short texts over a small alphabet, where every value, marker and shape
