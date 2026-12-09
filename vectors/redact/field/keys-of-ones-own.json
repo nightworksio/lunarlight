@@ -15,7 +15,7 @@
     "ok": {
       "text": "DB_PASSWORD=[REDACTED] token=[REDACTED]",
       "report": {
-        "key:password": 1,
+        "key:pass": 1,
         "key:token": 1
       }
     }

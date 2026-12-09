@@ -42,12 +42,10 @@
         "DEV_MODE": "true"
       },
       "report": {
-        "key:key": 2,
-        "key:keys": 1,
-        "key:password": 1,
+        "key:key": 3,
+        "key:pass": 2,
         "key:secret": 1,
         "key:token": 1,
-        "key:passphrase": 1,
         "key:credential": 1
       }
     }

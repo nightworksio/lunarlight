@@ -67,12 +67,52 @@ fn the_sets_hold_different_things_and_go_together() {
 #[test]
 fn settings_are_read_by_the_words_in_their_names() {
     let keys = Keys::settings();
-    assert_eq!(entry(&keys, "mail.password"), Some("password"));
+    assert_eq!(entry(&keys, "mail.password"), Some("pass"));
     assert_eq!(entry(&keys, "sync.relay_credentials"), Some("credential"));
     assert_eq!(entry(&keys, "APP_KEY"), Some("key"));
-    assert_eq!(entry(&keys, "app.previous_keys"), Some("keys"));
+    assert_eq!(entry(&keys, "app.previous_keys"), Some("key"));
+    assert_eq!(entry(&keys, "keyboard.layout"), Some("key"));
+    assert_eq!(entry(&keys, "USER"), Some("user"));
+    assert_eq!(entry(&keys, "SESSION_ID"), Some("session"));
+    assert_eq!(entry(&keys, "AUTH_MODE"), Some("auth"));
+    assert_eq!(entry(&keys, "qbt_sid"), Some("sid"));
+    assert_eq!(entry(&keys, "SID"), Some("sid"));
     assert_eq!(entry(&keys, "app.kind"), None);
-    assert_eq!(entry(&keys, "keyboard.layout"), None);
+    assert_eq!(entry(&keys, "INSIDE"), None);
+    assert_eq!(entry(&keys, "PHPSESSID"), None);
+}
+
+#[test]
+fn settings_are_secret_s_settings() {
+    let keys = Keys::settings();
+    for name in [
+        "USER",
+        "SESSION_ID",
+        "AUTH_MODE",
+        "keyboard.layout",
+        "token_count",
+        "qbt_sid",
+        "php.sid",
+        "SID",
+        "INSIDE",
+        "SIDE_PANEL",
+        "PHPSESSID",
+        "DATA_ROOT",
+        "TZ",
+        "app.kind",
+        "",
+        "bearer",
+        "X-Cookie-Name",
+        "PRIVATE_KEY_PATH",
+        "émile_token",
+        "ésid",
+    ] {
+        assert_eq!(
+            entry(&keys, name).is_some(),
+            lunarlight_secret::withheld::is_secret(name),
+            "{name}"
+        );
+    }
 }
 
 #[test]

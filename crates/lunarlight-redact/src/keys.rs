@@ -1,5 +1,7 @@
 //! Keys whose value is removed whatever it looks like.
 
+use lunarlight_secret::withheld::{ACCOUNT_WORDS, CREDENTIAL_WORDS, WHOLE_WORDS};
+
 /// Keys whose value is a credential.
 const CREDENTIALS: &[&str] = &[
     "authorization",
@@ -84,14 +86,6 @@ const ACCOUNTS: &[&str] = &[
 /// Keys whose value is private content rather than a credential.
 const PRIVATE_CONTENT: &[&str] = &["filename", "original_filename", "source_filename"];
 
-/// Words that name a credential wherever they stand in a setting's name.
-const SETTING_WORDS: &[&str] = &["password", "passphrase", "secret", "token", "credential"];
-
-/// What a setting's name ends with when it holds a credential. `keys` is not
-/// decoration on `key`: `app.previous_keys` does not end with `key`, and a
-/// list of retired keys still opens what was encrypted with them.
-const SETTING_ENDINGS: &[&str] = &["key", "keys"];
-
 /// How an entry is compared with a key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum How {
@@ -99,6 +93,7 @@ enum How {
     Holding,
     Ending,
     LastWord,
+    Word,
 }
 
 /// One entry: as it is compared, and as it was written, which is the name a
@@ -148,14 +143,28 @@ impl Keys {
     }
 
     /// The keys that name a credential in an application's configuration, read
-    /// by the words in them: `mail.password`, `APP_KEY`,
-    /// `relay_credentials`.
+    /// by the words in them: `mail.password`, `APP_KEY`, `relay_credentials`,
+    /// `SESSION_ID`, `qbt_sid`.
+    ///
+    /// The words are `lunarlight-secret`'s, which its withholder reads a
+    /// settings line by, so a setting is withheld there exactly where it is
+    /// redacted here: the words of a credential and of the account it belongs
+    /// to anywhere in the key, and `sid` as a word of its own, between
+    /// characters that are no ASCII letter or digit. Each entry is named in
+    /// lower case.
     ///
     /// Not part of what a [`Redactor`](crate::Redactor) is made with, because
     /// it is too broad for a log: `token_count` holds one of its words.
     #[must_use]
     pub fn settings() -> Self {
-        Self::none().holding(SETTING_WORDS).ending(SETTING_ENDINGS)
+        let lower = |words: &[&str]| -> Vec<String> {
+            words.iter().map(|word| word.to_ascii_lowercase()).collect()
+        };
+        let held = lower(&[CREDENTIAL_WORDS, ACCOUNT_WORDS].concat());
+        let whole = lower(WHOLE_WORDS);
+        Self::none()
+            .with(How::Holding, &held)
+            .with(How::Word, &whole)
     }
 
     /// These keys, and each of `names`.
@@ -206,18 +215,21 @@ impl Keys {
                 key.ends_with(&entry.plain)
                     && (has_last_word(written, &entry.plain) || is_account(written.as_bytes()))
             }
+            How::Word => written
+                .split(|character: char| !character.is_ascii_alphanumeric())
+                .any(|word| word.eq_ignore_ascii_case(&entry.plain)),
         })
     }
 
     /// A blank entry is left out: it would be held by every key there is.
-    fn with(mut self, how: How, entries: &[&str]) -> Self {
+    fn with(mut self, how: How, entries: &[impl AsRef<str>]) -> Self {
         self.0.extend(
             entries
                 .iter()
                 .map(|written| Entry {
                     how,
-                    plain: plain(written),
-                    written: (*written).to_owned(),
+                    plain: plain(written.as_ref()),
+                    written: written.as_ref().to_owned(),
                 })
                 .filter(|entry| !entry.plain.is_empty()),
         );

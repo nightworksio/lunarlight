@@ -1,0 +1,53 @@
+{
+  "component": "redact",
+  "case": "keys/settings-as-the-withholder-reads-them",
+  "input": {
+    "rules": {
+      "keys": {
+        "sets": [
+          "settings"
+        ]
+      }
+    },
+    "value": {
+      "USER": "ada",
+      "SESSION_ID": "s-1",
+      "AUTH_MODE": "basic",
+      "qbt_sid": "x",
+      "php.sid": "y",
+      "INSIDE": "in",
+      "SIDE_PANEL": "left",
+      "PHPSESSID": "p",
+      "keyboard.layout": "us",
+      "bypass_cache": "true",
+      "app.kind": "desktop",
+      "TZ": "UTC"
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "USER": "[REDACTED]",
+        "SESSION_ID": "[REDACTED]",
+        "AUTH_MODE": "[REDACTED]",
+        "qbt_sid": "[REDACTED]",
+        "php.sid": "[REDACTED]",
+        "INSIDE": "in",
+        "SIDE_PANEL": "left",
+        "PHPSESSID": "p",
+        "keyboard.layout": "[REDACTED]",
+        "bypass_cache": "[REDACTED]",
+        "app.kind": "desktop",
+        "TZ": "UTC"
+      },
+      "report": {
+        "key:user": 1,
+        "key:session": 1,
+        "key:auth": 1,
+        "key:sid": 2,
+        "key:key": 1,
+        "key:pass": 1
+      }
+    }
+  }
+}
