@@ -30,7 +30,7 @@ final readonly class Node
 
     /**
      * The tag the value is written with, as it is written: `!secret`, `!!str`,
-     * `!<tag:example.com,2026:x>`. Only a scalar has one, and only where {@see Limits::$tags}
+     * `!<tag:example.com,2026:x>`. Only a scalar has one, and only where {@see Options::$tags}
      * takes tags; such a scalar is text, whatever its tag says.
      */
     public ?string $tag;

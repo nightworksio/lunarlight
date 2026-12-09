@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Config;
 
 use InvalidArgumentException;
-use Lunarlight\Yaml\Limits as YamlLimits;
+use Lunarlight\Yaml\Options as YamlOptions;
 
 /**
  * How much of a `.env` or an INI file is read, and what a YAML file is read within.
@@ -28,7 +28,7 @@ final readonly class Limits
     public function __construct(
         public int $bytes = self::BYTES,
         public int $lines = self::LINES,
-        public YamlLimits $yaml = new YamlLimits(),
+        public YamlOptions $yaml = new YamlOptions(),
     ) {
         if ($bytes < 0 || $lines < 0) {
             throw new InvalidArgumentException('limits are not negative');

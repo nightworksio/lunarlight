@@ -15,7 +15,7 @@ use Lunarlight\Config\Marker;
 use Lunarlight\Config\Path;
 use Lunarlight\Config\Reason;
 use Lunarlight\Config\Regions;
-use Lunarlight\Yaml\Limits as YamlLimits;
+use Lunarlight\Yaml\Options as YamlOptions;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -42,7 +42,7 @@ final class ConfigTest extends TestCase
     {
         $limits = new Limits();
         self::assertSame([1_048_576, 100_000], [$limits->bytes, $limits->lines]);
-        self::assertEquals(new YamlLimits(), $limits->yaml);
+        self::assertEquals(new YamlOptions(), $limits->yaml);
         $this->expectException(InvalidArgumentException::class);
         new Limits(lines: -1);
     }

@@ -22,7 +22,7 @@ final class Yaml
     /**
      * The one document `text` holds.
      *
-     * @throws YamlError {@see Reason::TooLarge} for a text longer than `limits` allow, before
+     * @throws YamlError {@see Reason::TooLarge} for a text longer than `options` allow, before
      *                   anything is read; {@see Reason::Syntax} for a text that is not YAML,
      *                   {@see Reason::Empty} for one that holds no document and
      *                   {@see Reason::Documents} at the second document of one that holds more;
@@ -31,9 +31,9 @@ final class Yaml
      *                   at the first value that passes a bound, each alias counted as the value it
      *                   names
      */
-    public static function read(#[SensitiveParameter] string $text, Limits $limits = new Limits()): Document
+    public static function read(#[SensitiveParameter] string $text, Options $options = new Options()): Document
     {
-        $reading = new Reading($text, $limits);
+        $reading = new Reading($text, $options);
 
         return $reading->documents(true)[0] ?? throw $reading->error(Reason::Empty, $reading->length());
     }
@@ -48,8 +48,8 @@ final class Yaml
      * @throws YamlError as {@see Yaml::read()} does, but for `empty` and `documents`, which a stream
      *                   is never refused with
      */
-    public static function readAll(#[SensitiveParameter] string $text, Limits $limits = new Limits()): array
+    public static function readAll(#[SensitiveParameter] string $text, Options $options = new Options()): array
     {
-        return new Reading($text, $limits)->documents(false);
+        return new Reading($text, $options)->documents(false);
     }
 }

@@ -46,9 +46,9 @@ final class Edit
         array $path,
         #[SensitiveParameter]
         bool|int|string|null $value,
-        Limits $limits = new Limits(),
+        Options $options = new Options(),
     ): string {
-        return self::edit($text, $path, $value, $limits, false);
+        return self::edit($text, $path, $value, $options, false);
     }
 
     /**
@@ -69,9 +69,9 @@ final class Edit
         array $path,
         #[SensitiveParameter]
         bool|int|string|null $value,
-        Limits $limits = new Limits(),
+        Options $options = new Options(),
     ): string {
-        return self::edit($text, $path, $value, $limits, true);
+        return self::edit($text, $path, $value, $options, true);
     }
 
     /**
@@ -85,11 +85,11 @@ final class Edit
         array $path,
         #[SensitiveParameter]
         bool|int|string|null $value,
-        Limits $limits,
+        Options $options,
         bool $adds,
     ): string {
         try {
-            Yaml::read($text, $limits);
+            Yaml::read($text, $options);
             $found = new Walker($text, $path)->walk();
             $written = match (true) {
                 $found->scalar => self::replaced($text, $found, $value),
@@ -113,7 +113,7 @@ final class Edit
             }
             $written = self::added($text, 0, self::STEP, \strlen($text), $path, $value);
         }
-        Yaml::read($written, $limits);
+        Yaml::read($written, $options);
 
         return $written;
     }

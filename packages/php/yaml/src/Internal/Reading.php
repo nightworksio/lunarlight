@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Yaml\Internal;
 
 use Lunarlight\Yaml\Document;
-use Lunarlight\Yaml\Limits;
+use Lunarlight\Yaml\Options;
 use Lunarlight\Yaml\Reason;
 use Lunarlight\Yaml\YamlError;
 use SensitiveParameter;
@@ -29,7 +29,7 @@ final class Reading
 
     private Building $document;
 
-    public function __construct(#[SensitiveParameter] private readonly string $text, private readonly Limits $limits)
+    public function __construct(#[SensitiveParameter] private readonly string $text, private readonly Options $options)
     {
         $this->spent = new Spread();
         $this->document = new Building();
@@ -44,9 +44,9 @@ final class Reading
     public function error(Reason $reason, int $at): YamlError
     {
         $limit = match ($reason) {
-            Reason::TooLarge, Reason::TooLong => $this->limits->bytes,
-            Reason::TooDeep => $this->limits->depth,
-            Reason::TooMany => $this->limits->values,
+            Reason::TooLarge, Reason::TooLong => $this->options->bytes,
+            Reason::TooDeep => $this->options->depth,
+            Reason::TooMany => $this->options->values,
             default => null,
         };
 
@@ -69,8 +69,8 @@ final class Reading
      */
     public function documents(bool $one): array
     {
-        if (\strlen($this->text) > $this->limits->bytes) {
-            throw $this->error(Reason::TooLarge, $this->limits->bytes);
+        if (\strlen($this->text) > $this->options->bytes) {
+            throw $this->error(Reason::TooLarge, $this->options->bytes);
         }
         $documents = [];
         $parser = new Parser($this->characters());
@@ -135,7 +135,7 @@ final class Reading
             case EventKind::Scalar:
             case EventKind::SequenceStart:
             case EventKind::MappingStart:
-                if ($event->tagged && ($event->kind !== EventKind::Scalar || !$this->limits->tags)) {
+                if ($event->tagged && ($event->kind !== EventKind::Scalar || !$this->options->tags)) {
                     return Reason::Tag;
                 }
                 if ($event->kind === EventKind::Scalar) {
@@ -189,14 +189,14 @@ final class Reading
         if ($last !== null) {
             $last->deepest = max($last->deepest, $deepest);
         }
-        if ($this->spent->values > $this->limits->values) {
+        if ($this->spent->values > $this->options->values) {
             return Reason::TooMany;
         }
-        if ($this->spent->bytes > $this->limits->bytes) {
+        if ($this->spent->bytes > $this->options->bytes) {
             return Reason::TooLong;
         }
 
-        return $deepest > $this->limits->depth ? Reason::TooDeep : null;
+        return $deepest > $this->options->depth ? Reason::TooDeep : null;
     }
 
     /** A scalar that is a key of `last`: the text it says, however it is written. */

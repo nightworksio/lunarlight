@@ -9,9 +9,9 @@ use Lunarlight\Tools\Input;
 use Lunarlight\Tools\Vector;
 use Lunarlight\Tools\VectorsTestCase;
 use Lunarlight\Yaml\Edit;
-use Lunarlight\Yaml\Limits;
 use Lunarlight\Yaml\Mapping;
 use Lunarlight\Yaml\Node;
+use Lunarlight\Yaml\Options;
 use Lunarlight\Yaml\Sequence;
 use Lunarlight\Yaml\Yaml;
 use Lunarlight\Yaml\YamlError;
@@ -56,28 +56,28 @@ final class VectorsTest extends VectorsTestCase
     #[Override]
     protected function answer(Input $input): array
     {
-        $limits = new Limits();
+        $options = new Options();
         if ($input->has('limits')) {
             $bounds = $input->object('limits');
-            $limits = new Limits(
-                $bounds->has('bytes') ? $bounds->number('bytes') : Limits::BYTES,
-                $bounds->has('depth') ? $bounds->number('depth') : Limits::DEPTH,
-                $bounds->has('values') ? $bounds->number('values') : Limits::VALUES,
+            $options = new Options(
+                $bounds->has('bytes') ? $bounds->number('bytes') : Options::BYTES,
+                $bounds->has('depth') ? $bounds->number('depth') : Options::DEPTH,
+                $bounds->has('values') ? $bounds->number('values') : Options::VALUES,
             );
         }
         if ($input->any('tags') === true) {
-            $limits = new Limits($limits->bytes, $limits->depth, $limits->values, true);
+            $options = new Options($options->bytes, $options->depth, $options->values, true);
         }
         $text = $input->text('text');
         try {
             return ['ok' => match ($this->kind) {
-                'read' => self::value(Yaml::read($text, $limits)->root()),
+                'read' => self::value(Yaml::read($text, $options)->root()),
                 'stream', 'suite' => array_map(
                     static fn($document): mixed => self::value($document->root()),
-                    Yaml::readAll($text, $limits),
+                    Yaml::readAll($text, $options),
                 ),
-                'where' => self::where($text, $limits),
-                'edit' => $this->edited($input, $text, $limits),
+                'where' => self::where($text, $options),
+                'edit' => $this->edited($input, $text, $options),
                 default => throw new RuntimeException("no kind of case {$this->kind}"),
             }];
         } catch (YamlError $error) {
@@ -89,7 +89,7 @@ final class VectorsTest extends VectorsTestCase
      * The text with the value of `input` written at its path, by {@see Edit::set()} or, under
      * `edit/put/`, {@see Edit::put()}.
      */
-    private function edited(Input $input, string $text, Limits $limits): string
+    private function edited(Input $input, string $text, Options $options): string
     {
         $value = $input->any('value');
         if ($value instanceof stdClass) {
@@ -101,15 +101,15 @@ final class VectorsTest extends VectorsTestCase
         $path = $input->texts('path');
 
         return $this->how === 'put'
-            ? Edit::put($text, $path, $value, $limits)
-            : Edit::set($text, $path, $value, $limits);
+            ? Edit::put($text, $path, $value, $options)
+            : Edit::set($text, $path, $value, $options);
     }
 
     /** @return array<string, mixed> */
-    private static function where(string $text, Limits $limits): array
+    private static function where(string $text, Options $options): array
     {
         try {
-            return ['read' => self::value(Yaml::read($text, $limits)->root())];
+            return ['read' => self::value(Yaml::read($text, $options)->root())];
         } catch (YamlError $error) {
             return ['error' => $error->kind, 'at' => $error->at, 'line' => $error->textLine];
         }

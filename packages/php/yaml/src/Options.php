@@ -7,7 +7,8 @@ namespace Lunarlight\Yaml;
 use InvalidArgumentException;
 
 /**
- * What a text is read within: how many bytes, how deep and how many values.
+ * What a text is read within: how many bytes, how deep and how many values, and whether a tagged
+ * scalar is read; the Rust crate's and the TypeScript package's `Options`.
  *
  * The bytes bound the text, and they bound what its values say too: a text whose values, each
  * alias counted as the value it names, say more than this many bytes is refused, so no text reads
@@ -16,7 +17,7 @@ use InvalidArgumentException;
  * The values are every scalar, sequence, mapping and key, each alias counted as the value it
  * names. By default a mebibyte, 64 deep and a hundred thousand values, as in Rust.
  */
-final readonly class Limits
+final readonly class Options
 {
     /** A mebibyte, the most bytes a text has by default. */
     public const int BYTES = 1024 * 1024;
