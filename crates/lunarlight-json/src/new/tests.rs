@@ -85,6 +85,24 @@ fn each_raw_value_is_measured_with_the_arrays_and_objects_around_it() {
     assert_eq!(format!("{:?}", New::Raw("secret")), "raw");
 }
 
+/// A value on its way into a file may be a credential, so it shows its
+/// kind alone.
+#[test]
+fn a_value_shows_its_kind_and_not_what_it_says() {
+    let values = [
+        (New::Null, "null"),
+        (New::Bool(true), "bool"),
+        (New::Number("4545"), "number"),
+        (New::String("hunter7"), "string"),
+        (New::Array(vec![New::String("hunter7")]), "array"),
+        (New::Object(vec![("pin", New::Number("4545"))]), "object"),
+        (New::Raw("\"hunter7\""), "raw"),
+    ];
+    for (value, kind) in values {
+        assert_eq!(format!("{value:?}"), kind);
+    }
+}
+
 #[test]
 fn a_value_is_written_compact_with_its_members_in_the_order_given() {
     let value = New::Object(vec![

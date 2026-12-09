@@ -273,6 +273,27 @@ fn nothing_a_document_holds_is_printed_by_debug() {
 }
 
 #[test]
+fn a_value_of_each_kind_shows_its_kind_alone() {
+    let document = document(r#"[null, true, 4545, "hunter7", [], {}]"#);
+    let printed: Vec<(String, String)> = document
+        .nodes()
+        .skip(1)
+        .map(|node| (format!("{:?}", node.value()), format!("{node:?}")))
+        .collect();
+    assert_eq!(
+        printed,
+        [
+            ("null".to_owned(), shown("null", 1..5)),
+            ("bool".to_owned(), shown("bool", 7..11)),
+            ("number".to_owned(), shown("number", 13..17)),
+            ("string".to_owned(), shown("string", 19..28)),
+            ("array".to_owned(), shown("array", 30..32)),
+            ("object".to_owned(), shown("object", 34..36)),
+        ]
+    );
+}
+
+#[test]
 fn a_node_is_equal_only_to_itself_in_its_own_document() {
     let one = document("[1, 1]");
     let other = document("[1, 1]");
