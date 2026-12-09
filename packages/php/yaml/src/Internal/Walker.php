@@ -1,0 +1,282 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Yaml\Internal;
+
+use Lunarlight\Yaml\Reason;
+use Lunarlight\Yaml\YamlError;
+use SensitiveParameter;
+
+/**
+ * The walk of a text's events, looking for what a path names, as the Rust crate's edit walks them.
+ * The text is one {@see \Lunarlight\Yaml\Yaml::read()} reads.
+ *
+ * @internal
+ */
+final class Walker
+{
+    /** How far a mapping made on the way is indented, where the text does not say. */
+    private const int STEP = 2;
+
+    /** @var list<int> the byte each character starts at */
+    private array $starts = [];
+
+    /** @var list<string> */
+    private array $characters;
+
+    /** @var list<Frame> */
+    private array $open = [];
+
+    /** How far the text indents a block mapping within another, once a mapping has shown it. */
+    private ?int $step = null;
+
+    /** @param list<string> $path */
+    public function __construct(#[SensitiveParameter] private readonly string $text, private readonly array $path)
+    {
+        $this->characters = mb_str_split($text, 1, 'UTF-8');
+        $at = 0;
+        foreach ($this->characters as $character) {
+            $this->starts[] = $at;
+            $at += \strlen($character);
+        }
+    }
+
+    /**
+     * What the path names. The document's own value is on the path, so the walk ends at the value
+     * the path names, or at a collection on the path that closes without the next step: a text
+     * that reads has one or the other.
+     *
+     * @throws YamlError `mismatch`, `not_scalar` or `shared`, where the path cannot be followed
+     */
+    public function walk(): Found
+    {
+        $parser = new Parser($this->characters);
+        for ($event = $parser->next(); $event !== null; $event = $parser->next()) {
+            $found = $this->take($event, $this->byte($event->at->index), $this->byte($event->end()->index));
+            if ($found !== null) {
+                return $found;
+            }
+        }
+
+        throw new YamlError(Reason::NoPath, $this->text, 0);
+    }
+
+    /** The byte the character `index` starts at: the end of the text for one past it. */
+    private function byte(int $index): int
+    {
+        return $this->starts[$index] ?? \strlen($this->text);
+    }
+
+    /** @throws YamlError */
+    private function take(Event $event, int $start, int $end): ?Found
+    {
+        switch ($event->kind) {
+            case EventKind::Scalar:
+                $frame = $this->open[\count($this->open) - 1] ?? null;
+                if ($frame !== null && $frame->mapping && $frame->key === null) {
+                    $this->key($frame, $event->text, $start);
+
+                    return null;
+                }
+
+                return $this->scalar($event, $start, $end);
+            case EventKind::Alias:
+                if ($this->slot()[0] !== null) {
+                    throw new YamlError(Reason::Shared, $this->text, $start);
+                }
+                $this->ended($end);
+
+                return null;
+            case EventKind::SequenceStart:
+            case EventKind::MappingStart:
+                $this->opened($event->kind === EventKind::MappingStart, $event->anchor, $start, $end);
+
+                return null;
+            case EventKind::SequenceEnd:
+            case EventKind::MappingEnd:
+                return $this->closed($end);
+            default:
+                return null;
+        }
+    }
+
+    /** @throws YamlError */
+    private function scalar(Event $event, int $start, int $end): ?Found
+    {
+        [$depth, $flow] = $this->slot();
+        if ($depth === null) {
+            // A block scalar ends past the blank lines after it, which stay with it where a key is
+            // added after it: a block that keeps its last line breaks reads them as its own.
+            $this->ended($end);
+
+            return null;
+        }
+        if ($depth < \count($this->path)) {
+            throw new YamlError(Reason::Mismatch, $this->text, $start);
+        }
+        if ($event->anchor !== 0) {
+            throw new YamlError(Reason::Shared, $this->text, $start);
+        }
+        $style = match ($event->style) {
+            Style::Plain => 'plain',
+            Style::Quoted => ($this->text[$start] ?? '') === '"' ? 'double' : 'single',
+            Style::Block => ($this->text[$start] ?? '') === '>' ? 'folded' : 'literal',
+        };
+        if ($event->style === Style::Block) {
+            $end = self::trimmed($this->text, $end);
+        }
+        $member = ($this->open[\count($this->open) - 1] ?? null)?->mapping === true;
+
+        return Found::scalar($start, $end, $style, $event->text, $flow, $member);
+    }
+
+    /** The mapping `frame` has the key `name`, which starts at `start`. */
+    private function key(Frame $frame, string $name, int $start): void
+    {
+        if (!$frame->flow && $frame->column === null) {
+            $column = self::column($this->text, $start);
+            if ($this->step === null && $frame->parent !== null && $column > $frame->parent) {
+                $this->step = $column - $frame->parent;
+            }
+            $frame->column = $column;
+        }
+        $frame->key = $name;
+    }
+
+    /** @throws YamlError */
+    private function opened(bool $mapping, int $anchor, int $start, int $end): void
+    {
+        [$depth] = $this->slot();
+        if ($depth !== null) {
+            if ($depth === \count($this->path)) {
+                throw new YamlError(Reason::NotScalar, $this->text, $start);
+            }
+            if ($anchor !== 0) {
+                throw new YamlError(Reason::Shared, $this->text, $start);
+            }
+            if (!$mapping && self::index($this->path[$depth] ?? '') === null) {
+                throw new YamlError(Reason::Mismatch, $this->text, $start);
+            }
+        }
+        // A flow collection's event ends past its bracket; a block collection's is empty, or ends
+        // at its first key after an anchor. A mapping of one pair inside a flow sequence, `[a: 1]`,
+        // has no bracket of its own, and is flow as all it stands in is.
+        $last = $this->open[\count($this->open) - 1] ?? null;
+        $before = substr($this->text, 0, $end);
+        $flow = $last?->flow === true
+            || ($end > $start && (str_ends_with($before, '[') || str_ends_with($before, '{')));
+        $parent = $last !== null && $last->mapping && !$last->flow ? $last->column : null;
+        $this->open[] = new Frame($mapping, $flow, $start, $depth, $mapping && !$flow ? $parent : null, $end);
+    }
+
+    /** The innermost collection closes, its event ending at `end`. */
+    private function closed(int $end): ?Found
+    {
+        $closed = array_pop($this->open);
+        if ($closed === null) {
+            return null;
+        }
+        $last = $closed->flow ? $end : $closed->end;
+        if ($closed->depth !== null && !$closed->found) {
+            return Found::missing(
+                $closed->at,
+                $closed->depth,
+                $closed->mapping,
+                $closed->mapping && !$closed->flow,
+                $closed->column ?? 0,
+                $this->step ?? self::STEP,
+                $last,
+            );
+        }
+        $this->ended($last);
+
+        return null;
+    }
+
+    /**
+     * Where the value the text stands at is on the path: how many steps of it name the value,
+     * where they all do, and whether it stands in a flow collection. The innermost collection
+     * moves on to its next key or item.
+     *
+     * @return array{?int, bool}
+     */
+    private function slot(): array
+    {
+        $frame = $this->open[\count($this->open) - 1] ?? null;
+        if ($frame === null) {
+            return [0, false];
+        }
+        $key = $frame->key;
+        $frame->key = null;
+        $next = $frame->index++;
+        $step = $frame->depth === null ? null : $this->path[$frame->depth] ?? null;
+        if ($step === null) {
+            return [null, $frame->flow];
+        }
+        $names = $frame->mapping ? $key === $step : self::index($step) === $next;
+        $frame->found = $frame->found || $names;
+
+        return [$names ? $frame->depth + 1 : null, $frame->flow];
+    }
+
+    /** The innermost collection's last value ends at `end`. */
+    private function ended(int $end): void
+    {
+        $frame = $this->open[\count($this->open) - 1] ?? null;
+        if ($frame !== null) {
+            $frame->end = max($frame->end, $end);
+        }
+    }
+
+    /** The index `step` names: decimal digits without a leading zero, within a PHP integer. */
+    public static function index(string $step): ?int
+    {
+        if (preg_match('/^(?:0|[1-9][0-9]*)$/D', $step) !== 1) {
+            return null;
+        }
+        $index = filter_var($step, FILTER_VALIDATE_INT);
+
+        return $index === false ? null : $index;
+    }
+
+    /** The column of byte `at`: how many bytes stand before it on its line. */
+    private static function column(string $text, int $at): int
+    {
+        $before = substr($text, 0, $at);
+        $line = max((int) strrpos("\n" . $before, "\n"), (int) strrpos("\n" . $before, "\r"));
+
+        return $at - $line;
+    }
+
+    /** `end` moved back over the white space and the line breaks before it. */
+    private static function trimmed(string $text, int $end): int
+    {
+        return \strlen(rtrim(substr($text, 0, $end), " \t\n\r"));
+    }
+
+    /** The line end of the text's first line, or `\n` for a text of one line. */
+    public static function lineEnd(string $text): string
+    {
+        $at = strcspn($text, "\n\r");
+        if (($text[$at] ?? "\n") === "\n") {
+            return "\n";
+        }
+
+        return ($text[$at + 1] ?? '') === "\n" ? "\r\n" : "\r";
+    }
+
+    /** Where the line `end` is on ends, past its line end, or `end` itself where a line starts. */
+    public static function afterLine(string $text, int $end): int
+    {
+        if ($end === 0 || \in_array($text[$end - 1] ?? '', ["\n", "\r"], true)) {
+            return $end;
+        }
+        $at = $end + strcspn($text, "\n\r", $end);
+        if ($at >= \strlen($text)) {
+            return \strlen($text);
+        }
+
+        return $at + (substr($text, $at, 2) === "\r\n" ? 2 : 1);
+    }
+}

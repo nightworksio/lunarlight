@@ -8,6 +8,7 @@ use Lunarlight\Tools\Files;
 use Lunarlight\Tools\Input;
 use Lunarlight\Tools\Vector;
 use Lunarlight\Tools\VectorsTestCase;
+use Lunarlight\Yaml\Edit;
 use Lunarlight\Yaml\Limits;
 use Lunarlight\Yaml\Mapping;
 use Lunarlight\Yaml\Node;
@@ -22,7 +23,8 @@ use stdClass;
 /**
  * Each vector of `vectors/yaml/`, answered as the Rust crate's `tests/vectors.rs` describes them:
  * the first directory of its case says whether its text is read as one document, `read/`, or as a
- * stream, `stream/` and `suite/`, and `where/` says where the text is refused. Each float it
+ * stream, `stream/` and `suite/`, `where/` says where the text is refused, and `edit/set/` and
+ * `edit/put/` write a value at a path. Each float it
  * expects is written as this runner writes the double it reads as, so that two spellings of one
  * double are one answer.
  */
@@ -36,12 +38,15 @@ final class VectorsTest extends VectorsTestCase
     /** The kind of case of the vector being answered. */
     private string $kind = '';
 
+    /** For an edit, whether it sets or puts. */
+    private string $how = '';
+
     #[DataProvider('vectors')]
     #[Override]
     public function testTheVectorIsAnswered(string $path): void
     {
         $case = substr($path, \strlen(Files::repository('vectors/yaml/')));
-        $this->kind = explode('/', $case)[0];
+        [$this->kind, $this->how] = [...explode('/', $case), ''];
         $vector = Vector::read($path);
 
         self::assertSame(Vector::json(self::expected($vector->expect)), Vector::json($this->answer($vector->input)));
@@ -69,11 +74,32 @@ final class VectorsTest extends VectorsTestCase
                     Yaml::readAll($text, $limits),
                 ),
                 'where' => self::where($text, $limits),
+                'edit' => $this->edited($input, $text, $limits),
                 default => throw new RuntimeException("no kind of case {$this->kind}"),
             }];
         } catch (YamlError $error) {
             return ['error' => $error->kind];
         }
+    }
+
+    /**
+     * The text with the value of `input` written at its path, by {@see Edit::set()} or, under
+     * `edit/put/`, {@see Edit::put()}.
+     */
+    private function edited(Input $input, string $text, Limits $limits): string
+    {
+        $value = $input->any('value');
+        if ($value instanceof stdClass) {
+            $value = filter_var(((array) $value)['$integer'] ?? null, FILTER_VALIDATE_INT);
+        }
+        if (!\is_null($value) && !\is_bool($value) && !\is_int($value) && !\is_string($value)) {
+            throw new RuntimeException('a value is a scalar');
+        }
+        $path = $input->texts('path');
+
+        return $this->how === 'put'
+            ? Edit::put($text, $path, $value, $limits)
+            : Edit::set($text, $path, $value, $limits);
     }
 
     /** @return array<string, mixed> */

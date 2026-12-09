@@ -33,6 +33,16 @@ enum Reason: string
     case TooMany = 'too_many';
     /** The values say more bytes than the limit once the aliases are expanded. */
     case TooLong = 'too_long';
+    /** A path to edit names a key or an index the text does not have. */
+    case NoPath = 'no_path';
+    /** A path to edit steps into a scalar, or names an item by what is no index. */
+    case Mismatch = 'mismatch';
+    /** A path to edit names a sequence or a mapping, where only a scalar is written over. */
+    case NotScalar = 'not_scalar';
+    /** A path to edit reaches its value through an alias or an anchor. */
+    case Shared = 'shared';
+    /** A key would be added to a flow mapping. */
+    case Flow = 'flow';
 
     /** What it means, as the end of a sentence, with the limit it went past where it has one. */
     public function says(?int $limit): string
@@ -51,6 +61,11 @@ enum Reason: string
             self::TooDeep => "the text nests deeper than {$limit} once its aliases are expanded",
             self::TooMany => "the text holds more than {$limit} values once its aliases are expanded",
             self::TooLong => "the values say more than {$limit} bytes once the aliases are expanded",
+            self::NoPath => 'the path names no value',
+            self::Mismatch => 'the path steps into a value of another kind',
+            self::NotScalar => 'the path names a sequence or a mapping',
+            self::Shared => 'the path reaches its value through an alias or an anchor',
+            self::Flow => 'a key would be added to a flow mapping',
         };
     }
 }

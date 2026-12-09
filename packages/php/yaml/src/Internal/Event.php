@@ -7,7 +7,7 @@ namespace Lunarlight\Yaml\Internal;
 use SensitiveParameter;
 
 /**
- * An event of the parser, and where it starts.
+ * An event of the parser, where it starts and where it ends.
  *
  * @internal
  */
@@ -25,5 +25,16 @@ final readonly class Event
         #[SensitiveParameter]
         public string $text = '',
         public Style $style = Style::Plain,
+        /**
+         * Where it ends, for a scalar, an alias, the start of a collection and the end of a flow
+         * collection, as the Rust crate's parser says; where it starts, for every other.
+         */
+        public ?Marker $end = null,
     ) {}
+
+    /** Where it ends: past its last character, or where it starts for an event of no length. */
+    public function end(): Marker
+    {
+        return $this->end ?? $this->at;
+    }
 }

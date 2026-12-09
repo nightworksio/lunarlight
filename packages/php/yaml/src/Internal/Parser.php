@@ -278,7 +278,7 @@ final class Parser
             $id = $this->anchors[$first->text]
                 ?? throw new ScanError($first->start, 'while parsing node, found unknown anchor');
 
-            return new Event(EventKind::Alias, $start, $id);
+            return new Event(EventKind::Alias, $start, $id, end: $first->end);
         }
         if ($first->kind === TokenKind::Anchor) {
             $this->fetchToken();
@@ -304,33 +304,33 @@ final class Parser
         if ($kind === TokenKind::BlockEntry && $indentlessSequence) {
             $this->state = State::IndentlessSequenceEntry;
 
-            return new Event(EventKind::SequenceStart, $start, $anchor, $tagged);
+            return new Event(EventKind::SequenceStart, $start, $anchor, $tagged, end: $token->end);
         }
         if ($kind === TokenKind::Scalar) {
             $this->popState();
             $this->fetchToken();
 
-            return new Event(EventKind::Scalar, $start, $anchor, $tagged, $token->text, $token->style);
+            return new Event(EventKind::Scalar, $start, $anchor, $tagged, $token->text, $token->style, $token->end);
         }
         if ($kind === TokenKind::FlowSequenceStart) {
             $this->state = State::FlowSequenceFirstEntry;
 
-            return new Event(EventKind::SequenceStart, $start, $anchor, $tagged);
+            return new Event(EventKind::SequenceStart, $start, $anchor, $tagged, end: $token->end);
         }
         if ($kind === TokenKind::FlowMappingStart) {
             $this->state = State::FlowMappingFirstKey;
 
-            return new Event(EventKind::MappingStart, $start, $anchor, $tagged);
+            return new Event(EventKind::MappingStart, $start, $anchor, $tagged, end: $token->end);
         }
         if ($kind === TokenKind::BlockSequenceStart && $block) {
             $this->state = State::BlockSequenceFirstEntry;
 
-            return new Event(EventKind::SequenceStart, $start, $anchor, $tagged);
+            return new Event(EventKind::SequenceStart, $start, $anchor, $tagged, end: $token->end);
         }
         if ($kind === TokenKind::BlockMappingStart && $block) {
             $this->state = State::BlockMappingFirstKey;
 
-            return new Event(EventKind::MappingStart, $start, $anchor, $tagged);
+            return new Event(EventKind::MappingStart, $start, $anchor, $tagged, end: $token->end);
         }
         if ($tagged || $anchor > 0) {
             // An empty scalar may follow a tag or an anchor.
@@ -436,7 +436,7 @@ final class Parser
         $this->popState();
         $this->skip();
 
-        return new Event(EventKind::MappingEnd, $token->start);
+        return new Event(EventKind::MappingEnd, $token->start, end: $token->end);
     }
 
     private function flowMappingValue(bool $isEmpty): Event
@@ -471,7 +471,7 @@ final class Parser
             $this->popState();
             $this->skip();
 
-            return new Event(EventKind::SequenceEnd, $token->start);
+            return new Event(EventKind::SequenceEnd, $token->start, end: $token->end);
         }
         if (!$first) {
             if ($token->kind !== TokenKind::FlowEntry) {
@@ -484,7 +484,7 @@ final class Parser
             $this->popState();
             $this->skip();
 
-            return new Event(EventKind::SequenceEnd, $next->start);
+            return new Event(EventKind::SequenceEnd, $next->start, end: $next->end);
         }
         if ($next->kind === TokenKind::Key) {
             $this->state = State::FlowSequenceEntryMappingKey;

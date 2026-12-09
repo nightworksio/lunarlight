@@ -54,6 +54,33 @@ collection holds is kept in a `SensitiveParameterValue`, which no dump,
 `var_export` or `json_encode` shows. The answers are those of
 `vectors/yaml/`.
 
+## A value set in a file someone else owns
+
+`Edit::set` writes a scalar at a path with every other byte of the text as
+it was, comments and blank lines among them, and `Edit::put` adds the keys
+on the way that a block mapping does not have, each in a line of its own
+after the mapping's last member, at the column of its keys and with the
+text's own line end.
+
+```php
+use Lunarlight\Yaml\Edit;
+
+$text = "# Where the service is reached.\nservice:\n  url: http://a:80 # inside\n";
+$text = Edit::set($text, ['service', 'url'], 'http://b:80');
+// "# Where the service is reached.\nservice:\n  url: http://b:80 # inside\n"
+$text = Edit::put($text, ['service', 'port'], 80);
+// "…  url: http://b:80 # inside\n  port: 80\n"
+```
+
+A step names a key, or an item of a sequence by its index in decimal
+digits. A value is `null`, a bool, an int or a string; a string keeps the
+quotes the old value had where they hold it, and is quoted wherever a
+reader would take it for anything else. A value that already says the same
+is left as it is. A path that names no value is `no_path`, one that steps
+into a scalar `mismatch`, one that names a collection `not_scalar`, one that
+reaches its value through an alias or an anchor `shared`, and a key that
+would go into a flow mapping `flow`.
+
 ## Lunarlight
 
 One of [Lunarlight](../../../README.md)'s independent components: take it
