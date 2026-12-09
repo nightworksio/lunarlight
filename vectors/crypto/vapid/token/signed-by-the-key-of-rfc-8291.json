@@ -1,0 +1,19 @@
+{
+  "component": "crypto",
+  "case": "vapid/token/signed-by-the-key-of-rfc-8291",
+  "input": {
+    "key": {
+      "public": "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8",
+      "private": "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw"
+    },
+    "audience": "https://fcm.googleapis.com",
+    "subject": "https://example.com/contact",
+    "now": "2026-12-09T12:00:00Z"
+  },
+  "expect": {
+    "ok": {
+      "header": "{\"typ\":\"JWT\",\"alg\":\"ES256\"}",
+      "claims": "{\"aud\":\"https://fcm.googleapis.com\",\"exp\":1796860800,\"sub\":\"https://example.com/contact\"}"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "vapid/subject/percent-encoded",
+  "input": {
+    "subject": "mailto:J%C3%B8rn@example.com"
+  },
+  "expect": {
+    "ok": "mailto:J%C3%B8rn@example.com"
+  }
+}

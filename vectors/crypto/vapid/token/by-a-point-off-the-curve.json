@@ -1,0 +1,16 @@
+{
+  "component": "crypto",
+  "case": "vapid/token/by-a-point-off-the-curve",
+  "input": {
+    "key": {
+      "public": "BAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+      "private": "jpsQnnGQmL-YBIffH1136cspYG6-0iY7X1fCE9-E9LI"
+    },
+    "audience": "https://push.example.net",
+    "subject": "mailto:push@example.com",
+    "now": "2016-01-22T16:36:08Z"
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "vapid/subject/a-backslash",
+  "input": {
+    "subject": "https://example.com/\\"
+  },
+  "expect": {
+    "error": "subject"
+  }
+}

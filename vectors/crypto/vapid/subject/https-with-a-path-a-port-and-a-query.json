@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "vapid/subject/https-with-a-path-a-port-and-a-query",
+  "input": {
+    "subject": "https://example.com:8443/contact?about=push#form"
+  },
+  "expect": {
+    "ok": "https://example.com:8443/contact?about=push#form"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "vapid/key/pkcs8-without-its-point",
+  "input": {
+    "form": "pkcs8",
+    "written": "MEECAQAwEwYHKoZIzj0CAQYIKoZIzj0DAQcEJzAlAgEBBCCOmxCecZCYv5gEh98fXXfpyylgbr7SJjtfV8IT34T0sg=="
+  },
+  "expect": {
+    "error": "unpaired"
+  }
+}

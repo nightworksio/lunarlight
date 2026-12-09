@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "vapid/subject/mailto-with-no-domain",
+  "input": {
+    "subject": "mailto:push@"
+  },
+  "expect": {
+    "error": "subject"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "vapid/subject/empty",
+  "input": {
+    "subject": ""
+  },
+  "expect": {
+    "error": "subject"
+  }
+}

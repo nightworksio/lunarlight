@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "vapid/subject/https-with-no-host",
+  "input": {
+    "subject": "https:///contact"
+  },
+  "expect": {
+    "error": "subject"
+  }
+}

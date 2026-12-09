@@ -1,0 +1,14 @@
+{
+  "component": "crypto",
+  "case": "vapid/key/pair-whose-point-is-compressed",
+  "input": {
+    "form": "pair",
+    "written": {
+      "public": "A3_Nzidw9sRdQYPL7m_bS3tYBzM1e-nvE7rPbjx70VRF",
+      "private": "jpsQnnGQmL-YBIffH1136cspYG6-0iY7X1fCE9-E9LI"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "crypto",
+  "case": "vapid/token/by-halves-that-differ",
+  "input": {
+    "key": {
+      "public": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+      "private": "jpsQnnGQmL-YBIffH1136cspYG6-0iY7X1fCE9-E9LI"
+    },
+    "audience": "https://push.example.net",
+    "subject": "mailto:push@example.com",
+    "now": "2016-01-22T16:36:08Z"
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

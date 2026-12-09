@@ -1,0 +1,14 @@
+{
+  "component": "crypto",
+  "case": "vapid/key/pair-whose-scalar-is-31-bytes",
+  "input": {
+    "form": "pair",
+    "written": {
+      "public": "BH_Nzidw9sRdQYPL7m_bS3tYBzM1e-nvE7rPbjx70VRFx_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0",
+      "private": "mxCecZCYv5gEh98fXXfpyylgbr7SJjtfV8IT34T0sg"
+    }
+  },
+  "expect": {
+    "error": "invalid"
+  }
+}

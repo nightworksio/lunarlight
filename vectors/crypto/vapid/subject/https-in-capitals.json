@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "vapid/subject/https-in-capitals",
+  "input": {
+    "subject": "HTTPS://example.com"
+  },
+  "expect": {
+    "error": "subject"
+  }
+}

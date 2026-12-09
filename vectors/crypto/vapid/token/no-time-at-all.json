@@ -1,0 +1,17 @@
+{
+  "component": "crypto",
+  "case": "vapid/token/no-time-at-all",
+  "input": {
+    "key": {
+      "public": "BH_Nzidw9sRdQYPL7m_bS3tYBzM1e-nvE7rPbjx70VRFx_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0",
+      "private": "jpsQnnGQmL-YBIffH1136cspYG6-0iY7X1fCE9-E9LI"
+    },
+    "audience": "https://push.example.net",
+    "subject": "mailto:push@example.com",
+    "now": "2016-01-22T16:36:08Z",
+    "lifetime": 0
+  },
+  "expect": {
+    "error": "lifetime"
+  }
+}

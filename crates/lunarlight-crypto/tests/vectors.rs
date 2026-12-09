@@ -118,6 +118,26 @@
 //!   the order they are asked. Every token a case that is not checked
 //!   accepts is its key's signature, which this runner checks too.
 //!
+//! - `vapid/key/…`: `input` is `{ "form", "written" }`, a VAPID key in one
+//!   of the forms of `key/private/`, or in the form `pair`, written as `{
+//!   "public", "private" }`, the uncompressed point and the scalar in
+//!   base64url as a Web Push library writes them. `expect` is `{ "ok":
+//!   "<the application server key, in base64url>" }`, the errors of a
+//!   private key, `curve` for a key that is not on P-256, or `unpaired`
+//!   for one written without its public point.
+//! - `vapid/subject/…`: `input` is `{ "subject" }`, and `expect` is `{
+//!   "ok": "<the subject>" }` or the error `subject`.
+//! - `vapid/token/…`: `input` is `{ "key", "audience", "subject", "now" }`,
+//!   the key as a `pair`'s `written`, the push service's origin, the
+//!   contact and the time the token is made at, and `lifetime`, the
+//!   seconds it is good for, where that is not 43200. `expect` is `{ "ok":
+//!   { "header", "claims" } }`, the texts the token's first two parts
+//!   hold, byte for byte: the signature is ECDSA's, which is random, so
+//!   the runner checks that it holds by the key's public half under ES256,
+//!   and that the `Authorization` value is `vapid t=`, the token, `, k=`
+//!   and the key. The errors are `audience`, `subject`, `lifetime`, and
+//!   `refused` for a key whose public half is not its own.
+//!
 //! No key here is a credential. Each is printed in an RFC to test against:
 //! the keys of RFC 7515's appendices A.1 to A.3, of RFC 8037's appendix A,
 //! of RFC 8410's section 10.3 and of RFC 6979's appendix A.2.6. The keys
@@ -138,7 +158,10 @@
 //! so that a check that is not strict accepts it. The tokens of `jws/` are
 //! those of RFC 7515's appendices A.1 to A.3 and RFC 8037's A.4, and others
 //! signed by OpenSSL with the same keys; the sets of `jwk-set/` named after
-//! an RFC are RFC 7517's appendix A.
+//! an RFC are RFC 7517's appendix A. The VAPID keys are RFC 7515's A.3 and
+//! RFC 8291's section 5; `vapid/token/rfc8292` holds the claims of RFC
+//! 8292's section 2.4, whose token `verify/rfc8292-vapid` checks by the
+//! key it prints.
 
 #[cfg(test)]
 mod directory {
@@ -156,8 +179,9 @@ mod runner {
     use std::fmt::Write as _;
 
     use base64::Engine as _;
-    use base64::engine::general_purpose::STANDARD;
+    use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
     use lunarlight_crypto::jws::{Compact, JwsError, MOST_COMPACT_BYTES};
+    use lunarlight_crypto::vapid::{self, Claims, Subject, VapidKey};
     use lunarlight_crypto::{
         AgreementPrivateKey, AgreementPublicKey, Algorithm, AuthSecret, BoxPrivateKey,
         BoxPublicKey, Coding, Curve, Jwk, JwkSet, Limits, PrivateKey, PublicKey, Sealing,
@@ -260,10 +284,11 @@ mod runner {
         Ok(json!(key.takes()))
     }
 
-    fn private(input: &Value) -> Result<Value, &'static str> {
+    /// The private key a vector writes in one of its forms.
+    fn private_key(input: &Value) -> Result<PrivateKey, &'static str> {
         let written = &input["written"];
         let der = |written: &Value| Secret::new(bytes(written));
-        let key = match text(&input["form"]) {
+        match text(&input["form"]) {
             "pkcs8" => PrivateKey::from_pkcs8(der(written)),
             "pkcs1" => PrivateKey::from_pkcs1(&der(written)),
             "sec1" => PrivateKey::from_sec1(&der(written)),
@@ -279,7 +304,11 @@ mod runner {
                 .map(|jwk| jwk.private().unwrap().clone()),
             other => panic!("{other} is no form of a private key"),
         }
-        .map_err(|error| error.kind())?;
+        .map_err(|error| error.kind())
+    }
+
+    fn private(input: &Value) -> Result<Value, &'static str> {
+        let key = private_key(input)?;
         // The key is the same key once it is written in its armour and
         // read again.
         let again = PrivateKey::from_pem(&key.to_pem()).unwrap();
@@ -443,6 +472,69 @@ mod runner {
             .map_err(|error| error.kind())
     }
 
+    /// The VAPID key of the pair `written`.
+    fn pair(written: &Value) -> Result<VapidKey, &'static str> {
+        let private = Secret::new(text(&written["private"]).to_owned());
+        VapidKey::from_base64url(text(&written["public"]), &private).map_err(|error| error.kind())
+    }
+
+    fn vapid_key(input: &Value) -> Result<Value, &'static str> {
+        let key = match text(&input["form"]) {
+            "pair" => pair(&input["written"])?,
+            _ => VapidKey::new(private_key(input)?).map_err(|error| error.kind())?,
+        };
+        // A key is the same key once its private half is read again.
+        let again = VapidKey::new(key.private().clone()).unwrap();
+        assert_eq!(again.public(), key.public());
+        Ok(json!(key.application_server_key()))
+    }
+
+    fn vapid_token(input: &Value) -> Result<Value, &'static str> {
+        let key = pair(&input["key"])?;
+        let subject = Subject::new(text(&input["subject"])).map_err(|error| error.kind())?;
+        let now: jiff::Timestamp = text(&input["now"]).parse().unwrap();
+        let lifetime = input
+            .get("lifetime")
+            .map_or(43_200, |at| at.as_u64().unwrap());
+        let claims = Claims::new(
+            text(&input["audience"]),
+            &subject,
+            now,
+            std::time::Duration::from_secs(lifetime),
+        )
+        .map_err(|error| error.kind())?;
+        let pure = seeded();
+        let token = match lunarlight_testkit::poll_once(vapid::token(&pure, &key, &claims)) {
+            std::task::Poll::Ready(token) => token.map_err(|error| error.kind())?,
+            std::task::Poll::Pending => panic!("the implementation answers at once"),
+        };
+        let read = Compact::read(token.expose()).unwrap();
+        // The signature is random, so it is checked and not compared.
+        let holds = |message: &[u8]| {
+            pure.verified(
+                Algorithm::EcdsaP256Sha256,
+                key.public().into(),
+                message,
+                read.signature(),
+            )
+        };
+        assert_eq!(holds(read.signing_input().as_bytes()), Ok(true));
+        assert_eq!(holds(b"another message"), Ok(false));
+        let authorization = vapid::authorization(&token, &key);
+        assert_eq!(
+            authorization.expose(),
+            &format!(
+                "vapid t={}, k={}",
+                token.expose(),
+                key.application_server_key()
+            )
+        );
+        let (header, claims) = read.signing_input().split_once('.').unwrap();
+        let decoded =
+            |part: &str| String::from_utf8(URL_SAFE_NO_PAD.decode(part).unwrap()).unwrap();
+        Ok(json!({ "header": decoded(header), "claims": decoded(claims) }))
+    }
+
     /// The algorithm a JWS or HTTP Message Signatures name names, by each
     /// of its names and the kind of key it takes.
     fn named(input: &Value) -> Value {
@@ -591,6 +683,14 @@ mod runner {
             jwk_set(input)
         } else if case.starts_with("jws/") {
             jws(input)
+        } else if case.starts_with("vapid/key/") {
+            vapid_key(input)
+        } else if case.starts_with("vapid/subject/") {
+            Subject::new(text(&input["subject"]))
+                .map(|subject| json!(subject.as_str()))
+                .map_err(|error| error.kind())
+        } else if case.starts_with("vapid/token/") {
+            vapid_token(input)
         } else {
             panic!("{case} is no kind of case this runner knows");
         };
