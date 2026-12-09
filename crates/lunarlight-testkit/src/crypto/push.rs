@@ -40,16 +40,14 @@ fn agreement_stand_in(key: &AgreementPrivateKey) -> Result<AgreementPublicKey, C
 /// The secret two stand-in public halves agree, the same whichever side
 /// asks: the two points are mixed in their order, the lesser first.
 fn agreed_between(one: &AgreementPublicKey, other: &AgreementPublicKey) -> [u8; AGREED_LENGTH] {
-    let (first, second) = if one.as_bytes() <= other.as_bytes() {
-        (one, other)
-    } else {
-        (other, one)
-    };
+    let mut points = [one.as_bytes(), other.as_bytes()];
+    points.sort_unstable();
+    let [first, second] = points;
     let mut secret = [0; AGREED_LENGTH];
     for (byte, mixed) in secret.iter_mut().zip(
         Mixed::of("agreed")
-            .part(first.as_bytes())
-            .part(second.as_bytes())
+            .part(first)
+            .part(second)
             .bytes(AGREED_LENGTH),
     ) {
         *byte = mixed;
