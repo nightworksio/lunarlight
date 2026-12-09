@@ -8,8 +8,9 @@ default:
 
 # Some gates of CI are not run here. The mutants take longer on a
 # developer's machine than everything else together: CI runs them on every
-# pull request and every push to main, over what it brought, and over the
-# whole workspace in a week of nights, and `just mutants` runs them by hand.
+# pull request and every push to main, over what changed since they last
+# passed, and over the whole workspace in a week of nights, and `just
+# mutants` runs them by hand.
 # The rest each need a tool or a backend that `ci` does not ask a machine to
 # have, and each has a recipe of its own: the adapters' suites against their
 # backends (`postgres`, `dynamodb`, `workerd`, `wasmtime`, `spin`,
@@ -331,7 +332,7 @@ ts STEP='check':
 
 # Part of `smoke`, against origin/main: what is not pushed yet is what it
 # reads, uncommitted work included. CI runs it on a pull request against
-# its base, and on a push against the commit main was at before it.
+# its base, and on a push against the last commit where it passed.
 
 # Fails when an engine changed since BASE and its vectors did not.
 vectors-touched BASE='origin/main':

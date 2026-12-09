@@ -8,10 +8,10 @@
 # passes, saying so: a crate that is a stub has no mutant.
 #
 # A pull request's run takes the mutants of its diff against its base, and a
-# push's those of what it brought: the diff from the commit the branch was at
-# before it (EVENT, BASE). A push whose earlier commit is not in the history,
-# as after a forced one, takes every mutant, and so does any other run and a
-# run on a developer's machine. CI deals the mutants over its shards with
+# push's those of the diff from BASE, the last commit where CI's mutants
+# passed (green-base.sh, EVENT). A push whose BASE is not in the history
+# takes every mutant, and so does any other run and a run on a developer's
+# machine. CI deals the mutants over its shards with
 # `--shard`.
 #
 # The suite runs under nextest's `mutants` profile (.config/nextest.toml),
