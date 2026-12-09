@@ -7,6 +7,7 @@ namespace Lunarlight\Http\Tests;
 use Lunarlight\Http\HostName;
 use Lunarlight\Http\HostNameError;
 use Lunarlight\Http\HostNameFault;
+use Lunarlight\Tools\Files;
 use PHPUnit\Framework\TestCase;
 
 final class HostNameTest extends TestCase
@@ -51,5 +52,29 @@ final class HostNameTest extends TestCase
             }
         }
         self::assertSame('the host name ends in a number, which is read as an address', HostNameFault::Numeric->says());
+    }
+
+    public function testTheSpecialUseNamesAreTheRustCratesByteForByte(): void
+    {
+        self::assertSame(
+            Files::read(Files::repository('crates/lunarlight-http/data/special-use.txt')),
+            Files::read(\dirname(__DIR__) . '/data/special-use.txt'),
+        );
+    }
+
+    public function testAHostNameSaysWhichSpecialUseNameItIsUnder(): void
+    {
+        $name = HostName::of('API.Example.');
+        self::assertSame('example', $name->specialUse());
+        self::assertNull($name->customary());
+        $name = HostName::of('nas.lan');
+        self::assertNull($name->specialUse());
+        self::assertSame('lan', $name->customary());
+        self::assertSame('example.com', HostName::specialUseOf('www.EXAMPLE.com'));
+        self::assertSame('10.in-addr.arpa', HostName::specialUseOf('1.0.0.10.in-addr.arpa'));
+        self::assertNull(HostName::specialUseOf('myexample'));
+        self::assertNull(HostName::specialUseOf(''));
+        self::assertSame('localdomain', HostName::customaryOf('box.localdomain.'));
+        self::assertNull(HostName::customaryOf('plan'));
     }
 }

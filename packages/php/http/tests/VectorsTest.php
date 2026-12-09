@@ -209,13 +209,19 @@ final class VectorsTest extends VectorsTestCase
 
     /**
      * The answer to a vector below `host/`: what the name reads as, the fault it is refused for,
-     * or whether it names the same host as another.
+     * whether it names the same host as another, or which special-use name it is under.
      *
      * @return array<string, mixed>
      */
     private function host(Input $input): array
     {
         $text = $input->text('name');
+        if (str_contains($this->case, '/host/special/')) {
+            return ['ok' => [
+                'special_use' => HostName::specialUseOf($text),
+                'customary' => HostName::customaryOf($text),
+            ]];
+        }
         if (str_contains($this->case, '/host/same/')) {
             return ['ok' => HostName::of($text)->same(HostName::of($input->text('other')))];
         }

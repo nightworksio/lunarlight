@@ -38,6 +38,7 @@ Structured::dictionary('sha-256=:X48E9qOokqqrvdts8nOJRJN3OWDUoyWxBf7kbu9DBPE=:')
 // an Item, whose bare item is the 32 bytes of kind `bytes`
 
 HostName::of('API.Example.')->folded(); // 'api.example'
+HostName::specialUseOf('printer.local'); // 'local'
 Base::new('https://git.example/api/v4', Plain::Refused)->holds('https://git.example/api/v4/projects'); // true
 Reference::resolve('http://a/b/c/d;p?q', '../g'); // 'http://a/b/g'
 Url::parse('WSS://Gateway.Example:443/?v=10')?->href(); // 'wss://gateway.example/?v=10'
@@ -79,6 +80,10 @@ Timestamp::parse('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
   byte it is at. A last label that is a number is refused, as a URL parser
   would read it as an address. The name is kept as written and compared in
   lower case without its root's dot.
+- `HostName::specialUseOf` says which name of IANA's registry of special-use
+  domain names, or `internal`, a host is or is under, and
+  `HostName::customaryOf` the same of `lan` and `localdomain`, which a
+  caller asks for apart; a `HostName` answers both of itself.
 - `Base::new` takes a URL a credential may be sent below: `https`, or plain
   `http` where `Plain` allows it, `Plain::Loopback` to this machine's own
   address alone or `Plain::Allowed` to any host, with a host and no login,
