@@ -10,7 +10,11 @@ import { float } from './float.ts';
 export function cases(): Vector[] {
     return vectorsOf('yaml').map((vector) => ({
         ...vector,
-        input: { ...vector.input, kind: vector.path.split('/')[0] },
+        input: {
+            ...vector.input,
+            kind: vector.path.split('/')[0],
+            ...(vector.path.startsWith('edit/') ? { how: vector.path.split('/')[1] } : {}),
+        },
         expect: expected(vector.expect),
     }));
 }

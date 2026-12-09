@@ -1,0 +1,193 @@
+import { describe, expect, test } from 'vitest';
+
+import { afterLine, index, lineEnd } from '../src/edit.ts';
+import { put, read, type Scalar, set, YamlError } from '../src/index.ts';
+
+/** A configuration a person keeps, with a comment for every setting. */
+const KEPT = `# Where each curator is reached.
+sonarr:
+  main:
+    base_url: http://sonarr:8989 # the address inside the stack
+    api_key: old
+    include:
+      - template: sonarr-quality-definition-series
+
+# Film.
+radarr:
+  main:
+    base_url: 'http://radarr:7878'
+    api_key: "old"
+`;
+
+const steps = (path: string): string[] => (path === '' ? [] : path.split('.'));
+
+/** The kind `text` is refused with where `path` is set, or put. */
+function refusal(text: string, path: string, adds = false): string {
+    try {
+        (adds ? put : set)(text, steps(path), null);
+    } catch (error) {
+        if (error instanceof YamlError) {
+            return error.kind;
+        }
+        throw error;
+    }
+    throw new Error('the edit was made');
+}
+
+describe('a value set', () => {
+    test('changes its own bytes and no others', () => {
+        expect(set(KEPT, ['sonarr', 'main', 'base_url'], 'http://other:8989')).toBe(
+            KEPT.replace('http://sonarr:8989 #', 'http://other:8989 #'),
+        );
+        const radarr = ['radarr', 'main', 'base_url'];
+        expect(set(KEPT, radarr, "http://it's:1")).toContain("base_url: 'http://it''s:1'\n");
+        expect(set(KEPT, radarr, 'x\ny')).toContain('base_url: "x\\ny"\n');
+        expect(set(KEPT, ['radarr', 'main', 'api_key'], 'a"b')).toContain('api_key: "a\\"b"\n');
+    });
+
+    test.each([
+        ['yes', 'yes'],
+        ['true', "'true'"],
+        ['12', "'12'"],
+        ['~', "'~'"],
+        ['', "''"],
+        ['a: b', "'a: b'"],
+        ['- item', "'- item'"],
+        ['tab\there', "'tab\there'"],
+        ['bell\u0007', '"bell\\a"'],
+        ['a ', "'a '"],
+        ['a:', "'a:'"],
+        ['a #b', "'a #b'"],
+        ['...', "'...'"],
+        ['\u0001\u007F\u0085\u2028\uFEFF\u{1F600}é', '"\\x01\\x7f\\x85\\u2028\\ufeff\u{1F600}é"'],
+        ['9223372036854775808', "'9223372036854775808'"],
+        ['\0\b\t\n\v\f\r\u001B\\', '"\\0\\b\\t\\n\\v\\f\\r\\e\\\\"'],
+    ])('of %j is quoted where it would read as something else', (value, spelled) => {
+        const written = set('a: x\n', ['a'], value);
+        expect(written).toBe(`a: ${spelled}\n`);
+        expect(read(written).root().get('a')?.asString()).toBe(value);
+    });
+
+    test('of a type is written plainly, and one that says the same is left as it is', () => {
+        const cases: [string, Scalar, string][] = [
+            ["a: 'x'\n", -8n, 'a: -8\n'],
+            ['a: "x"\n', true, 'a: true\n'],
+            ['a: x\n', false, 'a: false\n'],
+            ['a: x\n', null, 'a: null\n'],
+            ["a: 'x' # c\n", 'x', "a: 'x' # c\n"],
+            ['a: x # c\n', 'x', 'a: x # c\n'],
+            ['a: ~\n', null, 'a: ~\n'],
+            ['a: TRUE\n', true, 'a: TRUE\n'],
+            ['a: 0x10\n', 16n, 'a: 0x10\n'],
+            ["a: '1'\n", 1n, 'a: 1\n'],
+            ['a: 1.5\n', 1n, 'a: 1\n'],
+            ['a: |\n  x\n', 'x\n', 'a: |\n  x\n'],
+        ];
+        for (const [text, value, written] of cases) {
+            expect(set(text, ['a'], value)).toBe(written);
+        }
+    });
+
+    test('where it was written as nothing goes after its colon', () => {
+        expect(set('a:\nb: 1\n', ['a'], 'x')).toBe('a: x\nb: 1\n');
+        expect(set('a: # why\n', ['a'], 1n)).toBe('a: 1 # why\n');
+        expect(set('- \n- b\n', ['0'], 'x')).toBe('- x\n- b\n');
+    });
+
+    test('over a block scalar leaves the lines after it', () => {
+        const block = 'a: |\n  one\n  two\n\n# next\nb: 1\n';
+        expect(set(block, ['a'], 'three')).toBe('a: three\n\n# next\nb: 1\n');
+        expect(set('a: >-\n  one\n', ['a'], 'three')).toBe('a: three\n');
+    });
+
+    test('in a flow collection, at an index, or at the document itself', () => {
+        expect(set('a: {b: c}\n', ['a', 'b'], 'd,e')).toBe("a: {b: 'd,e'}\n");
+        expect(set('a: [x, y]\n', ['a', '1'], 'z')).toBe('a: [x, z]\n');
+        expect(set('old\n', [], 'new')).toBe('new\n');
+        const text = 'a: &x [1, {b: 2}]\nc: *x\nd:\n  - e: |\n      f\n  - g\nh: ë\n';
+        expect(set(text, ['h'], 'j')).toBe(text.replace('h: ë', 'h: j'));
+    });
+
+    test('at a path that leads nowhere is refused by why', () => {
+        expect(refusal('a: 1\n', 'b')).toBe('no_path');
+        expect(refusal('a: [1]\n', 'a.1')).toBe('no_path');
+        expect(refusal('a: [1]\n', 'a.01')).toBe('mismatch');
+        expect(refusal('a: [1]\n', 'a.x')).toBe('mismatch');
+        expect(refusal('a: 1\n', 'a.b')).toBe('mismatch');
+        expect(refusal('a: {b: 1}\n', 'a')).toBe('not_scalar');
+        expect(refusal('a: &x 1\nb: *x\n', 'b')).toBe('shared');
+        expect(refusal('a: &x 1\nb: *x\n', 'a')).toBe('shared');
+        expect(refusal('a: &x {c: 1}\n', 'a.c')).toBe('shared');
+        expect(refusal('# nothing\n', 'a')).toBe('empty');
+        expect(refusal('a: {b: 1}\n', 'a.c', true)).toBe('flow');
+        expect(refusal('a: [b: 1]\n', 'a.0.c', true)).toBe('flow');
+        expect(refusal('a: [1]\n', 'a.1', true)).toBe('no_path');
+        expect(refusal('a:\n', 'a.b', true)).toBe('mismatch');
+        expect(refusal(' \n', '', true)).toBe('empty');
+        expect(refusal('[', 'a', true)).toBe('syntax');
+    });
+
+    test('names where the path stops, in bytes', () => {
+        try {
+            set('é:\n  b: 1\n', ['é', 'c'], null);
+            expect.unreachable();
+        } catch (error) {
+            expect(error).toBeInstanceOf(YamlError);
+            expect([(error as YamlError).at, (error as YamlError).line]).toEqual([6, 2]);
+        }
+    });
+
+    test('that would pass the bounds is refused', () => {
+        expect(() => set('a: 1\n', ['a'], 'longer', { bytes: 8 })).toThrow('longer than 8 bytes');
+    });
+});
+
+describe('a key put', () => {
+    test('is added after the last member of its mapping, as the text writes', () => {
+        expect(put(KEPT, ['sonarr', 'main', 'quality'], 'web')).toBe(
+            KEPT.replace(
+                '      - template: sonarr-quality-definition-series\n',
+                '      - template: sonarr-quality-definition-series\n    quality: web\n',
+            ),
+        );
+        expect(put(KEPT, ['lidarr', 'main', 'api_key'], 'k')).toBe(
+            `${KEPT}lidarr:\n  main:\n    api_key: k\n`,
+        );
+        const cases: [string, string[], Scalar, string][] = [
+            ['a:\n    b: 1\n', ['a', 'c', 'd'], 2n, 'a:\n    b: 1\n    c:\n        d: 2\n'],
+            ['a: 1\n', ['b', 'c'], 2n, 'a: 1\nb:\n  c: 2\n'],
+            ['a: 1\r\n', ['b'], 2n, 'a: 1\r\nb: 2\r\n'],
+            ['a: 1\rc: 3', ['b'], 2n, 'a: 1\rc: 3\rb: 2\r'],
+            ['a: 1 # c', ['b'], 2n, 'a: 1 # c\nb: 2\n'],
+            [
+                'm:\n  a: |+\n    x\n\n# after\n',
+                ['m', 'b'],
+                1n,
+                'm:\n  a: |+\n    x\n\n  b: 1\n# after\n',
+            ],
+            ['- a: 1\n- b: 2\n', ['0', 'c'], 3n, '- a: 1\n  c: 3\n- b: 2\n'],
+            ['', ['a'], 1n, 'a: 1\n'],
+            ['# settings', ['a', 'b'], 1n, '# settings\na:\n  b: 1\n'],
+            ['a: 1\n', ['<<'], 2n, "a: 1\n'<<': 2\n"],
+            ['a: 1\n', ['1'], 2n, "a: 1\n'1': 2\n"],
+            ['a: 1\n', ['b\nc'], 2n, 'a: 1\n"b\\nc": 2\n'],
+            ['a: 1\n', ['a'], 2n, 'a: 2\n'],
+        ];
+        for (const [text, path, value, written] of cases) {
+            expect(put(text, path, value)).toBe(written);
+        }
+    });
+});
+
+test('the helpers answer at the edges of a text', () => {
+    expect(index('0')).toBe(0);
+    expect(index('10')).toBe(10);
+    expect(index('')).toBeUndefined();
+    expect(index('99999999999999999999999')).toBeUndefined();
+    expect(afterLine(['a'], 0)).toBe(0);
+    expect(afterLine(['a', '\n', 'b'], 1)).toBe(2);
+    expect(afterLine(['a', '\r', '\n', 'b'], 1)).toBe(3);
+    expect(lineEnd(['a'])).toBe('\n');
+    expect(lineEnd(['a', '\r', '\n'])).toBe('\r\n');
+    expect(lineEnd(['a', '\r', 'b'])).toBe('\r');
+});

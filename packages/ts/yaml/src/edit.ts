@@ -1,0 +1,452 @@
+// A scalar set at a path, with every other byte of the text as it was, as the Rust crate's `edit`
+// sets one.
+//
+// A file of settings that a person keeps by hand says why each setting is what it is in the
+// comments around it. A writer that reads the values and writes them out again loses every
+// comment, every blank line and the order the author chose, so a program that changes one setting
+// in a file someone else owns changes the bytes of that one value and no others.
+
+import { YamlError, type Reason } from './error.ts';
+import { utf8Length } from './input.ts';
+import { type Event, Parser } from './parser.ts';
+import { type Options, read } from './read.ts';
+import { plain } from './scalar.ts';
+import { key, type Scalar, scalar } from './spell.ts';
+import type { ScalarStyle } from './tokens.ts';
+
+export type { Scalar } from './spell.ts';
+
+/** How far a mapping made on the way is indented, where the text does not say. */
+const STEP = 2;
+
+/**
+ * `text` with the scalar `path` names written as `value`.
+ *
+ * A step names a key of a mapping, or, where the value is a sequence, the item at an index written
+ * in decimal digits, from 0, without a leading zero. The empty path names the document's own
+ * value. Text keeps the style of the value it replaces where that style holds it, and is quoted
+ * wherever a reader would take it for anything else. A value that already says what the new one
+ * says is left as it is.
+ *
+ * @throws {YamlError} whatever {@link read} refuses the text for; `no_path` where a key or an index
+ * on the path is not there, `mismatch` where the path steps into a scalar or names an item by what
+ * is no index, `not_scalar` where it names a sequence or a mapping, and `shared` where it reaches
+ * its value through an alias or an anchor; and the bounds over the text that would be written
+ */
+export function set(
+    text: string,
+    path: readonly string[],
+    value: Scalar,
+    options: Options = {},
+): string {
+    return edit(text, path, value, options, false);
+}
+
+/**
+ * `text` with the scalar `path` names written as `value`, as {@link set} writes it, and with the
+ * keys on the way that a block mapping does not have added, each in a line of its own after the
+ * mapping's last member, at the column of its keys and with the text's own line end. A text that
+ * holds no document is an empty mapping.
+ *
+ * @throws {YamlError} as {@link set}, but for a key that is not there; `flow` where the key would be
+ * added to a flow mapping, and `no_path` where an index is not there
+ */
+export function put(
+    text: string,
+    path: readonly string[],
+    value: Scalar,
+    options: Options = {},
+): string {
+    return edit(text, path, value, options, true);
+}
+
+function edit(
+    text: string,
+    path: readonly string[],
+    value: Scalar,
+    options: Options,
+    adds: boolean,
+): string {
+    const chars = Array.from(text);
+    let written: string;
+    try {
+        read(text, options);
+        const found = new Walker(chars, path).walk();
+        if (found.scalar) {
+            written = replaced(chars, found, value);
+        } else if (adds && found.place) {
+            written = added(chars, found, path.slice(found.depth), value);
+        } else {
+            throw refusal(adds && found.mapping ? 'flow' : 'no_path', chars, found.start);
+        }
+    } catch (error) {
+        if (!(error instanceof YamlError) || !adds || error.kind !== 'empty' || path.length === 0) {
+            throw error;
+        }
+        const empty = { column: 0, step: STEP, end: chars.length };
+        written = added(chars, empty, path, value);
+    }
+    read(written, options);
+    return written;
+}
+
+/** The error of `reason` at character `at` of `chars`, with the byte it is at. */
+function refusal(reason: Reason, chars: readonly string[], at: number): YamlError {
+    const before = chars.slice(0, at);
+    const byte = before.reduce((sum, character) => sum + utf8Length(character), 0);
+    return new YamlError(reason, new TextEncoder().encode(chars.join('')), byte);
+}
+
+/** What a path names in a text that was read, its places counted in characters. */
+type Found =
+    | {
+          readonly scalar: true;
+          /** Where its characters start and end, a block scalar's at its last line of text. */
+          readonly start: number;
+          readonly end: number;
+          readonly style: ScalarStyle;
+          readonly text: string;
+          /** Whether it stands inside a flow collection. */
+          readonly flow: boolean;
+          /** Whether it is a mapping's value. */
+          readonly member: boolean;
+      }
+    | {
+          readonly scalar: false;
+          /** Where the collection starts. */
+          readonly start: number;
+          /** How many steps of the path name values that are there. */
+          readonly depth: number;
+          readonly mapping: boolean;
+          /** Whether a key can be added to it: a block mapping. */
+          readonly place: boolean;
+          readonly column: number;
+          readonly step: number;
+          /** Where its last member ends. */
+          readonly end: number;
+      };
+
+/** Where a block mapping is added a key. */
+interface Place {
+    readonly column: number;
+    readonly step: number;
+    readonly end: number;
+}
+
+/** A sequence or a mapping that is open while the path is looked for. */
+interface Frame {
+    readonly mapping: boolean;
+    readonly flow: boolean;
+    readonly at: number;
+    /** How many steps of the path name it, where it is on the path. */
+    readonly depth: number | undefined;
+    /** The column of the block mapping it is a value of. */
+    readonly parent: number | undefined;
+    found: boolean;
+    key: string | undefined;
+    index: number;
+    column: number | undefined;
+    end: number;
+}
+
+/** The walk of a text's events, looking for what a path names, in characters. */
+class Walker {
+    readonly #chars: readonly string[];
+    readonly #path: readonly string[];
+    readonly #open: Frame[] = [];
+    /** How far the text indents a block mapping within another, once a mapping has shown it. */
+    #step: number | undefined;
+
+    constructor(chars: readonly string[], path: readonly string[]) {
+        this.#chars = chars;
+        this.#path = path;
+    }
+
+    /**
+     * What the path names. The document's own value is on the path, so the walk ends at the value
+     * the path names, or at a collection on the path that closes without the next step: a text
+     * that reads has one or the other.
+     */
+    walk(): Found {
+        // A text is read as its UTF-8, where an unpaired surrogate is U+FFFD.
+        const parser = new Parser(this.#chars.map((c) => (/^[\uD800-\uDFFF]$/u.test(c) ? '�' : c)));
+        for (let parsed = parser.next(); parsed !== undefined; parsed = parser.next()) {
+            const [event, span] = parsed;
+            const found = this.#take(event, span.start.index, span.end.index);
+            if (found !== undefined) {
+                return found;
+            }
+        }
+        throw refusal('no_path', this.#chars, 0);
+    }
+
+    #take(event: Event, start: number, end: number): Found | undefined {
+        switch (event.kind) {
+            case 'Scalar': {
+                const frame = this.#open.at(-1);
+                if (frame?.mapping === true && frame.key === undefined) {
+                    this.#key(frame, event.text, start);
+                    return undefined;
+                }
+                return this.#scalar(event.text, event.style, event.anchor, start, end);
+            }
+            case 'Alias':
+                if (this.#slot()[0] !== undefined) {
+                    throw refusal('shared', this.#chars, start);
+                }
+                this.#ended(end);
+                return undefined;
+            case 'SequenceStart':
+            case 'MappingStart':
+                this.#opened(event.kind === 'MappingStart', event.anchor, start, end);
+                return undefined;
+            case 'SequenceEnd':
+            case 'MappingEnd':
+                return this.#closed(end);
+            default:
+                return undefined;
+        }
+    }
+
+    #scalar(
+        text: string,
+        style: ScalarStyle,
+        anchor: number,
+        start: number,
+        end: number,
+    ): Found | undefined {
+        const [depth, flow] = this.#slot();
+        if (depth === undefined) {
+            // A block scalar ends past the blank lines after it, which stay with it where a key is
+            // added after it: a block that keeps its last line breaks reads them as its own.
+            this.#ended(end);
+            return undefined;
+        }
+        if (depth < this.#path.length) {
+            throw refusal('mismatch', this.#chars, start);
+        }
+        if (anchor !== 0) {
+            throw refusal('shared', this.#chars, start);
+        }
+        const block = style === 'literal' || style === 'folded';
+        return {
+            scalar: true,
+            start,
+            end: block ? trimmed(this.#chars, end) : end,
+            style,
+            text,
+            flow,
+            member: this.#open.at(-1)?.mapping === true,
+        };
+    }
+
+    /** The mapping `frame` has the key `name`, which starts at `start`. */
+    #key(frame: Frame, name: string, start: number): void {
+        if (!frame.flow && frame.column === undefined) {
+            const at = column(this.#chars, start);
+            if (this.#step === undefined && frame.parent !== undefined && at > frame.parent) {
+                this.#step = at - frame.parent;
+            }
+            frame.column = at;
+        }
+        frame.key = name;
+    }
+
+    #opened(mapping: boolean, anchor: number, start: number, end: number): void {
+        const [depth] = this.#slot();
+        if (depth !== undefined) {
+            if (depth === this.#path.length) {
+                throw refusal('not_scalar', this.#chars, start);
+            }
+            if (anchor !== 0) {
+                throw refusal('shared', this.#chars, start);
+            }
+            if (!mapping && index(this.#path[depth] ?? '') === undefined) {
+                throw refusal('mismatch', this.#chars, start);
+            }
+        }
+        // A flow collection's event ends past its bracket; a block collection's is empty, or ends
+        // at its first key after an anchor. A mapping of one pair inside a flow sequence, `[a: 1]`,
+        // has no bracket of its own, and is flow as all it stands in is.
+        const last = this.#open.at(-1);
+        const bracket = this.#chars[end - 1];
+        const flow = last?.flow === true || (end > start && (bracket === '[' || bracket === '{'));
+        const parent = last?.mapping === true && !last.flow ? last.column : undefined;
+        this.#open.push({
+            mapping,
+            flow,
+            at: start,
+            depth,
+            parent: mapping && !flow ? parent : undefined,
+            found: false,
+            key: undefined,
+            index: 0,
+            column: undefined,
+            end,
+        });
+    }
+
+    /** The innermost collection closes, its event ending at `end`. */
+    #closed(end: number): Found | undefined {
+        const closed = this.#open.pop();
+        if (closed === undefined) {
+            return undefined;
+        }
+        const last = closed.flow ? end : closed.end;
+        if (closed.depth !== undefined && !closed.found) {
+            return {
+                scalar: false,
+                start: closed.at,
+                depth: closed.depth,
+                mapping: closed.mapping,
+                place: closed.mapping && !closed.flow,
+                column: closed.column ?? 0,
+                step: this.#step ?? STEP,
+                end: last,
+            };
+        }
+        this.#ended(last);
+        return undefined;
+    }
+
+    /**
+     * Where the value the text stands at is on the path: how many steps of it name the value, where
+     * they all do, and whether it stands in a flow collection. The innermost collection moves on to
+     * its next key or item.
+     */
+    #slot(): readonly [number | undefined, boolean] {
+        const frame = this.#open.at(-1);
+        if (frame === undefined) {
+            return [0, false];
+        }
+        const name = frame.key;
+        frame.key = undefined;
+        const next = frame.index++;
+        const step = frame.depth === undefined ? undefined : this.#path[frame.depth];
+        if (frame.depth === undefined || step === undefined) {
+            return [undefined, frame.flow];
+        }
+        const names = frame.mapping ? name === step : index(step) === next;
+        frame.found ||= names;
+        return [names ? frame.depth + 1 : undefined, frame.flow];
+    }
+
+    /** The innermost collection's last value ends at `end`. */
+    #ended(end: number): void {
+        const frame = this.#open.at(-1);
+        if (frame !== undefined) {
+            frame.end = Math.max(frame.end, end);
+        }
+    }
+}
+
+/** The index `step` names: decimal digits without a leading zero, as a safe integer. */
+export function index(step: string): number | undefined {
+    const number = Number(step);
+    return /^(?:0|[1-9]\d*)$/u.test(step) && Number.isSafeInteger(number) ? number : undefined;
+}
+
+/** The column of character `at`: how many characters stand before it on its line. */
+function column(chars: readonly string[], at: number): number {
+    let line = at;
+    while (line > 0 && chars[line - 1] !== '\n' && chars[line - 1] !== '\r') {
+        line--;
+    }
+    return at - line;
+}
+
+/** `end` moved back over the white space and the line breaks before it. */
+function trimmed(chars: readonly string[], end: number): number {
+    let at = end;
+    while (at > 0 && [' ', '\t', '\n', '\r'].includes(chars[at - 1] ?? '')) {
+        at--;
+    }
+    return at;
+}
+
+/** The line end of the text's first line, or `\n` for a text of one line. */
+export function lineEnd(chars: readonly string[]): string {
+    const at = chars.findIndex((c) => c === '\n' || c === '\r');
+    if (at < 0 || chars[at] === '\n') {
+        return '\n';
+    }
+    return chars[at + 1] === '\n' ? '\r\n' : '\r';
+}
+
+/** Where the line `end` is on ends, past its line end, or `end` itself where a line starts. */
+export function afterLine(chars: readonly string[], end: number): number {
+    if (end === 0 || chars[end - 1] === '\n' || chars[end - 1] === '\r') {
+        return end;
+    }
+    let at = end;
+    while (at < chars.length && chars[at] !== '\n' && chars[at] !== '\r') {
+        at++;
+    }
+    if (at >= chars.length) {
+        return chars.length;
+    }
+    return at + (chars[at] === '\r' && chars[at + 1] === '\n' ? 2 : 1);
+}
+
+/** The text with the target written as `value`, or as it is where it says the same already. */
+function replaced(
+    chars: readonly string[],
+    target: Found & { scalar: true },
+    value: Scalar,
+): string {
+    if (says(target, value)) {
+        return chars.join('');
+    }
+    let spelled = scalar(value, target.style, target.flow);
+    let start = target.start;
+    if (target.start === target.end) {
+        // A value written as nothing stands just after its key, before the `:`, so it is written
+        // after the `:`, a space before it.
+        let at = start;
+        while (chars[at] === ' ' || chars[at] === '\t') {
+            at++;
+        }
+        if (target.member && chars[at] === ':') {
+            start = at + 1;
+        }
+        if (chars[start - 1] !== ' ' && chars[start - 1] !== '\t') {
+            spelled = ` ${spelled}`;
+        }
+    }
+    return [...chars.slice(0, start), spelled, ...chars.slice(Math.max(target.end, start))].join(
+        '',
+    );
+}
+
+/** Whether the target already says what `value` says. */
+function says(target: Found & { scalar: true }, value: Scalar): boolean {
+    const held = target.style === 'plain' ? plain(target.text) : target.text;
+    return held === value || (held === undefined && target.text === value);
+}
+
+/**
+ * The text with the keys of `path` added after the line `end` is on, at the place's column, each a
+ * mapping within the one before but the last, which holds `value`.
+ */
+function added(
+    chars: readonly string[],
+    place: Place,
+    path: readonly string[],
+    value: Scalar,
+): string {
+    const end = lineEnd(chars);
+    const at = afterLine(chars, place.end);
+    let lines = '';
+    const last = chars.at(-1);
+    if (at === chars.length && last !== undefined && last !== '\n' && last !== '\r') {
+        lines += end;
+    }
+    path.forEach((name, number) => {
+        lines += `${' '.repeat(place.column + number * place.step)}${key(name)}:`;
+        if (number === path.length - 1) {
+            lines += ` ${scalar(value, undefined, false)}`;
+        }
+        lines += end;
+    });
+    return [...chars.slice(0, at), lines, ...chars.slice(at)].join('');
+}

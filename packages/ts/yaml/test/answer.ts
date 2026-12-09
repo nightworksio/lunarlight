@@ -2,7 +2,17 @@
 // crate's `tests/vectors.rs` describes them.
 
 import { type Fields, fields, text } from '../../tools/vectors.ts';
-import { type Node, type Options, read, readAll, Sequence, YamlError } from '../src/index.ts';
+import {
+    type Node,
+    type Options,
+    put,
+    read,
+    readAll,
+    type Scalar,
+    Sequence,
+    set,
+    YamlError,
+} from '../src/index.ts';
 import { float } from './float.ts';
 
 /** The largest integer every reader of JSON reads exactly. */
@@ -10,7 +20,14 @@ const SAFE = 2n ** 53n - 1n;
 
 /** What this package answers for `input`, whose kind is the first directory of its case. */
 export function answer(input: Fields): unknown {
-    const { kind, text: written, limits } = fields(input, ['kind', 'text', 'limits']);
+    const {
+        kind,
+        how,
+        text: written,
+        limits,
+        path,
+        value: given,
+    } = fields(input, ['kind', 'how', 'text', 'limits', 'path', 'value']);
     const options: Options =
         limits === undefined ? {} : fields(limits, ['bytes', 'depth', 'values']);
     const yaml = text(written);
@@ -29,9 +46,28 @@ export function answer(input: Fields): unknown {
                 }
                 return { error: error.kind, at: error.at, line: error.line };
             }
+        case 'edit': {
+            const steps = Array.isArray(path) ? path.map((step) => text(step)) : [];
+            const edited = how === 'put' ? put : set;
+            return edited(yaml, steps, scalarOf(given), options);
+        }
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
     }
+}
+
+/** The value an edit writes, as a vector writes one: an integer past a double's as `$integer`. */
+function scalarOf(given: unknown): Scalar {
+    if (typeof given === 'number') {
+        return BigInt(given);
+    }
+    if (typeof given === 'object' && given !== null) {
+        return BigInt(text((given as Record<string, unknown>)['$integer']));
+    }
+    if (given === null || typeof given === 'boolean' || typeof given === 'string') {
+        return given;
+    }
+    throw new TypeError('a value is a scalar');
 }
 
 /**

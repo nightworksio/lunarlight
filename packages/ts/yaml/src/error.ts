@@ -3,7 +3,8 @@
 /**
  * Why a text is not read, by the name it has in every language: `syntax`, `empty`, `documents`,
  * `tag`, `merge_key`, `key`, `duplicate_key`, `alias`, `overflow`, and `too_large`, `too_deep`,
- * `too_many` and `too_long` for a text that passes a bound.
+ * `too_many` and `too_long` for a text that passes a bound; and `no_path`, `mismatch`,
+ * `not_scalar`, `shared` and `flow` for an edit whose path cannot be followed.
  */
 export type Reason =
     | 'syntax'
@@ -18,7 +19,12 @@ export type Reason =
     | 'too_large'
     | 'too_deep'
     | 'too_many'
-    | 'too_long';
+    | 'too_long'
+    | 'no_path'
+    | 'mismatch'
+    | 'not_scalar'
+    | 'shared'
+    | 'flow';
 
 /** What each reason means, with the limit it went past where it has one. */
 const SAYS: Readonly<Record<Reason, (limit: number | undefined) => string>> = {
@@ -35,6 +41,11 @@ const SAYS: Readonly<Record<Reason, (limit: number | undefined) => string>> = {
     too_deep: (limit) => `the text nests deeper than ${limit} once its aliases are expanded`,
     too_many: (limit) => `the text holds more than ${limit} values once its aliases are expanded`,
     too_long: (limit) => `the values say more than ${limit} bytes once the aliases are expanded`,
+    no_path: () => 'the path names no value',
+    mismatch: () => 'the path steps into a value of another kind',
+    not_scalar: () => 'the path names a sequence or a mapping',
+    shared: () => 'the path reaches its value through an alias or an anchor',
+    flow: () => 'a key would be added to a flow mapping',
 };
 
 /**
