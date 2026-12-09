@@ -7,31 +7,17 @@ import {
     Check,
     type CheckState,
     type Forge,
-    ForgeError,
     type HttpResponse,
     Kept,
-    type Kind,
     Listed,
     On,
     Required,
 } from '../src/index.ts';
+import { kindOf } from './thrown.ts';
 
 /** A response of `status` and `body`. */
 function response(status: number, body: string): HttpResponse {
     return { status, headers: [], body };
-}
-
-/** The kind of what `asked` throws, or nothing where it throws nothing. */
-function kindOf(asked: () => unknown): Kind | undefined {
-    try {
-        asked();
-    } catch (error) {
-        if (error instanceof ForgeError) {
-            return error.kind;
-        }
-        throw error;
-    }
-    return undefined;
 }
 
 /** A client that answers each request with the next of `bodies`. */

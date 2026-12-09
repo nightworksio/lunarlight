@@ -16,25 +16,13 @@ import {
 } from '../src/index.ts';
 import { exposedBody } from '@nightworksio/lunarlight-http';
 import { entryKindOf } from '../src/tree.ts';
+import { kindOf } from './thrown.ts';
 
 const SHA = '0123456789abcdef0123456789abcdef01234567';
 
 /** A response of `status` and `body`. */
 function response(status: number, body: string | Uint8Array | null): HttpResponse {
     return { status, headers: [], body };
-}
-
-/** The kind of what `asked` throws, or nothing where it throws nothing. */
-function kindOf(asked: () => unknown): Kind | undefined {
-    try {
-        asked();
-    } catch (error) {
-        if (error instanceof ForgeError) {
-            return error.kind;
-        }
-        throw error;
-    }
-    return undefined;
 }
 
 describe('files on a branch', () => {

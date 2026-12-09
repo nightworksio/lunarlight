@@ -16,7 +16,6 @@ import {
     type HttpResponse,
     Issue,
     KINDS,
-    type Kind,
     Limits,
     MOST_ANSWER,
     MOST_ITEMS,
@@ -37,19 +36,7 @@ import {
 } from '../src/index.ts';
 import { compact } from '../src/compact.ts';
 import { root } from '../src/read.ts';
-
-/** The kind of what `asked` throws, or nothing where it throws nothing. */
-function kindOf(asked: () => unknown): Kind | undefined {
-    try {
-        asked();
-    } catch (error) {
-        if (error instanceof ForgeError) {
-            return error.kind;
-        }
-        throw error;
-    }
-    return undefined;
-}
+import { kindOf } from './thrown.ts';
 
 /** The headers of `request`, each as `name: value`, its token shown. */
 function shown(request: HttpRequest): string[] {
