@@ -689,6 +689,19 @@ name = "lunarlight-backoff"
 version = "0.0.0"
 
 [[package]]
+name = "lunarlight-ci"
+version = "0.0.0"
+dependencies = [
+ "base64",
+ "lunarlight-http",
+ "lunarlight-lines",
+ "lunarlight-secret",
+ "lunarlight-shown",
+ "lunarlight-yaml",
+ "serde_json",
+]
+
+[[package]]
 name = "lunarlight-clock"
 version = "0.0.0"
 dependencies = [
@@ -782,6 +795,7 @@ dependencies = [
  "jiff",
  "libfuzzer-sys",
  "lunarlight-activitypub",
+ "lunarlight-ci",
  "lunarlight-codeowners",
  "lunarlight-config",
  "lunarlight-crypto",
@@ -1012,6 +1026,13 @@ dependencies = [
  "lunarlight-port",
  "serde",
  "zeroize",
+]
+
+[[package]]
+name = "lunarlight-shown"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-lines",
 ]
 
 [[package]]

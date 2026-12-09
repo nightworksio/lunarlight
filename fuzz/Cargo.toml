@@ -16,6 +16,7 @@ cargo-fuzz = true
 # input when they are derived from its bytes.
 libfuzzer-sys = { version = "0.4", features = ["arbitrary-derive"] }
 lunarlight-activitypub = { path = "../crates/lunarlight-activitypub" }
+lunarlight-ci = { path = "../crates/lunarlight-ci" }
 lunarlight-codeowners = { path = "../crates/lunarlight-codeowners" }
 lunarlight-config = { path = "../crates/lunarlight-config" }
 lunarlight-crypto = { path = "../crates/lunarlight-crypto" }
@@ -202,6 +203,15 @@ bench = false
 [[bin]]
 name = "token_read"
 path = "fuzz_targets/token_read.rs"
+test = false
+doc = false
+bench = false
+
+# `ci`'s readers of any workflow, `uses:`, token a variable holds, CI's
+# answer to a request for one, and answer of the results service.
+[[bin]]
+name = "ci_read"
+path = "fuzz_targets/ci_read.rs"
 test = false
 doc = false
 bench = false
