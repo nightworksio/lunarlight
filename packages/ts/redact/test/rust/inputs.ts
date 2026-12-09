@@ -2,8 +2,7 @@
 //
 // Each is built from pieces that a rule starts at, stops at or looks past, so that between them they
 // reach nearly every branch of both. They are made again from a seed rather than written down, and
-// only a digest of each answer of the Rust crate is kept, in `expected.txt`. `expect.ts` makes
-// that file again where the Rust crate changes.
+// `crate.test.ts` asks the Rust crate for its answers each time, through the program in `probe`.
 
 import { joined as glued, lossy } from '@nightworksio/lunarlight-bytes';
 
@@ -295,13 +294,4 @@ export function canonical(value: unknown): string {
             ? Object.fromEntries(Object.entries(held).sort())
             : held,
     );
-}
-
-/** A short digest of `text`: FNV-1a of its UTF-16 units, which is enough to tell two apart. */
-export function digest(text: string): string {
-    let hash = 0x811c_9dc5;
-    for (let at = 0; at < text.length; at++) {
-        hash = Math.imul(hash ^ text.charCodeAt(at), 0x0100_0193);
-    }
-    return (hash >>> 0).toString(16).padStart(8, '0');
 }

@@ -1,5 +1,5 @@
-# Answers the inputs of `inputs.ts` with the Rust crate, for `expect.ts`. It is no member of the
-# workspace: nothing but that script builds it.
+# Answers the inputs of `inputs.ts` with the Rust crate, for `crate.test.ts`. It is no member of
+# the workspace: nothing but that test builds it.
 [package]
 name = "lunarlight-redact-probe"
 version = "0.0.0"
