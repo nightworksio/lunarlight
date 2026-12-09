@@ -412,6 +412,7 @@ const TABLE: Table<u8> = Table {
     tested_with: &[],
     optional_only: &[],
     unpublished: false,
+    crate_only: &[],
 };
 
 const SPEC: Spec<u8> = Spec {

@@ -33,6 +33,7 @@ const TABLE: Table<u8> = Table {
     tested_with: &["x-fake"],
     optional_only: &[],
     unpublished: false,
+    crate_only: &[],
 };
 
 const WHOLE: Carrier = Carrier {

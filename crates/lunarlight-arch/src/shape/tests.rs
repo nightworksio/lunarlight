@@ -99,6 +99,7 @@ const TABLE: Table<u8> = Table {
     tested_with: &[],
     optional_only: &[],
     unpublished: false,
+    crate_only: &[],
 };
 
 pub(super) fn said(found: Result<Vec<Finding>, ReadError>) -> Vec<String> {

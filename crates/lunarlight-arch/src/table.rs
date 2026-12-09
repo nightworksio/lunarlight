@@ -364,6 +364,9 @@ pub const TABLE: Table<Layer> = Table {
     // Nothing is published before 0.1.0, which the root manifest says for
     // every crate at once.
     unpublished: false,
+    // The placeholders of the other syntaxes catalogs write messages in are
+    // the crate's alone: no binding or twin carries them.
+    crate_only: &["messageformat/placeholder"],
 };
 
 /// Where SPEC.md and the files of its layers name the components, and the

@@ -91,7 +91,13 @@ impl Scratch {
     }
 
     fn check(&self) -> Result<Vec<String>, String> {
-        check(&crate::table::TABLE, &self.0).map_err(|error| error.to_string())
+        self.allowing(&[])
+    }
+
+    /// [`check`] of this directory, where the crate alone may answer the
+    /// vectors of `crate_only`.
+    fn allowing(&self, crate_only: &[&str]) -> Result<Vec<String>, String> {
+        check_by(crate::table::TABLE.prefix, crate_only, &self.0).map_err(|error| error.to_string())
     }
 }
 
@@ -174,5 +180,48 @@ fn what_cannot_be_read_is_an_error_naming_it() {
                 .display()
         ))),
         "the runner is not text"
+    );
+}
+
+#[test]
+fn only_a_directory_the_table_names_may_be_answered_by_the_crate_alone() {
+    let scratch = Scratch::new("crate-only");
+    scratch.write("vectors/redact/text/a.json", b"{}");
+    scratch.write("vectors/redact/alone/b.json", b"{}");
+    scratch.write(
+        "crates/lunarlight-redact/tests/vectors.rs",
+        RUNNER.as_bytes(),
+    );
+    assert_eq!(
+        scratch.allowing(&[]),
+        Ok(Vec::new()),
+        "no marker, none asked for"
+    );
+    assert_eq!(
+        scratch.allowing(&["redact/alone"]),
+        Ok(vec![
+            "the table's `crate_only` names vectors/redact/alone, which holds no CRATE-ONLY.md; take it out of the list, or say there why the crate alone answers it".to_owned(),
+        ])
+    );
+    scratch.write(
+        "vectors/redact/alone/CRATE-ONLY.md",
+        b"# The crate's alone\n",
+    );
+    assert_eq!(scratch.allowing(&["redact/alone"]), Ok(Vec::new()));
+    assert_eq!(
+        scratch.allowing(&[]),
+        Ok(vec![
+            "vectors/redact/alone/CRATE-ONLY.md has every binding and twin pass over vectors/redact/alone, which the table does not let the crate alone answer; answer its vectors in every language, or name it in the table's `crate_only` where no twin carries what they ask".to_owned(),
+        ])
+    );
+    scratch.write("vectors/CRATE-ONLY.md", b"# Everything\n");
+    let found = scratch
+        .allowing(&["redact/alone"])
+        .expect("the directories are read");
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(
+        found[0]
+            .starts_with("vectors/CRATE-ONLY.md has every binding and twin pass over vectors, "),
+        "{found:?}"
     );
 }

@@ -9,12 +9,21 @@
 //! over a vector nobody added to the list, and says nothing; one that builds
 //! the directory into itself passes over a vector added since the last
 //! build, and ships a build script and a path outside its package.
+//!
+//! A directory whose vectors the crate alone answers says so with a
+//! `CRATE-ONLY.md`, which has every binding and twin pass over them. Only
+//! the directories the table names may: a marker elsewhere would let a twin
+//! hide the vectors it fails.
 
 use std::path::Path;
 
 use proc_macro2::{TokenStream, TokenTree};
 
 use crate::layout::Table;
+
+/// The file that marks a directory of vectors the crate alone answers, as
+/// testkit's shared reader and the twins' tools read it.
+const CRATE_ONLY: &str = "CRATE-ONLY.md";
 use crate::workspace::{ReadError, entries};
 
 /// Every identifier and literal of a source, as it is written, wherever it
@@ -79,6 +88,28 @@ fn holds_vectors(directory: &Path) -> Result<bool, ReadError> {
     Ok(false)
 }
 
+/// Every directory below `directory`, as `below` and its path under it,
+/// that holds a [`CRATE_ONLY`] file.
+fn markers(directory: &Path, below: &str, into: &mut Vec<String>) -> Result<(), ReadError> {
+    for path in entries(directory)? {
+        let name = path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        if path.is_dir() {
+            let deeper = if below.is_empty() {
+                name
+            } else {
+                format!("{below}/{name}")
+            };
+            markers(&path, &deeper, into)?;
+        } else if name == CRATE_ONLY {
+            into.push(below.to_owned());
+        }
+    }
+    Ok(())
+}
+
 /// What is wrong with the Rust runners of the vectors under `root/vectors`,
 /// one sentence for each, led by the file it is about.
 ///
@@ -90,12 +121,35 @@ fn holds_vectors(directory: &Path) -> Result<bool, ReadError> {
 ///
 /// When `vectors/` or a runner cannot be read.
 pub fn check<L>(table: &Table<L>, root: &Path) -> Result<Vec<String>, ReadError> {
-    check_by(table.prefix, root)
+    check_by(table.prefix, table.crate_only, root)
 }
 
-/// [`check`], given the table's prefix, which is all of the table it reads.
-fn check_by(prefix: &str, root: &Path) -> Result<Vec<String>, ReadError> {
+/// [`check`], given the table's prefix and the directories it lets the
+/// crate alone answer, which are all of the table it reads.
+fn check_by(prefix: &str, crate_only: &[&str], root: &Path) -> Result<Vec<String>, ReadError> {
+    let vectors = root.join("vectors");
+    let mut marked = Vec::new();
+    markers(&vectors, "", &mut marked)?;
     let mut found = Vec::new();
+    for directory in &marked {
+        if !crate_only.contains(&directory.as_str()) {
+            let place = if directory.is_empty() {
+                "vectors".to_owned()
+            } else {
+                format!("vectors/{directory}")
+            };
+            found.push(format!(
+                "{place}/{CRATE_ONLY} has every binding and twin pass over {place}, which the table does not let the crate alone answer; answer its vectors in every language, or name it in the table's `crate_only` where no twin carries what they ask"
+            ));
+        }
+    }
+    for directory in crate_only {
+        if !marked.iter().any(|marked| marked == directory) {
+            found.push(format!(
+                "the table's `crate_only` names vectors/{directory}, which holds no {CRATE_ONLY}; take it out of the list, or say there why the crate alone answers it"
+            ));
+        }
+    }
     for directory in entries(&root.join("vectors"))? {
         if !directory.is_dir() || !holds_vectors(&directory)? {
             continue;

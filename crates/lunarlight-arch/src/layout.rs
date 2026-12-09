@@ -182,6 +182,11 @@ pub struct Table<L: 'static> {
     pub optional_only: &'static [&'static str],
     /// Whether no crate may be one that cargo would publish.
     pub unpublished: bool,
+    /// The directories below `vectors/`, each as `<component>/<path>`, that
+    /// may hold a `CRATE-ONLY.md`, the file every binding and twin passes
+    /// over the vectors below. Such a file anywhere else is a finding, so a
+    /// twin cannot hide the vectors it fails by marking them.
+    pub crate_only: &'static [&'static str],
 }
 
 impl<L> Table<L> {
@@ -412,6 +417,7 @@ mod tests {
         tested_with: &["t"],
         optional_only: &["o"],
         unpublished: true,
+        crate_only: &[],
     };
 
     /// The rows are built when the crate is compiled, so the constructor is
