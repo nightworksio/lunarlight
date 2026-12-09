@@ -371,7 +371,14 @@ in the order below, side by side where their files are disjoint.
       Compose's quoting, a value at a dotted path in any of them, regions
       marked as ours, a "this file is ours" marker that carries the SHA-256
       of the rest of the file, and a reader of the YAML subset that
-      configuration files are written in.
+      configuration files are written in. The owner's choices: the YAML
+      edit is `yaml`'s and the rest is `lunarlight-config`, at L2;
+      `yaml` itself is the bounded reader of configuration files, with an
+      opt-in option that keeps a tagged scalar (`!secret name`) as
+      written; `.env` is read as Compose reads it; a dotted path's first
+      step is an INI section and the rest a Qt key joined by `\`; and an
+      INI value is read in Qt's whole syntax, its escapes, lists and `@`
+      types among it. The PHP and TS packages are in the tree.
 - [ ] **P8.16 `files`.** (agent: `lunarlight-extractor`, M) Rust only,
       behind a port: a path joined below a directory, nothing followed
       through a link, an atomic owner-only write. The owner's choices:
