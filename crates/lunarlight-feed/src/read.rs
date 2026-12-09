@@ -103,7 +103,7 @@ mod tests {
 
     #[test]
     fn a_text_longer_than_the_limits_is_refused_before_it_is_read() {
-        let tight = Options::new().limits(Limits::new(10, 8));
+        let tight = Options::new().limits(Limits::default().bytes(10).depth(8));
         assert_eq!(
             refused(b"<rss>\n<channel/></rss>", &tight),
             (Kind::TooLarge { limit: 10 }, 10, 2)
@@ -112,7 +112,7 @@ mod tests {
             refused(b"\n\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9\xe9", &tight),
             (Kind::TooLarge { limit: 10 }, 10, 2)
         );
-        let exact = Options::new().limits(Limits::new(22, 8));
+        let exact = Options::new().limits(Limits::default().bytes(22).depth(8));
         assert!(read(b"<rss>\n<channel/></rss>", &exact).is_ok());
     }
 

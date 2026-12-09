@@ -19,8 +19,9 @@ const VERSION: &str = "https://jsonfeed.org/version/";
 
 /// Reads `text`, which starts as JSON, as a feed.
 pub(crate) fn read(text: &str, options: &Options) -> Result<Feed, Error> {
-    let limits =
-        lunarlight_json::Limits::new(options.limits.most_bytes(), options.limits.most_depth());
+    let limits = lunarlight_json::Limits::default()
+        .bytes(options.limits.most_bytes())
+        .depth(options.limits.most_depth());
     let json = lunarlight_json::Options::new().limits(limits);
     let document =
         lunarlight_json::parse(text, &json).map_err(|error| Error::json(&error, text))?;

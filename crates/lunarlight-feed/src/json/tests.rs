@@ -133,12 +133,12 @@ fn json_that_is_not_whole_is_refused_where_it_breaks() {
 #[test]
 fn a_json_feed_is_held_to_its_depth_and_its_count_of_entries() {
     let text = r#"{"version": "https://jsonfeed.org/version/1.1", "items": [{"id": "a", "tags": ["x"]}, 1, {"id": "b"}]}"#;
-    let shallow = Options::new().limits(Limits::new(1024, 3));
+    let shallow = Options::new().limits(Limits::default().bytes(1024).depth(3));
     assert_eq!(
         read(text, &shallow).unwrap_err().reason(),
         Kind::TooDeep { limit: 3 }
     );
-    let edge = Options::new().limits(Limits::new(1024, 4));
+    let edge = Options::new().limits(Limits::default().bytes(1024).depth(4));
     assert!(read(text, &edge).is_ok());
     let one = read(text, &Options::new().entries(1)).unwrap_err();
     assert_eq!(

@@ -75,7 +75,7 @@ fn a_reader_s_error_keeps_its_place_and_its_limit_becomes_this_crate_s() {
     let error = Error::json(&json, text);
     assert_eq!(error.reason(), Kind::Json(json.reason()));
     assert_eq!((error.at(), error.line()), (json.at(), 2));
-    let shallow = options.limits(lunarlight_json::Limits::new(1024, 1));
+    let shallow = options.limits(lunarlight_json::Limits::default().bytes(1024).depth(1));
     let deep = lunarlight_json::parse(text, &shallow).unwrap_err();
     assert_eq!(
         Error::json(&deep, text).reason(),

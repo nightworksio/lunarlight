@@ -395,7 +395,7 @@ fn xml_that_is_not_whole_is_refused_where_it_breaks() {
 
 #[test]
 fn a_feed_is_held_to_its_depth_and_its_count_of_entries() {
-    let shallow = Options::new().limits(Limits::new(1024, 5));
+    let shallow = Options::new().limits(Limits::default().bytes(1024).depth(5));
     let deep = rss("<item><description><p><b>x</b></p></description></item>");
     assert_eq!(refused(&deep, &shallow).0, Kind::TooDeep { limit: 5 });
     let edge = rss("<item><description><p>x</p></description></item>");

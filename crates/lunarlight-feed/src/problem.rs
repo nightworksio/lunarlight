@@ -48,8 +48,8 @@ mod tests {
 
     #[test]
     fn each_kind_says_what_it_means_and_what_to_do() {
-        let tiny = Options::new().limits(Limits::new(4, 8));
-        let shallow = Options::new().limits(Limits::new(1024, 1));
+        let tiny = Options::new().limits(Limits::default().bytes(4).depth(8));
+        let shallow = Options::new().limits(Limits::default().bytes(1024).depth(1));
         let none = Options::new().entries(0);
         let cases = [
             (

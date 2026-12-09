@@ -93,7 +93,10 @@ mod tests {
     #[test]
     fn the_defaults_take_a_large_feed_and_no_address() {
         let options = Options::new();
-        assert_eq!(options.limits, Limits::new(4 * 1024 * 1024, 128));
+        assert_eq!(
+            options.limits,
+            Limits::default().bytes(4 * 1024 * 1024).depth(128)
+        );
         assert_eq!(options.entries, 10_000);
         assert_eq!(options.address, None);
         assert_eq!(options, Options::default());
@@ -102,10 +105,10 @@ mod tests {
     #[test]
     fn each_setting_changes_only_itself() {
         let options = Options::new()
-            .limits(Limits::new(10, 2))
+            .limits(Limits::default().bytes(10).depth(2))
             .entries(3)
             .address("https://example.org/feed");
-        assert_eq!(options.limits, Limits::new(10, 2));
+        assert_eq!(options.limits, Limits::default().bytes(10).depth(2));
         assert_eq!(options.entries, 3);
         assert_eq!(
             options.address,

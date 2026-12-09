@@ -37,7 +37,8 @@ mod runner {
 
     impl Input {
         fn options(&self) -> Options {
-            let mut options = Options::new().limits(Bounds::limits(self.limits, Limits::new));
+            let mut options =
+                Options::new().limits(Bounds::set(self.limits, Limits::bytes, Limits::depth));
             if let Some(most) = self.entries {
                 options = options.entries(most);
             }
