@@ -8,7 +8,8 @@
 //!
 //! A runner finds its vectors with [`read`], or [`files`] where a vector's
 //! input is a file beside it, which read its whole directory when the test
-//! runs, and hands the cases here. The architecture rules check
+//! runs, and hands the cases here. A binding's runner reads them with
+//! [`shared`], which passes over a directory the crate alone answers. The architecture rules check
 //! that every runner does. A runner whose vectors describe a value rather
 //! than write it out reads its answers back with [`described`], behind the
 //! feature of that name.
@@ -70,6 +71,34 @@ pub fn read(directory: impl AsRef<Path>) -> Result<Vec<(String, String)>, Failur
         vectors.push((case, text));
     }
     Ok(vectors)
+}
+
+/// The file that marks a directory of vectors the crate alone answers, and
+/// says why: a binding or a twin passes over every vector below it.
+pub const CRATE_ONLY: &str = "CRATE-ONLY.md";
+
+/// Every vector under `directory` a binding answers: those [`read`] reads,
+/// but for each below a directory that holds a [`CRATE_ONLY`] file. The
+/// directories that mark themselves are passed over by every binding and
+/// twin alike, so none of them lists them again.
+///
+/// # Errors
+///
+/// As [`read`].
+pub fn shared(directory: impl AsRef<Path>) -> Result<Vec<(String, String)>, Failures> {
+    let directory = directory.as_ref();
+    let mut found = BTreeMap::new();
+    walk(directory, "", 0, &mut found).map_err(|why| failed(directory, &why))?;
+    let crate_only: Vec<&str> = found
+        .keys()
+        .filter_map(|name| name.strip_suffix(CRATE_ONLY))
+        .filter(|below| below.is_empty() || below.ends_with('/'))
+        .collect();
+    let vectors = read(directory)?;
+    Ok(vectors
+        .into_iter()
+        .filter(|(case, _)| !crate_only.iter().any(|below| case.starts_with(below)))
+        .collect())
 }
 
 /// Every file under `directory`, each as its path under it and its bytes,

@@ -8,7 +8,7 @@ mod read {
     use std::fs;
     use std::path::{Path, PathBuf};
 
-    use lunarlight_testkit::vectors::{files, read};
+    use lunarlight_testkit::vectors::{CRATE_ONLY, files, read, shared};
 
     /// A directory of `files` for the test `case`.
     fn scratch(case: &str, files: &[(&str, &[u8])]) -> PathBuf {
@@ -49,6 +49,51 @@ mod read {
                 ("map/deeper/one", "[1]"),
             ]
         );
+    }
+
+    #[test]
+    fn a_binding_passes_over_the_vectors_the_crate_alone_answers() {
+        let marked = format!("alone/{CRATE_ONLY}");
+        let deeper = format!("kept/deeper/{CRATE_ONLY}");
+        let directory = scratch(
+            "shared",
+            &[
+                ("kept/one.json", b"1"),
+                ("kept/deeper/two.json", b"2"),
+                (&deeper, b"# the crate's"),
+                ("alone/three.json", b"3"),
+                (&marked, b"# the crate's"),
+                ("alonely/four.json", b"4"),
+                ("kept/not-CRATE-ONLY.md", b"# a note"),
+            ],
+        );
+        let every: Vec<String> = read(&directory)
+            .unwrap()
+            .into_iter()
+            .map(|(case, _)| case)
+            .collect();
+        assert_eq!(
+            every,
+            ["alone/three", "alonely/four", "kept/deeper/two", "kept/one"]
+        );
+        let shared: Vec<String> = shared(&directory)
+            .unwrap()
+            .into_iter()
+            .map(|(case, _)| case)
+            .collect();
+        assert_eq!(shared, ["alonely/four", "kept/one"]);
+        assert!(shared_of("not-there").is_err());
+    }
+
+    /// What [`shared`] reads of a directory under the scratch root.
+    fn shared_of(
+        case: &str,
+    ) -> Result<Vec<(String, String)>, lunarlight_testkit::vectors::Failures> {
+        shared(
+            Path::new(env!("CARGO_TARGET_TMPDIR"))
+                .join("lunarlight-testkit-vectors")
+                .join(case),
+        )
     }
 
     #[test]
