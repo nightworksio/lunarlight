@@ -1,0 +1,86 @@
+import { expect, test } from 'vitest';
+
+import {
+    FORM_TYPE,
+    HTML_TYPE,
+    JSON_TYPE,
+    MediaType,
+    OCTET_STREAM_TYPE,
+    PROBLEM_TYPE,
+    TEXT_TYPE,
+    XML_TYPE,
+    mediaTypeOf,
+} from '../src/index.ts';
+
+function read(text: string): MediaType {
+    const media = MediaType.parse(text);
+    if (media === undefined) {
+        throw new Error(`${text} was refused`);
+    }
+    return media;
+}
+
+test('a media type is its essence in lower case and its parameters as written', () => {
+    const media = read('  Application/VND.Api+JSON ; Charset="UTF-8";version=2  ');
+    expect([media.essence(), media.type(), media.subtype(), media.suffix()]).toEqual([
+        'application/vnd.api+json',
+        'application',
+        'vnd.api+json',
+        'json',
+    ]);
+    expect([media.parameter('CHARSET'), media.parameter('version'), media.parameter('x')]).toEqual([
+        'UTF-8',
+        '2',
+        undefined,
+    ]);
+    expect(media.written()).toBe('application/vnd.api+json; charset=UTF-8; version=2');
+    expect(JSON.stringify(media)).toBe('{}');
+});
+
+test('JSON and XML are told by their names and their suffixes', () => {
+    for (const json of [JSON_TYPE, PROBLEM_TYPE, 'application/ld+json']) {
+        expect([read(json).isJson(), read(json).isXml()]).toEqual([true, false]);
+    }
+    for (const xml of [XML_TYPE, 'text/xml', 'image/svg+xml']) {
+        expect([read(xml).isJson(), read(xml).isXml()]).toEqual([false, true]);
+    }
+    for (const neither of [TEXT_TYPE, HTML_TYPE, FORM_TYPE, OCTET_STREAM_TYPE, 'a/b+']) {
+        expect([read(neither).isJson(), read(neither).isXml()]).toEqual([false, false]);
+    }
+    expect(read('a/b+').suffix()).toBeUndefined();
+});
+
+test('a value that is no token is written quoted with its escapes', () => {
+    const media = read('multipart/form-data; boundary="a b\\"c\\\\d"; empty=""');
+    expect(media.parameter('boundary')).toBe('a b"c\\d');
+    expect(media.written()).toBe('multipart/form-data; boundary="a b\\"c\\\\d"; empty=""');
+});
+
+test('a text not wholly in the grammar or past a bound is no media type', () => {
+    for (const refused of [
+        '',
+        'text',
+        'text/',
+        'text/plain; charset',
+        'text/plain; charset="utf-8',
+        'a/b; c="\u0001"',
+    ]) {
+        expect(MediaType.parse(refused)).toBeUndefined();
+    }
+    const name = 'a'.repeat(MediaType.MOST_NAME_BYTES);
+    expect(MediaType.parse(`${name}/${name}`)).toBeDefined();
+    expect(MediaType.parse(`${name}a/b`)).toBeUndefined();
+    expect(MediaType.parse(`a/b; p="${'é'.repeat(510)}"`)).toBeUndefined();
+    expect(MediaType.parse(`a/b; p="${'é'.repeat(507)}"`)).toBeDefined();
+});
+
+test('a response says what its body is by its content type', () => {
+    const typed = (type: string) => ({
+        status: 200,
+        headers: [['Content-Type', type] as const],
+        body: '',
+    });
+    expect(mediaTypeOf(typed('application/problem+json'))?.isJson()).toBe(true);
+    expect(mediaTypeOf(typed('not a type'))).toBeUndefined();
+    expect(mediaTypeOf({ status: 200, headers: [], body: '' })).toBeUndefined();
+});

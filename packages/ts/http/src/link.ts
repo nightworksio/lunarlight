@@ -4,6 +4,7 @@
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
+import { quotedAt, tokenAt } from './field.ts';
 import type { Headers } from './retry.ts';
 
 /**
@@ -21,9 +22,6 @@ const SHOWN: ReadonlySet<string> = new Set([
     'title*',
     'type',
 ]);
-
-/** A token (RFC 9110, section 5.6.2), from where it is asked for. */
-const TOKEN = /[!#$%&'*+\-.^_`|~0-9A-Za-z]+/y;
 
 /** Why the links a response points onward with could not be read, by its name in every language. */
 export type LinkFault = 'too_long' | 'too_many' | 'malformed';
@@ -250,12 +248,8 @@ class Reader {
 
     /** The token at where it is, which it is moved past. */
     #token(): string {
-        TOKEN.lastIndex = this.#at;
-        const found = TOKEN.exec(this.#text)?.[0];
-        if (found === undefined) {
-            throw new LinkError('malformed');
-        }
-        this.#at += found.length;
+        const [found, end] = tokenAt(this.#text, this.#at) ?? fault();
+        this.#at = end;
         return found;
     }
 
@@ -278,31 +272,15 @@ class Reader {
         return [name, SHOWN.has(name) ? SecretText.of(value) : SecretText.of(Secret.of(value))];
     }
 
-    /**
-     * The rest of a quoted string, after its opening quote, with each escaped character taken as
-     * itself (RFC 9110, section 5.6.4). It is not read where it is not closed, or holds a control
-     * character other than a tab: what is not whole is not read. Its closing quote is found a
-     * character at a time, an escape and the character it escapes as one, where a pattern would be
-     * tried again from every character of a long string that is not closed.
-     */
+    /** The rest of a quoted string, after its opening quote, which it is moved past. */
     #quoted(): string {
-        const text = this.#text;
-        let end = this.#at;
-        for (;;) {
-            const character = text[end];
-            if (character === undefined) {
-                throw new LinkError('malformed');
-            }
-            if (character === '"') {
-                break;
-            }
-            end += character === '\\' ? 2 : 1;
-        }
-        const value = text.slice(this.#at, end).replace(/\\(.)/gsu, '$1');
-        if (/[^\P{Cc}\t]/u.test(value)) {
-            throw new LinkError('malformed');
-        }
-        this.#at = end + 1;
+        const [value, end] = quotedAt(this.#text, this.#at) ?? fault();
+        this.#at = end;
         return value;
     }
+}
+
+/** The fault of a field not written as RFC 8288 says. */
+function fault(): never {
+    throw new LinkError('malformed');
 }

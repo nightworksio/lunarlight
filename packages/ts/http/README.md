@@ -128,6 +128,12 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
   that may pass, as a `GET` or a `HEAD` may.
 - `split` parts a text as RFC 3986 does, and `resolve` resolves a reference
   against a base strictly as its section 5.2 says, decoding nothing.
+- `MediaType.parse` reads a `Content-Type` as RFC 9110 writes one, or is
+  nothing where it cannot: `essence` is its base value in lower case,
+  `suffix` its structured syntax suffix, and `isJson` and `isXml` tell JSON
+  and XML by name or by `+json` and `+xml`. `mediaTypeOf` reads a response's,
+  and `JSON_TYPE`, `PROBLEM_TYPE`, `FORM_TYPE`, `OCTET_STREAM_TYPE`,
+  `XML_TYPE`, `TEXT_TYPE` and `HTML_TYPE` name the common ones.
 - `percentEncode` writes bytes or a text's UTF-8 percent-encoded, keeping the
   unreserved characters and any others it is told to; `percentDecode` reads
   a text a service wrote into its bytes, a `%` that starts no escape as
@@ -140,7 +146,7 @@ every runtime this runs in has; nothing here stands in for it.
 
 The answers are those of `vectors/http/date/`, `retry-after/`,
 `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`,
-`link/` and `percent/`. The rest of the crate, its other fields, its request builders and
+`link/`, `percent/` and `media/read/`. The rest of the crate, its other fields, its request builders and
 its port for a client, is Rust's alone.
 
 ## Lunarlight

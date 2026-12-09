@@ -1,5 +1,5 @@
 // What this package answers for a vector of `vectors/http/date/`, `retry-after/`,
-// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `link/` and `percent/`, here and inside
+// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `link/`, `percent/` and `media/`, here and inside
 // workerd, as the Rust crate's `tests/vectors.rs` describes them.
 
 import { type Fields, fields, list, text } from '../../tools/vectors.ts';
@@ -11,6 +11,7 @@ import {
     HostNameError,
     type Item,
     type Link,
+    MediaType,
     type Member,
     type Parameters,
     PercentError,
@@ -50,6 +51,22 @@ export function answer(input: Fields): unknown {
         }
         const response = { status, headers: headersOf(input), body: '' };
         return { limited: rateLimited(response), wait: millis(rateLimitWait(response)) };
+    }
+    if (path.startsWith('media/')) {
+        fields(input, ['case', 'text']);
+        const media = MediaType.parse(text(input['text']));
+        return media === undefined
+            ? null
+            : {
+                  essence: media.essence(),
+                  type: media.type(),
+                  subtype: media.subtype(),
+                  suffix: media.suffix() ?? null,
+                  json: media.isJson(),
+                  xml: media.isXml(),
+                  parameters: media.parameters(),
+                  written: media.written(),
+              };
     }
     if (path.startsWith('percent/')) {
         return percent(input, path);

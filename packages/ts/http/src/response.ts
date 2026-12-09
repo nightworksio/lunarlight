@@ -1,6 +1,7 @@
 // What a request came to, as the caller's client received it, and what its headers say.
 
 import { type Link, linksIn } from './link.ts';
+import { MediaType } from './media.ts';
 import { noneLeft, rateLimitReset } from './ratelimit.ts';
 import { type Headers, header, retryAfter } from './retry.ts';
 
@@ -24,6 +25,15 @@ export function succeeded(response: HttpResponse): boolean {
 /** The first value of the header `name` of `response`, in any case of ASCII, where it was sent. */
 export function headerOf(response: HttpResponse, name: string): string | undefined {
     return header(response.headers, name);
+}
+
+/**
+ * What the body of `response` is, as its `Content-Type` says: nothing where it says nothing, or
+ * nothing that can be read as a media type.
+ */
+export function mediaTypeOf(response: HttpResponse): MediaType | undefined {
+    const type = header(response.headers, 'content-type');
+    return type === undefined ? undefined : MediaType.parse(type);
 }
 
 /** How long the `Retry-After` of `response` asks to wait, in seconds, as {@link retryAfter} reads it. */

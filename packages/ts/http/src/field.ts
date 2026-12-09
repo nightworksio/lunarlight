@@ -1,0 +1,40 @@
+// The pieces RFC 9110 builds a field's grammar from (section 5.6): tokens and quoted strings, read
+// the same way for every field made of them, as the Rust crate's `field` module reads them.
+
+/** A token (section 5.6.2), from where it is asked for. */
+const TOKEN = /[!#$%&'*+\-.^_`|~0-9A-Za-z]+/y;
+
+/** The token at `at` of `text`, and where it ends; nothing where none is. */
+export function tokenAt(text: string, at: number): readonly [string, number] | undefined {
+    TOKEN.lastIndex = at;
+    const found = TOKEN.exec(text)?.[0];
+    return found === undefined ? undefined : [found, at + found.length];
+}
+
+/** Whether `text` is a token, whole. */
+export function isToken(text: string): boolean {
+    return tokenAt(text, 0)?.[1] === text.length;
+}
+
+/**
+ * The rest of a quoted string at `at` of `text`, after its opening quote, with each escaped
+ * character taken as itself (section 5.6.4), and where its closing quote ends. Nothing where it is
+ * not closed, or holds a control character other than a tab: what is not whole is not read. Its
+ * closing quote is found a character at a time, an escape and the character it escapes as one,
+ * where a pattern would be tried again from every character of a long string that is not closed.
+ */
+export function quotedAt(text: string, at: number): readonly [string, number] | undefined {
+    let end = at;
+    for (;;) {
+        const character = text[end];
+        if (character === undefined) {
+            return undefined;
+        }
+        if (character === '"') {
+            break;
+        }
+        end += character === '\\' ? 2 : 1;
+    }
+    const value = text.slice(at, end).replace(/\\(.)/gsu, '$1');
+    return /[^\P{Cc}\t]/u.test(value) ? undefined : [value, end + 1];
+}
