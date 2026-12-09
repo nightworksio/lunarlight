@@ -4,22 +4,23 @@
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
+use lunarlight_bridge::redact as bridge;
 use serde_json::{Map, Value};
 
 use super::value::{key_bytes, scalar};
-use crate::failure;
+use crate::{failure, json};
 
-/// How many lists and objects deep a value is read: as deep as the engine's
-/// JSON reader reads a document. A value is dropped by a call for each level,
-/// so a deeper one is left to the package, which reads it with a stack of
-/// its own.
-const DEEPEST: usize = 128;
+/// How many lists and objects deep a value is read: as deep as the
+/// bridge's JSON reader reads a document, which refuses one more. A value
+/// is dropped by a call for each level, so a deeper one is left to the
+/// package, which reads it with a stack of its own.
+const DEEPEST: usize = 127;
 
 /// Which values are held to their shape alone.
 #[php_class]
 #[php(name = "Lunarlight\\Native\\Redact\\Alike")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
-pub struct Alike(lunarlight_redact::Alike);
+pub struct Alike(bridge::Alike);
 
 #[php_impl]
 impl Alike {
@@ -28,19 +29,13 @@ impl Alike {
     /// `moments`, each held to its shape. A number of digits below zero is
     /// the length of no text.
     pub fn __construct(uuids: bool, hex: Vec<i64>, moments: bool) -> Self {
-        let mut alike = lunarlight_redact::Alike::exact();
-        if uuids {
-            alike = alike.uuids();
-        }
-        for digits in hex {
-            if let Ok(digits) = usize::try_from(digits) {
-                alike = alike.hex(digits);
-            }
-        }
-        if moments {
-            alike = alike.moments();
-        }
-        Self(alike)
+        // A number of digits past what the bridge counts is, as one below
+        // zero, the length of no text PHP holds.
+        let hex: Vec<u32> = hex
+            .into_iter()
+            .filter_map(|digits| u32::try_from(digits).ok())
+            .collect();
+        Self(bridge::Alike::new(uuids, &hex, moments))
     }
 
     /// The pointers of the first difference of `taken` from `held`, or
@@ -55,12 +50,10 @@ impl Alike {
     /// package compares such a value with its own code.
     #[php(sensitive(held, taken))]
     pub fn difference(&self, held: &Zval, taken: &Zval) -> PhpResult<Option<Vec<String>>> {
-        let held = json(held, 0)?;
-        let taken = json(taken, 0)?;
-        Ok(self
-            .0
-            .difference(&held, &taken)
-            .map(|difference| difference.pointers().to_vec()))
+        let held = self::json(held, 0)?.to_string();
+        let taken = self::json(taken, 0)?.to_string();
+        let pointers = self.0.difference(&held, &taken).map_err(|_| unread())?;
+        serde_json::from_str(&pointers).map_err(json::unreadable)
     }
 }
 

@@ -3,8 +3,8 @@
 //! The engine reads JSON, and a PHP value is more than JSON: a list and a
 //! map, an array and an object, a date, a case of an enum, an exception. So
 //! the value is walked here as the package walks it, with PHP's own
-//! functions where the package uses them, and the engine is asked what it
-//! answers for each string and for each field. A field is asked of the
+//! functions where the package uses them, and the engine is asked, through
+//! the bridge, what it answers for each string and for each field. A field is asked of the
 //! engine on its own, as an object of one field, so the engine decides
 //! whether its key is a rule, and how its value reads under that key.
 
@@ -12,12 +12,12 @@ use ext_php_rs::convert::IntoZval;
 use ext_php_rs::exception::PhpException;
 use ext_php_rs::types::{ArrayKey, ZendHashTable, ZendObject, ZendStr, Zval};
 use ext_php_rs::zend::{ClassEntry, ExecutorGlobals};
-use lunarlight_redact::{MOST_VALUES, Redactor};
+use lunarlight_bridge::redact::{MOST_VALUES, Redactor};
 use serde_json::{Map, Number, Value};
 
-use super::Report;
-use super::redactor::redacted;
-use crate::{failure, php};
+use super::redactor::{fired, redacted, text};
+use super::{Fired, Report};
+use crate::{failure, json, php};
 
 /// How deep a value is read. What is deeper is removed.
 const DEEPEST: usize = 256;
@@ -78,7 +78,7 @@ impl<'a> Walk<'a> {
     /// `value` without what the rules match, `depth` levels down.
     pub(super) fn redacted(&mut self, value: &Zval, depth: usize) -> Result<Zval, PhpException> {
         if let Some(text) = php::bytes(value) {
-            return php::string(redacted(self.engine, text, self.report));
+            return php::string(redacted(self.engine, text, self.report)?);
         }
         if value.is_null()
             || value.bool().is_some()
@@ -144,7 +144,7 @@ impl<'a> Walk<'a> {
         let mut answer = ZendHashTable::new();
         for (name, value) in fields {
             let name = key_bytes(&name);
-            let shown = redacted(self.engine, &name, self.report);
+            let shown = redacted(self.engine, &name, self.report)?;
             let value = self.field(&name, value, depth)?;
             let shown = ZendStr::new(shown, false);
             let key = ArrayKey::from(&shown);
@@ -166,19 +166,10 @@ impl<'a> Walk<'a> {
         let asked = scalar
             .clone()
             .unwrap_or_else(|| Value::String(String::new()));
-        let mut alone = lunarlight_redact::Report::default();
-        let _ = self.engine.text_reported(&name, &mut alone);
-        let mut fired = lunarlight_redact::Report::default();
-        let mut field = Value::Object(Map::from_iter([(name.clone(), asked)]));
+        let (_, alone) = text(self.engine, &name)?;
+        let field = Value::Object(Map::from_iter([(name.clone(), asked)]));
         // One field of one value is fewer than the engine reads.
-        self.engine
-            .value_reported(&mut field, &mut fired)
-            .map_err(|_| too_many())?;
-        let answered = match field {
-            Value::Object(fields) => fields.into_iter().next().map(|(_, value)| value),
-            _ => None,
-        }
-        .unwrap_or(Value::Null);
+        let (answered, fired) = self.asked(&field)?;
         let marked = answered.as_str() == Some(self.marker);
         let Some(scalar) = scalar else {
             if marked {
@@ -188,7 +179,7 @@ impl<'a> Walk<'a> {
             self.another()?;
             return self.redacted(value, depth);
         };
-        if !(marked && self.removed(&name, &scalar)) {
+        if !(marked && self.removed(&name, &scalar)?) {
             self.another()?;
         }
         self.report.add_beyond(&fired, &alone);
@@ -198,24 +189,43 @@ impl<'a> Walk<'a> {
     /// Whether the marker that stands under `name` stands there because a
     /// key removed `value`, which is then not read and does not count, and
     /// not because the rules over text left nothing else of it.
-    fn removed(&self, name: &str, value: &Value) -> bool {
-        let Value::String(text) = value else {
+    fn removed(&self, name: &str, value: &Value) -> Result<bool, PhpException> {
+        let Value::String(written) = value else {
             // No rule over text writes the marker for a number, a boolean
             // or nothing.
-            return true;
+            return Ok(true);
         };
-        if self.engine.text(text) != self.marker {
-            return true;
+        if text(self.engine, written)?.0 != self.marker {
+            return Ok(true);
         }
         // The text is the marker with or without a key, so the key is asked
         // about a value it removes whatever it holds.
-        let mut field = Value::Object(Map::from_iter([(name.to_owned(), Value::Array(vec![]))]));
-        self.engine.value(&mut field).is_ok()
-            && field
-                .as_object()
-                .and_then(|fields| fields.values().next())
-                .and_then(Value::as_str)
-                == Some(self.marker)
+        let field = Value::Object(Map::from_iter([(name.to_owned(), Value::Array(vec![]))]));
+        Ok(self
+            .asked(&field)
+            .is_ok_and(|(answered, _)| answered.as_str() == Some(self.marker)))
+    }
+
+    /// What the engine answers for `field`, an object of one field: what
+    /// stands under it, and what fired.
+    ///
+    /// # Errors
+    ///
+    /// The package's `TooMany` where the engine refuses it, which it does
+    /// for no value of one field.
+    fn asked(&self, field: &Value) -> Result<(Value, Fired), PhpException> {
+        let answer = self
+            .engine
+            .value(&field.to_string())
+            .map_err(|_| too_many())?;
+        let answer = json::read(&answer)?;
+        let answered = answer
+            .get("value")
+            .and_then(Value::as_object)
+            .and_then(|fields| fields.values().next())
+            .cloned()
+            .unwrap_or(Value::Null);
+        Ok((answered, fired(answer.get("report"))?))
     }
 
     /// The marker of a value that could not be read to its end.

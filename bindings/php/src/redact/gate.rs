@@ -10,7 +10,8 @@ use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::ZendHashTable;
-use lunarlight_secret::Secret;
+use lunarlight_bridge::redact as bridge;
+use serde_json::Value;
 
 use super::invalid;
 use super::redactor::not_text;
@@ -20,7 +21,7 @@ use crate::php;
 #[php_class]
 #[php(name = "Lunarlight\\Native\\Redact\\Gate")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
-pub struct Gate(lunarlight_redact::Gate);
+pub struct Gate(bridge::Gate);
 
 #[php_impl]
 impl Gate {
@@ -39,11 +40,11 @@ impl Gate {
         for secret in secrets.values() {
             let bytes = php::bytes(secret).ok_or_else(|| not_text("a secret"))?;
             let text = String::from_utf8(bytes.to_vec()).map_err(|_| not_text("a secret"))?;
-            given.push(Secret::new(text));
+            given.push(Value::String(text));
         }
-        lunarlight_redact::Gate::new(&given)
+        bridge::Gate::new(&Value::Array(given).to_string())
             .map(Self)
-            .map_err(|error| invalid(&error))
+            .map_err(|failure| invalid(&failure))
     }
 
     /// Whether `text` holds a secret, however it is written in it.

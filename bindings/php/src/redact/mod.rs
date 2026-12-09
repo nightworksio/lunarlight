@@ -1,10 +1,11 @@
 //! `Lunarlight\Native\Redact\…`: the classes of `nightworksio/lunarlight-redact`,
-//! over `lunarlight-redact`.
+//! over the bridge's `redact`.
 //!
 //! `Keys`, `Shape`, `Report`, `Redactor`, `Stream`, `Gate`, `Alike` and
 //! `Spelling` take and give what the package's classes of the same names do.
 //! A rule that cannot be made is the package's `InvalidRule`, of the same
-//! kind.
+//! kind. `Keys` and `Shape` hold what the bridge's rules write of them, and
+//! a redactor is made of those rules.
 
 mod alike;
 mod gate;
@@ -20,9 +21,11 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, ZendObject};
 use ext_php_rs::zend::{ClassEntry, ce};
-use lunarlight_redact::RuleError;
+use lunarlight_bridge::Failure;
+use lunarlight_bridge::redact as bridge;
+use serde_json::{Value, json};
 
-use crate::failure;
+use crate::{failure, json};
 
 pub(crate) use alike::Alike;
 pub(crate) use gate::Gate;
@@ -43,80 +46,104 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
 }
 
 /// The package's exception for a rule that cannot be made, with the
-/// message the package gives it.
-fn invalid(error: &RuleError) -> PhpException {
+/// message the package gives it, from what the bridge's failure says it is
+/// about.
+fn invalid(failure: &Failure) -> PhpException {
     const CLASS: &str = "Lunarlight\\Redact\\InvalidRule";
-    let made = match error {
-        RuleError::Marker { marker } => failure::call(&format!("{CLASS}::marker"), vec![marker]),
-        RuleError::Pattern { name, reason } => {
-            failure::call(&format!("{CLASS}::pattern"), vec![name, reason])
-        }
-        RuleError::Known => failure::call(&format!("{CLASS}::known"), vec![]),
+    let said = |name: &str| {
+        failure
+            .detail
+            .get(name)
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+    };
+    let made = match failure.kind {
+        "marker" => failure::call(&format!("{CLASS}::marker"), vec![&said("marker")]),
+        "pattern" => failure::call(
+            &format!("{CLASS}::pattern"),
+            vec![&said("name"), &said("reason")],
+        ),
+        "known" => failure::call(&format!("{CLASS}::known"), vec![]),
         // A reason the package has no case for yet is still a refusal, so
         // it is thrown as one PHP knows, with the sentence the error gives.
-        _ => Err(failure::failed("the redaction rules cannot be made", error)),
+        _ => Err(failure::failed(
+            "the redaction rules cannot be made",
+            &failure.message,
+        )),
     };
     failure::thrown_or(made)
 }
 
-/// The keys whose value is removed whatever it contains.
+/// The keys whose value is removed whatever it contains, as the pieces of
+/// the bridge's rules, in the order they were put together.
 #[php_class]
 #[php(name = "Lunarlight\\Native\\Redact\\Keys")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
-pub struct Keys(lunarlight_redact::Keys);
+pub struct Keys(Vec<Value>);
+
+impl Keys {
+    /// These keys, and the piece `piece`.
+    fn with(&self, piece: Value) -> Self {
+        let mut pieces = self.0.clone();
+        pieces.push(piece);
+        Self(pieces)
+    }
+}
 
 #[php_impl]
 impl Keys {
     /// No keys, for a set of one's own.
     pub fn none() -> Self {
-        Self(lunarlight_redact::Keys::none())
+        Self(Vec::new())
     }
 
     /// The keys whose value is a credential.
     pub fn credentials() -> Self {
-        Self(lunarlight_redact::Keys::credentials())
+        Self::none().with(json!({ "set": "credentials" }))
     }
 
     /// The keys whose value is private content rather than a credential.
     pub fn private_content() -> Self {
-        Self(lunarlight_redact::Keys::private_content())
+        Self::none().with(json!({ "set": "private_content" }))
     }
 
     /// The keys that name a credential in an application's configuration.
     pub fn settings() -> Self {
-        Self(lunarlight_redact::Keys::settings())
+        Self::none().with(json!({ "set": "settings" }))
     }
 
     /// These keys, and each of `names`.
     pub fn named(&self, names: &[String]) -> Self {
-        Self(self.0.clone().named(&words(names)))
+        self.with(json!({ "named": names }))
     }
 
     /// These keys, and every key that has one of `words` anywhere in it.
     pub fn holding(&self, words: &[String]) -> Self {
-        Self(self.0.clone().holding(&self::words(words)))
+        self.with(json!({ "holding": words }))
     }
 
     /// These keys, and every key that ends with one of `endings`.
     pub fn ending(&self, endings: &[String]) -> Self {
-        Self(self.0.clone().ending(&words(endings)))
+        self.with(json!({ "ending": endings }))
     }
 
     /// These keys and the `others`.
     pub fn and(&self, others: &Keys) -> Self {
-        Self(self.0.clone().and(others.0.clone()))
+        let mut pieces = self.0.clone();
+        pieces.extend(others.0.iter().cloned());
+        Self(pieces)
     }
-}
-
-fn words(words: &[String]) -> Vec<&str> {
-    words.iter().map(String::as_str).collect()
 }
 
 /// Text that only a credential is written as, as a pattern.
 #[php_class]
 #[php(name = "Lunarlight\\Native\\Redact\\Shape")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
-pub struct Shape(lunarlight_redact::Shape);
+pub struct Shape {
+    /// The shape as the bridge's rules write it.
+    rule: Value,
+    name: String,
+}
 
 #[php_impl]
 impl Shape {
@@ -127,13 +154,15 @@ impl Shape {
     ///
     /// The package's `InvalidRule` where a pattern cannot be read.
     pub fn __construct(name: &str, pattern: &str, proof: Option<&str>) -> PhpResult<Self> {
-        let shape =
-            lunarlight_redact::Shape::new(name, pattern).map_err(|error| invalid(&error))?;
-        let shape = match proof {
-            Some(proof) => shape.proven_by(proof).map_err(|error| invalid(&error))?,
-            None => shape,
-        };
-        Ok(Self(shape))
+        let mut rule = json!({ "name": name, "pattern": pattern });
+        if let (Some(proof), Value::Object(fields)) = (proof, &mut rule) {
+            fields.insert("proof".to_owned(), json!(proof));
+        }
+        bridge::check_shape(&rule.to_string()).map_err(|failure| invalid(&failure))?;
+        Ok(Self {
+            rule,
+            name: name.to_owned(),
+        })
     }
 
     /// The shapes that ship, for a list that adds to them or leaves some out.
@@ -142,14 +171,22 @@ impl Shape {
     ///
     /// The package's `InvalidRule`, which none of them is.
     pub fn standard() -> PhpResult<Vec<Self>> {
-        let shapes = lunarlight_redact::Shape::standard().map_err(|error| invalid(&error))?;
-        Ok(shapes.into_iter().map(Self).collect())
+        let names = bridge::standard().map_err(|failure| invalid(&failure))?;
+        let names: Vec<String> = serde_json::from_str(&names).map_err(json::unreadable)?;
+        Ok(names
+            .into_iter()
+            .enumerate()
+            .map(|(standard, name)| Self {
+                rule: json!({ "standard": standard }),
+                name,
+            })
+            .collect())
     }
 
     /// What a report calls it.
     #[php(getter)]
     pub fn get_name(&self) -> String {
-        self.0.name().to_owned()
+        self.name.clone()
     }
 }
 
@@ -206,24 +243,24 @@ impl Report {
     }
 }
 
+/// What the bridge reported fired, each rule with its count.
+type Fired = BTreeMap<String, u64>;
+
 impl Report {
     /// Adds what `fired` counted.
-    fn add(&mut self, fired: &lunarlight_redact::Report) {
-        for (rule, count) in fired.iter() {
-            *self.0.entry(rule.to_owned()).or_default() += count;
+    fn add(&mut self, fired: &Fired) {
+        for (rule, count) in fired {
+            *self.0.entry(rule.clone()).or_default() += count;
         }
     }
 
     /// Adds what `fired` counted beyond what `already` did.
-    fn add_beyond(
-        &mut self,
-        fired: &lunarlight_redact::Report,
-        already: &lunarlight_redact::Report,
-    ) {
-        for (rule, count) in fired.iter() {
-            let beyond = count.saturating_sub(already.count(rule));
+    fn add_beyond(&mut self, fired: &Fired, already: &Fired) {
+        for (rule, count) in fired {
+            let before = already.get(rule).copied().unwrap_or_default();
+            let beyond = count.saturating_sub(before);
             if beyond > 0 {
-                *self.0.entry(rule.to_owned()).or_default() += beyond;
+                *self.0.entry(rule.clone()).or_default() += beyond;
             }
         }
     }

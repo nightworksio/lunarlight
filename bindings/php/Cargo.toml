@@ -27,7 +27,6 @@ lunarlight-crypto-rustcrypto = { path = "../../crates/lunarlight-crypto-rustcryp
 lunarlight-http = { path = "../../crates/lunarlight-http" }
 lunarlight-port = { path = "../../crates/lunarlight-port" }
 lunarlight-rand = { path = "../../crates/lunarlight-rand" }
-lunarlight-redact = { path = "../../crates/lunarlight-redact" }
 lunarlight-secret = { path = "../../crates/lunarlight-secret" }
 lunarlight-webhook = { path = "../../crates/lunarlight-webhook" }
 
@@ -85,7 +84,7 @@ messageformat = [
   "lunarlight-bridge/messageformat-numbers",
   "dep:serde_json",
 ]
-redact = ["dep:lunarlight-redact", "dep:lunarlight-secret", "dep:serde_json"]
+redact = ["lunarlight-bridge/redact", "dep:serde_json"]
 statement = ["lunarlight-bridge/statement", "dep:serde_json"]
 webhook = [
   "dep:jiff",
@@ -136,7 +135,6 @@ lunarlight-crypto-rustcrypto = { workspace = true, optional = true, features = [
 lunarlight-http = { workspace = true, optional = true }
 lunarlight-port = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, optional = true }
-lunarlight-redact = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
 lunarlight-webhook = { workspace = true, optional = true }
 send_wrapper = { workspace = true, optional = true }

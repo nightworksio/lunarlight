@@ -6,22 +6,22 @@ use ext_php_rs::convert::IntoZval;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendClassObject, ZendHashTable, Zval};
+use lunarlight_bridge::redact as bridge;
+use serde_json::{Value, json};
 
-use lunarlight_secret::Secret;
-
-use super::{Keys, Report, Shape, invalid, value};
-use crate::{failure, php};
+use super::{Fired, Keys, Report, Shape, invalid, value};
+use crate::{failure, json, php};
 
 /// What stands in place of what is removed, unless another is given: the
-/// marker of `lunarlight-secret`, as the engine's own default is.
-const MARKER: &str = lunarlight_secret::REDACTED;
+/// bridge's, which is the engine's own default.
+const MARKER: &str = bridge::MARKER;
 
 /// Removes credentials, by every rule it was made with at once.
 #[php_class]
 #[php(name = "Lunarlight\\Native\\Redact\\Redactor")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
 pub struct Redactor {
-    engine: lunarlight_redact::Redactor,
+    engine: bridge::Redactor,
     marker: String,
 }
 
@@ -47,9 +47,10 @@ impl Redactor {
         shapes: Option<&ZendHashTable>,
         known: Option<&ZendHashTable>,
     ) -> PhpResult<Self> {
-        let mut builder = lunarlight_redact::Redactor::builder().marker(&marker);
+        let mut rules = serde_json::Map::new();
+        rules.insert("marker".to_owned(), json!(marker));
         if let Some(keys) = keys {
-            builder = builder.keys(keys.0.clone());
+            rules.insert("keys".to_owned(), json!(keys.0));
         }
         if let Some(shapes) = shapes {
             let mut given = Vec::new();
@@ -57,9 +58,9 @@ impl Redactor {
                 let shape = shape
                     .extract::<ClassRef<Shape>>()
                     .ok_or_else(|| crate::failure::type_error("a shape was expected"))?;
-                given.push(shape.0.clone());
+                given.push(shape.rule.clone());
             }
-            builder = builder.shapes(given);
+            rules.insert("shapes".to_owned(), Value::Array(given));
         }
         let mut secrets = Vec::new();
         for (key, given) in known.into_iter().flat_map(ZendHashTable::iter) {
@@ -71,38 +72,45 @@ impl Redactor {
                     .map_err(|_| not_text("the name of a known value"))?;
                 for value in values.values() {
                     if let Some(value) = known_value(value)? {
-                        secrets.push(Secret::named(name.clone(), value));
+                        secrets.push(json!({ "value": value, "name": name }));
                     }
                 }
             } else if let Some(value) = known_value(given)? {
                 secrets.push(match key {
-                    ext_php_rs::types::ArrayKey::Long(_) => Secret::new(value),
-                    name => Secret::named(
-                        String::from_utf8(super::value::key_bytes(&name))
+                    ext_php_rs::types::ArrayKey::Long(_) => json!({ "value": value }),
+                    name => json!({
+                        "value": value,
+                        "name": String::from_utf8(super::value::key_bytes(&name))
                             .map_err(|_| not_text("the name of a known value"))?,
-                        value,
-                    ),
+                    }),
                 });
             }
         }
-        let engine = builder
-            .known(secrets)
-            .build()
-            .map_err(|error| invalid(&error))?;
+        rules.insert("known".to_owned(), Value::Array(secrets));
+        let engine = bridge::Redactor::new(&Value::Object(rules).to_string())
+            .map_err(|failure| invalid(&failure))?;
         Ok(Self { engine, marker })
     }
 
     /// `text` without what the rules match, adding what fired to `report`.
+    ///
+    /// # Errors
+    ///
+    /// None in practice: the bridge answers JSON of the shape it writes.
     #[php(sensitive(text))]
-    pub fn text(&self, text: BinarySlice<u8>, report: Option<&mut Report>) -> Binary<u8> {
+    pub fn text(
+        &self,
+        text: BinarySlice<u8>,
+        report: Option<&mut Report>,
+    ) -> PhpResult<Binary<u8>> {
         let mut fired = Report::default();
-        let redacted = redacted(&self.engine, text.into(), &mut fired);
+        let redacted = redacted(&self.engine, text.into(), &mut fired)?;
         if let Some(report) = report {
             for (rule, count) in fired.0 {
                 *report.0.entry(rule).or_default() += count;
             }
         }
-        Binary::from(redacted)
+        Ok(Binary::from(redacted))
     }
 
     /// `value` without whatever is under one of the keys, at any depth, and
@@ -141,7 +149,7 @@ impl Redactor {
         })?;
         let report = ZendClassObject::new(Report::default()).into_zval(false)?;
         Ok(Stream {
-            engine: self.engine.stream().longest_line(longest),
+            engine: self.engine.stream(Some(longest)),
             report,
         })
     }
@@ -166,6 +174,24 @@ fn known_value(value: &Zval) -> PhpResult<Option<String>> {
         .map_err(|_| not_text("a known value"))
 }
 
+/// What the bridge answers of a text: what is left of it, and what fired.
+pub(super) fn text(engine: &bridge::Redactor, text: &str) -> PhpResult<(String, Fired)> {
+    let answer = json::read(&engine.text(text))?;
+    let left = answer
+        .get("text")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    Ok((left.to_owned(), fired(answer.get("report"))?))
+}
+
+/// What fired, as the bridge reports it.
+pub(super) fn fired(report: Option<&Value>) -> PhpResult<Fired> {
+    report.map_or_else(
+        || Ok(Fired::new()),
+        |report| serde_json::from_value(report.clone()).map_err(json::unreadable),
+    )
+}
+
 /// That `what` is not UTF-8, which is all the engine's rules are made of.
 pub(super) fn not_text(what: &str) -> PhpException {
     crate::failure::type_error(format!(
@@ -178,26 +204,26 @@ pub(super) fn not_text(what: &str) -> PhpException {
 /// UTF-8 stays UTF-8: a caller's shape may match half a character, and what
 /// is left of it is written as U+FFFD. Bytes that are not UTF-8 come back as
 /// bytes, which a stream answers exactly as the text would be.
+///
+/// # Errors
+///
+/// None in practice: the bridge answers JSON of the shape it writes.
 pub(super) fn redacted(
-    engine: &lunarlight_redact::Redactor,
+    engine: &bridge::Redactor,
     text: &[u8],
     report: &mut Report,
-) -> Vec<u8> {
-    let mut fired = lunarlight_redact::Report::default();
-    let redacted = if let Ok(text) = std::str::from_utf8(text) {
-        engine
-            .text_reported(text, &mut fired)
-            .into_owned()
-            .into_bytes()
+) -> PhpResult<Vec<u8>> {
+    let (redacted, fired) = if let Ok(text) = std::str::from_utf8(text) {
+        let (left, fired) = self::text(engine, text)?;
+        (left.into_bytes(), fired)
     } else {
-        let mut stream = engine.stream().longest_line(text.len().max(64 * 1024));
+        let mut stream = engine.stream(Some(text.len().max(64 * 1024)));
         let mut out = stream.push(text);
         out.extend(stream.finish());
-        fired = stream.report().clone();
-        out
+        (out, fired(Some(&json::read(&stream.report())?))?)
     };
     report.add(&fired);
-    redacted
+    Ok(redacted)
 }
 
 /// Redacts text that arrives in pieces.
@@ -205,7 +231,7 @@ pub(super) fn redacted(
 #[php(name = "Lunarlight\\Native\\Redact\\Stream")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
 pub struct Stream {
-    engine: lunarlight_redact::Stream,
+    engine: bridge::Stream,
     /// The `Report` it keeps up to date, the same object for its life.
     report: Zval,
 }
@@ -251,8 +277,9 @@ impl Stream {
             .report
             .try_extract::<ClassRefMut<Report>>()
             .map_err(PhpException::from)?;
+        let fired = fired(Some(&json::read(&self.engine.report())?))?;
         report.0.clear();
-        report.add(self.engine.report());
+        report.add(&fired);
         Ok(())
     }
 }

@@ -10,7 +10,12 @@ use ext_php_rs::{
 };
 use serde_json::Value;
 
-#[cfg(any(feature = "locale", feature = "messageformat", feature = "statement"))]
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "statement"
+))]
 /// The JSON the bridge answered, read.
 ///
 /// # Errors
@@ -20,7 +25,12 @@ pub(crate) fn read(answer: &str) -> Result<Value, PhpException> {
     serde_json::from_str(answer).map_err(unreadable)
 }
 
-#[cfg(any(feature = "locale", feature = "messageformat", feature = "statement"))]
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "statement"
+))]
 /// That what the bridge answered cannot be read as JSON of the shape it
 /// writes, which it never answers: an `Error`.
 pub(crate) fn unreadable(error: serde_json::Error) -> PhpException {
