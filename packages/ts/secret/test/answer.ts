@@ -2,16 +2,21 @@
 // value only where it was exposed.
 
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
-import { Secret, SecretText, isSecret } from '../src/index.ts';
+import { Secret, SecretText, excerpt, isSecret } from '../src/index.ts';
 import { answered } from './lines.ts';
 
 /**
- * What this package answers for `input`: what a secret shows, every answer to each line of a
- * vector of `vectors/secret/withheld/`, or whether a setting's name holds a credential.
+ * What this package answers for `input`: what a secret shows, an excerpt of `vectors/secret/excerpt/`,
+ * every answer to each line of a vector of `vectors/secret/withheld/`, or whether a setting's name
+ * holds a credential.
  */
 export function answer(input: Fields): unknown {
     if ('value' in input) {
         return shown(fields(input, ['value', 'name', 'around']));
+    }
+    if ('most' in input) {
+        const { said, most } = fields(input, ['said', 'most']);
+        return excerpt(text(said), Number(most));
     }
     if ('lines' in input) {
         return list(fields(input, ['lines'])['lines']).map((line) => answered(text(line)));

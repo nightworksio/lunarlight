@@ -78,8 +78,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Cron and quiet hours, the calendar as numbers, and each zone read through `Intl`, which
     // answers offsets alone, so the instant a skipped minute jumps to is searched for.
     schedule: 3_400,
-    // With the withholder, which takes credentials out of another service's words.
-    secret: 2_500,
+    // With the withholder, which takes credentials out of another service's words and cuts an
+    // excerpt of them once they are withheld.
+    secret: 2_600,
     shown: 700,
     // The parser fed in any chunks, the frame writer and the reconnect state.
     sse: 2_100,

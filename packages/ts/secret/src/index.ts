@@ -25,6 +25,7 @@ export { REDACTED, Secret, inspectedAsRedacted } from './secret.ts';
 export { type Segment, SecretText } from './text.ts';
 export {
     Withholder,
+    excerpt,
     withheld,
     withheldBy,
     withheldText,

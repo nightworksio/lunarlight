@@ -1,6 +1,14 @@
 import { expect, test } from 'vitest';
 
-import { isSecret, login, plainName, withheld, withoutCredentials } from '../src/index.ts';
+import {
+    Withholder,
+    excerpt,
+    isSecret,
+    login,
+    plainName,
+    withheld,
+    withoutCredentials,
+} from '../src/index.ts';
 
 /** A stand-in for a credential, assembled so no value that reads as one sits in this source. */
 const SECRET = ['abcdef', '1234', '567890'].join('');
@@ -130,6 +138,22 @@ test.each([
     const once = withheld(line);
     expect(once).toBe(shown);
     expect(withheld(once)).toBe(once);
+});
+
+test('an excerpt is withheld before it is cut, and the cut again', () => {
+    // A URL's password is known by the `@` after it, which a cut before it takes away.
+    const said = `refused https://ana:${'x'.repeat(40)}@host.example`;
+    const shown = 'refused https://[REDACTED]@host.example';
+    for (let most = 0; most <= said.length; most += 1) {
+        expect(excerpt(said, most), String(most)).toBe(shown.slice(0, most));
+    }
+    expect(excerpt('é€\u{1F600}b', 3)).toBe('é€\u{1F600}');
+    expect(excerpt('\u{1F600}\u{1F600}', 1)).toBe('\u{1F600}');
+    expect(excerpt('abc', Number.MAX_SAFE_INTEGER)).toBe('abc');
+    expect(excerpt('token: a b', 8)).toBe('token: [REDACTED]');
+    expect(Withholder.of('(set, not shown)')?.excerpt(said, 100)).toBe(
+        'refused https://(set, not shown)@host.example',
+    );
 });
 
 test('every address in a value loses its login', () => {

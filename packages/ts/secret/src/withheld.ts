@@ -72,6 +72,21 @@ export class Withholder {
     }
 
     /**
+     * At most `most` characters of `said`, withheld before it is cut, so that a credential the cut
+     * goes through is withheld whole: a URL's password is known by the `@` after it, which a cut
+     * before it takes away. A character is a code point, as Rust counts one.
+     *
+     * A credential that starts inside the excerpt ends within a few hundred characters of it, so
+     * four times as many, and 1024 at the least, are withheld before the cut. The cut is withheld
+     * again: what reads as a sentence whole, such as `token: a b`, can read as a credential cut
+     * short, and is withheld as one, which may make the excerpt longer.
+     */
+    excerpt(said: string, most: number): string {
+        const read = first(said, Math.max(4 * most, 1024));
+        return this.withheldText(first(this.withheldText(read), most));
+    }
+
+    /**
      * One line as it is safe to show: a setting whose name is not vouched for keeps its name and
      * loses its value.
      *
@@ -274,6 +289,16 @@ function lines(text: string): string[] {
     return last === '' ? ended : [...ended, last];
 }
 
+/**
+ * At most the first `most` code points of `text`. They are within twice as many code units, and a
+ * pair the slice cuts in two falls after them.
+ */
+function first(text: string, most: number): string {
+    return Array.from(text.slice(0, 2 * most))
+        .slice(0, most)
+        .join('');
+}
+
 const standard = Withholder.of();
 
 /** One line of prose as it is safe to show. See {@link Withholder.withheld}. */
@@ -289,6 +314,11 @@ export function withheldBy(line: string, vouchedFor: (name: string) => boolean):
 /** Every line of `text`, each withheld where it carries a credential. */
 export function withheldText(text: string): string {
     return standard.withheldText(text);
+}
+
+/** At most `most` characters of `said`, withheld before it is cut. See {@link Withholder.excerpt}. */
+export function excerpt(said: string, most: number): string {
+    return standard.excerpt(said, most);
 }
 
 /** A value with anything after its question mark withheld. */
