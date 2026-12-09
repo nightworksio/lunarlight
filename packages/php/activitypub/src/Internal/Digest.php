@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\ActivityPub\Internal;
 
+use Lunarlight\Bytes\Base64;
 use Lunarlight\Http\Item;
 use Lunarlight\Http\Structured;
 use Lunarlight\Http\StructuredError;
