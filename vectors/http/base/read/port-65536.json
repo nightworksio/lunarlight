@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/read/port-65536",
+  "input": {
+    "text": "https://api.example:65536/v1",
+    "plain": "refused"
+  },
+  "expect": {
+    "error": "host"
+  }
+}

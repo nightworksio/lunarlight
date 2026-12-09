@@ -195,3 +195,33 @@ fn a_url_led_to_shows_its_origin_alone() {
         assert_eq!(shown.expose().as_str(), url);
     }
 }
+
+#[test]
+fn a_port_is_16_bits_with_any_zeros_before_it() {
+    for port in [
+        "0",
+        "1",
+        "443",
+        "65535",
+        "065535",
+        "0000000000000000000080",
+        "00",
+    ] {
+        let text = format!("https://api.example:{port}/v1");
+        assert_eq!(fault(&text, Plain::Refused), None, "{text}");
+    }
+    let long = "9".repeat(40);
+    for port in ["65536", "99999", "100000", "4294967297", long.as_str()] {
+        let text = format!("https://api.example:{port}/v1");
+        assert_eq!(fault(&text, Plain::Refused), Some(Fault::Host), "{text}");
+        assert_eq!(origin_of(&text), None, "{text}");
+    }
+    assert_eq!(
+        origin_of("https://api.example:065535/").as_deref(),
+        Some("https://api.example:65535")
+    );
+    assert_eq!(
+        fault("https://[::1]:65536/", Plain::Refused),
+        Some(Fault::Host)
+    );
+}

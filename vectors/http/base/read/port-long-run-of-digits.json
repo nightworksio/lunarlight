@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/read/port-long-run-of-digits",
+  "input": {
+    "text": "https://api.example:9999999999999999999999999999999999999999/v1",
+    "plain": "refused"
+  },
+  "expect": {
+    "error": "host"
+  }
+}

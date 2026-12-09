@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/read/port-2-to-the-32-plus-1",
+  "input": {
+    "text": "https://api.example:4294967297/v1",
+    "plain": "refused"
+  },
+  "expect": {
+    "error": "host"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "base/read/port-65535-zeros-before",
+  "input": {
+    "text": "https://api.example:0065535/v1",
+    "plain": "refused"
+  },
+  "expect": {
+    "ok": {
+      "origin": "https://api.example:65535",
+      "path": "/v1",
+      "query": null
+    }
+  }
+}

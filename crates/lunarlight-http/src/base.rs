@@ -55,7 +55,7 @@ pub enum Fault {
     Plain,
     /// Its authority has a login: a user, and perhaps a password.
     Login,
-    /// It has no host, or a port that is not digits.
+    /// It has no host, or a port that is not digits or is past 65535.
     Host,
     /// It has a query, where it is a base.
     Query,
@@ -88,7 +88,7 @@ impl fmt::Display for Fault {
             Self::Scheme => "the URL is neither https nor http",
             Self::Plain => "the URL is plain http to a host it may not be sent to",
             Self::Login => "the URL has a login in it",
-            Self::Host => "the URL has no host, or a port that is not a number",
+            Self::Host => "the URL has no host, or a port that is not a number up to 65535",
             Self::Query => "the URL has a query",
             Self::Fragment => "the URL has a fragment",
         })
@@ -337,8 +337,19 @@ pub fn led(url: &str) -> SecretText {
     shown.unwrap_or_else(|| SecretText::secret(Secret::new(url.to_owned())))
 }
 
+/// The largest port, 2^16 − 1.
+const MOST_PORT: u32 = 65_535;
+
+/// The digits of the largest port, zeros before it left out.
+const MOST_PORT_DIGITS: usize = 5;
+
 /// The host of `authority` and its port, where it has a host and any port
-/// is digits.
+/// is digits that name a port: 65535 at most, with any zeros before.
+///
+/// A port is 16 bits on the wire, and a parser that reads a larger number
+/// as one wraps it or refuses it, each its own way; so a larger one is no
+/// port, and the digits are counted before any is read as a number, so a
+/// long run of them is refused without overflow.
 fn host_and_port(authority: &str) -> Option<(&str, Option<&str>)> {
     let (host, port) = if authority.starts_with('[') {
         let end = authority.find(']')?.checked_add(1)?;
@@ -354,8 +365,16 @@ fn host_and_port(authority: &str) -> Option<(&str, Option<&str>)> {
             None => (authority, None),
         }
     };
-    let digits =
-        port.is_none_or(|port| !port.is_empty() && port.bytes().all(|byte| byte.is_ascii_digit()));
+    let digits = port.is_none_or(|port| {
+        let significant = port.trim_start_matches('0');
+        !port.is_empty()
+            && port.bytes().all(|byte| byte.is_ascii_digit())
+            && significant.len() <= MOST_PORT_DIGITS
+            && (significant.is_empty()
+                || significant
+                    .parse::<u32>()
+                    .is_ok_and(|port| port <= MOST_PORT))
+    });
     (!host.is_empty() && host != "[]" && digits).then_some((host, port))
 }
 

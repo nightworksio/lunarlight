@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "base/origin/port-zeros-before",
+  "input": {
+    "url": "https://api.example:065535/"
+  },
+  "expect": {
+    "ok": "https://api.example:65535"
+  }
+}

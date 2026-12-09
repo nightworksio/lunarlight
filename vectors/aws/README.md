@@ -61,8 +61,8 @@ read as the `http` vectors read a base with plain HTTP allowed, byte by
 byte and kept as written: it is `bad_url` where it is not `https://` or
 `http://` in lower case followed by a host, holds a byte that is not
 printable ASCII, or has a login, even an empty one, a port that is not
-digits, a query or a fragment. The host and the port are not read further,
-so `http://localhost:65536` is a base.
+digits or is past 65535, a query or a fragment. The host is not read
+further.
 
 ## `configured`: the endpoint the variables name
 
