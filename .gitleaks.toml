@@ -72,3 +72,25 @@ condition = "AND"
 targetRules = ["generic-api-key"]
 paths = ['''^fuzz/webhook\.dict$''']
 regexes = ['''^x-hubspot-signature-v3$''']
+
+# Web Push's vectors and tests: the auth secret of RFC 8291's example
+# (section 5), in standard and URL-safe Base64, and a secret one byte short
+# of it that a vector holds to be refused.
+[[allowlists]]
+description = "RFC 8291's example auth secret in the push vectors and tests"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = [
+    '''^vectors/crypto/push-(open|seal)/[a-z0-9-]+\.json$''',
+    '''^packages/(php|ts)/crypto(-rustcrypto)?/tests?/[A-Za-z.]+\.(php|ts)$''',
+]
+regexes = ['''^BTBZMqHH6r4Tts7J[/_]aSIgg(==)?$''', '''^MFkyocfqvhO2zsn9pIiC$''']
+
+# The PHP adapter hands OpenSSL a key it wraps in PEM from DER it built at
+# that moment: the block's first line is followed by code, not a key.
+[[allowlists]]
+description = "a PEM block's first line written in the PHP adapter's code"
+condition = "AND"
+targetRules = ["private-key"]
+paths = ['''^packages/php/crypto-rustcrypto/src/Agreement\.php$''']
+regexes = ['''^-----BEGIN EC PRIVATE KEY-----\\n" \. ''']
