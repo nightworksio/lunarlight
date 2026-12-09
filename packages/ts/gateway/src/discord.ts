@@ -14,7 +14,12 @@
 import { Backoff, share } from '@nightworksio/lunarlight-backoff';
 import { debugQuoted, utf8 } from '@nightworksio/lunarlight-bytes';
 import { quoted } from '@nightworksio/lunarlight-json';
-import { Secret, SecretText, inspectedAsRedacted } from '@nightworksio/lunarlight-secret';
+import {
+    inspectedAs,
+    inspectedAsRedacted,
+    Secret,
+    SecretText,
+} from '@nightworksio/lunarlight-secret';
 
 import {
     AFRESH_FROM,
@@ -856,16 +861,7 @@ export class Session {
     }
 }
 
-Object.defineProperty(Session.prototype, Symbol.for('nodejs.util.inspect.custom'), {
-    value(
-        this: Session,
-        _depth: number,
-        options: object,
-        inspect: (value: unknown, options: object) => string,
-    ): string {
-        return `Session ${inspect(this.toJSON(), options)}`;
-    },
-});
+inspectedAs(Session, 'Session', (one) => one.toJSON());
 
 /**
  * The frames a window holds back for the beats of a connection that beats `every` milliseconds: as

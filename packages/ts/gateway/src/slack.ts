@@ -12,7 +12,12 @@ import { Backoff } from '@nightworksio/lunarlight-backoff';
 import { debugQuoted, utf8 } from '@nightworksio/lunarlight-bytes';
 import type { HttpRequest, HttpResponse, Unanswered } from '@nightworksio/lunarlight-http';
 import { quoted } from '@nightworksio/lunarlight-json';
-import { Secret, SecretText, inspectedAsRedacted } from '@nightworksio/lunarlight-secret';
+import {
+    inspectedAs,
+    inspectedAsRedacted,
+    Secret,
+    SecretText,
+} from '@nightworksio/lunarlight-secret';
 
 import { LINK_DISABLED, MOST_CODE, OPEN, REFUSED, SHORTEST_LIFETIME } from './slack/protocol.ts';
 import { type Random, draw } from './draw.ts';
@@ -672,16 +677,7 @@ export class Session {
     }
 }
 
-Object.defineProperty(Session.prototype, Symbol.for('nodejs.util.inspect.custom'), {
-    value(
-        this: Session,
-        _depth: number,
-        options: object,
-        inspect: (value: unknown, options: object) => string,
-    ): string {
-        return `Session ${inspect(this.toJSON(), options)}`;
-    },
-});
+inspectedAs(Session, 'Session', (one) => one.toJSON());
 
 /**
  * What `answer`, whose body `root` says it is not `ok`, says of the connection asked for: the token
