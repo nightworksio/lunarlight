@@ -2,8 +2,9 @@
 // asks for, whether a response refuses for a rate limit and for how long, a structured field's
 // dictionary, a host name, a base a credential may be sent below, a reference resolved against a
 // base, the links a response points onward with and an RFC 3339 timestamp; cookies read and
-// written; an idempotency key made, carried and read; a media type read; percent-encoding written
-// and read; and a conversation with a service held as values, which sends nothing itself.
+// written; an idempotency key made, carried and read; how a request went unanswered; a media type
+// read; percent-encoding written and read; and a conversation with a service held as values, which
+// sends nothing itself.
 
 export { Base, BaseError, type BaseFault, type Plain, originOf } from './base.ts';
 export {
@@ -86,4 +87,5 @@ export {
     StructuredError,
     dictionary,
 } from './structured.ts';
+export { HttpError, type Unanswered, connected, unsent } from './unanswered.ts';
 export { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP, type Timestamp, timestamp } from './timestamp.ts';

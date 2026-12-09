@@ -1,5 +1,5 @@
 // What this package answers for a vector of `vectors/http/date/`, `retry-after/`,
-// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `link/`, `percent/`, `media/`, `cookie/` and `idempotency/`, here and inside
+// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/` and `unanswered/`, here and inside
 // workerd, as the Rust crate's `tests/vectors.rs` describes them.
 
 import { Secret } from '@nightworksio/lunarlight-secret';
@@ -11,6 +11,7 @@ import {
     type Headers,
     HostName,
     HostNameError,
+    HttpError,
     IdempotencyKey,
     IdempotencyKeyError,
     type Item,
@@ -30,6 +31,9 @@ import {
     percentDecodeText,
     percentEncode,
     type Plain,
+    type Unanswered,
+    connected,
+    unsent,
     cookieHeader,
     cookiesOf,
     rateLimitWait,
@@ -78,6 +82,9 @@ export function answer(input: Fields): unknown {
                   parameters: media.parameters(),
                   written: media.written(),
               };
+    }
+    if (path.startsWith('unanswered/')) {
+        return unanswered(input, path);
     }
     if (path.startsWith('idempotency/')) {
         return idempotency(input, path);
@@ -240,6 +247,31 @@ function cookie(input: Fields, path: string): unknown {
         written = written.sameSite(text(sameSite) as SameSite);
     }
     return written.header().expose();
+}
+
+/** What a case below `unanswered/` asks: what a way to go unanswered says, or the error it makes. */
+function unanswered(input: Fields, path: string): unknown {
+    const kind = text(input['kind']) as Unanswered;
+    if (path.startsWith('unanswered/kind/')) {
+        fields(input, ['case', 'kind']);
+        return { unsent: unsent(kind), connected: connected(kind) };
+    }
+    if (!path.startsWith('unanswered/error/')) {
+        throw new TypeError(`${path} is no case of going unanswered`);
+    }
+    fields(input, ['case', 'kind', 'url', 'reason', 'attempts']);
+    const attempts = input['attempts'];
+    if (typeof attempts !== 'number') {
+        throw new TypeError(`${JSON.stringify(attempts)} is no count`);
+    }
+    const error = new HttpError(kind, text(input['url']), text(input['reason']), attempts);
+    return {
+        kind: error.kind,
+        url: error.url,
+        reason: error.reason,
+        attempts: error.attempts,
+        connected: error.connected(),
+    };
 }
 
 /** What a case below `idempotency/` asks: a key checked, made from random bytes, or read. */
