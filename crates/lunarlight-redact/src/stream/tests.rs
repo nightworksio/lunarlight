@@ -335,6 +335,37 @@ fn a_line_in_many_pieces_is_not_read_again_for_each() {
     assert!(twice < once * 5 / 2, "{once} {twice}");
 }
 
+/// Where a private key can be found, a stream reads what it wrote again as
+/// often as the whole text is read, and what is left after the last reading
+/// goes as a line, however the text is cut.
+#[test]
+fn a_stream_reads_again_as_often_as_the_whole_text_where_a_key_can_be_found() {
+    let mut shapes = Shape::standard().unwrap();
+    shapes.push(Shape::new("end", "x$").unwrap());
+    let redactor = Redactor::builder()
+        .keys(Keys::none())
+        .shapes(shapes)
+        .build()
+        .unwrap();
+    let text = "ok\naxxxxxxxx\nok\naxxxxxxxxx\nok";
+    let expected = whole(&redactor, text);
+    let eight = "[REDACTED]".repeat(8);
+    assert_eq!(expected.0, format!("ok\na{eight}\nok\n[REDACTED]\nok"));
+    let bytes = text.as_bytes();
+    for at in 0..=bytes.len() {
+        let pieces = [&bytes[..at], &bytes[at..]];
+        assert_eq!(streamed(redactor.stream(), pieces), expected, "cut at {at}");
+    }
+    for size in 1..8 {
+        let pieces = bytes.chunks(size);
+        assert_eq!(
+            streamed(redactor.stream(), pieces),
+            expected,
+            "in pieces of {size}"
+        );
+    }
+}
+
 /// What the first reading wrote is read again, where a private key can be
 /// found, only as far as a reading finds something or holds something: a
 /// text with nothing in it is read again once, and not as often as a text

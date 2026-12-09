@@ -1,0 +1,32 @@
+{
+  "component": "redact",
+  "case": "stream/read-again-as-often-as-a-whole-text-where-a-private-key-can-be-found",
+  "input": {
+    "rules": {
+      "keys": {},
+      "shapes": [
+        {
+          "name": "key",
+          "pattern": "-----(BEGIN|END) (?:[A-Z0-9]{1,16} ){0,2}PRIV<>ATE KEY"
+        },
+        {
+          "name": "end",
+          "pattern": "x$"
+        }
+      ]
+    },
+    "pieces": [
+      "ok\naxxxx",
+      "xxxx\nok\nax",
+      "xxxxxxxx\nok"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "ok\na[REDACTED][REDACTED][REDACTED][REDACTED][REDACTED][REDACTED][REDACTED][REDACTED]\nok\n[REDACTED]\nok",
+      "report": {
+        "shape:end": 17
+      }
+    }
+  }
+}
