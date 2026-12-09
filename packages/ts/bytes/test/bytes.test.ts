@@ -15,6 +15,7 @@ import {
     sha256,
     textOf,
     utf8,
+    validUpTo,
 } from '../src/index.ts';
 import { answer } from './answer.ts';
 import { cases } from './workerd.ts';
@@ -51,6 +52,23 @@ test('bytes are read strictly or with replacements, and a mark in front is kept'
     expect(lossy(Uint8Array.of(0xa9))).toBe(at(0xfffd));
     expect(textOf(Uint8Array.of(0xa9))).toBeUndefined();
     expect(textOf(Uint8Array.of(0x61))).toBe('a');
+});
+
+test('the bytes that are UTF-8 are counted to the first piece that is none', () => {
+    const cases: readonly (readonly [readonly number[], number])[] = [
+        [[], 0],
+        [[0x61, 0x62, 0x63], 3],
+        [[0xc3, 0xa9, 0xef, 0xbf, 0xbd], 5],
+        [[0xef, 0xbf, 0x61], 0],
+        [[0x61, 0xef, 0xbf], 1],
+        [[0xc3, 0xa9, 0xc3, 0xc3, 0xa9], 2],
+        [[0x61, 0x62, 0xff, 0xc3, 0xa9], 2],
+        [[0xf0, 0x9f, 0x98], 0],
+        [[0xed, 0xa0, 0x80], 0],
+    ];
+    for (const [bytes, valid] of cases) {
+        expect(validUpTo(Uint8Array.from(bytes)), String(bytes)).toBe(valid);
+    }
 });
 
 test('runs of bytes are joined in their order', () => {

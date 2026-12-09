@@ -28,6 +28,24 @@ export function lossy(bytes: Uint8Array): string {
     return LOSSY.decode(bytes);
 }
 
+/**
+ * How many bytes at the start of `bytes` are UTF-8: where the first piece that is none starts, as
+ * Rust's `Utf8Error::valid_up_to` counts them, or all of them where every one is. A lossy reading
+ * gives each piece that is none one U+FFFD, so the first character it reads that is not the bytes
+ * it stands at is where that piece starts.
+ */
+export function validUpTo(bytes: Uint8Array): number {
+    let at = 0;
+    for (const character of lossy(bytes)) {
+        const written = utf8(character);
+        if (!same(written, bytes.subarray(at, at + written.length))) {
+            break;
+        }
+        at += written.length;
+    }
+    return at;
+}
+
 /** `parts` one after another, as one run of bytes. */
 export function joined(parts: readonly Uint8Array[]): Bytes {
     const all = new Uint8Array(parts.reduce((length, part) => length + part.length, 0));

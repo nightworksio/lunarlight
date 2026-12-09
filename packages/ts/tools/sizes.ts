@@ -13,9 +13,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // `crypto-rustcrypto`.
     activitypub: 11_200,
     backoff: 900,
-    // With SHA-256, which a package that needs a digest at once takes from here, and ASCII's case
-    // both ways.
-    bytes: 2_100,
+    // With SHA-256, which a package that needs a digest at once takes from here, ASCII's case
+    // both ways, and where bytes stop being UTF-8. Raised once to hold what the packages share.
+    bytes: 2_500,
     cassette: 12_000,
     clock: 300,
     // A `.env` and an INI reader and editor, Qt's escapes and typed values with them, regions, the

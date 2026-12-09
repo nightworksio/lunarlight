@@ -19,4 +19,5 @@ export {
     textOf,
     upper,
     utf8,
+    validUpTo,
 } from './text.ts';
