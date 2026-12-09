@@ -18,6 +18,7 @@ publish.workspace = true
 default = [
     "clock",
     "crypto",
+    "described",
     "egress",
     "files",
     "http",
@@ -30,6 +31,9 @@ default = [
 ]
 clock = ["dep:jiff", "dep:lunarlight-clock"]
 crypto = ["dep:lunarlight-crypto", "dep:lunarlight-secret"]
+# The values a vector describes rather than writes out, read back from the
+# JSON an answer is.
+described = ["dep:serde_json"]
 # An answer can be late, on the fake clock's timer, so the fakes of these two
 # need a clock.
 egress = ["clock", "dep:lunarlight-egress"]
@@ -59,6 +63,7 @@ lunarlight-secret = { workspace = true, optional = true }
 lunarlight-store = { workspace = true, optional = true }
 lunarlight-store-spin = { workspace = true, optional = true }
 lunarlight-webhook = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
 
 [dev-dependencies]
 # The SQL suite is proved on a real database, which no fake of one can stand in

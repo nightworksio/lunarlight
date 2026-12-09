@@ -9,7 +9,9 @@
 //! A runner finds its vectors with [`read`], or [`files`] where a vector's
 //! input is a file beside it, which read its whole directory when the test
 //! runs, and hands the cases here. The architecture rules check
-//! that every runner does.
+//! that every runner does. A runner whose vectors describe a value rather
+//! than write it out reads its answers back with [`described`], behind the
+//! feature of that name.
 //!
 //! ```
 //! use lunarlight_testkit::vectors::answer_every;
@@ -22,6 +24,9 @@
 use std::collections::BTreeMap;
 use std::fmt;
 use std::path::Path;
+
+#[cfg(feature = "described")]
+pub mod described;
 
 use crate::golden::{read as read_file, walk};
 use crate::round_trip::guarded;
