@@ -77,6 +77,11 @@ allow = [
   "ISC",
   "Unicode-3.0",
   "Zlib",
+  # The workspace's own crates, which name the Hippocratic License 3.0 by
+  # the SPDX form for a licence the list has no identifier for (NOTICE.md).
+  # They are judged as every other crate is, so one that names another
+  # licence, or none, fails.
+  "LicenseRef-Hippocratic-3.0",
 ]
 confidence-threshold = 0.9
 unused-allowed-license = "allow"
@@ -88,13 +93,6 @@ exceptions = [
   { crate = "libbz2-rs-sys", allow = ["bzip2-1.0.6"] },
   { crate = "ppmd-rust", allow = ["CC0-1.0", "MIT-0"] },
 ]
-
-# The workspace's own crates are under the Hippocratic License 3.0, which has
-# no SPDX identifier to allow (NOTICE.md). They are unpublished until 0.1.0,
-# and an unpublished crate is not a dependency whose licence needs judging.
-# At 0.1.0 this becomes a `clarify` entry per crate.
-[licenses.private]
-ignore = true
 
 [sources]
 unknown-registry = "deny"

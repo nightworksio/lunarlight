@@ -5,7 +5,7 @@
 name = "lunarlight-fuzz"
 version = "0.0.0"
 edition = "2024"
-license-file = "../LICENSE.md"
+license = "LicenseRef-Hippocratic-3.0"
 publish = false
 
 [package.metadata]

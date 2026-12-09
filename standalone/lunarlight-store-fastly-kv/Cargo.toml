@@ -7,7 +7,7 @@
 version = "0.0.0"
 edition = "2024"
 rust-version = "1.95"
-license-file = "../../LICENSE.md"
+license = "LicenseRef-Hippocratic-3.0"
 repository = "https://github.com/nightworksio/lunarlight"
 authors = ["NightWorksIO"]
 publish = false
@@ -34,7 +34,7 @@ description = "The key-value port over a Fastly KV store"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license-file.workspace = true
+license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish.workspace = true

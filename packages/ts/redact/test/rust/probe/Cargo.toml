@@ -4,6 +4,7 @@
 name = "lunarlight-redact-probe"
 version = "0.0.0"
 edition = "2024"
+license = "LicenseRef-Hippocratic-3.0"
 publish = false
 
 [dependencies]

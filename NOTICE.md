@@ -50,12 +50,14 @@ Check that this suits your project before you depend on one.
 
 ## The `license` fields
 
-Every crate's manifest names the licence by file, `license-file =
-"LICENSE.md"`, because the SPDX licence list has no identifier for
-Hippocratic-3.0 yet (version 2.1 is registered, and 3.0 waits on an open
-registration request). The Composer and npm packages will say
-`Hippocratic-3.0`, the identifier the wider ecosystem will recognise once
-the registration lands, and this notice is the attribution until then.
+Every Cargo manifest, Composer package and npm package names the licence
+as `LicenseRef-Hippocratic-3.0`, the form SPDX gives a licence that its
+list has no identifier for: version 2.1 of the Hippocratic License is
+registered, and 3.0 waits on an open registration request. `LICENSE.md`
+is the text the identifier stands for, and this notice is the
+attribution. A project that checks the licences of its dependencies, as
+`cargo deny` does, allows the identifier once, and needs no
+clarification of its own for each crate.
 
 ## Attribution
 

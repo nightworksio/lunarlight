@@ -14,8 +14,9 @@ version = "0.0.0"
 edition = "2024"
 rust-version = "1.95"
 # The Hippocratic License 3.0 has no SPDX identifier yet, so the licence is
-# named by its file (NOTICE.md).
-license-file = "LICENSE.md"
+# named by the SPDX form for one that has none, whose text is LICENSE.md
+# (NOTICE.md).
+license = "LicenseRef-Hippocratic-3.0"
 repository = "https://github.com/nightworksio/lunarlight"
 authors = ["NightWorksIO"]
 # Nothing is published before 0.1.0 (SPEC 1.5).
