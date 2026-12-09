@@ -26,20 +26,24 @@ export const ACCOUNT_WORDS: readonly string[] = ['AUTH', 'USER', 'SESSION', 'COO
 
 /**
  * Names that are a credential only as a whole word, being too short to look for inside a longer
- * one: a session cookie is called `SID`, and `INSIDE` is not one. A word of a name is what stands
- * between characters that are no ASCII letter or digit.
+ * one: a session cookie is called `SID`, and `INSIDE` is not one; PHP calls its own `PHPSESSID`,
+ * which holds no word of the lists above. A word of a name is what stands between characters that
+ * are no ASCII letter or digit.
  */
-export const WHOLE_WORDS: readonly string[] = ['SID'];
+export const WHOLE_WORDS: readonly string[] = ['SID', 'PHPSESSID'];
 
 /**
  * Whether a setting's value must be withheld when configuration is displayed: its name holds one of
- * {@link CREDENTIAL_WORDS} or {@link ACCOUNT_WORDS} anywhere, or one of {@link WHOLE_WORDS} as a word
- * of its own, without regard to ASCII case.
+ * {@link CREDENTIAL_WORDS} or {@link ACCOUNT_WORDS} anywhere, read without its `_`, `-` and spaces as
+ * the redact package reads a key, or one of {@link WHOLE_WORDS} as a word of its own, without regard
+ * to ASCII case.
  */
 export function isSecret(name: string): boolean {
     const raised = upper(name);
+    // Read without what separates its words, as the redact package reads a key.
+    const joined = raised.replace(/[_\- ]/g, '');
     return (
-        [...CREDENTIAL_WORDS, ...ACCOUNT_WORDS].some((word) => raised.includes(word)) ||
+        [...CREDENTIAL_WORDS, ...ACCOUNT_WORDS].some((word) => joined.includes(word)) ||
         raised.split(/[^A-Z0-9]/).some((word) => WHOLE_WORDS.includes(word))
     );
 }
