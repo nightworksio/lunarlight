@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\MessageFormat\Internal;
 
+use Lunarlight\Bytes\Lists;
 use SensitiveParameter;
 
 /**
@@ -32,7 +33,7 @@ final class Chars
     /** @param list<int> $points */
     public static function text(#[SensitiveParameter] array $points): string
     {
-        return implode('', array_map(self::chr(...), $points));
+        return implode('', Lists::map(self::chr(...), $points));
     }
 
     /** How many bytes the character that starts with `lead` has. */

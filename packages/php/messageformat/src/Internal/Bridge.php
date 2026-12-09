@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\MessageFormat\Internal;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\MessageFormat\Number;
 use SensitiveParameter;
@@ -139,7 +140,7 @@ final class Bridge
      */
     private static function texts(#[SensitiveParameter] array $list): array
     {
-        return array_values(array_map(
+        return array_values(Lists::map(
             static fn(#[SensitiveParameter] mixed $text): string => self::text($text)
                 ?? throw new TypeError('a list of strings was expected'),
             $list,

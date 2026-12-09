@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\MessageFormat\Internal;
 
 use Closure;
+use Lunarlight\Bytes\Lists;
 use SensitiveParameter;
 
 /**
@@ -101,7 +102,7 @@ final class Reader
      */
     public function resume(#[SensitiveParameter] array $marks): void
     {
-        while (!array_any($marks, $this->sees(...)) && $this->next() !== null) {
+        while (!Lists::any($marks, $this->sees(...)) && $this->next() !== null) {
             // Each character is passed over until a mark is next.
         }
     }

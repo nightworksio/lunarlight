@@ -120,7 +120,7 @@ final class Checker
      *
      * @return list<list<Text|Expression|Markup|Select>>
      */
-    private static function variants(array $pattern): array
+    private static function variants(#[SensitiveParameter] array $pattern): array
     {
         $variants = [];
         foreach ($pattern as $part) {
@@ -173,7 +173,7 @@ final class Checker
     }
 
     /** @param list<Text|Expression|Markup|Select> $pattern */
-    private function pattern(array $pattern): void
+    private function pattern(#[SensitiveParameter] array $pattern): void
     {
         foreach (Marks::unpaired(Marks::of($pattern)) as [, $name, $start, $end]) {
             $this->find('unpaired_markup', $name, $start, $end);

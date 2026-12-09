@@ -6,6 +6,7 @@ namespace Lunarlight\MessageFormat;
 
 use LogicException;
 use Lunarlight\Bytes\Extension;
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Text;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\MessageFormat\Internal\Forms;
@@ -208,7 +209,7 @@ final readonly class PluralForms implements Stringable
             return $mapping;
         }
         $mapping = $this->own()->categories(Language::tag($locale));
-        $mapping['findings'] = array_map(static function (#[SensitiveParameter] array $finding): array {
+        $mapping['findings'] = Lists::map(static function (#[SensitiveParameter] array $finding): array {
             ksort($finding, SORT_STRING);
 
             return $finding;

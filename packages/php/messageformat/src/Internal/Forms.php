@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\MessageFormat\Internal;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Locale\Tag;
 use SensitiveParameter;
 
@@ -240,9 +241,9 @@ final readonly class Forms
             $byCategory[$category][$form] = true;
         }
         $order = array_flip(Plural::CATEGORIES);
-        $forms = array_map(static function (#[SensitiveParameter] array $categories) use ($order): array {
+        $forms = Lists::map(static function (#[SensitiveParameter] array $categories) use ($order): array {
             $categories = array_keys($categories);
-            usort($categories, static fn(
+            $categories = Lists::sorted($categories, static fn(
                 #[SensitiveParameter]
                 string $a,
                 #[SensitiveParameter]

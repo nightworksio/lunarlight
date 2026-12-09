@@ -100,7 +100,7 @@ final class Writing
     }
 
     /** @param list<Text|Expression|Markup|Select> $pattern */
-    private function pattern(array $pattern): void
+    private function pattern(#[SensitiveParameter] array $pattern): void
     {
         foreach ($pattern as $part) {
             if ($part instanceof Text) {

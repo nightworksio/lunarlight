@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\MessageFormat;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\MessageFormat\Internal\Mistake;
 use Lunarlight\Native\MessageFormat\Formatted as NativeFormatted;
 use SensitiveParameter;
@@ -46,7 +47,9 @@ final readonly class Formatted implements Stringable
         #[SensitiveParameter]
         array $errors,
     ): self {
-        return new self($text, $parts, array_map(static fn(Mistake $error): array => $error->written(), $errors), null);
+        $written = Lists::map(static fn(Mistake $error): array => $error->written(), $errors);
+
+        return new self($text, $parts, $written, null);
     }
 
     /**
@@ -62,7 +65,7 @@ final readonly class Formatted implements Stringable
             return $this->parts;
         }
 
-        return array_map(static function (#[SensitiveParameter] mixed $part): string|array {
+        return Lists::map(static function (#[SensitiveParameter] mixed $part): string|array {
             if (!\is_array($part)) {
                 return (string) $part;
             }

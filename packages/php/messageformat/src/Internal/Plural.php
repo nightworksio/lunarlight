@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\MessageFormat\Internal;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Locale\Tag;
 use SensitiveParameter;
 
@@ -66,7 +67,7 @@ final readonly class Plural
      */
     public function categories(): array
     {
-        return array_map(static fn(array $rule): array => [$rule[0], $rule[1]], $this->rules());
+        return Lists::map(static fn(#[SensitiveParameter] array $rule): array => [$rule[0], $rule[1]], $this->rules());
     }
 
     /**
@@ -93,9 +94,9 @@ final readonly class Plural
      */
     private static function fits(#[SensitiveParameter] array $operands, string $rule): bool
     {
-        return $rule !== '' && array_any(
+        return $rule !== '' && Lists::any(
             explode('|', $rule),
-            static fn(#[SensitiveParameter] string $all): bool => array_all(
+            static fn(#[SensitiveParameter] string $all): bool => Lists::all(
                 explode('&', $all),
                 static fn(#[SensitiveParameter] string $one): bool => self::holds($operands, $one),
             ),
@@ -123,7 +124,7 @@ final readonly class Plural
         if ((int) $modulus !== 0) {
             $value %= (int) $modulus;
         }
-        $among = array_any(explode(',', $right), static function (
+        $among = Lists::any(explode(',', $right), static function (
             #[SensitiveParameter]
             string $range,
         ) use ($value): bool {

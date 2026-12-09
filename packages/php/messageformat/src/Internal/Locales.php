@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\MessageFormat\Internal;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Locale\Tag;
 use SensitiveParameter;
 
@@ -37,7 +38,7 @@ final class Locales
     {
         $locale = $locale->canonical();
         $script = $locale->script();
-        $is = static fn(string $kind, #[SensitiveParameter] string $tag): bool => array_any(
+        $is = static fn(string $kind, #[SensitiveParameter] string $tag): bool => Lists::any(
             self::lines($kind),
             static fn(#[SensitiveParameter] array $line): bool => self::has($line[0], $tag),
         );

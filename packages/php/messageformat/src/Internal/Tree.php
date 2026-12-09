@@ -28,6 +28,7 @@ final readonly class Tree
         public bool $mf2,
         #[SensitiveParameter]
         public array $declarations,
+        #[SensitiveParameter]
         public array $pattern,
     ) {}
 

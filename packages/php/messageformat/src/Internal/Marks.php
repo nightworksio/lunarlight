@@ -35,7 +35,7 @@ final class Marks
      *
      * @return list<array{string, string, int, int}>
      */
-    public static function of(array $pattern): array
+    public static function of(#[SensitiveParameter] array $pattern): array
     {
         $marks = new self();
         foreach ($pattern as $part) {

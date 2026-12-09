@@ -7,6 +7,7 @@ namespace Lunarlight\MessageFormat;
 use Closure;
 use LogicException;
 use Lunarlight\Bytes\Extension;
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Locale\Tag;
 use Lunarlight\MessageFormat\Internal\Bridge;
@@ -112,7 +113,7 @@ final readonly class Formatter
     public function format(Message $message, #[SensitiveParameter] array $arguments = []): Formatted
     {
         if ($this->native !== null) {
-            $given = array_map(
+            $given = Lists::map(
                 static fn(
                     #[SensitiveParameter]
                     mixed $value,

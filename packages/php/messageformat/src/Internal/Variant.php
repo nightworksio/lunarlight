@@ -21,6 +21,7 @@ final readonly class Variant
     public function __construct(
         #[SensitiveParameter]
         public array $keys,
+        #[SensitiveParameter]
         public array $pattern,
         public int $start,
         public int $end,

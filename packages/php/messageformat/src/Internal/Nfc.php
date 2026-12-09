@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\MessageFormat\Internal;
 
+use Lunarlight\Bytes\Lists;
 use SensitiveParameter;
 
 /**
@@ -171,7 +172,7 @@ final class Nfc
                 continue;
             }
             $point = (int) hexdec($fields[1]);
-            $parts = array_map(static fn(
+            $parts = Lists::map(static fn(
                 #[SensitiveParameter]
                 string $part,
             ): int => (int) hexdec($part), explode(' ', $fields[2]));

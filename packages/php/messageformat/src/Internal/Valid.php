@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\MessageFormat\Internal;
 
+use Lunarlight\Bytes\Lists;
 use SensitiveParameter;
 
 /**
@@ -30,7 +31,7 @@ final class Valid
      *
      * @return list<Mistake>
      */
-    public static function check(#[SensitiveParameter] array $declarations, array $pattern): array
+    public static function check(#[SensitiveParameter] array $declarations, #[SensitiveParameter] array $pattern): array
     {
         $valid = new self();
         foreach ($declarations as $declaration) {
@@ -72,7 +73,7 @@ final class Valid
     }
 
     /** @param list<Text|Expression|Markup|Select> $pattern */
-    private function pattern(array $pattern): void
+    private function pattern(#[SensitiveParameter] array $pattern): void
     {
         foreach ($pattern as $part) {
             if ($part instanceof Expression) {
@@ -123,12 +124,12 @@ final class Valid
             $this->pattern($variant->pattern);
         }
         if (
-            !array_any(
+            !Lists::any(
                 $known,
                 static fn(
                     #[SensitiveParameter]
                     array $keys,
-                ): bool => array_all($keys, static fn(
+                ): bool => Lists::all($keys, static fn(
                     #[SensitiveParameter]
                     ?string $key,
                 ): bool => $key === null),
