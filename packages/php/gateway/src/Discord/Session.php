@@ -6,6 +6,7 @@ namespace Lunarlight\Gateway\Discord;
 
 use DateTimeImmutable;
 use DateTimeInterface;
+use LogicException;
 use Lunarlight\Backoff\Backoff;
 use Lunarlight\Backoff\Draw;
 use Lunarlight\Gateway\GatewayError;
@@ -469,6 +470,26 @@ final class Session
             'sequence' => $this->sequence,
             'sessionId' => $this->id?->redacted() ?? 'none',
         ];
+    }
+
+    /**
+     * Its token would be written with it, so there is no serialised session: what resumes one is a {@see Resumable}.
+     *
+     * @return never
+     */
+    public function __serialize(): array
+    {
+        throw new LogicException('a session is not serialised: keep what resumes it, a Resumable');
+    }
+
+    /**
+     * Nor is one made from a serialised text, which could hold anything at all.
+     *
+     * @param array<mixed> $data
+     */
+    public function __unserialize(#[SensitiveParameter] array $data): never
+    {
+        throw new LogicException('a session is not unserialised: make it with new Session');
     }
 
     /** Whether a connection is open, greeted or not. */

@@ -6,6 +6,7 @@ namespace Lunarlight\Gateway\Slack;
 
 use DateTimeImmutable;
 use DateTimeInterface;
+use LogicException;
 use Lunarlight\Backoff\Backoff;
 use Lunarlight\Gateway\GatewayError;
 use Lunarlight\Gateway\Internal\Address;
@@ -371,6 +372,26 @@ final class Session
             'live' => $this->live?->link,
             'fresh' => $this->fresh?->link,
         ];
+    }
+
+    /**
+     * Its token would be written with it, so there is no serialised session: another is made with the token.
+     *
+     * @return never
+     */
+    public function __serialize(): array
+    {
+        throw new LogicException('a session is not serialised: make another with the token');
+    }
+
+    /**
+     * Nor is one made from a serialised text, which could hold anything at all.
+     *
+     * @param array<mixed> $data
+     */
+    public function __unserialize(#[SensitiveParameter] array $data): never
+    {
+        throw new LogicException('a session is not unserialised: make it with new Session');
     }
 
     /** Asks for a connection. */

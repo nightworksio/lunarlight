@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Gateway\Tests;
 
 use DateTimeImmutable;
+use LogicException;
 use Lunarlight\Backoff\Backoff;
 use Lunarlight\Gateway\Discord\Effect as DiscordEffect;
 use Lunarlight\Gateway\Discord\Identify;
@@ -19,6 +20,7 @@ use Lunarlight\Gateway\Slack\Session as SlackSession;
 use Lunarlight\Gateway\Slack\Settings as SlackSettings;
 use Lunarlight\Http\Response;
 use Lunarlight\Secret\Secret;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -279,6 +281,28 @@ final class EdgesTest extends TestCase
         $session->answered(Time::at(0), new Response(200, [], self::OPENED));
         $session->received(Time::at(10), 1, '{"type":"hello","debug_info":{"approximate_connection_time":600}}');
         self::assertEquals(Time::at(300_010), $session->deadline());
+    }
+
+    /** @return iterable<string, array{object}> */
+    public static function sessions(): iterable
+    {
+        yield 'discord' => [new DiscordSession(Secret::of('sekrit'), self::identify())];
+        yield 'slack' => [new SlackSession(Secret::of('sekrit'))];
+    }
+
+    /** A session holds its token, so it is neither serialised nor made from a serialised text. */
+    #[DataProvider('sessions')]
+    public function testASessionIsNeitherSerialisedNorUnserialised(object $session): void
+    {
+        try {
+            serialize($session);
+            self::fail('a session was serialised');
+        } catch (LogicException $error) {
+            self::assertStringStartsWith('a session is not serialised: ', $error->getMessage());
+        }
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('a session is not unserialised: make it with new Session');
+        unserialize('O:' . \strlen($session::class) . ':"' . $session::class . '":0:{}');
     }
 
     private static function identify(): Identify
