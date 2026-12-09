@@ -35,6 +35,10 @@ try {
 - `quoted` writes a string as JSON, as `JSON.stringify` and the Rust crate's
   canonical form write one: the quote, the backslash and the control
   characters escaped, the rest as it is.
+- `Pointer.parse` reads a JSON Pointer (RFC 6901) within the same limits,
+  refusing one with a `PointerError` that names the byte and never the text;
+  its `toString` writes it back escaped, `pointed` resolves one, and
+  `pointerOf` names any value.
 - `Limits` bound the bytes and the depth read: a megabyte and 128 unless told
   otherwise.
 
@@ -43,7 +47,7 @@ double that loses what was written, and says where it stopped in words of its
 own. Only JSON is read: no comments, no comma after the last member, no quotes
 but `"`.
 
-The answers are those of `vectors/json/parse/` and `quoted/`. Editing a
+The answers are those of `vectors/json/parse/`, `quoted/` and `pointer/`. Editing a
 document and its canonical form are the Rust crate's alone.
 
 ## Lunarlight

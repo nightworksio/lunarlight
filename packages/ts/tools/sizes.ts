@@ -45,9 +45,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // idempotency key made, carried and read, how a request went unanswered, a JSON call, the
     // `Authorization` a request carries, and its target held to its normal form.
     http: 11_800,
-    // The whole reader, each value with its span and each key written twice; its bytes are read as
-    // text by `bytes`.
-    json: 2_400,
+    // The whole reader, each value with its span and each key written twice, and JSON Pointer read,
+    // written and resolved; its bytes are read as text by `bytes`.
+    json: 3_200,
     // The four files every implementation reads, whole: IANA's subtag registry, and CLDR's likely
     // subtags and aliases. They are near 30,000 of it; the code that reads a tag is the rest.
     locale: 34_000,
