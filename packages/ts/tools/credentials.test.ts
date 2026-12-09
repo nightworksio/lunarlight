@@ -10,7 +10,7 @@
 // `toJSON` and by the hook Node's inspector asks for, so that what it holds next to the credential
 // is never printed with it.
 //
-// Six things tell apart a name that only sounds like a credential's:
+// Five things tell apart a name that only sounds like a credential's:
 //
 // - it names a member of an object type written as a parameter's type, which is a parameter, and a
 //   parameter is not judged, as a function's own are not: what it is handed it does not hold;
@@ -20,9 +20,11 @@
 // - its type cannot hold text a caller handed over: a number, a truth value, a literal written in
 //   the source, a function, or a type of a package here, which is judged where it is declared, as
 //   a lexer's `Token` is;
-// - a container's type is what it holds, as `readonly Token[]` says;
-// - the credential's words are followed by `name` or `type`, so the name says what one is called
-//   or of what kind, as `secretName` and `tokenType` do, and not what it is.
+// - a container's type is what it holds, as `readonly Token[]` says.
+//
+// A name whose credential's words are followed by a word of a line of the list that starts with
+// `-`, `name` or `type`, says what one is called or of what kind, as `secretName` and `tokenType`
+// do, and not what it is, and holds none: the list says so, and the Rust rule reads it alike.
 //
 // The Rust rule needs none of these, since a type there escapes it by writing its own `Debug`,
 // and a TypeScript object has every property it holds printed unless it says otherwise.
@@ -41,9 +43,6 @@ const WORDS = 'crates/lunarlight-arch/credentials.txt';
 
 /** The types of the `secret` package whose every showing is a redaction. */
 const REDACTING = ['Secret', 'SecretText', 'SecretBytes'];
-
-/** What, after a credential's words, makes a name say what one is called or of what kind. */
-const ABOUT = ['name', 'type'];
 
 /** The kinds of type that hold no text a caller could hand over. */
 const TEXTLESS =
@@ -70,11 +69,25 @@ interface Judged {
     readonly unredacted: string[];
 }
 
-/** The lines of the list of words, each as its words, but for a comment and a blank line. */
-const entries: readonly (readonly string[])[] = source(WORDS)
+/** The lines of the list of words, each as its words. */
+const lines: readonly (readonly string[])[] = source(WORDS)
     .split('\n')
     .map((line) => line.trim().split(/\s+/).filter(Boolean))
-    .filter((cut) => cut.length > 0 && !cut[0]?.startsWith('#'));
+    .filter((cut) => cut.length > 0);
+
+/** The lines of the list, but for a comment and a line that starts with `-`, which `ABOUT` reads. */
+const entries = lines.filter(([first = '']) => !first.startsWith('#') && !first.startsWith('-'));
+
+/**
+ * The words of the list that, straight after a line's words, make a name say what a credential is
+ * called or of what kind: each line that starts with `-`, without it.
+ */
+export const ABOUT: readonly string[] = source(WORDS)
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith('-'))
+    .map((line) => line.slice(1).trim())
+    .filter(Boolean);
 
 /**
  * The words of a name, in lower case, as the arch rule cuts it: at each `_`, and where a capital
@@ -538,6 +551,11 @@ test.each([
     ['secretNameToken', true] as const,
 ])('whether %s is named for a credential: %s', (name, credential) => {
     expect(isCredential(name)).toBe(credential);
+});
+
+test("the words after a credential's that say what it is called are read from the list", () => {
+    expect(ABOUT).toEqual(['name', 'type']);
+    expect(entries.some(([first]) => first?.startsWith('-'))).toBe(false);
 });
 
 /** What a source of a package here opens with, to name the types it holds. */
