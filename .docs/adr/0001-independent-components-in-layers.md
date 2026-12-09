@@ -38,7 +38,7 @@ not bring the others with it.
    | Layer | Components |
    |-------|------------|
    | L0 base | `secret`, `clock`, `rand`, `lines`, `glob`, `port`, `shown`, `backoff` |
-   | L1 values | `http`, `problem`, `locale`, `xml`, `json`, `yaml`, `sse`, `version`, `codegen`; `crypto`, and its adapter `crypto-rustcrypto` |
+   | L1 values | `http`, `problem`, `locale`, `xml`, `json`, `yaml`, `sse`, `version`, `codegen`, `schedule`; `crypto`, and its adapter `crypto-rustcrypto` |
    | L2 engines | `redact`, `webhook`, `statement`, `messageformat`, `facts`, `markdown`, `aws`, `feed`, `signature`, `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`, `gateway`, `forge` |
    | L3 edges | `egress`, and its adapters `egress-reqwest`, `egress-fetch`, `egress-spin`; `pace`; `store`, and its adapters `store-js` and `store-<backend>`; `files`, and its adapter `files-std`; `activitypub` |
    | L4 proof | `testkit`, `cassette`, `doctor` |
@@ -54,7 +54,7 @@ not bring the others with it.
      everywhere, out of that component. The backends behind a JavaScript
      binding name `store-js`, the glue they share, and `crypto` names its
      adapter as a dev-dependency, to answer its vectors.
-   - `http`, `locale`, `xml`, `json`, `yaml`, `sse`, `version` and
+   - `http`, `locale`, `xml`, `json`, `yaml`, `sse`, `version`, `schedule` and
      `crypto` name `problem`, in their own layer, behind their `problem`
      feature.
    - `secret`, `clock` and `rand` may name `port`, in their own layer, to

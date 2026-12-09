@@ -175,7 +175,7 @@ the entry.
 ```
 L0 base      secret · clock · rand · lines · glob · port · shown · backoff
 L1 values    http · problem · locale · xml · json · yaml · sse · version
-             codegen
+             codegen · schedule
              crypto (+ crypto-rustcrypto)
 L2 engines   redact · webhook · statement · messageformat · facts · markdown
              aws · feed · signature · oauth · codeowners · hls · ci · oci
@@ -200,8 +200,9 @@ or a higher one, with five exceptions:
    `egress`, `store` or `files`, in its own layer, and `store-d1`, `store-deno-kv` and
    `store-durable-object` use `store-js`, the glue they share. `crypto`
    uses `crypto-rustcrypto` as a dev-dependency, to answer its vectors.
-2. `http`, `locale`, `xml`, `json`, `yaml`, `sse`, `version` and `crypto`
-   use `problem`, in their own layer, behind their `problem` feature.
+2. `http`, `locale`, `xml`, `json`, `yaml`, `sse`, `version`, `schedule`
+   and `crypto` use `problem`, in their own layer, behind their `problem`
+   feature.
 3. `secret`, `clock` and `rand` may use `port`, in their own layer, to
    write their ports, and `clock` and `rand` do: `port` names nothing, so
    no circle can close through it.
@@ -235,7 +236,7 @@ Each layer's components are described in a file of their own:
 - [L0 base](.docs/spec/l0.md): `secret`, `clock`, `rand`, `port`, `lines`,
   `glob`, `shown`, `backoff`.
 - [L1 values](.docs/spec/l1.md): `http`, `problem`, `locale`, `xml`,
-  `json`, `yaml`, `sse`, `version`, `codegen`, `crypto` and
+  `json`, `yaml`, `sse`, `version`, `codegen`, `schedule`, `crypto` and
   `crypto-rustcrypto`.
 - [L2 engines](.docs/spec/l2.md): `redact`, `webhook`, `statement`,
   `messageformat`, `facts`, `markdown`, `aws`, `feed`, `signature`,
@@ -259,7 +260,7 @@ otherwise.
 | `statement` | package | package | yes | yes | An engine: every reader of every bank's dialect, written once. |
 | `messageformat` | package | package | yes | no | An engine: two syntaxes, one validator and CLDR's plural rules. In TypeScript the package is the engine on its own, and the module carries no glue for it. |
 | `locale` | package | package | yes | no | The registry's and CLDR's data, read one way. In TypeScript it is small and fast on its own, and crossing into the module would cost more than the work. |
-| `secret`, `clock`, `shown`, `backoff`, `problem`, `json`, `http`, `codegen`, `crypto` (+ `crypto-rustcrypto`) | package | package | no | no | Values, small in every language: crossing into a binding costs more than the work. |
+| `secret`, `clock`, `shown`, `backoff`, `problem`, `json`, `http`, `codegen`, `schedule`, `crypto` (+ `crypto-rustcrypto`) | package | package | no | no | Values, small in every language: crossing into a binding costs more than the work. |
 | `oauth`, `mail`, `gateway`, `forge`, `activitypub` | package | package | no | no | Requests and answers, sessions and documents: a few kilobytes read or written for each message, which crossing into a binding costs more than. |
 | `cassette`, `doctor` | package | package | no | no | Formats a test or a tool in any language writes and reads. |
 | `yaml`, `sse` | package | package | no | no | Text read where the application is: a configuration a person wrote, read once, or an event stream, read a chunk at a time. Each package answers the vectors with its own code, and neither binding carries them. |
@@ -273,7 +274,10 @@ is refused for the same reason in every language. The `crypto` packages
 read keys and name algorithms and are pure code; Ed25519 is signed and
 checked in the `crypto-rustcrypto` package of each language, signing and
 checking with RSA, ECDSA and HMAC stay with the platform (OpenSSL in PHP,
-WebCrypto in TypeScript), and sealing is Rust's alone (L1 `crypto`).
+WebCrypto in TypeScript), sealing and the sealed box are Rust's alone,
+and keys are agreed and push messages sealed in each language's
+`crypto-rustcrypto` package, with OpenSSL in PHP and WebCrypto in
+TypeScript (L1 `crypto`).
 
 Each feature of the module has a size budget, gzipped, and
 `bindings/wasm/vectors.sh` fails a build that is over its own.
@@ -322,7 +326,7 @@ Each feature of the module has a size budget, gzipped, and
   index), `-locale`, `-messageformat`, `-secret`, `-clock`, `-shown`,
   `-backoff`, `-json`, `-http`, `-crypto`, `-crypto-rustcrypto`, `-oauth`,
   `-mail`, `-gateway`, `-forge`, `-activitypub`, `-yaml`, `-sse`, `-glob`,
-  `-codeowners` and `-codegen`.
+  `-codeowners`, `-codegen` and `-schedule`.
   `-bytes` holds what the packages share, the check of the extension's
   version among it, and is no API of its own.
 - `-secret` holds the `Secret` no printer, dump or serialiser shows, and
@@ -404,6 +408,7 @@ lunarlight/
     lunarlight-port/ -yaml/ -glob/ -sse/ -version/ -oauth/
     lunarlight-codeowners/ -hls/ -ci/ -oci/ -files/ -files-std/ -shown/
     lunarlight-backoff/ -mail/ -gateway/ -forge/ -activitypub/ -codegen/
+    lunarlight-schedule/
     lunarlight-arch/      architecture tests (2.1, manifests, vectors, versions,
                           READMEs), the table that places every crate, and a
                           binary that prints the core crates, engines, READMEs
@@ -427,7 +432,7 @@ lunarlight/
                           markdown, json, yaml, feed, hls, crypto, signature,
                           messageformat, locale, glob, http, sse, version,
                           oauth, codeowners, oci, mail, gateway, activitypub,
-                          forge
+                          forge, schedule
   deny.toml clippy.toml rustfmt.toml cliff.toml typos.toml lychee.toml justfile
   LICENSE.md (Hippocratic 3.0) NOTICE.md SECURITY.md CONTRIBUTING.md CODE_OF_CONDUCT.md
 ```
@@ -480,7 +485,9 @@ lunarlight/
   grammar), `yaml_read` within its bounds however its aliases multiply,
   `glob_match` against a matcher worked out from the definition,
   `sse_feed` cut into chunks anywhere, `version_read` (its order is an
-  order), `feed::read`, `hls_read` (any playlist read, its addresses
+  order), `schedule_read` (an expression and a window read from any
+  text, with their instants and stretches, on zones whose clocks
+  change), `feed::read`, `hls_read` (any playlist read, its addresses
   where they say, and every rewrite read back), every key reader of
   `crypto` with its keys written back and read again, two of `signature`
   (the `Signature-Input` reader of RFC 9421, and the Cavage draft's
