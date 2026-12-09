@@ -180,7 +180,12 @@ function writtenRequest(asked: HttpRequest): {
     return {
         method: asked.method,
         url: asked.url.expose(),
-        body: body === undefined ? null : (JSON.parse(body) as unknown),
+        body:
+            body === undefined
+                ? null
+                : (JSON.parse(
+                      typeof body === 'string' ? body : new TextDecoder().decode(body),
+                  ) as unknown),
     };
 }
 
