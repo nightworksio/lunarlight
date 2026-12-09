@@ -1,5 +1,5 @@
 // What this package answers for a vector of `vectors/http/date/`, `retry-after/`,
-// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/` and `link/`, here and inside
+// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `link/` and `percent/`, here and inside
 // workerd, as the Rust crate's `tests/vectors.rs` describes them.
 
 import { type Fields, fields, list, text } from '../../tools/vectors.ts';
@@ -13,11 +13,15 @@ import {
     type Link,
     type Member,
     type Parameters,
+    PercentError,
     StructuredError,
     dictionary,
     httpDate,
     linksOf,
     originOf,
+    percentDecode,
+    percentDecodeText,
+    percentEncode,
     type Plain,
     rateLimitWait,
     rateLimited,
@@ -46,6 +50,9 @@ export function answer(input: Fields): unknown {
         }
         const response = { status, headers: headersOf(input), body: '' };
         return { limited: rateLimited(response), wait: millis(rateLimitWait(response)) };
+    }
+    if (path.startsWith('percent/')) {
+        return percent(input, path);
     }
     if (path.startsWith('link/')) {
         fields(input, ['case', 'headers']);
@@ -122,6 +129,30 @@ function base(input: Fields, path: string): unknown {
             ? Base.endpoint(text(input['text']), plain)
             : Base.new(text(input['text']), plain);
     return { origin: read.origin(), path: read.path(), query: read.query() ?? null };
+}
+
+/** What a case below `percent/` asks: a text encoded, decoded into its bytes, or decoded strictly. */
+function percent(input: Fields, path: string): unknown {
+    if (path.startsWith('percent/encode/')) {
+        fields(input, ['case', 'text', 'kept']);
+        const kept = input['kept'] === undefined ? '' : text(input['kept']);
+        return percentEncode(text(input['text']), kept);
+    }
+    fields(input, ['case', 'text']);
+    if (path.startsWith('percent/decode/')) {
+        return [...percentDecode(text(input['text']))];
+    }
+    if (!path.startsWith('percent/text/')) {
+        throw new TypeError(`${path} is no case of percent-encoding`);
+    }
+    try {
+        return percentDecodeText(text(input['text']));
+    } catch (refused) {
+        if (refused instanceof PercentError) {
+            return { kind: refused.kind, at: refused.at };
+        }
+        throw refused;
+    }
 }
 
 /** A link as a vector writes it: its target, its relations and its parameters, all exposed. */

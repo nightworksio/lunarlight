@@ -1,8 +1,8 @@
 // HTTP read as the Rust crate `lunarlight-http` reads it: an HTTP date, the wait a `Retry-After`
 // asks for, whether a response refuses for a rate limit and for how long, a structured field's
 // dictionary, a host name, a base a credential may be sent below, a reference resolved against a
-// base, the links a response points onward with and an RFC 3339 timestamp; and a conversation
-// with a service held as values, which sends nothing itself.
+// base, the links a response points onward with and an RFC 3339 timestamp; percent-encoding
+// written and read; and a conversation with a service held as values, which sends nothing itself.
 
 export { Base, BaseError, type BaseFault, type Plain, originOf } from './base.ts';
 export { httpDate } from './date.ts';
@@ -25,6 +25,14 @@ export {
     numeric,
 } from './host.ts';
 export { Link, LinkError, type LinkFault } from './link.ts';
+export {
+    PercentError,
+    type PercentKind,
+    UNRESERVED,
+    percentDecode,
+    percentDecodeText,
+    percentEncode,
+} from './percent.ts';
 export { type Parts, resolve, split } from './reference.ts';
 export {
     type HttpResponse,

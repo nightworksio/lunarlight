@@ -37,8 +37,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     handoff: 600,
     // An HTTP date, a Retry-After, a rate limit's fields, an RFC 3339 timestamp, the whole of a
     // structured dictionary's reader, a host name, a base, a reference resolved and the links of
-    // RFC 8288, each read byte by byte as the Rust crate reads it.
-    http: 7_500,
+    // RFC 8288, each read byte by byte as the Rust crate reads it, and percent-encoding with its
+    // two decoders.
+    http: 7_600,
     // The whole reader, each value with its span and each key written twice; its bytes are read as
     // text by `bytes`.
     json: 2_400,

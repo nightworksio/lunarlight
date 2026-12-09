@@ -4,7 +4,7 @@ import { failures } from '../../tools/vectors.ts';
 import { answer } from './answer.ts';
 import { cases } from './workerd.ts';
 
-test('every vector of date/, retry-after/, structured/dictionary/, host/, resolve/, base/, rate-limit/ and link/ is answered', async () => {
+test('every vector of date/, retry-after/, structured/dictionary/, host/, resolve/, base/, rate-limit/, link/ and percent/ is answered', async () => {
     const vectors = cases();
     expect(vectors.length).toBeGreaterThanOrEqual(150);
     expect(await failures(vectors, answer)).toEqual([]);
