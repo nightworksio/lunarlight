@@ -27,16 +27,18 @@ pub fn bytes(input: &Value, key: &str) -> Option<Vec<u8>> {
     STANDARD.decode(written).ok()
 }
 
-/// The texts of the JSON list `value`: none where it is no list, and
-/// nothing where an item is not a text.
+/// The texts of the JSON list `value`: none where it is left out (`null`),
+/// and nothing where it is neither a list nor left out, or an item is not
+/// a text. A key written with a value of another kind is a mistake in the
+/// vector, and read as no texts it would let a case pass for the wrong
+/// reason.
 #[must_use]
 pub fn texts(value: &Value) -> Option<Vec<&str>> {
-    value
-        .as_array()
-        .into_iter()
-        .flatten()
-        .map(Value::as_str)
-        .collect()
+    match value {
+        Value::Null => Some(Vec::new()),
+        Value::Array(items) => items.iter().map(Value::as_str).collect(),
+        _ => None,
+    }
 }
 
 /// Whether a described value is nested in lists, and not in objects, or
@@ -128,9 +130,17 @@ mod tests {
         assert_eq!(repeated(&json!([1, 2])), None);
         assert_eq!(repeated(&json!([])), None);
         assert_eq!(repeated(&json!(1)), None);
+    }
+
+    #[test]
+    fn texts_are_a_list_of_them_or_none_where_the_list_is_left_out() {
         assert_eq!(texts(&json!(["a", "b"])), Some(vec!["a", "b"]));
         assert_eq!(texts(&Value::Null), Some(vec![]));
         assert_eq!(texts(&json!(["a", 1])), None);
+        assert_eq!(texts(&json!([])), Some(vec![]));
+        assert_eq!(texts(&json!("credentials")), None);
+        assert_eq!(texts(&json!({ "a": "b" })), None);
+        assert_eq!(texts(&json!(false)), None);
     }
 
     #[test]
