@@ -1,0 +1,27 @@
+{
+  "name": "nightworksio/lunarlight-config",
+  "description": "Files other programs own, edited a value at a time with every other byte as it was, as the Rust crate edits them: .env files as Compose reads them, INI with Qt's keys, a value at a dotted path, regions marked as ours, and a marker that says a whole file is",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4",
+    "nightworksio/lunarlight-yaml": "self.version"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\Config\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\Config\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh config check",
+    "vectors": "../tools/run.sh config vectors"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}

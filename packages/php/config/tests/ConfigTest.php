@@ -1,0 +1,133 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Config\Tests;
+
+use InvalidArgumentException;
+use Lunarlight\Config\ConfigError;
+use Lunarlight\Config\Dotenv;
+use Lunarlight\Config\Format;
+use Lunarlight\Config\Ini;
+use Lunarlight\Config\Limits;
+use Lunarlight\Config\Marker;
+use Lunarlight\Config\Path;
+use Lunarlight\Config\Reason;
+use Lunarlight\Config\Regions;
+use Lunarlight\Yaml\Limits as YamlLimits;
+use PHPUnit\Framework\TestCase;
+use RuntimeException;
+
+final class ConfigTest extends TestCase
+{
+    /** @param callable(): mixed $edit */
+    private static function refusal(callable $edit): ConfigError
+    {
+        try {
+            $edit();
+        } catch (ConfigError $error) {
+            return $error;
+        }
+        throw new RuntimeException('it was not refused');
+    }
+
+    /** @param list<string> $path */
+    private static function setRefused(Format $format, string $text, array $path): ConfigError
+    {
+        return self::refusal(static fn(): string => Path::set($format, $text, $path, 'x'));
+    }
+
+    public function testTheLimitsAreAMebibyteAHundredThousandLinesAndTheYamlDefaults(): void
+    {
+        $limits = new Limits();
+        self::assertSame([1_048_576, 100_000], [$limits->bytes, $limits->lines]);
+        self::assertEquals(new YamlLimits(), $limits->yaml);
+        $this->expectException(InvalidArgumentException::class);
+        new Limits(lines: -1);
+    }
+
+    public function testANegativeByteBoundIsRefusedToo(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        new Limits(-1);
+    }
+
+    public function testAnErrorSaysWhereTheFileIsTheReasonAndNothingWhereItIsNot(): void
+    {
+        $placed = self::refusal(static fn(): Dotenv => Dotenv::read("a=1\nb=2\n", new Limits(lines: 1)));
+        self::assertSame(['too_many_lines', 4, 2, 1], [$placed->kind, $placed->at, $placed->textLine, $placed->limit]);
+        self::assertSame('line 2: the file has more than 1 lines', $placed->getMessage());
+        $large = self::refusal(static fn(): Ini => Ini::read('abc', new Limits(2)));
+        self::assertSame('line 1: the file is longer than 2 bytes', $large->getMessage());
+        $asked = self::refusal(static fn(): Marker => new Marker(''));
+        self::assertSame(['marks', null, null], [$asked->kind, $asked->at, $asked->textLine]);
+        self::assertSame('the marks could be read as each other or as nothing', $asked->getMessage());
+        $yaml = self::refusal(static fn(): ?string => Path::get(Format::Yaml, "a: 1\na: 2\n", ['a']));
+        $said = [$yaml->kind, $yaml->reason, $yaml->at, $yaml->textLine];
+        self::assertSame(['duplicate_key', Reason::Yaml, 5, 2], $said);
+        self::assertSame('line 2: a mapping has a key twice', $yaml->getMessage());
+        self::assertNotNull($yaml->getPrevious());
+    }
+
+    public function testEveryReasonSaysWhatItMeans(): void
+    {
+        $said = array_map(static fn(Reason $reason): string => $reason->says(3), Reason::cases());
+        self::assertSame([
+            'the file is longer than 3 bytes',
+            'the file has more than 3 lines',
+            'what is written into one line holds a line end',
+            'the format cannot write the key or the section',
+            'the format cannot name the path',
+            'the marks could be read as each other or as nothing',
+            "the region's body holds a line that starts as a mark",
+            'the YAML is refused',
+        ], $said);
+    }
+
+    public function testAFileOfSettingsAnswersItsKeysAndShowsNothingOfWhatTheySay(): void
+    {
+        $file = Dotenv::read("A=1\nB=\"two\"\nA=3\n");
+        self::assertSame(['A', 'B', 'A'], $file->keys());
+        self::assertSame('3', $file->get('A')?->text());
+        self::assertNull($file->get('C'));
+        self::assertSame(['settings' => 3], $file->__debugInfo());
+        self::assertSame(['bytes' => 3, 'refers' => false], $file->get('B')?->__debugInfo());
+        self::assertStringNotContainsString('two', print_r($file, true));
+        $ini = Ini::read("[a]\nk=secret\n");
+        self::assertSame(['sections' => 1, 'settings' => 1], $ini->__debugInfo());
+        self::assertStringNotContainsString('secret', print_r($ini, true));
+    }
+
+    public function testAFileOfOursShowsHowLongItIsAndNotWhatItSays(): void
+    {
+        $marker = new Marker('# app wrote this; sha256 ');
+        $ours = $marker->check($marker->mark("token: hunter2\n"));
+        self::assertSame(['standing' => 'ours', 'bytes' => 15], $ours->__debugInfo());
+        self::assertStringNotContainsString('hunter2', print_r($ours, true));
+        $unmarked = $marker->check('token: hunter2');
+        self::assertSame(['standing' => 'unmarked', 'bytes' => null], $unmarked->__debugInfo());
+        self::assertNull($unmarked->rest());
+    }
+
+    public function testRegionsAnswerTheirMarks(): void
+    {
+        $regions = new Regions('# >>> ', '# <<< ', ' (ours)');
+        self::assertSame('# >>> x (ours)', $regions->opening('x'));
+        self::assertSame('# <<< x', $regions->closing('x'));
+        self::assertSame('line_break', self::refusal(static fn(): string => $regions->put('', "a\nb", ''))->kind);
+        self::assertSame('marks', self::refusal(static fn(): Regions => new Regions('a', 'b', "c\n"))->kind);
+    }
+
+    public function testAPathTheFormatHasNoPlaceForIsRefused(): void
+    {
+        foreach ([[Format::Dotenv, ['A', 'B']], [Format::Ini, []], [Format::Yaml, ['a', '']]] as [$format, $path]) {
+            self::assertSame('path', self::refusal(static fn(): ?string => Path::get($format, '', $path))->kind);
+        }
+        self::assertSame('path', self::setRefused(Format::Ini, '', ['', 'a'])->kind);
+        self::assertSame(['a'], Path::dotted('a'));
+        self::assertNull(Path::get(Format::Yaml, "a: [1]\n", ['a', '9999999999999999999999']));
+        self::assertSame("a: '2'\n", Path::set(Format::Yaml, "a: 1.5\n", ['a'], '2'));
+        self::assertSame('flow', self::setRefused(Format::Yaml, '{a: 1}', ['b'])->kind);
+        self::assertSame('syntax', self::setRefused(Format::Yaml, '[', ['b'])->kind);
+    }
+}
