@@ -254,7 +254,10 @@ in [quality.md](quality.md).
       `json_encode`, and TS `inspect` with `customInspect: false` shows the
       fields. The owner's choice: as yaml's twins do, values in private
       fields behind methods, and activitypub, forge, gateway and oauth
-      follow. The inspector hook that shows a value as its `toJSON`
+      follow. PHP mail's `Message` and `Written` are held the same way:
+      `var_export` and `(array)` show the private subject and body, and
+      `json_encode` writes `Written::$text` whole, where TS writes
+      `{bytes, envelope}`. The inspector hook that shows a value as its `toJSON`
       (cassette's `inspectedAs`, oauth's `shownAsJson`, json's `shown.ts`,
       and copies in forge, mail and gateway) is written once, beside
       `Secret`. Published content (forge's bodies, ActivityPub objects,
