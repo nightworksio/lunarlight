@@ -40,19 +40,24 @@ final readonly class Change
     }
 
     /** The same change, making a file at `path` that holds `content`, where no file is. */
-    public function create(string $path, #[SensitiveParameter] string $content): self
+    public function create(#[SensitiveParameter] string $path, #[SensitiveParameter] string $content): self
     {
         return new self($this->message, [...$this->files, ['create', $path, $content, null]]);
     }
 
     /** The same change, replacing the file at `path` with `content`, where it is still at `revision`. */
-    public function update(string $path, #[SensitiveParameter] string $content, Revision $revision): self
-    {
+    public function update(
+        #[SensitiveParameter]
+        string $path,
+        #[SensitiveParameter]
+        string $content,
+        Revision $revision,
+    ): self {
         return new self($this->message, [...$this->files, ['update', $path, $content, $revision]]);
     }
 
     /** The same change, removing the file at `path`, where it is still at `revision`. */
-    public function delete(string $path, Revision $revision): self
+    public function delete(#[SensitiveParameter] string $path, Revision $revision): self
     {
         return new self($this->message, [...$this->files, ['delete', $path, null, $revision]]);
     }

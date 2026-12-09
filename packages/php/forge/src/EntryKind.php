@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Forge;
 
+use SensitiveParameter;
+
 /** What an entry of a tree is. */
 enum EntryKind: string
 {
@@ -23,7 +25,7 @@ enum EntryKind: string
      *
      * @internal
      */
-    public static function of(string $kind, string $mode): ?self
+    public static function of(#[SensitiveParameter] string $kind, #[SensitiveParameter] string $mode): ?self
     {
         return match (true) {
             $kind === 'blob' && $mode === '100755' => self::Executable,

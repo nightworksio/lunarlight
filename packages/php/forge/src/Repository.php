@@ -599,6 +599,7 @@ final readonly class Repository
      * @param array<string, mixed> $body
      */
     private function sealed(
+        #[SensitiveParameter]
         string $method,
         #[SensitiveParameter]
         string $tail,

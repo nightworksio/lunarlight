@@ -15,7 +15,9 @@ final readonly class File
 {
     /** @internal */
     public function __construct(
+        #[SensitiveParameter]
         private string $path,
+        #[SensitiveParameter]
         private string $sha,
         private Revision $revision,
         #[SensitiveParameter]

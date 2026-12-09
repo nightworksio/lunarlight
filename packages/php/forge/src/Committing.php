@@ -168,7 +168,7 @@ final class Committing implements Flow
      *
      * @param self::COMPARED|self::BLOB|self::TREE|self::COMMIT|self::MOVED $stage
      */
-    private function go(string $stage, int $at): Send
+    private function go(#[SensitiveParameter] string $stage, int $at): Send
     {
         $this->stage = $stage;
         $this->at = $at;
@@ -207,16 +207,7 @@ final class Committing implements Flow
             ),
             self::TREE => $this->post('POST', '/git/trees', [
                 'base_tree' => $this->tree,
-                'tree' => array_map(
-                    static fn(#[SensitiveParameter] array $file, ?string $blob): array => [
-                        'path' => $file[1],
-                        'mode' => self::PLAIN,
-                        'type' => 'blob',
-                        'sha' => $blob,
-                    ],
-                    $files,
-                    $this->blobs,
-                ),
+                'tree' => $this->entries(),
             ]),
             self::COMMIT => $this->post('POST', '/git/commits', [
                 'message' => $this->change->message(),
@@ -228,6 +219,22 @@ final class Committing implements Flow
                 'force' => false,
             ]),
         };
+    }
+
+    /**
+     * The tree's entry of each file the change writes: its blob, or none where it is removed.
+     *
+     * @return list<array{path: string, mode: string, type: string, sha: ?string}>
+     */
+    private function entries(): array
+    {
+        $entries = [];
+        foreach ($this->change->files() as $index => [, $path]) {
+            $blob = $this->blobs[$index] ?? null;
+            $entries[] = ['path' => $path, 'mode' => self::PLAIN, 'type' => 'blob', 'sha' => $blob];
+        }
+
+        return $entries;
     }
 
     /** A request reading `tail` below the repository. */
@@ -244,6 +251,7 @@ final class Committing implements Flow
      * @param array<string, mixed> $body
      */
     private function post(
+        #[SensitiveParameter]
         string $method,
         #[SensitiveParameter]
         string $tail,
@@ -285,7 +293,7 @@ final class Committing implements Flow
     }
 
     /** Whether `node` is the text `text`. */
-    private static function says(?Node $node, string $text): bool
+    private static function says(?Node $node, #[SensitiveParameter] string $text): bool
     {
         return $node?->kind === 'string' && Read::textOf($node) === $text;
     }

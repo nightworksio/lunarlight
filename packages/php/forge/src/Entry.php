@@ -10,7 +10,13 @@ use SensitiveParameter;
 /** One entry of a tree. */
 final readonly class Entry
 {
-    private function __construct(private string $path, private string $sha, private EntryKind $kind) {}
+    private function __construct(
+        #[SensitiveParameter]
+        private string $path,
+        #[SensitiveParameter]
+        private string $sha,
+        private EntryKind $kind,
+    ) {}
 
     /**
      * The entries one page of `forge`'s lists of the tree at `below`, how many it lists in all, and

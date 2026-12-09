@@ -17,7 +17,13 @@ final readonly class Branch
      */
     public const string HEADS = 'refs/heads/';
 
-    private function __construct(private string $name, private string $sha, private bool $protected) {}
+    private function __construct(
+        #[SensitiveParameter]
+        private string $name,
+        #[SensitiveParameter]
+        private string $sha,
+        private bool $protected,
+    ) {}
 
     /**
      * The branch `forge` answered with.
