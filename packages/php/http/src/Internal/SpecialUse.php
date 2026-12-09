@@ -26,8 +26,12 @@ final class SpecialUse
      *
      * @param list<string> $sets
      */
-    public static function listed(#[SensitiveParameter] string $name, array $sets): ?string
-    {
+    public static function listed(
+        #[SensitiveParameter]
+        string $name,
+        #[SensitiveParameter]
+        array $sets,
+    ): ?string {
         $name = str_ends_with($name, '.') ? substr($name, 0, -1) : $name;
         $found = null;
         foreach ($sets as $set) {
@@ -42,8 +46,12 @@ final class SpecialUse
     }
 
     /** Whether `name` is `listed` or a name under it, without regard to ASCII case. */
-    private static function under(#[SensitiveParameter] string $name, string $listed): bool
-    {
+    private static function under(
+        #[SensitiveParameter]
+        string $name,
+        #[SensitiveParameter]
+        string $listed,
+    ): bool {
         $start = \strlen($name) - \strlen($listed);
 
         return $start >= 0
