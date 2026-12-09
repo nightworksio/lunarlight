@@ -2,6 +2,8 @@
 // is what the Rust crate counts: Unicode's, which has U+0085 and not the byte order mark that
 // JavaScript's `trim` takes off as well.
 
+import { textOf } from '@nightworksio/lunarlight-bytes';
+
 /** The white space of Unicode, as a class of a regular expression. */
 const SPACE = String.raw`\t\n\v\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000`;
 const ONE_SPACE = new RegExp(`[${SPACE}]`);
@@ -16,8 +18,6 @@ const BOM = '\ufeff';
  * five that Windows-1252 leaves undefined keep the control character, as browsers read them.
  */
 const WINDOWS_1252 = '€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f' + '\u0090‘’“”•–—˜™š›œ\u009džŸ';
-
-const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
 export const trimStart = (text: string): string => text.replace(LEADING, '');
 export const trimEnd = (text: string): string => trimmedEnd(text, ONE_SPACE);
@@ -46,22 +46,13 @@ export function withoutBom(text: string): string {
     return text.startsWith(BOM) ? text.slice(1) : text;
 }
 
-/** `bytes` as UTF-8, or nothing where they are not. */
-export function asUtf8(bytes: Uint8Array): string | undefined {
-    try {
-        return utf8.decode(bytes);
-    } catch {
-        return undefined;
-    }
-}
-
 /**
  * The text of a line-based export. A file that is valid UTF-8 is UTF-8. One that is not was written
  * by a bank still on Windows-1252, and is read as that: every byte has a character there, so the
  * name of a counterparty stays a name, and every language decodes it to the same text.
  */
 export function decode(bytes: Uint8Array): string {
-    const text = asUtf8(bytes);
+    const text = textOf(bytes);
     if (text !== undefined) {
         return withoutBom(text);
     }

@@ -10,6 +10,8 @@
 // entry, a balance or the account, each of which is small and bounded by the ceilings. The text has
 // to be UTF-8, which is what banks write.
 
+import { textOf } from '@nightworksio/lunarlight-bytes';
+
 import type { Account, Balance } from '../../statement.ts';
 import { admit, admitEntries, type Held, type Told } from '../ceiling.ts';
 import { iso } from '../date.ts';
@@ -28,7 +30,7 @@ import {
     sure,
     tooDeep,
 } from '../refused.ts';
-import { asUtf8, bytesOf, lineOf, stated as said, trim, trimStart, withoutBom } from '../text.ts';
+import { bytesOf, lineOf, stated as said, trim, trimStart, withoutBom } from '../text.ts';
 import { type Element, Reader, type Refusal, child, ownText } from '../xml.ts';
 import { Context, read as entries, stated } from './entry.ts';
 
@@ -289,7 +291,7 @@ function opened(reading: Reading, start: Element, depth: number): number {
  */
 export function read(bytes: Uint8Array, { ceilings }: Told): Open[] {
     admit(ceilings, bytes);
-    const decoded = asUtf8(bytes);
+    const decoded = textOf(bytes);
     if (decoded === undefined) {
         throw notText();
     }
