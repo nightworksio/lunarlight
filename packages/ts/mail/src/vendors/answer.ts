@@ -1,0 +1,194 @@
+// A provider's answer, read as the message sent or as the refusal it names, as the Rust crate's
+// `vendors` module reads it. What is read of a body is the provider's id for the message or its own
+// code for the refusal, and the rest only as an excerpt with every credential withheld: a
+// provider's message may repeat an address, a header or a key it was sent.
+
+import { textOf, utf8 } from '@nightworksio/lunarlight-bytes';
+import {
+    type CallError,
+    type HttpResponse,
+    headerOf,
+    jsonBodyOf,
+    retryAfterOf,
+    succeeded,
+} from '@nightworksio/lunarlight-http';
+import { type Json, JsonNumber, JsonObject, parse } from '@nightworksio/lunarlight-json';
+
+import { type Provider, VendorError, type VendorKind } from './error.ts';
+
+/**
+ * The most bytes of an answer that are read, which a request asks its client to read at most: an id
+ * or a refusal is a few hundred bytes, and a longer one is read as one with nothing in it.
+ */
+export const MOST_ANSWER: number = 64 * 1024;
+/** How deep an answer is read: an id is a member of the top object, and a code one object below. */
+const MOST_DEPTH = 8;
+/** The most bytes of a provider's id for a message that is kept. */
+export const MOST_ID = 256;
+/** The most bytes of a provider's code for a refusal that is kept. */
+export const MOST_CODE = 64;
+/** The status Mailgun answers where a domain sends to more recipients than its rate allows. */
+const MAILGUN_LIMITED = 420;
+
+/** A message a provider took: the provider, and its id for the message where it gave one that is kept. */
+export interface Sent {
+    /** The provider that took it. */
+    readonly provider: Provider;
+    /**
+     * The provider's id for the message, at most {@link MOST_ID} bytes of printable ASCII, where it
+     * gave one: Microsoft Graph gives none, and an id that is not such text is dropped.
+     */
+    readonly id: string | undefined;
+}
+
+/**
+ * What `response` from `provider` says: the message sent, or a {@link VendorError} with the status,
+ * the provider's own code, the wait its `Retry-After` asks for and an excerpt of what it said.
+ */
+export function read(provider: Provider, response: HttpResponse): Sent {
+    const body = typeof response.body === 'string' ? utf8(response.body) : response.body;
+    const document = body !== null && body.length <= MOST_ANSWER ? objectOf(body) : undefined;
+    if (succeeded(response)) {
+        return { provider, id: provider === 'graph' ? undefined : identified(provider, document) };
+    }
+    const code = coded(provider, document, response);
+    const kind = classified(provider, response.status, code);
+    let said: string | undefined;
+    try {
+        jsonBodyOf(response);
+    } catch (error) {
+        // A refusal is never JSON a call reads, so its body is quoted as the excerpt.
+        said = (error as CallError).said;
+    }
+    const wait =
+        kind === 'rate_limited' || kind === 'provider_down' || kind === 'transient'
+            ? retryAfterOf(response)
+            : undefined;
+    throw new VendorError(kind, provider, {
+        status: response.status,
+        ...(code === undefined ? {} : { code }),
+        ...(wait === undefined ? {} : { retryAfter: wait }),
+        ...(said === undefined ? {} : { said }),
+    });
+}
+
+/**
+ * `body`, read as one JSON object in which no member is named twice, where it is one: a member
+ * named twice is read as the first by some readers and the last by others.
+ */
+function objectOf(body: Uint8Array): JsonObject | undefined {
+    const text = textOf(body);
+    if (text === undefined) {
+        return undefined;
+    }
+    try {
+        const value = parse(text, { bytes: MOST_ANSWER, depth: MOST_DEPTH }).value();
+        return value instanceof JsonObject ? value : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+/** The text of the member at `path` of `object`, where there is one. */
+function member(object: JsonObject | undefined, path: readonly string[]): string | undefined {
+    let value: Json | undefined = object;
+    for (const name of path) {
+        value = value instanceof JsonObject ? value.member(name) : undefined;
+    }
+    return typeof value === 'string' ? value : undefined;
+}
+
+/** The provider's id for the message a success names, where it is kept. */
+function identified(provider: Provider, document: JsonObject | undefined): string | undefined {
+    const name = provider === 'postmark' ? 'MessageID' : provider === 'ses' ? 'MessageId' : 'id';
+    const id = member(document, [name]);
+    return id !== undefined && id.length <= MOST_ID && /^[!-~]+$/u.test(id) ? id : undefined;
+}
+
+/**
+ * The provider's own code for the refusal, where it names one that is kept: Postmark's numeric
+ * `ErrorCode`, Resend's `name`, Microsoft Graph's error's `code`, and Amazon SES's
+ * `X-Amzn-ErrorType`, else its body's `__type` or `code`, cut before a `:` and after a `#`.
+ */
+function coded(
+    provider: Provider,
+    document: JsonObject | undefined,
+    response: HttpResponse,
+): string | undefined {
+    let named: string | undefined;
+    switch (provider) {
+        case 'postmark': {
+            const number = document?.member('ErrorCode');
+            named =
+                number instanceof JsonNumber && /^[0-9]+$/u.test(number.written)
+                    ? number.written
+                    : undefined;
+            break;
+        }
+        case 'resend':
+            named = member(document, ['name']);
+            break;
+        case 'graph':
+            named = member(document, ['error', 'code']);
+            break;
+        case 'ses': {
+            const written =
+                headerOf(response, 'x-amzn-errortype') ??
+                member(document, ['__type']) ??
+                member(document, ['code']);
+            named = written?.split(':')[0]?.split('#').pop();
+            break;
+        }
+        case 'mailgun':
+            break;
+    }
+    return named !== undefined && /^[A-Za-z0-9_]+$/u.test(named) && named.length <= MOST_CODE
+        ? named
+        : undefined;
+}
+
+/**
+ * The kinds a provider's code names apart from its status, by the provider and the code: a `Map`, so
+ * that no code reads a property every object has.
+ */
+const NAMED: ReadonlyMap<string, VendorKind> = new Map([
+    ['postmark 406', 'rejected_recipient'],
+    ['postmark 10', 'auth_failed'],
+    ['postmark 1480', 'auth_failed'],
+    ['graph ErrorInvalidRecipients', 'rejected_recipient'],
+    ['graph ErrorMessageSizeExceeded', 'too_large'],
+    ['ses AccessDeniedException', 'auth_failed'],
+    ['ses ExpiredTokenException', 'auth_failed'],
+    ['ses IncompleteSignature', 'auth_failed'],
+    ['ses InvalidSignatureException', 'auth_failed'],
+    ['ses MissingAuthenticationTokenException', 'auth_failed'],
+    ['ses NotAuthorized', 'auth_failed'],
+    ['ses UnrecognizedClientException', 'auth_failed'],
+    ['ses ThrottlingException', 'rate_limited'],
+    ['ses TooManyRequestsException', 'rate_limited'],
+    ['resend concurrent_idempotent_requests', 'transient'],
+]);
+
+/** The kind of refusal `status` and the provider's `code` name. */
+function classified(provider: Provider, status: number, code: string | undefined): VendorKind {
+    if (provider === 'resend' && code === 'validation_error' && status === 403) {
+        return 'refused';
+    }
+    const named = code === undefined ? undefined : NAMED.get(`${provider} ${code}`);
+    if (named !== undefined) {
+        return named;
+    }
+    if (status === 401 || status === 403) {
+        return 'auth_failed';
+    }
+    if (status === 408) {
+        return 'transient';
+    }
+    if (status === 413) {
+        return 'too_large';
+    }
+    if (status === 429 || (provider === 'mailgun' && status === MAILGUN_LIMITED)) {
+        return 'rate_limited';
+    }
+    return status >= 500 ? 'provider_down' : 'refused';
+}

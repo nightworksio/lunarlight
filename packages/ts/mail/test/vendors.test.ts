@@ -1,0 +1,330 @@
+import { inspect } from 'node:util';
+
+import { base64, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type HttpRequest, type HttpResponse, IdempotencyKey } from '@nightworksio/lunarlight-http';
+import { Secret } from '@nightworksio/lunarlight-secret';
+import { expect, test } from 'vitest';
+
+import { tables } from '../../tools/files.ts';
+import { Attachment, MailError, Mailbox, Message, MessageId, Recipients } from '../src/index.ts';
+import * as vendors from '../src/vendors.ts';
+import {
+    Api,
+    type Extras,
+    MOST_ANSWER,
+    MOST_CODE,
+    MOST_ID,
+    type Provider,
+    VENDOR_KINDS,
+    VendorError,
+} from '../src/vendors.ts';
+
+const key = (): Secret => Secret.named('PROVIDER_KEY', 'k3y-value');
+const ses = (): Api => Api.ses('https://email.eu-west-1.amazonaws.com');
+
+function letter(
+    to: readonly string[],
+    cc: readonly string[] = [],
+    bcc: readonly string[] = [],
+): Message {
+    const read = (texts: readonly string[]): Mailbox[] =>
+        texts.map((one) => Mailbox.parseUtf8(one));
+    return Message.of(
+        Mailbox.parseUtf8('Releases <releases@example.org>'),
+        Recipients.of(read(to), read(cc), read(bcc)),
+        MessageId.parse('<1a2b3c@example.org>'),
+        new Date('2026-12-09T10:00:00Z'),
+    )
+        .subject('Version 2.0 is out')
+        .text('Read all about it.');
+}
+
+const message = (): Message =>
+    letter(['ops@example.org'], ['lead@example.org'], ['hidden@example.org']);
+
+function refused(run: () => unknown): VendorError {
+    try {
+        run();
+    } catch (error) {
+        if (error instanceof VendorError) {
+            return error;
+        }
+        throw error;
+    }
+    throw new Error('it was not refused');
+}
+
+function shown(request: HttpRequest): string {
+    return `${inspect(request)} ${JSON.stringify(request)}`;
+}
+
+test('every bound, every word and every sentence is the Rust crate’s', () => {
+    const { KINDS: said, ...constants } = tables('mail')['VENDORS'] as Record<string, unknown>;
+    const exported: Readonly<Record<string, unknown>> = vendors;
+    expect(
+        Object.fromEntries(Object.keys(constants).map((name) => [name, exported[name]])),
+    ).toEqual(constants);
+    const sentences = Object.fromEntries(
+        VENDOR_KINDS.map((kind) => [
+            kind,
+            new VendorError(kind, 'postmark').message.slice('Postmark: '.length),
+        ]),
+    );
+    expect(sentences).toEqual(said);
+});
+
+test('an error says its provider, its status, its code, its wait and its sizes, and never its words', () => {
+    const limited = new VendorError('rate_limited', 'ses', {
+        status: 429,
+        code: 'TooManyRequestsException',
+        retryAfter: 1.5,
+        said: 'Email address is not verified',
+    });
+    expect(limited.message).toBe(
+        'Amazon SES: the provider refused for its rate limit or its quota (429 TooManyRequestsException), and asked to wait 1.5 s',
+    );
+    expect([limited.transient, limited.provider, limited.answered.said]).toEqual([
+        true,
+        'ses',
+        'Email address is not verified',
+    ]);
+    expect(new VendorError('refused', 'mailgun', { status: 400 }).message).toBe(
+        'Mailgun: the provider refused the request (400)',
+    );
+    expect(new VendorError('too_large', 'graph', { sizes: [3, 2] }).message).toBe(
+        'Microsoft Graph: the message is larger than the provider takes: it is 3 bytes, and may be 2',
+    );
+    expect(new VendorError('too_many_recipients', 'resend', { sizes: [51, 50] }).message).toBe(
+        'Resend: the message names more recipients than the provider takes: it is 51 recipients, and may be 50',
+    );
+    const transient = VENDOR_KINDS.filter((kind) => new VendorError(kind, 'resend').transient);
+    expect(transient).toEqual(['rate_limited', 'provider_down', 'transient']);
+});
+
+test('each provider is reached at its own base, and another only where it is https', () => {
+    expect(Api.postmark(key()).base).toBe(vendors.POSTMARK_API);
+    expect(Api.mailgun('mg.example.org', key()).at(vendors.MAILGUN_AU_API).base).toBe(
+        vendors.MAILGUN_AU_API,
+    );
+    expect(ses().base).toBe('https://email.eu-west-1.amazonaws.com');
+    expect(Api.ses('https://email.eu-west-1.amazonaws.com/').provider).toBe('ses');
+    expect(Api.resend(key()).at('http://localhost:8025').base).toBe('http://localhost:8025');
+    for (const base of ['http://mail.example', 'https://mail.example/?q', '']) {
+        expect(refused(() => Api.postmark(key()).at(base)).kind).toBe('bad_url');
+    }
+    expect(refused(() => Api.mailgun('-mg.example.org', key())).kind).toBe('bad_domain');
+    for (const user of ['', '.', '..']) {
+        expect(refused(() => Api.graph(user, key())).kind).toBe('bad_user');
+    }
+});
+
+test('no credential is shown by an API or its request', () => {
+    const apis = [
+        Api.postmark(key()),
+        Api.resend(key()),
+        Api.mailgun('mg.example.org', key()),
+        Api.graphMe(key()),
+    ];
+    for (const api of apis) {
+        const request = api.request(message().bccWritten());
+        for (const text of [shown(request), inspect(api), JSON.stringify(api)]) {
+            expect(text).not.toContain('k3y-value');
+            expect(text).not.toContain(base64(utf8('api:k3y-value')));
+        }
+    }
+    expect(inspect(Api.resend(key()))).toBe(
+        "Api { provider: 'resend', base: 'https://api.resend.com' }",
+    );
+    const basic = Api.mailgun('mg.example.org', Secret.of('k')).request(message());
+    expect(basic.headers.find(([name]) => name === 'Authorization')?.[1].redacted()).toBe(
+        'Basic [REDACTED]',
+    );
+});
+
+test('an inline part needs html through every provider', () => {
+    const logo = Attachment.of('logo.png', 'image/png', new Uint8Array([1])).inline(
+        'logo@example.org',
+    );
+    const written = letter(['ops@example.org']).attach(logo);
+    const apis = [
+        Api.postmark(key()),
+        Api.resend(key()),
+        Api.mailgun('mg.example.org', key()),
+        Api.graphMe(key()),
+        ses(),
+    ];
+    for (const api of apis) {
+        expect(refused(() => api.request(written)).kind).toBe('inline_without_html');
+    }
+});
+
+test('a request over its bound is refused by its length before anything is encoded', () => {
+    const written = letter(['ops@example.org']).attach(
+        Attachment.of('data.bin', 'application/octet-stream', new Uint8Array(3000)),
+    );
+    for (const api of [Api.postmark(key()), Api.resend(key())]) {
+        const length = utf8(String(api.request(written).body)).length;
+        expect(api.most(length).request(written).method).toBe('POST');
+        expect(refused(() => api.most(length - 1).request(written)).answered.sizes).toEqual([
+            length,
+            length - 1,
+        ]);
+    }
+    const mime = utf8(written.written(Number.MAX_SAFE_INTEGER).text).length;
+    for (const api of [Api.mailgun('mg.example.org', key()), Api.graphMe(key()), ses()]) {
+        expect(refused(() => api.most(mime - 1).request(written)).answered.sizes).toEqual([
+            mime,
+            mime - 1,
+        ]);
+    }
+});
+
+test('what a provider does not take is refused rather than left out', () => {
+    const idempotencyKey = IdempotencyKey.new('k');
+    const cases: [Api, Extras][] = [
+        [Api.postmark(key()).configurationSet('c'), {}],
+        [Api.postmark(key()).requiringTls(), {}],
+        [Api.mailgun('mg.example.org', key()), { idempotencyKey }],
+        [Api.graphMe(key()), { tags: ['t'] }],
+    ];
+    for (const [api, extras] of cases) {
+        expect(refused(() => api.request(letter(['ops@example.org']), extras)).kind).toBe(
+            'unsupported',
+        );
+    }
+});
+
+test('a tag or a metadata entry a provider does not take is refused', () => {
+    const cases: [Api, Extras][] = [
+        [Api.postmark(key()), { tags: ['a\nb'] }],
+        [Api.postmark(key()), { metadata: [['k', 'a\tb']] }],
+        [Api.postmark(key()), { metadata: [['', 'v']] }],
+        [Api.postmark(key()), { metadata: Array.from({ length: 11 }, (_, at) => [`k${at}`, 'v']) }],
+        [Api.mailgun('mg.example.org', key()), { tags: [''] }],
+        [Api.mailgun('mg.example.org', key()), { tags: ['é'] }],
+        [Api.mailgun('mg.example.org', key()), { tags: ['t'.repeat(129)] }],
+        [Api.mailgun('mg.example.org', key()), { metadata: [['k', 'a\r\nb']] }],
+        [Api.mailgun('mg.example.org', key()), { metadata: [['', 'v']] }],
+        [
+            Api.mailgun('mg.example.org', key()),
+            {
+                metadata: [
+                    ['k', '1'],
+                    ['k', '2'],
+                ],
+            },
+        ],
+        [ses(), { metadata: [['n'.repeat(257), 'v']] }],
+        [ses(), { metadata: [['n', 'v'.repeat(257)]] }],
+        [ses(), { metadata: [['', 'v']] }],
+    ];
+    for (const [api, extras] of cases) {
+        expect(refused(() => api.request(message().bccWritten(), extras)).kind).toBe('bad_tag');
+    }
+    const fine = Api.postmark(key()).request(message(), {
+        metadata: [['k'.repeat(20), 'é'.repeat(80)]],
+        tags: ['t'.repeat(1000)],
+    });
+    expect(fine.method).toBe('POST');
+});
+
+test('a name stays one quoted string, and none that could close it reaches a request', () => {
+    const written = letter(['"Ops, Team" <team@example.org>']);
+    const body = JSON.parse(String(Api.postmark(key()).request(written).body)) as { To: string };
+    expect(body.To).toBe('"Ops, Team" <team@example.org>');
+    for (const text of [
+        '"Ops \\" <other@example.com>" <team@example.org>',
+        'Ops <other@example.com> <team@example.org>',
+    ]) {
+        expect(() => Mailbox.parseUtf8(text)).toThrow(MailError);
+    }
+});
+
+function answered(
+    provider: Provider,
+    status: number,
+    body: Uint8Array | string | null,
+    headers: readonly (readonly [string, string])[] = [],
+): VendorError | string | undefined {
+    const apis: Record<Provider, Api> = {
+        postmark: Api.postmark(key()),
+        resend: Api.resend(key()),
+        mailgun: Api.mailgun('mg.example.org', key()),
+        graph: Api.graphMe(key()),
+        ses: ses(),
+    };
+    const api = apis[provider];
+    try {
+        return api.read({ status, headers, body } satisfies HttpResponse).id;
+    } catch (error) {
+        return error as VendorError;
+    }
+}
+
+test('a success is read from bytes, and an id that cannot be kept is dropped', () => {
+    expect(answered('resend', 200, utf8('{"id":"abc"}'))).toBe('abc');
+    expect(answered('resend', 200, `{"id":"${'i'.repeat(MOST_ID)}"}`)).toBe('i'.repeat(MOST_ID));
+    for (const body of [
+        new Uint8Array([0x7b, 0xff, 0x7d]),
+        '["id"]',
+        `{"id":"${'i'.repeat(MOST_ID + 1)}"}`,
+        `{"id":"x","pad":"${' '.repeat(MOST_ANSWER)}"}`,
+    ]) {
+        expect(answered('resend', 200, body)).toBeUndefined();
+    }
+});
+
+test('a refusal is named by its status where its code names nothing', () => {
+    const kinds = [
+        [408, 'transient'],
+        [420, 'refused'],
+        [502, 'provider_down'],
+    ].map(([status]) => (answered('resend', Number(status), null) as VendorError).kind);
+    expect(kinds).toEqual(['transient', 'refused', 'provider_down']);
+    const limited = answered('mailgun', 420, null, [['Retry-After', '60']]) as VendorError;
+    expect([limited.kind, limited.answered.retryAfter, limited.answered.said]).toEqual([
+        'rate_limited',
+        60,
+        undefined,
+    ]);
+    const long = answered('resend', 422, `{"name":"${'c'.repeat(MOST_CODE + 1)}"}`) as VendorError;
+    expect(long.answered.code).toBeUndefined();
+    const named = answered('resend', 422, '{"name":"toString"}') as VendorError;
+    expect([named.kind, named.answered.code]).toEqual(['refused', 'toString']);
+    const unnamed = answered('ses', 500, '') as VendorError;
+    expect([unnamed.kind, unnamed.answered.code]).toEqual(['provider_down', undefined]);
+    const flat = answered('graph', 400, '{"error":"ErrorInvalidRecipients"}') as VendorError;
+    expect([flat.kind, flat.answered.code]).toEqual(['refused', undefined]);
+});
+
+test('tracking is asked for each way where the provider takes it', () => {
+    const fields = (on: boolean): string =>
+        String(Api.mailgun('mg.example.org', key()).tracking(on).request(message()).body);
+    expect(fields(true)).toContain('name="o:tracking-opens"\r\n\r\nyes\r\n');
+    expect(fields(false)).toContain('name="o:tracking-clicks"\r\n\r\nno\r\n');
+    const overrides = (on: boolean): unknown =>
+        (
+            JSON.parse(String(ses().tracking(on).request(message()).body)) as {
+                ConfigurationOverrides: { Tracking: unknown };
+            }
+        ).ConfigurationOverrides.Tracking;
+    expect(overrides(false)).toEqual({
+        ClickTrackingEnabled: 'DISABLED',
+        OpenTrackingEnabled: 'DISABLED',
+    });
+    expect(overrides(true)).toEqual({
+        ClickTrackingEnabled: 'ENABLED',
+        OpenTrackingEnabled: 'ENABLED',
+    });
+});
+
+test('what a provider said is kept as an excerpt with its credentials withheld', () => {
+    const error = answered(
+        'resend',
+        401,
+        '{"name":"validation_error","message":"API key is invalid: api_key=re_123456789abcdefghijklmnopqrstu"}',
+    ) as VendorError;
+    expect(error.answered.said).toContain('API key is invalid');
+    expect(error.answered.said).not.toContain('re_123456789abcdefghijklmnopqrstu');
+    expect(error.message).not.toContain('API key');
+});

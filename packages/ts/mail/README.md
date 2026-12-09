@@ -62,6 +62,36 @@ let step = dialogue.receive(await read());
   part of it, and never the server's words, which may repeat what the
   client said.
 
+The entry `@nightworksio/lunarlight-mail/vendors` hands a message to a mail
+provider's HTTP API, for a Worker that cannot open the connection SMTP
+needs, as the crate's `vendors` feature does:
+
+```ts
+import { Api } from '@nightworksio/lunarlight-mail/vendors';
+
+const api = Api.postmark(Secret.named('POSTMARK_TOKEN', token));
+const request = api.request(message, { tags: ['release'] });
+const sent = api.read(await send(request));
+// `sent.id` is Postmark's id for the message.
+```
+
+- `Api.postmark` and `Api.resend` send the message's parts as JSON;
+  `Api.mailgun` sends it whole as a file of a form; `Api.graph` and
+  `Api.graphMe` send it whole in base64 with the caller's OAuth token; and
+  `Api.ses` writes Amazon SES's `SendEmail` with the message whole, for the
+  caller to sign with SigV4. Each credential is a `Secret`, and no request
+  or API shows one.
+- What a provider cannot carry is refused before anything is sent: an
+  address beyond ASCII where it does not say it takes one, more recipients
+  or bytes than it takes, blind copies that a provider reading the
+  message's fields alone would never see, a tag or an option it does not
+  take.
+- `read` gives the provider's id for the message, where it gives one, or
+  throws a `VendorError` whose `kind` tells a rejected recipient, a rate
+  limit with the wait asked for, a message too large, a credential
+  refused, a provider that is down and any other refusal apart, with the
+  provider's own code and an excerpt of what it said, withheld.
+
 Lengths are in bytes of UTF-8, as the Rust crate counts them, and a text
 holding half a character is read with U+FFFD in its place. Nothing here
 opens a connection: the caller opens a stream to the server's host and port

@@ -35,7 +35,11 @@ test('every kind has a sentence of its own', () => {
 });
 
 test('every bound, every word and every sentence is the Rust crate’s', () => {
-    const { ATEXT: atext, KINDS: said, ...constants } = tables('mail');
+    const { ATEXT: atext, KINDS: said, ...all } = tables('mail');
+    // `VENDORS` is the `vendors` entry's, which vendors.test.ts holds to it.
+    const constants = Object.fromEntries(
+        Object.entries(all).filter(([name]) => name !== 'VENDORS'),
+    );
     const exported: Readonly<Record<string, unknown>> = mail;
     expect(ATEXT).toBe(atext);
     expect(

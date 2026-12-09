@@ -1,0 +1,777 @@
+// A provider's API at its base, and the request it writes for one message, as the Rust crate's
+// `vendors` module writes it.
+
+import { base64, utf8 } from '@nightworksio/lunarlight-bytes';
+import {
+    Base,
+    type HttpRequest,
+    type HttpResponse,
+    type IdempotencyKey,
+    JSON_TYPE,
+    idempotent,
+    percentEncode,
+} from '@nightworksio/lunarlight-http';
+import { NewValue } from '@nightworksio/lunarlight-json';
+import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
+
+import type { Mailbox } from '../address.ts';
+import type { Attachment } from '../attachment.ts';
+import { bytesOf, control, hostName } from '../characters.ts';
+import type { MailError } from '../error.ts';
+import { type Message, type Parts, type Written, partsOf } from '../message.ts';
+import { MOST_ANSWER, type Sent, read } from './answer.ts';
+import { type Provider, VendorError } from './error.ts';
+
+/** Postmark's API. */
+export const POSTMARK_API = 'https://api.postmarkapp.com';
+/** Resend's API. */
+export const RESEND_API = 'https://api.resend.com';
+/** Mailgun's API for a domain made in its US region. */
+export const MAILGUN_API = 'https://api.mailgun.net';
+/** Mailgun's API for a domain made in its EU region. */
+export const MAILGUN_EU_API = 'https://api.eu.mailgun.net';
+/** Mailgun's API for a domain made in its AU region. */
+export const MAILGUN_AU_API = 'https://api.au.mailgun.net';
+/** Microsoft Graph in Microsoft's public cloud. */
+export const GRAPH_API = 'https://graph.microsoft.com';
+/** What Amazon SES's endpoint in a region starts with, such as `https://email.eu-west-1.amazonaws.com`. */
+export const SES_ENDPOINT = 'email';
+/** The service an Amazon SES request is signed for with AWS Signature Version 4. */
+export const SES_SERVICE = 'ses';
+
+/** The most bytes of a request Postmark takes: 10 MB. */
+export const MOST_POSTMARK_BYTES = 10_000_000;
+/** The most recipients of one message Postmark takes, `To`, `Cc` and `Bcc` together. */
+export const MOST_POSTMARK_RECIPIENTS = 50;
+/** The most tags of one message Postmark takes: its `Tag` is one string. */
+export const MOST_POSTMARK_TAGS = 1;
+/** The most characters of Postmark's `Tag`. */
+export const MOST_POSTMARK_TAG = 1000;
+/** The most metadata entries of one message Postmark takes. */
+export const MOST_POSTMARK_METADATA = 10;
+/** The most characters of the key of a Postmark metadata entry. */
+export const MOST_POSTMARK_KEY = 20;
+/** The most characters of the value of a Postmark metadata entry. */
+export const MOST_POSTMARK_VALUE = 80;
+/** The most bytes of a request Resend takes: 40 MB. */
+export const MOST_RESEND_BYTES = 40_000_000;
+/** The most addresses of one message's `to` Resend takes. */
+export const MOST_RESEND_TO = 50;
+/** The most characters of the name and of the value of a Resend tag and of an Amazon SES message tag. */
+export const MOST_NAMED_TAG = 256;
+/** The most bytes of a message Mailgun takes: 25 MB. */
+export const MOST_MAILGUN_BYTES = 25_000_000;
+/** The most tags of one message Mailgun takes. */
+export const MOST_MAILGUN_TAGS = 3;
+/** The most bytes of a Mailgun tag, which is ASCII. */
+export const MOST_MAILGUN_TAG = 128;
+/** The most bytes of the options a Mailgun request sends, each counted by its name and its value. */
+export const MOST_MAILGUN_OPTIONS: number = 16 * 1024;
+/** The most bytes of a message sent through Microsoft Graph in one request: under 3 MB. */
+export const MOST_GRAPH_BYTES = 3_000_000;
+/** The most bytes of a message Amazon SES takes: 40 MB once in base64. */
+export const MOST_SES_BYTES = 30_000_000;
+/** The most recipients of one message Amazon SES takes, `To`, `Cc` and `Bcc` together. */
+export const MOST_SES_RECIPIENTS = 50;
+
+/**
+ * The delimiter of the form a message is sent to Mailgun in. It holds `=_`, which no
+ * quoted-printable body and no base64 holds, and no line of a message starts with `--` but a
+ * boundary of its own, none of which starts with this one.
+ */
+export const FORM_BOUNDARY = '=_form';
+
+/** What a request carries beside the message, where its provider takes it. */
+export interface Extras {
+    /** Labels the provider counts the message under: Postmark's one `Tag`, Mailgun's `o:tag`. */
+    readonly tags?: readonly string[];
+    /**
+     * Data the provider keeps with the message, each a key and a value: Postmark's `Metadata`,
+     * Resend's `tags`, Mailgun's `v:` variables and Amazon SES's `EmailTags`.
+     */
+    readonly metadata?: readonly (readonly [string, string])[];
+    /** The key Resend sends a message it receives twice under once. */
+    readonly idempotencyKey?: IdempotencyKey;
+}
+
+/** What the caller sets of an API, beside its provider. */
+interface Settings {
+    readonly provider: Provider;
+    readonly base: string;
+    readonly credential: Secret | undefined;
+    readonly domain: string;
+    readonly user: string | undefined;
+    readonly agent: string | undefined;
+    readonly most: number;
+    readonly stream: string | undefined;
+    readonly configurationSet: string | undefined;
+    readonly requireTls: boolean;
+    readonly tracking: boolean | undefined;
+}
+
+/**
+ * A provider's API at its base, with the credential its requests carry and what the caller sets
+ * for every message it sends. Each method answers a new API and leaves this one as it was. Its JSON
+ * and what Node's inspector prints show no credential: each is a `Secret`.
+ */
+export class Api {
+    readonly #settings: Settings;
+
+    private constructor(settings: Settings) {
+        this.#settings = settings;
+    }
+
+    static #named(
+        provider: Provider,
+        base: string,
+        credential: Secret | undefined,
+        most: number,
+    ): Api {
+        return new Api({
+            provider,
+            base,
+            credential,
+            domain: '',
+            user: undefined,
+            agent: undefined,
+            most,
+            stream: undefined,
+            configurationSet: undefined,
+            requireTls: false,
+            tracking: undefined,
+        });
+    }
+
+    /** Postmark's Email API at {@link POSTMARK_API}, sending through the server whose token is `token`. */
+    static postmark(token: Secret): Api {
+        return Api.#named('postmark', POSTMARK_API, token, MOST_POSTMARK_BYTES);
+    }
+
+    /**
+     * Resend's API at {@link RESEND_API}, sending with the API key `key`. Resend refuses a request
+     * that names no `User-Agent`, so a caller whose client sends none says who it is with
+     * {@link Api.identified}.
+     */
+    static resend(key: Secret): Api {
+        return Api.#named('resend', RESEND_API, key, MOST_RESEND_BYTES);
+    }
+
+    /**
+     * Mailgun's API at {@link MAILGUN_API}, sending as `domain` with the API key `key`; a domain made
+     * in another region is reached at its base with {@link Api.at}. It throws a `bad_domain`
+     * {@link VendorError} where `domain` is not a host name.
+     */
+    static mailgun(domain: string, key: Secret): Api {
+        if (!hostName(domain)) {
+            throw new VendorError('bad_domain', 'mailgun');
+        }
+        const api = Api.#named('mailgun', MAILGUN_API, key, MOST_MAILGUN_BYTES);
+        return new Api({ ...api.#settings, domain });
+    }
+
+    /**
+     * Microsoft Graph at {@link GRAPH_API}, sending from the mailbox of `user`, its id or its user
+     * principal name, with an app's access token `token` granted `Mail.Send`. It throws a
+     * `bad_user` {@link VendorError} where `user` is empty, `.` or `..`, which no path segment names.
+     */
+    static graph(user: string, token: Secret): Api {
+        if (user === '' || user === '.' || user === '..') {
+            throw new VendorError('bad_user', 'graph');
+        }
+        return new Api({ ...Api.graphMe(token).#settings, user });
+    }
+
+    /** Microsoft Graph at {@link GRAPH_API}, sending from the mailbox of the user who signed in, `/me`. */
+    static graphMe(token: Secret): Api {
+        return Api.#named('graph', GRAPH_API, token, MOST_GRAPH_BYTES);
+    }
+
+    /**
+     * Amazon SES's API version 2 at `base`, the endpoint of a region. Its requests carry no
+     * credential: the caller signs each for {@link SES_SERVICE} before it sends it. It throws a
+     * `bad_url` {@link VendorError} as {@link Api.at} does.
+     */
+    static ses(base: string): Api {
+        return Api.#named('ses', '', undefined, MOST_SES_BYTES).at(base);
+    }
+
+    /**
+     * The same API at `base`: another region, another cloud, or a server on this machine that
+     * stands in for the provider in a test. It throws a `bad_url` {@link VendorError} where `base`
+     * is not `https`, or plain `http` to this machine, or has a query, a fragment or a login.
+     */
+    at(base: string): Api {
+        let read: Base;
+        try {
+            read = Base.new(base, 'loopback');
+        } catch {
+            throw new VendorError('bad_url', this.#settings.provider);
+        }
+        return new Api({ ...this.#settings, base: read.asStr().replace(/\/+$/u, '') });
+    }
+
+    /** The same, each request saying it is sent by `agent` in its `User-Agent`. */
+    identified(agent: string): Api {
+        return new Api({ ...this.#settings, agent });
+    }
+
+    /**
+     * The same, refusing a message of more than `bytes`, in place of the provider's own bound: the
+     * request's bytes for Postmark and Resend, and the message's own for the others.
+     */
+    most(bytes: number): Api {
+        return new Api({ ...this.#settings, most: bytes });
+    }
+
+    /** The same, sending through Postmark's message stream `stream`. */
+    stream(stream: string): Api {
+        return new Api({ ...this.#settings, stream });
+    }
+
+    /** The same, sending each message through Amazon SES's configuration set `name`. */
+    configurationSet(name: string): Api {
+        return new Api({ ...this.#settings, configurationSet: name });
+    }
+
+    /** The same, Mailgun delivering each message over TLS alone, or not at all. */
+    requiringTls(): Api {
+        return new Api({ ...this.#settings, requireTls: true });
+    }
+
+    /**
+     * The same, asking the provider to track each message's opens and clicks where `on`, and not to
+     * where not, whatever its account says.
+     */
+    tracking(on: boolean): Api {
+        return new Api({ ...this.#settings, tracking: on });
+    }
+
+    /** The provider. */
+    get provider(): Provider {
+        return this.#settings.provider;
+    }
+
+    /** The base its requests are sent below. */
+    get base(): string {
+        return this.#settings.base;
+    }
+
+    /**
+     * The request sending `message` with `extras`. It throws a {@link VendorError} before anything
+     * is written in base64: `ascii_only`, `too_many_recipients`, `blind_unwritten`,
+     * `inline_without_html`, `too_large`, `bad_tag` or `unsupported`.
+     */
+    request(message: Message, extras: Extras = {}): HttpRequest {
+        const settings = this.#settings;
+        const parts = partsOf(message);
+        const addresses = [
+            parts.from.address,
+            ...(parts.replyTo === undefined ? [] : [parts.replyTo.address]),
+            ...parts.recipients.envelope(),
+        ];
+        if (settings.provider !== 'mailgun' && addresses.some((address) => !address.isAscii)) {
+            throw new VendorError('ascii_only', settings.provider);
+        }
+        unsupported(settings, extras);
+        switch (settings.provider) {
+            case 'postmark':
+                return postmark(settings, parts, extras);
+            case 'resend':
+                return resend(settings, parts, extras);
+            case 'mailgun':
+                return mailgun(settings, message, extras);
+            case 'graph':
+                return graph(settings, message, parts);
+            case 'ses':
+                return ses(settings, message, parts, extras);
+        }
+    }
+
+    /**
+     * What `response`, the answer to a request it wrote, says: the message sent, with the
+     * provider's id for it where it gave one that is kept, or a {@link VendorError} that names why
+     * not.
+     */
+    read(response: HttpResponse): Sent {
+        return read(this.#settings.provider, response);
+    }
+
+    /** The provider and its base, and no credential. */
+    toJSON(): { readonly provider: Provider; readonly base: string } {
+        return { provider: this.provider, base: this.base };
+    }
+}
+
+Object.defineProperty(Api.prototype, Symbol.for('nodejs.util.inspect.custom'), {
+    value(
+        this: Api,
+        _depth: number,
+        options: object,
+        inspect: (value: unknown, options: object) => string,
+    ): string {
+        return `Api ${inspect(this.toJSON(), options)}`;
+    },
+});
+
+/** Whether every option `settings` holds and every extra is one its provider takes. */
+function unsupported(settings: Settings, extras: Extras): void {
+    const { provider, tracking } = settings;
+    const asks: [boolean, boolean][] = [
+        [(extras.tags ?? []).length > 0, provider === 'postmark' || provider === 'mailgun'],
+        [(extras.metadata ?? []).length > 0, provider !== 'graph'],
+        [extras.idempotencyKey !== undefined, provider === 'resend'],
+        [settings.stream !== undefined, provider === 'postmark'],
+        [settings.configurationSet !== undefined, provider === 'ses'],
+        [settings.requireTls, provider === 'mailgun'],
+        // Microsoft Graph tracks nothing, so tracking off is what it does already; Resend tracks as
+        // its sending domain says, which no message changes.
+        [tracking !== undefined, provider === 'graph' ? tracking === false : provider !== 'resend'],
+    ];
+    if (asks.some(([asked, taken]) => asked && !taken)) {
+        throw new VendorError('unsupported', provider);
+    }
+}
+
+/**
+ * The `POST` of a body of the media type `kind` to `path` below the base, with the credential and
+ * the agent every request carries.
+ */
+function post(settings: Settings, path: string, kind: string, body: string): HttpRequest {
+    const { credential, provider, agent } = settings;
+    const headers: [string, SecretText][] = [
+        ['Content-Type', SecretText.of(kind)],
+        ['Accept', SecretText.of(JSON_TYPE)],
+    ];
+    if (credential !== undefined) {
+        headers.push(
+            provider === 'postmark'
+                ? ['X-Postmark-Server-Token', SecretText.of(credential)]
+                : provider === 'mailgun'
+                  ? ['Authorization', SecretText.of('Basic ').thenSecret(basic(credential))]
+                  : ['Authorization', SecretText.of('Bearer ').thenSecret(credential)],
+        );
+    }
+    if (agent !== undefined) {
+        headers.push(['User-Agent', SecretText.of(agent)]);
+    }
+    return {
+        method: 'POST',
+        url: SecretText.of(`${settings.base}${path}`),
+        headers,
+        body,
+        mostBytes: MOST_ANSWER,
+    };
+}
+
+/** The credentials of HTTP Basic for Mailgun's user `api` and the password `key`, named as `key` is. */
+function basic(key: Secret): Secret {
+    return new Secret(base64(utf8(`api:${key.expose()}`)), key.name);
+}
+
+/**
+ * `mailbox` as a provider takes it in a list of addresses: its name, where it has one, as an
+ * RFC 5322 quoted-string, so that a comma in it separates nothing. The string needs no escape and
+ * cannot be closed early: {@link Mailbox.of} refuses a name that holds a quote, a backslash, `<`,
+ * `>`, a control character or a line separator, so no name adds a recipient or changes the address
+ * it stands before.
+ */
+function written(mailbox: Mailbox): string {
+    return mailbox.name === undefined
+        ? mailbox.address.toString()
+        : `"${mailbox.name}" <${mailbox.address.toString()}>`;
+}
+
+/** The fields of the caller's own a message carries, after its threading fields where it replies. */
+function fields(parts: Parts): (readonly [string, string])[] {
+    const threaded: (readonly [string, string])[] = [];
+    if (parts.inReplyTo !== undefined) {
+        const references = [...parts.references, parts.inReplyTo].map(String).join(' ');
+        threaded.push(['In-Reply-To', parts.inReplyTo.toString()], ['References', references]);
+    }
+    return [...threaded, ...parts.fields];
+}
+
+/** Whether `count` recipients are at most the `most` that `provider` takes. */
+function counted(provider: Provider, count: number, most: number): void {
+    if (count > most) {
+        throw new VendorError('too_many_recipients', provider, { sizes: [count, most] });
+    }
+}
+
+/** Whether a message shows each inline part it carries: it has HTML. */
+function shown(provider: Provider, parts: Parts): void {
+    if (
+        parts.html === undefined &&
+        parts.attachments.some((part) => part.contentId !== undefined)
+    ) {
+        throw new VendorError('inline_without_html', provider);
+    }
+}
+
+/**
+ * The body `write` writes, where it is at most the bytes `settings` allow. It is written first with
+ * every attachment's content empty, and the length of each in base64 added to it, which is what the
+ * content adds: a message over its bound is refused before its attachments are encoded.
+ */
+function within(
+    settings: Settings,
+    parts: Parts,
+    write: (content: (part: Attachment) => string) => string,
+): string {
+    const length = parts.attachments.reduce(
+        (sum, part) => sum + Math.ceil(part.content.length / 3) * 4,
+        bytesOf(write(() => '')),
+    );
+    if (length > settings.most) {
+        throw new VendorError('too_large', settings.provider, { sizes: [length, settings.most] });
+    }
+    return write((part) => base64(part.content));
+}
+
+/** The message whole within the bound `settings` set, refused where it would be larger. */
+function whole(settings: Settings, message: Message, parts: Parts): Written {
+    shown(settings.provider, parts);
+    try {
+        return message.written(settings.most);
+    } catch (error) {
+        // Once its inline parts are shown, a message is refused for its length alone.
+        const { sizes } = (error as MailError).context;
+        throw new VendorError('too_large', settings.provider, { sizes });
+    }
+}
+
+/** Whether `text` has no control character and at most `most` characters, one at least unless `empty`. */
+function plain(text: string, most: number, empty: boolean): boolean {
+    const characters = Array.from(text).length;
+    return (empty || characters > 0) && characters <= most && !control(text);
+}
+
+/** Whether no key of `metadata` is given twice, in any case of ASCII where `anyCase`. */
+function once(metadata: readonly (readonly [string, string])[], anyCase: boolean): boolean {
+    const same = (one: string, other: string): boolean =>
+        anyCase ? asciiLower(one) === asciiLower(other) : one === other;
+    return metadata.every(
+        ([key], at) => !metadata.slice(at + 1).some(([other]) => same(key, other)),
+    );
+}
+
+/** `text` with ASCII's upper-case letters made lower-case, and nothing else changed. */
+function asciiLower(text: string): string {
+    return text.replace(/[A-Z]/gu, (letter) => letter.toLowerCase());
+}
+
+/** Whether `text` is ASCII letters, digits, `_` and `-` alone. */
+function worded(text: string): boolean {
+    return /^[A-Za-z0-9_-]*$/u.test(text);
+}
+
+/** Whether the extras are what `provider`, Resend or Amazon SES, takes as tags of a name and a value. */
+function namedTags(provider: Provider, metadata: readonly (readonly [string, string])[]): void {
+    const taken = metadata.every(
+        ([name, value]) =>
+            name !== '' &&
+            worded(name) &&
+            worded(value) &&
+            name.length <= MOST_NAMED_TAG &&
+            value.length <= MOST_NAMED_TAG,
+    );
+    if (!(taken && once(metadata, false))) {
+        throw new VendorError('bad_tag', provider);
+    }
+}
+
+/** A JSON array of the strings `texts`. */
+function strings(texts: readonly string[]): NewValue {
+    return NewValue.array(texts.map((text) => NewValue.string(text)));
+}
+
+/** The request sending a message through Postmark's `POST /email`. */
+function postmark(settings: Settings, parts: Parts, extras: Extras): HttpRequest {
+    const { recipients } = parts;
+    counted('postmark', recipients.envelope().length, MOST_POSTMARK_RECIPIENTS);
+    shown('postmark', parts);
+    const tags = extras.tags ?? [];
+    const metadata = extras.metadata ?? [];
+    const labelled =
+        tags.length <= MOST_POSTMARK_TAGS &&
+        tags.every((tag) => plain(tag, MOST_POSTMARK_TAG, false)) &&
+        metadata.length <= MOST_POSTMARK_METADATA &&
+        metadata.every(
+            ([key, value]) =>
+                plain(key, MOST_POSTMARK_KEY, false) && plain(value, MOST_POSTMARK_VALUE, true),
+        ) &&
+        once(metadata, true);
+    if (!labelled) {
+        throw new VendorError('bad_tag', 'postmark');
+    }
+    const listed = (mailboxes: readonly Mailbox[]): string => mailboxes.map(written).join(', ');
+    const headers = fields(parts);
+    const body = within(settings, parts, (content) => {
+        const members: [string, NewValue][] = [
+            ['From', NewValue.string(written(parts.from))],
+            ['To', NewValue.string(listed(recipients.to))],
+        ];
+        if (recipients.cc.length > 0) {
+            members.push(['Cc', NewValue.string(listed(recipients.cc))]);
+        }
+        if (recipients.bcc.length > 0) {
+            members.push(['Bcc', NewValue.string(listed(recipients.bcc))]);
+        }
+        members.push(['Subject', NewValue.string(parts.subject)]);
+        const [tag] = tags;
+        if (tag !== undefined) {
+            members.push(['Tag', NewValue.string(tag)]);
+        }
+        if (parts.html !== undefined) {
+            members.push(['HtmlBody', NewValue.string(parts.html)]);
+        }
+        // Postmark takes either body alone; an empty text beside HTML is no body of its own.
+        if (!(parts.text === '' && parts.html !== undefined)) {
+            members.push(['TextBody', NewValue.string(parts.text)]);
+        }
+        if (parts.replyTo !== undefined) {
+            members.push(['ReplyTo', NewValue.string(written(parts.replyTo))]);
+        }
+        if (headers.length > 0) {
+            const pairs = headers.map(([name, value]) =>
+                NewValue.object([
+                    ['Name', NewValue.string(name)],
+                    ['Value', NewValue.string(value)],
+                ]),
+            );
+            members.push(['Headers', NewValue.array(pairs)]);
+        }
+        if (settings.tracking !== undefined) {
+            members.push(
+                ['TrackOpens', NewValue.bool(settings.tracking)],
+                ['TrackLinks', NewValue.string(settings.tracking ? 'HtmlAndText' : 'None')],
+            );
+        }
+        if (parts.attachments.length > 0) {
+            const attached = parts.attachments.map((part) => {
+                const described: [string, NewValue][] = [
+                    ['Name', NewValue.string(part.filename)],
+                    ['Content', NewValue.string(content(part))],
+                    ['ContentType', NewValue.string(part.mediaType)],
+                ];
+                if (part.contentId !== undefined) {
+                    described.push(['ContentID', NewValue.string(`cid:${part.contentId}`)]);
+                }
+                return NewValue.object(described);
+            });
+            members.push(['Attachments', NewValue.array(attached)]);
+        }
+        if (metadata.length > 0) {
+            const entries = metadata.map(([key, value]): [string, NewValue] => [
+                key,
+                NewValue.string(value),
+            ]);
+            members.push(['Metadata', NewValue.object(entries)]);
+        }
+        if (settings.stream !== undefined) {
+            members.push(['MessageStream', NewValue.string(settings.stream)]);
+        }
+        return NewValue.object(members).compact();
+    });
+    return post(settings, '/email', JSON_TYPE, body);
+}
+
+/** The request sending a message through Resend's `POST /emails`. */
+function resend(settings: Settings, parts: Parts, extras: Extras): HttpRequest {
+    const { recipients } = parts;
+    counted('resend', recipients.to.length, MOST_RESEND_TO);
+    shown('resend', parts);
+    const metadata = extras.metadata ?? [];
+    namedTags('resend', metadata);
+    const listed = (mailboxes: readonly Mailbox[]): NewValue => strings(mailboxes.map(written));
+    const headers = fields(parts);
+    const body = within(settings, parts, (content) => {
+        const members: [string, NewValue][] = [
+            ['from', NewValue.string(written(parts.from))],
+            ['to', listed(recipients.to)],
+            ['subject', NewValue.string(parts.subject)],
+        ];
+        if (recipients.bcc.length > 0) {
+            members.push(['bcc', listed(recipients.bcc)]);
+        }
+        if (recipients.cc.length > 0) {
+            members.push(['cc', listed(recipients.cc)]);
+        }
+        if (parts.replyTo !== undefined) {
+            members.push(['reply_to', NewValue.string(written(parts.replyTo))]);
+        }
+        if (parts.html !== undefined) {
+            members.push(['html', NewValue.string(parts.html)]);
+        }
+        // Sent even where it is empty: Resend writes a text of its own from the HTML where none is
+        // sent, which is not the message written.
+        members.push(['text', NewValue.string(parts.text)]);
+        if (headers.length > 0) {
+            const pairs = headers.map(([name, value]): [string, NewValue] => [
+                name,
+                NewValue.string(value),
+            ]);
+            members.push(['headers', NewValue.object(pairs)]);
+        }
+        if (parts.attachments.length > 0) {
+            const attached = parts.attachments.map((part) => {
+                const described: [string, NewValue][] = [
+                    ['filename', NewValue.string(part.filename)],
+                    ['content', NewValue.string(content(part))],
+                    ['content_type', NewValue.string(part.mediaType)],
+                ];
+                if (part.contentId !== undefined) {
+                    described.push(['content_id', NewValue.string(part.contentId)]);
+                }
+                return NewValue.object(described);
+            });
+            members.push(['attachments', NewValue.array(attached)]);
+        }
+        if (metadata.length > 0) {
+            const tags = metadata.map(([name, value]) =>
+                NewValue.object([
+                    ['name', NewValue.string(name)],
+                    ['value', NewValue.string(value)],
+                ]),
+            );
+            members.push(['tags', NewValue.array(tags)]);
+        }
+        return NewValue.object(members).compact();
+    });
+    const request = post(settings, '/emails', JSON_TYPE, body);
+    return extras.idempotencyKey === undefined
+        ? request
+        : idempotent(request, extras.idempotencyKey);
+}
+
+/** The request sending a message through Mailgun's `POST /v3/{domain}/messages.mime`, as a form. */
+function mailgun(settings: Settings, message: Message, extras: Extras): HttpRequest {
+    const tags = extras.tags ?? [];
+    const metadata = extras.metadata ?? [];
+    const options: (readonly [string, string])[] = [
+        ...tags.map((tag): [string, string] => ['o:tag', tag]),
+        ...metadata.map(([key, value]): [string, string] => [`v:${key}`, value]),
+    ];
+    if (settings.tracking !== undefined) {
+        const said = settings.tracking ? 'yes' : 'no';
+        options.push(['o:tracking-clicks', said], ['o:tracking-opens', said]);
+    }
+    if (settings.requireTls) {
+        options.push(['o:require-tls', 'yes']);
+    }
+    const labelled =
+        tags.length <= MOST_MAILGUN_TAGS &&
+        tags.every(
+            (tag, at) =>
+                tag.length >= 1 &&
+                tag.length <= MOST_MAILGUN_TAG &&
+                /^[ -~]*$/u.test(tag) &&
+                !tags.slice(at + 1).some((other) => asciiLower(other) === asciiLower(tag)),
+        ) &&
+        metadata.every(([key, value]) => key !== '' && worded(key) && !control(value)) &&
+        once(metadata, false) &&
+        options.reduce((sum, [name, value]) => sum + bytesOf(name) + bytesOf(value), 0) <=
+            MOST_MAILGUN_OPTIONS;
+    if (!labelled) {
+        throw new VendorError('bad_tag', 'mailgun');
+    }
+    const sent = whole(settings, message, partsOf(message));
+    const formFields = [
+        ...sent.envelope.to.map((address): [string, string] => ['to', address.toString()]),
+        ...options,
+    ];
+    const form =
+        formFields
+            .map(
+                ([name, value]) =>
+                    `--${FORM_BOUNDARY}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`,
+            )
+            .join('') +
+        `--${FORM_BOUNDARY}\r\nContent-Disposition: form-data; name="message"; filename="message.mime"\r\n` +
+        `Content-Type: message/rfc822\r\n\r\n${sent.text}\r\n--${FORM_BOUNDARY}--\r\n`;
+    return post(
+        settings,
+        `/v3/${settings.domain}/messages.mime`,
+        `multipart/form-data; boundary="${FORM_BOUNDARY}"`,
+        form,
+    );
+}
+
+/**
+ * The request sending a message through Microsoft Graph's `sendMail`: the message whole in base64,
+ * sent as `text/plain`. Graph reads the recipients from the message alone, so blind copies are sent
+ * only where the message writes them in its `Bcc` field.
+ */
+function graph(settings: Settings, message: Message, parts: Parts): HttpRequest {
+    if (parts.recipients.bcc.length > 0 && !parts.blind) {
+        throw new VendorError('blind_unwritten', 'graph');
+    }
+    const sent = whole(settings, message, parts);
+    const path =
+        settings.user === undefined
+            ? '/v1.0/me/sendMail'
+            : `/v1.0/users/${percentEncode(settings.user)}/sendMail`;
+    return post(settings, path, 'text/plain', base64(utf8(sent.text)));
+}
+
+/** The request sending a message through Amazon SES's `SendEmail`, unsigned. */
+function ses(settings: Settings, message: Message, parts: Parts, extras: Extras): HttpRequest {
+    const { recipients } = parts;
+    counted('ses', recipients.envelope().length, MOST_SES_RECIPIENTS);
+    const metadata = extras.metadata ?? [];
+    namedTags('ses', metadata);
+    const sent = whole(settings, message, parts);
+    const addresses = (mailboxes: readonly Mailbox[]): NewValue =>
+        strings(mailboxes.map((mailbox) => mailbox.address.toString()));
+    const lists: [string, readonly Mailbox[]][] = [
+        ['ToAddresses', recipients.to],
+        ['CcAddresses', recipients.cc],
+        ['BccAddresses', recipients.bcc],
+    ];
+    const destination = lists
+        .filter(([, mailboxes]) => mailboxes.length > 0)
+        .map(([name, mailboxes]): [string, NewValue] => [name, addresses(mailboxes)]);
+    const members: [string, NewValue][] = [
+        ['FromEmailAddress', NewValue.string(parts.from.address.toString())],
+        ['Destination', NewValue.object(destination)],
+        [
+            'Content',
+            NewValue.object([
+                ['Raw', NewValue.object([['Data', NewValue.string(base64(utf8(sent.text)))]])],
+            ]),
+        ],
+    ];
+    if (settings.configurationSet !== undefined) {
+        members.push(['ConfigurationSetName', NewValue.string(settings.configurationSet)]);
+    }
+    if (metadata.length > 0) {
+        const tags = metadata.map(([name, value]) =>
+            NewValue.object([
+                ['Name', NewValue.string(name)],
+                ['Value', NewValue.string(value)],
+            ]),
+        );
+        members.push(['EmailTags', NewValue.array(tags)]);
+    }
+    if (settings.tracking !== undefined) {
+        const said = NewValue.string(settings.tracking ? 'ENABLED' : 'DISABLED');
+        members.push([
+            'ConfigurationOverrides',
+            NewValue.object([
+                [
+                    'Tracking',
+                    NewValue.object([
+                        ['ClickTrackingEnabled', said],
+                        ['OpenTrackingEnabled', said],
+                    ]),
+                ],
+            ]),
+        ]);
+    }
+    return post(
+        settings,
+        '/v2/email/outbound-emails',
+        JSON_TYPE,
+        NewValue.object(members).compact(),
+    );
+}

@@ -176,7 +176,7 @@ Object.defineProperty(WrittenMessage.prototype, Symbol.for('nodejs.util.inspect.
 });
 
 /** What a message is made of. */
-interface Parts {
+export interface Parts {
     readonly from: Mailbox;
     readonly replyTo?: Mailbox;
     readonly recipients: Recipients;
@@ -193,6 +193,13 @@ interface Parts {
 }
 
 /**
+ * What `message` is made of, for the requests of a provider's API, each of which writes the parts
+ * as that provider takes them. It is set by {@link Message} itself, and is no part of the package's
+ * entry.
+ */
+export let partsOf: (message: Message) => Parts;
+
+/**
  * A message to write: who sends it, whom it goes to, what it says and how it threads.
  *
  * Each field it writes stands once: its own from its parts, and those a caller adds with
@@ -202,6 +209,10 @@ interface Parts {
  */
 export class Message {
     readonly #parts: Parts;
+
+    static {
+        partsOf = (message: Message): Parts => message.#parts;
+    }
 
     private constructor(parts: Parts) {
         this.#parts = parts;

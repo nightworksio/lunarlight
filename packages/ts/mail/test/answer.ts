@@ -1,11 +1,15 @@
 // What this package answers for a vector of `vectors/mail/`, whose shapes are written at the head
-// of `crates/lunarlight-mail/tests/vectors.rs`. The kind of a case is its first directory, which
-// `cases.ts` hands over as `kind`.
+// of `crates/lunarlight-mail/tests/vectors.rs`. The kind of a case is its first directory, or its
+// first two below `vendors/`, which `cases.ts` hands over as `kind`.
 
 import { fromBase64, utf8 } from '@nightworksio/lunarlight-bytes';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
+import { vendorAnswer, vendorRequest } from './vendors.ts';
+
+// What a provider's refusal names beside its kind, which `tools/workerd.ts` reads from here too.
+export { places } from './vendors.ts';
 import {
     Address,
     Attachment,
@@ -64,6 +68,10 @@ export function answer(input: Fields): unknown {
             return reply(rest);
         case 'dialogue':
             return dialogue(rest);
+        case 'vendors/request':
+            return vendorRequest(rest);
+        case 'vendors/answer':
+            return vendorAnswer(rest);
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
     }
@@ -111,6 +119,17 @@ function attachment(input: unknown): Attachment {
 }
 
 function message(input: Fields): unknown {
+    const { most, ...rest } = input;
+    const sent = letter(rest).written(typeof most === 'number' ? most : Number.MAX_SAFE_INTEGER);
+    return {
+        message: sent.text,
+        sender: sent.envelope.from.toString(),
+        recipients: sent.envelope.to.map(String),
+    };
+}
+
+/** The message a `message/` case's input describes, not yet written. */
+export function letter(input: Fields): Message {
     const given = fields(input, [
         'from',
         'to',
@@ -127,7 +146,6 @@ function message(input: Fields): unknown {
         'fields',
         'bcc_written',
         'attachments',
-        'most',
     ]);
     const recipients = Recipients.of(
         mailboxes(given['to']),
@@ -171,13 +189,7 @@ function message(input: Fields): unknown {
     for (const attached of list(given['attachments'])) {
         written = written.attach(attachment(attached));
     }
-    const most = given['most'];
-    const sent = written.written(typeof most === 'number' ? most : Number.MAX_SAFE_INTEGER);
-    return {
-        message: sent.text,
-        sender: sent.envelope.from.toString(),
-        recipients: sent.envelope.to.map(String),
-    };
+    return written;
 }
 
 function reply(input: Fields): unknown {
