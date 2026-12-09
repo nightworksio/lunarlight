@@ -1,7 +1,7 @@
 # lunarlight-crypto
 
-Layer 1, values: the ports a signature is made and checked through and a
-value sealed, and the keys they take.
+Layer 1, values: the ports a signature is made and checked through, a
+value sealed and a secret agreed, and the keys they take.
 
 A signature needs a library, and which one is the host's choice: one that
 builds natively, one that builds for a component, or the host's own Web
@@ -33,6 +33,14 @@ What is here:
 - `BoxSealer` and `DynBoxSealer`, the port of libsodium's sealed
   box, which seals a value for whoever holds a private key, and
   `BoxPublicKey` and `BoxPrivateKey`, the X25519 halves it takes.
+- `KeyAgreement` and `DynKeyAgreement`, the port of elliptic curve
+  Diffie-Hellman on P-256, and `AgreementPublicKey` and
+  `AgreementPrivateKey`, the halves it takes, as Web Push hands them
+  out.
+- `PushSealer` and `DynPushSealer`, the port of RFC 8188's
+  `aes128gcm` content coding and of Web Push's messages in it (RFC
+  8291), with `Subscription`, `AuthSecret` and `Coding`, what a
+  body is sealed for.
 - `KeyError` and `CryptoError`, why a key cannot be read and why a
   port could not do what it was asked.
 

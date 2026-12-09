@@ -152,6 +152,12 @@ pub enum CryptoError {
         /// The name of the secret the key was read from, where it has one.
         name: Option<String>,
     },
+    /// The value is longer than the form it is sealed in holds: a push
+    /// message and its padding past what a push service takes.
+    TooLong {
+        /// The most bytes it may have.
+        limit: usize,
+    },
 }
 
 impl CryptoError {
@@ -165,6 +171,7 @@ impl CryptoError {
             Self::Unsupported { .. } => "unsupported",
             Self::Unsealable { .. } => "unsealable",
             Self::Unsealed { .. } => "unsealed",
+            Self::TooLong { .. } => "too_long",
         }
     }
 }
@@ -197,6 +204,10 @@ impl fmt::Display for CryptoError {
                 f,
                 "what was sealed under {} cannot be opened: it was sealed under another key, for another purpose or bound to other data, or changed since",
                 key(name)
+            ),
+            Self::TooLong { limit } => write!(
+                f,
+                "the value is longer than the {limit} bytes it may have to be sealed"
             ),
         }
     }

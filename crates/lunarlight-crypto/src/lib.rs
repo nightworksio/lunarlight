@@ -1,5 +1,5 @@
-//! Layer 1, values: the ports a signature is made and checked through and a
-//! value sealed, and the keys they take.
+//! Layer 1, values: the ports a signature is made and checked through, a
+//! value sealed and a secret agreed, and the keys they take.
 //!
 //! A signature needs a library, and which one is the host's choice: one that
 //! builds natively, one that builds for a component, or the host's own Web
@@ -31,6 +31,14 @@
 //! - [`BoxSealer`] and [`DynBoxSealer`], the port of libsodium's sealed
 //!   box, which seals a value for whoever holds a private key, and
 //!   [`BoxPublicKey`] and [`BoxPrivateKey`], the X25519 halves it takes.
+//! - [`KeyAgreement`] and [`DynKeyAgreement`], the port of elliptic curve
+//!   Diffie-Hellman on P-256, and [`AgreementPublicKey`] and
+//!   [`AgreementPrivateKey`], the halves it takes, as Web Push hands them
+//!   out.
+//! - [`PushSealer`] and [`DynPushSealer`], the port of RFC 8188's
+//!   `aes128gcm` content coding and of Web Push's messages in it (RFC
+//!   8291), with [`Subscription`], [`AuthSecret`] and [`Coding`], what a
+//!   body is sealed for.
 //! - [`KeyError`] and [`CryptoError`], why a key cannot be read and why a
 //!   port could not do what it was asked.
 //!
@@ -44,6 +52,7 @@
 // sum is checked or saturating, and says why it cannot pass its bound.
 #![deny(clippy::arithmetic_side_effects)]
 
+mod agreement;
 mod algorithm;
 mod der;
 mod ecdsa;
@@ -55,20 +64,29 @@ mod private;
 #[cfg(feature = "problem")]
 mod problem;
 mod public;
+mod push;
 mod sealed_box;
 #[cfg(test)]
 mod testing;
 
+pub use agreement::{
+    AGREED_LENGTH, AGREEMENT_PRIVATE_LENGTH, AGREEMENT_PUBLIC_LENGTH, AgreementPrivateKey,
+    AgreementPublicKey,
+};
 pub use algorithm::{Algorithm, Curve, KeyKind};
 pub use error::{CryptoError, KeyError, Reason};
 pub use jwk::{Jwk, JwkSet, Limits};
 pub use port::{
-    BoxSealer, DynBoxSealer, DynSealer, DynSigner, DynVerifier, NONCE_LENGTH, Sealer, Sealing,
-    Signer, TAG_LENGTH, Verifier,
+    BoxSealer, DynBoxSealer, DynKeyAgreement, DynPushSealer, DynSealer, DynSigner, DynVerifier,
+    KeyAgreement, NONCE_LENGTH, PushSealer, Sealer, Sealing, Signer, TAG_LENGTH, Verifier,
 };
 pub use private::{ED25519_SEED_LENGTH, PrivateKey, SharedKey, SigningKey, VerifyingKey};
 pub use public::{
     ED25519_LENGTH, FEWEST_RSA_BITS, MOST_KEY_BYTES, MOST_RSA_BITS, MOST_RSA_BYTES,
     MOST_TEXT_BYTES, Material, PublicKey,
+};
+pub use push::{
+    AUTH_LENGTH, AuthSecret, Coding, FEWEST_RECORD_BYTES, MOST_PUSH_BYTES, PUSH_RECORD_SIZE,
+    SALT_LENGTH, Subscription,
 };
 pub use sealed_box::{BOX_KEY_LENGTH, BOX_SEAL_BYTES, BoxPrivateKey, BoxPublicKey};

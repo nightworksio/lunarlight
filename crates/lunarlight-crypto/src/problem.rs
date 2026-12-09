@@ -55,6 +55,11 @@ impl Explain for CryptoError {
                 "It was sealed under another key, for another purpose or bound to other data, or it was changed since.",
                 "Check that the key is the one it was sealed under; if the key was replaced, seal the value again.",
             ),
+            Self::TooLong { .. } => (
+                "The value is too long to be sealed.",
+                "Nothing was sealed or sent.",
+                "Send less in the message, or less padding, and fetch the rest when it arrives.",
+            ),
         };
         Problem::new(code, what, means, todo).with_detail(&self.to_string())
     }
@@ -123,6 +128,11 @@ mod tests {
                 CryptoError::Unsealed { name },
                 "The sealed value cannot be opened.",
                 "seal the value again",
+            ),
+            (
+                CryptoError::TooLong { limit: 3993 },
+                "The value is too long to be sealed.",
+                "less padding",
             ),
         ];
         for (error, what, todo) in cases {

@@ -333,3 +333,192 @@ fn every_wrapper_of_the_box_port_answers_as_the_port_does() {
         b"x"
     );
 }
+
+/// A point that stands for the public half of a key whose 32 bytes are all
+/// `byte`, as `Echo` has it.
+fn point(byte: u8) -> AgreementPublicKey {
+    let mut point = [byte; 65];
+    point[0] = 4;
+    AgreementPublicKey::new(&point).unwrap()
+}
+
+impl KeyAgreement for Echo {
+    fn agree(
+        &self,
+        key: &AgreementPrivateKey,
+        with: &AgreementPublicKey,
+    ) -> impl Future<Output = Result<Secret<[u8; AGREED_LENGTH]>, CryptoError>> + Send {
+        let mut agreed = [0; AGREED_LENGTH];
+        for (byte, (ours, theirs)) in agreed
+            .iter_mut()
+            .zip(key.secret().expose().iter().zip(&with.as_bytes()[1..]))
+        {
+            *byte = ours ^ theirs;
+        }
+        ready(Ok(Secret::new(agreed)))
+    }
+
+    fn agreement_public(
+        &self,
+        key: &AgreementPrivateKey,
+    ) -> impl Future<Output = Result<AgreementPublicKey, CryptoError>> + Send {
+        let first = key.secret().expose()[0];
+        ready(if first == 0 {
+            Err(CryptoError::Refused {
+                name: key.name().map(str::to_owned),
+            })
+        } else {
+            Ok(point(first))
+        })
+    }
+}
+
+/// What `agreement` answers for each method.
+fn agreed(agreement: &impl KeyAgreement) -> ([u8; AGREED_LENGTH], AgreementPublicKey) {
+    let key = AgreementPrivateKey::new(&Secret::named("ECDH", vec![3; 32])).unwrap();
+    let public = testing::ready(agreement.agreement_public(&key)).unwrap();
+    let secret = testing::ready(agreement.agree(&key, &point(5))).unwrap();
+    (*secret.expose(), public)
+}
+
+#[test]
+fn every_wrapper_of_the_agreement_port_answers_as_the_port_does() {
+    let expected = agreed(&Echo);
+    assert_eq!(expected, ([6; 32], point(3)));
+    let boxed_agreement: Box<dyn DynKeyAgreement> = Box::new(Echo);
+    assert_eq!(agreed(&boxed_agreement), expected);
+    let object: &dyn DynKeyAgreement = &Echo;
+    assert_eq!(agreed(&object), expected);
+    let sent: Arc<dyn DynKeyAgreement + Send> = Arc::new(Echo);
+    assert_eq!(agreed(&sent), expected);
+    assert_eq!(agreed(&Box::new(Echo)), expected);
+    assert_eq!(agreed(&&Echo), expected);
+    let zero = AgreementPrivateKey::new(&Secret::named("ECDH", vec![0; 32])).unwrap();
+    assert_eq!(
+        testing::ready(Echo.agreement_public_boxed(&zero)).unwrap_err(),
+        CryptoError::Refused {
+            name: Some("ECDH".to_owned())
+        }
+    );
+    let secret = testing::ready(Echo.agree_boxed(&zero, &point(9))).unwrap();
+    assert_eq!(secret.expose(), &[9; 32]);
+}
+
+impl PushSealer for Echo {
+    fn seal_push(
+        &self,
+        to: &Subscription,
+        plain: &[u8],
+        padding: usize,
+    ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
+        ready(Ok([
+            to.auth().secret().expose().as_slice(),
+            plain,
+            &vec![0; padding],
+        ]
+        .concat()))
+    }
+
+    fn open_push(
+        &self,
+        key: &AgreementPrivateKey,
+        auth: &AuthSecret,
+        sealed: &[u8],
+    ) -> impl Future<Output = Result<Secret<Vec<u8>>, CryptoError>> + Send {
+        ready(
+            sealed
+                .strip_prefix(auth.secret().expose().as_slice())
+                .map(|plain| Secret::new(plain.to_vec()))
+                .ok_or(CryptoError::Unsealed {
+                    name: key.name().map(str::to_owned),
+                }),
+        )
+    }
+
+    fn seal_coded(
+        &self,
+        key: &SharedKey,
+        coding: Coding<'_>,
+        plain: &[u8],
+    ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
+        ready(Ok([
+            key.secret().expose().as_slice(),
+            coding.key_id,
+            &coding.record_size.to_be_bytes(),
+            plain,
+        ]
+        .concat()))
+    }
+
+    fn open_coded(
+        &self,
+        key: &SharedKey,
+        sealed: &[u8],
+    ) -> impl Future<Output = Result<Secret<Vec<u8>>, CryptoError>> + Send {
+        ready(
+            sealed
+                .strip_prefix(key.secret().expose().as_slice())
+                .map(|rest| Secret::new(rest.to_vec()))
+                .ok_or(CryptoError::Unsealed {
+                    name: key.name().map(str::to_owned),
+                }),
+        )
+    }
+}
+
+/// What `sealer` answers for each method.
+fn pushed(sealer: &impl PushSealer) -> (Vec<u8>, Vec<u8>, Vec<u8>, Vec<u8>) {
+    let auth = AuthSecret::new(&Secret::named("AUTH", vec![7; 16])).unwrap();
+    let to = Subscription::new(point(3), auth.clone());
+    let key = AgreementPrivateKey::new(&Secret::named("ECDH", vec![3; 32])).unwrap();
+    let message = testing::ready(sealer.seal_push(&to, b"wake", 2)).unwrap();
+    let woken = testing::ready(sealer.open_push(&key, &auth, &message)).unwrap();
+    let shared = SharedKey::new(Secret::named("IKM", vec![1; 16])).unwrap();
+    let coded = testing::ready(sealer.seal_coded(&shared, Coding::new(25, b"a1"), b"x")).unwrap();
+    let decoded = testing::ready(sealer.open_coded(&shared, &coded)).unwrap();
+    (
+        message,
+        woken.expose().clone(),
+        coded,
+        decoded.expose().clone(),
+    )
+}
+
+#[test]
+fn every_wrapper_of_the_push_port_answers_as_the_port_does() {
+    let expected = pushed(&Echo);
+    assert_eq!(expected.0, [[7; 16].as_slice(), b"wake", &[0, 0]].concat());
+    assert_eq!(expected.1, [b"wake".as_slice(), &[0, 0]].concat());
+    assert_eq!(
+        expected.3,
+        [b"a1".as_slice(), &[0, 0, 0, 25], b"x"].concat()
+    );
+    let boxed_sealer: Box<dyn DynPushSealer> = Box::new(Echo);
+    assert_eq!(pushed(&boxed_sealer), expected);
+    let object: &dyn DynPushSealer = &Echo;
+    assert_eq!(pushed(&object), expected);
+    let sent: Arc<dyn DynPushSealer + Send> = Arc::new(Echo);
+    assert_eq!(pushed(&sent), expected);
+    assert_eq!(pushed(&Box::new(Echo)), expected);
+    assert_eq!(pushed(&&Echo), expected);
+    let key = AgreementPrivateKey::new(&Secret::named("ECDH", vec![3; 32])).unwrap();
+    let other = AuthSecret::new(&Secret::new(vec![8; 16])).unwrap();
+    assert_eq!(
+        testing::ready(Echo.open_push_boxed(&key, &other, &expected.0)).unwrap_err(),
+        CryptoError::Unsealed {
+            name: Some("ECDH".to_owned())
+        }
+    );
+    let shared = SharedKey::new(Secret::named("IKM", vec![2; 16])).unwrap();
+    assert_eq!(
+        testing::ready(Echo.open_coded_boxed(&shared, &expected.2)).unwrap_err(),
+        CryptoError::Unsealed {
+            name: Some("IKM".to_owned())
+        }
+    );
+    let to = Subscription::new(point(3), other.clone());
+    let sealed = testing::ready(Echo.seal_push_boxed(&to, b"y", 0)).unwrap();
+    let coded = testing::ready(Echo.seal_coded_boxed(&shared, Coding::new(18, b""), b"z")).unwrap();
+    assert_eq!(sealed, [[8; 16].as_slice(), b"y"].concat());
+    assert_eq!(coded, [[2; 16].as_slice(), &[0, 0, 0, 18], b"z"].concat());
+}

@@ -9,10 +9,12 @@
 
 use lunarlight_secret::Secret;
 
+use crate::agreement::{AGREED_LENGTH, AgreementPrivateKey, AgreementPublicKey};
 use crate::algorithm::Algorithm;
 use crate::error::CryptoError;
 use crate::private::{PrivateKey, SharedKey, SigningKey, VerifyingKey};
 use crate::public::PublicKey;
+use crate::push::{AuthSecret, Coding, Subscription};
 use crate::sealed_box::{BoxPrivateKey, BoxPublicKey};
 
 /// The bytes of the nonce a sealed value opens with.
@@ -198,6 +200,126 @@ lunarlight_port::port! {
     /// [`BoxSealer`] as a trait object: every `BoxSealer` is one, and a
     /// `dyn DynBoxSealer` is a [`BoxSealer`] again.
     pub trait DynBoxSealer;
+}
+
+lunarlight_port::port! {
+    /// Agrees a secret between two key pairs on P-256, by elliptic curve
+    /// Diffie-Hellman (SEC 1, section 3.3.1).
+    ///
+    /// The secret is the `x` coordinate of the point one side's private
+    /// scalar makes of the other's public point, which is the same point
+    /// either way round. It is answered as it is, [`AGREED_LENGTH`] bytes:
+    /// what a protocol derives a key from it with is the protocol's.
+    ///
+    /// A public point is checked before it is used, as RFC 8291 asks: one
+    /// that is not on the curve can give away the private scalar it is
+    /// multiplied by.
+    ///
+    /// A reference to one, a `Box` of one and an `Arc` of one are each one.
+    pub trait KeyAgreement: Sync {
+        /// The secret `key` agrees with `with`.
+        ///
+        /// # Errors
+        ///
+        /// [`CryptoError::Refused`] where `with` is not a point on the curve,
+        /// or `key` is zero or not below the curve's order.
+        fn agree(&self, key: &AgreementPrivateKey, with: &AgreementPublicKey) -> impl Future<Output = Result<Secret<[u8; AGREED_LENGTH]>, CryptoError>> + Send => agree_boxed;
+
+        /// The public half of `key`: what is handed out so that others can
+        /// agree a secret with it.
+        ///
+        /// # Errors
+        ///
+        /// [`CryptoError::Refused`] where `key` is zero or not below the
+        /// curve's order.
+        fn agreement_public(&self, key: &AgreementPrivateKey) -> impl Future<Output = Result<AgreementPublicKey, CryptoError>> + Send => agreement_public_boxed;
+    }
+
+    /// [`KeyAgreement`] as a trait object: every `KeyAgreement` is one, and
+    /// a `dyn DynKeyAgreement` is a [`KeyAgreement`] again.
+    pub trait DynKeyAgreement;
+}
+
+lunarlight_port::port! {
+    /// Seals bodies in the `aes128gcm` content coding of RFC 8188, and push
+    /// messages in it as RFC 8291 has them, and opens both again.
+    ///
+    /// A coded body is a header, then records. The header is the
+    /// [`SALT_LENGTH`](crate::SALT_LENGTH) bytes of a salt drawn for the
+    /// body, the record size as four bytes big-endian, the length of the
+    /// key id as one byte, and the key id. Each record is AES-128-GCM of a
+    /// part of the body followed by a delimiter, `0x01` in every record but
+    /// the last and `0x02` in the last, with no associated data: its key is
+    /// the 16 bytes HKDF-SHA256 (RFC 5869) derives from the keying material
+    /// under the salt with the info `Content-Encoding: aes128gcm` and a
+    /// zero byte, and its nonce the 12 bytes derived with
+    /// `Content-Encoding: nonce` and a zero byte, the record's number from
+    /// zero XORed into its last bytes. A record is the record size long, the
+    /// last as long as it needs; a body is split into as few records as
+    /// hold it, each full but the last, and is padded only where it says.
+    ///
+    /// A push message is one record. Its keying material is the 32 bytes
+    /// HKDF-SHA256 derives from the secret a key pair made for the message
+    /// agrees with the browser's key, under the browser's `auth` secret,
+    /// with the info `WebPush: info`, a zero byte, the browser's public key
+    /// and the message key's public key; its key id is that public key, and
+    /// its record size [`PUSH_RECORD_SIZE`](crate::PUSH_RECORD_SIZE).
+    ///
+    /// Opening checks every record's tag and delimiter: a body cut short
+    /// after a record, a record that is all zeros, a delimiter in the wrong
+    /// place and records in another order are all a body that does not
+    /// open.
+    ///
+    /// A reference to one, a `Box` of one and an `Arc` of one are each one.
+    pub trait PushSealer: Sync {
+        /// `plain` sealed as a push message for `to`, followed by `padding`
+        /// zero bytes, so that its length says less of what it holds.
+        ///
+        /// # Errors
+        ///
+        /// [`CryptoError::TooLong`] where `plain` and `padding` are more
+        /// than [`MOST_PUSH_BYTES`](crate::MOST_PUSH_BYTES) together,
+        /// [`CryptoError::Refused`] where the browser's key is not a point on
+        /// the curve, and [`CryptoError::Unsealable`] where the host has no
+        /// random bytes for the message's key pair and salt.
+        fn seal_push(&self, to: &Subscription, plain: &[u8], padding: usize) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send => seal_push_boxed;
+
+        /// What the push message `sealed` holds, for the browser whose
+        /// private key is `key` and whose `auth` secret is `auth`. It is
+        /// answered as a secret, because a message may carry one.
+        ///
+        /// # Errors
+        ///
+        /// [`CryptoError::Unsealed`] where it was sealed for another browser
+        /// or changed since, or is not a coded body, and
+        /// [`CryptoError::Refused`] where `key` is not a private key on the
+        /// curve.
+        fn open_push(&self, key: &AgreementPrivateKey, auth: &AuthSecret, sealed: &[u8]) -> impl Future<Output = Result<Secret<Vec<u8>>, CryptoError>> + Send => open_push_boxed;
+
+        /// `plain` coded under the keying material `key` as `coding` says,
+        /// with a salt drawn for it.
+        ///
+        /// # Errors
+        ///
+        /// [`CryptoError::Unsealable`] where the record size is below
+        /// [`FEWEST_RECORD_BYTES`](crate::FEWEST_RECORD_BYTES), the key id is
+        /// longer than 255 bytes, or the host has no random bytes for the
+        /// salt.
+        fn seal_coded(&self, key: &SharedKey, coding: Coding<'_>, plain: &[u8]) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send => seal_coded_boxed;
+
+        /// What the coded body `sealed` holds under the keying material
+        /// `key`. It is answered as a secret.
+        ///
+        /// # Errors
+        ///
+        /// [`CryptoError::Unsealed`] where it was coded under other keying
+        /// material, changed since, cut short, or is not a coded body.
+        fn open_coded(&self, key: &SharedKey, sealed: &[u8]) -> impl Future<Output = Result<Secret<Vec<u8>>, CryptoError>> + Send => open_coded_boxed;
+    }
+
+    /// [`PushSealer`] as a trait object: every `PushSealer` is one, and a
+    /// `dyn DynPushSealer` is a [`PushSealer`] again.
+    pub trait DynPushSealer;
 }
 
 #[cfg(test)]
