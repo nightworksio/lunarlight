@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Codeowners;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Pcre;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Codeowners\Internal\Forgejo;
@@ -182,7 +183,7 @@ final readonly class Codeowners
      */
     private function every(#[SensitiveParameter] string $path): array
     {
-        $points = array_map(Utf8::ord(...), Pcre::pieces('//u', $path));
+        $points = Lists::map(Utf8::ord(...), Pcre::pieces('//u', $path));
         $decided = [];
         foreach ($this->parts->rules as $at => $rule) {
             $matcher = $this->parts->matchers[$at];
