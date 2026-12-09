@@ -180,6 +180,28 @@ fn a_body_the_key_before_it_stops_short_of_begins_a_key() {
     assert_eq!(lines.found(begun.as_bytes()), (vec![0..28, 30..49], open));
 }
 
+/// A header in a line is read before a word of the body, and its value goes
+/// on past up to four dashes, the last of them before a backslash or at the
+/// end of the line as well, to a backslash or to the end of the line, and
+/// stops at the five dashes an edge begins with.
+#[test]
+fn a_header_goes_on_to_a_backslash_or_to_the_next_edge() {
+    let lines = Lines::new().unwrap();
+    let begin = joined("-----BEGIN RSA PRIV<>ATE KEY-----");
+    let open = Some(Open(Some(0)));
+    let dek = format!("{begin}\\nProc-Type: 4,ENCRYPTED\\nDEK-Info: AES-128-CBC,00FF\\nQUJD");
+    assert_eq!(lines.found(dek.as_bytes()), (vec![0..dek.len()], open));
+    for value in ["a--", "a----b", "a-\\nQUJD"] {
+        let dashes = format!("{begin}\\nComment: {value}");
+        let whole = (vec![0..dashes.len()], open);
+        assert_eq!(lines.found(dashes.as_bytes()), whole, "{value}");
+    }
+    let next = format!("{begin}\\nComment: a {begin} b");
+    let second = next.len() - begin.len() - 2;
+    let found = vec![0..second, second..second + begin.len() + 1];
+    assert_eq!(lines.found(next.as_bytes()), (found, None));
+}
+
 #[test]
 fn an_end_that_is_first_in_its_line_is_told() {
     let lines = Lines::new().unwrap();

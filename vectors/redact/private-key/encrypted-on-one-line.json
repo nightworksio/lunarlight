@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "private-key/encrypted-on-one-line",
+  "input": {
+    "text": "{\"pem\":\"-----BEGIN RSA PRIV<>ATE KEY-----\\nProc-Type: 4,ENCRYPTED\\nDEK-Info: AES-128-CBC,00FF<>00FF00FF00FF\\n\\nbm90IGEgcmVh<>bCBrZXkgYnV0<>IG1hZGUgdXA=\\n\",\"next\":1}"
+  },
+  "expect": {
+    "ok": {
+      "text": "{\"pem\":\"[REDACTED]\",\"next\":1}",
+      "report": {
+        "shape:private_key": 1
+      }
+    }
+  }
+}

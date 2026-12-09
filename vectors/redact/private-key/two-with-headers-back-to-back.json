@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "private-key/two-with-headers-back-to-back",
+  "input": {
+    "text": "-----BEGIN RSA PRIV<>ATE KEY-----\\nProc-Type: 4,ENCRYPTED -----BEGIN RSA PRIV<>ATE KEY-----\\nDEK-Info: AES-128-CBC,00FF<>00FF\\n\\nbm90IGEgcmVh<>bCBrZXkgYnV0<>IG1hZGUgdXA=\\n\" next"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED][REDACTED]\" next",
+      "report": {
+        "shape:private_key": 2
+      }
+    }
+  }
+}

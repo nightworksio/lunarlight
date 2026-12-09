@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "private-key/a-header-in-ordinary-text-stays",
+  "input": {
+    "text": "Version: 1.2.3\nComment: nothing secret here\nProc-Type: 4,ENCRYPTED is a name a header has\nDEK-Info: AES-128-CBC,00FF"
+  },
+  "expect": {
+    "ok": {
+      "text": "Version: 1.2.3\nComment: nothing secret here\nProc-Type: 4,ENCRYPTED is a name a header has\nDEK-Info: AES-128-CBC,00FF",
+      "report": {}
+    }
+  }
+}

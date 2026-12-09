@@ -34,8 +34,11 @@ pub(crate) const PATTERN: &str = r"-----(BEGIN|END) (?:[A-Z0-9]{1,16} ){0,2}PRIV
 pub(crate) const LONGEST_EDGE: usize = "-----BEGIN PRIVATE KEY".len() + 2 * 17;
 
 /// How far a key goes on in a line that it does not end in, as in a JSON string
-/// with its breaks written `\n`: as long as it reads as a key.
-pub(crate) const WITHIN: &str = r"^(?:\\+[nr/]|[A-Za-z0-9+/=]+|[ \t]+[A-Za-z0-9+/=]{40,}|(?:Proc-Type|DEK-Info|Version|Comment): [^\\]*)*[ \t]*";
+/// with its breaks written `\n`: as long as it reads as a key. A header is
+/// read before a word of the body, as each of its names would read as one,
+/// and its value goes on to a backslash, or to the five dashes every edge
+/// begins with and no further, so a key never goes on into the next one.
+pub(crate) const WITHIN: &str = r"^(?:(?:Proc-Type|DEK-Info|Version|Comment): (?:[^\\-]|-{1,4}(?:[^-]|$))*|\\+[nr/]|[A-Za-z0-9+/=]+|[ \t]+[A-Za-z0-9+/=]{40,})*[ \t]*";
 
 /// Where a key's body begins with no line before it that says so. It is the
 /// start of what DER writes for a private key: its first sequence and the
@@ -121,10 +124,8 @@ impl Lines {
             }
         }
         let mut open = None;
-        // How far the key before goes. A key stops at the first dash, so it
-        // never goes on into the edge of the next: only a header takes one,
-        // and the name of one is read as a word of a body before it could be
-        // read as a header.
+        // How far the key before goes. A key never goes on into the edge of
+        // the next, as no part of it takes five dashes.
         let mut reached = 0;
         for edge in &unclosed {
             // A body the key before it goes on into is of that key. One it

@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "private-key/encrypted-with-no-end",
+  "input": {
+    "text": "before\n-----BEGIN RSA PRIV<>ATE KEY-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,00FF<>00FF00FF00FF\n\nbm90IGEgcmVh<>bCBrZXkgYnV0<>IG1hZGUgdXAgZm9yIGEgdGVzdA==\nbm90IGEg\nthe log goes on\n"
+  },
+  "expect": {
+    "ok": {
+      "text": "before\n[REDACTED]the log goes on\n",
+      "report": {
+        "shape:private_key": 1
+      }
+    }
+  }
+}
