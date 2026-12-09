@@ -241,7 +241,10 @@ final class Scrub
         if ($answer instanceof Answered) {
             $kept = array_values(Lists::filter(
                 $answer->headers(),
-                fn(#[SensitiveParameter] array $header): bool => !self::ofTheWire($header)
+                fn(
+                    #[SensitiveParameter]
+                    array $header,
+                ): bool => !self::ofTheWire($header)
                     && array_any($this->headers, static fn(string $name): bool => Text::sameName($name, $header[0])),
             ));
             $answer = new Answered($answer->status, $kept, $this->keep($kept, $answer->body(), $gate));

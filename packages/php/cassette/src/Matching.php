@@ -115,7 +115,10 @@ final class Matching
             ? Marked::covers($query, $askedQuery)
             : Lists::all(
                 $this->query,
-                static fn(#[SensitiveParameter] string $key): bool => self::sameEach(
+                static fn(
+                    #[SensitiveParameter]
+                    string $key,
+                ): bool => self::sameEach(
                     self::values($query, $key),
                     self::values($askedQuery, $key),
                 ),

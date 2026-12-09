@@ -25,7 +25,10 @@ final readonly class Replace implements Message
 
     public function text(#[SensitiveParameter] string $text): string
     {
-        return Marked::outside($text, function (#[SensitiveParameter] string $piece): string {
+        return Marked::outside($text, function (
+            #[SensitiveParameter]
+            string $piece,
+        ): string {
             /** @var list<array{string, string}> $pairs */
             $pairs = $this->pairs->getValue();
             foreach ($pairs as [$from, $to]) {

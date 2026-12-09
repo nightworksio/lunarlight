@@ -194,7 +194,10 @@ final class Recorder implements Http
             $request->method,
             Address::of($this->marked(Utf8::lossy($request->url()))),
             Lists::map(
-                fn(#[SensitiveParameter] array $header): array => [
+                fn(
+                    #[SensitiveParameter]
+                    array $header,
+                ): array => [
                     Utf8::lossy($header[0]),
                     $this->marked(Utf8::lossy($header[1])),
                 ],
@@ -230,7 +233,10 @@ final class Recorder implements Http
         return new Answered(
             $received->status,
             Lists::map(
-                static fn(#[SensitiveParameter] array $header): array => [
+                static fn(
+                    #[SensitiveParameter]
+                    array $header,
+                ): array => [
                     Utf8::lossy($header[0]),
                     Utf8::lossy($header[1]),
                 ],
