@@ -231,3 +231,11 @@ in [quality.md](quality.md).
       - `markdown`: preformatted HTML whose fenced block would not read
         back is written as a code span per line, ended by hard breaks;
         the loose-underline guard stays as it is.
+- [ ] **`redact` reads a PEM key's headers.** (agent:
+      `lunarlight-extractor`, S) The private-key pattern's branch for
+      `Proc-Type`, `DEK-Info`, `Version` and `Comment` came after the
+      body's, which took the header's name first, so an encrypted key
+      written on one line was redacted only up to `Proc`. The header
+      branch comes first and a key stops before the next key's dashes, in
+      Rust, PHP and TS, with vectors; taken as the owner chose for the
+      stream, to redact more and never less, and put to the owner.
