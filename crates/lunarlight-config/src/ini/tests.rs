@@ -249,3 +249,27 @@ fn nothing_shows_what_a_setting_says() {
     let file = read("[a]\nTOKEN=hunter2\n");
     assert_eq!(format!("{file:?}"), "Ini { sections: 1, settings: 1, .. }");
 }
+
+#[test]
+fn a_new_key_a_line_left_open_would_take_is_refused_where_that_line_starts() {
+    for (text, section, at) in [
+        ("a=x\\\n", None, 0),
+        ("a=x\\", None, 0),
+        ("[s]\na=x\\\n", Some("s"), 4),
+        ("a=\"open\n", None, 0),
+        ("a=\"open\n", Some("s"), 0),
+        ("k=1\njust \"words\n", Some("s"), 4),
+    ] {
+        let mut file = read(text);
+        let refused = file.set(section, "b", "2").unwrap_err();
+        assert_eq!(
+            (refused.kind(), refused.at()),
+            ("unclosed", Some(at)),
+            "{text:?}"
+        );
+        assert_eq!(file.text(), text);
+    }
+    let mut file = read("a=x\\\nb=1\n");
+    file.set(None, "a", "y").unwrap();
+    assert_eq!(file.text(), "a=y\n");
+}

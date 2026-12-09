@@ -1,0 +1,17 @@
+{
+  "component": "config",
+  "case": "ini/set/a-new-key-after-a-last-backslash-and-no-line-end",
+  "input": {
+    "text": "a=x\\",
+    "section": null,
+    "key": "b",
+    "value": "2"
+  },
+  "expect": {
+    "ok": {
+      "error": "unclosed",
+      "at": 0,
+      "line": 1
+    }
+  }
+}

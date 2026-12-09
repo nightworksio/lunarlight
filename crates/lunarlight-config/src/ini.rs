@@ -184,9 +184,11 @@ impl Ini {
     /// # Errors
     ///
     /// [`Kind::Key`] for an empty key or section, [`Kind::Nested`] for a
-    /// list within a list, which Qt writes only as its binary stream, and
-    /// the bounds of the limits it was read within over the file it would
-    /// make.
+    /// list within a list, which Qt writes only as its binary stream,
+    /// [`Kind::Unclosed`] where a line before the new key's place runs on
+    /// to the end of the file, through an open quote or a last `\`, and
+    /// would take the new line as its own, and the bounds of the limits it
+    /// was read within over the file it would make.
     pub fn set_value(
         &mut self,
         section: Option<&str>,
@@ -197,17 +199,36 @@ impl Ini {
             return Err(Error::asked(Kind::Key));
         }
         let written = qt::escaped(value).map_err(|_| Error::asked(Kind::Nested))?;
-        let text = if let Some(entry) = self.last(section, key) {
-            format!(
+        let (text, at) = if let Some(entry) = self.last(section, key) {
+            let text = format!(
                 "{}{written}{}",
                 self.slice(..entry.raw.start),
                 self.slice(entry.raw.end..)
-            )
+            );
+            (text, entry.raw.start)
         } else {
             self.added(section, &qt::escaped_key(key), &written)
         };
-        *self = Self::read(&text, self.limits)?;
+        let read = Self::read(&text, self.limits)?;
+        // What is written reads back as what Qt reads of it, unless a line
+        // before it went on over its own line end and took it in.
+        if read.get(section, key) != Some(&qt::unescaped(&written)) {
+            return Err(Error::new(Kind::Unclosed, &self.text, self.taking(at)));
+        }
+        *self = read;
         Ok(())
+    }
+
+    /// Where the line that would take in what is written at byte `at`
+    /// starts: the last line of the file that starts before it.
+    fn taking(&self, at: usize) -> usize {
+        let mut last = at;
+        let mut from = 0;
+        while let Some(line) = logical(&self.text, from).filter(|line| line.start < at) {
+            last = line.start;
+            from = line.end;
+        }
+        last
     }
 
     /// Takes out the lines that set `key` in `section` last, the ones
@@ -238,8 +259,8 @@ impl Ini {
     }
 
     /// The text with the key written `key` set to `written` in `section`,
-    /// which does not set it.
-    fn added(&self, section: Option<&str>, key: &str, written: &str) -> String {
+    /// which does not set it, and the byte its line goes in at.
+    fn added(&self, section: Option<&str>, key: &str, written: &str) -> (String, usize) {
         let end = line_end(&self.text);
         let last_header = self
             .headers
@@ -288,7 +309,8 @@ impl Ini {
         };
         let ended = at < self.text.len() || self.text.is_empty() || self.text.ends_with('\n');
         let first = if ended { "" } else { end };
-        format!("{}{first}{added}{}", self.slice(..at), self.slice(at..))
+        let text = format!("{}{first}{added}{}", self.slice(..at), self.slice(at..));
+        (text, at)
     }
 
     /// Where the first section's header starts, where the file has one.

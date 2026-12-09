@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/set/a-key-after-a-last-backslash-is-set-whole",
+  "input": {
+    "text": "a=x\\\nb=1\n",
+    "section": null,
+    "key": "a",
+    "value": "y"
+  },
+  "expect": {
+    "ok": "a=y\n"
+  }
+}
