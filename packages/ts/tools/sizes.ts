@@ -16,6 +16,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     bytes: 2_000,
     cassette: 12_000,
     clock: 300,
+    // A `.env` and an INI reader and editor, regions, the marker, and dotted paths; YAML is `yaml`'s
+    // and SHA-256 `bytes`'.
+    config: 4_500,
     // The four languages' reserved words, each casing, the literal of each and the writer; the
     // characters that show as nothing are `shown`'s.
     codegen: 3_500,

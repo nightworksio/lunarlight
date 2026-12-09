@@ -1,0 +1,176 @@
+import { inspect } from 'node:util';
+
+import { describe, expect, test } from 'vitest';
+
+import { lineEnd, linesOf, removedFrom } from '../src/lines.ts';
+import {
+    BYTES,
+    ConfigError,
+    dotted,
+    Dotenv,
+    get,
+    Ini,
+    LINES,
+    Marker,
+    Regions,
+    set,
+} from '../src/index.ts';
+
+/** The error `edit` is refused with. */
+function refusal(edit: () => unknown): ConfigError {
+    try {
+        edit();
+    } catch (error) {
+        if (error instanceof ConfigError) {
+            return error;
+        }
+        throw error;
+    }
+    throw new Error('it was not refused');
+}
+
+describe('an error', () => {
+    test('says where the file is the reason, in bytes, and nothing where it is not', () => {
+        const lines = refusal(() => Dotenv.read('é=1\nb=2\n', { lines: 1 }));
+        expect([lines.kind, lines.at, lines.line, lines.limit]).toEqual([
+            'too_many_lines',
+            5,
+            2,
+            1,
+        ]);
+        expect(lines.message).toBe('line 2: the file has more than 1 lines');
+        const large = refusal(() => Ini.read('a\nbc', { bytes: 3 }));
+        expect([large.kind, large.at, large.line]).toEqual(['too_large', 3, 2]);
+        expect(large.message).toBe('line 2: the file is longer than 3 bytes');
+        const asked = refusal(() => new Marker(''));
+        expect([asked.kind, asked.reason, asked.at, asked.line]).toEqual([
+            'marks',
+            'marks',
+            undefined,
+            undefined,
+        ]);
+        expect(asked.message).toBe('the marks could be read as each other or as nothing');
+        expect(asked.name).toBe('ConfigError');
+    });
+
+    test("of the YAML carries the yaml package's kind, byte and line", () => {
+        const yaml = refusal(() => get('yaml', 'a: 1\na: 2\n', ['a']));
+        expect([yaml.kind, yaml.reason, yaml.at, yaml.line]).toEqual([
+            'duplicate_key',
+            'yaml',
+            5,
+            2,
+        ]);
+        expect(yaml.message).toBe('line 2: a mapping has a key twice');
+        expect(yaml.cause).toBeDefined();
+        expect(refusal(() => set('yaml', '[', ['a'], 'x')).kind).toBe('syntax');
+    });
+
+    test('says every reason in its own words', () => {
+        const said = [
+            refusal(() => {
+                Dotenv.read('A=1\n').set('A B', '1');
+            }),
+            refusal(() => dotted('a..b')),
+            refusal(() => new Regions('# >', '# <').put('', 'x', '# < x')),
+            refusal(() => {
+                Ini.read('').set(undefined, 'k', 'a\nb');
+            }),
+        ].map((error) => error.message);
+        expect(said).toEqual([
+            'the format cannot write the key or the section',
+            'the format cannot name the path',
+            "the region's body holds a line that starts as a mark",
+            'what is written into one line holds a line end',
+        ]);
+    });
+});
+
+describe('the lines of a file', () => {
+    test('end at a line feed, and take the first line end for a line added', () => {
+        expect(
+            linesOf('a\r\nb\rc\n\nd', {}).map((line) => [line.start, line.content, line.end]),
+        ).toEqual([
+            [0, 1, 3],
+            [3, 6, 7],
+            [7, 7, 8],
+            [8, 9, 9],
+        ]);
+        expect(lineEnd('a\r\nb')).toBe('\r\n');
+        expect(lineEnd('a')).toBe('\n');
+        expect(removedFrom('a\r\nb', 3, 4)).toBe(1);
+        expect(removedFrom('a\nb', 2, 3)).toBe(1);
+        expect(removedFrom('b', 0, 1)).toBe(0);
+        expect(removedFrom('a\nb\n', 2, 4)).toBe(2);
+        expect([BYTES, LINES]).toEqual([1_048_576, 100_000]);
+    });
+});
+
+describe('a file of settings', () => {
+    test('answers its keys and settings, and shows nothing of what they say', () => {
+        const file = Dotenv.read('A=1\nB="two"\nA=3\n');
+        expect(file.keys()).toEqual(['A', 'B', 'A']);
+        expect(file.get('A')?.text).toBe('3');
+        expect(file.get('C')).toBeUndefined();
+        expect(file.remove('C')).toBe(false);
+        expect(JSON.stringify(file.get('B'))).not.toContain('two');
+        expect(inspect(file)).not.toContain('two');
+        const ini = Ini.read('[a]\nk=secret\n');
+        expect(ini.sections()).toEqual(['a']);
+        expect(ini.get('a', 'k')).toBe('secret');
+        expect(ini.remove('b', 'k')).toBe(false);
+        expect(inspect(ini)).not.toContain('secret');
+    });
+});
+
+describe('a marker', () => {
+    test('shows nothing of a file of ours, and has no rest for any other', () => {
+        const marker = new Marker('# app wrote this; sha256 ');
+        const ours = marker.check(marker.mark('token: hunter2\n'));
+        expect([ours.standing, ours.rest]).toEqual(['ours', 'token: hunter2\n']);
+        expect(inspect(ours)).not.toContain('hunter2');
+        expect(marker.check('token: hunter2').rest).toBeUndefined();
+        expect(marker.prefix).toBe('# app wrote this; sha256 ');
+    });
+});
+
+describe('regions', () => {
+    test('answer their marks and refuse what would break them', () => {
+        const regions = new Regions('# >>> ', '# <<< ', ' (ours)');
+        expect([regions.opening('x'), regions.closing('x')]).toEqual(['# >>> x (ours)', '# <<< x']);
+        expect([regions.opens, regions.closes, regions.note]).toEqual([
+            '# >>> ',
+            '# <<< ',
+            ' (ours)',
+        ]);
+        expect(refusal(() => regions.put('', 'a\nb', '')).kind).toBe('line_break');
+        expect(refusal(() => regions.put('', '', '')).kind).toBe('key');
+        expect(refusal(() => new Regions('a', 'b', 'c\n')).kind).toBe('marks');
+        expect(new Regions('a', 'b').note).toBe('');
+    });
+});
+
+describe('a dotted path', () => {
+    test('is refused where the format has no place for it', () => {
+        expect(refusal(() => get('dotenv', '', ['A', 'B'])).kind).toBe('path');
+        expect(refusal(() => get('dotenv', '', [])).kind).toBe('path');
+        expect(refusal(() => get('ini', '', [])).kind).toBe('path');
+        expect(refusal(() => get('yaml', '', ['a', ''])).kind).toBe('path');
+        expect(refusal(() => set('ini', '', ['', 'a'], 'v')).kind).toBe('path');
+        expect(dotted('a')).toEqual(['a']);
+    });
+
+    test('reads past what YAML holds there, and keeps the kind of what it sets', () => {
+        expect(get('yaml', 'a: [1]\n', ['a', '9', 'b'])).toBeUndefined();
+        expect(get('yaml', 'a: 1\n', ['a'])).toBe('1');
+        expect(set('yaml', 'a: 1.5\n', ['a'], '2')).toBe("a: '2'\n");
+        expect(set('yaml', 'a: true\n', ['a'], 'no')).toBe('a: no\n');
+    });
+
+    test('hands on what is no refusal of the file', () => {
+        expect(() => get('yaml', 'a: 1\n', ['a'], { yaml: { bytes: -1 } })).toThrow(RangeError);
+        expect(() => set('yaml', 'a: 1\n', ['a'], 'b', { yaml: { bytes: -1 } })).toThrow(
+            RangeError,
+        );
+    });
+});

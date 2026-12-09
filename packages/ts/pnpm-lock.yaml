@@ -101,6 +101,15 @@ importers:
         specifier: workspace:^
         version: link:../shown
 
+  config:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+      '@nightworksio/lunarlight-yaml':
+        specifier: workspace:^
+        version: link:../yaml
+
   crypto:
     dependencies:
       '@nightworksio/lunarlight-bytes':

@@ -1,0 +1,32 @@
+{
+  "name": "@nightworksio/lunarlight-config",
+  "description": "Files other programs own, edited a value at a time with every other byte as it was, as the Rust crate edits them: .env files as Compose reads them, INI with Qt's keys, a value at a dotted path, regions marked as ours, and a marker that says a whole file is",
+  "version": "0.0.0",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
+  "author": "NightWorksIO",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nightworksio/lunarlight.git",
+    "directory": "packages/ts/config"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p .",
+    "vectors": "vitest run --root .. config/test/vectors.test.ts"
+  },
+  "dependencies": {
+    "@nightworksio/lunarlight-bytes": "workspace:^",
+    "@nightworksio/lunarlight-yaml": "workspace:^"
+  }
+}

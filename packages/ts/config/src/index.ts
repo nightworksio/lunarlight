@@ -1,0 +1,23 @@
+/**
+ * Files other programs own, edited a value at a time with every other character as it was, as the
+ * Rust crate `lunarlight-config` edits them.
+ *
+ * - {@link Dotenv} reads an environment file as Docker Compose reads it, and sets a value so that
+ *   Compose reads back exactly that value and expands nothing in it.
+ * - {@link Ini} reads an INI file as Qt's settings do, a key's groups parted by `\`.
+ * - {@link get} and {@link set} reach a value by a dotted path, which {@link dotted} reads, in a
+ *   YAML, an INI or a `.env` file alike.
+ * - {@link Regions} are blocks of another program's file the caller writes and owns.
+ * - {@link Marker} is the first line of a file the caller writes whole, with the SHA-256 of the rest.
+ * - A {@link ConfigError} names its reason by the word every language uses, and never quotes the
+ *   file.
+ */
+
+export { Dotenv } from './dotenv.ts';
+export { ConfigError, type Reason } from './error.ts';
+export { Ini } from './ini.ts';
+export { BYTES, LINES, type Limits } from './limits.ts';
+export { Marker, Standing } from './marker.ts';
+export { dotted, type Format, get, set } from './path.ts';
+export { Regions } from './regions.ts';
+export { DotenvValue } from './value.ts';
