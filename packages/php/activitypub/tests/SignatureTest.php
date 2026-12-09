@@ -13,6 +13,7 @@ use Lunarlight\ActivityPub\Internal\Digest;
 use Lunarlight\ActivityPub\Presented;
 use Lunarlight\ActivityPub\Rules;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -235,7 +236,9 @@ final class SignatureTest extends TestCase
     /**
      * A long run of space before no line break is read once, also by PCRE without its JIT, which
      * would read it again from each of its characters were a fold tried at every one.
+     * A pattern compiled before keeps its JIT, so this has a process of its own.
      */
+    #[RunInSeparateProcess]
     public function testALongRunOfSpaceIsUnfoldedOnce(): void
     {
         $run = str_repeat(" \t", 100_000);
