@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http;
 
+use Lunarlight\Secret\Secret;
+use Lunarlight\Secret\SecretText;
 use Lunarlight\Secret\Withholder;
 use RuntimeException;
 use SensitiveParameter;
@@ -28,21 +30,29 @@ final class HttpError extends RuntimeException
 
     /**
      * The request to `url` went unanswered, as `unanswered` says, for the `reason` the client gives,
-     * after `attempts` in all.
+     * after `attempts` in all. Each secret of a {@see SecretText} URL is taken out of the URL, and
+     * out of the reason as the URL spells it, as a client's account quotes the URL it failed on; a
+     * plain one is held to the withholder alone, which catches a credential only where it stands
+     * where one does.
      */
     public function __construct(
         public readonly Unanswered $unanswered,
         #[SensitiveParameter]
-        string $url,
+        SecretText|string $url,
         #[SensitiveParameter]
         string $reason,
         /** How many times it was tried, the first included. */
         public readonly int $attempts = 1,
     ) {
         $withholder = Withholder::standard();
+        $held = \is_string($url) ? SecretText::of($url) : $url;
+        $shown = implode('', array_map(
+            static fn(string|Secret $segment): string => \is_string($segment) ? $segment : Secret::REDACTED,
+            $held->segments(),
+        ));
         $this->kind = $unanswered->value;
-        $this->url = $withholder->withoutCredentials($url);
-        $this->reason = $withholder->withheldText($reason);
+        $this->url = $withholder->withoutCredentials($shown);
+        $this->reason = $withholder->withheldText(self::withoutSecrets($held, $reason));
         parent::__construct("{$this->url} {$unanswered->says()}: {$this->reason}");
     }
 
@@ -56,5 +66,22 @@ final class HttpError extends RuntimeException
     public function connected(): bool
     {
         return $this->unanswered->connected();
+    }
+
+    /**
+     * `text` with every secret `url` holds redacted, the longest first: a secret that holds another
+     * is taken out whole, and not left in pieces around the shorter one.
+     */
+    private static function withoutSecrets(SecretText $url, #[SensitiveParameter] string $text): string
+    {
+        $values = [];
+        foreach ($url->segments() as $segment) {
+            if ($segment instanceof Secret && $segment->expose() !== '') {
+                $values[] = $segment->expose();
+            }
+        }
+        usort($values, static fn(string $one, string $other): int => \strlen($other) <=> \strlen($one));
+
+        return str_replace($values, Secret::REDACTED, $text);
     }
 }

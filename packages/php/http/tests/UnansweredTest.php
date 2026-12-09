@@ -6,6 +6,8 @@ namespace Lunarlight\Http\Tests;
 
 use Lunarlight\Http\HttpError;
 use Lunarlight\Http\Unanswered;
+use Lunarlight\Secret\Secret;
+use Lunarlight\Secret\SecretText;
 use PHPUnit\Framework\TestCase;
 
 final class UnansweredTest extends TestCase
@@ -34,5 +36,19 @@ final class UnansweredTest extends TestCase
             [$again->unanswered, $again->kind, $again->url, $again->reason, $again->attempts, $again->connected()],
         );
         self::assertSame(1, $error->attempts);
+    }
+
+    public function testAUrlHeldAsASecretTextIsShownWithoutItsSecretsInTheUrlAndInTheReason(): void
+    {
+        $token = '123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw';
+        $url = SecretText::of('https://api.telegram.org/bot')->thenSecret(Secret::of($token))->then('/getMe');
+        $error = new HttpError(Unanswered::TimedOut, $url, "GET {$url->expose()} timed out");
+        self::assertSame('https://api.telegram.org/bot[REDACTED]/getMe', $error->url);
+        self::assertStringNotContainsString($token, $error->getMessage());
+        self::assertSame('GET https://api.telegram.org/bot[REDACTED]/getMe timed out', $error->reason);
+        $nested = SecretText::of('https://a.example/')->thenSecret(Secret::of('ab'))->then('/')
+            ->thenSecret(Secret::of('abcd'))->thenSecret(Secret::of(''));
+        $error = new HttpError(Unanswered::Broken, $nested, 'abcd and ab');
+        self::assertSame('[REDACTED] and [REDACTED]', $error->reason);
     }
 }
