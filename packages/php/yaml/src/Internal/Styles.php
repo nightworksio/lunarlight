@@ -31,7 +31,6 @@ final class Styles
         $chomping = 'clip';
         $increment = 0;
         $leadingBlank = false;
-        $style = $literal ? Style::Literal : Style::Folded;
         $text = '';
         $leadingBreak = '';
         $trailing = '';
@@ -87,7 +86,7 @@ final class Styles
                 default => $trailing,
             };
 
-            return new Token(TokenKind::Scalar, $start, $cursor->mark(), $contents, style: $style);
+            return new Token(TokenKind::Scalar, $start, $cursor->mark(), $contents, style: Style::Block);
         }
         if ($cursor->col < $indent && $cursor->col > $blockIndent) {
             throw new ScanError($cursor->mark(), 'wrongly indented line in block scalar');
@@ -131,7 +130,7 @@ final class Styles
             $text .= $trailing;
         }
 
-        return new Token(TokenKind::Scalar, $start, $cursor->mark(), $text, style: $style);
+        return new Token(TokenKind::Scalar, $start, $cursor->mark(), $text, style: Style::Block);
     }
 
     /** Skips a block scalar's indentation and its empty lines, each kept in `trailing`. */
@@ -259,7 +258,7 @@ final class Styles
             $start,
             $cursor->mark(),
             $text,
-            style: $single ? Style::Single : Style::Double,
+            style: Style::Quoted,
         );
     }
 
