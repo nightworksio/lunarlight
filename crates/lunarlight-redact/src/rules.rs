@@ -198,6 +198,12 @@ impl Rules {
             .cloned()
     }
 
+    /// Whether `key` is one of [`Keys::settings`], whose value goes whatever
+    /// it says.
+    pub(crate) fn is_setting(&self, key: &str) -> bool {
+        self.keys.is_setting(key)
+    }
+
     fn first_key(&self) -> usize {
         self.first_shape()
             .saturating_sub(self.keys.written().count())

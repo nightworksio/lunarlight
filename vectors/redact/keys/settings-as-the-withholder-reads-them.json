@@ -21,7 +21,14 @@
       "keyboard.layout": "us",
       "bypass_cache": "true",
       "app.kind": "desktop",
-      "TZ": "UTC"
+      "TZ": "UTC",
+      "MYAPP_PASS": "12345",
+      "VAULT_PASS": 123456,
+      "BACKUP_PASS": "ok",
+      "TO_KEN": "x",
+      "P-ASS": "x",
+      "SE CRET": "x",
+      "S_ID": "x"
     }
   },
   "expect": {
@@ -34,11 +41,18 @@
         "php.sid": "[REDACTED]",
         "INSIDE": "in",
         "SIDE_PANEL": "left",
-        "PHPSESSID": "p",
+        "PHPSESSID": "[REDACTED]",
         "keyboard.layout": "[REDACTED]",
         "bypass_cache": "[REDACTED]",
         "app.kind": "desktop",
-        "TZ": "UTC"
+        "TZ": "UTC",
+        "MYAPP_PASS": "[REDACTED]",
+        "VAULT_PASS": "[REDACTED]",
+        "BACKUP_PASS": "[REDACTED]",
+        "TO_KEN": "[REDACTED]",
+        "P-ASS": "[REDACTED]",
+        "SE CRET": "[REDACTED]",
+        "S_ID": "x"
       },
       "report": {
         "key:user": 1,
@@ -46,7 +60,10 @@
         "key:auth": 1,
         "key:sid": 2,
         "key:key": 1,
-        "key:pass": 1
+        "key:pass": 5,
+        "key:phpsessid": 1,
+        "key:token": 1,
+        "key:secret": 1
       }
     }
   }

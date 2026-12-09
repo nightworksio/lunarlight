@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "keys/settings-in-text-as-the-withholder-reads-them",
+  "input": {
+    "rules": {
+      "keys": {
+        "sets": [
+          "settings"
+        ]
+      }
+    },
+    "text": "MYAPP_PASS=12345 BACKUP_PASS=ok PHPSESSID=abc"
+  },
+  "expect": {
+    "ok": {
+      "text": "MYAPP_PASS=[REDACTED] BACKUP_PASS=[REDACTED] PHPSESSID=[REDACTED]",
+      "report": {
+        "key:pass": 2,
+        "key:phpsessid": 1
+      }
+    }
+  }
+}

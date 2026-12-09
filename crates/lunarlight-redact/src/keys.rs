@@ -103,6 +103,27 @@ struct Entry {
     how: How,
     plain: String,
     written: String,
+    /// Whether it is one of [`Keys::settings`], whose value goes whatever it
+    /// says.
+    setting: bool,
+}
+
+impl Entry {
+    /// Whether it holds `written`, which is `compared` as a key is compared.
+    fn holds(&self, written: &str, compared: &str) -> bool {
+        match self.how {
+            How::Whole => compared == self.plain,
+            How::Holding => compared.contains(&self.plain),
+            How::Ending => compared.ends_with(&self.plain),
+            How::LastWord => {
+                compared.ends_with(&self.plain)
+                    && (has_last_word(written, &self.plain) || is_account(written.as_bytes()))
+            }
+            How::Word => written
+                .split(|character: char| !character.is_ascii_alphanumeric())
+                .any(|word| word.eq_ignore_ascii_case(&self.plain)),
+        }
+    }
 }
 
 /// The keys whose value is removed whatever it contains.
@@ -153,6 +174,10 @@ impl Keys {
     /// characters that are no ASCII letter or digit. Each entry is named in
     /// lower case.
     ///
+    /// What is under one goes whatever it says, as the withholder takes it:
+    /// `MYAPP_PASS=12345` and `BACKUP_PASS=ok` go, which under a key of
+    /// another set are a count and a result of a test and stay.
+    ///
     /// Not part of what a [`Redactor`](crate::Redactor) is made with, because
     /// it is too broad for a log: `token_count` holds one of its words.
     #[must_use]
@@ -162,9 +187,13 @@ impl Keys {
         };
         let held = lower(&[CREDENTIAL_WORDS, ACCOUNT_WORDS].concat());
         let whole = lower(WHOLE_WORDS);
-        Self::none()
+        let mut keys = Self::none()
             .with(How::Holding, &held)
-            .with(How::Word, &whole)
+            .with(How::Word, &whole);
+        for entry in &mut keys.0 {
+            entry.setting = true;
+        }
+        keys
     }
 
     /// These keys, and each of `names`.
@@ -205,20 +234,17 @@ impl Keys {
 
     /// Which entry `key` is, the first where it is several.
     pub(crate) fn position(&self, key: &str) -> Option<usize> {
-        let written = key;
-        let key = plain(key);
-        self.0.iter().position(|entry| match entry.how {
-            How::Whole => key == entry.plain,
-            How::Holding => key.contains(&entry.plain),
-            How::Ending => key.ends_with(&entry.plain),
-            How::LastWord => {
-                key.ends_with(&entry.plain)
-                    && (has_last_word(written, &entry.plain) || is_account(written.as_bytes()))
-            }
-            How::Word => written
-                .split(|character: char| !character.is_ascii_alphanumeric())
-                .any(|word| word.eq_ignore_ascii_case(&entry.plain)),
-        })
+        let compared = plain(key);
+        self.0.iter().position(|entry| entry.holds(key, &compared))
+    }
+
+    /// Whether one of [`Keys::settings`] among these holds `key`, whichever
+    /// entry is first: its value then goes whatever it says.
+    pub(crate) fn is_setting(&self, key: &str) -> bool {
+        let compared = plain(key);
+        self.0
+            .iter()
+            .any(|entry| entry.setting && entry.holds(key, &compared))
     }
 
     /// A blank entry is left out: it would be held by every key there is.
@@ -230,6 +256,7 @@ impl Keys {
                     how,
                     plain: plain(written.as_ref()),
                     written: written.as_ref().to_owned(),
+                    setting: false,
                 })
                 .filter(|entry| !entry.plain.is_empty()),
         );

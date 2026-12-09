@@ -302,17 +302,24 @@ impl Redactor {
         let rule = self
             .rules
             .key(name)
-            .or_else(|| self.rules.key(&shown))
-            .filter(|_| match &value {
-                Value::String(text) => !means_otherwise(name.as_bytes(), text),
-                Value::Number(number) => !number
-                    .as_f64()
-                    .is_some_and(|number| is_count(name.as_bytes(), number)),
-                // A list or an object is written with a bracket first, which
-                // no result of a test and no directory begins with.
-                Value::Array(_) | Value::Object(_) => true,
-                other => !means_otherwise(name.as_bytes(), &other.to_string()),
-            });
+            .map(|rule| (rule, name))
+            .or_else(|| self.rules.key(&shown).map(|rule| (rule, shown.as_str())))
+            // A setting's value goes whatever it says, as the withholder takes
+            // it; a key of another set keeps a count or a result.
+            .filter(|(_, matched)| {
+                self.rules.is_setting(matched)
+                    || match &value {
+                        Value::String(text) => !means_otherwise(name.as_bytes(), text),
+                        Value::Number(number) => !number
+                            .as_f64()
+                            .is_some_and(|number| is_count(name.as_bytes(), number)),
+                        // A list or an object is written with a bracket first, which
+                        // no result of a test and no directory begins with.
+                        Value::Array(_) | Value::Object(_) => true,
+                        other => !means_otherwise(name.as_bytes(), &other.to_string()),
+                    }
+            })
+            .map(|(rule, _)| rule);
         let Some(rule) = rule else {
             return (shown, Some(value));
         };

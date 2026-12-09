@@ -237,7 +237,11 @@ impl Fields {
         // Asked of a short value only, because what stays is read again by what
         // starts within it.
         let text = rest.get(value.clone())?;
-        if text.len() <= LOOK && keys::means_otherwise(name, &String::from_utf8_lossy(text)) {
+        // A setting's value goes whatever it says, as the withholder takes it.
+        if text.len() <= LOOK
+            && !str::from_utf8(name).is_ok_and(|name| keys.is_setting(name))
+            && keys::means_otherwise(name, &String::from_utf8_lossy(text))
+        {
             return None;
         }
         let start = at.saturating_add(separator).saturating_add(after);

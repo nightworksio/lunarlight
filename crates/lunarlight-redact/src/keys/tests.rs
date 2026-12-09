@@ -79,7 +79,7 @@ fn settings_are_read_by_the_words_in_their_names() {
     assert_eq!(entry(&keys, "SID"), Some("sid"));
     assert_eq!(entry(&keys, "app.kind"), None);
     assert_eq!(entry(&keys, "INSIDE"), None);
-    assert_eq!(entry(&keys, "PHPSESSID"), None);
+    assert_eq!(entry(&keys, "PHPSESSID"), Some("phpsessid"));
 }
 
 #[test]
@@ -106,6 +106,11 @@ fn settings_are_secret_s_settings() {
         "PRIVATE_KEY_PATH",
         "émile_token",
         "ésid",
+        "TO_KEN",
+        "P-ASS",
+        "SE CRET",
+        "S_ID",
+        "MYAPP_PASS",
     ] {
         assert_eq!(
             entry(&keys, name).is_some(),
