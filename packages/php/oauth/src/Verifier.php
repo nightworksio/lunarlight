@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\OAuth;
 
+use LogicException;
 use Lunarlight\Crypto\Base64Url;
 use Lunarlight\Secret\Secret;
 use Random\Randomizer;
@@ -107,5 +108,25 @@ final readonly class Verifier
         } catch (Throwable) {
             throw new Failure(Reason::Unrandom);
         }
+    }
+
+    /** @return array{secret: string} its redaction, never the verifier */
+    public function __debugInfo(): array
+    {
+        return ['secret' => $this->secret->redacted()];
+    }
+
+    /** @return never */
+    public function __serialize(): array
+    {
+        throw new LogicException('a verifier is not serialised: expose its secret where it has to be sent');
+    }
+
+    /** @param array<mixed> $data */
+    public function __unserialize(#[SensitiveParameter] array $data): never
+    {
+        throw new LogicException(
+            'a verifier is not unserialised: make it with Verifier::drawn, Verifier::fromBytes or Verifier::of',
+        );
     }
 }

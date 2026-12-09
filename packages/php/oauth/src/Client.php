@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\OAuth;
 
+use LogicException;
 use Lunarlight\OAuth\Internal\Form;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
@@ -115,5 +116,23 @@ final readonly class Client
         $joined = Form::encoded($this->id) . ':' . Form::encoded($this->secret->expose());
 
         return SecretText::of('Basic ')->thenSecret(Secret::of(base64_encode($joined)));
+    }
+
+    /** @return array{id: ?string, proof: string, secret: ?string} its id and how it proves itself, never its secret */
+    public function __debugInfo(): array
+    {
+        return ['id' => $this->id, 'proof' => $this->proof, 'secret' => $this->secret?->redacted()];
+    }
+
+    /** @return never */
+    public function __serialize(): array
+    {
+        throw new LogicException('a client is not serialised: expose its secret where it has to be sent');
+    }
+
+    /** @param array<mixed> $data */
+    public function __unserialize(#[SensitiveParameter] array $data): never
+    {
+        throw new LogicException('a client is not unserialised: make it with Client::basic or another of its makers');
     }
 }

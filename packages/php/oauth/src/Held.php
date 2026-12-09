@@ -6,8 +6,10 @@ namespace Lunarlight\OAuth;
 
 use DateTimeImmutable;
 use InvalidArgumentException;
+use LogicException;
 use Lunarlight\Clock\Clock;
 use Lunarlight\Secret\Secret;
+use SensitiveParameter;
 
 /**
  * The access token the last request gave, and the instant it is let go at.
@@ -85,6 +87,18 @@ final class Held
     public function __debugInfo(): array
     {
         return ['margin' => $this->margin, 'longest' => $this->longest, 'token' => $this->token];
+    }
+
+    /** @return never */
+    public function __serialize(): array
+    {
+        throw new LogicException('a held token is not serialised: keep the token where it has to be kept');
+    }
+
+    /** @param array<mixed> $data */
+    public function __unserialize(#[SensitiveParameter] array $data): never
+    {
+        throw new LogicException('a held token is not unserialised: make it with new Held');
     }
 
     private static function microseconds(DateTimeImmutable $at): int

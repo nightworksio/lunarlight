@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\OAuth;
 
+use LogicException;
 use Lunarlight\Http\Response;
 use Lunarlight\Json\JsonNumber;
 use Lunarlight\Json\JsonObject;
@@ -130,5 +131,35 @@ final readonly class Token
         }
 
         return $digits === $written ? Answer::count($digits) ?? \PHP_INT_MAX : 0;
+    }
+
+    /**
+     * What came with it, each token in it redacted.
+     *
+     * @return array<string, int|string|null>
+     */
+    public function __debugInfo(): array
+    {
+        return [
+            'accessToken' => $this->accessToken->redacted(),
+            'tokenType' => $this->tokenType,
+            'expiresIn' => $this->expiresIn,
+            'refreshToken' => $this->refreshToken?->redacted(),
+            'idToken' => $this->idToken?->redacted(),
+            'scope' => $this->scope,
+            'issuedTokenType' => $this->issuedTokenType,
+        ];
+    }
+
+    /** @return never */
+    public function __serialize(): array
+    {
+        throw new LogicException('a token is not serialised: expose its secret where it has to be sent');
+    }
+
+    /** @param array<mixed> $data */
+    public function __unserialize(#[SensitiveParameter] array $data): never
+    {
+        throw new LogicException('a token is not unserialised: make it with Token::read');
     }
 }
