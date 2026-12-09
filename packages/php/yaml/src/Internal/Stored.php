@@ -32,7 +32,7 @@ final class Stored
         public ?string $tag = null,
         /** How a text is written. */
         public ?Style $style = null,
-        /** Whether a text has an anchor. */
-        public bool $anchored = false,
+        /** Whether a text has an anchor; null for a value that is no text, as its style is. */
+        public ?bool $anchored = null,
     ) {}
 }

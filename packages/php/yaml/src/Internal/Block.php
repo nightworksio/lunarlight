@@ -109,17 +109,17 @@ final class Block
     }
 
     /**
-     * The lines of `text` after byte `from`, where a line ends, with where each starts. Each is found
-     * as it is asked for, so a caller that needs one reads no further.
+     * The lines of `text` after the line that ends at byte `from`, with where each starts. Each is
+     * found as it is asked for, so a caller that needs one reads no further. Every caller hands the
+     * end of a line: the header's, or that of a line of the block.
      *
      * @return Generator<int, string>
      */
     private static function lines(#[SensitiveParameter] string $text, int $from): Generator
     {
-        $length = \strlen($text);
-        // What stands before the first line end is the end of the line `from` is on.
-        $at = $from + strcspn($text, "\r\n", $from);
-        while ($at < $length) {
+        $at = $from;
+        // A line ends at a byte of the text; the text's end ends the last line, and none follows.
+        while (isset($text[$at])) {
             $at += substr($text, $at, 2) === "\r\n" ? 2 : 1;
             $end = $at + strcspn($text, "\r\n", $at);
             yield $at => substr($text, $at, $end - $at);

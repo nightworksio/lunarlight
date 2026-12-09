@@ -95,7 +95,8 @@ final readonly class Node
         }
         if ($stored->style === Style::Plain && $stored->value === '') {
             // Only its own properties: what follows a value written as nothing may be the next key's.
-            $count = ($stored->tag === null ? 0 : 1) + ($stored->anchored ? 1 : 0);
+            // Such a value is text only by its tag, so it has one, and its anchor where it has one.
+            $count = $stored->anchored === true ? 2 : 1;
 
             return Reading::properties($text, $stored->at, $count)[1];
         }
