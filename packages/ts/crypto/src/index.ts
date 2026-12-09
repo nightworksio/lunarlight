@@ -7,7 +7,8 @@
  *   or a JWK and held as PKCS#8; and {@link SharedKey}, the secret of an HMAC. A key that cannot be
  *   read is refused when it is made, with a {@link KeyError} that names why and never the key.
  * - {@link AgreementPublicKey} and {@link AgreementPrivateKey}, the halves of an ECDH key pair on
- *   P-256, {@link AuthSecret} and {@link Subscription}, what Web Push hands a sender, and
+ *   P-256, {@link AuthSecret} and {@link Subscription}, what Web Push hands a sender, the bounds
+ *   of RFC 8188's coding and of a push message in it, as the crate names them, and
  *   {@link CryptoError}, why the adapter did not agree or seal.
  * - The {@link Algorithm} table, the ECDSA signature in its two forms, and base64url in its one
  *   spelling. Ed25519 is signed and verified by `@nightworksio/lunarlight-crypto-rustcrypto`, as
@@ -39,7 +40,11 @@ export {
     AgreementPublicKey,
     AuthSecret,
     CryptoError,
+    FEWEST_RECORD_BYTES,
     type Failure,
+    MOST_PUSH_BYTES,
+    PUSH_RECORD_SIZE,
+    SALT_LENGTH,
     Subscription,
 } from './agreement.ts';
 export { base64url, fromBase64url } from './base64url.ts';

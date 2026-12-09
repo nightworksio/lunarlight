@@ -3,12 +3,18 @@ import { inspect } from 'node:util';
 import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
+import { source } from '../../tools/files.ts';
 import {
+    AUTH_LENGTH,
     AgreementPrivateKey,
     AgreementPublicKey,
     AuthSecret,
     CryptoError,
+    FEWEST_RECORD_BYTES,
     KeyError,
+    MOST_PUSH_BYTES,
+    PUSH_RECORD_SIZE,
+    SALT_LENGTH,
     Subscription,
     fromBase64url,
 } from '../src/index.ts';
@@ -99,4 +105,17 @@ test('each failure names its kind and the secret', () => {
     expect(new CryptoError('too_long').message).toBe(
         'the value is longer than it may be to be sealed',
     );
+});
+
+test('the bounds of the coding are the crate’s, so no implementation writes past what another reads', () => {
+    const rust = source('crates/lunarlight-crypto/src/push.rs');
+    for (const [name, value] of Object.entries({
+        AUTH_LENGTH,
+        SALT_LENGTH,
+        FEWEST_RECORD_BYTES,
+        PUSH_RECORD_SIZE,
+        MOST_PUSH_BYTES,
+    })) {
+        expect(rust).toMatch(new RegExp(`pub const ${name}: \\w+ = ${value};`));
+    }
 });

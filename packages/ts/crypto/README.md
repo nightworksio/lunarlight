@@ -71,7 +71,10 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
   bytes, a `SecretBytes` for the scalar, or from base64url as Web Push
   hands out `p256dh`; `AuthSecret` is a
   subscription's `auth` and `Subscription` the two a sender is handed. The
-  private halves are shown as `PrivateKey` is. Agreeing a secret and sealing
+  private halves are shown as `PrivateKey` is. `SALT_LENGTH`,
+  `FEWEST_RECORD_BYTES`, `PUSH_RECORD_SIZE` and `MOST_PUSH_BYTES` are the
+  bounds of RFC 8188's coding and of a push message in it, as the crate
+  names them. Agreeing a secret and sealing
   a push message with them are `@nightworksio/lunarlight-crypto-rustcrypto`'s.
 - `KeyError` says why a key is refused, by the kind every language names it
   with: `armour`, `encoding`, `json`, `unsupported`, `invalid` or
