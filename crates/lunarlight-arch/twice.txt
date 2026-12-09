@@ -265,7 +265,3 @@ standalone/lunarlight-store-fastly-kv/src/key.rs:tests::an_item_of_another_is_no
 # Q13.9: the fuzz harnesses copy `FakeRandom`.
 fuzz/fuzz_targets/gateway_discord.rs:<Drawn as Random>::fill
 fuzz/fuzz_targets/gateway_slack.rs:<Drawn as Random>::fill
-
-# Q13.9: the fuzz harnesses copy a span check.
-fuzz/fuzz_targets/json_parse.rs:within
-fuzz/fuzz_targets/markdown_parse.rs:within

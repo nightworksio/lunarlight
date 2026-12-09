@@ -46,8 +46,8 @@ fuzz_target!(|data: &[u8]| {
     }
 });
 
-/// Holds a range to the text: in order, within it, on character boundaries.
+/// Holds a range to the text: in order, within it, on character boundaries,
+/// which is what `str::get` asks of a range it answers.
 fn within(text: &str, start: usize, end: usize) {
-    assert!(start <= end && end <= text.len(), "{start}..{end}");
-    assert!(text.is_char_boundary(start) && text.is_char_boundary(end), "{start}..{end}");
+    assert!(text.get(start..end).is_some(), "{start}..{end}");
 }
