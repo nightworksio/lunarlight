@@ -59,6 +59,21 @@ test('each error says what was wrong', () => {
     expect(new TagError('not_utf8').message).toBe('the language tag is not UTF-8');
 });
 
+test('a subtag in a message is quoted as the Rust crate quotes it', () => {
+    const quoted = [
+        ['en-\u00e9', '"\u00e9"'],
+        ['en-\u0001', String.raw`"\u{1}"`],
+        ['en-a/b', '"a/b"'],
+        ['en-\u2028', String.raw`"\u{2028}"`],
+        ['en-\u007f', String.raw`"\u{7f}"`],
+        ['en-"\\', String.raw`"\"\\"`],
+    ];
+    for (const [text, subtag] of quoted) {
+        const message = `${String(subtag)} cannot be where it is in a language tag`;
+        expect(() => Tag.parse(String(text))).toThrow(expect.objectContaining({ message }));
+    }
+});
+
 test('bytes are read as a tag where they are its UTF-8, and no more than 128 of them', () => {
     const bytes = (...held: number[]) => new Uint8Array(held);
     const text = (written: string) => new TextEncoder().encode(written);

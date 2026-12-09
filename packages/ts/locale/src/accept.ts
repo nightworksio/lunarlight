@@ -1,4 +1,5 @@
-import { utf8OrNothing } from './error.ts';
+import { textOf } from '@nightworksio/lunarlight-bytes';
+
 import { Range, lookup } from './range.ts';
 import type { Tag } from './tag.ts';
 
@@ -53,7 +54,7 @@ export class AcceptLanguage {
         let start = 0;
         for (let at = 0; at <= header.length && texts.length < AcceptLanguage.MOST; at++) {
             if (at === header.length || header[at] === 0x2c) {
-                texts.push(utf8OrNothing(header.subarray(start, at)));
+                texts.push(textOf(header.subarray(start, at)));
                 start = at + 1;
             }
         }

@@ -196,7 +196,11 @@ importers:
         specifier: workspace:^
         version: link:../bytes
 
-  locale: {}
+  locale:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
 
   mail:
     dependencies:

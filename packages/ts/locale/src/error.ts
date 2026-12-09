@@ -1,17 +1,19 @@
+import { debugQuoted, textOf as decoded, utf8 } from '@nightworksio/lunarlight-bytes';
+
 const LONGEST = 128;
 
 const SAID = {
     too_long: (): string => `the language tag is longer than ${LONGEST} bytes`,
     not_utf8: (): string => 'the language tag is not UTF-8',
     malformed: (subtag: string): string =>
-        `${JSON.stringify(subtag)} cannot be where it is in a language tag`,
-    repeated: (subtag: string): string => `${JSON.stringify(subtag)} is in the language tag twice`,
+        `${debugQuoted(subtag)} cannot be where it is in a language tag`,
+    repeated: (subtag: string): string => `${debugQuoted(subtag)} is in the language tag twice`,
     unregistered: (subtag: string): string =>
-        `${JSON.stringify(subtag)} is not in the registry of language subtags`,
+        `${debugQuoted(subtag)} is not in the registry of language subtags`,
     unspellable: (part: string): string =>
-        `${JSON.stringify(part)} cannot be said both in a language tag and in that spelling`,
+        `${debugQuoted(part)} cannot be said both in a language tag and in that spelling`,
     no_likely_subtags: (language: string): string =>
-        `no script or region is known to be likely for ${JSON.stringify(language)}`,
+        `no script or region is known to be likely for ${debugQuoted(language)}`,
 } as const;
 
 /** The kind of a {@link TagError}: the name it has in every language. */
@@ -20,7 +22,8 @@ export type Kind = keyof typeof SAID;
 /**
  * Why a text is not a language tag, or not one that can be used.
  *
- * It may hold a part of the text, which can be anything: the message quotes it.
+ * It may hold a part of the text, which can be anything: the message quotes it as Rust's `{:?}`
+ * does, so that it reads the same in every language.
  */
 export class TagError extends Error {
     override readonly name = 'TagError';
@@ -46,10 +49,8 @@ export { LONGEST };
 
 /** Whether `text` is longer than {@link LONGEST} in UTF-8, as the Rust crate counts it. */
 export function tooLong(text: string): boolean {
-    return new TextEncoder().encode(text).length > LONGEST;
+    return utf8(text).length > LONGEST;
 }
-
-const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
 /**
  * The text of a tag handed over as bytes. The length is checked first, so a stranger's long run of
@@ -62,18 +63,9 @@ export function textOf(bytes: Uint8Array): string {
     if (bytes.length > LONGEST) {
         throw new TagError('too_long');
     }
-    const text = utf8OrNothing(bytes);
+    const text = decoded(bytes);
     if (text === undefined) {
         throw new TagError('not_utf8');
     }
     return text;
-}
-
-/** `bytes` as UTF-8, or nothing where they are not. */
-export function utf8OrNothing(bytes: Uint8Array): string | undefined {
-    try {
-        return utf8.decode(bytes);
-    } catch {
-        return undefined;
-    }
 }
