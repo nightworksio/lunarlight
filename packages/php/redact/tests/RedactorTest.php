@@ -314,7 +314,7 @@ final class RedactorTest extends TestCase
         $advice = 'use one line of text that does not end the way it begins, such as [REDACTED]';
         foreach ($refusals as $marker => $quoted) {
             try {
-                new Redactor((string) $marker);
+                new Redactor($marker);
                 self::fail("{$marker} stands alone");
             } catch (InvalidRule $refused) {
                 self::assertSame('marker', $refused->kind);
