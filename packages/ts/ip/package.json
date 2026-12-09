@@ -1,0 +1,31 @@
+{
+  "name": "@nightworksio/lunarlight-ip",
+  "description": "IP addresses and CIDR ranges, each read one way and written one way, the IPv4 address an IPv6 one carries, the range a client is counted by, and IANA's special-purpose blocks, as the Rust crate answers them",
+  "version": "0.0.0",
+  "private": true,
+  "license": "LicenseRef-Hippocratic-3.0",
+  "author": "NightWorksIO",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nightworksio/lunarlight.git",
+    "directory": "packages/ts/ip"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p .",
+    "vectors": "vitest run --root .. ip/test/vectors.test.ts"
+  },
+  "dependencies": {
+    "@nightworksio/lunarlight-bytes": "workspace:^"
+  }
+}

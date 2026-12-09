@@ -205,6 +205,12 @@ importers:
         specifier: workspace:^
         version: link:../secret
 
+  ip:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+
   json:
     dependencies:
       '@nightworksio/lunarlight-bytes':
