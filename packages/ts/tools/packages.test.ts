@@ -1,26 +1,21 @@
 // A package needs only the components below it (AGENTS.md, rule 1), as its `package.json` says.
 //
 // Each package's dependencies are judged against the table that places every component in its
-// layer, `crates/lunarlight-arch/src/table.rs`, read here as PHP's `PackagesTest` reads it: the
-// order of the variants of `Layer`, and the row that places each crate. A package may need a
-// component in a lower layer, and the packages that are no component and have no crate, which
-// every package may need, at the version of the workspace. An adapter is in the layer of the
-// component it carries out, and needs that component. Nothing from outside Lunarlight is needed
-// when a package runs: what it is built and tested with is the root's.
+// layer, as the architecture crate's test writes it into its `tables.json` for the packages, and
+// as PHP's `PackagesTest` reads it too: the layers in order, the layer of each component, and the
+// component each adapter carries out. A package may need a component in a lower layer, and the
+// packages that are no component and have no crate, which every package may need, at the version
+// of the workspace. An adapter is in the layer of the component it carries out, and needs that
+// component. Nothing from outside Lunarlight is needed when a package runs: what it is built and
+// tested with is the root's.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { expect, test } from 'vitest';
 
-import { components, source } from './files.ts';
+import { components, tables } from './files.ts';
 
 const here = join(import.meta.dirname, '..');
-
-/** The file that places every component in its layer (SPEC 2.2), lowest first. */
-const LAYERS = 'crates/lunarlight-arch/src/table.rs';
-
-/** The rows of the table, which place each crate, kept in a file of their own. */
-const ROWS = 'crates/lunarlight-arch/src/table/rows.rs';
 
 /**
  * The packages that are no component and have no crate: what the packages share among themselves
@@ -34,61 +29,36 @@ const WORKSPACE = 'workspace:^';
 /** The fields of a `package.json` that name what a package needs when it runs. */
 const NEEDS = ['dependencies', 'peerDependencies', 'optionalDependencies'];
 
-/** Every match of `pattern` in `text`. */
-function matches(text: string, pattern: RegExp): RegExpExecArray[] {
-    return [...text.matchAll(pattern)];
-}
-
-/** The crate each constant of the table names, by the constant: `PORT` is `port`. */
-function constants(text: string): Map<string, string> {
-    return new Map(
-        matches(text, /^(?:pub )?const ([A-Z_]+): &str = "lunarlight-([a-z0-9-]+)";$/gm).map(
-            ([, name = '', crate = '']) => [name, crate],
-        ),
-    );
+/** The table the architecture crate's test writes: what the layer rule of the packages reads. */
+interface Table {
+    /** The layers, lowest first. */
+    readonly LAYERS: readonly string[];
+    /** The layer of each component. */
+    readonly COMPONENTS: Readonly<Record<string, string>>;
+    /** The component each runtime adapter carries out, by the adapter. */
+    readonly ADAPTERS: Readonly<Record<string, string>>;
 }
 
 /**
- * The component each runtime adapter carries out, by the adapter: the rows of the table that place a
- * crate as an adapter of another.
+ * The layer of each component, as a number that is lower for a lower layer. An adapter is in the
+ * layer of the component it carries out.
  */
-export function adapters(text: string): Map<string, string> {
-    return new Map(
-        matches(
-            text,
-            /(?:Row::new|\badapter)\(\s*"lunarlight-([a-z0-9-]+)",\s*Layer::\w+,\s*(?:Role::Adapter \{\s*of: )?"lunarlight-([a-z0-9-]+)"/g,
-        ).map(([, adapter = '', component = '']) => [adapter, component]),
+export function layers(table: Table): Map<string, number> {
+    const placed = new Map<string, number>(
+        Object.entries(table.COMPONENTS).map(([name, layer]) => [
+            name,
+            table.LAYERS.indexOf(layer),
+        ]),
     );
-}
-
-/**
- * The layer of each component, as a number that is lower for a lower layer: the order of the
- * variants of `Layer`, and the row that places the component's crate. An adapter is in the layer of
- * the component it carries out.
- */
-export function layers(text: string): Map<string, number> {
-    const body = /^pub enum Layer \{(.*?)^\}/ms.exec(text)?.[1] ?? '';
-    const order = matches(body, /^ {4}(\w+),$/gm).map(([, variant]) => variant);
-    const named = constants(text);
-    const placed = new Map<string, number>();
-    for (const [, crate, constant = '', layer = ''] of matches(
-        text,
-        /\b(?:core|ambient)\(\s*(?:"lunarlight-([a-z0-9-]+)"|([A-Z_]+))\s*,\s*Layer::(\w+)/g,
-    )) {
-        const name = crate ?? named.get(constant);
-        if (name !== undefined) {
-            placed.set(name, order.indexOf(layer));
-        }
-    }
-    for (const [adapter, component] of adapters(text)) {
+    for (const [adapter, component] of Object.entries(table.ADAPTERS)) {
         placed.set(adapter, placed.get(component) ?? Number.MAX_SAFE_INTEGER);
     }
     return placed;
 }
 
-const table = `${source(LAYERS)}\n${source(ROWS)}`;
+const table = tables('arch') as unknown as Table;
 const placed = layers(table);
-const adapted = adapters(table);
+const adapted = new Map(Object.entries(table.ADAPTERS));
 
 /** Why the package of `component` may not need `needed` at `version`, or nothing where it may. */
 export function refusal(component: string, needed: string, version: unknown): string | undefined {
@@ -138,18 +108,18 @@ test('the table is read with every component in its layer, lowest first', () => 
     }
 });
 
-test('a table without a row for a component places it above every layer', () => {
-    const text =
-        'pub enum Layer {\n    Low,\n    High,\n}\nconst A: &str = "lunarlight-a";\n' +
-        'core(A, Layer::High)\ncore("lunarlight-b", Layer::Low)\n' +
-        'adapter("lunarlight-c", Layer::High, "lunarlight-gone")\n' +
-        'core(UNKNOWN, Layer::Low)\n';
-    expect([...layers(text)]).toEqual([
+test('an adapter of a component without a row is placed above every layer', () => {
+    const table = {
+        LAYERS: ['Low', 'High'],
+        COMPONENTS: { a: 'High', b: 'Low' },
+        ADAPTERS: { c: 'gone' },
+    };
+    expect([...layers(table)]).toEqual([
         ['a', 1],
         ['b', 0],
         ['c', Number.MAX_SAFE_INTEGER],
     ]);
-    expect([...layers('')]).toEqual([]);
+    expect([...layers({ LAYERS: [], COMPONENTS: {}, ADAPTERS: {} })]).toEqual([]);
 });
 
 test.each(components)('the package of %s needs only the components below it', (component) => {

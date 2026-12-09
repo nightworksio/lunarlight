@@ -11,6 +11,7 @@ use Lunarlight\Bytes\Refused;
 use Lunarlight\Secret\HoldsSecret;
 use Lunarlight\Tools\Files;
 use Lunarlight\Tools\Package;
+use Lunarlight\Tools\Tables;
 use Lunarlight\Tools\VectorsTestCase;
 use PhpParser\Node;
 use PhpParser\Node\Attribute;
@@ -80,12 +81,6 @@ final class PackagesTest extends TestCase
             $tools->namespaces(),
         );
     }
-
-    /** The file that places every component in its layer (SPEC 2.2), lowest first. */
-    private const string LAYERS = 'crates/lunarlight-arch/src/table.rs';
-
-    /** The rows of the table, which place each crate, kept in a file of their own. */
-    private const string ROWS = 'crates/lunarlight-arch/src/table/rows.rs';
 
     /**
      * The packages that are no component and have no crate: what the packages share among
@@ -195,36 +190,28 @@ final class PackagesTest extends TestCase
         return $version === 'self.version' ? null : 'a component moves with the one that needs it';
     }
 
-    /** The table's source: its types and constants, and the rows that place each crate. */
-    private static function table(): string
-    {
-        return Files::read(Files::repository(self::LAYERS)) . "\n" . Files::read(Files::repository(self::ROWS));
-    }
-
     /**
-     * The layer of each component, as a number that is lower for a lower layer: the order of
-     * the variants of `Layer`, and the row that places the component's crate.
+     * The layer of each component, as a number that is lower for a lower layer: the order of the
+     * layers, and the layer of the component, as the architecture's table places it (SPEC 2.2),
+     * read from what its test writes for the packages.
      *
      * @return array<string, int>
      */
     private static function layers(): array
     {
-        $source = self::table();
-        self::assertSame(1, preg_match('/^pub enum Layer \{(.*?)^\}/ms', $source, $enum));
-        self::assertGreaterThan(0, preg_match_all('/^    (\w+),$/m', $enum[1], $variants));
-        $order = array_flip($variants[1]);
-        self::assertGreaterThan(0, preg_match_all(
-            '/\b(?:core|ambient)\(\s*(?:"lunarlight-([a-z-]+)"|([A-Z_]+))\s*,\s*Layer::(\w+)/',
-            $source,
-            $rows,
-            PREG_SET_ORDER,
-        ));
-        // A row names its crate, or a constant of the table that does: `PORT` is `port`.
-        preg_match_all('/^(?:pub )?const ([A-Z_]+): &str = "lunarlight-([a-z0-9-]+)";$/m', $source, $named);
-        $constants = array_combine($named[1], $named[2]);
+        $tables = Tables::of('arch');
+        $order = $tables['LAYERS'] ?? null;
+        $placed = $tables['COMPONENTS'] ?? null;
+        self::assertIsArray($order);
+        self::assertContainsOnlyString($order);
+        self::assertIsArray($placed);
+        self::assertContainsOnlyString($placed);
+        $order = array_flip($order);
         $layers = [];
-        foreach ($rows as [, $crate, $constant, $layer]) {
-            $layers[$crate !== '' ? $crate : $constants[$constant]] = $order[$layer];
+
+        /** @var array<string, string> $placed */
+        foreach ($placed as $component => $layer) {
+            $layers[$component] = $order[$layer];
         }
         foreach (self::adapters() as $adapter => $component) {
             $layers[$adapter] = $layers[$component] ?? \PHP_INT_MAX;
@@ -234,23 +221,17 @@ final class PackagesTest extends TestCase
     }
 
     /**
-     * The component each runtime adapter implements, by the adapter: the rows of the table that
-     * place a crate as an adapter of another.
+     * The component each runtime adapter implements, by the adapter.
      *
      * @return array<string, string>
      */
     private static function adapters(): array
     {
-        $source = self::table();
-        preg_match_all(
-            '/(?:Row::new|\badapter)\(\s*"lunarlight-([a-z-]+)",\s*Layer::\w+,\s*(?:Role::Adapter \{\s*of: '
-                . ')?"lunarlight-([a-z-]+)"/',
-            $source,
-            $rows,
-            PREG_SET_ORDER,
-        );
+        $adapters = Tables::of('arch')['ADAPTERS'] ?? null;
+        self::assertIsArray($adapters);
 
-        return array_column($rows, 2, 1);
+        /** @var array<string, string> $adapters */
+        return $adapters;
     }
 
     /**

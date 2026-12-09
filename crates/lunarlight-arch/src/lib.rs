@@ -80,6 +80,8 @@ pub mod shape;
 pub mod source;
 pub mod spec;
 pub mod table;
+#[cfg(test)]
+mod tables;
 pub mod twice;
 pub mod umbrella;
 pub mod vectors;
