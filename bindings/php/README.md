@@ -6,6 +6,14 @@ The engines of Lunarlight as one PHP extension, built from Rust with
 on its own, and hands its work to the extension where the extension carries
 its component at the package's own version (SPEC 2.3).
 
+It is glue over `lunarlight-bridge`, the surface of JSON and bytes every
+binding is a layer over: each class turns PHP's values into what the bridge
+reads, and what it answers into PHP's, and names no engine. Where an engine
+asks something only PHP can answer, an application's functions as a
+message is written or the store a delivery is accepted once by, the bridge
+asks it through its question loop, and the extension puts each question
+to the callable or the object it was handed.
+
 ## What it carries
 
 Each component is a Cargo feature of its own name, all five by default, and
@@ -60,7 +68,7 @@ the refusals it is handed one in.
 
 ## Building and installing
 
-It is a Cargo workspace of its own, which depends on the engines by their
+It is a Cargo workspace of its own, which depends on the bridge by its
 path, so that no command of the main workspace needs what it does: PHP 8.4
 or later with `php-config`, and libclang, from which ext-php-rs generates its
 bindings to PHP. Its `deny.toml` is the main workspace's, but for the second

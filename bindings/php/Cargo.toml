@@ -16,28 +16,18 @@ repository = "https://github.com/nightworksio/lunarlight"
 authors = ["NightWorksIO"]
 publish = false
 
-# Every dependency is declared here, as in the main workspace: the engines by
-# their path, and the rest as the main workspace declares them, so the two
-# lockfiles agree on every crate they share.
+# Every dependency is declared here, as in the main workspace: the bridge and
+# the components by their path, and the rest as the main workspace declares
+# them, so the two lockfiles agree on every crate they share.
 [workspace.dependencies]
 lunarlight-bridge = { path = "../bridge", default-features = false }
-lunarlight-clock = { path = "../../crates/lunarlight-clock" }
-lunarlight-crypto = { path = "../../crates/lunarlight-crypto" }
-lunarlight-crypto-rustcrypto = { path = "../../crates/lunarlight-crypto-rustcrypto", default-features = false }
-lunarlight-http = { path = "../../crates/lunarlight-http" }
-lunarlight-port = { path = "../../crates/lunarlight-port" }
-lunarlight-rand = { path = "../../crates/lunarlight-rand" }
 lunarlight-secret = { path = "../../crates/lunarlight-secret" }
-lunarlight-webhook = { path = "../../crates/lunarlight-webhook" }
 
 # Without default features: `runtime` loads libclang at build time through
 # `libloading`, which deny.toml refuses, so bindgen links it instead, and
 # `enum` is not used.
 ext-php-rs = { version = "0.17.1", default-features = false }
 jiff = { version = "0.2", default-features = false, features = ["std"] }
-# The one claim that the store PHP hands over is asked on the thread of its
-# request: asked from another, it says so instead of racing.
-send_wrapper = { version = "0.6", default-features = false, features = ["futures"] }
 # An object keeps the order of its fields, as a PHP array does: what an
 # engine writes reaches PHP in the order every other language writes it.
 serde_json = { version = "1", features = ["preserve_order"] }
@@ -87,34 +77,17 @@ messageformat = [
 redact = ["lunarlight-bridge/redact", "dep:serde_json"]
 statement = ["lunarlight-bridge/statement", "dep:serde_json"]
 webhook = [
+  # A date of PHP's, read as an instant the bridge reads.
   "dep:jiff",
-  "dep:lunarlight-clock",
-  # The keys a token is checked with, read as a JWK set, and the algorithms
-  # a token's rules name.
-  "dep:lunarlight-crypto",
-  # What every signature is checked with: the engine takes the port, and the
-  # extension hands it the pure implementation.
-  "dep:lunarlight-crypto-rustcrypto",
-  "dep:lunarlight-http",
-  # The engine's future, polled once: the extension waits for nothing.
-  "dep:lunarlight-port",
+  "lunarlight-bridge/webhook",
+  # What holds a key, a URL and an email address, which nothing shows.
   "dep:lunarlight-secret",
-  "dep:lunarlight-webhook",
-  "dep:send_wrapper",
   "dep:serde_json",
 ]
 # The sending side of webhook, which the package's `Signer` hands its work
 # to. A build without it carries no signer, and the package signs with its
 # own code.
-webhook-sign = [
-  "webhook",
-  # The private key a delivery is signed with, read from its PEM.
-  "dep:lunarlight-crypto",
-  # The host's random bytes, which the signer is built with and an Ed25519
-  # signature never draws from.
-  "dep:lunarlight-rand",
-  "lunarlight-webhook/sign",
-]
+webhook-sign = ["webhook", "lunarlight-bridge/webhook-sign"]
 # A build for the tests that prove a package reached the extension: it counts
 # every call into a class under `Lunarlight\`, and reads the setting
 # `lunarlight.guard_version`, which stands in for every component's version.
@@ -127,17 +100,7 @@ jiff = { workspace = true, optional = true }
 # The surface every engine is reached through, with the components each
 # feature turns on.
 lunarlight-bridge.workspace = true
-lunarlight-clock = { workspace = true, optional = true }
-lunarlight-crypto = { workspace = true, optional = true }
-# The Ed25519 and RSA of the catalogue and of a token alone: nothing here is
-# signed with ECDSA or sealed.
-lunarlight-crypto-rustcrypto = { workspace = true, optional = true, features = ["ed25519", "rsa"] }
-lunarlight-http = { workspace = true, optional = true }
-lunarlight-port = { workspace = true, optional = true }
-lunarlight-rand = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
-lunarlight-webhook = { workspace = true, optional = true }
-send_wrapper = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 
 # The workspace's lints, but for `unsafe`: this is the one crate that may hold

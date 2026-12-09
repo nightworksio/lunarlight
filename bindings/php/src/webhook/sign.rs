@@ -1,18 +1,18 @@
 //! `Lunarlight\Native\Webhook\PrivateKey` and `Signer`: the sending side of
-//! the package's `Signer`, over `lunarlight_webhook::sign`.
+//! the package's `Signer`, over the bridge's `sign`.
 
+use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
-use lunarlight_crypto::PrivateKey as EngineKey;
-use lunarlight_crypto_rustcrypto::RustCrypto;
-use lunarlight_rand::SystemRandom;
+use lunarlight_bridge::Failure;
+use lunarlight_bridge::webhook as bridge;
 use lunarlight_secret::Secret;
-use lunarlight_webhook::{Outgoing, SendingKey, Unsigned};
+use serde_json::{Map, Value, json};
 
-use super::{Key, Made, Scheme, Sent, at_once, time, vendor_of};
-use crate::failure;
+use super::{Key, Made, Sent, scheme_of, time};
+use crate::{failure, json};
 
 /// A private key, as the PEM of its PKCS#8, with the id the signature
 /// covers where the scheme signs one. Nothing shows it.
@@ -44,11 +44,21 @@ impl PrivateKey {
 
 /// The key a signer holds.
 enum Held {
-    Shared(lunarlight_webhook::Key),
+    Shared(Key),
     Private {
         pem: Secret<String>,
         id: Option<String>,
     },
+}
+
+impl Held {
+    /// The key as the bridge reads one, written only to be handed over.
+    fn given(&self) -> Value {
+        match self {
+            Self::Shared(key) => key.given(),
+            Self::Private { pem, id } => json!({ "pem": pem.expose(), "id": id }),
+        }
+    }
 }
 
 /// A delivery signed under a vendor's scheme, as that vendor would sign it.
@@ -72,19 +82,16 @@ impl Signer {
     /// `Scheme::vendor` throws.
     #[php(sensitive(key))]
     pub fn __construct(vendor: &Zval, key: &Zval) -> PhpResult<Self> {
-        let scheme = match vendor.extract::<ClassRef<Scheme>>() {
-            Some(scheme) => scheme.0.clone(),
-            None => vendor_of(vendor)?,
-        };
+        let scheme = scheme_of(vendor)?;
         let key = if let Some(key) = key.extract::<ClassRef<Key>>() {
-            Held::Shared(key.engine())
+            Held::Shared(key.copy())
         } else if let Some(private) = key.extract::<ClassRef<PrivateKey>>() {
             Held::Private {
                 pem: private.pem.clone(),
                 id: private.id.clone(),
             }
         } else if let Some(text) = key.str() {
-            Held::Shared(lunarlight_webhook::Key::new(Secret::new(text.to_owned())))
+            Held::Shared(Key::text(text))
         } else {
             return Err(failure::type_error(
                 "a key is a Key, its text or a PrivateKey",
@@ -103,64 +110,41 @@ impl Signer {
     #[php(sensitive(body, id))]
     pub fn sign(
         &self,
-        body: ext_php_rs::binary_slice::BinarySlice<u8>,
+        body: BinarySlice<u8>,
         at: Option<&Zval>,
         id: Option<&str>,
         sent: Option<&Sent>,
     ) -> PhpResult<ZBox<ZendHashTable>> {
-        let body: &[u8] = body.into();
         let at = time::instant(at)?;
-        let scheme = Scheme(self.scheme.clone());
-        let Some(engine) = scheme.engine() else {
-            return Err(failure::type_error(
-                "the scheme names no vendor of the catalogue",
-            ));
-        };
-        let mut outgoing = Outgoing::new(body, at);
+        let mut request = Map::new();
+        self.scheme.written(&mut request);
+        request.insert("key".to_owned(), self.key.given());
+        request.insert("at".to_owned(), json!(at.to_string()));
         if let Some(id) = id {
-            outgoing = outgoing.id(id);
+            request.insert("id".to_owned(), json!(id));
         }
         if let Some(sent) = sent {
-            outgoing = outgoing.sent(lunarlight_webhook::Sent::new(
-                &sent.method,
-                sent.url.expose(),
-            ));
+            sent.written(&mut request);
         }
-        // The pure implementation of the ports, with the host's random
-        // bytes, which an Ed25519 signature never draws from.
-        let pure = RustCrypto::new(SystemRandom);
-        let signed = match &self.key {
-            Held::Shared(key) => at_once(lunarlight_webhook::sign(
-                &pure,
-                &engine,
-                SendingKey::Shared(key),
-                &outgoing,
-            )),
-            Held::Private { pem, id } => {
-                // A key that cannot be read signs nothing, as the package's
-                // own code says of it.
-                let private =
-                    EngineKey::from_pem(pem).map_err(|_| unsigned(Unsigned::UnusableKey))?;
-                at_once(lunarlight_webhook::sign(
-                    &pure,
-                    &engine,
-                    SendingKey::Private(&private, id.as_deref()),
-                    &outgoing,
-                ))
-            }
-        }?;
-        let signed = signed.map_err(unsigned)?;
+        let signed = bridge::sign(&Value::Object(request).to_string(), body.into())
+            .map_err(|failure| unsigned(&failure))?;
+        let signed: Vec<(String, String)> =
+            serde_json::from_str(&signed).map_err(json::unreadable)?;
         let mut headers = ZendHashTable::new();
-        for (name, value) in signed.headers() {
+        for (name, value) in signed {
             headers.insert(name.as_str(), value.as_str())?;
         }
         Ok(headers)
     }
 }
 
-/// The package's `Unsigned` for `unsigned`.
-fn unsigned(unsigned: Unsigned) -> PhpException {
-    let made = failure::case("Lunarlight\\Webhook\\UnsignedReason", unsigned.kind())
+/// The package's `Unsigned` for what the bridge would not sign. A failure
+/// of the bridge's own, which no caller can have caused, is an `Error`.
+fn unsigned(failure: &Failure) -> PhpException {
+    if [Failure::REQUEST, Failure::UNANSWERED].contains(&failure.kind) {
+        return failure::failed("the engine did not answer", &failure.message);
+    }
+    let made = failure::case("Lunarlight\\Webhook\\UnsignedReason", failure.kind)
         .and_then(|reason| failure::new("Lunarlight\\Webhook\\Unsigned", vec![&reason]));
     failure::thrown_or(made)
 }

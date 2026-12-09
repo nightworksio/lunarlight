@@ -1,31 +1,35 @@
 //! A delivery that is its vendor's, and accepting it once.
 
-use std::cell::RefCell;
-use std::future::{Future, ready};
-use std::task::Poll;
-
 use ext_php_rs::convert::IntoZval;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendClassObject, ZendObject, Zval};
 use ext_php_rs::zend::ExecutorGlobals;
 use jiff::Timestamp;
-use lunarlight_port::poll_once;
-use lunarlight_webhook::{Refused, Seen, SeenError};
-use send_wrapper::SendWrapper;
+use lunarlight_bridge::Step;
+use lunarlight_bridge::webhook as bridge;
+use serde_json::{Value, json};
 
 use super::{refusal, time};
-use crate::failure;
+use crate::{failure, json};
 
 /// A delivery that is its vendor's.
 #[php_class]
 #[php(name = "Lunarlight\\Native\\Webhook\\Verified")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
-pub struct Verified(lunarlight_webhook::Verified);
+pub struct Verified(bridge::Verified);
 
-impl From<lunarlight_webhook::Verified> for Verified {
-    fn from(verified: lunarlight_webhook::Verified) -> Self {
+impl From<bridge::Verified> for Verified {
+    fn from(verified: bridge::Verified) -> Self {
         Self(verified)
+    }
+}
+
+impl Verified {
+    /// What the bridge says was proven: `proof`, `id` and `until`.
+    fn proven(&self, name: &str) -> PhpResult<Option<String>> {
+        let proven = json::read(&self.0.proven())?;
+        Ok(proven.get(name).and_then(Value::as_str).map(str::to_owned))
     }
 }
 
@@ -38,14 +42,19 @@ impl Verified {
     /// An `Error` where the package's `Proof` is not loaded.
     #[php(getter)]
     pub fn get_proof(&self) -> PhpResult<Zval> {
-        failure::case("Lunarlight\\Webhook\\Proof", self.0.proof().name())
+        let proof = self.proven("proof")?.unwrap_or_default();
+        failure::case("Lunarlight\\Webhook\\Proof", &proof)
     }
 
     /// Which delivery it is, with its vendor's name in front. Nothing where
     /// nothing was signed.
+    ///
+    /// # Errors
+    ///
+    /// None in practice: the bridge answers JSON of the shape it writes.
     #[php(getter)]
-    pub fn get_id(&self) -> Option<String> {
-        self.0.id().map(str::to_owned)
+    pub fn get_id(&self) -> PhpResult<Option<String>> {
+        self.proven("id")
     }
 
     /// Until when its signed time is accepted, which a store remembers it
@@ -56,12 +65,23 @@ impl Verified {
     /// Whatever PHP throws while it makes the date.
     #[php(getter)]
     pub fn get_until(&self) -> PhpResult<Option<Zval>> {
-        self.0.until().map(time::date).transpose()
+        self.proven("until")?
+            .map(|until| {
+                let until: Timestamp = until
+                    .parse()
+                    .map_err(|error| failure::failed("the bridge's time cannot be read", error))?;
+                time::date(until)
+            })
+            .transpose()
     }
 
     /// The delivery, unless `seen` was told of it before. It is remembered
     /// until `until`, and never for less long than its signed time is
     /// accepted.
+    ///
+    /// The bridge asks the store through its question loop, and `seen`
+    /// answers each question on the thread of the request, as the package
+    /// asks it.
     ///
     /// # Errors
     ///
@@ -76,90 +96,69 @@ impl Verified {
         let verified = self_.try_borrow()?.0.clone();
         let asked = time::instant(Some(until))?;
         let given = failure::call("DateTimeImmutable::createFromInterface", vec![until])?;
-        let store = Store(SendWrapper::new(Parts {
-            seen,
-            asked,
-            given,
-            thrown: RefCell::new(None),
-        }));
-        // The store answers at once, so the engine's future is ready when it
-        // is first asked; one that is not is a store that did not answer.
-        let answered = match poll_once(verified.once(&store, asked)) {
-            Poll::Ready(answered) => answered,
-            Poll::Pending => Err(Refused::Unkept {
-                reason: SeenError::new("the store did not answer"),
-            }),
-        };
-        match answered {
-            Ok(_) => Ok(self_),
-            Err(refused) => Err(refusal(&refused, store.thrown())),
+        let store = Store { seen, asked, given };
+        let mut step = verified.once(&asked.to_string());
+        loop {
+            match step {
+                Step::Done(Ok(_)) => return Ok(self_),
+                Step::Done(Err(failure)) => return Err(refusal(&failure)),
+                Step::Asks(task) => {
+                    let answer = store.answer(task.question())?;
+                    step = task.answer(&answer);
+                }
+            }
         }
     }
 }
 
-/// The package's store, as the engine asks one.
-///
-/// The engine's port is `Sync`, and nothing of PHP's is. PHP calls into the
-/// extension on the thread of its request and the engine asks the store only
-/// during `once`, on that thread, which the wrapper checks instead of taking
-/// it on trust: a store asked from another thread does not answer, and the
-/// delivery is refused.
-struct Store<'a>(SendWrapper<Parts<'a>>);
-
-/// What a store is asked with, all of it PHP's.
-struct Parts<'a> {
+/// The package's store, as the bridge asks one.
+struct Store<'a> {
     seen: &'a ZendObject,
     /// The instant the caller asked for, and the date it gave it as, which
-    /// the store is handed where that is the later one, as the package hands
-    /// it.
+    /// the store is handed where that is the instant asked of it, as the
+    /// package hands it.
     asked: Timestamp,
     given: Zval,
-    /// What the store threw, kept for the refusal.
-    thrown: RefCell<Option<Zval>>,
-}
-
-impl Seen for Store<'_> {
-    fn insert(
-        &self,
-        id: &str,
-        until: Timestamp,
-    ) -> impl Future<Output = Result<bool, SeenError>> + Send {
-        ready(self.inserted(id, until))
-    }
 }
 
 impl Store<'_> {
-    /// What the store threw, where it threw and this is the thread it was
-    /// asked on.
-    fn thrown(&self) -> Option<Zval> {
-        self.0.valid().then(|| self.0.thrown.take()).flatten()
-    }
-
-    fn inserted(&self, id: &str, until: Timestamp) -> Result<bool, SeenError> {
-        if !self.0.valid() {
-            return Err(SeenError::new("the store was asked on another thread"));
-        }
-        self.0.asked(id, until)
-    }
-}
-
-impl Parts<'_> {
-    fn asked(&self, id: &str, until: Timestamp) -> Result<bool, SeenError> {
-        let failed = || SeenError::new("the store failed");
-        let until = if until == self.asked {
-            self.given.shallow_clone()
-        } else {
-            time::date(until).map_err(|_| failed())?
+    /// The answer to `question`, `{ "port": "seen", "call": "insert", "id",
+    /// "until" }`: whether the store was not told of the delivery before.
+    /// A store that answers no boolean failed, and the bridge is told so.
+    ///
+    /// # Errors
+    ///
+    /// The package's `Refused` of a store that threw, which the package
+    /// says what of to keep: an exception of a store may quote the address
+    /// it connects with.
+    fn answer(&self, question: &str) -> PhpResult<String> {
+        let failed = json!({ "error": "unkept" }).to_string();
+        let question = json::read(question)?;
+        let id = question
+            .get("id")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let until = question
+            .get("until")
+            .and_then(Value::as_str)
+            .and_then(|until| until.parse::<Timestamp>().ok());
+        let until = match until {
+            Some(until) if until == self.asked => self.given.shallow_clone(),
+            Some(until) => match time::date(until) {
+                Ok(until) => until,
+                Err(_) => return Ok(failed),
+            },
+            None => return Ok(failed),
         };
         let answered = self.seen.try_call_method("insert", vec![&id, &until]);
         if let Some(thrown) = ExecutorGlobals::take_exception() {
-            let thrown = thrown.into_zval(false).ok();
-            self.thrown.replace(thrown);
-            return Err(failed());
+            let thrown = thrown.into_zval(false)?;
+            let made = failure::call("Lunarlight\\Webhook\\Refused::unkept", vec![&thrown]);
+            return Err(failure::thrown_or(made));
         }
-        answered
-            .ok()
-            .and_then(|answer| answer.bool())
-            .ok_or_else(failed)
+        Ok(match answered.ok().and_then(|answer| answer.bool()) {
+            Some(new) => json!({ "ok": new }).to_string(),
+            None => failed,
+        })
     }
 }

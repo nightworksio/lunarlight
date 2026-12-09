@@ -10,6 +10,14 @@
 //! - `locale`: language tags, ranges, `Accept-Language` and spellings;
 //! - `messageformat`: reading, checking and writing translated messages.
 //!
+//! Every class is glue over `lunarlight-bridge`, the surface of JSON and
+//! bytes every binding is a layer over: it turns PHP's values into what the
+//! bridge reads and what the bridge answers into PHP's, and names no
+//! engine. A port only PHP can answer, an application's functions or the
+//! store a delivery is accepted once by, is asked through the bridge's
+//! question loop, and answered by the callable or the object PHP handed
+//! over.
+//!
 //! The classes take and give what the classes of the Composer packages under
 //! `Lunarlight\<Component>\` do, under names of their own, so a package is
 //! loaded beside the extension and falls back to its own code where the
@@ -30,8 +38,8 @@
 //! `SensitiveParameter`, so no trace shows it.
 //!
 //! This is the one crate of the workspace that may hold `unsafe` (SPEC 2.1,
-//! principle 6). It holds it only where the engine's memory is read without
-//! a safe wrapper, and every block says why that is sound.
+//! principle 6). It holds it only where PHP's memory is read without a
+//! safe wrapper, and every block says why that is sound.
 
 #[cfg(any(
     feature = "locale",
@@ -47,7 +55,8 @@ mod guard;
     feature = "locale",
     feature = "messageformat",
     feature = "redact",
-    feature = "statement"
+    feature = "statement",
+    feature = "webhook"
 ))]
 mod json;
 #[cfg(feature = "locale")]

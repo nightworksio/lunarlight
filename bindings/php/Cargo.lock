@@ -1117,11 +1117,17 @@ version = "0.0.0"
 dependencies = [
  "jiff",
  "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-crypto-rustcrypto",
+ "lunarlight-http",
  "lunarlight-locale",
  "lunarlight-messageformat",
+ "lunarlight-port",
+ "lunarlight-rand",
  "lunarlight-redact",
  "lunarlight-secret",
  "lunarlight-statement",
+ "lunarlight-webhook",
  "serde",
  "serde_json",
 ]
@@ -1200,15 +1206,7 @@ dependencies = [
  "ext-php-rs",
  "jiff",
  "lunarlight-bridge",
- "lunarlight-clock",
- "lunarlight-crypto",
- "lunarlight-crypto-rustcrypto",
- "lunarlight-http",
- "lunarlight-port",
- "lunarlight-rand",
  "lunarlight-secret",
- "lunarlight-webhook",
- "send_wrapper",
  "serde_json",
 ]
 
@@ -1743,15 +1741,6 @@ checksum = "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd"
 dependencies = [
  "serde",
  "serde_core",
-]
-
-[[package]]
-name = "send_wrapper"
-version = "0.6.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cd0b0ec5f1c1ca621c432a25813d8d60c88abe6d3e08a3eb9cf37d97a0fe3d73"
-dependencies = [
- "futures-core",
 ]
 
 [[package]]
