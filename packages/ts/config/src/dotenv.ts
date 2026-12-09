@@ -175,7 +175,9 @@ function entry(
     if (equals < 0) {
         return undefined;
     }
-    let key = body.slice(0, equals).replace(/^[ \t]+|[ \t]+$/gu, '');
+    // The run at the end is tried only where a run starts: tried at every character, a long run
+    // inside the key is read again from each of its characters.
+    let key = body.slice(0, equals).replace(/^[ \t]+|(?<![ \t])[ \t]+$/gu, '');
     if (/^export[ \t]/u.test(key)) {
         key = key.slice(6).replace(/^[ \t]+/u, '');
     }

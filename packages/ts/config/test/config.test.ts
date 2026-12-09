@@ -133,6 +133,13 @@ describe('a file of settings', () => {
         expect(inspect(ini)).not.toContain('secret');
     });
 
+    test('reads a long run of space inside a key or a value once', () => {
+        const run = ' \t'.repeat(40_000);
+        const file = Dotenv.read(`A${run}B=1\nC=1${run}2${run}\n`);
+        expect(file.keys()).toEqual(['C']);
+        expect(file.get('C')?.text).toBe(`1${run}2`);
+    });
+
     test('answers an INI value as its kind, and shows nothing else of it', () => {
         const ini = Ini.read('k=a, @Rect(1 2 3 4)\nb=@ByteArray(hunter2)\n');
         const listed = ini.get(undefined, 'k');

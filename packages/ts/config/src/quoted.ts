@@ -81,7 +81,11 @@ export function unquoted(raw: string): DotenvValue {
         return new DotenvValue(text, false);
     }
     const cut = text.indexOf(' #');
-    const value = (cut < 0 ? text : text.slice(0, cut)).replace(/[ \t\r\v\f]+$/u, '');
+    // The run at the end is tried only where a run starts, as in `dotenv.ts`.
+    const value = (cut < 0 ? text : text.slice(0, cut)).replace(
+        /(?<![ \t\r\v\f])[ \t\r\v\f]+$/u,
+        '',
+    );
     return new DotenvValue(value.replaceAll('$$', '$'), refers(value));
 }
 
