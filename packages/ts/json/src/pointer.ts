@@ -31,10 +31,10 @@ export class PointerError extends RefusedAt<PointerKind> {
  * undone. The empty pointer names the whole document.
  */
 export class Pointer {
-    readonly #tokens: readonly string[];
+    readonly #parts: readonly string[];
 
     private constructor(tokens: readonly string[]) {
-        this.#tokens = tokens;
+        this.#parts = tokens;
     }
 
     /** The pointer to the whole document. */
@@ -75,29 +75,29 @@ export class Pointer {
 
     /** The pointer one token deeper: `token` is a key or an index, as it reads. */
     child(token: string): Pointer {
-        return new Pointer([...this.#tokens, token]);
+        return new Pointer([...this.#parts, token]);
     }
 
     /** The tokens, from the outermost, as they read. */
     tokens(): readonly string[] {
-        return [...this.#tokens];
+        return [...this.#parts];
     }
 
     /** Whether it names the whole document. */
     isRoot(): boolean {
-        return this.#tokens.length === 0;
+        return this.#parts.length === 0;
     }
 
     /** The pointer as RFC 6901 writes it, each token escaped. */
     toString(): string {
-        return this.#tokens
+        return this.#parts
             .map((token) => `/${token.replaceAll('~', '~0').replaceAll('/', '~1')}`)
             .join('');
     }
 
     /** How many tokens it has, and not what they say. */
     toJSON(): { readonly tokens: number } {
-        return { tokens: this.#tokens.length };
+        return { tokens: this.#parts.length };
     }
 }
 
