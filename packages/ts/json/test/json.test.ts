@@ -1,3 +1,5 @@
+import { inspect } from 'node:util';
+
 import { describe, expect, test } from 'vitest';
 
 import {
@@ -157,5 +159,50 @@ describe('a string', () => {
             '"\\b\\f\\n\\r\\t\\u0001\\u001f \u007f /é\\"\\\\"',
         );
         expect(quoted('\ud800')).toBe('"\\ud800"');
+    });
+});
+
+describe('nothing a document holds', () => {
+    test('is shown by its JSON or the inspector', () => {
+        const text =
+            '{"access_token": "hunter2", "hunter3": [4545, {"pin": true}], "refresh": null}';
+        const document = parse(text);
+        const root = document.root();
+        const [token, keyed] = root.children;
+        const value = document.value() as JsonObject;
+        const number = (value.member('hunter3') as readonly unknown[])[0];
+        const shown = [document, root, token, keyed?.key, value, number];
+        for (const one of shown) {
+            for (const printed of [
+                JSON.stringify(one),
+                inspect(one),
+                inspect(one, { showHidden: true, depth: 9 }),
+            ]) {
+                for (const secret of ['hunter', '4545', 'pin', 'true', 'access', 'refresh']) {
+                    expect(printed).not.toContain(secret);
+                }
+            }
+        }
+        expect(shown.map((one) => JSON.stringify(one))).toEqual([
+            '{"bytes":78,"values":7}',
+            '{"kind":"object","span":[0,78]}',
+            '{"kind":"string","span":[17,26]}',
+            '{"span":[28,37]}',
+            '{"members":3}',
+            '{}',
+        ]);
+        expect(shown.map((one) => inspect(one))).toEqual([
+            'Document { bytes: 78, values: 7 }',
+            "Node { kind: 'object', span: [ 0, 78 ] }",
+            "Node { kind: 'string', span: [ 17, 26 ] }",
+            'Key { span: [ 28, 37 ] }',
+            'JsonObject { members: 3 }',
+            'JsonNumber {}',
+        ]);
+        expect([token?.said, keyed?.key?.name, (number as JsonNumber).written]).toEqual([
+            'hunter2',
+            'hunter3',
+            '4545',
+        ]);
     });
 });

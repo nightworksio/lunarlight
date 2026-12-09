@@ -2,7 +2,15 @@
 
 import { lossy, utf8 } from '@nightworksio/lunarlight-bytes';
 
-import { Document, type Json, type Key, type Kind, type Node } from './document.ts';
+import {
+    Document,
+    type Json,
+    type Key,
+    type Kind,
+    type Node,
+    ReadKey,
+    ReadNode,
+} from './document.ts';
 import { JsonError, type Reason } from './error.ts';
 
 /** The most bytes a text may be by default: a megabyte, as in Rust. */
@@ -209,7 +217,7 @@ class Reader {
             }
             const start = this.#at;
             const name = this.#string();
-            const key: Key = { name, span: [start, this.#at] };
+            const key = new ReadKey(name, [start, this.#at]);
             this.#space();
             if (this.#byte() !== 0x3a) {
                 throw this.#unexpected();
@@ -384,7 +392,10 @@ class Reader {
 /** The node `slot` is, its children first, each put in `values` at its place. */
 function freeze(slot: Slot, values: Node[]): Node {
     const { children, index, ...rest } = slot;
-    const node: Node = { ...rest, children: children.map((child) => freeze(child, values)) };
+    const node = new ReadNode({
+        ...rest,
+        children: children.map((child) => freeze(child, values)),
+    });
     values[index] = node;
     return node;
 }

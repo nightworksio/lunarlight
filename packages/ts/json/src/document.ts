@@ -1,6 +1,7 @@
 // A text read as JSON: each of its values, where it stands, and each key an object has twice.
 
 import { JsonError } from './error.ts';
+import { shownAsJson } from './shown.ts';
 
 /**
  * A number, as it is written: `3600`, `3.5` and `1e3` say different things to a reader that wants
@@ -12,7 +13,14 @@ export class JsonNumber {
     constructor(written: string) {
         this.written = written;
     }
+
+    /** Nothing: what it is is its class, and what it says is not shown. */
+    toJSON(): object {
+        return {};
+    }
 }
+
+shownAsJson(JsonNumber, 'JsonNumber');
 
 /** An object's members, in the order they are written, each key once. */
 export class JsonObject {
@@ -39,7 +47,14 @@ export class JsonObject {
     members(): [string, Json][] {
         return [...this.#members];
     }
+
+    /** How many members it has, and not what they say. */
+    toJSON(): { readonly members: number } {
+        return { members: this.#members.size };
+    }
 }
+
+shownAsJson(JsonObject, 'JsonObject');
 
 /** What a text says: `null`, a bool, a string, a number as it is written, a list or an object. */
 export type Json = null | boolean | string | JsonNumber | readonly Json[] | JsonObject;
@@ -52,6 +67,25 @@ export interface Key {
     readonly name: string;
     readonly span: readonly [number, number];
 }
+
+/** A key as the reader gives it, whose JSON and inspection say where it is and not what it says. */
+export class ReadKey implements Key {
+    readonly name: string;
+    readonly span: readonly [number, number];
+
+    /** @internal */
+    constructor(name: string, span: readonly [number, number]) {
+        this.name = name;
+        this.span = span;
+    }
+
+    /** Where it is written: an object may be keyed by a token. */
+    toJSON(): { readonly span: readonly [number, number] } {
+        return { span: this.span };
+    }
+}
+
+shownAsJson(ReadKey, 'Key');
 
 /**
  * A value of a document, and where it stands: its kind, the bytes of its UTF-8 from its first to
@@ -69,6 +103,38 @@ export interface Node {
     /** Whether a later member of its object has the same key, and hides it. */
     readonly shadowed: boolean;
 }
+
+/**
+ * A value as the reader gives it, whose JSON and inspection say its kind and where it is, and not
+ * what it says: a string of a token response is the token.
+ */
+export class ReadNode implements Node {
+    readonly kind: Kind;
+    readonly span: readonly [number, number];
+    readonly path: readonly (string | number)[];
+    readonly key: Key | undefined;
+    readonly said: string | boolean | undefined;
+    readonly children: readonly Node[];
+    readonly shadowed: boolean;
+
+    /** @internal */
+    constructor(node: Node) {
+        this.kind = node.kind;
+        this.span = node.span;
+        this.path = node.path;
+        this.key = node.key;
+        this.said = node.said;
+        this.children = node.children;
+        this.shadowed = node.shadowed;
+    }
+
+    /** Its kind and its span. */
+    toJSON(): { readonly kind: Kind; readonly span: readonly [number, number] } {
+        return { kind: this.kind, span: this.span };
+    }
+}
+
+shownAsJson(ReadNode, 'Node');
 
 /** A text read as JSON. */
 export class Document {
@@ -111,7 +177,14 @@ export class Document {
         }
         return valueOf(this.root());
     }
+
+    /** How long the text is and how many values it has, and not what they say. */
+    toJSON(): { readonly bytes: number; readonly values: number } {
+        return { bytes: this.#bytes.length, values: this.values.length };
+    }
 }
+
+shownAsJson(Document, 'Document');
 
 /** What `node` says, a key written twice holding the later value. */
 export function valueOf(node: Node): Json {
