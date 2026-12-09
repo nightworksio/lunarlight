@@ -20,18 +20,13 @@ mod runner {
     use lunarlight_http::{Http, Method, PathTemplate, Request, Response};
     use lunarlight_secret::SecretText;
     use lunarlight_testkit::answered;
-    use lunarlight_testkit::vectors::answer_every;
+    use lunarlight_testkit::vectors::Vector;
     use serde_json::{Value, json};
 
     use crate::schema::refuses;
 
     /// `vectors/cassette/`, read when the test runs.
     const DIRECTORY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/cassette");
-
-    /// Every vector of the directory, as its case and its text.
-    fn vectors() -> Vec<(String, String)> {
-        lunarlight_testkit::vectors::read(DIRECTORY).unwrap()
-    }
 
     /// The text of the cassette `input` holds or names, and whether it is a file.
     fn cassette(input: &Value) -> (String, bool) {
@@ -156,40 +151,39 @@ mod runner {
 
     #[test]
     fn every_vector_is_answered() {
-        let vectors = vectors();
-        assert!(vectors.len() > 50, "the vectors are read");
-        let cases = vectors
-            .into_iter()
-            .map(|(case, text)| (case.clone(), (case, text)));
-        answer_every(cases, |(case, text)| {
-            let mut vector: Value = serde_json::from_str(&text).unwrap();
-            let input = &vector["input"];
-            let (text, is_file) = cassette(input);
-            let limits = input["limits"]["bytes"]
-                .as_u64()
-                .map_or_else(Limits::new, |bytes| {
-                    Limits::new().bytes(usize::try_from(bytes).unwrap())
-                });
-            let found = Cassette::from_json(&text, limits);
-            // The schema says what a cassette is, and nothing of how long a
-            // reader lets one be, so a vector that sets the limits is held
-            // to neither it nor writing the file again.
-            if input.get("limits").is_none() {
-                let refused = refuses(&serde_json::from_str(&text).unwrap());
-                assert_eq!(found.is_err(), refused, "{case} by the schema");
-                if is_file {
-                    assert_eq!(found.clone().unwrap().to_json().unwrap(), text, "{case}");
+        let answered = lunarlight_testkit::vectors::answer_vectors(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/cassette"),
+            "cassette",
+            |vector: Vector| {
+                let (case, input) = (&vector.case, &vector.input);
+                let (text, is_file) = cassette(input);
+                let limits = input["limits"]["bytes"]
+                    .as_u64()
+                    .map_or_else(Limits::new, |bytes| {
+                        Limits::new().bytes(usize::try_from(bytes).unwrap())
+                    });
+                let found = Cassette::from_json(&text, limits);
+                // The schema says what a cassette is, and nothing of how long a
+                // reader lets one be, so a vector that sets the limits is held
+                // to neither it nor writing the file again.
+                if input.get("limits").is_none() {
+                    let refused = refuses(&serde_json::from_str(&text).unwrap());
+                    assert_eq!(found.is_err(), refused, "{case} by the schema");
+                    if is_file {
+                        assert_eq!(found.clone().unwrap().to_json().unwrap(), text, "{case}");
+                    }
                 }
-            }
-            let answer = match found {
-                Err(error) => json!({ "error": error.kind() }),
-                Ok(cassette) if input["requests"].is_array() => {
-                    json!({ "ok": replayed(input, cassette) })
-                }
-                Ok(cassette) => json!({ "ok": read(&cassette) }),
-            };
-            (vector["expect"].take(), answer)
-        })
+                let answer = match found {
+                    Err(error) => json!({ "error": error.kind() }),
+                    Ok(cassette) if input["requests"].is_array() => {
+                        json!({ "ok": replayed(input, cassette) })
+                    }
+                    Ok(cassette) => json!({ "ok": read(&cassette) }),
+                };
+                (vector.expect, answer)
+            },
+        )
         .unwrap();
+        assert!(answered > 50, "the vectors are read");
     }
 }
