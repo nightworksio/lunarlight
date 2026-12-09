@@ -1,0 +1,29 @@
+{
+  "component": "ci",
+  "case": "action/composite-uses-unread",
+  "input": {
+    "text": "runs:\n  using: composite\n  steps:\n    - uses: actions/checkout\n"
+  },
+  "expect": {
+    "ok": {
+      "name": null,
+      "using": "composite",
+      "steps": [
+        {
+          "line": 4,
+          "id": null,
+          "name": null,
+          "if": null,
+          "run": null,
+          "uses": {
+            "text": "actions/checkout",
+            "line": 4,
+            "pinned": false,
+            "form": null,
+            "error": "no_reference"
+          }
+        }
+      ]
+    }
+  }
+}

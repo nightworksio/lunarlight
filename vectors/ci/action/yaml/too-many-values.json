@@ -1,0 +1,12 @@
+{
+  "component": "ci",
+  "case": "action/yaml/too-many-values",
+  "input": {
+    "text": "runs: {using: composite, steps: [{run: a}]}\n",
+    "values": 3
+  },
+  "expect": {
+    "error": "too_many",
+    "line": 1
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "component": "ci",
+  "case": "action/anchors",
+  "input": {
+    "text": "runs:\n  using: composite\n  steps:\n    - &c\n      uses: actions/checkout@v4\n    - *c\n"
+  },
+  "expect": {
+    "ok": {
+      "name": null,
+      "using": "composite",
+      "steps": [
+        {
+          "line": 4,
+          "id": null,
+          "name": null,
+          "if": null,
+          "run": null,
+          "uses": {
+            "text": "actions/checkout@v4",
+            "line": 5,
+            "pinned": false,
+            "form": "action",
+            "error": null
+          }
+        },
+        {
+          "line": 4,
+          "id": null,
+          "name": null,
+          "if": null,
+          "run": null,
+          "uses": {
+            "text": "actions/checkout@v4",
+            "line": 5,
+            "pinned": false,
+            "form": "action",
+            "error": null
+          }
+        }
+      ]
+    }
+  }
+}

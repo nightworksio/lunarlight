@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "action/yaml/merge-key",
+  "input": {
+    "text": "a: &a {x: 1}\n<<: *a\n"
+  },
+  "expect": {
+    "error": "merge_key",
+    "line": 2
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "ci",
+  "case": "action/docker",
+  "input": {
+    "text": "runs:\n  using: docker\n  image: Dockerfile\n"
+  },
+  "expect": {
+    "ok": {
+      "name": null,
+      "using": "docker",
+      "steps": []
+    }
+  }
+}

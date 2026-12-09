@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "action/shape/step-not-a-mapping",
+  "input": {
+    "text": "runs:\n  steps:\n    - run\n"
+  },
+  "expect": {
+    "error": "shape",
+    "line": 3
+  }
+}

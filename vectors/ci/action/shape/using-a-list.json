@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "action/shape/using-a-list",
+  "input": {
+    "text": "runs:\n  using: [a]\n"
+  },
+  "expect": {
+    "error": "shape",
+    "line": 2
+  }
+}

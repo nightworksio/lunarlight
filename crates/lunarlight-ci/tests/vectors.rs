@@ -67,6 +67,10 @@
 //!   "id", "name", "if", "run", "uses" }`, a `uses` `null` or `{ "text",
 //!   "line", "pinned", "form", "error" }`. An error is `{ "error", "line"
 //!   }`: `shape`, or the kind `yaml` names.
+//! - `action/…`: `input` is `{ "text", "values" }`, an action's
+//!   `action.yml`, as in `workflow/…`. `expect` is `{ "ok": { "name",
+//!   "using", "steps" } }`, each step as in `workflow/…`, or an error as
+//!   in `workflow/…`.
 //! - `results/request/…`: `input` is `{ "url", "token" }` or `{
 //!   "variables" }`, the service, and `call`, `{ "method" }` with its
 //!   arguments: `lookup` `key`, `restore`, `version`; `reserve` `key`,
@@ -89,7 +93,9 @@
 #[cfg(test)]
 mod runner {
     use lunarlight_ci::results::{self, Reservation, Results, ResultsError, Signed};
-    use lunarlight_ci::workflow::{Options, Permissions, Used, Uses, UsesError, Workflow};
+    use lunarlight_ci::workflow::{
+        ActionFile, Options, Permissions, Step, Used, Uses, UsesError, Workflow,
+    };
     use lunarlight_ci::{
         Annotation, Ask, Found, IdTokenError, Inline, Job, Level, LogLine, PullRequest, Summary,
         Variables, continuing, inert, masks, output,
@@ -326,12 +332,36 @@ mod runner {
         }
     }
 
-    fn workflow(input: &Value) -> Result<Value, Value> {
+    fn steps(steps: &[Step]) -> Vec<Value> {
+        steps
+            .iter()
+            .map(|step| {
+                json!({
+                    "line": step.line(), "id": step.id(), "name": step.name(),
+                    "if": step.condition(), "run": step.run(), "uses": used(step.uses()),
+                })
+            })
+            .collect()
+    }
+
+    fn options(input: &Value) -> Options {
         let mut options = Options::new();
         if let Some(values) = input["values"].as_u64() {
             options = options.values(usize::try_from(values).unwrap());
         }
-        let workflow = Workflow::read(text(input, "text"), &options)
+        options
+    }
+
+    fn action(input: &Value) -> Result<Value, Value> {
+        let action = ActionFile::read(text(input, "text"), &options(input))
+            .map_err(|error| json!({ "error": error.kind(), "line": error.line() }))?;
+        Ok(
+            json!({ "name": action.name(), "using": action.using(), "steps": steps(action.steps()) }),
+        )
+    }
+
+    fn workflow(input: &Value) -> Result<Value, Value> {
+        let workflow = Workflow::read(text(input, "text"), &options(input))
             .map_err(|error| json!({ "error": error.kind(), "line": error.line() }))?;
         let triggers: Vec<Value> = workflow
             .triggers()
@@ -342,16 +372,7 @@ mod runner {
             .jobs()
             .iter()
             .map(|job| {
-                let steps: Vec<Value> = job
-                    .steps()
-                    .iter()
-                    .map(|step| {
-                        json!({
-                            "line": step.line(), "id": step.id(), "name": step.name(),
-                            "if": step.condition(), "run": step.run(), "uses": used(step.uses()),
-                        })
-                    })
-                    .collect();
+                let steps = steps(job.steps());
                 json!({
                     "id": job.id(), "line": job.line(), "name": job.name(),
                     "if": job.condition(), "needs": job.needs(),
@@ -496,6 +517,7 @@ mod runner {
             "id-token" => id_token(input)?,
             "uses" => uses(text(input, "text")).map_err(|kind| json!({ "error": kind }))?,
             "workflow" => workflow(input)?,
+            "action" => action(input)?,
             "results" => results(case, input)?,
             other => panic!("{other} is no kind of case"),
         })

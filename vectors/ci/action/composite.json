@@ -1,0 +1,65 @@
+{
+  "component": "ci",
+  "case": "action/composite",
+  "input": {
+    "text": "name: setup\ndescription: Sets up the toolchain\ninputs:\n  version:\n    required: true\nruns:\n  using: composite\n  steps:\n    - uses: actions/cache@8e5e7e5ab8b370d6c329ec480221332ada57f0ab\n      with:\n        path: ~/.cargo\n    - id: build\n      name: Build\n      if: ${{ inputs.version != '' }}\n      run: make\n      shell: bash\n    - uses: ./.github/actions/inner\n    - uses: docker://alpine:3.20\n"
+  },
+  "expect": {
+    "ok": {
+      "name": "setup",
+      "using": "composite",
+      "steps": [
+        {
+          "line": 9,
+          "id": null,
+          "name": null,
+          "if": null,
+          "run": null,
+          "uses": {
+            "text": "actions/cache@8e5e7e5ab8b370d6c329ec480221332ada57f0ab",
+            "line": 9,
+            "pinned": true,
+            "form": "action",
+            "error": null
+          }
+        },
+        {
+          "line": 12,
+          "id": "build",
+          "name": "Build",
+          "if": "${{ inputs.version != '' }}",
+          "run": "make",
+          "uses": null
+        },
+        {
+          "line": 17,
+          "id": null,
+          "name": null,
+          "if": null,
+          "run": null,
+          "uses": {
+            "text": "./.github/actions/inner",
+            "line": 17,
+            "pinned": true,
+            "form": "local",
+            "error": null
+          }
+        },
+        {
+          "line": 18,
+          "id": null,
+          "name": null,
+          "if": null,
+          "run": null,
+          "uses": {
+            "text": "docker://alpine:3.20",
+            "line": 18,
+            "pinned": false,
+            "form": "docker",
+            "error": null
+          }
+        }
+      ]
+    }
+  }
+}

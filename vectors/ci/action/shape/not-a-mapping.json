@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "action/shape/not-a-mapping",
+  "input": {
+    "text": "- a\n"
+  },
+  "expect": {
+    "error": "shape",
+    "line": 1
+  }
+}

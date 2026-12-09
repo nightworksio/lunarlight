@@ -1,0 +1,14 @@
+{
+  "component": "ci",
+  "case": "action/node",
+  "input": {
+    "text": "name: greet\nruns:\n  using: node20\n  main: dist/index.js\n"
+  },
+  "expect": {
+    "ok": {
+      "name": "greet",
+      "using": "node20",
+      "steps": []
+    }
+  }
+}

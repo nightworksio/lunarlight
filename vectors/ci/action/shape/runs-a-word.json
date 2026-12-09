@@ -1,0 +1,11 @@
+{
+  "component": "ci",
+  "case": "action/shape/runs-a-word",
+  "input": {
+    "text": "runs: composite\n"
+  },
+  "expect": {
+    "error": "shape",
+    "line": 1
+  }
+}
