@@ -303,6 +303,36 @@ final readonly class Message
     }
 
     /**
+     * Whom it is from and to, how it threads and what it attaches, and how long its subject and its
+     * bodies are and how many fields it adds, never what they say: a message holds a sign-in link
+     * or a code as often as anything.
+     *
+     * @return array{
+     *     from: Mailbox, replyTo: ?Mailbox, recipients: Recipients, subjectBytes: int, textBytes: int,
+     *     htmlBytes: ?int, id: MessageId, inReplyTo: ?MessageId, references: list<MessageId>,
+     *     date: DateTimeImmutable, blind: bool, fields: int, attachments: list<Attachment>,
+     * }
+     */
+    public function __debugInfo(): array
+    {
+        return [
+            'from' => $this->from,
+            'replyTo' => $this->replyTo,
+            'recipients' => $this->recipients,
+            'subjectBytes' => \strlen($this->subject),
+            'textBytes' => \strlen($this->text),
+            'htmlBytes' => $this->html === null ? null : \strlen($this->html),
+            'id' => $this->id,
+            'inReplyTo' => $this->inReplyTo,
+            'references' => $this->references,
+            'date' => $this->date,
+            'blind' => $this->blind,
+            'fields' => \count($this->fields),
+            'attachments' => $this->attachments,
+        ];
+    }
+
+    /**
      * The message's text as a part: its plain text alone, or the plain text and the HTML as
      * alternatives, the HTML beside the `inline` parts it shows where there are any. Each piece is
      * text as it is written, or an attachment, whose length is known before its base64 is written.

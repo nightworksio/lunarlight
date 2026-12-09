@@ -17,4 +17,10 @@ final readonly class Written
         /** Its envelope: its sender's address, and every recipient's, `bcc` among them. */
         public Envelope $envelope,
     ) {}
+
+    /** @return array{bytes: int, envelope: Envelope} how long the message is and its envelope, never what it says */
+    public function __debugInfo(): array
+    {
+        return ['bytes' => \strlen($this->text), 'envelope' => $this->envelope];
+    }
 }

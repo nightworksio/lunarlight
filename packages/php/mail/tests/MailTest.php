@@ -138,6 +138,49 @@ final class MailTest extends TestCase
         self::assertSame($before, $message->written(PHP_INT_MAX)->text);
     }
 
+    public function testAMessageIsDumpedWithoutItsSubjectBodiesOrFields(): void
+    {
+        $message = Message::of(
+            Mailbox::parse('Releases <releases@example.org>'),
+            Recipients::of([Mailbox::parse('ops@example.org')]),
+            MessageId::of('0f0f0f0f', 'example.org'),
+            new DateTimeImmutable('2026-11-28T08:04:11Z'),
+        )
+            ->subject('Your code is hunter1')
+            ->text('Sign in: https://example.org/in?token=hunter2')
+            ->html('<a href="https://example.org/in?token=hunter3">in</a>')
+            ->field('List-Unsubscribe', '<https://example.org/out?token=hunter4>');
+        $written = $message->written(1 << 20);
+        foreach ([$message, $written] as $one) {
+            ob_start();
+            var_dump($one);
+            $dumped = (string) ob_get_clean();
+            foreach ([$dumped, print_r($one, true)] as $dump) {
+                self::assertDoesNotMatchRegularExpression('/hunter|token/', $dump);
+            }
+        }
+        $shown = $message->__debugInfo();
+        self::assertSame(
+            [20, 45, 53, 1, false, []],
+            [$shown['subjectBytes'], $shown['textBytes'], $shown['htmlBytes'], $shown['fields'], $shown['blind'],
+                $shown['attachments']],
+        );
+        self::assertSame('releases@example.org', (string) $shown['from']->address);
+        self::assertNull($shown['replyTo']);
+        self::assertNull($shown['inReplyTo']);
+        self::assertSame([], $shown['references']);
+        self::assertNull(Message::of(
+            Mailbox::parse('a@example.org'),
+            Recipients::of([Mailbox::parse('b@example.org')]),
+            MessageId::of('x', 'example.org'),
+            new DateTimeImmutable('2026-11-28T08:04:11Z'),
+        )->__debugInfo()['htmlBytes']);
+        self::assertSame(
+            ['bytes' => \strlen($written->text), 'envelope' => $written->envelope],
+            $written->__debugInfo(),
+        );
+    }
+
     public function testAnAttachmentIsDumpedWithoutItsBytes(): void
     {
         $attachment = Attachment::of('a.txt', 'Text/Plain', 'secret words');
