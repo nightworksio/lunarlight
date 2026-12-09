@@ -71,7 +71,7 @@ fn each_crypto_error_reads_as_a_sentence() {
     );
     assert_eq!(
         CryptoError::Refused { name: name() }.to_string(),
-        "the key APP_KEY is refused here: its size, or a number in it, is not one this implementation signs or verifies with"
+        "the key APP_KEY is refused here: its size, or a number in it, is not one this implementation signs, verifies, agrees or seals with"
     );
     assert_eq!(
         CryptoError::Unsupported {
@@ -92,6 +92,10 @@ fn each_crypto_error_reads_as_a_sentence() {
         CryptoError::TooLong { limit: 3993 }.to_string(),
         "the value is longer than the 3993 bytes it may have to be sealed"
     );
+    assert_eq!(
+        CryptoError::Uncodable.to_string(),
+        "a body is coded in records of at least 18 bytes, under a key id of at most 255 bytes"
+    );
 }
 
 #[test]
@@ -109,6 +113,7 @@ fn each_crypto_error_names_its_kind() {
             CryptoError::Unsealable { name: name() },
             CryptoError::Unsealed { name: name() },
             CryptoError::TooLong { limit: 1 },
+            CryptoError::Uncodable,
         ]
         .map(|error| error.kind()),
         [
@@ -117,7 +122,8 @@ fn each_crypto_error_names_its_kind() {
             "unsupported",
             "unsealable",
             "unsealed",
-            "too_long"
+            "too_long",
+            "uncodable"
         ]
     );
 }

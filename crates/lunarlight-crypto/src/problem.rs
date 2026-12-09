@@ -37,8 +37,8 @@ impl Explain for CryptoError {
             ),
             Self::Refused { .. } => (
                 "The key is refused.",
-                "Nothing was signed or checked with it.",
-                "Make a new key of a common size, such as RSA of 2048 to 4096 bits, and give that one.",
+                "Nothing was signed, checked, agreed or sealed with it.",
+                "Make a new key of a common size with a tool that writes keys, such as RSA of 2048 to 4096 bits or EC on P-256, and give that one.",
             ),
             Self::Unsupported { .. } => (
                 "The algorithm is not supported here.",
@@ -59,6 +59,11 @@ impl Explain for CryptoError {
                 "The value is too long to be sealed.",
                 "Nothing was sealed or sent.",
                 "Send less in the message, or less padding, and fetch the rest when it arrives.",
+            ),
+            Self::Uncodable => (
+                "The body cannot be coded as asked.",
+                "Nothing was sealed, and nothing was drawn for it.",
+                "Code it in records of at least 18 bytes, under a key id of at most 255 bytes.",
             ),
         };
         Problem::new(code, what, means, todo).with_detail(&self.to_string())
@@ -133,6 +138,11 @@ mod tests {
                 CryptoError::TooLong { limit: 3993 },
                 "The value is too long to be sealed.",
                 "less padding",
+            ),
+            (
+                CryptoError::Uncodable,
+                "The body cannot be coded as asked.",
+                "at least 18 bytes",
             ),
         ];
         for (error, what, todo) in cases {

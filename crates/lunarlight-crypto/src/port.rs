@@ -301,10 +301,11 @@ lunarlight_port::port! {
         ///
         /// # Errors
         ///
-        /// [`CryptoError::Unsealable`] where the record size is below
-        /// [`FEWEST_RECORD_BYTES`](crate::FEWEST_RECORD_BYTES), the key id is
-        /// longer than 255 bytes, or the host has no random bytes for the
-        /// salt.
+        /// [`CryptoError::Uncodable`] where the record size is below
+        /// [`FEWEST_RECORD_BYTES`](crate::FEWEST_RECORD_BYTES) or the key id
+        /// is longer than 255 bytes, which is asked before anything is
+        /// drawn, and [`CryptoError::Unsealable`] where the host has no
+        /// random bytes for the salt.
         fn seal_coded(&self, key: &SharedKey, coding: Coding<'_>, plain: &[u8]) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send => seal_coded_boxed;
 
         /// What the coded body `sealed` holds under the keying material

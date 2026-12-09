@@ -9,6 +9,6 @@
         "drawn": "b8d0a45a2358cca4e704df638b7faa58"
     },
     "expect": {
-        "error": "unsealable"
+        "error": "uncodable"
     }
 }

@@ -91,8 +91,9 @@
 //! - `coded-seal/…`: `input` is `{ "under", "record_size", "key_id",
 //!   "plain", "drawn" }`, the keying material, the coding, the body, and in
 //!   hex the 16 bytes of the salt the implementation draws. `expect` is
-//!   `{ "ok": "<the coded body>" }`, or the error `unsealable` for a record
-//!   size below 18, a key id past 255 bytes, or no bytes drawn.
+//!   `{ "ok": "<the coded body>" }`, the error `uncodable` for a record
+//!   size below 18 or a key id past 255 bytes, which is asked before
+//!   anything is drawn, or `unsealable` where no bytes are drawn.
 //! - `coded-open/…`: `input` is `{ "under", "sealed" }`, and `expect` is
 //!   `{ "ok": "<the body>" }` or the error `unsealed`.
 //!

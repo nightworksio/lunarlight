@@ -129,7 +129,10 @@ pub enum CryptoError {
     },
     /// The key is of the right kind, and the implementation refuses it: an
     /// RSA modulus shorter or longer than it takes, a point that is not on
-    /// its curve, or a private key whose public half does not match it.
+    /// its curve, a scalar that is zero or not below its curve's order, or
+    /// a private key whose public half does not match it. It is the same
+    /// refusal whether the key was handed over to sign, to verify, to agree
+    /// a secret or to seal.
     Refused {
         /// The name of the secret the key was read from, where it has one.
         name: Option<String>,
@@ -158,6 +161,13 @@ pub enum CryptoError {
         /// The most bytes it may have.
         limit: usize,
     },
+    /// The coding asked for cannot be written: records of fewer than
+    /// [`FEWEST_RECORD_BYTES`](crate::FEWEST_RECORD_BYTES), which leave no
+    /// room for a byte of the body beside its delimiter and tag, or a key
+    /// id longer than the 255 bytes the one byte of its length counts. It
+    /// says nothing of the key or of the host, so it is a refusal of its
+    /// own, told apart from one that nothing can be sealed here.
+    Uncodable,
 }
 
 impl CryptoError {
@@ -172,6 +182,7 @@ impl CryptoError {
             Self::Unsealable { .. } => "unsealable",
             Self::Unsealed { .. } => "unsealed",
             Self::TooLong { .. } => "too_long",
+            Self::Uncodable => "uncodable",
         }
     }
 }
@@ -191,7 +202,7 @@ impl fmt::Display for CryptoError {
             ),
             Self::Refused { name } => write!(
                 f,
-                "{} is refused here: its size, or a number in it, is not one this implementation signs or verifies with",
+                "{} is refused here: its size, or a number in it, is not one this implementation signs, verifies, agrees or seals with",
                 key(name)
             ),
             Self::Unsupported { algorithm } => {
@@ -208,6 +219,11 @@ impl fmt::Display for CryptoError {
             Self::TooLong { limit } => write!(
                 f,
                 "the value is longer than the {limit} bytes it may have to be sealed"
+            ),
+            Self::Uncodable => write!(
+                f,
+                "a body is coded in records of at least {} bytes, under a key id of at most 255 bytes",
+                crate::FEWEST_RECORD_BYTES
             ),
         }
     }
