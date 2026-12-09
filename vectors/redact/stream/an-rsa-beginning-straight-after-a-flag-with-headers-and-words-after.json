@@ -1,0 +1,44 @@
+{
+  "component": "redact",
+  "case": "stream/an-rsa-beginning-straight-after-a-flag-with-headers-and-words-after",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "n",
+          "value": "one\ntwo"
+        },
+        {
+          "value": "QUJD"
+        }
+      ]
+    },
+    "pieces": [
+      ",-u--",
+      "---BE",
+      "GIN R",
+      "SA PR",
+      "IVATE",
+      " KEY-",
+      "----V",
+      "ersio",
+      "n: 1%",
+      "sx1Ve",
+      "rsion",
+      ": 1no",
+      "ne\\u0",
+      "041\\n",
+      "xBear",
+      "er "
+    ],
+    "longest_line": 40
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED]",
+      "report": {
+        "overlong": 1
+      }
+    }
+  }
+}

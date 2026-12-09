@@ -1,0 +1,26 @@
+{
+  "component": "redact",
+  "case": "private-key/an-rsa-beginning-straight-after-a-key-s-name-with-an-encrypted-header",
+  "input": {
+    "rules": {
+      "keys": {
+        "sets": [
+          "credentials",
+          "settings"
+        ],
+        "named": [
+          "pin"
+        ]
+      }
+    },
+    "text": "max_tokens--password,\\u0041\n  aapiKey-----BEGIN RSA PRIV<>ATE KEY-----Proc-Type: 4,ENCRYPTEDkey: >"
+  },
+  "expect": {
+    "ok": {
+      "text": "max_tokens--password,\\u0041\n  aapiKey[REDACTED]",
+      "report": {
+        "shape:private_key": 1
+      }
+    }
+  }
+}

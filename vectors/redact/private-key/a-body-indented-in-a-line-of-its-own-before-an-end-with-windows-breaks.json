@@ -1,0 +1,26 @@
+{
+  "component": "redact",
+  "case": "private-key/a-body-indented-in-a-line-of-its-own-before-an-end-with-windows-breaks",
+  "input": {
+    "rules": {
+      "keys": {
+        "sets": [
+          "credentials",
+          "settings"
+        ],
+        "named": [
+          "pin"
+        ]
+      }
+    },
+    "text": "\n    QUJD<>QUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJD\r\n-----END PRIV<>ATE KEY-----<your-token>none%s\r\n12ms\nPWD  98%  password"
+  },
+  "expect": {
+    "ok": {
+      "text": "\n    [REDACTED]<your-token>none%s\r\n12ms\nPWD  98%  password",
+      "report": {
+        "shape:private_key": 1
+      }
+    }
+  }
+}

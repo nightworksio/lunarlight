@@ -1,0 +1,55 @@
+{
+  "component": "redact",
+  "case": "stream/a-body-indented-in-a-line-of-its-own-before-an-end-with-windows-breaks",
+  "input": {
+    "rules": {
+      "keys": {
+        "sets": [
+          "credentials",
+          "settings"
+        ],
+        "named": [
+          "pin"
+        ]
+      }
+    },
+    "pieces": [
+      "\n    QUJ",
+      "DQUJDQUJ",
+      "DQUJDQUJ",
+      "DQUJDQUJ",
+      "DQUJDQUJ",
+      "DQUJDQUJ",
+      "DQUJDQUJ",
+      "DQUJDQUJ",
+      "DQUJDQUJ",
+      "DQUJDQUJ",
+      "DQUJDQUJ",
+      "DQUJDQUJ",
+      "DQUJDQUJ",
+      "DQUJDQUJ",
+      "DQUJDQUJ",
+      "DQUJDQUJ",
+      "DQUJDQUJ",
+      "DQUJD\r\n-",
+      "----END ",
+      "PRIVATE ",
+      "KEY-----",
+      "<your-to",
+      "ken>none",
+      "%s\r\n12ms",
+      "\nPWD  98",
+      "%  passw",
+      "ord"
+    ],
+    "longest_line": 65536
+  },
+  "expect": {
+    "ok": {
+      "text": "\n    [REDACTED]<your-token>none%s\r\n12ms\nPWD  98%  password",
+      "report": {
+        "shape:private_key": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "component": "redact",
+  "case": "private-key/a-beginning-straight-after-a-token-s-prefix-with-an-encrypted-header",
+  "input": {
+    "rules": {
+      "keys": {
+        "sets": [
+          "credentials",
+          "settings"
+        ],
+        "named": [
+          "pin"
+        ]
+      }
+    },
+    "text": "\" -- agh<>p_-----BEGIN PRIV<>ATE KEY-----Proc-Type: 4,ENCRYPTED"
+  },
+  "expect": {
+    "ok": {
+      "text": "\" -- agh<>p_[REDACTED]",
+      "report": {
+        "shape:private_key": 1
+      }
+    }
+  }
+}
