@@ -278,7 +278,7 @@ answer is asked through its question loop.
 | `redact` | package | package | yes | yes | An engine: what it misses is a leaked credential, so one implementation answers wherever it loads. |
 | `webhook` | package | package | yes, with `webhook-sign` | yes, with `webhook-sign` | An engine: what it accepts is a forged delivery. Signing is a part of its own, `webhook-sign`, so a build that only verifies carries no signer. |
 | `statement` | package | package | yes | yes | An engine: every reader of every bank's dialect, written once. |
-| `messageformat` | package | package | yes | no | An engine: two syntaxes, one validator and CLDR's plural rules. In TypeScript the package is the engine on its own, and the module carries no glue for it. |
+| `messageformat` | package | package | yes | no | An engine: two syntaxes, one validator and CLDR's plural rules. In TypeScript the package is the engine on its own, and the module carries no glue for it. The `placeholder` module is Rust alone, so its vectors (`placeholder/`) are the crate's only. |
 | `locale` | package | package | yes | no | The registry's and CLDR's data, read one way. In TypeScript it is small and fast on its own, and crossing into the module would cost more than the work. |
 | `secret`, `clock`, `shown`, `backoff`, `problem`, `json`, `http`, `codegen`, `schedule`, `crypto` (+ `crypto-rustcrypto`) | package | package | no | no | Values, small in every language: crossing into a binding costs more than the work. |
 | `oauth`, `mail`, `gateway`, `forge`, `activitypub` | package | package | no | no | Requests and answers, sessions and documents: a few kilobytes read or written for each message, which crossing into a binding costs more than. |
