@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Config;
 
 use InvalidArgumentException;
+use Lunarlight\Bytes\Lists;
 use SensitiveParameter;
 use SensitiveParameterValue;
 
@@ -145,7 +146,7 @@ final readonly class IniValue
 
         $geometry = \in_array($this->kind, ['rect', 'size', 'point'], true);
 
-        return $geometry && \is_array($held) ? array_values(array_filter($held, \is_int(...))) : [];
+        return $geometry && \is_array($held) ? array_values(Lists::filter($held, \is_int(...))) : [];
     }
 
     /** @return array{kind: string} */
