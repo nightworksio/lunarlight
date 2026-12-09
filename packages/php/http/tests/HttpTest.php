@@ -13,6 +13,7 @@ use Lunarlight\Http\Response;
 use Lunarlight\Http\Structured;
 use Lunarlight\Http\StructuredError;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 
 final class HttpTest extends TestCase
@@ -62,7 +63,9 @@ final class HttpTest extends TestCase
     /**
      * A long run of white space inside the field is read once, also by PCRE without its JIT, which
      * would read it again from each of its characters were its end tried at every one.
+     * A pattern compiled before keeps its JIT, so this has a process of its own.
      */
+    #[RunInSeparateProcess]
     public function testALongRunOfWhiteSpaceInARetryAfterIsReadOnce(): void
     {
         $run = str_repeat(" \u{3000}", 100_000);
