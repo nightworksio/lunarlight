@@ -66,7 +66,7 @@ final class Cldr
     {
         if (!isset(self::$lines["{$name} {$kind}"])) {
             // A line feed before the first line makes every line start after one.
-            $file = "\n" . file_get_contents(\dirname(__DIR__, 2) . "/data/{$name}.txt");
+            $file = "\n" . Data::text($name);
             $at = strpos($file, "\n{$kind} ");
             $start = $at === false ? \strlen($file) : $at + \strlen($kind) + 2;
             self::$lines["{$name} {$kind}"] = substr($file, $start, strcspn($file, "\n", $start));

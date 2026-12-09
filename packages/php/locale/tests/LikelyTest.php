@@ -6,11 +6,13 @@ namespace Lunarlight\Locale\Tests;
 
 use Lunarlight\Locale\Fault;
 use Lunarlight\Locale\Internal\Cldr;
+use Lunarlight\Locale\Internal\Data;
 use Lunarlight\Locale\Internal\Likely;
 use Lunarlight\Locale\Tag;
 use Lunarlight\Locale\TagError;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 /** What the vectors do not ask of likely subtags: how the data is read, and the edges of the rules. */
 final class LikelyTest extends TestCase
@@ -21,6 +23,13 @@ final class LikelyTest extends TestCase
         yield ['likely', 'tags'];
         yield ['aliases', 'legacy'];
         yield ['aliases', 'rules'];
+    }
+
+    public function testADataFileThatCannotBeReadIsAnErrorAndNotAnEmptyFile(): void
+    {
+        self::assertStringStartsWith("cldr ", Data::text('likely'));
+        $this->expectExceptionObject(new RuntimeException('data/absent.txt cannot be read'));
+        Cldr::line('absent', 'tags');
     }
 
     public function testBothFilesAreOfOneVersionOfCldr(): void

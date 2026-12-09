@@ -89,7 +89,7 @@ final class Registry
     {
         if (!isset(self::$read[$name])) {
             $lines = [];
-            foreach (explode("\n", (string) file_get_contents(\dirname(__DIR__, 2) . "/data/{$name}.txt")) as $line) {
+            foreach (explode("\n", Data::text($name)) as $line) {
                 $words = explode(' ', $line);
                 $lines[array_shift($words)] = $words;
             }
