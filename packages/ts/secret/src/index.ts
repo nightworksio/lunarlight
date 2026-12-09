@@ -21,7 +21,7 @@
 export { HoldsSecret, SecretBytes } from './bytes.ts';
 export { login } from './login.ts';
 export { ACCOUNT_WORDS, CREDENTIAL_WORDS, WHOLE_WORDS, isSecret } from './names.ts';
-export { REDACTED, Secret } from './secret.ts';
+export { REDACTED, Secret, inspectedAsRedacted } from './secret.ts';
 export { type Segment, SecretText } from './text.ts';
 export {
     Withholder,

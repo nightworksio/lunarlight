@@ -97,7 +97,8 @@ export function same(one: Uint8Array, other: Uint8Array): boolean {
 /**
  * Makes what Node's inspector prints for an instance of `type` its redaction. It is set on the
  * prototype rather than written in the class, since a declaration file cannot name a member whose
- * name is a symbol made at run time.
+ * name is a symbol made at run time. A package's own type that shows itself as `redacted()` is
+ * inspected through it too.
  */
 export function inspectedAsRedacted(type: { readonly prototype: { redacted(): string } }): void {
     Object.defineProperty(type.prototype, Symbol.for('nodejs.util.inspect.custom'), {
