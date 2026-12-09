@@ -317,6 +317,12 @@ in the order below, side by side where their files are disjoint.
       was made; JSON Pointer (RFC 6901) in `json`; an inbound
       `Authorization` header read; the request-target in its normal form;
       and a media type's base value with its `+json` and `+xml` suffixes.
+      Built in Rust, PHP and TS. The owner's choices: `pace` retries a
+      repeatable request that never connected or broke, and not one that
+      timed out; an `Idempotency-Key` is written bare and read bare or
+      quoted; a JSON success with another media type is refused and one
+      with none is read; and a cookie jar, still to build, keeps cookies
+      per origin by default and per host as RFC 6265 has it on request.
 - [ ] **P8.7 What other copies hold that ours lack.** (agent:
       `lunarlight-extractor`, M) `problem`: severity, a cause chain,
       `retry_after`, the same problem folded with a count, an exit code per
