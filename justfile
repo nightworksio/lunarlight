@@ -298,9 +298,9 @@ deno-kv *ARGS:
     cargo nextest run --locked -p lunarlight-store-deno-kv --run-ignored only
 
 # Not part of `ci`, and part of CI: it is a workspace of its own, and its
-# suite runs in Viceroy 0.23.0 on wasm32-wasip1. fastly-kv.sh names the
-# steps: `just fastly-kv fmt clippy` runs two. Its mutants are made in
-# place, so only CI runs them.
+# suite runs in the Viceroy install-tool.sh pins, on wasm32-wasip1.
+# fastly-kv.sh names the steps: `just fastly-kv fmt clippy` runs two. Its
+# mutants are made in place, so only CI runs them.
 
 # The gates of the fastly-kv workspace, run from inside it.
 fastly-kv *STEPS:

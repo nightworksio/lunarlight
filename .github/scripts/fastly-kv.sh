@@ -11,8 +11,8 @@
 #   `check`, the default, is every step but mutants.
 #
 # clippy and viceroy need the wasm32-wasip1 target, which is the one a
-# Compute service runs on. viceroy needs Viceroy 0.23.0 on the PATH, the
-# version the crate's documentation describes: .cargo/config.toml makes it
+# Compute service runs on. viceroy needs the Viceroy install-tool.sh pins
+# on the PATH, the version the crate's documentation describes: .cargo/config.toml makes it
 # the runner of that target, so the tests of src/fastly.rs run in it.
 #
 # The workspace has no nextest profile of its own, so the suite runs under
@@ -23,7 +23,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../../standalone/lunarlight-store-fastly-kv"
 
-viceroy_wanted="0.23.0"
+viceroy_wanted="$(../../.github/scripts/install-tool.sh --version viceroy)"
 
 step() {
   local name="$1"

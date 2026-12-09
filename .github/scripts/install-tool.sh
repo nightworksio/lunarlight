@@ -4,6 +4,13 @@
 # one it lists; where it lists none, the one first downloaded.
 set -euo pipefail
 
+# `install-tool.sh --version <tool>` prints the version pinned and installs
+# nothing, for the scripts that hold a tool on the PATH to the pin.
+pinned_only=""
+if [[ "${1:-}" == --version ]]; then
+  pinned_only=yes
+  shift
+fi
 tool="${1:?usage: install-tool.sh <cargo-nextest|cargo-llvm-cov|cargo-deny|cargo-audit|cargo-mutants|cargo-hack|cargo-fuzz|cargo-machete|gitleaks|wasmtime|deno|viceroy|spin|pnpm|wasm-opt>}"
 
 # A tool that runs from beside the files of its archive keeps the whole of
@@ -119,6 +126,10 @@ case "$tool" in
     ;;
 esac
 
+if [[ -n "$pinned_only" ]]; then
+  echo "$version"
+  exit 0
+fi
 if [[ -z "$member" ]]; then
   archive="${RUNNER_TEMP:-/tmp}/${tool}"
 else

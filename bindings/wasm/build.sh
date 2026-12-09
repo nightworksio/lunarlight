@@ -6,8 +6,9 @@
 #
 # It needs the wasm32-unknown-unknown target, the wasm-bindgen of the
 # version in Cargo.lock (the command writes glue for the library of one
-# version and no other), and the wasm-opt of the binaryen named below,
-# which .github/scripts/install-tool.sh installs in CI.
+# version and no other), which .github/scripts/wasm-bindgen.sh holds it to,
+# and the wasm-opt of the binaryen .github/scripts/install-tool.sh pins and
+# installs in CI.
 #
 # usage: build.sh <engine>[,<engine>…]
 set -euo pipefail
@@ -16,16 +17,13 @@ cd "$(dirname "$0")/../.."
 
 features="${1:?usage: build.sh <engine>[,<engine>…]}"
 
-wanted="$(awk '$0 == "name = \"wasm-bindgen\"" { getline; gsub(/[^0-9.]/, ""); print; exit }' Cargo.lock)"
-found="$(wasm-bindgen --version 2>/dev/null | awk '{ print $2 }' || true)"
-if [[ "$found" != "$wanted" ]]; then
-  echo "wasm: Cargo.lock is on wasm-bindgen ${wanted} and the command on the PATH is ${found:-missing}; run \`cargo install --locked wasm-bindgen-cli --version ${wanted}\`" >&2
-  exit 1
-fi
+.github/scripts/wasm-bindgen.sh >&2
 
-# The binaryen whose wasm-opt shrinks the module. Another version shrinks it
-# otherwise, and the budgets are measured with this one.
-BINARYEN=134
+# The binaryen whose wasm-opt shrinks the module, as install-tool.sh pins it.
+# Another version shrinks it otherwise, and the budgets are measured with
+# this one.
+pinned="$(.github/scripts/install-tool.sh --version wasm-opt)"
+BINARYEN="${pinned%%.*}"
 optimizer="$(wasm-opt --version 2>/dev/null | awk '{ print $3 }' || true)"
 if [[ "$optimizer" != "$BINARYEN" ]]; then
   echo "wasm: the module is shrunk by the wasm-opt of binaryen ${BINARYEN}, and the command on the PATH is ${optimizer:-missing}; install binaryen ${BINARYEN}" >&2
