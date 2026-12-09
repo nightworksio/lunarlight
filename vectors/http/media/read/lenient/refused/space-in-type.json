@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "media/read/lenient/refused/space-in-type",
+  "input": {
+    "text": "text/ plain",
+    "reading": "lenient"
+  },
+  "expect": {
+    "ok": null
+  }
+}

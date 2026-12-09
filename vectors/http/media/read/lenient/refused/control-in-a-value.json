@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "media/read/lenient/refused/control-in-a-value",
+  "input": {
+    "text": "a/b; c=d\u007f",
+    "reading": "lenient"
+  },
+  "expect": {
+    "ok": null
+  }
+}

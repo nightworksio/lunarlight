@@ -133,7 +133,7 @@ pub use host::{HostName, HostNameError};
 pub use idempotency::{IdempotencyKey, IdempotencyKeyError, IdempotencyKeyKind};
 pub use jar::{Jar, JarError, JarKind, Scope};
 pub use link::{Link, LinkError};
-pub use media::MediaType;
+pub use media::{MediaReading, MediaType};
 pub use method::Method;
 pub use percent::{Kept, PercentError, PercentKind};
 pub use port::{Boxed, DynHttp, Http};

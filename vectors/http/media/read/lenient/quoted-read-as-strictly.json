@@ -1,0 +1,25 @@
+{
+  "component": "http",
+  "case": "media/read/lenient/quoted-read-as-strictly",
+  "input": {
+    "text": "a/b; c=\"d e\"",
+    "reading": "lenient"
+  },
+  "expect": {
+    "ok": {
+      "essence": "a/b",
+      "type": "a",
+      "subtype": "b",
+      "suffix": null,
+      "json": false,
+      "xml": false,
+      "parameters": [
+        [
+          "c",
+          "d e"
+        ]
+      ],
+      "written": "a/b; c=\"d e\""
+    }
+  }
+}

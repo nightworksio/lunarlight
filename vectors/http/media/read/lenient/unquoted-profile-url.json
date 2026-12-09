@@ -1,0 +1,25 @@
+{
+  "component": "http",
+  "case": "media/read/lenient/unquoted-profile-url",
+  "input": {
+    "text": "application/ld+json; profile=https://www.w3.org/ns/activitystreams",
+    "reading": "lenient"
+  },
+  "expect": {
+    "ok": {
+      "essence": "application/ld+json",
+      "type": "application",
+      "subtype": "ld+json",
+      "suffix": "json",
+      "json": true,
+      "xml": false,
+      "parameters": [
+        [
+          "profile",
+          "https://www.w3.org/ns/activitystreams"
+        ]
+      ],
+      "written": "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams\""
+    }
+  }
+}

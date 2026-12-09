@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "media/read/lenient/refused/after-a-quoted-string",
+  "input": {
+    "text": "a/b; c=\"d\"e",
+    "reading": "lenient"
+  },
+  "expect": {
+    "ok": null
+  }
+}

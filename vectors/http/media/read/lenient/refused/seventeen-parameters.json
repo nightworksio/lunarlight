@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "media/read/lenient/refused/seventeen-parameters",
+  "input": {
+    "text": "a/b; p=v; p=v; p=v; p=v; p=v; p=v; p=v; p=v; p=v; p=v; p=v; p=v; p=v; p=v; p=v; p=v; p=v",
+    "reading": "lenient"
+  },
+  "expect": {
+    "ok": null
+  }
+}

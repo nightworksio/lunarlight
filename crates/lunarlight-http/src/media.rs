@@ -44,6 +44,25 @@ pub const MOST_NAME_BYTES: usize = 127;
 /// The most parameters read on one media type.
 pub const MOST_PARAMETERS: usize = 16;
 
+/// How a media type from elsewhere is read.
+///
+/// Strictly by default, as RFC 9110 writes one, so that every reader takes
+/// a field the same way. Some servers write a parameter no grammar reads,
+/// an unquoted `profile=https://…` or a `charset` with no value, and a
+/// caller that has to take their answers may read leniently instead.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum MediaReading {
+    /// As RFC 9110 writes a media type, and nothing else.
+    #[default]
+    Strict,
+    /// As RFC 9110 writes one, and a parameter it does not: one with no
+    /// `=` is read past, one with space around its `=` is read, and an
+    /// unquoted value runs to the next `;`, its space at the end left out,
+    /// in any printable ASCII but `"`. The type and the subtype are still
+    /// tokens, a quoted string is still whole, and the bounds are the same.
+    Lenient,
+}
+
 /// A media type, such as `application/vnd.api+json; charset=utf-8`, read
 /// as RFC 9110 writes one: a type and a subtype, each a token, and
 /// parameters, each a name and a token or a quoted string.
@@ -74,6 +93,15 @@ impl MediaType {
     /// allows it.
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
+        Self::read(text, MediaReading::Strict)
+    }
+
+    /// `text` read as a media type as `reading` says, strictly as
+    /// [`parse`](Self::parse) reads it or leniently, within the same
+    /// bounds; nothing where it is not one.
+    #[must_use]
+    pub fn read(text: &str, reading: MediaReading) -> Option<Self> {
+        let lenient = reading == MediaReading::Lenient;
         if text.len() > MOST_BYTES {
             return None;
         }
@@ -107,11 +135,22 @@ impl MediaType {
                 return None;
             }
             let named = reading.token()?.to_ascii_lowercase();
+            if lenient {
+                reading.space();
+                if reading.done() || reading.0.starts_with(';') {
+                    continue;
+                }
+            }
             if !reading.eat('=') {
                 return None;
             }
+            if lenient {
+                reading.space();
+            }
             let value = if reading.eat('"') {
                 reading.quoted()?
+            } else if lenient {
+                loose(&mut reading)?
             } else {
                 reading.token()?.to_owned()
             };
@@ -193,6 +232,21 @@ impl fmt::Display for MediaType {
         }
         Ok(())
     }
+}
+
+/// An unquoted value read leniently: up to the next `;`, without the space
+/// at its end, where every character is printable ASCII, a space or a tab
+/// and none is a `"`, which would start a string it does not close.
+fn loose(reading: &mut Reading<'_>) -> Option<String> {
+    let end = reading.0.find(';').unwrap_or(reading.0.len());
+    let (run, rest) = reading.0.split_at_checked(end)?;
+    let value = run.trim_end_matches([' ', '\t']);
+    let printable = |c: char| matches!(c, ' ' | '\t' | '!' | '#'..='~');
+    if !value.chars().all(printable) {
+        return None;
+    }
+    reading.0 = rest;
+    Some(value.to_owned())
 }
 
 /// A type or a subtype: a token of at most [`MOST_NAME_BYTES`].

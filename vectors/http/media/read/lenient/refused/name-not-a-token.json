@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "media/read/lenient/refused/name-not-a-token",
+  "input": {
+    "text": "a/b; =c",
+    "reading": "lenient"
+  },
+  "expect": {
+    "ok": null
+  }
+}

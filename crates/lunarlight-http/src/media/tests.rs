@@ -133,3 +133,57 @@ fn a_response_says_what_its_body_is_by_its_content_type() {
     assert_eq!(typed("not a type").media_type(), None);
     assert_eq!(Response::new(200, Headers::new(), "").media_type(), None);
 }
+
+#[test]
+fn a_lenient_reading_takes_a_parameter_no_grammar_reads() {
+    let lenient = |text: &str| MediaType::read(text, MediaReading::Lenient);
+    let profiled = "application/ld+json; Profile=https://www.w3.org/ns/activitystreams";
+    assert_eq!(MediaType::parse(profiled), None);
+    let read = lenient(profiled).expect("read leniently");
+    assert_eq!(
+        read.parameter("profile"),
+        Some("https://www.w3.org/ns/activitystreams")
+    );
+    assert_eq!(
+        read.to_string(),
+        "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams\""
+    );
+    let spoken = |text: &str| lenient(text).map(|media| media.to_string());
+    assert_eq!(spoken("text/plain; charset").as_deref(), Some("text/plain"));
+    assert_eq!(
+        spoken("text/plain; charset ; a=b").as_deref(),
+        Some("text/plain; a=b")
+    );
+    assert_eq!(
+        spoken("text/plain; charset =  utf-8 ").as_deref(),
+        Some("text/plain; charset=utf-8")
+    );
+    assert_eq!(
+        spoken("text/plain; charset=").as_deref(),
+        Some("text/plain; charset=\"\"")
+    );
+    assert_eq!(
+        spoken("*/*;q=0.5 junk").as_deref(),
+        Some("*/*; q=\"0.5 junk\"")
+    );
+    assert_eq!(spoken("a/b; c=\"d\"").as_deref(), Some("a/b; c=d"));
+    for refused in [
+        "",
+        "text",
+        "text/",
+        "text/ plain",
+        "té/x",
+        "a/b; c=d\"e",
+        "a/b; c=\"d",
+        "a/b; c=\"d\"e",
+        "a/b; =c",
+        "a/b; c=é",
+        "a/b; c=d\u{7f}",
+        "a/b c",
+    ] {
+        assert_eq!(lenient(refused), None, "{refused}");
+    }
+    let many = format!("a/b{}", "; p=v".repeat(MOST_PARAMETERS + 1));
+    assert_eq!(lenient(&many), None);
+    assert_eq!(MediaReading::default(), MediaReading::Strict);
+}

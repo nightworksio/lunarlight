@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "media/read/lenient/refused/quote-inside-a-value",
+  "input": {
+    "text": "a/b; c=d\"e",
+    "reading": "lenient"
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "media/read/lenient/name-alone-read-past",
+  "input": {
+    "text": "text/plain; charset",
+    "reading": "lenient"
+  },
+  "expect": {
+    "ok": {
+      "essence": "text/plain",
+      "type": "text",
+      "subtype": "plain",
+      "suffix": null,
+      "json": false,
+      "xml": false,
+      "parameters": [],
+      "written": "text/plain"
+    }
+  }
+}

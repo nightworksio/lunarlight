@@ -1,0 +1,25 @@
+{
+  "component": "http",
+  "case": "media/read/lenient/no-value-is-empty",
+  "input": {
+    "text": "text/plain; charset=",
+    "reading": "lenient"
+  },
+  "expect": {
+    "ok": {
+      "essence": "text/plain",
+      "type": "text",
+      "subtype": "plain",
+      "suffix": null,
+      "json": false,
+      "xml": false,
+      "parameters": [
+        [
+          "charset",
+          ""
+        ]
+      ],
+      "written": "text/plain; charset=\"\""
+    }
+  }
+}

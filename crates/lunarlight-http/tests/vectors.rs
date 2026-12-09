@@ -94,7 +94,8 @@
 //!   bytes it decodes to are no UTF-8, `at` the byte of the text.
 //!
 //! A case of `media/read/` has `text` in its `input`, a field read as a
-//! media type. `expect` is `{ "ok": null }` where it is none, and otherwise
+//! media type, and may say `reading`: `strict`, as it is where it says
+//! nothing, or `lenient`. `expect` is `{ "ok": null }` where it is none, and otherwise
 //! `{ "ok": { "essence", "type", "subtype", "suffix", "json", "xml",
 //! "parameters", "written" } }`: its type and subtype in lower case, both
 //! and each, its structured syntax suffix or `null`, whether it is JSON and
@@ -212,7 +213,8 @@ mod runner {
     };
     use lunarlight_http::{Authorization, HttpError, Method, Request, Target, UnansweredKind};
     use lunarlight_http::{
-        Base, Headers, HostName, Link, MediaType, PathTemplate, Plain, Response, http_date,
+        Base, Headers, HostName, Link, MediaReading, MediaType, PathTemplate, Plain, Response,
+        http_date,
     };
     use lunarlight_http::{
         CookieError, IdempotencyKey, SameSite, SetCookie, cookie_header, cookies,
@@ -257,6 +259,7 @@ mod runner {
         status: Option<u16>,
         kept: Option<String>,
         form: Option<bool>,
+        reading: Option<String>,
         value: Option<String>,
         expires: Option<i64>,
         max_age: Option<u32>,
@@ -742,7 +745,12 @@ mod runner {
     /// The answer to a vector below `media/`.
     fn media(input: &Input) -> Json {
         let text = input.text.as_deref().expect("the vector names a text");
-        let read = MediaType::parse(text).map(|media| {
+        let reading = match input.reading.as_deref() {
+            None | Some("strict") => MediaReading::Strict,
+            Some("lenient") => MediaReading::Lenient,
+            Some(other) => panic!("{other} is no reading"),
+        };
+        let read = MediaType::read(text, reading).map(|media| {
             json!({
                 "essence": media.essence(),
                 "type": media.kind(),

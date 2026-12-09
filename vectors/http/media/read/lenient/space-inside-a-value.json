@@ -1,0 +1,25 @@
+{
+  "component": "http",
+  "case": "media/read/lenient/space-inside-a-value",
+  "input": {
+    "text": "*/*;q=0.5 junk",
+    "reading": "lenient"
+  },
+  "expect": {
+    "ok": {
+      "essence": "*/*",
+      "type": "*",
+      "subtype": "*",
+      "suffix": null,
+      "json": false,
+      "xml": false,
+      "parameters": [
+        [
+          "q",
+          "0.5 junk"
+        ]
+      ],
+      "written": "*/*; q=\"0.5 junk\""
+    }
+  }
+}

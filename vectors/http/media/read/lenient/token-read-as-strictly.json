@@ -1,0 +1,25 @@
+{
+  "component": "http",
+  "case": "media/read/lenient/token-read-as-strictly",
+  "input": {
+    "text": "application/activity+json; charset=utf-8",
+    "reading": "lenient"
+  },
+  "expect": {
+    "ok": {
+      "essence": "application/activity+json",
+      "type": "application",
+      "subtype": "activity+json",
+      "suffix": "json",
+      "json": true,
+      "xml": false,
+      "parameters": [
+        [
+          "charset",
+          "utf-8"
+        ]
+      ],
+      "written": "application/activity+json; charset=utf-8"
+    }
+  }
+}

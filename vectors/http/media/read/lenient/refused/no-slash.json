@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "media/read/lenient/refused/no-slash",
+  "input": {
+    "text": "text",
+    "reading": "lenient"
+  },
+  "expect": {
+    "ok": null
+  }
+}

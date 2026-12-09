@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "media/read/refused/unquoted-profile-url",
+  "input": {
+    "text": "application/ld+json; profile=https://www.w3.org/ns/activitystreams"
+  },
+  "expect": {
+    "ok": null
+  }
+}
