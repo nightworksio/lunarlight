@@ -92,5 +92,5 @@ regexes = ['''^BTBZMqHH6r4Tts7J[/_]aSIgg(==)?$''', '''^MFkyocfqvhO2zsn9pIiC$''']
 description = "a PEM block's first line written in the PHP adapter's code"
 condition = "AND"
 targetRules = ["private-key"]
-paths = ['''^packages/php/crypto-rustcrypto/src/Agreement\.php$''']
+paths = ['''^packages/php/crypto-rustcrypto/src/(Agreement|Internal/Ecdh)\.php$''']
 regexes = ['''^-----BEGIN EC PRIVATE KEY-----\\n" \. ''']
