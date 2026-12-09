@@ -21,6 +21,7 @@ use Lunarlight\Clock\StoppedClock;
 use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
 use Lunarlight\Secret\Secret;
+use Lunarlight\Secret\SecretText;
 use OpenSSLAsymmetricKey;
 use PHPUnit\Framework\TestCase;
 
@@ -97,6 +98,19 @@ final class DeliveryTest extends TestCase
         self::assertSame([self::ACTOR, 'Follow'], [$verified->actor, $verified->activity->kind]);
         self::assertSame('inbox.example', $inbox->host());
         self::assertSame(self::ACTOR, $signed->fetch(new Rules(), 'tester/1.0')->url);
+    }
+
+    public function testAHeaderThatHoldsASecretIsSignedAsItIsSentAndNotAsItIsShown(): void
+    {
+        $signature = static function (SecretText $type): string {
+            $request = new Request('POST', 'https://inbox.example/inbox', [['Content-Type', $type]], '{}', 1);
+
+            return Outbox::sign($request, self::KEY, self::key(), self::clock())->header('signature')?->expose() ?? '';
+        };
+        self::assertSame(
+            $signature(SecretText::of('application/activity+json')),
+            $signature(SecretText::of(Secret::of('application/activity+json'))),
+        );
     }
 
     public function testAnInboxDemandsWhatItIsToldWithinTheWindowItIsTold(): void
