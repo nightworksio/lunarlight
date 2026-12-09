@@ -186,6 +186,10 @@ test('a fetch is signed with no digest, and a request that names no id is not si
     expect(() => outbox.delivery('http://inbox.example/inbox', '{}', new Ids(), 'a')).toThrow(
         expect.objectContaining({ kind: 'bad_id' }),
     );
+    const bytes = new Uint8Array([0x7b, 0xff, 0x7d]);
+    expect(outbox.delivery('https://inbox.example/inbox', bytes, new Ids(), 'a').body).toBe(
+        '{\uFFFD}',
+    );
     expect(outbox.MOST_ANSWER).toBe(65_536);
 });
 
