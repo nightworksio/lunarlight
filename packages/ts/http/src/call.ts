@@ -6,7 +6,7 @@ import { lossy, utf8 } from '@nightworksio/lunarlight-bytes';
 import { SecretText, withheldText } from '@nightworksio/lunarlight-secret';
 
 import { type HttpRequest, replacing } from './flow.ts';
-import { JSON_TYPE, MediaType } from './media.ts';
+import { JSON_TYPE, type MediaReading, MediaType } from './media.ts';
 import { type HttpResponse, headerOf, succeeded } from './response.ts';
 
 /** The most characters of a refusal's body that its error quotes. */
@@ -56,15 +56,19 @@ export function withJson(request: HttpRequest, body: string): HttpRequest {
 /**
  * The body of `response`, an answer to a JSON call, for the caller's own JSON reader. A
  * {@link CallError} where the status is no success, quoting at most {@link MOST_SAID} characters of
- * the body, withheld; where the body was longer than the request reads; and where it names a media
- * type that is not JSON, or none that can be read. An answer that names no type is read as JSON.
+ * the body, withheld; where the body was longer than the request reads; and where its
+ * `Content-Type`, read as `reading` says, names a media type that is not JSON, or none that can be
+ * read. An answer that names no type is read as JSON.
  */
-export function jsonBodyOf(response: HttpResponse): Uint8Array | string {
+export function jsonBodyOf(
+    response: HttpResponse,
+    reading: MediaReading = 'strict',
+): Uint8Array | string {
     if (!succeeded(response)) {
         throw new CallError('status', response.status, response.body);
     }
     const named = headerOf(response, 'content-type');
-    if (named !== undefined && MediaType.parse(named)?.isJson() !== true) {
+    if (named !== undefined && MediaType.read(named, reading)?.isJson() !== true) {
         throw new CallError('not_json', response.status);
     }
     if (response.body === null) {

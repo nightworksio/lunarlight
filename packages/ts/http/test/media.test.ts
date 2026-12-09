@@ -83,6 +83,10 @@ test('a response says what its body is by its content type', () => {
     expect(mediaTypeOf(typed('application/problem+json'))?.isJson()).toBe(true);
     expect(mediaTypeOf(typed('not a type'))).toBeUndefined();
     expect(mediaTypeOf({ status: 200, headers: [], body: '' })).toBeUndefined();
+    expect(mediaTypeOf(typed('application/json; charset'))).toBeUndefined();
+    expect(mediaTypeOf(typed('application/json; charset'), 'lenient')?.essence()).toBe(
+        'application/json',
+    );
 });
 
 test('what a caller does with the parameters changes nothing the media type writes', () => {

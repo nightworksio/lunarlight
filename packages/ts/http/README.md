@@ -142,8 +142,9 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
   `Basic` user and password, each a `Secret`, as is every parameter.
 - A JSON call: `withJson` sends a body as JSON and asks for JSON back, and
   `jsonBodyOf` hands the caller's JSON reader the body of a success, or
-  throws a `CallError` for a refusal, one too long or one that is not JSON.
-  A refusal quotes at most 300 characters of its body, withheld whole before
+  throws a `CallError` for a refusal, one too long or one that is not JSON,
+  its `Content-Type` read strictly unless told to read it leniently. A
+  refusal quotes at most 300 characters of its body, withheld whole before
   it is cut.
 - `HttpError` is nothing answering a request, by the way it went unanswered:
   `unsent` says the request never left, `connected` that a connection was
@@ -182,7 +183,7 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
   token holds, as some servers write them: `essence` is its base value in lower case,
   `suffix` its structured syntax suffix, and `isJson` and `isXml` tell JSON
   and XML by name or by `+json` and `+xml`. `mediaTypeOf` reads a response's,
-  and `JSON_TYPE`, `PROBLEM_TYPE`, `FORM_TYPE`, `OCTET_STREAM_TYPE`,
+  strictly unless told otherwise, and `JSON_TYPE`, `PROBLEM_TYPE`, `FORM_TYPE`, `OCTET_STREAM_TYPE`,
   `XML_TYPE`, `TEXT_TYPE` and `HTML_TYPE` name the common ones.
 - `percentEncode` writes bytes or a text's UTF-8 percent-encoded, keeping the
   unreserved characters, or a form's (`FORM_KEPT`, which keeps `*` and not

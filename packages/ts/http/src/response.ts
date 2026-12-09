@@ -4,7 +4,7 @@ import { lower } from '@nightworksio/lunarlight-bytes';
 
 import { SetCookie } from './cookie.ts';
 import { type Link, linksIn } from './link.ts';
-import { MediaType } from './media.ts';
+import { type MediaReading, MediaType } from './media.ts';
 import { noneLeft, rateLimitReset } from './ratelimit.ts';
 import { type Headers, header, retryAfter } from './retry.ts';
 
@@ -42,12 +42,15 @@ export function cookiesSetBy(response: HttpResponse): SetCookie[] {
 }
 
 /**
- * What the body of `response` is, as its `Content-Type` says: nothing where it says nothing, or
- * nothing that can be read as a media type.
+ * What the body of `response` is, as its `Content-Type` read as `reading` says it is: nothing where
+ * it says nothing, or nothing that can be read as a media type.
  */
-export function mediaTypeOf(response: HttpResponse): MediaType | undefined {
+export function mediaTypeOf(
+    response: HttpResponse,
+    reading: MediaReading = 'strict',
+): MediaType | undefined {
     const type = header(response.headers, 'content-type');
-    return type === undefined ? undefined : MediaType.parse(type);
+    return type === undefined ? undefined : MediaType.read(type, reading);
 }
 
 /** How long the `Retry-After` of `response` asks to wait, in seconds, as {@link retryAfter} reads it. */

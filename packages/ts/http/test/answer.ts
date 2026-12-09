@@ -24,6 +24,7 @@ import {
     JarError,
     type Link,
     MediaType,
+    type MediaReading,
     type Member,
     type Parameters,
     PercentError,
@@ -83,11 +84,7 @@ export function answer(input: Fields): unknown {
     }
     if (path.startsWith('media/')) {
         fields(input, ['case', 'text', 'reading']);
-        const reading = input['reading'] === undefined ? 'strict' : text(input['reading']);
-        if (reading !== 'strict' && reading !== 'lenient') {
-            throw new TypeError(`${reading} is no reading`);
-        }
-        const media = MediaType.read(text(input['text']), reading);
+        const media = MediaType.read(text(input['text']), readingOf(input));
         return media === undefined
             ? null
             : {
@@ -346,9 +343,18 @@ function cookie(input: Fields, path: string): unknown {
     return written.header().expose();
 }
 
+/** How the case says a media type is read: strictly where it says nothing. */
+function readingOf(input: Fields): MediaReading {
+    const reading = input['reading'] === undefined ? 'strict' : text(input['reading']);
+    if (reading !== 'strict' && reading !== 'lenient') {
+        throw new TypeError(`${reading} is no reading`);
+    }
+    return reading;
+}
+
 /** What a case below `call/` asks: an answer's body read, or a request made to send JSON. */
 function call(input: Fields, path: string): unknown {
-    fields(input, ['case', 'status', 'headers', 'body']);
+    fields(input, ['case', 'status', 'headers', 'body', 'reading']);
     const headers = headersOf(input);
     if (path.startsWith('call/request/')) {
         const request = withJson(
@@ -374,7 +380,7 @@ function call(input: Fields, path: string): unknown {
         throw new TypeError('an answer has a status and a body or none');
     }
     try {
-        return { body: jsonBodyOf({ status, headers, body }) };
+        return { body: jsonBodyOf({ status, headers, body }, readingOf(input)) };
     } catch (refused) {
         if (refused instanceof CallError) {
             return { kind: refused.kind, status: refused.status, said: refused.said ?? null };

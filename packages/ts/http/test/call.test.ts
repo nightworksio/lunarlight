@@ -40,6 +40,21 @@ test('a refusal quotes its body withheld, with what is not UTF-8 replaced', () =
     expect(new CallError('status', 503).message).toBe('the service answered 503');
 });
 
+test("a success's type is read as the caller says, strictly by default", () => {
+    const bare = {
+        status: 200,
+        headers: [['content-type', 'application/json; charset'] as const],
+        body: '{}',
+    };
+    expect(jsonBodyOf(bare, 'lenient')).toBe('{}');
+    expect(() => jsonBodyOf(bare)).toThrow(expect.objectContaining({ kind: 'not_json' }));
+    expect(() => jsonBodyOf(bare, 'strict')).toThrow(expect.objectContaining({ kind: 'not_json' }));
+    const html = { ...bare, headers: [['content-type', 'text/html; charset'] as const] };
+    expect(() => jsonBodyOf(html, 'lenient')).toThrow(
+        expect.objectContaining({ kind: 'not_json' }),
+    );
+});
+
 test('a success hands over its bytes as they are', () => {
     const body = Uint8Array.of(0x7b, 0x7d);
     expect(jsonBodyOf({ status: 200, headers: [['content-type', 'application/json']], body })).toBe(
