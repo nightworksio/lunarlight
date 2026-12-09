@@ -4,7 +4,30 @@ use std::future::{Future, poll_fn};
 use std::pin::{Pin, pin};
 use std::task::{Context, Poll, Waker};
 
-use lunarlight_testkit::{FakeClock, FakeTimer};
+use lunarlight_http::{Headers, Method, Response};
+use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedHttp};
+
+/// Where the requests of the tests go.
+pub(crate) const NOTES: &str = "https://api.example/notes";
+
+/// An answer of `status`, with no headers and no body.
+pub(crate) fn status(status: u16) -> Response {
+    Response::new(status, Headers::new(), "")
+}
+
+/// An answer of `status` with `headers`, as they were received.
+pub(crate) fn answered(status: u16, headers: &[(&str, &str)]) -> Response {
+    Response::new(status, Headers::received(headers.iter().copied()), "")
+}
+
+/// A client that answers the notes with each of `statuses` in turn.
+pub(crate) fn answering(statuses: &[u16]) -> ScriptedHttp {
+    statuses
+        .iter()
+        .fold(ScriptedHttp::default(), |http, answer| {
+            http.answering(Method::Get, NOTES, status(*answer))
+        })
+}
 
 /// A clock at the epoch, and a timer whose waits move it.
 pub(crate) fn time() -> (FakeClock, FakeTimer) {

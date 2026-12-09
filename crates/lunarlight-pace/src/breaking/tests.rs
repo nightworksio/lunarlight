@@ -11,9 +11,7 @@ use super::*;
 use crate::Retry;
 use crate::kept::{DynKept, Held};
 use crate::retrying::Retrying;
-use crate::testing::{ran, sendable, time};
-
-const NOTES: &str = "https://api.example/notes?key=s3cr3t";
+use crate::testing::{NOTES, answered, answering, ran, sendable, status, time};
 
 /// Two failures, a pause of 10 s doubling to 40 s, not jittered, and a
 /// trial held for 5 s.
@@ -29,23 +27,6 @@ const TRIP: Trip = Trip {
 
 fn get() -> Request {
     Request::new(Method::Get, NOTES.into())
-}
-
-fn status(status: u16) -> Response {
-    Response::new(status, Headers::new(), "")
-}
-
-fn headed(status: u16, headers: &[(&str, &str)]) -> Response {
-    Response::new(status, Headers::received(headers.iter().copied()), "")
-}
-
-/// A client that answers the notes with each of `statuses` in turn.
-fn answering(statuses: &[u16]) -> ScriptedHttp {
-    statuses
-        .iter()
-        .fold(ScriptedHttp::default(), |http, answer| {
-            http.answering(Method::Get, NOTES, status(*answer))
-        })
 }
 
 /// What `work` answers, polled once: every fake here answers at once.
@@ -74,7 +55,6 @@ fn it_opens_after_the_trip_s_failures_and_refuses_without_asking() {
     let (kind, reason) = sent(&breaking).unwrap_err();
     assert_eq!(kind, UnansweredKind::Refused);
     assert_eq!(reason, "the breaker is open until 1970-01-01T00:00:10Z");
-    assert!(!reason.contains("s3cr3t"));
     assert_eq!(http.sent().len(), 2);
     assert_eq!(held.breaker().trips(), 1);
     http.finish().unwrap();
@@ -122,19 +102,19 @@ fn which_answers_are_failures() {
         (status(499), Outcome::Answered),
         (status(429), Outcome::Throttled(None)),
         (
-            headed(429, &[("retry-after", "120")]),
+            answered(429, &[("retry-after", "120")]),
             Outcome::Throttled(Some(Duration::from_secs(120))),
         ),
         (
-            headed(403, &[("retry-after", "30")]),
+            answered(403, &[("retry-after", "30")]),
             Outcome::Throttled(Some(Duration::from_secs(30))),
         ),
         (
-            headed(403, &[("x-ratelimit-remaining", "0")]),
+            answered(403, &[("x-ratelimit-remaining", "0")]),
             Outcome::Throttled(None),
         ),
         (status(403), Outcome::Answered),
-        (headed(503, &[("retry-after", "30")]), failed),
+        (answered(503, &[("retry-after", "30")]), failed),
     ] {
         assert_eq!(
             outcome(&Ok(answer.clone()), &[]),
@@ -181,7 +161,7 @@ fn a_hint_reads_a_rate_limit_in_a_body() {
     );
     let named = Response::new(500, Headers::new(), r#"{"retry_in":3}"#);
     assert_eq!(outcome(&Ok(named), &[wait]), Outcome::Failed(None));
-    let headed = headed(429, &[("retry-after", "9")]);
+    let headed = answered(429, &[("retry-after", "9")]);
     let read = Hint::seconds(["none"]);
     assert_eq!(
         outcome(&Ok(headed), &[read]),
@@ -196,7 +176,7 @@ fn a_rate_limit_opens_it_at_once_for_the_wait_named() {
     let http = ScriptedHttp::default().answering(
         Method::Get,
         NOTES,
-        headed(429, &[("retry-after", "25")]),
+        answered(429, &[("retry-after", "25")]),
     );
     let clock = FakeClock::default();
     let held = Held::default();
@@ -480,6 +460,7 @@ fn a_refusal_names_its_kind_and_nothing_of_the_request() {
     ));
     assert_eq!(Tripped::Open { until }.kind(), "open");
     assert_eq!(unkept.kind(), "unkept");
+    assert_eq!(KeptError::new("").kind(), "unkept");
     assert!(!unkept.to_string().contains("ghp_0123"), "{unkept}");
     assert!(!format!("{unkept:?}").contains("ghp_0123"));
     let error: &dyn std::error::Error = &unkept;

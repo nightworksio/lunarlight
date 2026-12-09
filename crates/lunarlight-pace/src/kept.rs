@@ -23,6 +23,14 @@ impl KeptError {
     pub fn new(reason: impl Into<String>) -> Self {
         Self(Quoted::new(reason.into()))
     }
+
+    /// The kind of the error, in `snake_case`: the name it has in every
+    /// language, whatever its message is worded as. It has one, the same
+    /// as the [`Tripped`](crate::Tripped) that carries it.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        "unkept"
+    }
 }
 
 impl fmt::Display for KeptError {

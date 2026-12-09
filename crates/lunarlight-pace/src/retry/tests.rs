@@ -2,12 +2,9 @@ use lunarlight_http::Headers;
 use lunarlight_secret::SecretText;
 
 use super::*;
+use crate::testing::answered;
 
 const SECOND: Duration = Duration::from_secs(1);
-
-fn answered(status: u16, headers: &[(&str, &str)]) -> Response {
-    Response::new(status, Headers::received(headers.iter().copied()), "")
-}
 
 fn with_body(status: u16, body: &str) -> Response {
     Response::new(status, Headers::new(), body)

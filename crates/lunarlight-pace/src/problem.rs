@@ -4,6 +4,7 @@ use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::breaking::Tripped;
 use crate::budget::Spent;
+use crate::kept::KeptError;
 
 /// The same sentence as the error, with what to do about it. A spent budget
 /// is a limit the caller set, so what to do is to look at the run before
@@ -56,6 +57,21 @@ impl Explain for Tripped {
     }
 }
 
+/// The store a breaker is kept in did not answer, so whether the service may
+/// be asked is not known; the store's own words are withheld as they were
+/// made.
+impl Explain for KeptError {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "The store the breaker is kept in did not answer.",
+            "Whether the service may be asked is not known, so no request goes through the breaker.",
+            "Check the store the breaker is kept in.",
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -94,6 +110,22 @@ mod tests {
             assert_eq!(problem.todo(), todo);
             assert_eq!(problem.detail(), Some(tripped.to_string().as_str()));
         }
+    }
+
+    #[test]
+    fn an_unkept_breaker_says_the_store_did_not_answer() {
+        let unkept = KeptError::new("the store is gone");
+        let problem = unkept.explain(SPENT);
+        assert_eq!(
+            problem.what(),
+            "The store the breaker is kept in did not answer."
+        );
+        assert_eq!(
+            problem.means(),
+            "Whether the service may be asked is not known, so no request goes through the breaker."
+        );
+        assert_eq!(problem.todo(), "Check the store the breaker is kept in.");
+        assert_eq!(problem.detail(), Some("the store is gone"));
     }
 
     #[test]

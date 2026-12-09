@@ -8,27 +8,13 @@ use crate::Jitter;
 use crate::budget::Budget;
 use crate::pace::Pace;
 use crate::rate::Rate;
-use crate::testing::{ran, sendable, time};
+use crate::testing::{NOTES, answering, ran, sendable, status, time};
 
 const SECOND: Duration = Duration::from_secs(1);
-const NOTES: &str = "https://api.example/notes";
 const QUERY: &str = "https://api.example/graphql";
 
 fn get() -> Request {
     Request::new(Method::Get, NOTES.into())
-}
-
-fn status(status: u16) -> Response {
-    Response::new(status, Headers::new(), "")
-}
-
-/// A client that answers the notes with each of `statuses` in turn.
-fn answering(statuses: &[u16]) -> ScriptedHttp {
-    statuses
-        .iter()
-        .fold(ScriptedHttp::default(), |http, answer| {
-            http.answering(Method::Get, NOTES, status(*answer))
-        })
 }
 
 /// The status `retrying` answered `request` with, with the waits it took.
