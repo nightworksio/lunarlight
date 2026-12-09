@@ -1,5 +1,5 @@
 import { type Exchange, type Recording, over } from './cassette.ts';
-import { read } from './read.ts';
+import { type Limits, read } from './read.ts';
 import { write } from './write.ts';
 
 /**
@@ -16,13 +16,14 @@ export class Cassette implements Recording {
     }
 
     /**
-     * The cassette `json` holds. Fields it does not know are passed over, as the format asks of
-     * every reader.
+     * The cassette `json` holds, where it is within `limits`. Fields it does not know are passed
+     * over, as the format asks of every reader. Its length is checked before it is decoded.
      *
-     * @throws {@link ReadError} where `json` is no cassette of {@link VERSION}.
+     * @throws {@link ReadError} where `json` is longer than `limits` let it be, or is no cassette of
+     * {@link VERSION}.
      */
-    static fromJson(json: string): Cassette {
-        const { exchanges, recordedAt } = read(json);
+    static fromJson(json: string, limits: Limits = {}): Cassette {
+        const { exchanges, recordedAt } = read(json, limits);
         return new Cassette(exchanges, recordedAt);
     }
 

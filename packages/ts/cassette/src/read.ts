@@ -15,8 +15,22 @@ import { parsed } from './parse.ts';
 /** The version of the format this reads and writes, and the only one it reads. */
 export const VERSION = 1;
 
-/** The longest file that is read and written, in bytes of UTF-8: 16 MiB. */
-export const LONGEST: number = 16 << 20;
+/** 16 MiB, the most bytes of UTF-8 a file has by default. */
+export const BYTES: number = 16 << 20;
+
+/**
+ * How much of a cassette is read.
+ *
+ * A cassette is a file a test reads on every run, which someone else may have written, and it is
+ * read whole into memory before a byte of it is replayed. So its length in bytes of UTF-8 is
+ * bounded, and checked before it is decoded. A file past the bound is refused whole. By default
+ * {@link BYTES}, as in Rust: a recording of a test's exchanges is some kilobytes, and a file past
+ * this was most likely recorded by mistake. What a recorder hands over, and what `toJson` writes,
+ * is read back within the default, so every recording reads within it.
+ */
+export interface Limits {
+    readonly bytes?: number;
+}
 
 /** Why a cassette could not be read, by the kind it has in every language. */
 export type ReadErrorKind = 'too_long' | 'not_json' | 'version' | 'invalid';
@@ -51,9 +65,9 @@ export class ReadError extends Error {
         this.found = more.found;
     }
 
-    /** The file is longer than {@link LONGEST}. */
-    static tooLong(): ReadError {
-        return new ReadError('too_long', `the cassette is longer than ${LONGEST} bytes`);
+    /** The file is longer than its limits let a file be: `limit` bytes. */
+    static tooLong(limit: number): ReadError {
+        return new ReadError('too_long', `the cassette is longer than ${limit} bytes`);
     }
 
     /** The file is not JSON. */
@@ -138,10 +152,15 @@ class At {
     }
 }
 
-/** The recording `json` holds. Fields it does not know are passed over, as the format asks. */
-export function read(json: string): Recording {
-    if (json.length > LONGEST || utf8(json).length > LONGEST) {
-        throw ReadError.tooLong();
+/**
+ * The recording `json` holds, where it is within `limits`. Fields it does not know are passed over,
+ * as the format asks. Its length is checked before it is decoded.
+ */
+export function read(json: string, limits: Limits = {}): Recording {
+    const most = limits.bytes ?? BYTES;
+    // A UTF-16 unit is at least one byte of UTF-8, so a text longer in units is longer in bytes.
+    if (json.length > most || utf8(json).length > most) {
+        throw ReadError.tooLong(most);
     }
     const document = parsed(json);
     if (document === undefined) {

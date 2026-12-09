@@ -38,7 +38,7 @@ export { Cassette } from './file.ts';
 export { Ids } from './ids.ts';
 export { REDACTED, Secret } from '@nightworksio/lunarlight-secret';
 export { Matching, type SameBody } from './matching.ts';
-export { LONGEST, ReadError, type ReadErrorKind, VERSION } from './read.ts';
+export { BYTES, type Limits, ReadError, type ReadErrorKind, VERSION } from './read.ts';
 export type { Clock } from '@nightworksio/lunarlight-clock';
 export { Recorder } from './recorder.ts';
 export { Replay, Strayed, Unanswered } from './replay.ts';

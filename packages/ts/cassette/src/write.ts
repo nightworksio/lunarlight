@@ -49,7 +49,8 @@ function exchange({ request, answer, latencyMs }: Exchange): object {
  * wherever it is written.
  *
  * @throws {@link ReadError} where what it holds is nothing a reader takes, such as a URL that is
- * not absolute: no file is written that cannot be read.
+ * not absolute, or it is longer than the default {@link Limits} let a file be: no file is written
+ * that a reader with its defaults cannot read.
  */
 export function write(recording: Recording): string {
     const file = {

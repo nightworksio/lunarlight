@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { Answered, Cassette, Held, LONGEST, ReadError, VERSION } from '../src/index.ts';
+import { Answered, BYTES, Cassette, Held, ReadError, VERSION } from '../src/index.ts';
 import { isAddress } from '../src/read.ts';
 import { answered, asked, askedWith, exchange, exposed, headers } from './make.ts';
 
@@ -70,17 +70,26 @@ test('what is no cassette is told apart', () => {
     expect(VERSION).toBe(1);
 });
 
-test('a file has a longest length, in bytes', () => {
+test('a file is read within its limits, in bytes', () => {
     const cassette = '{"version":1,"exchanges":[]}';
-    const longest = cassette + ' '.repeat(LONGEST - cassette.length);
+    const longest = cassette + ' '.repeat(BYTES - cassette.length);
     expect(Cassette.fromJson(longest).exchanges).toEqual([]);
     const error = refusal(`${longest} `);
     expect([error.kind, error.message]).toEqual([
         'too_long',
         'the cassette is longer than 16777216 bytes',
     ]);
-    expect(refusal(`${cassette}${' '.repeat(LONGEST - cassette.length - 1)}é`).kind).toBe(
-        'too_long',
+    expect(refusal(`${cassette}${' '.repeat(BYTES - cassette.length - 1)}é`).kind).toBe('too_long');
+    const set = { bytes: cassette.length };
+    expect(Cassette.fromJson(cassette, set).exchanges).toEqual([]);
+    expect(() => Cassette.fromJson(`${cassette} `, set)).toThrow(
+        'the cassette is longer than 28 bytes',
+    );
+    expect(() => Cassette.fromJson(`${cassette.slice(0, -1)}é`, set)).toThrow(
+        'the cassette is longer than 28 bytes',
+    );
+    expect(() => Cassette.fromJson('not json', { bytes: 7 })).toThrow(
+        'the cassette is longer than 7 bytes',
     );
 });
 

@@ -112,10 +112,13 @@ export async function answer(input: Fields): Promise<unknown> {
         'repeating',
         'in_order',
         'matching',
+        'limits',
     ]);
     const written = file === undefined ? JSON.stringify(cassette) : text(file);
-    const found = Cassette.fromJson(written);
-    if (file !== undefined && found.toJson() !== written) {
+    const limits = input['limits'] as { bytes: number } | undefined;
+    const found = Cassette.fromJson(written, limits);
+    // A vector that sets the limits is not held to writing the file again.
+    if (file !== undefined && limits === undefined && found.toJson() !== written) {
         throw new Error(`${found.toJson()}\nis written otherwise than\n${written}`);
     }
     return input['requests'] === undefined ? read(found) : await replayed(found, input);
