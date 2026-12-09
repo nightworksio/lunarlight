@@ -10,7 +10,7 @@ import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
 import { takes } from '../src/agreement.ts';
-import { agreementPublic, openCoded, openPush, sealCoded, sealPush } from '../src/index.ts';
+import { agreed, agreementPublic, openCoded, openPush, sealCoded, sealPush } from '../src/index.ts';
 
 /** The browser's private key and authentication secret of RFC 8291, section 5. */
 const RECEIVER = 'q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94';
@@ -59,6 +59,10 @@ test('what the coding cannot write is refused', async () => {
     expect((await failure(() => sealPush(to, utf8('x'), Number.MAX_SAFE_INTEGER))).kind).toBe(
         'too_long',
     );
+    // A padding that is no whole number of bytes is no count Rust could be handed.
+    for (const padding of [1.5, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 53]) {
+        expect((await failure(() => sealPush(to, utf8('x'), padding))).kind).toBe('too_long');
+    }
     const key = SharedKey.of(SecretBytes.named('IKM', utf8('keying material')));
     const none = (): void => {
         throw new Error('no bytes');
@@ -88,4 +92,9 @@ test('a scalar of the curve is not zero and below its order', async () => {
     const zero = AgreementPrivateKey.of(SecretBytes.named('ZERO', new Uint8Array(32)));
     const error = await failure(() => agreementPublic(zero));
     expect([error.kind, error.secretName]).toEqual(['refused', 'ZERO']);
+});
+
+test('an agreed secret is named after no secret, as Rust’s and PHP’s is not', async () => {
+    const secret = await agreed(receiver(), await agreementPublic(receiver()));
+    expect([secret.name(), String(secret)]).toEqual([undefined, '[REDACTED]']);
 });

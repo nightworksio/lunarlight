@@ -204,8 +204,9 @@ async function opened(
  * scalar is drawn first from `random`, the host's where none is given, 32 bytes read big-endian,
  * drawn again where it is zero or not below the curve's order, at most four times; then the 16
  * bytes of the salt. It throws a {@link CryptoError}: `too_long` past {@link MOST_PUSH_BYTES},
- * which is asked first; `refused` for a browser key off the curve; `unsealable` where `random`
- * gives no bytes or four draws give no scalar.
+ * which is asked first, and for a padding that is no whole number of bytes, which Rust's count of
+ * bytes cannot be, so none is sealed for it; `refused` for a browser key off the curve;
+ * `unsealable` where `random` gives no bytes or four draws give no scalar.
  */
 export async function sealPush(
     to: Subscription,
@@ -213,7 +214,7 @@ export async function sealPush(
     padding = 0,
     random: Random = HOST,
 ): Promise<Bytes> {
-    if (padding < 0 || plain.length > MOST_PUSH_BYTES - padding) {
+    if (!Number.isSafeInteger(padding) || padding < 0 || plain.length > MOST_PUSH_BYTES - padding) {
         throw new CryptoError('too_long');
     }
     const browser = (await publicKey(to.public.bytes())) ?? throwing(new CryptoError('refused'));

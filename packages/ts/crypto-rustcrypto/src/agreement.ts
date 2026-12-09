@@ -70,8 +70,9 @@ export async function agree(key: CryptoKey, other: CryptoKey): Promise<Bytes> {
 }
 
 /**
- * The secret `key` agrees with `other`, as a shared key named after `key`'s secret: refused where
- * `other` is not on the curve or `key` is not a scalar of it.
+ * The secret `key` agrees with `other`, as a shared key that is named after no secret, as Rust's
+ * and PHP's agreed secret is not: refused where `other` is not on the curve or `key` is not a
+ * scalar of it.
  */
 export async function agreed(
     key: AgreementPrivateKey,
@@ -80,7 +81,7 @@ export async function agreed(
     const refused = new CryptoError('refused', key.name());
     const ours = (await privateKey(key.exposeBytes())) ?? throwing(refused);
     const theirs = (await publicKey(other.bytes())) ?? throwing(refused);
-    return SharedKey.of(new SecretBytes(await agree(ours, theirs), key.name()));
+    return SharedKey.of(SecretBytes.of(await agree(ours, theirs)));
 }
 
 /** The public half of `key`: refused where it is not a scalar of the curve. */
