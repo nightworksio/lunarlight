@@ -27,6 +27,9 @@
 //! Every reader is bounded: a field is read only up to the bytes its caller
 //! allows, and decoding that grows faster than the text is refused before
 //! it starts.
+//!
+//! With the `problem` feature, which is off by default, every error here
+//! explains itself as a `lunarlight_problem::Problem`.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each
@@ -37,6 +40,8 @@ pub mod cavage;
 pub mod digest;
 pub mod message;
 pub mod multibase;
+#[cfg(feature = "problem")]
+mod problem;
 pub mod proof;
 #[cfg(test)]
 mod testing;

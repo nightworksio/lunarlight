@@ -9,6 +9,12 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[features]
+# Each error converts into a `lunarlight_problem::Problem`, and a key the
+# implementation refused as the crypto crate explains it. Off by default, so
+# that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem", "lunarlight-crypto/problem"]
+
 [dependencies]
 # An algorithm's name found by the name a header writes it as.
 lunarlight-named.workspace = true
@@ -25,6 +31,7 @@ lunarlight-crypto.workspace = true
 lunarlight-http.workspace = true
 # The canonical form a proof is made over.
 lunarlight-json.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
 # A signature base holds the fields it covers, a credential among them.
 lunarlight-secret.workspace = true
 # The digest of a body.

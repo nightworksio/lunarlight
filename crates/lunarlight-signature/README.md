@@ -30,6 +30,9 @@ Every reader is bounded: a field is read only up to the bytes its caller
 allows, and decoding that grows faster than the text is refused before
 it starts.
 
+With the `problem` feature, which is off by default, every error here
+explains itself as a `lunarlight_problem::Problem`.
+
 ## Lunarlight
 
 One of [Lunarlight](../../README.md)'s independent components: take it alone,

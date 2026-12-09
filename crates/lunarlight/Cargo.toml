@@ -190,6 +190,7 @@ problem = [
   "lunarlight-pace?/problem",
   "lunarlight-redact?/problem",
   "lunarlight-schedule?/problem",
+  "lunarlight-signature?/problem",
   "lunarlight-sse?/problem",
   "lunarlight-statement?/problem",
   "lunarlight-store?/problem",
