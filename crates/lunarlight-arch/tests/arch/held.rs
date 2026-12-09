@@ -1,16 +1,16 @@
 use std::path::{Path, PathBuf};
 
-use lunarlight_arch::table::{CARRIERS, TABLE};
+use lunarlight_arch::table::{CARRIERS, SPEC, TABLE};
 use lunarlight_arch::{
-    Workspace, graph, manifests, readmes, runners, shape, source, umbrella, vectors, versions,
-    workspace,
+    Workspace, graph, manifests, readmes, runners, shape, source, spec, umbrella, vectors,
+    versions, workspace,
 };
 
 /// The root workspace, with the crates of every workspace the table lists
 /// below it among its packages. Each of those is a workspace of its own so
 /// that nothing here needs what it builds with, and it keeps the rules all
 /// the same: `cargo metadata` reads its graph without building it.
-fn workspace() -> Workspace {
+pub(crate) fn workspace() -> Workspace {
     Workspace::read_every(&root(), &TABLE).expect("cargo metadata describes every workspace")
 }
 
@@ -30,7 +30,7 @@ const OPEN: &[&str] = &[];
 
 /// Fails with every sentence on a line of its own, so one run names every
 /// place a rule is broken. A sentence of [`OPEN`] is passed over.
-fn held(rule: &str, broken: &[String]) {
+pub(crate) fn held(rule: &str, broken: &[String]) {
     let new: Vec<&str> = broken
         .iter()
         .map(String::as_str)
@@ -85,6 +85,7 @@ fn every_open_finding_is_still_found() {
     found.extend(
         umbrella::findings(&TABLE, &workspace, &CARRIERS).expect("every library can be read"),
     );
+    found.extend(spec::findings(&TABLE, &SPEC, &workspace).expect("the specification can be read"));
     let mended: Vec<&str> = OPEN
         .iter()
         .copied()

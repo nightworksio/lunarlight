@@ -11,6 +11,7 @@
 //! table, and the two change together.
 
 use crate::layout::{Allows, Bans, Reach, Role, Row, Table};
+use crate::spec::{Binding, Language, Part, Spec};
 use crate::umbrella::{Carrier, Carriers};
 
 /// The layers of SPEC 2.2, lowest first.
@@ -624,6 +625,85 @@ pub const TABLE: Table<Layer> = Table {
     // Nothing is published before 0.1.0, which the root manifest says for
     // every crate at once.
     unpublished: false,
+};
+
+/// Where SPEC.md and the files of its layers name the components, and the
+/// words they say which have twins in. SPEC 2.2's diagram has a line for
+/// each layer, a file in `.docs/spec/` describes the components of each of
+/// the five, and SPEC 2.3's table says which have a package in PHP and in
+/// TypeScript and which the extension and the module carry.
+pub const SPEC: Spec<Layer> = Spec {
+    file: "SPEC.md",
+    diagram: "### 2.2 ",
+    bindings: "### 2.3 ",
+    parts: &[
+        Part {
+            layer: Layer::Base,
+            label: "L0 base",
+            file: Some(".docs/spec/l0.md"),
+        },
+        Part {
+            layer: Layer::Values,
+            label: "L1 values",
+            file: Some(".docs/spec/l1.md"),
+        },
+        Part {
+            layer: Layer::Engines,
+            label: "L2 engines",
+            file: Some(".docs/spec/l2.md"),
+        },
+        Part {
+            layer: Layer::Edges,
+            label: "L3 edges",
+            file: Some(".docs/spec/l3.md"),
+        },
+        Part {
+            layer: Layer::Proof,
+            label: "L4 proof",
+            file: Some(".docs/spec/l4.md"),
+        },
+        Part {
+            layer: Layer::Umbrella,
+            label: "umbrella",
+            file: None,
+        },
+        Part {
+            layer: Layer::Bindings,
+            label: "bindings",
+            file: None,
+        },
+        Part {
+            layer: Layer::Harnesses,
+            label: "harnesses",
+            file: None,
+        },
+    ],
+    languages: &[
+        Language {
+            word: "PHP",
+            column: "PHP",
+            directory: "packages/php",
+            manifest: "composer.json",
+        },
+        Language {
+            word: "TS",
+            column: "TypeScript",
+            directory: "packages/ts",
+            manifest: "package.json",
+        },
+    ],
+    carriers: &[
+        Binding {
+            name: "lunarlight-php",
+            word: "ext",
+            column: "`ext-lunarlight`",
+        },
+        Binding {
+            name: "lunarlight-wasm",
+            word: "wasm",
+            column: "wasm module",
+        },
+    ],
 };
 
 /// The row for `name`, if the table places it.

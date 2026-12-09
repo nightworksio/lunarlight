@@ -1,0 +1,607 @@
+//! The specification names exactly the components the table places, and
+//! says truly which have twins.
+//!
+//! A reader learns what a workspace holds from its specification before its
+//! code: the diagram of the layers, the table of what each binding and each
+//! other language carries, and a section for each component. Written by
+//! hand beside a table that the build reads, they drift with the first
+//! component added or the first twin written. So [`findings`] holds each to
+//! the table and to the tree:
+//!
+//! - the diagram of [`Spec::diagram`] names, on the line of each layer,
+//!   every crate the table places in it and no other, an adapter in the
+//!   `(+ …)` after its component, and a name such as `store-<backend>`
+//!   standing for every crate of its layer that starts so and is not named;
+//! - each `## ` heading of a layer's file starts with the layer's word and
+//!   names crates of that layer alone, every core crate of the layer in one
+//!   of them, and an adapter only beside the crate it adapts. A heading
+//!   that ends in `(Rust only)` names crates no other language has a
+//!   package of, and one whose crates have none says so; one that ends in
+//!   `(Rust + PHP + TS, ext + wasm)` or a part of it says which languages
+//!   have a package and which bindings carry each crate it names;
+//! - the table of [`Spec::bindings`] names a component where it has a
+//!   package in another language or a binding carries it, and says so in
+//!   each column, and its row that names no component says `no` in each.
+//!
+//! A package is a directory of the component's short name under a
+//! language's directory with that language's manifest in it; a binding
+//! carries a component where it has a feature of the component's short
+//! name.
+
+use std::path::Path;
+
+use crate::layout::{Role, Table};
+use crate::workspace::{ReadError, Workspace};
+
+/// Where a workspace's specification names its components, and the words
+/// it says which have twins in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Spec<L: 'static> {
+    /// The file the diagram and the table are in, from the root.
+    pub file: &'static str,
+    /// The start of the heading of the section whose first fenced block
+    /// is the diagram of the layers, such as `### 2.2`.
+    pub diagram: &'static str,
+    /// The start of the heading of the section whose table says which
+    /// components have twins and which a binding carries.
+    pub bindings: &'static str,
+    /// Each line of the diagram, by its layer.
+    pub parts: &'static [Part<L>],
+    /// The languages a component may have a package in.
+    pub languages: &'static [Language],
+    /// The crates that carry components to another language.
+    pub carriers: &'static [Binding],
+}
+
+/// One layer as the specification writes it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Part<L> {
+    /// The layer.
+    pub layer: L,
+    /// What its line of the diagram starts with, such as `L0 base`. The
+    /// first word starts each heading of its file.
+    pub label: &'static str,
+    /// The file that has a section for each of its components, from the
+    /// root, where it has one.
+    pub file: Option<&'static str>,
+}
+
+/// A language a component may have a twin in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Language {
+    /// The word a heading names it by, such as `TS`.
+    pub word: &'static str,
+    /// The header of its column in the table, such as `TypeScript`.
+    pub column: &'static str,
+    /// The directory its packages are in, from the root.
+    pub directory: &'static str,
+    /// The file that makes a directory there a package.
+    pub manifest: &'static str,
+}
+
+/// A crate that carries components to another language.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Binding {
+    /// The crate's package name.
+    pub name: &'static str,
+    /// The word a heading names it by, such as `ext`.
+    pub word: &'static str,
+    /// The header of its column in the table.
+    pub column: &'static str,
+}
+
+/// A crate of the table as the specification is judged by it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Crate {
+    /// Its package name.
+    name: &'static str,
+    /// Its name without the table's prefix.
+    short: &'static str,
+    /// Which of the parts it is on.
+    part: usize,
+    /// Its role.
+    role: Role,
+    /// The words of the languages it has a package in, in their order.
+    packages: Vec<&'static str>,
+    /// The words of the bindings that carry it, in their order.
+    carried: Vec<&'static str>,
+}
+
+impl Crate {
+    /// What a heading that names it says of it: `Rust only`, or the
+    /// languages it has a package in, and after a comma the bindings that
+    /// carry it.
+    fn said(&self) -> String {
+        if self.packages.is_empty() && self.carried.is_empty() {
+            return "Rust only".to_owned();
+        }
+        let mut said = ["Rust"]
+            .iter()
+            .chain(&self.packages)
+            .copied()
+            .collect::<Vec<_>>()
+            .join(" + ");
+        if !self.carried.is_empty() {
+            said.push_str(", ");
+            said.push_str(&self.carried.join(" + "));
+        }
+        said
+    }
+
+    /// Whether it is a component another language could have: a core crate
+    /// or an adapter.
+    fn component(&self) -> bool {
+        matches!(self.role, Role::Core | Role::Adapter { .. })
+    }
+}
+
+/// What the rules know while they read the specification.
+struct Known<'k> {
+    crates: &'k [Crate],
+    labels: Vec<&'static str>,
+    languages: &'static [Language],
+    carriers: &'static [Binding],
+}
+
+/// Every place the specification names a crate the table does not place
+/// there, leaves one out, or says wrongly which languages and bindings
+/// have one, each as a sentence.
+///
+/// # Errors
+///
+/// When the specification, a layer's file or a directory of packages
+/// cannot be read.
+pub fn findings<L: PartialEq>(
+    table: &Table<L>,
+    spec: &Spec<L>,
+    workspace: &Workspace,
+) -> Result<Vec<String>, ReadError> {
+    let root = &workspace.root;
+    let crates: Vec<Crate> = table
+        .rows
+        .iter()
+        .filter_map(|row| {
+            let part = spec.parts.iter().position(|part| part.layer == row.layer)?;
+            let short = row.name.strip_prefix(table.prefix).unwrap_or(row.name);
+            Some(Crate {
+                name: row.name,
+                short,
+                part,
+                role: row.role,
+                packages: spec
+                    .languages
+                    .iter()
+                    .filter(|language| {
+                        root.join(language.directory)
+                            .join(short)
+                            .join(language.manifest)
+                            .is_file()
+                    })
+                    .map(|language| language.word)
+                    .collect(),
+                carried: spec
+                    .carriers
+                    .iter()
+                    .filter(|binding| {
+                        workspace.packages.iter().any(|package| {
+                            package.name == binding.name && package.features.contains_key(short)
+                        })
+                    })
+                    .map(|binding| binding.word)
+                    .collect(),
+            })
+        })
+        .collect();
+    let known = Known {
+        crates: &crates,
+        labels: spec.parts.iter().map(|part| part.label).collect(),
+        languages: spec.languages,
+        carriers: spec.carriers,
+    };
+    let text = read(&root.join(spec.file))?;
+    let mut found = diagram(
+        &known,
+        spec.file,
+        &section(&text, spec.diagram),
+        spec.diagram,
+    );
+    found.extend(bindings(
+        &known,
+        spec.file,
+        &section(&text, spec.bindings),
+        spec.bindings,
+    ));
+    for (part, file) in spec
+        .parts
+        .iter()
+        .enumerate()
+        .filter_map(|(at, part)| Some((at, part.file?)))
+    {
+        found.extend(headings(&known, part, file, &read(&root.join(file))?));
+    }
+    Ok(found)
+}
+
+/// The lines of the section whose heading starts with `heading`, each with
+/// its number, up to the next heading of its level or a higher one. None
+/// where no heading starts so.
+fn section<'t>(text: &'t str, heading: &str) -> Vec<(usize, &'t str)> {
+    let level = heading.len() - heading.trim_start_matches('#').len();
+    let mut lines = text.lines().enumerate().map(|(at, line)| (at + 1, line));
+    if !lines.any(|(_, line)| line.starts_with(heading)) {
+        return Vec::new();
+    }
+    lines
+        .take_while(|(_, line)| {
+            let marks = line.len() - line.trim_start_matches('#').len();
+            marks == 0 || marks > level
+        })
+        .collect()
+}
+
+/// The text between each pair of backticks in `text`.
+fn spans(text: &str) -> Vec<&str> {
+    text.split('`').skip(1).step_by(2).collect()
+}
+
+/// The names a line of the diagram lists after its label: parted by `·`,
+/// `,` and white space, with what a `(+ …)` holds among them and any other
+/// parenthesis left out, as `php (ext-lunarlight)` glosses its name.
+fn listed(text: &str) -> Vec<&str> {
+    let mut kept = Vec::new();
+    let mut rest = text;
+    while let Some((before, after)) = rest.split_once('(') {
+        kept.push(before);
+        let (inside, after) = after.split_once(')').unwrap_or((after, ""));
+        if let Some(adapters) = inside.trim_start().strip_prefix('+') {
+            kept.push(adapters);
+        }
+        rest = after;
+    }
+    kept.push(rest);
+    kept.iter()
+        .flat_map(|part| part.split(|c: char| c.is_whitespace() || c == '·' || c == ','))
+        .filter(|name| !name.is_empty())
+        .collect()
+}
+
+/// Every way the diagram, the first fenced block of `lines`, differs from
+/// the table.
+fn diagram(known: &Known, file: &str, lines: &[(usize, &str)], heading: &str) -> Vec<String> {
+    let heading = heading.trim();
+    let block: Vec<&(usize, &str)> = lines
+        .iter()
+        .skip_while(|(_, line)| !line.starts_with("```"))
+        .skip(1)
+        .take_while(|(_, line)| !line.starts_with("```"))
+        .collect();
+    if block.is_empty() {
+        return vec![format!(
+            "{file} has no diagram of the layers under `{heading}`"
+        )];
+    }
+    let mut found = Vec::new();
+    let mut named: Vec<Vec<(usize, &str)>> = vec![Vec::new(); known.labels.len()];
+    let mut current = None;
+    for &&(number, line) in &block {
+        let rest = if line.starts_with(char::is_whitespace) {
+            Some(line)
+        } else {
+            current = known.labels.iter().position(|label| {
+                line.strip_prefix(label)
+                    .is_some_and(|rest| rest.is_empty() || rest.starts_with(char::is_whitespace))
+            });
+            current.and_then(|at| line.get(known.labels.get(at)?.len()..))
+        };
+        let (Some(rest), Some(part)) = (rest, current.and_then(|at| named.get_mut(at))) else {
+            found.push(format!(
+                "{file}:{number}: the diagram's line is of no layer"
+            ));
+            continue;
+        };
+        part.extend(listed(rest).into_iter().map(|name| (number, name)));
+    }
+    for (at, names) in named.iter().enumerate() {
+        found.extend(part_named(known, file, at, names));
+    }
+    found
+}
+
+/// Every way the names of one part of the diagram differ from the crates the
+/// table places on it.
+fn part_named(known: &Known, file: &str, part: usize, names: &[(usize, &str)]) -> Vec<String> {
+    let label = known.labels.get(part).copied().unwrap_or_default();
+    let placed: Vec<&Crate> = known
+        .crates
+        .iter()
+        .filter(|placed| placed.part == part)
+        .collect();
+    let literal = |name: &str| !name.contains('<');
+    let mut found = Vec::new();
+    for (index, &(number, name)) in names.iter().enumerate() {
+        if names.iter().take(index).any(|(_, before)| *before == name) {
+            found.push(format!("{file}:{number}: the diagram names `{name}` twice"));
+        } else if literal(name) && !placed.iter().any(|placed| placed.short == name) {
+            found.push(format!(
+                "{file}:{number}: the diagram names `{name}` in {label}, where the table places no such crate"
+            ));
+        } else if let Some((stem, _)) = name.split_once('<')
+            && !placed.iter().any(|placed| {
+                placed.short.starts_with(stem)
+                    && !names.iter().any(|(_, other)| *other == placed.short)
+            })
+        {
+            found.push(format!(
+                "{file}:{number}: the diagram's `{name}` stands for no crate of {label} the line leaves out"
+            ));
+        }
+    }
+    for placed in placed {
+        let covered = names.iter().any(|(_, name)| {
+            *name == placed.short
+                || name
+                    .split_once('<')
+                    .is_some_and(|(stem, _)| placed.short.starts_with(stem))
+        });
+        if !covered {
+            found.push(format!(
+                "{file}: the diagram leaves `{}` out of {label}",
+                placed.short
+            ));
+        }
+    }
+    found
+}
+
+/// The cells of a row of a Markdown table, trimmed.
+fn cells(line: &str) -> Vec<&str> {
+    let inner = line.trim().trim_start_matches('|').trim_end_matches('|');
+    inner.split('|').map(str::trim).collect()
+}
+
+/// A column of the table of bindings, and how a component's cell in it
+/// is read.
+struct Column {
+    /// Its header.
+    header: &'static str,
+    /// Where it is in a row.
+    index: usize,
+    /// The word of the language or the binding it is about.
+    word: &'static str,
+    /// Whether it is about a binding, whose cell starts with `yes` where
+    /// the binding carries the component; a language's cell is `package`.
+    binding: bool,
+}
+
+impl Column {
+    /// Whether `placed` has what the column is about.
+    fn holds(&self, placed: &Crate) -> bool {
+        if self.binding {
+            placed.carried.contains(&self.word)
+        } else {
+            placed.packages.contains(&self.word)
+        }
+    }
+
+    /// The word its cell starts with for a component that has what it is
+    /// about.
+    const fn yes(&self) -> &'static str {
+        if self.binding { "yes" } else { "package" }
+    }
+
+    /// Whether `cell` says what is true of `placed`: `no` where it has
+    /// nothing, and otherwise [`yes`](Self::yes), which a binding's cell
+    /// may say more after.
+    fn says(&self, cell: &str, placed: &Crate) -> bool {
+        match (self.holds(placed), self.binding) {
+            (false, _) => cell == "no",
+            (true, true) => cell.starts_with(self.yes()),
+            (true, false) => cell == self.yes(),
+        }
+    }
+}
+
+/// Every way the table of `lines` says otherwise than the tree which
+/// components have a package and which a binding carries, or leaves out one
+/// that has either.
+fn bindings(known: &Known, file: &str, lines: &[(usize, &str)], heading: &str) -> Vec<String> {
+    let heading = heading.trim();
+    let mut rows = lines.iter().filter(|(_, line)| line.starts_with('|'));
+    let Some(header) = rows.next().map(|(_, line)| cells(line)) else {
+        return vec![format!("{file} has no table under `{heading}`")];
+    };
+    let mut found = Vec::new();
+    let wanted = known
+        .languages
+        .iter()
+        .map(|language| (language.column, language.word, false))
+        .chain(
+            known
+                .carriers
+                .iter()
+                .map(|binding| (binding.column, binding.word, true)),
+        );
+    let mut columns = Vec::new();
+    for (header_of, word, binding) in wanted {
+        match header.iter().position(|cell| *cell == header_of) {
+            Some(index) => columns.push(Column {
+                header: header_of,
+                index,
+                word,
+                binding,
+            }),
+            None => found.push(format!(
+                "{file}: the table under `{heading}` has no column {header_of}"
+            )),
+        }
+    }
+    let mut seen: Vec<&str> = Vec::new();
+    for &(number, line) in rows {
+        let row = cells(line);
+        if row
+            .iter()
+            .all(|cell| !cell.is_empty() && cell.chars().all(|c| matches!(c, '-' | ':')))
+        {
+            continue;
+        }
+        let names = spans(row.first().copied().unwrap_or_default());
+        for column in &columns {
+            let cell = row.get(column.index).copied().unwrap_or_default();
+            if names.is_empty() && cell != "no" {
+                found.push(format!(
+                    "{file}:{number}: the row of no component says `{cell}` under {}",
+                    column.header
+                ));
+            }
+            for placed in names.iter().filter_map(|name| {
+                known
+                    .crates
+                    .iter()
+                    .find(|placed| placed.component() && placed.short == *name)
+            }) {
+                if !column.says(cell, placed) {
+                    let should = if column.holds(placed) {
+                        column.yes()
+                    } else {
+                        "no"
+                    };
+                    found.push(format!(
+                        "{file}:{number}: the table says `{cell}` under {} for `{}`, which is `{should}`",
+                        column.header, placed.short
+                    ));
+                }
+            }
+        }
+        for name in names {
+            if seen.contains(&name) {
+                found.push(format!("{file}:{number}: the table names `{name}` twice"));
+            } else if !known
+                .crates
+                .iter()
+                .any(|placed| placed.component() && placed.short == name)
+            {
+                found.push(format!(
+                    "{file}:{number}: the table names `{name}`, which is no component of the table's"
+                ));
+            }
+            seen.push(name);
+        }
+    }
+    for placed in known.crates.iter().filter(|placed| placed.component()) {
+        if (!placed.packages.is_empty() || !placed.carried.is_empty())
+            && !seen.contains(&placed.short)
+        {
+            found.push(format!(
+                "{file}: the table under `{heading}` leaves out `{}`, which is ({})",
+                placed.short,
+                placed.said()
+            ));
+        }
+    }
+    found
+}
+
+/// Every way the headings of the file of `part` differ from the crates the
+/// table places on it, or say otherwise than the tree which languages and
+/// bindings have each.
+fn headings(known: &Known, part: usize, file: &str, text: &str) -> Vec<String> {
+    let label = known.labels.get(part).copied().unwrap_or_default();
+    let word = label.split_whitespace().next().unwrap_or_default();
+    let mut found = Vec::new();
+    let mut seen: Vec<(&str, usize)> = Vec::new();
+    for (number, line) in text
+        .lines()
+        .enumerate()
+        .map(|(at, line)| (at + 1, line))
+        .filter(|(_, line)| line.starts_with("## "))
+    {
+        let Some(rest) = line
+            .strip_prefix("## ")
+            .and_then(|rest| rest.strip_prefix(word))
+            .filter(|rest| rest.starts_with(' '))
+        else {
+            found.push(format!("{file}:{number}: the heading is not of {label}"));
+            continue;
+        };
+        let (names, said) = match rest.trim_end().strip_suffix(')') {
+            Some(open) => match open.rsplit_once("(Rust") {
+                Some((names, said)) => (names, Some(format!("Rust{said}"))),
+                None => (rest, None),
+            },
+            None => (rest, None),
+        };
+        let crates: Vec<&Crate> = spans(names)
+            .into_iter()
+            .filter_map(|name| {
+                let placed = known
+                    .crates
+                    .iter()
+                    .find(|placed| placed.name == name && placed.part == part);
+                if placed.is_none() {
+                    found.push(format!(
+                        "{file}:{number}: the heading names `{name}`, which the table does not place in {label}"
+                    ));
+                } else if let Some((_, first)) = seen.iter().find(|(before, _)| *before == name) {
+                    found.push(format!(
+                        "{file}:{number}: the heading names `{name}`, which line {first} names"
+                    ));
+                } else {
+                    seen.push((name, number));
+                }
+                placed
+            })
+            .collect();
+        if crates.is_empty() {
+            found.push(format!(
+                "{file}:{number}: the heading names no crate of {label}"
+            ));
+        }
+        for placed in &crates {
+            if let Role::Adapter { of } = placed.role
+                && !crates.iter().any(|other| other.name == of)
+            {
+                found.push(format!(
+                    "{file}:{number}: the heading names `{}` without `{of}`, which it adapts",
+                    placed.name
+                ));
+            }
+            match &said {
+                Some(said) if *said != placed.said() => found.push(format!(
+                    "{file}:{number}: the heading says ({said}) of `{}`, which is ({})",
+                    placed.name,
+                    placed.said()
+                )),
+                None if crates.iter().all(|placed| placed.said() == "Rust only") => {
+                    found.push(format!(
+                        "{file}:{number}: the heading says nothing of `{}`, which is (Rust only)",
+                        placed.name
+                    ));
+                }
+                Some(_) | None => {}
+            }
+        }
+    }
+    for placed in known
+        .crates
+        .iter()
+        .filter(|placed| placed.part == part && placed.role == Role::Core)
+    {
+        if !seen.iter().any(|(name, _)| *name == placed.name) {
+            found.push(format!(
+                "{file}: no heading names `{}`, which the table places in {label}",
+                placed.name
+            ));
+        }
+    }
+    found
+}
+
+fn read(path: &Path) -> Result<String, ReadError> {
+    std::fs::read_to_string(path).map_err(|source| ReadError::Io {
+        path: path.to_path_buf(),
+        source,
+    })
+}
+
+#[cfg(test)]
+mod tests;

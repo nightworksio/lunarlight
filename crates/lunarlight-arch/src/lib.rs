@@ -34,6 +34,10 @@
 //!   the umbrella crate and the bindings: each component they carry is on
 //!   by default and in its layer's feature, and the umbrella carries and
 //!   re-exports every component and names nothing else.
+//! - [`spec`] reads the specification beside the table: its diagram of
+//!   the layers, its table of twins and bindings, and the heading of each
+//!   component's section name exactly the crates the table places, and say
+//!   truly which have a package in another language.
 //! - [`versions`] reads every version written by hand, in a manifest, a
 //!   `package.json`, a `composer.json` or a constant of a PHP or TypeScript
 //!   package, and holds each to the root manifest's.
@@ -58,6 +62,7 @@ pub mod readmes;
 pub mod runners;
 pub mod shape;
 pub mod source;
+pub mod spec;
 pub mod table;
 pub mod umbrella;
 pub mod vectors;
