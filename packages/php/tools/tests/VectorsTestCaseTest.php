@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Tools\Tests;
 
+use Lunarlight\Tools\Files;
 use Lunarlight\Tools\Vector;
 use PHPUnit\Framework\ExpectationFailedException;
 use PHPUnit\Framework\TestCase;
@@ -18,6 +19,13 @@ final class VectorsTestCaseTest extends TestCase
     public function testARunnerThatRunsNoCaseHasNoKind(): void
     {
         self::assertSame('', new Runner('testTheVectorIsAnswered')->kindOfItsCase());
+    }
+
+    public function testARunnerKnowsItsCaseSKindByTheCaseSFirstDirectory(): void
+    {
+        $runner = new Runner('testTheVectorIsAnswered');
+        $runner->setData('keys', [Files::repository('vectors/redact') . '/keys/a-case.json']);
+        self::assertSame('keys', $runner->kindOfItsCase());
     }
 
     public function testAVectorIsAnsweredAndAllOfItRead(): void
