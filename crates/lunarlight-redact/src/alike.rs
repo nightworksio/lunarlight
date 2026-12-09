@@ -12,6 +12,7 @@ use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::fmt;
 
+use lunarlight_json::Pointer;
 use serde_json::{Map, Number, Value};
 
 /// Which values are held to their shape alone.
@@ -255,7 +256,7 @@ impl Places {
         self.0.len().saturating_sub(1)
     }
 
-    /// The JSON Pointer of the place `at`.
+    /// The JSON Pointer of the place `at`, as `lunarlight-json` writes one.
     fn pointer(&self, mut at: usize) -> String {
         let mut tokens = Vec::new();
         while let Some((within, token)) = self.0.get(at) {
@@ -265,11 +266,8 @@ impl Places {
         tokens
             .iter()
             .rev()
-            .fold(String::new(), |mut pointer, token| {
-                pointer.push('/');
-                pointer.push_str(&token.replace('~', "~0").replace('/', "~1"));
-                pointer
-            })
+            .fold(Pointer::root(), |pointer, token| pointer.child(*token))
+            .to_string()
     }
 }
 

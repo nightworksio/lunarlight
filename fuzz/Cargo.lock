@@ -964,6 +964,7 @@ dependencies = [
  "jiff",
  "lunarlight-clock",
  "lunarlight-http",
+ "lunarlight-json",
  "lunarlight-named",
  "lunarlight-secret",
  "regex",

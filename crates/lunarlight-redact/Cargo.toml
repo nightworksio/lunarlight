@@ -26,6 +26,9 @@ lunarlight-clock.workspace = true
 # A value's spelling in a URL and in a form, and a percent-encoded secret
 # read again, by http's one encoder and its lenient decoder.
 lunarlight-http.workspace = true
+# Where two values differ is written as a JSON Pointer, as the json crate
+# writes one.
+lunarlight-json.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 regex.workspace = true
