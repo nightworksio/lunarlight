@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Mail;
 
+use LogicException;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
 use SensitiveParameter;
@@ -109,6 +110,20 @@ final readonly class Auth
             'username' => $this->username,
             'credential' => $this->credential->redacted(),
         ];
+    }
+
+    /** @return never */
+    public function __serialize(): array
+    {
+        throw new LogicException('a sign-in is not serialised: expose its credential where it has to be sent');
+    }
+
+    /** @param array<mixed> $data */
+    public function __unserialize(#[SensitiveParameter] array $data): never
+    {
+        throw new LogicException(
+            'a sign-in is not unserialised: make it with Auth::plain, Auth::login or Auth::xoauth2',
+        );
     }
 
     /** A secret holding `value` in base64, named as the credential is. */

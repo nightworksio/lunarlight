@@ -6,6 +6,7 @@ namespace Lunarlight\Mail\Tests;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use LogicException;
 use Lunarlight\Mail\Address;
 use Lunarlight\Mail\Attachment;
 use Lunarlight\Mail\Auth;
@@ -204,6 +205,19 @@ final class MailTest extends TestCase
         $unnamed = Auth::login('user', Secret::of('hunter2'));
         self::assertSame("[REDACTED]\r\n", (string) $unnamed->passwordLine());
         self::assertSame(base64_encode('hunter2') . "\r\n", $unnamed->passwordLine()->expose());
+    }
+
+    public function testASignInIsNeitherSerialisedNorMadeFromASerialisedText(): void
+    {
+        try {
+            serialize(Auth::plain('user', Secret::of('hunter2')));
+            self::fail('a sign-in was serialised');
+        } catch (LogicException $error) {
+            self::assertStringStartsWith('a sign-in is not serialised: ', $error->getMessage());
+        }
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('a sign-in is not unserialised');
+        unserialize('O:' . \strlen(Auth::class) . ':"' . Auth::class . '":0:{}');
     }
 
     public function testADialogueRefusesWhatItDidNotAskFor(): void
