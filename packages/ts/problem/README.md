@@ -98,8 +98,5 @@ jittered. It answers as the Rust crate's `Retry` does. Nothing here waits.
 explain a code, and what a `Retry` waits and says, and `pnpm vectors` runs
 them.
 
-`test/rust/expected.json` holds the digest of what the Rust crate makes of
-each line of `test/rust/inputs.ts`, ten to a line, and the tests hold this
-package to it, in Node and inside workerd. Where the inputs or the Rust rules change, write it
-again with `node problem/test/rust/expect.ts` from `packages/ts`, which builds
-the program in `test/rust/probe` with cargo.
+What the withholder this package re-exports makes of a line is held by
+`vectors/secret/withheld/`, which the secret package answers.
