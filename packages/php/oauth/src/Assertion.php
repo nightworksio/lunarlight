@@ -7,7 +7,7 @@ namespace Lunarlight\OAuth;
 use DateTimeImmutable;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Crypto\Algorithm;
-use Lunarlight\Crypto\Base64Url;
+use Lunarlight\Crypto\Jws;
 use Lunarlight\Json\Json;
 use Lunarlight\Secret\Secret;
 use SensitiveParameter;
@@ -158,8 +158,7 @@ final readonly class Assertion
             $claims[] = ['jti', $this->id];
         }
 
-        return Base64Url::encoded(self::object($header))
-            . '.' . Base64Url::encoded(self::object([...$claims, ...$this->claims]));
+        return Jws::signingInput(self::object($header), self::object([...$claims, ...$this->claims]));
     }
 
     /**
@@ -178,7 +177,7 @@ final readonly class Assertion
             throw Failure::unsigned($thrown);
         }
 
-        return Secret::of("{$input}." . Base64Url::encoded($signature));
+        return Secret::of(Jws::compact($input, $signature));
     }
 
     /**
