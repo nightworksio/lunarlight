@@ -2,7 +2,7 @@ import { inspect } from 'node:util';
 
 import { describe, expect, test } from 'vitest';
 
-import { lineEnd, linesOf, removedFrom } from '../src/lines.ts';
+import { lineEnd, linesOf, removedFrom, trimmed } from '../src/lines.ts';
 import {
     BYTES,
     ConfigError,
@@ -98,6 +98,22 @@ describe('an error', () => {
 });
 
 describe('the lines of a file', () => {
+    test('lose the white space at their edges that Rust trims', () => {
+        // A text with white space inside it first, which a loop that goes on past its edge stops at.
+        const cases: [string, string][] = [
+            ['a b', 'a b'],
+            ['', ''],
+            ['a', 'a'],
+            ['\u3000 a b \f\u0085', 'a b'],
+            [' \t\n', ''],
+            ['\uFEFFx\uFEFF', '\uFEFFx\uFEFF'],
+            ['  ab  ', 'ab'],
+        ];
+        for (const [text, said] of cases) {
+            expect(trimmed(text), JSON.stringify(text)).toBe(said);
+        }
+    });
+
     test('end at a line feed, and take the first line end for a line added', () => {
         expect(
             linesOf('a\r\nb\rc\n\nd', {}).map((line) => [line.start, line.content, line.end]),
