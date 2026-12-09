@@ -158,7 +158,7 @@ final class Jar
             '/[\x00-\x08\x0A-\x1F\x7F]/',
             $part,
         ) !== null;
-        if (array_any([$name, $value, $path, $written], $controlled)) {
+        if (Lists::any([$name, $value, $path, $written], $controlled)) {
             throw new JarError(JarKind::Character);
         }
         if (\strlen($name) + \strlen($value) > SetCookie::MOST_BYTES) {
