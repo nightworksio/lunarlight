@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Redact\Internal;
 
 use JsonException;
+use Lunarlight\Json\Pointer;
 use SensitiveParameter;
 use stdClass;
 
@@ -36,25 +37,25 @@ final readonly class Comparison
     {
         // A comparison still to be made, or, without the values, a difference found while the
         // values before it were still to be compared.
-        $unread = [[$held, $taken, '', true]];
+        $unread = [[$held, $taken, Pointer::root(), true]];
         while (($step = array_pop($unread)) !== null) {
             [$held, $taken, $at, $compared] = $step;
             if (!$compared) {
-                return [$at];
+                return [$at->written()];
             }
             $held = self::read($held);
             $taken = self::read($taken);
             if (\is_string($held) && \is_string($taken)) {
                 $within = $this->texts($held, $taken);
                 if ($within !== null) {
-                    return [$at, ...$within];
+                    return [$at->written(), ...$within];
                 }
             } elseif (\is_array($held) && \is_array($taken)) {
                 if (\count($held) !== \count($taken)) {
-                    $unread[] = [null, null, $at . '/' . min(\count($held), \count($taken)), false];
+                    $unread[] = [null, null, $at->child((string) min(\count($held), \count($taken))), false];
                 }
                 for ($index = min(\count($held), \count($taken)) - 1; $index >= 0; --$index) {
-                    $unread[] = [$held[$index], $taken[$index], "{$at}/{$index}", true];
+                    $unread[] = [$held[$index], $taken[$index], $at->child((string) $index), true];
                 }
             } elseif ($held instanceof stdClass && $taken instanceof stdClass) {
                 $one = (array) $held;
@@ -62,13 +63,13 @@ final readonly class Comparison
                 $names = array_map(strval(...), array_keys($one + $other));
                 rsort($names, SORT_STRING);
                 foreach ($names as $name) {
-                    $place = $at . '/' . strtr($name, ['~' => '~0', '/' => '~1']);
+                    $place = $at->child($name);
                     $unread[] = \array_key_exists($name, $one) && \array_key_exists($name, $other)
                         ? [$one[$name], $other[$name], $place, true]
                         : [null, null, $place, false];
                 }
             } elseif (!self::same($held, $taken)) {
-                return [$at];
+                return [$at->written()];
             }
         }
 
