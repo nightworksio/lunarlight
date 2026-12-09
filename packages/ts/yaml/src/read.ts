@@ -371,7 +371,7 @@ class Reading {
         }
         if (anchor !== 0) {
             // An alias to a key names the value the key's scalar is.
-            const value = held(text, style);
+            const value = held(text, style, true);
             if (value === 'overflow') {
                 return value;
             }
@@ -399,8 +399,8 @@ class Reading {
         // A tagged scalar is text, whatever its tag says, and its tag is as it is written, which
         // white space and comments alone stand between and the other properties.
         const value: Held | 'overflow' = tagged
-            ? { kind: 'string', value: text }
-            : held(text, style);
+            ? { kind: 'string', value: text, style, anchored: anchor !== 0 }
+            : held(text, style, anchor !== 0);
         const tag = tagged ? writtenTag(this.#chars, index) : undefined;
         if (value === 'overflow') {
             return value;
@@ -464,17 +464,20 @@ class Reading {
     }
 }
 
-/** What the scalar `text` is: by the core schema where it is written plainly, and text otherwise. */
-function held(text: string, style: ScalarStyle): Held | 'overflow' {
+/**
+ * What the scalar `text` is: by the core schema where it is written plainly, and text otherwise,
+ * which says how it is written and whether it is `anchored`.
+ */
+function held(text: string, style: ScalarStyle, anchored: boolean): Held | 'overflow' {
     if (style !== 'plain') {
-        return { kind: 'string', value: text };
+        return { kind: 'string', value: text, style, anchored };
     }
     const value = plain(text);
     if (value === OVERFLOW) {
         return 'overflow';
     }
     if (value === undefined) {
-        return { kind: 'string', value: text };
+        return { kind: 'string', value: text, style, anchored };
     }
     if (value === null) {
         return { kind: 'null' };

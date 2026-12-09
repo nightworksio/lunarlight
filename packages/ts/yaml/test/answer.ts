@@ -49,6 +49,22 @@ export function answer(input: Fields): unknown {
                 }
                 return { error: error.kind, at: error.at, line: error.line };
             }
+        case 'node': {
+            let node: Node | undefined = read(yaml, options).root();
+            for (const step of Array.isArray(path) ? path.map((each) => text(each)) : []) {
+                node =
+                    node?.get(step) ?? (/^\d+$/.test(step) ? node?.item(Number(step)) : undefined);
+            }
+            if (node === undefined) {
+                throw new TypeError('the path names no value');
+            }
+            return {
+                at: node.at,
+                text_at: node.textAt(yaml),
+                style: node.style() ?? null,
+                tag: node.tag() ?? null,
+            };
+        }
         case 'edit': {
             const steps = Array.isArray(path) ? path.map((step) => text(step)) : [];
             switch (how) {

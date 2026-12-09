@@ -5,9 +5,10 @@ import { answer } from './answer.ts';
 import { cases, expected } from './cases.ts';
 import { float } from './float.ts';
 
-test('every vector of read/, stream/, suite/, where/ and edit/ is answered', async () => {
+test('every vector of read/, stream/, suite/, where/, node/ and edit/ is answered', async () => {
     const all = cases();
     expect(all.length).toBeGreaterThanOrEqual(400);
+    expect(all.some(({ path }) => path.startsWith('node/'))).toBe(true);
     expect(await failures(all, answer)).toEqual([]);
 });
 

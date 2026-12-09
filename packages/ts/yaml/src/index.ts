@@ -6,7 +6,8 @@
  *   every document of a stream.
  * - A {@link Node} is a value and where it starts in the text: a {@link Value} is a null, a
  *   boolean, an integer as a `bigint`, a float as a `number`, text, a {@link Sequence} or a
- *   {@link Mapping}.
+ *   {@link Mapping}. Text is written in a {@link Style}, and {@link Node.textAt} finds where its
+ *   own text starts, past its anchor and its tag.
  * - {@link Options} hold the bounds: the bytes, the depth and the number of values.
  * - {@link set} writes a scalar at a path with every other byte of the text as it was, comments and
  *   blank lines among them, and {@link put} adds the keys on the way that a block mapping does not
@@ -16,6 +17,15 @@
  */
 
 export { put, type Scalar, set } from './edit.ts';
-export { Document, Key, type Kind, Mapping, Node, Sequence, type Value } from './document.ts';
+export {
+    Document,
+    Key,
+    type Kind,
+    Mapping,
+    Node,
+    Sequence,
+    type Style,
+    type Value,
+} from './document.ts';
 export { type Reason, YamlError } from './error.ts';
 export { BYTES, DEPTH, type Options, read, readAll, VALUES } from './read.ts';

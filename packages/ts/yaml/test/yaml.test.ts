@@ -184,3 +184,27 @@ describe('the options', () => {
         expect(() => readAll('a', { values: Number.NaN })).toThrow(RangeError);
     });
 });
+
+describe("a value's own text", () => {
+    /** The node at `key` of the one document of `text`, read with tags taken. */
+    function at(text: string, key: string) {
+        const node = read(text, { tags: true }).root().get(key);
+        if (node === undefined) {
+            throw new Error(`no ${key}`);
+        }
+        return node;
+    }
+
+    test('is found to the end of the text, where a tag written as nothing ends it', () => {
+        expect(at('a: !t', 'a').textAt('a: !t')).toBe(5);
+        expect(at('a: &x !t', 'a').textAt('a: &x !t')).toBe(8);
+    });
+
+    test('is never looked for past the end of a text other than the one read', () => {
+        const verbatim = at('a: !<x> b\n', 'a');
+        expect(verbatim.textAt('a: !<x b')).toBe(8);
+        const anchored = at('a: &x b\n', 'a');
+        expect(anchored.textAt('a: &x # c')).toBe(9);
+        expect(anchored.textAt('a: &x')).toBe(5);
+    });
+});

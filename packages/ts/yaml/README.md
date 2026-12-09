@@ -29,7 +29,9 @@ try {
 - A `Node` is a value and the byte of UTF-8 it starts at. Its `value()` is
   `null`, a boolean, an integer as a `bigint`, a float as a `number`, text,
   a `Sequence` or a `Mapping`. An integer is 64 bits, which a `number` does
-  not hold, so `1` is `1n` and `1.0` is `1`.
+  not hold, so `1` is `1n` and `1.0` is `1`. Text is written in a `Style`,
+  its `style()`, and `textAt(text)` says where its own text starts, past its
+  anchor and its tag.
 - A scalar written without quotes is what the core schema says it is, and
   nothing else: `yes`, `on`, `1_000` and `2001-12-14` are text. One written
   in quotes or as a block is always text, and a key is always text.
