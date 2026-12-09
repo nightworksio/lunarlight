@@ -33,8 +33,8 @@ final class Held
      */
     public const int LONGEST = 3600;
 
-    /** The last microsecond a moment may be: the end of the year 9999. */
-    private const int LAST = 253_402_207_199_999_999;
+    /** The last microsecond Rust's timestamps hold, late in the year 9999: a token is held up to it. */
+    private const int LAST = 253_402_207_200_999_999;
 
     private ?Secret $token = null;
 
