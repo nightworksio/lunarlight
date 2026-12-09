@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -71,6 +72,12 @@ class Broken(unittest.TestCase):
         self.write("jitter/kind", self.vector("jitter/kind", {"wait_ms": 1, "percent": 101, "draw": 0}, {"error": "too_much"}))
         self.write("jitter/none", self.vector("jitter/none", {"wait_ms": 1, "percent": 1, "draw": 0}, {"error": "out_of_range"}))
         self.assertEqual(set(self.failed()), {"jitter/kind", "jitter/none"})
+
+    def test_a_case_that_expects_a_place_the_refusal_does_not_name_fails(self):
+        self.write("jitter/placed", self.vector("jitter/placed", {"wait_ms": 1, "percent": 101, "draw": 0},
+                                                {"error": "out_of_range", "percent": 101}))
+        self.assertEqual(self.failed(), {"jitter/placed": 'expected {"error": "out_of_range", "percent": 101}, '
+                                                          'answered {"error": "out_of_range"}'})
 
     def test_a_key_of_the_input_the_runner_does_not_read_fails(self):
         self.write("share/more", self.vector("share/more", {"whole_ms": 1, "draw": 0, "seed": 3}, {"ok": {"wait_ms": 0}}))
@@ -212,6 +219,16 @@ class Contract(unittest.TestCase):
         # A refusal meets the case only where it names the same places.
         self.assertFalse(vector_runner.same({"error": "a", "field": "hour"}, {"error": "a"}))
         self.assertFalse(vector_runner.same({"error": "a"}, {"error": "a", "field": "hour"}))
+
+    def test_a_refusal_is_answered_with_the_places_it_names(self):
+        def refusing(given):
+            raise vector_runner.Refused("out_of_bounds", field="hour", at=3)
+
+        kinds = {"backoff": {**vector_runner.KINDS["backoff"], "wait": refusing}}
+        with mock.patch.object(vector_runner, "KINDS", kinds):
+            answered = vector_runner.answer("backoff", "wait/a", {})
+        self.assertEqual(answered, {"error": "out_of_bounds", "field": "hour", "at": 3})
+        self.assertTrue(vector_runner.same({"error": "out_of_bounds", "at": 3.0, "field": "hour"}, answered))
 
     def test_answers_compare_as_json_values_with_numbers_as_doubles(self):
         same = vector_runner.same

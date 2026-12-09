@@ -28,11 +28,13 @@ OUTCOMES = {"pass", "fail"}
 
 
 class Refused(Exception):
-    """The component refuses its input, for the kind it names."""
+    """The component refuses its input, for the kind it names, and names the
+    places the refusal is about, each under the key its shape gives."""
 
-    def __init__(self, kind: str):
+    def __init__(self, kind: str, **places):
         super().__init__(kind)
         self.kind = kind
+        self.places = places
 
 
 class Unrunnable(Exception):
@@ -205,7 +207,9 @@ def answer(component: str, case: str, given) -> dict:
     try:
         return {"ok": answering(given)}
     except Refused as refused:
-        return {"error": refused.kind}
+        # The places are answered beside the kind, so a refusal meets the case
+        # only where it names exactly the places the case expects.
+        return {"error": refused.kind, **refused.places}
 
 
 def outcome(component: str, case: str, path: pathlib.Path) -> dict:
