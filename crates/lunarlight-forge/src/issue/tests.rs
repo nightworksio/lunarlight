@@ -1,4 +1,4 @@
-use lunarlight_http::{Headers, Response};
+use lunarlight_testkit::exchange::response;
 
 use super::*;
 use crate::api::{Api, Limits};
@@ -22,10 +22,6 @@ const GITLAB_ISSUE: &str = r#"{
   "labels": ["ops"], "confidential": true,
   "created_at": "2026-01-01T10:00:00.081+01:00", "updated_at": null, "closed_at": null
 }"#;
-
-fn response(status: u16, body: &str) -> Response {
-    Response::new(status, Headers::new(), body)
-}
 
 #[test]
 fn an_issue_is_read_as_github_and_forgejo_describe_it() {
@@ -175,13 +171,13 @@ fn one_issue_is_read_or_nothing_where_there_is_none() {
         shown(&github.issue(7).unwrap().start()).0,
         "https://api.github.com/repos/a/b/issues/7"
     );
-    let issue = found(github.issue(7).unwrap(), response(200, GITHUB_ISSUE)).unwrap();
+    let issue = found(github.issue(7).unwrap(), response(200, &[], GITHUB_ISSUE)).unwrap();
     assert_eq!(issue.map(|issue| issue.number()), Some(7));
     assert_eq!(
-        found(github.issue(7).unwrap(), response(404, "")).unwrap(),
+        found(github.issue(7).unwrap(), response(404, &[], "")).unwrap(),
         None
     );
-    let error = found(github.issue(7).unwrap(), response(401, "")).unwrap_err();
+    let error = found(github.issue(7).unwrap(), response(401, &[], "")).unwrap_err();
     assert_eq!(error.reason(), Kind::Unauthorized);
 }
 
@@ -220,7 +216,7 @@ fn an_issue_is_opened_as_each_forge_takes_one() {
     );
     let opened = found(
         github.open_issue(&issue).unwrap(),
-        response(201, GITHUB_ISSUE),
+        response(201, &[], GITHUB_ISSUE),
     )
     .unwrap();
     assert_eq!(opened.number(), 7);
@@ -265,7 +261,7 @@ fn a_pull_request_answered_where_an_issue_was_opened_is_refused() {
     let pull = r#"{"number": 8, "title": "PR", "html_url": "u", "state": "open", "created_at": "2026-01-01T00:00:00Z", "pull_request": {}}"#;
     let error = found(
         github.open_issue(&NewIssue::new("t")).unwrap(),
-        response(201, pull),
+        response(201, &[], pull),
     )
     .unwrap_err();
     assert_eq!(error.reason(), Kind::Malformed);

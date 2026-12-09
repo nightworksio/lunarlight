@@ -1,5 +1,5 @@
-use lunarlight_http::{Headers, Response};
 use lunarlight_secret::withheld::Quoted;
+use lunarlight_testkit::exchange::response;
 use serde_json::json;
 
 use super::*;
@@ -28,10 +28,6 @@ const GITLAB_PULL: &str = r#"{
   "created_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-02T00:00:00Z",
   "source_branch": "refactor", "target_branch": "main", "sha": "ccc", "labels": ["x"]
 }"#;
-
-fn response(status: u16, body: &str) -> Response {
-    Response::new(status, Headers::new(), body)
-}
 
 #[test]
 fn a_pull_request_is_read_as_github_describes_it() {
@@ -177,11 +173,11 @@ fn pull_requests_are_listed_and_read_where_each_forge_keeps_them() {
     }
     let github = Api::github().repository("a/b").unwrap();
     assert_eq!(
-        found(github.pull(3).unwrap(), response(404, "")).unwrap(),
+        found(github.pull(3).unwrap(), response(404, &[], "")).unwrap(),
         None
     );
     assert!(
-        found(github.pull(12).unwrap(), response(200, GITHUB_PULL))
+        found(github.pull(12).unwrap(), response(200, &[], GITHUB_PULL))
             .unwrap()
             .is_some()
     );
@@ -231,7 +227,11 @@ fn a_pull_request_is_opened_as_each_forge_takes_one() {
         .1["title"],
         json!("Add")
     );
-    let opened = found(gitlab.open_pull(&pull).unwrap(), response(201, GITLAB_PULL)).unwrap();
+    let opened = found(
+        gitlab.open_pull(&pull).unwrap(),
+        response(201, &[], GITLAB_PULL),
+    )
+    .unwrap();
     assert_eq!(opened.number(), 4);
     for blank in [
         NewPull::new(" ", "f", "main"),
@@ -242,7 +242,7 @@ fn a_pull_request_is_opened_as_each_forge_takes_one() {
     }
     let error = found(
         github.open_pull(&pull).unwrap(),
-        response(422, r#"{"message":"Validation Failed","errors":[{"message":"A pull request already exists for a:feature."}]}"#),
+        response(422, &[], r#"{"message":"Validation Failed","errors":[{"message":"A pull request already exists for a:feature."}]}"#),
     )
     .unwrap_err();
     assert_eq!(

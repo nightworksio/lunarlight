@@ -1,6 +1,7 @@
 //! What the tests of several flows share.
 
-use lunarlight_http::{Flow, Headers, Request, Response, Step};
+use lunarlight_http::{Flow, Request, Response};
+use lunarlight_testkit::exchange::{done, response};
 use serde_json::Value;
 
 use crate::Error;
@@ -22,10 +23,7 @@ pub(crate) fn found<F: Flow<Error = Error>>(
     answer: Response,
 ) -> Result<F::Output, Error> {
     flow.start();
-    match flow.answer(answer)? {
-        Step::Done(found) => Ok(found),
-        Step::Send(request) => panic!("asked for {request}"),
-    }
+    Ok(done(flow.answer(answer)?).expect("the flow asks for more"))
 }
 
 /// What `flow` finds once it is handed an answer of `status` with `body`
@@ -35,5 +33,5 @@ pub(crate) fn answered<F: Flow<Error = Error>>(
     status: u16,
     body: &str,
 ) -> Result<F::Output, Error> {
-    found(flow, Response::new(status, Headers::new(), body))
+    found(flow, response(status, &[], body))
 }

@@ -34,7 +34,8 @@ url.workspace = true
 [dev-dependencies]
 # The flows, held to recorded conversations with each forge.
 lunarlight-cassette.workspace = true
-lunarlight-testkit.workspace = true
+# The answers a flow is handed, and the step it takes.
+lunarlight-testkit = { workspace = true, features = ["http"] }
 
 [lints]
 workspace = true

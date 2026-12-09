@@ -134,12 +134,9 @@ pub(crate) fn refused(forge: Forge, response: &Response) -> Error {
 mod tests {
     use std::time::Duration;
 
-    use super::*;
-    use lunarlight_http::Headers;
+    use lunarlight_testkit::exchange::response;
 
-    fn response(status: u16, headers: &[(&str, &str)], body: &str) -> Response {
-        Response::new(status, Headers::received(headers.iter().copied()), body)
-    }
+    use super::*;
 
     #[test]
     fn a_success_is_read_whole() {

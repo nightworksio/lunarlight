@@ -1,15 +1,10 @@
-use lunarlight_http::Headers;
+use lunarlight_testkit::exchange::response;
 
 use super::*;
 use crate::api::{Api, Limits};
 use crate::issue::Issue;
 use crate::release::Release;
 use crate::state::Which;
-
-fn response(status: u16, link: Option<&str>, body: &str) -> Response {
-    let headers: Vec<(&str, &str)> = link.map(|link| ("Link", link)).into_iter().collect();
-    Response::new(status, Headers::received(headers), body)
-}
 
 fn released(tags: &[&str]) -> String {
     let releases: Vec<String> = tags
@@ -36,7 +31,8 @@ fn read(
 ) -> Result<(Found, Vec<String>), Error> {
     let mut asked = vec![url(&list.start())];
     for (status, link, body) in pages {
-        match list.answer(response(*status, *link, body))? {
+        let linked: Vec<_> = link.iter().map(|link| ("Link", *link)).collect();
+        match list.answer(response(*status, &linked, body))? {
             Step::Send(next) => asked.push(url(&next)),
             Step::Done(found) => {
                 let found = found.map(|listed| {
@@ -302,7 +298,7 @@ fn starting_again_reads_from_the_first_page() {
     list.start();
     let next = r#"<https://api.github.com/repos/a/b/releases?page=2>; rel="next""#;
     assert!(matches!(
-        list.answer(response(200, Some(next), &released(&["v2"]))),
+        list.answer(response(200, &[("Link", next)], released(&["v2"]))),
         Ok(Step::Send(_))
     ));
     let again = list.start();
@@ -311,7 +307,8 @@ fn starting_again_reads_from_the_first_page() {
         "https://api.github.com/repos/a/b/releases?per_page=1"
     );
     let first = r#"<https://api.github.com/repos/a/b/releases?page=1>; rel="first""#;
-    let Ok(Step::Done(Some(found))) = list.answer(response(200, Some(first), &released(&["v1"])))
+    let Ok(Step::Done(Some(found))) =
+        list.answer(response(200, &[("Link", first)], released(&["v1"])))
     else {
         panic!("not done");
     };
@@ -327,11 +324,11 @@ fn issues_filtered_out_still_count_toward_a_full_page() {
     let mut list = repository.issues(Which::All);
     list.start();
     let pull = r#"[{"number":2,"title":"t","html_url":"u","state":"open","created_at":"2026-01-01T00:00:00Z","pull_request":{}}]"#;
-    let Ok(Step::Send(next)) = list.answer(response(200, None, pull)) else {
+    let Ok(Step::Send(next)) = list.answer(response(200, &[], pull)) else {
         panic!("a page of a pull request alone is still a full page");
     };
     assert!(url(&next).ends_with("&page=2"));
-    let Ok(Step::Done(Some(found))) = list.answer(response(200, None, "[]")) else {
+    let Ok(Step::Done(Some(found))) = list.answer(response(200, &[], "[]")) else {
         panic!("not done");
     };
     let found: &[Issue] = found.items();
