@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Lunarlight\Cassette\Internal;
 
 use JsonException;
-use Lunarlight\Bytes\Pcre;
 use SensitiveParameter;
 use stdClass;
 
@@ -27,9 +26,6 @@ final class Json
 
     /** What every writer of a cassette writes a string as: `/` and every character as itself. */
     public const int WRITTEN = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_LINE_TERMINATORS;
-
-    /** An escaped U+0000, and the backslashes before it that are not its own. */
-    private const string ESCAPED_NUL = '/(?<!\\\\)((?:\\\\\\\\)*)\\\\u0000/';
 
     /** A number as JSON writes one, with the spaces it allows around it. */
     private const string NUMBER = '/\A[ \t\n\r]*-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?[ \t\n\r]*\z/';
@@ -87,7 +83,7 @@ final class Json
         foreach (range(0xFDD0, 0xFDEF) as $code) {
             $stand = Bytes::character($code);
             if (!str_contains($text, $stand) && stripos($text, \sprintf('\\u%04x', $code)) === false) {
-                $written = Pcre::replaced(self::ESCAPED_NUL, \sprintf('$1\\\\u%04x', $code), $text);
+                $written = self::nulsAs($text, \sprintf('\\u%04x', $code));
                 $decoded = self::decoded($written);
 
                 return $decoded === null ? null : [self::restored($decoded[0], $stand)];
@@ -95,6 +91,29 @@ final class Json
         }
 
         return null;
+    }
+
+    /**
+     * `text` with each escaped U+0000 written as `escape`. An escape is a run of backslashes of an
+     * odd length before `u0000`: each pair of a run is an escaped backslash, and the run is read
+     * whole, where a pattern that repeats the pair takes a frame of PCRE's stack for each and gives
+     * up on a run of some thousands.
+     */
+    private static function nulsAs(#[SensitiveParameter] string $text, string $escape): string
+    {
+        $written = '';
+        $copied = 0;
+        $at = 0;
+        while (($run = strpos($text, '\\', $at)) !== false) {
+            $at = $run + strspn($text, '\\', $run);
+            if (($at - $run) % 2 === 1 && substr($text, $at, 5) === 'u0000') {
+                $written .= substr($text, $copied, $at - 1 - $copied) . $escape;
+                $at += 5;
+                $copied = $at;
+            }
+        }
+
+        return $written . substr($text, $copied);
     }
 
     /** `value` with each `stand` in a string that is a value as U+0000. */

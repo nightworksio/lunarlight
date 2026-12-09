@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Lunarlight\Cassette\Internal;
 
-use Lunarlight\Bytes\Pcre;
 use SensitiveParameter;
 
 /**
@@ -18,34 +17,71 @@ use SensitiveParameter;
  */
 final class Text
 {
-    /** A character of Unicode's White_Space, as the bytes of its UTF-8. */
-    private const string SPACE = '(?:[\x09-\x0D\x20]|\xC2[\x85\xA0]|\xE1\x9A\x80|\xE2\x80[\x80-\x8A\xA8\xA9\xAF]'
-        . '|\xE2\x81\x9F|\xE3\x80\x80)';
+    /** The characters of Unicode's White_Space in ASCII. */
+    private const string ASCII_SPACES = "\t\n\x0B\x0C\r ";
 
-    /** A character of Unicode's White_Space, as the bytes of its UTF-8 from the last to the first. */
-    private const string SPACE_BACKWARDS = '(?:[\x09-\x0D\x20]|[\x85\xA0]\xC2|\x80\x9A\xE1'
-        . '|[\x80-\x8A\xA8\xA9\xAF]\x80\xE2|\x9F\x81\xE2|\x80\x80\xE3)';
+    /** The characters of Unicode's White_Space past ASCII, as the bytes of their UTF-8. */
+    private const array SPACES = [
+        "\u{85}" => true, "\u{A0}" => true, "\u{1680}" => true, "\u{2000}" => true, "\u{2001}" => true,
+        "\u{2002}" => true, "\u{2003}" => true, "\u{2004}" => true, "\u{2005}" => true, "\u{2006}" => true,
+        "\u{2007}" => true, "\u{2008}" => true, "\u{2009}" => true, "\u{200A}" => true, "\u{2028}" => true,
+        "\u{2029}" => true, "\u{202F}" => true, "\u{205F}" => true, "\u{3000}" => true,
+    ];
 
     /** How many bytes the space at `at` in `text` takes, or 0 where there is none. */
     public static function spaceAt(#[SensitiveParameter] string $text, int $at): int
     {
-        return preg_match('/\G' . self::SPACE . '/', $text, $found, 0, $at) === 1 ? \strlen($found[0]) : 0;
+        if (strspn($text, self::ASCII_SPACES, $at, 1) === 1) {
+            return 1;
+        }
+        foreach ([2, 3] as $length) {
+            if (isset(self::SPACES[substr($text, $at, $length)])) {
+                return $length;
+            }
+        }
+
+        return 0;
     }
 
-    /** `text` without the spaces before it. */
-    public static function trimStart(#[SensitiveParameter] string $text): string
+    /** How many bytes the space that ends at `end` in `text` takes, or 0 where there is none. */
+    public static function spaceBefore(#[SensitiveParameter] string $text, int $end): int
     {
-        return Pcre::replaced('/\A' . self::SPACE . '+/', '', $text);
+        if ($end > 0 && strspn($text, self::ASCII_SPACES, $end - 1, 1) === 1) {
+            return 1;
+        }
+        foreach ([2, 3] as $length) {
+            if ($end >= $length && isset(self::SPACES[substr($text, $end - $length, $length)])) {
+                return $length;
+            }
+        }
+
+        return 0;
     }
 
     /**
-     * `text` without the spaces after it. Read from the end, as the text backwards, because a
-     * pattern that is anchored at the end is tried at every place a run of spaces starts. At each
-     * place, a space of one byte is taken before one of two, and that before one of three.
+     * `text` without the spaces before it. The spaces are stepped over one at a time: a pattern
+     * that repeats a space of one, two or three bytes takes a frame of PCRE's stack for each, and
+     * gives up on a run of some thousands.
      */
+    public static function trimStart(#[SensitiveParameter] string $text): string
+    {
+        $at = 0;
+        while (($length = self::spaceAt($text, $at)) > 0) {
+            $at += $length;
+        }
+
+        return substr($text, $at);
+    }
+
+    /** `text` without the spaces after it, stepped over from the end as {@see Text::trimStart} does. */
     public static function trimEnd(#[SensitiveParameter] string $text): string
     {
-        return strrev(Pcre::replaced('/\A' . self::SPACE_BACKWARDS . '++/', '', strrev($text)));
+        $end = \strlen($text);
+        while (($length = self::spaceBefore($text, $end)) > 0) {
+            $end -= $length;
+        }
+
+        return substr($text, 0, $end);
     }
 
     /** `text` without the spaces around it. */

@@ -44,6 +44,24 @@ final class ScrubTest extends TestCase
         self::assertSame('[]', Document::rewritten('[]', new Shouting()));
     }
 
+    /**
+     * A long run of spaces around a document, or of escaped backslashes in it, is read as a short
+     * one is: no pattern that repeats a space, or a pair of backslashes, runs out of PCRE's stack.
+     */
+    public function testALongRunIsReadAsAShortOne(): void
+    {
+        $spaces = str_repeat(" \t\r\n", 20_000);
+        self::assertSame(
+            "{$spaces}[\"\\\"SE\\\"\"]{$spaces}",
+            Document::rewritten("{$spaces}[\"secret\"]{$spaces}", new Shouting()),
+        );
+        $backslashes = str_repeat('\\\\', 50_000);
+        self::assertSame(
+            "{\"\\u0000\":\"{$backslashes}\\u0000\"}",
+            Document::rewritten("{\"\\u0000\":\"{$backslashes}\\u0000\"}", new Shouting()),
+        );
+    }
+
     /** @return iterable<string, array{string, string}> */
     public static function changes(): iterable
     {

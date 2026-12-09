@@ -112,9 +112,11 @@ final class PartsTest extends TestCase
             [Text::trim(" \t "), Text::trimStart(''), Text::trim(" \xFF "), Text::trimEnd("\x85")],
         );
         self::assertSame(
-            ['', '', 'a', 'a', 'a'],
+            ['', '', '', '', 'a', 'a', 'a'],
             [
                 Text::trimEnd(' '),
+                Text::trimEnd("\t "),
+                Text::trimEnd("\u{3000}"),
                 Text::trimEnd("\u{A0}"),
                 Text::trimEnd("a\u{A0}"),
                 Text::trimEnd("a\u{85}\u{3000}"),
