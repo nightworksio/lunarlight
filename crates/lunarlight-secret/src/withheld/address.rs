@@ -16,7 +16,7 @@ pub(crate) const KEY_LENGTH: usize = 20;
 /// One shape is read past the authority: a password with a `/`, `?` or `#` written
 /// into it unencoded. The URI syntax ends the authority there, but whoever wrote it
 /// meant a password, and a line that shows the rest of it shows most of a
-/// credential. See [`login_ends`] for how it is told from a path.
+/// credential. `login_ends` says how it is told from a path.
 ///
 /// Public because a support bundle marks a login rather than withholding it, and must
 /// find it where this does rather than by a rule of its own.
