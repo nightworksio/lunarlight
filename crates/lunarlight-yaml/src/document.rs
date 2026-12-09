@@ -160,11 +160,16 @@ impl<'d> Node<'d> {
         let stored = self.document.stored(self.id);
         match &stored.held {
             // Only its own properties: what follows a value written as
-            // nothing may be the next key's.
+            // nothing may be the next key's. Such a value is text only by
+            // its tag, as a plain scalar of nothing reads as a null, so it
+            // has one, and its anchor where it has one.
             Held::String(said, Style::Plain, anchored) if said.is_empty() => {
-                let count =
-                    usize::from(stored.tag.is_some()).saturating_add(usize::from(*anchored));
-                properties(text, stored.at, count).1
+                properties(
+                    text,
+                    stored.at,
+                    1_usize.saturating_add(usize::from(*anchored)),
+                )
+                .1
             }
             Held::String(..) => own(text, stored.at),
             _ => stored.at,
