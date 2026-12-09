@@ -39,6 +39,7 @@ fn valid(schema: &Value, value: &Value) -> bool {
         "type" => match rule.as_str().expect("a type is named") {
             "object" => value.is_object(),
             "string" => value.is_string(),
+            "integer" => value.is_i64() || value.is_u64(),
             other => panic!("the validator knows no type {other}"),
         },
         "required" => rule
@@ -56,10 +57,20 @@ fn valid(schema: &Value, value: &Value) -> bool {
                 || value.as_object().is_none_or(|object| {
                     let named = rules.get("properties").and_then(Value::as_object);
                     object
-                        .keys()
-                        .all(|key| named.is_some_and(|named| named.contains_key(key)))
+                        .iter()
+                        .filter(|(key, _)| !named.is_some_and(|named| named.contains_key(*key)))
+                        .all(|(_, held)| rule.is_object() && valid(rule, held))
                 })
         }
+        "propertyNames" => value.as_object().is_none_or(|object| {
+            object
+                .keys()
+                .all(|key| valid(rule, &Value::from(key.as_str())))
+        }),
+        "not" => !valid(rule, value),
+        "minimum" => value
+            .as_i64()
+            .is_none_or(|number| number >= rule.as_i64().expect("a minimum")),
         "oneOf" => {
             rule.as_array()
                 .expect("oneOf is a list")
@@ -182,6 +193,34 @@ const CASES: &[(&str, bool)] = &[
     ),
     (
         r#"{ "component": "webhook", "case": "a", "input": {}, "expect": { "ok": 1, "error": "a" } }"#,
+        false,
+    ),
+    (
+        r#"{ "component": "webhook", "case": "a", "input": {}, "expect": { "error": "value", "field": "minute", "at": 0 } }"#,
+        true,
+    ),
+    (
+        r#"{ "component": "webhook", "case": "a", "input": {}, "expect": { "error": "value", "Field": "minute" } }"#,
+        false,
+    ),
+    (
+        r#"{ "component": "webhook", "case": "a", "input": {}, "expect": { "error": "value", "field": "" } }"#,
+        false,
+    ),
+    (
+        r#"{ "component": "webhook", "case": "a", "input": {}, "expect": { "error": "value", "at": -1 } }"#,
+        false,
+    ),
+    (
+        r#"{ "component": "webhook", "case": "a", "input": {}, "expect": { "error": "value", "at": 1.5 } }"#,
+        false,
+    ),
+    (
+        r#"{ "component": "webhook", "case": "a", "input": {}, "expect": { "error": "value", "at": [1] } }"#,
+        false,
+    ),
+    (
+        r#"{ "component": "webhook", "case": "a", "input": {}, "expect": { "field": "minute" } }"#,
         false,
     ),
     (

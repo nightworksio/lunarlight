@@ -74,7 +74,10 @@ fn problems_by(table: &Facts, component: &str, case: &str, text: &str) -> Vec<St
 }
 
 /// What is wrong with a vector's `expect`: it is `{ "ok": … }` with any
-/// value, or `{ "error": "<kind>" }` with a kind in `snake_case`.
+/// value, or `{ "error": "<kind>" }` with a kind in `snake_case`, beside
+/// which an error may name the places it is about, each under a key in
+/// `snake_case` and each a word or a whole number, as `schedule` names the
+/// field of an expression.
 fn expectation(expect: &Value) -> Option<String> {
     let wrong = || {
         Some(
@@ -85,18 +88,30 @@ fn expectation(expect: &Value) -> Option<String> {
     let Value::Object(expect) = expect else {
         return wrong();
     };
-    let mut entries = expect.iter();
-    let (Some((key, value)), None) = (entries.next(), entries.next()) else {
-        return wrong();
-    };
-    match (key.as_str(), value) {
-        ("ok", _) => None,
-        ("error", Value::String(kind)) if snake_case(kind) => None,
-        ("error", _) => {
-            Some("has an error kind that is not snake_case, such as `wrong_signature`".to_owned())
-        }
-        _ => wrong(),
+    if expect.contains_key("ok") {
+        return (expect.len() != 1).then(wrong).flatten();
     }
+    match expect.get("error") {
+        Some(Value::String(kind)) if snake_case(kind) => {}
+        Some(_) => {
+            return Some(
+                "has an error kind that is not snake_case, such as `wrong_signature`".to_owned(),
+            );
+        }
+        None => return wrong(),
+    }
+    let place = |(key, value): (&String, &Value)| {
+        key == "error"
+            || (snake_case(key)
+                && match value {
+                    Value::String(word) => !word.is_empty(),
+                    Value::Number(number) => number.is_u64(),
+                    _ => false,
+                })
+    };
+    (!expect.iter().all(place)).then(|| {
+        "has a place beside its error kind that is not a word or a whole number under a snake_case key".to_owned()
+    })
 }
 
 fn snake_case(kind: &str) -> bool {
@@ -266,6 +281,47 @@ mod tests {
             ["has an `expect` that is neither { \"ok\": … } nor { \"error\": \"<kind>\" }"]
         );
         assert_eq!(with(r#"{ "fails": "a" }"#), 1);
+    }
+
+    #[test]
+    fn an_error_may_name_the_places_it_is_about_beside_its_kind() {
+        let said = |expect: &str| {
+            let text = format!(
+                r#"{{ "component": "schedule", "case": "a", "input": 1, "expect": {expect} }}"#
+            );
+            problems("schedule", "a", &text)
+        };
+        let nothing: [&str; 0] = [];
+        assert_eq!(said(r#"{ "error": "value", "field": "minute" }"#), nothing);
+        assert_eq!(
+            said(r#"{ "error": "too_large", "at": 0, "line": 1 }"#),
+            nothing
+        );
+        let wrong = [
+            "has a place beside its error kind that is not a word or a whole number under a snake_case key",
+        ];
+        for expect in [
+            r#"{ "error": "value", "Field": "minute" }"#,
+            r#"{ "error": "value", "field": "" }"#,
+            r#"{ "error": "value", "at": -1 }"#,
+            r#"{ "error": "value", "at": 1.5 }"#,
+            r#"{ "error": "value", "at": null }"#,
+            r#"{ "error": "value", "at": [1] }"#,
+        ] {
+            assert_eq!(said(expect), wrong, "{expect}");
+        }
+        assert_eq!(
+            said(r#"{ "field": "minute" }"#),
+            ["has an `expect` that is neither { \"ok\": … } nor { \"error\": \"<kind>\" }"]
+        );
+        assert_eq!(
+            said(r#"{ "ok": 1, "field": "minute" }"#),
+            ["has an `expect` that is neither { \"ok\": … } nor { \"error\": \"<kind>\" }"]
+        );
+        assert_eq!(
+            said(r#"{ "error": 3, "field": "minute" }"#),
+            ["has an error kind that is not snake_case, such as `wrong_signature`"]
+        );
     }
 
     #[test]

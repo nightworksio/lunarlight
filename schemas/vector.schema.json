@@ -34,16 +34,24 @@
           }
         },
         {
-          "description": "The component refuses the input, for this reason. A message is never compared: its wording is each language's own.",
+          "description": "The component refuses the input, for this reason, and may name the places the refusal is about. A message is never compared: its wording is each language's own.",
           "type": "object",
           "required": ["error"],
-          "additionalProperties": false,
+          "not": { "required": ["ok"] },
+          "propertyNames": { "pattern": "^[a-z0-9_]+$" },
           "properties": {
             "error": {
               "description": "The error's kind, the same word in every language, in snake_case: lower-case ASCII letters, digits and `_`.",
               "type": "string",
               "pattern": "^[a-z0-9_]+$"
             }
+          },
+          "additionalProperties": {
+            "description": "A place the refusal is about, under a key the component's shape names, such as `schedule`'s `field` or a byte offset `at`: a word or a whole number, never a part of the input.",
+            "oneOf": [
+              { "type": "string", "minLength": 1 },
+              { "type": "integer", "minimum": 0 }
+            ]
           }
         }
       ]

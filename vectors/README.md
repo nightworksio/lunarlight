@@ -57,7 +57,7 @@ required.
 | `component` | The name of the directory under `vectors/` the file is in. |
 | `case` | The file's path below that directory, without `.json`. |
 | `input` | What the component is handed. Its shape belongs to the component (see [the components](#the-components)). |
-| `expect` | Either `{ "ok": <answer> }` or `{ "error": "<kind>" }`, and never both. |
+| `expect` | Either `{ "ok": <answer> }` or `{ "error": "<kind>" }`, with the places a refusal names beside its kind, and never both. |
 
 No other key is read, so a key that is misspelled is refused rather than
 ignored. A key inside `input` or `ok` that its component's shape leaves
@@ -117,12 +117,19 @@ names which a key takes:
 
 ### An error
 
-An error is expected by its **kind** alone: a `snake_case` name, of
+An error is expected by its **kind**: a `snake_case` name, of
 lower-case ASCII letters, digits and `_`, that is the same in every
 language, such as `wrong_signature` or `unbalanced`. A vector never expects
 a message, because the wording of a message is each language's own and may
 improve without changing the answer. Each component's README or runner
 lists its kinds.
+
+Where every implementation's refusal names what it is about, the vector
+expects that too, beside the kind: each place under a `snake_case` key the
+component's shape names, as a word or a whole number, never a part of the
+input. `schedule` names the field of an expression,
+`{ "error": "out_of_bounds", "field": "hour" }`, where its error is about
+one, and its README or runner says which kinds are.
 
 ## The components
 
@@ -189,7 +196,9 @@ comparing what comes back with `expect`:
   component's README says how a part of its answer compares, such as
   `yaml`'s floats as the doubles they are, that holds for that part.
 - `{ "error": "<kind>" }` is met when the code refuses the input, and the
-  kind of its refusal is `<kind>`. Its message is not compared.
+  kind of its refusal is `<kind>`. Its message is not compared. Each place
+  beside the kind is met when the refusal names that place, and a refusal
+  that names a place the vector leaves out does not meet it.
 
 An implementation passes a component when it meets the `expect` of every
 case below the component's directory, or below each directory of it the
