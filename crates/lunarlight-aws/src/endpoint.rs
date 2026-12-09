@@ -1,7 +1,7 @@
 //! Where a service is reached: in its region's partition, or at a URL the
 //! caller or the platform names.
 
-use url::Url;
+use lunarlight_http::{Base, Plain};
 
 use crate::error::{Error, named};
 
@@ -100,19 +100,19 @@ impl Endpoint {
     /// private network, or one the platform names. A path in it is kept, and
     /// the paths of requests are added after it.
     ///
+    /// It is read as `lunarlight_http::Base` reads a base, with plain HTTP
+    /// allowed to any host, since a stand-in or a private network is often
+    /// reached so: byte by byte and kept as written, so that what is sent to
+    /// is what the caller wrote, and not what a URL parser made of it.
+    ///
     /// # Errors
     ///
-    /// [`Error::Url`] when `url` is not one of a host over HTTP or HTTPS, or
-    /// has a login, a query or a fragment.
+    /// [`Error::Url`] when `url` is not one of a host over `https://` or
+    /// `http://`, in lower case, or holds a byte that is not printable
+    /// ASCII, or has a login, a query or a fragment.
     pub fn given(url: &str) -> Result<Self, Error> {
-        let read = Url::parse(url).map_err(|_| Error::Url)?;
-        let web = matches!(read.scheme(), "http" | "https");
-        let plain = read.username().is_empty() && read.password().is_none();
-        let base = read.query().is_none() && read.fragment().is_none();
-        if !(web && read.has_host() && plain && base) {
-            return Err(Error::Url);
-        }
-        let url = url.trim_end_matches('/').to_owned();
+        let base = Base::new(url, Plain::Allowed).map_err(|_| Error::Url)?;
+        let url = base.as_str().trim_end_matches('/').to_owned();
         Ok(Self { url })
     }
 
@@ -265,7 +265,14 @@ mod tests {
             "http://localhost:4566/aws#top",
             "https://bot@dynamodb.example",
             "https://:secret@dynamodb.example",
+            "https://@dynamodb.example",
             "file:///tmp",
+            "HTTP://localhost:4566",
+            " http://localhost:4566",
+            "https://bücher.example",
+            "http:localhost:4566",
+            "http:\\\\localhost:4566",
+            "http://localhost:/",
         ] {
             assert_eq!(Endpoint::given(url), Err(Error::Url), "{url}");
         }

@@ -1,0 +1,14 @@
+{
+  "component": "aws",
+  "case": "endpoint/given/address-that-reads-as-none",
+  "input": {
+    "endpoint": {
+      "prefix": "dynamodb",
+      "region": "eu-west-1",
+      "given": "http://[zz]:8000/"
+    }
+  },
+  "expect": {
+    "ok": "http://[zz]:8000"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "aws",
+  "case": "endpoint/refused/given-with-backslashes",
+  "input": {
+    "endpoint": {
+      "prefix": "dynamodb",
+      "region": "eu-west-1",
+      "given": "http:\\\\localhost:4566"
+    }
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

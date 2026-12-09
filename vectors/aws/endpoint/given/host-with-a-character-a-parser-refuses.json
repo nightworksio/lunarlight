@@ -1,0 +1,14 @@
+{
+  "component": "aws",
+  "case": "endpoint/given/host-with-a-character-a-parser-refuses",
+  "input": {
+    "endpoint": {
+      "prefix": "dynamodb",
+      "region": "eu-west-1",
+      "given": "http://a<b.example"
+    }
+  },
+  "expect": {
+    "ok": "http://a<b.example"
+  }
+}

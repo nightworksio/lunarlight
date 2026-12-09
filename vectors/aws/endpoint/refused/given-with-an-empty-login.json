@@ -1,0 +1,14 @@
+{
+  "component": "aws",
+  "case": "endpoint/refused/given-with-an-empty-login",
+  "input": {
+    "endpoint": {
+      "prefix": "dynamodb",
+      "region": "eu-west-1",
+      "given": "https://@dynamodb.example"
+    }
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "aws",
+  "case": "endpoint/given/port-past-the-last",
+  "input": {
+    "endpoint": {
+      "prefix": "dynamodb",
+      "region": "eu-west-1",
+      "given": "http://localhost:65536"
+    }
+  },
+  "expect": {
+    "ok": "http://localhost:65536"
+  }
+}

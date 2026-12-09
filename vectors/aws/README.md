@@ -56,8 +56,13 @@ bounds, and `bad_url` for a URL with a fragment too.
 `prefix`, the first label of the service's host; `region`; and `given`, a
 base URL, where one is. `expect.ok` is the base URL: `given` without a `/` at
 its end, or `https://<prefix>.<region>.<suffix>` with the DNS suffix of the
-region's partition. The kinds are `bad_name` and `bad_url`, which a given URL
-with a login, a query or a fragment is too.
+region's partition. The kinds are `bad_name` and `bad_url`. A given URL is
+read as the `http` vectors read a base with plain HTTP allowed, byte by
+byte and kept as written: it is `bad_url` where it is not `https://` or
+`http://` in lower case followed by a host, holds a byte that is not
+printable ASCII, or has a login, even an empty one, a port that is not
+digits, a query or a fragment. The host and the port are not read further,
+so `http://localhost:65536` is a base.
 
 ## `configured`: the endpoint the variables name
 

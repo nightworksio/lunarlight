@@ -1,0 +1,14 @@
+{
+  "component": "aws",
+  "case": "endpoint/refused/given-with-a-space-before-it",
+  "input": {
+    "endpoint": {
+      "prefix": "dynamodb",
+      "region": "eu-west-1",
+      "given": " http://localhost:4566"
+    }
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}
