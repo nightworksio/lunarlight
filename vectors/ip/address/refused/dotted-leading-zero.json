@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "address/refused/dotted-leading-zero",
+  "input": {
+    "text": "::ffff:01.2.3.4"
+  },
+  "expect": {
+    "error": "address"
+  }
+}

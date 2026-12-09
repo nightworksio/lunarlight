@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "special/none/ipv4",
+  "input": {
+    "address": "8.8.8.8"
+  },
+  "expect": {
+    "ok": []
+  }
+}

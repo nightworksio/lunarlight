@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "address/refused/five-hex-digits",
+  "input": {
+    "text": "00000::"
+  },
+  "expect": {
+    "error": "address"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "range/read/refused/address-too-long",
+  "input": {
+    "text": "00000:0000:0000:0000:0000:ffff:255.255.255.255/1"
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

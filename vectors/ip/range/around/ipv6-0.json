@@ -1,0 +1,11 @@
+{
+  "component": "ip",
+  "case": "range/around/ipv6-0",
+  "input": {
+    "address": "2001:db8:1:2:3:4:5:6",
+    "prefix": 0
+  },
+  "expect": {
+    "ok": "::/0"
+  }
+}

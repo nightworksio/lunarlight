@@ -1,0 +1,14 @@
+{
+  "component": "ip",
+  "case": "carried/compatible",
+  "input": {
+    "address": "::192.0.2.1"
+  },
+  "expect": {
+    "ok": {
+      "form": "compatible",
+      "ipv4": "192.0.2.1",
+      "server": null
+    }
+  }
+}

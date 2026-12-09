@@ -1,0 +1,14 @@
+{
+  "component": "ip",
+  "case": "carried/6to4",
+  "input": {
+    "address": "2002:c000:201::1"
+  },
+  "expect": {
+    "ok": {
+      "form": "6to4",
+      "ipv4": "192.0.2.1",
+      "server": null
+    }
+  }
+}

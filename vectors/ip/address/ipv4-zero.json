@@ -1,0 +1,13 @@
+{
+  "component": "ip",
+  "case": "address/ipv4-zero",
+  "input": {
+    "text": "0.0.0.0"
+  },
+  "expect": {
+    "ok": {
+      "address": "0.0.0.0",
+      "version": 4
+    }
+  }
+}

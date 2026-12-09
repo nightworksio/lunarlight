@@ -1,0 +1,29 @@
+{
+  "component": "ip",
+  "case": "special/ipv4/255-255-255-255-32-first",
+  "input": {
+    "address": "255.255.255.255"
+  },
+  "expect": {
+    "ok": [
+      {
+        "range": "240.0.0.0/4",
+        "name": "Reserved",
+        "source": false,
+        "destination": false,
+        "forwardable": false,
+        "globally_reachable": false,
+        "reserved_by_protocol": true
+      },
+      {
+        "range": "255.255.255.255/32",
+        "name": "Limited Broadcast",
+        "source": false,
+        "destination": true,
+        "forwardable": false,
+        "globally_reachable": false,
+        "reserved_by_protocol": true
+      }
+    ]
+  }
+}

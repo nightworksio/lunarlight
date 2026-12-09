@@ -1,0 +1,11 @@
+{
+  "component": "ip",
+  "case": "range/contains/half-mapped-range-ipv4-address",
+  "input": {
+    "range": "::fffe:0:0/95",
+    "address": "192.0.2.1"
+  },
+  "expect": {
+    "ok": false
+  }
+}

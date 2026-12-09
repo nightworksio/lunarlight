@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "address/refused/two-double-colons",
+  "input": {
+    "text": "1::2::3"
+  },
+  "expect": {
+    "error": "address"
+  }
+}

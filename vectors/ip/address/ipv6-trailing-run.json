@@ -1,0 +1,13 @@
+{
+  "component": "ip",
+  "case": "address/ipv6-trailing-run",
+  "input": {
+    "text": "1::"
+  },
+  "expect": {
+    "ok": {
+      "address": "1::",
+      "version": 6
+    }
+  }
+}

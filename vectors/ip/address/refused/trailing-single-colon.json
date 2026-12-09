@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "address/refused/trailing-single-colon",
+  "input": {
+    "text": "1::2:"
+  },
+  "expect": {
+    "error": "address"
+  }
+}

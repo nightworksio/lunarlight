@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "carried/none-beside-mapped",
+  "input": {
+    "address": "::fffe:192.0.2.1"
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "ip",
+  "case": "range/contains/mapped-block-any-ipv4",
+  "input": {
+    "range": "::ffff:0.0.0.0/96",
+    "address": "203.0.113.9"
+  },
+  "expect": {
+    "ok": true
+  }
+}

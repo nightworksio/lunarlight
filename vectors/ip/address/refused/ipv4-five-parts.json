@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "address/refused/ipv4-five-parts",
+  "input": {
+    "text": "1.2.3.4.5"
+  },
+  "expect": {
+    "error": "address"
+  }
+}

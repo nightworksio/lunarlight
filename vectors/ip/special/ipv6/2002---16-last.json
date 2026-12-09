@@ -1,0 +1,20 @@
+{
+  "component": "ip",
+  "case": "special/ipv6/2002---16-last",
+  "input": {
+    "address": "2002:ffff:ffff:ffff:ffff:ffff:ffff:ffff"
+  },
+  "expect": {
+    "ok": [
+      {
+        "range": "2002::/16",
+        "name": "6to4",
+        "source": true,
+        "destination": true,
+        "forwardable": true,
+        "globally_reachable": null,
+        "reserved_by_protocol": false
+      }
+    ]
+  }
+}

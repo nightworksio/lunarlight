@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "address/refused/ipv4-short",
+  "input": {
+    "text": "127.1"
+  },
+  "expect": {
+    "error": "address"
+  }
+}

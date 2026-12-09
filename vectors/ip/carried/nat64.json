@@ -1,0 +1,14 @@
+{
+  "component": "ip",
+  "case": "carried/nat64",
+  "input": {
+    "address": "64:ff9b::192.0.2.1"
+  },
+  "expect": {
+    "ok": {
+      "form": "nat64",
+      "ipv4": "192.0.2.1",
+      "server": null
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "address/refused/ipv4-one-number",
+  "input": {
+    "text": "2130706433"
+  },
+  "expect": {
+    "error": "address"
+  }
+}

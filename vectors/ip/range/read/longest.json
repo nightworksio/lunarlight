@@ -1,0 +1,15 @@
+{
+  "component": "ip",
+  "case": "range/read/longest",
+  "input": {
+    "text": "0000:0000:0000:0000:0000:ffff:255.255.255.255/128"
+  },
+  "expect": {
+    "ok": {
+      "range": "::ffff:255.255.255.255/128",
+      "first": "::ffff:255.255.255.255",
+      "last": "::ffff:255.255.255.255",
+      "prefix": 128
+    }
+  }
+}

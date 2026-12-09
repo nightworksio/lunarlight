@@ -1,0 +1,20 @@
+{
+  "component": "ip",
+  "case": "special/ipv6/---128-first",
+  "input": {
+    "address": "::"
+  },
+  "expect": {
+    "ok": [
+      {
+        "range": "::/128",
+        "name": "Unspecified Address",
+        "source": true,
+        "destination": false,
+        "forwardable": false,
+        "globally_reachable": false,
+        "reserved_by_protocol": true
+      }
+    ]
+  }
+}

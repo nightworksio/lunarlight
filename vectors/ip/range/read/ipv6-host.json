@@ -1,0 +1,15 @@
+{
+  "component": "ip",
+  "case": "range/read/ipv6-host",
+  "input": {
+    "text": "::/128"
+  },
+  "expect": {
+    "ok": {
+      "range": "::/128",
+      "first": "::",
+      "last": "::",
+      "prefix": 128
+    }
+  }
+}

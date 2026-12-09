@@ -1,0 +1,13 @@
+{
+  "component": "ip",
+  "case": "address/ipv6-one-zero-group-kept",
+  "input": {
+    "text": "2001:db8:0:1:1:1:1:1"
+  },
+  "expect": {
+    "ok": {
+      "address": "2001:db8:0:1:1:1:1:1",
+      "version": 6
+    }
+  }
+}

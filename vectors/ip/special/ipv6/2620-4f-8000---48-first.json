@@ -1,0 +1,20 @@
+{
+  "component": "ip",
+  "case": "special/ipv6/2620-4f-8000---48-first",
+  "input": {
+    "address": "2620:4f:8000::"
+  },
+  "expect": {
+    "ok": [
+      {
+        "range": "2620:4f:8000::/48",
+        "name": "Direct Delegation AS112 Service",
+        "source": true,
+        "destination": true,
+        "forwardable": true,
+        "globally_reachable": true,
+        "reserved_by_protocol": false
+      }
+    ]
+  }
+}

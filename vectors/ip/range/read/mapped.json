@@ -1,0 +1,15 @@
+{
+  "component": "ip",
+  "case": "range/read/mapped",
+  "input": {
+    "text": "::ffff:192.0.2.0/120"
+  },
+  "expect": {
+    "ok": {
+      "range": "::ffff:192.0.2.0/120",
+      "first": "::ffff:192.0.2.0",
+      "last": "::ffff:192.0.2.255",
+      "prefix": 120
+    }
+  }
+}

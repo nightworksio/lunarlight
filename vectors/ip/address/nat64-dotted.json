@@ -1,0 +1,13 @@
+{
+  "component": "ip",
+  "case": "address/nat64-dotted",
+  "input": {
+    "text": "64:ff9b::192.0.2.1"
+  },
+  "expect": {
+    "ok": {
+      "address": "64:ff9b::c000:201",
+      "version": 6
+    }
+  }
+}

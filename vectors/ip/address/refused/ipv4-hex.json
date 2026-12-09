@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "address/refused/ipv4-hex",
+  "input": {
+    "text": "0x7f.0.0.1"
+  },
+  "expect": {
+    "error": "address"
+  }
+}

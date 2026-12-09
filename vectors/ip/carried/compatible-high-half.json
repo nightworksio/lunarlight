@@ -1,0 +1,14 @@
+{
+  "component": "ip",
+  "case": "carried/compatible-high-half",
+  "input": {
+    "address": "::1:0"
+  },
+  "expect": {
+    "ok": {
+      "form": "compatible",
+      "ipv4": "0.1.0.0",
+      "server": null
+    }
+  }
+}

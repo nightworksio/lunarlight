@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "range/read/refused/prefix-too-long-ipv4",
+  "input": {
+    "text": "10.0.0.0/33"
+  },
+  "expect": {
+    "error": "prefix"
+  }
+}

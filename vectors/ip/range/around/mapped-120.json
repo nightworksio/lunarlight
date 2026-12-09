@@ -1,0 +1,11 @@
+{
+  "component": "ip",
+  "case": "range/around/mapped-120",
+  "input": {
+    "address": "::ffff:192.0.2.77",
+    "prefix": 120
+  },
+  "expect": {
+    "ok": "::ffff:192.0.2.0/120"
+  }
+}

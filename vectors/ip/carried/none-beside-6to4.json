@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "carried/none-beside-6to4",
+  "input": {
+    "address": "2003::1"
+  },
+  "expect": {
+    "ok": null
+  }
+}

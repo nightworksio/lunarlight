@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "range/read/refused/brackets",
+  "input": {
+    "text": "[::]/0"
+  },
+  "expect": {
+    "error": "address"
+  }
+}

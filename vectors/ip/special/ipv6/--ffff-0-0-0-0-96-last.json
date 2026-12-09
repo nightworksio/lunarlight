@@ -1,0 +1,20 @@
+{
+  "component": "ip",
+  "case": "special/ipv6/--ffff-0-0-0-0-96-last",
+  "input": {
+    "address": "::ffff:255.255.255.255"
+  },
+  "expect": {
+    "ok": [
+      {
+        "range": "::ffff:0.0.0.0/96",
+        "name": "IPv4-mapped Address",
+        "source": false,
+        "destination": false,
+        "forwardable": false,
+        "globally_reachable": false,
+        "reserved_by_protocol": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "range/read/refused/host-bits-ipv6",
+  "input": {
+    "text": "2001:db8::1/64"
+  },
+  "expect": {
+    "error": "host_bits"
+  }
+}

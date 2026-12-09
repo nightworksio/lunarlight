@@ -1,0 +1,20 @@
+{
+  "component": "ip",
+  "case": "special/ipv4/0-0-0-0-8-last",
+  "input": {
+    "address": "0.255.255.255"
+  },
+  "expect": {
+    "ok": [
+      {
+        "range": "0.0.0.0/8",
+        "name": "\"This network\"",
+        "source": true,
+        "destination": false,
+        "forwardable": false,
+        "globally_reachable": false,
+        "reserved_by_protocol": true
+      }
+    ]
+  }
+}

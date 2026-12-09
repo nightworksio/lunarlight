@@ -1,0 +1,13 @@
+{
+  "component": "ip",
+  "case": "address/ipv6-upper",
+  "input": {
+    "text": "2001:DB8::1"
+  },
+  "expect": {
+    "ok": {
+      "address": "2001:db8::1",
+      "version": 6
+    }
+  }
+}

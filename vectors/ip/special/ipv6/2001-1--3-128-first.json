@@ -1,0 +1,29 @@
+{
+  "component": "ip",
+  "case": "special/ipv6/2001-1--3-128-first",
+  "input": {
+    "address": "2001:1::3"
+  },
+  "expect": {
+    "ok": [
+      {
+        "range": "2001::/23",
+        "name": "IETF Protocol Assignments",
+        "source": false,
+        "destination": false,
+        "forwardable": false,
+        "globally_reachable": false,
+        "reserved_by_protocol": false
+      },
+      {
+        "range": "2001:1::3/128",
+        "name": "DNS-SD Service Registration Protocol Anycast",
+        "source": true,
+        "destination": true,
+        "forwardable": true,
+        "globally_reachable": true,
+        "reserved_by_protocol": false
+      }
+    ]
+  }
+}

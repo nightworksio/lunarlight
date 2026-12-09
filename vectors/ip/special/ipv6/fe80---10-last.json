@@ -1,0 +1,20 @@
+{
+  "component": "ip",
+  "case": "special/ipv6/fe80---10-last",
+  "input": {
+    "address": "febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff"
+  },
+  "expect": {
+    "ok": [
+      {
+        "range": "fe80::/10",
+        "name": "Link-Local Unicast",
+        "source": true,
+        "destination": true,
+        "forwardable": false,
+        "globally_reachable": false,
+        "reserved_by_protocol": true
+      }
+    ]
+  }
+}

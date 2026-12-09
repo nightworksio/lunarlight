@@ -1,0 +1,11 @@
+{
+  "component": "ip",
+  "case": "range/contains/ipv4-everything",
+  "input": {
+    "range": "0.0.0.0/0",
+    "address": "255.255.255.255"
+  },
+  "expect": {
+    "ok": true
+  }
+}

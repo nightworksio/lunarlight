@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "address/refused/ipv4-out-of-range",
+  "input": {
+    "text": "256.0.0.1"
+  },
+  "expect": {
+    "error": "address"
+  }
+}

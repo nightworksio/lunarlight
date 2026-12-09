@@ -1,0 +1,15 @@
+{
+  "component": "ip",
+  "case": "range/read/ipv4-host",
+  "input": {
+    "text": "192.0.2.1/32"
+  },
+  "expect": {
+    "ok": {
+      "range": "192.0.2.1/32",
+      "first": "192.0.2.1",
+      "last": "192.0.2.1",
+      "prefix": 32
+    }
+  }
+}

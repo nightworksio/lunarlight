@@ -1,0 +1,15 @@
+{
+  "component": "ip",
+  "case": "range/read/ipv4-odd-prefix",
+  "input": {
+    "text": "198.18.0.0/15"
+  },
+  "expect": {
+    "ok": {
+      "range": "198.18.0.0/15",
+      "first": "198.18.0.0",
+      "last": "198.19.255.255",
+      "prefix": 15
+    }
+  }
+}

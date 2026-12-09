@@ -1,0 +1,29 @@
+{
+  "component": "ip",
+  "case": "special/ipv4/192-0-0-8-32-first",
+  "input": {
+    "address": "192.0.0.8"
+  },
+  "expect": {
+    "ok": [
+      {
+        "range": "192.0.0.0/24",
+        "name": "IETF Protocol Assignments",
+        "source": false,
+        "destination": false,
+        "forwardable": false,
+        "globally_reachable": false,
+        "reserved_by_protocol": false
+      },
+      {
+        "range": "192.0.0.8/32",
+        "name": "IPv4 dummy address",
+        "source": true,
+        "destination": false,
+        "forwardable": false,
+        "globally_reachable": false,
+        "reserved_by_protocol": false
+      }
+    ]
+  }
+}

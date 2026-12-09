@@ -1,0 +1,15 @@
+{
+  "component": "ip",
+  "case": "range/read/link-local",
+  "input": {
+    "text": "fe80::/10"
+  },
+  "expect": {
+    "ok": {
+      "range": "fe80::/10",
+      "first": "fe80::",
+      "last": "febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
+      "prefix": 10
+    }
+  }
+}

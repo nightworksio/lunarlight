@@ -1,0 +1,13 @@
+{
+  "component": "ip",
+  "case": "address/ipv4",
+  "input": {
+    "text": "192.0.2.1"
+  },
+  "expect": {
+    "ok": {
+      "address": "192.0.2.1",
+      "version": 4
+    }
+  }
+}

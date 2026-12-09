@@ -1,0 +1,20 @@
+{
+  "component": "ip",
+  "case": "special/ipv4/198-18-0-0-15-last",
+  "input": {
+    "address": "198.19.255.255"
+  },
+  "expect": {
+    "ok": [
+      {
+        "range": "198.18.0.0/15",
+        "name": "Benchmarking",
+        "source": true,
+        "destination": true,
+        "forwardable": true,
+        "globally_reachable": false,
+        "reserved_by_protocol": false
+      }
+    ]
+  }
+}

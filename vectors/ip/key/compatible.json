@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "key/compatible",
+  "input": {
+    "address": "::192.0.2.1"
+  },
+  "expect": {
+    "ok": "::/64"
+  }
+}

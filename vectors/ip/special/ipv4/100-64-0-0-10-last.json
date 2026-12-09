@@ -1,0 +1,20 @@
+{
+  "component": "ip",
+  "case": "special/ipv4/100-64-0-0-10-last",
+  "input": {
+    "address": "100.127.255.255"
+  },
+  "expect": {
+    "ok": [
+      {
+        "range": "100.64.0.0/10",
+        "name": "Shared Address Space",
+        "source": true,
+        "destination": true,
+        "forwardable": true,
+        "globally_reachable": false,
+        "reserved_by_protocol": false
+      }
+    ]
+  }
+}

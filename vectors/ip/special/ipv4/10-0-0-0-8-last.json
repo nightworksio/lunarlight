@@ -1,0 +1,20 @@
+{
+  "component": "ip",
+  "case": "special/ipv4/10-0-0-0-8-last",
+  "input": {
+    "address": "10.255.255.255"
+  },
+  "expect": {
+    "ok": [
+      {
+        "range": "10.0.0.0/8",
+        "name": "Private-Use",
+        "source": true,
+        "destination": true,
+        "forwardable": true,
+        "globally_reachable": false,
+        "reserved_by_protocol": false
+      }
+    ]
+  }
+}

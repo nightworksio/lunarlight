@@ -1,0 +1,13 @@
+{
+  "component": "ip",
+  "case": "address/ipv4-broadcast",
+  "input": {
+    "text": "255.255.255.255"
+  },
+  "expect": {
+    "ok": {
+      "address": "255.255.255.255",
+      "version": 4
+    }
+  }
+}

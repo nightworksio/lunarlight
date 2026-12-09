@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "address/refused/space-before",
+  "input": {
+    "text": " 1.2.3.4"
+  },
+  "expect": {
+    "error": "address"
+  }
+}

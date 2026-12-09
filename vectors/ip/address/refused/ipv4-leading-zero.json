@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "address/refused/ipv4-leading-zero",
+  "input": {
+    "text": "010.0.0.1"
+  },
+  "expect": {
+    "error": "address"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "ip",
+  "case": "special/ipv4/192-88-99-0-24-last",
+  "input": {
+    "address": "192.88.99.255"
+  },
+  "expect": {
+    "ok": [
+      {
+        "range": "192.88.99.0/24",
+        "name": "Deprecated (6to4 Relay Anycast)",
+        "source": null,
+        "destination": null,
+        "forwardable": null,
+        "globally_reachable": null,
+        "reserved_by_protocol": null
+      }
+    ]
+  }
+}

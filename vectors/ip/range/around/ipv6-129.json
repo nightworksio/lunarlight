@@ -1,0 +1,11 @@
+{
+  "component": "ip",
+  "case": "range/around/ipv6-129",
+  "input": {
+    "address": "::",
+    "prefix": 129
+  },
+  "expect": {
+    "error": "prefix"
+  }
+}

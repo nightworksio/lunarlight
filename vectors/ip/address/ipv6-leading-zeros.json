@@ -1,0 +1,13 @@
+{
+  "component": "ip",
+  "case": "address/ipv6-leading-zeros",
+  "input": {
+    "text": "2001:0db8:0000:0000:0000:0000:0000:0001"
+  },
+  "expect": {
+    "ok": {
+      "address": "2001:db8::1",
+      "version": 6
+    }
+  }
+}

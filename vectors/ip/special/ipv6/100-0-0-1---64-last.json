@@ -1,0 +1,20 @@
+{
+  "component": "ip",
+  "case": "special/ipv6/100-0-0-1---64-last",
+  "input": {
+    "address": "100::1:ffff:ffff:ffff:ffff"
+  },
+  "expect": {
+    "ok": [
+      {
+        "range": "100:0:0:1::/64",
+        "name": "Dummy IPv6 Prefix",
+        "source": true,
+        "destination": false,
+        "forwardable": false,
+        "globally_reachable": false,
+        "reserved_by_protocol": false
+      }
+    ]
+  }
+}

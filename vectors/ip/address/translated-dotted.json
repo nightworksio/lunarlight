@@ -1,0 +1,13 @@
+{
+  "component": "ip",
+  "case": "address/translated-dotted",
+  "input": {
+    "text": "::ffff:0:192.0.2.1"
+  },
+  "expect": {
+    "ok": {
+      "address": "::ffff:0:c000:201",
+      "version": 6
+    }
+  }
+}

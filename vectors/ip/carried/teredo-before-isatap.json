@@ -1,0 +1,14 @@
+{
+  "component": "ip",
+  "case": "carried/teredo-before-isatap",
+  "input": {
+    "address": "2001:0:4136:e378:0:5efe:3fff:fdd2"
+  },
+  "expect": {
+    "ok": {
+      "form": "teredo",
+      "ipv4": "192.0.2.45",
+      "server": "65.54.227.120"
+    }
+  }
+}

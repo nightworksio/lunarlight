@@ -1,0 +1,29 @@
+{
+  "component": "ip",
+  "case": "special/ipv6/2001---32-first",
+  "input": {
+    "address": "2001::"
+  },
+  "expect": {
+    "ok": [
+      {
+        "range": "2001::/23",
+        "name": "IETF Protocol Assignments",
+        "source": false,
+        "destination": false,
+        "forwardable": false,
+        "globally_reachable": false,
+        "reserved_by_protocol": false
+      },
+      {
+        "range": "2001::/32",
+        "name": "TEREDO",
+        "source": true,
+        "destination": true,
+        "forwardable": true,
+        "globally_reachable": null,
+        "reserved_by_protocol": false
+      }
+    ]
+  }
+}

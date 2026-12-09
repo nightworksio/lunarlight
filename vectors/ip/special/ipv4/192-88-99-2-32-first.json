@@ -1,0 +1,29 @@
+{
+  "component": "ip",
+  "case": "special/ipv4/192-88-99-2-32-first",
+  "input": {
+    "address": "192.88.99.2"
+  },
+  "expect": {
+    "ok": [
+      {
+        "range": "192.88.99.0/24",
+        "name": "Deprecated (6to4 Relay Anycast)",
+        "source": null,
+        "destination": null,
+        "forwardable": null,
+        "globally_reachable": null,
+        "reserved_by_protocol": null
+      },
+      {
+        "range": "192.88.99.2/32",
+        "name": "6a44-relay anycast address",
+        "source": true,
+        "destination": true,
+        "forwardable": true,
+        "globally_reachable": false,
+        "reserved_by_protocol": false
+      }
+    ]
+  }
+}

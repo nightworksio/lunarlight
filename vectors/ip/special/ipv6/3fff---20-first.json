@@ -1,0 +1,20 @@
+{
+  "component": "ip",
+  "case": "special/ipv6/3fff---20-first",
+  "input": {
+    "address": "3fff::"
+  },
+  "expect": {
+    "ok": [
+      {
+        "range": "3fff::/20",
+        "name": "Documentation",
+        "source": false,
+        "destination": false,
+        "forwardable": false,
+        "globally_reachable": false,
+        "reserved_by_protocol": false
+      }
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "key/ipv6-last-of-its-64",
+  "input": {
+    "address": "2001:db8:1:2:ffff:ffff:ffff:ffff"
+  },
+  "expect": {
+    "ok": "2001:db8:1:2::/64"
+  }
+}

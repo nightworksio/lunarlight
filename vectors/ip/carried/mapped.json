@@ -1,0 +1,14 @@
+{
+  "component": "ip",
+  "case": "carried/mapped",
+  "input": {
+    "address": "::ffff:192.0.2.1"
+  },
+  "expect": {
+    "ok": {
+      "form": "mapped",
+      "ipv4": "192.0.2.1",
+      "server": null
+    }
+  }
+}

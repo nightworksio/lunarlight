@@ -1,0 +1,13 @@
+{
+  "component": "ip",
+  "case": "address/link-local",
+  "input": {
+    "text": "fe80::1"
+  },
+  "expect": {
+    "ok": {
+      "address": "fe80::1",
+      "version": 6
+    }
+  }
+}

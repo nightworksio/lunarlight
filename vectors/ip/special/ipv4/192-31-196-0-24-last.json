@@ -1,0 +1,20 @@
+{
+  "component": "ip",
+  "case": "special/ipv4/192-31-196-0-24-last",
+  "input": {
+    "address": "192.31.196.255"
+  },
+  "expect": {
+    "ok": [
+      {
+        "range": "192.31.196.0/24",
+        "name": "AS112-v4",
+        "source": true,
+        "destination": true,
+        "forwardable": true,
+        "globally_reachable": true,
+        "reserved_by_protocol": false
+      }
+    ]
+  }
+}

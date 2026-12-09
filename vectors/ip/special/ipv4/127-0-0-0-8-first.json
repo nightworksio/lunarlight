@@ -1,0 +1,20 @@
+{
+  "component": "ip",
+  "case": "special/ipv4/127-0-0-0-8-first",
+  "input": {
+    "address": "127.0.0.0"
+  },
+  "expect": {
+    "ok": [
+      {
+        "range": "127.0.0.0/8",
+        "name": "Loopback",
+        "source": false,
+        "destination": false,
+        "forwardable": false,
+        "globally_reachable": false,
+        "reserved_by_protocol": true
+      }
+    ]
+  }
+}

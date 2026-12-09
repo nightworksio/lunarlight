@@ -1,0 +1,20 @@
+{
+  "component": "ip",
+  "case": "special/none/mapped-is-its-own-block",
+  "input": {
+    "address": "::ffff:127.0.0.1"
+  },
+  "expect": {
+    "ok": [
+      {
+        "range": "::ffff:0.0.0.0/96",
+        "name": "IPv4-mapped Address",
+        "source": false,
+        "destination": false,
+        "forwardable": false,
+        "globally_reachable": false,
+        "reserved_by_protocol": true
+      }
+    ]
+  }
+}

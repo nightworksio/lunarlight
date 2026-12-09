@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "range/read/refused/host-bits-one",
+  "input": {
+    "text": "192.0.2.1/31"
+  },
+  "expect": {
+    "error": "host_bits"
+  }
+}

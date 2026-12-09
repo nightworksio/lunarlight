@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "range/read/refused/prefix-too-long-ipv6",
+  "input": {
+    "text": "::/129"
+  },
+  "expect": {
+    "error": "prefix"
+  }
+}

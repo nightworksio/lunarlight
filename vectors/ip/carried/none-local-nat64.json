@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "carried/none-local-nat64",
+  "input": {
+    "address": "64:ff9b:1::192.0.2.1"
+  },
+  "expect": {
+    "ok": null
+  }
+}

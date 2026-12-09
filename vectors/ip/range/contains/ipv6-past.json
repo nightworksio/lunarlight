@@ -1,0 +1,11 @@
+{
+  "component": "ip",
+  "case": "range/contains/ipv6-past",
+  "input": {
+    "range": "2001:db8::/32",
+    "address": "2001:db9::"
+  },
+  "expect": {
+    "ok": false
+  }
+}

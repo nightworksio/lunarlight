@@ -1,0 +1,14 @@
+{
+  "component": "ip",
+  "case": "carried/isatap-global",
+  "input": {
+    "address": "2001:db8::200:5efe:192.0.2.1"
+  },
+  "expect": {
+    "ok": {
+      "form": "isatap",
+      "ipv4": "192.0.2.1",
+      "server": null
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "ip",
+  "case": "special/ipv4/198-51-100-0-24-first",
+  "input": {
+    "address": "198.51.100.0"
+  },
+  "expect": {
+    "ok": [
+      {
+        "range": "198.51.100.0/24",
+        "name": "Documentation (TEST-NET-2)",
+        "source": false,
+        "destination": false,
+        "forwardable": false,
+        "globally_reachable": false,
+        "reserved_by_protocol": false
+      }
+    ]
+  }
+}

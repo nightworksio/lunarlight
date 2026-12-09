@@ -1,0 +1,29 @@
+{
+  "component": "ip",
+  "case": "special/ipv4/0-0-0-0-32-first",
+  "input": {
+    "address": "0.0.0.0"
+  },
+  "expect": {
+    "ok": [
+      {
+        "range": "0.0.0.0/8",
+        "name": "\"This network\"",
+        "source": true,
+        "destination": false,
+        "forwardable": false,
+        "globally_reachable": false,
+        "reserved_by_protocol": true
+      },
+      {
+        "range": "0.0.0.0/32",
+        "name": "\"This host on this network\"",
+        "source": true,
+        "destination": false,
+        "forwardable": false,
+        "globally_reachable": false,
+        "reserved_by_protocol": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "range/read/refused/prefix-256",
+  "input": {
+    "text": "10.0.0.0/256"
+  },
+  "expect": {
+    "error": "prefix"
+  }
+}

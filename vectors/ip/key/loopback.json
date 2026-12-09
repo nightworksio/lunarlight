@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "key/loopback",
+  "input": {
+    "address": "::1"
+  },
+  "expect": {
+    "ok": "::/64"
+  }
+}

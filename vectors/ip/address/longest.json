@@ -1,0 +1,13 @@
+{
+  "component": "ip",
+  "case": "address/longest",
+  "input": {
+    "text": "0000:0000:0000:0000:0000:ffff:255.255.255.255"
+  },
+  "expect": {
+    "ok": {
+      "address": "::ffff:255.255.255.255",
+      "version": 6
+    }
+  }
+}

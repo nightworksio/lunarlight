@@ -1,0 +1,20 @@
+{
+  "component": "ip",
+  "case": "special/ipv4/203-0-113-0-24-last",
+  "input": {
+    "address": "203.0.113.255"
+  },
+  "expect": {
+    "ok": [
+      {
+        "range": "203.0.113.0/24",
+        "name": "Documentation (TEST-NET-3)",
+        "source": false,
+        "destination": false,
+        "forwardable": false,
+        "globally_reachable": false,
+        "reserved_by_protocol": false
+      }
+    ]
+  }
+}

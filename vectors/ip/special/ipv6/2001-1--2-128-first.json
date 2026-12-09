@@ -1,0 +1,29 @@
+{
+  "component": "ip",
+  "case": "special/ipv6/2001-1--2-128-first",
+  "input": {
+    "address": "2001:1::2"
+  },
+  "expect": {
+    "ok": [
+      {
+        "range": "2001::/23",
+        "name": "IETF Protocol Assignments",
+        "source": false,
+        "destination": false,
+        "forwardable": false,
+        "globally_reachable": false,
+        "reserved_by_protocol": false
+      },
+      {
+        "range": "2001:1::2/128",
+        "name": "Traversal Using Relays around NAT Anycast",
+        "source": true,
+        "destination": true,
+        "forwardable": true,
+        "globally_reachable": true,
+        "reserved_by_protocol": false
+      }
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "range/read/refused/zone",
+  "input": {
+    "text": "fe80::%1/64"
+  },
+  "expect": {
+    "error": "zone"
+  }
+}

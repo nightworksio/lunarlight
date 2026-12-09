@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "address/refused/fullwidth-digit",
+  "input": {
+    "text": "１.2.3.4"
+  },
+  "expect": {
+    "error": "address"
+  }
+}

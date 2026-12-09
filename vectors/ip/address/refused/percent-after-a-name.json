@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "address/refused/percent-after-a-name",
+  "input": {
+    "text": "a%eth0"
+  },
+  "expect": {
+    "error": "address"
+  }
+}

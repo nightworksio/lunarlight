@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "address/refused/too-long-beyond-ascii",
+  "input": {
+    "text": "ééééééééééééééééééééééé"
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

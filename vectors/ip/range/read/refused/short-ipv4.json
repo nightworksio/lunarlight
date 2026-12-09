@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "range/read/refused/short-ipv4",
+  "input": {
+    "text": "10.1/8"
+  },
+  "expect": {
+    "error": "address"
+  }
+}

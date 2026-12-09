@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "address/refused/not-hex",
+  "input": {
+    "text": "g::"
+  },
+  "expect": {
+    "error": "address"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "ip",
+  "case": "special/ipv6/2001-db8---32-last",
+  "input": {
+    "address": "2001:db8:ffff:ffff:ffff:ffff:ffff:ffff"
+  },
+  "expect": {
+    "ok": [
+      {
+        "range": "2001:db8::/32",
+        "name": "Documentation",
+        "source": false,
+        "destination": false,
+        "forwardable": false,
+        "globally_reachable": false,
+        "reserved_by_protocol": false
+      }
+    ]
+  }
+}

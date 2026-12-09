@@ -1,0 +1,11 @@
+{
+  "component": "ip",
+  "case": "range/contains/ipv4-range-ipv6-address",
+  "input": {
+    "range": "0.0.0.0/0",
+    "address": "::"
+  },
+  "expect": {
+    "ok": false
+  }
+}

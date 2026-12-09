@@ -1,0 +1,11 @@
+{
+  "component": "ip",
+  "case": "range/contains/ipv4-before-first",
+  "input": {
+    "range": "192.0.2.0/24",
+    "address": "192.0.1.255"
+  },
+  "expect": {
+    "ok": false
+  }
+}

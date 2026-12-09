@@ -1,0 +1,13 @@
+{
+  "component": "ip",
+  "case": "address/mapped-hex",
+  "input": {
+    "text": "::FFFF:c000:0201"
+  },
+  "expect": {
+    "ok": {
+      "address": "::ffff:192.0.2.1",
+      "version": 6
+    }
+  }
+}

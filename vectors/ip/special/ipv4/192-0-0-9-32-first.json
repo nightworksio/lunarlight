@@ -1,0 +1,29 @@
+{
+  "component": "ip",
+  "case": "special/ipv4/192-0-0-9-32-first",
+  "input": {
+    "address": "192.0.0.9"
+  },
+  "expect": {
+    "ok": [
+      {
+        "range": "192.0.0.0/24",
+        "name": "IETF Protocol Assignments",
+        "source": false,
+        "destination": false,
+        "forwardable": false,
+        "globally_reachable": false,
+        "reserved_by_protocol": false
+      },
+      {
+        "range": "192.0.0.9/32",
+        "name": "Port Control Protocol Anycast",
+        "source": true,
+        "destination": true,
+        "forwardable": true,
+        "globally_reachable": true,
+        "reserved_by_protocol": false
+      }
+    ]
+  }
+}

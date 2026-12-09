@@ -1,0 +1,11 @@
+{
+  "component": "ip",
+  "case": "range/contains/ipv4-range-mapped-address-outside",
+  "input": {
+    "range": "192.0.2.0/24",
+    "address": "::ffff:192.0.3.1"
+  },
+  "expect": {
+    "ok": false
+  }
+}

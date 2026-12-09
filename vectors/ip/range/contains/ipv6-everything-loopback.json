@@ -1,0 +1,11 @@
+{
+  "component": "ip",
+  "case": "range/contains/ipv6-everything-loopback",
+  "input": {
+    "range": "::/0",
+    "address": "::1"
+  },
+  "expect": {
+    "ok": true
+  }
+}

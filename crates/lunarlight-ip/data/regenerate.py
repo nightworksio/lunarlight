@@ -87,7 +87,7 @@ def main():
         lines.append(f"{network} {flags} {name}\n")
     HERE.joinpath("special.txt").write_text("".join(lines))
 
-    for old in VECTORS.glob("*/*.json"):
+    for old in [*VECTORS.glob("ipv4/*.json"), *VECTORS.glob("ipv6/*.json")]:
         old.unlink()
     for network, _, _ in every:
         family = f"ipv{network.version}"

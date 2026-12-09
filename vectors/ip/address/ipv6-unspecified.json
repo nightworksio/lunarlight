@@ -1,0 +1,13 @@
+{
+  "component": "ip",
+  "case": "address/ipv6-unspecified",
+  "input": {
+    "text": "::"
+  },
+  "expect": {
+    "ok": {
+      "address": "::",
+      "version": 6
+    }
+  }
+}

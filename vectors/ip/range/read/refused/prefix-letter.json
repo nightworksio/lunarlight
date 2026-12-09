@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "range/read/refused/prefix-letter",
+  "input": {
+    "text": "10.0.0.0/a"
+  },
+  "expect": {
+    "error": "prefix"
+  }
+}

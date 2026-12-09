@@ -1,0 +1,11 @@
+{
+  "component": "ip",
+  "case": "range/around/ipv4-25-high",
+  "input": {
+    "address": "192.0.2.200",
+    "prefix": 25
+  },
+  "expect": {
+    "ok": "192.0.2.128/25"
+  }
+}

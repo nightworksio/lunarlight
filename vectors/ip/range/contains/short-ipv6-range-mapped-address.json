@@ -1,0 +1,11 @@
+{
+  "component": "ip",
+  "case": "range/contains/short-ipv6-range-mapped-address",
+  "input": {
+    "range": "::/64",
+    "address": "::ffff:192.0.2.1"
+  },
+  "expect": {
+    "ok": false
+  }
+}

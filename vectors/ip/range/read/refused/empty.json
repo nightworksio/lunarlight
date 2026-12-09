@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "range/read/refused/empty",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

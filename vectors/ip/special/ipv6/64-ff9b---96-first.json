@@ -1,0 +1,20 @@
+{
+  "component": "ip",
+  "case": "special/ipv6/64-ff9b---96-first",
+  "input": {
+    "address": "64:ff9b::"
+  },
+  "expect": {
+    "ok": [
+      {
+        "range": "64:ff9b::/96",
+        "name": "IPv4-IPv6 Translat.",
+        "source": true,
+        "destination": true,
+        "forwardable": true,
+        "globally_reachable": true,
+        "reserved_by_protocol": false
+      }
+    ]
+  }
+}
