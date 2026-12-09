@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\OAuth;
 
 use LogicException;
+use Lunarlight\Http\Percent;
 use Lunarlight\OAuth\Internal\Form;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
@@ -113,7 +114,7 @@ final readonly class Client
         if ($this->id === '' || $this->secret->expose() === '') {
             throw new Failure(Reason::Setting);
         }
-        $joined = Form::encoded($this->id) . ':' . Form::encoded($this->secret->expose());
+        $joined = Percent::form($this->id) . ':' . Percent::form($this->secret->expose());
 
         return SecretText::of('Basic ')->thenSecret(Secret::of(base64_encode($joined)));
     }

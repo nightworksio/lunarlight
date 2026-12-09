@@ -92,8 +92,9 @@ final class RequestTest extends TestCase
 
     public function testAFormIsWrittenAsTheUrlStandardWritesIt(): void
     {
-        self::assertSame("a+Z0*-._%7E%2B%2F%C3%A9", Form::encoded("a Z0*-._~+/\u{e9}"));
-        self::assertSame('%0A', Form::encoded("\n"));
+        $form = new Form();
+        $form->add("a Z0*-._~+/\u{e9}", "\n");
+        self::assertSame("a+Z0*-._%7E%2B%2F%C3%A9=%0A", $form->written());
     }
 
     public function testAFormNamesEachParameterOnceAndNoneEmpty(): void

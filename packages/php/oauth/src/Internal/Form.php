@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\OAuth\Internal;
 
+use Lunarlight\Http\Percent;
 use Lunarlight\OAuth\Failure;
 use Lunarlight\OAuth\Reason;
 use Lunarlight\Secret\Secret;
@@ -81,16 +82,9 @@ final class Form
     public function written(): string
     {
         return implode('&', array_map(
-            static fn(array $pair): string => self::encoded($pair[0]) . '=' . self::encoded(self::sent($pair[1])),
+            static fn(array $pair): string => Percent::form($pair[0]) . '=' . Percent::form(self::sent($pair[1])),
             $this->pairs,
         ));
-    }
-
-    /** `text` written as one value of the form. */
-    public static function encoded(#[SensitiveParameter] string $text): string
-    {
-        // `urlencode` writes `*` as `%2A`, and no other byte so; the URL Standard leaves it be.
-        return str_replace('%2A', '*', urlencode($text));
     }
 
     private static function sent(#[SensitiveParameter] string|Secret $value): string
