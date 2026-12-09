@@ -95,11 +95,13 @@ final class PartsTest extends TestCase
         foreach ($spaces as $point) {
             $space = Bytes::character($point);
             self::assertSame(\strlen($space), Text::spaceAt("a{$space}", 1), dechex($point));
+            self::assertSame(\strlen($space), Text::spaceBefore("{$space}a", \strlen($space)), dechex($point));
             self::assertSame('', Text::trim($space), dechex($point));
         }
         foreach ([0x08, 0x0E, 0x1F, 0x21, 0x84, 0x86, 0x200B, 0x2030, 0xFEFF, 0x3001, 0x1681] as $point) {
             $other = Bytes::character($point);
             self::assertSame(0, Text::spaceAt($other, 0), dechex($point));
+            self::assertSame(0, Text::spaceBefore($other, \strlen($other)), dechex($point));
             self::assertSame($other, Text::trim($other), dechex($point));
         }
         $spaced = "\u{85} a b\u{3000}\t";
@@ -184,6 +186,23 @@ final class PartsTest extends TestCase
         self::assertInstanceOf(stdClass::class, $last[0]);
         self::assertSame(["\u{FDEF}"], array_keys(get_object_vars($last[0])));
         self::assertNull(Json::decoded('{"\u0000":1e999}'));
+    }
+
+    /**
+     * A run of backslashes before `u0000` escapes U+0000 where it is odd, its pairs each an escaped
+     * backslash, and escapes none where it is even. A name keeps the noncharacter in its place.
+     */
+    public function testARunOfBackslashesEscapesNulWhereItIsOdd(): void
+    {
+        $decoded = Json::decoded(<<<'JSON'
+            {"\u0000":1,"\\\u0000":3,"\\\\u0000":4,"\\\\\u0000":5}
+            JSON);
+        self::assertNotNull($decoded);
+        self::assertInstanceOf(stdClass::class, $decoded[0]);
+        self::assertSame(
+            ["\u{FDD0}" => 1, "\\\u{FDD0}" => 3, '\\\\u0000' => 4, "\\\\\u{FDD0}" => 5],
+            get_object_vars($decoded[0]),
+        );
     }
 
     public function testATextIsTakenApartAtItsMarkers(): void

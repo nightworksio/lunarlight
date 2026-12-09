@@ -105,8 +105,9 @@ final class Json
         $copied = 0;
         $at = 0;
         while (($run = strpos($text, '\\', $at)) !== false) {
-            $at = $run + strspn($text, '\\', $run);
-            if (($at - $run) % 2 === 1 && substr($text, $at, 5) === 'u0000') {
+            $length = strspn($text, '\\', $run);
+            $at = $run + $length;
+            if ($length % 2 === 1 && substr($text, $at, 5) === 'u0000') {
                 $written .= substr($text, $copied, $at - 1 - $copied) . $escape;
                 $at += 5;
                 $copied = $at;
