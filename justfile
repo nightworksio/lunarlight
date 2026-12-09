@@ -22,7 +22,7 @@ default:
 # `ci` starts with `smoke`, the checks that need no build.
 
 # Everything CI's gate holds but those, stopping at the first failure.
-ci: smoke clippy test coverage msrv wasm deny advisories links secrets flags vectors
+ci: smoke clippy test coverage msrv wasm docs deny advisories links secrets flags vectors
 
 # What can be checked in seconds and without a build, before every push:
 # formatting, spelling, the Markdown, the line cap, gitleaks over the
@@ -156,6 +156,10 @@ deny:
 # The advisories against every lockfile, yanked crates among them.
 advisories:
     .github/scripts/advisories.sh
+
+# Every crate's API documentation, with every warning an error.
+docs:
+    RUSTDOCFLAGS='-D warnings' cargo doc --workspace --no-deps --all-features --locked
 
 # Spelling.
 typos:

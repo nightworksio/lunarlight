@@ -1,0 +1,26 @@
+# A week of the workflows' runs on main, summed in the run's summary: how many
+# ran, how many failed, and how long they took, in all and at the median
+# (trend.py), so a workflow that grows slower or redder is seen.
+name: trend
+
+on:
+  schedule:
+    - cron: "11 5 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  trend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/trend.py
