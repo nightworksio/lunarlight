@@ -414,6 +414,11 @@ pub const SPEC: Spec<Layer> = Spec {
             label: "harnesses",
             file: None,
         },
+        Part {
+            layer: Layer::Tools,
+            label: "tools",
+            file: None,
+        },
     ],
     languages: &[
         Language {

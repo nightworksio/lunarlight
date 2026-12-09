@@ -194,6 +194,7 @@ L4 proof     testkit · cassette · doctor
 umbrella     lunarlight
 bindings     php (ext-lunarlight) · bridge · wasm (@nightworksio/lunarlight-wasm)
 harnesses    fuzz · redact-probe
+tools        check
 ```
 
 A component may use anything in a lower layer, and nothing in its own layer
@@ -241,6 +242,9 @@ above it: they may use any component and the `lunarlight` crate, and none
 uses them, but that `php` and `wasm` reach every engine through `bridge`,
 the surface of JSON and bytes that a binding to any language is a layer
 over.
+Above the harnesses, the tools: programs a project that builds on
+Lunarlight runs, made of components (`check`). They may name any
+component, and nothing names them.
 Nothing else uses the `lunarlight` crate.
 `lunarlight-arch` is tooling outside them: it uses no component but
 `testkit`, in its tests, and none uses it.
@@ -429,6 +433,7 @@ lunarlight/
     lunarlight-codeowners/ -hls/ -ci/ -oci/ -files/ -files-std/ -shown/
     lunarlight-backoff/ -mail/ -gateway/ -forge/ -activitypub/ -codegen/
     lunarlight-schedule/ -config/ -named/
+    lunarlight-check/     `check`, the quality baseline a project's CI runs
     lunarlight-arch/      architecture tests (2.1, manifests, vectors, versions,
                           READMEs), the table that places every crate, and a
                           binary that prints the core crates, engines, READMEs
@@ -449,9 +454,12 @@ lunarlight/
                           `schemas/vectors/<component>.schema.json`
   .docs/                  ADRs (adr/), each layer's components (spec/), the
                           parts of TODO.md (todo/), component guides
-  .github/                workflows (ci, codeql, fuzz, php, pins, promote, red, release,
-                          scorecard, security, sonar, trend, whole)
-                          and the scripts they share with the justfile
+  .github/                workflows (ci, codeql, fuzz, kit, kit-php, kit-rust,
+                          kit-ts, php, pins, promote, red, release, scorecard,
+                          security, sonar, trend, whole), the scripts they
+                          share with the justfile, and the tools' pins
+                          (tools.json)
+  examples/ci/            the projects the kit is held to, and their twins
   .config/nextest.toml    the suite's profiles
   fuzz/                   own workspace (nightly): redact, statement, webhook, outward,
                           markdown, json, yaml, feed, hls, crypto, signature,
@@ -472,15 +480,19 @@ lunarlight/
   sign-offs, actionlint + zizmor + shellcheck over the workflows and
   scripts, the scripts' own tests, and vectors in every implementation that
   exists (five, once P4 is done). CI runs the same, and the mutants.
+- The gate is the kit's reusable workflows, which any project calls
+  pinned by commit; `kit.yml` holds each to `examples/ci` and to twins
+  that each break one tier at the step that checks it. The tools' pins,
+  each a version and a SHA-256, are in `.github/tools.json`.
 - Line coverage: 100% of lines, over every crate, the architecture tooling
   included. Nothing is excluded; a crate that cannot run where the suite
   runs is excluded by name in `.github/scripts/coverage.sh`, with the reason.
 - Mutation testing: `cargo-mutants` over every crate, the architecture
   tooling included, with no surviving mutant. CI mutates what a pull
-  request changed against its base, and what a push to `main` changed
-  since the last commit on `main` where the mutants passed, so what one
-  push leaves is asked again of the next; and the whole workspace over a
-  week of nightly runs.
+  request changed against its base, and the whole workspace over a week
+  of nightly runs. A push's mutants converge: each push takes its own
+  change and what earlier pushes left unproven, up to what the shards
+  test, and a carried mutant keeps the tier red until a run proves it.
   It is the one gate `just ci` leaves out, because it is too heavy to run
   before every push; `just mutants` runs it. Every skip is in `.cargo/mutants.toml`, with its reason. The PHP
   polyfills are mutation-tested too.
