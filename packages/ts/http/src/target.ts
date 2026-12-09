@@ -13,6 +13,7 @@ export type TargetKind =
     | 'segment'
     | 'character'
     | 'escape'
+    | 'control'
     | 'needless_escape'
     | 'text'
     | 'trimmed'
@@ -21,12 +22,14 @@ export type TargetKind =
 const SAYS: Readonly<Record<TargetKind, string>> = {
     too_long: 'the target is longer than is read',
     not_origin: 'a target is a path from the root, without a fragment',
-    segment: "a target's path holds no dot segment, empty segment, `;` or encoded backslash",
+    segment:
+        "a target's path holds no dot segment, empty segment, `;` or encoded backslash, encoded slashes included",
     character: "a target holds only what a URL's path and query are made of",
     escape: 'a `%` is not followed by two hexadecimal digits',
+    control: "a target's path escapes no control character",
     needless_escape: "a target's path escapes no unreserved character and no `%`",
     text: "a segment of the target's path decodes to no UTF-8",
-    trimmed: "a segment of the target's path ends in a dot or a space",
+    trimmed: "a segment of the target's path ends in a dot or a space, encoded slashes included",
     encoded_name: "a query parameter's name holds no escape",
 };
 
@@ -137,8 +140,8 @@ export class Target {
                 throw new TargetError('text', start + (refused as PercentError).at);
             }
         }
-        for (const [start, piece] of this.#rawSegments()) {
-            if (/[. ]$/.test(lossy(percentDecode(piece)))) {
+        for (const [start, segment] of this.#rawSegments()) {
+            if (pieces(segment).some((piece) => /[. ]$/.test(piece))) {
                 throw new TargetError('trimmed', start);
             }
         }
@@ -166,26 +169,42 @@ export class Target {
     }
 }
 
-/** The first byte of a dot segment, an empty one or a `;` in `path`. */
+/**
+ * What a segment holds between its slashes and backslashes once decoded, as a server that decodes
+ * them before it reads the path parts it.
+ */
+function pieces(segment: string): string[] {
+    return lossy(percentDecode(segment)).split(/[/\\]/);
+}
+
+/**
+ * The first byte of a dot segment, an empty one or a `;` in `path`, or of a segment that an encoded
+ * slash or backslash parts into such a piece.
+ */
 function segmentFault(path: string): number | undefined {
+    // Counted in bytes, as the Rust crate counts: a character past ASCII may stand before the fault.
     let at = 1;
+    const length = utf8(path).length;
     for (const segment of path.slice(1).split('/')) {
-        const last = at + segment.length === path.length;
-        if (segment === '.' || segment === '..' || (segment === '' && !last)) {
+        const bytes = utf8(segment).length;
+        const last = at + bytes === length;
+        const parts = pieces(segment);
+        const parted = parts.length > 1 && parts.some((piece) => ['', '.', '..'].includes(piece));
+        if (segment === '.' || segment === '..' || (segment === '' && !last) || parted) {
             return at;
         }
         const semicolon = segment.indexOf(';');
         if (semicolon >= 0) {
-            return at + semicolon;
+            return at + utf8(segment.slice(0, semicolon)).length;
         }
-        at += segment.length + 1;
+        at += bytes + 1;
     }
     return undefined;
 }
 
 /**
  * A {@link TargetError} at the first fault of an escape in `raw`: a `%` without two hexadecimal
- * digits, a backslash in the path, or a byte that needs no escape.
+ * digits, a backslash or a control character in the path, or a byte that needs no escape.
  */
 function escapeFault(raw: string, pathEnd: number): void {
     for (const { index: at } of raw.matchAll(/%/g)) {
@@ -193,9 +212,13 @@ function escapeFault(raw: string, pathEnd: number): void {
         if (!/^[0-9A-Fa-f]{2}$/.test(digits)) {
             throw new TargetError('escape', at);
         }
-        const named = String.fromCharCode(Number.parseInt(digits, 16));
+        const code = Number.parseInt(digits, 16);
+        const named = String.fromCharCode(code);
         if (at < pathEnd && named === '\\') {
             throw new TargetError('segment', at);
+        }
+        if (at < pathEnd && (code < 0x20 || code === 0x7f)) {
+            throw new TargetError('control', at);
         }
         if (at < pathEnd && `${UNRESERVED}%`.includes(named)) {
             throw new TargetError('needless_escape', at);

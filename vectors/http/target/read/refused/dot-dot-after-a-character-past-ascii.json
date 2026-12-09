@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "target/read/refused/dot-dot-after-a-character-past-ascii",
+  "input": {
+    "target": "/é/../x"
+  },
+  "expect": {
+    "ok": {
+      "kind": "segment",
+      "at": 4
+    }
+  }
+}

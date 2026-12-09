@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "target/read/refused/semicolon-after-a-character-past-ascii",
+  "input": {
+    "target": "/é;x"
+  },
+  "expect": {
+    "ok": {
+      "kind": "segment",
+      "at": 3
+    }
+  }
+}
