@@ -13,8 +13,9 @@ use Stringable;
  * A text the {@see Gate} found no secret in.
  *
  * Only a gate makes one, so a type that holds its texts as `Checked` holds nothing that was not
- * checked. It is written, as a string and as JSON, as the text, and it is not unserialised: a
- * serialised text could say anything.
+ * checked. It is written, as a string and as JSON, as the text. It is not unserialised, since a
+ * serialised text could say anything, and so it is not serialised either: what could never be read
+ * back is refused where it is written.
  */
 final readonly class Checked implements JsonSerializable, Stringable
 {
@@ -32,6 +33,12 @@ final readonly class Checked implements JsonSerializable, Stringable
     public function jsonSerialize(): string
     {
         return $this->text;
+    }
+
+    /** @return never */
+    public function __serialize(): array
+    {
+        throw new LogicException('a checked text is not serialised: write its text, which a gate checked');
     }
 
     /** @param array<mixed> $data */

@@ -34,8 +34,13 @@ final class GateTest extends TestCase
         self::assertSame('an ordinary line', (string) $checked);
         self::assertSame('{"checked":"an ordinary line"}', json_encode(['checked' => $checked]));
         self::assertFalse(new ReflectionClass(Checked::class)->getConstructor()?->isPublic());
+        try {
+            serialize($checked);
+            self::fail('it is serialised');
+        } catch (LogicException) {
+        }
         $this->expectException(LogicException::class);
-        unserialize(serialize($checked));
+        unserialize('O:' . \strlen(Checked::class) . ':"' . Checked::class . '":0:{}');
     }
 
     public function testALeakSaysNeitherWhichNorWhereAndAGateShowsNone(): void
