@@ -23,7 +23,8 @@ export type ErrorKind =
     | 'bad_operand'
     | 'bad_option'
     | 'bad_variant_key'
-    | 'unsupported_operation';
+    | 'unsupported_operation'
+    | 'too_many_calls';
 
 /** What each kind says, but a syntax error, which says what should be there. */
 const WORDS: Readonly<Record<Exclude<ErrorKind, 'syntax_error'>, string>> = {
@@ -42,6 +43,7 @@ const WORDS: Readonly<Record<Exclude<ErrorKind, 'syntax_error'>, string>> = {
     bad_option: 'the function cannot take these options',
     bad_variant_key: 'the key is neither a number nor a plural category',
     unsupported_operation: 'the function cannot do what its options ask',
+    too_many_calls: "the message calls the application's functions over 64 times",
 };
 
 /** The kinds a function may answer with: every one but a syntax error, which is the reader's alone. */
@@ -66,6 +68,7 @@ function explained(kind: ErrorKind): readonly [string, string] {
             return [WRITTEN, 'Check the values the message is given, and what it does with them.'];
         case 'too_long':
         case 'too_deep':
+        case 'too_many_calls':
             return ['There is more in it than a message may have.', 'Make several messages of it.'];
         default:
             return ['Nothing is written of it.', 'Correct the message there.'];

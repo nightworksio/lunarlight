@@ -21,6 +21,13 @@ import type { Annotation, Expression, Markup, Pattern, Setting, Tree, Variant } 
 /** How many bytes of values are written before the rest are left out. A short message can use a long value very often. */
 export const MOST = 1_048_576;
 
+/**
+ * How many times one message calls the application's functions: a call past it is not made, and
+ * is an error of its own. No message a translator writes calls them as often, and a host asked
+ * each call across a boundary that cannot call back writes the message once for each one.
+ */
+export const MOST_CALLS = 64;
+
 // The isolates of Unicode's bidirectional algorithm, written as escapes so that a reader sees them.
 const LTR = '\u2066';
 const RTL = '\u2067';
@@ -66,7 +73,7 @@ function found(value?: Resolved, errors: MessageError[] = []): Found {
 function builtin(
     name: string,
     call: Called,
-    others: Bridge | undefined,
+    others: (name: string, call: Called) => Resolved | FunctionErrorKind | undefined,
 ): Resolved | FunctionErrorKind {
     switch (name) {
         case 'string':
@@ -84,7 +91,7 @@ function builtin(
         case 'datetime':
             return 'unsupported_operation';
         default:
-            return others?.call(name, call) ?? 'unknown_function';
+            return others(name, call) ?? 'unknown_function';
     }
 }
 
@@ -125,6 +132,8 @@ export class Writing {
     readonly #told = new Set<string>();
     /** How many bytes the values that were used have together. */
     #used = 0;
+    /** How many times the application's functions were called. */
+    #calls = 0;
     readonly #rtl: boolean;
     readonly #locale: Tag;
     readonly #arguments: ReadonlyMap<string, Held>;
@@ -338,6 +347,18 @@ export class Writing {
         return resolved;
     }
 
+    /**
+     * The application's functions, each call of them counted, whether or not there is one of the
+     * name, and none made once {@link MOST_CALLS} were.
+     */
+    readonly #others = (name: string, call: Called): Resolved | FunctionErrorKind | undefined => {
+        if (this.#calls >= MOST_CALLS) {
+            return 'too_many_calls';
+        }
+        this.#calls += 1;
+        return this.#functions?.call(name, call);
+    };
+
     /** A value the message was given, as it is when no function says how. */
     #given(value: Held): Resolved {
         if (typeof value === 'string') {
@@ -359,7 +380,7 @@ export class Writing {
         const answer = builtin(
             called.name,
             { locale: this.#locale, operand: resolved.value, options, variable },
-            this.#functions,
+            this.#others,
         );
         const errors: ErrorKind[] = [];
         resolved.id = id;

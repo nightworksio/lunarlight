@@ -477,3 +477,26 @@ test('a selector chooses the best variant, by its first key and then its second'
     const unchosen = '.input {$a :string}\n.local $b = {$a}\n.match $b\nx {{x}}\n* {{*}}';
     expect(written(formatter, unchosen, { a: 'x' })).toBe('x');
 });
+
+test('a message calls the application’s functions as often as it may, and no more', () => {
+    let called = 0;
+    const functions: Functions = () => {
+        called += 1;
+        return { value: 'x', text: 'x' };
+    };
+    const calls = (count: number): string =>
+        Array.from({ length: count }, (_, at) => `{${at} :shop:f}`).join('');
+    const formatter = new Formatter('en', { isolate: false, functions });
+    const most = Formatter.MOST_CALLS;
+    expect(most).toBe(64);
+    expect(written(formatter, calls(most))).toBe('x'.repeat(most));
+    expect(called).toBe(most);
+    const past = formatter.format(Message.parse(calls(most + 2)), {});
+    expect(past.toString()).toBe(`${'x'.repeat(most)}{|64|}{|65|}`);
+    expect(past.errors().map(({ kind }) => kind)).toEqual(['too_many_calls', 'too_many_calls']);
+    expect(called).toBe(2 * most);
+    // Without functions each call is counted all the same.
+    const none = places(new Formatter('en', { isolate: false }), calls(most + 1));
+    expect((none as string[][]).at(-1)?.[0]).toBe('too_many_calls');
+    expect((none as string[][]).at(-2)?.[0]).toBe('unknown_function');
+});

@@ -201,6 +201,7 @@ test('each error explains itself as a problem', () => {
         bad_option: checked,
         bad_variant_key: checked,
         unsupported_operation: checked,
+        too_many_calls: more,
     };
     for (const [kind, means] of Object.entries(kinds)) {
         expect(said(new MessageError(kind as ErrorKind, 0, 1, 'a name'))).toEqual([kind, ...means]);
