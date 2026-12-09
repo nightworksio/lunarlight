@@ -1,7 +1,8 @@
 // A text read as JSON: each of its values, where it stands, and each key an object has twice.
 
+import { inspectedAs } from '@nightworksio/lunarlight-secret';
+
 import { JsonError } from './error.ts';
-import { shownAsJson } from './shown.ts';
 
 /**
  * A number, as it is written: `3600`, `3.5` and `1e3` say different things to a reader that wants
@@ -20,7 +21,7 @@ export class JsonNumber {
     }
 }
 
-shownAsJson(JsonNumber, 'JsonNumber');
+inspectedAs(JsonNumber, 'JsonNumber', (one) => one.toJSON());
 
 /** An object's members, in the order they are written, each key once. */
 export class JsonObject {
@@ -54,7 +55,7 @@ export class JsonObject {
     }
 }
 
-shownAsJson(JsonObject, 'JsonObject');
+inspectedAs(JsonObject, 'JsonObject', (one) => one.toJSON());
 
 /** What a text says: `null`, a bool, a string, a number as it is written, a list or an object. */
 export type Json = null | boolean | string | JsonNumber | readonly Json[] | JsonObject;
@@ -85,7 +86,7 @@ export class ReadKey implements Key {
     }
 }
 
-shownAsJson(ReadKey, 'Key');
+inspectedAs(ReadKey, 'Key', (one) => one.toJSON());
 
 /**
  * A value of a document, and where it stands: its kind, the bytes of its UTF-8 from its first to
@@ -134,7 +135,7 @@ export class ReadNode implements Node {
     }
 }
 
-shownAsJson(ReadNode, 'Node');
+inspectedAs(ReadNode, 'Node', (one) => one.toJSON());
 
 /** A text read as JSON. */
 export class Document {
@@ -184,7 +185,7 @@ export class Document {
     }
 }
 
-shownAsJson(Document, 'Document');
+inspectedAs(Document, 'Document', (one) => one.toJSON());
 
 /** What `node` says, a key written twice holding the later value. */
 export function valueOf(node: Node): Json {

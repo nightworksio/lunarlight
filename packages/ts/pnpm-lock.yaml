@@ -210,6 +210,9 @@ importers:
       '@nightworksio/lunarlight-bytes':
         specifier: workspace:^
         version: link:../bytes
+      '@nightworksio/lunarlight-secret':
+        specifier: workspace:^
+        version: link:../secret
 
   locale:
     dependencies:

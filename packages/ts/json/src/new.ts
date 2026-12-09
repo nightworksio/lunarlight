@@ -1,7 +1,8 @@
 // A value a caller writes as JSON, as the Rust crate's `New` is, and written as compact JSON as
 // `New::compact` writes it.
 
-import { shownAsJson } from './shown.ts';
+import { inspectedAs } from '@nightworksio/lunarlight-secret';
+
 import { quoted } from './write.ts';
 
 /** What a {@link NewValue} holds, by its kind. */
@@ -124,7 +125,7 @@ export class NewValue {
     }
 }
 
-shownAsJson(NewValue, 'NewValue');
+inspectedAs(NewValue, 'NewValue', (one) => one.toJSON());
 
 /** `entries` between `open` and `close`, with a comma between each two. */
 function listed(
