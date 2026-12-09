@@ -12,7 +12,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Rust crate does; its keys are read by `crypto`, and sign and check through
     // `crypto-rustcrypto`.
     activitypub: 11_200,
-    backoff: 900,
+    // The breaker with its hash of a target, the JSON it is kept as and what refuses one that is
+    // none; UTF-8 is `bytes`'.
+    backoff: 2_000,
     // With SHA-256, which a package that needs a digest at once takes from here, ASCII's case
     // both ways, and where bytes stop being UTF-8. Raised once to hold what the packages share.
     bytes: 2_500,

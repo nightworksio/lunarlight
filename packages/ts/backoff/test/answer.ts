@@ -2,8 +2,17 @@
 // head of `crates/lunarlight-backoff/tests/vectors.rs`. The kind of a case is its first directory,
 // which `cases.ts` hands over as `kind`.
 
-import { type Fields, fields, text } from '../../tools/vectors.ts';
-import { Backoff, Jitter, share } from '../src/index.ts';
+import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
+import {
+    type Admission,
+    Backoff,
+    Breaker,
+    Jitter,
+    type Outcome,
+    Target,
+    Trip,
+    share,
+} from '../src/index.ts';
 
 /** What this package answers for `input`, by its kind. */
 export function answer(input: Fields): unknown {
@@ -33,9 +42,91 @@ export function answer(input: Fields): unknown {
             const { whole_ms, draw } = fields(rest, ['whole_ms', 'draw']);
             return { wait_ms: share(number(whole_ms), number(draw)) };
         }
+        case 'breaker':
+            return stepped(rest);
+        case 'kept': {
+            // A kept breaker that is not one throws an `UnreadableBreaker`, whose kind is the error.
+            const { kept } = fields(rest, ['kept']);
+            return { breaker: Breaker.from(kept).toJSON() };
+        }
+        case 'target': {
+            const { name } = fields(rest, ['name']);
+            return { hash: Target.of(text(name)).get() };
+        }
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
     }
+}
+
+/**
+ * A breaker taken through its steps, each answered with the breaker after it, and an admission with
+ * what it said.
+ */
+function stepped(input: Fields): unknown {
+    const { trip: given, breaker: kept, steps } = fields(input, ['trip', 'breaker', 'steps']);
+    const { failures, first_ms, longest_ms, jitter, trial_ms } = fields(given, [
+        'failures',
+        'first_ms',
+        'longest_ms',
+        'jitter',
+        'trial_ms',
+    ]);
+    const pause = new Backoff(number(first_ms), number(longest_ms), jitter === true);
+    const trip = new Trip(number(failures), pause, number(trial_ms));
+    let breaker = kept === undefined || kept === null ? Breaker.CLOSED : Breaker.from(kept);
+    const admissions = new Map<number, Admission>();
+    return {
+        steps: list(steps).map((step, at) => {
+            const event = fields(step, [
+                'at_ms',
+                'event',
+                'admission',
+                'outcome',
+                'target',
+                'after_ms',
+                'draw',
+            ]);
+            const { at_ms, event: named, admission, draw } = event;
+            const now = number(at_ms);
+            if (text(named) === 'admit') {
+                const admitted = breaker.admit(trip, now);
+                admissions.set(at, admitted);
+                breaker = admitted.breaker;
+                return {
+                    admission: { kind: admitted.kind, until_ms: admitted.until ?? null },
+                    breaker: breaker.toJSON(),
+                };
+            }
+            const admitted = admissions.get(number(admission));
+            if (admitted === undefined) {
+                throw new TypeError(`no admission at step ${String(admission)}`);
+            }
+            breaker = breaker.settle(trip, admitted, outcome(event), now, maybe(draw));
+            return { breaker: breaker.toJSON() };
+        }),
+    };
+}
+
+/** The outcome a step names. */
+function outcome({ outcome: named, target, after_ms }: Fields): Outcome {
+    const about = target === null ? undefined : optional(target);
+    switch (text(named)) {
+        case 'answered':
+            return { kind: 'answered' };
+        case 'failed':
+            return { kind: 'failed', target: about === undefined ? undefined : Target.of(about) };
+        case 'throttled':
+            return { kind: 'throttled', after: maybe(after_ms) };
+        case 'untold':
+            return { kind: 'untold' };
+        default:
+            throw new TypeError(`no outcome ${String(named)}`);
+    }
+}
+
+/** `value` as a number, where it is neither `null` nor left out. */
+function maybe(value: unknown): number | undefined {
+    return value === undefined || value === null ? undefined : number(value);
 }
 
 /** A share above all of a wait, which Rust's `Jitter::percent` answers with none. */

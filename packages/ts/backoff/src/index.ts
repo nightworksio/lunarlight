@@ -1,5 +1,6 @@
 /**
- * How long to wait before trying again, and how a wait is spread at random, as the Rust crate
+ * How long to wait before trying again, how a wait is spread at random, and when to stop asking a
+ * service that keeps failing, as the Rust crate
  * `lunarlight-backoff` works them out.
  *
  * A client that failed tries again, and each that tries again at once makes the failure worse: a
@@ -13,6 +14,22 @@
  * - {@link Jitter}, a wait moved by a share of it either way.
  * - {@link share}, the part of a wait a draw is. The draw is the caller's: two random bytes read
  *   as a big-endian number, so the rule needs no source of its own.
+ * - {@link Breaker}, a circuit breaker: a plain value a store can hold, which opens after a
+ *   {@link Trip}'s failures in a row, pauses for its `Backoff`'s waits, and lets one request at a
+ *   time through as a trial once a pause is over, each answered with its {@link Outcome}. A failure
+ *   about the {@link Target} counted last is not counted again, and a refusal for a rate limit
+ *   opens it at once. It reads no clock, and is kept as the same JSON as in Rust and PHP.
  */
 
 export { Backoff, Jitter, MOST_FAILURES, MOST_WAIT, share } from './backoff.ts';
+export {
+    type Admission,
+    type AdmissionKind,
+    Breaker,
+    type Kept,
+    MOST_INSTANT,
+    type Outcome,
+    Target,
+    Trip,
+    UnreadableBreaker,
+} from './breaker.ts';

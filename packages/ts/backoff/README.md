@@ -1,12 +1,14 @@
 # @nightworksio/lunarlight-backoff
 
-How long to wait before trying again, and how a wait is spread at random.
+How long to wait before trying again, how a wait is spread at random,
+and when to stop asking a service that keeps failing.
 A client that tries again at once makes a failure worse, and clients that
 failed together try again together; waiting longer each time and moving
 each wait by a random share answers both. It works each wait out as the
 Rust crate `lunarlight-backoff` does, and the shared vectors in
-`vectors/backoff` hold both to that. No other package, and nothing of
-Node's: it runs in a Worker as it does in Node.
+`vectors/backoff` hold both to that. Nothing of Node's, and of the other
+packages only `bytes`, for a target's UTF-8: it runs in a Worker as it
+does in Node.
 
 ```ts
 import { Backoff, Jitter } from '@nightworksio/lunarlight-backoff';
@@ -29,6 +31,35 @@ const spread = Jitter.TENTH.spread(4000, drawn);
   from whatever source it has, so the rule needs none of its own. Where
   none can be made, `wait` is given none and does not move the wait.
   `share()` is the part of a wait a draw is.
+
+`Breaker` is a circuit breaker: after a `Trip`'s failures in a row it
+opens and refuses every request for a pause, the `Trip`'s `Backoff`
+waits, and once a pause is over it lets one request at a time through as
+a trial. It is a value that never changes and reads no clock: each call is
+handed the time in milliseconds since 1970 and answers the breaker after
+it, and `toJSON()` and `Breaker.from()` keep it as the same JSON the Rust
+crate and the PHP package keep, so isolates that share no memory keep one
+breaker in a store, written back only where the store still holds what
+was read.
+
+```ts
+import { Breaker, Target, Trip } from '@nightworksio/lunarlight-backoff';
+
+const trip = Trip.STANDARD;
+const admitted = Breaker.from(JSON.parse(stored)).admit(trip, Date.now());
+if (!admitted.admitted) {
+    // Refused until admitted.until, without asking.
+}
+const failed = { kind: 'failed', target: Target.of(site) } as const;
+const breaker = admitted.breaker.settle(trip, admitted, failed, Date.now(), drawn);
+```
+
+- Every answer short of a failure or a rate limit closes it. A failure
+  about the target counted last is not counted again, a refusal for a
+  rate limit opens it at once, and a request never sent says nothing.
+  What is which is the caller's to say, who knows the service.
+- A kept breaker that is not one is an `UnreadableBreaker`, of kind
+  `unreadable`.
 
 Every wait is worked out in whole milliseconds from a draw of 16 bits, so
 the same draw gives the same wait in every language. A wait is at most

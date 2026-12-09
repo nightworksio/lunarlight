@@ -163,7 +163,7 @@ export class Jitter {
 }
 
 /** `wait`, where it is a whole number of milliseconds from 0 to {@link MOST_WAIT}. */
-function checked(wait: number, what: string): number {
+export function checked(wait: number, what: string): number {
     if (!Number.isSafeInteger(wait) || wait < 0) {
         throw new RangeError(
             `${what} is a count of milliseconds from 0 to 9007199254740991, not ${wait}`,
@@ -173,7 +173,7 @@ function checked(wait: number, what: string): number {
 }
 
 /** `drawn`, where it is a whole number from 0 to 65,535. */
-function checkedDraw(drawn: number): void {
+export function checkedDraw(drawn: number): void {
     if (!Number.isInteger(drawn) || drawn < 0 || drawn > MOST_DRAW) {
         throw new RangeError(`a draw is a number from 0 to 65535, not ${drawn}`);
     }
