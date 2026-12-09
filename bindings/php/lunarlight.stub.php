@@ -44,6 +44,15 @@ namespace Lunarlight\Native\Locale {
         public function maximize(): self {}
 
         public function minimize(): self {}
+
+        public function englishName(): ?string {}
+
+        public function ownName(): ?string {}
+
+        public static function named(#[\SensitiveParameter] string $name): ?self {}
+
+        /** @return 'ltr'|'rtl' */
+        public function direction(): string {}
     }
 
     final class Range
@@ -59,6 +68,8 @@ namespace Lunarlight\Native\Locale {
 
     final class Languages
     {
+        public static function isIso6391(#[\SensitiveParameter] string $code): bool {}
+
         /** @return list<string> */
         public static function shortened(#[\SensitiveParameter] string $text): array {}
 
@@ -171,6 +182,9 @@ namespace Lunarlight\Native\MessageFormat {
 
         /** @return array<string, string> */
         public function categories(): array {}
+
+        /** @return array<string, array{integers: list<string>, more_integers: bool, decimals: list<string>, more_decimals: bool}> */
+        public function samples(): array {}
     }
 
     final class PluralForms

@@ -529,4 +529,23 @@ impl PluralRules {
         }
         Ok(categories)
     }
+
+    /// CLDR's samples of the numbers each category is for, by name, in the
+    /// order CLDR writes the categories: `integers` and `decimals`, each as
+    /// CLDR writes them, a number or a range `first~last`, and
+    /// `more_integers` and `more_decimals`, whether CLDR's list goes on.
+    ///
+    /// # Errors
+    ///
+    /// None in practice: memory for the arrays.
+    pub fn samples(&self) -> PhpResult<ZBox<ZendHashTable>> {
+        let samples = json::read(&self.0.samples())?;
+        let mut ordered = ZendHashTable::new();
+        for category in CATEGORIES {
+            if let Some(samples) = samples.get(category) {
+                ordered.insert(category, json::php(samples)?)?;
+            }
+        }
+        Ok(ordered)
+    }
 }
