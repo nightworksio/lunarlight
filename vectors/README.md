@@ -212,7 +212,7 @@ validator, and is written from the row.
 | `statement` | [`statement/README.md`](statement/README.md) | `input.op`: `detect`, `read`, `check` or `options` |
 | `version` | the head of `crates/lunarlight-version/tests/vectors.rs` | the directory: `read/`, `compare/` or `mixed/` |
 | `webhook` | [`webhook/README.md`](webhook/README.md) | the key of `input`: `vendor`, `scheme`, `openid` or `id_token` |
-| `yaml` | [`yaml/README.md`](yaml/README.md) | the directories: `read/`, `stream/`, `suite/`, `where/`, `edit/set/` or `edit/put/` |
+| `yaml` | [`yaml/README.md`](yaml/README.md) | the directories: `read/`, `stream/`, `suite/`, `where/`, `node/`, `edit/set/` or `edit/put/` |
 
 A component that needs data of its own to answer, such as the IANA registry
 for `locale` or CLDR's plural rules for `messageformat`, reads it from the

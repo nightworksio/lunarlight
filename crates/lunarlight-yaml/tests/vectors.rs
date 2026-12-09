@@ -16,6 +16,12 @@
 //!   from 1. Only what this reader refuses of YAML is asked here. Where a
 //!   text that is not YAML is refused is the parser's own answer, and no
 //!   vector holds it.
+//! - `node/…`: where the value at `path` is written, and how. `input`
+//!   also has `path`, a list of steps. `expect` is `{ "ok": { "at",
+//!   "text_at", "style", "tag" } }`: where the value starts, where its own
+//!   text starts, in bytes from 0, how a text is written, `plain`,
+//!   `single`, `double`, `literal` or `folded`, or `null` for any other
+//!   value, and its tag as it is written, or `null`.
 //! - `edit/set/…` and `edit/put/…`: the text with the scalar at `path`
 //!   written as `value`, by `edit::set` or by `edit::put`. `input` also
 //!   has `path`, a list of steps, and `value`: `null`, a boolean, an
@@ -58,7 +64,7 @@ mod directory {
 mod runner {
     use lunarlight_testkit::vectors::answer_every;
     use lunarlight_yaml::edit::{self, Scalar};
-    use lunarlight_yaml::{Document, Error, Limits, Node, Options, Value, read, read_all};
+    use lunarlight_yaml::{Document, Error, Limits, Node, Options, Style, Value, read, read_all};
     use serde::Deserialize;
     use serde_json::{Map, Value as Json, json};
 
@@ -80,7 +86,8 @@ mod runner {
     struct Input {
         text: String,
         limits: Option<Bounds>,
-        /// The steps to the value an edit writes.
+        /// The steps to the value an edit writes, or a case asks where it
+        /// is.
         path: Option<Vec<String>>,
         /// Whether tags are taken.
         #[serde(default)]
@@ -257,6 +264,31 @@ mod runner {
                 _ => panic!("{case} is no kind of edit this runner knows"),
             };
             answered(edited.map(Json::String))
+        } else if case.starts_with("node/") {
+            let path = input.path.iter().flatten();
+            answered(read(&input.text, &options).map(|document| {
+                let node = path
+                    .fold(Some(document.root()), |node, step| {
+                        let node = node?;
+                        node.get(step)
+                            .or_else(|| step.parse().ok().and_then(|index| node.item(index)))
+                    })
+                    .unwrap_or_else(|| panic!("{case}: the path names a value"));
+                let style = node.style().map(|style| match style {
+                    Style::Plain => "plain",
+                    Style::Single => "single",
+                    Style::Double => "double",
+                    Style::Literal => "literal",
+                    Style::Folded => "folded",
+                    _ => panic!("{case}: a style this runner does not know"),
+                });
+                json!({
+                    "at": node.at(),
+                    "text_at": node.text_at(&input.text),
+                    "style": style,
+                    "tag": node.tag(),
+                })
+            }))
         } else if case.starts_with("where/") {
             match read(&input.text, &options) {
                 Ok(document) => json!({ "ok": { "read": value(document.root()) } }),

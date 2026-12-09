@@ -1,0 +1,18 @@
+{
+  "component": "yaml",
+  "case": "node/beyond-ascii",
+  "input": {
+    "text": "é: &ü ü\n",
+    "path": [
+      "é"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "at": 4,
+      "style": "plain",
+      "tag": null,
+      "text_at": 8
+    }
+  }
+}

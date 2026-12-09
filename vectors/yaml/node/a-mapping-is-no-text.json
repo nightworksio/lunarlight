@@ -1,0 +1,18 @@
+{
+  "component": "yaml",
+  "case": "node/a-mapping-is-no-text",
+  "input": {
+    "text": "a:\n  b: 1\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "at": 5,
+      "style": null,
+      "tag": null,
+      "text_at": 5
+    }
+  }
+}

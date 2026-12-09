@@ -1,0 +1,18 @@
+{
+  "component": "yaml",
+  "case": "node/double-quoted",
+  "input": {
+    "text": "a: \"web\"\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "at": 3,
+      "style": "double",
+      "tag": null,
+      "text_at": 3
+    }
+  }
+}

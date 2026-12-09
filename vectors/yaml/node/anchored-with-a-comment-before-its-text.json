@@ -1,0 +1,18 @@
+{
+  "component": "yaml",
+  "case": "node/anchored-with-a-comment-before-its-text",
+  "input": {
+    "text": "a: &x # note\n  web\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "at": 3,
+      "style": "plain",
+      "tag": null,
+      "text_at": 15
+    }
+  }
+}

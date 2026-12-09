@@ -1,0 +1,18 @@
+{
+  "component": "yaml",
+  "case": "node/an-alias-is-where-its-anchor-is",
+  "input": {
+    "text": "a: &x 'web'\nb: *x\n",
+    "path": [
+      "b"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "at": 3,
+      "style": "single",
+      "tag": null,
+      "text_at": 6
+    }
+  }
+}

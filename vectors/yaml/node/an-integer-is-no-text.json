@@ -1,0 +1,18 @@
+{
+  "component": "yaml",
+  "case": "node/an-integer-is-no-text",
+  "input": {
+    "text": "a: &x 1\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "at": 3,
+      "style": null,
+      "tag": null,
+      "text_at": 3
+    }
+  }
+}

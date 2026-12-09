@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "node/the-document-s-own-value",
+  "input": {
+    "text": "web\n",
+    "path": []
+  },
+  "expect": {
+    "ok": {
+      "at": 0,
+      "style": "plain",
+      "tag": null,
+      "text_at": 0
+    }
+  }
+}

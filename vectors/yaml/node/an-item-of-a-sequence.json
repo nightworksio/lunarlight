@@ -1,0 +1,18 @@
+{
+  "component": "yaml",
+  "case": "node/an-item-of-a-sequence",
+  "input": {
+    "text": "- x\n- 'y'\n",
+    "path": [
+      "1"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "at": 6,
+      "style": "single",
+      "tag": null,
+      "text_at": 6
+    }
+  }
+}
