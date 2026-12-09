@@ -35,8 +35,8 @@ failure. Run it before you push. Each step is a recipe of its own:
 | `just coverage` | every line of the workspace run by the suite: the floor is 100% |
 | `just msrv` | the default build and the suite with every feature on, on the oldest supported toolchain |
 | `just wasm` | every core crate, and the `lunarlight` crate by its layers and by default, built for both wasm32 targets |
-| `just deny` | licences, advisories, bans and sources of every dependency |
-| `just audit` | the advisories a second time, by cargo audit |
+| `just deny` | licences, bans and sources of every dependency |
+| `just advisories` | the advisories and yanked crates of every lockfile, by cargo deny and cargo audit, pnpm, npm and Composer |
 | `just typos` | spelling |
 | `just links` | every link in the Markdown |
 | `just markdown` | markdownlint over the Markdown, `LICENSE.md` aside |

@@ -4,10 +4,11 @@
 # libclang, which no gate of the main workspace asks a machine to have. So
 # no gate of the main workspace reaches it, and each step here runs from
 # inside it, by the main workspace's rustfmt.toml and clippy.toml, which are
-# found above it, and its own deny.toml.
+# found above it, and its own deny.toml. Its advisories are advisories.sh's,
+# which reads every lockfile.
 #
 # usage: php-ext.sh [<step>...]
-#   fmt clippy deny audit vectors, in the order given.
+#   fmt clippy deny vectors, in the order given.
 #   `check`, the default, is every step.
 #
 # vectors is bindings/php/vectors.sh: the extension's own tests, and the
@@ -39,10 +40,9 @@ step() {
       cargo clippy "${manifest[@]}" --all-targets --locked -- -D warnings
       cargo clippy "${manifest[@]}" --all-targets --all-features --locked -- -D warnings
       ;;
-    deny) (cd bindings/php && cargo deny --locked check) ;;
-    audit) .github/scripts/audit.sh bindings/php/Cargo.lock ;;
+    deny) (cd bindings/php && cargo deny --locked check bans licenses sources) ;;
     vectors) bindings/php/vectors.sh ;;
-    check) for each in fmt clippy deny audit vectors; do step "$each"; done ;;
+    check) for each in fmt clippy deny vectors; do step "$each"; done ;;
     *)
       echo "php-ext: there is no step ${name}" >&2
       exit 2

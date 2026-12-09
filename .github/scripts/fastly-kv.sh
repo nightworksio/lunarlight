@@ -4,10 +4,10 @@
 # main workspace holds one of, so no gate of the main workspace reaches it.
 # Each step runs from inside it, by its own rustfmt.toml, clippy.toml,
 # deny.toml and .cargo/ configuration, on the toolchain rust-toolchain.toml
-# pins.
+# pins. Its advisories are advisories.sh's, which reads every lockfile.
 #
 # usage: fastly-kv.sh [<step>...]
-#   fmt clippy deny audit test coverage viceroy mutants, in the order given.
+#   fmt clippy deny test coverage viceroy mutants, in the order given.
 #   `check`, the default, is every step but mutants.
 #
 # clippy and viceroy need the wasm32-wasip1 target, which is the one a
@@ -36,8 +36,7 @@ step() {
       cargo clippy --all-targets --locked -- -D warnings
       cargo clippy --all-targets --locked --target wasm32-wasip1 -- -D warnings
       ;;
-    deny) cargo deny --locked check ;;
-    audit) ../../.github/scripts/audit.sh standalone/lunarlight-store-fastly-kv/Cargo.lock ;;
+    deny) cargo deny --locked check bans licenses sources ;;
     test) cargo nextest run --locked ;;
     coverage) cargo llvm-cov nextest --locked --fail-under-lines 100 --show-missing-lines ;;
     viceroy)
@@ -49,7 +48,7 @@ step() {
       cargo test --locked --lib --target wasm32-wasip1
       ;;
     mutants) cargo mutants --in-place --no-shuffle ;;
-    check) for each in fmt clippy deny audit test coverage viceroy; do step "$each"; done ;;
+    check) for each in fmt clippy deny test coverage viceroy; do step "$each"; done ;;
     *)
       echo "fastly-kv: there is no step ${name}" >&2
       exit 2

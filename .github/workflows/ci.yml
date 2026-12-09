@@ -360,43 +360,6 @@ jobs:
       - run: pnpm --dir packages/ts run check
       - run: pnpm --dir packages/ts run workerd
 
-  # The advisories against packages/ts/pnpm-lock.yaml. A job of its own, so
-  # an advisory published today does not hide what the suite says.
-  ts-audit:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: "24"
-          package-manager-cache: false
-      # The pnpm that packages/ts/package.json names, pinned in
-      # install-tool.sh.
-      - run: .github/scripts/install-tool.sh pnpm
-      - run: pnpm --dir packages/ts audit
-
-  # The advisories against packages/php/tools/composer.lock, read from the
-  # lockfile with nothing installed. A job of its own, as ts-audit is. `just
-  # php-audit` runs the same.
-  php-audit:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
-        with:
-          php-version: "8.4"
-          coverage: none
-          tools: composer:v2
-      - run: composer audit --locked --working-dir packages/php/tools
-
   # Stryker over every TypeScript package, with the type checker on, takes
   # about an hour, so it runs nightly and when started by hand. `just ts
   # mutants` runs the same.
@@ -447,14 +410,14 @@ jobs:
       - run: .github/scripts/install-tool.sh cargo-nextest
       - run: .github/scripts/install-tool.sh cargo-llvm-cov
       - run: .github/scripts/install-tool.sh cargo-deny
-      - run: .github/scripts/install-tool.sh cargo-audit
       - run: .github/scripts/install-tool.sh viceroy
       - run: .github/scripts/fastly-kv.sh
 
   # ext-lunarlight is a workspace of its own, which builds against a PHP with
   # php-config and against libclang, so no other job reaches it. php-ext.sh
-  # runs each gate from inside it: formatting, clippy, the dependency audits,
-  # and its vectors, with the proof that each package hands its work to it.
+  # runs each gate from inside it: formatting, clippy, bans, licences and
+  # sources, and its vectors, with the proof that each package hands its work
+  # to it.
   # `just php-ext` runs the same.
   php-ext:
     name: php-ext ${{ matrix.php }}
@@ -491,7 +454,6 @@ jobs:
           path: packages/php/tools/vendor
           key: php-tools-${{ hashFiles('packages/php/tools/composer.lock') }}
       - run: .github/scripts/install-tool.sh cargo-deny
-      - run: .github/scripts/install-tool.sh cargo-audit
       - run: .github/scripts/php-ext.sh
 
   # Every mutant of the fastly-kv workspace, made in place, when the main
@@ -658,6 +620,7 @@ jobs:
           PLACE: ${{ matrix.on }}
         run: .github/scripts/alone.sh --on "$PLACE"
 
+  # Licences, bans and sources. Advisories are the advisories job's alone.
   deny:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -667,20 +630,35 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
       - run: .github/scripts/install-tool.sh cargo-deny
-      - run: cargo deny --locked check
+      - run: cargo deny --locked check bans licenses sources
 
-  # The advisories a second time, by cargo audit's own reading of the
-  # lockfile.
-  audit:
+  # The advisories and yanked crates of every lockfile git tracks, each read
+  # by its own tool (advisories.sh), and nightly with the scheduled run, so
+  # one published today is known the next morning. A job of its own, so it
+  # hides nothing the suite says. `just advisories` runs the same.
+  advisories:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.4"
+          coverage: none
+          tools: composer:v2
+      # The pnpm that packages/ts/package.json names, pinned in
+      # install-tool.sh.
+      - run: .github/scripts/install-tool.sh pnpm
+      - run: .github/scripts/install-tool.sh cargo-deny
       - run: .github/scripts/install-tool.sh cargo-audit
-      - run: .github/scripts/audit.sh Cargo.lock
+      - run: .github/scripts/advisories.sh
 
   # The shared vectors through every implementation that exists
   # (vectors/README.md), so PHP and Composer, Node and pnpm are here too. An

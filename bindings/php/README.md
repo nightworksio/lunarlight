@@ -93,8 +93,9 @@ are not built.
 ## Tests
 
 `just php-ext` runs the workspace's gates through
-`.github/scripts/php-ext.sh`: formatting, clippy, `cargo deny`, `cargo audit`,
-and `vectors.sh`. `vectors.sh` builds the extension through `library.sh` and
+`.github/scripts/php-ext.sh`: formatting, clippy, `cargo deny` over bans,
+licences and sources, and `vectors.sh`; its advisories are
+`.github/scripts/advisories.sh`'s, which reads every lockfile. `vectors.sh` builds the extension through `library.sh` and
 checks that PHP loads it and that every component it carries registers the
 main workspace's version, which each component's manifest takes. It then
 runs the tests under `tests/` with the extension loaded, on the tools the PHP

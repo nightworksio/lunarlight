@@ -9,17 +9,17 @@ default:
 # Some gates of CI are not run here. The mutants take longer on a
 # developer's machine than everything else together: CI runs them on every
 # pull request and every push to main, over what it brought, and over the
-# whole workspace in a week of nights, and `just mutants` runs them by hand. The rest each need a tool or a backend
-# that `ci` does not ask a machine to have, and each has a recipe of its
-# own: the adapters' suites against their backends (`postgres`, `dynamodb`,
-# `workerd`, `wasmtime`, `spin`, `deno-kv`), the PHP and TypeScript packages (`php`,
-# `ts`) and the advisories against the PHP tools (`php-audit`), the
-# fastly-kv and ext-lunarlight workspaces (`fastly-kv`, `php-ext`), each
-# crate built by itself (`alone`), and what runs nightly: the benchmarks
-# (`bench`) and the fuzz targets (`fuzz-each`).
+# whole workspace in a week of nights, and `just mutants` runs them by hand.
+# The rest each need a tool or a backend that `ci` does not ask a machine to
+# have, and each has a recipe of its own: the adapters' suites against their
+# backends (`postgres`, `dynamodb`, `workerd`, `wasmtime`, `spin`,
+# `deno-kv`), the PHP and TypeScript packages (`php`, `ts`), the fastly-kv
+# and ext-lunarlight workspaces (`fastly-kv`, `php-ext`), each crate built
+# by itself (`alone`), and what runs nightly: the benchmarks (`bench`) and
+# the fuzz targets (`fuzz-each`).
 
 # Everything CI's gate holds but those, stopping at the first failure.
-ci: fmt clippy test coverage msrv wasm deny audit typos links markdown lines secrets signed-off workflows scripts vectors vectors-touched
+ci: fmt clippy test coverage msrv wasm deny advisories typos links markdown lines secrets signed-off workflows scripts vectors vectors-touched
 
 # Formatting, checked and not rewritten.
 fmt:
@@ -115,16 +115,20 @@ ext FEATURES='default':
 alone *ARGS:
     .github/scripts/alone.sh {{ARGS}}
 
-# Licences, advisories, bans and sources of every dependency.
+# The advisories are a recipe of their own, so one published today does
+# not hide what this one says.
+
+# Licences, bans and sources of every dependency.
 deny:
-    cargo deny --locked check
+    cargo deny --locked check bans licenses sources
 
-# cargo audit reads the same advisories as cargo deny, by its own reading of
-# the lockfile, and ignores the ones deny.toml ignores. It asks the network.
+# Every lockfile git tracks: each Cargo.lock by cargo deny and by cargo
+# audit, by the deny.toml nearest above it, the pnpm, npm and Composer ones
+# by their own tools. It needs pnpm, npm and Composer, and asks the network.
 
-# The advisories against the lockfile, a second time.
-audit:
-    .github/scripts/audit.sh Cargo.lock
+# The advisories against every lockfile, yanked crates among them.
+advisories:
+    .github/scripts/advisories.sh
 
 # Spelling.
 typos:
@@ -282,12 +286,6 @@ vectors:
 # The PHP packages: formatting, analysis, coverage and mutants.
 php PACKAGE='all' STEP='check':
     packages/php/tools/run.sh {{PACKAGE}} {{STEP}}
-
-# Not part of `ci`, and part of CI: it needs Composer, and asks the network.
-
-# The advisories against the PHP tools' lockfile.
-php-audit:
-    composer audit --locked --working-dir packages/php/tools
 
 # Not part of `ci`, and part of CI: it needs Node and pnpm. `just ts workerd`
 # and `just ts mutants` take another script of packages/ts/package.json. CI
