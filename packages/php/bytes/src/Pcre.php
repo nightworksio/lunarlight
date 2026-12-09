@@ -33,12 +33,17 @@ final class Pcre
      * `text` with every match of `pattern` replaced by what `replacement` answers for it, handed
      * each match as `preg_replace_callback` hands it.
      *
-     * The matches are found first and replaced in a `foreach`: `preg_replace_callback` keeps its
-     * own frame in a trace thrown from `replacement`, with the whole text in it.
+     * Each match is found from where the one before it ended and replaced at once, so no more
+     * than one match is held whatever the length of the text: holding them all first takes some
+     * hundred bytes for every byte of a text of escapes, and a text too large for that ends the
+     * process with the start of it in the fatal error's backtrace. `preg_replace_callback` is no
+     * way out, as it keeps its own frame in a trace thrown from `replacement`, with the whole
+     * text in it. A pattern that matches nothing at a place is refused rather than walked on
+     * from, as where to go on from a match of nothing is the caller's to say.
      *
      * @param callable(array<int|string, string>): string $replacement
      *
-     * @throws PcreFailed
+     * @throws PcreFailed where PCRE gives up, or `pattern` matches nothing at a place
      */
     public static function replacedBy(
         string $pattern,
@@ -46,22 +51,24 @@ final class Pcre
         #[SensitiveParameter]
         string $text,
     ): string {
-        if (preg_match_all($pattern, $text, $sets, PREG_SET_ORDER | PREG_OFFSET_CAPTURE) === false) {
-            self::gaveUp();
-        }
         $replaced = '';
         $at = 0;
-        foreach ($sets as $set) {
+        $matched = preg_match($pattern, $text, $set, PREG_OFFSET_CAPTURE);
+        while ($matched === 1 && $set[0][0] !== '') {
+            [$whole, $start] = $set[0];
             $found = [];
             foreach ($set as $group => [$part]) {
                 $found[$group] = $part;
             }
-            [$whole, $start] = $set[0];
             $replaced .= substr($text, $at, $start - $at) . $replacement($found);
             $at = $start + \strlen($whole);
+            $matched = preg_match($pattern, $text, $set, PREG_OFFSET_CAPTURE, $at);
+        }
+        if ($matched === 1) {
+            throw PcreFailed::because('the pattern matched nothing at a place');
         }
 
-        return $replaced . substr($text, $at);
+        return $matched === false ? self::gaveUp() : $replaced . substr($text, $at);
     }
 
     /**

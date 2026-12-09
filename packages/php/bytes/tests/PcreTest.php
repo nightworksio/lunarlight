@@ -35,12 +35,11 @@ final class PcreTest extends TestCase
     {
         yield 'no match' => ['/x/', 'abc'];
         yield 'a match at each end' => ['/a/', 'abca'];
-        yield 'empty matches between the characters' => ['/b*/', 'abcb'];
         yield 'characters of more than one byte' => ['/./u', 'aé€😀'];
         yield 'a group that is unmatched before one that matches' => ['/(x)?(b)/', 'abc'];
         yield 'a group that is unmatched at the end' => ['/(b)(x)?/', 'abc'];
         yield 'named groups' => ['/(?<first>a)(?<second>b)?/', 'aab'];
-        yield 'the whole text' => ['/.*/s', "a\nb"];
+        yield 'the whole text' => ['/.+/s', "a\nb"];
     }
 
     /** Each match is handed over as `preg_replace_callback` hands it, and replaced where it was. */
@@ -49,6 +48,36 @@ final class PcreTest extends TestCase
     {
         $written = static fn(array $found): string => '<' . json_encode($found, JSON_THROW_ON_ERROR) . '>';
         self::assertSame(preg_replace_callback($pattern, $written, $text), Pcre::replacedBy($pattern, $written, $text));
+    }
+
+    /** A match of nothing gives no place to go on from, so the pattern is refused. */
+    public function testAPatternThatMatchesNothingAtAPlaceIsRefused(): void
+    {
+        foreach (['/b*/', '/x*/', '/$/'] as $pattern) {
+            try {
+                Pcre::replacedBy($pattern, static fn(): string => '-', 'b');
+                self::fail($pattern);
+            } catch (PcreFailed $refused) {
+                self::assertSame(
+                    'PCRE gave up on a text: the pattern matched nothing at a place',
+                    $refused->getMessage(),
+                );
+            }
+        }
+    }
+
+    /**
+     * Each match is replaced as it is found, so a text of a million escapes is replaced in a few
+     * megabytes and not in the hundreds that holding every match first takes.
+     */
+    public function testALongTextIsReplacedInLittleMemory(): void
+    {
+        $text = str_repeat('%41', 1_000_000);
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $replaced = Pcre::replacedBy('/%41/', static fn(): string => 'A', $text);
+        self::assertSame(str_repeat('A', 1_000_000), $replaced);
+        self::assertLessThan(16_000_000, memory_get_peak_usage() - $before);
     }
 
     /** No built-in function's frame holds the text when the replacement throws. */
