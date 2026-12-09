@@ -214,9 +214,10 @@ or a higher one, with five exceptions:
 3. `secret`, `clock` and `rand` may use `port`, in their own layer, to
    write their ports, and `clock` and `rand` do: `port` names nothing, so
    no circle can close through it.
-4. Any component uses `testkit` and `cassette` as dev-dependencies.
-   `testkit` is never any other kind of dependency, and `cassette` as any
-   other kind keeps to its layer.
+4. Any component uses `testkit` and `cassette` as dev-dependencies, and
+   the fuzz harness uses `testkit` as a dependency of its own. `testkit` is
+   never any other kind of dependency, and `cassette` as any other kind
+   keeps to its layer.
 5. `shown` uses `lines`, in its own layer, for where a line ends: `lines`
    names nothing, so no circle can close through it.
 
@@ -284,8 +285,10 @@ with a key reads that key with the `crypto` twin of its language, so a key
 is refused for the same reason in every language. The `crypto` packages
 read keys and name algorithms and are pure code; Ed25519 is signed and
 checked in the `crypto-rustcrypto` package of each language, signing and
-checking with RSA, ECDSA and HMAC stay with the platform (OpenSSL in PHP,
-WebCrypto in TypeScript), sealing and the sealed box are Rust's alone,
+checking with RSA, ECDSA and HMAC stay with OpenSSL in PHP, in TypeScript
+every signature is made and checked in the `crypto-rustcrypto` package,
+the one place that asks WebCrypto, sealing and the sealed box are Rust's
+alone,
 and keys are agreed and push messages sealed in each language's
 `crypto-rustcrypto` package, with OpenSSL in PHP and WebCrypto in
 TypeScript (L1 `crypto`).
