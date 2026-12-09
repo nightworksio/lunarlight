@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "target/read/escaped-space",
+  "input": {
+    "target": "/a%20b?q=%20"
+  },
+  "expect": {
+    "ok": {
+      "path": "/a%20b",
+      "query": "q=%20",
+      "segments": [
+        "a b"
+      ],
+      "pairs": [
+        [
+          "q",
+          "%20"
+        ]
+      ]
+    }
+  }
+}
