@@ -47,37 +47,14 @@
 //! `body`, `unclosed`, `nested`, and those `lunarlight-yaml` names.
 
 #[cfg(test)]
-mod directory {
-    //! `vectors/config/`, read when the test runs.
-
-    /// Every vector of `vectors/config/`, in the order of their cases.
-    pub(crate) fn vectors() -> Vec<(String, String)> {
-        let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/config");
-        lunarlight_testkit::vectors::read(directory).unwrap()
-    }
-}
-
-#[cfg(test)]
 mod runner {
     use std::fmt::Write as _;
 
     use lunarlight_config::ini::Value as IniValue;
     use lunarlight_config::{Dotenv, Error, Format, Ini, Limits, Marker, Regions, Standing, path};
-    use lunarlight_testkit::vectors::answer_every;
+    use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
-
-    use super::directory;
-
-    /// A vector, as `vectors/README.md` defines one.
-    #[derive(Deserialize)]
-    #[serde(deny_unknown_fields)]
-    struct Vector {
-        component: String,
-        case: String,
-        input: Input,
-        expect: Json,
-    }
 
     /// Everything a vector of any kind hands over; each kind reads its own.
     #[derive(Deserialize, Default)]
@@ -350,16 +327,14 @@ mod runner {
 
     #[test]
     fn every_vector_is_answered_as_it_expects() {
-        let cases = directory::vectors()
-            .into_iter()
-            .map(|(path, text)| (path.clone(), (path, text)));
-        answer_every(cases, |(path, text)| {
-            let vector: Vector = serde_json::from_str(&text).unwrap();
-            assert_eq!(vector.component, "config");
-            assert_eq!(vector.case, path);
-            let answer = answer(&vector.case, &vector.input);
-            (vector.expect, answer)
-        })
+        lunarlight_testkit::vectors::answer_vectors(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/config"),
+            "config",
+            |vector: Vector<Input>| {
+                let answer = answer(&vector.case, &vector.input);
+                (vector.expect, answer)
+            },
+        )
         .unwrap();
     }
 
