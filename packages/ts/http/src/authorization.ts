@@ -12,7 +12,7 @@ import { trimmed } from './trim.ts';
 /** The credentials of one `Authorization` value. */
 export class Authorization {
     /** The most bytes of an `Authorization` value that are read. */
-    static readonly MOST_BYTES = 16 << 10;
+    static readonly MOST_BYTES: number = 16 << 10;
     /** The most parameters read on one credential. */
     static readonly MOST_PARAMETERS = 16;
 

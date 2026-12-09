@@ -13,9 +13,9 @@ import { trimmed } from './trim.ts';
 /** The most bytes of one `Set-Cookie` that are read, as RFC 6265 asks a user agent to hold. */
 export const MOST_COOKIE_BYTES = 4096;
 /** The most bytes of a `Cookie` header that are read. */
-export const MOST_COOKIE_HEADER_BYTES = 16 << 10;
+export const MOST_COOKIE_HEADER_BYTES: number = 16 << 10;
 /** The longest a cookie lives, in seconds: 400 days, at which RFC 6265bis caps a `Max-Age`. */
-export const MOST_MAX_AGE = 400 * 24 * 60 * 60;
+export const MOST_MAX_AGE: number = 400 * 24 * 60 * 60;
 
 /** Where a cookie may be sent from another site, as its `SameSite` writes it. */
 export type SameSite = 'Strict' | 'Lax' | 'None';
