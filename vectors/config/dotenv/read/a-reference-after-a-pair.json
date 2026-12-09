@@ -1,0 +1,18 @@
+{
+  "component": "config",
+  "case": "dotenv/read/a-reference-after-a-pair",
+  "input": {
+    "text": "A=a$$b$HOME\n"
+  },
+  "expect": {
+    "ok": {
+      "settings": [
+        {
+          "key": "A",
+          "value": "a$b$HOME",
+          "refers": true
+        }
+      ]
+    }
+  }
+}

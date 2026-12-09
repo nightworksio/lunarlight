@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "path/dotted/an-escape-at-the-end",
+  "input": {
+    "path": "a\\\\.b\\."
+  },
+  "expect": {
+    "ok": [
+      "a\\",
+      "b."
+    ]
+  }
+}

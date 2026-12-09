@@ -1,0 +1,84 @@
+{
+  "component": "config",
+  "case": "ini/read/geometry-numbers-at-their-bounds",
+  "input": {
+    "text": "p1=@Point(2147483647 -2147483648)\np2=@Point(2147483648 -2147483649)\ns1=@Size(x5 5x)\ns2=@Size(+ -)\ns3=@Size(00000000002147483647 -0000000002147483648)\ns4=@Size(99999999999999999999 +1)\ns5=@Size(+-5 -+5)\n"
+  },
+  "expect": {
+    "ok": {
+      "sections": [],
+      "settings": [
+        {
+          "section": null,
+          "key": "p1",
+          "value": {
+            "point": [
+              2147483647,
+              -2147483648
+            ]
+          }
+        },
+        {
+          "section": null,
+          "key": "p2",
+          "value": {
+            "point": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "section": null,
+          "key": "s1",
+          "value": {
+            "size": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "section": null,
+          "key": "s2",
+          "value": {
+            "size": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "section": null,
+          "key": "s3",
+          "value": {
+            "size": [
+              2147483647,
+              -2147483648
+            ]
+          }
+        },
+        {
+          "section": null,
+          "key": "s4",
+          "value": {
+            "size": [
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "section": null,
+          "key": "s5",
+          "value": {
+            "size": [
+              0,
+              0
+            ]
+          }
+        }
+      ]
+    }
+  }
+}
