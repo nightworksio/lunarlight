@@ -778,21 +778,36 @@ the architecture table lands with the crate.
       component with PHP and TS twins, sans-IO on `crypto`'s ports: a
       registration and an assertion checked (the client data, the
       authenticator data, the public key in its COSE form, the sign
-      counter and the challenge's lifetime), held by the test vectors of
-      the W3C's specification beside vectors of its own. The hard part:
+      counter and the challenge's lifetime), with every attestation
+      format: `none`, `packed` (self and with a chain), `tpm`,
+      `android-key`, `android-safetynet` while it is still issued,
+      `apple` and `fido-u2f`, each X.509 chain checked to roots the
+      caller gives. The owner's choices: what is accepted is the caller's
+      to configure, with safe defaults, which the box's agent proposes
+      for the owner to confirm (such as `none` accepted, user
+      verification required, and a format the caller did not allow
+      refused); and every format is held by vectors, the specification's
+      own and samples from real authenticators among them. The hard part:
       it is security-heavy, since every check is one an attacker probes;
-      CBOR and COSE are read within bounds; and attestation formats other
-      than `none` need X.509 chains, the heaviest part of it.
-- [ ] **P9.23 Address ranges and special-use names.** (agent:
-      `lunarlight-extractor`, then `lunarlight-bindings`, S) A CIDR range
-      read and matched in `egress` (L3), and an address in its canonical
-      form, with the host bits masked and an IPv6 address keyed by its
-      `/64`, for rate limits and allow lists; and `http::HostName`
-      (L1) answering whether a name is special-use, by IANA's registry
-      and `internal`, with `lan` and `localdomain` as a named extra set,
-      in `http`'s PHP and TS packages too; `egress` refuses a special-use
-      name by default. The hard part: an IPv4 address written inside an
-      IPv6 one, and IANA's registry, which grows.
+      CBOR and COSE are read within bounds; and the X.509 chains, with
+      each format's own rules on its certificates, are the heaviest part
+      of it.
+- [ ] **P9.23 `ip`: address ranges, and special-use names.** (agent:
+      `lunarlight-extractor`, then `lunarlight-bindings`, S) A new L0
+      component, `ip`, with PHP and TS twins and vectors every language
+      answers: a CIDR range read and matched, and an address in its
+      canonical form, with the host bits masked and an IPv6 address keyed
+      by its `/64`, for rate limits and allow lists. It is at L0 because
+      it needs no other component, only the addresses `core::net` has, so
+      its error is a kind with no `problem` feature. `http`'s host checks
+      and `egress`'s refusals use it in place of their own. Special-use
+      host names stay in `http::HostName` (L1), which answers whether a
+      name is one, by IANA's registry and `internal`, with `lan` and
+      `localdomain` as a named extra set, in `http`'s PHP and TS packages
+      too; `egress` refuses a special-use name by default. The owner's
+      choice: ranges and canonical addresses are a component of their
+      own, which `http` and `egress` use. The hard part: an IPv4 address
+      written inside an IPv6 one, and IANA's registry, which grows.
 - [ ] **P9.24 `redact`: more token shapes.** (agent:
       `lunarlight-extractor`, S) The shapes of Anthropic, OpenAI, Linear,
       npm, Shopify, SendGrid and Cloudflare keys, and an IBAN or a Dutch
