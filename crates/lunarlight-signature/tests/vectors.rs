@@ -395,8 +395,8 @@ mod runner {
         };
         let default = Limits::default();
         Limits::new(
-            limit("bytes", default.bytes()),
-            limit("depth", default.depth()),
+            limit("bytes", default.most_bytes()),
+            limit("depth", default.most_depth()),
         )
     }
 
