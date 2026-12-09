@@ -21,6 +21,8 @@ enum Reason: string
     case Marks = 'marks';
     /** A region's body holds a line that starts as one of its marks. */
     case Body = 'body';
+    /** An INI file, or what was to be written into one, is not UTF-8, as no Rust string can be. */
+    case NotUtf8 = 'not_utf8';
     /** A list within a list, which Qt writes only as its binary stream, was to be written. */
     case Nested = 'nested';
     /** A setting opens a quote nothing closes, which the value written would close. */
@@ -40,6 +42,7 @@ enum Reason: string
             self::Marks => 'the marks could be read as each other or as nothing',
             self::Body => "the region's body holds a line that starts as a mark",
             self::Unclosed => 'a quote nothing closes would take the value written',
+            self::NotUtf8 => 'the text is not UTF-8',
             self::Nested => 'a list within a list has no place in an INI file',
             self::Yaml => 'the YAML is refused',
         };

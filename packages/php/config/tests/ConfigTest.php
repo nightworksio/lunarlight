@@ -81,6 +81,7 @@ final class ConfigTest extends TestCase
             'the format cannot name the path',
             'the marks could be read as each other or as nothing',
             "the region's body holds a line that starts as a mark",
+            'the text is not UTF-8',
             'a list within a list has no place in an INI file',
             'a quote nothing closes would take the value written',
             'the YAML is refused',
@@ -173,6 +174,41 @@ final class ConfigTest extends TestCase
                     $again = $without;
                 }
                 self::assertSame($regions->put($again, 'a', ''), $regions->put($text, 'a', ''), $text);
+            }
+        }
+    }
+
+    public function testAnIniFileOrWhatIsWrittenIntoOneThatIsNotUtf8IsRefused(): void
+    {
+        $read = self::refusal(static fn(): Ini => Ini::read("a=1\nb=\xff\xfe\n"));
+        self::assertSame(['not_utf8', 6, 2], [$read->kind, $read->at, $read->textLine]);
+        $ini = Ini::read("a=1\n");
+        foreach ([
+            static fn() => $ini->set(null, "k\xff", 'v'),
+            static fn() => $ini->set("s\xff", 'k', 'v'),
+            static fn() => $ini->set(null, 'k', "\xc3"),
+            static fn() => $ini->setValue(null, 'k', IniValue::list([IniValue::kept("\xff")])),
+        ] as $set) {
+            $refused = self::refusal($set);
+            self::assertSame(['not_utf8', null], [$refused->kind, $refused->at]);
+        }
+        $ini->setValue(null, 'k', IniValue::bytes("\xff"));
+        self::assertSame("a=1\nk=@ByteArray(\\xff)\n", $ini->text());
+    }
+
+    public function testAGeometryHoldsWhatThirtyTwoBitsHold(): void
+    {
+        self::assertSame([2_147_483_647, -2_147_483_648], IniValue::point(2_147_483_647, -2_147_483_648)->numbers());
+        foreach ([
+            static fn(): IniValue => IniValue::rect(0, 0, 0, 2_147_483_648),
+            static fn(): IniValue => IniValue::size(-2_147_483_649, 0),
+            static fn(): IniValue => IniValue::point(0, PHP_INT_MAX),
+        ] as $made) {
+            try {
+                $made();
+                self::fail('it was made');
+            } catch (InvalidArgumentException $error) {
+                self::assertSame('a number of a geometry is held in 32 bits', $error->getMessage());
             }
         }
     }

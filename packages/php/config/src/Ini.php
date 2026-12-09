@@ -41,6 +41,7 @@ final class Ini
     private function __construct(#[SensitiveParameter] string $text, private readonly Limits $limits)
     {
         Lines::of($text, $limits);
+        Lines::utf8($text, true);
         $this->text = new SensitiveParameterValue($text);
         for ($at = 0; ($line = self::logical($text, $at)) !== null;) {
             [$start, $at, $equals] = $line;
@@ -66,7 +67,8 @@ final class Ini
      * The INI file `text`. Nothing in it is refused: a line that is neither a section nor a setting
      * is kept as it is.
      *
-     * @throws ConfigError `too_large` and `too_many_lines` for a file past `limits`
+     * @throws ConfigError `too_large` and `too_many_lines` for a file past `limits`, and `not_utf8`
+     *                     at the first byte of one that is not UTF-8, as no Rust string can be
      */
     public static function read(#[SensitiveParameter] string $text, Limits $limits = new Limits()): self
     {
@@ -132,22 +134,62 @@ final class Ini
      * it writes them; a key in no section after the last such key, or before the first section; a
      * new section at the end, after a blank line.
      *
-     * @throws ConfigError `key` for an empty key or section, `nested` for a list within a list, and
-     *                     the bounds of the limits it was read within over the file it would make
+     * @throws ConfigError `key` for an empty key or section, `nested` for a list within a list,
+     *                     `not_utf8` for a key, a section or a text that is not UTF-8, `unclosed`
+     *                     where a line before the new key's place runs on to the end of the file,
+     *                     through an open quote or a last `\`, and would take the new line as its
+     *                     own, and the bounds of the limits it was read within over the file it
+     *                     would make
      */
     public function setValue(?string $section, string $key, IniValue $value): void
     {
         if ($key === '' || $section === '') {
             throw new ConfigError(Reason::Key);
         }
+        Lines::utf8($key . ($section ?? ''), false);
+        self::utf8($value);
         $written = Qt::escaped($value) ?? throw new ConfigError(Reason::Nested);
         $entry = $this->last($section, $key);
         $text = $this->text();
-        $text = $entry === null
+        [$changed, $at] = $entry === null
             ? $this->added($section, Qt::escapedKey($key), $written)
-            : substr($text, 0, $entry['raw']) . $written . substr($text, $entry['rawEnd']);
-        $read = new self($text, $this->limits);
+            : [substr($text, 0, $entry['raw']) . $written . substr($text, $entry['rawEnd']), $entry['raw']];
+        $read = new self($changed, $this->limits);
+        // What is written reads back as what Qt reads of it, unless a line before it went on over its
+        // own line end and took it in.
+        $back = $read->get($section, $key);
+        if ($back === null || Qt::escaped($back) !== Qt::escaped(Qt::unescaped($written))) {
+            throw new ConfigError(Reason::Unclosed, $text, $this->taking($at));
+        }
         [$this->text, $this->headers, $this->entries] = [$read->text, $read->headers, $read->entries];
+    }
+
+    /** Where the line that would take in what is written at byte `at` starts: the last before it. */
+    private function taking(int $at): int
+    {
+        $last = $at;
+        $text = $this->text();
+        for ($from = 0; ($line = self::logical($text, $from)) !== null && $line[0] < $at; $from = $line[1]) {
+            $last = $line[0];
+        }
+
+        return $last;
+    }
+
+    /**
+     * Refuses a value whose text is not UTF-8, as no Rust string can be; the bytes of a byte array
+     * are any.
+     *
+     * @throws ConfigError `not_utf8`
+     */
+    private static function utf8(IniValue $value): void
+    {
+        if ($value->kind === 'text' || $value->kind === 'kept') {
+            Lines::utf8($value->said() ?? '', false);
+        }
+        foreach ($value->items() as $item) {
+            self::utf8($item);
+        }
     }
 
     /** Takes out the lines that set `key` in `section` last. Says whether there were any. */
@@ -171,8 +213,13 @@ final class Ini
         return ['sections' => \count($this->headers), 'settings' => \count($this->entries)];
     }
 
-    /** The text with the key written `key` set to `written` in `section`, which does not set it. */
-    private function added(?string $section, string $key, string $written): string
+    /**
+     * The text with the key written `key` set to `written` in `section`, which does not set it, and
+     * the byte its line goes in at.
+     *
+     * @return array{string, int}
+     */
+    private function added(?string $section, string $key, string $written): array
     {
         $text = $this->text();
         $end = Lines::end($text);
@@ -208,7 +255,7 @@ final class Ini
         }
         $ended = $at < \strlen($text) || $text === '' || str_ends_with($text, "\n");
 
-        return substr($text, 0, $at) . ($ended ? '' : $end) . $line . substr($text, $at);
+        return [substr($text, 0, $at) . ($ended ? '' : $end) . $line . substr($text, $at), $at];
     }
 
     /** Where the first section's header line starts, where the file has one. */
@@ -218,9 +265,13 @@ final class Ini
         if ($first === null) {
             return null;
         }
-        $line = rtrim(substr($this->text(), 0, $first['end']), "\r\n");
+        $text = $this->text();
+        $end = $first['end'];
+        while ($end > 0 && ($text[$end - 1] === "\n" || $text[$end - 1] === "\r")) {
+            --$end;
+        }
 
-        return max((int) strrpos("\n" . $line, "\n"), (int) strrpos("\n" . $line, "\r"));
+        return Lines::start($text, $end);
     }
 
     /** What a new setting of `section` writes between its key and its value. */
@@ -330,14 +381,12 @@ final class Ini
         }
         $after = substr($text, $equals + 1, $end - $equals - 1);
         $raw = $equals + 1 + \strlen($after) - \strlen(ltrim($after, " \t"));
-        $preceding = "\n" . substr($text, 0, $start);
-        $lineStart = max((int) strrpos($preceding, "\n"), (int) strrpos($preceding, "\r"));
 
         return [
             'header' => $header,
             'key' => Qt::unescapedKey($key),
             'value' => Qt::unescaped($after),
-            'start' => $lineStart,
+            'start' => Lines::start($text, $start),
             'keyEnd' => $start + \strlen(rtrim($before, self::BLANK)),
             'raw' => $raw,
             'rawEnd' => max($raw, $equals + 1 + \strlen(rtrim($after, " \t"))),

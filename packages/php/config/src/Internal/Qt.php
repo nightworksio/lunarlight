@@ -261,16 +261,19 @@ final class Qt
         return $numbers;
     }
 
-    /** The number `item` says, as `QString::toInt` reads it; 0 for anything else. */
+    /**
+     * The number `item` says, as `QString::toInt` reads it: an optional sign and decimal digits that
+     * 32 bits hold, leading zeros among them, Unicode's white space at its edges left out, as
+     * `QChar::isSpace` takes it; 0 for anything else.
+     */
     private static function number(string $item): int
     {
-        $trimmed = trim($item, " \t\n\r\x0B\x0C");
-        if (preg_match('/^[+-]?[0-9]+$/D', $trimmed) !== 1) {
+        if (preg_match('/^([+-]?)0*([0-9]+)$/D', Lines::trimmed($item), $parts) !== 1 || \strlen($parts[2]) > 10) {
             return 0;
         }
-        $number = filter_var(ltrim($trimmed, '+'), FILTER_VALIDATE_INT);
+        $number = (int) $parts[2] * ($parts[1] === '-' ? -1 : 1);
 
-        return \is_int($number) && $number >= -2_147_483_648 && $number <= 2_147_483_647 ? $number : 0;
+        return $number >= -2_147_483_648 && $number <= 2_147_483_647 ? $number : 0;
     }
 
     /** `value` as Qt writes it after a key's `=`; null for a list within a list. */
@@ -318,9 +321,10 @@ final class Qt
     /** `text` as `iniEscapedString` writes it. */
     private static function escapedString(#[SensitiveParameter] string $text): string
     {
-        // A byte array and a binary stream are written a character a byte, each past ASCII as its
-        // code; anything else as UTF-8.
-        $codec = !(str_starts_with($text, '@ByteArray(') || str_starts_with($text, '@Variant('));
+        // A byte array and a binary stream, a date's among them, are written a character a byte, each
+        // past ASCII as its code; anything else as UTF-8.
+        $codec = !(str_starts_with($text, '@ByteArray(') || str_starts_with($text, '@Variant(')
+            || str_starts_with($text, '@DateTime('));
         $named = [
             "\x07" => '\\a', "\x08" => '\\b', "\x0C" => '\\f', "\n" => '\\n',
             "\r" => '\\r', "\t" => '\\t', "\x0B" => '\\v', '"' => '\\"', '\\' => '\\\\',

@@ -57,6 +57,53 @@ final class Lines
         return $break !== false && $break > 0 && $text[$break - 1] === "\r" ? "\r\n" : "\n";
     }
 
+    /** Rust's white space, Unicode's, which `QChar::isSpace` takes too, as a class of a pattern. */
+    public const string WHITE = '\x{9}-\x{D}\x{20}\x{85}\x{A0}\x{1680}\x{2000}-\x{200A}'
+        . '\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}';
+
+    /** A UTF-8 character, as RFC 3629 writes one, or more. */
+    private const string UTF8 = '/\G(?:[\x00-\x7F]|[\xC2-\xDF][\x80-\xBF]|\xE0[\xA0-\xBF][\x80-\xBF]'
+        . '|[\xE1-\xEC\xEE\xEF][\x80-\xBF]{2}|\xED[\x80-\x9F][\x80-\xBF]|\xF0[\x90-\xBF][\x80-\xBF]{2}'
+        . '|[\xF1-\xF3][\x80-\xBF]{3}|\xF4[\x80-\x8F][\x80-\xBF]{2})+/';
+
+    /** `text` with Unicode's white space at its edges taken off, as Rust's `trim` takes it. */
+    public static function trimmed(#[SensitiveParameter] string $text): string
+    {
+        return preg_replace('/^[' . self::WHITE . ']+|[' . self::WHITE . ']+$/u', '', $text) ?? $text;
+    }
+
+    /** Where the line that byte `at` is on starts: past the last `\n` or `\r` before it. */
+    public static function start(#[SensitiveParameter] string $text, int $at): int
+    {
+        while ($at > 0 && $text[$at - 1] !== "\n" && $text[$at - 1] !== "\r") {
+            --$at;
+        }
+
+        return $at;
+    }
+
+    /**
+     * Refuses `text` where it is not UTF-8, as no Rust string can be: placed at the first byte that
+     * is no part of a character where it is a file read, and with no place where it is what was
+     * asked.
+     *
+     * @throws ConfigError `not_utf8`
+     */
+    public static function utf8(#[SensitiveParameter] string $text, bool $read): void
+    {
+        if (mb_check_encoding($text, 'UTF-8')) {
+            return;
+        }
+        if (!$read) {
+            throw new ConfigError(Reason::NotUtf8);
+        }
+        $at = 0;
+        while (preg_match(self::UTF8, $text, $found, 0, $at) === 1) {
+            $at += \strlen($found[0]);
+        }
+        throw new ConfigError(Reason::NotUtf8, $text, $at);
+    }
+
     /** Whether `text` holds a line end of any kind, which what is written into one line cannot. */
     public static function breaks(#[SensitiveParameter] string $text): bool
     {
