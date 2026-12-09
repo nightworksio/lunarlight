@@ -52,14 +52,12 @@ final class Walker
     public function walk(): Found
     {
         $parser = new Parser($this->characters);
-        for ($event = $parser->next(); $event !== null; $event = $parser->next()) {
+        do {
+            $event = $parser->next() ?? throw new YamlError(Reason::NoPath, $this->text, 0);
             $found = $this->take($event, $this->byte($event->at->index), $this->byte($event->end()->index));
-            if ($found !== null) {
-                return $found;
-            }
-        }
+        } while ($found === null);
 
-        throw new YamlError(Reason::NoPath, $this->text, 0);
+        return $found;
     }
 
     /** The byte the character `index` starts at: the end of the text for one past it. */
@@ -95,7 +93,10 @@ final class Walker
                 return null;
             case EventKind::SequenceEnd:
             case EventKind::MappingEnd:
-                return $this->closed($end);
+                // An end has the collection it ends open.
+                $closed = array_splice($this->open, -1);
+
+                return array_map(fn(Frame $frame): ?Found => $this->closed($frame, $end), $closed)[0];
             default:
                 return null;
         }
@@ -170,13 +171,9 @@ final class Walker
         $this->open[] = new Frame($mapping, $flow, $start, $depth, $mapping && !$flow ? $parent : null, $end);
     }
 
-    /** The innermost collection closes, its event ending at `end`. */
-    private function closed(int $end): ?Found
+    /** The innermost collection, `closed`, closes, its event ending at `end`. */
+    private function closed(Frame $closed, int $end): ?Found
     {
-        $closed = array_pop($this->open);
-        if ($closed === null) {
-            return null;
-        }
         $last = $closed->flow ? $end : $closed->end;
         if ($closed->depth !== null && !$closed->found) {
             return Found::missing(
