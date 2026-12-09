@@ -78,8 +78,9 @@ A secret's bytes leave a key only through a method whose name starts with
 Every reader is bounded, as the crate's is: a key is read from at most
 32 KiB of DER or 64 KiB of text, and an RSA modulus is at most 16384 bits.
 
-The answers are those of `vectors/crypto/algorithm/`, `key/` and `ecdsa/`,
-and of the Ed25519 cases of `verify/` with the adapter. Signing and
+The answers are those of `vectors/crypto/algorithm/`, `key/` and `ecdsa/`;
+the Ed25519 cases of `verify/` are the adapter's, which its own runner
+asks. Signing and
 checking with RSA, ECDSA and HMAC, sealing and the sealed box are the ports
 of the crate, whose implementations are Rust's.
 

@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Lunarlight\Crypto\Tests;
 
+use LogicException;
 use Lunarlight\Crypto\Algorithm;
 use Lunarlight\Crypto\Curve;
 use Lunarlight\Crypto\Jwk;
 use Lunarlight\Crypto\KeyError;
 use Lunarlight\Crypto\PrivateKey;
 use Lunarlight\Crypto\PublicKey;
-use Lunarlight\CryptoRustCrypto\Ed25519;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tools\Input;
 use Lunarlight\Tools\Vector;
@@ -20,10 +20,12 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 
 /**
- * Each vector of `vectors/crypto/algorithm/`, `key/`, `ecdsa/` and the Ed25519 cases of `verify/`, answered as the
- * Rust crate's `tests/vectors.rs` describes them. Signing, sealing and every other check of a
- * signature are the ports', whose implementations are Rust's. The Ed25519 cases are answered by
- * `nightworksio/lunarlight-crypto-rustcrypto`, as the Rust runner answers them with the adapter.
+ * Each vector of `vectors/crypto/algorithm/`, `key/` and `ecdsa/`, answered as the Rust crate's
+ * `tests/vectors.rs` describes them. Signing, sealing and every check of a signature are the
+ * ports': the Ed25519 cases of `verify/`, the agreement, the push messages and the coding are
+ * answered by `nightworksio/lunarlight-crypto-rustcrypto`'s own runner, as the Rust adapter
+ * answers them for the core crate. A case of any other kind is refused rather than answered as one
+ * it resembles.
  *
  * Where a private key is read, its public half is worked out by OpenSSL, as the Rust runner has
  * the implementation of the ports work it out, and is written as this package writes a public key.
@@ -51,9 +53,7 @@ final class VectorsTest extends VectorsTestCase
     {
         return str_starts_with($case, 'algorithm/')
             || str_starts_with($case, 'key/')
-            || str_starts_with($case, 'ecdsa/')
-            || str_starts_with($case, 'verify/ed25519/')
-            || str_starts_with($case, 'verify/eddsa');
+            || str_starts_with($case, 'ecdsa/');
     }
 
     #[Override]
@@ -67,10 +67,9 @@ final class VectorsTest extends VectorsTestCase
     public function testEveryKindOfCaseIsAnswered(): void
     {
         $cases = array_keys(self::vectors());
-        self::assertGreaterThanOrEqual(125, \count($cases));
         foreach ([
             'algorithm/jws/', 'algorithm/http/', 'key/public/', 'key/private/', 'key/takes/', 'ecdsa/from-der/',
-            'ecdsa/to-der/', 'verify/ed25519/', 'verify/eddsa',
+            'ecdsa/to-der/',
         ] as $part) {
             self::assertNotEmpty(
                 array_filter($cases, static fn(string $case): bool => str_starts_with($case, $part)),
@@ -97,13 +96,19 @@ final class VectorsTest extends VectorsTestCase
                 str_starts_with($this->case, 'ecdsa/to-der/') => self::hexOrNull(
                     self::curve($input)->signatureToDer((string) hex2bin($input->text('fixed'))),
                 ),
-                default => self::verify($input),
+                default => throw new LogicException("no case of {$this->case} is answered here"),
             }];
         } catch (KeyError $error) {
             return ['error' => $error->kind];
-        } catch (WrongKey) {
-            return ['error' => 'wrong_key'];
         }
+    }
+
+    /** A case of a kind this package does not answer is refused, so a new kind is not answered as another. */
+    public function testACaseOfAnotherKindIsRefused(): void
+    {
+        $this->case = 'verify/eddsa';
+        $this->expectException(LogicException::class);
+        $this->answer(Vector::read(array_values(self::vectors())[0][0])->input);
     }
 
     /** @return ?array{jws: string, http: ?string, key: string} */
@@ -205,21 +210,6 @@ final class VectorsTest extends VectorsTestCase
             $curve,
             "\x04" . str_pad($x, $length, "\0", STR_PAD_LEFT) . str_pad($y, $length, "\0", STR_PAD_LEFT),
         );
-    }
-
-    /** Whether an Ed25519 signature holds, as the port answers it where the key is of the kind the algorithm takes. */
-    private static function verify(Input $input): bool
-    {
-        $algorithm = Algorithm::fromJws($input->text('algorithm')) ?? throw new RuntimeException('no algorithm');
-        $key = Jwk::read(self::json($input->any('key')));
-        $message = $input->has('text') ? $input->text('text') : self::bytes($input->text('message'));
-        $signature = self::bytes($input->text('signature'));
-        if (!$algorithm->fits($key->kind())) {
-            throw new WrongKey();
-        }
-        $public = $key->public() ?? throw new RuntimeException('no public key');
-
-        return Ed25519::verifies($public, $message, $signature);
     }
 
     private static function curve(Input $input): Curve
