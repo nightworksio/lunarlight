@@ -1,7 +1,8 @@
 # The PHP packages on the oldest PHP they promise and the newest: format,
 # analysis, every line run, and no mutant surviving (run.sh), and the
 # ext-lunarlight workspace's own gates. `just php` and `just php-ext` run the
-# same.
+# same, but for the extension's clippy with each feature alone, which is a
+# job of its own.
 #
 # A package that hands its work to ext-lunarlight runs its suite with the
 # extension too, and its guard with variants built without its component. The
@@ -225,4 +226,28 @@ jobs:
           extension: "true"
       - run: .github/scripts/install-tool.sh cargo-deny
       - run: .github/scripts/php-ext.sh
+      - uses: ./.github/actions/rust-cache-save # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+
+  # ext-lunarlight's clippy without its features and with each alone
+  # (php-ext.sh's features step), so a build that takes one component or
+  # part builds clean by itself. Its lints do not change with the PHP, so it
+  # runs on the oldest one.
+  php-ext-features:
+    name: php-ext features
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          target: bindings/php/target
+          lock: bindings/php/Cargo.lock
+      - uses: ./.github/actions/php # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          extension: "true"
+      - run: .github/scripts/install-tool.sh cargo-hack
+      - run: .github/scripts/php-ext.sh features
       - uses: ./.github/actions/rust-cache-save # zizmor: ignore[self-repository] the $/ form is one actionlint refuses

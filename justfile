@@ -218,10 +218,10 @@ workflows:
 scripts:
     python3 -m unittest discover .github/scripts
 
-# It needs cargo-mutants, and the tools of packages/php/tools installed,
-# which `just php` installs. It builds nothing.
+# It needs cargo-mutants, cargo-hack, and the tools of packages/php/tools
+# installed, which `just php` installs. It builds nothing.
 
-# The flags the scripts pass to cargo-mutants and Infection, asked of each.
+# The flags the scripts pass to cargo-mutants, cargo-hack and Infection, asked of each.
 flags:
     python3 .github/scripts/flags.py
 

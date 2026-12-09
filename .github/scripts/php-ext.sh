@@ -8,8 +8,13 @@
 # which reads every lockfile.
 #
 # usage: php-ext.sh [<step>...]
-#   fmt clippy deny vectors, in the order given.
-#   `check`, the default, is every step.
+#   fmt clippy deny vectors features, in the order given.
+#   `check`, the default, is every step but features.
+#
+# features is clippy once without the extension's features and once with
+# each alone, by cargo hack, so a component or a part a build takes alone
+# builds clean by itself. It builds the extension once for each, so `check`
+# leaves it out and CI runs it as a job of its own.
 #
 # vectors is bindings/php/vectors.sh: the extension's own tests, and the
 # proof that each package hands its work to it. It needs what clippy needs,
@@ -40,6 +45,7 @@ step() {
       cargo clippy "${manifest[@]}" --all-targets --all-features --locked -- -D warnings
       ;;
     deny) (cd bindings/php && cargo deny --locked check bans licenses sources) ;;
+    features) cargo hack clippy "${manifest[@]}" --each-feature --all-targets --locked -- -D warnings ;;
     vectors) bindings/php/vectors.sh ;;
     check) for each in fmt clippy deny vectors; do step "$each"; done ;;
     *)

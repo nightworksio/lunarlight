@@ -36,6 +36,11 @@ class Reading(unittest.TestCase):
     def test_fastly_kv_s_mutants_step_is_read(self):
         self.assertIn("--in-place", flags.fastly_kv(flags.ROOT))
 
+    def test_php_ext_s_features_step_is_read_with_its_manifest(self):
+        argv = flags.hack_features(flags.ROOT)
+        self.assertEqual(argv[:3], ["clippy", "--manifest-path", "bindings/php/Cargo.toml"])
+        self.assertIn("--each-feature", argv)
+
     def test_every_flag_run_sh_passes_infection_is_read(self):
         found = flags.infection_flags(flags.ROOT)
         for flag in ["--threads=", "--no-progress", "--git-diff-lines", "--git-diff-base=", "--coverage="]:

@@ -770,9 +770,9 @@ jobs:
       - run: .github/scripts/signed-off.sh
 
   # The scripts' tests, the reading half of pins.py among them, and the flags
-  # the scripts pass to cargo-mutants and Infection, asked of the pinned
-  # tools without building anything (flags.py). `just scripts` and `just
-  # flags` run the same.
+  # the scripts pass to cargo-mutants, cargo-hack and Infection, asked of the
+  # pinned tools without building anything (flags.py). `just scripts` and
+  # `just flags` run the same.
   scripts:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -794,6 +794,7 @@ jobs:
       - uses: ./.github/actions/php # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
       - run: composer --working-dir=packages/php/tools install --no-interaction --no-progress
       - run: .github/scripts/install-tool.sh cargo-mutants
+      - run: .github/scripts/install-tool.sh cargo-hack
       - if: ${{ !cancelled() }}
         run: python3 .github/scripts/flags.py
 

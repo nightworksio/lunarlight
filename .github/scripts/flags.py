@@ -10,8 +10,11 @@ touches nothing: it reads its options and its configuration, and tests no
 mutant. Infection is asked for its `run` command's options, and every flag
 run.sh passes it is held to them, a flag with a value to one that takes it.
 
-It needs the cargo-mutants install-tool.sh pins, and the tools of
-packages/php/tools installed."""
+cargo-hack is asked to list the commands php-ext.sh's features step would
+run, and runs none.
+
+It needs the cargo-mutants and cargo-hack install-tool.sh pins, and the
+tools of packages/php/tools installed."""
 import json
 import os
 import pathlib
@@ -51,6 +54,16 @@ def fastly_kv(root: pathlib.Path) -> list[str]:
     if called is None:
         raise ValueError("fastly-kv.sh has no `mutants) cargo mutants ... ;;` step")
     return shlex.split(called.group(1))
+
+
+def hack_features(root: pathlib.Path) -> list[str]:
+    """The arguments php-ext.sh's features step passes cargo hack, up to the
+    lints it hands clippy, with the manifest it names."""
+    text = (root / ".github/scripts/php-ext.sh").read_text()
+    called = re.search(r"^\s*features\) cargo hack (.*?) -- .* ;;$", text, re.M)
+    if called is None:
+        raise ValueError("php-ext.sh has no `features) cargo hack ... -- ... ;;` step")
+    return shlex.split(called.group(1).replace('"${manifest[@]}"', "--manifest-path bindings/php/Cargo.toml"))
 
 
 def infection_flags(root: pathlib.Path) -> list[str]:
@@ -106,6 +119,12 @@ def main() -> int:
         print(f"flags: cargo mutants {' '.join(argv)} (fastly-kv.sh): {said or 'taken'}")
         if said:
             problems.append(f"cargo-mutants refuses fastly-kv.sh's {' '.join(argv)}: {said}")
+    # cargo hack names the commands it would run, and runs none.
+    argv = hack_features(ROOT)
+    said = ask_mutants(["cargo", "hack", *argv, "--print-command-list"], ROOT, dict(os.environ))
+    print(f"flags: cargo hack {' '.join(argv)} (php-ext.sh): {said or 'taken'}")
+    if said:
+        problems.append(f"cargo-hack refuses php-ext.sh's {' '.join(argv)}: {said}")
     infection = ROOT / "packages/php/tools/vendor/bin/infection"
     answer = subprocess.run(["php", str(infection), "help", "run", "--format=json"],
                             capture_output=True, text=True, check=True)
