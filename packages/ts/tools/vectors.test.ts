@@ -1,5 +1,9 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { expect, test } from 'vitest';
 
+import { CRATE_ONLY, repository, vectorsOf } from './files.ts';
 import { failures, fields, list, optional, received, sent, text, vector } from './vectors.ts';
 
 const written = (input: object, expect: object, more = {}, component = 'a') =>
@@ -93,4 +97,13 @@ test('vectors sent to another runtime are received as they are, a negative zero 
     expect(Object.is((back[1]?.expect as { ok: number }).ok, -0)).toBe(true);
     expect(JSON.parse(sent(vectors))).toHaveProperty('zero', 'negative zero!!');
     expect(received(sent([]))).toEqual([]);
+});
+
+test('a vector the crate alone answers is passed over', () => {
+    expect(existsSync(join(repository, 'vectors/messageformat/placeholder', CRATE_ONLY))).toBe(
+        true,
+    );
+    const paths = vectorsOf('messageformat').map(({ path }) => path);
+    expect(paths.length).toBeGreaterThan(0);
+    expect(paths.filter((path) => path.startsWith('placeholder/'))).toEqual([]);
 });

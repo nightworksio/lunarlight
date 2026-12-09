@@ -20,10 +20,23 @@ export const components: readonly string[] = globSync('*/package.json', { cwd: h
     .map(dirname)
     .sort();
 
-/** Every vector of `component`, by reading its directory, so that none is left off a list. */
+/**
+ * The file that marks a directory of vectors the crate alone answers, which says why: a binding or
+ * a twin passes over every vector below it.
+ */
+export const CRATE_ONLY = 'CRATE-ONLY.md';
+
+/**
+ * Every vector of `component` a twin answers, by reading its directory, so that none is left off a
+ * list, but for those below a directory marked {@link CRATE_ONLY}.
+ */
 export function vectorsOf(component: string): Vector[] {
     const directory = join(repository, 'vectors', component);
+    const crateOnly = globSync(`**/${CRATE_ONLY}`, { cwd: directory }).map(
+        (marker) => `${dirname(marker)}/`,
+    );
     const found = globSync('**/*.json', { cwd: directory })
+        .filter((path) => !crateOnly.some((below) => path.startsWith(below)))
         .sort()
         .map((path) => vector(path, readFileSync(join(directory, path), 'utf8')));
     if (found.length === 0) {
