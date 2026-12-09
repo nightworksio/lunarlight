@@ -10,7 +10,7 @@ use lunarlight_testkit::FakeRandom;
 
 use super::*;
 use crate::cavage::tests::{DATE_SENT, DIGEST_SENT, request};
-use crate::cavage::{Bounds, Named};
+use crate::cavage::{AlgorithmName, Bounds};
 use crate::testing::{ec, ed25519, now, rsa, shared};
 
 const COVERED: [&str; 4] = ["(request-target)", "host", "date", "digest"];
@@ -57,7 +57,8 @@ fn verified(
 #[test]
 fn an_rsa_key_signs_as_rsa_sha256_says_and_the_signature_holds() {
     let key = rsa();
-    let input = Input::new("https://a.example/key", COVERED).with_algorithm(Named::RsaSha256);
+    let input =
+        Input::new("https://a.example/key", COVERED).with_algorithm(AlgorithmName::RsaSha256);
     let headers = signed(&input, Algorithm::RsaPkcs1Sha256, key.signing().unwrap()).unwrap();
     // RSASSA-PKCS1-v1_5 signs the same bytes the same way every time: this
     // is the signature OpenSSL makes of the signing string with the key.
@@ -83,7 +84,7 @@ fn hs2019_and_no_name_leave_the_algorithm_to_the_key() {
     let ed = ed25519();
     let shared = shared();
     for input in [
-        Input::new("k", COVERED).with_algorithm(Named::Hs2019),
+        Input::new("k", COVERED).with_algorithm(AlgorithmName::Hs2019),
         Input::new("k", COVERED),
     ] {
         for (algorithm, signing, verifying) in [
@@ -120,7 +121,7 @@ fn hs2019_and_no_name_leave_the_algorithm_to_the_key() {
 fn a_name_that_says_the_algorithm_must_say_the_one_the_key_is_used_with() {
     let rsa = rsa();
     let shared = shared();
-    let input = Input::new("k", COVERED).with_algorithm(Named::RsaSha256);
+    let input = Input::new("k", COVERED).with_algorithm(AlgorithmName::RsaSha256);
     let wrong = Err(SignatureError::Algorithm {
         used: Algorithm::RsaPssSha512,
     });
@@ -133,7 +134,7 @@ fn a_name_that_says_the_algorithm_must_say_the_one_the_key_is_used_with() {
         verified(&headers, Algorithm::RsaPssSha512, rsa.verifying()).map(|_| ()),
         wrong
     );
-    let input = Input::new("k", COVERED).with_algorithm(Named::HmacSha256);
+    let input = Input::new("k", COVERED).with_algorithm(AlgorithmName::HmacSha256);
     let headers = signed(&input, Algorithm::HmacSha256, shared.signing().unwrap()).unwrap();
     assert_eq!(
         verified(&headers, Algorithm::HmacSha256, shared.verifying()),
@@ -150,7 +151,7 @@ fn a_name_that_says_the_algorithm_must_say_the_one_the_key_is_used_with() {
 #[test]
 fn an_ecdsa_signature_travels_as_der() {
     let key = ec();
-    let input = Input::new("k", COVERED).with_algorithm(Named::EcdsaSha256);
+    let input = Input::new("k", COVERED).with_algorithm(AlgorithmName::EcdsaSha256);
     let headers = signed(&input, Algorithm::EcdsaP256Sha256, key.signing().unwrap()).unwrap();
     let presented = Presented::find(&headers, Bounds::new()).unwrap();
     let fixed = Curve::P256

@@ -49,11 +49,6 @@ crates/lunarlight-ci/src/lib.rs:testing::<Room as Write>::write_str
 crates/lunarlight-doctor/src/render.rs:testing::<Room as Write>::write_str
 crates/lunarlight-shown/src/lib.rs:tests::<Room as Write>::write_str
 
-# Not in Q13: each closed set of names finds one by its name the same way;
-# `lunarlight_named::named!` writes it, and each set takes it.
-crates/lunarlight-named/src/lib.rs:set::named
-crates/lunarlight-signature/src/cavage.rs:Named::from_name
-
 # Kept apart (Q13.16): the two `Forge` enums are both in L2, so neither can
 # use the other's; `named(other.name())` converts between them.
 crates/lunarlight-codeowners/src/forge.rs:Forge::name

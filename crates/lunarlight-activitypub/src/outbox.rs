@@ -20,7 +20,7 @@ use lunarlight_clock::Clock;
 use lunarlight_crypto::{Algorithm, Curve, KeyKind, PrivateKey, Signer, SigningKey};
 use lunarlight_http::{Method, Request, Response, status};
 use lunarlight_secret::SecretText;
-use lunarlight_signature::cavage::{self, Input, Named, Refused};
+use lunarlight_signature::cavage::{self, AlgorithmName, Input, Refused};
 use lunarlight_signature::digest::Hash;
 use url::Url;
 
@@ -50,12 +50,12 @@ pub fn delivery(inbox: &str, activity: &[u8], ids: Ids, agent: &str) -> Result<R
 
 /// The algorithm a key of `kind` signs with, and the name the header gives
 /// it.
-fn named(kind: KeyKind) -> Result<(Algorithm, Named), Error> {
+fn named(kind: KeyKind) -> Result<(Algorithm, AlgorithmName), Error> {
     match kind {
-        KeyKind::Rsa => Ok((Algorithm::RsaPkcs1Sha256, Named::RsaSha256)),
-        KeyKind::Ed25519 => Ok((Algorithm::Ed25519, Named::Hs2019)),
-        KeyKind::Ec(Curve::P256) => Ok((Algorithm::EcdsaP256Sha256, Named::Hs2019)),
-        KeyKind::Ec(Curve::P384) => Ok((Algorithm::EcdsaP384Sha384, Named::Hs2019)),
+        KeyKind::Rsa => Ok((Algorithm::RsaPkcs1Sha256, AlgorithmName::RsaSha256)),
+        KeyKind::Ed25519 => Ok((Algorithm::Ed25519, AlgorithmName::Hs2019)),
+        KeyKind::Ec(Curve::P256) => Ok((Algorithm::EcdsaP256Sha256, AlgorithmName::Hs2019)),
+        KeyKind::Ec(Curve::P384) => Ok((Algorithm::EcdsaP384Sha384, AlgorithmName::Hs2019)),
         _ => Err(Kind::Algorithm.into()),
     }
 }

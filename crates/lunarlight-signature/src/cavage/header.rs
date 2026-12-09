@@ -9,7 +9,9 @@
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 
-use super::{Bounds, CREATED, Covered, DATE, Input, Named, Presented, Refused, SIGNATURE, Stamp};
+use super::{
+    AlgorithmName, Bounds, CREATED, Covered, DATE, Input, Presented, Refused, SIGNATURE, Stamp,
+};
 
 /// The space allowed around a parameter.
 const SPACE: [char; 2] = [' ', '\t'];
@@ -35,7 +37,7 @@ pub(super) fn read(value: &str, bounds: Bounds) -> Result<Presented, Refused> {
         .filter(|signature| !signature.is_empty())
         .ok_or(malformed.clone())?;
     let algorithm = parameter("algorithm")
-        .map(|name| Named::from_name(name).ok_or(Refused::Algorithm))
+        .map(|name| AlgorithmName::named(name).ok_or(Refused::Algorithm))
         .transpose()?;
     let stamp = |name: &str| {
         parameter(name)

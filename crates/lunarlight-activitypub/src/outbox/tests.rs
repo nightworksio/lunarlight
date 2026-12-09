@@ -146,11 +146,11 @@ fn a_delivery_that_cannot_be_signed_is_refused() {
     );
     assert_eq!(
         named(KeyKind::Ec(Curve::P384)),
-        Ok((Algorithm::EcdsaP384Sha384, Named::Hs2019))
+        Ok((Algorithm::EcdsaP384Sha384, AlgorithmName::Hs2019))
     );
     assert_eq!(
         named(KeyKind::Ec(Curve::P256)),
-        Ok((Algorithm::EcdsaP256Sha256, Named::Hs2019))
+        Ok((Algorithm::EcdsaP256Sha256, AlgorithmName::Hs2019))
     );
 }
 

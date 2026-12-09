@@ -337,7 +337,7 @@ fn digested(digests: &[(&str, String)], covered: &[&str]) -> Headers {
     let names: Vec<&str> = COVERED.iter().chain(covered).copied().collect();
     let signature = answered(
         cavage::Input::new(KEY, names)
-            .with_algorithm(Named::RsaSha256)
+            .with_algorithm(AlgorithmName::RsaSha256)
             .sign(
                 &crypto(),
                 Algorithm::RsaPkcs1Sha256,

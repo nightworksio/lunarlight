@@ -58,7 +58,7 @@ pub const EXPIRES: &str = "(expires)";
 /// `rsa-sha1` is in the registry and not here: a signature over SHA-1 is
 /// one an attacker can make.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Named {
+pub enum AlgorithmName {
     /// `hs2019`: the algorithm is whatever the receiver knows the key to
     /// be used with, and the name says nothing about it.
     Hs2019,
@@ -70,7 +70,11 @@ pub enum Named {
     EcdsaSha256,
 }
 
-impl Named {
+// `AlgorithmName::named`, the name an `algorithm` parameter writes as the one
+// asked for, where it is one of these.
+lunarlight_named::named!(AlgorithmName);
+
+impl AlgorithmName {
     /// Every name, in the order they are declared.
     pub const ALL: [Self; 4] = [
         Self::Hs2019,
@@ -88,13 +92,6 @@ impl Named {
             Self::HmacSha256 => "hmac-sha256",
             Self::EcdsaSha256 => "ecdsa-sha256",
         }
-    }
-
-    /// The name an `algorithm` parameter writes as `name`, where it is one
-    /// of these. Names are compared as they are written.
-    #[must_use]
-    pub fn from_name(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|named| named.name() == name)
     }
 
     /// The algorithm the name means, or nothing for `hs2019`, which
@@ -189,7 +186,7 @@ impl<'n> Covered<'n> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Input {
     key_id: String,
-    algorithm: Option<Named>,
+    algorithm: Option<AlgorithmName>,
     covered: Vec<String>,
     created: Option<Stamp>,
     expires: Option<Stamp>,
@@ -215,7 +212,7 @@ impl Input {
 
     /// With `algorithm` as the name the header writes.
     #[must_use]
-    pub fn with_algorithm(mut self, algorithm: Named) -> Self {
+    pub fn with_algorithm(mut self, algorithm: AlgorithmName) -> Self {
         self.algorithm = Some(algorithm);
         self
     }
@@ -243,7 +240,7 @@ impl Input {
 
     /// The algorithm's name, where the header writes one.
     #[must_use]
-    pub const fn algorithm(&self) -> Option<Named> {
+    pub const fn algorithm(&self) -> Option<AlgorithmName> {
         self.algorithm
     }
 
@@ -526,7 +523,7 @@ pub enum Refused {
         /// The header.
         field: &'static str,
     },
-    /// The header names an algorithm that is not one of [`Named`].
+    /// The header names an algorithm that is not one of [`AlgorithmName`].
     Algorithm,
     /// The signature covers more names than the receiver reads.
     TooMany {

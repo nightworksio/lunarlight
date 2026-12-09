@@ -39,7 +39,7 @@ use jiff::SignedDuration;
 use lunarlight_clock::Clock;
 use lunarlight_crypto::{Algorithm, Curve, KeyKind, Verifier, VerifyingKey};
 use lunarlight_http::{Headers, Request};
-use lunarlight_signature::cavage::{self, Bounds, Demands, Named, Presented, Refused};
+use lunarlight_signature::cavage::{self, AlgorithmName, Bounds, Demands, Presented, Refused};
 use lunarlight_signature::digest::{self, CONTENT_DIGEST, Hash, Unnamed};
 
 use crate::activity::Activity;
@@ -167,7 +167,7 @@ impl Inbox {
         let presented = Presented::find(delivery.headers, self.bounds)?;
         // An HMAC is keyed by a secret both sides hold, and an actor
         // publishes none.
-        if presented.input().algorithm() == Some(Named::HmacSha256) {
+        if presented.input().algorithm() == Some(AlgorithmName::HmacSha256) {
             return Err(Kind::Algorithm.into());
         }
         let bodied = !delivery.body.is_empty();

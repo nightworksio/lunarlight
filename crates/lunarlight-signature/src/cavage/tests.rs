@@ -56,7 +56,10 @@ fn the_signing_string_is_a_line_for_each_name_the_signature_covers() {
         presented.input().key_id(),
         "https://social.example/users/ana#main-key"
     );
-    assert_eq!(presented.input().algorithm(), Some(Named::RsaSha256));
+    assert_eq!(
+        presented.input().algorithm(),
+        Some(AlgorithmName::RsaSha256)
+    );
     assert_eq!(
         presented.input().covered(),
         ["(request-target)", "host", "date", "digest"]
@@ -178,7 +181,11 @@ fn a_signature_s_own_times_are_covered_as_they_are_written() {
         Ok("(created): 1800000000.25\n(expires): 1800000300.5".to_owned())
     );
     // The names that say the algorithm are older than the times.
-    for named in [Named::RsaSha256, Named::HmacSha256, Named::EcdsaSha256] {
+    for named in [
+        AlgorithmName::RsaSha256,
+        AlgorithmName::HmacSha256,
+        AlgorithmName::EcdsaSha256,
+    ] {
         for covered in [CREATED, EXPIRES] {
             assert_eq!(
                 input
@@ -195,7 +202,7 @@ fn a_signature_s_own_times_are_covered_as_they_are_written() {
     }
     assert!(
         input
-            .with_algorithm(Named::Hs2019)
+            .with_algorithm(AlgorithmName::Hs2019)
             .signing_string(&request)
             .is_ok()
     );
@@ -421,30 +428,30 @@ fn a_signature_that_covers_when_it_was_made_is_held_to_that() {
 #[test]
 fn the_names_of_the_registry_mean_their_algorithms() {
     for (named, name, algorithm) in [
-        (Named::Hs2019, "hs2019", None),
+        (AlgorithmName::Hs2019, "hs2019", None),
         (
-            Named::RsaSha256,
+            AlgorithmName::RsaSha256,
             "rsa-sha256",
             Some(Algorithm::RsaPkcs1Sha256),
         ),
         (
-            Named::HmacSha256,
+            AlgorithmName::HmacSha256,
             "hmac-sha256",
             Some(Algorithm::HmacSha256),
         ),
         (
-            Named::EcdsaSha256,
+            AlgorithmName::EcdsaSha256,
             "ecdsa-sha256",
             Some(Algorithm::EcdsaP256Sha256),
         ),
     ] {
         assert_eq!(named.name(), name);
-        assert_eq!(Named::from_name(name), Some(named));
+        assert_eq!(AlgorithmName::named(name), Some(named));
         assert_eq!(named.algorithm(), algorithm);
     }
-    assert_eq!(Named::ALL.len(), 4);
+    assert_eq!(AlgorithmName::ALL.len(), 4);
     for name in ["rsa-sha1", "RSA-SHA256", "rsa-sha512", ""] {
-        assert_eq!(Named::from_name(name), None, "{name}");
+        assert_eq!(AlgorithmName::named(name), None, "{name}");
     }
 }
 

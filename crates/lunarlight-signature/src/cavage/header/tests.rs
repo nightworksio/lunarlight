@@ -86,7 +86,7 @@ fn every_parameter_the_draft_names_is_read_and_any_other_passed_over() {
     .unwrap();
     let input = presented.input();
     assert_eq!(input.key_id(), "k 1");
-    assert_eq!(input.algorithm(), Some(Named::Hs2019));
+    assert_eq!(input.algorithm(), Some(AlgorithmName::Hs2019));
     assert_eq!(
         input.covered(),
         ["(request-target)", "(created)", "(expires)", "host"]
@@ -113,7 +113,7 @@ fn an_algorithm_or_a_name_the_draft_does_not_know_is_refused() {
         let signature = SIGNED.replace("rsa-sha256", algorithm);
         assert_eq!(read(&signature), Err(Refused::Algorithm), "{algorithm}");
     }
-    for named in Named::ALL {
+    for named in AlgorithmName::ALL {
         let signature = SIGNED.replace("rsa-sha256", named.name());
         assert_eq!(
             read(&signature).map(|presented| presented.input().algorithm()),
@@ -205,7 +205,7 @@ fn a_header_is_written_as_it_is_read() {
         Ok(r#"keyId="https://a.example/key#1",headers="(request-target) host",signature="AAE=""#)
     );
     let full = Input::new("k", [CREATED, "(expires)", "date"])
-        .with_algorithm(Named::Hs2019)
+        .with_algorithm(AlgorithmName::Hs2019)
         .with_created(made)
         .with_expires(made + jiff::SignedDuration::from_mins(5));
     let header = full.header(&[0, 1, 2]).unwrap();

@@ -327,7 +327,7 @@ mod runner {
         let at = |at: Option<Timestamp>| at.map(Timestamp::as_second);
         Ok(json!({
             "key_id": shown.input().key_id(),
-            "algorithm": shown.input().algorithm().map(cavage::Named::name),
+            "algorithm": shown.input().algorithm().map(cavage::AlgorithmName::name),
             "covered": shown.input().covered(),
             "created": at(shown.input().created()),
             "expires": at(shown.input().expires()),
@@ -341,7 +341,7 @@ mod runner {
         let covered = input["covered"].as_array().unwrap().iter().map(text);
         let mut made = cavage::Input::new(text(&input["key_id"]), covered);
         if let Some(name) = input.get("algorithm") {
-            made = made.with_algorithm(cavage::Named::from_name(text(name)).unwrap());
+            made = made.with_algorithm(cavage::AlgorithmName::named(text(name)).unwrap());
         }
         if let Some(at) = input.get("created") {
             made = made.with_created(stamp(at));

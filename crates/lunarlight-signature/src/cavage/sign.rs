@@ -128,7 +128,7 @@ impl Input {
     /// Nothing where the algorithm's name is absent, leaves the algorithm
     /// to the key, or means `algorithm`.
     fn agrees(&self, algorithm: Algorithm) -> Result<(), SignatureError> {
-        match self.algorithm().and_then(super::Named::algorithm) {
+        match self.algorithm().and_then(super::AlgorithmName::algorithm) {
             Some(named) if named != algorithm => Err(SignatureError::Algorithm { used: algorithm }),
             _ => Ok(()),
         }
