@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Mail;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Http\Percent;
 use Lunarlight\Mail\Internal\Characters;
 use Lunarlight\Mail\Internal\Head;
@@ -255,7 +256,7 @@ final readonly class Attachment
      */
     private static function extended(#[SensitiveParameter] string $filename): array
     {
-        $encoded = array_map(self::percentEncoded(...), Characters::of($filename));
+        $encoded = Lists::map(self::percentEncoded(...), Characters::of($filename));
         $whole = 'filename*=' . self::EXTENDED . implode('', $encoded);
         if (\strlen($whole) < Head::MOST_HEADER_LINE) {
             return [$whole];
