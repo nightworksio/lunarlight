@@ -109,7 +109,7 @@ impl Repository {
     /// # Errors
     ///
     /// [`Kind::Empty`] where `text` is blank, and [`Kind::BadName`] where
-    /// `number` is larger than [`MOST_NUMBER`].
+    /// `number` is larger than [`MOST_NUMBER`](crate::MOST_NUMBER).
     pub fn comment_on_issue(&self, number: u64, text: &str) -> Result<Create<Comment>, Error> {
         self.comment(&format!("/issues/{number}/notes"), number, text)
     }
@@ -121,7 +121,7 @@ impl Repository {
     /// # Errors
     ///
     /// [`Kind::Empty`] where `text` is blank, and [`Kind::BadName`] where
-    /// `number` is larger than [`MOST_NUMBER`].
+    /// `number` is larger than [`MOST_NUMBER`](crate::MOST_NUMBER).
     pub fn comment_on_pull(&self, number: u64, text: &str) -> Result<Create<Comment>, Error> {
         self.comment(&format!("/merge_requests/{number}/notes"), number, text)
     }

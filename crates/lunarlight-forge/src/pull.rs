@@ -366,7 +366,7 @@ impl Repository {
     ///
     /// # Errors
     ///
-    /// [`Kind::BadName`] where `number` is larger than [`MOST_NUMBER`].
+    /// [`Kind::BadName`] where `number` is larger than [`MOST_NUMBER`](crate::MOST_NUMBER).
     pub fn pull(&self, number: u64) -> Result<Get<PullRequest>, Error> {
         let number = numbered(number)?;
         let tail = match self.forge() {

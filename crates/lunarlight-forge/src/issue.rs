@@ -319,7 +319,7 @@ impl Repository {
     ///
     /// # Errors
     ///
-    /// [`Kind::BadName`] where `number` is larger than [`MOST_NUMBER`].
+    /// [`Kind::BadName`] where `number` is larger than [`MOST_NUMBER`](crate::MOST_NUMBER).
     pub fn issue(&self, number: u64) -> Result<Get<Issue>, Error> {
         let number = numbered(number)?;
         Ok(Get::new(
@@ -338,7 +338,7 @@ impl Repository {
     /// API takes labels by their ids, by id on GitHub or GitLab, whose APIs
     /// take them by name, or on GitLab with a name holding `,`, which
     /// GitLab's list of names is parted by; and [`Kind::BadName`] where a
-    /// label's id is larger than [`MOST_NUMBER`].
+    /// label's id is larger than [`MOST_NUMBER`](crate::MOST_NUMBER).
     pub fn open_issue(&self, issue: &NewIssue) -> Result<Create<Issue>, Error> {
         if blank(&issue.title) {
             return Err(Error::new(Kind::Empty));
