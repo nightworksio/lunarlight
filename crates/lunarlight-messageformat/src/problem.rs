@@ -3,6 +3,7 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
+use crate::placeholder::PlaceholderError;
 use crate::{ErrorKind, EvaluationError, MessageError, NotACount, NotANumber, PluralFormsError};
 
 /// What it means that a message was written with errors.
@@ -80,6 +81,22 @@ impl Explain for NotACount {
             "A count could not be read.",
             "No plural form is chosen by it.",
             "Give a whole number of 0 or more in decimal digits, no larger than 64 bits hold.",
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
+/// A message whose placeholders cannot be told is one whose translation
+/// cannot be held to its source, and which its program may write otherwise
+/// than meant.
+impl Explain for PlaceholderError {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "The placeholders of a message cannot be told.",
+            "Its translation cannot be checked against its source, and the program that writes \
+             it may write something else than was meant.",
+            "Correct the placeholder there.",
         )
         .with_detail(&self.to_string())
     }
@@ -164,6 +181,27 @@ mod tests {
             "gettext shows the first form for that count."
         );
         assert_eq!(problem.todo(), "Correct the expression of the header.");
+    }
+
+    #[test]
+    fn a_placeholder_that_cannot_be_told_says_where() {
+        let error = crate::placeholder::printf("100%").unwrap_err();
+        let problem = error.explain(BAD_MESSAGE);
+        assert_eq!(problem.code(), BAD_MESSAGE);
+        assert_eq!(
+            problem.what(),
+            "The placeholders of a message cannot be told."
+        );
+        assert_eq!(
+            problem.means(),
+            "Its translation cannot be checked against its source, and the program that writes \
+             it may write something else than was meant."
+        );
+        assert_eq!(problem.todo(), "Correct the placeholder there.");
+        assert_eq!(
+            problem.detail(),
+            Some("the placeholder is not closed (at byte 3)")
+        );
     }
 
     #[test]
