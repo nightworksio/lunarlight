@@ -36,6 +36,16 @@ final readonly class Node
         public bool $shadowed,
     ) {}
 
+    /** The pointer that names it, from the root of its document, as its path names it. */
+    public function pointer(): Pointer
+    {
+        return array_reduce(
+            $this->path,
+            static fn(Pointer $pointer, int|string $step): Pointer => $pointer->child((string) $step),
+            Pointer::root(),
+        );
+    }
+
     /**
      * What it says, as a value: `null`, a bool, a string, a {@see JsonNumber}, a list, or a
      * {@see JsonObject}, in which a key written twice holds the later value.

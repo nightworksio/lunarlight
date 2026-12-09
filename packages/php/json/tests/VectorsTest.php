@@ -8,13 +8,15 @@ use Lunarlight\Json\Json;
 use Lunarlight\Json\JsonError;
 use Lunarlight\Json\Limits;
 use Lunarlight\Json\Node;
+use Lunarlight\Json\Pointer;
+use Lunarlight\Json\PointerError;
 use Lunarlight\Tools\Input;
 use Lunarlight\Tools\Vector;
 use Lunarlight\Tools\VectorsTestCase;
 use Override;
 
 /**
- * Each vector of `vectors/json/parse/` and `quoted/`, answered as the Rust crate's
+ * Each vector of `vectors/json/parse/`, `quoted/` and `pointer/`, answered as the Rust crate's
  * `tests/vectors.rs` describes them. The package reads JSON and writes a string, and does not
  * edit a document or write it canonically, so the vectors of `edit/` and `canonical/` are the
  * Rust crate's alone.
@@ -29,7 +31,9 @@ final class VectorsTest extends VectorsTestCase
     {
         return array_filter(
             Vector::paths(self::COMPONENT),
-            static fn(string $case): bool => str_starts_with($case, 'parse/') || str_starts_with($case, 'quoted/'),
+            static fn(string $case): bool => str_starts_with($case, 'parse/')
+                || str_starts_with($case, 'quoted/')
+                || str_starts_with($case, 'pointer/'),
             ARRAY_FILTER_USE_KEY,
         );
     }
@@ -44,6 +48,20 @@ final class VectorsTest extends VectorsTestCase
         if ($input->has('limits')) {
             $bounds = $input->object('limits');
             $limits = new Limits($bounds->number('bytes'), $bounds->number('depth'));
+        }
+        if ($input->has('pointer') && !$input->has('text')) {
+            try {
+                $pointer = Pointer::parse($input->text('pointer'), $limits);
+            } catch (PointerError $refused) {
+                return ['ok' => ['kind' => $refused->kind, 'at' => $refused->at]];
+            }
+
+            return ['ok' => ['tokens' => $pointer->tokens(), 'written' => $pointer->written()]];
+        }
+        if ($input->has('pointer')) {
+            $pointed = Json::parse($input->text('text'), $limits)->pointed(Pointer::parse($input->text('pointer')));
+
+            return ['ok' => $pointed?->span];
         }
         try {
             $document = Json::parse($input->text('text'), $limits);

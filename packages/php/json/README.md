@@ -31,6 +31,10 @@ $answer->member('expires_in'); // a JsonNumber, as it is written: "3600"
 - `Json::quoted` writes a string as JSON, as `JSON.stringify` and the Rust
   crate's canonical form write one: the quote, the backslash and the control
   characters escaped, the rest as it is.
+- `Pointer::parse` reads a JSON Pointer (RFC 6901) within the same limits,
+  refusing one with a `PointerError` that names the byte and never the
+  text; `written` writes it back escaped, `Document::pointed` resolves one,
+  and `Node::pointer` names any value.
 - `Limits` bound the bytes and the depth read: a megabyte and 128 unless
   told otherwise.
 
@@ -39,7 +43,7 @@ number as a float that loses what was written, and counts its depth another
 way. Only JSON is read: no comments, no comma after the last member, no
 quotes but `"`. A byte that is no part of a UTF-8 character is `unexpected`.
 
-The answers are those of `vectors/json/parse/` and `quoted/`. Editing a
+The answers are those of `vectors/json/parse/`, `quoted/` and `pointer/`. Editing a
 document and its canonical form are the Rust crate's alone.
 
 ## Lunarlight

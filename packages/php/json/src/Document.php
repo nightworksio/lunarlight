@@ -31,6 +31,30 @@ final readonly class Document
     }
 
     /**
+     * The value `pointer` names, where there is one: each token a key of an object, the last member
+     * with it, or an index of an array, `0` or digits that do not start with `0`, as the Rust
+     * crate's `Document::pointed` resolves one. Null where a token names nothing, `-` among them.
+     */
+    public function pointed(Pointer $pointer): ?Node
+    {
+        $node = $this->root();
+        foreach ($pointer->tokens() as $token) {
+            $node = match ($node->kind) {
+                'object' => self::member($node, $token),
+                'array' => preg_match('/\A(?:0|[1-9][0-9]*)\z/', $token) === 1
+                    ? $node->children[(int) $token] ?? null
+                    : null,
+                default => null,
+            };
+            if ($node === null) {
+                return null;
+            }
+        }
+
+        return $node;
+    }
+
+    /**
      * What the text says, as a value: `null`, a bool, a string, a {@see JsonNumber}, a list, or a
      * {@see JsonObject}.
      *
@@ -50,5 +74,18 @@ final readonly class Document
     public function __debugInfo(): array
     {
         return ['bytes' => \strlen($this->text), 'values' => \count($this->values)];
+    }
+
+    /** The value of the last member of `object` with the key `key`. */
+    private static function member(Node $object, string $key): ?Node
+    {
+        $found = null;
+        foreach ($object->children as $member) {
+            if ($member->key?->name === $key) {
+                $found = $member;
+            }
+        }
+
+        return $found;
     }
 }
