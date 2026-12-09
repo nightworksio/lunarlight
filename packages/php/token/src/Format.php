@@ -8,17 +8,25 @@ namespace Lunarlight\Token;
  * The bounds of a token's form, the same in every language.
  *
  * A token is eight parts of URL-safe ASCII joined by `.`:
- * `v1.<key id>.<purpose>.<issued>.<expires>.<nonce>.<subject>.<signature>`. Every part has one
+ * `llt1.<key id>.<purpose>.<issued>.<expires>.<nonce>.<subject>.<signature>`. Every part has one
  * spelling, so a token has one hash: a number has no leading zero, and a base64url part has no
- * padding and no bit set past its last byte.
+ * padding and no bit set past its last byte. The first part starts with `llt` so that a secret
+ * scanner finds a token, and is joined to the key id by a `.`, not a `_`: a key id may start with
+ * `_`, and no part holds a `.`.
  */
 final class Format
 {
     /**
-     * The version a token of this form starts with: the form's, not the package's, which is
-     * why it is not named `VERSION`.
+     * The first part of a token of this form, {@see self::VERSION_PREFIX} and the version: the
+     * form's, not the package's, which is why it is not named `VERSION`.
      */
-    public const string TOKEN_VERSION = 'v1';
+    public const string TOKEN_VERSION = 'llt1';
+
+    /**
+     * What the first part of a token of any version starts with, before the version's digits:
+     * letters no word starts with, so a secret scanner that meets them knows a token is there.
+     */
+    public const string VERSION_PREFIX = 'llt';
 
     /**
      * What a token's signature is made over before the token up to its last `.`: a signature made
@@ -27,7 +35,7 @@ final class Format
     public const string LABEL = "lunarlight-token\n";
 
     /**
-     * The most bytes a token is read from. The longest a token of this form can be is 438, with an
+     * The most bytes a token is read from. The longest a token of this form can be is 440, with an
      * Ed25519 signature and the longest subject.
      */
     public const int MOST_TOKEN_BYTES = 512;

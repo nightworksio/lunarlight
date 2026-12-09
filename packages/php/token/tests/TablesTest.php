@@ -34,6 +34,7 @@ final class TablesTest extends TestCase
                 'NONCE_BYTES' => Format::NONCE_BYTES,
                 'RANDOM_BYTES' => Token::RANDOM_BYTES,
                 'VERSION' => Format::TOKEN_VERSION,
+                'VERSION_PREFIX' => Format::VERSION_PREFIX,
             ],
             array_diff_key(Tables::of('token'), ['KINDS' => true]),
         );

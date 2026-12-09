@@ -21,8 +21,8 @@ final readonly class Parts
     /** A key id or a purpose. */
     private const string NAME = '/^[A-Za-z0-9_-]{1,64}$/D';
 
-    /** `v` and digits, as a version of any form is written. */
-    private const string VERSIONED = '/^v[0-9]+$/D';
+    /** {@see Format::VERSION_PREFIX} and digits, as the first part of a token of any version is written. */
+    private const string VERSIONED = '/^' . Format::VERSION_PREFIX . '[0-9]+$/D';
 
     /** A second in decimal, with no sign and no leading zero, of at most eleven digits. */
     private const string SECOND = '/^(?:0|[1-9][0-9]{0,10})$/D';
@@ -52,8 +52,9 @@ final readonly class Parts
     /**
      * The parts of `token`.
      *
-     * @throws TokenError as `unknown_version` where its first part is `v` and digits other than
-     *                    {@see Format::TOKEN_VERSION}'s, and `malformed` where it is no token of this form
+     * @throws TokenError as `unknown_version` where its first part is {@see Format::VERSION_PREFIX}
+     *                    and digits other than {@see Format::TOKEN_VERSION}'s, and `malformed` where it is
+     *                    no token of this form
      */
     public static function read(#[SensitiveParameter] string $token): self
     {

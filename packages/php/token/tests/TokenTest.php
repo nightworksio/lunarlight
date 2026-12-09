@@ -52,7 +52,7 @@ final class TokenTest extends TestCase
         $token = self::invite();
         $written = $token->expose();
 
-        self::assertStringStartsWith('v1.k1.invite.1800000000.1800086400.', $written);
+        self::assertStringStartsWith('llt1.k1.invite.1800000000.1800086400.', $written);
         self::assertStringNotContainsString($written, (string) $token);
         self::assertStringNotContainsString($written, json_encode($token, JSON_THROW_ON_ERROR));
         self::assertStringNotContainsString($written, print_r($token, true));
