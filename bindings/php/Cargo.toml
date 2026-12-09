@@ -29,7 +29,6 @@ lunarlight-port = { path = "../../crates/lunarlight-port" }
 lunarlight-rand = { path = "../../crates/lunarlight-rand" }
 lunarlight-redact = { path = "../../crates/lunarlight-redact" }
 lunarlight-secret = { path = "../../crates/lunarlight-secret" }
-lunarlight-statement = { path = "../../crates/lunarlight-statement" }
 lunarlight-webhook = { path = "../../crates/lunarlight-webhook" }
 
 # Without default features: `runtime` loads libclang at build time through
@@ -87,7 +86,7 @@ messageformat = [
   "dep:serde_json",
 ]
 redact = ["dep:lunarlight-redact", "dep:lunarlight-secret", "dep:serde_json"]
-statement = ["dep:lunarlight-statement", "dep:serde_json"]
+statement = ["lunarlight-bridge/statement", "dep:serde_json"]
 webhook = [
   "dep:jiff",
   "dep:lunarlight-clock",
@@ -139,7 +138,6 @@ lunarlight-port = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, optional = true }
 lunarlight-redact = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
-lunarlight-statement = { workspace = true, optional = true }
 lunarlight-webhook = { workspace = true, optional = true }
 send_wrapper = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }

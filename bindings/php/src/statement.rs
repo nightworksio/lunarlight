@@ -1,5 +1,5 @@
 //! `Lunarlight\Native\Statement\…`: reading the statement files a bank
-//! exports, over `lunarlight-statement`.
+//! exports, over the bridge's `statement`.
 //!
 //! The Composer package `nightworksio/lunarlight-statement` hands its work
 //! to these classes where the extension carries the component. They are the
@@ -25,8 +25,11 @@ use ext_php_rs::convert::IntoZval;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
-use lunarlight_statement::{Error, NoSuchFormat};
+use lunarlight_bridge::Failure;
+use lunarlight_bridge::statement as bridge;
+use serde_json::{Map, Value, json};
 
+use crate::failure::refused;
 use crate::{failure, json};
 
 /// The classes of the component.
@@ -48,11 +51,12 @@ pub struct Format;
 #[php_impl]
 impl Format {
     /// The name of every format, in the order `detect` tries them.
-    pub fn names() -> Vec<&'static str> {
-        lunarlight_statement::Format::ALL
-            .iter()
-            .map(|format| format.name())
-            .collect()
+    ///
+    /// # Errors
+    ///
+    /// None in practice: the bridge answers a list of names.
+    pub fn names() -> PhpResult<Vec<String>> {
+        serde_json::from_str(&bridge::formats()).map_err(json::unreadable)
     }
 
     /// The format `name` names, as its name, for a caller that is handed a
@@ -62,15 +66,15 @@ impl Format {
     ///
     /// A `ValueError` for a format there is not, in the words every
     /// language refuses it in.
-    pub fn named(name: &str) -> PhpResult<&'static str> {
-        known(name).map(lunarlight_statement::Format::name)
+    pub fn named(name: &str) -> PhpResult<String> {
+        bridge::format(name).map_err(|failure| refused(&failure))
     }
 
     /// The format `bytes` are written in, without reading them whole, or
     /// null where they are in none.
     #[php(sensitive(bytes))]
-    pub fn detect(bytes: BinarySlice<u8>) -> Option<&'static str> {
-        lunarlight_statement::detect(bytes.into()).map(lunarlight_statement::Format::name)
+    pub fn detect(bytes: BinarySlice<u8>) -> Option<String> {
+        bridge::detect(bytes.into())
     }
 }
 
@@ -79,7 +83,12 @@ impl Format {
 #[php_class]
 #[php(name = "Lunarlight\\Native\\Statement\\Options")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
-pub struct Options(lunarlight_statement::Options);
+pub struct Options {
+    year: i64,
+    /// The ceilings that are lowered or raised, by name, each a whole
+    /// number or `null` for a value that is none.
+    ceilings: Map<String, Value>,
+}
 
 #[php_impl]
 impl Options {
@@ -93,24 +102,23 @@ impl Options {
     /// is not a whole number of zero or more, or one there is not, each in
     /// the crate's words, which every language refuses them in.
     pub fn __construct(year: i64, ceilings: Option<&ZendHashTable>) -> PhpResult<Self> {
-        let mut options = lunarlight_statement::Options::in_given_year(Some(year))
-            .map_err(|refused| failure::value_error(refused.to_string()))?;
+        let check = |options: &Value| {
+            bridge::check_options(&options.to_string()).map_err(|failure| refused(&failure))
+        };
+        check(&json!({ "year": year }))?;
+        let mut given = Map::new();
+        // Each ceiling is checked alone, in the order it is given, so the
+        // first that is refused is the one named.
         for (name, value) in ceilings.into_iter().flat_map(ZendHashTable::iter) {
-            let limit = lunarlight_statement::Ceilings::limit(value.long())
-                .map_err(|refused| failure::value_error(refused.to_string()))?;
-            options
-                .ceilings
-                .set(&name.to_string(), limit)
-                .map_err(|refused| failure::value_error(refused.to_string()))?;
+            let (name, limit) = (name.to_string(), json!(value.long()));
+            check(&json!({ "year": year, "ceilings": { name.as_str(): limit } }))?;
+            given.insert(name, limit);
         }
-        Ok(Self(options))
+        Ok(Self {
+            year,
+            ceilings: given,
+        })
     }
-}
-
-/// The format `name` names, or the `ValueError` that refuses it.
-fn known(name: &str) -> PhpResult<lunarlight_statement::Format> {
-    name.parse()
-        .map_err(|refused: NoSuchFormat| failure::value_error(refused.to_string()))
 }
 
 /// Reads a bank's export.
@@ -134,13 +142,23 @@ impl Reader {
         options: &Options,
         format: Option<&str>,
     ) -> PhpResult<Vec<Statement>> {
-        let bytes: &[u8] = bytes.into();
-        let read = match format {
-            Some(name) => known(name)?.read(bytes, &options.0),
-            None => lunarlight_statement::read(bytes, &options.0).map(|(_, statements)| statements),
+        let mut request = json!({ "year": options.year, "ceilings": options.ceilings });
+        if let (Some(format), Value::Object(fields)) = (format, &mut request) {
+            fields.insert("format".to_owned(), json!(format));
+        }
+        let read = bridge::read_statements(bytes.into(), &request.to_string())
+            .map_err(|failure| unreadable(&failure))?;
+        let mut read = json::read(&read)?;
+        let mut take = |name: &str| match read.get_mut(name).map(Value::take) {
+            Some(Value::Array(items)) => items,
+            _ => Vec::new(),
         };
-        read.map(|statements| statements.into_iter().map(Statement).collect())
-            .map_err(|error| unreadable(&error))
+        let (statements, checks) = (take("statements"), take("checks"));
+        Ok(statements
+            .into_iter()
+            .zip(checks)
+            .map(|(statement, check)| Statement { statement, check })
+            .collect())
     }
 }
 
@@ -148,7 +166,12 @@ impl Reader {
 #[php_class]
 #[php(name = "Lunarlight\\Native\\Statement\\Statement")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
-pub struct Statement(lunarlight_statement::Statement);
+pub struct Statement {
+    /// The statement as the model writes it in every language.
+    statement: Value,
+    /// Its self-check, as the bridge wrote it beside it.
+    check: Value,
+}
 
 #[php_impl]
 impl Statement {
@@ -157,21 +180,16 @@ impl Statement {
     ///
     /// # Errors
     ///
-    /// An `Error` where the statement cannot be written, which is never
-    /// answered as `null`.
+    /// An `Error` where the statement cannot be given to PHP, which is
+    /// never answered as `null`.
     pub fn to_array(&self) -> PhpResult<Zval> {
-        json::php(&serde_json::to_value(&self.0).map_err(unwritten)?)
+        json::php(&self.statement)
     }
 
     /// The statement as JSON, as every language writes it. Unlike
     /// `toArray()`, it tells an empty object from an empty list.
-    ///
-    /// # Errors
-    ///
-    /// An `Error` where the statement cannot be written, which is never
-    /// answered as an empty text.
-    pub fn to_json(&self) -> PhpResult<String> {
-        serde_json::to_string(&self.0).map_err(unwritten)
+    pub fn to_json(&self) -> String {
+        self.statement.to_string()
     }
 
     /// Checks that the opening balance plus every entry is the closing
@@ -186,21 +204,10 @@ impl Statement {
     ///
     /// # Errors
     ///
-    /// An `Error` where the verdict cannot be written.
+    /// An `Error` where the verdict cannot be given to PHP.
     pub fn check(&self) -> PhpResult<Zval> {
-        let verdict = match self.0.check() {
-            Ok(verdict) => serde_json::to_value(verdict),
-            Err(unbalanced) => serde_json::to_value(unbalanced)
-                .map(|unbalanced| serde_json::json!({ "unbalanced": unbalanced })),
-        };
-        json::php(&verdict.map_err(unwritten)?)
+        json::php(&self.check)
     }
-}
-
-/// That a statement or its verdict could not be written, which the model
-/// gives no cause for.
-fn unwritten(error: serde_json::Error) -> PhpException {
-    failure::failed("the statement cannot be written", error)
 }
 
 /// A file that cannot be read, with its `kind`, such as `malformed`. It says
@@ -210,9 +217,14 @@ pub(crate) const UNREADABLE: failure::Exception = failure::Exception {
     fields: &["kind"],
 };
 
-fn unreadable(error: &Error) -> PhpException {
-    match error.kind().into_zval(false) {
-        Ok(kind) => UNREADABLE.thrown(&error.to_string(), vec![kind]),
+/// The `Unreadable` of a file the bridge could not read, and the
+/// `ValueError` of a format there is not.
+fn unreadable(failure: &Failure) -> PhpException {
+    if failure.kind == Failure::REQUEST {
+        return refused(failure);
+    }
+    match failure.kind.into_zval(false) {
+        Ok(kind) => UNREADABLE.thrown(&failure.message, vec![kind]),
         Err(failed) => failed.into(),
     }
 }

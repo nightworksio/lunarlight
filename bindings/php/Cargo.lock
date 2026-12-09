@@ -1117,6 +1117,7 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-locale",
  "lunarlight-messageformat",
+ "lunarlight-statement",
  "serde",
  "serde_json",
 ]
@@ -1203,7 +1204,6 @@ dependencies = [
  "lunarlight-rand",
  "lunarlight-redact",
  "lunarlight-secret",
- "lunarlight-statement",
  "lunarlight-webhook",
  "send_wrapper",
  "serde_json",
