@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Http;
 
 use DateTimeInterface;
+use InvalidArgumentException;
 use LogicException;
 use Lunarlight\Clock\Clock;
 use Lunarlight\Http\Internal\Kept;
@@ -67,9 +68,17 @@ final class Jar
         return $this;
     }
 
-    /** The same, holding at most `perKey` cookies for one origin, or one domain by host, and `total` in all. */
+    /**
+     * The same, holding at most `perKey` cookies for one origin, or one domain by host, and `total` in
+     * all.
+     *
+     * @throws InvalidArgumentException where either is below 1, as the Rust crate's never are
+     */
     public function limits(int $perKey, int $total): self
     {
+        if (min($perKey, $total) < 1) {
+            throw new InvalidArgumentException('a jar holds a whole number of cookies above 0');
+        }
         $this->perKey = $perKey;
         $this->total = $total;
 

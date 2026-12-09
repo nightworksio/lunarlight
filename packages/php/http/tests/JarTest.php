@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Http\Tests;
 
 use DateTimeImmutable;
+use InvalidArgumentException;
 use LogicException;
 use Lunarlight\Clock\StoppedClock;
 use Lunarlight\Http\Jar;
@@ -158,6 +159,19 @@ final class JarTest extends TestCase
         $last = new Jar(new StoppedClock(new DateTimeImmutable('@253402207200')));
         $last->set($url, self::cookie('a=1; Max-Age=5'));
         self::assertSame(1, $last->len());
+    }
+
+    public function testALimitBelowOneIsRefused(): void
+    {
+        foreach ([[0, 1], [1, 0], [-1, 3000]] as [$perKey, $total]) {
+            try {
+                (new Jar(self::clock()))->limits($perKey, $total);
+                self::fail("a jar held {$perKey} and {$total}");
+            } catch (InvalidArgumentException $refused) {
+                self::assertSame('a jar holds a whole number of cookies above 0', $refused->getMessage());
+            }
+        }
+        self::assertSame(1, (new Jar(self::clock()))->limits(1, 1)->__debugInfo()['perKey']);
     }
 
     public function testPastItsLimitsTheCookieUsedLongestAgoGoesAndOfTwoUsedAtOnceTheOneMadeFirst(): void
