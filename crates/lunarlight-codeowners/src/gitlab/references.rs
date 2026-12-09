@@ -2,6 +2,7 @@
 //! `ReferenceExtractor` finds them: anywhere in the text, so a word that
 //! names no owner is passed over, and a comment after `#` is read too.
 
+use super::space;
 use crate::Owner;
 
 /// The most characters of an email address's local part GitLab reads.
@@ -46,11 +47,6 @@ pub(super) fn owners(text: &str) -> Vec<Owner> {
 /// Whether Ruby's `\w` takes `character`.
 const fn word(character: char) -> bool {
     character.is_ascii_alphanumeric() || character == '_'
-}
-
-/// Whether Ruby's `\s` takes `character`.
-const fn space(character: char) -> bool {
-    matches!(character, ' ' | '\t' | '\n' | '\u{b}' | '\u{c}' | '\r')
 }
 
 /// Whether an `@` at `at` may begin a reference: no word character and no
