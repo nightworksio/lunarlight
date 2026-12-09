@@ -375,6 +375,33 @@ importers:
         specifier: workspace:^
         version: link:../secret
 
+  webpush:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+      '@nightworksio/lunarlight-clock':
+        specifier: workspace:^
+        version: link:../clock
+      '@nightworksio/lunarlight-crypto':
+        specifier: workspace:^
+        version: link:../crypto
+      '@nightworksio/lunarlight-crypto-rustcrypto':
+        specifier: workspace:^
+        version: link:../crypto-rustcrypto
+      '@nightworksio/lunarlight-http':
+        specifier: workspace:^
+        version: link:../http
+      '@nightworksio/lunarlight-json':
+        specifier: workspace:^
+        version: link:../json
+      '@nightworksio/lunarlight-problem':
+        specifier: workspace:^
+        version: link:../problem
+      '@nightworksio/lunarlight-secret':
+        specifier: workspace:^
+        version: link:../secret
+
   yaml:
     dependencies:
       '@nightworksio/lunarlight-bytes':

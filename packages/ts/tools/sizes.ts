@@ -93,6 +93,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // With what it hands the wasm module, the check of an ID token, and the signer; a token and
     // its keys are read by `crypto`, and signatures made and checked by `crypto-rustcrypto`.
     webhook: 9_100,
+    // The request of a push, its endpoint and the JSON of a subscription read as the Rust crate
+    // reads them, and the answer; the token, the seal and the JSON's bounds are `crypto`'s,
+    // `crypto-rustcrypto`'s and `json`'s.
+    webpush: 3_500,
     // The scanner and the parser of the whole syntax, written again so that every text is read and
     // refused as the Rust crate's parser reads it, the reader of the core schema's values, and the
     // edit that writes one scalar at a path, a literal block as a block.

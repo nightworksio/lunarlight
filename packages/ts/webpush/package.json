@@ -1,0 +1,38 @@
+{
+  "name": "@nightworksio/lunarlight-webpush",
+  "description": "A Web Push message as the whole request a push service takes: the payload sealed for the browser, TTL, Urgency, Topic and the VAPID authorization, and the push service's answer read",
+  "version": "0.0.0",
+  "private": true,
+  "license": "LicenseRef-Hippocratic-3.0",
+  "author": "NightWorksIO",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nightworksio/lunarlight.git",
+    "directory": "packages/ts/webpush"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p .",
+    "vectors": "vitest run --root .. webpush/test/vectors.test.ts"
+  },
+  "dependencies": {
+    "@nightworksio/lunarlight-bytes": "workspace:^",
+    "@nightworksio/lunarlight-clock": "workspace:^",
+    "@nightworksio/lunarlight-crypto": "workspace:^",
+    "@nightworksio/lunarlight-crypto-rustcrypto": "workspace:^",
+    "@nightworksio/lunarlight-http": "workspace:^",
+    "@nightworksio/lunarlight-json": "workspace:^",
+    "@nightworksio/lunarlight-problem": "workspace:^",
+    "@nightworksio/lunarlight-secret": "workspace:^"
+  }
+}

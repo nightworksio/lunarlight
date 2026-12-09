@@ -289,7 +289,7 @@ answer is asked through its question loop.
 | `yaml`, `sse`, `config` | package | package | no | no | Text read where the application is: a configuration a person wrote, read once or edited a value at a time, or an event stream, read a chunk at a time. Each package answers the vectors with its own code, and neither binding carries them. |
 | `glob`, `codeowners` | package | no | no | no | A PHP application asks who owns the paths a change touches, as the forge asks it; a file is read once and is small, which crossing into a binding costs more than. No TypeScript application asks it. |
 | `token` | package | package | no | no | A token is a few hundred bytes, made or read once for each request, which crossing into a binding costs more than; each package signs and checks with its own language's `crypto`. |
-| `webpush` | package | no | no | no | A push is one request, written once for each message, which crossing into a binding costs more than; the package signs and seals with `crypto-rustcrypto`, as the crate does through its ports. |
+| `webpush` | package | package | no | no | A push is one request, written once for each message, which crossing into a binding costs more than; each package signs and seals with its own language's `crypto-rustcrypto`, as the crate does through its ports. |
 | every other component | no | no | no | no | Rust only (ADR-0007). |
 
 A package with no binding to hand its work to is pure PHP or TypeScript,
