@@ -7,6 +7,7 @@ use lunarlight_secret::Secret;
 use lunarlight_testkit::{FakeRandom, answered};
 
 use super::*;
+use crate::scheme::Part;
 use crate::vendors;
 use crate::{Keys, Refused, Verified};
 
@@ -297,6 +298,24 @@ fn a_twilio_key_with_an_id_is_named_and_signs_with_sha_256() {
             at()
         )
         .is_ok()
+    );
+}
+
+#[test]
+fn a_shared_key_s_id_is_signed_where_the_scheme_covers_it() {
+    let covering = Scheme {
+        content: &[Part::KeyId, Part::Text("."), Part::Body],
+        ..vendors::GITHUB
+    };
+    let key = Key::new(Secret::new(SECRET));
+    let named = key.clone().with_id("k1");
+    let outgoing = Outgoing::new(b"a=1", at());
+    let written = sign_with(&covering, SendingKey::Shared(&named), &outgoing).unwrap();
+    let alike = signed(&vendors::GITHUB, &Outgoing::new(b"k1.a=1", at())).unwrap();
+    assert_eq!(written.headers(), alike.headers());
+    assert_eq!(
+        sign_with(&covering, SendingKey::Shared(&key), &outgoing),
+        Err(Unsigned::NoKeyId)
     );
 }
 
