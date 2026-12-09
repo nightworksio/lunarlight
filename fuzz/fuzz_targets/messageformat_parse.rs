@@ -49,7 +49,7 @@ fuzz_target!(|data: &[u8]| {
         }
     };
     assert_eq!(message.syntax(), syntax);
-    assert!(text.len() <= Message::LONGEST);
+    assert!(text.len() <= Message::MOST_BYTES);
 
     let needed = message.arguments();
     for argument in &needed {

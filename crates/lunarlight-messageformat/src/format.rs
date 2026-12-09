@@ -36,14 +36,14 @@ pub struct Formatter<'f> {
 impl<'f> Formatter<'f> {
     /// How many bytes of values are written before the rest are left out. A
     /// short message can use a long value very often.
-    pub const MOST: usize = 1_048_576;
+    pub const MOST_BYTES: usize = 1_048_576;
 
     /// How many times one message calls the application's functions: a
     /// call past it is not made, and is an error of its own. No message a
     /// translator writes calls them as often, and a host that is asked each
     /// call across a boundary that cannot call back writes the message once
     /// for each one, so the bound is what keeps a message of
-    /// [`Message::LONGEST`] from being written thousands of times.
+    /// [`Message::MOST_BYTES`] from being written thousands of times.
     pub const MOST_CALLS: usize = 64;
 
     /// Writes messages of this locale.
@@ -348,7 +348,7 @@ impl<'w> Writing<'w> {
             }],
             ..Found::default()
         };
-        if self.used > Formatter::MOST {
+        if self.used > Formatter::MOST_BYTES {
             return failed(ErrorKind::TooLong);
         }
         let found = if let Some(declared) = self.declared.get(name) {

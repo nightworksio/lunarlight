@@ -10,7 +10,7 @@ fn written(text: &str, arguments: &Arguments) -> (String, Vec<&'static str>) {
 
 #[test]
 fn a_long_value_is_not_written_for_ever() {
-    let half = "a".repeat(Formatter::MOST / 2);
+    let half = "a".repeat(Formatter::MOST_BYTES / 2);
     let arguments = Arguments::new().with("a", half.as_str()).with("b", "b");
     let (text, errors) = written("{$a}{$a}{$b}{$b}", &arguments);
     assert_eq!(text, format!("{half}{half}b{{$b}}"));

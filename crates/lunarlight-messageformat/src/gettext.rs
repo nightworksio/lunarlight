@@ -66,7 +66,7 @@ pub struct PluralForms {
 impl PluralForms {
     /// The longest value that is read, in bytes. The longest header of a real
     /// language, written out in full, is about a third of it.
-    pub const LONGEST: usize = 1024;
+    pub const MOST_BYTES: usize = 1024;
 
     /// The most nodes an expression may have: each `n`, number and operator
     /// is one, and a parenthesis none.
@@ -75,7 +75,7 @@ impl PluralForms {
     /// The most parentheses, `!` and `?` that may be open at once while an
     /// expression is read. A `(` is open until its `)`, a `!` until its
     /// operand is read, and a `?` until its last branch is.
-    pub const DEEPEST: usize = 32;
+    pub const MOST_DEPTH: usize = 32;
 
     /// The most forms there may be: one for each category of CLDR, which no
     /// language's header goes beyond.
@@ -143,7 +143,7 @@ impl PluralForms {
 
     /// Reads `value`, which begins at `base` in what the caller gave.
     fn read(value: &str, base: usize) -> Result<Self, PluralFormsError> {
-        if value.len() > Self::LONGEST {
+        if value.len() > Self::MOST_BYTES {
             return Err(PluralFormsError {
                 reason: PluralFormsErrorKind::TooLong,
                 span: base..plus(base, value.len()),

@@ -21,10 +21,10 @@ fn the_fields_are_read_in_either_order_with_or_without_the_last_semicolon() {
 
 #[test]
 fn a_field_that_gettext_would_not_find_is_refused_where_it_is() {
-    let long = format!("nplurals=2; plural={}n", " ".repeat(PluralForms::LONGEST));
+    let long = format!("nplurals=2; plural={}n", " ".repeat(PluralForms::MOST_BYTES));
     let longest = format!(
         "nplurals=2; plural={}n",
-        " ".repeat(PluralForms::LONGEST - 20)
+        " ".repeat(PluralForms::MOST_BYTES - 20)
     );
     assert!(PluralForms::parse(&longest).is_ok());
     for (value, kind, span) in [
@@ -85,7 +85,7 @@ fn the_field_is_found_in_a_header_and_its_places_are_in_the_header() {
     let twice = "Plural-Forms: nplurals=1; plural=0;\n  Plural-Forms : nplurals=1; plural=0;";
     let twice = PluralForms::from_header(twice).unwrap_err();
     assert_eq!((twice.kind(), twice.span()), ("duplicate_field", 38..50));
-    let long = format!("Plural-Forms:{}", " ".repeat(PluralForms::LONGEST + 1));
+    let long = format!("Plural-Forms:{}", " ".repeat(PluralForms::MOST_BYTES + 1));
     let long = PluralForms::from_header(&format!("A: b\n{long}")).unwrap_err();
     assert_eq!((long.kind(), long.span()), ("too_long", 18..1043));
 }

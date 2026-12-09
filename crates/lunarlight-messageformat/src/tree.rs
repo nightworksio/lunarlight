@@ -42,10 +42,10 @@ pub struct Message {
 
 impl Message {
     /// The longest message that is read, in bytes.
-    pub const LONGEST: usize = 65_536;
+    pub const MOST_BYTES: usize = 65_536;
 
     /// How many messages within each other are read.
-    pub const DEEPEST: usize = 32;
+    pub const MOST_DEPTH: usize = 32;
 
     /// Reads a message.
     ///
@@ -55,7 +55,7 @@ impl Message {
     /// goes on after an error. What the whole message means is only looked at
     /// when all of it could be read.
     pub fn parse(text: &str, syntax: Syntax) -> Result<Self, Vec<MessageError>> {
-        if text.len() > Self::LONGEST {
+        if text.len() > Self::MOST_BYTES {
             return Err(vec![MessageError {
                 reason: ErrorKind::TooLong,
                 span: 0..text.len(),

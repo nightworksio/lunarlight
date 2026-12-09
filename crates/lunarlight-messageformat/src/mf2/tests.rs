@@ -122,7 +122,7 @@ fn what_a_whole_message_means_is_checked_when_all_of_it_was_read() {
 
 #[test]
 fn a_message_is_read_to_a_length() {
-    let mut text = "a".repeat(Message::LONGEST);
+    let mut text = "a".repeat(Message::MOST_BYTES);
     assert!(Message::parse(&text, Syntax::Two).is_ok());
     text.push('a');
     assert_eq!(read(&text, Syntax::Two), "too_long 0..65537");

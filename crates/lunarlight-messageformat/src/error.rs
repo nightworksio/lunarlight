@@ -18,10 +18,10 @@ pub struct MessageError {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
 pub enum ErrorKind {
-    /// The message is longer than [`Message::LONGEST`], or its values than
-    /// [`Formatter::MOST`](crate::Formatter::MOST).
+    /// The message is longer than [`Message::MOST_BYTES`], or its values than
+    /// [`Formatter::MOST_BYTES`](crate::Formatter::MOST_BYTES).
     TooLong,
-    /// The message has messages within messages, over [`Message::DEEPEST`] of
+    /// The message has messages within messages, over [`Message::MOST_DEPTH`] of
     /// them.
     TooDeep,
     /// Something else should be here.
@@ -91,7 +91,7 @@ impl fmt::Display for ErrorKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let words = match self {
             Self::TooDeep => {
-                let deepest = Message::DEEPEST;
+                let deepest = Message::MOST_DEPTH;
                 return write!(f, "there are over {deepest} messages within each other");
             }
             Self::Syntax { expected } => return write!(f, "{expected} should be here"),

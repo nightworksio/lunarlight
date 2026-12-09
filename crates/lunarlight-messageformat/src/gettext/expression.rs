@@ -216,9 +216,9 @@ pub(crate) struct Parser<'t> {
 }
 
 /// The most nodes an expression may have: `n`, numbers and operators.
-const MOST: usize = super::PluralForms::MOST_NODES;
+const MOST_NODES: usize = super::PluralForms::MOST_NODES;
 /// The most parentheses, `!` and `?` that may be open at once.
-const DEEPEST: usize = super::PluralForms::DEEPEST;
+const MOST_DEPTH: usize = super::PluralForms::MOST_DEPTH;
 
 impl<'t> Parser<'t> {
     /// Reads all of `text`, which begins at `base` in what the caller gave.
@@ -278,7 +278,7 @@ impl<'t> Parser<'t> {
     /// to a byte, so the count never reaches its bound.
     fn count(&mut self, at: usize) -> Result<(), PluralFormsError> {
         self.nodes = self.nodes.saturating_add(1);
-        if self.nodes > MOST {
+        if self.nodes > MOST_NODES {
             return Err(self.error(PluralFormsErrorKind::TooMany, at..self.at));
         }
         Ok(())
@@ -288,7 +288,7 @@ impl<'t> Parser<'t> {
     /// byte, so the count never reaches its bound.
     fn enter(&mut self, at: usize) -> Result<(), PluralFormsError> {
         self.open = self.open.saturating_add(1);
-        if self.open > DEEPEST {
+        if self.open > MOST_DEPTH {
             return Err(self.error(PluralFormsErrorKind::TooDeep, at..plus(at, 1)));
         }
         Ok(())

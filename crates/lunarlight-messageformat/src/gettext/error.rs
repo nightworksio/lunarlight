@@ -22,11 +22,11 @@ pub struct PluralFormsError {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
 pub enum PluralFormsErrorKind {
-    /// The value is longer than [`PluralForms::LONGEST`].
+    /// The value is longer than [`PluralForms::MOST_BYTES`].
     TooLong,
     /// The expression has more than [`PluralForms::MOST_NODES`] nodes.
     TooMany,
-    /// More than [`PluralForms::DEEPEST`] parentheses, `!` and `?` are open
+    /// More than [`PluralForms::MOST_DEPTH`] parentheses, `!` and `?` are open
     /// at once.
     TooDeep,
     /// The number is larger than a 64-bit unsigned number can be.
@@ -73,7 +73,7 @@ impl fmt::Display for PluralFormsErrorKind {
             Self::TooLong => write!(
                 f,
                 "the plural forms are longer than {} bytes",
-                PluralForms::LONGEST
+                PluralForms::MOST_BYTES
             ),
             Self::TooMany => write!(
                 f,
@@ -83,7 +83,7 @@ impl fmt::Display for PluralFormsErrorKind {
             Self::TooDeep => write!(
                 f,
                 "more than {} parentheses, `!` and `?` are open at once",
-                PluralForms::DEEPEST
+                PluralForms::MOST_DEPTH
             ),
             Self::FormsOutOfRange => {
                 write!(f, "nplurals is not from 1 to {}", PluralForms::MOST_FORMS)

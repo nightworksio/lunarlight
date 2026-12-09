@@ -303,7 +303,7 @@ impl<'t> Reader<'t> {
                 word => Key::Literal(normal(word)),
             }
         };
-        if depth == Message::DEEPEST {
+        if depth == Message::MOST_DEPTH {
             return Err(MessageError {
                 reason: ErrorKind::TooDeep,
                 span: self.since(start),

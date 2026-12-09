@@ -131,7 +131,7 @@ fn messages_within_each_other_are_read_to_a_depth() {
         let (open, close) = ("{a, select, other {", "}}");
         format!("{}x{}", open.repeat(depth), close.repeat(depth))
     };
-    assert!(Message::parse(&deep(Message::DEEPEST), Syntax::One).is_ok());
-    let found = read(&deep(Message::DEEPEST + 1), Syntax::One);
+    assert!(Message::parse(&deep(Message::MOST_DEPTH), Syntax::One).is_ok());
+    let found = read(&deep(Message::MOST_DEPTH + 1), Syntax::One);
     assert_eq!(found, "too_deep 620..626");
 }
