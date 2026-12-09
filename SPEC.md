@@ -175,6 +175,7 @@ the entry.
 ```
 L0 base      secret · clock · rand · lines · glob · port · shown · backoff
 L1 values    http · problem · locale · xml · json · yaml · sse · version
+             codegen
              crypto (+ crypto-rustcrypto)
 L2 engines   redact · webhook · statement · messageformat · facts · markdown
              aws · feed · signature · oauth · codeowners · hls · ci · oci
@@ -234,7 +235,8 @@ Each layer's components are described in a file of their own:
 - [L0 base](.docs/spec/l0.md): `secret`, `clock`, `rand`, `port`, `lines`,
   `glob`, `shown`, `backoff`.
 - [L1 values](.docs/spec/l1.md): `http`, `problem`, `locale`, `xml`,
-  `json`, `yaml`, `sse`, `version`, `crypto` and `crypto-rustcrypto`.
+  `json`, `yaml`, `sse`, `version`, `codegen`, `crypto` and
+  `crypto-rustcrypto`.
 - [L2 engines](.docs/spec/l2.md): `redact`, `webhook`, `statement`,
   `messageformat`, `facts`, `markdown`, `aws`, `feed`, `signature`,
   `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`, `gateway`, `forge`.
@@ -257,7 +259,7 @@ otherwise.
 | `statement` | package | package | yes | yes | An engine: every reader of every bank's dialect, written once. |
 | `messageformat` | package | package | yes | no | An engine: two syntaxes, one validator and CLDR's plural rules. In TypeScript the package is the engine on its own, and the module carries no glue for it. |
 | `locale` | package | package | yes | no | The registry's and CLDR's data, read one way. In TypeScript it is small and fast on its own, and crossing into the module would cost more than the work. |
-| `secret`, `clock`, `shown`, `backoff`, `problem`, `json`, `http`, `crypto` (+ `crypto-rustcrypto`) | package | package | no | no | Values, small in every language: crossing into a binding costs more than the work. |
+| `secret`, `clock`, `shown`, `backoff`, `problem`, `json`, `http`, `codegen`, `crypto` (+ `crypto-rustcrypto`) | package | package | no | no | Values, small in every language: crossing into a binding costs more than the work. |
 | `oauth`, `mail`, `gateway`, `forge`, `activitypub` | package | package | no | no | Requests and answers, sessions and documents: a few kilobytes read or written for each message, which crossing into a binding costs more than. |
 | `cassette`, `doctor` | package | package | no | no | Formats a test or a tool in any language writes and reads. |
 | `yaml`, `sse` | package | package | no | no | Text read where the application is: a configuration a person wrote, read once, or an event stream, read a chunk at a time. Each package answers the vectors with its own code, and neither binding carries them. |
@@ -319,8 +321,8 @@ Each feature of the module has a size budget, gzipped, and
   (problem+json + a registry loader that reads the Rust registry's JSON
   index), `-locale`, `-messageformat`, `-secret`, `-clock`, `-shown`,
   `-backoff`, `-json`, `-http`, `-crypto`, `-crypto-rustcrypto`, `-oauth`,
-  `-mail`, `-gateway`, `-forge`, `-activitypub`, `-yaml`, `-sse`, `-glob`
-  and `-codeowners`.
+  `-mail`, `-gateway`, `-forge`, `-activitypub`, `-yaml`, `-sse`, `-glob`,
+  `-codeowners` and `-codegen`.
   `-bytes` holds what the packages share, the check of the extension's
   version among it, and is no API of its own.
 - `-secret` holds the `Secret` no printer, dump or serialiser shows, and
@@ -401,7 +403,7 @@ lunarlight/
     lunarlight-crypto-rustcrypto/ -aws/ -feed/ -signature/
     lunarlight-port/ -yaml/ -glob/ -sse/ -version/ -oauth/
     lunarlight-codeowners/ -hls/ -ci/ -oci/ -files/ -files-std/ -shown/
-    lunarlight-backoff/ -mail/ -gateway/ -forge/ -activitypub/
+    lunarlight-backoff/ -mail/ -gateway/ -forge/ -activitypub/ -codegen/
     lunarlight-arch/      architecture tests (2.1, manifests, vectors, versions,
                           READMEs), the table that places every crate, and a
                           binary that prints the core crates, engines, READMEs
