@@ -1,0 +1,24 @@
+{
+  "component": "backoff",
+  "case": "kept/the-latest-instant-and-the-largest-counts",
+  "input": {
+    "kept": {
+      "failures": 4294967295,
+      "trips": 4294967295,
+      "open_until_ms": 9007199254740991,
+      "trial_until_ms": 9007199254740991,
+      "target": 4294967295
+    }
+  },
+  "expect": {
+    "ok": {
+      "breaker": {
+        "failures": 4294967295,
+        "trips": 4294967295,
+        "open_until_ms": 9007199254740991,
+        "trial_until_ms": 9007199254740991,
+        "target": 4294967295
+      }
+    }
+  }
+}

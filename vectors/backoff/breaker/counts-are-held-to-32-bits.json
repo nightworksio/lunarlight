@@ -1,0 +1,93 @@
+{
+  "component": "backoff",
+  "case": "breaker/counts-are-held-to-32-bits",
+  "input": {
+    "trip": {
+      "failures": 3,
+      "first_ms": 10000,
+      "longest_ms": 40000,
+      "jitter": false,
+      "trial_ms": 5000
+    },
+    "breaker": {
+      "failures": 4294967295,
+      "trips": 4294967295,
+      "open_until_ms": 1800000000000,
+      "trial_until_ms": null,
+      "target": 3826002220
+    },
+    "steps": [
+      {
+        "at_ms": 1800000000000,
+        "event": "admit"
+      },
+      {
+        "at_ms": 1800000000000,
+        "event": "settle",
+        "admission": 0,
+        "outcome": "failed",
+        "target": "b"
+      },
+      {
+        "at_ms": 1800000000001,
+        "event": "admit"
+      },
+      {
+        "at_ms": 1800000000001,
+        "event": "settle",
+        "admission": 2,
+        "outcome": "throttled"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "steps": [
+        {
+          "admission": {
+            "kind": "trial",
+            "until_ms": 1800000005000
+          },
+          "breaker": {
+            "failures": 4294967295,
+            "trips": 4294967295,
+            "open_until_ms": 1800000000000,
+            "trial_until_ms": 1800000005000,
+            "target": 3826002220
+          }
+        },
+        {
+          "breaker": {
+            "failures": 4294967295,
+            "trips": 4294967295,
+            "open_until_ms": 1800000040000,
+            "trial_until_ms": null,
+            "target": 3876335077
+          }
+        },
+        {
+          "admission": {
+            "kind": "open",
+            "until_ms": 1800000040000
+          },
+          "breaker": {
+            "failures": 4294967295,
+            "trips": 4294967295,
+            "open_until_ms": 1800000040000,
+            "trial_until_ms": null,
+            "target": 3876335077
+          }
+        },
+        {
+          "breaker": {
+            "failures": 4294967295,
+            "trips": 4294967295,
+            "open_until_ms": 1800000040000,
+            "trial_until_ms": null,
+            "target": 3876335077
+          }
+        }
+      ]
+    }
+  }
+}

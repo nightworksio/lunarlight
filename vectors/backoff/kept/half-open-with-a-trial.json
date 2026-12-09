@@ -1,0 +1,24 @@
+{
+  "component": "backoff",
+  "case": "kept/half-open-with-a-trial",
+  "input": {
+    "kept": {
+      "failures": 5,
+      "trips": 2,
+      "open_until_ms": 1800000000000,
+      "trial_until_ms": 1800000060000,
+      "target": 3826002220
+    }
+  },
+  "expect": {
+    "ok": {
+      "breaker": {
+        "failures": 5,
+        "trips": 2,
+        "open_until_ms": 1800000000000,
+        "trial_until_ms": 1800000060000,
+        "target": 3826002220
+      }
+    }
+  }
+}

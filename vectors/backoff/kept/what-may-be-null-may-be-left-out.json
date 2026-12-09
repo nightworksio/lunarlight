@@ -1,0 +1,21 @@
+{
+  "component": "backoff",
+  "case": "kept/what-may-be-null-may-be-left-out",
+  "input": {
+    "kept": {
+      "failures": 1,
+      "trips": 0
+    }
+  },
+  "expect": {
+    "ok": {
+      "breaker": {
+        "failures": 1,
+        "trips": 0,
+        "open_until_ms": null,
+        "trial_until_ms": null,
+        "target": null
+      }
+    }
+  }
+}

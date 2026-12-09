@@ -1,0 +1,71 @@
+{
+  "component": "backoff",
+  "case": "breaker/a-rate-limit-opens-it-at-once-for-the-wait-named",
+  "input": {
+    "trip": {
+      "failures": 3,
+      "first_ms": 10000,
+      "longest_ms": 40000,
+      "jitter": false,
+      "trial_ms": 5000
+    },
+    "steps": [
+      {
+        "at_ms": 1800000000000,
+        "event": "admit"
+      },
+      {
+        "at_ms": 1800000000000,
+        "event": "settle",
+        "admission": 0,
+        "outcome": "throttled",
+        "after_ms": 25000
+      },
+      {
+        "at_ms": 1800000024999,
+        "event": "admit"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "steps": [
+        {
+          "admission": {
+            "kind": "closed",
+            "until_ms": null
+          },
+          "breaker": {
+            "failures": 0,
+            "trips": 0,
+            "open_until_ms": null,
+            "trial_until_ms": null,
+            "target": null
+          }
+        },
+        {
+          "breaker": {
+            "failures": 0,
+            "trips": 1,
+            "open_until_ms": 1800000025000,
+            "trial_until_ms": null,
+            "target": null
+          }
+        },
+        {
+          "admission": {
+            "kind": "open",
+            "until_ms": 1800000025000
+          },
+          "breaker": {
+            "failures": 0,
+            "trips": 1,
+            "open_until_ms": 1800000025000,
+            "trial_until_ms": null,
+            "target": null
+          }
+        }
+      ]
+    }
+  }
+}

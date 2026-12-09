@@ -1,0 +1,53 @@
+{
+  "component": "backoff",
+  "case": "breaker/a-pause-past-the-latest-instant-is-held-to-it",
+  "input": {
+    "trip": {
+      "failures": 1,
+      "first_ms": 9007199254740991,
+      "longest_ms": 9007199254740991,
+      "jitter": false,
+      "trial_ms": 5000
+    },
+    "steps": [
+      {
+        "at_ms": 1800000000000,
+        "event": "admit"
+      },
+      {
+        "at_ms": 1800000000000,
+        "event": "settle",
+        "admission": 0,
+        "outcome": "failed"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "steps": [
+        {
+          "admission": {
+            "kind": "closed",
+            "until_ms": null
+          },
+          "breaker": {
+            "failures": 0,
+            "trips": 0,
+            "open_until_ms": null,
+            "trial_until_ms": null,
+            "target": null
+          }
+        },
+        {
+          "breaker": {
+            "failures": 1,
+            "trips": 1,
+            "open_until_ms": 9007199254740991,
+            "trial_until_ms": null,
+            "target": null
+          }
+        }
+      ]
+    }
+  }
+}

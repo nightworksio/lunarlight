@@ -1,0 +1,13 @@
+{
+  "component": "backoff",
+  "case": "kept/a-count-past-32-bits",
+  "input": {
+    "kept": {
+      "failures": 0,
+      "trips": 4294967296
+    }
+  },
+  "expect": {
+    "error": "unreadable"
+  }
+}

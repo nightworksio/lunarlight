@@ -1,0 +1,12 @@
+{
+  "component": "backoff",
+  "case": "target/two-bytes",
+  "input": {
+    "name": "é"
+  },
+  "expect": {
+    "ok": {
+      "hash": 513665217
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "backoff",
+  "case": "target/four-bytes",
+  "input": {
+    "name": "😀"
+  },
+  "expect": {
+    "ok": {
+      "hash": 866293256
+    }
+  }
+}

@@ -184,7 +184,7 @@ validator, and is written from the row.
 |-----------|---------------------------|--------------------------|
 | `activitypub` | the head of `crates/lunarlight-activitypub/tests/vectors.rs` | the directories: `id/`, `media/`, `actor/`, `key/`, `activity/`, `inbox/`, `webfinger/request/`, `webfinger/asked/`, `webfinger/read/`, `webfinger/written/`, `nodeinfo/links/`, `nodeinfo/located/`, `nodeinfo/read/`, `nodeinfo/written/`, `outbox/deliver/`, `outbox/fetch/`, `outbox/sign/` or `outbox/outcome/` |
 | `aws` | [`aws/README.md`](aws/README.md) | the key of `input`: `sign`, `presign`, `endpoint` or `configured` |
-| `backoff` | the head of `crates/lunarlight-backoff/tests/vectors.rs` | the directory: `wait/`, `jitter/` or `share/` |
+| `backoff` | the head of `crates/lunarlight-backoff/tests/vectors.rs` | the directory: `wait/`, `jitter/`, `share/`, `breaker/`, `kept/` or `target/` |
 | `cassette` | [`cassette/README.md`](cassette/README.md) | the directory: `read/` or `replay/` |
 | `ci` | the head of `crates/lunarlight-ci/tests/vectors.rs` | the directories: `job/`, `annotation/`, `mask/`, `output/`, `inert/`, `continuing/`, `log/`, `inline/`, `summary/`, `id-token/`, `uses/`, `workflow/`, `results/request/` or `results/answer/` |
 | `codegen` | the head of `crates/lunarlight-codegen/tests/vectors.rs` | the directory: `words/`, `casing/`, `reserved/`, `unreserved/`, `identifier/`, `literal/` or `writer/` |

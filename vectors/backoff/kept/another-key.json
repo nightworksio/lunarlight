@@ -1,0 +1,14 @@
+{
+  "component": "backoff",
+  "case": "kept/another-key",
+  "input": {
+    "kept": {
+      "failures": 0,
+      "trips": 0,
+      "seen": 1
+    }
+  },
+  "expect": {
+    "error": "unreadable"
+  }
+}

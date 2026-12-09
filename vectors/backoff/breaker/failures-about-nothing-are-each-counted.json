@@ -1,0 +1,117 @@
+{
+  "component": "backoff",
+  "case": "breaker/failures-about-nothing-are-each-counted",
+  "input": {
+    "trip": {
+      "failures": 3,
+      "first_ms": 10000,
+      "longest_ms": 40000,
+      "jitter": false,
+      "trial_ms": 5000
+    },
+    "steps": [
+      {
+        "at_ms": 1800000000000,
+        "event": "admit"
+      },
+      {
+        "at_ms": 1800000000000,
+        "event": "settle",
+        "admission": 0,
+        "outcome": "failed"
+      },
+      {
+        "at_ms": 1800000000000,
+        "event": "admit"
+      },
+      {
+        "at_ms": 1800000000000,
+        "event": "settle",
+        "admission": 2,
+        "outcome": "failed"
+      },
+      {
+        "at_ms": 1800000000000,
+        "event": "admit"
+      },
+      {
+        "at_ms": 1800000000000,
+        "event": "settle",
+        "admission": 4,
+        "outcome": "failed"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "steps": [
+        {
+          "admission": {
+            "kind": "closed",
+            "until_ms": null
+          },
+          "breaker": {
+            "failures": 0,
+            "trips": 0,
+            "open_until_ms": null,
+            "trial_until_ms": null,
+            "target": null
+          }
+        },
+        {
+          "breaker": {
+            "failures": 1,
+            "trips": 0,
+            "open_until_ms": null,
+            "trial_until_ms": null,
+            "target": null
+          }
+        },
+        {
+          "admission": {
+            "kind": "closed",
+            "until_ms": null
+          },
+          "breaker": {
+            "failures": 1,
+            "trips": 0,
+            "open_until_ms": null,
+            "trial_until_ms": null,
+            "target": null
+          }
+        },
+        {
+          "breaker": {
+            "failures": 2,
+            "trips": 0,
+            "open_until_ms": null,
+            "trial_until_ms": null,
+            "target": null
+          }
+        },
+        {
+          "admission": {
+            "kind": "closed",
+            "until_ms": null
+          },
+          "breaker": {
+            "failures": 2,
+            "trips": 0,
+            "open_until_ms": null,
+            "trial_until_ms": null,
+            "target": null
+          }
+        },
+        {
+          "breaker": {
+            "failures": 3,
+            "trips": 1,
+            "open_until_ms": 1800000010000,
+            "trial_until_ms": null,
+            "target": null
+          }
+        }
+      ]
+    }
+  }
+}

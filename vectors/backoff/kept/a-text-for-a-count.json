@@ -1,0 +1,13 @@
+{
+  "component": "backoff",
+  "case": "kept/a-text-for-a-count",
+  "input": {
+    "kept": {
+      "failures": "1",
+      "trips": 0
+    }
+  },
+  "expect": {
+    "error": "unreadable"
+  }
+}

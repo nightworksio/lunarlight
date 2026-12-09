@@ -1,0 +1,14 @@
+{
+  "component": "backoff",
+  "case": "kept/a-fraction",
+  "input": {
+    "kept": {
+      "failures": 0,
+      "trips": 0,
+      "open_until_ms": 1.5
+    }
+  },
+  "expect": {
+    "error": "unreadable"
+  }
+}

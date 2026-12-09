@@ -1,0 +1,10 @@
+{
+  "component": "backoff",
+  "case": "kept/nothing",
+  "input": {
+    "kept": null
+  },
+  "expect": {
+    "error": "unreadable"
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "component": "backoff",
+  "case": "breaker/a-rate-limit-past-the-longest-is-held-to-it",
+  "input": {
+    "trip": {
+      "failures": 3,
+      "first_ms": 10000,
+      "longest_ms": 40000,
+      "jitter": false,
+      "trial_ms": 5000
+    },
+    "steps": [
+      {
+        "at_ms": 1800000000000,
+        "event": "admit"
+      },
+      {
+        "at_ms": 1800000000000,
+        "event": "settle",
+        "admission": 0,
+        "outcome": "throttled",
+        "after_ms": 3600000
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "steps": [
+        {
+          "admission": {
+            "kind": "closed",
+            "until_ms": null
+          },
+          "breaker": {
+            "failures": 0,
+            "trips": 0,
+            "open_until_ms": null,
+            "trial_until_ms": null,
+            "target": null
+          }
+        },
+        {
+          "breaker": {
+            "failures": 0,
+            "trips": 1,
+            "open_until_ms": 1800000040000,
+            "trial_until_ms": null,
+            "target": null
+          }
+        }
+      ]
+    }
+  }
+}

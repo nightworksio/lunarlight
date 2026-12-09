@@ -1,0 +1,110 @@
+{
+  "component": "backoff",
+  "case": "breaker/a-kept-breaker-goes-on-where-it-was",
+  "input": {
+    "trip": {
+      "failures": 3,
+      "first_ms": 10000,
+      "longest_ms": 40000,
+      "jitter": false,
+      "trial_ms": 5000
+    },
+    "breaker": {
+      "failures": 4,
+      "trips": 2,
+      "open_until_ms": 1799999999000,
+      "trial_until_ms": 1800000001000,
+      "target": 4094444124
+    },
+    "steps": [
+      {
+        "at_ms": 1800000000000,
+        "event": "admit"
+      },
+      {
+        "at_ms": 1800000002000,
+        "event": "admit"
+      },
+      {
+        "at_ms": 1800000003000,
+        "event": "settle",
+        "admission": 1,
+        "outcome": "failed",
+        "target": "q"
+      },
+      {
+        "at_ms": 1800000003000,
+        "event": "admit"
+      },
+      {
+        "at_ms": 1800000003000,
+        "event": "settle",
+        "admission": 3,
+        "outcome": "answered"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "steps": [
+        {
+          "admission": {
+            "kind": "trying",
+            "until_ms": 1800000001000
+          },
+          "breaker": {
+            "failures": 4,
+            "trips": 2,
+            "open_until_ms": 1799999999000,
+            "trial_until_ms": 1800000001000,
+            "target": 4094444124
+          }
+        },
+        {
+          "admission": {
+            "kind": "trial",
+            "until_ms": 1800000007000
+          },
+          "breaker": {
+            "failures": 4,
+            "trips": 2,
+            "open_until_ms": 1799999999000,
+            "trial_until_ms": 1800000007000,
+            "target": 4094444124
+          }
+        },
+        {
+          "breaker": {
+            "failures": 4,
+            "trips": 2,
+            "open_until_ms": 1799999999000,
+            "trial_until_ms": null,
+            "target": 4094444124
+          }
+        },
+        {
+          "admission": {
+            "kind": "trial",
+            "until_ms": 1800000008000
+          },
+          "breaker": {
+            "failures": 4,
+            "trips": 2,
+            "open_until_ms": 1799999999000,
+            "trial_until_ms": 1800000008000,
+            "target": 4094444124
+          }
+        },
+        {
+          "breaker": {
+            "failures": 0,
+            "trips": 0,
+            "open_until_ms": null,
+            "trial_until_ms": null,
+            "target": null
+          }
+        }
+      ]
+    }
+  }
+}

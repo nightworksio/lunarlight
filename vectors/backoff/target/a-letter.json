@@ -1,0 +1,12 @@
+{
+  "component": "backoff",
+  "case": "target/a-letter",
+  "input": {
+    "name": "a"
+  },
+  "expect": {
+    "ok": {
+      "hash": 3826002220
+    }
+  }
+}

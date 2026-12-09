@@ -1,0 +1,12 @@
+{
+  "component": "backoff",
+  "case": "target/a-host",
+  "input": {
+    "name": "example.com"
+  },
+  "expect": {
+    "ok": {
+      "hash": 1125968678
+    }
+  }
+}

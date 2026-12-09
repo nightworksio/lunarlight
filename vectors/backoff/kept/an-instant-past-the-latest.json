@@ -1,0 +1,14 @@
+{
+  "component": "backoff",
+  "case": "kept/an-instant-past-the-latest",
+  "input": {
+    "kept": {
+      "failures": 0,
+      "trips": 0,
+      "open_until_ms": 9007199254740992
+    }
+  },
+  "expect": {
+    "error": "unreadable"
+  }
+}

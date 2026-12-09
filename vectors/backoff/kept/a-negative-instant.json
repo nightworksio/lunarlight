@@ -1,0 +1,14 @@
+{
+  "component": "backoff",
+  "case": "kept/a-negative-instant",
+  "input": {
+    "kept": {
+      "failures": 0,
+      "trips": 0,
+      "trial_until_ms": -1
+    }
+  },
+  "expect": {
+    "error": "unreadable"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "backoff",
+  "case": "kept/no-failures",
+  "input": {
+    "kept": {
+      "trips": 0
+    }
+  },
+  "expect": {
+    "error": "unreadable"
+  }
+}

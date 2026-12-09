@@ -1,0 +1,203 @@
+{
+  "component": "backoff",
+  "case": "breaker/a-late-rate-limit-extends-the-pause-and-the-trial-holds",
+  "input": {
+    "trip": {
+      "failures": 3,
+      "first_ms": 10000,
+      "longest_ms": 40000,
+      "jitter": false,
+      "trial_ms": 5000
+    },
+    "steps": [
+      {
+        "at_ms": 1800000000000,
+        "event": "admit"
+      },
+      {
+        "at_ms": 1800000000000,
+        "event": "admit"
+      },
+      {
+        "at_ms": 1800000000000,
+        "event": "settle",
+        "admission": 1,
+        "outcome": "failed",
+        "target": "a"
+      },
+      {
+        "at_ms": 1800000000000,
+        "event": "admit"
+      },
+      {
+        "at_ms": 1800000000000,
+        "event": "settle",
+        "admission": 3,
+        "outcome": "failed",
+        "target": "b"
+      },
+      {
+        "at_ms": 1800000000000,
+        "event": "admit"
+      },
+      {
+        "at_ms": 1800000000000,
+        "event": "settle",
+        "admission": 5,
+        "outcome": "failed",
+        "target": "c"
+      },
+      {
+        "at_ms": 1800000010000,
+        "event": "admit"
+      },
+      {
+        "at_ms": 1800000010500,
+        "event": "settle",
+        "admission": 0,
+        "outcome": "throttled",
+        "after_ms": 30000
+      },
+      {
+        "at_ms": 1800000012000,
+        "event": "admit"
+      },
+      {
+        "at_ms": 1800000013000,
+        "event": "settle",
+        "admission": 7,
+        "outcome": "failed",
+        "target": "z"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "steps": [
+        {
+          "admission": {
+            "kind": "closed",
+            "until_ms": null
+          },
+          "breaker": {
+            "failures": 0,
+            "trips": 0,
+            "open_until_ms": null,
+            "trial_until_ms": null,
+            "target": null
+          }
+        },
+        {
+          "admission": {
+            "kind": "closed",
+            "until_ms": null
+          },
+          "breaker": {
+            "failures": 0,
+            "trips": 0,
+            "open_until_ms": null,
+            "trial_until_ms": null,
+            "target": null
+          }
+        },
+        {
+          "breaker": {
+            "failures": 1,
+            "trips": 0,
+            "open_until_ms": null,
+            "trial_until_ms": null,
+            "target": 3826002220
+          }
+        },
+        {
+          "admission": {
+            "kind": "closed",
+            "until_ms": null
+          },
+          "breaker": {
+            "failures": 1,
+            "trips": 0,
+            "open_until_ms": null,
+            "trial_until_ms": null,
+            "target": 3826002220
+          }
+        },
+        {
+          "breaker": {
+            "failures": 2,
+            "trips": 0,
+            "open_until_ms": null,
+            "trial_until_ms": null,
+            "target": 3876335077
+          }
+        },
+        {
+          "admission": {
+            "kind": "closed",
+            "until_ms": null
+          },
+          "breaker": {
+            "failures": 2,
+            "trips": 0,
+            "open_until_ms": null,
+            "trial_until_ms": null,
+            "target": 3876335077
+          }
+        },
+        {
+          "breaker": {
+            "failures": 3,
+            "trips": 1,
+            "open_until_ms": 1800000010000,
+            "trial_until_ms": null,
+            "target": 3859557458
+          }
+        },
+        {
+          "admission": {
+            "kind": "trial",
+            "until_ms": 1800000015000
+          },
+          "breaker": {
+            "failures": 3,
+            "trips": 1,
+            "open_until_ms": 1800000010000,
+            "trial_until_ms": 1800000015000,
+            "target": 3859557458
+          }
+        },
+        {
+          "breaker": {
+            "failures": 3,
+            "trips": 2,
+            "open_until_ms": 1800000040500,
+            "trial_until_ms": 1800000015000,
+            "target": 3859557458
+          }
+        },
+        {
+          "admission": {
+            "kind": "open",
+            "until_ms": 1800000040500
+          },
+          "breaker": {
+            "failures": 3,
+            "trips": 2,
+            "open_until_ms": 1800000040500,
+            "trial_until_ms": 1800000015000,
+            "target": 3859557458
+          }
+        },
+        {
+          "breaker": {
+            "failures": 4,
+            "trips": 3,
+            "open_until_ms": 1800000053000,
+            "trial_until_ms": null,
+            "target": 4278997933
+          }
+        }
+      ]
+    }
+  }
+}

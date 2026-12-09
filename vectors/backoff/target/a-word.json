@@ -1,0 +1,12 @@
+{
+  "component": "backoff",
+  "case": "target/a-word",
+  "input": {
+    "name": "foobar"
+  },
+  "expect": {
+    "ok": {
+      "hash": 3214735720
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "backoff",
+  "case": "kept/a-hash-past-32-bits",
+  "input": {
+    "kept": {
+      "failures": 0,
+      "trips": 0,
+      "target": 4294967296
+    }
+  },
+  "expect": {
+    "error": "unreadable"
+  }
+}
