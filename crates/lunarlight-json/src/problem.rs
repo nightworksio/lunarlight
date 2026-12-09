@@ -4,7 +4,7 @@
 use lunarlight_problem::file::{self, Held, REPAIR, SPLIT, UNCHANGED, UNREAD};
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, Kind};
+use crate::{Error, Kind, PointerError, PointerKind};
 
 /// What it means that a document, or an edit, passes a limit: an edit is
 /// held to the limits too.
@@ -74,10 +74,33 @@ impl Explain for Error {
     }
 }
 
+/// What it means that a pointer is not read: nothing is found by it, so
+/// nothing is read or changed at it.
+const UNPOINTED: &str = "Nothing is found, read or changed by it.";
+
+/// A pointer past the limits is held to the document's own, since it
+/// cannot name a value deeper or longer than one that is read; one that is
+/// written wrongly is its writer's to correct.
+impl Explain for PointerError {
+    fn explain(&self, code: Code) -> Problem {
+        let (what, todo) = match self.reason() {
+            PointerKind::TooLong | PointerKind::TooDeep => (
+                "The JSON Pointer is larger than this application takes.",
+                "Name a value nearer the document's root, or raise the limits.",
+            ),
+            PointerKind::Rooted | PointerKind::Escape => (
+                "The JSON Pointer could not be read.",
+                "Write it from `/`, with a `~` in a key as `~0` and a `/` as `~1`.",
+            ),
+        };
+        Problem::new(code, what, UNPOINTED, todo).with_detail(&self.to_string())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Edits, Integers, Limits, New, Options, Step, parse};
+    use crate::{Edits, Integers, Limits, New, Options, Pointer, Step, parse};
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -241,5 +264,43 @@ mod tests {
             problem.detail(),
             Some("line 2: a character stands where JSON allows none")
         );
+    }
+
+    #[test]
+    fn a_pointer_past_the_limits_or_written_wrongly_says_which() {
+        for (text, what, todo, detail) in [
+            (
+                "/a/b/c",
+                "The JSON Pointer is larger than this application takes.",
+                "Name a value nearer the document's root, or raise the limits.",
+                "the pointer is deeper than is read, at byte 4",
+            ),
+            (
+                "/abcdefghi",
+                "The JSON Pointer is larger than this application takes.",
+                "Name a value nearer the document's root, or raise the limits.",
+                "the pointer is longer than is read, at byte 8",
+            ),
+            (
+                "a",
+                "The JSON Pointer could not be read.",
+                "Write it from `/`, with a `~` in a key as `~0` and a `/` as `~1`.",
+                "a pointer is empty or starts with `/`, at byte 0",
+            ),
+            (
+                "/~2",
+                "The JSON Pointer could not be read.",
+                "Write it from `/`, with a `~` in a key as `~0` and a `/` as `~1`.",
+                "a `~` in a pointer is written `~0`, and a `/` in a token `~1`, at byte 1",
+            ),
+        ] {
+            let refused = Pointer::parse_within(text, &Limits::new(8, 2)).unwrap_err();
+            let problem = refused.explain(NO_FILE);
+            assert_eq!(problem.code(), NO_FILE, "{text}");
+            assert_eq!(problem.what(), what, "{text}");
+            assert_eq!(problem.means(), UNPOINTED, "{text}");
+            assert_eq!(problem.todo(), todo, "{text}");
+            assert_eq!(problem.detail(), Some(detail), "{text}");
+        }
     }
 }
