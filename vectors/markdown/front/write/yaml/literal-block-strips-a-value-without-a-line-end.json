@@ -1,6 +1,6 @@
 {
   "component": "markdown",
-  "case": "front/write/yaml/block-that-cannot-hold-the-value",
+  "case": "front/write/yaml/literal-block-strips-a-value-without-a-line-end",
   "input": {
     "text": "---\ntitle: |\n  a\nx: y\n---\n",
     "path": [
@@ -9,6 +9,6 @@
     "value": "b"
   },
   "expect": {
-    "ok": "---\ntitle: b\nx: y\n---\n"
+    "ok": "---\ntitle: |-\n  b\nx: y\n---\n"
   }
 }

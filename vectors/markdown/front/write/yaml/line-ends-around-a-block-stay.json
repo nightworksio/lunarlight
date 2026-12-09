@@ -9,6 +9,6 @@
     "value": "c\nd\n"
   },
   "expect": {
-    "ok": "---\ntitle: \"c\\nd\\n\"\r\n---\r\n"
+    "ok": "---\ntitle: |\r\n  c\r\n  d\r\n---\r\n"
   }
 }

@@ -1,6 +1,6 @@
 {
   "component": "markdown",
-  "case": "front/write/yaml/literal-block-written-over-between-double-quotes",
+  "case": "front/write/yaml/literal-block-written-over-stays-a-block-at-its-column",
   "input": {
     "text": "---\ntitle: |\n    a\n    b\n---\n",
     "path": [
@@ -9,6 +9,6 @@
     "value": "c\nd\n"
   },
   "expect": {
-    "ok": "---\ntitle: \"c\\nd\\n\"\n---\n"
+    "ok": "---\ntitle: |\n    c\n    d\n---\n"
   }
 }

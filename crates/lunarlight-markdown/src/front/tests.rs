@@ -281,7 +281,7 @@ fn a_field_is_written_as_the_value_was() {
     assert_eq!(
         written,
         "---\ntitle: 'Hallo: daar'\nhero:\n  name: 'Sea''s'\n  tagline: \"a\\\"b\\\\c\\td\\x01\"\n\
-         description: \"Regel een\\ntwee\\n\"\n---\nx\n"
+         description: |\n  Regel een\n  twee\n---\nx\n"
     );
     assert_eq!(
         set(yaml, &["title"], "Hallo").expect("it is written"),
@@ -335,16 +335,16 @@ fn a_plain_value_is_quoted_where_yaml_would_read_it_otherwise() {
 
 #[test]
 fn front_matter_is_written_in_its_own_style() {
-    // A block is written over by a text on one line: a line end between
-    // double quotes, as `lunarlight-yaml` writes it.
+    // A block is written over by a block, its lines ending as the text's
+    // do, as `lunarlight-yaml` writes it.
     let yaml = "---\r\ntitle: |\r\n  a\r\nx: y\r\n---\r\n";
     assert_eq!(
         set(yaml, &["title"], "b\n").expect("it is written"),
-        "---\r\ntitle: \"b\\n\"\r\nx: y\r\n---\r\n"
+        "---\r\ntitle: |\r\n  b\r\nx: y\r\n---\r\n"
     );
     assert_eq!(
         set(yaml, &["title"], "b").expect("it is written"),
-        "---\r\ntitle: b\r\nx: y\r\n---\r\n"
+        "---\r\ntitle: |-\r\n  b\r\nx: y\r\n---\r\n"
     );
     // A value an alias names would change with it, and is not set.
     let yaml = "---\nname: &x Kelp\ndescription: *x\n---\n";
@@ -481,7 +481,8 @@ fn a_value_is_written_where_there_was_none() {
         // The space after it was there, and stays.
         ("---\na: \n---\n", "---\na: x y \n---\n"),
         ("---\n{a: }\n---\n", "---\n{a: x y }\n---\n"),
-        ("---\na: |\n---\n", "---\na: x y\n---\n"),
+        // A block of no lines stays a block, its line a step deeper.
+        ("---\na: |\n---\n", "---\na: |-\n  x y\n---\n"),
     ] {
         assert_eq!(
             set(text, &["a"], "x y").expect("it is written"),

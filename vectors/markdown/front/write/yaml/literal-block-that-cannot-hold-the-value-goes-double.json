@@ -1,0 +1,14 @@
+{
+  "component": "markdown",
+  "case": "front/write/yaml/literal-block-that-cannot-hold-the-value-goes-double",
+  "input": {
+    "text": "---\ntitle: |\n    a\n    b\n---\n",
+    "path": [
+      "title"
+    ],
+    "value": "c\rd"
+  },
+  "expect": {
+    "ok": "---\ntitle: \"c\\rd\"\n---\n"
+  }
+}
