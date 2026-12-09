@@ -7,6 +7,7 @@ namespace Lunarlight\Webhook;
 use LogicException;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Native\Webhook\IdToken as NativeIdToken;
+use Lunarlight\Secret\Secret;
 use Lunarlight\Webhook\Internal\Claims;
 use SensitiveParameter;
 use SensitiveParameterValue;
@@ -76,8 +77,8 @@ final readonly class IdToken
     {
         return [
             'issuer' => $this->issuer,
-            'subject' => '[REDACTED]',
-            'claims' => '[REDACTED]',
+            'subject' => Secret::REDACTED,
+            'claims' => Secret::REDACTED,
             'verified' => $this->verified,
         ];
     }
