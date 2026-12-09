@@ -51,10 +51,7 @@ pub(crate) const SECRET_HEADERS: &[&str] = &[
 #[must_use]
 pub fn is_secret(key: &str) -> bool {
     let upper = key.to_ascii_uppercase();
-    let joined: String = upper
-        .chars()
-        .filter(|character| !matches!(character, '_' | '-' | ' '))
-        .collect();
+    let joined = plain_name(key).to_ascii_uppercase();
     CREDENTIAL_WORDS
         .iter()
         .chain(ACCOUNT_WORDS)
@@ -62,6 +59,19 @@ pub fn is_secret(key: &str) -> bool {
         || upper
             .split(|character: char| !character.is_ascii_alphanumeric())
             .any(|word| WHOLE_WORDS.contains(&word))
+}
+
+/// `name` as a setting's name or a key is compared: in lower case,
+/// without the `_`, `-` and spaces that part its words, so `TO_KEN`,
+/// `to-ken` and `token` are one name. [`is_secret`] and
+/// `lunarlight-redact` both read a name through it, so a name is withheld
+/// exactly where it is redacted.
+#[must_use]
+pub fn plain_name(name: &str) -> String {
+    name.chars()
+        .filter(|character| !matches!(character, '_' | '-' | ' '))
+        .map(|character| character.to_ascii_lowercase())
+        .collect()
 }
 
 /// Whether a name is a header whose whole value is a credential.

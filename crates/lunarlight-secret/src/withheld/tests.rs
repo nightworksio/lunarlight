@@ -1,6 +1,6 @@
 use super::{
-    Withholder, is_secret, login, withheld, withheld_by, withheld_text, without_credentials,
-    without_query,
+    Withholder, is_secret, login, plain_name, withheld, withheld_by, withheld_text,
+    without_credentials, without_query,
 };
 use crate::secret::REDACTED;
 use crate::testing::a_credential;
@@ -875,4 +875,11 @@ fn a_login_cut_short_by_a_character_it_should_have_encoded_is_found_whole() {
         without_credentials("https://app.example/docs#top"),
         "https://app.example/docs#top"
     );
+}
+
+#[test]
+fn a_name_is_compared_in_lower_case_without_what_parts_its_words() {
+    assert_eq!(plain_name("To_KEN-of a\tB"), "tokenofa\tb");
+    assert_eq!(plain_name("_- "), "");
+    assert!(is_secret("TO_KEN") && is_secret("api key"));
 }

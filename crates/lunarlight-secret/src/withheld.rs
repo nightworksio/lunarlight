@@ -42,7 +42,7 @@ pub(crate) mod names;
 mod quoted;
 
 pub use address::login;
-pub use names::{ACCOUNT_WORDS, CREDENTIAL_WORDS, WHOLE_WORDS, is_secret};
+pub use names::{ACCOUNT_WORDS, CREDENTIAL_WORDS, WHOLE_WORDS, is_secret, plain_name};
 pub use quoted::Quoted;
 
 use crate::secret::REDACTED;
