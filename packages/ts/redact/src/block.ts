@@ -30,9 +30,11 @@ export const LONGEST_EDGE: number = '-----BEGIN PRIVATE KEY'.length + 2 * 17;
 
 /**
  * How far a key goes on in a line that it does not end in, as in a JSON string with its breaks
- * written `\n`: as long as it reads as a key.
+ * written `\n`: as long as it reads as a key. A header is read before a word of the body, as each
+ * of its names would read as one, and its value goes on to a backslash, or to the five dashes every
+ * edge begins with and no further, so a key never goes on into the next one.
  */
-export const WITHIN: string = String.raw`^(?:\\+[nr/]|[A-Za-z0-9+/=]+|[ \t]+[A-Za-z0-9+/=]{40,}|(?:Proc-Type|DEK-Info|Version|Comment): [^\\]*)*[ \t]*`;
+export const WITHIN: string = String.raw`^(?:(?:Proc-Type|DEK-Info|Version|Comment): (?:[^\\-]|-{1,4}(?:[^-]|$))*|\\+[nr/]|[A-Za-z0-9+/=]+|[ \t]+[A-Za-z0-9+/=]{40,})*[ \t]*`;
 
 /**
  * Where a key's body begins with no line before it that says so. It is the start of what DER writes
@@ -110,8 +112,7 @@ export function keysIn(line: Uint8Array): { found: Range[]; open: Open | undefin
     }
     // After it, each beginning is a key that goes on as long as its lines read as one. A body the
     // key before it goes on into is of that key. One it stops short of is a key of its own. A key
-    // stops at the first dash, so it never goes on into the edge of the next: only a header takes
-    // one, and the name of one is read as a word of a body before it could be read as a header.
+    // never goes on into the edge of the next, as no part of it takes five dashes.
     let reached = 0;
     for (const [at, edge] of edges.entries()) {
         if (at >= ends && !(edge.bare && edge.start < reached)) {

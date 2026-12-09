@@ -116,6 +116,35 @@ test('a body begins with no line before it as only a private key does', () => {
     }
 });
 
+test('a header goes on to a backslash or to the next edge', () => {
+    // A header in a line is read before a word of the body, and its value goes on past up to four
+    // dashes, the last of them before a backslash or at the end of the line as well, to a
+    // backslash or to the end of the line, and stops at the five dashes an edge begins with.
+    const begin = joined('-----BEGIN RSA PRIV<>ATE KEY-----');
+    const values = [
+        String.raw`Proc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,00FF\nQUJD`,
+        'Comment: a--',
+        'Comment: a----b',
+        String.raw`Comment: a-\nQUJD`,
+    ];
+    for (const value of values) {
+        const line = String.raw`${begin}\n${value}`;
+        expect(keysIn(utf8(line)), value).toEqual({
+            found: [[0, line.length]],
+            open: { before: 0 },
+        });
+    }
+    const next = String.raw`${begin}\nComment: a ${begin} b`;
+    const second = next.length - begin.length - 2;
+    expect(keysIn(utf8(next))).toEqual({
+        found: [
+            [0, second],
+            [second, second + begin.length + 1],
+        ],
+        open: undefined,
+    });
+});
+
 test('a body after a beginning is of the key that began', () => {
     const one = joined('-----BEGIN PRIV<>ATE KEY-----MIIEvQIB<>ADANBgkq');
     expect(keysIn(utf8(one)).found).toEqual([[0, one.length]]);
