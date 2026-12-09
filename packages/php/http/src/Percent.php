@@ -23,13 +23,26 @@ final class Percent
     public const string UNRESERVED = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
 
     /**
-     * `bytes` with every byte but the unreserved characters and the ASCII characters of `kept`
-     * written as `%` and two upper-case hexadecimal digits. A `%` in `kept` is not kept, as it would
-     * read as the start of an escape, and nor is a byte past ASCII, which is no character of a URL.
+     * What a form keeps, as the WHATWG URL standard writes `application/x-www-form-urlencoded`:
+     * letters, digits and `*-._`, and not `~`. A form writes a space as `+`, which is the caller's
+     * to do: the encoder escapes it.
      */
-    public static function encode(#[SensitiveParameter] string $bytes, #[SensitiveParameter] string $kept = ''): string
-    {
-        $kept = self::UNRESERVED . preg_replace('/[^\x00-\x24\x26-\x7F]/', '', $kept);
+    public const string FORM = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789*-._';
+
+    /**
+     * `bytes` with every byte but the characters of `base`, the unreserved ones or a form's, and the
+     * ASCII characters of `kept` written as `%` and two upper-case hexadecimal digits. A `%` in
+     * `kept` is not kept, as it would read as the start of an escape, and nor is a byte past ASCII,
+     * which is no character of a URL.
+     */
+    public static function encode(
+        #[SensitiveParameter]
+        string $bytes,
+        #[SensitiveParameter]
+        string $kept = '',
+        string $base = self::UNRESERVED,
+    ): string {
+        $kept = $base . preg_replace('/[^\x00-\x24\x26-\x7F]/', '', $kept);
         $encoded = '';
         $length = \strlen($bytes);
         for ($at = 0; $at < $length; $at += $run === 0 ? 1 : $run) {
