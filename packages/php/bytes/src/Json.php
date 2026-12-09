@@ -46,6 +46,17 @@ final class Json
     }
 
     /**
+     * Whether `json` is JSON as the Rust crate reads it, holding any value: a reader that takes any
+     * value and asks an object's members answers alike for every value that is no object.
+     */
+    public static function valid(#[SensitiveParameter] string $json): bool
+    {
+        $value = json_decode($json, true, self::DEPTH);
+
+        return json_last_error() === JSON_ERROR_NONE && !self::endless([$value]);
+    }
+
+    /**
      * Whether the member `name` of the object `json` holds is a list, where {@see Json::object()}
      * reads the object: an array read from JSON is no list where it was an empty object, or one
      * whose names are 0, 1 and so on.

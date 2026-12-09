@@ -38,6 +38,17 @@ final class JsonTest extends TestCase
         self::assertNull(Json::object($within(128)));
     }
 
+    public function testAnyValueIsJsonAsTheCrateReadsIt(): void
+    {
+        $deepest = str_repeat('[', 127) . str_repeat(']', 127);
+        foreach (['null', ' 1 ', '"\u0000"', '[1]', '{"a":{}}', $deepest] as $json) {
+            self::assertTrue(Json::valid($json), $json);
+        }
+        foreach (['', 'nul', '[1e999]', '-1e999', '{"a":1', str_repeat('[', 128) . str_repeat(']', 128)] as $not) {
+            self::assertFalse(Json::valid($not), $not);
+        }
+    }
+
     public function testAMemberIsAListOnlyWhereItWasWrittenAsOne(): void
     {
         self::assertTrue(Json::listed('{"keys":[]}', 'keys'));
