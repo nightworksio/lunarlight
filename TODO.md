@@ -576,13 +576,16 @@ the architecture table lands with the crate.
       all of it. A new L3 adapter, `store-forge`, Rust only, keeps the
       `Kv` port in a branch over those requests and passes
       `kv_conformance()`. The owner's choices: one adapter for the three
-      forges, and the CI-state reads in the same package. The hard part:
-      a blob sha is the hash of the content, so a value written back
-      carries the sha it had before, which is why SPEC's L3 says a branch
-      is no backend; the adapter must give each write a stamp no earlier
-      value had, and that sentence changes with it. GitLab compares by the last
-      commit id, not by a blob sha; a tree listing is cut short; and a
-      branch's required checks come from rulesets and from classic
+      forges, and the CI-state reads in the same package; each stored
+      file carries, beside its value, a write stamp no earlier value had
+      (a count or a random id), and the adapter's compare-and-set
+      compares stamps, not blob shas. Done when, beside the rest, SPEC's
+      L3 sentence that a git branch is no backend says that a branch is
+      one on that condition. The hard part: a blob sha is the hash of
+      the content, so a value written back carries the sha it had
+      before, which is why the stamp is needed; GitLab compares by the
+      last commit id, not by a blob sha; a tree listing is cut short;
+      and a branch's required checks come from rulesets and from classic
       protection, which overlap.
 - [ ] **P9.4 `token`: short signed tokens.** (agent:
       `lunarlight-extractor`, then `lunarlight-bindings`, M) A new L2
@@ -618,11 +621,15 @@ the architecture table lands with the crate.
       whether a code is ISO 639-1, and the code a name is of; and sample
       numbers for each plural category of a language, from CLDR's
       `@integer` and `@decimal` samples, for an editor that shows one
-      field per category. The hard part: the size of the data in the
-      module and in the PHP package, since names in every language are
-      large; the direction comes from the script, which the likely
-      subtags give; and the deprecated two-letter codes (`iw`, `in`, `ji`,
-      `jw`, `mo`) are not ISO 639-1 codes.
+      field per category. The owner's choice: which names are carried is
+      not fixed in advance; the box's agent proposes the data set (CLDR's
+      names for a language in each locale it carries), with its size
+      against the packages' budgets, and the owner confirms it before it
+      is built. The hard part: the size of the data in the module and in
+      the PHP package, since names in every language are large; the
+      direction comes from the script, which the likely subtags give; and
+      the deprecated two-letter codes (`iw`, `in`, `ji`, `jw`, `mo`) are
+      not ISO 639-1 codes.
 - [ ] **P9.7 VAPID and `webpush`.** (agent: `lunarlight-extractor`, then
       `lunarlight-bindings`, M) VAPID (RFC 8292) in `crypto` (L1): the
       token signed with ES256 through `Signer`, its `aud` the endpoint's
@@ -684,9 +691,12 @@ the architecture table lands with the crate.
       in L1 so that it reads its bytes through `lines`: `statement`'s CSV
       reader made public (the delimiter found, a byte order mark, caps),
       which `statement` then reads through, and a writer that guards a
-      cell a spreadsheet would run as a formula. The hard part: the
-      guard's rule, such as whether a cell that starts with spaces before
-      its `=` is guarded, which the owner picks before it is built.
+      cell a spreadsheet would run as a formula. The owner's choice: a
+      cell whose formula sign comes after leading spaces, tabs or line
+      ends is guarded too, since a spreadsheet skips them before it reads
+      a formula, as OWASP advises. The hard part: every sign a
+      spreadsheet starts a formula with, and a guard that a reader of the
+      file can take off again.
 - [ ] **P9.14 A digest of parts, and buckets.** (agent:
       `lunarlight-extractor`, then `lunarlight-bindings`, S) In `crypto`
       (L1), with its PHP and TS twins: one SHA-256 of a named domain tag
@@ -729,7 +739,7 @@ the architecture table lands with the crate.
 - [ ] **P9.18 `named`: did you mean.** (agent: `lunarlight-extractor`,
       then `lunarlight-bindings`, S) For a misspelt name, the nearest
       known one within an edit budget, or none, with PHP and TS packages
-      for `named`. The hard part: the budget, counted in characters, not
+      for `named`, which a PHP project asks for. The hard part: the budget, counted in characters, not
       bytes; which of two equally near names wins; and case.
 - [ ] **P9.19 `forge`: webhook events in one model.** (agent:
       `lunarlight-extractor`, then `lunarlight-bindings`, M) Which forge
@@ -741,18 +751,69 @@ the architecture table lands with the crate.
       and Forgejo's headers both sent, and a commit list cut short (GitHub
       sends 20).
 - [ ] **P9.20 `ci`: the run's ID token, the cache and artifact services,
-      and workflow files.** (agent: `lunarlight-extractor`, M) Rust only,
-      as `ci` is: a request for the CI run's own OIDC ID token from what
-      its environment holds (GitHub, GitLab's `id_tokens`, CircleCI,
-      Azure), which a caller hands to `oauth`'s federated assertion;
-      requests to GitHub Actions' cache and artifact services and the
-      upload to the signed address they give; and a workflow file read
-      through `yaml`: its triggers, its jobs, each step's `uses:` with its
+      and workflow files.** (agent: `lunarlight-extractor`, then
+      `lunarlight-bindings`, M) In `ci` (L2): a request for the CI run's
+      own OIDC ID token from what its environment holds (GitHub, GitLab's
+      `id_tokens`, CircleCI, Azure), which a caller hands to `oauth`'s
+      federated assertion, with PHP and TS twins; requests to GitHub
+      Actions' cache and artifact services and the upload to the signed
+      address they give, Rust only; and a workflow file read through
+      `yaml`: its triggers, its jobs, each step's `uses:` with its
       reference grammar and whether it is pinned to a full commit sha,
-      and its `permissions:`. The hard part: the cache and artifact
+      and its `permissions:`, with a PHP twin. The hard part: the cache and artifact
       services are undocumented and GitHub changes them, a token and a
       signed address are credentials, and a workflow file holds anchors
       and expressions that are read within bounds.
+- [ ] **P9.21 `ical`: iCalendar events.** (agent: `lunarlight-extractor`,
+      then `lunarlight-bindings`, M) A new L2 component with PHP and TS
+      twins, at L2 because it builds on `schedule`'s calendar arithmetic:
+      `.ics` events read within bounds and written, with `RRULE`
+      recurrence expanded in a zone across daylight saving, UTC, `TZID`
+      and all-day times, alarms and free or busy time. The hard part:
+      lines folded at 75 octets of UTF-8, never inside a character; text
+      escaped so that a value cannot start a property of its own; and a
+      recurrence that is expanded within a bound of work.
+- [ ] **P9.22 `webauthn`: passkeys on the server.** (agent:
+      `lunarlight-extractor`, then `lunarlight-bindings`, L) A new L2
+      component with PHP and TS twins, sans-IO on `crypto`'s ports: a
+      registration and an assertion checked (the client data, the
+      authenticator data, the public key in its COSE form, the sign
+      counter and the challenge's lifetime), held by the test vectors of
+      the W3C's specification beside vectors of its own. The hard part:
+      it is security-heavy, since every check is one an attacker probes;
+      CBOR and COSE are read within bounds; and attestation formats other
+      than `none` need X.509 chains, the heaviest part of it.
+- [ ] **P9.23 Address ranges and special-use names.** (agent:
+      `lunarlight-extractor`, then `lunarlight-bindings`, S) A CIDR range
+      read and matched in `egress` (L3), and an address in its canonical
+      form, with the host bits masked and an IPv6 address keyed by its
+      `/64`, for rate limits and allow lists; and `http::HostName`
+      (L1) answering whether a name is special-use, by IANA's registry
+      and `internal`, with `lan` and `localdomain` as a named extra set,
+      in `http`'s PHP and TS packages too; `egress` refuses a special-use
+      name by default. The hard part: an IPv4 address written inside an
+      IPv6 one, and IANA's registry, which grows.
+- [ ] **P9.24 `redact`: more token shapes.** (agent:
+      `lunarlight-extractor`, S) The shapes of Anthropic, OpenAI, Linear,
+      npm, Shopify, SendGrid and Cloudflare keys, and an IBAN or a Dutch
+      BSN as a shape whose checksum holds (mod 97, the 11-test), in the
+      crate's tables, which the PHP and TS twins read. The hard part: each
+      shape passes the must-not-match corpus, and a checksum keeps a
+      number in prose from being taken for an IBAN or a BSN.
+- [ ] **P9.25 `webhook`: a third wave of vendors.** (agent:
+      `lunarlight-webhook`, S each) Plug&Pay, Booking Experts,
+      WebinarGeek, Resos and ActiveCampaign, and a scheme that writes its
+      signature as `sha256=` and a hex digest, each from the vendor's own
+      documentation, with vectors, in every language, and each in
+      `.docs/webhook-vendors.md`. The hard part: what each vendor signs
+      (the body as sent, or with a timestamp) and how it writes the
+      signature.
+- [ ] **P9.26 `oci`: referrers.** (agent: `lunarlight-extractor`, S) The
+      referrers API as request values and its answer read, with the
+      `sha256-<hex>.sig` tag a registry without that API keeps a cosign
+      signature under, read as the same thing. Values only; checking the
+      signature stays with the caller. The hard part: a registry that
+      answers the referrers API with a 404, and an index that is paged.
 
 Not now, each with what would change that:
 
