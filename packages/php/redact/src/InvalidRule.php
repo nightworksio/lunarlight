@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Redact;
 
 use InvalidArgumentException;
+use Lunarlight\Bytes\Text;
 
 /**
  * Why a redactor could not be made from the rules it was given.
@@ -26,7 +27,8 @@ final class InvalidRule extends InvalidArgumentException
     /** @internal */
     public static function marker(string $marker): self
     {
-        $shown = json_encode($marker, JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
+        // Quoted as Rust's `{:?}` quotes it, so that the message is the crate's byte for byte.
+        $shown = Text::debugQuoted($marker);
         $advice = 'use one line of text that does not end the way it begins, such as [REDACTED]';
 
         return new self('marker', "{$shown} cannot stand in place of a credential; {$advice}");

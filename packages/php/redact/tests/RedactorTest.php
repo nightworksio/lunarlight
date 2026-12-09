@@ -298,13 +298,27 @@ final class RedactorTest extends TestCase
 
     public function testAMarkerMustBeToldFromWhatIsAroundIt(): void
     {
-        foreach (['', ' ', "\u{2003}", '***', "a\nb", "a\rb", 'xyx', 'abcab', 'aa'] as $marker) {
+        // Each is quoted as the Rust crate's `{:?}` quotes it.
+        $refusals = [
+            '' => '""',
+            ' ' => '" "',
+            "\u{2003}" => '"\u{2003}"',
+            '***' => '"***"',
+            "a\nb" => '"a\nb"',
+            "a\rb" => '"a\rb"',
+            'xyx' => '"xyx"',
+            'abcab' => '"abcab"',
+            'aa' => '"aa"',
+            "/\u{E9}\x01\u{2028}\x7F/" => "\"/\u{E9}\\u{1}\\u{2028}\\u{7f}/\"",
+        ];
+        $advice = 'use one line of text that does not end the way it begins, such as [REDACTED]';
+        foreach ($refusals as $marker => $quoted) {
             try {
-                new Redactor($marker);
+                new Redactor((string) $marker);
                 self::fail("{$marker} stands alone");
             } catch (InvalidRule $refused) {
                 self::assertSame('marker', $refused->kind);
-                self::assertStringStartsWith(json_encode($marker) . ' cannot stand', $refused->getMessage());
+                self::assertSame("{$quoted} cannot stand in place of a credential; {$advice}", $refused->getMessage());
             }
         }
         foreach (['[REDACTED]', '(set, not shown)', '*', 'aab'] as $marker) {
@@ -320,7 +334,11 @@ final class RedactorTest extends TestCase
                 self::fail(bin2hex($marker) . ' is text');
             } catch (InvalidRule $refused) {
                 self::assertSame('marker', $refused->kind, bin2hex($marker));
-                self::assertStringContainsString('\ufffd', $refused->getMessage(), 'what is no text is shown as such');
+                self::assertStringContainsString(
+                    "\u{FFFD}",
+                    $refused->getMessage(),
+                    'what is no text is shown as such',
+                );
             }
         }
     }
