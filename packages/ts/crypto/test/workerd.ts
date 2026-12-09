@@ -1,11 +1,12 @@
 // The cases `tools/workerd.ts` runs inside workerd: the vectors of `vectors/crypto/algorithm/`,
-// `key/`, `ecdsa/`, `jwk-set/` and `jws/`. The cases of `sign/` and `verify/` are
-// `crypto-rustcrypto`'s, and sealing is the ports', whose implementations are Rust's.
+// `key/`, `ecdsa/`, `jwk-set/`, `jws/`, `vapid/key/` and `vapid/subject/`. The cases of `sign/`,
+// `verify/` and `vapid/token/` are `crypto-rustcrypto`'s, and sealing is the ports', whose
+// implementations are Rust's.
 // Each case carries its path in its input, which says what it asks.
 import { vectorsOf } from '../../tools/files.ts';
 import type { Vector } from '../../tools/vectors.ts';
 
-const OURS = ['algorithm/', 'key/', 'ecdsa/', 'jwk-set/', 'jws/'];
+const OURS = ['algorithm/', 'key/', 'ecdsa/', 'jwk-set/', 'jws/', 'vapid/key/', 'vapid/subject/'];
 
 /** Each vector this package answers. */
 export function cases(): Vector[] {

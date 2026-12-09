@@ -3,7 +3,7 @@
 import { type Bytes, same, utf8 } from '@nightworksio/lunarlight-bytes';
 import { HoldsSecret, Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
-import { type Curve, type KeyKind, curveLength, kindOf } from './algorithm.ts';
+import { type Curve, type KeyKind, curveLength, curveOf, kindOf } from './algorithm.ts';
 import {
     BIT_STRING,
     CONTEXT_0,
@@ -188,6 +188,26 @@ export class PrivateKey extends HoldsSecret {
         info.version();
         info.element(SEQUENCE);
         return whole(info.element(OCTET_STRING), OCTET_STRING)?.slice();
+    }
+
+    /**
+     * The public point an EC key carries beside its private value, as RFC 5915 tags it `[1]`, and
+     * nothing where it carries none or is a key of another kind. It was read as a point on the
+     * key's curve when the key was, so it is one. For a VAPID key.
+     */
+    ecPoint(): Bytes | undefined {
+        if (curveOf(this.#kind) === undefined) {
+            return undefined;
+        }
+        // The kind was read from this structure, so each part of it is where it was then.
+        const info = new Reader(whole(this.exposePkcs8(), SEQUENCE));
+        info.version();
+        info.element(SEQUENCE);
+        const key = new Reader(whole(info.element(OCTET_STRING), SEQUENCE));
+        key.version();
+        key.element(OCTET_STRING);
+        key.optional(CONTEXT_0);
+        return bits(whole(key.optional(CONTEXT_1), BIT_STRING))?.slice();
     }
 
     /** The key as a `PRIVATE KEY` PEM block, a secret named as the key is. */

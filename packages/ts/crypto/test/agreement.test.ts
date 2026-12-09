@@ -135,11 +135,11 @@ test('a public key made from a Buffer holds a copy of it', () => {
 });
 
 test('the bounds of the coding are the crate’s, so no implementation writes past what another reads', () => {
-    expect({
+    expect(tables('crypto')).toMatchObject({
         AUTH_LENGTH,
         SALT_LENGTH,
         FEWEST_RECORD_BYTES,
         PUSH_RECORD_SIZE,
         MOST_PUSH_BYTES,
-    }).toEqual(tables('crypto'));
+    });
 });

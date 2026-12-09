@@ -14,6 +14,10 @@
  *   {@link Compact}, a JSON Web Signature read within bounds, with its algorithm checked, its key
  *   looked up in a set and its signature checked through the implementation of the ports a caller
  *   hands over; {@link signingInput}, {@link compact} and {@link sign} write one.
+ * - {@link VapidKey}, an application server's key on P-256 with the point it carries; {@link Subject}
+ *   and {@link Claims}, what a VAPID token holds; {@link vapidToken}, which signs one through the
+ *   implementation of the ports a caller hands over, and {@link vapidAuthorization}, the value that
+ *   carries it; and {@link VapidError}, why a key, contact or token was refused.
  * - The {@link Algorithm} table, the ECDSA signature in its two forms, and base64url in its one
  *   spelling. Every signature is made and checked by `@nightworksio/lunarlight-crypto-rustcrypto`,
  *   as the Rust adapter is beside the core crate.
@@ -78,3 +82,17 @@ export {
     type Material,
     PublicKey,
 } from './public.ts';
+export {
+    Claims,
+    HEADER as VAPID_HEADER,
+    LIFETIME as VAPID_LIFETIME,
+    MOST_AUDIENCE_BYTES as VAPID_MOST_AUDIENCE_BYTES,
+    MOST_LIFETIME as VAPID_MOST_LIFETIME,
+    MOST_SUBJECT_BYTES as VAPID_MOST_SUBJECT_BYTES,
+    Subject,
+    VapidError,
+    VapidKey,
+    type VapidReason,
+    vapidAuthorization,
+    vapidToken,
+} from './vapid.ts';

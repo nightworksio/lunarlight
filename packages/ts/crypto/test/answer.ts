@@ -1,5 +1,5 @@
-// What this package answers for a vector of `vectors/crypto/algorithm/`, `key/`, `ecdsa/`, `jwk-set/`
-// and `jws/`, here
+// What this package answers for a vector of `vectors/crypto/algorithm/`, `key/`, `ecdsa/`, `jwk-set/`,
+// `jws/`, `vapid/key/` and `vapid/subject/`, here
 // and inside workerd, as the Rust crate's `tests/vectors.rs` describes them. Where a private key is read, its public half is worked out by WebCrypto, as the
 // Rust runner has the implementation of the ports work it out.
 
@@ -17,6 +17,8 @@ import {
     PrivateKey,
     PublicKey,
     SharedKey,
+    Subject,
+    VapidKey,
     fromBase64url,
     fromHttp,
     fromJws,
@@ -30,6 +32,14 @@ import {
 /** What this package answers for `input`, whose `case` says what it asks. */
 export async function answer(input: Fields): Promise<unknown> {
     const path = text(input['case']);
+    if (path.startsWith('vapid/key/')) {
+        fields(input, ['case', 'form', 'written']);
+        return vapidKey(text(input['form']), input['written']);
+    }
+    if (path.startsWith('vapid/subject/')) {
+        fields(input, ['case', 'subject']);
+        return Subject.of(text(input['subject'])).text();
+    }
     if (path.startsWith('jwk-set/')) {
         fields(input, ['case', 'set', 'text', 'limits']);
         return jwkSet(input);
@@ -177,6 +187,33 @@ function publicKey(form: string, written: unknown): unknown {
 }
 
 async function privateKey(form: string, written: unknown): Promise<unknown> {
+    const key = readPrivate(form, written);
+    // The key is the same key once it is written in its armour and read again.
+    const again = PrivateKey.fromPem(key.toPem());
+    if (hex(again.exposePkcs8()) !== hex(key.exposePkcs8())) {
+        throw new TypeError('a private key is another once it is written and read again');
+    }
+    return { kind: key.kind(), public: (await half(key)).toJwk() };
+}
+
+/** The application server key a vector writes, as its `applicationServerKey`. */
+function vapidKey(form: string, written: unknown): string {
+    let key: VapidKey;
+    if (form === 'pair') {
+        const pair = fields(written, ['public', 'private']);
+        key = VapidKey.fromBase64url(text(pair['public']), Secret.of(text(pair['private'])));
+    } else {
+        key = VapidKey.of(readPrivate(form, written));
+    }
+    // A key is the same key once its private half is read again.
+    if (!VapidKey.of(key.private()).public().equals(key.public())) {
+        throw new TypeError('a VAPID key is another once its private half is read again');
+    }
+    return key.applicationServerKey();
+}
+
+/** The private key a vector writes in one of the forms a key is read from. */
+function readPrivate(form: string, written: unknown): PrivateKey {
     let key: PrivateKey;
     if (form === 'pem') {
         const pem = fields(written, ['label', 'body']);
@@ -195,12 +232,7 @@ async function privateKey(form: string, written: unknown): Promise<unknown> {
                   ? PrivateKey.fromPkcs1(SecretBytes.of(der))
                   : PrivateKey.fromSec1(SecretBytes.of(der));
     }
-    // The key is the same key once it is written in its armour and read again.
-    const again = PrivateKey.fromPem(key.toPem());
-    if (hex(again.exposePkcs8()) !== hex(key.exposePkcs8())) {
-        throw new TypeError('a private key is another once it is written and read again');
-    }
-    return { kind: key.kind(), public: (await half(key)).toJwk() };
+    return key;
 }
 
 /** The public half of `key`, as WebCrypto works it out. */
