@@ -14,6 +14,7 @@ use Lunarlight\Crypto\Failure;
 use Lunarlight\Crypto\KeyError;
 use Lunarlight\Crypto\SharedKey;
 use Lunarlight\Crypto\Subscription;
+use Lunarlight\CryptoRustCrypto\Internal\Ecdh;
 use Lunarlight\Secret\Secret;
 use SensitiveParameter;
 use Throwable;
@@ -63,13 +64,13 @@ final class Push
         if ($padding < 0 || \strlen($plain) > Coding::MOST_PUSH_BYTES - $padding) {
             throw new CryptoError(Failure::TooLong);
         }
-        $browser = Agreement::public($to->public->bytes) ?? throw new CryptoError(Failure::Refused);
+        $browser = Ecdh::public($to->public->bytes) ?? throw new CryptoError(Failure::Refused);
         $unsealable = new CryptoError(Failure::Unsealable, $to->auth->name());
         $scalar = self::scalar($random) ?? throw $unsealable;
         $salt = self::drawn($random, self::SALT) ?? throw $unsealable;
-        $private = Agreement::private($scalar) ?? throw $unsealable;
-        $message = Agreement::half($private);
-        $secret = Agreement::agree($private, $browser) ?? throw $unsealable;
+        $private = Ecdh::private($scalar) ?? throw $unsealable;
+        $message = Ecdh::half($private);
+        $secret = Ecdh::agree($private, $browser) ?? throw $unsealable;
         $keying = self::keying($to->auth, $secret, $to->public, $message);
 
         return self::coded($keying, $salt, Coding::PUSH_RECORD_SIZE, $message->bytes, $plain, $padding);
@@ -89,16 +90,16 @@ final class Push
         string $sealed,
     ): Secret {
         $refused = new CryptoError(Failure::Refused, $key->name());
-        $private = Agreement::private($key->secret()->expose()) ?? throw $refused;
-        $browser = Agreement::half($private);
+        $private = Ecdh::private($key->secret()->expose()) ?? throw $refused;
+        $browser = Ecdh::half($private);
         $header = self::header($sealed);
         $opened = null;
         if ($header !== null) {
             [$salt, $recordSize, $keyId, $body] = $header;
             try {
                 $message = AgreementPublicKey::of($keyId);
-                $public = Agreement::public($message->bytes);
-                $secret = $public === null ? null : Agreement::agree($private, $public);
+                $public = Ecdh::public($message->bytes);
+                $secret = $public === null ? null : Ecdh::agree($private, $public);
                 $opened = $secret === null
                     ? null
                     : self::opened(self::keying($auth, $secret, $browser, $message), $salt, $recordSize, $body);
@@ -177,7 +178,7 @@ final class Push
     {
         for ($draw = 0; $draw < self::SCALAR_DRAWS; ++$draw) {
             $scalar = self::drawn($random, 32);
-            if ($scalar === null || Agreement::takes($scalar)) {
+            if ($scalar === null || Ecdh::takes($scalar)) {
                 return $scalar;
             }
         }

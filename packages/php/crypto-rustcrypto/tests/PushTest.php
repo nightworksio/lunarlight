@@ -10,6 +10,7 @@ use Lunarlight\Crypto\Failure;
 use Lunarlight\Crypto\SharedKey;
 use Lunarlight\Crypto\Subscription;
 use Lunarlight\CryptoRustCrypto\Agreement;
+use Lunarlight\CryptoRustCrypto\Internal\Ecdh;
 use Lunarlight\CryptoRustCrypto\Push;
 use Lunarlight\Secret\Secret;
 use PHPUnit\Framework\TestCase;
@@ -88,12 +89,12 @@ final class PushTest extends TestCase
 
     public function testAScalarOfTheCurveIsNotZeroAndBelowItsOrder(): void
     {
-        self::assertTrue(Agreement::takes(str_repeat("\0", 31) . "\1"));
-        self::assertFalse(Agreement::takes(str_repeat("\0", 32)));
-        self::assertFalse(Agreement::takes(str_repeat("\xff", 32)));
-        self::assertFalse(Agreement::takes(str_repeat("\1", 31)));
-        self::assertNull(Agreement::private(str_repeat("\0", 32)));
-        self::assertNull(Agreement::public(str_repeat("\4", 65)));
+        self::assertTrue(Ecdh::takes(str_repeat("\0", 31) . "\1"));
+        self::assertFalse(Ecdh::takes(str_repeat("\0", 32)));
+        self::assertFalse(Ecdh::takes(str_repeat("\xff", 32)));
+        self::assertFalse(Ecdh::takes(str_repeat("\1", 31)));
+        self::assertNull(Ecdh::private(str_repeat("\0", 32)));
+        self::assertNull(Ecdh::public(str_repeat("\4", 65)));
         $error = self::failure(static fn() => Agreement::agreementPublic(
             AgreementPrivateKey::of(Secret::named('ZERO', str_repeat("\0", 32))),
         ));
