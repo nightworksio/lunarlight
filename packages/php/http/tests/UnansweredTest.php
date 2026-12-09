@@ -50,5 +50,12 @@ final class UnansweredTest extends TestCase
             ->thenSecret(Secret::of('abcd'))->thenSecret(Secret::of(''));
         $error = new HttpError(Unanswered::Broken, $nested, 'abcd and ab');
         self::assertSame('[REDACTED] and [REDACTED]', $error->reason);
+        // A secret is shown by no name, which would read as announcing the segment after it.
+        $named = SecretText::of('https://api.example/v1/')->thenSecret(Secret::named('API_TOKEN', 'abc123'))
+            ->then('/items');
+        self::assertSame(
+            'https://api.example/v1/[REDACTED]/items',
+            new HttpError(Unanswered::Broken, $named, 'reset')->url,
+        );
     }
 }

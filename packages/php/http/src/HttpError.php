@@ -46,7 +46,16 @@ final class HttpError extends RuntimeException
     ) {
         $withholder = Withholder::standard();
         $held = \is_string($url) ? SecretText::of($url) : $url;
-        $shown = $held->redacted();
+        // Each secret as `[REDACTED]` and none by its name, which `redacted()` would write: a name
+        // such as `API_TOKEN` standing in a path reads as announcing the segment after it, and the
+        // withholder would take that too.
+        $shown = implode('', array_map(
+            static fn(
+                #[SensitiveParameter]
+                string|Secret $segment,
+            ): string => \is_string($segment) ? $segment : Secret::REDACTED,
+            $held->segments(),
+        ));
         $this->kind = $unanswered->value;
         $this->url = $withholder->withoutCredentials($shown);
         $this->reason = $withholder->withheldText(self::withoutSecrets($held, $reason));
