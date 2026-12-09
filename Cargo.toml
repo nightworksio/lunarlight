@@ -236,7 +236,7 @@ poly1305 = { version = "0.9", default-features = false }
 salsa20 = { version = "0.11", default-features = false }
 subtle = { version = "2.6", default-features = false }
 # How signatures, keys and tokens are written.
-base64 = { version = "0.22", default-features = false, features = ["alloc"] }
+base64 = { version = "0.23", default-features = false, features = ["alloc"] }
 # Hexadecimal, read and written with no branch or table that depends on the
 # digits, so reading a signature before it is compared tells no timer what it
 # holds. One family with the hashes, without `std`, and already in Cargo.lock
