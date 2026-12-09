@@ -1,6 +1,6 @@
 // The `application/x-www-form-urlencoded` form, as every implementation writes and reads it.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { lossy, utf8 } from '@nightworksio/lunarlight-bytes';
 
 /**
  * `text` written as one value of a form, as the URL Standard serialises it, which
@@ -38,8 +38,6 @@ export function fields(written: string): [string, string][] {
         });
 }
 
-const LOSSY = new TextDecoder('utf-8', { ignoreBOM: true });
-
 /** `written` with `+` as a space and each `%XX` as its byte, read as UTF-8 with U+FFFD for what is none. */
 function decoded(written: string): string {
     // Each byte is held as the character of its value, so an escape is read where it stands.
@@ -51,7 +49,7 @@ function decoded(written: string): string {
         .replace(/%([0-9A-Fa-f]{2})/g, (_, hex: string) =>
             String.fromCodePoint(Number.parseInt(hex, 16)),
         );
-    return LOSSY.decode(Uint8Array.from(unescaped, (one) => Number(one.codePointAt(0))));
+    return lossy(Uint8Array.from(unescaped, (one) => Number(one.codePointAt(0))));
 }
 
 /**
