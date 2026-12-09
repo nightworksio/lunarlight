@@ -19,13 +19,17 @@ final readonly class IniValue
 
     /**
      * @param 'text'|'list'|'bytes'|'rect'|'size'|'point'|'invalid'|'kept' $kind
-     * @param string|list<IniValue>|list<int>|null $held
+     * @param string|list<int>|null $held
+     * @param list<IniValue> $items a list's items, each of which keeps what it holds out of a dump
+     *                              itself, so they are held as they are
      */
     private function __construct(
         /** `text`, `list`, `bytes`, `rect`, `size`, `point`, `invalid` or `kept`. */
         public string $kind,
         #[SensitiveParameter]
         string|array|null $held = null,
+        #[SensitiveParameter]
+        private array $items = [],
     ) {
         $this->held = new SensitiveParameterValue($held);
     }
@@ -43,7 +47,7 @@ final readonly class IniValue
      */
     public static function list(#[SensitiveParameter] array $items): self
     {
-        return new self('list', $items);
+        return new self('list', items: $items);
     }
 
     /** `@ByteArray(…)`: the bytes. */
@@ -127,16 +131,7 @@ final readonly class IniValue
      */
     public function items(): array
     {
-        $held = $this->held->getValue();
-
-        if ($this->kind !== 'list' || !\is_array($held)) {
-            return [];
-        }
-
-        return array_values(array_filter($held, static fn(
-            #[SensitiveParameter]
-            mixed $item,
-        ): bool => $item instanceof self));
+        return $this->items;
     }
 
     /**
