@@ -57,16 +57,9 @@ export function find(kind: string, locale: Tag): string | undefined {
     return undefined;
 }
 
-/** Whether the locale is written from right to left. */
-export function isRtl(given: Tag): boolean {
-    const locale = given.canonical();
-    const is = (kind: string, tag: string): boolean => lines(kind).some(([tags]) => has(tags, tag));
-    const script = locale.script;
-    if (script !== undefined) {
-        return is('rtl-script', lower(script));
-    }
-    const [region, language] = candidates(locale);
-    return is('rtl', region) || (is('rtl', language) && !is('ltr', region));
+/** What the line of this `kind` about `und` says: what a locale on no line of it has. */
+export function undetermined(kind: string): string | undefined {
+    return lines(kind).find(([tags]) => has(tags, 'und'))?.[1];
 }
 
 interface Operands {
@@ -81,19 +74,24 @@ export class Plural {
 
     private constructor(rules: string) {
         this.#rules = rules.split(';').map((rule) => {
-            const [name, number = '', ...condition] = rule.split(' ');
-            return [name as Category, number, condition.join(' ')];
+            const [name, samples = '', ...condition] = rule.split(' ');
+            return [name as Category, samples, condition.join(' ')];
         });
     }
 
     /** The rules for how many there are: 1 file, 2 files. */
     static cardinal(locale: Tag): Plural {
-        return new Plural(find('cardinal', locale) ?? 'other 0');
+        return Plural.of('cardinal', locale);
     }
 
     /** The rules for which one it is: the 1st, the 2nd. */
     static ordinal(locale: Tag): Plural {
-        return new Plural(find('ordinal', locale) ?? 'other 0');
+        return Plural.of('ordinal', locale);
+    }
+
+    /** The rules of `locale`, or of `und`, which a language CLDR has no rules for has: `other` alone. */
+    private static of(kind: string, locale: Tag): Plural {
+        return new Plural(find(kind, locale) ?? undetermined(kind) ?? 'other 0/');
     }
 
     /** The form that goes with `number`. How it is written matters: some languages have another one for 1.0 than for 1. */
@@ -121,8 +119,65 @@ export class Plural {
      * alone has a fraction there.
      */
     categories(): [Category, string][] {
-        return this.#rules.map(([category, number]) => [category, number]);
+        return this.#rules.map(([category, samples]) => {
+            const [integers = '', decimals = ''] = samples.split('/');
+            const first = integers === '' ? decimals : integers;
+            return [category, first.split(/[,~\u2026]/)[0] ?? first];
+        });
     }
+
+    /**
+     * The forms the language has, each with CLDR's samples of the numbers it is for: whole
+     * numbers and numbers with a fraction, and whether CLDR's list of each goes on.
+     */
+    samples(): [Category, Samples][] {
+        return this.#rules.map(([category, field]) => {
+            const [integers = '', decimals = ''] = field.split('/');
+            const [whole, moreIntegers] = listed(integers);
+            const [fractions, moreDecimals] = listed(decimals);
+            return [category, { integers: whole, moreIntegers, decimals: fractions, moreDecimals }];
+        });
+    }
+}
+
+/** CLDR's samples of the numbers a plural category is for. */
+export interface Samples {
+    /** Whole numbers, at most 8. */
+    readonly integers: readonly Sample[];
+    /** Whether CLDR has more whole numbers than these. */
+    readonly moreIntegers: boolean;
+    /**
+     * Numbers with a fraction, at most 8. A category that is for whole numbers alone has none,
+     * and every ordinal one is.
+     */
+    readonly decimals: readonly Sample[];
+    /** Whether CLDR has more numbers with a fraction than these. */
+    readonly moreDecimals: boolean;
+}
+
+/**
+ * A number, or a range of them, as CLDR writes a sample: `2~4` is 2, 3 and 4, and `0.0~1.5`
+ * every number with one digit after the point between.
+ */
+export interface Sample {
+    /** The first number, as CLDR writes it: `1.0` is not `1`. */
+    readonly first: string;
+    /** The last number, which is the first for a sample that is no range. */
+    readonly last: string;
+}
+
+/** The samples a field writes, with commas between them, and whether `…` after them says that CLDR's list goes on. */
+function listed(field: string): [Sample[], boolean] {
+    const more = field.endsWith('\u2026');
+    const entries = more ? field.slice(0, -1) : field;
+    const samples = entries
+        .split(',')
+        .filter((entry) => entry !== '')
+        .map((entry) => {
+            const [first = entry, last = first] = entry.split('~');
+            return { first, last };
+        });
+    return [samples, more];
 }
 
 /**

@@ -10,6 +10,7 @@ import {
     MessageNumber,
     PluralForms,
     PluralRules,
+    type Sample,
     type Syntax,
     Unevaluable,
     Unreadable,
@@ -28,6 +29,7 @@ const ASKED = [
     'plural_header',
     'plural_evaluate',
     'plural_categories',
+    'plural_samples',
 ];
 
 /** What this package answers for `input`: an answer for each text, under it. */
@@ -74,6 +76,26 @@ export function answer(input: Fields): unknown {
                 const header = PluralForms.parse(value);
                 return texts(all, (count) => evaluated(header, count));
             });
+        case 'plural_samples':
+            return each(given, (kind, all) =>
+                texts(all, (locale) => {
+                    const rules =
+                        kind === 'cardinal'
+                            ? PluralRules.cardinal(locale)
+                            : PluralRules.ordinal(locale);
+                    return Object.fromEntries(
+                        rules.samples().map(([category, samples]) => [
+                            category,
+                            {
+                                integers: samples.integers.map(asWritten),
+                                more_integers: samples.moreIntegers,
+                                decimals: samples.decimals.map(asWritten),
+                                more_decimals: samples.moreDecimals,
+                            },
+                        ]),
+                    );
+                }),
+            );
         case 'plural_categories':
             return each(given, (locale, all) =>
                 texts(all, (value) => {
@@ -255,6 +277,11 @@ export function tested(name: string, call: Call): Answer | FunctionErrorKind | u
         ...(canChoose ? { chooses: keys } : {}),
         errors: known ? [] : (['bad_option'] as const),
     };
+}
+
+/** A sample as CLDR writes it: a number, or a range as `first~last`. */
+function asWritten({ first, last }: Sample): string {
+    return first === last ? first : `${first}~${last}`;
 }
 
 /** What `answer` gives for each of the texts, under the text. */

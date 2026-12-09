@@ -62,8 +62,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // The writer of a message and its attachments, and the SMTP dialogue, all of them its own code.
     mail: 9_000,
     // Both syntaxes read and written byte for byte as the Rust crate does, the rounding of a number
-    // as ICU4X rounds it, gettext's Plural-Forms, and CLDR's rules for every language.
-    messageformat: 20_000,
+    // as ICU4X rounds it, gettext's Plural-Forms, and CLDR's rules for every language with the
+    // samples of each category.
+    messageformat: 21_000,
     // Every grant, the answers read, PKCE, discovery and a JWK signer, which signs through
     // `crypto-rustcrypto`; the vendors' entry is apart.
     oauth: 6_600,

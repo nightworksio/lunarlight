@@ -15,7 +15,7 @@ import {
     listed,
 } from './function.ts';
 import { numeric, plain } from './numeric.ts';
-import { isCategory, isRtl } from './plural.ts';
+import { isCategory } from './plural.ts';
 import type { Annotation, Expression, Markup, Pattern, Setting, Tree, Variant } from './tree.ts';
 
 /** How many bytes of values are written before the rest are left out. A short message can use a long value very often. */
@@ -153,7 +153,7 @@ export class Writing {
         this.#arguments = values;
         this.#functions = functions;
         this.#isolate = isolate;
-        this.#rtl = isRtl(locale);
+        this.#rtl = locale.direction() === 'rtl';
     }
 
     /**

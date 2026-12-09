@@ -38,7 +38,8 @@ new Formatter('en').format(message, { name: 'Ana', count: 3 }).toString();
   message calls them `Formatter.MOST_CALLS` (64) times at most, as the crate
   does: a call past that is not made, and is a `too_many_calls` error.
 - `PluralRules` gives the cardinal or ordinal category of a number in a
-  locale, and the first number of each category.
+  locale, the first number of each category, and CLDR's samples of the
+  numbers each is for.
 - `PluralForms` reads the `Plural-Forms` of a PO header within bounds,
   evaluates it as gettext does, and holds it against CLDR's categories for a
   locale. Its counts and values are 64-bit unsigned numbers, so they are a

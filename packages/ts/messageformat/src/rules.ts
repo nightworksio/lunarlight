@@ -4,7 +4,7 @@ import { Tag } from '@nightworksio/lunarlight-locale';
 import { Decimal } from './decimal.ts';
 import { given } from './function.ts';
 import type { MessageNumber } from './number.ts';
-import { type Category, Plural } from './plural.ts';
+import { type Category, Plural, type Samples } from './plural.ts';
 
 /**
  * The plural rules of a locale, CLDR's: cardinal (`1 file`) or ordinal (`1st`). A language CLDR
@@ -59,5 +59,15 @@ export class PluralRules {
      */
     categories(): [Category, string][] {
         return this.#rules.categories();
+    }
+
+    /**
+     * Its categories, each with CLDR's samples of the numbers it is for, in the order of CLDR, so
+     * that an editor can show them beside the field of each: `one` in Russian is for 1, 21, 31 and
+     * more, and `few` for 2 to 4, 22 to 24 and more. Each kind has at most 8, in CLDR's order; one
+     * CLDR writes with an exponent, as `1c6`, is left out, since a number of a message has none.
+     */
+    samples(): [Category, Samples][] {
+        return this.#rules.samples();
     }
 }

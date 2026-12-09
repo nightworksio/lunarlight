@@ -1,5 +1,5 @@
 // The values a message is given, and the application's own functions.
-import type { Tag } from '@nightworksio/lunarlight-locale';
+import type { Direction, Tag } from '@nightworksio/lunarlight-locale';
 
 import { byBytes, whole } from './chars.ts';
 import { Decimal } from './decimal.ts';
@@ -12,8 +12,8 @@ import { MessageNumber } from './number.ts';
  */
 export type Value = number | bigint | string | MessageNumber | readonly string[];
 
-/** Which way a text is read. */
-export type Direction = 'ltr' | 'rtl';
+/** Which way a text is read: the locale package's, which says it of a language as well. */
+export type { Direction };
 
 /**
  * A kind of error a function may answer with: any but `syntax_error`, which is the reader's alone,

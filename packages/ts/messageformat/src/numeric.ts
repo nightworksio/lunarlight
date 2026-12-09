@@ -3,8 +3,8 @@ import type { Tag } from '@nightworksio/lunarlight-locale';
 
 import { byBytes, trimmedEnd } from './chars.ts';
 import { Decimal, type Mode, type SignDisplay } from './decimal.ts';
-import type { Called, Direction, FunctionErrorKind, Resolved } from './function.ts';
-import { Plural, find, isRtl } from './plural.ts';
+import type { Called, FunctionErrorKind, Resolved } from './function.ts';
+import { Plural, find } from './plural.ts';
 
 /** How many digits after the decimal point are written when a message does not say, as in ICU and in JavaScript. */
 const FRACTION = 3;
@@ -130,17 +130,12 @@ class Asked {
     }
 }
 
-/** Which way what is written for this locale is read. */
-export function direction(locale: Tag): Direction {
-    return isRtl(locale) ? 'rtl' : 'ltr';
-}
-
 /** A number as it is when no function says how. Nothing is chosen by it. */
 export function plain(number: Decimal, locale: Tag): Resolved {
     const asked = new Asked();
     const written = number.copy();
     round(asked, written, 'number');
-    return { value: number, text: write(asked, written), direction: direction(locale) };
+    return { value: number, text: write(asked, written), direction: locale.direction() };
 }
 
 /** `:number`, `:integer`, `:offset` and `:percent`: what the number resolves to, or the kind of error. */
@@ -181,7 +176,7 @@ export function numeric(name: string, call: Called): Resolved | FunctionErrorKin
         text,
         options: new Map([...asked.options].sort(([one], [other]) => byBytes(one, other))),
         chooses: hidden ? undefined : chooses,
-        direction: direction(call.locale),
+        direction: call.locale.direction(),
         errors: asked.errors,
     };
 }

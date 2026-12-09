@@ -3,77 +3,76 @@
 // file says what its lines hold, and a test holds this to it. Take a newer CLDR there, and copy the
 // file in here whole.
 
-/** The plural rules of each language, which are written from right to left, and percentages. */
+/** The plural rules of each language, with their samples, and percentages. */
 export const LOCALES: string =
     'cldr;49\n' +
-    'cardinal;af an asa az bal bem bez bg brx ce cgg chr ckb dv ee el eo eu fo fur gsw ha haw hu jgo jmc ka kaj kcg kk kkj kl ks ksb ku ky lb lg mas mgo ml mn mr nah nb nd ne nn nnh no nr ny nyn om or os pap ps rm rof rwk saq sd sdh seh sn so sq ss ssy st syr ta te teo tig tk tn tr ts ug uz ve vo vun wae xh xog;one 1 n=1;other 0\n' +
-    'cardinal;ak bho csw guw ln mg nso pa ti wa;one 0 n=0..1;other 2\n' +
-    'cardinal;am as bn doi fa gu hi kn kok pcm tg vi zu;one 0 i=0|n=1;other 2\n' +
-    'cardinal;ar ars;zero 0 n=0;one 1 n=1;two 2 n=2;few 3 n%100=3..10;many 11 n%100=11..99;other 100\n' +
-    'cardinal;ast de en et fi fy ia ie io lij nl sc sv sw ur yi;one 1 i=1&v=0;other 0\n' +
-    'cardinal;be;one 1 n%10=1&n%100!=11;few 2 n%10=2..4&n%100!=12..14;many 0 n%10=0|n%10=5..9|n%100=11..14;other 0.1\n' +
-    'cardinal;blo cv ksh;zero 0 n=0;one 1 n=1;other 2\n' +
-    'cardinal;br;one 1 n%10=1&n%100!=11,71,91;two 2 n%10=2&n%100!=12,72,92;few 3 n%10=3..4,9&n%100!=10..19,70..79,90..99;many 1000000 n!=0&n%1000000=0;other 0\n' +
-    'cardinal;bs hr sh sr;one 1 v=0&i%10=1&i%100!=11|f%10=1&f%100!=11;few 2 v=0&i%10=2..4&i%100!=12..14|f%10=2..4&f%100!=12..14;other 0\n' +
-    'cardinal;ca gl it lld pt-ao pt-ch pt-cv pt-fr pt-gq pt-gw pt-lu pt-mo pt-mz pt-pt pt-st pt-tl scn vec;one 1 i=1&v=0;many 1000000 e=0&i!=0&i%1000000=0&v=0|e!=0..5;other 0\n' +
-    'cardinal;ceb fil tl;one 0 v=0&i=1,2,3|v=0&i%10!=4,6,9|v!=0&f%10!=4,6,9;other 4\n' +
-    'cardinal;cs sk;one 1 i=1&v=0;few 2 i=2..4&v=0;many 0.0 v!=0;other 0\n' +
-    'cardinal;cy;zero 0 n=0;one 1 n=1;two 2 n=2;few 3 n=3;many 6 n=6;other 4\n' +
-    'cardinal;da;one 1 n=1|t!=0&i=0,1;other 0\n' +
-    'cardinal;dsb hsb;one 1 v=0&i%100=1|f%100=1;two 2 v=0&i%100=2|f%100=2;few 3 v=0&i%100=3..4|f%100=3..4;other 0\n' +
-    'cardinal;es;one 1 n=1;many 1000000 e=0&i!=0&i%1000000=0&v=0|e!=0..5;other 0\n' +
-    'cardinal;ff hy kab;one 0 i=0,1;other 2\n' +
-    'cardinal;fr pt;one 0 i=0..1;many 1000000 e=0&i!=0&i%1000000=0&v=0|e!=0..5;other 2\n' +
-    'cardinal;ga;one 1 n=1;two 2 n=2;few 3 n=3..6;many 7 n=7..10;other 0\n' +
-    'cardinal;gd;one 1 n=1,11;two 2 n=2,12;few 3 n=3..10,13..19;other 0\n' +
-    'cardinal;gv;one 1 v=0&i%10=1;two 2 v=0&i%10=2;few 0 v=0&i%100=0,20,40,60,80;many 0.0 v!=0;other 3\n' +
-    'cardinal;he;one 1 i=1&v=0|i=0&v!=0;two 2 i=2&v=0;other 0\n' +
-    'cardinal;is;one 1 t=0&i%10=1&i%100!=11|t%10=1&t%100!=11;other 0\n' +
-    'cardinal;iu naq sat se sma smi smj smn sms;one 1 n=1;two 2 n=2;other 0\n' +
-    'cardinal;kw;zero 0 n=0;one 1 n=1;two 2 n%100=2,22,42,62,82|n%1000=0&n%100000=1000..20000,40000,60000,80000|n!=0&n%1000000=100000;few 3 n%100=3,23,43,63,83;many 21 n!=1&n%100=1,21,41,61,81;other 4\n' +
-    'cardinal;lag;zero 0 n=0;one 1 i=0,1&n!=0;other 2\n' +
-    'cardinal;lt;one 1 n%10=1&n%100!=11..19;few 2 n%10=2..9&n%100!=11..19;many 0.1 f!=0;other 0\n' +
-    'cardinal;lv prg;zero 0 n%10=0|n%100=11..19|v=2&f%100=11..19;one 1 n%10=1&n%100!=11|v=2&f%10=1&f%100!=11|v!=2&f%10=1;other 2\n' +
-    'cardinal;mk;one 1 v=0&i%10=1&i%100!=11|f%10=1&f%100!=11;other 0\n' +
-    'cardinal;mo ro;one 1 i=1&v=0;few 0 v!=0|n=0|n!=1&n%100=1..19;other 20\n' +
-    'cardinal;mt;one 1 n=1;two 2 n=2;few 0 n=0|n%100=3..10;many 11 n%100=11..19;other 20\n' +
-    'cardinal;pl;one 1 i=1&v=0;few 2 v=0&i%10=2..4&i%100!=12..14;many 0 v=0&i!=1&i%10=0..1|v=0&i%10=5..9|v=0&i%100=12..14;other 0.0\n' +
-    'cardinal;ru uk;one 1 v=0&i%10=1&i%100!=11;few 2 v=0&i%10=2..4&i%100!=12..14;many 0 v=0&i%10=0|v=0&i%10=5..9|v=0&i%100=11..14;other 0.0\n' +
-    'cardinal;sgs;one 1 n%10=1&n%100!=11;two 2 n=2;few 3 n!=2&n%10=2..9&n%100!=11..19;many 0.1 f!=0;other 0\n' +
-    'cardinal;shi;one 0 i=0|n=1;few 2 n=2..10;other 11\n' +
-    'cardinal;si;one 0 n=0,1|i=0&f=1;other 2\n' +
-    'cardinal;sl;one 1 v=0&i%100=1;two 2 v=0&i%100=2;few 3 v=0&i%100=3..4|v!=0;other 0\n' +
-    'cardinal;tzm;one 0 n=0..1|n=11..99;other 2\n' +
-    'ordinal;af;few 2 i%100=2..19;other 0\n' +
-    'ordinal;as bn;one 1 n=1,5,7,8,9,10;two 2 n=2,3;few 4 n=4;many 6 n=6;other 0\n' +
-    'ordinal;az;one 1 i%10=1,2,5,7,8|i%100=20,50,70,80;few 3 i%10=3,4|i%1000=100,200,300,400,500,600,700,800,900;many 0 i=0|i%10=6|i%100=40,60,90;other 9\n' +
-    'ordinal;bal fil fr ga hy lo mo ms ro tl vi;one 1 n=1;other 0\n' +
-    'ordinal;be;few 2 n%10=2,3&n%100!=12,13;other 0\n' +
-    'ordinal;bg;one 1 i%10=1&i%100!=11;two 2 i%10=2&i%100!=12;few 3 i%10=3,4&i%100!=13,14;other 0\n' +
-    'ordinal;blo;zero 0 i=0;one 1 i=1;few 2 i=2,3,4,5,6;other 7\n' +
-    'ordinal;ca;one 1 n=1,3;two 2 n=2;few 4 n=4;other 0\n' +
-    'ordinal;cy;zero 0 n=0,7,8,9;one 1 n=1;two 2 n=2;few 3 n=3,4;many 5 n=5,6;other 10\n' +
-    'ordinal;en;one 1 n%10=1&n%100!=11;two 2 n%10=2&n%100!=12;few 3 n%10=3&n%100!=13;other 0\n' +
-    'ordinal;es;one 1 n%10=1,3&n%100!=11;other 0\n' +
-    'ordinal;gd;one 1 n=1,11;two 2 n=2,12;few 3 n=3,13;other 0\n' +
-    'ordinal;gu hi;one 1 n=1;two 2 n=2,3;few 4 n=4;many 6 n=6;other 0\n' +
-    'ordinal;hu;one 1 n=1,5;other 0\n' +
-    'ordinal;it lld sc vec;many 8 n=11,8,80,800;other 0\n' +
-    'ordinal;ka;one 1 i=1;many 0 i=0|i%100=2..20,40,60,80;other 21\n' +
-    'ordinal;kk;many 6 n%10=6|n%10=9|n%10=0&n!=0;other 0\n' +
-    'ordinal;kok mr;one 1 n=1;two 2 n=2,3;few 4 n=4;other 0\n' +
-    'ordinal;kw;one 1 n=1..4|n%100=1..4,21..24,41..44,61..64,81..84;many 5 n=5|n%100=5;other 0\n' +
-    'ordinal;lij scn;many 8 n=11,8,80..89,800..899;other 0\n' +
-    'ordinal;mk;one 1 i%10=1&i%100!=11;two 2 i%10=2&i%100!=12;many 7 i%10=7,8&i%100!=17,18;other 0\n' +
-    'ordinal;ne;one 1 n=1..4;other 0\n' +
-    'ordinal;or;one 1 n=1,5,7..9;two 2 n=2,3;few 4 n=4;many 6 n=6;other 0\n' +
-    'ordinal;sq;one 1 n=1;many 4 n%10=4&n%100!=14;other 0\n' +
-    'ordinal;sv;one 1 n%10=1,2&n%100!=11,12;other 0\n' +
-    'ordinal;tk;few 6 n%10=6,9|n=10;other 0\n' +
-    'ordinal;uk;few 3 n%10=3&n%100!=13;other 0\n' +
-    'rtl-script;adlm arab armi avst chrs cprt elym gara hatr hebr hung khar lydi mand mani mend merc mero narb nbat nkoo orkh ougr palm phli phlp phnx prti rohg samr sarb sidt sogd sogo syrc thaa yezi\n' +
-    'rtl;aao abh abv acm acq acw acx adf ae aeb aec aee aeq afb aib aii aij aiq amw apc apd ar arc arq ars ary arz ask atn auj auz avd avl ayh ayl ayn ayp az-iq az-ir azb bal bdz bej bft bgn bgp bhe bhm bhn bjf bjm bqi brh brk bsh bsk chg cja ckb clh czk dcc def deh dgl dmk dml dv ecy esh fa fay faz fia fub gbz ggg gha ghr gig gjk gju glh glk grr gwc gwf gwt gzi ha-cm ha-sd hac haz hbo he hkh hnd hno hoh hrt hrz hss huy isk itk iw jad jat jbe jbn jdg ji jnd jog jpa jpr jrb jye kbu kby kcy kfm khw kk-af kk-cn kk-ir kk-mn klj kmz kqd ks ktl ku-iq ku-ir ku-lb kvx kxp ky-cn lad lah lhs lki lrc lrk lrl lsa lsd lss luv luz mby mde mey mfa mfi mhj mid mki mnj ms-cc mve mvy myz mzb mzn nli nlm nqo ntz nyq oar obm odk omy oru ota otk oui pa-pk pal pbt pgd phl phn phr phv plk prc prd prx ps psh psi pst qxq rdb rhg rmt sam sbn scl sd sdb sdf sdg sdh sds sgr sgy shd shm shu shv siy siz skr smp smy sog sqo sqt srh srz ssh sts swb syc syn syr tg-pk tjo tks tmr tov tra trg trm trw ug ur ush uz-af uzs vaf vgr vmh wbk wne wni wsv xco xhe xka xkc xkj xkp xld xly xmn xmr xna xpr xsa xsd xvi ydg yhd yi yih yud zba zdj zrp zum\n' +
-    'ltr;mey-sn sd-in ug-kz ug-mn\n' +
+    'cardinal;af an asa az bal bem bez bg brx ce cgg chr ckb dv ee el eo eu fo fur gsw ha haw hu jgo jmc ka kaj kcg kk kkj kl ks ksb ku ky lb lg mas mgo ml mn mr nah nb nd ne nn nnh no nr ny nyn om or os pap ps rm rof rwk saq sd sdh seh sn so sq ss ssy st syr ta te teo tig tk tn tr ts ug uz ve vo vun wae xh xog;one 1/1.0,1.00,1.000,1.0000 n=1;other 0,2~16,100,1000,10000,100000,1000000\u2026/0.0~0.9,1.1~1.6,10.0,100.0,1000.0,10000.0,100000.0,1000000.0\u2026\n' +
+    'cardinal;ak bho csw guw ln mg nso pa ti wa;one 0,1/0.0,1.0,0.00,1.00,0.000,1.000,0.0000,1.0000 n=0..1;other 2~17,100,1000,10000,100000,1000000\u2026/0.1~0.9,1.1~1.7,10.0,100.0,1000.0,10000.0,100000.0,1000000.0\u2026\n' +
+    'cardinal;am as bn doi fa gu hi kn kok pcm tg vi zu;one 0,1/0.0~1.0,0.00~0.04 i=0|n=1;other 2~17,100,1000,10000,100000,1000000\u2026/1.1~2.6,10.0,100.0,1000.0,10000.0,100000.0,1000000.0\u2026\n' +
+    'cardinal;ar ars;zero 0/0.0,0.00,0.000,0.0000 n=0;one 1/1.0,1.00,1.000,1.0000 n=1;two 2/2.0,2.00,2.000,2.0000 n=2;few 3~10,103~110,1003\u2026/3.0,4.0,5.0,6.0,7.0,8.0,9.0,10.0\u2026 n%100=3..10;many 11~26,111,1011\u2026/11.0,12.0,13.0,14.0,15.0,16.0,17.0,18.0\u2026 n%100=11..99;other 100~102,200~202,300~302,400~402,500~502,600,1000,10000\u2026/0.1~0.9,1.1~1.7,10.1,100.0,1000.0,10000.0,100000.0,1000000.0\u2026\n' +
+    'cardinal;ast de en et fi fy ia ie io lij nl sc sv sw ur yi;one 1/ i=1&v=0;other 0,2~16,100,1000,10000,100000,1000000\u2026/0.0~1.5,10.0,100.0,1000.0,10000.0,100000.0,1000000.0\u2026\n' +
+    'cardinal;be;one 1,21,31,41,51,61,71,81\u2026/1.0,21.0,31.0,41.0,51.0,61.0,71.0,81.0\u2026 n%10=1&n%100!=11;few 2~4,22~24,32~34,42~44,52~54,62,102,1002\u2026/2.0,3.0,4.0,22.0,23.0,24.0,32.0,33.0\u2026 n%10=2..4&n%100!=12..14;many 0,5~19,100,1000,10000,100000,1000000\u2026/0.0,5.0,6.0,7.0,8.0,9.0,10.0,11.0\u2026 n%10=0|n%10=5..9|n%100=11..14;other /0.1~0.9,1.1~1.7,10.1,100.1,1000.1\u2026\n' +
+    'cardinal;blo cv ksh;zero 0/0.0,0.00,0.000,0.0000 n=0;one 1/1.0,1.00,1.000,1.0000 n=1;other 2~17,100,1000,10000,100000,1000000\u2026/0.1~0.9,1.1~1.7,10.0,100.0,1000.0,10000.0,100000.0,1000000.0\u2026\n' +
+    'cardinal;und;other 0~15,100,1000,10000,100000,1000000\u2026/0.0~1.5,10.0,100.0,1000.0,10000.0,100000.0,1000000.0\u2026\n' +
+    'cardinal;br;one 1,21,31,41,51,61,81,101\u2026/1.0,21.0,31.0,41.0,51.0,61.0,81.0,101.0\u2026 n%10=1&n%100!=11,71,91;two 2,22,32,42,52,62,82,102\u2026/2.0,22.0,32.0,42.0,52.0,62.0,82.0,102.0\u2026 n%10=2&n%100!=12,72,92;few 3,4,9,23,24,29,33,34\u2026/3.0,4.0,9.0,23.0,24.0,29.0,33.0,34.0\u2026 n%10=3..4,9&n%100!=10..19,70..79,90..99;many 1000000\u2026/1000000.0,1000000.00,1000000.000,1000000.0000\u2026 n!=0&n%1000000=0;other 0,5~8,10~20,100,1000,10000,100000\u2026/0.0~0.9,1.1~1.6,10.0,100.0,1000.0,10000.0,100000.0\u2026\n' +
+    'cardinal;bs hr sh sr;one 1,21,31,41,51,61,71,81\u2026/0.1,1.1,2.1,3.1,4.1,5.1,6.1,7.1\u2026 v=0&i%10=1&i%100!=11|f%10=1&f%100!=11;few 2~4,22~24,32~34,42~44,52~54,62,102,1002\u2026/0.2~0.4,1.2~1.4,2.2~2.4,3.2~3.4,4.2~4.4,5.2,10.2,100.2\u2026 v=0&i%10=2..4&i%100!=12..14|f%10=2..4&f%100!=12..14;other 0,5~19,100,1000,10000,100000,1000000\u2026/0.0,0.5~1.0,1.5~2.0,2.5~2.7,10.0,100.0,1000.0,10000.0\u2026\n' +
+    'cardinal;ca gl it lld pt-ao pt-ch pt-cv pt-fr pt-gq pt-gw pt-lu pt-mo pt-mz pt-pt pt-st pt-tl scn vec;one 1/ i=1&v=0;many 1000000\u2026/\u2026 e=0&i!=0&i%1000000=0&v=0|e!=0..5;other 0,2~16,100,1000,10000,100000\u2026/0.0~1.5,10.0,100.0,1000.0,10000.0,100000.0,1000000.0\u2026\n' +
+    'cardinal;ceb fil tl;one 0~3,5,7,8,10~13,15,17,18\u2026/0.0~0.3,0.5,0.7,0.8,1.0~1.3,1.5,1.7,1.8\u2026 v=0&i=1,2,3|v=0&i%10!=4,6,9|v!=0&f%10!=4,6,9;other 4,6,9,14,16,19,24,26\u2026/0.4,0.6,0.9,1.4,1.6,1.9,2.4,2.6\u2026\n' +
+    'cardinal;cs sk;one 1/ i=1&v=0;few 2~4/ i=2..4&v=0;many /0.0~1.5,10.0,100.0,1000.0,10000.0,100000.0,1000000.0\u2026 v!=0;other 0,5~19,100,1000,10000,100000,1000000\u2026/\n' +
+    'cardinal;cy;zero 0/0.0,0.00,0.000,0.0000 n=0;one 1/1.0,1.00,1.000,1.0000 n=1;two 2/2.0,2.00,2.000,2.0000 n=2;few 3/3.0,3.00,3.000,3.0000 n=3;many 6/6.0,6.00,6.000,6.0000 n=6;other 4,5,7~20,100,1000,10000,100000,1000000\u2026/0.1~0.9,1.1~1.7,10.0,100.0,1000.0,10000.0,100000.0,1000000.0\u2026\n' +
+    'cardinal;da;one 1/0.1~1.6 n=1|t!=0&i=0,1;other 0,2~16,100,1000,10000,100000,1000000\u2026/0.0,2.0~3.4,10.0,100.0,1000.0,10000.0,100000.0,1000000.0\u2026\n' +
+    'cardinal;dsb hsb;one 1,101,201,301,401,501,601,701\u2026/0.1,1.1,2.1,3.1,4.1,5.1,6.1,7.1\u2026 v=0&i%100=1|f%100=1;two 2,102,202,302,402,502,602,702\u2026/0.2,1.2,2.2,3.2,4.2,5.2,6.2,7.2\u2026 v=0&i%100=2|f%100=2;few 3,4,103,104,203,204,303,304\u2026/0.3,0.4,1.3,1.4,2.3,2.4,3.3,3.4\u2026 v=0&i%100=3..4|f%100=3..4;other 0,5~19,100,1000,10000,100000,1000000\u2026/0.0,0.5~1.0,1.5~2.0,2.5~2.7,10.0,100.0,1000.0,10000.0\u2026\n' +
+    'cardinal;es;one 1/1.0,1.00,1.000,1.0000 n=1;many 1000000\u2026/\u2026 e=0&i!=0&i%1000000=0&v=0|e!=0..5;other 0,2~16,100,1000,10000,100000\u2026/0.0~0.9,1.1~1.6,10.0,100.0,1000.0,10000.0,100000.0,1000000.0\u2026\n' +
+    'cardinal;ff hy kab;one 0,1/0.0~1.5 i=0,1;other 2~17,100,1000,10000,100000,1000000\u2026/2.0~3.5,10.0,100.0,1000.0,10000.0,100000.0,1000000.0\u2026\n' +
+    'cardinal;fr pt;one 0,1/0.0~1.5 i=0..1;many 1000000\u2026/\u2026 e=0&i!=0&i%1000000=0&v=0|e!=0..5;other 2~17,100,1000,10000,100000\u2026/2.0~3.5,10.0,100.0,1000.0,10000.0,100000.0,1000000.0\u2026\n' +
+    'cardinal;ga;one 1/1.0,1.00,1.000,1.0000 n=1;two 2/2.0,2.00,2.000,2.0000 n=2;few 3~6/3.0,4.0,5.0,6.0,3.00,4.00,5.00,6.00\u2026 n=3..6;many 7~10/7.0,8.0,9.0,10.0,7.00,8.00,9.00,10.00\u2026 n=7..10;other 0,11~25,100,1000,10000,100000,1000000\u2026/0.0~0.9,1.1~1.6,10.1,100.0,1000.0,10000.0,100000.0,1000000.0\u2026\n' +
+    'cardinal;gd;one 1,11/1.0,11.0,1.00,11.00,1.000,11.000,1.0000 n=1,11;two 2,12/2.0,12.0,2.00,12.00,2.000,12.000,2.0000 n=2,12;few 3~10,13~19/3.0,4.0,5.0,6.0,7.0,8.0,9.0,10.0\u2026 n=3..10,13..19;other 0,20~34,100,1000,10000,100000,1000000\u2026/0.0~0.9,1.1~1.6,10.1,100.0,1000.0,10000.0,100000.0,1000000.0\u2026\n' +
+    'cardinal;gv;one 1,11,21,31,41,51,61,71\u2026/ v=0&i%10=1;two 2,12,22,32,42,52,62,72\u2026/ v=0&i%10=2;few 0,20,40,60,80,100,120,140\u2026/ v=0&i%100=0,20,40,60,80;many /0.0~1.5,10.0,100.0,1000.0,10000.0,100000.0,1000000.0\u2026 v!=0;other 3~10,13~19,23,103,1003\u2026/\n' +
+    'cardinal;he;one 1/0.0~0.9,0.00~0.05 i=1&v=0|i=0&v!=0;two 2/ i=2&v=0;other 0,3~17,100,1000,10000,100000,1000000\u2026/1.0~2.5,10.0,100.0,1000.0,10000.0,100000.0,1000000.0\u2026\n' +
+    'cardinal;is;one 1,21,31,41,51,61,71,81\u2026/0.1,1.0,1.1,2.1,3.1,4.1,5.1,6.1\u2026 t=0&i%10=1&i%100!=11|t%10=1&t%100!=11;other 0,2~16,100,1000,10000,100000,1000000\u2026/0.0,0.2~0.9,1.2~1.8,10.0,100.0,1000.0,10000.0,100000.0\u2026\n' +
+    'cardinal;iu naq sat se sma smi smj smn sms;one 1/1.0,1.00,1.000,1.0000 n=1;two 2/2.0,2.00,2.000,2.0000 n=2;other 0,3~17,100,1000,10000,100000,1000000\u2026/0.0~0.9,1.1~1.6,10.0,100.0,1000.0,10000.0,100000.0,1000000.0\u2026\n' +
+    'cardinal;kw;zero 0/0.0,0.00,0.000,0.0000 n=0;one 1/1.0,1.00,1.000,1.0000 n=1;two 2,22,42,62,82,102,122,142\u2026/2.0,22.0,42.0,62.0,82.0,102.0,122.0,142.0\u2026 n%100=2,22,42,62,82|n%1000=0&n%100000=1000..20000,40000,60000,80000|n!=0&n%1000000=100000;few 3,23,43,63,83,103,123,143\u2026/3.0,23.0,43.0,63.0,83.0,103.0,123.0,143.0\u2026 n%100=3,23,43,63,83;many 21,41,61,81,101,121,141,161\u2026/21.0,41.0,61.0,81.0,101.0,121.0,141.0,161.0\u2026 n!=1&n%100=1,21,41,61,81;other 4~19,100,1004,1000000\u2026/0.1~0.9,1.1~1.7,10.0,100.0,1000.1,1000000.0\u2026\n' +
+    'cardinal;lag;zero 0/0.0,0.00,0.000,0.0000 n=0;one 1/0.1~1.6 i=0,1&n!=0;other 2~17,100,1000,10000,100000,1000000\u2026/2.0~3.5,10.0,100.0,1000.0,10000.0,100000.0,1000000.0\u2026\n' +
+    'cardinal;lt;one 1,21,31,41,51,61,71,81\u2026/1.0,21.0,31.0,41.0,51.0,61.0,71.0,81.0\u2026 n%10=1&n%100!=11..19;few 2~9,22~29,102,1002\u2026/2.0,3.0,4.0,5.0,6.0,7.0,8.0,9.0\u2026 n%10=2..9&n%100!=11..19;many /0.1~0.9,1.1~1.7,10.1,100.1,1000.1\u2026 f!=0;other 0,10~20,30,40,50,60,100,1000\u2026/0.0,10.0,11.0,12.0,13.0,14.0,15.0,16.0\u2026\n' +
+    'cardinal;lv prg;zero 0,10~20,30,40,50,60,100,1000\u2026/0.0,10.0,11.0,12.0,13.0,14.0,15.0,16.0\u2026 n%10=0|n%100=11..19|v=2&f%100=11..19;one 1,21,31,41,51,61,71,81\u2026/0.1,1.0,1.1,2.1,3.1,4.1,5.1,6.1\u2026 n%10=1&n%100!=11|v=2&f%10=1&f%100!=11|v!=2&f%10=1;other 2~9,22~29,102,1002\u2026/0.2~0.9,1.2~1.9,10.2,100.2,1000.2\u2026\n' +
+    'cardinal;mk;one 1,21,31,41,51,61,71,81\u2026/0.1,1.1,2.1,3.1,4.1,5.1,6.1,7.1\u2026 v=0&i%10=1&i%100!=11|f%10=1&f%100!=11;other 0,2~16,100,1000,10000,100000,1000000\u2026/0.0,0.2~1.0,1.2~1.7,10.0,100.0,1000.0,10000.0,100000.0\u2026\n' +
+    'cardinal;mo ro;one 1/ i=1&v=0;few 0,2~16,101,1001\u2026/0.0~1.5,10.0,100.0,1000.0,10000.0,100000.0,1000000.0\u2026 v!=0|n=0|n!=1&n%100=1..19;other 20~35,100,1000,10000,100000,1000000\u2026/\n' +
+    'cardinal;mt;one 1/1.0,1.00,1.000,1.0000 n=1;two 2/2.0,2.00,2.000,2.0000 n=2;few 0,3~10,103~109,1003\u2026/0.0,3.0,4.0,5.0,6.0,7.0,8.0,9.0\u2026 n=0|n%100=3..10;many 11~19,111~117,1011\u2026/11.0,12.0,13.0,14.0,15.0,16.0,17.0,18.0\u2026 n%100=11..19;other 20~35,100,1000,10000,100000,1000000\u2026/0.1~0.9,1.1~1.7,10.1,100.0,1000.0,10000.0,100000.0,1000000.0\u2026\n' +
+    'cardinal;pl;one 1/ i=1&v=0;few 2~4,22~24,32~34,42~44,52~54,62,102,1002\u2026/ v=0&i%10=2..4&i%100!=12..14;many 0,5~19,100,1000,10000,100000,1000000\u2026/ v=0&i!=1&i%10=0..1|v=0&i%10=5..9|v=0&i%100=12..14;other /0.0~1.5,10.0,100.0,1000.0,10000.0,100000.0,1000000.0\u2026\n' +
+    'cardinal;ru uk;one 1,21,31,41,51,61,71,81\u2026/ v=0&i%10=1&i%100!=11;few 2~4,22~24,32~34,42~44,52~54,62,102,1002\u2026/ v=0&i%10=2..4&i%100!=12..14;many 0,5~19,100,1000,10000,100000,1000000\u2026/ v=0&i%10=0|v=0&i%10=5..9|v=0&i%100=11..14;other /0.0~1.5,10.0,100.0,1000.0,10000.0,100000.0,1000000.0\u2026\n' +
+    'cardinal;sgs;one 1,21,31,41,51,61,71,81\u2026/1.0,21.0,31.0,41.0,51.0,61.0,71.0,81.0\u2026 n%10=1&n%100!=11;two 2/2.0,2.00,2.000,2.0000 n=2;few 3~9,22~29,32,102,1002\u2026/3.0,4.0,5.0,6.0,7.0,8.0,9.0,22.0\u2026 n!=2&n%10=2..9&n%100!=11..19;many /0.1~0.9,1.1~1.7,10.1,100.1,1000.1\u2026 f!=0;other 0,10~20,30,40,50,60,100,1000\u2026/0.0,10.0,11.0,12.0,13.0,14.0,15.0,16.0\u2026\n' +
+    'cardinal;shi;one 0,1/0.0~1.0,0.00~0.04 i=0|n=1;few 2~10/2.0,3.0,4.0,5.0,6.0,7.0,8.0,9.0\u2026 n=2..10;other 11~26,100,1000,10000,100000,1000000\u2026/1.1~1.9,2.1~2.7,10.1,100.0,1000.0,10000.0,100000.0,1000000.0\u2026\n' +
+    'cardinal;si;one 0,1/0.0,0.1,1.0,0.00,0.01,1.00,0.000,0.001\u2026 n=0,1|i=0&f=1;other 2~17,100,1000,10000,100000,1000000\u2026/0.2~0.9,1.1~1.8,10.0,100.0,1000.0,10000.0,100000.0,1000000.0\u2026\n' +
+    'cardinal;sl;one 1,101,201,301,401,501,601,701\u2026/ v=0&i%100=1;two 2,102,202,302,402,502,602,702\u2026/ v=0&i%100=2;few 3,4,103,104,203,204,303,304\u2026/0.0~1.5,10.0,100.0,1000.0,10000.0,100000.0,1000000.0\u2026 v=0&i%100=3..4|v!=0;other 0,5~19,100,1000,10000,100000,1000000\u2026/\n' +
+    'cardinal;tzm;one 0,1,11~24/0.0,1.0,11.0,12.0,13.0,14.0,15.0,16.0\u2026 n=0..1|n=11..99;other 2~10,100~106,1000,10000,100000,1000000\u2026/0.1~0.9,1.1~1.7,10.0,100.0,1000.0,10000.0,100000.0,1000000.0\u2026\n' +
+    'ordinal;af;few 2~17,102,1002\u2026/ i%100=2..19;other 0,1,20~33,100,1000,10000,100000,1000000\u2026/\n' +
+    'ordinal;und;other 0~15,100,1000,10000,100000,1000000\u2026/\n' +
+    'ordinal;as bn;one 1,5,7~10/ n=1,5,7,8,9,10;two 2,3/ n=2,3;few 4/ n=4;many 6/ n=6;other 0,11~25,100,1000,10000,100000,1000000\u2026/\n' +
+    'ordinal;az;one 1,2,5,7,8,11,12,15\u2026/ i%10=1,2,5,7,8|i%100=20,50,70,80;few 3,4,13,14,23,24,33,34\u2026/ i%10=3,4|i%1000=100,200,300,400,500,600,700,800,900;many 0,6,16,26,36,40,46,56\u2026/ i=0|i%10=6|i%100=40,60,90;other 9,10,19,29,30,39,49,59\u2026/\n' +
+    'ordinal;bal fil fr ga hy lo mo ms ro tl vi;one 1/ n=1;other 0,2~16,100,1000,10000,100000,1000000\u2026/\n' +
+    'ordinal;be;few 2,3,22,23,32,33,42,43\u2026/ n%10=2,3&n%100!=12,13;other 0,1,4~17,100,1000,10000,100000,1000000\u2026/\n' +
+    'ordinal;bg;one 1,21,31,41,51,61,71,81\u2026/ i%10=1&i%100!=11;two 2,22,32,42,52,62,72,82\u2026/ i%10=2&i%100!=12;few 3,4,23,24,33,34,43,44\u2026/ i%10=3,4&i%100!=13,14;other 0,5~19,100,1000,10000,100000,1000000\u2026/\n' +
+    'ordinal;blo;zero 0/ i=0;one 1/ i=1;few 2~6/ i=2,3,4,5,6;other 7~22,100,1000,10000,100000,1000000\u2026/\n' +
+    'ordinal;ca;one 1,3/ n=1,3;two 2/ n=2;few 4/ n=4;other 0,5~19,100,1000,10000,100000,1000000\u2026/\n' +
+    'ordinal;cy;zero 0,7~9/ n=0,7,8,9;one 1/ n=1;two 2/ n=2;few 3,4/ n=3,4;many 5,6/ n=5,6;other 10~25,100,1000,10000,100000,1000000\u2026/\n' +
+    'ordinal;en;one 1,21,31,41,51,61,71,81\u2026/ n%10=1&n%100!=11;two 2,22,32,42,52,62,72,82\u2026/ n%10=2&n%100!=12;few 3,23,33,43,53,63,73,83\u2026/ n%10=3&n%100!=13;other 0,4~18,100,1000,10000,100000,1000000\u2026/\n' +
+    'ordinal;es;one 1,3,13,21,23,31,33,41\u2026/ n%10=1,3&n%100!=11;other 0,2,4~12,14~18,100,1000,10000,100000\u2026/\n' +
+    'ordinal;gd;one 1,11/ n=1,11;two 2,12/ n=2,12;few 3,13/ n=3,13;other 0,4~10,14~21,100,1000,10000,100000,1000000\u2026/\n' +
+    'ordinal;gu hi;one 1/ n=1;two 2,3/ n=2,3;few 4/ n=4;many 6/ n=6;other 0,5,7~20,100,1000,10000,100000,1000000\u2026/\n' +
+    'ordinal;hu;one 1,5/ n=1,5;other 0,2~4,6~17,100,1000,10000,100000,1000000\u2026/\n' +
+    'ordinal;it lld sc vec;many 8,11,80,800/ n=11,8,80,800;other 0~7,9,10,12~17,100,1000,10000,100000\u2026/\n' +
+    'ordinal;ka;one 1/ i=1;many 0,2~16,102,1002\u2026/ i=0|i%100=2..20,40,60,80;other 21~36,100,1000,10000,100000,1000000\u2026/\n' +
+    'ordinal;kk;many 6,9,10,16,19,20,26,29\u2026/ n%10=6|n%10=9|n%10=0&n!=0;other 0~5,7,8,11~15,17,18,21,101\u2026/\n' +
+    'ordinal;kok mr;one 1/ n=1;two 2,3/ n=2,3;few 4/ n=4;other 0,5~19,100,1000,10000,100000,1000000\u2026/\n' +
+    'ordinal;kw;one 1~4,21~24,41~44,61~64,101,1001\u2026/ n=1..4|n%100=1..4,21..24,41..44,61..64,81..84;many 5,105,205,305,405,505,605,705\u2026/ n=5|n%100=5;other 0,6~20,100,1000,10000,100000,1000000\u2026/\n' +
+    'ordinal;lij scn;many 8,11,80~89,800~803/ n=11,8,80..89,800..899;other 0~7,9,10,12~17,100,1000,10000,100000\u2026/\n' +
+    'ordinal;mk;one 1,21,31,41,51,61,71,81\u2026/ i%10=1&i%100!=11;two 2,22,32,42,52,62,72,82\u2026/ i%10=2&i%100!=12;many 7,8,27,28,37,38,47,48\u2026/ i%10=7,8&i%100!=17,18;other 0,3~6,9~19,100,1000,10000,100000,1000000\u2026/\n' +
+    'ordinal;ne;one 1~4/ n=1..4;other 0,5~19,100,1000,10000,100000,1000000\u2026/\n' +
+    'ordinal;or;one 1,5,7~9/ n=1,5,7..9;two 2,3/ n=2,3;few 4/ n=4;many 6/ n=6;other 0,10~24,100,1000,10000,100000,1000000\u2026/\n' +
+    'ordinal;sq;one 1/ n=1;many 4,24,34,44,54,64,74,84\u2026/ n%10=4&n%100!=14;other 0,2,3,5~17,100,1000,10000,100000\u2026/\n' +
+    'ordinal;sv;one 1,2,21,22,31,32,41,42\u2026/ n%10=1,2&n%100!=11,12;other 0,3~17,100,1000,10000,100000,1000000\u2026/\n' +
+    'ordinal;tk;few 6,9,10,16,19,26,29,36\u2026/ n%10=6,9|n=10;other 0~5,7,8,11~15,17,18,20,100\u2026/\n' +
+    'ordinal;uk;few 3,23,33,43,53,63,73,83\u2026/ n%10=3&n%100!=13;other 0~2,4~16,100,1000,10000,100000,1000000\u2026/\n' +
     'percent;ar;0\u200e%\u200e\n' +
     'percent;ar-bh ar-dj ar-eg ar-er ar-il ar-iq ar-jo ar-km ar-kw ar-lb ar-mr ar-om ar-ps ar-qa ar-sa ar-sd ar-so ar-ss ar-sy ar-td ar-ye sd;0\u066a\u061c\n' +
     'percent;bas be br bua ca ce cs cv da de dsb dua dz en-at en-de en-dk en-fi en-no en-se es fi fo fr gl gsw hr hsb kl ksh lb lt mk nb nds nn no qu rn ro ru se sk sl smn sv tk tt zgh;0\u00a0%\n' +

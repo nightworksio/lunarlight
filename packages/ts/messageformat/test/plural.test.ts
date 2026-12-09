@@ -51,6 +51,7 @@ test('the categories have their first numbers', () => {
         ['other', '0'],
     ]);
     expect(PluralRules.cardinal('tlh').categories()).toEqual([['other', '0']]);
+    expect(PluralRules.cardinal('ja').categories()).toEqual([['other', '0']]);
     for (const none of ['und', 'x-abc', 'i-default']) {
         expect(PluralRules.cardinal(none).categories()).toEqual([['other', '0']]);
     }
@@ -60,6 +61,30 @@ test('the categories have their first numbers', () => {
             .categories()
             .map(([category]) => category),
     ).toEqual(['one', 'many', 'other']);
+});
+
+test("each category has CLDR's samples", () => {
+    const written = ({ first, last }: { first: string; last: string }): string =>
+        first === last ? first : `${first}~${last}`;
+    const russian = new Map(PluralRules.cardinal('ru').samples());
+    expect([...russian.keys()]).toEqual(['one', 'few', 'many', 'other']);
+    const one = russian.get('one');
+    expect(one?.integers.map(written)).toEqual(['1', '21', '31', '41', '51', '61', '71', '81']);
+    expect(one?.moreIntegers).toBe(true);
+    expect(one?.decimals).toEqual([]);
+    expect(one?.moreDecimals).toBe(false);
+    expect(russian.get('few')?.integers[0]).toEqual({ first: '2', last: '4' });
+    expect(russian.get('other')?.integers).toEqual([]);
+    const many = new Map(PluralRules.cardinal('fr').samples()).get('many');
+    expect(many?.integers.map(written)).toEqual(['1000000']);
+    expect(many?.moreIntegers).toBe(true);
+    expect(many?.decimals).toEqual([]);
+    expect(many?.moreDecimals).toBe(true);
+    expect(
+        PluralRules.ordinal('xx')
+            .samples()
+            .map(([category]) => category),
+    ).toEqual(['other']);
 });
 
 test('what is no number is refused', () => {
