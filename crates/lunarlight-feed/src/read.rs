@@ -22,7 +22,7 @@ use crate::{json, xml};
 /// the limits allow, and [`Kind::TooMany`] for a feed with more entries than
 /// the options allow.
 pub fn read(bytes: &[u8], options: &Options) -> Result<Feed, Error> {
-    let most = options.limits.bytes();
+    let most = options.limits.most_bytes();
     if bytes.len() > most {
         let read = bytes.get(..most).unwrap_or(bytes);
         return Err(Error::new(

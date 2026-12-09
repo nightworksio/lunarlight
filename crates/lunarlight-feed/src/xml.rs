@@ -26,7 +26,7 @@ use space::{Scopes, Space};
 
 /// Reads `text`, which starts as XML, as a feed.
 pub(crate) fn read(text: &str, options: &Options) -> Result<Feed, Error> {
-    let xml = lunarlight_xml::Options::new(options.limits.depth())
+    let xml = lunarlight_xml::Options::new(options.limits.most_depth())
         .doctype(Doctype::Named)
         .entities(Entities::Html);
     let mut reader = Reader::new(text, xml);
