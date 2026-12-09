@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "percent/text/escapes",
+  "input": {
+    "text": "a%2Fb%2fc"
+  },
+  "expect": {
+    "ok": "a/b/c"
+  }
+}

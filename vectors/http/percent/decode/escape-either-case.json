@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "percent/decode/escape-either-case",
+  "input": {
+    "text": "a%2Fb%2fc"
+  },
+  "expect": {
+    "ok": [
+      97,
+      47,
+      98,
+      47,
+      99
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "percent/decode/percent-at-end",
+  "input": {
+    "text": "100%"
+  },
+  "expect": {
+    "ok": [
+      49,
+      48,
+      48,
+      37
+    ]
+  }
+}

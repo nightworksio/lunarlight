@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "percent/decode/raw-beyond-ascii",
+  "input": {
+    "text": "é"
+  },
+  "expect": {
+    "ok": [
+      195,
+      169
+    ]
+  }
+}

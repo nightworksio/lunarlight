@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "percent/text/bad-continuation",
+  "input": {
+    "text": "a%C3%28"
+  },
+  "expect": {
+    "ok": {
+      "kind": "text",
+      "at": 1
+    }
+  }
+}

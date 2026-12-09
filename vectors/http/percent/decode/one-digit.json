@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "percent/decode/one-digit",
+  "input": {
+    "text": "%4"
+  },
+  "expect": {
+    "ok": [
+      37,
+      52
+    ]
+  }
+}

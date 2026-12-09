@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "percent/decode/percent-before-escape",
+  "input": {
+    "text": "%%41"
+  },
+  "expect": {
+    "ok": [
+      37,
+      65
+    ]
+  }
+}

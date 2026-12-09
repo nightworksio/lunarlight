@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "percent/decode/utf8",
+  "input": {
+    "text": "%C3%A9"
+  },
+  "expect": {
+    "ok": [
+      195,
+      169
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "percent/text/not-utf8",
+  "input": {
+    "text": "%FF"
+  },
+  "expect": {
+    "ok": {
+      "kind": "text",
+      "at": 0
+    }
+  }
+}

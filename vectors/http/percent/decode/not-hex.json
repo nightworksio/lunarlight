@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "percent/decode/not-hex",
+  "input": {
+    "text": "%zz%4g"
+  },
+  "expect": {
+    "ok": [
+      37,
+      122,
+      122,
+      37,
+      52,
+      103
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "percent/encode/kept-beyond-ascii-ignored",
+  "input": {
+    "text": "é",
+    "kept": "é"
+  },
+  "expect": {
+    "ok": "%C3%A9"
+  }
+}

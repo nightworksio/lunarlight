@@ -76,6 +76,18 @@
 //! has none. Where the fields are refused, `expect` is its kind:
 //! `too_long`, `too_many` or `malformed`.
 //!
+//! A case of `percent/` has `text` in its `input`.
+//!
+//! - `percent/encode/…`: `input` may add `kept`, ASCII characters kept as
+//!   they are beside the unreserved ones. `expect` is `{ "ok": <text> }`,
+//!   the text's UTF-8 percent-encoded.
+//! - `percent/decode/…`: `expect` is `{ "ok": [ … ] }`, the bytes the text
+//!   decodes to, read leniently: a `%` that starts no escape is itself.
+//! - `percent/text/…`: `expect` is `{ "ok": <text> }`, what the text
+//!   decodes to read strictly, or `{ "ok": { "kind", "at" } }` where it is
+//!   refused: `escape` at a `%` that starts no escape, or `text` where the
+//!   bytes it decodes to are no UTF-8, `at` the byte of the text.
+//!
 //! An error is its kind. A template is refused as `too_long`, `relative`,
 //! `character`, `empty_segment`, `dot_segment`, `unclosed`, `unopened`,
 //! `nested`, `name`, `repeated` or `adjacent`; it is not filled as
@@ -99,6 +111,7 @@ mod runner {
     use std::collections::BTreeMap;
 
     use lunarlight_http::base::origin_of;
+    use lunarlight_http::percent;
     use lunarlight_http::reference::resolve;
     use lunarlight_http::structured::{
         Bare, Item, Member, Parameters, StructuredError, parse_dictionary,
@@ -140,6 +153,7 @@ mod runner {
         endpoint: Option<bool>,
         url: Option<String>,
         status: Option<u16>,
+        kept: Option<String>,
     }
 
     /// The answer to a vector of `case`, as a vector holds it.
@@ -193,6 +207,9 @@ mod runner {
                 Ok(links) => json!({ "ok": links.iter().map(link_of).collect::<Vec<_>>() }),
                 Err(refused) => json!({ "error": refused.kind() }),
             };
+        }
+        if case.starts_with("percent/") {
+            return percent(case, input);
         }
         if case.starts_with("resolve/") {
             let base = input.base.as_deref().expect("the vector names a base");
@@ -315,6 +332,27 @@ mod runner {
                 "query": base.query(),
             } }),
             Err(refused) => json!({ "error": refused.kind() }),
+        }
+    }
+
+    /// The answer to a vector of `case` below `percent/`.
+    fn percent(case: &str, input: &Input) -> Json {
+        let text = input.text.as_deref().expect("the vector names a text");
+        if case.starts_with("percent/encode/") {
+            let kept = input.kept.as_deref().unwrap_or_default();
+            let kept = percent::Kept::UNRESERVED.with(kept.as_bytes());
+            return json!({ "ok": percent::encode(text.as_bytes(), kept) });
+        }
+        if case.starts_with("percent/decode/") {
+            return json!({ "ok": percent::decode(text) });
+        }
+        assert!(
+            case.starts_with("percent/text/"),
+            "{case} is no kind of case this runner knows"
+        );
+        match percent::decode_text(text) {
+            Ok(text) => json!({ "ok": text }),
+            Err(refused) => json!({ "ok": { "kind": refused.kind(), "at": refused.at() } }),
         }
     }
 

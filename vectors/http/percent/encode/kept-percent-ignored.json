@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "percent/encode/kept-percent-ignored",
+  "input": {
+    "text": "100%",
+    "kept": "%"
+  },
+  "expect": {
+    "ok": "100%25"
+  }
+}

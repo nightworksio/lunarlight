@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "percent/text/three-byte-cut",
+  "input": {
+    "text": "%41%E2%82"
+  },
+  "expect": {
+    "ok": {
+      "kind": "text",
+      "at": 3
+    }
+  }
+}

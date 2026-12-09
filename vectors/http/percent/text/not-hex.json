@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "percent/text/not-hex",
+  "input": {
+    "text": "ab%zz"
+  },
+  "expect": {
+    "ok": {
+      "kind": "escape",
+      "at": 2
+    }
+  }
+}

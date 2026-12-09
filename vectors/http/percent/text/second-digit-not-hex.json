@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "percent/text/second-digit-not-hex",
+  "input": {
+    "text": "%4g"
+  },
+  "expect": {
+    "ok": {
+      "kind": "escape",
+      "at": 0
+    }
+  }
+}

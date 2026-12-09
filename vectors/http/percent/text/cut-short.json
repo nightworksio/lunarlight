@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "percent/text/cut-short",
+  "input": {
+    "text": "ab%C3"
+  },
+  "expect": {
+    "ok": {
+      "kind": "text",
+      "at": 2
+    }
+  }
+}

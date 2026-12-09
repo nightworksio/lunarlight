@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "percent/encode/sub-delims-escaped",
+  "input": {
+    "text": "!$&'()*,;=:@"
+  },
+  "expect": {
+    "ok": "%21%24%26%27%28%29%2A%2C%3B%3D%3A%40"
+  }
+}

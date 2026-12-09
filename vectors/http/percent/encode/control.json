@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "percent/encode/control",
+  "input": {
+    "text": "\u0000\u001f\u007f"
+  },
+  "expect": {
+    "ok": "%00%1F%7F"
+  }
+}

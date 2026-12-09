@@ -5,6 +5,8 @@
 use std::fmt;
 use std::str::FromStr;
 
+use crate::percent::{self, Kept};
+
 /// The most bytes of a template that are read. An endpoint's path is a few
 /// dozen; a template this long is not naming one.
 pub const MOST_BYTES: usize = 2048;
@@ -260,7 +262,9 @@ impl PathTemplate {
     /// parameter takes as little as the rest of the segment lets it: `a` is
     /// `x` and `b` is `y-z`. A value is as the path writes it, encoded. A
     /// path with a `.` or `..` segment, encoded or not, is none of the
-    /// template's, as the template has none.
+    /// template's, as the template has none. A value is decoded by
+    /// [`decode_text`](crate::percent::decode_text), which refuses one that
+    /// does not decode to one text.
     ///
     /// It takes time in proportion to the path's length.
     #[must_use]
@@ -506,20 +510,7 @@ fn is_dot(segment: &str) -> bool {
 /// to refuse where it is a whole segment, as [`PathTemplate::fill`] does.
 #[must_use]
 pub fn encode_segment(value: &str) -> String {
-    const HEX: &[u8; 16] = b"0123456789ABCDEF";
-    let mut encoded = String::with_capacity(value.len());
-    for byte in value.bytes() {
-        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
-            encoded.push(char::from(byte));
-        } else {
-            encoded.push('%');
-            for nibble in [byte >> 4, byte & 0x0F] {
-                let digit = HEX.get(usize::from(nibble)).copied().unwrap_or(b'0');
-                encoded.push(char::from(digit));
-            }
-        }
-    }
-    encoded
+    percent::encode(value.as_bytes(), Kept::UNRESERVED)
 }
 
 /// Shows the template as it is written: it names parameters, and holds

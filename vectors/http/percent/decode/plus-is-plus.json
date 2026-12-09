@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "percent/decode/plus-is-plus",
+  "input": {
+    "text": "a+b"
+  },
+  "expect": {
+    "ok": [
+      97,
+      43,
+      98
+    ]
+  }
+}

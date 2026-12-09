@@ -35,6 +35,9 @@ What is here:
 - `PathTemplate`, a path such as `/notes/{id}`: checked, matched
   against a path with its parameters named, and filled with values that
   `encode_segment` writes as text, below a base it cannot climb out of.
+- `percent`-encoding: one encoder that keeps the bytes a `Kept` set
+  names, a lenient decoder for a text a service wrote, and a strict one
+  for a value that has to mean one thing.
 - `Capped`, a body read a piece at a time and refused once it is
   longer than a request reads, for the client that reads a stream.
 - A `Base`, the URL a credential may be sent below: `https`, or

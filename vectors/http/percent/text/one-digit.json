@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "percent/text/one-digit",
+  "input": {
+    "text": "a%4"
+  },
+  "expect": {
+    "ok": {
+      "kind": "escape",
+      "at": 1
+    }
+  }
+}

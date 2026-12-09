@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "percent/text/utf8-escaped",
+  "input": {
+    "text": "caf%C3%A9"
+  },
+  "expect": {
+    "ok": "café"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "percent/text/percent-at-end",
+  "input": {
+    "text": "100%"
+  },
+  "expect": {
+    "ok": {
+      "kind": "escape",
+      "at": 3
+    }
+  }
+}

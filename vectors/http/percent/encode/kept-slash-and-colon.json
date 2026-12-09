@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "percent/encode/kept-slash-and-colon",
+  "input": {
+    "text": "a/b:c d",
+    "kept": "/:"
+  },
+  "expect": {
+    "ok": "a/b:c%20d"
+  }
+}
