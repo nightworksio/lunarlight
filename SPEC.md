@@ -191,7 +191,7 @@ L3 edges     egress (+ egress-reqwest, egress-fetch, egress-spin)
              activitypub
 L4 proof     testkit · cassette · doctor
 umbrella     lunarlight
-bindings     php (ext-lunarlight) · wasm (@nightworksio/lunarlight-wasm)
+bindings     php (ext-lunarlight) · bridge · wasm (@nightworksio/lunarlight-wasm)
 harnesses    fuzz · problem-probe · redact-probe
 ```
 
@@ -236,7 +236,9 @@ carries but leaves out of its default or its layer's feature.
 The bindings and the harnesses, which run the components to prove them (the
 fuzz targets, and the probes that answer for Rust in TypeScript tests), stand
 above it: they may use any component and the `lunarlight` crate, and none
-uses them. Nothing else uses the `lunarlight` crate.
+uses them, but that `wasm` reaches every engine through `bridge`, the
+surface of JSON and bytes that a binding to any language is a layer over.
+Nothing else uses the `lunarlight` crate.
 `lunarlight-arch` is tooling outside them: it uses no component and none uses it.
 
 Each layer's components are described in a file of their own:
@@ -425,6 +427,7 @@ lunarlight/
                           binary that prints the core crates, engines, READMEs
   bindings/
     php/                  ext-lunarlight (ext-php-rs), a workspace of its own
+    bridge/               the engines as JSON and bytes, which wasm reads through
     wasm/                 wasm-bindgen crate
   standalone/
     lunarlight-store-fastly-kv/   a workspace of its own (ADR-0006)
