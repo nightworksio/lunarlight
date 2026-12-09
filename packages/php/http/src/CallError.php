@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http;
 
-use Lunarlight\Bytes\Utf8;
 use Lunarlight\Secret\Withholder;
 use RuntimeException;
 use SensitiveParameter;
@@ -19,7 +18,10 @@ final class CallError extends RuntimeException
     /** The most characters of a refusal's body that its error quotes. */
     public const int MOST_SAID = 300;
 
-    /** The most bytes of a refusal's body that are read to make its excerpt. */
+    /**
+     * The most bytes of a refusal's body that are read as UTF-8 to make its excerpt, which reads
+     * ahead of its cut as {@see Withholder::excerpt()} does: a long body costs nothing.
+     */
     private const int MOST_READ = 4096;
 
     /** The kind's name, the same in every language. */
@@ -48,11 +50,6 @@ final class CallError extends RuntimeException
     /** At most {@see CallError::MOST_SAID} characters of `body`, withheld before it is cut. */
     private static function excerpt(#[SensitiveParameter] string $body): string
     {
-        $withholder = Withholder::standard();
-        $withheld = $withholder->withheldText(Utf8::lossy(substr($body, 0, self::MOST_READ)));
-        preg_match('/\A.{0,' . self::MOST_SAID . '}/su', $withheld, $cut);
-
-        // Withholding what is already withheld leaves it as it is.
-        return $withholder->withheldText($cut[0] ?? '');
+        return Withholder::standard()->excerpt(substr($body, 0, self::MOST_READ), self::MOST_SAID);
     }
 }
