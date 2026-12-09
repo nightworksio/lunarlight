@@ -427,10 +427,12 @@ fn slot(open: &mut [Frame], path: &[&str]) -> (Option<usize>, bool) {
     let key = frame.key.take();
     let next = frame.index;
     frame.index = frame.index.saturating_add(1);
-    let Some(depth) = frame.depth else {
-        return (None, frame.flow);
-    };
-    let Some(&step) = path.get(depth) else {
+    // A collection off the path names nothing, and so would one past its
+    // end, which `opened` never lets open.
+    let Some((depth, &step)) = frame
+        .depth
+        .and_then(|depth| Some((depth, path.get(depth)?)))
+    else {
         return (None, frame.flow);
     };
     let names = if frame.mapping {
