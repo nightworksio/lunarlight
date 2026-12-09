@@ -8,6 +8,7 @@ use Lunarlight\Config\ConfigError;
 use Lunarlight\Config\Dotenv;
 use Lunarlight\Config\Format;
 use Lunarlight\Config\Ini;
+use Lunarlight\Config\IniValue;
 use Lunarlight\Config\Limits;
 use Lunarlight\Config\Marker;
 use Lunarlight\Config\Path;
@@ -19,6 +20,7 @@ use Lunarlight\Tools\VectorsTestCase;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
+use stdClass;
 
 /**
  * Each vector of `vectors/config/`, answered as the Rust crate's `tests/vectors.rs` describes them:
@@ -58,7 +60,7 @@ final class VectorsTest extends VectorsTestCase
         try {
             return ['ok' => $this->answered($input, $limits)];
         } catch (ConfigError $error) {
-            return ['error' => $error->kind];
+            return ['ok' => ['error' => $error->kind, 'at' => $error->at, 'line' => $error->textLine]];
         }
     }
 
@@ -114,13 +116,16 @@ final class VectorsTest extends VectorsTestCase
                         static fn(array $setting): array => [
                             'section' => $setting[0],
                             'key' => $setting[1],
-                            'value' => $setting[2],
+                            'value' => self::shown($setting[2]),
                         ],
                         $file->settings(),
                     ),
                 ];
             case 'set':
-                $file->set($input->maybe('section'), $input->text('key'), $input->text('value'));
+                [$section, $key] = [$input->maybe('section'), $input->text('key')];
+                $typed = $input->any('typed');
+                $value = $typed === null ? IniValue::text($input->text('value')) : self::typed($typed);
+                $file->setValue($section, $key, $value);
 
                 return $file->text();
             default:
@@ -128,6 +133,43 @@ final class VectorsTest extends VectorsTestCase
 
                 return ['text' => $file->text(), 'removed' => $removed];
         }
+    }
+
+    /** An INI value, as a vector writes one. */
+    private static function shown(IniValue $value): mixed
+    {
+        return match ($value->kind) {
+            'text', 'kept' => [$value->kind => $value->said()],
+            'list' => ['list' => array_map(self::shown(...), $value->items())],
+            'bytes' => ['bytes_hex' => bin2hex($value->said() ?? '')],
+            'invalid' => ['invalid' => true],
+            default => [$value->kind => $value->numbers()],
+        };
+    }
+
+    /** The INI value a vector writes. */
+    private static function typed(mixed $json): IniValue
+    {
+        if (!$json instanceof stdClass) {
+            throw new RuntimeException('a value is an object');
+        }
+        $fields = (array) $json;
+        $kind = (string) array_key_first($fields);
+        $held = $fields[$kind];
+        // A vector's U+0000 reaches PHP as the character that stands for it.
+        $said = \is_string($held) ? str_replace(Vector::NUL, "\0", $held) : '';
+        $numbers = \is_array($held) ? array_values(array_filter($held, \is_int(...))) : [];
+
+        return match ($kind) {
+            'text' => IniValue::text($said),
+            'kept' => IniValue::kept($said),
+            'bytes_hex' => IniValue::bytes((string) hex2bin($said)),
+            'list' => IniValue::list(array_map(self::typed(...), \is_array($held) ? array_values($held) : [])),
+            'rect' => IniValue::rect(...$numbers),
+            'size' => IniValue::size(...$numbers),
+            'point' => IniValue::point(...$numbers),
+            default => IniValue::invalid(),
+        };
     }
 
     /** @throws ConfigError */

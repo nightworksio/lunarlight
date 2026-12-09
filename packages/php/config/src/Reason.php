@@ -21,6 +21,8 @@ enum Reason: string
     case Marks = 'marks';
     /** A region's body holds a line that starts as one of its marks. */
     case Body = 'body';
+    /** A list within a list, which Qt writes only as its binary stream, was to be written. */
+    case Nested = 'nested';
     /** A setting opens a quote nothing closes, which the value written would close. */
     case Unclosed = 'unclosed';
     /** The YAML is refused, for the reason the yaml package names, which is the error's kind. */
@@ -38,6 +40,7 @@ enum Reason: string
             self::Marks => 'the marks could be read as each other or as nothing',
             self::Body => "the region's body holds a line that starts as a mark",
             self::Unclosed => 'a quote nothing closes would take the value written',
+            self::Nested => 'a list within a list has no place in an INI file',
             self::Yaml => 'the YAML is refused',
         };
     }

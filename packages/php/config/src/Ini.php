@@ -5,30 +5,34 @@ declare(strict_types=1);
 namespace Lunarlight\Config;
 
 use Lunarlight\Config\Internal\Lines;
+use Lunarlight\Config\Internal\Qt;
 use SensitiveParameter;
 use SensitiveParameterValue;
 
 /**
- * An INI file, read and written as Qt's settings read it, without disturbing it, as the Rust crate's
- * `Ini` does.
+ * An INI file, read and written as Qt's settings read and write it, without disturbing it, as the
+ * Rust crate's `Ini` does after Qt 6's `qsettings.cpp`.
  *
- * A line is a section where it is `[name]`, a setting where it is `key=value`, white space around
- * either part left out, and a comment where it starts with `;` or `#`. A setting before the first
- * section is in no section; a section written twice is one section, and a key set twice is read
- * where it is set last. Qt keeps a group within a group in the key, parted by `\`: `WebUI\Port` of
- * `[Preferences]`. A value written wholly between double quotes is the text inside them, `\"` read
- * as `"` and `\\` as `\`. A value is written in double quotes where it has white space at an edge
- * or holds `"`, `\`, `,`, `;` or `#`, and as it is otherwise.
+ * A line is a section where it starts with `[`, a setting where it has an `=` outside double quotes,
+ * and a comment where it starts with `;`; a `;` outside quotes ends a line, and a `#` is no comment.
+ * A value in quotes, or a line that ends with `\`, goes on over the line end. A section named
+ * `General`, in any case, holds the keys in no section, and `[%General]` is the section `General`.
+ * A key and a section are read as Qt reads them: `\` is the `/` that parts a group from a key, and
+ * `%XX` and `%UXXXX` are characters. A value is an {@see IniValue}. A key, a section and a value are
+ * written as Qt writes them.
  *
  * @phpstan-type Entry array{
- *     header: ?int, key: string, value: string, start: int, keyEnd: int, raw: int, rawEnd: int, end: int
+ *     header: ?int, key: string, value: IniValue, start: int, keyEnd: int, raw: int, rawEnd: int, end: int
  * }
  */
 final class Ini
 {
+    /** What Qt trims from a key and a section's name. */
+    private const string BLANK = " \t\n\x0B\x0C\r";
+
     private SensitiveParameterValue $text;
 
-    /** @var list<array{name: string, end: int}> */
+    /** @var list<array{name: ?string, end: int}> */
     private array $headers = [];
 
     /** @var list<Entry> */
@@ -36,18 +40,22 @@ final class Ini
 
     private function __construct(#[SensitiveParameter] string $text, private readonly Limits $limits)
     {
+        Lines::of($text, $limits);
         $this->text = new SensitiveParameterValue($text);
-        foreach (Lines::of($text, $limits) as [$start, $content, $end]) {
-            $body = trim(substr($text, $start, $content - $start), " \t");
-            if ($body === '' || $body[0] === ';' || $body[0] === '#') {
-                continue;
-            }
-            if (\strlen($body) >= 2 && $body[0] === '[' && str_ends_with($body, ']')) {
-                $this->headers[] = ['name' => trim(substr($body, 1, -1), " \t"), 'end' => $end];
+        for ($at = 0; ($line = self::logical($text, $at)) !== null;) {
+            [$start, $at, $equals] = $line;
+            $body = substr($text, $start, $at - $start);
+            if (str_starts_with($body, '[')) {
+                $close = strpos($body, ']');
+                $name = $close === false ? substr($body, 1) : substr($body, 1, $close - 1);
+                $this->headers[] = [
+                    'name' => self::section(trim($name, self::BLANK)),
+                    'end' => self::afterLine($text, $at),
+                ];
                 continue;
             }
             $header = $this->headers === [] ? null : \count($this->headers) - 1;
-            $entry = self::entry($text, $start, $content, $end, $header);
+            $entry = $equals === null ? null : self::entry($text, $start, $at, $equals, $header);
             if ($entry !== null) {
                 $this->entries[] = $entry;
             }
@@ -72,26 +80,30 @@ final class Ini
         return $this->text->getValue();
     }
 
-    /** The value of `key` in `section`, or in no section where it is null, where the file sets it last. */
-    public function get(?string $section, string $key): ?string
+    /**
+     * The value of `key` in `section`, or in no section where it is null, where the file sets it
+     * last. A key's groups are parted by `/`, as Qt names them: `WebUI/Port`.
+     */
+    public function get(?string $section, string $key): ?IniValue
     {
         return $this->last($section, $key)['value'] ?? null;
     }
 
     /**
-     * The name of every section, in the order the file has them, a section written twice twice.
+     * The name of every section, in the order the file has them, a section written twice twice;
+     * null for `General`.
      *
-     * @return list<string>
+     * @return list<?string>
      */
     public function sections(): array
     {
-        return array_map(static fn(array $header): string => $header['name'], $this->headers);
+        return array_map(static fn(array $header): ?string => $header['name'], $this->headers);
     }
 
     /**
      * Every setting, in the order the file has them: its section, its key and its value there.
      *
-     * @return list<array{?string, string, string}>
+     * @return list<array{?string, string, IniValue}>
      */
     public function settings(): array
     {
@@ -102,35 +114,43 @@ final class Ini
     }
 
     /**
-     * Sets `key` in `section`, or in no section, to `value`. Where the key is set, its value is
-     * rewritten, the white space after the `=` kept; where more than once, the last. A new key goes
-     * after the last setting of the last header of its section, or straight after that header, with
-     * the `=` and its spacing as the setting before it writes them; a key in no section after the
-     * last such key, or before the first section; a new section at the end, after a blank line.
+     * Sets `key` in `section`, or in no section, to the text `value`, as {@see Ini::setValue()} sets
+     * text.
      *
-     * @throws ConfigError `line_break` where the section, the key or the value holds a line end, `key`
-     *                     for a section or a key no reader would read back, and the bounds of the
-     *                     limits it was read within over the file it would make
+     * @throws ConfigError as {@see Ini::setValue()}
      */
     public function set(?string $section, string $key, #[SensitiveParameter] string $value): void
     {
-        if (Lines::breaks($key) || Lines::breaks($value) || ($section !== null && Lines::breaks($section))) {
-            throw new ConfigError(Reason::LineBreak);
-        }
-        if (!self::isKey($key) || ($section !== null && !self::isName($section))) {
+        $this->setValue($section, $key, IniValue::text($value));
+    }
+
+    /**
+     * Sets `key` in `section`, or in no section, to `value`, written as Qt writes it. Where the key
+     * is set, its value is rewritten, the white space after the `=` and a comment after it kept;
+     * where more than once, the last. A new key goes after the last setting of the last header of
+     * its section, or straight after that header, with the `=` and its spacing as the setting before
+     * it writes them; a key in no section after the last such key, or before the first section; a
+     * new section at the end, after a blank line.
+     *
+     * @throws ConfigError `key` for an empty key or section, `nested` for a list within a list, and
+     *                     the bounds of the limits it was read within over the file it would make
+     */
+    public function setValue(?string $section, string $key, IniValue $value): void
+    {
+        if ($key === '' || $section === '') {
             throw new ConfigError(Reason::Key);
         }
-        $written = self::written($value);
+        $written = Qt::escaped($value) ?? throw new ConfigError(Reason::Nested);
         $entry = $this->last($section, $key);
         $text = $this->text();
         $text = $entry === null
-            ? $this->added($section, $key, $written)
+            ? $this->added($section, Qt::escapedKey($key), $written)
             : substr($text, 0, $entry['raw']) . $written . substr($text, $entry['rawEnd']);
         $read = new self($text, $this->limits);
         [$this->text, $this->headers, $this->entries] = [$read->text, $read->headers, $read->entries];
     }
 
-    /** Takes out the line that sets `key` in `section` last. Says whether there was one. */
+    /** Takes out the lines that set `key` in `section` last. Says whether there were any. */
     public function remove(?string $section, string $key): bool
     {
         $entry = $this->last($section, $key);
@@ -151,7 +171,7 @@ final class Ini
         return ['sections' => \count($this->headers), 'settings' => \count($this->entries)];
     }
 
-    /** The text with `key` set to `written` in `section`, which does not set it. */
+    /** The text with the key written `key` set to `written` in `section`, which does not set it. */
     private function added(?string $section, string $key, string $written): string
     {
         $text = $this->text();
@@ -159,14 +179,17 @@ final class Ini
         $line = $key . $this->between($section) . $written . $end;
         $header = null;
         foreach ($this->headers as $index => $held) {
-            if ($held['name'] === $section) {
+            if ($section !== null && $held['name'] === $section) {
                 $header = $index;
             }
         }
         if ($section !== null && $header === null) {
             $gap = $text === '' || str_ends_with($text, $end . $end) ? '' : $end;
+            $name = Qt::escapedKey($section);
+            // Qt writes the section `General` so that it is not read as the keys in no section.
+            $name = strcasecmp($name, 'general') === 0 ? '%General' : $name;
             $at = \strlen($text);
-            $line = "{$gap}[{$section}]{$end}{$line}";
+            $line = "{$gap}[{$name}]{$end}{$line}";
         } elseif ($section !== null) {
             $at = $this->headers[$header]['end'] ?? 0;
             foreach ($this->entries as $entry) {
@@ -177,7 +200,7 @@ final class Ini
         } else {
             $at = null;
             foreach ($this->entries as $entry) {
-                if ($entry['header'] === null) {
+                if ($this->sectionOf($entry) === null) {
                     $at = $entry['end'];
                 }
             }
@@ -196,9 +219,8 @@ final class Ini
             return null;
         }
         $line = rtrim(substr($this->text(), 0, $first['end']), "\r\n");
-        $break = strrpos($line, "\n");
 
-        return $break === false ? 0 : $break + 1;
+        return max((int) strrpos("\n" . $line, "\n"), (int) strrpos("\n" . $line, "\r"));
     }
 
     /** What a new setting of `section` writes between its key and its value. */
@@ -234,62 +256,92 @@ final class Ini
         return $found;
     }
 
-    /** @return Entry|null */
-    private static function entry(string $text, int $start, int $content, int $end, ?int $header): ?array
+    /** The section a header names, as Qt reads it: null for `General`, `General` for `%General`. */
+    private static function section(string $name): ?string
     {
-        $body = substr($text, $start, $content - $start);
-        $equals = strpos($body, '=');
-        if ($equals === false) {
+        if (strcasecmp($name, 'general') === 0) {
             return null;
         }
-        $before = substr($body, 0, $equals);
-        $key = trim($before, " \t");
+
+        return strcasecmp($name, '%general') === 0 ? substr($name, 1) : Qt::unescapedKey($name);
+    }
+
+    /**
+     * The next line of `text` from byte `at` on, as `readIniLine` reads one: where it starts, where
+     * it ends, before its line end or the `;` of a comment, and its first `=` outside quotes; null
+     * where the text holds no more.
+     *
+     * @return array{int, int, ?int}|null
+     */
+    private static function logical(string $text, int $at): ?array
+    {
+        $length = \strlen($text);
+        $start = $at + strspn($text, " \t\n\r\x0B\x0C", $at);
+        $quoted = false;
+        $equals = null;
+        $index = $start;
+        while ($index < $length) {
+            $byte = $text[$index++];
+            if ($byte === '=' && !$quoted && $equals === null) {
+                $equals = $index - 1;
+            } elseif ($byte === '\\') {
+                // The character after a `\` is its, a line end among them, and `\r\n` and `\n\r`
+                // are one line end.
+                $escaped = $text[$index] ?? '';
+                $index += $escaped === '' ? 0 : 1;
+                $pair = $escaped . ($text[$index] ?? '');
+                $index += $pair === "\n\r" || $pair === "\r\n" ? 1 : 0;
+            } elseif ($byte === '"') {
+                $quoted = !$quoted;
+            } elseif ($byte === ';' && $index === $start + 1) {
+                // A comment that starts a line takes the line, and the line after it is read in
+                // its place.
+                $index += strcspn($text, "\n\r", $index);
+                $index += strspn($text, " \t\n\r\x0B\x0C", $index);
+                $start = $index;
+            } elseif (($byte === "\n" || $byte === "\r" || $byte === ';') && !$quoted) {
+                // A line end ends a line outside quotes, and so does the `;` of a comment after it.
+                --$index;
+                break;
+            }
+        }
+
+        return $index > $start ? [$start, $index, $equals] : null;
+    }
+
+    /** Where the line `end` is on ends, past its line end. */
+    private static function afterLine(string $text, int $end): int
+    {
+        $at = $end + strcspn($text, "\n\r", $end);
+        if ($at >= \strlen($text)) {
+            return \strlen($text);
+        }
+
+        return $at + (substr($text, $at, 2) === "\r\n" ? 2 : 1);
+    }
+
+    /** @return Entry|null */
+    private static function entry(string $text, int $start, int $end, int $equals, ?int $header): ?array
+    {
+        $before = substr($text, $start, $equals - $start);
+        $key = trim($before, self::BLANK);
         if ($key === '') {
             return null;
         }
-        $after = substr($body, $equals + 1);
-        $raw = $start + $equals + 1 + \strlen($after) - \strlen(ltrim($after, " \t"));
+        $after = substr($text, $equals + 1, $end - $equals - 1);
+        $raw = $equals + 1 + \strlen($after) - \strlen(ltrim($after, " \t"));
+        $preceding = "\n" . substr($text, 0, $start);
+        $lineStart = max((int) strrpos($preceding, "\n"), (int) strrpos($preceding, "\r"));
 
         return [
             'header' => $header,
-            'key' => $key,
-            'value' => self::readValue($after),
-            'start' => $start,
-            'keyEnd' => $start + \strlen(rtrim($before, " \t")),
+            'key' => Qt::unescapedKey($key),
+            'value' => Qt::unescaped($after),
+            'start' => $lineStart,
+            'keyEnd' => $start + \strlen(rtrim($before, self::BLANK)),
             'raw' => $raw,
-            'rawEnd' => $content,
-            'end' => $end,
+            'rawEnd' => max($raw, $equals + 1 + \strlen(rtrim($after, " \t"))),
+            'end' => self::afterLine($text, $end),
         ];
-    }
-
-    /** What a value says: what is between its double quotes, where it is wholly between them, or its text. */
-    private static function readValue(#[SensitiveParameter] string $raw): string
-    {
-        $text = trim($raw, " \t");
-        if (preg_match('/^"((?:[^"\\\\]|\\\\.)*)"$/sD', $text, $quoted) !== 1) {
-            return $text;
-        }
-
-        return (string) preg_replace('/\\\\(["\\\\])/', '$1', $quoted[1]);
-    }
-
-    /** A value as it is written: in double quotes where a reader would take it otherwise. */
-    private static function written(#[SensitiveParameter] string $value): string
-    {
-        $quoted = preg_match('/^[ \t]|[ \t]$|["\\\\,;#]/', $value) === 1;
-
-        return $quoted ? '"' . strtr($value, ['\\' => '\\\\', '"' => '\\"']) . '"' : $value;
-    }
-
-    /** Whether a reader reads `key` back as itself: a name with no `=`, that starts no section or comment. */
-    private static function isKey(string $key): bool
-    {
-        return self::isName($key) && !str_contains($key, '=') && strpbrk($key[0], '[;#') === false;
-    }
-
-    /** Whether `name` is not empty and has no white space at an edge. */
-    private static function isName(string $name): bool
-    {
-        return $name !== '' && trim($name, " \t") === $name;
     }
 }

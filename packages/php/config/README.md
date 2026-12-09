@@ -34,16 +34,20 @@ $marker->check(str_replace('value', 'mine', $written))->standing; // 'changed'
 ```
 
 - `Dotenv` reads an environment file as Docker Compose reads it: `KEY=value`
-  with `export` and a space before it or not, a key of ASCII letters,
+  with or without a leading `export` and a space, a key of ASCII letters,
   digits, `_`, `.` and `-`, values in double quotes with Compose's escapes,
   in single quotes, or bare up to a space and a `#`, quotes over several
   lines, and `$$` for one `$`. A reference such as `${HOME}` is kept as
   written, and `refers` says there is one. A value is set so that Compose
   reads back exactly it and expands nothing.
-- `Ini` reads an INI file as Qt's settings do: sections, settings, comments
-  after `;` or `#`, a key's groups parted by `\`, and a value wholly in
-  double quotes read with `\"` and `\\`. A value is quoted where a reader
-  would take it otherwise.
+- `Ini` reads an INI file as Qt's `QSettings` does: a `;` outside quotes
+  starts a comment and a `#` does not; a value in quotes goes on over its
+  line end; `\` parts a key's groups, read as `/`, and `%XX` and `%UXXXX`
+  are characters; `[General]` holds the keys in no section. A value is an
+  `IniValue` of the type Qt reads: text with Qt's escapes, a list where a `,`
+  stands outside quotes, `@ByteArray` bytes, `@Rect`, `@Size` and `@Point`
+  numbers, `@Invalid()`, and `@Variant` and `@DateTime` streams kept as
+  written. A key, a section and a value are written as Qt writes them.
 - `Path` reaches a value by a dotted path in YAML, INI or `.env` alike, and
   in YAML a value keeps its kind where the new text is of it.
 - `Regions` are blocks of another program's file the caller writes and owns,
@@ -56,8 +60,9 @@ $marker->check(str_replace('value', 'mine', $written))->standing; // 'changed'
   thousand by default, and hold what a YAML file is read within.
 - A `ConfigError` names its reason, `kind`, by the word every language uses:
   `too_large` or `too_many_lines` with the `limit` passed, `line_break`,
-  `key`, `path`, `marks`, `body` or `unclosed`, where a `.env` value would
-  close a quote an earlier setting leaves open, or the yaml package's own
+  `key`, `path`, `marks`, `body`, `nested`, for a list within a list in an
+  INI file, or `unclosed`, where a `.env` value would close a quote an
+  earlier setting leaves open, or the yaml package's own
   kind. It says the byte, `at`, and the line, `textLine`, where the file is
   the reason, and never quotes the file.
 

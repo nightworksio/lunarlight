@@ -9,6 +9,7 @@ use Lunarlight\Config\ConfigError;
 use Lunarlight\Config\Dotenv;
 use Lunarlight\Config\Format;
 use Lunarlight\Config\Ini;
+use Lunarlight\Config\IniValue;
 use Lunarlight\Config\Limits;
 use Lunarlight\Config\Marker;
 use Lunarlight\Config\Path;
@@ -80,6 +81,7 @@ final class ConfigTest extends TestCase
             'the format cannot name the path',
             'the marks could be read as each other or as nothing',
             "the region's body holds a line that starts as a mark",
+            'a list within a list has no place in an INI file',
             'a quote nothing closes would take the value written',
             'the YAML is refused',
         ], $said);
@@ -97,6 +99,23 @@ final class ConfigTest extends TestCase
         $ini = Ini::read("[a]\nk=secret\n");
         self::assertSame(['sections' => 1, 'settings' => 1], $ini->__debugInfo());
         self::assertStringNotContainsString('secret', print_r($ini, true));
+    }
+
+    public function testAnIniValueAnswersAsItsKindAndShowsNothingElse(): void
+    {
+        $ini = Ini::read("k=a, @Rect(1 2 3 4)\nb=@ByteArray(hunter2)\n");
+        $list = $ini->get(null, 'k');
+        self::assertSame('list', $list?->kind);
+        [$text, $rect] = $list->items();
+        self::assertSame(['a', [], []], [$text->said(), $text->items(), $text->numbers()]);
+        self::assertSame([null, [1, 2, 3, 4]], [$rect->said(), $rect->numbers()]);
+        self::assertSame([null, []], [$list->said(), $list->numbers()]);
+        $bytes = $ini->get(null, 'b');
+        self::assertSame(['bytes', 'hunter2'], [$bytes?->kind, $bytes?->said()]);
+        self::assertSame(['kind' => 'bytes'], $bytes?->__debugInfo());
+        self::assertStringNotContainsString('hunter2', print_r($bytes, true));
+        self::assertSame([[3, 4], [5, 6]], [IniValue::size(3, 4)->numbers(), IniValue::point(5, 6)->numbers()]);
+        self::assertSame([null, []], [IniValue::invalid()->said(), IniValue::invalid()->items()]);
     }
 
     public function testAFileOfOursShowsHowLongItIsAndNotWhatItSays(): void

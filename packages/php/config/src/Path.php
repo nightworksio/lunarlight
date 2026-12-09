@@ -18,8 +18,9 @@ use SensitiveParameter;
  * reaches one.
  *
  * In YAML each step is a key of a mapping, or the index of an item of a sequence. In an INI file the
- * first step is the section and the rest is the key, joined by `\` as Qt keeps a group within a
- * group; a path of one step is a key in no section. In a `.env` file the one step is the key.
+ * first step is the section and the rest is the key, joined by `/` as Qt names a group within a
+ * group; a path of one step is a key in no section, which Qt writes under `[General]`. In a `.env`
+ * file the one step is the key.
  */
 final class Path
 {
@@ -46,9 +47,10 @@ final class Path
     }
 
     /**
-     * The value at `path` of `text`, a file in `format`, as text: a string as it reads, and in YAML
-     * an integer in decimal and a boolean as `true` or `false`. Null where the file holds no such
-     * value, or a null, a float, a sequence or a mapping there.
+     * The value at `path` of `text`, a file in `format`, as text: a string as it reads; in YAML an
+     * integer in decimal and a boolean as `true` or `false`; in an INI file a byte array that is
+     * UTF-8 as its text. Null where the file holds no such value, or a null, a float, a sequence or
+     * a mapping there, or in an INI file a list, a geometry, no value or a binary stream.
      *
      * @param list<string> $path
      *
@@ -68,8 +70,14 @@ final class Path
         }
         if ($format === Format::Ini) {
             [$section, $key] = self::sectionAndKey($path);
+            $value = Ini::read($text, $limits)->get($section, $key);
+            $said = $value?->said();
 
-            return Ini::read($text, $limits)->get($section, $key);
+            return match ($value?->kind) {
+                'text' => $said,
+                'bytes' => $said !== null && mb_check_encoding($said, 'UTF-8') ? $said : null,
+                default => null,
+            };
         }
         try {
             $root = Yaml::read($text, $limits->yaml)->root();
@@ -206,7 +214,7 @@ final class Path
         return match (\count($path)) {
             0 => throw new ConfigError(Reason::Path),
             1 => [null, $path[0]],
-            default => [$path[0], implode('\\', \array_slice($path, 1))],
+            default => [$path[0], implode('/', \array_slice($path, 1))],
         };
     }
 }
