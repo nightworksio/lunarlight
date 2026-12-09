@@ -10,7 +10,9 @@ mod answered {
 
     use serde_json::json;
 
-    use lunarlight_testkit::vectors::{Vector, answer_vectors};
+    use lunarlight_testkit::vectors::{
+        SEAM, Vector, answer_vectors, answer_vectors_with, without_seams,
+    };
 
     /// A directory of `files` for the test `case`, written afresh each run.
     fn scratch(case: &str, files: &[(&str, &str)]) -> PathBuf {
@@ -103,6 +105,53 @@ mod answered {
             "{failures}"
         );
         assert!(!failures.contains("fine"), "{failures}");
+    }
+
+    #[test]
+    fn a_vector_is_read_as_the_runner_prepares_it_and_a_case_it_passes_over_is_not_counted() {
+        let seamed =
+            json!({ "component": "double", "case": "seamed", "input": "1<>2", "expect": "2<>4" });
+        let directory = scratch(
+            "prepared",
+            &[
+                ("seamed.json", &seamed.to_string()),
+                ("later/three.json", &doubled("later/three", 3, 7)),
+            ],
+        );
+        let mut handed = Vec::new();
+        let answered = answer_vectors_with(
+            &directory,
+            "double",
+            |case, text| {
+                handed.push(case.to_owned());
+                (!case.starts_with("later/")).then(|| without_seams(&text))
+            },
+            |vector: Vector<String, String>| {
+                let input: i64 = vector.input.parse().unwrap();
+                (vector.expect, (input * 2).to_string())
+            },
+        );
+        assert_eq!(answered, Ok(1));
+        assert_eq!(handed, ["later/three", "seamed"]);
+    }
+
+    #[test]
+    fn a_runner_that_passes_over_every_case_answers_none() {
+        let directory = scratch("passed", &[("two.json", &doubled("two", 2, 4))]);
+        let none = answer_vectors_with(
+            &directory,
+            "double",
+            |_, _| None,
+            |vector: Vector| (vector.expect, vector.input),
+        );
+        assert_eq!(none.unwrap_err().to_string(), "there was no case to answer");
+    }
+
+    #[test]
+    fn a_seam_is_taken_out_wherever_it_is() {
+        assert_eq!(without_seams(r#"{"a<>b": "c<><>d"}"#), r#"{"ab": "cd"}"#);
+        assert_eq!(without_seams("<"), "<");
+        assert_eq!(SEAM, "<>");
     }
 
     #[test]

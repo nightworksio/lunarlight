@@ -12,8 +12,10 @@
 //! [`shared`], which passes over a directory the crate alone answers. A
 //! runner whose vectors are JSON hands its directory to `answer_vectors`,
 //! behind the feature `vectors`, which reads each as a `Vector` of the
-//! runner's own types and holds it to its component and its case. The architecture rules check
-//! that every runner does. A runner whose vectors describe a value rather
+//! runner's own types and holds it to its component and its case, or to
+//! `answer_vectors_with`, which first hands it each vector's text: to take
+//! out its seams with [`without_seams`], or to pass over a case the build
+//! does not answer. The architecture rules check that every runner does. A runner whose vectors describe a value rather
 //! than write it out reads its answers back with [`described`], behind the
 //! feature of that name.
 //!
@@ -35,7 +37,7 @@ pub mod described;
 mod runner;
 
 #[cfg(feature = "vectors")]
-pub use runner::{Vector, answer_vectors};
+pub use runner::{Vector, answer_vectors, answer_vectors_with};
 
 use crate::golden::{read as read_file, walk};
 use crate::round_trip::guarded;
@@ -79,6 +81,18 @@ pub fn read(directory: impl AsRef<Path>) -> Result<Vec<(String, String)>, Failur
         vectors.push((case, text));
     }
     Ok(vectors)
+}
+
+/// The seam a vector's text holds where a secret scanner would otherwise
+/// read an invented credential as a real one, in the components whose own
+/// README says so, as `vectors/README.md` defines it.
+pub const SEAM: &str = "<>";
+
+/// `text` without its [`SEAM`]s, as every implementation reads a vector of
+/// a component that has them, before it reads the input or the answer.
+#[must_use]
+pub fn without_seams(text: &str) -> String {
+    text.replace(SEAM, "")
 }
 
 /// The file that marks a directory of vectors the crate alone answers, and

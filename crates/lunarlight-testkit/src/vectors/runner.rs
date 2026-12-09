@@ -57,6 +57,48 @@ pub struct Vector<I = Json, E = Json> {
 pub fn answer_vectors<I, E, T>(
     directory: impl AsRef<Path>,
     component: &str,
+    answer: impl FnMut(Vector<I, E>) -> (T, T),
+) -> Result<usize, Failures>
+where
+    I: DeserializeOwned,
+    E: DeserializeOwned,
+    T: PartialEq + fmt::Display,
+{
+    answer_vectors_with(directory, component, |_, text| Some(text), answer)
+}
+
+/// [`answer_vectors`], where `prepare` is handed each vector's case and its
+/// text first, and gives the text that is read as the vector, or `None`
+/// for a case this build does not answer, which is passed over and not
+/// counted.
+///
+/// A component whose vectors have seams takes them out here, with
+/// [`without_seams`](super::without_seams); one whose cases need a feature
+/// passes over those the build was not given:
+///
+/// ```no_run
+/// use lunarlight_testkit::vectors::{Vector, answer_vectors_with, without_seams};
+///
+/// let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/oauth");
+/// answer_vectors_with(
+///     directory,
+///     "oauth",
+///     |case, text| {
+///         let answered = cfg!(feature = "vendors") || !case.starts_with("vendors/");
+///         answered.then(|| without_seams(&text))
+///     },
+///     |vector: Vector| (vector.expect, vector.input),
+/// )
+/// .unwrap();
+/// ```
+///
+/// # Errors
+///
+/// As [`answer_vectors`].
+pub fn answer_vectors_with<I, E, T>(
+    directory: impl AsRef<Path>,
+    component: &str,
+    mut prepare: impl FnMut(&str, String) -> Option<String>,
     mut answer: impl FnMut(Vector<I, E>) -> (T, T),
 ) -> Result<usize, Failures>
 where
@@ -64,9 +106,10 @@ where
     E: DeserializeOwned,
     T: PartialEq + fmt::Display,
 {
-    let cases = read(directory)?
-        .into_iter()
-        .map(|(case, text)| (case.clone(), (case, text)));
+    let cases = read(directory)?.into_iter().filter_map(|(case, text)| {
+        let text = prepare(&case, text)?;
+        Some((case.clone(), (case, text)))
+    });
     answer_each(cases, |(case, text)| {
         let vector = held(component, &case, &text)?;
         Ok(answer(vector))
