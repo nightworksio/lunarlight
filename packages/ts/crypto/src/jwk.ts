@@ -1,4 +1,4 @@
-// JSON Web Keys (RFC 7517), one at a time.
+// JSON Web Keys (RFC 7517), one at a time and as a set.
 
 import { type Bytes, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
 import { type Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
@@ -27,6 +27,20 @@ type Members = Readonly<Record<string, unknown>>;
 
 /** The key a JWK holds, and its private half where it has one. */
 type Held = readonly [SharedKey | PublicKey, PrivateKey | undefined];
+
+/** How much of a JWK set is read. */
+export interface Limits {
+    /** The most bytes of JSON. */
+    readonly bytes: number;
+    /** The most keys in the set, those passed over among them. */
+    readonly keys: number;
+}
+
+/** Room for every key a provider publishes at once, several times over: 256 KiB and 64 keys. */
+export const LIMITS: Limits = { bytes: 256 * 1024, keys: 64 };
+
+/** The JWK the members `members` are, named `name`; made inside {@link Jwk}, which alone constructs one. */
+let fromMembers: (members: Members, name: string | undefined) => Jwk;
 
 /**
  * One JSON Web Key: the key, and what its writer says it is for.
@@ -73,13 +87,18 @@ export class Jwk {
             if (json.length > MOST_TEXT_BYTES) {
                 throw new KeyError('too_large');
             }
-            const members = parsed(json);
+            return fromMembers(parsed(json) ?? refused('json'), name);
+        });
+    }
+
+    static {
+        fromMembers = (members, name) => {
             const id = member(members, 'kid');
             const algorithm = member(members, 'alg');
             const usage = member(members, 'use');
             const type = member(members, 'kty') ?? refused('json');
             return new Jwk([id, algorithm, usage], held(type, members, name));
-        });
+        };
     }
 
     /** The key's id, its `kid`, where it has one. */
@@ -144,6 +163,91 @@ export class Jwk {
     /** What a JWK shows of itself: its kind and its id, and never a key. */
     toString(): string {
         return `Jwk { kind: ${this.kind()}, id: ${this.#id ?? '-'} }`;
+    }
+}
+
+/**
+ * The keys of a JWK set, as an issuer publishes them.
+ *
+ * A member of a type, a curve or a form that is not read here, or one without a member its type
+ * needs or with a value out of range, is passed over, as RFC 7517 (section 5) asks, so one new key
+ * in a set does not stop the others from being found. {@link JwkSet.skipped} counts them, and
+ * {@link JwkSet.skips} says whether one of them named itself by an id: a token that names such a
+ * key names one that cannot be used, and not one to fetch the set again for. The set is still
+ * bounded by its {@link Limits}: what is passed over counts towards them.
+ */
+export class JwkSet {
+    readonly #keys: readonly Jwk[];
+    readonly #skipped: readonly (string | undefined)[];
+
+    private constructor(keys: readonly Jwk[], skipped: readonly (string | undefined)[]) {
+        this.#keys = keys;
+        this.#skipped = skipped;
+    }
+
+    /**
+     * The keys of the set `json` holds, within `limits`. It throws a {@link KeyError} of
+     * `too_large` where `json` passes a limit, and of `json` where it is not a JSON object with a
+     * list of `keys`.
+     */
+    static read(json: string | Uint8Array, limits: Limits = LIMITS): JwkSet {
+        const bytes = typeof json === 'string' ? utf8(json) : json;
+        if (bytes.length > limits.bytes) {
+            refused('too_large');
+        }
+        const listed = (parsed(bytes) ?? refused('json'))['keys'];
+        if (!Array.isArray(listed)) {
+            refused('json');
+        }
+        if (listed.length > limits.keys) {
+            refused('too_large');
+        }
+        const keys: Jwk[] = [];
+        const skipped: (string | undefined)[] = [];
+        for (const one of listed as unknown[]) {
+            if (!isMembers(one)) {
+                skipped.push(undefined);
+                continue;
+            }
+            try {
+                keys.push(fromMembers(one, undefined));
+            } catch {
+                // A member is JSON, so what refuses it is a `KeyError`.
+                const id = one['kid'];
+                skipped.push(typeof id === 'string' ? id : undefined);
+            }
+        }
+        return new JwkSet(keys, skipped);
+    }
+
+    /** The first key whose `kid` is `id`. */
+    find(id: string): Jwk | undefined {
+        return this.#keys.find((key) => key.id() === id);
+    }
+
+    /** Every key that was read, in the order of the set. */
+    keys(): readonly Jwk[] {
+        return this.#keys;
+    }
+
+    /** The one key that was read, where the set holds exactly one. */
+    only(): Jwk | undefined {
+        return this.#keys.length === 1 ? this.#keys[0] : undefined;
+    }
+
+    /** How many keys of the set were passed over. */
+    skipped(): number {
+        return this.#skipped.length;
+    }
+
+    /** Whether a member the set passed over has the `kid` `id`. */
+    skips(id: string): boolean {
+        return this.#skipped.includes(id);
+    }
+
+    /** What a set shows of itself: how many keys it read and passed over, and never a key. */
+    toString(): string {
+        return `JwkSet { keys: ${this.#keys.length}, skipped: ${this.#skipped.length} }`;
     }
 }
 
@@ -246,9 +350,9 @@ function refused(kind: KeyError['kind']): never {
 /**
  * The object `json` holds, read as the Rust crate reads JSON: half a character, a number past the
  * largest there is, and a value deeper than {@link DEEPEST} are refused, where `JSON.parse` would
- * take them.
+ * take them. Nothing where it holds anything else.
  */
-function parsed(json: Uint8Array): Members {
+export function parsed(json: Uint8Array): Readonly<Record<string, unknown>> | undefined {
     const text = textOf(json);
     let read: unknown;
     try {
@@ -269,9 +373,12 @@ function parsed(json: Uint8Array): Members {
     } catch {
         read = undefined;
     }
-    return typeof read === 'object' && read !== null && !Array.isArray(read)
-        ? (read as Members)
-        : refused('json');
+    return isMembers(read) ? read : undefined;
+}
+
+/** Whether `value` is a JSON object. */
+function isMembers(value: unknown): value is Members {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /** Whether `text` has a list or an object deeper than {@link DEEPEST}, outside of its strings. */

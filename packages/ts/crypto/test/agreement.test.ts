@@ -105,6 +105,24 @@ test('each failure names its kind and the secret', () => {
     expect(new CryptoError('too_long').message).toBe(
         'the value is longer than the 3993 bytes it may have to be sealed',
     );
+    const wrong = new CryptoError('wrong_key', 'SIGNING_KEY', 'RsaPkcs1Sha256');
+    expect([wrong.kind, wrong.algorithm, wrong.message]).toEqual([
+        'wrong_key',
+        'RsaPkcs1Sha256',
+        'the key SIGNING_KEY is not a key RS256 signs or verifies with; give an RSA key',
+    ]);
+    expect(new CryptoError('wrong_key', undefined, 'EcdsaP384Sha384').message).toContain(
+        'give an EC key on P-384',
+    );
+    expect(new CryptoError('wrong_key').message).toBe(
+        'the key is not a key the algorithm signs or verifies with',
+    );
+    expect(new CryptoError('unsupported', undefined, 'RsaPssSha384').message).toBe(
+        'no signature of PS384 is made or checked here',
+    );
+    expect(new CryptoError('unsupported').message).toBe(
+        'no signature of the algorithm is made or checked here',
+    );
 });
 
 test('a public key made from a Buffer holds a copy of it', () => {

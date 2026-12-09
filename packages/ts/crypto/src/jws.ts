@@ -1,0 +1,262 @@
+// JSON Web Signatures in their compact form (RFC 7515, section 7.1): what is signed, a token read
+// within bounds, and its signature checked through the implementation of the ports a caller hands
+// over, as the Rust crate's `crypto::jws` does.
+//
+// A token is three parts in base64url, joined by dots: a header, the payload and the signature,
+// where the signature is made over the first two as they are written. The token is read within a
+// bound, in exactly three parts, each in the one spelling of base64url JWS writes, and the header
+// is a JSON object. The algorithm is the header's `alg`, taken only where the caller accepts it,
+// and a header that marks a member as critical asks for an extension not understood here
+// (section 4.1.11). The key is the one the header's `kid` names in a JWK set, or with no `kid` the
+// only key the set holds, and it has to fit the algorithm. A signature longer than the longest any
+// algorithm makes is no signature, which is told once the key is, so that a key that cannot be
+// used is said first.
+
+import { type Bytes, utf8 } from '@nightworksio/lunarlight-bytes';
+import { Secret } from '@nightworksio/lunarlight-secret';
+
+import { type Algorithm, fromJws } from './algorithm.ts';
+import { base64url, fromBase64url } from './base64url.ts';
+import { type Jwk, type JwkSet, parsed } from './jwk.ts';
+import type { PrivateKey, SharedKey } from './private.ts';
+import { MOST_RSA_BITS, type PublicKey } from './public.ts';
+
+/**
+ * The most bytes a token is read from, unless the caller says otherwise: room for a header, the
+ * claims of any token an issuer hands out, and the longest signature.
+ */
+export const MOST_COMPACT_BYTES: number = 16 * 1024;
+
+/** The most bytes of a signature: one by the longest RSA key, longer than any other algorithm's. */
+export const MOST_SIGNATURE_BYTES: number = MOST_RSA_BITS / 8;
+
+/** Why a token is refused, by its name in every language. */
+export type JwsReason =
+    'malformed' | 'algorithm' | 'unknown_key' | 'unfit_key' | 'unusable_key' | 'wrong_signature';
+
+/** What each refusal means. */
+const SAYS: Readonly<Record<JwsReason, string>> = {
+    malformed: 'the token is not a JWS in its compact form',
+    algorithm:
+        'the token is signed with an algorithm that is not accepted, or asks for an extension that is not understood',
+    unknown_key: 'the token names a key that is not among the keys given',
+    unfit_key: 'the key the token names is not one for the algorithm it is signed with',
+    unusable_key:
+        'the key the token names cannot be read or is refused; check the keys that were given',
+    wrong_signature: "the token's signature is not its key's",
+};
+
+/** Why a token is refused before or while its signature is checked. It never quotes the token. */
+export class JwsError extends Error {
+    override readonly name = 'JwsError';
+    /** Why, by the name a vector expects. */
+    readonly kind: JwsReason;
+
+    constructor(kind: JwsReason) {
+        super(SAYS[kind]);
+        this.kind = kind;
+    }
+}
+
+/**
+ * Whether `signature` is `key`'s signature of `message` under `algorithm`, as an implementation of
+ * the ports checks it, such as `verify` of `@nightworksio/lunarlight-crypto-rustcrypto`. It
+ * throws a `CryptoError` where it refuses the key or the algorithm.
+ */
+export type Verify = (
+    algorithm: Algorithm,
+    key: SharedKey | PublicKey,
+    message: Uint8Array<ArrayBuffer>,
+    signature: Uint8Array<ArrayBuffer>,
+) => Promise<boolean>;
+
+/**
+ * The signature of `message` by `key` under `algorithm`, as an implementation of the ports makes
+ * it, such as `sign` of `@nightworksio/lunarlight-crypto-rustcrypto`.
+ */
+export type Sign = (
+    algorithm: Algorithm,
+    key: SharedKey | PrivateKey,
+    message: Uint8Array<ArrayBuffer>,
+) => Promise<Uint8Array>;
+
+/**
+ * What a token signs: its header and its payload, each in base64url, joined by a dot. The header
+ * is the caller's to write, with the `alg` the token is signed under.
+ */
+export function signingInput(header: Bytes, payload: Bytes): string {
+    return `${base64url(header)}.${base64url(payload)}`;
+}
+
+/** The token of `input` and `signature`: the input, a dot, and the signature in base64url. */
+export function compact(input: string, signature: Uint8Array): string {
+    return `${input}.${base64url(signature)}`;
+}
+
+/**
+ * The token of `header` and `payload`, signed by `sign` with `key` under `algorithm`. It is a
+ * bearer's credential, so it is answered as a secret. What `sign` throws, it throws.
+ */
+export async function sign(
+    signer: Sign,
+    algorithm: Algorithm,
+    key: SharedKey | PrivateKey,
+    header: Bytes,
+    payload: Bytes,
+): Promise<Secret> {
+    const input = signingInput(header, payload);
+    return Secret.of(compact(input, await signer(algorithm, key, utf8(input))));
+}
+
+/**
+ * A token in the compact form, read and found in its form: its header, its payload and its
+ * signature, and what the signature is made over. A token is a bearer's credential and its payload
+ * is often personal, so it shows the algorithm and the key it names, and nothing else.
+ */
+export class Compact {
+    readonly #signed: string;
+    readonly #header: Readonly<Record<string, unknown>>;
+    readonly #payload: Bytes;
+    readonly #signature: Bytes;
+
+    private constructor(
+        signed: string,
+        header: Readonly<Record<string, unknown>>,
+        [payload, signature]: readonly [Bytes, Bytes],
+    ) {
+        this.#signed = signed;
+        this.#header = header;
+        this.#payload = payload;
+        this.#signature = signature;
+    }
+
+    /**
+     * The token `token`, of at most `most` bytes. It throws a {@link JwsError} of `malformed`
+     * where it is longer, is not three parts each in base64url without padding, or has a header
+     * that is not a JSON object.
+     */
+    static read(token: string, most: number = MOST_COMPACT_BYTES): Compact {
+        const parts = token.split('.');
+        if (utf8(token).length > most || parts.length !== 3) {
+            malformed();
+        }
+        // A token is three parts, each of them read.
+        const [head, body, written] = parts.map((part) => fromBase64url(part) ?? malformed()) as [
+            Bytes,
+            Bytes,
+            Bytes,
+        ];
+        const header = parsed(head) ?? malformed();
+        const signed = token.slice(0, token.lastIndexOf('.'));
+        return new Compact(signed, header, [body, written]);
+    }
+
+    /** What the signature is made over: the header and the payload as they were presented, and the dot between them. */
+    signingInput(): string {
+        return this.#signed;
+    }
+
+    /** The header's member `name`, where it is text. */
+    member(name: string): string | undefined {
+        const value = Object.hasOwn(this.#header, name) ? this.#header[name] : undefined;
+        return typeof value === 'string' ? value : undefined;
+    }
+
+    /** The key the header names, its `kid`, where it names one as text. */
+    keyId(): string | undefined {
+        return this.member('kid');
+    }
+
+    /** The payload's bytes. */
+    payload(): Bytes {
+        return this.#payload;
+    }
+
+    /** The signature's bytes. */
+    signature(): Bytes {
+        return this.#signature;
+    }
+
+    /**
+     * The algorithm the header names, where it is one of `accepted` and the header marks no member
+     * as critical. It is asked before a key is looked for, so that no token chooses how it is
+     * checked, and throws a {@link JwsError} of `algorithm` otherwise.
+     */
+    algorithm(accepted: readonly Algorithm[]): Algorithm {
+        const named = this.member('alg');
+        const algorithm = named === undefined ? undefined : fromJws(named);
+        if (
+            Object.hasOwn(this.#header, 'crit') ||
+            algorithm === undefined ||
+            !accepted.includes(algorithm)
+        ) {
+            throw new JwsError('algorithm');
+        }
+        return algorithm;
+    }
+
+    /**
+     * The key of `keys` the token is checked with under `algorithm`: the one its `kid` names, or
+     * with no `kid` the only key the set holds. It throws a {@link JwsError} of `unknown_key` where
+     * the set holds no key by that id, or with no id holds other than one key; of `unusable_key`
+     * where the id names a member the set passed over; and of `unfit_key` where the key does not
+     * fit `algorithm`.
+     */
+    key(keys: JwkSet, algorithm: Algorithm): Jwk {
+        const id = this.keyId();
+        let key: Jwk | undefined;
+        if (id === undefined) {
+            key = keys.only();
+        } else {
+            key = keys.find(id);
+            if (key === undefined && keys.skips(id)) {
+                throw new JwsError('unusable_key');
+            }
+        }
+        if (key === undefined) {
+            throw new JwsError('unknown_key');
+        }
+        if (!key.fits(algorithm)) {
+            throw new JwsError('unfit_key');
+        }
+        return key;
+    }
+
+    /**
+     * That the token's signature is `key`'s under `algorithm`, as `verify` checks it. It throws a
+     * {@link JwsError} of `unfit_key` where the key does not fit the algorithm, of `malformed`
+     * where the signature is longer than {@link MOST_SIGNATURE_BYTES}, of `unusable_key` where
+     * `verify` refuses the key or the algorithm, and of `wrong_signature` where the signature does
+     * not hold.
+     */
+    async verify(verify: Verify, algorithm: Algorithm, key: Jwk): Promise<void> {
+        if (!key.fits(algorithm)) {
+            throw new JwsError('unfit_key');
+        }
+        if (this.#signature.length > MOST_SIGNATURE_BYTES) {
+            malformed();
+        }
+        let holds: boolean;
+        try {
+            holds = await verify(algorithm, key.verifying(), utf8(this.#signed), this.#signature);
+        } catch {
+            throw new JwsError('unusable_key');
+        }
+        if (!holds) {
+            throw new JwsError('wrong_signature');
+        }
+    }
+
+    /** What a token shows of itself: the algorithm and the key it names. */
+    toString(): string {
+        return `Compact { alg: ${this.member('alg') ?? '-'}, kid: ${this.keyId() ?? '-'} }`;
+    }
+
+    toJSON(): object {
+        return { alg: this.member('alg') ?? null, kid: this.keyId() ?? null };
+    }
+}
+
+function malformed(): never {
+    throw new JwsError('malformed');
+}

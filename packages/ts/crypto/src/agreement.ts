@@ -4,6 +4,7 @@
 import type { Bytes } from '@nightworksio/lunarlight-bytes';
 import { HoldsSecret, type Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
+import { type Algorithm, type KeyKind, jwsNameOf, keyOf } from './algorithm.ts';
 import { fromBase64url, base64url } from './base64url.ts';
 import { KeyError } from './error.ts';
 
@@ -167,12 +168,28 @@ export class Subscription {
 }
 
 /** Why an implementation of the ports could not do what it was asked, by its name in every language. */
-export type Failure = 'refused' | 'unsealable' | 'unsealed' | 'too_long' | 'uncodable';
+export type Failure =
+    'wrong_key' | 'refused' | 'unsupported' | 'unsealable' | 'unsealed' | 'too_long' | 'uncodable';
 
-/** What each failure means, about the key it names. */
-const SAYS: Readonly<Record<Failure, (key: string) => string>> = {
+/** A kind of key, as a sentence names it. */
+const KINDS: Readonly<Record<KeyKind, string>> = {
+    shared: 'a shared secret',
+    rsa: 'an RSA key',
+    ec_p256: 'an EC key on P-256',
+    ec_p384: 'an EC key on P-384',
+    ed25519: 'an Ed25519 key',
+};
+
+/** What each failure means, about the key it names and the algorithm it was handed for. */
+const SAYS: Readonly<Record<Failure, (key: string, algorithm: Algorithm | undefined) => string>> = {
+    wrong_key: (key, algorithm) =>
+        algorithm === undefined
+            ? `${key} is not a key the algorithm signs or verifies with`
+            : `${key} is not a key ${jwsNameOf(algorithm)} signs or verifies with; give ${KINDS[keyOf(algorithm)]}`,
     refused: (key) =>
         `${key} is refused here: its size, or a number in it, is not one this implementation signs, verifies, agrees or seals with`,
+    unsupported: (_, algorithm) =>
+        `no signature of ${algorithm === undefined ? 'the algorithm' : jwsNameOf(algorithm)} is made or checked here`,
     unsealable: (key) => `nothing can be sealed under ${key} here`,
     unsealed: (key) =>
         `what was sealed under ${key} cannot be opened: it was sealed under another key, for another purpose or bound to other data, or changed since`,
@@ -184,7 +201,10 @@ const SAYS: Readonly<Record<Failure, (key: string) => string>> = {
 
 /**
  * Why an implementation of the ports could not do what it was asked, as Rust's `CryptoError` says
- * it. It names the secret the key was read from, where it has one, and never quotes a key.
+ * it: `wrong_key`, a key not of the kind the algorithm takes; `refused`, a key of the right kind
+ * the implementation refuses; `unsupported`, an algorithm it does not sign or check with; and
+ * the failures of agreeing, sealing and opening. It names the secret the key was read from, where
+ * it has one, and never quotes a key.
  */
 export class CryptoError extends Error {
     override readonly name = 'CryptoError';
@@ -192,11 +212,16 @@ export class CryptoError extends Error {
     readonly kind: Failure;
     /** The name of the secret the key was read from, where it has one. */
     readonly secretName: string | undefined;
+    /** The algorithm a key was handed for, of a key that was wrong or an algorithm not supported. */
+    readonly algorithm: Algorithm | undefined;
 
-    constructor(kind: Failure, secretName?: string) {
-        super(SAYS[kind](secretName === undefined ? 'the key' : `the key ${secretName}`));
+    constructor(kind: Failure, secretName?: string, algorithm?: Algorithm) {
+        super(
+            SAYS[kind](secretName === undefined ? 'the key' : `the key ${secretName}`, algorithm),
+        );
         this.kind = kind;
         this.secretName = secretName;
+        this.algorithm = algorithm;
     }
 }
 

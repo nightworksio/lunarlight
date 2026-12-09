@@ -10,6 +10,10 @@
  *   P-256, {@link AuthSecret} and {@link Subscription}, what Web Push hands a sender, the bounds
  *   of RFC 8188's coding and of a push message in it, as the crate names them, and
  *   {@link CryptoError}, why the adapter did not agree or seal.
+ * - {@link JwkSet}, the keys an issuer publishes, which passes over a member it cannot read, and
+ *   {@link Compact}, a JSON Web Signature read within bounds, with its algorithm checked, its key
+ *   looked up in a set and its signature checked through the implementation of the ports a caller
+ *   hands over; {@link signingInput}, {@link compact} and {@link sign} write one.
  * - The {@link Algorithm} table, the ECDSA signature in its two forms, and base64url in its one
  *   spelling. Ed25519 is signed and verified by `@nightworksio/lunarlight-crypto-rustcrypto`, as
  *   the Rust adapter is beside the core crate.
@@ -50,7 +54,19 @@ export {
 export { base64url, fromBase64url } from './base64url.ts';
 export { signatureFromDer, signatureToDer } from './ecdsa.ts';
 export { KeyError, type Reason } from './error.ts';
-export { Jwk } from './jwk.ts';
+export { Jwk, JwkSet, LIMITS, type Limits } from './jwk.ts';
+export {
+    Compact,
+    JwsError,
+    type JwsReason,
+    MOST_COMPACT_BYTES,
+    MOST_SIGNATURE_BYTES,
+    type Sign,
+    type Verify,
+    compact,
+    sign,
+    signingInput,
+} from './jws.ts';
 export { ED25519_SEED_LENGTH, PrivateKey, SharedKey } from './private.ts';
 export {
     ED25519_LENGTH,

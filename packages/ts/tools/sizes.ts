@@ -22,9 +22,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // The four languages' reserved words, each casing, the literal of each and the writer; the
     // characters that show as nothing are `shown`'s.
     codegen: 3_500,
-    // The DER and PEM of every key, the JWK reader with its strict JSON, the algorithm table, and the
-    // keys of an agreement and of a push subscription.
-    crypto: 6_000,
+    // The DER and PEM of every key, the JWK reader with its strict JSON, a JWK set, a JWS read,
+    // written and checked, the algorithm table, and the keys of an agreement and of a push
+    // subscription.
+    crypto: 7_200,
     // Ed25519 checked strictly before WebCrypto is asked, and signed with a key's seed; ECDH on
     // P-256, and the records of the aes128gcm coding and of a push message.
     'crypto-rustcrypto': 2_500,

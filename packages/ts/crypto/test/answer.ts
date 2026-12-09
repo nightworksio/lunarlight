@@ -1,14 +1,19 @@
-// What this package answers for a vector of `vectors/crypto/algorithm/`, `key/` and `ecdsa/`, here
+// What this package answers for a vector of `vectors/crypto/algorithm/`, `key/`, `ecdsa/`, `jwk-set/`
+// and `jws/`, here
 // and inside workerd, as the Rust crate's `tests/vectors.rs` describes them. Where a private key is read, its public half is worked out by WebCrypto, as the
 // Rust runner has the implementation of the ports work it out.
 
 import { type Bytes, base64, fromBase64, hex } from '@nightworksio/lunarlight-bytes';
 import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
-import { type Fields, fields, text } from '../../tools/vectors.ts';
+import { type Fields, fields, list, text } from '../../tools/vectors.ts';
 import {
+    type Algorithm,
+    Compact,
     type Curve,
     Jwk,
+    JwkSet,
+    LIMITS,
     PrivateKey,
     PublicKey,
     fromBase64url,
@@ -24,6 +29,14 @@ import {
 /** What this package answers for `input`, whose `case` says what it asks. */
 export async function answer(input: Fields): Promise<unknown> {
     const path = text(input['case']);
+    if (path.startsWith('jwk-set/')) {
+        fields(input, ['case', 'set', 'text', 'limits']);
+        return jwkSet(input);
+    }
+    if (path.startsWith('jws/')) {
+        fields(input, ['case', 'token', 'accepted', 'jwks', 'most']);
+        return jws(input);
+    }
     if (path.startsWith('algorithm/')) {
         fields(input, ['case', 'jws', 'http']);
         const found = 'jws' in input ? fromJws(text(input['jws'])) : fromHttp(text(input['http']));
@@ -51,6 +64,63 @@ export async function answer(input: Fields): Promise<unknown> {
     fields(input, ['case', 'curve', 'fixed']);
     const der = signatureToDer(curve(input), unhex(text(input['fixed'])));
     return der === undefined ? null : hex(der);
+}
+
+/** The set a vector holds, read within its limits. */
+function setOf(input: Fields): JwkSet {
+    const written = 'text' in input ? text(input['text']) : JSON.stringify(input['set']);
+    const limits = 'limits' in input ? fields(input['limits'], ['bytes', 'keys']) : undefined;
+    return JwkSet.read(
+        written,
+        limits === undefined
+            ? LIMITS
+            : { bytes: Number(limits['bytes']), keys: Number(limits['keys']) },
+    );
+}
+
+/** A key that was read, as `jwk-set/` and `jws/` write it. */
+function described(key: Jwk): unknown {
+    return { id: key.id() ?? null, kind: key.kind() };
+}
+
+function jwkSet(input: Fields): unknown {
+    const set = setOf(input);
+    const members = (input['set'] as { readonly keys?: unknown } | undefined)?.keys;
+    const skipped = (Array.isArray(members) ? (members as unknown[]) : [])
+        .filter((member) => {
+            try {
+                Jwk.read(JSON.stringify(member));
+                return false;
+            } catch {
+                return true;
+            }
+        })
+        .map((member) => {
+            const id = (member as Record<string, unknown> | null)?.['kid'];
+            return typeof id === 'string' ? id : null;
+        });
+    if (skipped.length !== set.skipped() || !skipped.every((id) => id === null || set.skips(id))) {
+        throw new TypeError('a member is neither read nor passed over');
+    }
+    return { keys: set.keys().map(described), skipped };
+}
+
+function jws(input: Fields): unknown {
+    const accepted = list(input['accepted']).map(
+        (name): Algorithm => fromJws(text(name)) ?? never(),
+    );
+    const keys = JwkSet.read(JSON.stringify(input['jwks']));
+    const token = Compact.read(
+        text(input['token']),
+        'most' in input ? Number(input['most']) : undefined,
+    );
+    const algorithm = token.algorithm(accepted);
+    const key = token.key(keys, algorithm);
+    return {
+        algorithm: jwsNameOf(algorithm),
+        key: described(key),
+        payload: base64(token.payload()),
+    };
 }
 
 function publicKey(form: string, written: unknown): unknown {
