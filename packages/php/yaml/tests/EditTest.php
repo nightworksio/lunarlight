@@ -103,6 +103,12 @@ final class EditTest extends TestCase
         self::assertSame('no_path', self::refusal("? a\nb: 1\n", 'a'));
         self::assertSame('no_path', self::refusal("{a}\n", 'a'));
         self::assertSame('no_path', self::refusal("--- \n...\n", ''));
+        self::assertSame('no_path', self::refusal("---\n# alone", ''));
+        self::assertSame("- 1 # why\n- b\n", Edit::set("- # why\n- b\n", ['0'], 1));
+        self::assertSame("? a\n? b\nc:\nd: 1\n", Edit::put("? a\n? b\nc:\n", ['d'], 1));
+        self::assertSame("a:\n  ?\n  d: 1\nb: c\n", Edit::put("a:\n  ?\nb: c\n", ['a', 'd'], 1));
+        self::assertSame('syntax', self::refusal("%FOO \u{1F600} b\n--- a\n", ''));
+        self::assertSame("%YAML 1.2 # \u{e9}\n--- 1\n", Edit::set("%YAML 1.2 # \u{e9}\n--- a\n", [], 1));
     }
 
     public function testABlockScalarIsReplacedAndTheLinesAfterItStay(): void

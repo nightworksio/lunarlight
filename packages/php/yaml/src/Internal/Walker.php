@@ -73,7 +73,7 @@ final class Walker
             case EventKind::Scalar:
                 $frame = $this->open[\count($this->open) - 1] ?? null;
                 if ($frame !== null && $frame->mapping && $frame->key === null) {
-                    $this->key($frame, $event->text, $start);
+                    $this->key($frame, $event->text);
 
                     return null;
                 }
@@ -133,15 +133,8 @@ final class Walker
     }
 
     /** The mapping `frame` has the key `name`, which starts at `start`. */
-    private function key(Frame $frame, string $name, int $start): void
+    private function key(Frame $frame, string $name): void
     {
-        if (!$frame->flow && $frame->column === null) {
-            $column = self::column($this->text, $start);
-            if ($this->step === null && $frame->parent !== null && $column > $frame->parent) {
-                $this->step = $column - $frame->parent;
-            }
-            $frame->column = $column;
-        }
         $frame->key = $name;
     }
 
@@ -167,8 +160,14 @@ final class Walker
         $before = substr($this->text, 0, $end);
         $flow = $last?->flow === true
             || ($end > $start && (str_ends_with($before, '[') || str_ends_with($before, '{')));
-        $parent = $last !== null && $last->mapping && !$last->flow ? $last->column : null;
-        $this->open[] = new Frame($mapping, $flow, $start, $depth, $mapping && !$flow ? $parent : null, $end);
+        // A block mapping's event ends where its first entry starts, at its key or at the `?` before
+        // it, past any anchor: the column its keys are written at.
+        $column = $mapping && !$flow ? self::column($this->text, $end) : null;
+        $parent = $last?->column;
+        if ($this->step === null && $parent !== null && $column !== null && $column > $parent) {
+            $this->step = $column - $parent;
+        }
+        $this->open[] = new Frame($mapping, $flow, $start, $depth, $column, $end);
     }
 
     /** The innermost collection, `closed`, closes, its event ending at `end`. */

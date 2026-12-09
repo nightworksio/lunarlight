@@ -20,13 +20,10 @@ final class Frame
     /** For a sequence, the index of the next item. */
     public int $index = 0;
 
-    /** The column its first key starts at, for a block mapping. */
-    public ?int $column = null;
-
     /**
      * @param int $at where it starts
      * @param ?int $depth how many steps of the path name it, where it is on the path
-     * @param ?int $parent the column of the block mapping it is a value of
+     * @param ?int $column the column its keys start at, for a block mapping
      * @param int $end where its last value ends
      */
     public function __construct(
@@ -34,7 +31,7 @@ final class Frame
         public readonly bool $flow,
         public readonly int $at,
         public readonly ?int $depth,
-        public readonly ?int $parent,
+        public readonly ?int $column,
         public int $end,
     ) {}
 }
