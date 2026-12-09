@@ -1,0 +1,26 @@
+{
+  "component": "redact",
+  "case": "private-key/an-encrypted-header-at-the-end-of-the-text",
+  "input": {
+    "rules": {
+      "keys": {
+        "sets": [
+          "credentials",
+          "settings"
+        ],
+        "named": [
+          "pin"
+        ]
+      }
+    },
+    "text": "\" -- aghp_-----BEGIN PRIV<>ATE KEY-----Proc-Type: 4,ENCRYPTED"
+  },
+  "expect": {
+    "ok": {
+      "text": "\" -- aghp_[REDACTED]",
+      "report": {
+        "shape:private_key": 1
+      }
+    }
+  }
+}

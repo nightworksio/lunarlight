@@ -1,0 +1,26 @@
+{
+  "component": "redact",
+  "case": "private-key/a-header-goes-on-past-a-key-to-the-end-of-the-line",
+  "input": {
+    "rules": {
+      "keys": {
+        "sets": [
+          "credentials",
+          "settings"
+        ],
+        "named": [
+          "pin"
+        ]
+      }
+    },
+    "text": "max_tokens--password,\\u0041\naapiKey-----BEGIN RSA PRIV<>ATE KEY-----Proc-Type: 4,ENCRYPTEDkey: >"
+  },
+  "expect": {
+    "ok": {
+      "text": "max_tokens--password,\\u0041\naapiKey[REDACTED]",
+      "report": {
+        "shape:private_key": 1
+      }
+    }
+  }
+}

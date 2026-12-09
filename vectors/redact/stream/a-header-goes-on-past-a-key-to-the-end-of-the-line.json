@@ -1,0 +1,42 @@
+{
+  "component": "redact",
+  "case": "stream/a-header-goes-on-past-a-key-to-the-end-of-the-line",
+  "input": {
+    "rules": {
+      "keys": {
+        "sets": [
+          "credentials",
+          "settings"
+        ],
+        "named": [
+          "pin"
+        ]
+      }
+    },
+    "pieces": [
+      "max_tok",
+      "ens--pa",
+      "ssword,",
+      "\\u0041\n",
+      "aapiKey",
+      "-----BE",
+      "GIN RSA",
+      " PRIVAT",
+      "E KEY--",
+      "---Proc",
+      "-Type: ",
+      "4,ENCRY",
+      "PTEDkey",
+      ": >"
+    ],
+    "longest_line": 40
+  },
+  "expect": {
+    "ok": {
+      "text": "max_tokens--password,\\u0041\n[REDACTED]",
+      "report": {
+        "overlong": 1
+      }
+    }
+  }
+}

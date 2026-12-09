@@ -1,0 +1,26 @@
+{
+  "component": "redact",
+  "case": "private-key/a-header-at-the-end-of-the-text",
+  "input": {
+    "rules": {
+      "keys": {
+        "sets": [
+          "credentials",
+          "settings"
+        ],
+        "named": [
+          "pin"
+        ]
+      }
+    },
+    "text": "<nonetrue12mspassed-----BEGIN PRIV<>ATE KEY-----Version: 1"
+  },
+  "expect": {
+    "ok": {
+      "text": "<nonetrue12mspassed[REDACTED]",
+      "report": {
+        "shape:private_key": 1
+      }
+    }
+  }
+}

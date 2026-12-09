@@ -1,0 +1,26 @@
+{
+  "component": "redact",
+  "case": "private-key/a-header-ends-at-a-backslash",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "n",
+          "value": "one\ntwo"
+        },
+        {
+          "value": "QUJD"
+        }
+      ]
+    },
+    "text": ",-u-----BEGIN RSA PRIV<>ATE KEY-----Version: 1%sx1Version: 1none\\u0041\\nxBearer "
+  },
+  "expect": {
+    "ok": {
+      "text": ",-u[REDACTED]\\u0041\\nxBearer ",
+      "report": {
+        "shape:private_key": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "component": "redact",
+  "case": "stream/an-encrypted-header-at-the-end-of-the-text",
+  "input": {
+    "rules": {
+      "keys": {
+        "sets": [
+          "credentials",
+          "settings"
+        ],
+        "named": [
+          "pin"
+        ]
+      }
+    },
+    "pieces": [
+      "\" ",
+      "--",
+      " a",
+      "gh",
+      "p_",
+      "--",
+      "--",
+      "-B",
+      "EG",
+      "IN",
+      " P",
+      "RI",
+      "VA",
+      "TE",
+      " K",
+      "EY",
+      "--",
+      "--",
+      "-P",
+      "ro",
+      "c-",
+      "Ty",
+      "pe",
+      ": ",
+      "4,",
+      "EN",
+      "CR",
+      "YP",
+      "TE",
+      "D"
+    ],
+    "longest_line": 65536
+  },
+  "expect": {
+    "ok": {
+      "text": "\" -- aghp_[REDACTED]",
+      "report": {
+        "shape:private_key": 1
+      }
+    }
+  }
+}
