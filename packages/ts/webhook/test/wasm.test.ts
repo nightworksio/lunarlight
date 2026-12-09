@@ -304,11 +304,17 @@ test('a refusal of the module is one of the package, in its words', async () => 
         [
             'the delivery carries a more than once',
             'repeated',
-            'the delivery carries more than one a',
+            'the delivery carries a more than once',
         ],
-        ["the delivery's b is not in its form", 'malformed', 'the delivery is malformed in its b'],
+        ["the delivery's b is not in its form", 'malformed', "the delivery's b is not in its form"],
+        [
+            'whether the delivery was accepted before could not be kept: full',
+            'unkept',
+            'whether the delivery was accepted before could not be kept: full',
+        ],
         ['no key verifies the delivery', 'wrong_signature', 'no key verifies the delivery'],
-        ['other words', 'malformed', 'the delivery is malformed in its'],
+        ['other words', 'malformed', 'other words'],
+        ['other words', 'wrong_signature', 'no key verifies the delivery'],
     ] as const) {
         const error = await refused(failed(kind, message));
         expect(error).toBeInstanceOf(Refused);

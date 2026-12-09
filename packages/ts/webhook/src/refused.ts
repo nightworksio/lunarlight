@@ -1,13 +1,15 @@
+// What each refusal says, word for word as the Rust crate says it, with `{what}` where the part of
+// the delivery it is about, or what the store said, goes.
 const MESSAGES = {
-    missing: 'the delivery carries no',
-    repeated: 'the delivery carries more than one',
-    malformed: 'the delivery is malformed in its',
+    missing: 'the delivery carries no {what}',
+    repeated: 'the delivery carries {what} more than once',
+    malformed: "the delivery's {what} is not in its form",
     wrong_signature: 'no key verifies the delivery',
     outside_tolerance:
         'the delivery was signed too long ago or too far ahead; check that this clock is right',
     replayed: 'the delivery was accepted before',
     unidentified: 'nothing signed in the delivery says which delivery it is',
-    unkept: 'whether the delivery was accepted before could not be kept',
+    unkept: 'whether the delivery was accepted before could not be kept: {what}',
     no_key: 'there is no key to verify the delivery with',
     unusable_key: 'a key is not written the way this vendor writes its keys',
     unknown_key: 'the delivery names a key that is not known here',
@@ -18,7 +20,7 @@ const MESSAGES = {
     wrong_account: 'the token was issued to another account',
     wrong_nonce: 'the token was issued for another sign-in',
     stale_sign_in: 'the token says the user signed in longer ago than is accepted',
-    wrong_claim: 'the token carries no accepted value of the claim',
+    wrong_claim: 'the token carries no accepted value of the claim {what}',
 } as const;
 
 /** The kind of a refusal: the name it has in every language. */
@@ -26,6 +28,9 @@ export type Kind = keyof typeof MESSAGES;
 
 /** Every kind of refusal. */
 export const KINDS: readonly Kind[] = Object.keys(MESSAGES) as Kind[];
+
+/** The kinds of refusal that name what they are about. */
+export const NAMING: readonly Kind[] = KINDS.filter((kind) => MESSAGES[kind].includes('{what}'));
 
 /**
  * Why a delivery is refused.
@@ -41,8 +46,8 @@ export class Refused extends Error {
     override readonly name = 'Refused';
     readonly kind: Kind;
 
-    constructor(kind: Kind, what?: string) {
-        super(what === undefined ? MESSAGES[kind] : `${MESSAGES[kind]} ${what}`);
+    constructor(kind: Kind, what = '') {
+        super(MESSAGES[kind].replace('{what}', () => what));
         this.kind = kind;
     }
 }

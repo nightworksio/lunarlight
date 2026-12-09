@@ -4,7 +4,7 @@ import { Secret } from '@nightworksio/lunarlight-secret';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
-import { type Delivery, type Vendor, Refused, vendors, verify } from '../src/index.ts';
+import { type Delivery, type Kind, type Vendor, Refused, vendors, verify } from '../src/index.ts';
 import { KINDS } from '../src/refused.ts';
 
 const body = new TextEncoder().encode('{"id":1}');
@@ -151,7 +151,7 @@ test('a time is digits, and one that can be named', async () => {
     const last = 253_402_207_200_999;
     for (const [time, message] of [
         [last, 'no key verifies the delivery'],
-        [last + 1, 'malformed in its x-hubspot-request-timestamp'],
+        [last + 1, "the delivery's x-hubspot-request-timestamp is not in its form"],
     ] as const) {
         const headers: [string, string][] = [
             ['x-hubspot-signature-v3', 'YWJj'],
@@ -171,10 +171,16 @@ test('a name that is no vendor verifies nothing', async () => {
     expect(vendors).toHaveLength(27);
 });
 
-test('the catalogue and the kinds of refusal are the Rust crate’s', () => {
+test('the catalogue and the refusals are the Rust crate’s, and say what it says', () => {
     const rust = tables('webhook');
+    const refusals = rust['REFUSALS'] as [Kind, string][];
     expect([...vendors].sort()).toEqual((rust['VENDORS'] as string[]).toSorted());
-    expect(KINDS).toEqual((rust['REFUSALS'] as [string, string][]).map(([kind]) => kind));
+    expect(KINDS).toEqual(refusals.map(([kind]) => kind));
+    for (const [kind, said] of refusals) {
+        // The Rust crate's sentence holds `{what}`, or `{reason}` for what a store said.
+        const what = said.includes('{reason}') ? '{reason}' : '{what}';
+        expect(new Refused(kind, what).message, kind).toBe(said);
+    }
 });
 
 test('fields are sorted by their bytes and not by their units', async () => {
@@ -270,7 +276,7 @@ test('a refusal shows nothing that was presented', async () => {
     const given = await delivery({ headers: [['x-sig', 'hunter3']] });
     const refused: unknown = await verify(github, given).catch((error: unknown) => error);
     expect(refused).toBeInstanceOf(Refused);
-    expect(String(refused)).toBe('Refused: the delivery is malformed in its X-Sig');
+    expect(String(refused)).toBe("Refused: the delivery's X-Sig is not in its form");
     for (const shown of [inspect(refused, { showHidden: true }), JSON.stringify(refused)]) {
         expect(shown).toContain('malformed');
         expect(shown).not.toContain('hunter');

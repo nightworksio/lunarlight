@@ -9,7 +9,7 @@ import { instant, nearest } from './clock.ts';
 import { type Delivery, exposed } from './delivery.ts';
 import { IdToken, type IdTokenCheck, checkIdToken as ownCheck, rulesOf } from './id-token.ts';
 import { type TokenDelivery, verifyToken as ownToken } from './openid.ts';
-import { KINDS, type Kind, Refused } from './refused.ts';
+import { KINDS, type Kind, NAMING, Refused } from './refused.ts';
 import {
     type Outgoing,
     PrivateKey,
@@ -330,9 +330,14 @@ function refusal(kind: string, said: string): Refused | undefined {
     if (!(KINDS as readonly string[]).includes(kind)) {
         return undefined;
     }
-    // The header a refusal names, which the package's own words put in their own place.
+    // The header a refusal names, which the package's own words put in their own place. Where
+    // the module's words name none, they are kept as they are.
     const what = WHAT.map((form) => form.exec(said)?.[1]).find((one) => one !== undefined);
-    return new Refused(kind as Kind, what);
+    const refused = new Refused(kind as Kind, what);
+    if (what === undefined && NAMING.includes(kind as Kind)) {
+        refused.message = said;
+    }
+    return refused;
 }
 
 /** How the module names the part of a delivery a refusal is about. */
@@ -340,5 +345,6 @@ const WHAT: readonly RegExp[] = [
     /^the delivery carries no (.+)$/,
     /^the delivery carries (.+) more than once$/,
     /^the delivery's (.+) is not in its form$/,
+    /^whether the delivery was accepted before could not be kept: (.+)$/,
     /^the token carries no accepted value of the claim (.+)$/,
 ];

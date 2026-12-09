@@ -67,6 +67,8 @@ async function insert(seen: Seen, id: string, until: Date): Promise<boolean> {
     try {
         return await seen.insert(id, until);
     } catch {
-        throw new Refused('unkept');
+        // What a store fails with is the store's to log, because it may name a password, so the
+        // reason is the one the wasm module gives in its place.
+        throw new Refused('unkept', 'the store did not answer');
     }
 }
