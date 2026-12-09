@@ -14,11 +14,13 @@
 # it, because each run reaches lines the other cannot. `test` holds the lines
 # the two ran together to the bar, and `mutants` reads that coverage and
 # kills a mutant that either run notices. `guard` runs its vectors four
-# times, and holds each run to the engine it is for: without the extension no
-# vector reaches it, with it every vector does and none reaches the package's
-# own engine, and with an extension that says it is of another version, or
-# one built with every component but this one, the package answers alone
-# again. With one built without a part of the component, as webhook-sign,
+# times, or in the one mode GUARD_MODE names (pure, native, mismatch, or
+# lacking, which takes the variants without a part too), so that CI runs
+# each as a job of its own, and holds each run to the engine it is for:
+# without the extension no vector reaches it, with it every vector does and
+# none reaches the package's own engine, and with an extension that says it
+# is of another version, or one built with every component but this one, the
+# package answers alone again. With one built without a part of the component, as webhook-sign,
 # the whole suite passes, that part answered by the package alone. Where the
 # extension cannot be built or loaded, such a package fails here and says
 # why: its own code is then all that ran, and a pass would hide that.
@@ -258,10 +260,16 @@ step() {
         echo "php ${component}: it hands nothing to ext-lunarlight, so there is no hand-off to hold"
         return
       fi
+      case "${GUARD_MODE:-}" in
+        "" | pure | native | mismatch | lacking) ;;
+        *) echo "run.sh: there is no guard mode ${GUARD_MODE}" >&2; exit 2 ;;
+      esac
       extension
-      watched pure
-      watched native -d "extension=${library}"
-      watched mismatch -d "extension=${library}" -d lunarlight.guard_version=another
+      [[ -n "${GUARD_MODE:-}" && "$GUARD_MODE" != pure ]] || watched pure
+      [[ -n "${GUARD_MODE:-}" && "$GUARD_MODE" != native ]] || watched native -d "extension=${library}"
+      [[ -n "${GUARD_MODE:-}" && "$GUARD_MODE" != mismatch ]] ||
+        watched mismatch -d "extension=${library}" -d lunarlight.guard_version=another
+      [[ -z "${GUARD_MODE:-}" || "$GUARD_MODE" == lacking ]] || return 0
       # A variant of the extension without the component: the package sees
       # that it is not there, rather than calling a class that is missing.
       local lacking

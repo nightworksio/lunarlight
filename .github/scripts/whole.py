@@ -19,7 +19,7 @@ DAYS = 7
 # About seventeen thousand mutants over 128 shards is about 135 a shard,
 # which a shard tests in nearly the six hours a hosted job may run.
 SHARDS = 128
-# The PHP versions ci.yml's php job runs, which test_whole.py holds equal.
+# The PHP versions php.yml's jobs run, which test_whole.py holds equal.
 PHP = ["8.4", "8.5"]
 
 

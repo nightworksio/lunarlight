@@ -67,9 +67,11 @@ class Packages(unittest.TestCase):
             (root / "packages/php/notes").mkdir()
             self.assertEqual(whole.packages(root), ["bytes", "redact", "tools"])
 
-    def test_the_php_versions_are_the_ones_ci_runs(self):
-        ci = (whole.ROOT / ".github/workflows/ci.yml").read_text()
-        self.assertIn(f"php: {json.dumps(whole.PHP, separators=(', ', ': '))}", ci)
+    def test_the_php_versions_are_the_ones_php_yml_runs(self):
+        php = (whole.ROOT / ".github/workflows/php.yml").read_text()
+        matrices = re.findall(r"^        php: (.*)$", php, re.M)
+        self.assertTrue(matrices)
+        self.assertEqual(set(matrices), {json.dumps(whole.PHP, separators=(", ", ": "))})
 
 
 class Main(unittest.TestCase):

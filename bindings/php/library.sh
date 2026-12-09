@@ -6,7 +6,9 @@
 # It is the guard build (README.md): the one library every test loads, so
 # that a package's suite and its proof of the hand-off run against the same
 # code, and a release is built without it. Where LUNARLIGHT_PHP_EXTENSION
-# names a library already built, that one is printed and nothing is built.
+# names a library already built, that one is printed and nothing is built,
+# and a variant is the one beside it, where this script would have copied
+# it: CI builds them once for every package's job.
 #
 # The extension is a workspace of its own, which builds against PHP 8.4 or
 # later with php-config, and against libclang for the bindings ext-php-rs
@@ -29,12 +31,16 @@ if [[ "${1:-}" == --without ]]; then
   without="${2:?--without takes the component to leave out}"
 fi
 
-if [[ -z "$without" && -n "${LUNARLIGHT_PHP_EXTENSION:-}" ]]; then
-  if [[ ! -f "$LUNARLIGHT_PHP_EXTENSION" ]]; then
-    echo "php: LUNARLIGHT_PHP_EXTENSION names ${LUNARLIGHT_PHP_EXTENSION}, which does not exist" >&2
+if [[ -n "${LUNARLIGHT_PHP_EXTENSION:-}" ]]; then
+  built="$LUNARLIGHT_PHP_EXTENSION"
+  if [[ -n "$without" ]]; then
+    built="$(dirname "$built")/without-${without}/$(basename "$built")"
+  fi
+  if [[ ! -f "$built" ]]; then
+    echo "php: LUNARLIGHT_PHP_EXTENSION names ${LUNARLIGHT_PHP_EXTENSION}, and ${built} does not exist" >&2
     exit 1
   fi
-  echo "$LUNARLIGHT_PHP_EXTENSION"
+  echo "$built"
   exit 0
 fi
 
