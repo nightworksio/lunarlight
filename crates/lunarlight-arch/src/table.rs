@@ -69,7 +69,8 @@ pub enum Layer {
     /// They may name any component, and nothing names them.
     Tools,
     /// Outside the order: the tooling that checks the workspace. It names no
-    /// component but `testkit`, for its tests, and no component names it.
+    /// component but `testkit` and `cassette`, what tests are written with,
+    /// as dev-dependencies, and no component names it.
     Tooling,
 }
 
