@@ -41,13 +41,24 @@ const READS: Readonly<Record<string, readonly string[]>> = {
     'coded-open': ['under', 'sealed'],
 };
 
-/** What this package answers for `input`. */
+/** The Ed25519 cases of `verify/`, by how their place starts. */
+export const ED25519 = ['verify/ed25519/', 'verify/eddsa'];
+
+/**
+ * What this package answers for `input`. A case of a kind it does not answer is refused, rather
+ * than answered as the one it resembles.
+ */
 export async function answer(input: Fields): Promise<unknown> {
-    const kind = text(input['case']).split('/')[0] ?? '';
+    const path = text(input['case']);
+    const kind = path.split('/')[0] ?? '';
     const reads = READS[kind];
-    return reads === undefined
-        ? verified(input)
-        : base64(await pushed(kind, fields(input, ['case', ...reads])));
+    if (reads !== undefined) {
+        return base64(await pushed(kind, fields(input, ['case', ...reads])));
+    }
+    if (ED25519.some((part) => path.startsWith(part))) {
+        return verified(input);
+    }
+    throw new RangeError(`no case of ${path} is answered here`);
 }
 
 /** What this package answers for a case of the agreement, the push messages or the coding. */
@@ -80,8 +91,10 @@ async function pushed(kind: string, input: Fields): Promise<Bytes> {
                 bytes(input['plain']),
                 drawing(text(input['drawn'])),
             );
-        default:
+        case 'coded-open':
             return openCoded(shared(), bytes(input['sealed']));
+        default:
+            throw new RangeError(`no case of ${kind} is answered here`);
     }
 }
 
