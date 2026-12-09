@@ -122,6 +122,9 @@ keep the doc-comment style (every item says *why*), and add tests.
 ## P6 — More languages (agent: per item)
 
 Starts when P4.1, P4.2 and P4.4 are ticked; the release does not wait for it.
+The owner's choice: the languages come at the very end, after every other
+package; the bridge (P6.1) is in the tree, and P6.2 onwards, the C ABI
+among them, waits.
 The owner's choices for every slice:
 
 - Each new language is a shim over the Rust engine, with no pure twin. Where
