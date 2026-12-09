@@ -5,6 +5,7 @@ import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { body, count, isCode, object, text } from './answer.ts';
 import { Failure } from './failure.ts';
+import { shownAsJson } from './shown.ts';
 import type { HttpResponse } from './http.ts';
 
 /**
@@ -90,10 +91,25 @@ export class Token {
             issuedTokenType: text(root, 'issued_token_type'),
         });
     }
+
+    /** What came with it, each token in it redacted: its JSON, and what Node's inspector prints. */
+    toJSON(): object {
+        return {
+            accessToken: this.accessToken,
+            tokenType: this.tokenType ?? null,
+            expiresIn: this.expiresIn ?? null,
+            refreshToken: this.refreshToken ?? null,
+            idToken: this.idToken ?? null,
+            scope: this.scope ?? null,
+            issuedTokenType: this.issuedTokenType ?? null,
+        };
+    }
 }
 
+shownAsJson(Token, 'Token');
+
 /** What a token is read as, member by member. */
-type Read = { readonly [Name in keyof Token]: Token[Name] };
+type Read = { readonly [Name in Exclude<keyof Token, 'toJSON'>]: Token[Name] };
 
 function secret(root: JsonObject, name: string): Secret | undefined {
     const value = text(root, name);

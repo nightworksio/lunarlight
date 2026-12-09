@@ -5,6 +5,7 @@ import { base64url } from '@nightworksio/lunarlight-crypto';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { Failure } from './failure.ts';
+import { shownAsJson } from './shown.ts';
 
 /**
  * The bytes a verifier and a state are drawn from: 32, as RFC 7636 asks of a verifier in section
@@ -92,7 +93,14 @@ export class Verifier {
     challenge(): string {
         return base64url(sha256(utf8(this.secret.expose())));
     }
+
+    /** Its redaction: its JSON, and what Node's inspector prints. */
+    toJSON(): object {
+        return { secret: this.secret };
+    }
 }
+
+shownAsJson(Verifier, 'Verifier');
 
 /**
  * The value a client sends with a browser and expects it back with, so that an answer it did not
@@ -133,4 +141,11 @@ export class State {
     is(returned: string): boolean {
         return this.secret.sameAs(Secret.of(returned));
     }
+
+    /** Its redaction: its JSON, and what Node's inspector prints. */
+    toJSON(): object {
+        return { secret: this.secret };
+    }
 }
+
+shownAsJson(State, 'State');

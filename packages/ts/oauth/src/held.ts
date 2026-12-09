@@ -3,6 +3,7 @@
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
+import { shownAsJson } from './shown.ts';
 import type { Token } from './token.ts';
 
 /** How long before its end a token is no longer sent, by default, in seconds. */
@@ -72,4 +73,11 @@ export class Held {
         this.#token = undefined;
         this.#until = 0;
     }
+
+    /** Its margin, its longest time and the token it holds, redacted: its JSON, and what Node's inspector prints. */
+    toJSON(): object {
+        return { margin: this.#margin, longest: this.#longest, token: this.#token ?? null };
+    }
 }
+
+shownAsJson(Held, 'Held');

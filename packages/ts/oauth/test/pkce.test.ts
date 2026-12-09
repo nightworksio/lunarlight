@@ -1,3 +1,5 @@
+import { inspect } from 'node:util';
+
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test } from 'vitest';
 
@@ -49,7 +51,12 @@ describe('a verifier', () => {
     });
 
     test('is shown as a secret', () => {
-        expect(JSON.stringify(Verifier.of(Secret.of(VERIFIER)))).not.toContain(VERIFIER);
+        const verifier = Verifier.of(Secret.named('VERIFIER', VERIFIER));
+        expect([JSON.stringify(verifier), inspect(verifier)]).toEqual([
+            '{"secret":"[REDACTED:VERIFIER]"}',
+            'Verifier { secret: [REDACTED:VERIFIER] }',
+        ]);
+        expect(inspect(verifier, { showHidden: true, depth: 9 })).not.toContain(VERIFIER);
     });
 });
 
@@ -60,6 +67,15 @@ describe('a state', () => {
         const state = State.of(Secret.of('a b~'));
         expect([state.is('a b~'), state.is('a b'), state.is('')]).toEqual([true, false, false]);
         expect(State.of(Secret.of('x'.repeat(512))).secret.expose()).toHaveLength(512);
+    });
+
+    test('is shown as a secret', () => {
+        const state = State.of(Secret.of('a b~'));
+        expect([JSON.stringify(state), inspect(state)]).toEqual([
+            '{"secret":"[REDACTED]"}',
+            'State { secret: [REDACTED] }',
+        ]);
+        expect(inspect(state, { showHidden: true, depth: 9 })).not.toContain('a b~');
     });
 
     test('is refused where it is not one', () => {

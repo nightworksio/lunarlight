@@ -1,3 +1,5 @@
+import { inspect } from 'node:util';
+
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { describe, expect, test } from 'vitest';
 
@@ -59,6 +61,21 @@ describe('a token', () => {
         expect([token.refreshToken?.expose(), token.idToken?.expose()]).toEqual(['r1', 'i1']);
         expect(JSON.stringify(token)).not.toMatch(/a1|r1|i1/);
         expect(token.accessToken.toString()).toBe('[REDACTED:access_token]');
+        expect(JSON.parse(JSON.stringify(token))).toEqual({
+            accessToken: '[REDACTED:access_token]',
+            tokenType: 'Bearer',
+            expiresIn: 3600,
+            refreshToken: '[REDACTED:refresh_token]',
+            idToken: '[REDACTED:id_token]',
+            scope: 'a b',
+            issuedTokenType: 'urn:x',
+        });
+        const bare = Token.read(answered('{"access_token":"a1"}'));
+        expect(inspect(bare, { breakLength: Infinity })).toBe(
+            'Token { accessToken: [REDACTED:access_token], tokenType: null, expiresIn: null, ' +
+                'refreshToken: null, idToken: null, scope: null, issuedTokenType: null }',
+        );
+        expect(inspect(token, { showHidden: true, depth: 9 })).not.toMatch(/a1|r1|i1/);
     });
 
     test('lasts as long as it says, in whole seconds', () => {
@@ -170,8 +187,13 @@ describe('a held token', () => {
         expect(held.keep(token(7200), clock)).toBe(true);
         clock.advance(3_299_999);
         expect(held.current(clock)?.expose()).toBe('a');
+        expect([JSON.stringify(held), inspect(held)]).toEqual([
+            '{"margin":300,"longest":3600,"token":"[REDACTED:access_token]"}',
+            'Held { margin: 300, longest: 3600, token: [REDACTED:access_token] }',
+        ]);
         held.forget();
         expect(held.current(clock)).toBeUndefined();
+        expect(JSON.stringify(held)).toBe('{"margin":300,"longest":3600,"token":null}');
     });
 
     test('is not held where it lasts no longer than its margin, or did not say', () => {
