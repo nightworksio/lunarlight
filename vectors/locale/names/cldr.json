@@ -1,0 +1,3352 @@
+{
+  "component": "locale",
+  "case": "names/cldr",
+  "input": {
+    "names": [
+      "aa",
+      "ab",
+      "ace",
+      "ach",
+      "ada",
+      "ady",
+      "ae",
+      "aeb",
+      "af",
+      "afh",
+      "agq",
+      "ain",
+      "ak",
+      "akk",
+      "akz",
+      "ale",
+      "aln",
+      "alt",
+      "am",
+      "an",
+      "ang",
+      "ann",
+      "anp",
+      "apw",
+      "ar",
+      "ar-001",
+      "arc",
+      "arn",
+      "aro",
+      "arp",
+      "arq",
+      "ars",
+      "arw",
+      "ary",
+      "arz",
+      "as",
+      "asa",
+      "ase",
+      "ast",
+      "atj",
+      "av",
+      "avk",
+      "awa",
+      "ay",
+      "az",
+      "ba",
+      "bal",
+      "ban",
+      "bar",
+      "bas",
+      "bax",
+      "bbc",
+      "bbj",
+      "be",
+      "bej",
+      "bem",
+      "bew",
+      "bez",
+      "bfd",
+      "bfq",
+      "bg",
+      "bgc",
+      "bgn",
+      "bho",
+      "bi",
+      "bik",
+      "bin",
+      "bjn",
+      "bkm",
+      "bla",
+      "blo",
+      "blt",
+      "bm",
+      "bn",
+      "bo",
+      "bpy",
+      "bqi",
+      "br",
+      "bra",
+      "brh",
+      "brx",
+      "bs",
+      "bss",
+      "bua",
+      "bug",
+      "bum",
+      "byn",
+      "byv",
+      "ca",
+      "cad",
+      "car",
+      "cay",
+      "cch",
+      "ccp",
+      "ce",
+      "ceb",
+      "cgg",
+      "ch",
+      "chb",
+      "chg",
+      "chk",
+      "chm",
+      "chn",
+      "cho",
+      "chp",
+      "chr",
+      "chy",
+      "cic",
+      "ckb",
+      "clc",
+      "co",
+      "cop",
+      "cps",
+      "cr",
+      "crg",
+      "crh",
+      "crj",
+      "crk",
+      "crl",
+      "crm",
+      "crr",
+      "crs",
+      "cs",
+      "csb",
+      "csw",
+      "cu",
+      "cv",
+      "cy",
+      "da",
+      "dak",
+      "dar",
+      "dav",
+      "de",
+      "de-AT",
+      "de-CH",
+      "del",
+      "den",
+      "dgr",
+      "din",
+      "dje",
+      "doi",
+      "dsb",
+      "dtp",
+      "dua",
+      "dum",
+      "dv",
+      "dyo",
+      "dyu",
+      "dz",
+      "dzg",
+      "ebu",
+      "ee",
+      "efi",
+      "egl",
+      "egy",
+      "eka",
+      "el",
+      "elx",
+      "en",
+      "en-AU",
+      "en-CA",
+      "en-GB",
+      "en-US",
+      "enm",
+      "eo",
+      "es",
+      "es-419",
+      "es-ES",
+      "es-MX",
+      "esu",
+      "et",
+      "eu",
+      "ewo",
+      "ext",
+      "fa",
+      "fa-AF",
+      "fan",
+      "fat",
+      "ff",
+      "fi",
+      "fil",
+      "fit",
+      "fj",
+      "fo",
+      "fon",
+      "fr",
+      "fr-CA",
+      "fr-CH",
+      "frc",
+      "frm",
+      "fro",
+      "frp",
+      "frr",
+      "frs",
+      "fur",
+      "fy",
+      "ga",
+      "gaa",
+      "gag",
+      "gan",
+      "gay",
+      "gba",
+      "gbz",
+      "gd",
+      "gez",
+      "gil",
+      "gl",
+      "glk",
+      "gmh",
+      "gn",
+      "goh",
+      "gon",
+      "gor",
+      "got",
+      "grb",
+      "grc",
+      "gsw",
+      "gu",
+      "guc",
+      "gur",
+      "guz",
+      "gv",
+      "gwi",
+      "ha",
+      "hai",
+      "hak",
+      "haw",
+      "hax",
+      "he",
+      "hi",
+      "hi-Latn",
+      "hif",
+      "hil",
+      "hit",
+      "hmn",
+      "hnj",
+      "ho",
+      "hr",
+      "hsb",
+      "hsn",
+      "ht",
+      "hu",
+      "hup",
+      "hur",
+      "hy",
+      "hz",
+      "ia",
+      "iba",
+      "ibb",
+      "id",
+      "ie",
+      "ig",
+      "ii",
+      "ik",
+      "ikt",
+      "ilo",
+      "inh",
+      "io",
+      "is",
+      "it",
+      "iu",
+      "izh",
+      "ja",
+      "jam",
+      "jbo",
+      "jgo",
+      "jmc",
+      "jpr",
+      "jrb",
+      "jut",
+      "jv",
+      "ka",
+      "kaa",
+      "kab",
+      "kac",
+      "kaj",
+      "kam",
+      "kaw",
+      "kbd",
+      "kbl",
+      "kcg",
+      "kde",
+      "kea",
+      "kek",
+      "ken",
+      "kfo",
+      "kg",
+      "kgp",
+      "kha",
+      "kho",
+      "khq",
+      "khw",
+      "ki",
+      "kiu",
+      "kj",
+      "kk",
+      "kkj",
+      "kl",
+      "kln",
+      "km",
+      "kmb",
+      "kn",
+      "ko",
+      "koi",
+      "kok",
+      "kos",
+      "kpe",
+      "kr",
+      "krc",
+      "kri",
+      "krj",
+      "krl",
+      "kru",
+      "ks",
+      "ksb",
+      "ksf",
+      "ksh",
+      "ku",
+      "kum",
+      "kut",
+      "kv",
+      "kw",
+      "kwk",
+      "kxv",
+      "ky",
+      "la",
+      "lad",
+      "lag",
+      "lah",
+      "lam",
+      "lb",
+      "lez",
+      "lfn",
+      "lg",
+      "li",
+      "lij",
+      "lil",
+      "liv",
+      "lkt",
+      "lld",
+      "lmo",
+      "ln",
+      "lo",
+      "lol",
+      "lou",
+      "loz",
+      "lrc",
+      "lsm",
+      "lt",
+      "ltg",
+      "lu",
+      "lua",
+      "lui",
+      "lun",
+      "luo",
+      "lus",
+      "luy",
+      "lv",
+      "lzh",
+      "lzz",
+      "mad",
+      "maf",
+      "mag",
+      "mai",
+      "mak",
+      "man",
+      "mas",
+      "mde",
+      "mdf",
+      "mdr",
+      "men",
+      "mer",
+      "mfe",
+      "mg",
+      "mga",
+      "mgh",
+      "mgo",
+      "mh",
+      "mi",
+      "mic",
+      "mid",
+      "min",
+      "mk",
+      "ml",
+      "mn",
+      "mnc",
+      "mni",
+      "moe",
+      "moh",
+      "mos",
+      "mr",
+      "mrj",
+      "ms",
+      "mt",
+      "mua",
+      "mul",
+      "mus",
+      "mwl",
+      "mwr",
+      "mwv",
+      "my",
+      "mye",
+      "myv",
+      "mzn",
+      "na",
+      "nan",
+      "nap",
+      "naq",
+      "nb",
+      "nd",
+      "nds",
+      "nds-NL",
+      "ne",
+      "new",
+      "ng",
+      "nia",
+      "niu",
+      "njo",
+      "nl",
+      "nl-BE",
+      "nmg",
+      "nn",
+      "nnh",
+      "nnp",
+      "no",
+      "nog",
+      "non",
+      "nov",
+      "nqo",
+      "nr",
+      "nso",
+      "nus",
+      "nv",
+      "nwc",
+      "ny",
+      "nym",
+      "nyn",
+      "nyo",
+      "nzi",
+      "oc",
+      "oj",
+      "ojb",
+      "ojc",
+      "ojs",
+      "ojw",
+      "oka",
+      "om",
+      "or",
+      "os",
+      "osa",
+      "ota",
+      "pa",
+      "pag",
+      "pal",
+      "pam",
+      "pap",
+      "pau",
+      "pcd",
+      "pcm",
+      "pdc",
+      "pdt",
+      "peo",
+      "pfl",
+      "phn",
+      "pi",
+      "pis",
+      "pl",
+      "pms",
+      "pnt",
+      "pon",
+      "pqm",
+      "prg",
+      "pro",
+      "ps",
+      "pt",
+      "pt-BR",
+      "pt-PT",
+      "qu",
+      "quc",
+      "qug",
+      "raj",
+      "rap",
+      "rar",
+      "rej",
+      "rgn",
+      "rhg",
+      "rif",
+      "rm",
+      "rn",
+      "ro",
+      "ro-MD",
+      "rof",
+      "rom",
+      "rtm",
+      "ru",
+      "rue",
+      "rug",
+      "rup",
+      "rw",
+      "rwk",
+      "sa",
+      "sad",
+      "sah",
+      "sam",
+      "saq",
+      "sas",
+      "sat",
+      "saz",
+      "sba",
+      "sbp",
+      "sc",
+      "scn",
+      "sco",
+      "sd",
+      "sdc",
+      "sdh",
+      "se",
+      "see",
+      "seh",
+      "sei",
+      "sel",
+      "ses",
+      "sg",
+      "sga",
+      "sgs",
+      "sh",
+      "shi",
+      "shn",
+      "shu",
+      "si",
+      "sid",
+      "sjd",
+      "sje",
+      "sju",
+      "sk",
+      "sl",
+      "slh",
+      "sli",
+      "sly",
+      "sm",
+      "sma",
+      "smj",
+      "smn",
+      "sms",
+      "sn",
+      "snk",
+      "so",
+      "sog",
+      "sq",
+      "sr",
+      "sr-ME",
+      "srn",
+      "srr",
+      "ss",
+      "ssy",
+      "st",
+      "stq",
+      "str",
+      "su",
+      "suk",
+      "sus",
+      "sux",
+      "sv",
+      "sw",
+      "sw-CD",
+      "swb",
+      "syc",
+      "syr",
+      "szl",
+      "ta",
+      "tce",
+      "tcy",
+      "te",
+      "tem",
+      "teo",
+      "ter",
+      "tet",
+      "tg",
+      "tgx",
+      "th",
+      "tht",
+      "ti",
+      "tig",
+      "tiv",
+      "tk",
+      "tkl",
+      "tkr",
+      "tl",
+      "tlh",
+      "tli",
+      "tly",
+      "tmh",
+      "tn",
+      "to",
+      "tog",
+      "tok",
+      "tpi",
+      "tr",
+      "tru",
+      "trv",
+      "trw",
+      "ts",
+      "tsd",
+      "tsi",
+      "tt",
+      "ttm",
+      "ttt",
+      "tum",
+      "tvl",
+      "tw",
+      "twq",
+      "ty",
+      "tyv",
+      "tzm",
+      "udm",
+      "ug",
+      "uga",
+      "uk",
+      "umb",
+      "und",
+      "ur",
+      "uz",
+      "vai",
+      "ve",
+      "vec",
+      "vep",
+      "vi",
+      "vls",
+      "vmf",
+      "vmw",
+      "vo",
+      "vot",
+      "vro",
+      "vun",
+      "wa",
+      "wae",
+      "wal",
+      "war",
+      "was",
+      "wbp",
+      "wo",
+      "wuu",
+      "xal",
+      "xh",
+      "xmf",
+      "xnr",
+      "xog",
+      "yao",
+      "yap",
+      "yav",
+      "ybb",
+      "yi",
+      "yo",
+      "yrl",
+      "yue",
+      "za",
+      "zap",
+      "zbl",
+      "zea",
+      "zen",
+      "zgh",
+      "zh",
+      "zh-Hans",
+      "zh-Hant",
+      "zu",
+      "zun",
+      "zxx",
+      "zza"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "aa": {
+        "english": "Afar",
+        "own": null
+      },
+      "ab": {
+        "english": "Abkhazian",
+        "own": null
+      },
+      "ace": {
+        "english": "Acehnese",
+        "own": null
+      },
+      "ach": {
+        "english": "Acoli",
+        "own": null
+      },
+      "ada": {
+        "english": "Adangme",
+        "own": null
+      },
+      "ady": {
+        "english": "Adyghe",
+        "own": "адыгабзэ"
+      },
+      "ae": {
+        "english": "Avestan",
+        "own": null
+      },
+      "aeb": {
+        "english": "Tunisian Arabic",
+        "own": null
+      },
+      "af": {
+        "english": "Afrikaans",
+        "own": "Afrikaans"
+      },
+      "afh": {
+        "english": "Afrihili",
+        "own": null
+      },
+      "agq": {
+        "english": "Aghem",
+        "own": "Aghem"
+      },
+      "ain": {
+        "english": "Ainu",
+        "own": null
+      },
+      "ak": {
+        "english": "Akan",
+        "own": "Akan"
+      },
+      "akk": {
+        "english": "Akkadian",
+        "own": null
+      },
+      "akz": {
+        "english": "Alabama",
+        "own": null
+      },
+      "ale": {
+        "english": "Aleut",
+        "own": null
+      },
+      "aln": {
+        "english": "Gheg Albanian",
+        "own": null
+      },
+      "alt": {
+        "english": "Southern Altai",
+        "own": null
+      },
+      "am": {
+        "english": "Amharic",
+        "own": "አማርኛ"
+      },
+      "an": {
+        "english": "Aragonese",
+        "own": null
+      },
+      "ang": {
+        "english": "Old English",
+        "own": null
+      },
+      "ann": {
+        "english": "Obolo",
+        "own": null
+      },
+      "anp": {
+        "english": "Angika",
+        "own": null
+      },
+      "apw": {
+        "english": "Western Apache",
+        "own": null
+      },
+      "ar": {
+        "english": "Arabic",
+        "own": "العربية"
+      },
+      "ar-001": {
+        "english": "Modern Standard Arabic",
+        "own": "العربية الفصحى الحديثة"
+      },
+      "arc": {
+        "english": "Aramaic",
+        "own": null
+      },
+      "arn": {
+        "english": "Mapuche",
+        "own": null
+      },
+      "aro": {
+        "english": "Araona",
+        "own": null
+      },
+      "arp": {
+        "english": "Arapaho",
+        "own": null
+      },
+      "arq": {
+        "english": "Algerian Arabic",
+        "own": null
+      },
+      "ars": {
+        "english": "Najdi Arabic",
+        "own": null
+      },
+      "arw": {
+        "english": "Arawak",
+        "own": null
+      },
+      "ary": {
+        "english": "Moroccan Arabic",
+        "own": null
+      },
+      "arz": {
+        "english": "Egyptian Arabic",
+        "own": null
+      },
+      "as": {
+        "english": "Assamese",
+        "own": "অসমীয়া"
+      },
+      "asa": {
+        "english": "Asu",
+        "own": "Kipare"
+      },
+      "ase": {
+        "english": "American Sign Language",
+        "own": null
+      },
+      "ast": {
+        "english": "Asturian",
+        "own": "asturianu"
+      },
+      "atj": {
+        "english": "Atikamekw",
+        "own": null
+      },
+      "av": {
+        "english": "Avaric",
+        "own": null
+      },
+      "avk": {
+        "english": "Kotava",
+        "own": null
+      },
+      "awa": {
+        "english": "Awadhi",
+        "own": null
+      },
+      "ay": {
+        "english": "Aymara",
+        "own": null
+      },
+      "az": {
+        "english": "Azerbaijani",
+        "own": "azərbaycan"
+      },
+      "ba": {
+        "english": "Bashkir",
+        "own": "башҡорт"
+      },
+      "bal": {
+        "english": "Baluchi",
+        "own": null
+      },
+      "ban": {
+        "english": "Balinese",
+        "own": null
+      },
+      "bar": {
+        "english": "Bavarian",
+        "own": null
+      },
+      "bas": {
+        "english": "Basaa",
+        "own": "Ɓàsàa"
+      },
+      "bax": {
+        "english": "Bamun",
+        "own": null
+      },
+      "bbc": {
+        "english": "Batak Toba",
+        "own": null
+      },
+      "bbj": {
+        "english": "Ghomala",
+        "own": null
+      },
+      "be": {
+        "english": "Belarusian",
+        "own": "беларуская"
+      },
+      "bej": {
+        "english": "Beja",
+        "own": null
+      },
+      "bem": {
+        "english": "Bemba",
+        "own": "Ichibemba"
+      },
+      "bew": {
+        "english": "Betawi",
+        "own": null
+      },
+      "bez": {
+        "english": "Bena",
+        "own": "Hibena"
+      },
+      "bfd": {
+        "english": "Bafut",
+        "own": null
+      },
+      "bfq": {
+        "english": "Badaga",
+        "own": null
+      },
+      "bg": {
+        "english": "Bulgarian",
+        "own": "български"
+      },
+      "bgc": {
+        "english": "Haryanvi",
+        "own": "हरियाणवी"
+      },
+      "bgn": {
+        "english": "Western Balochi",
+        "own": null
+      },
+      "bho": {
+        "english": "Bhojpuri",
+        "own": "भोजपुरी"
+      },
+      "bi": {
+        "english": "Bislama",
+        "own": null
+      },
+      "bik": {
+        "english": "Bikol",
+        "own": null
+      },
+      "bin": {
+        "english": "Bini",
+        "own": null
+      },
+      "bjn": {
+        "english": "Banjar",
+        "own": null
+      },
+      "bkm": {
+        "english": "Kom",
+        "own": null
+      },
+      "bla": {
+        "english": "Siksiká",
+        "own": null
+      },
+      "blo": {
+        "english": "Anii",
+        "own": "anii kagɩja"
+      },
+      "blt": {
+        "english": "Tai Dam",
+        "own": null
+      },
+      "bm": {
+        "english": "Bambara",
+        "own": "bamanakan"
+      },
+      "bn": {
+        "english": "Bangla",
+        "own": "বাংলা"
+      },
+      "bo": {
+        "english": "Tibetan",
+        "own": "བོད་སྐད་"
+      },
+      "bpy": {
+        "english": "Bishnupriya",
+        "own": null
+      },
+      "bqi": {
+        "english": "Bakhtiari",
+        "own": null
+      },
+      "br": {
+        "english": "Breton",
+        "own": "brezhoneg"
+      },
+      "bra": {
+        "english": "Braj",
+        "own": null
+      },
+      "brh": {
+        "english": "Brahui",
+        "own": null
+      },
+      "brx": {
+        "english": "Bodo",
+        "own": "बर’"
+      },
+      "bs": {
+        "english": "Bosnian",
+        "own": "bosanski"
+      },
+      "bss": {
+        "english": "Akoose",
+        "own": null
+      },
+      "bua": {
+        "english": "Buriat",
+        "own": "буряад"
+      },
+      "bug": {
+        "english": "Buginese",
+        "own": null
+      },
+      "bum": {
+        "english": "Bulu",
+        "own": null
+      },
+      "byn": {
+        "english": "Blin",
+        "own": null
+      },
+      "byv": {
+        "english": "Medumba",
+        "own": null
+      },
+      "ca": {
+        "english": "Catalan",
+        "own": "català"
+      },
+      "cad": {
+        "english": "Caddo",
+        "own": null
+      },
+      "car": {
+        "english": "Carib",
+        "own": null
+      },
+      "cay": {
+        "english": "Cayuga",
+        "own": null
+      },
+      "cch": {
+        "english": "Atsam",
+        "own": null
+      },
+      "ccp": {
+        "english": "Chakma",
+        "own": "𑄌𑄋𑄴𑄟𑄳𑄦"
+      },
+      "ce": {
+        "english": "Chechen",
+        "own": "нохчийн"
+      },
+      "ceb": {
+        "english": "Cebuano",
+        "own": "Cebuano"
+      },
+      "cgg": {
+        "english": "Chiga",
+        "own": "Rukiga"
+      },
+      "ch": {
+        "english": "Chamorro",
+        "own": null
+      },
+      "chb": {
+        "english": "Chibcha",
+        "own": null
+      },
+      "chg": {
+        "english": "Chagatai",
+        "own": null
+      },
+      "chk": {
+        "english": "Chuukese",
+        "own": null
+      },
+      "chm": {
+        "english": "Mari",
+        "own": null
+      },
+      "chn": {
+        "english": "Chinook Jargon",
+        "own": null
+      },
+      "cho": {
+        "english": "Choctaw",
+        "own": null
+      },
+      "chp": {
+        "english": "Chipewyan",
+        "own": null
+      },
+      "chr": {
+        "english": "Cherokee",
+        "own": "ᏣᎳᎩ"
+      },
+      "chy": {
+        "english": "Cheyenne",
+        "own": null
+      },
+      "cic": {
+        "english": "Chickasaw",
+        "own": null
+      },
+      "ckb": {
+        "english": "Central Kurdish",
+        "own": "کوردیی ناوەندی"
+      },
+      "clc": {
+        "english": "Chilcotin",
+        "own": null
+      },
+      "co": {
+        "english": "Corsican",
+        "own": null
+      },
+      "cop": {
+        "english": "Coptic",
+        "own": "ϯⲙⲉⲧⲣⲉⲙⲛ̀ⲭⲏⲙⲓ"
+      },
+      "cps": {
+        "english": "Capiznon",
+        "own": null
+      },
+      "cr": {
+        "english": "Cree",
+        "own": null
+      },
+      "crg": {
+        "english": "Michif",
+        "own": null
+      },
+      "crh": {
+        "english": "Crimean Tatar",
+        "own": null
+      },
+      "crj": {
+        "english": "Southern East Cree",
+        "own": null
+      },
+      "crk": {
+        "english": "Plains Cree",
+        "own": null
+      },
+      "crl": {
+        "english": "Northern East Cree",
+        "own": null
+      },
+      "crm": {
+        "english": "Moose Cree",
+        "own": null
+      },
+      "crr": {
+        "english": "Carolina Algonquian",
+        "own": null
+      },
+      "crs": {
+        "english": "Seselwa Creole French",
+        "own": null
+      },
+      "cs": {
+        "english": "Czech",
+        "own": "čeština"
+      },
+      "csb": {
+        "english": "Kashubian",
+        "own": null
+      },
+      "csw": {
+        "english": "Swampy Cree",
+        "own": "ᓀᐦᐃᓇᐍᐏᐣ"
+      },
+      "cu": {
+        "english": "Church Slavic",
+        "own": null
+      },
+      "cv": {
+        "english": "Chuvash",
+        "own": "чӑваш чӗлхи"
+      },
+      "cy": {
+        "english": "Welsh",
+        "own": "Cymraeg"
+      },
+      "da": {
+        "english": "Danish",
+        "own": "dansk"
+      },
+      "dak": {
+        "english": "Dakota",
+        "own": null
+      },
+      "dar": {
+        "english": "Dargwa",
+        "own": null
+      },
+      "dav": {
+        "english": "Taita",
+        "own": "Kitaita"
+      },
+      "de": {
+        "english": "German",
+        "own": "Deutsch"
+      },
+      "de-AT": {
+        "english": "Austrian German",
+        "own": "Österreichisches Deutsch"
+      },
+      "de-CH": {
+        "english": "Swiss High German",
+        "own": "Schweizer Hochdeutsch"
+      },
+      "del": {
+        "english": "Delaware",
+        "own": null
+      },
+      "den": {
+        "english": "Slave",
+        "own": null
+      },
+      "dgr": {
+        "english": "Dogrib",
+        "own": null
+      },
+      "din": {
+        "english": "Dinka",
+        "own": null
+      },
+      "dje": {
+        "english": "Zarma",
+        "own": "Zarmaciine"
+      },
+      "doi": {
+        "english": "Dogri",
+        "own": "डोगरी"
+      },
+      "dsb": {
+        "english": "Lower Sorbian",
+        "own": "dolnoserbšćina"
+      },
+      "dtp": {
+        "english": "Central Dusun",
+        "own": null
+      },
+      "dua": {
+        "english": "Duala",
+        "own": "duálá"
+      },
+      "dum": {
+        "english": "Middle Dutch",
+        "own": null
+      },
+      "dv": {
+        "english": "Divehi",
+        "own": null
+      },
+      "dyo": {
+        "english": "Jola-Fonyi",
+        "own": "joola"
+      },
+      "dyu": {
+        "english": "Dyula",
+        "own": null
+      },
+      "dz": {
+        "english": "Dzongkha",
+        "own": "རྫོང་ཁ"
+      },
+      "dzg": {
+        "english": "Dazaga",
+        "own": null
+      },
+      "ebu": {
+        "english": "Embu",
+        "own": "Kĩembu"
+      },
+      "ee": {
+        "english": "Ewe",
+        "own": "eʋegbe"
+      },
+      "efi": {
+        "english": "Efik",
+        "own": null
+      },
+      "egl": {
+        "english": "Emilian",
+        "own": null
+      },
+      "egy": {
+        "english": "Ancient Egyptian",
+        "own": null
+      },
+      "eka": {
+        "english": "Ekajuk",
+        "own": null
+      },
+      "el": {
+        "english": "Greek",
+        "own": "Ελληνικά"
+      },
+      "elx": {
+        "english": "Elamite",
+        "own": null
+      },
+      "en": {
+        "english": "English",
+        "own": "English"
+      },
+      "en-AU": {
+        "english": "Australian English",
+        "own": "Australian English"
+      },
+      "en-CA": {
+        "english": "Canadian English",
+        "own": "Canadian English"
+      },
+      "en-GB": {
+        "english": "British English",
+        "own": "British English"
+      },
+      "en-US": {
+        "english": "American English",
+        "own": "American English"
+      },
+      "enm": {
+        "english": "Middle English",
+        "own": null
+      },
+      "eo": {
+        "english": "Esperanto",
+        "own": "Esperanto"
+      },
+      "es": {
+        "english": "Spanish",
+        "own": "español"
+      },
+      "es-419": {
+        "english": "Latin American Spanish",
+        "own": "español latinoamericano"
+      },
+      "es-ES": {
+        "english": "European Spanish",
+        "own": "español de España"
+      },
+      "es-MX": {
+        "english": "Mexican Spanish",
+        "own": "español de México"
+      },
+      "esu": {
+        "english": "Central Yupik",
+        "own": null
+      },
+      "et": {
+        "english": "Estonian",
+        "own": "eesti"
+      },
+      "eu": {
+        "english": "Basque",
+        "own": "euskara"
+      },
+      "ewo": {
+        "english": "Ewondo",
+        "own": "ewondo"
+      },
+      "ext": {
+        "english": "Extremaduran",
+        "own": null
+      },
+      "fa": {
+        "english": "Persian",
+        "own": "فارسی"
+      },
+      "fa-AF": {
+        "english": "Dari",
+        "own": "دری"
+      },
+      "fan": {
+        "english": "Fang",
+        "own": null
+      },
+      "fat": {
+        "english": "Fanti",
+        "own": null
+      },
+      "ff": {
+        "english": "Fula",
+        "own": "Pulaar"
+      },
+      "fi": {
+        "english": "Finnish",
+        "own": "suomi"
+      },
+      "fil": {
+        "english": "Filipino",
+        "own": "Filipino"
+      },
+      "fit": {
+        "english": "Tornedalen Finnish",
+        "own": null
+      },
+      "fj": {
+        "english": "Fijian",
+        "own": null
+      },
+      "fo": {
+        "english": "Faroese",
+        "own": "føroyskt"
+      },
+      "fon": {
+        "english": "Fon",
+        "own": null
+      },
+      "fr": {
+        "english": "French",
+        "own": "français"
+      },
+      "fr-CA": {
+        "english": "Canadian French",
+        "own": "français canadien"
+      },
+      "fr-CH": {
+        "english": "Swiss French",
+        "own": "français suisse"
+      },
+      "frc": {
+        "english": "Cajun French",
+        "own": null
+      },
+      "frm": {
+        "english": "Middle French",
+        "own": null
+      },
+      "fro": {
+        "english": "Old French",
+        "own": null
+      },
+      "frp": {
+        "english": "Arpitan",
+        "own": null
+      },
+      "frr": {
+        "english": "Northern Frisian",
+        "own": null
+      },
+      "frs": {
+        "english": "Eastern Frisian",
+        "own": null
+      },
+      "fur": {
+        "english": "Friulian",
+        "own": "furlan"
+      },
+      "fy": {
+        "english": "Western Frisian",
+        "own": "Frysk"
+      },
+      "ga": {
+        "english": "Irish",
+        "own": "Gaeilge"
+      },
+      "gaa": {
+        "english": "Ga",
+        "own": "Gã"
+      },
+      "gag": {
+        "english": "Gagauz",
+        "own": null
+      },
+      "gan": {
+        "english": "Gan Chinese",
+        "own": null
+      },
+      "gay": {
+        "english": "Gayo",
+        "own": null
+      },
+      "gba": {
+        "english": "Gbaya",
+        "own": null
+      },
+      "gbz": {
+        "english": "Zoroastrian Dari",
+        "own": null
+      },
+      "gd": {
+        "english": "Scottish Gaelic",
+        "own": "Gàidhlig"
+      },
+      "gez": {
+        "english": "Geez",
+        "own": null
+      },
+      "gil": {
+        "english": "Gilbertese",
+        "own": null
+      },
+      "gl": {
+        "english": "Galician",
+        "own": "galego"
+      },
+      "glk": {
+        "english": "Gilaki",
+        "own": null
+      },
+      "gmh": {
+        "english": "Middle High German",
+        "own": null
+      },
+      "gn": {
+        "english": "Guarani",
+        "own": null
+      },
+      "goh": {
+        "english": "Old High German",
+        "own": null
+      },
+      "gon": {
+        "english": "Gondi",
+        "own": null
+      },
+      "gor": {
+        "english": "Gorontalo",
+        "own": null
+      },
+      "got": {
+        "english": "Gothic",
+        "own": null
+      },
+      "grb": {
+        "english": "Grebo",
+        "own": null
+      },
+      "grc": {
+        "english": "Ancient Greek",
+        "own": null
+      },
+      "gsw": {
+        "english": "Swiss German",
+        "own": "Schwiizertüütsch"
+      },
+      "gu": {
+        "english": "Gujarati",
+        "own": "ગુજરાતી"
+      },
+      "guc": {
+        "english": "Wayuu",
+        "own": null
+      },
+      "gur": {
+        "english": "Frafra",
+        "own": null
+      },
+      "guz": {
+        "english": "Gusii",
+        "own": "Ekegusii"
+      },
+      "gv": {
+        "english": "Manx",
+        "own": "Gaelg"
+      },
+      "gwi": {
+        "english": "Gwichʼin",
+        "own": null
+      },
+      "ha": {
+        "english": "Hausa",
+        "own": "Hausa"
+      },
+      "hai": {
+        "english": "Haida",
+        "own": null
+      },
+      "hak": {
+        "english": "Hakka Chinese",
+        "own": null
+      },
+      "haw": {
+        "english": "Hawaiian",
+        "own": "ʻŌlelo Hawaiʻi"
+      },
+      "hax": {
+        "english": "Southern Haida",
+        "own": null
+      },
+      "he": {
+        "english": "Hebrew",
+        "own": "עברית"
+      },
+      "hi": {
+        "english": "Hindi",
+        "own": "हिन्दी"
+      },
+      "hi-Latn": {
+        "english": "Hindi (Latin)",
+        "own": "Hindi (Latin)"
+      },
+      "hif": {
+        "english": "Fiji Hindi",
+        "own": null
+      },
+      "hil": {
+        "english": "Hiligaynon",
+        "own": null
+      },
+      "hit": {
+        "english": "Hittite",
+        "own": null
+      },
+      "hmn": {
+        "english": "Hmong",
+        "own": null
+      },
+      "hnj": {
+        "english": "Hmong Njua",
+        "own": null
+      },
+      "ho": {
+        "english": "Hiri Motu",
+        "own": null
+      },
+      "hr": {
+        "english": "Croatian",
+        "own": "hrvatski"
+      },
+      "hsb": {
+        "english": "Upper Sorbian",
+        "own": "hornjoserbšćina"
+      },
+      "hsn": {
+        "english": "Xiang Chinese",
+        "own": null
+      },
+      "ht": {
+        "english": "Haitian Creole",
+        "own": null
+      },
+      "hu": {
+        "english": "Hungarian",
+        "own": "magyar"
+      },
+      "hup": {
+        "english": "Hupa",
+        "own": null
+      },
+      "hur": {
+        "english": "Halkomelem",
+        "own": null
+      },
+      "hy": {
+        "english": "Armenian",
+        "own": "հայերեն"
+      },
+      "hz": {
+        "english": "Herero",
+        "own": null
+      },
+      "ia": {
+        "english": "Interlingua",
+        "own": "interlingua"
+      },
+      "iba": {
+        "english": "Iban",
+        "own": null
+      },
+      "ibb": {
+        "english": "Ibibio",
+        "own": null
+      },
+      "id": {
+        "english": "Indonesian",
+        "own": "Indonesia"
+      },
+      "ie": {
+        "english": "Interlingue",
+        "own": "Interlingue"
+      },
+      "ig": {
+        "english": "Igbo",
+        "own": "Asụsụ Igbo"
+      },
+      "ii": {
+        "english": "Sichuan Yi",
+        "own": "ꆈꌠꉙ"
+      },
+      "ik": {
+        "english": "Inupiaq",
+        "own": null
+      },
+      "ikt": {
+        "english": "Western Canadian Inuktitut",
+        "own": null
+      },
+      "ilo": {
+        "english": "Iloko",
+        "own": null
+      },
+      "inh": {
+        "english": "Ingush",
+        "own": null
+      },
+      "io": {
+        "english": "Ido",
+        "own": null
+      },
+      "is": {
+        "english": "Icelandic",
+        "own": "íslenska"
+      },
+      "it": {
+        "english": "Italian",
+        "own": "italiano"
+      },
+      "iu": {
+        "english": "Inuktitut",
+        "own": null
+      },
+      "izh": {
+        "english": "Ingrian",
+        "own": null
+      },
+      "ja": {
+        "english": "Japanese",
+        "own": "日本語"
+      },
+      "jam": {
+        "english": "Jamaican Creole English",
+        "own": null
+      },
+      "jbo": {
+        "english": "Lojban",
+        "own": null
+      },
+      "jgo": {
+        "english": "Ngomba",
+        "own": "Ndaꞌa"
+      },
+      "jmc": {
+        "english": "Machame",
+        "own": "Kimachame"
+      },
+      "jpr": {
+        "english": "Judeo-Persian",
+        "own": null
+      },
+      "jrb": {
+        "english": "Judeo-Arabic",
+        "own": null
+      },
+      "jut": {
+        "english": "Jutish",
+        "own": null
+      },
+      "jv": {
+        "english": "Javanese",
+        "own": "Jawa"
+      },
+      "ka": {
+        "english": "Georgian",
+        "own": "ქართული"
+      },
+      "kaa": {
+        "english": "Kara-Kalpak",
+        "own": null
+      },
+      "kab": {
+        "english": "Kabyle",
+        "own": "Taqbaylit"
+      },
+      "kac": {
+        "english": "Kachin",
+        "own": null
+      },
+      "kaj": {
+        "english": "Jju",
+        "own": null
+      },
+      "kam": {
+        "english": "Kamba",
+        "own": "Kikamba"
+      },
+      "kaw": {
+        "english": "Kawi",
+        "own": null
+      },
+      "kbd": {
+        "english": "Kabardian",
+        "own": "къэбэрдеибзэ"
+      },
+      "kbl": {
+        "english": "Kanembu",
+        "own": null
+      },
+      "kcg": {
+        "english": "Tyap",
+        "own": null
+      },
+      "kde": {
+        "english": "Makonde",
+        "own": "Chimakonde"
+      },
+      "kea": {
+        "english": "Kabuverdianu",
+        "own": "kabuverdianu"
+      },
+      "kek": {
+        "english": "Qʼeqchiʼ",
+        "own": "Qʼeqchiʼ"
+      },
+      "ken": {
+        "english": "Kenyang",
+        "own": null
+      },
+      "kfo": {
+        "english": "Koro",
+        "own": null
+      },
+      "kg": {
+        "english": "Kongo",
+        "own": null
+      },
+      "kgp": {
+        "english": "Kaingang",
+        "own": "kanhgág"
+      },
+      "kha": {
+        "english": "Khasi",
+        "own": null
+      },
+      "kho": {
+        "english": "Khotanese",
+        "own": null
+      },
+      "khq": {
+        "english": "Koyra Chiini",
+        "own": "Koyra ciini"
+      },
+      "khw": {
+        "english": "Khowar",
+        "own": null
+      },
+      "ki": {
+        "english": "Kikuyu",
+        "own": "Gĩgĩkũyũ"
+      },
+      "kiu": {
+        "english": "Kirmanjki",
+        "own": null
+      },
+      "kj": {
+        "english": "Kuanyama",
+        "own": null
+      },
+      "kk": {
+        "english": "Kazakh",
+        "own": "қазақ тілі"
+      },
+      "kkj": {
+        "english": "Kako",
+        "own": "kakɔ"
+      },
+      "kl": {
+        "english": "Kalaallisut",
+        "own": "kalaallisut"
+      },
+      "kln": {
+        "english": "Kalenjin",
+        "own": "Kalenjin"
+      },
+      "km": {
+        "english": "Khmer",
+        "own": "ខ្មែរ"
+      },
+      "kmb": {
+        "english": "Kimbundu",
+        "own": null
+      },
+      "kn": {
+        "english": "Kannada",
+        "own": "ಕನ್ನಡ"
+      },
+      "ko": {
+        "english": "Korean",
+        "own": "한국어"
+      },
+      "koi": {
+        "english": "Komi-Permyak",
+        "own": null
+      },
+      "kok": {
+        "english": "Konkani",
+        "own": "कोंकणी"
+      },
+      "kos": {
+        "english": "Kosraean",
+        "own": null
+      },
+      "kpe": {
+        "english": "Kpelle",
+        "own": null
+      },
+      "kr": {
+        "english": "Kanuri",
+        "own": null
+      },
+      "krc": {
+        "english": "Karachay-Balkar",
+        "own": null
+      },
+      "kri": {
+        "english": "Krio",
+        "own": null
+      },
+      "krj": {
+        "english": "Kinaray-a",
+        "own": null
+      },
+      "krl": {
+        "english": "Karelian",
+        "own": null
+      },
+      "kru": {
+        "english": "Kurukh",
+        "own": null
+      },
+      "ks": {
+        "english": "Kashmiri",
+        "own": "کٲشُر"
+      },
+      "ksb": {
+        "english": "Shambala",
+        "own": "Kishambaa"
+      },
+      "ksf": {
+        "english": "Bafia",
+        "own": "rikpa"
+      },
+      "ksh": {
+        "english": "Colognian",
+        "own": "Kölsch"
+      },
+      "ku": {
+        "english": "Kurdish",
+        "own": "kurdî (kurmancî)"
+      },
+      "kum": {
+        "english": "Kumyk",
+        "own": null
+      },
+      "kut": {
+        "english": "Kutenai",
+        "own": null
+      },
+      "kv": {
+        "english": "Komi",
+        "own": null
+      },
+      "kw": {
+        "english": "Cornish",
+        "own": "kernewek"
+      },
+      "kwk": {
+        "english": "Kwakʼwala",
+        "own": null
+      },
+      "kxv": {
+        "english": "Kuvi",
+        "own": "kuvi"
+      },
+      "ky": {
+        "english": "Kyrgyz",
+        "own": "кыргызча"
+      },
+      "la": {
+        "english": "Latin",
+        "own": null
+      },
+      "lad": {
+        "english": "Ladino",
+        "own": null
+      },
+      "lag": {
+        "english": "Langi",
+        "own": "Kɨlaangi"
+      },
+      "lah": {
+        "english": "Western Panjabi",
+        "own": null
+      },
+      "lam": {
+        "english": "Lamba",
+        "own": null
+      },
+      "lb": {
+        "english": "Luxembourgish",
+        "own": "Lëtzebuergesch"
+      },
+      "lez": {
+        "english": "Lezghian",
+        "own": null
+      },
+      "lfn": {
+        "english": "Lingua Franca Nova",
+        "own": null
+      },
+      "lg": {
+        "english": "Ganda",
+        "own": "Luganda"
+      },
+      "li": {
+        "english": "Limburgish",
+        "own": null
+      },
+      "lij": {
+        "english": "Ligurian",
+        "own": "ligure"
+      },
+      "lil": {
+        "english": "Lillooet",
+        "own": null
+      },
+      "liv": {
+        "english": "Livonian",
+        "own": null
+      },
+      "lkt": {
+        "english": "Lakota",
+        "own": "Lakȟólʼiyapi"
+      },
+      "lld": {
+        "english": "Ladin",
+        "own": "ladin"
+      },
+      "lmo": {
+        "english": "Lombard",
+        "own": "Lombard"
+      },
+      "ln": {
+        "english": "Lingala",
+        "own": "lingála"
+      },
+      "lo": {
+        "english": "Lao",
+        "own": "ລາວ"
+      },
+      "lol": {
+        "english": "Mongo",
+        "own": null
+      },
+      "lou": {
+        "english": "Louisiana Creole",
+        "own": null
+      },
+      "loz": {
+        "english": "Lozi",
+        "own": null
+      },
+      "lrc": {
+        "english": "Northern Luri",
+        "own": "لۊری شومالی"
+      },
+      "lsm": {
+        "english": "Saamia",
+        "own": null
+      },
+      "lt": {
+        "english": "Lithuanian",
+        "own": "lietuvių"
+      },
+      "ltg": {
+        "english": "Latgalian",
+        "own": null
+      },
+      "lu": {
+        "english": "Luba-Katanga",
+        "own": "Tshiluba"
+      },
+      "lua": {
+        "english": "Luba-Lulua",
+        "own": null
+      },
+      "lui": {
+        "english": "Luiseno",
+        "own": null
+      },
+      "lun": {
+        "english": "Lunda",
+        "own": null
+      },
+      "luo": {
+        "english": "Luo",
+        "own": "Dholuo"
+      },
+      "lus": {
+        "english": "Mizo",
+        "own": null
+      },
+      "luy": {
+        "english": "Luyia",
+        "own": "Luluhia"
+      },
+      "lv": {
+        "english": "Latvian",
+        "own": "latviešu"
+      },
+      "lzh": {
+        "english": "Literary Chinese",
+        "own": null
+      },
+      "lzz": {
+        "english": "Laz",
+        "own": null
+      },
+      "mad": {
+        "english": "Madurese",
+        "own": null
+      },
+      "maf": {
+        "english": "Mafa",
+        "own": null
+      },
+      "mag": {
+        "english": "Magahi",
+        "own": null
+      },
+      "mai": {
+        "english": "Maithili",
+        "own": "मैथिली"
+      },
+      "mak": {
+        "english": "Makasar",
+        "own": null
+      },
+      "man": {
+        "english": "Mandingo",
+        "own": null
+      },
+      "mas": {
+        "english": "Masai",
+        "own": "Maa"
+      },
+      "mde": {
+        "english": "Maba",
+        "own": null
+      },
+      "mdf": {
+        "english": "Moksha",
+        "own": null
+      },
+      "mdr": {
+        "english": "Mandar",
+        "own": null
+      },
+      "men": {
+        "english": "Mende",
+        "own": null
+      },
+      "mer": {
+        "english": "Meru",
+        "own": "Kĩmĩrũ"
+      },
+      "mfe": {
+        "english": "Morisyen",
+        "own": "kreol morisien"
+      },
+      "mg": {
+        "english": "Malagasy",
+        "own": "Malagasy"
+      },
+      "mga": {
+        "english": "Middle Irish",
+        "own": null
+      },
+      "mgh": {
+        "english": "Makhuwa-Meetto",
+        "own": "Makua"
+      },
+      "mgo": {
+        "english": "Metaʼ",
+        "own": "metaʼ"
+      },
+      "mh": {
+        "english": "Marshallese",
+        "own": null
+      },
+      "mi": {
+        "english": "Māori",
+        "own": "Māori"
+      },
+      "mic": {
+        "english": "Mi'kmaw",
+        "own": null
+      },
+      "mid": {
+        "english": "Mandaic",
+        "own": null
+      },
+      "min": {
+        "english": "Minangkabau",
+        "own": null
+      },
+      "mk": {
+        "english": "Macedonian",
+        "own": "македонски"
+      },
+      "ml": {
+        "english": "Malayalam",
+        "own": "മലയാളം"
+      },
+      "mn": {
+        "english": "Mongolian",
+        "own": "монгол"
+      },
+      "mnc": {
+        "english": "Manchu",
+        "own": null
+      },
+      "mni": {
+        "english": "Manipuri",
+        "own": "মৈতৈলোন্"
+      },
+      "moe": {
+        "english": "Innu-aimun",
+        "own": null
+      },
+      "moh": {
+        "english": "Mohawk",
+        "own": null
+      },
+      "mos": {
+        "english": "Mossi",
+        "own": null
+      },
+      "mr": {
+        "english": "Marathi",
+        "own": "मराठी"
+      },
+      "mrj": {
+        "english": "Western Mari",
+        "own": null
+      },
+      "ms": {
+        "english": "Malay",
+        "own": "Melayu"
+      },
+      "mt": {
+        "english": "Maltese",
+        "own": "Malti"
+      },
+      "mua": {
+        "english": "Mundang",
+        "own": "MUNDAŊ"
+      },
+      "mul": {
+        "english": "Multiple languages",
+        "own": null
+      },
+      "mus": {
+        "english": "Muscogee",
+        "own": null
+      },
+      "mwl": {
+        "english": "Mirandese",
+        "own": null
+      },
+      "mwr": {
+        "english": "Marwari",
+        "own": null
+      },
+      "mwv": {
+        "english": "Mentawai",
+        "own": null
+      },
+      "my": {
+        "english": "Burmese",
+        "own": "မြန်မာ"
+      },
+      "mye": {
+        "english": "Myene",
+        "own": null
+      },
+      "myv": {
+        "english": "Erzya",
+        "own": null
+      },
+      "mzn": {
+        "english": "Mazanderani",
+        "own": "مازرونی"
+      },
+      "na": {
+        "english": "Nauru",
+        "own": null
+      },
+      "nan": {
+        "english": "Min Nan Chinese",
+        "own": null
+      },
+      "nap": {
+        "english": "Neapolitan",
+        "own": null
+      },
+      "naq": {
+        "english": "Nama",
+        "own": "Khoekhoegowab"
+      },
+      "nb": {
+        "english": "Norwegian Bokmål",
+        "own": "norsk bokmål"
+      },
+      "nd": {
+        "english": "North Ndebele",
+        "own": "isiNdebele"
+      },
+      "nds": {
+        "english": "Low German",
+        "own": "Neddersass’sch"
+      },
+      "nds-NL": {
+        "english": "Low Saxon",
+        "own": "Neddersass’sch"
+      },
+      "ne": {
+        "english": "Nepali",
+        "own": "नेपाली"
+      },
+      "new": {
+        "english": "Newari",
+        "own": null
+      },
+      "ng": {
+        "english": "Ndonga",
+        "own": null
+      },
+      "nia": {
+        "english": "Nias",
+        "own": null
+      },
+      "niu": {
+        "english": "Niuean",
+        "own": null
+      },
+      "njo": {
+        "english": "Ao Naga",
+        "own": null
+      },
+      "nl": {
+        "english": "Dutch",
+        "own": "Nederlands"
+      },
+      "nl-BE": {
+        "english": "Flemish",
+        "own": "Vlaams"
+      },
+      "nmg": {
+        "english": "Kwasio",
+        "own": null
+      },
+      "nn": {
+        "english": "Norwegian Nynorsk",
+        "own": "norsk nynorsk"
+      },
+      "nnh": {
+        "english": "Ngiemboon",
+        "own": "Shwóŋò ngiembɔɔn"
+      },
+      "nnp": {
+        "english": "Wancho",
+        "own": null
+      },
+      "no": {
+        "english": "Norwegian",
+        "own": "norsk"
+      },
+      "nog": {
+        "english": "Nogai",
+        "own": null
+      },
+      "non": {
+        "english": "Old Norse",
+        "own": null
+      },
+      "nov": {
+        "english": "Novial",
+        "own": null
+      },
+      "nqo": {
+        "english": "N’Ko",
+        "own": "ߒߞߏ"
+      },
+      "nr": {
+        "english": "South Ndebele",
+        "own": null
+      },
+      "nso": {
+        "english": "Northern Sotho",
+        "own": "Sesotho sa Leboa"
+      },
+      "nus": {
+        "english": "Nuer",
+        "own": "Thok Nath"
+      },
+      "nv": {
+        "english": "Navajo",
+        "own": null
+      },
+      "nwc": {
+        "english": "Classical Newari",
+        "own": null
+      },
+      "ny": {
+        "english": "Nyanja",
+        "own": null
+      },
+      "nym": {
+        "english": "Nyamwezi",
+        "own": null
+      },
+      "nyn": {
+        "english": "Nyankole",
+        "own": "Runyankore"
+      },
+      "nyo": {
+        "english": "Nyoro",
+        "own": null
+      },
+      "nzi": {
+        "english": "Nzima",
+        "own": null
+      },
+      "oc": {
+        "english": "Occitan",
+        "own": "occitan"
+      },
+      "oj": {
+        "english": "Ojibwa",
+        "own": null
+      },
+      "ojb": {
+        "english": "Northwestern Ojibwa",
+        "own": null
+      },
+      "ojc": {
+        "english": "Central Ojibwa",
+        "own": null
+      },
+      "ojs": {
+        "english": "Oji-Cree",
+        "own": null
+      },
+      "ojw": {
+        "english": "Western Ojibwa",
+        "own": null
+      },
+      "oka": {
+        "english": "Okanagan",
+        "own": null
+      },
+      "om": {
+        "english": "Oromo",
+        "own": "Oromoo"
+      },
+      "or": {
+        "english": "Odia",
+        "own": "ଓଡ଼ିଆ"
+      },
+      "os": {
+        "english": "Ossetic",
+        "own": "ирон"
+      },
+      "osa": {
+        "english": "Osage",
+        "own": null
+      },
+      "ota": {
+        "english": "Ottoman Turkish",
+        "own": null
+      },
+      "pa": {
+        "english": "Punjabi",
+        "own": "ਪੰਜਾਬੀ"
+      },
+      "pag": {
+        "english": "Pangasinan",
+        "own": null
+      },
+      "pal": {
+        "english": "Pahlavi",
+        "own": null
+      },
+      "pam": {
+        "english": "Pampanga",
+        "own": null
+      },
+      "pap": {
+        "english": "Papiamento",
+        "own": null
+      },
+      "pau": {
+        "english": "Palauan",
+        "own": null
+      },
+      "pcd": {
+        "english": "Picard",
+        "own": null
+      },
+      "pcm": {
+        "english": "Nigerian Pidgin",
+        "own": "Naijíriá Píjin"
+      },
+      "pdc": {
+        "english": "Pennsylvania German",
+        "own": null
+      },
+      "pdt": {
+        "english": "Plautdietsch",
+        "own": null
+      },
+      "peo": {
+        "english": "Old Persian",
+        "own": null
+      },
+      "pfl": {
+        "english": "Palatine German",
+        "own": null
+      },
+      "phn": {
+        "english": "Phoenician",
+        "own": null
+      },
+      "pi": {
+        "english": "Pali",
+        "own": null
+      },
+      "pis": {
+        "english": "Pijin",
+        "own": null
+      },
+      "pl": {
+        "english": "Polish",
+        "own": "polski"
+      },
+      "pms": {
+        "english": "Piedmontese",
+        "own": "piemontèis"
+      },
+      "pnt": {
+        "english": "Pontic",
+        "own": null
+      },
+      "pon": {
+        "english": "Pohnpeian",
+        "own": null
+      },
+      "pqm": {
+        "english": "Maliseet-Passamaquoddy",
+        "own": null
+      },
+      "prg": {
+        "english": "Prussian",
+        "own": "prūsiskan"
+      },
+      "pro": {
+        "english": "Old Provençal",
+        "own": null
+      },
+      "ps": {
+        "english": "Pashto",
+        "own": "پښتو"
+      },
+      "pt": {
+        "english": "Portuguese",
+        "own": "português"
+      },
+      "pt-BR": {
+        "english": "Brazilian Portuguese",
+        "own": "português"
+      },
+      "pt-PT": {
+        "english": "European Portuguese",
+        "own": "português europeu"
+      },
+      "qu": {
+        "english": "Quechua",
+        "own": "Runasimi"
+      },
+      "quc": {
+        "english": "Kʼicheʼ",
+        "own": "kʼicheʼ"
+      },
+      "qug": {
+        "english": "Chimborazo Highland Quichua",
+        "own": null
+      },
+      "raj": {
+        "english": "Rajasthani",
+        "own": "राजस्थानी"
+      },
+      "rap": {
+        "english": "Rapanui",
+        "own": null
+      },
+      "rar": {
+        "english": "Rarotongan",
+        "own": null
+      },
+      "rej": {
+        "english": "Rejang",
+        "own": null
+      },
+      "rgn": {
+        "english": "Romagnol",
+        "own": null
+      },
+      "rhg": {
+        "english": "Rohingya",
+        "own": null
+      },
+      "rif": {
+        "english": "Riffian",
+        "own": null
+      },
+      "rm": {
+        "english": "Romansh",
+        "own": "rumantsch"
+      },
+      "rn": {
+        "english": "Rundi",
+        "own": "Ikirundi"
+      },
+      "ro": {
+        "english": "Romanian",
+        "own": "română"
+      },
+      "ro-MD": {
+        "english": "Moldavian",
+        "own": "română"
+      },
+      "rof": {
+        "english": "Rombo",
+        "own": "Kihorombo"
+      },
+      "rom": {
+        "english": "Romany",
+        "own": null
+      },
+      "rtm": {
+        "english": "Rotuman",
+        "own": null
+      },
+      "ru": {
+        "english": "Russian",
+        "own": "русский"
+      },
+      "rue": {
+        "english": "Rusyn",
+        "own": null
+      },
+      "rug": {
+        "english": "Roviana",
+        "own": null
+      },
+      "rup": {
+        "english": "Aromanian",
+        "own": null
+      },
+      "rw": {
+        "english": "Kinyarwanda",
+        "own": "Ikinyarwanda"
+      },
+      "rwk": {
+        "english": "Rwa",
+        "own": "Kiruwa"
+      },
+      "sa": {
+        "english": "Sanskrit",
+        "own": "संस्कृत भाषा"
+      },
+      "sad": {
+        "english": "Sandawe",
+        "own": null
+      },
+      "sah": {
+        "english": "Yakut",
+        "own": "саха тыла"
+      },
+      "sam": {
+        "english": "Samaritan Aramaic",
+        "own": null
+      },
+      "saq": {
+        "english": "Samburu",
+        "own": "Kisampur"
+      },
+      "sas": {
+        "english": "Sasak",
+        "own": null
+      },
+      "sat": {
+        "english": "Santali",
+        "own": "ᱥᱟᱱᱛᱟᱲᱤ"
+      },
+      "saz": {
+        "english": "Sourashtra",
+        "own": null
+      },
+      "sba": {
+        "english": "Ngambay",
+        "own": null
+      },
+      "sbp": {
+        "english": "Sangu",
+        "own": "Ishisangu"
+      },
+      "sc": {
+        "english": "Sardinian",
+        "own": "sardu"
+      },
+      "scn": {
+        "english": "Sicilian",
+        "own": "sicilianu"
+      },
+      "sco": {
+        "english": "Scots",
+        "own": null
+      },
+      "sd": {
+        "english": "Sindhi",
+        "own": "سنڌي"
+      },
+      "sdc": {
+        "english": "Sassarese Sardinian",
+        "own": null
+      },
+      "sdh": {
+        "english": "Southern Kurdish",
+        "own": null
+      },
+      "se": {
+        "english": "Northern Sami",
+        "own": "davvisámegiella"
+      },
+      "see": {
+        "english": "Seneca",
+        "own": null
+      },
+      "seh": {
+        "english": "Sena",
+        "own": "sena"
+      },
+      "sei": {
+        "english": "Seri",
+        "own": null
+      },
+      "sel": {
+        "english": "Selkup",
+        "own": null
+      },
+      "ses": {
+        "english": "Koyraboro Senni",
+        "own": "Koyraboro senni"
+      },
+      "sg": {
+        "english": "Sango",
+        "own": "Sängö"
+      },
+      "sga": {
+        "english": "Old Irish",
+        "own": null
+      },
+      "sgs": {
+        "english": "Samogitian",
+        "own": null
+      },
+      "sh": {
+        "english": "Serbo-Croatian",
+        "own": null
+      },
+      "shi": {
+        "english": "Tachelhit",
+        "own": "ⵜⴰⵛⵍⵃⵉⵜ"
+      },
+      "shn": {
+        "english": "Shan",
+        "own": "တႆး"
+      },
+      "shu": {
+        "english": "Chadian Arabic",
+        "own": null
+      },
+      "si": {
+        "english": "Sinhala",
+        "own": "සිංහල"
+      },
+      "sid": {
+        "english": "Sidamo",
+        "own": null
+      },
+      "sjd": {
+        "english": "Kildin Sami",
+        "own": null
+      },
+      "sje": {
+        "english": "Pite Sami",
+        "own": null
+      },
+      "sju": {
+        "english": "Ume Sami",
+        "own": null
+      },
+      "sk": {
+        "english": "Slovak",
+        "own": "slovenčina"
+      },
+      "sl": {
+        "english": "Slovenian",
+        "own": "slovenščina"
+      },
+      "slh": {
+        "english": "Southern Lushootseed",
+        "own": null
+      },
+      "sli": {
+        "english": "Lower Silesian",
+        "own": null
+      },
+      "sly": {
+        "english": "Selayar",
+        "own": null
+      },
+      "sm": {
+        "english": "Samoan",
+        "own": null
+      },
+      "sma": {
+        "english": "Southern Sami",
+        "own": null
+      },
+      "smj": {
+        "english": "Lule Sami",
+        "own": null
+      },
+      "smn": {
+        "english": "Inari Sami",
+        "own": "anarâškielâ"
+      },
+      "sms": {
+        "english": "Skolt Sami",
+        "own": null
+      },
+      "sn": {
+        "english": "Shona",
+        "own": "chiShona"
+      },
+      "snk": {
+        "english": "Soninke",
+        "own": null
+      },
+      "so": {
+        "english": "Somali",
+        "own": "Soomaali"
+      },
+      "sog": {
+        "english": "Sogdien",
+        "own": null
+      },
+      "sq": {
+        "english": "Albanian",
+        "own": "shqip"
+      },
+      "sr": {
+        "english": "Serbian",
+        "own": "српски"
+      },
+      "sr-ME": {
+        "english": "Montenegrin",
+        "own": "српски"
+      },
+      "srn": {
+        "english": "Sranan Tongo",
+        "own": null
+      },
+      "srr": {
+        "english": "Serer",
+        "own": null
+      },
+      "ss": {
+        "english": "Swati",
+        "own": null
+      },
+      "ssy": {
+        "english": "Saho",
+        "own": null
+      },
+      "st": {
+        "english": "Southern Sotho",
+        "own": "Sesotho"
+      },
+      "stq": {
+        "english": "Saterland Frisian",
+        "own": null
+      },
+      "str": {
+        "english": "Straits Salish",
+        "own": null
+      },
+      "su": {
+        "english": "Sundanese",
+        "own": "Basa Sunda"
+      },
+      "suk": {
+        "english": "Sukuma",
+        "own": null
+      },
+      "sus": {
+        "english": "Susu",
+        "own": null
+      },
+      "sux": {
+        "english": "Sumerian",
+        "own": null
+      },
+      "sv": {
+        "english": "Swedish",
+        "own": "svenska"
+      },
+      "sw": {
+        "english": "Swahili",
+        "own": "Kiswahili"
+      },
+      "sw-CD": {
+        "english": "Congo Swahili",
+        "own": "Kiswahili"
+      },
+      "swb": {
+        "english": "Comorian",
+        "own": null
+      },
+      "syc": {
+        "english": "Classical Syriac",
+        "own": null
+      },
+      "syr": {
+        "english": "Syriac",
+        "own": "ܣܘܪܝܝܐ"
+      },
+      "szl": {
+        "english": "Silesian",
+        "own": "ślōnski"
+      },
+      "ta": {
+        "english": "Tamil",
+        "own": "தமிழ்"
+      },
+      "tce": {
+        "english": "Southern Tutchone",
+        "own": null
+      },
+      "tcy": {
+        "english": "Tulu",
+        "own": null
+      },
+      "te": {
+        "english": "Telugu",
+        "own": "తెలుగు"
+      },
+      "tem": {
+        "english": "Timne",
+        "own": null
+      },
+      "teo": {
+        "english": "Teso",
+        "own": "Kiteso"
+      },
+      "ter": {
+        "english": "Tereno",
+        "own": null
+      },
+      "tet": {
+        "english": "Tetum",
+        "own": null
+      },
+      "tg": {
+        "english": "Tajik",
+        "own": "тоҷикӣ"
+      },
+      "tgx": {
+        "english": "Tagish",
+        "own": null
+      },
+      "th": {
+        "english": "Thai",
+        "own": "ไทย"
+      },
+      "tht": {
+        "english": "Tahltan",
+        "own": null
+      },
+      "ti": {
+        "english": "Tigrinya",
+        "own": "ትግርኛ"
+      },
+      "tig": {
+        "english": "Tigre",
+        "own": null
+      },
+      "tiv": {
+        "english": "Tiv",
+        "own": null
+      },
+      "tk": {
+        "english": "Turkmen",
+        "own": "türkmen dili"
+      },
+      "tkl": {
+        "english": "Tokelauan",
+        "own": null
+      },
+      "tkr": {
+        "english": "Tsakhur",
+        "own": null
+      },
+      "tl": {
+        "english": "Tagalog",
+        "own": null
+      },
+      "tlh": {
+        "english": "Klingon",
+        "own": null
+      },
+      "tli": {
+        "english": "Tlingit",
+        "own": null
+      },
+      "tly": {
+        "english": "Talysh",
+        "own": null
+      },
+      "tmh": {
+        "english": "Tamashek",
+        "own": null
+      },
+      "tn": {
+        "english": "Tswana",
+        "own": "Setswana"
+      },
+      "to": {
+        "english": "Tongan",
+        "own": "lea fakatonga"
+      },
+      "tog": {
+        "english": "Nyasa Tonga",
+        "own": null
+      },
+      "tok": {
+        "english": "Toki Pona",
+        "own": "toki pona"
+      },
+      "tpi": {
+        "english": "Tok Pisin",
+        "own": null
+      },
+      "tr": {
+        "english": "Turkish",
+        "own": "Türkçe"
+      },
+      "tru": {
+        "english": "Turoyo",
+        "own": null
+      },
+      "trv": {
+        "english": "Taroko",
+        "own": null
+      },
+      "trw": {
+        "english": "Torwali",
+        "own": null
+      },
+      "ts": {
+        "english": "Tsonga",
+        "own": null
+      },
+      "tsd": {
+        "english": "Tsakonian",
+        "own": null
+      },
+      "tsi": {
+        "english": "Tsimshian",
+        "own": null
+      },
+      "tt": {
+        "english": "Tatar",
+        "own": "татар"
+      },
+      "ttm": {
+        "english": "Northern Tutchone",
+        "own": null
+      },
+      "ttt": {
+        "english": "Muslim Tat",
+        "own": null
+      },
+      "tum": {
+        "english": "Tumbuka",
+        "own": null
+      },
+      "tvl": {
+        "english": "Tuvalu",
+        "own": null
+      },
+      "tw": {
+        "english": "Twi",
+        "own": null
+      },
+      "twq": {
+        "english": "Tasawaq",
+        "own": "Tasawaq senni"
+      },
+      "ty": {
+        "english": "Tahitian",
+        "own": null
+      },
+      "tyv": {
+        "english": "Tuvinian",
+        "own": "Тыва"
+      },
+      "tzm": {
+        "english": "Central Atlas Tamazight",
+        "own": "Tamaziɣt n laṭlaṣ"
+      },
+      "udm": {
+        "english": "Udmurt",
+        "own": null
+      },
+      "ug": {
+        "english": "Uyghur",
+        "own": "ئۇيغۇرچە"
+      },
+      "uga": {
+        "english": "Ugaritic",
+        "own": null
+      },
+      "uk": {
+        "english": "Ukrainian",
+        "own": "українська"
+      },
+      "umb": {
+        "english": "Umbundu",
+        "own": null
+      },
+      "und": {
+        "english": "Unknown language",
+        "own": null
+      },
+      "ur": {
+        "english": "Urdu",
+        "own": "اردو"
+      },
+      "uz": {
+        "english": "Uzbek",
+        "own": "o‘zbek"
+      },
+      "vai": {
+        "english": "Vai",
+        "own": "ꕙꔤ"
+      },
+      "ve": {
+        "english": "Venda",
+        "own": null
+      },
+      "vec": {
+        "english": "Venetian",
+        "own": "veneto"
+      },
+      "vep": {
+        "english": "Veps",
+        "own": null
+      },
+      "vi": {
+        "english": "Vietnamese",
+        "own": "Tiếng Việt"
+      },
+      "vls": {
+        "english": "West Flemish",
+        "own": null
+      },
+      "vmf": {
+        "english": "Main-Franconian",
+        "own": null
+      },
+      "vmw": {
+        "english": "Makhuwa",
+        "own": "emakhuwa"
+      },
+      "vo": {
+        "english": "Volapük",
+        "own": null
+      },
+      "vot": {
+        "english": "Votic",
+        "own": null
+      },
+      "vro": {
+        "english": "Võro",
+        "own": null
+      },
+      "vun": {
+        "english": "Vunjo",
+        "own": "Kyivunjo"
+      },
+      "wa": {
+        "english": "Walloon",
+        "own": null
+      },
+      "wae": {
+        "english": "Walser",
+        "own": "Walser"
+      },
+      "wal": {
+        "english": "Wolaytta",
+        "own": null
+      },
+      "war": {
+        "english": "Waray",
+        "own": null
+      },
+      "was": {
+        "english": "Washo",
+        "own": null
+      },
+      "wbp": {
+        "english": "Warlpiri",
+        "own": null
+      },
+      "wo": {
+        "english": "Wolof",
+        "own": "Wolof"
+      },
+      "wuu": {
+        "english": "Wu Chinese",
+        "own": null
+      },
+      "xal": {
+        "english": "Kalmyk",
+        "own": null
+      },
+      "xh": {
+        "english": "Xhosa",
+        "own": "IsiXhosa"
+      },
+      "xmf": {
+        "english": "Mingrelian",
+        "own": null
+      },
+      "xnr": {
+        "english": "Kangri",
+        "own": "कांगड़ी"
+      },
+      "xog": {
+        "english": "Soga",
+        "own": "Olusoga"
+      },
+      "yao": {
+        "english": "Yao",
+        "own": null
+      },
+      "yap": {
+        "english": "Yapese",
+        "own": null
+      },
+      "yav": {
+        "english": "Yangben",
+        "own": "nuasue"
+      },
+      "ybb": {
+        "english": "Yemba",
+        "own": null
+      },
+      "yi": {
+        "english": "Yiddish",
+        "own": "ייִדיש"
+      },
+      "yo": {
+        "english": "Yoruba",
+        "own": "Èdè Yorùbá"
+      },
+      "yrl": {
+        "english": "Nheengatu",
+        "own": "nheẽgatu"
+      },
+      "yue": {
+        "english": "Cantonese",
+        "own": "粵語"
+      },
+      "za": {
+        "english": "Zhuang",
+        "own": "Vahcuengh"
+      },
+      "zap": {
+        "english": "Zapotec",
+        "own": null
+      },
+      "zbl": {
+        "english": "Blissymbols",
+        "own": null
+      },
+      "zea": {
+        "english": "Zeelandic",
+        "own": null
+      },
+      "zen": {
+        "english": "Zenaga",
+        "own": null
+      },
+      "zgh": {
+        "english": "Standard Moroccan Tamazight",
+        "own": "ⵜⴰⵎⴰⵣⵉⵖⵜ"
+      },
+      "zh": {
+        "english": "Chinese",
+        "own": "中文"
+      },
+      "zh-Hans": {
+        "english": "Simplified Chinese",
+        "own": "简体中文"
+      },
+      "zh-Hant": {
+        "english": "Traditional Chinese",
+        "own": "繁體中文"
+      },
+      "zu": {
+        "english": "Zulu",
+        "own": "isiZulu"
+      },
+      "zun": {
+        "english": "Zuni",
+        "own": null
+      },
+      "zxx": {
+        "english": "No linguistic content",
+        "own": null
+      },
+      "zza": {
+        "english": "Zaza",
+        "own": null
+      }
+    }
+  }
+}

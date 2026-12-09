@@ -1,0 +1,151 @@
+{
+  "component": "locale",
+  "case": "names/examples",
+  "input": {
+    "names": [
+      "nl",
+      "NL-be",
+      "nl-SR",
+      "nl-Latn-NL",
+      "zh-Hant-TW",
+      "zh-TW",
+      "en-Latn-GB",
+      "en-US",
+      "pt-BR",
+      "pt-PT",
+      "es-419-u-ca-gregory",
+      "ar-001",
+      "iw",
+      "in",
+      "mo",
+      "i-klingon",
+      "tl",
+      "fil",
+      "tw",
+      "sh",
+      "fr",
+      "nb",
+      "und",
+      "zxx",
+      "x-ours",
+      "en-x-ours",
+      "qaa",
+      "not a tag"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nl": {
+        "english": "Dutch",
+        "own": "Nederlands"
+      },
+      "NL-be": {
+        "english": "Flemish",
+        "own": "Vlaams"
+      },
+      "nl-SR": {
+        "english": "Dutch",
+        "own": "Nederlands"
+      },
+      "nl-Latn-NL": {
+        "english": "Dutch",
+        "own": "Nederlands"
+      },
+      "zh-Hant-TW": {
+        "english": "Traditional Chinese",
+        "own": "繁體中文"
+      },
+      "zh-TW": {
+        "english": "Chinese",
+        "own": "中文"
+      },
+      "en-Latn-GB": {
+        "english": "British English",
+        "own": "British English"
+      },
+      "en-US": {
+        "english": "American English",
+        "own": "American English"
+      },
+      "pt-BR": {
+        "english": "Brazilian Portuguese",
+        "own": "português"
+      },
+      "pt-PT": {
+        "english": "European Portuguese",
+        "own": "português europeu"
+      },
+      "es-419-u-ca-gregory": {
+        "english": "Latin American Spanish",
+        "own": "español latinoamericano"
+      },
+      "ar-001": {
+        "english": "Modern Standard Arabic",
+        "own": "العربية الفصحى الحديثة"
+      },
+      "iw": {
+        "english": "Hebrew",
+        "own": "עברית"
+      },
+      "in": {
+        "english": "Indonesian",
+        "own": "Indonesia"
+      },
+      "mo": {
+        "english": "Romanian",
+        "own": "română"
+      },
+      "i-klingon": {
+        "english": "Klingon",
+        "own": null
+      },
+      "tl": {
+        "english": "Tagalog",
+        "own": null
+      },
+      "fil": {
+        "english": "Filipino",
+        "own": "Filipino"
+      },
+      "tw": {
+        "english": "Twi",
+        "own": null
+      },
+      "sh": {
+        "english": "Serbo-Croatian",
+        "own": null
+      },
+      "fr": {
+        "english": "French",
+        "own": "français"
+      },
+      "nb": {
+        "english": "Norwegian Bokmål",
+        "own": "norsk bokmål"
+      },
+      "und": {
+        "english": "Unknown language",
+        "own": null
+      },
+      "zxx": {
+        "english": "No linguistic content",
+        "own": null
+      },
+      "x-ours": {
+        "english": null,
+        "own": null
+      },
+      "en-x-ours": {
+        "english": "English",
+        "own": "English"
+      },
+      "qaa": {
+        "english": null,
+        "own": null
+      },
+      "not a tag": {
+        "error": "malformed"
+      }
+    }
+  }
+}

@@ -201,7 +201,7 @@ validator, and is written from the row.
 | `json` | the head of `crates/lunarlight-json/tests/vectors.rs` | the directory: `parse/`, `edit/`, `canonical/`, `quoted/`, `compact/`, `pointer/read/` or `pointer/resolve/` |
 | `lines` | the head of `crates/lunarlight-lines/tests/vectors.rs` | the directory: `map/`, `position/`, `offset/` or `line/` |
 | `llm` | [`llm/README.md`](llm/README.md) | the directory: `request/`, `answer/`, `schema/` or `check/` |
-| `locale` | [`locale/README.md`](locale/README.md) | the key of `input`: `parse`, `canonical`, `validate`, `spelling`, `likely`, `shortened`, `fallbacks`, `accept`, `filter` or `lookup` |
+| `locale` | [`locale/README.md`](locale/README.md) | the key of `input`: `parse`, `canonical`, `validate`, `spelling`, `likely`, `shortened`, `fallbacks`, `accept`, `filter`, `lookup`, `names`, `named`, `direction` or `iso_639_1` |
 | `mail` | the head of `crates/lunarlight-mail/tests/vectors.rs` | the directory: `address/`, `mailbox/`, `message-id/`, `header/`, `body/`, `date/`, `message/`, `attachment/`, `stuffing/`, `reply/` or `dialogue/` |
 | `markdown` | the head of `crates/lunarlight-markdown/tests/vectors.rs` | the directories: `parse/`, `front/read/`, `front/write/`, `chat/convert/`, `chat/literal/`, `chat/chunk/`, `html/markdown/`, `html/text/` or `html/line/` |
 | `messageformat` | [`messageformat/README.md`](messageformat/README.md) | the key of `input`: `format`, `parse`, `check`, `compare`, `arguments`, `cardinal`, `ordinal`, `plural_categories`, `plural_evaluate`, `plural_header`, `plural_forms`, `placeholders` or `placeholder_compare` |

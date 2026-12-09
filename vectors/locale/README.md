@@ -3,7 +3,7 @@
 What the `input` and the `expect` of a vector in this directory hold. The
 format around them is in [`vectors/README.md`](../README.md).
 
-An implementation reads the registry from the files in
+An implementation reads the registry and CLDR's data from the files in
 `crates/lunarlight-locale/data/`, whose README says what they hold.
 
 `input` has one key that says what is asked, with the list of texts it is asked
@@ -20,6 +20,10 @@ answer for a text that is refused is `{ "error": "<kind>" }`.
 | `filter` | Ranges, likewise. | The list of `available` tags they match. |
 | `lookup` | Ranges, likewise. | The best of the `available` tags, or `null`. |
 | `accept` | An `Accept-Language` header. | `ranges` and `refused`, two lists of ranges, and `lookup`, the best of the `available` tags or `null`. |
+| `names` | A tag. | `english` and `own`, what CLDR calls its language in English and in that language, each a text or `null`. |
+| `named` | Any text. | The tag of the language it is the English or the own name of, or `null`. |
+| `direction` | A tag. | `ltr` or `rtl`, which way its language is written. |
+| `iso_639_1` | Any text. | `true` where it is a code of ISO 639-1, in any case, and `false` otherwise. |
 
 | `likely` | A tag. | `maximize` and `minimize`, the tag with the subtags CLDR finds likely added and taken away, each the tag or `{ "error": "<kind>" }`. Where both are tags, maximizing the one and minimizing the other gives them back. |
 | `read` | A language as a system spells it. | `tag`, the tag it reads as, and `written`, that tag in the same spelling. |
@@ -64,3 +68,24 @@ form it starts from), with the data in `crates/lunarlight-locale/data/`.
 The variants come out in alphabetical order, and what follows them as it is
 written. A header is never refused: what cannot be read is passed over,
 and so is everything after its first 32 entries, the empty ones counted.
+
+`names` and `named` read `names.txt`. A tag is made canonical first, as
+`canonical` makes it, so `iw` is named as `he` is, and it is named by the
+first of its language with its script and region, with its region, with
+its script, and alone, that has a name of that kind: `nl-SR` is `Dutch`,
+and `pt-BR`, which CLDR names in English and not in Portuguese, is
+`Brazilian Portuguese` and `português`. A tag without a language has no
+name. `named` folds the text and each name as the data README says, and
+answers the key of the one name that folds the same. The text must be the
+name and nothing more: spaces around it are not taken away. `names/cldr`
+and `named/cldr` are every key and every name, which
+`regenerate-cldr.py` writes from CLDR.
+
+`direction` is `rtl` where the script of the tag, or else the one
+`likely` adds, is one of the `rtl` line of `likely.txt`, and `ltr`
+otherwise, also where no script can be told, as for `x-ours` and for a
+language CLDR knows nothing of without a script.
+
+`iso_639_1` reads the `iso-639-1` line of `canonical.txt`. The deprecated
+codes, such as `iw`, are not codes of ISO 639-1, though `canonical`
+replaces each with one that is.

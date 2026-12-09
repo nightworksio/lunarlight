@@ -62,6 +62,26 @@
           "required": [
             "lookup"
           ]
+        },
+        {
+          "required": [
+            "names"
+          ]
+        },
+        {
+          "required": [
+            "named"
+          ]
+        },
+        {
+          "required": [
+            "direction"
+          ]
+        },
+        {
+          "required": [
+            "iso_639_1"
+          ]
         }
       ],
       "type": "object"
