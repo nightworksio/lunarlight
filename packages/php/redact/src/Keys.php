@@ -181,7 +181,7 @@ final readonly class Keys
      */
     public function position(#[SensitiveParameter] string $key): ?int
     {
-        $plain = self::plain($key);
+        $plain = Withholder::plainName($key);
         $whole = $this->whole[$plain] ?? null;
         foreach ($this->parts as $position => [$how, $entry]) {
             // A whole key is no part, so no part has its position; and a part after it is
@@ -206,7 +206,7 @@ final readonly class Keys
      */
     public function isSetting(#[SensitiveParameter] string $key): bool
     {
-        $plain = self::plain($key);
+        $plain = Withholder::plainName($key);
 
         return array_any(
             $this->parts,
@@ -249,18 +249,12 @@ final readonly class Keys
     private static function with(#[SensitiveParameter] array $all, int $how, array $entries): array
     {
         foreach ($entries as $written) {
-            $plain = self::plain($written);
+            $plain = Withholder::plainName($written);
             if ($plain !== '') {
                 $all[] = [$how, $plain, $written];
             }
         }
 
         return $all;
-    }
-
-    /** `key` as it is compared: in lower case, without what separates its words. */
-    private static function plain(#[SensitiveParameter] string $key): string
-    {
-        return strtolower(str_replace(['_', '-', ' '], '', $key));
     }
 }
