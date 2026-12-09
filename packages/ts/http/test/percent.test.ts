@@ -38,6 +38,14 @@ test('the lenient decoder reads an escape in either case and anything else as it
     expect([...percentDecode('%FF')]).toEqual([0xff]);
     expect([...percentDecode('%%41')]).toEqual([0x25, 0x41]);
     expect([...percentDecode('%4')]).toEqual([0x25, 0x34]);
+    expect([
+        ...percentDecode(Uint8Array.of(0x25, 0x34, 0x31, 0xff, 0x25, 0x10, 0x19, 0x25)),
+    ]).toEqual([0x41, 0xff, 0x25, 0x10, 0x19, 0x25]);
+    expect([...percentDecode('%aF%Fa%g0%0g')]).toEqual([
+        0xaf,
+        0xfa,
+        ...new TextEncoder().encode('%g0%0g'),
+    ]);
 });
 
 test('the strict decoder reads whole text and refuses the rest where it stands', () => {

@@ -69,9 +69,13 @@ export function percentForm(bytes: Uint8Array | string): string {
 /**
  * The bytes `text` writes, each `%` and two hexadecimal digits, in either case, read as the byte
  * they name and anything else as itself: a `%` without two hexadecimal digits after it is a `%`.
+ * `text` may be bytes, which need be no UTF-8, as a body a form was sent in.
  */
-export function percentDecode(text: string): Bytes {
-    return Uint8Array.from(decoded(text).named, ([byte]) => byte);
+export function percentDecode(text: string | Uint8Array): Bytes {
+    return Uint8Array.from(
+        decoded(typeof text === 'string' ? utf8(text) : text).named,
+        ([byte]) => byte,
+    );
 }
 
 /**
@@ -80,7 +84,7 @@ export function percentDecode(text: string): Bytes {
  * of the text whose decoding is no UTF-8.
  */
 export function percentDecodeText(text: string): string {
-    const { named, broken } = decoded(text);
+    const { named, broken } = decoded(utf8(text));
     if (broken !== undefined) {
         throw new PercentError('escape', broken);
     }
@@ -93,32 +97,45 @@ export function percentDecodeText(text: string): string {
 }
 
 /**
- * Each byte `text` names, beside the byte of its UTF-8 it is written at, and the first `%` that
- * starts no escape.
+ * Each byte `bytes` names, beside the byte it is written at, and the first `%` that starts no
+ * escape.
  */
-function decoded(text: string): {
+function decoded(bytes: Uint8Array): {
     named: (readonly [number, number])[];
     broken: number | undefined;
 } {
     const named: (readonly [number, number])[] = [];
     let broken: number | undefined;
     let at = 0;
-    for (const [piece] of text.matchAll(/%[0-9A-Fa-f]{2}|[^%]+|%/gu)) {
-        if (piece === '%') {
-            broken ??= at;
-            named.push([0x25, at]);
-            at += 1;
-        } else if (piece.startsWith('%')) {
-            named.push([Number.parseInt(piece.slice(1), 16), at]);
+    while (at < bytes.length) {
+        const byte = bytes[at] ?? 0;
+        const high = digit(bytes[at + 1]);
+        const low = digit(bytes[at + 2]);
+        if (byte === 0x25 && high !== undefined && low !== undefined) {
+            named.push([high * 16 + low, at]);
             at += 3;
         } else {
-            for (const byte of utf8(piece)) {
-                named.push([byte, at]);
-                at += 1;
+            if (byte === 0x25) {
+                broken ??= at;
             }
+            named.push([byte, at]);
+            at += 1;
         }
     }
     return { named, broken };
+}
+
+/** The value of the hexadecimal digit `byte`, in either case, where it is one. */
+function digit(byte: number | undefined): number | undefined {
+    if (byte === undefined) {
+        return undefined;
+    }
+    if (byte >= 0x30 && byte <= 0x39) {
+        return byte - 0x30;
+    }
+    // Only `A` to `F` and `a` to `f` fold to `a` to `f`.
+    const lower = byte | 0x20;
+    return lower >= 0x61 && lower <= 0x66 ? lower - 0x57 : undefined;
 }
 
 /**
