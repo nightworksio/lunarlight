@@ -203,8 +203,8 @@ final readonly class Target
             if (strspn($digits, '0123456789abcdefABCDEF') !== 2) {
                 return [TargetKind::Escape, $at];
             }
-            $code = (int) hexdec($digits);
-            $named = \chr($code);
+            $named = Percent::decode("%{$digits}");
+            $code = \ord($named);
             if ($at < $pathEnd && $named === '\\') {
                 return [TargetKind::Segment, $at];
             }

@@ -41,5 +41,9 @@ final class TargetTest extends TestCase
         foreach (TargetKind::cases() as $kind) {
             self::assertNotSame('', $kind->says());
         }
+        self::assertSame(
+            "a target's path holds no dot segment, empty segment, `;` or encoded backslash, encoded slashes included",
+            TargetKind::Segment->says(),
+        );
     }
 }
