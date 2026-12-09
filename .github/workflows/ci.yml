@@ -28,12 +28,13 @@ on:
 permissions:
   contents: read
 
-# A pull request pushed again cancels the run on its old head. Every other
-# run is grouped by itself, so it is never cancelled and never cancels: a
-# push to main is the one run that mutates what that push brought, and the
-# push after it takes its own commits alone.
+# A pull request pushed again cancels the run on its old head, and a push to
+# main the run of the push before it: each push job is held against the last
+# commit where it passed (the bases job), so the next run asks again what a
+# cancelled one did not answer. A nightly run or one started by hand is
+# grouped by itself, so it is never cancelled and never cancels.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.event_name == 'push' && 'push' || github.run_id }}
   cancel-in-progress: true
 
 env:
@@ -41,6 +42,41 @@ env:
   CARGO_INCREMENTAL: "0"
 
 jobs:
+  # The commit each kind of job is held against, by green-base.sh on a push:
+  # the merge base with the newest commit on main where that job passed, so
+  # a mutant or a vector one push left missed is asked of the next until a
+  # run passes; on a pull request, its base. An empty one takes everything.
+  bases:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      mutants: ${{ steps.bases.outputs.mutants }}
+      vectors: ${{ steps.bases.outputs.vectors }}
+      php: ${{ steps.bases.outputs.php }}
+      fastly-kv: ${{ steps.bases.outputs.fastly-kv }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: bases
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for tier in "mutants=mutants" "vectors=vectors" "php=php [0-9.]+" "fastly-kv=fastly-kv-mutants"; do
+            base="$BASE"
+            if [ "$EVENT" = push ]; then base="$(.github/scripts/green-base.sh "${tier#*=}" "$BEFORE")"; fi
+            echo "${tier%%=*}=${base}" >> "$GITHUB_OUTPUT"
+          done
+
   fmt:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -273,13 +309,13 @@ jobs:
   # mutant log, which names every mutant that lived, is kept as an artifact.
   # `just php` runs the same.
   #
-  # A pull request mutates the lines its diff adds or changes, against the
-  # commit it is made against, and a push to main the lines it brought, from
-  # the commit main was at before it, as mutants-shard does for the crates.
+  # A pull request mutates the lines its diff adds or changes, and a push the
+  # lines since its base (the bases job), as mutants-shard does for crates.
   # Every mutant of every package, which one job cannot test within its time,
   # is whole.yml's, a seventh of the packages each night.
   php:
     name: php ${{ matrix.php }}
+    needs: bases
     if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -306,8 +342,8 @@ jobs:
           coverage: pcov
           extension: "true"
       - env:
-          EVENT: ${{ github.event_name }}
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          EVENT: ${{ needs.bases.outputs.php && github.event_name || 'everything' }}
+          BASE: ${{ needs.bases.outputs.php }}
         run: packages/php/tools/run.sh all check
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -425,6 +461,7 @@ jobs:
   # mutated whole: a push to main that left the workspace as it was mutates
   # nothing of it.
   fastly-kv-mutants:
+    needs: bases
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -436,7 +473,7 @@ jobs:
       - id: changed
         env:
           EVENT: ${{ github.event_name }}
-          BEFORE: ${{ github.event.before }}
+          BEFORE: ${{ needs.bases.outputs.fastly-kv }}
         run: |
           set -euo pipefail
           if [ "$EVENT" = push ] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null \
@@ -618,10 +655,10 @@ jobs:
 
   # The shared vectors through every implementation that exists
   # (vectors/README.md), so PHP and Composer, Node and pnpm are here too. An
-  # engine that changed without its vectors fails too: on a pull request
-  # against its base, and on a push against the commit main was at before
-  # it. `just vectors-touched` runs the same against origin/main.
+  # engine changed without its vectors fails too, against the base the bases
+  # job gives. `just vectors-touched` runs the same against origin/main.
   vectors:
+    needs: bases
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -654,17 +691,17 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: .github/scripts/vectors-touched.sh "$(git merge-base "$BASE" HEAD)"
-      # A forced push leaves no earlier commit to compare with. It fails
-      # here rather than pass unread; `just vectors-touched <commit>` reads
-      # it by hand.
+      # Against the last commit where this job passed. A forced push with no
+      # green run in reach leaves nothing to compare with. It fails here
+      # rather than pass unread; `just vectors-touched <commit>` reads it.
       - name: A pushed engine change brings its vectors
         if: github.event_name == 'push'
         env:
-          BEFORE: ${{ github.event.before }}
+          BEFORE: ${{ needs.bases.outputs.vectors }}
         run: |
           set -euo pipefail
-          if ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
-            echo "::error::${BEFORE}, where main was before this push, is not a commit of this history, so the vectors rule has nothing to compare with"
+          if [ -z "$BEFORE" ]; then
+            echo "::error::no run on main passed this job, and the push's base is not a commit of this history, so the vectors rule has nothing to compare with"
             exit 1
           fi
           .github/scripts/vectors-touched.sh "$BEFORE"
@@ -800,10 +837,9 @@ jobs:
           "${RUNNER_TEMP}/zizmor" .
       - run: git ls-files -z '*.sh' | xargs -0 shellcheck
 
-  # A pull request mutates what its diff touches, against the commit it is
-  # made against, and a push to main what it brought, from the commit main
-  # was at before it. Any missed mutant fails its shard, and so does one
-  # whose tests time out. A shard with no mutant in it passes: a crate that
+  # A pull request mutates what its diff touches, and a push what changed
+  # since its base (the bases job). Any missed mutant fails its shard, and
+  # so does one whose tests time out. A shard with no mutant in it passes: a crate that
   # is a stub has none. `just mutants-count` says before a push how many
   # mutants it brings; a push is kept under about 400, which eight shards
   # test within their time.
@@ -813,10 +849,12 @@ jobs:
   # and leaves nothing. The disk runs out first: a copy of the tree and its
   # target directory for each mutant built at once does not fit. So a shard
   # builds and tests one mutant at a time, in place, in the one target
-  # directory, on a disk cleared of the toolchains no step here uses. The run is ended well before the job is, so that what it found is
-  # uploaded either way.
+  # directory, on a disk cleared of the toolchains no step here uses. The run
+  # is ended well before the job is, so that what it found is uploaded either
+  # way.
   mutants-shard:
     name: mutants shard ${{ matrix.shard }}
+    needs: bases
     if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -845,8 +883,8 @@ jobs:
       - run: .github/scripts/install-tool.sh cargo-mutants
       - timeout-minutes: 75
         env:
-          EVENT: ${{ github.event_name }}
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          EVENT: ${{ needs.bases.outputs.mutants && github.event_name || 'everything' }}
+          BASE: ${{ needs.bases.outputs.mutants }}
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ strategy.job-total }}
         run: .github/scripts/mutants.sh --in-place --shard "${SHARD}/${SHARDS}" --sharding round-robin
@@ -863,10 +901,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      # The shards are skipped only on a run that mutates nothing. A push or
+      # a pull request whose shards were skipped passes nothing, since the
+      # bases job reads this job's success as every mutant tested.
       - env:
           RESULT: ${{ needs.mutants-shard.result }}
+          EVENT: ${{ github.event_name }}
         run: |
-          if [ "$RESULT" != "success" ] && [ "$RESULT" != "skipped" ]; then
+          if [ "$RESULT" = skipped ] && [ "$EVENT" != push ] && [ "$EVENT" != pull_request ]; then
+            exit 0
+          fi
+          if [ "$RESULT" != "success" ]; then
             echo "::error::A mutants shard ended ${RESULT}; its mutants.out artifact names each mutant that survived."
             exit 1
           fi
