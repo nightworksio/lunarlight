@@ -227,6 +227,9 @@ fn a_text_value_s_own_text_starts_past_its_anchor_its_tag_and_its_comments() {
         ("a: !!str Kelp", "Kelp", Style::Plain),
         ("a: &anchor\t!local  'Kelp'", "'Kelp'", Style::Single),
         ("a: !local &anchor 'Kelp'", "'Kelp'", Style::Single),
+        // A verbatim tag holds what would end another.
+        ("a: !<tag:example.com,2026:y> 'z'", "'z'", Style::Single),
+        ("{a: !<tag:x,[y]> 'z'}", "'z'}", Style::Single),
         (
             "a: !tag # a note\n  # another\r  \"q\"",
             "\"q\"",
