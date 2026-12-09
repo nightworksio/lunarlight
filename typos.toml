@@ -52,6 +52,8 @@ extend-ignore-re = [
 [default.extend-words]
 # A vendor whose webhooks `lunarlight-webhook` verifies.
 leat = "leat"
+# WebAuthn's key form: CBOR Object Signing and Encryption (RFC 9052).
+COSE = "COSE"
 # The words of bank statements: ISO 20022's and SWIFT's abbreviation of
 # "other", a Dutch bank's name, the Jordanian dinar's code, Dutch narrative
 # lines, and a café whose last letter a test writes as a byte of its own.
