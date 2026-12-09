@@ -87,22 +87,11 @@ jobs:
             ~/.cargo/registry/cache
             bindings/php/target
           key: php-ext-${{ matrix.php }}-${{ hashFiles('rust-toolchain.toml', 'bindings/php/Cargo.lock') }}
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      - uses: ./.github/actions/php # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
           php-version: ${{ matrix.php }}
-          extensions: simplexml, sodium, openssl, intl
           coverage: pcov
-          tools: composer:v2, php-config
-          # PHP turns assertions on only from its ini, and PHPUnit fails a
-          # run whose configuration asks for them where it cannot.
-          ini-values: zend.assertions=1
-      # ext-php-rs reads PHP's headers through libclang, which the runner
-      # image does not carry.
-      - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends libclang-dev
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: packages/php/tools/vendor
-          key: php-tools-${{ hashFiles('packages/php/tools/composer.lock') }}
+          extension: "true"
       - env:
           PACKAGE: ${{ matrix.package }}
         run: packages/php/tools/run.sh "$PACKAGE" check

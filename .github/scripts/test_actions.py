@@ -43,10 +43,11 @@ def refused(action: str) -> str | None:
 
 
 def used() -> list[tuple[str, str]]:
-    """Each workflow and an action one of its steps uses."""
-    return [(path.name, action)
-            for path in sorted((ROOT / ".github/workflows").glob("*.yml"))
-            for action in USES.findall(path.read_text())]
+    """Each workflow or action of the repository's own, and an action one of
+    its steps uses."""
+    files = [*sorted((ROOT / ".github/workflows").glob("*.yml")),
+             *sorted((ROOT / ".github/actions").glob("*/action.yml"))]
+    return [(str(path.relative_to(ROOT)), action) for path in files for action in USES.findall(path.read_text())]
 
 
 class Policy(unittest.TestCase):

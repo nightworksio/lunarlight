@@ -300,24 +300,11 @@ jobs:
             ~/.cargo/registry/cache
             bindings/php/target
           key: php-ext-${{ matrix.php }}-${{ hashFiles('rust-toolchain.toml', 'bindings/php/Cargo.lock') }}
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      - uses: ./.github/actions/php # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
           php-version: ${{ matrix.php }}
-          extensions: simplexml, sodium, openssl, intl
           coverage: pcov
-          tools: composer:v2, php-config
-          # PHP turns assertions on only from its ini, and PHPUnit fails a
-          # run whose configuration asks for them where it cannot.
-          ini-values: zend.assertions=1
-      # ext-php-rs reads PHP's headers through libclang, which the runner
-      # image does not carry.
-      - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends libclang-dev
-      # The tools composer.lock names, which run.sh installs where they are
-      # missing. Its platform is PHP 8.4, so every PHP shares them.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: packages/php/tools/vendor
-          key: php-tools-${{ hashFiles('packages/php/tools/composer.lock') }}
+          extension: "true"
       - env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -345,21 +332,8 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: "24"
-          package-manager-cache: false
-      # The pnpm that packages/ts/package.json names, pinned in
-      # install-tool.sh, and its store, kept between runs.
-      - run: .github/scripts/install-tool.sh pnpm
-      - id: pnpm
-        run: echo "store=$(pnpm --dir packages/ts store path)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.pnpm.outputs.store }}
-          key: pnpm-${{ hashFiles('packages/ts/pnpm-lock.yaml') }}
       - id: install
-        run: pnpm --dir packages/ts install --frozen-lockfile
+        uses: ./.github/actions/pnpm # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
       - if: &installed ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm --dir packages/ts run types
       - if: *installed
@@ -385,20 +359,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: "24"
-          package-manager-cache: false
-      # The pnpm that packages/ts/package.json names, pinned in
-      # install-tool.sh, and its store, kept between runs.
-      - run: .github/scripts/install-tool.sh pnpm
-      - id: pnpm
-        run: echo "store=$(pnpm --dir packages/ts store path)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.pnpm.outputs.store }}
-          key: pnpm-${{ hashFiles('packages/ts/pnpm-lock.yaml') }}
-      - run: pnpm --dir packages/ts install --frozen-lockfile
+      - uses: ./.github/actions/pnpm # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
       - run: pnpm --dir packages/ts run mutants
 
   # lunarlight-store-fastly-kv is a workspace of its own, which no other job
@@ -452,20 +413,10 @@ jobs:
             ~/.cargo/registry/cache
             bindings/php/target
           key: php-ext-${{ matrix.php }}-${{ hashFiles('rust-toolchain.toml', 'bindings/php/Cargo.lock') }}
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      - uses: ./.github/actions/php # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
           php-version: ${{ matrix.php }}
-          extensions: simplexml, sodium, openssl, intl
-          coverage: none
-          tools: composer:v2, php-config
-          # As in php.
-          ini-values: zend.assertions=1
-      # As in php.
-      - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends libclang-dev
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: packages/php/tools/vendor
-          key: php-tools-${{ hashFiles('packages/php/tools/composer.lock') }}
+          extension: "true"
       - run: .github/scripts/install-tool.sh cargo-deny
       - run: .github/scripts/php-ext.sh
 
@@ -657,18 +608,10 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: ./.github/actions/php # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+      - uses: ./.github/actions/pnpm # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
-          node-version: "24"
-          package-manager-cache: false
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
-        with:
-          php-version: "8.4"
-          coverage: none
-          tools: composer:v2
-      # The pnpm that packages/ts/package.json names, pinned in
-      # install-tool.sh.
-      - run: .github/scripts/install-tool.sh pnpm
+          install: "false"
       - run: .github/scripts/install-tool.sh cargo-deny
       - run: .github/scripts/install-tool.sh cargo-audit
       - run: .github/scripts/advisories.sh
@@ -697,34 +640,8 @@ jobs:
             ~/.cargo/bin/wasm-bindgen
             target
           key: vectors-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
-        with:
-          php-version: "8.4"
-          extensions: simplexml, sodium, openssl, intl
-          coverage: none
-          tools: composer:v2
-          # As in php.
-          ini-values: zend.assertions=1
-      # The tools composer.lock names, which run.sh installs where they are
-      # missing. Its platform is PHP 8.4, so every PHP shares them.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: packages/php/tools/vendor
-          key: php-tools-${{ hashFiles('packages/php/tools/composer.lock') }}
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: "24"
-          package-manager-cache: false
-      # The pnpm that packages/ts/package.json names, pinned in
-      # install-tool.sh, and its store, kept between runs.
-      - run: .github/scripts/install-tool.sh pnpm
-      - id: pnpm
-        run: echo "store=$(pnpm --dir packages/ts store path)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.pnpm.outputs.store }}
-          key: pnpm-${{ hashFiles('packages/ts/pnpm-lock.yaml') }}
-      - run: pnpm --dir packages/ts install --frozen-lockfile
+      - uses: ./.github/actions/php # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+      - uses: ./.github/actions/pnpm # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
       - run: .github/scripts/install-tool.sh cargo-nextest
       # What bindings/wasm/build.sh builds each module with: the
       # wasm-bindgen of the version in Cargo.lock, and the wasm-opt its
@@ -842,15 +759,7 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
           key: mutants-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
-        with:
-          php-version: "8.4"
-          coverage: none
-          tools: composer:v2
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: packages/php/tools/vendor
-          key: php-tools-${{ hashFiles('packages/php/tools/composer.lock') }}
+      - uses: ./.github/actions/php # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
       - run: composer --working-dir=packages/php/tools install --no-interaction --no-progress
       - run: .github/scripts/install-tool.sh cargo-mutants
       - if: ${{ !cancelled() }}
