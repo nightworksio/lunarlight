@@ -480,11 +480,6 @@ function namedTags(provider: Provider, metadata: readonly (readonly [string, str
     }
 }
 
-/** A JSON array of the strings `texts`. */
-function strings(texts: readonly string[]): NewValue {
-    return NewValue.array(texts.map((text) => NewValue.string(text)));
-}
-
 /** The request sending a message through Postmark's `POST /email`. */
 function postmark(settings: Settings, parts: Parts, extras: Extras): HttpRequest {
     const { recipients } = parts;
@@ -583,7 +578,8 @@ function resend(settings: Settings, parts: Parts, extras: Extras): HttpRequest {
     shown('resend', parts);
     const metadata = extras.metadata ?? [];
     namedTags('resend', metadata);
-    const listed = (mailboxes: readonly Mailbox[]): NewValue => strings(mailboxes.map(written));
+    const listed = (mailboxes: readonly Mailbox[]): NewValue =>
+        NewValue.strings(mailboxes.map(written));
     const headers = fields(parts);
     const body = within(settings, parts, (content) => {
         const members: [string, NewValue][] = [
@@ -722,7 +718,7 @@ function ses(settings: Settings, message: Message, parts: Parts, extras: Extras)
     namedTags('ses', metadata);
     const sent = whole(settings, message, parts);
     const addresses = (mailboxes: readonly Mailbox[]): NewValue =>
-        strings(mailboxes.map((mailbox) => mailbox.address.toString()));
+        NewValue.strings(mailboxes.map((mailbox) => mailbox.address.toString()));
     const lists: [string, readonly Mailbox[]][] = [
         ['ToAddresses', recipients.to],
         ['CcAddresses', recipients.cc],
