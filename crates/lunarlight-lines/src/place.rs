@@ -77,16 +77,18 @@ impl<const BYTES: usize, const DEPTH: usize> Limits<BYTES, DEPTH> {
         Self { bytes, depth }
     }
 
-    /// The most bytes.
+    /// The same limits, reading at most `bytes` bytes.
     #[must_use]
-    pub const fn bytes(self) -> usize {
-        self.bytes
+    pub const fn bytes(mut self, bytes: usize) -> Self {
+        self.bytes = bytes;
+        self
     }
 
-    /// The deepest.
+    /// The same limits, reading at most `depth` deep.
     #[must_use]
-    pub const fn depth(self) -> usize {
-        self.depth
+    pub const fn depth(mut self, depth: usize) -> Self {
+        self.depth = depth;
+        self
     }
 
     /// The most bytes read.
@@ -129,10 +131,10 @@ mod tests {
     fn limits_default_to_the_reader_s_own() {
         type Reader = Limits<1024, 16>;
         let limits = Reader::default();
-        assert_eq!((limits.bytes(), limits.depth()), (1024, 16));
+        assert_eq!((limits.most_bytes(), limits.most_depth()), (1024, 16));
         let set = Reader::new(3, 4);
-        assert_eq!((set.bytes(), set.depth()), (3, 4));
         assert_eq!((set.most_bytes(), set.most_depth()), (3, 4));
+        assert_eq!(Reader::default().bytes(3).depth(4), set);
         assert_eq!(set, Limits::new(3, 4));
         assert_eq!(format!("{set:?}"), "Limits { bytes: 3, depth: 4 }");
     }
