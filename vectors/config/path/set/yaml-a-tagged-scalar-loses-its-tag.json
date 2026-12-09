@@ -1,0 +1,18 @@
+{
+  "component": "config",
+  "case": "path/set/yaml-a-tagged-scalar-loses-its-tag",
+  "input": {
+    "format": "yaml",
+    "text": "db: !secret db_password\nhost: h\n",
+    "path": [
+      "db"
+    ],
+    "value": "x",
+    "limits": {
+      "tags": true
+    }
+  },
+  "expect": {
+    "ok": "db: x\nhost: h\n"
+  }
+}

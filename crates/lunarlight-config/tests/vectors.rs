@@ -2,8 +2,9 @@
 //!
 //! # The shape of a vector
 //!
-//! `limits`, where an input has it, is `{ "bytes", "lines" }`, either left
-//! out for its default: a mebibyte and a hundred thousand lines. A
+//! `limits`, where an input has it, is `{ "bytes", "lines", "tags" }`, each
+//! left out for its default: a mebibyte, a hundred thousand lines, and a
+//! YAML file's tags refused; `tags` `true` reads a tagged scalar. A
 //! vector's case says what is asked, by its first two directories.
 //!
 //! - `dotenv/read/…`: `input` is `{ "text" }`, and `expect` is `{ "ok": {
@@ -95,6 +96,8 @@ mod runner {
     struct Bounds {
         bytes: Option<usize>,
         lines: Option<usize>,
+        /// Whether a YAML file's tagged scalars are read.
+        tags: Option<bool>,
     }
 
     impl Input {
@@ -106,6 +109,9 @@ mod runner {
                 }
                 if let Some(lines) = bounds.lines {
                     limits = limits.lines(lines);
+                }
+                if let Some(tags) = bounds.tags {
+                    limits = limits.yaml(lunarlight_yaml::Options::new().tags(tags));
                 }
             }
             limits

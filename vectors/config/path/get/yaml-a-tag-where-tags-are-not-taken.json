@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "path/get/yaml-a-tag-where-tags-are-not-taken",
+  "input": {
+    "format": "yaml",
+    "text": "db: !secret db_password\nhost: h\n",
+    "path": [
+      "host"
+    ]
+  },
+  "expect": {
+    "error": "tag"
+  }
+}
