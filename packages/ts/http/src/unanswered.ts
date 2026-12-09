@@ -2,7 +2,12 @@
 // is an answer. A client's account of a failure quotes the URL it failed on, so the URL and the
 // account are kept with every credential in them withheld, as they are made.
 
-import { withheldText, withoutCredentials } from '@nightworksio/lunarlight-secret';
+import {
+    REDACTED,
+    SecretText,
+    withheldText,
+    withoutCredentials,
+} from '@nightworksio/lunarlight-secret';
 
 /** How far a request got before it went unanswered, by the name it has in every language. */
 export type Unanswered = 'refused' | 'unconnected' | 'broken' | 'timed_out';
@@ -48,10 +53,20 @@ export class HttpError extends Error {
     /** How many times it was tried, the first included. */
     readonly attempts: number;
 
-    /** The request to `url` went `unanswered`, for the `reason` the client gives, after `attempts`. */
-    constructor(unanswered: Unanswered, url: string, reason: string, attempts = 1) {
-        const shown = withoutCredentials(url);
-        const said = withheldText(reason);
+    /**
+     * The request to `url` went `unanswered`, for the `reason` the client gives, after `attempts`.
+     * Each secret of a `SecretText` URL is taken out of the URL, and out of the reason as the URL
+     * spells it, as a client's account quotes the URL it failed on; a plain one is held to the
+     * withholder alone, which catches a credential only where it stands where one does.
+     */
+    constructor(unanswered: Unanswered, url: SecretText | string, reason: string, attempts = 1) {
+        const held = typeof url === 'string' ? SecretText.of(url) : url;
+        const shown = withoutCredentials(
+            held.segments
+                .map((segment) => (typeof segment === 'string' ? segment : REDACTED))
+                .join(''),
+        );
+        const said = withheldText(withoutSecrets(held, reason));
         super(`${shown} ${unansweredSays(unanswered)}: ${said}`);
         this.kind = unanswered;
         this.url = shown;
@@ -68,4 +83,16 @@ export class HttpError extends Error {
     connected(): boolean {
         return connected(this.kind);
     }
+}
+
+/**
+ * `text` with every secret `url` holds redacted, the longest first: a secret that holds another is
+ * taken out whole, and not left in pieces around the shorter one.
+ */
+function withoutSecrets(url: SecretText, text: string): string {
+    return url.segments
+        .flatMap((segment) => (typeof segment === 'string' ? [] : [segment.expose()]))
+        .filter((value) => value !== '')
+        .sort((one, other) => other.length - one.length)
+        .reduce((said, value) => said.split(value).join(REDACTED), text);
 }
