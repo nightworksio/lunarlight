@@ -22,6 +22,9 @@ import { stands } from './spell.ts';
 /** How far a block of no lines writes its lines past what holds it. */
 const STEP = 2;
 
+/** What may follow a block's `|`: its chomping indicator and its indentation indicator. */
+const INDICATORS = '+-123456789';
+
 /**
  * Where the characters from the target's start to its block's last line end, and the block that
  * takes their place, or nothing where a block cannot hold `value` there. `mark` is where the
@@ -37,16 +40,15 @@ export function literal(
     if (holder === undefined || !stands(value.replaceAll('\n', ''))) {
         return undefined;
     }
-    let indent: number | undefined;
+    // A header has two indicators at most, which the reader checked.
     let header = mark + 1;
-    for (const character of chars.slice(header, header + 2)) {
-        if (character >= '1' && character <= '9') {
-            indent = Number(character);
-        } else if (character !== '+' && character !== '-') {
-            break;
-        }
+    while (INDICATORS.includes(chars[header] ?? ' ')) {
         header++;
     }
+    const digit = chars
+        .slice(mark + 1, header)
+        .find((character) => character !== '+' && character !== '-');
+    let indent = digit === undefined ? undefined : Number(digit);
     let line = header;
     while (line < chars.length && chars[line] !== '\n' && chars[line] !== '\r') {
         line++;
