@@ -155,7 +155,10 @@ final class Writer
                 break;
             case Language::TypeScript:
             case Language::Php:
-                $block = array_map(fn(string $line): string => str_replace('*/', '*\/', $this->shown($line)), $said);
+                $block = array_map(fn(
+                    #[SensitiveParameter]
+                    string $line,
+                ): string => str_replace('*/', '*\/', $this->shown($line)), $said);
                 if (\count($block) === 1) {
                     $this->push($block[0] === '' ? '/** */' : "/** {$block[0]} */");
                 } else {
