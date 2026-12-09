@@ -27,5 +27,11 @@ wasm-bindgen-futures.workspace = true
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dev-dependencies]
 lunarlight-testkit.workspace = true
 
+# wasm-bindgen writes each `async fn` of an imported JavaScript API as a
+# call through `wasm_bindgen_futures::JsFuture`, so the crate needs it
+# though its source never names it.
+[package.metadata.cargo-machete]
+ignored = ["wasm-bindgen-futures"]
+
 [lints]
 workspace = true

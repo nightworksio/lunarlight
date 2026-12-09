@@ -28,5 +28,11 @@ wasm-bindgen-futures.workspace = true
 # The suites of a store and of a lease over one, which the example runs in Deno.
 lunarlight-testkit = { workspace = true, features = ["lease"] }
 
+# wasm-bindgen writes each `async fn` of an imported JavaScript API as a
+# call through `wasm_bindgen_futures::JsFuture`, so the crate needs it
+# though its source never names it.
+[package.metadata.cargo-machete]
+ignored = ["wasm-bindgen-futures"]
+
 [lints]
 workspace = true
