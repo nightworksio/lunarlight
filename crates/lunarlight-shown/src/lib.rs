@@ -272,6 +272,9 @@ fn escaped(character: char) -> bool {
 }
 
 #[cfg(test)]
+mod tables;
+
+#[cfg(test)]
 mod tests {
     use std::fmt::{self, Display, Write};
 

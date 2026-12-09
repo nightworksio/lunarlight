@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { source } from '../../tools/files.ts';
+import { tables } from '../../tools/files.ts';
 import { FORMAT, LINE_SEPARATORS, escaped } from '../src/shown.ts';
 import { isFormat, isInvisible, shown, shownLines } from '../src/index.ts';
 
@@ -106,17 +106,11 @@ test('only one character is asked of', () => {
 });
 
 test('the lists are the Rust crate’s', () => {
-    const rust = source('crates/lunarlight-shown/src/lib.rs');
-    const ranges = (name: string) => {
-        const declared = new RegExp(`^const ${name}: [^=]+= (.*?);$`, 'ms').exec(rust)?.[1] ?? '';
-        return Array.from(
-            declared.matchAll(/'\\u\{([0-9a-f]+)\}'\.\.='\\u\{([0-9a-f]+)\}'/g),
-            ([, first = '', last = '']) => [parseInt(first, 16), parseInt(last, 16)],
-        );
-    };
-    expect(ranges('FORMAT')).toEqual(FORMAT);
-    expect(ranges('FORMAT')).toHaveLength(19);
-    expect(ranges('LINE_SEPARATORS')).toEqual([LINE_SEPARATORS]);
+    // Each range of the Rust crate is written as the code points of its ends.
+    const rust = tables('shown');
+    expect(rust['FORMAT']).toEqual(FORMAT);
+    expect(FORMAT).toHaveLength(19);
+    expect(rust['LINE_SEPARATORS']).toEqual(LINE_SEPARATORS);
 });
 
 test('a lone surrogate, which only a JavaScript string can hold, is written as itself', () => {

@@ -15,8 +15,9 @@ publish.workspace = true
 lunarlight-lines.workspace = true
 
 [dev-dependencies]
-# Every vector answered, and every wrong answer named at once.
-lunarlight-testkit.workspace = true
+# Every vector answered, and every wrong answer named at once, and the tables
+# the twins read, written.
+lunarlight-testkit = { workspace = true, features = ["tables"] }
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 

@@ -5,43 +5,23 @@ declare(strict_types=1);
 namespace Lunarlight\Shown\Tests;
 
 use Lunarlight\Shown\Shown;
-use Lunarlight\Tools\Files;
+use Lunarlight\Tools\Tables;
 use PHPUnit\Framework\TestCase;
 
-/** The lists of characters are the Rust crate's, so that the two cannot drift. */
-final class RustSourceTest extends TestCase
+/** The lists of characters are the Rust crate's tables, so that the two cannot drift. */
+final class TablesTest extends TestCase
 {
-    private const string SOURCE = 'crates/lunarlight-shown/src/lib.rs';
-
     public function testTheFormatCharactersAreTheRustCrates(): void
     {
-        self::assertSame(self::rust('FORMAT'), self::php(Shown::FORMAT));
+        // Each range of the Rust crate is written as the code points of its ends.
+        self::assertSame(Tables::of('shown')['FORMAT'] ?? null, self::php(Shown::FORMAT));
         self::assertCount(19, self::php(Shown::FORMAT));
     }
 
     public function testTheLineSeparatorsAreTheRustCrates(): void
     {
-        self::assertSame(self::rust('LINE_SEPARATORS'), [[0x2028, 0x2029]]);
+        self::assertSame(Tables::of('shown')['LINE_SEPARATORS'] ?? null, [0x2028, 0x2029]);
         self::assertSame(self::php(Shown::LINE_SEPARATORS), [[0x2028, 0x2028], [0x2029, 0x2029]]);
-    }
-
-    /**
-     * The ranges of the constant `name` of the Rust crate, each `'\u{…}'..='\u{…}'`.
-     *
-     * @return list<array{int, int}>
-     */
-    private static function rust(string $name): array
-    {
-        $source = Files::read(Files::repository(self::SOURCE));
-        self::assertSame(1, preg_match("/^const {$name}: [^=]+= (.*?);$/ms", $source, $declared));
-        preg_match_all(
-            "/'\\\\u\\{([0-9a-f]+)\\}'\\.\\.='\\\\u\\{([0-9a-f]+)\\}'/",
-            $declared[1],
-            $ranges,
-            PREG_SET_ORDER,
-        );
-
-        return array_map(static fn(array $range): array => [(int) hexdec($range[1]), (int) hexdec($range[2])], $ranges);
     }
 
     /**
