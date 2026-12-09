@@ -88,7 +88,7 @@ final readonly class Regions
 
     /**
      * `text` with `owner`'s region holding `body`, set apart at the end of the file by a blank line.
-     * A region the file holds for that owner is taken out first.
+     * Every region the file holds for that owner is taken out first, so there is only ever one.
      *
      * @throws ConfigError `line_break` where the owner holds a line end, `key` where it is empty, and
      *                     `body` where a line of the body starts as one of the marks
@@ -107,7 +107,10 @@ final readonly class Regions
             }
         }
         $end = Lines::end($text);
-        $written = $this->without($text, $owner) ?? $text;
+        $written = $text;
+        while (($without = $this->without($written, $owner)) !== null) {
+            $written = $without;
+        }
         if ($written !== '') {
             $written .= (str_ends_with($written, "\n") ? '' : $end) . $end;
         }
