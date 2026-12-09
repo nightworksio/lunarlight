@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "idempotency/new/space-alone",
+  "input": {
+    "key": " "
+  },
+  "expect": {
+    "ok": {
+      "kind": "character",
+      "at": 0
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "idempotency/read/none",
+  "input": {
+    "headers": []
+  },
+  "expect": {
+    "ok": null
+  }
+}

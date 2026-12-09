@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "idempotency/new/beyond-ascii",
+  "input": {
+    "key": "café"
+  },
+  "expect": {
+    "ok": {
+      "kind": "character",
+      "at": 3
+    }
+  }
+}

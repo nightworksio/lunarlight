@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "idempotency/new/punctuation",
+  "input": {
+    "key": "!~\"\\"
+  },
+  "expect": {
+    "ok": "!~\"\\"
+  }
+}

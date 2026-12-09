@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "idempotency/new/tab",
+  "input": {
+    "key": "a\tb"
+  },
+  "expect": {
+    "ok": {
+      "kind": "character",
+      "at": 1
+    }
+  }
+}

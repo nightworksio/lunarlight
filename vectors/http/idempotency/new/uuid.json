@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "idempotency/new/uuid",
+  "input": {
+    "key": "8e03978e-40d5-43e8-bc93-6894a57f9324"
+  },
+  "expect": {
+    "ok": "8e03978e-40d5-43e8-bc93-6894a57f9324"
+  }
+}

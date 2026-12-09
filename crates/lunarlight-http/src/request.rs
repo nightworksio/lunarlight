@@ -6,6 +6,7 @@ use std::net::IpAddr;
 use lunarlight_secret::{Secret, SecretText};
 
 use crate::headers::Headers;
+use crate::idempotency::{HEADER, IdempotencyKey};
 use crate::method::Method;
 
 /// One request, as a value.
@@ -175,6 +176,17 @@ impl Request {
     pub const fn repeatable(mut self) -> Self {
         self.repeatable = true;
         self
+    }
+
+    /// The request carrying `key` as its `Idempotency-Key`, in place of any
+    /// it carried, and said to be [`repeatable`](Self::repeatable): a
+    /// service that honours the key carries out a request it receives
+    /// twice once, so sending it again where it went unanswered changes
+    /// nothing. Whether the service honours it is the caller's to know.
+    #[must_use]
+    pub fn idempotent(self, key: &IdempotencyKey) -> Self {
+        self.replacing(HEADER, SecretText::plain(key.as_str()))
+            .repeatable()
     }
 
     /// Whether the request may be sent again where it failed in a way that

@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "idempotency/new/delete",
+  "input": {
+    "key": "a\u007f"
+  },
+  "expect": {
+    "ok": {
+      "kind": "character",
+      "at": 1
+    }
+  }
+}

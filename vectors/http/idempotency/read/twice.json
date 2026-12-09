@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "idempotency/read/twice",
+  "input": {
+    "headers": [
+      [
+        "Idempotency-Key",
+        "a"
+      ],
+      [
+        "idempotency-key",
+        "a"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

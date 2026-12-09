@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "idempotency/random/counting",
+  "input": {
+    "hex": "0123456789abcdef0123456789abcdef"
+  },
+  "expect": {
+    "ok": "01234567-89ab-4def-8123-456789abcdef"
+  }
+}

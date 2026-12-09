@@ -114,6 +114,16 @@
 //! - `cookie/pairs/…`: `input` has `pairs`, each a name and a value, and
 //!   `expect` is `{ "ok": <the Cookie header> }`, or `name` or `value`.
 //!
+//! A case of `idempotency/` is an `Idempotency-Key`.
+//!
+//! - `idempotency/new/…`: `input` has `key`. `expect` is `{ "ok": <key> }`
+//!   where it is one, and `{ "ok": { "kind", "at" } }` where it is not:
+//!   `empty`, `too_long` or `character`, at the byte of the fault.
+//! - `idempotency/random/…`: `input` has `hex`, sixteen bytes in hex, and
+//!   `expect` is `{ "ok": <the key they make> }`.
+//! - `idempotency/read/…`: `input` has `headers`, and `expect` is
+//!   `{ "ok": <the key a service reads> }`, or `null` where it reads none.
+//!
 //! An error is its kind. A template is refused as `too_long`, `relative`,
 //! `character`, `empty_segment`, `dot_segment`, `unclosed`, `unopened`,
 //! `nested`, `name`, `repeated` or `adjacent`; it is not filled as
@@ -145,7 +155,9 @@ mod runner {
     use lunarlight_http::{
         Base, Headers, HostName, Link, MediaType, PathTemplate, Plain, Response, http_date,
     };
-    use lunarlight_http::{CookieError, SameSite, SetCookie, cookie_header, cookies};
+    use lunarlight_http::{
+        CookieError, IdempotencyKey, SameSite, SetCookie, cookie_header, cookies,
+    };
     use lunarlight_secret::Secret;
     use lunarlight_testkit::vectors::answer_every;
     use serde::Deserialize;
@@ -191,6 +203,8 @@ mod runner {
         http_only: Option<bool>,
         same_site: Option<String>,
         pairs: Option<Vec<(String, String)>>,
+        key: Option<String>,
+        hex: Option<String>,
     }
 
     /// The answer to a vector of `case`, as a vector holds it.
@@ -239,6 +253,9 @@ mod runner {
         }
         if case.starts_with("link/") {
             return links(input);
+        }
+        if case.starts_with("idempotency/") {
+            return idempotency(case, input);
         }
         if case.starts_with("cookie/") {
             return cookie(case, input);
@@ -380,6 +397,33 @@ mod runner {
                 "query": base.query(),
             } }),
             Err(refused) => json!({ "error": refused.kind() }),
+        }
+    }
+
+    /// The answer to a vector of `case` below `idempotency/`.
+    fn idempotency(case: &str, input: &Input) -> Json {
+        if case.starts_with("idempotency/random/") {
+            let hex = input.hex.as_deref().expect("the vector names bytes");
+            let bytes: Vec<u8> = (0..hex.len())
+                .step_by(2)
+                .map(|at| u8::from_str_radix(&hex[at..at + 2], 16).expect("hex"))
+                .collect();
+            let bytes: [u8; 16] = bytes.try_into().expect("sixteen bytes");
+            return json!({ "ok": IdempotencyKey::from_random(bytes).as_str() });
+        }
+        if case.starts_with("idempotency/read/") {
+            let headers = input.headers.clone().expect("the vector names headers");
+            let read = IdempotencyKey::read(&Headers::received(headers));
+            return json!({ "ok": read.as_ref().map(IdempotencyKey::as_str) });
+        }
+        assert!(
+            case.starts_with("idempotency/new/"),
+            "{case} is no kind of case this runner knows"
+        );
+        let key = input.key.as_deref().expect("the vector names a key");
+        match IdempotencyKey::new(key) {
+            Ok(key) => json!({ "ok": key.as_str() }),
+            Err(refused) => json!({ "ok": { "kind": refused.kind(), "at": refused.at() } }),
         }
     }
 

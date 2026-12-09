@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "idempotency/read/quoted-with-escapes",
+  "input": {
+    "headers": [
+      [
+        "Idempotency-Key",
+        "\"a \\\"b\\\" \\\\c\""
+      ]
+    ]
+  },
+  "expect": {
+    "ok": "a \"b\" \\c"
+  }
+}

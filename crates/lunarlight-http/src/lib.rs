@@ -19,6 +19,9 @@
 //!   named by its kind and the byte it is at.
 //! - [`Headers`], which a request and a response both carry, and which a
 //!   webhook verifier takes on its own.
+//! - An [`IdempotencyKey`], the name of one attempt at a change, which
+//!   [`Request::idempotent`] carries so that a service carries out a
+//!   request it receives twice once, and which a service reads.
 //! - What a response says of itself beside its body: when it was sent, how
 //!   long to wait, whether it refuses for a rate limit, how many requests
 //!   the limit has left and when it resets, when what it answers for is deprecated or ends, and the
@@ -79,6 +82,7 @@ mod field;
 mod flow;
 mod headers;
 pub mod host;
+pub mod idempotency;
 pub mod link;
 pub mod media;
 mod method;
@@ -106,6 +110,7 @@ pub use error::{HttpError, UnansweredKind};
 pub use flow::{Flow, Step, run};
 pub use headers::Headers;
 pub use host::{HostName, HostNameError};
+pub use idempotency::{IdempotencyKey, IdempotencyKeyError, IdempotencyKeyKind};
 pub use link::{Link, LinkError};
 pub use media::MediaType;
 pub use method::Method;

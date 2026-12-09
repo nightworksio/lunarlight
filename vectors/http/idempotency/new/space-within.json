@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "idempotency/new/space-within",
+  "input": {
+    "key": "order 17 try 2"
+  },
+  "expect": {
+    "ok": "order 17 try 2"
+  }
+}

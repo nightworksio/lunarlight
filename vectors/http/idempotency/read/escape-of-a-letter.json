@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "idempotency/read/escape-of-a-letter",
+  "input": {
+    "headers": [
+      [
+        "Idempotency-Key",
+        "\"a\\b\""
+      ]
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

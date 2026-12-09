@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "idempotency/new/one-byte",
+  "input": {
+    "key": "a"
+  },
+  "expect": {
+    "ok": "a"
+  }
+}

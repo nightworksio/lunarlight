@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "idempotency/read/quote-unclosed",
+  "input": {
+    "headers": [
+      [
+        "Idempotency-Key",
+        "\"abc"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

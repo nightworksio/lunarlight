@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "idempotency/new/line-break-would-add-a-header",
+  "input": {
+    "key": "a\r\nX-Other: 1"
+  },
+  "expect": {
+    "ok": {
+      "kind": "character",
+      "at": 1
+    }
+  }
+}

@@ -1,0 +1,221 @@
+//! The `Idempotency-Key` a request carries, so that a service that
+//! receives it twice carries it out once (the IETF's
+//! draft-ietf-httpapi-idempotency-key-header).
+//!
+//! A key names one attempt at a change: a caller that sends the request
+//! again, because the first went unanswered, sends the same key, and one
+//! that means a second change makes a new one. It is no credential: it
+//! proves nothing about who sends it, and a service holds it beside the
+//! caller's own credential, so it is shown wherever a request is.
+
+use std::fmt;
+
+use crate::headers::Headers;
+
+/// The header a key travels in.
+pub const HEADER: &str = "Idempotency-Key";
+
+/// The most bytes of a key. Services cap theirs at 255 or less, and a
+/// random one is 36.
+pub const MOST_BYTES: usize = 255;
+
+/// The name of one attempt at a change, as an `Idempotency-Key` carries
+/// it.
+///
+/// It is printable ASCII and spaces, with no space at either end, so that
+/// it cannot end the header it travels in, and every service reads it as
+/// it was written: a control character would end the header early and
+/// start another, a byte past ASCII is read differently by each stack, and
+/// a space at an end is trimmed by some and kept by others.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct IdempotencyKey(String);
+
+impl IdempotencyKey {
+    /// `key`, checked.
+    ///
+    /// # Errors
+    ///
+    /// [`IdempotencyKeyError`] where the key is empty, longer than
+    /// [`MOST_BYTES`], or holds a byte that is not printable ASCII or a
+    /// space, or a space at an end, naming the byte it is at.
+    pub fn new(key: &str) -> Result<Self, IdempotencyKeyError> {
+        if key.is_empty() {
+            return Err(IdempotencyKeyError::new(IdempotencyKeyKind::Empty, 0));
+        }
+        if key.len() > MOST_BYTES {
+            return Err(IdempotencyKeyError::new(
+                IdempotencyKeyKind::TooLong,
+                MOST_BYTES,
+            ));
+        }
+        let last = key.len().saturating_sub(1);
+        let refused = key.bytes().enumerate().find(|&(at, byte)| {
+            let edge = at == 0 || at == last;
+            !(byte.is_ascii_graphic() || (byte == b' ' && !edge))
+        });
+        match refused {
+            Some((at, _)) => Err(IdempotencyKeyError::new(IdempotencyKeyKind::Character, at)),
+            None => Ok(Self(key.to_owned())),
+        }
+    }
+
+    /// A key made of `bytes` drawn at random, written as a version 4 UUID
+    /// (RFC 9562, section 5.4): the form every service takes, and one that
+    /// two attempts never share. The bits a UUID spends on its version and
+    /// its variant are set, so 122 of the 128 are the draw's.
+    #[must_use]
+    pub fn from_random(bytes: [u8; 16]) -> Self {
+        const DIGITS: &[u8; 16] = b"0123456789abcdef";
+        let mut bytes = bytes;
+        if let Some(version) = bytes.get_mut(6) {
+            *version = (*version & 0x0F) | 0x40;
+        }
+        if let Some(variant) = bytes.get_mut(8) {
+            *variant = (*variant & 0x3F) | 0x80;
+        }
+        let mut key = String::with_capacity(36);
+        for (at, byte) in bytes.iter().enumerate() {
+            if matches!(at, 4 | 6 | 8 | 10) {
+                key.push('-');
+            }
+            for nibble in [byte >> 4, byte & 0x0F] {
+                key.push(char::from(
+                    DIGITS.get(usize::from(nibble)).copied().unwrap_or(b'0'),
+                ));
+            }
+        }
+        Self(key)
+    }
+
+    /// The key `headers` carry, as a service reads it: the one
+    /// `Idempotency-Key` field, written bare or as the structured-field
+    /// string the draft writes (`"…"`, a `\` before a `"` or a `\`), and a
+    /// key once it is unquoted. Nothing where there is none, where there
+    /// are two, as which one is meant cannot be told, or where it is no key.
+    #[must_use]
+    pub fn read(headers: &Headers) -> Option<Self> {
+        let mut sent = headers.all(HEADER);
+        let value = sent.next()?.expose();
+        if sent.next().is_some() {
+            return None;
+        }
+        let value = value.trim_matches([' ', '\t']);
+        match value.strip_prefix('"') {
+            Some(quoted) => Self::new(&unquoted(quoted)?).ok(),
+            None => Self::new(value).ok(),
+        }
+    }
+
+    /// The key, as written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// The key as its header writes it: bare, as every service reads it.
+impl fmt::Display for IdempotencyKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// The rest of a structured-field string after its opening quote, its
+/// escapes undone, where it is closed at its end (RFC 9651, section
+/// 4.2.5): a `\` stands only before a `"` or a `\`.
+fn unquoted(quoted: &str) -> Option<String> {
+    let mut text = String::with_capacity(quoted.len());
+    let mut chars = quoted.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '"' => return chars.as_str().is_empty().then_some(text),
+            '\\' => match chars.next()? {
+                escaped @ ('"' | '\\') => text.push(escaped),
+                _ => return None,
+            },
+            c => text.push(c),
+        }
+    }
+    None
+}
+
+/// What makes a text no idempotency key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum IdempotencyKeyKind {
+    /// It is empty.
+    Empty,
+    /// It is longer than [`MOST_BYTES`].
+    TooLong,
+    /// It holds a byte that is not printable ASCII or a space, or a space
+    /// at an end.
+    Character,
+}
+
+impl IdempotencyKeyKind {
+    /// The kind's name, in `snake_case`: the same in every language.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Empty => "empty",
+            Self::TooLong => "too_long",
+            Self::Character => "character",
+        }
+    }
+}
+
+impl fmt::Display for IdempotencyKeyKind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Empty => "an idempotency key is not empty",
+            Self::TooLong => "an idempotency key is at most 255 bytes",
+            Self::Character => {
+                "an idempotency key is printable ASCII and spaces, with no space at an end"
+            }
+        })
+    }
+}
+
+/// Why a text is no idempotency key, and the byte it is at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct IdempotencyKeyError {
+    kind: IdempotencyKeyKind,
+    at: usize,
+}
+
+impl IdempotencyKeyError {
+    /// The error of `kind` at the byte `at`.
+    const fn new(kind: IdempotencyKeyKind, at: usize) -> Self {
+        Self { kind, at }
+    }
+
+    /// What is wrong.
+    #[must_use]
+    pub const fn reason(&self) -> IdempotencyKeyKind {
+        self.kind
+    }
+
+    /// The kind's name, as [`IdempotencyKeyKind::name`] gives it.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        self.kind.name()
+    }
+
+    /// The byte of the text the fault is at, the first being 0: the byte
+    /// that is refused, the first past the bound, or 0 for an empty text.
+    #[must_use]
+    pub const fn at(&self) -> usize {
+        self.at
+    }
+}
+
+impl fmt::Display for IdempotencyKeyError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}, at byte {}", self.kind, self.at)
+    }
+}
+
+impl std::error::Error for IdempotencyKeyError {}
+
+#[cfg(test)]
+mod tests;

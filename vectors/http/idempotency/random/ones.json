@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "idempotency/random/ones",
+  "input": {
+    "hex": "ffffffffffffffffffffffffffffffff"
+  },
+  "expect": {
+    "ok": "ffffffff-ffff-4fff-bfff-ffffffffffff"
+  }
+}
