@@ -1,6 +1,7 @@
 //! A text read as YAML, within the caller's bounds.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
+use std::collections::btree_map::Entry;
 use std::ops::Range;
 
 use saphyr_parser::{Event, Parser, ScalarStyle};
@@ -130,9 +131,11 @@ enum Holds {
     Sequence(Vec<usize>),
     Mapping {
         members: Vec<Member>,
-        /// Every key so far, to find one written twice. A sorted set, so
-        /// that keys chosen to collide cost no more than any others.
-        names: BTreeSet<Box<str>>,
+        /// Every key so far, with the place of its member, to find one
+        /// written twice. A sorted map, so that keys chosen to collide cost
+        /// no more than any others, and whose places, in its order, are the
+        /// mapping's members in the order of their keys.
+        names: BTreeMap<Box<str>, usize>,
         /// The key whose value is next, with where it starts. Without one,
         /// a key is next.
         key: Option<(Box<str>, usize)>,
@@ -145,6 +148,7 @@ struct Building {
     nodes: Vec<Stored>,
     items: Vec<usize>,
     members: Vec<Member>,
+    sorted: Vec<usize>,
     open: Vec<Open>,
     /// Each anchor whose value is complete, by the parser's number for it.
     /// An anchor set again has a new number, so an alias names the value
@@ -160,6 +164,7 @@ impl Building {
             nodes: self.nodes,
             items: self.items,
             members: self.members,
+            sorted: self.sorted,
             root: self.root,
         }
     }
@@ -195,7 +200,14 @@ impl Building {
     /// from here on.
     fn fresh(&mut self, text: &str) -> bool {
         match self.open.last_mut().map(|open| &mut open.holds) {
-            Some(Holds::Mapping { names, .. }) => names.insert(text.into()),
+            // The key's member is the next one the mapping has.
+            Some(Holds::Mapping { names, members, .. }) => match names.entry(text.into()) {
+                Entry::Vacant(entry) => {
+                    entry.insert(members.len());
+                    true
+                }
+                Entry::Occupied(_) => false,
+            },
             _ => true,
         }
     }
@@ -278,7 +290,7 @@ impl Reader<'_> {
             Event::MappingStart(anchor, None) => {
                 let holds = Holds::Mapping {
                     members: Vec::new(),
-                    names: BTreeSet::new(),
+                    names: BTreeMap::new(),
                     key: None,
                 };
                 self.open(anchor, at, holds)
@@ -424,9 +436,10 @@ impl Reader<'_> {
                 document.items.extend(items);
                 Held::Sequence(start..document.items.len())
             }
-            Holds::Mapping { members, .. } => {
+            Holds::Mapping { members, names, .. } => {
                 let start = document.members.len();
                 document.members.extend(members);
+                document.sorted.extend(names.into_values());
                 Held::Mapping(start..document.members.len())
             }
         };

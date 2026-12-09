@@ -1,8 +1,40 @@
+use std::fmt::Write as _;
+
 use super::*;
 use crate::{Options, read};
 
 fn document(text: &str) -> Document {
     read(text, &Options::new()).expect("it is read")
+}
+
+#[test]
+fn a_mapping_finds_each_key_by_halving_the_keys_in_their_order() {
+    let document = document("b: 1\na: {z: 2, y: 3, '': 4}\nc: 5\n");
+    // The inner mapping closes first, so its members come first.
+    assert_eq!(document.sorted, [2, 1, 0, 1, 0, 2]);
+    let root = document.root();
+    let inner = root.get("a").expect("the key is there");
+    let found = [
+        root.get("b"),
+        root.get("c"),
+        inner.get("z"),
+        inner.get("y"),
+        inner.get(""),
+    ]
+    .map(|node| node.and_then(Node::as_i64));
+    assert_eq!(found, [Some(1), Some(5), Some(2), Some(3), Some(4)]);
+    for name in ["", "0", "aa", "d", "z"] {
+        assert!(root.get(name).is_none(), "{name:?} is no key");
+    }
+    let mut many = String::new();
+    for n in (0..500).rev() {
+        writeln!(many, "k{n}: {n}").unwrap();
+    }
+    let document = self::document(&many);
+    let root = document.root();
+    for n in 0..500 {
+        assert_eq!(root.get(&format!("k{n}")).and_then(Node::as_i64), Some(n));
+    }
 }
 
 #[test]
@@ -184,6 +216,7 @@ fn a_value_the_list_does_not_have_reads_as_a_null_in_no_bytes() {
         ],
         items: vec![1, 7],
         members: Vec::new(),
+        sorted: Vec::new(),
         root: 0,
     };
     let root = document.root();
@@ -201,6 +234,7 @@ fn a_value_the_list_does_not_have_reads_as_a_null_in_no_bytes() {
         nodes: Vec::new(),
         items: Vec::new(),
         members: Vec::new(),
+        sorted: Vec::new(),
         root: 0,
     };
     assert!(none.is_empty());

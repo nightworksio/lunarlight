@@ -18,6 +18,10 @@ pub struct Document {
     pub(crate) nodes: Vec<Stored>,
     pub(crate) items: Vec<usize>,
     pub(crate) members: Vec<Member>,
+    /// For each member, in the range its mapping has in `members`, the
+    /// place within the mapping of a member, the members in the order of
+    /// their keys: so a key is found by halving.
+    pub(crate) sorted: Vec<usize>,
     pub(crate) root: usize,
 }
 
@@ -125,6 +129,7 @@ impl<'d> Node<'d> {
             Held::Mapping(range) => Value::Mapping(Mapping {
                 document,
                 members: document.members.get(range.clone()).unwrap_or_default(),
+                sorted: document.sorted.get(range.clone()).unwrap_or_default(),
             }),
         }
     }
@@ -385,6 +390,8 @@ impl fmt::Debug for Sequence<'_> {
 pub struct Mapping<'d> {
     document: &'d Document,
     members: &'d [Member],
+    /// The place of each member, in the order of their keys.
+    sorted: &'d [usize],
 }
 
 impl<'d> Mapping<'d> {
@@ -401,14 +408,29 @@ impl<'d> Mapping<'d> {
     }
 
     /// The value of the key `name`. No mapping has a key twice, so there
-    /// is one at most. It is found by reading the keys in order: a caller
-    /// that asks a large mapping for many keys walks
-    /// [`members`](Self::members) once instead.
+    /// is one at most. It is found by halving the keys in their order, so
+    /// asking a large mapping for each of its keys takes no time that grows
+    /// with the square of them.
     #[must_use]
     pub fn get(self, name: &str) -> Option<Node<'d>> {
-        self.members()
-            .find(|(key, _)| key.name() == name)
-            .map(|(_, value)| value)
+        let members = self.members;
+        let found = self
+            .sorted
+            .binary_search_by(|&place| {
+                members
+                    .get(place)
+                    .map(|member| &*member.name)
+                    .cmp(&Some(name))
+            })
+            .ok()?;
+        let member = self
+            .sorted
+            .get(found)
+            .and_then(|&place| members.get(place))?;
+        Some(Node {
+            document: self.document,
+            id: member.value,
+        })
     }
 
     /// Every member, in the order they are written: its key and its value.
