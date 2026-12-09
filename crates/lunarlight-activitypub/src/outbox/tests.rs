@@ -38,7 +38,7 @@ fn a_delivery_is_a_post_of_activity_json_to_an_inbox_on_https() {
     assert_eq!(request.method, Method::Post);
     assert_eq!(request.url.expose().as_str(), "https://inbox.example/inbox");
     assert_eq!(request.body, b"{}");
-    assert_eq!(request.most, MOST_ANSWER);
+    assert_eq!(request.most, MOST_ANSWER_BYTES);
     assert_eq!(
         header(&request, "content-type").as_deref(),
         Some(ACTIVITY_JSON)

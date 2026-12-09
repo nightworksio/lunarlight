@@ -30,7 +30,7 @@ use crate::media::ACTIVITY_JSON;
 
 /// The most bytes of an inbox's answer read: only its status and its
 /// headers are used.
-pub const MOST_ANSWER: usize = 65_536;
+pub const MOST_ANSWER_BYTES: usize = 65_536;
 
 /// The request delivering `activity`, an activity's JSON, to `inbox`,
 /// saying it is sent by `agent`, still to be [signed](sign).
@@ -44,7 +44,7 @@ pub fn delivery(inbox: &str, activity: &[u8], ids: Ids, agent: &str) -> Result<R
     Ok(Request::new(Method::Post, SecretText::plain(inbox))
         .header("Content-Type", SecretText::plain(ACTIVITY_JSON))
         .identified(agent)
-        .at_most(MOST_ANSWER)
+        .at_most(MOST_ANSWER_BYTES)
         .body(activity))
 }
 
