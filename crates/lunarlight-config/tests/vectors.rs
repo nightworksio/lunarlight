@@ -1,0 +1,276 @@
+//! The shared vectors of `vectors/config/`, run through this crate.
+//!
+//! # The shape of a vector
+//!
+//! `limits`, where an input has it, is `{ "bytes", "lines" }`, either left
+//! out for its default: a mebibyte and a hundred thousand lines. A
+//! vector's case says what is asked, by its first two directories.
+//!
+//! - `dotenv/read/…`: `input` is `{ "text" }`, and `expect` is `{ "ok": {
+//!   "settings" } }`, every setting in the order the file has them, each `{
+//!   "key", "value", "refers" }`.
+//! - `dotenv/set/…`: `{ "text", "key", "value" }`, and the text the file is
+//!   once the key is set.
+//! - `dotenv/remove/…`: `{ "text", "key" }`, and `{ "text", "removed" }`.
+//! - `ini/read/…`: `{ "text" }`, and `{ "sections", "settings" }`: the name
+//!   of every section header in order, and every setting, each `{
+//!   "section", "key", "value" }`, `section` `null` for none.
+//! - `ini/set/…`: `{ "text", "section", "key", "value" }`, and the text.
+//! - `ini/remove/…`: `{ "text", "section", "key" }`, and `{ "text",
+//!   "removed" }`.
+//! - `path/dotted/…`: `{ "path" }`, and its steps.
+//! - `path/get/…`: `{ "format", "text", "path" }`, `format` one of `yaml`,
+//!   `ini` and `dotenv` and `path` a list of steps, and the value as text
+//!   or `null`.
+//! - `path/set/…`: `{ "format", "text", "path", "value" }`, and the text.
+//! - `region/…`: `{ "opens", "closes", "note", "text" }`, `note` left out
+//!   for none, and for `put/` an `owner` and a `body`, which answers the
+//!   text; for `within/` an `owner`, which answers the body or `null`; for
+//!   `without/` an `owner`, which answers the text or `null`; for
+//!   `carried/` a `desired` text, which answers the text; and for
+//!   `owners/` nothing more, which answers `{ "owners", "holds" }`.
+//! - `ours/mark/…`: `{ "prefix", "text" }`, and the marked text.
+//! - `ours/check/…`: `{ "prefix", "text" }`, and `{ "standing" }`, one of
+//!   `ours`, `changed` and `unmarked`, with `rest` for `ours`.
+//!
+//! An error is its kind: `too_large`, `too_many_lines`, `line_break`,
+//! `key`, `path`, `marks`, `body`, or a kind `lunarlight-yaml` names.
+
+#[cfg(test)]
+mod directory {
+    //! `vectors/config/`, read when the test runs.
+
+    /// Every vector of `vectors/config/`, in the order of their cases.
+    pub(crate) fn vectors() -> Vec<(String, String)> {
+        let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/config");
+        lunarlight_testkit::vectors::read(directory).unwrap()
+    }
+}
+
+#[cfg(test)]
+mod runner {
+    use lunarlight_config::{Dotenv, Error, Format, Ini, Limits, Marker, Regions, Standing, path};
+    use lunarlight_testkit::vectors::answer_every;
+    use serde::Deserialize;
+    use serde_json::{Value as Json, json};
+
+    use super::directory;
+
+    /// A vector, as `vectors/README.md` defines one.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Vector {
+        component: String,
+        case: String,
+        input: Input,
+        expect: Json,
+    }
+
+    /// Everything a vector of any kind hands over; each kind reads its own.
+    #[derive(Deserialize, Default)]
+    #[serde(deny_unknown_fields)]
+    struct Input {
+        text: Option<String>,
+        limits: Option<Bounds>,
+        key: Option<String>,
+        value: Option<String>,
+        /// The section of an INI case, `null` for none.
+        #[serde(default)]
+        section: Json,
+        format: Option<String>,
+        path: Option<Json>,
+        opens: Option<String>,
+        closes: Option<String>,
+        note: Option<String>,
+        owner: Option<String>,
+        body: Option<String>,
+        desired: Option<String>,
+        prefix: Option<String>,
+    }
+
+    /// The bounds a vector reads within.
+    #[derive(Deserialize, Clone, Copy)]
+    #[serde(deny_unknown_fields)]
+    struct Bounds {
+        bytes: Option<usize>,
+        lines: Option<usize>,
+    }
+
+    impl Input {
+        fn limits(&self) -> Limits {
+            let mut limits = Limits::new();
+            if let Some(bounds) = self.limits {
+                if let Some(bytes) = bounds.bytes {
+                    limits = limits.bytes(bytes);
+                }
+                if let Some(lines) = bounds.lines {
+                    limits = limits.lines(lines);
+                }
+            }
+            limits
+        }
+
+        fn text(&self) -> &str {
+            self.text.as_deref().expect("the case has a text")
+        }
+
+        fn given(field: Option<&String>, name: &str) -> String {
+            field
+                .cloned()
+                .unwrap_or_else(|| panic!("the case has a {name}"))
+        }
+
+        fn regions(&self) -> Result<Regions, Error> {
+            let opens = Self::given(self.opens.as_ref(), "opens");
+            let closes = Self::given(self.closes.as_ref(), "closes");
+            let regions = Regions::new(&opens, &closes)?;
+            match &self.note {
+                Some(note) => regions.noting(note),
+                None => Ok(regions),
+            }
+        }
+    }
+
+    fn answered(answer: Result<Json, Error>) -> Json {
+        match answer {
+            Ok(answer) => json!({ "ok": answer }),
+            Err(error) => json!({ "error": error.kind() }),
+        }
+    }
+
+    fn format(name: &str) -> Format {
+        match name {
+            "yaml" => Format::Yaml,
+            "ini" => Format::Ini,
+            "dotenv" => Format::Dotenv,
+            other => panic!("no format {other}"),
+        }
+    }
+
+    fn steps(path: &Json) -> Vec<String> {
+        path.as_array()
+            .expect("a path is a list")
+            .iter()
+            .map(|step| step.as_str().expect("a step is text").to_owned())
+            .collect()
+    }
+
+    /// The answer to a vector of `case`, as a vector holds it.
+    fn answer(case: &str, input: &Input) -> Json {
+        let kind: Vec<&str> = case.splitn(3, '/').take(2).collect();
+        let limits = input.limits();
+        let key = || Input::given(input.key.as_ref(), "key");
+        let value = || Input::given(input.value.as_ref(), "value");
+        let section = || input.section.as_str().map(str::to_owned);
+        answered(match kind.as_slice() {
+            ["dotenv", "read"] => Dotenv::read(input.text(), limits).map(|file| {
+                let settings: Vec<Json> = file
+                    .settings()
+                    .map(|(key, value)| {
+                        json!({ "key": key, "value": value.text(), "refers": value.refers() })
+                    })
+                    .collect();
+                json!({ "settings": settings })
+            }),
+            ["dotenv", "set"] => Dotenv::read(input.text(), limits).and_then(|mut file| {
+                file.set(&key(), &value())?;
+                Ok(json!(file.text()))
+            }),
+            ["dotenv", "remove"] => Dotenv::read(input.text(), limits).map(|mut file| {
+                let removed = file.remove(&key());
+                json!({ "text": file.text(), "removed": removed })
+            }),
+            ["ini", "read"] => Ini::read(input.text(), limits).map(|file| {
+                let sections: Vec<&str> = file.sections().collect();
+                let settings: Vec<Json> = file
+                    .settings()
+                    .map(|(section, key, value)| {
+                        json!({ "section": section, "key": key, "value": value })
+                    })
+                    .collect();
+                json!({ "sections": sections, "settings": settings })
+            }),
+            ["ini", "set"] => Ini::read(input.text(), limits).and_then(|mut file| {
+                file.set(section().as_deref(), &key(), &value())?;
+                Ok(json!(file.text()))
+            }),
+            ["ini", "remove"] => Ini::read(input.text(), limits).map(|mut file| {
+                let removed = file.remove(section().as_deref(), &key());
+                json!({ "text": file.text(), "removed": removed })
+            }),
+            ["path", "dotted"] => {
+                let dotted = input
+                    .path
+                    .as_ref()
+                    .and_then(Json::as_str)
+                    .expect("a dotted path");
+                path::dotted(dotted).map(|steps| json!(steps))
+            }
+            ["path", "get" | "set"] => {
+                let format = format(input.format.as_deref().expect("the case has a format"));
+                let steps = steps(input.path.as_ref().expect("the case has a path"));
+                let steps: Vec<&str> = steps.iter().map(String::as_str).collect();
+                if kind == ["path", "get"] {
+                    path::get(format, input.text(), &steps, &limits).map(|value| json!(value))
+                } else {
+                    path::set(format, input.text(), &steps, &value(), &limits)
+                        .map(|text| json!(text))
+                }
+            }
+            ["region", how] => input.regions().and_then(|regions| {
+                let text = input.text();
+                let owner = || Input::given(input.owner.as_ref(), "owner");
+                Ok(match *how {
+                    "put" => json!(regions.put(
+                        text,
+                        &owner(),
+                        &Input::given(input.body.as_ref(), "body")
+                    )?),
+                    "within" => json!(regions.within(text, &owner())),
+                    "without" => json!(regions.without(text, &owner())),
+                    "carried" => json!(
+                        regions.carried(text, &Input::given(input.desired.as_ref(), "desired"))?
+                    ),
+                    "owners" => {
+                        json!({ "owners": regions.owners(text), "holds": regions.holds(text) })
+                    }
+                    other => panic!("no kind of region case {other}"),
+                })
+            }),
+            ["ours", how] => {
+                Marker::new(&Input::given(input.prefix.as_ref(), "prefix")).map(|marker| match *how
+                {
+                    "mark" => json!(marker.mark(input.text())),
+                    "check" => match marker.check(input.text()) {
+                        Standing::Ours(rest) => json!({ "standing": "ours", "rest": rest }),
+                        Standing::Changed => json!({ "standing": "changed" }),
+                        Standing::Unmarked => json!({ "standing": "unmarked" }),
+                    },
+                    other => panic!("no kind of marker case {other}"),
+                })
+            }
+            _ => panic!("{case} is no kind of case this runner knows"),
+        })
+    }
+
+    #[test]
+    fn every_vector_is_answered_as_it_expects() {
+        let cases = directory::vectors()
+            .into_iter()
+            .map(|(path, text)| (path.clone(), (path, text)));
+        answer_every(cases, |(path, text)| {
+            let vector: Vector = serde_json::from_str(&text).unwrap();
+            assert_eq!(vector.component, "config");
+            assert_eq!(vector.case, path);
+            let answer = answer(&vector.case, &vector.input);
+            (vector.expect, answer)
+        })
+        .unwrap();
+    }
+
+    #[test]
+    fn an_input_with_nothing_in_it_is_the_default() {
+        let input = Input::default();
+        assert_eq!(input.limits(), Limits::new());
+    }
+}

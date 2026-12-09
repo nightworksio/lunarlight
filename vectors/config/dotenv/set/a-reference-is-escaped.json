@@ -1,0 +1,12 @@
+{
+  "component": "config",
+  "case": "dotenv/set/a-reference-is-escaped",
+  "input": {
+    "text": "# keys\nWIREGUARD_PRIVATE_KEY=secret\n",
+    "key": "SONARR_API_KEY",
+    "value": "${WIREGUARD_PRIVATE_KEY}$it's\""
+  },
+  "expect": {
+    "ok": "# keys\nWIREGUARD_PRIVATE_KEY=secret\nSONARR_API_KEY=\"\\${WIREGUARD_PRIVATE_KEY}\\$it's\\\"\"\n"
+  }
+}

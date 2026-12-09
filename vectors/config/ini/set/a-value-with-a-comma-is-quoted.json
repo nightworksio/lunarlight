@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/set/a-value-with-a-comma-is-quoted",
+  "input": {
+    "text": "k=x\n",
+    "section": null,
+    "key": "k",
+    "value": "a,b"
+  },
+  "expect": {
+    "ok": "k=\"a,b\"\n"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/set/a-new-key-after-the-last-of-its-section",
+  "input": {
+    "text": "[BitTorrent]\nSession\\Port=6881\n\n; set by hand, keep\n[Preferences]\nWebUI\\Port=8080\nWebUI\\Password_PBKDF2=\"@ByteArray(c2FsdA==:aGFzaA==)\"\nWebUI\\Username=admin\n",
+    "section": "BitTorrent",
+    "key": "Session\\Queue",
+    "value": "true"
+  },
+  "expect": {
+    "ok": "[BitTorrent]\nSession\\Port=6881\nSession\\Queue=true\n\n; set by hand, keep\n[Preferences]\nWebUI\\Port=8080\nWebUI\\Password_PBKDF2=\"@ByteArray(c2FsdA==:aGFzaA==)\"\nWebUI\\Username=admin\n"
+  }
+}

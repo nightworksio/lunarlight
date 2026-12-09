@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "region/put/a-body-and-a-file-with-no-line-end",
+  "input": {
+    "opens": "# >>> app: ",
+    "closes": "# <<< app: ",
+    "note": " (written by app; an edit inside this region is kept, and stops app taking it out)",
+    "text": "no line end",
+    "owner": "x",
+    "body": "one line"
+  },
+  "expect": {
+    "ok": "no line end\n\n# >>> app: x (written by app; an edit inside this region is kept, and stops app taking it out)\none line\n# <<< app: x\n"
+  }
+}

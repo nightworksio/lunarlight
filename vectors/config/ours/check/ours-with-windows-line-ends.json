@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "ours/check/ours-with-windows-line-ends",
+  "input": {
+    "prefix": "# app wrote this; sha256 ",
+    "text": "# app wrote this; sha256 db9bda4272ee21cda5ff1d213fa8366a2cca3143c5a795bdcd5f75a85106033d\r\na: 1\r\n"
+  },
+  "expect": {
+    "ok": {
+      "standing": "ours",
+      "rest": "a: 1\r\n"
+    }
+  }
+}

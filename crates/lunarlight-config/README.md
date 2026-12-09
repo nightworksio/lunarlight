@@ -1,0 +1,86 @@
+# lunarlight-config
+
+Layer 2, engines: files other programs own, edited a value at a time
+with every other byte as it was.
+
+A program that wires itself to others writes into their files: an
+environment file Docker Compose reads, the INI file a Qt program keeps
+its settings in, the YAML of a service's configuration. Those files are
+the other program's, and often a person's too, whose comments say why
+each setting is what it is. A writer that read the values and wrote
+them out again would lose every comment and the order the author chose.
+So each change here rewrites the bytes of one value, and a file read
+and written back unchanged is the same bytes.
+
+- `Dotenv` reads an environment file as Compose reads it, quotes,
+  escapes, `export` and `$$` among them, and sets a value so that
+  Compose reads back exactly that value and expands nothing in it.
+- `Ini` reads an INI file as Qt's settings do, with a key's groups
+  parted by `\`, and sets a value in its section.
+- `path` reaches a value by a dotted path, `server.auth.token`, in a
+  YAML, an INI or a `.env` file alike, through `Format`. YAML is read
+  and edited by `lunarlight-yaml`.
+- `Regions` are blocks of another program's file that the caller
+  writes and owns, between a line that opens one and a line that closes
+  it, each naming the owner.
+- `Marker` is the first line of a file the caller writes whole, which
+  carries the SHA-256 of the rest, so that a file somebody changed is
+  told from one nobody did.
+- `Limits` bound the bytes and the lines of a file a reader reads,
+  and what a YAML file is read within.
+- An `Error` says what is wrong and, where the file is the reason,
+  where, and never quotes the file. With the `problem` feature, which
+  is off by default, it explains itself as a
+  `lunarlight_problem::Problem`.
+
+Nothing here touches a disk: text goes in and text comes out, so the
+caller writes a file the way it writes any other.
+
+## A line
+
+A line ends at `\n`, and a `\r` before it is part of its end, so a file
+written on Windows is read as the same lines. A lone `\r` is a
+character of its line, as Compose and Qt read one. A line that is added
+to a file is written with the line end the file's first line ends with,
+or `\n` in a file of one line.
+
+## Whose a file is
+
+A `Marker`'s digest is computed one way in every language: SHA-256 of
+every byte after the first `\n` of the file, as they are, written as 64
+lower-case hexadecimal digits straight after the caller's prefix on the
+first line. A `\r` before that `\n` is part of the line end.
+
+```rust
+use lunarlight_config::{Dotenv, Format, Limits, Marker, Regions, Standing, path};
+
+let mut env = Dotenv::read("# Where the stack keeps its data.\nDATA=./data\n", Limits::new())?;
+env.set("TOKEN", "${OTHER}")?;
+assert_eq!(env.text(), "# Where the stack keeps its data.\nDATA=./data\nTOKEN=\"\\${OTHER}\"\n");
+assert_eq!(env.get("TOKEN").map(|value| value.text()), Some("${OTHER}"));
+
+let qt = "[Preferences]\nWebUI\\Port=8080\n";
+let steps = path::dotted("Preferences.WebUI.Port")?;
+let steps: Vec<&str> = steps.iter().map(String::as_str).collect();
+assert_eq!(path::get(Format::Ini, qt, &steps, &Limits::new())?.as_deref(), Some("8080"));
+let yaml = "service:\n  port: 80 # inside\n";
+let changed = path::set(Format::Yaml, yaml, &["service", "port"], "8080", &Limits::new())?;
+assert_eq!(changed, "service:\n  port: 8080 # inside\n");
+
+let regions = Regions::new("# >>> app: ", "# <<< app: ")?;
+let wired = regions.put("other: settings\n", "proxy", "route: /app\n")?;
+assert_eq!(regions.within(&wired, "proxy"), Some("route: /app\n"));
+assert_eq!(regions.without(&wired, "proxy").as_deref(), Some("other: settings\n"));
+
+let marker = Marker::new("# app wrote this; sha256 ")?;
+let written = marker.mark("key: value\n");
+assert_eq!(marker.check(&written), Standing::Ours("key: value\n"));
+assert_eq!(marker.check(&written.replace("value", "mine")), Standing::Changed);
+```
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is source-available under the
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.

@@ -1,0 +1,28 @@
+{
+  "component": "config",
+  "case": "dotenv/read/single-quoted",
+  "input": {
+    "text": "A='$LITERAL'\nB='it\\'s'\nC='a\\nb' # note\n"
+  },
+  "expect": {
+    "ok": {
+      "settings": [
+        {
+          "key": "A",
+          "value": "$LITERAL",
+          "refers": false
+        },
+        {
+          "key": "B",
+          "value": "it's",
+          "refers": false
+        },
+        {
+          "key": "C",
+          "value": "a\\nb",
+          "refers": false
+        }
+      ]
+    }
+  }
+}

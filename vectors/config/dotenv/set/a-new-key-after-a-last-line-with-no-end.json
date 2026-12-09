@@ -1,0 +1,12 @@
+{
+  "component": "config",
+  "case": "dotenv/set/a-new-key-after-a-last-line-with-no-end",
+  "input": {
+    "text": "A=1",
+    "key": "B",
+    "value": "2"
+  },
+  "expect": {
+    "ok": "A=1\nB=2\n"
+  }
+}

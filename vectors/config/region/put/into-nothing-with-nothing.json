@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "region/put/into-nothing-with-nothing",
+  "input": {
+    "opens": "# >>> app: ",
+    "closes": "# <<< app: ",
+    "note": " (written by app; an edit inside this region is kept, and stops app taking it out)",
+    "text": "",
+    "owner": "x",
+    "body": ""
+  },
+  "expect": {
+    "ok": "# >>> app: x (written by app; an edit inside this region is kept, and stops app taking it out)\n# <<< app: x\n"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "region/without/gives-back-the-file",
+  "input": {
+    "opens": "# >>> app: ",
+    "closes": "# <<< app: ",
+    "note": " (written by app; an edit inside this region is kept, and stops app taking it out)",
+    "text": "watch.{$DOMAIN} {\n\treverse_proxy media:8096\n}\n\n# >>> app: plugin comics (written by app; an edit inside this region is kept, and stops app taking it out)\ncomics.x {\n}\n# <<< app: plugin comics\n",
+    "owner": "plugin comics"
+  },
+  "expect": {
+    "ok": "watch.{$DOMAIN} {\n\treverse_proxy media:8096\n}\n"
+  }
+}

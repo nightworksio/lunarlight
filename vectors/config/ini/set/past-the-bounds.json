@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "ini/set/past-the-bounds",
+  "input": {
+    "text": "a=1\n",
+    "section": null,
+    "key": "b",
+    "value": "2",
+    "limits": {
+      "lines": 1
+    }
+  },
+  "expect": {
+    "error": "too_many_lines"
+  }
+}

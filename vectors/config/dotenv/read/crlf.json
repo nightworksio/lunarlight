@@ -1,0 +1,23 @@
+{
+  "component": "config",
+  "case": "dotenv/read/crlf",
+  "input": {
+    "text": "A=1\r\nB=\"x\" \r\n"
+  },
+  "expect": {
+    "ok": {
+      "settings": [
+        {
+          "key": "A",
+          "value": "1",
+          "refers": false
+        },
+        {
+          "key": "B",
+          "value": "x",
+          "refers": false
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "config",
+  "case": "dotenv/set/the-last-of-a-repeated-key",
+  "input": {
+    "text": "A=first\nA=second\n",
+    "key": "A",
+    "value": "only"
+  },
+  "expect": {
+    "ok": "A=first\nA=only\n"
+  }
+}

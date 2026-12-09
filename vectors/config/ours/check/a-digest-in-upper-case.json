@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ours/check/a-digest-in-upper-case",
+  "input": {
+    "prefix": "# app wrote this; sha256 ",
+    "text": "# app wrote this; sha256 37B128C59F1F5097F73F82691CB519F1F568667FAAB5CED1B4AB979D36837EAE\na: 1\n"
+  },
+  "expect": {
+    "ok": {
+      "standing": "changed"
+    }
+  }
+}

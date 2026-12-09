@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "path/set/yaml-a-flow-mapping",
+  "input": {
+    "format": "yaml",
+    "text": "a: {b: 1}\n",
+    "path": [
+      "a",
+      "c"
+    ],
+    "value": "x"
+  },
+  "expect": {
+    "error": "flow"
+  }
+}

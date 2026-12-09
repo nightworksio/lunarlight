@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/set/a-new-key-in-no-section-before-the-first",
+  "input": {
+    "text": "; c\r\n[a]\r\nx=1\r\n",
+    "section": null,
+    "key": "h",
+    "value": "2"
+  },
+  "expect": {
+    "ok": "; c\r\nh=2\r\n[a]\r\nx=1\r\n"
+  }
+}

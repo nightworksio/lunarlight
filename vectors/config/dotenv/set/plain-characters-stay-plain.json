@@ -1,0 +1,12 @@
+{
+  "component": "config",
+  "case": "dotenv/set/plain-characters-stay-plain",
+  "input": {
+    "text": "A=x\n",
+    "key": "A",
+    "value": "http://x:8989/a_b-c.d@e+f,g=h%i~j"
+  },
+  "expect": {
+    "ok": "A=http://x:8989/a_b-c.d@e+f,g=h%i~j\n"
+  }
+}

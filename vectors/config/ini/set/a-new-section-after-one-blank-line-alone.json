@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/set/a-new-section-after-one-blank-line-alone",
+  "input": {
+    "text": "[a]\r\n\r\n",
+    "section": "b",
+    "key": "k",
+    "value": "1"
+  },
+  "expect": {
+    "ok": "[a]\r\n\r\n[b]\r\nk=1\r\n"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "config",
+  "case": "dotenv/read/an-unclosed-quote-is-kept-as-written",
+  "input": {
+    "text": "A=\"never closed\nB='open\\\n"
+  },
+  "expect": {
+    "ok": {
+      "settings": [
+        {
+          "key": "A",
+          "value": "\"never closed",
+          "refers": false
+        },
+        {
+          "key": "B",
+          "value": "'open\\",
+          "refers": false
+        }
+      ]
+    }
+  }
+}

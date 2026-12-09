@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "region/put/a-note-with-a-line-end",
+  "input": {
+    "opens": "# >",
+    "closes": "# <",
+    "note": "a\nb",
+    "text": "",
+    "owner": "o",
+    "body": ""
+  },
+  "expect": {
+    "error": "marks"
+  }
+}

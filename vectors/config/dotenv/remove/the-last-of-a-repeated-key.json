@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "dotenv/remove/the-last-of-a-repeated-key",
+  "input": {
+    "text": "A=first\nA=second\n",
+    "key": "A"
+  },
+  "expect": {
+    "ok": {
+      "text": "A=first\n",
+      "removed": true
+    }
+  }
+}

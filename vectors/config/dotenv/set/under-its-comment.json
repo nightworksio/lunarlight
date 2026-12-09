@@ -1,0 +1,12 @@
+{
+  "component": "config",
+  "case": "dotenv/set/under-its-comment",
+  "input": {
+    "text": "# why\nKEY=old # was\n# other\nOTHER=x\n",
+    "key": "KEY",
+    "value": "new"
+  },
+  "expect": {
+    "ok": "# why\nKEY=new\n# other\nOTHER=x\n"
+  }
+}

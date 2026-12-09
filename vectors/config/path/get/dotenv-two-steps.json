@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "path/get/dotenv-two-steps",
+  "input": {
+    "format": "dotenv",
+    "text": "A=1\n",
+    "path": [
+      "A",
+      "B"
+    ]
+  },
+  "expect": {
+    "error": "path"
+  }
+}

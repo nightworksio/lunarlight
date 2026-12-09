@@ -1,0 +1,23 @@
+{
+  "component": "config",
+  "case": "dotenv/read/a-repeated-key-twice",
+  "input": {
+    "text": "A=first\nA=second\n"
+  },
+  "expect": {
+    "ok": {
+      "settings": [
+        {
+          "key": "A",
+          "value": "first",
+          "refers": false
+        },
+        {
+          "key": "A",
+          "value": "second",
+          "refers": false
+        }
+      ]
+    }
+  }
+}

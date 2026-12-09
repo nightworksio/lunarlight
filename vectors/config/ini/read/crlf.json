@@ -1,0 +1,21 @@
+{
+  "component": "config",
+  "case": "ini/read/crlf",
+  "input": {
+    "text": "[a]\r\nk = v \r\n"
+  },
+  "expect": {
+    "ok": {
+      "sections": [
+        "a"
+      ],
+      "settings": [
+        {
+          "section": "a",
+          "key": "k",
+          "value": "v"
+        }
+      ]
+    }
+  }
+}

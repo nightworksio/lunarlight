@@ -1,0 +1,12 @@
+{
+  "component": "config",
+  "case": "dotenv/set/an-empty-key",
+  "input": {
+    "text": "A=1\n",
+    "key": "",
+    "value": "x"
+  },
+  "expect": {
+    "error": "key"
+  }
+}

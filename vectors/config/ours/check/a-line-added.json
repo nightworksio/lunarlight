@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ours/check/a-line-added",
+  "input": {
+    "prefix": "# app wrote this; sha256 ",
+    "text": "# app wrote this; sha256 37b128c59f1f5097f73f82691cb519f1f568667faab5ced1b4ab979d36837eae\na: 1\nb: 2\n"
+  },
+  "expect": {
+    "ok": {
+      "standing": "changed"
+    }
+  }
+}

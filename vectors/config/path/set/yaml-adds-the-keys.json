@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "path/set/yaml-adds-the-keys",
+  "input": {
+    "format": "yaml",
+    "text": "a: 1\n",
+    "path": [
+      "b",
+      "c"
+    ],
+    "value": "x"
+  },
+  "expect": {
+    "ok": "a: 1\nb:\n  c: x\n"
+  }
+}

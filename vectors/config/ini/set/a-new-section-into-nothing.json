@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/set/a-new-section-into-nothing",
+  "input": {
+    "text": "",
+    "section": "b",
+    "key": "k",
+    "value": "1"
+  },
+  "expect": {
+    "ok": "[b]\nk=1\n"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "config",
+  "case": "ours/mark/a-prefix-with-a-line-end",
+  "input": {
+    "prefix": "a\nb",
+    "text": ""
+  },
+  "expect": {
+    "error": "marks"
+  }
+}

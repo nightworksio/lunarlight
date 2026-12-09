@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/set/a-key-with-an-equals-sign",
+  "input": {
+    "text": "k=1\n",
+    "section": null,
+    "key": "a=b",
+    "value": "v"
+  },
+  "expect": {
+    "error": "key"
+  }
+}

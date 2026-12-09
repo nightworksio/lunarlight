@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "path/set/yaml-text-given-a-number",
+  "input": {
+    "format": "yaml",
+    "text": "name: x\n",
+    "path": [
+      "name"
+    ],
+    "value": "8080"
+  },
+  "expect": {
+    "ok": "name: '8080'\n"
+  }
+}

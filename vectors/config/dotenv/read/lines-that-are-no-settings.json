@@ -1,0 +1,33 @@
+{
+  "component": "config",
+  "case": "dotenv/read/lines-that-are-no-settings",
+  "input": {
+    "text": "  SPACED=1\nVALUE=a=b\nnot a setting\n#\n\nnot-a key=v\nexportX=1\nexport=2\nKÉ=3\nBARE\n"
+  },
+  "expect": {
+    "ok": {
+      "settings": [
+        {
+          "key": "SPACED",
+          "value": "1",
+          "refers": false
+        },
+        {
+          "key": "VALUE",
+          "value": "a=b",
+          "refers": false
+        },
+        {
+          "key": "exportX",
+          "value": "1",
+          "refers": false
+        },
+        {
+          "key": "export",
+          "value": "2",
+          "refers": false
+        }
+      ]
+    }
+  }
+}

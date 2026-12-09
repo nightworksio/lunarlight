@@ -112,6 +112,9 @@ pub use lunarlight_ci as ci;
 #[cfg(feature = "codeowners")]
 pub use lunarlight_codeowners as codeowners;
 
+#[cfg(feature = "config")]
+pub use lunarlight_config as config;
+
 #[cfg(feature = "facts")]
 pub use lunarlight_facts as facts;
 

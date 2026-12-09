@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/set/a-hash-stays-raw",
+  "input": {
+    "text": "k=x\n",
+    "section": null,
+    "key": "k",
+    "value": "@ByteArray(a:b)"
+  },
+  "expect": {
+    "ok": "k=@ByteArray(a:b)\n"
+  }
+}

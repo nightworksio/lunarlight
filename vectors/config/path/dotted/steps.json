@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "path/dotted/steps",
+  "input": {
+    "path": "a.b.c"
+  },
+  "expect": {
+    "ok": [
+      "a",
+      "b",
+      "c"
+    ]
+  }
+}

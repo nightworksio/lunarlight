@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/read/too-many-lines",
+  "input": {
+    "text": "a=1\nb=2\n",
+    "limits": {
+      "lines": 1
+    }
+  },
+  "expect": {
+    "error": "too_many_lines"
+  }
+}

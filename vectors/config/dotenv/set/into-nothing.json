@@ -1,0 +1,12 @@
+{
+  "component": "config",
+  "case": "dotenv/set/into-nothing",
+  "input": {
+    "text": "",
+    "key": "B",
+    "value": "2"
+  },
+  "expect": {
+    "ok": "B=2\n"
+  }
+}

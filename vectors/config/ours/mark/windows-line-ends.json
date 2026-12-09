@@ -1,0 +1,11 @@
+{
+  "component": "config",
+  "case": "ours/mark/windows-line-ends",
+  "input": {
+    "prefix": "# app wrote this; sha256 ",
+    "text": "a: 1\r\nb: 2\r\n"
+  },
+  "expect": {
+    "ok": "# app wrote this; sha256 06060b9157c20932bcfe9984f9900e5e28ceda8bcde62ff7852085e8085f780a\r\na: 1\r\nb: 2\r\n"
+  }
+}

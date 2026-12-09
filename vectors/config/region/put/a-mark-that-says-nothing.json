@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "region/put/a-mark-that-says-nothing",
+  "input": {
+    "opens": " ",
+    "closes": "# <",
+    "text": "",
+    "owner": "o",
+    "body": ""
+  },
+  "expect": {
+    "error": "marks"
+  }
+}

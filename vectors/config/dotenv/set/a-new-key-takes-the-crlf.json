@@ -1,0 +1,12 @@
+{
+  "component": "config",
+  "case": "dotenv/set/a-new-key-takes-the-crlf",
+  "input": {
+    "text": "A=1\r\n",
+    "key": "B",
+    "value": "2"
+  },
+  "expect": {
+    "ok": "A=1\r\nB=2\r\n"
+  }
+}

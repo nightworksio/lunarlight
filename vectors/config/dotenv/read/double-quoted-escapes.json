@@ -1,0 +1,43 @@
+{
+  "component": "config",
+  "case": "dotenv/read/double-quoted-escapes",
+  "input": {
+    "text": "A=\"a\\tb\\nc\"\nB=\"\\a\\b\\f\\r\\v\"\nC=\"say \\\"hi\\\"\"\nD=\"\\q stays\"\nE=\"back\\\\slash\"\nF=\"cost $$5 and \\$6\"\n"
+  },
+  "expect": {
+    "ok": {
+      "settings": [
+        {
+          "key": "A",
+          "value": "a\tb\nc",
+          "refers": false
+        },
+        {
+          "key": "B",
+          "value": "\u0007\b\f\r\u000b",
+          "refers": false
+        },
+        {
+          "key": "C",
+          "value": "say \"hi\"",
+          "refers": false
+        },
+        {
+          "key": "D",
+          "value": "\\q stays",
+          "refers": false
+        },
+        {
+          "key": "E",
+          "value": "back\\slash",
+          "refers": false
+        },
+        {
+          "key": "F",
+          "value": "cost $5 and $6",
+          "refers": false
+        }
+      ]
+    }
+  }
+}

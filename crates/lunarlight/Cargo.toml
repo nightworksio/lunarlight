@@ -63,6 +63,7 @@ engines = [
   "aws",
   "ci",
   "codeowners",
+  "config",
   "facts",
   "feed",
   "forge",
@@ -105,6 +106,7 @@ ci = ["dep:lunarlight-ci"]
 clock = ["dep:lunarlight-clock"]
 codegen = ["dep:lunarlight-codegen"]
 codeowners = ["dep:lunarlight-codeowners"]
+config = ["dep:lunarlight-config"]
 crypto = ["dep:lunarlight-crypto"]
 crypto-rustcrypto = [
   "dep:lunarlight-crypto-rustcrypto",
@@ -162,6 +164,7 @@ problem = [
   "lunarlight-aws?/problem",
   "lunarlight-cassette?/problem",
   "lunarlight-codeowners?/problem",
+  "lunarlight-config?/problem",
   "lunarlight-crypto?/problem",
   "lunarlight-doctor?/problem",
   "lunarlight-egress?/problem",
@@ -229,6 +232,7 @@ lunarlight-ci = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
 lunarlight-codegen = { workspace = true, optional = true }
 lunarlight-codeowners = { workspace = true, optional = true }
+lunarlight-config = { workspace = true, optional = true }
 lunarlight-crypto = { workspace = true, optional = true }
 lunarlight-crypto-rustcrypto = { workspace = true, optional = true }
 lunarlight-doctor = { workspace = true, optional = true }

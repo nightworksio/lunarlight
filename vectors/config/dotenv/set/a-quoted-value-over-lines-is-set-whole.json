@@ -1,0 +1,12 @@
+{
+  "component": "config",
+  "case": "dotenv/set/a-quoted-value-over-lines-is-set-whole",
+  "input": {
+    "text": "A=\"one\ntwo\" # note\nB=2\n",
+    "key": "A",
+    "value": "x"
+  },
+  "expect": {
+    "ok": "A=x\nB=2\n"
+  }
+}

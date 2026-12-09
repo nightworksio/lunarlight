@@ -1,0 +1,37 @@
+{
+  "component": "config",
+  "case": "ini/read/a-qt-file",
+  "input": {
+    "text": "[BitTorrent]\nSession\\Port=6881\n\n; set by hand, keep\n[Preferences]\nWebUI\\Port=8080\nWebUI\\Password_PBKDF2=\"@ByteArray(c2FsdA==:aGFzaA==)\"\nWebUI\\Username=admin\n"
+  },
+  "expect": {
+    "ok": {
+      "sections": [
+        "BitTorrent",
+        "Preferences"
+      ],
+      "settings": [
+        {
+          "section": "BitTorrent",
+          "key": "Session\\Port",
+          "value": "6881"
+        },
+        {
+          "section": "Preferences",
+          "key": "WebUI\\Port",
+          "value": "8080"
+        },
+        {
+          "section": "Preferences",
+          "key": "WebUI\\Password_PBKDF2",
+          "value": "@ByteArray(c2FsdA==:aGFzaA==)"
+        },
+        {
+          "section": "Preferences",
+          "key": "WebUI\\Username",
+          "value": "admin"
+        }
+      ]
+    }
+  }
+}

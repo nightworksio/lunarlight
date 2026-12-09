@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/set/a-new-section-after-a-blank-line",
+  "input": {
+    "text": "[a]\nx = 1\n",
+    "section": "b",
+    "key": "k",
+    "value": "1"
+  },
+  "expect": {
+    "ok": "[a]\nx = 1\n\n[b]\nk = 1\n"
+  }
+}

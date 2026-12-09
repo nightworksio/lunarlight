@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "region/carried/nothing",
+  "input": {
+    "opens": "# >>> app: ",
+    "closes": "# <<< app: ",
+    "note": " (written by app; an edit inside this region is kept, and stops app taking it out)",
+    "text": "watch.{$DOMAIN} {\n\treverse_proxy media:8096\n}\n",
+    "desired": "watch.{$DOMAIN} {\n\treverse_proxy media:8096\n}\n"
+  },
+  "expect": {
+    "ok": "watch.{$DOMAIN} {\n\treverse_proxy media:8096\n}\n"
+  }
+}

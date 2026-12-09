@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "region/within/a-second-opening-before-the-close",
+  "input": {
+    "opens": "# >>> app: ",
+    "closes": "# <<< app: ",
+    "note": " (written by app; an edit inside this region is kept, and stops app taking it out)",
+    "text": "# >>> app: x (written by app; an edit inside this region is kept, and stops app taking it out)\na\n# >>> app: x (written by app; an edit inside this region is kept, and stops app taking it out)\nb\n# <<< app: x\n",
+    "owner": "x"
+  },
+  "expect": {
+    "ok": "b\n"
+  }
+}

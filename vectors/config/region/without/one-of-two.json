@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "region/without/one-of-two",
+  "input": {
+    "opens": "# >>> app: ",
+    "closes": "# <<< app: ",
+    "note": " (written by app; an edit inside this region is kept, and stops app taking it out)",
+    "text": "watch.{$DOMAIN} {\n\treverse_proxy media:8096\n}\n\n# >>> app: plugin a (written by app; an edit inside this region is kept, and stops app taking it out)\na\n# <<< app: plugin a\n\n# >>> app: plugin b (written by app; an edit inside this region is kept, and stops app taking it out)\nb\n# <<< app: plugin b\n",
+    "owner": "plugin a"
+  },
+  "expect": {
+    "ok": "watch.{$DOMAIN} {\n\treverse_proxy media:8096\n}\n\n# >>> app: plugin b (written by app; an edit inside this region is kept, and stops app taking it out)\nb\n# <<< app: plugin b\n"
+  }
+}

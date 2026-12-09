@@ -1,0 +1,17 @@
+{
+  "component": "config",
+  "case": "path/set/ini-a-new-section",
+  "input": {
+    "format": "ini",
+    "text": "",
+    "path": [
+      "a",
+      "b",
+      "c"
+    ],
+    "value": "1"
+  },
+  "expect": {
+    "ok": "[a]\nb\\c=1\n"
+  }
+}

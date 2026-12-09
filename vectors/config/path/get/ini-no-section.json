@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "path/get/ini-no-section",
+  "input": {
+    "format": "ini",
+    "text": "; written by the service\nkey = outside\n[other]\nkey = no\n[server]\nkey = k4\n",
+    "path": [
+      "key"
+    ]
+  },
+  "expect": {
+    "ok": "outside"
+  }
+}

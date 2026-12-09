@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/set/the-last-of-a-repeated-key",
+  "input": {
+    "text": "k=1\nk=2\n",
+    "section": null,
+    "key": "k",
+    "value": "3"
+  },
+  "expect": {
+    "ok": "k=1\nk=3\n"
+  }
+}

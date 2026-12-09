@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "dotenv/remove/a-value-over-lines",
+  "input": {
+    "text": "A=\"x\ny\"\nB=2\n",
+    "key": "A"
+  },
+  "expect": {
+    "ok": {
+      "text": "B=2\n",
+      "removed": true
+    }
+  }
+}

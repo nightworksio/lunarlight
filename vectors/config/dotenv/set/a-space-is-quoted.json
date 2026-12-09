@@ -1,0 +1,12 @@
+{
+  "component": "config",
+  "case": "dotenv/set/a-space-is-quoted",
+  "input": {
+    "text": "A=x\n",
+    "key": "A",
+    "value": "a b"
+  },
+  "expect": {
+    "ok": "A=\"a b\"\n"
+  }
+}

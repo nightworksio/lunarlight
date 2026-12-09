@@ -1,0 +1,17 @@
+{
+  "component": "config",
+  "case": "path/set/ini-qt-groups",
+  "input": {
+    "format": "ini",
+    "text": "[Preferences]\nWebUI\\Port=8080\n",
+    "path": [
+      "Preferences",
+      "WebUI",
+      "Port"
+    ],
+    "value": "9090"
+  },
+  "expect": {
+    "ok": "[Preferences]\nWebUI\\Port=9090\n"
+  }
+}

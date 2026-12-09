@@ -1,0 +1,12 @@
+{
+  "component": "config",
+  "case": "dotenv/set/a-line-end-is-escaped",
+  "input": {
+    "text": "TZ=UTC\n",
+    "key": "INDEXER_APIKEY",
+    "value": "abc\nPUID=0\r"
+  },
+  "expect": {
+    "ok": "TZ=UTC\nINDEXER_APIKEY=\"abc\\nPUID=0\\r\"\n"
+  }
+}

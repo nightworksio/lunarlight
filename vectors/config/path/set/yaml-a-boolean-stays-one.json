@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "path/set/yaml-a-boolean-stays-one",
+  "input": {
+    "format": "yaml",
+    "text": "on: true\n",
+    "path": [
+      "on"
+    ],
+    "value": "false"
+  },
+  "expect": {
+    "ok": "on: false\n"
+  }
+}

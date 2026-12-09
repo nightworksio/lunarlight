@@ -1,0 +1,209 @@
+//! A value at a dotted path, in whichever of the formats a file is in.
+//!
+//! A program that reads a key another program wrote, or sets one, knows
+//! the path to it and the format of the file, and wants one way to ask.
+//! A path is a list of steps: [`dotted`] reads one from text such as
+//! `server.auth.token`.
+//!
+//! - In YAML, each step is a key of a mapping, or the index of an item of
+//!   a sequence, as `lunarlight-yaml` follows one.
+//! - In an INI file, the first step is the section and the rest is the
+//!   key, its steps joined by `\`, the way Qt keeps a group within a
+//!   group: `Preferences.WebUI.Port` is the key `WebUI\Port` of
+//!   `[Preferences]`. A path of one step is a key in no section. Qt writes
+//!   its keys in no group under `[General]`, so in a Qt file such a key is
+//!   `General.key`.
+//! - In a `.env` file, the one step is the key.
+
+use lunarlight_yaml::edit::{self, Scalar};
+use lunarlight_yaml::{Node, Value};
+
+use crate::{Dotenv, Error, Ini, Kind, Limits};
+
+/// The format of a file a value is reached in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Format {
+    /// YAML, read and edited by `lunarlight-yaml`.
+    Yaml,
+    /// An INI file, as [`Ini`] reads it.
+    Ini,
+    /// An environment file, as [`Dotenv`] reads it.
+    Dotenv,
+}
+
+/// The steps of the dotted path `path`: parted at each `.`, where `\.`
+/// is a `.` within a step and `\\` a `\`.
+///
+/// # Errors
+///
+/// [`Kind::Path`] for an empty step, an empty path among them, and for a
+/// `\` before anything but `.` and `\`.
+pub fn dotted(path: &str) -> Result<Vec<String>, Error> {
+    let mut steps = Vec::new();
+    let mut step = String::new();
+    let mut characters = path.chars();
+    while let Some(character) = characters.next() {
+        match character {
+            '.' => steps.push(std::mem::take(&mut step)),
+            '\\' => match characters.next() {
+                Some(escaped @ ('.' | '\\')) => step.push(escaped),
+                _ => return Err(Error::asked(Kind::Path)),
+            },
+            other => step.push(other),
+        }
+    }
+    steps.push(step);
+    if steps.iter().any(String::is_empty) {
+        return Err(Error::asked(Kind::Path));
+    }
+    Ok(steps)
+}
+
+/// The value at `path` of `text`, a file in `format`, as text: a string as
+/// it reads, and in YAML an integer in decimal and a boolean as `true` or
+/// `false`. Nothing where the file holds no such value, or holds a null, a
+/// float, which has no one spelling in every language, a sequence or a
+/// mapping there.
+///
+/// # Errors
+///
+/// [`Kind::Path`] for a path with an empty step, or with a number of steps
+/// the format has no place for; whatever the format's reader refuses the
+/// file for, within `limits`.
+pub fn get(
+    format: Format,
+    text: &str,
+    path: &[&str],
+    limits: &Limits,
+) -> Result<Option<String>, Error> {
+    if path.iter().any(|step| step.is_empty()) {
+        return Err(Error::asked(Kind::Path));
+    }
+    match format {
+        Format::Dotenv => {
+            let key = only(path)?;
+            let file = Dotenv::read(text, *limits)?;
+            Ok(file.get(key).map(|value| value.text().to_owned()))
+        }
+        Format::Ini => {
+            let (section, key) = section_and_key(path)?;
+            let file = Ini::read(text, *limits)?;
+            Ok(file.get(section, &key).map(str::to_owned))
+        }
+        Format::Yaml => {
+            let document = match lunarlight_yaml::read(text, &limits.yaml) {
+                Ok(document) => document,
+                Err(error) if error.reason() == lunarlight_yaml::Kind::Empty => return Ok(None),
+                Err(error) => return Err(Error::yaml(&error, text)),
+            };
+            Ok(
+                at(document.root(), path).and_then(|node| match node.value() {
+                    Value::String(text) => Some(text.to_owned()),
+                    Value::Integer(number) => Some(number.to_string()),
+                    Value::Bool(value) => Some(value.to_string()),
+                    _ => None,
+                }),
+            )
+        }
+    }
+}
+
+/// `text`, a file in `format`, with the value at `path` set to `value`, and
+/// every other byte as it was.
+///
+/// In a `.env` and an INI file the value is written as [`Dotenv::set`] and
+/// [`Ini::set`] write it. In YAML a value keeps its kind: where the value
+/// at the path is an integer or a boolean and `value` is one too, as YAML
+/// reads it written plainly, it is written as one, and anything else is
+/// written as text; the keys on the way that a block mapping does not have
+/// are added, as `lunarlight_yaml::edit::put` adds them.
+///
+/// # Errors
+///
+/// As [`get`], and whatever the format's writer refuses the value for.
+pub fn set(
+    format: Format,
+    text: &str,
+    path: &[&str],
+    value: &str,
+    limits: &Limits,
+) -> Result<String, Error> {
+    if path.iter().any(|step| step.is_empty()) {
+        return Err(Error::asked(Kind::Path));
+    }
+    match format {
+        Format::Dotenv => {
+            let key = only(path)?;
+            let mut file = Dotenv::read(text, *limits)?;
+            file.set(key, value)?;
+            Ok(file.text().to_owned())
+        }
+        Format::Ini => {
+            let (section, key) = section_and_key(path)?;
+            let mut file = Ini::read(text, *limits)?;
+            file.set(section, &key, value)?;
+            Ok(file.text().to_owned())
+        }
+        Format::Yaml => {
+            let scalar = kept(text, path, value, limits);
+            edit::put(text, path, scalar, &limits.yaml).map_err(|error| Error::yaml(&error, text))
+        }
+    }
+}
+
+/// `value` as the scalar it is written as at `path` of the YAML `text`: an
+/// integer or a boolean where the value there is one and `value`, read
+/// plainly, is one too, and text otherwise.
+fn kept<'v>(text: &str, path: &[&str], value: &'v str, limits: &Limits) -> Scalar<'v> {
+    let old = lunarlight_yaml::read(text, &limits.yaml).ok();
+    let old = old
+        .as_ref()
+        .and_then(|document| at(document.root(), path))
+        .map(Node::value);
+    let new = lunarlight_yaml::read(value, &lunarlight_yaml::Options::new()).ok();
+    let new = new.as_ref().map(|document| document.root().value());
+    match (old, new) {
+        (Some(Value::Integer(_)), Some(Value::Integer(number))) => Scalar::Integer(number),
+        (Some(Value::Bool(_)), Some(Value::Bool(flag))) => Scalar::Bool(flag),
+        _ => Scalar::Text(value),
+    }
+}
+
+/// The value at `path` from `node`: a key of a mapping, or an index of a
+/// sequence in decimal digits without a leading zero.
+fn at<'d>(node: Node<'d>, path: &[&str]) -> Option<Node<'d>> {
+    path.iter().try_fold(node, |node, step| match node.value() {
+        Value::Mapping(mapping) => mapping.get(step),
+        Value::Sequence(sequence) => {
+            let digits = step.bytes().all(|byte| byte.is_ascii_digit());
+            let leading = step.len() > 1 && step.starts_with('0');
+            let index = (digits && !leading)
+                .then(|| step.parse::<usize>().ok())
+                .flatten()?;
+            sequence.get(index)
+        }
+        _ => None,
+    })
+}
+
+/// The one step of a `.env` file's path.
+fn only<'p>(path: &[&'p str]) -> Result<&'p str, Error> {
+    match path {
+        [key] => Ok(key),
+        _ => Err(Error::asked(Kind::Path)),
+    }
+}
+
+/// The section and the key an INI file's path names: the first step and
+/// the rest joined by `\`, or no section and the one step.
+fn section_and_key<'p>(path: &[&'p str]) -> Result<(Option<&'p str>, String), Error> {
+    match path {
+        [] => Err(Error::asked(Kind::Path)),
+        [key] => Ok((None, (*key).to_owned())),
+        [section, key @ ..] => Ok((Some(section), key.join("\\"))),
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,0 +1,286 @@
+//! An environment file, read and written as Docker Compose reads it, without
+//! disturbing it.
+//!
+//! An environment file is one an operator edits by hand, and it often
+//! arrives with lines of comments that say what each setting costs. Those
+//! comments are the documentation of the whole stack: a writer that wrote
+//! out keys and values would delete them the first time anything changed a
+//! setting. So the file is held as the text it is. Changing one value
+//! rewrites that value; every other byte stays, trailing white space and
+//! whether the last line ends in a line end among them.
+//!
+//! A line is a setting where it is `KEY=value`, with `export ` before it or
+//! not, and a key of ASCII letters, digits, `_`, `.` and `-`. Every other
+//! line, a comment, a blank line, a line Compose would refuse, is kept as
+//! it is and read as nothing, so an unfamiliar or broken file is written
+//! back as it came rather than tidied.
+
+use std::fmt;
+use std::ops::Range;
+
+use crate::lined::{Line, line_end, lines};
+use crate::{Error, Kind, Limits};
+
+mod quoted;
+
+/// What a setting says, as Compose reads it.
+///
+/// Compose expands `$NAME` and `${NAME}` in every value that is not in
+/// single quotes. A reference the file holds is the operator's, and is
+/// kept as it is written: the expansion is Compose's to do, against an
+/// environment this crate does not see. [`refers`](Self::refers) says
+/// whether there is one.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Value {
+    text: String,
+    refers: bool,
+}
+
+impl Value {
+    /// The value, its quotes and escapes read, `$$` read as one `$`, and
+    /// every reference as it is written.
+    #[must_use]
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    /// Whether Compose expands a reference in it: a `$` outside single
+    /// quotes, not written `$$` or `\$`, before `{`, a letter or `_`.
+    #[must_use]
+    pub const fn refers(&self) -> bool {
+        self.refers
+    }
+}
+
+impl fmt::Debug for Value {
+    /// How long it is and whether it refers, and not what it says: a
+    /// setting is often a credential.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Value")
+            .field("bytes", &self.text.len())
+            .field("refers", &self.refers)
+            .finish()
+    }
+}
+
+/// One setting, and where it is written.
+#[derive(Clone, PartialEq, Eq)]
+struct Entry {
+    key: String,
+    value: Value,
+    /// Where its first line starts.
+    start: usize,
+    /// What follows its `=` and the white space after it, to the end of
+    /// its last line's text.
+    raw: Range<usize>,
+    /// Where the line after its last starts.
+    end: usize,
+}
+
+/// An environment file: its text, and the settings in it.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Dotenv {
+    text: String,
+    entries: Vec<Entry>,
+    limits: Limits,
+}
+
+impl fmt::Debug for Dotenv {
+    /// How many settings it has, and not what they say.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Dotenv")
+            .field("settings", &self.entries.len())
+            .finish_non_exhaustive()
+    }
+}
+
+impl Dotenv {
+    /// The environment file `text`.
+    ///
+    /// Nothing in it is refused: a line that is not a setting is kept as
+    /// it is.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::TooLarge`] and [`Kind::TooManyLines`] for a file past
+    /// `limits`.
+    pub fn read(text: &str, limits: Limits) -> Result<Self, Error> {
+        let lines = lines(text, limits)?;
+        let mut entries = Vec::new();
+        let mut next = 0;
+        while let Some(line) = lines.get(next).copied() {
+            next = next.saturating_add(1);
+            if let Some(entry) = entry(text, &lines, line, &mut next) {
+                entries.push(entry);
+            }
+        }
+        Ok(Self {
+            text: text.to_owned(),
+            entries,
+            limits,
+        })
+    }
+
+    /// The file as it is: as it was read, with every change made since.
+    #[must_use]
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    /// The value of `key`. Where the file sets it more than once, the last
+    /// is the one Compose reads, as a shell would.
+    #[must_use]
+    pub fn get(&self, key: &str) -> Option<&Value> {
+        self.last(key).map(|entry| &entry.value)
+    }
+
+    /// Every key the file sets, in the order it sets them, a key set twice
+    /// twice.
+    pub fn keys(&self) -> impl Iterator<Item = &str> {
+        self.entries.iter().map(|entry| entry.key.as_str())
+    }
+
+    /// Every setting, in the order the file has them: each key with the
+    /// value it is set to there.
+    pub fn settings(&self) -> impl Iterator<Item = (&str, &Value)> {
+        self.entries
+            .iter()
+            .map(|entry| (entry.key.as_str(), &entry.value))
+    }
+
+    /// Sets `key` to `value`, written so that Compose reads back exactly
+    /// `value` and expands nothing in it: as it is where it holds nothing
+    /// but letters, digits and `_-./:@+,=%~`, and in double quotes with
+    /// `\`, `"` and `$` escaped, and a line end written as its escape,
+    /// otherwise.
+    ///
+    /// Where the key is set, what follows its `=` is rewritten, but for the
+    /// white space straight after it, which keeps it under the comment that
+    /// explains it; where it is set more than
+    /// once, the last, which Compose reads. A new key is added at the end,
+    /// since anywhere else would be a guess, with the file's line end.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Key`] for a key Compose would not read, and the bounds of
+    /// the limits it was read within over the file it would make.
+    pub fn set(&mut self, key: &str, value: &str) -> Result<(), Error> {
+        if !is_key(key) {
+            return Err(Error::asked(Kind::Key));
+        }
+        let written = quoted::written(value);
+        let text = if let Some(entry) = self.last(key) {
+            let (before, after) = (self.slice(..entry.raw.start), self.slice(entry.raw.end..));
+            format!("{before}{written}{after}")
+        } else {
+            let end = line_end(&self.text);
+            let ended = self.text.is_empty() || self.text.ends_with('\n');
+            let first = if ended { "" } else { end };
+            format!("{}{first}{key}={written}{end}", self.text)
+        };
+        *self = Self::read(&text, self.limits)?;
+        Ok(())
+    }
+
+    /// Takes out the lines that set `key` last, the ones [`set`](Self::set)
+    /// would rewrite, and keeps the lines around them. Says whether there
+    /// were any.
+    ///
+    /// What it does not put back is a line end a set added before a new
+    /// key: the file holds no record of whether it ended in one before.
+    pub fn remove(&mut self, key: &str) -> bool {
+        let Some(entry) = self.last(key) else {
+            return false;
+        };
+        let unended = entry.end == self.text.len() && !self.text.ends_with('\n');
+        let start = if unended {
+            // The last line had no line end, so the one before it goes.
+            let before = self.slice(..entry.start);
+            before
+                .strip_suffix("\r\n")
+                .or_else(|| before.strip_suffix('\n'))
+                .map_or(entry.start, str::len)
+        } else {
+            entry.start
+        };
+        let text = format!("{}{}", self.slice(..start), self.slice(entry.end..));
+        // What is left is shorter and has fewer lines, so it reads within
+        // the limits the file was read within; it is read again so that
+        // every place in it is where it is.
+        if let Ok(read) = Self::read(&text, self.limits) {
+            *self = read;
+        }
+        true
+    }
+
+    fn last(&self, key: &str) -> Option<&Entry> {
+        self.entries.iter().rev().find(|entry| entry.key == key)
+    }
+
+    fn slice<R: std::slice::SliceIndex<str, Output = str>>(&self, range: R) -> &str {
+        self.text.get(range).unwrap_or_default()
+    }
+}
+
+/// Whether `key` is one Compose reads as a key: ASCII letters, digits,
+/// `_`, `.` and `-`, at least one.
+fn is_key(key: &str) -> bool {
+    !key.is_empty()
+        && key
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'.' | b'-'))
+}
+
+/// The setting `line` of `text` holds, where it holds one. A value in
+/// quotes that go on past the line takes the lines up to the one that
+/// closes them, and `next` moves past them.
+fn entry(text: &str, lines: &[Line], line: Line, next: &mut usize) -> Option<Entry> {
+    let content = text.get(line.start..line.content).unwrap_or_default();
+    let body = content.trim_start_matches([' ', '\t']);
+    if body.is_empty() || body.starts_with('#') {
+        return None;
+    }
+    let (before, _) = content.split_once('=')?;
+    let mut key = before.trim_matches([' ', '\t']);
+    if let Some(rest) = key.strip_prefix("export")
+        && rest.starts_with([' ', '\t'])
+    {
+        key = rest.trim_start_matches([' ', '\t']);
+    }
+    if !is_key(key) {
+        return None;
+    }
+    let raw = line.start.saturating_add(before.len()).saturating_add(1);
+    let after = text.get(raw..line.content).unwrap_or_default();
+    let value_at = raw.saturating_add(
+        after
+            .len()
+            .saturating_sub(after.trim_start_matches([' ', '\t']).len()),
+    );
+    let (value, raw_end, end) = match quoted::closed(text, value_at) {
+        Some((value, closing)) => {
+            // The lines up to the one the closing quote is on are the
+            // setting's too.
+            let mut last = line;
+            while last.end <= closing {
+                let Some(more) = lines.get(*next).copied() else {
+                    break;
+                };
+                last = more;
+                *next = next.saturating_add(1);
+            }
+            (value, last.content, last.end)
+        }
+        None => (quoted::unquoted(after), line.content, line.end),
+    };
+    Some(Entry {
+        key: key.to_owned(),
+        value,
+        start: line.start,
+        raw: value_at..raw_end,
+        end,
+    })
+}
+
+#[cfg(test)]
+mod tests;

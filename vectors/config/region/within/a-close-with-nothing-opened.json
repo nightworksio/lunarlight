@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "region/within/a-close-with-nothing-opened",
+  "input": {
+    "opens": "# >>> app: ",
+    "closes": "# <<< app: ",
+    "note": " (written by app; an edit inside this region is kept, and stops app taking it out)",
+    "text": "watch.{$DOMAIN} {\n\treverse_proxy media:8096\n}\n# <<< app: x\n",
+    "owner": "x"
+  },
+  "expect": {
+    "ok": null
+  }
+}

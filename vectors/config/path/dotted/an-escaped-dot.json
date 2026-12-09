@@ -1,0 +1,12 @@
+{
+  "component": "config",
+  "case": "path/dotted/an-escaped-dot",
+  "input": {
+    "path": "app\\.kubernetes\\.io/name"
+  },
+  "expect": {
+    "ok": [
+      "app.kubernetes.io/name"
+    ]
+  }
+}

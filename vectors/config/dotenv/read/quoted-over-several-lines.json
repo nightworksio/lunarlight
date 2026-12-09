@@ -1,0 +1,23 @@
+{
+  "component": "config",
+  "case": "dotenv/read/quoted-over-several-lines",
+  "input": {
+    "text": "A=\"one\ntwo\" # note\nB=2\n"
+  },
+  "expect": {
+    "ok": {
+      "settings": [
+        {
+          "key": "A",
+          "value": "one\ntwo",
+          "refers": false
+        },
+        {
+          "key": "B",
+          "value": "2",
+          "refers": false
+        }
+      ]
+    }
+  }
+}

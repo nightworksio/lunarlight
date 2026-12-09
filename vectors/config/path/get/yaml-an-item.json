@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "path/get/yaml-an-item",
+  "input": {
+    "format": "yaml",
+    "text": "server:\n  port: 1\n  auth:\n    token: \"k3\"\nauth:\n  token: no\nlist: [a, b]\nratio: 1.5\nnone: ~\non: true\n",
+    "path": [
+      "list",
+      "1"
+    ]
+  },
+  "expect": {
+    "ok": "b"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "path/set/yaml-keeps-the-comment",
+  "input": {
+    "format": "yaml",
+    "text": "s:\n  url: a # where\n",
+    "path": [
+      "s",
+      "url"
+    ],
+    "value": "b"
+  },
+  "expect": {
+    "ok": "s:\n  url: b # where\n"
+  }
+}

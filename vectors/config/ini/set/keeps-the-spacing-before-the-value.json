@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/set/keeps-the-spacing-before-the-value",
+  "input": {
+    "text": "[s]\nk = old ; no\r\n",
+    "section": "s",
+    "key": "k",
+    "value": "new"
+  },
+  "expect": {
+    "ok": "[s]\nk = new\r\n"
+  }
+}

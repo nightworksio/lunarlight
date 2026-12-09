@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "region/put/without-a-note",
+  "input": {
+    "opens": "; >> ",
+    "closes": "; << ",
+    "text": "a=1\n",
+    "owner": "o",
+    "body": "b=2\n"
+  },
+  "expect": {
+    "ok": "a=1\n\n; >> o\nb=2\n; << o\n"
+  }
+}

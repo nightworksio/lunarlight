@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "region/put/marks-that-start-each-other",
+  "input": {
+    "opens": "# x",
+    "closes": "# x end",
+    "text": "",
+    "owner": "o",
+    "body": ""
+  },
+  "expect": {
+    "error": "marks"
+  }
+}

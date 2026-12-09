@@ -1,0 +1,58 @@
+{
+  "component": "config",
+  "case": "dotenv/read/references",
+  "input": {
+    "text": "A=$HOME\nB=${HOME}/x\nC=\"$HOME\"\nD='$HOME'\nE=$$HOME\nF=\"\\$HOME\"\nG=cost $5\nH=a$\nI=a$_x\n"
+  },
+  "expect": {
+    "ok": {
+      "settings": [
+        {
+          "key": "A",
+          "value": "$HOME",
+          "refers": true
+        },
+        {
+          "key": "B",
+          "value": "${HOME}/x",
+          "refers": true
+        },
+        {
+          "key": "C",
+          "value": "$HOME",
+          "refers": true
+        },
+        {
+          "key": "D",
+          "value": "$HOME",
+          "refers": false
+        },
+        {
+          "key": "E",
+          "value": "$HOME",
+          "refers": false
+        },
+        {
+          "key": "F",
+          "value": "$HOME",
+          "refers": false
+        },
+        {
+          "key": "G",
+          "value": "cost $5",
+          "refers": false
+        },
+        {
+          "key": "H",
+          "value": "a$",
+          "refers": false
+        },
+        {
+          "key": "I",
+          "value": "a$_x",
+          "refers": true
+        }
+      ]
+    }
+  }
+}

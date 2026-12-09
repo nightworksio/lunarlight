@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "region/put/again-replaces-the-region",
+  "input": {
+    "opens": "# >>> app: ",
+    "closes": "# <<< app: ",
+    "note": " (written by app; an edit inside this region is kept, and stops app taking it out)",
+    "text": "watch.{$DOMAIN} {\n\treverse_proxy media:8096\n}\n\n# >>> app: x (written by app; an edit inside this region is kept, and stops app taking it out)\nfirst\n# <<< app: x\n",
+    "owner": "x",
+    "body": "second\n"
+  },
+  "expect": {
+    "ok": "watch.{$DOMAIN} {\n\treverse_proxy media:8096\n}\n\n# >>> app: x (written by app; an edit inside this region is kept, and stops app taking it out)\nsecond\n# <<< app: x\n"
+  }
+}

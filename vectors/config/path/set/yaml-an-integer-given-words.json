@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "path/set/yaml-an-integer-given-words",
+  "input": {
+    "format": "yaml",
+    "text": "port: 80\n",
+    "path": [
+      "port"
+    ],
+    "value": "eighty"
+  },
+  "expect": {
+    "ok": "port: eighty\n"
+  }
+}

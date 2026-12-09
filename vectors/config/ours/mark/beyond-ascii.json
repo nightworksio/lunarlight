@@ -1,0 +1,11 @@
+{
+  "component": "config",
+  "case": "ours/mark/beyond-ascii",
+  "input": {
+    "prefix": "; ours ",
+    "text": "naam = één 🌙\n"
+  },
+  "expect": {
+    "ok": "; ours 1ea7ed4780a9703b1523d0a44d0e30cf8deb71a42eb7998de85346c62df2c55a\nnaam = één 🌙\n"
+  }
+}

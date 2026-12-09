@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "path/get/dotenv-a-key",
+  "input": {
+    "format": "dotenv",
+    "text": "A=\"1\"\n",
+    "path": [
+      "A"
+    ]
+  },
+  "expect": {
+    "ok": "1"
+  }
+}

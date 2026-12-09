@@ -1,0 +1,11 @@
+{
+  "component": "config",
+  "case": "ours/mark/a-prefix-that-says-nothing",
+  "input": {
+    "prefix": "  ",
+    "text": ""
+  },
+  "expect": {
+    "error": "marks"
+  }
+}

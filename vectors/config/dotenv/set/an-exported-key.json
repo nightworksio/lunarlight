@@ -1,0 +1,12 @@
+{
+  "component": "config",
+  "case": "dotenv/set/an-exported-key",
+  "input": {
+    "text": "export A=1\n",
+    "key": "A",
+    "value": "2"
+  },
+  "expect": {
+    "ok": "export A=2\n"
+  }
+}

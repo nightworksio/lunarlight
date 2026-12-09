@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "path/get/yaml-no-document",
+  "input": {
+    "format": "yaml",
+    "text": "# nothing\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

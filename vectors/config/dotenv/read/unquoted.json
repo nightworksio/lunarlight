@@ -1,0 +1,38 @@
+{
+  "component": "config",
+  "case": "dotenv/read/unquoted",
+  "input": {
+    "text": "A=value # a note\nB= spaced  \nC=a#b\nD=pa$$word\nE=a\tb #c\n"
+  },
+  "expect": {
+    "ok": {
+      "settings": [
+        {
+          "key": "A",
+          "value": "value",
+          "refers": false
+        },
+        {
+          "key": "B",
+          "value": "spaced",
+          "refers": false
+        },
+        {
+          "key": "C",
+          "value": "a#b",
+          "refers": false
+        },
+        {
+          "key": "D",
+          "value": "pa$word",
+          "refers": false
+        },
+        {
+          "key": "E",
+          "value": "a\tb",
+          "refers": false
+        }
+      ]
+    }
+  }
+}

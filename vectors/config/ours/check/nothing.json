@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ours/check/nothing",
+  "input": {
+    "prefix": "# app wrote this; sha256 ",
+    "text": ""
+  },
+  "expect": {
+    "ok": {
+      "standing": "unmarked"
+    }
+  }
+}

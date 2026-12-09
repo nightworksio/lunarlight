@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/set/a-new-key-after-a-header-with-none",
+  "input": {
+    "text": "[a]\n\n[b]\n",
+    "section": "a",
+    "key": "k",
+    "value": "1"
+  },
+  "expect": {
+    "ok": "[a]\nk=1\n\n[b]\n"
+  }
+}

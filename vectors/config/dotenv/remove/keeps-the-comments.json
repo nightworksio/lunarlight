@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "dotenv/remove/keeps-the-comments",
+  "input": {
+    "text": "# what B is for\nA=1\nB=2\n",
+    "key": "A"
+  },
+  "expect": {
+    "ok": {
+      "text": "# what B is for\nB=2\n",
+      "removed": true
+    }
+  }
+}

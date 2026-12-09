@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/set/a-value-with-a-line-end",
+  "input": {
+    "text": "k=1\n",
+    "section": null,
+    "key": "k",
+    "value": "a\nb"
+  },
+  "expect": {
+    "error": "line_break"
+  }
+}

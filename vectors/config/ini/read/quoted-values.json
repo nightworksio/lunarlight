@@ -1,0 +1,49 @@
+{
+  "component": "config",
+  "case": "ini/read/quoted-values",
+  "input": {
+    "text": "a=\"x \\\"y\\\" \\\\z\"\nb=\"\\n stays\"\nc=\"not\" whole\nd=\"open\ne= spaced  \nf=\"\ng=\"\"\n"
+  },
+  "expect": {
+    "ok": {
+      "sections": [],
+      "settings": [
+        {
+          "section": null,
+          "key": "a",
+          "value": "x \"y\" \\z"
+        },
+        {
+          "section": null,
+          "key": "b",
+          "value": "\\n stays"
+        },
+        {
+          "section": null,
+          "key": "c",
+          "value": "\"not\" whole"
+        },
+        {
+          "section": null,
+          "key": "d",
+          "value": "\"open"
+        },
+        {
+          "section": null,
+          "key": "e",
+          "value": "spaced"
+        },
+        {
+          "section": null,
+          "key": "f",
+          "value": "\""
+        },
+        {
+          "section": null,
+          "key": "g",
+          "value": ""
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "path/set/dotenv-no-steps",
+  "input": {
+    "format": "dotenv",
+    "text": "",
+    "path": [],
+    "value": "x"
+  },
+  "expect": {
+    "error": "path"
+  }
+}

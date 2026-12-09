@@ -31,10 +31,10 @@ pub enum Layer {
     Values,
     /// L2: `redact`, `webhook`, `statement`, `messageformat`, `facts`,
     /// `markdown`, `aws`, `feed`, `signature`, `oauth`, `codeowners`, `hls`,
-    /// `ci`, `oci`, `mail`, `gateway`, `forge`. These are the engines, and
+    /// `ci`, `oci`, `mail`, `gateway`, `forge`, `config`. These are the engines, and
     /// they answer the shared vectors. `redact`, `webhook`, `statement`,
-    /// `oauth`, `mail`, `gateway`, `forge` and `messageformat` also exist in
-    /// PHP and TypeScript, and `codeowners` in PHP.
+    /// `oauth`, `mail`, `gateway`, `forge`, `config` and `messageformat` also
+    /// exist in PHP and TypeScript, and `codeowners` in PHP.
     Engines,
     /// L3: `egress`, `pace`, `store`, `files` and `activitypub`, and the
     /// runtime adapters of `egress`, `store` and `files`. `activitypub` also
@@ -245,6 +245,10 @@ pub const COMPONENTS: &[Component] = &[
     // GitHub's, GitLab's and Forgejo's REST APIs as requests and answers,
     // over `http`'s request, response and links.
     core("lunarlight-forge", Layer::Engines),
+    // Files other programs own, edited a value at a time: `.env` and INI
+    // files, regions and a marker of whose a file is, and a value at a
+    // dotted path in YAML through `yaml`'s edits.
+    core("lunarlight-config", Layer::Engines),
     core("lunarlight-egress", Layer::Edges),
     adapter(
         "lunarlight-egress-reqwest",
@@ -653,7 +657,7 @@ mod tests {
     #[test]
     fn the_core_crates_are_every_component_but_the_adapters_and_the_tooling() {
         let core: Vec<&str> = core_crates().collect();
-        assert_eq!(core.len(), 44);
+        assert_eq!(core.len(), 45);
         assert!(core.contains(&"lunarlight-egress"));
         assert!(
             !core
@@ -685,7 +689,8 @@ mod tests {
                 "lunarlight-oci",
                 "lunarlight-mail",
                 "lunarlight-gateway",
-                "lunarlight-forge"
+                "lunarlight-forge",
+                "lunarlight-config"
             ]
         );
     }

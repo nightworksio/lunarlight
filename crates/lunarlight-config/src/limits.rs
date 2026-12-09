@@ -1,0 +1,76 @@
+//! How much of a file is read.
+
+/// How much of a `.env` or an INI file is read.
+///
+/// A file another program owns is a stranger's text, and a reader keeps a
+/// record for each of its lines, so both its bytes and its lines are
+/// bounded, and each bound is checked before the work it bounds is done. A
+/// file past either is refused whole, and so is an edit that would make
+/// one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Limits {
+    pub(crate) bytes: usize,
+    pub(crate) lines: usize,
+    pub(crate) yaml: lunarlight_yaml::Options,
+}
+
+impl Limits {
+    /// The bounds a caller gets unless it sets its own: a mebibyte, and a
+    /// hundred thousand lines. A file of settings kept by hand is some
+    /// kilobytes, and a megabyte of nothing but line ends is a million
+    /// lines, each of which a reader keeps a record of. A YAML file is read
+    /// within `lunarlight-yaml`'s defaults.
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            bytes: 1024 * 1024,
+            lines: 100_000,
+            yaml: lunarlight_yaml::Options::new(),
+        }
+    }
+
+    /// The most bytes of a file that are read.
+    #[must_use]
+    pub const fn bytes(mut self, bytes: usize) -> Self {
+        self.bytes = bytes;
+        self
+    }
+
+    /// The most lines of a file that are read. A file that ends in a line
+    /// end has as many lines as line ends; one that does not has one more.
+    #[must_use]
+    pub const fn lines(mut self, lines: usize) -> Self {
+        self.lines = lines;
+        self
+    }
+
+    /// What a YAML file is read within, in place of `lunarlight-yaml`'s
+    /// defaults: its own bounds, which count what its aliases expand to.
+    #[must_use]
+    pub const fn yaml(mut self, yaml: lunarlight_yaml::Options) -> Self {
+        self.yaml = yaml;
+        self
+    }
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_defaults_are_a_mebibyte_and_a_hundred_thousand_lines() {
+        let limits = Limits::new();
+        assert_eq!((limits.bytes, limits.lines), (1_048_576, 100_000));
+        assert_eq!(limits, Limits::default());
+        assert_eq!(limits.yaml, lunarlight_yaml::Options::new());
+        let yaml = lunarlight_yaml::Options::new().values(7);
+        let set = limits.bytes(3).lines(2).yaml(yaml);
+        assert_eq!((set.bytes, set.lines, set.yaml), (3, 2, yaml));
+    }
+}

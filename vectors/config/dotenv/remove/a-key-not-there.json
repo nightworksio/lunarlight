@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "dotenv/remove/a-key-not-there",
+  "input": {
+    "text": "A=1\n",
+    "key": "B"
+  },
+  "expect": {
+    "ok": {
+      "text": "A=1\n",
+      "removed": false
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "path/get/yaml-refused",
+  "input": {
+    "format": "yaml",
+    "text": "a: 1\na: 2\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "error": "duplicate_key"
+  }
+}

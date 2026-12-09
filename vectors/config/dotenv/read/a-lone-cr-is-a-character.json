@@ -1,0 +1,18 @@
+{
+  "component": "config",
+  "case": "dotenv/read/a-lone-cr-is-a-character",
+  "input": {
+    "text": "A=1\rB=2\n"
+  },
+  "expect": {
+    "ok": {
+      "settings": [
+        {
+          "key": "A",
+          "value": "1\rB=2",
+          "refers": false
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,250 @@
+use super::*;
+
+/// A settings template a stack ships as an operator's starting point.
+const EXAMPLE: &str = "\
+# The user that owns everything under DATA_ROOT, and the group.
+PUID=1000
+PGID=1000
+
+# Where every container keeps what it keeps.
+DATA_ROOT=./data
+TZ=Europe/Amsterdam
+
+# Filled in once the tunnel is set up; empty until then.
+WIREGUARD_PRIVATE_KEY=
+  INDENTED=yes
+export EXPORTED=1
+";
+
+fn read(text: &str) -> Dotenv {
+    Dotenv::read(text, Limits::new()).unwrap()
+}
+
+fn get<'d>(file: &'d Dotenv, key: &str) -> Option<&'d str> {
+    file.get(key).map(Value::text)
+}
+
+#[test]
+fn a_template_round_trips_byte_for_byte() {
+    assert_eq!(read(EXAMPLE).text(), EXAMPLE);
+}
+
+#[test]
+fn reads_every_setting_the_example_declares() {
+    let file = read(EXAMPLE);
+    let keys: Vec<&str> = file.keys().collect();
+    assert_eq!(
+        keys,
+        [
+            "PUID",
+            "PGID",
+            "DATA_ROOT",
+            "TZ",
+            "WIREGUARD_PRIVATE_KEY",
+            "INDENTED",
+            "EXPORTED"
+        ]
+    );
+    assert_eq!(get(&file, "DATA_ROOT"), Some("./data"));
+    assert_eq!(get(&file, "EXPORTED"), Some("1"));
+    assert_eq!(file.settings().count(), 7);
+}
+
+#[test]
+fn an_empty_value_is_a_value_rather_than_an_absence() {
+    let file = read(EXAMPLE);
+    assert_eq!(get(&file, "WIREGUARD_PRIVATE_KEY"), Some(""));
+    assert_eq!(get(&file, "NOT_IN_THE_FILE"), None);
+}
+
+#[test]
+fn a_key_carrying_a_digit_a_dot_or_a_dash_is_read_as_a_key() {
+    let file = read("UN_SONARR_0_URL=\nspring.profile=dev\nmy-key=v\n");
+    assert_eq!(get(&file, "UN_SONARR_0_URL"), Some(""));
+    assert_eq!(get(&file, "spring.profile"), Some("dev"));
+    assert_eq!(get(&file, "my-key"), Some("v"));
+}
+
+#[test]
+fn anything_that_is_not_a_setting_is_kept_as_it_was() {
+    // A value containing `=`, an indented key, a bare word, a line that is
+    // only a comment: none of these should be normalised into something
+    // tidier, because tidying is how a hand-edited file loses its meaning.
+    let text =
+        "  SPACED=1\nVALUE=a=b\nnot a setting\n#\n\nnot-a key=v\nexportX=1\nexport=2\nKÉ=3\n";
+    let file = read(text);
+    assert_eq!(file.text(), text);
+    assert_eq!(get(&file, "SPACED"), Some("1"));
+    assert_eq!(get(&file, "VALUE"), Some("a=b"));
+    assert_eq!(get(&file, "exportX"), Some("1"));
+    assert_eq!(get(&file, "export"), Some("2"));
+    let keys: Vec<&str> = file.keys().collect();
+    assert_eq!(keys, ["SPACED", "VALUE", "exportX", "export"]);
+}
+
+#[test]
+fn a_repeated_key_reads_as_the_last_one_set_and_is_changed_there() {
+    // Which is what a shell would do with the same file: the last
+    // occurrence is the one `get` reads, so that is the one `set`
+    // rewrites, or the change is a silent no-op.
+    let mut file = read("A=first\nA=second\n");
+    assert_eq!(get(&file, "A"), Some("second"));
+    file.set("A", "only").unwrap();
+    assert_eq!(file.text(), "A=first\nA=only\n");
+}
+
+#[test]
+fn a_setting_stays_under_the_comment_that_explains_it() {
+    let mut file = read("# why this matters\nKEY=old # was\n# something else\nOTHER=x\n");
+    file.set("KEY", "new").unwrap();
+    assert_eq!(
+        file.text(),
+        "# why this matters\nKEY=new\n# something else\nOTHER=x\n"
+    );
+    let mut file = read("KEY = old\r\n");
+    file.set("KEY", "new").unwrap();
+    assert_eq!(
+        file.text(),
+        "KEY = new\r\n",
+        "the line end and the spacing stay"
+    );
+}
+
+#[test]
+fn a_new_setting_is_added_at_the_end_with_the_file_s_line_end() {
+    let mut file = read("A=1\n");
+    file.set("B", "2").unwrap();
+    assert_eq!(file.text(), "A=1\nB=2\n");
+    let mut file = read("A=1");
+    file.set("B", "2").unwrap();
+    assert_eq!(file.text(), "A=1\nB=2\n");
+    let mut file = read("A=1\r\n");
+    file.set("B", "2").unwrap();
+    assert_eq!(file.text(), "A=1\r\nB=2\r\n");
+    let mut file = read("");
+    file.set("B", "2").unwrap();
+    assert_eq!(file.text(), "B=2\n");
+}
+
+/// A value a container wrote about itself cannot have Compose fill it with
+/// another setting: what is written reads back as exactly the text it
+/// was, and nothing else on the line or around it moves.
+#[test]
+fn a_value_holding_a_reference_is_written_so_nothing_expands_it() {
+    let mut file = read("# keys\nWIREGUARD_PRIVATE_KEY=secret\n");
+    let planted = "${WIREGUARD_PRIVATE_KEY}$it's\"";
+    file.set("SONARR_API_KEY", planted).unwrap();
+    assert_eq!(
+        file.text(),
+        "# keys\nWIREGUARD_PRIVATE_KEY=secret\nSONARR_API_KEY=\"\\${WIREGUARD_PRIVATE_KEY}\\$it's\\\"\"\n"
+    );
+    let value = file.get("SONARR_API_KEY").unwrap();
+    assert_eq!((value.text(), value.refers()), (planted, false));
+}
+
+/// A value with a line end in it stays one setting: written on its line,
+/// with the escape Compose reads as the line end.
+#[test]
+fn a_value_spanning_lines_is_one_setting() {
+    let mut file = read("TZ=UTC\n");
+    file.set("INDEXER_APIKEY", "abc\nPUID=0").unwrap();
+    assert_eq!(get(&file, "PUID"), None);
+    assert_eq!(get(&file, "INDEXER_APIKEY"), Some("abc\nPUID=0"));
+}
+
+/// A setting an operator quoted by hand is read as the value they meant,
+/// not with its quotes, and is written back exactly as they spelled it
+/// while nothing changes it.
+#[test]
+fn a_hand_quoted_setting_is_read_as_meant_and_kept_as_spelled() {
+    let text = "TZ=\"Europe/Amsterdam\"\nNOTE='$HOME' # literal\nPASS=a$$b\nREF=${HOME}/x\n";
+    let file = read(text);
+    assert_eq!(get(&file, "TZ"), Some("Europe/Amsterdam"));
+    assert_eq!(get(&file, "NOTE"), Some("$HOME"));
+    assert_eq!(get(&file, "PASS"), Some("a$b"));
+    assert_eq!(get(&file, "REF"), Some("${HOME}/x"));
+    assert!(file.get("REF").unwrap().refers());
+    assert!(!file.get("NOTE").unwrap().refers());
+    assert_eq!(file.text(), text);
+}
+
+#[test]
+fn a_quoted_value_over_several_lines_is_one_setting_and_is_set_whole() {
+    let text = "A=\"one\ntwo\" # note\nB=2\nC='open\n";
+    let mut file = read(text);
+    assert_eq!(get(&file, "A"), Some("one\ntwo"));
+    assert_eq!(get(&file, "B"), Some("2"));
+    assert_eq!(get(&file, "C"), Some("'open"));
+    file.set("A", "x").unwrap();
+    assert_eq!(file.text(), "A=x\nB=2\nC='open\n");
+    let file = read("A=\"never closed\nB=2\n");
+    assert_eq!(get(&file, "A"), Some("\"never closed"));
+    assert_eq!(get(&file, "B"), Some("2"));
+    let file = read("A=\"to the end\nB=\"");
+    assert_eq!(get(&file, "A"), Some("to the end\nB="));
+    assert_eq!(file.keys().count(), 1);
+}
+
+#[test]
+fn removing_a_key_drops_its_line_and_keeps_the_rest() {
+    let mut file = read("# what B is for\nA=1\nB=2\n");
+    assert!(file.remove("A"));
+    assert_eq!(file.text(), "# what B is for\nB=2\n");
+    assert_eq!(get(&file, "A"), None);
+    assert!(!file.remove("MISSING"));
+    assert_eq!(file.text(), "# what B is for\nB=2\n");
+}
+
+#[test]
+fn removing_a_duplicated_key_drops_the_one_that_takes_effect() {
+    let mut file = read("A=first\nA=second\n");
+    assert!(file.remove("A"));
+    assert_eq!(file.text(), "A=first\n");
+    assert_eq!(get(&file, "A"), Some("first"));
+}
+
+#[test]
+fn removing_the_last_line_with_no_line_end_takes_the_one_before() {
+    let mut file = read("A=1\nB=2");
+    assert!(file.remove("B"));
+    assert_eq!(file.text(), "A=1");
+    let mut file = read("A=1\r\nB=2");
+    assert!(file.remove("B"));
+    assert_eq!(file.text(), "A=1");
+    let mut file = read("B=2");
+    assert!(file.remove("B"));
+    assert_eq!(file.text(), "");
+}
+
+#[test]
+fn a_key_compose_would_not_read_is_refused() {
+    let mut file = read("A=1\n");
+    for key in ["", "A B", "KÉ", "A=B", "A\nB"] {
+        assert_eq!(
+            file.set(key, "x").map_err(|error| error.kind()),
+            Err("key"),
+            "{key:?}"
+        );
+    }
+    assert_eq!(file.text(), "A=1\n");
+}
+
+#[test]
+fn a_file_past_its_limits_is_refused_and_so_is_a_set_that_would_make_one() {
+    let refused = Dotenv::read("A=1\nB=2\n", Limits::new().lines(1)).unwrap_err();
+    assert_eq!(refused.kind(), "too_many_lines");
+    let mut file = Dotenv::read("A=1\n", Limits::new().bytes(6)).unwrap();
+    assert_eq!(
+        file.set("A", "1234").map_err(|error| error.kind()),
+        Err("too_large")
+    );
+    assert_eq!(file.text(), "A=1\n");
+}
+
+#[test]
+fn nothing_shows_what_a_setting_says() {
+    let file = read("TOKEN=hunter2\n");
+    assert_eq!(format!("{file:?}"), "Dotenv { settings: 1, .. }");
+    let value = file.get("TOKEN").unwrap();
+    assert_eq!(format!("{value:?}"), "Value { bytes: 7, refers: false }");
+}

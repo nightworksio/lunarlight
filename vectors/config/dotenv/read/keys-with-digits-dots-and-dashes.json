@@ -1,0 +1,28 @@
+{
+  "component": "config",
+  "case": "dotenv/read/keys-with-digits-dots-and-dashes",
+  "input": {
+    "text": "UN_SONARR_0_URL=\nspring.profile=dev\nmy-key=v\n"
+  },
+  "expect": {
+    "ok": {
+      "settings": [
+        {
+          "key": "UN_SONARR_0_URL",
+          "value": "",
+          "refers": false
+        },
+        {
+          "key": "spring.profile",
+          "value": "dev",
+          "refers": false
+        },
+        {
+          "key": "my-key",
+          "value": "v",
+          "refers": false
+        }
+      ]
+    }
+  }
+}

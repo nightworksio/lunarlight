@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "path/dotted/an-escaped-backslash",
+  "input": {
+    "path": "a\\\\b.c"
+  },
+  "expect": {
+    "ok": [
+      "a\\b",
+      "c"
+    ]
+  }
+}

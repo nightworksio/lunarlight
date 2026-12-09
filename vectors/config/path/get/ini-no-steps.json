@@ -1,0 +1,12 @@
+{
+  "component": "config",
+  "case": "path/get/ini-no-steps",
+  "input": {
+    "format": "ini",
+    "text": "; written by the service\nkey = outside\n[other]\nkey = no\n[server]\nkey = k4\n",
+    "path": []
+  },
+  "expect": {
+    "error": "path"
+  }
+}

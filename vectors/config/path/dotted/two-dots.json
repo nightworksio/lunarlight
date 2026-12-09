@@ -1,0 +1,10 @@
+{
+  "component": "config",
+  "case": "path/dotted/two-dots",
+  "input": {
+    "path": "main..apiKey"
+  },
+  "expect": {
+    "error": "path"
+  }
+}

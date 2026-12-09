@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/set/a-new-key-in-the-last-block-of-its-section",
+  "input": {
+    "text": "[a]\nx = 1\n[b]\ny=2\n[a]\n",
+    "section": "a",
+    "key": "k",
+    "value": "1"
+  },
+  "expect": {
+    "ok": "[a]\nx = 1\n[b]\ny=2\n[a]\nk = 1\n"
+  }
+}

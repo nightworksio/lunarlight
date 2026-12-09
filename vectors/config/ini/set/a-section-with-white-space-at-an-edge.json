@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/set/a-section-with-white-space-at-an-edge",
+  "input": {
+    "text": "k=1\n",
+    "section": "s ",
+    "key": "k",
+    "value": "v"
+  },
+  "expect": {
+    "error": "key"
+  }
+}

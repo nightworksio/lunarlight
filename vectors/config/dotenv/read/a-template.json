@@ -1,0 +1,33 @@
+{
+  "component": "config",
+  "case": "dotenv/read/a-template",
+  "input": {
+    "text": "# The user that owns everything.\nPUID=1000\n\n# Filled in once the tunnel is set up.\nWIREGUARD_PRIVATE_KEY=\n  INDENTED=yes\nexport EXPORTED=1\n"
+  },
+  "expect": {
+    "ok": {
+      "settings": [
+        {
+          "key": "PUID",
+          "value": "1000",
+          "refers": false
+        },
+        {
+          "key": "WIREGUARD_PRIVATE_KEY",
+          "value": "",
+          "refers": false
+        },
+        {
+          "key": "INDENTED",
+          "value": "yes",
+          "refers": false
+        },
+        {
+          "key": "EXPORTED",
+          "value": "1",
+          "refers": false
+        }
+      ]
+    }
+  }
+}

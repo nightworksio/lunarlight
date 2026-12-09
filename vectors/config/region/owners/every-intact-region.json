@@ -1,0 +1,19 @@
+{
+  "component": "config",
+  "case": "region/owners/every-intact-region",
+  "input": {
+    "opens": "# >>> app: ",
+    "closes": "# <<< app: ",
+    "note": " (written by app; an edit inside this region is kept, and stops app taking it out)",
+    "text": "watch.{$DOMAIN} {\n\treverse_proxy media:8096\n}\n\n# >>> app: plugin a (written by app; an edit inside this region is kept, and stops app taking it out)\na\n# <<< app: plugin a\n\n# >>> app: plugin b (written by app; an edit inside this region is kept, and stops app taking it out)\nb\n# <<< app: plugin b\n# >>> app: half (written by app; an edit inside this region is kept, and stops app taking it out)\n"
+  },
+  "expect": {
+    "ok": {
+      "owners": [
+        "plugin a",
+        "plugin b"
+      ],
+      "holds": true
+    }
+  }
+}

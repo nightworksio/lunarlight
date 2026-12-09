@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/set/a-new-key-in-no-section-after-the-last-such",
+  "input": {
+    "text": "g=1\n[a]\nx=1\n",
+    "section": null,
+    "key": "h",
+    "value": "2"
+  },
+  "expect": {
+    "ok": "g=1\nh=2\n[a]\nx=1\n"
+  }
+}

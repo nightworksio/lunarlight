@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "region/within/crlf",
+  "input": {
+    "opens": "# >>> app: ",
+    "closes": "# <<< app: ",
+    "note": " (written by app; an edit inside this region is kept, and stops app taking it out)",
+    "text": "a\r\n\r\n# >>> app: x (written by app; an edit inside this region is kept, and stops app taking it out)\r\nc\r\n# <<< app: x\r\n",
+    "owner": "x"
+  },
+  "expect": {
+    "ok": "c\r\n"
+  }
+}

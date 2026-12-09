@@ -1,0 +1,12 @@
+{
+  "component": "config",
+  "case": "dotenv/set/a-key-compose-would-not-read",
+  "input": {
+    "text": "A=1\n",
+    "key": "A B",
+    "value": "x"
+  },
+  "expect": {
+    "error": "key"
+  }
+}

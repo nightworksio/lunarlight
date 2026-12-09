@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "dotenv/read/too-large",
+  "input": {
+    "text": "A=1\n",
+    "limits": {
+      "bytes": 3
+    }
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}
