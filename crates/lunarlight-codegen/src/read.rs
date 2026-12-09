@@ -7,6 +7,9 @@
 
 use crate::language::Language;
 
+#[cfg(test)]
+mod tests;
+
 /// What `written`, a whole literal of `language`, reads as.
 pub(crate) fn literal(language: Language, written: &str) -> Option<String> {
     match language {
@@ -34,6 +37,25 @@ fn number(digits: &str, radix: u32) -> Option<u32> {
         .flatten()
 }
 
+/// The next `length` characters of `characters`, if there are as many.
+fn fixed(characters: &mut impl Iterator<Item = char>, length: usize) -> Option<String> {
+    let taken: String = characters.take(length).collect();
+    (taken.chars().count() == length).then_some(taken)
+}
+
+/// The characters of `characters` up to a closing `}`, which must be
+/// there: an escape `\u{…}` left open is refused.
+fn braced(characters: &mut impl Iterator<Item = char>) -> Option<String> {
+    let mut taken = String::new();
+    for character in characters {
+        if character == '}' {
+            return Some(taken);
+        }
+        taken.push(character);
+    }
+    None
+}
+
 /// The Rust Reference's string literal: a bare CR is refused, as are
 /// escapes other than its quote, ASCII and Unicode ones.
 fn rust(written: &str) -> Option<String> {
@@ -52,15 +74,14 @@ fn rust(written: &str) -> Option<String> {
                     '0' => '\0',
                     '\\' | '\'' | '"' => escape,
                     'x' => {
-                        let digits: String = characters.by_ref().take(2).collect();
+                        let digits = fixed(&mut characters, 2)?;
                         char::from_u32(number(&digits, 16).filter(|code| *code <= 0x7f)?)?
                     }
                     'u' => {
                         if characters.next()? != '{' {
                             return None;
                         }
-                        let digits: String =
-                            characters.by_ref().take_while(|c| *c != '}').collect();
+                        let digits = braced(&mut characters)?;
                         if digits.len() > 6 {
                             return None;
                         }
@@ -98,22 +119,18 @@ fn typescript(written: &str) -> Option<String> {
                     '0' if !characters.peek().is_some_and(char::is_ascii_digit) => read.push('\0'),
                     '0'..='9' => return None,
                     'x' => {
-                        let digits: String = characters.by_ref().take(2).collect();
+                        let digits = fixed(&mut characters, 2)?;
                         read.push(char::from_u32(number(&digits, 16)?)?);
                     }
                     'u' if characters.peek() == Some(&'{') => {
                         characters.next();
-                        let digits: String =
-                            characters.by_ref().take_while(|c| *c != '}').collect();
+                        let digits = braced(&mut characters)?;
                         read.push(char::from_u32(
                             number(&digits, 16).filter(|code| *code <= 0x10_ffff)?,
                         )?);
                     }
                     'u' => {
-                        let digits: String = characters.by_ref().take(4).collect();
-                        if digits.len() != 4 {
-                            return None;
-                        }
+                        let digits = fixed(&mut characters, 4)?;
                         // A surrogate stands for half a character, which a
                         // Rust text cannot hold; the writer writes none.
                         read.push(char::from_u32(number(&digits, 16)?)?);
@@ -181,10 +198,7 @@ pub(crate) fn python(written: &str, raw_lines: bool) -> Option<String> {
                             'u' => 4,
                             _ => 8,
                         };
-                        let digits: String = characters.by_ref().take(length).collect();
-                        if digits.len() != length {
-                            return None;
-                        }
+                        let digits = fixed(&mut characters, length)?;
                         read.push(char::from_u32(number(&digits, 16)?)?);
                     }
                     'N' => return None,
