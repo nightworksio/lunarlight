@@ -6,7 +6,7 @@
 // named by its owner's domain and served by another, so nothing here holds the two to one origin:
 // the actor's document is fetched next, and its id must be the URL it is fetched from.
 
-import { lower, utf8 } from '@nightworksio/lunarlight-bytes';
+import { lossy, lower, utf8 } from '@nightworksio/lunarlight-bytes';
 import { HostName } from '@nightworksio/lunarlight-http';
 
 import { refused } from './error.ts';
@@ -152,9 +152,7 @@ function unformed(text: string): string {
         .replace(/%([0-9a-fA-F]{2})/g, (_, escaped: string) =>
             String.fromCodePoint(Number.parseInt(escaped, 16)),
         );
-    return new TextDecoder().decode(
-        Uint8Array.from(unescaped, (one) => Number(one.codePointAt(0))),
-    );
+    return lossy(Uint8Array.from(unescaped, (one) => Number(one.codePointAt(0))));
 }
 
 /**
