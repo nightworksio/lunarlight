@@ -18,7 +18,11 @@ fuzz_target!(|data: &[u8]| {
     let Some((choice, bytes)) = data.split_first() else {
         return;
     };
-    let mut options = Options::new().limits(Limits::new(64 * 1024, 4096, 64 * 1024));
+    let limits = Limits::default()
+        .bytes(64 * 1024)
+        .lines(4096)
+        .expanded(64 * 1024);
+    let mut options = Options::new().limits(limits);
     if choice & 1 == 1 {
         options = options
             .address("https://user:pass@origin.example/a/b/main.m3u8?token=hush&v=%7B%24a%7D");
