@@ -188,13 +188,21 @@ fn a_body_the_key_before_it_stops_short_of_begins_a_key() {
 fn a_header_goes_on_to_a_backslash_or_to_the_next_edge() {
     let lines = Lines::new().unwrap();
     let begin = joined("-----BEGIN RSA PRIV<>ATE KEY-----");
-    let open = Some(Open(Some(0)));
-    let dek = format!("{begin}\\nProc-Type: 4,ENCRYPTED\\nDEK-Info: AES-128-CBC,00FF\\nQUJD");
-    assert_eq!(lines.found(dek.as_bytes()), (vec![0..dek.len()], open));
-    for value in ["a--", "a----b", "a-\\nQUJD"] {
-        let dashes = format!("{begin}\\nComment: {value}");
-        let whole = (vec![0..dashes.len()], open);
-        assert_eq!(lines.found(dashes.as_bytes()), whole, "{value}");
+    let values = [
+        "Proc-Type: 4,ENCRYPTED\\nDEK-Info: AES-128-CBC,00FF\\nQUJD",
+        "Comment: a--",
+        "Comment: a----b",
+        "Comment: a-\\nQUJD",
+    ];
+    for value in values {
+        let line = format!("{begin}\\n{value}");
+        let (found, open) = lines.found(line.as_bytes());
+        let whole = Range {
+            start: 0,
+            end: line.len(),
+        };
+        assert_eq!(found, [whole], "{value}");
+        assert_eq!(open, Some(Open(Some(0))), "{value}");
     }
     let next = format!("{begin}\\nComment: a {begin} b");
     let second = next.len() - begin.len() - 2;
