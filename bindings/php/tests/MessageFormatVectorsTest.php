@@ -34,22 +34,6 @@ final class MessageFormatVectorsTest extends VectorsTestCase
     private mixed $expected = null;
 
     /**
-     * Every vector but those of `placeholder/`, which the crate alone reads: the extension does
-     * not carry the placeholders of the other syntaxes.
-     *
-     * @return array<string, array{string}>
-     */
-    #[Override]
-    public static function vectors(): array
-    {
-        return array_filter(
-            Vector::paths(self::COMPONENT),
-            static fn(string $case): bool => !str_starts_with($case, 'placeholder/'),
-            ARRAY_FILTER_USE_KEY,
-        );
-    }
-
-    /**
      * As every runner answers a vector, but read here: the conformance suite holds the
      * noncharacter the shared reader takes for U+0000, and no key of these vectors
      * begins with U+0000, for which that reader stands it in. A `<>` in them is no seam, which
