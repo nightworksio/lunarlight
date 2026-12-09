@@ -19,7 +19,7 @@ default:
 # the fuzz targets (`fuzz-each`).
 
 # Everything CI's gate holds but those, stopping at the first failure.
-ci: fmt clippy test coverage msrv wasm deny advisories typos links markdown lines secrets signed-off workflows scripts vectors vectors-touched
+ci: fmt clippy test coverage msrv wasm deny advisories typos links markdown lines secrets signed-off workflows scripts flags vectors vectors-touched
 
 # Formatting, checked and not rewritten.
 fmt:
@@ -182,6 +182,13 @@ workflows:
 # The tests of the scripts that decide something.
 scripts:
     python3 -m unittest discover .github/scripts
+
+# It needs cargo-mutants, and the tools of packages/php/tools installed,
+# which `just php` installs. It builds nothing.
+
+# The flags the scripts pass to cargo-mutants and Infection, asked of each.
+flags:
+    python3 .github/scripts/flags.py
 
 # Not part of `ci`, and part of CI: see the note above `ci`. A crate with
 # nothing to mutate passes. `just mutants lunarlight-redact` takes one

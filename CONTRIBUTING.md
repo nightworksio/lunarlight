@@ -45,6 +45,7 @@ failure. Run it before you push. Each step is a recipe of its own:
 | `just signed-off` | a `Signed-off-by` line on every commit since the check began |
 | `just workflows` | actionlint, zizmor and shellcheck over `.github` and the scripts |
 | `just scripts` | the tests of the scripts that decide something |
+| `just flags` | the flags the scripts pass to cargo-mutants and Infection, asked of each without a build |
 | `just vectors` | the shared vectors through every implementation that exists |
 
 `just mutants` and `just fuzz` are not part of the local gate. The mutants

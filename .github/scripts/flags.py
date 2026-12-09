@@ -1,0 +1,118 @@
+"""The flags the scripts pass to cargo-mutants and Infection, asked of the
+pinned tools themselves without building anything:
+python3 .github/scripts/flags.py   (the scripts job runs it)
+
+A flag one of them refuses, or two it refuses together, fails every shard
+of a run only once the run has built for many minutes, so each flag set is
+asked here first. cargo-mutants is run on each set as a workflow passes it
+to mutants.sh, and as fastly-kv.sh passes it, with `--list` and a diff that
+touches nothing: it reads its options and its configuration, and tests no
+mutant. Infection is asked for its `run` command's options, and every flag
+run.sh passes it is held to them, a flag with a value to one that takes it.
+
+It needs the cargo-mutants install-tool.sh pins, and the tools of
+packages/php/tools installed."""
+import json
+import os
+import pathlib
+import re
+import shlex
+import subprocess
+import sys
+import tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+# What a shard's arguments name, given a value for the question.
+SHARD = {"${SHARD}": "0", "${SHARDS}": "8"}
+
+
+def mutant_sets(root: pathlib.Path) -> list[tuple[str, list[str]]]:
+    """Each place that passes mutants.sh its arguments, and those arguments."""
+    found = []
+    for path in sorted((root / ".github/workflows").glob("*.yml")):
+        for line in path.read_text().splitlines():
+            if called := re.search(r"run: \.github/scripts/mutants\.sh (.*)$", line):
+                text = called.group(1)
+                for name, value in SHARD.items():
+                    text = text.replace(name, value)
+                if "$" in text:
+                    raise ValueError(f"{path.name}: {line.strip()} names a value flags.py does not know")
+                found.append((path.name, shlex.split(text)))
+    return found
+
+
+def fastly_kv(root: pathlib.Path) -> list[str]:
+    """The arguments fastly-kv.sh's mutants step passes cargo mutants."""
+    text = (root / ".github/scripts/fastly-kv.sh").read_text()
+    called = re.search(r"^\s*mutants\) cargo mutants (.*?) ;;$", text, re.M)
+    if called is None:
+        raise ValueError("fastly-kv.sh has no `mutants) cargo mutants ... ;;` step")
+    return shlex.split(called.group(1))
+
+
+def infection_flags(root: pathlib.Path) -> list[str]:
+    """Every flag run.sh passes Infection, those of a diff's scope among them."""
+    text = (root / "packages/php/tools/run.sh").read_text()
+    called = re.search(r'/vendor/bin/infection" (.*?)\|\| status', text, re.S)
+    scope = re.search(r"^\s*scope=\((--git-diff.*)\)$", text, re.M)
+    if called is None or scope is None:
+        raise ValueError("run.sh has no Infection call, or no diff scope for it, that flags.py can read")
+    return re.findall(r"--[a-z][a-z0-9-]*=?", called.group(1) + " " + scope.group(1))
+
+
+def refused(options: dict, flags: list[str]) -> list[str]:
+    """Why Infection's `run` options, from `help run --format=json`, refuse
+    each of `flags` it would."""
+    problems = []
+    for flag in flags:
+        name = flag.removeprefix("--").removesuffix("=")
+        option = options.get(name)
+        if option is None:
+            problems.append(f"Infection has no option {flag.removesuffix('=')}")
+        elif flag.endswith("=") and not option["accept_value"]:
+            problems.append(f"Infection's {option['name']} takes no value, and run.sh gives it one")
+        elif not flag.endswith("=") and option["is_value_required"]:
+            problems.append(f"Infection's {option['name']} needs a value, and run.sh gives it none")
+    return problems
+
+
+def ask_mutants(argv: list[str], cwd: pathlib.Path, env: dict) -> str | None:
+    """What cargo-mutants says of `argv` when it refuses it, or None."""
+    run = subprocess.run(argv, cwd=cwd, env=env, capture_output=True, text=True, check=False)
+    return None if run.returncode == 0 else (run.stderr or run.stdout).strip()
+
+
+def main() -> int:
+    problems = []
+    with tempfile.TemporaryDirectory() as temp:
+        empty = pathlib.Path(temp) / "nothing.diff"
+        empty.write_text("")
+        head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True,
+                              text=True, check=True).stdout.strip()
+        # A push whose base is HEAD itself: mutants.sh adds what it adds for
+        # a push, a diff of nothing among it.
+        env = {**os.environ, "EVENT": "push", "BASE": head, "RUNNER_TEMP": temp}
+        for name, argv in mutant_sets(ROOT):
+            said = ask_mutants([str(ROOT / ".github/scripts/mutants.sh"), *argv, "--list"], ROOT, env)
+            print(f"flags: mutants.sh {' '.join(argv)} ({name}): {said or 'taken'}")
+            if said:
+                problems.append(f"cargo-mutants refuses mutants.sh {' '.join(argv)} from {name}: {said}")
+        argv = fastly_kv(ROOT)
+        said = ask_mutants(["cargo", "mutants", *argv, "--list", "--in-diff", str(empty)],
+                           ROOT / "standalone/lunarlight-store-fastly-kv", dict(os.environ))
+        print(f"flags: cargo mutants {' '.join(argv)} (fastly-kv.sh): {said or 'taken'}")
+        if said:
+            problems.append(f"cargo-mutants refuses fastly-kv.sh's {' '.join(argv)}: {said}")
+    infection = ROOT / "packages/php/tools/vendor/bin/infection"
+    answer = subprocess.run(["php", str(infection), "help", "run", "--format=json"],
+                            capture_output=True, text=True, check=True)
+    flags = infection_flags(ROOT)
+    print(f"flags: Infection {' '.join(flags)} (run.sh)")
+    problems += refused(json.loads(answer.stdout)["definition"]["options"], flags)
+    for problem in problems:
+        print(f"::error::{problem}")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

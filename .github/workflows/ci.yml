@@ -818,16 +818,40 @@ jobs:
           persist-credentials: false
       - run: .github/scripts/signed-off.sh
 
-  # The reading half of pins.py, which names each hand pin with a newer
-  # release (pins.yml).
+  # The scripts' tests, the reading half of pins.py among them, and the flags
+  # the scripts pass to cargo-mutants and Infection, asked of the pinned
+  # tools without building anything (flags.py). `just scripts` and `just
+  # flags` run the same.
   scripts:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
       - run: python3 -m unittest discover .github/scripts
+      # cargo-mutants reads the workspace's metadata, which names every
+      # crate's manifest, so the registry the mutant shards keep is restored.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+          key: mutants-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.4"
+          coverage: none
+          tools: composer:v2
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: packages/php/tools/vendor
+          key: php-tools-${{ hashFiles('packages/php/tools/composer.lock') }}
+      - run: composer --working-dir=packages/php/tools install --no-interaction --no-progress
+      - run: .github/scripts/install-tool.sh cargo-mutants
+      - if: ${{ !cancelled() }}
+        run: python3 .github/scripts/flags.py
 
   # The workflows and the scripts. actionlint and zizmor are the release
   # binaries, pinned by version and by SHA-256, so what runs is what was
