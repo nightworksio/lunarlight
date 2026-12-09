@@ -77,7 +77,7 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
   with: `armour`, `encoding`, `json`, `unsupported`, `invalid` or
   `too_large`. It names the secret, never the key. `CryptoError` says why
   what the adapter was asked was not done: `refused`, `unsealable`,
-  `unsealed` or `too_long`.
+  `unsealed`, `too_long` or `uncodable`.
 
 A secret's bytes leave a key only through a method whose name starts with
 `expose`, so that every place they do is found by its name.

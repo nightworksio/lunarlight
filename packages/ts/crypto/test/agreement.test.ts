@@ -89,7 +89,12 @@ test('each failure names its kind and the secret', () => {
         'CryptoError',
         'what was sealed under the key PUSH_KEY cannot be opened',
     ]);
-    expect(new CryptoError('refused').message).toBe('the key is refused here');
+    expect(new CryptoError('refused').message).toBe(
+        'the key is refused here: its size, or a number in it, is not one this implementation signs, verifies, agrees or seals with',
+    );
+    expect(new CryptoError('uncodable').message).toBe(
+        'a body is coded in records of at least 18 bytes, under a key id of at most 255 bytes',
+    );
     expect(new CryptoError('unsealable').message).toBe('nothing can be sealed under the key here');
     expect(new CryptoError('too_long').message).toBe(
         'the value is longer than it may be to be sealed',

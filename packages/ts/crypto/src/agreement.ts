@@ -147,14 +147,17 @@ export class Subscription {
 }
 
 /** Why an implementation of the ports could not do what it was asked, by its name in every language. */
-export type Failure = 'refused' | 'unsealable' | 'unsealed' | 'too_long';
+export type Failure = 'refused' | 'unsealable' | 'unsealed' | 'too_long' | 'uncodable';
 
 /** What each failure means, about the key it names. */
 const SAYS: Readonly<Record<Failure, (key: string) => string>> = {
-    refused: (key) => `${key} is refused here`,
+    refused: (key) =>
+        `${key} is refused here: its size, or a number in it, is not one this implementation signs, verifies, agrees or seals with`,
     unsealable: (key) => `nothing can be sealed under ${key} here`,
     unsealed: (key) => `what was sealed under ${key} cannot be opened`,
     too_long: () => 'the value is longer than it may be to be sealed',
+    uncodable: () =>
+        'a body is coded in records of at least 18 bytes, under a key id of at most 255 bytes',
 };
 
 /**
