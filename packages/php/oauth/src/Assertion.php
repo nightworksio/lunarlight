@@ -190,7 +190,10 @@ final readonly class Assertion
     private static function object(#[SensitiveParameter] array $members): string
     {
         return '{' . implode(',', Lists::map(
-            static fn(#[SensitiveParameter] array $member): string => Json::quoted($member[0]) . ':'
+            static fn(
+                #[SensitiveParameter]
+                array $member,
+            ): string => Json::quoted($member[0]) . ':'
                 . (\is_int($member[1]) ? (string) $member[1] : Json::quoted($member[1])),
             $members,
         )) . '}';
