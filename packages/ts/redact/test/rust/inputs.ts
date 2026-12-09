@@ -5,6 +5,8 @@
 // only a digest of each answer of the Rust crate is kept, in `expected.txt`. `expect.ts` makes
 // that file again where the Rust crate changes.
 
+import { joined as glued, lossy } from '@nightworksio/lunarlight-bytes';
+
 import { type Options, type Report, Redactor } from '../../src/index.ts';
 import { numbers } from '../numbers.ts';
 import { joined } from '../texts.ts';
@@ -278,7 +280,7 @@ export function answered(redactors: Record<Rules, Redactor>, input: Input): stri
         out.push(stream.push(bytes.subarray(at, at + input.size)));
     }
     out.push(stream.finish());
-    const streamed = new TextDecoder().decode(Uint8Array.from(out.flatMap((part) => [...part])));
+    const streamed = lossy(glued(out));
     return canonical({
         text,
         report: Object.fromEntries(report),

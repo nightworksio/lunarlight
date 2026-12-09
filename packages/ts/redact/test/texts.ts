@@ -1,3 +1,5 @@
+import { joined as glued, textOf } from '@nightworksio/lunarlight-bytes';
+
 import type { Redactor, Report, Stream } from '../src/index.ts';
 
 /**
@@ -23,10 +25,13 @@ export const known = (...values: readonly string[]): { value: string }[] =>
 
 export const utf8 = (text: string): Uint8Array => new TextEncoder().encode(text);
 
-/** The text that `parts` are together. */
+/** The text that `parts` are together. A stream writes UTF-8, so anything else fails the test. */
 export function together(parts: readonly Uint8Array[]): string {
-    const bytes = Uint8Array.from(parts.flatMap((part) => Array.from(part)));
-    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+    const text = textOf(glued(parts));
+    if (text === undefined) {
+        throw new Error('the parts are no UTF-8');
+    }
+    return text;
 }
 
 /** `bytes` in pieces of `size`. */

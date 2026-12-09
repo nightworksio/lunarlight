@@ -16,6 +16,7 @@ import {
     spellings,
     spellingsInEitherCase,
 } from '../src/index.ts';
+import { together } from './texts.ts';
 
 const bytes = (given: string) => new TextEncoder().encode(given);
 const SETS: readonly unknown[] = ['credentials', 'private_content', 'settings'];
@@ -193,10 +194,7 @@ export function cut(input: Fields, step = 1): void {
 function streamed(redactor: Redactor, pieces: readonly Uint8Array[], longestLine?: number) {
     const stream = redactor.stream({ longestLine });
     const out = [...pieces.map((piece) => stream.push(piece)), stream.finish()];
-    const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
-        Uint8Array.from(out.flatMap((part) => Array.from(part))),
-    );
-    return { text, report: reported(stream.report) };
+    return { text: together(out), report: reported(stream.report) };
 }
 
 function rules(given: Fields): Options {
