@@ -12,7 +12,7 @@ use std::time::Duration;
 use lunarlight_http::{MediaReading, Response};
 use lunarlight_json::{Document, Limits, Options, Step, Value, parse};
 
-use super::{Api, Error, Kind, MOST_ANSWER, MOST_CODE, MOST_ID, Provider, Sent};
+use super::{Api, Error, Kind, MOST_ANSWER_BYTES, MOST_CODE, MOST_ID, Provider, Sent};
 
 /// How deep an answer is read. An id is a member of the top object, and a
 /// code at most one object below it.
@@ -66,7 +66,7 @@ impl Api {
         let document = response
             .body
             .as_deref()
-            .filter(|body| body.len() <= MOST_ANSWER)
+            .filter(|body| body.len() <= MOST_ANSWER_BYTES)
             .and_then(object);
         if response.succeeded() {
             let id = match provider {
@@ -95,7 +95,7 @@ fn object(body: &[u8]) -> Option<Document<'_>> {
     let text = std::str::from_utf8(body).ok()?;
     let read = parse(
         text,
-        &Options::new().limits(Limits::new(MOST_ANSWER, MOST_DEPTH)),
+        &Options::new().limits(Limits::new(MOST_ANSWER_BYTES, MOST_DEPTH)),
     )
     .ok()?;
     let whole =

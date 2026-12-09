@@ -78,7 +78,7 @@
       "transient": "the provider asked to be asked again later",
       "unsupported": "the provider takes nothing of what is asked"
     },
-    "MOST_ANSWER": 65536,
+    "MOST_ANSWER_BYTES": 65536,
     "MOST_CODE": 64,
     "MOST_GRAPH_BYTES": 3000000,
     "MOST_ID": 256,

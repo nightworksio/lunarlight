@@ -157,7 +157,7 @@ fn postmark_is_sent_the_parts_its_token_by_name_and_no_empty_field() {
         request.url.expose().as_str(),
         "https://api.postmarkapp.com/email"
     );
-    assert_eq!(request.most, MOST_ANSWER);
+    assert_eq!(request.most, MOST_ANSWER_BYTES);
     assert_eq!(
         header(&request, "X-Postmark-Server-Token").as_deref(),
         Some("k3y-value")

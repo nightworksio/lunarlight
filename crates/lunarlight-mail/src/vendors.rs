@@ -144,7 +144,7 @@ pub const MOST_MAILGUN_OPTIONS: usize = 16 * 1024;
 /// The most bytes of an answer that are read: a provider's answer is an id
 /// or a refusal, a few hundred bytes, and a longer one is read as one with
 /// nothing in it.
-pub const MOST_ANSWER: usize = 64 * 1024;
+pub const MOST_ANSWER_BYTES: usize = 64 * 1024;
 /// The most bytes of a provider's id for a message that is kept: an id
 /// longer than this, or with a byte that is not printable ASCII, is
 /// dropped, and the message is still sent.
@@ -574,7 +574,7 @@ impl Api {
 
     /// The `POST` of a body of the media type `kind` to `path` below its
     /// base, with the credential and the agent every request of it carries,
-    /// reading at most [`MOST_ANSWER`] bytes of the answer.
+    /// reading at most [`MOST_ANSWER_BYTES`] bytes of the answer.
     fn post(&self, path: &str, kind: &str) -> Request {
         let request = Request::new(
             Method::Post,
@@ -582,7 +582,7 @@ impl Api {
         )
         .header("Content-Type", SecretText::plain(kind))
         .accepting(lunarlight_http::media::JSON)
-        .at_most(MOST_ANSWER);
+        .at_most(MOST_ANSWER_BYTES);
         let request = match (&self.credential, self.provider) {
             (Some(token), Provider::Postmark) => {
                 request.header("X-Postmark-Server-Token", SecretText::secret(token.clone()))

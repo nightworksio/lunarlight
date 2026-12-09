@@ -116,7 +116,7 @@ fn a_success_whose_id_cannot_be_kept_is_sent_all_the_same_without_it() {
     let mut cut = json(200, r#"{"id":"x"}"#);
     cut.body = None;
     assert_eq!(read(Provider::Resend, &cut), Ok(None));
-    let large = format!(r#"{{"id":"x","pad":"{}"}}"#, " ".repeat(MOST_ANSWER));
+    let large = format!(r#"{{"id":"x","pad":"{}"}}"#, " ".repeat(MOST_ANSWER_BYTES));
     assert_eq!(read(Provider::Resend, &json(200, &large)), Ok(None));
 }
 
