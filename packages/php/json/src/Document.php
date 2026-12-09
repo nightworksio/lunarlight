@@ -77,7 +77,7 @@ final readonly class Document
     }
 
     /** The value of the last member of `object` with the key `key`. */
-    private static function member(Node $object, string $key): ?Node
+    private static function member(Node $object, #[SensitiveParameter] string $key): ?Node
     {
         $found = null;
         foreach ($object->children as $member) {

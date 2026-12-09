@@ -13,8 +13,8 @@ use SensitiveParameter;
  */
 final readonly class Pointer
 {
-    /** @param list<string> $tokens */
-    private function __construct(private array $tokens) {}
+    /** @param list<string> $parts */
+    private function __construct(#[SensitiveParameter] private array $parts) {}
 
     /** The pointer to the whole document. */
     public static function root(): self
@@ -59,7 +59,7 @@ final readonly class Pointer
     /** The pointer one token deeper: `token` is a key or an index, as it reads. */
     public function child(#[SensitiveParameter] string $token): self
     {
-        return new self([...$this->tokens, $token]);
+        return new self([...$this->parts, $token]);
     }
 
     /**
@@ -69,13 +69,13 @@ final readonly class Pointer
      */
     public function tokens(): array
     {
-        return $this->tokens;
+        return $this->parts;
     }
 
     /** Whether it names the whole document. */
     public function isRoot(): bool
     {
-        return $this->tokens === [];
+        return $this->parts === [];
     }
 
     /** The pointer as RFC 6901 writes it, each token escaped. */
@@ -83,13 +83,13 @@ final readonly class Pointer
     {
         return implode('', array_map(
             static fn(string $token): string => '/' . strtr($token, ['~' => '~0', '/' => '~1']),
-            $this->tokens,
+            $this->parts,
         ));
     }
 
     /** @return array{tokens: int} */
     public function __debugInfo(): array
     {
-        return ['tokens' => \count($this->tokens)];
+        return ['tokens' => \count($this->parts)];
     }
 }

@@ -32,6 +32,7 @@ final readonly class NewValue
         private bool $truth = false,
         #[SensitiveParameter]
         string $text = '',
+        #[SensitiveParameter]
         private array $items = [],
         #[SensitiveParameter]
         array $members = [],
@@ -52,7 +53,7 @@ final readonly class NewValue
     }
 
     /** A number, as it is to be written: `-0`, `12`, `1.50`, `6.02e23`. */
-    public static function number(string $written): self
+    public static function number(#[SensitiveParameter] string $written): self
     {
         return new self('number', text: $written);
     }
@@ -64,7 +65,7 @@ final readonly class NewValue
     }
 
     /** @param list<NewValue> $items */
-    public static function array(array $items): self
+    public static function array(#[SensitiveParameter] array $items): self
     {
         return new self('array', items: $items);
     }
