@@ -47,6 +47,25 @@ pub(super) fn run(text: &str, at: usize, wanted: impl Fn(u8) -> bool) -> usize {
     after(at, rest.iter().take_while(|&&next| wanted(next)).count())
 }
 
+/// Where the `close` is that closes a bracket opened just before `from`,
+/// within `to`, each `open` between opening one more: the one way the
+/// syntaxes here pair their brackets. The brackets are ASCII, so no byte of
+/// another character is taken for one.
+pub(super) fn closing(text: &str, from: usize, to: usize, [open, close]: [u8; 2]) -> Option<usize> {
+    let mut depth = 1_usize;
+    for (offset, next) in text.as_bytes().get(from..to)?.iter().enumerate() {
+        if *next == open {
+            depth = after(depth, 1);
+        } else if *next == close {
+            depth = depth.saturating_sub(1);
+            if depth == 0 {
+                return Some(after(from, offset));
+            }
+        }
+    }
+    None
+}
+
 /// The argument the digits of `span` in `text` name, which is at most
 /// [`MOST_PLACEHOLDERS`]. `placeholder` is the span of the placeholder they
 /// are in, which a refusal is about.

@@ -1,8 +1,8 @@
 //! Python's `str.format`, read as `CPython` reads a format string.
 
 use super::printf::Numbering;
-use super::scan::{Found, Read, after, bounded, byte, char_end, position, refused, slice};
-use super::{Placeholder, PlaceholderErrorKind, PlaceholderKind};
+use super::scan::{Found, Read, after, bounded, byte, char_end, closing, refused, slice};
+use super::{MOST_PLACEHOLDERS, Placeholder, PlaceholderErrorKind, PlaceholderKind};
 use crate::Span;
 
 /// How deep a field may be: one in a format spec is read, one in its spec
@@ -107,10 +107,13 @@ impl<'t> Reading<'t> {
         }
         let mut nested = None;
         if let Some(spec_start) = spec {
-            let Some((spec_end, braces)) = spec_end(text, spec_start, to) else {
+            // Python counts the braces of a spec, and reads the fields in
+            // it after.
+            let Some(spec_end) = closing(text, spec_start, to, *b"{}") else {
                 return unterminated();
             };
             close = spec_end;
+            let braces = slice(text, spec_start..spec_end).contains('{');
             nested = braces.then_some(spec_start..spec_end);
         }
         let end = after(close, 1);
@@ -150,8 +153,10 @@ impl<'t> Reading<'t> {
         let argument = written.get(..length).unwrap_or_default();
         let kind = if argument.is_empty() {
             PlaceholderKind::Next(self.numbering.ordered(span)?)
-        } else if argument.bytes().all(|digit| digit.is_ascii_digit()) {
-            let place = position(text, name.start..after(name.start, length), span.clone())?;
+        } else if let Some(place) = number(argument) {
+            if place > MOST_PLACEHOLDERS {
+                return refused(PlaceholderErrorKind::TooLarge, span.clone());
+            }
             self.numbering.named(span)?;
             PlaceholderKind::Positional(place)
         } else {
@@ -176,8 +181,9 @@ fn accessed(accessor: &str) -> Option<()> {
                 }
                 after_dot.get(length..)?
             }
+            // Python refuses an empty key as it does an empty attribute.
             '[' => {
-                let close = rest.find(']')?;
+                let close = rest.find(']').filter(|close| *close > 1)?;
                 rest.get(after(close, 1)..)?
             }
             _ => return None,
@@ -186,27 +192,28 @@ fn accessed(accessor: &str) -> Option<()> {
     Some(())
 }
 
-/// Where the `}` that closes the spec from `from` is, within `to`, and
-/// whether there are fields within it: Python counts its braces, and reads
-/// the fields only after.
-fn spec_end(text: &str, from: usize, to: usize) -> Option<(usize, bool)> {
-    let mut count = 1_usize;
-    let mut braces = false;
-    let mut at = from;
-    loop {
-        match byte(text, at).filter(|_| at < to)? {
-            b'{' => {
-                braces = true;
-                count = after(count, 1);
-            }
-            b'}' => {
-                count = count.saturating_sub(1);
-                if count == 0 {
-                    return Some((at, braces));
-                }
-            }
-            _ => {}
-        }
-        at = char_end(text, at);
-    }
+/// The first of each run of ten decimal digits Unicode 16 has, from `0`
+/// to `9`, as `CPython` 3.14 takes them for a field's index.
+const ZEROS: [u32; 76] = [
+    0x30, 0x660, 0x6F0, 0x7C0, 0x966, 0x9E6, 0xA66, 0xAE6, 0xB66, 0xBE6, 0xC66, 0xCE6, 0xD66,
+    0xDE6, 0xE50, 0xED0, 0xF20, 0x1040, 0x1090, 0x17E0, 0x1810, 0x1946, 0x19D0, 0x1A80, 0x1A90,
+    0x1B50, 0x1BB0, 0x1C40, 0x1C50, 0xA620, 0xA8D0, 0xA900, 0xA9D0, 0xA9F0, 0xAA50, 0xABF0, 0xFF10,
+    0x104A0, 0x10D30, 0x10D40, 0x11066, 0x110F0, 0x11136, 0x111D0, 0x112F0, 0x11450, 0x114D0,
+    0x11650, 0x116C0, 0x116D0, 0x116DA, 0x11730, 0x118E0, 0x11950, 0x11BF0, 0x11C50, 0x11D50,
+    0x11DA0, 0x11F50, 0x16130, 0x16A60, 0x16AC0, 0x16B50, 0x16D70, 0x1CCF0, 0x1D7CE, 0x1D7D8,
+    0x1D7E2, 0x1D7EC, 0x1D7F6, 0x1E140, 0x1E2F0, 0x1E4F0, 0x1E5F1, 0x1E950, 0x1FBF0,
+];
+
+/// The number an argument's name of decimal digits alone is, of any
+/// script, as `CPython` reads `{٣}` as `{3}`; past [`MOST_PLACEHOLDERS`]
+/// it stays past it.
+fn number(name: &str) -> Option<usize> {
+    name.chars().try_fold(0_usize, |number, character| {
+        let code = u32::from(character);
+        let digit = ZEROS
+            .iter()
+            .find_map(|zero| code.checked_sub(*zero).filter(|digit| *digit < 10))?;
+        let digit = usize::try_from(digit).ok()?;
+        Some(number.saturating_mul(10).saturating_add(digit))
+    })
 }
