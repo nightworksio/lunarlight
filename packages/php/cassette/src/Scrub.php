@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Cassette;
 
 use Closure;
+use LogicException;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Cassette\Internal\Credentials;
 use Lunarlight\Cassette\Internal\Document;
@@ -181,6 +182,26 @@ final class Scrub
             'headers' => $this->headers,
             'longest' => $this->longest,
         ];
+    }
+
+    /**
+     * The secrets it knows would be written with it, so there is no serialised scrub.
+     *
+     * @return never
+     */
+    public function __serialize(): array
+    {
+        throw new LogicException('a scrub is not serialised: the secrets it knows would be written with it');
+    }
+
+    /**
+     * Nor is one made from a serialised text, which could hold anything at all.
+     *
+     * @param array<mixed> $data
+     */
+    public function __unserialize(#[SensitiveParameter] array $data): never
+    {
+        throw new LogicException('a scrub is not unserialised: make it with new Scrub');
     }
 
     /** @param Closure(self): void $change */

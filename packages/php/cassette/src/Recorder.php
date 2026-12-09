@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Cassette;
 
 use DateTimeImmutable;
+use LogicException;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Cassette\Internal\Address;
 use Lunarlight\Cassette\Internal\Text;
@@ -145,6 +146,27 @@ final class Recorder implements Http
     public function __debugInfo(): array
     {
         return ['inner' => $this->inner];
+    }
+
+    /**
+     * What it recorded is not scrubbed yet, and the secrets it knows are kept with it, so there
+     * is no serialised recorder: {@see Recorder::cassette()} is what may be written.
+     *
+     * @return never
+     */
+    public function __serialize(): array
+    {
+        throw new LogicException('a recorder is not serialised: write its cassette, which is scrubbed');
+    }
+
+    /**
+     * Nor is one made from a serialised text, which could hold anything at all.
+     *
+     * @param array<mixed> $data
+     */
+    public function __unserialize(#[SensitiveParameter] array $data): never
+    {
+        throw new LogicException('a recorder is not unserialised: make it with new Recorder');
     }
 
     private function exchange(Asked $request, Answered|Failure $answer, DateTimeImmutable $began): Exchange

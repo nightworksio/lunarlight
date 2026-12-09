@@ -6,6 +6,7 @@ namespace Lunarlight\Cassette\Tests;
 
 use DateTimeImmutable;
 use Exception;
+use LogicException;
 use Lunarlight\Cassette\Answered;
 use Lunarlight\Cassette\Asked;
 use Lunarlight\Cassette\Body;
@@ -14,6 +15,7 @@ use Lunarlight\Cassette\Exchange;
 use Lunarlight\Cassette\Received;
 use Lunarlight\Cassette\Recorder;
 use Lunarlight\Cassette\Replay;
+use Lunarlight\Cassette\Scrub;
 use Lunarlight\Cassette\Sent;
 use Lunarlight\Clock\StoppedClock;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -53,6 +55,7 @@ final class HeldTest extends TestCase
         yield 'a cassette' => [new Cassette([$exchange])];
         yield 'a recorder that has sent one' => [$recorder];
         yield 'a replay of one' => [new Replay(new Cassette([$exchange]))];
+        yield 'a scrub that knows one' => [(new Scrub())->knowing(self::KEY)->replacing(self::KEY, 'gone')];
     }
 
     #[DataProvider('holders')]
@@ -71,8 +74,26 @@ final class HeldTest extends TestCase
     public function testNothingThatHoldsOneIsSerialised(object $holder): void
     {
         $this->expectException(Exception::class);
-        $this->expectExceptionMessage("Serialization of 'SensitiveParameterValue' is not allowed");
+        $this->expectExceptionMessageMatches(
+            "/^(Serialization of 'SensitiveParameterValue' is not allowed|a [a-z]+ is not serialised: .+)$/D",
+        );
         serialize($holder);
+    }
+
+    /** @return iterable<string, array{class-string}> */
+    public static function serialisedHolders(): iterable
+    {
+        yield 'a recorder' => [Recorder::class];
+        yield 'a scrub' => [Scrub::class];
+    }
+
+    /** One made from a serialised text could hold anything at all, so none is. */
+    #[DataProvider('serialisedHolders')]
+    public function testNothingThatHoldsOneIsMadeFromASerialisedText(string $class): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessageMatches('/^a [a-z]+ is not unserialised: make it with new [A-Za-z]+$/D');
+        unserialize('O:' . \strlen($class) . ":\"{$class}\":0:{}");
     }
 
     public function testATraceThroughOneDoesNotShowIt(): void
