@@ -1,5 +1,6 @@
 // A forge's API, the repositories below it, and what is asked of them.
 
+import { utf8 } from '@nightworksio/lunarlight-bytes';
 import { quoted } from '@nightworksio/lunarlight-json';
 import { Base, type HttpRequest, type Plain } from '@nightworksio/lunarlight-http';
 import { SecretText } from '@nightworksio/lunarlight-secret';
@@ -51,8 +52,6 @@ const GITLAB_DRAFT = 'Draft: ';
 
 /** What a Forgejo pull request's title of a draft starts with, which is how one is opened as a draft. */
 const FORGEJO_DRAFT = 'WIP: ';
-
-const ENCODER = new TextEncoder();
 
 /**
  * A forge's API: where it answers, the token each request carries, who it says asks, and the
@@ -181,7 +180,7 @@ export class Api {
             ? names.length >= 2 && names.length <= MOST_GITLAB_NAMES
             : names.length === 2;
         const named = names.every((name) => !['', '.', '..'].includes(name));
-        if (ENCODER.encode(path).length > MOST_PATH || !counted || !named) {
+        if (utf8(path).length > MOST_PATH || !counted || !named) {
             throw new ForgeError('bad_repository');
         }
         const url = gitlab
@@ -722,7 +721,7 @@ function blank(text: string): boolean {
 /** `text` with every byte of its UTF-8 but those `kept` holds escaped, as `%` and two capitals. */
 function percentEncoded(text: string, kept: RegExp): string {
     let encoded = '';
-    for (const byte of ENCODER.encode(text)) {
+    for (const byte of utf8(text)) {
         const character = String.fromCodePoint(byte);
         encoded += kept.test(character)
             ? character
@@ -742,7 +741,7 @@ function escaped(name: string): string {
  * @throws {ForgeError} `bad_name` where it is empty, `.` or `..`, or longer than {@link MOST_NAME}
  */
 function segment(name: string): string {
-    if (['', '.', '..'].includes(name) || ENCODER.encode(name).length > MOST_NAME) {
+    if (['', '.', '..'].includes(name) || utf8(name).length > MOST_NAME) {
         throw new ForgeError('bad_name');
     }
     return escaped(name);
@@ -755,7 +754,7 @@ function segment(name: string): string {
  * @throws {ForgeError} `bad_name` where it is empty or longer than {@link MOST_NAME}
  */
 function queried(name: string): string {
-    if (name === '' || ENCODER.encode(name).length > MOST_NAME) {
+    if (name === '' || utf8(name).length > MOST_NAME) {
         throw new ForgeError('bad_name');
     }
     return percentEncoded(name, /^[A-Za-z0-9*\-._ ]$/).replaceAll(' ', '+');
