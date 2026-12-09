@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Locale\Internal;
 
+use Lunarlight\Bytes\Lists;
 use SensitiveParameter;
 
 /**
@@ -71,7 +72,7 @@ final class Registry
         if ($kind === 'language' && \strlen($subtag) === 3) {
             $holds = static fn(#[SensitiveParameter] string $bitmap): bool => self::holds($bitmap, $subtag);
 
-            return array_any(self::words('subtags', 'language-3'), $holds);
+            return Lists::any(self::words('subtags', 'language-3'), $holds);
         }
 
         return \in_array($subtag, self::words('subtags', $kind), true);

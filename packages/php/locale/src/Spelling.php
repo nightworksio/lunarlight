@@ -156,8 +156,13 @@ enum Spelling: string
         // gettext's modifier names a script, which follows the language, or a variant, which
         // follows the rest.
         if ($modifier !== null) {
-            $names = static fn(#[SensitiveParameter] string $named): bool => strcasecmp($named, $modifier) === 0;
-            $script = array_find_key(self::SCRIPTS, $names);
+            $script = null;
+            foreach (self::SCRIPTS as $code => $named) {
+                if (strcasecmp($named, $modifier) === 0) {
+                    $script = $code;
+                    break;
+                }
+            }
             if ($script !== null) {
                 $subtags[] = $script;
             } elseif (Subtags::variant($modifier)) {
@@ -285,7 +290,7 @@ enum Spelling: string
     private static function hyphenated(#[SensitiveParameter] string $text, string $separator): string
     {
         $hyphened = static fn(#[SensitiveParameter] string $subtag): bool => str_contains($subtag, '-');
-        $subtag = array_find(explode($separator, $text), $hyphened);
+        $subtag = Lists::find(explode($separator, $text), $hyphened);
         if ($subtag !== null) {
             throw new TagError(Fault::Malformed, $subtag);
         }

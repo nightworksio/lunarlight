@@ -136,7 +136,7 @@ final class Languages
     public static function fallbacks(#[SensitiveParameter] array $tags): array
     {
         return Extension::answers('locale')
-            ? array_map(Tag::fromNative(...), NativeLanguages::fallbacks(self::tags($tags)))
+            ? Lists::map(Tag::fromNative(...), NativeLanguages::fallbacks(self::tags($tags)))
             : self::shorterTags($tags);
     }
 
