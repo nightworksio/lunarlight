@@ -380,7 +380,11 @@ in the order below, side by side where their files are disjoint.
       port's contract.
 - [ ] **P8.17 `codegen`.** (agent: `lunarlight-extractor`, M) Identifier
       casing, reserved words and string literals per language, and an
-      indenting writer with doc comments, with vectors.
+      indenting writer with doc comments, with vectors. The owner's
+      choices: a generated name is ASCII, any other character parting its
+      words; one casing in every language (`HttpServer`); and Python is a
+      language it writes for, beside Rust, TypeScript and PHP. The PHP and
+      TS packages are in the tree.
 - [ ] **P8.18 OCI Distribution and forge clients.** (agent:
       `lunarlight-extractor`, L) Requests as values: an OCI registry (token
       challenge, tags, manifests, blobs, pushing an artifact), and GitHub,
