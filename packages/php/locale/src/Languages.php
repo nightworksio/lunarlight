@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Locale;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Extension;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Locale\Internal\Subtags;
@@ -93,8 +94,8 @@ final class Languages
     {
         // The canonical form goes first, because it is the more specific of the two: `zh-yue-HK`
         // is `yue-HK`. As it is written it may still find `zh`.
-        $canonical = array_map(static fn(Tag $tag): string => (string) $tag->canonical(), $available);
-        $written = array_map(strval(...), $available);
+        $canonical = Lists::map(static fn(Tag $tag): string => (string) $tag->canonical(), $available);
+        $written = Lists::map(strval(...), $available);
         foreach ($ranges as $range) {
             $at = self::nearest($range->canonical(), $canonical) ?? self::nearest((string) $range, $written);
             if ($at !== null) {
@@ -228,7 +229,7 @@ final class Languages
      */
     public static function handed(NativeTag $chosen, #[SensitiveParameter] array $available): Tag
     {
-        $tag = array_find($available, static fn(Tag $tag): bool => $tag->native() === $chosen);
+        $tag = Lists::find($available, static fn(Tag $tag): bool => $tag->native() === $chosen);
         \assert($tag !== null, 'the extension chooses among the tags it is handed');
 
         return $tag;

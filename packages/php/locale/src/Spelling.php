@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Locale;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Extension;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Locale\Internal\Subtags;
@@ -171,7 +172,7 @@ enum Spelling: string
         $subtags[] = $territory;
         $subtags[] = $variant;
 
-        return implode('-', array_filter($subtags, static fn(
+        return implode('-', Lists::filter($subtags, static fn(
             #[SensitiveParameter]
             ?string $subtag,
         ): bool => $subtag !== null));

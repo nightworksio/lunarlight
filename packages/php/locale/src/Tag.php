@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Locale;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Extension;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Locale\Internal\Likely;
@@ -331,7 +332,7 @@ final readonly class Tag implements Stringable
             self::lower($this->rest()),
         ];
 
-        return implode('-', array_filter($subtags, static fn(
+        return implode('-', Lists::filter($subtags, static fn(
             #[SensitiveParameter]
             ?string $subtag,
         ): bool => $subtag !== null));

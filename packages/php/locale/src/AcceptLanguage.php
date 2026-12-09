@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Locale;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Extension;
 use Lunarlight\Native\Locale\AcceptLanguage as NativeAcceptLanguage;
 use SensitiveParameter;
@@ -38,7 +39,7 @@ final readonly class AcceptLanguage
      * {@see AcceptLanguage::MOST_ENTRIES}, the empty ones counted: a request is not refused for the
      * language it asks for.
      */
-    public static function read(string $header): self
+    public static function read(#[SensitiveParameter] string $header): self
     {
         return Extension::answers('locale')
             ? self::fromNative(NativeAcceptLanguage::read($header))
@@ -56,7 +57,7 @@ final readonly class AcceptLanguage
     }
 
     /** What {@see AcceptLanguage::read()} answers, by the package's own code. */
-    private static function own(string $header): self
+    private static function own(#[SensitiveParameter] string $header): self
     {
         $entries = [];
         foreach (\array_slice(explode(',', $header), 0, self::MOST_ENTRIES) as $text) {
@@ -65,7 +66,7 @@ final readonly class AcceptLanguage
                 $entries[] = $entry;
             }
         }
-        usort($entries, static fn(
+        $entries = Lists::sorted($entries, static fn(
             #[SensitiveParameter]
             array $one,
             #[SensitiveParameter]
@@ -117,7 +118,7 @@ final readonly class AcceptLanguage
         if ($this->native === null) {
             return Languages::lookup(
                 $this->ranges,
-                array_filter($available, fn(Tag $tag): bool => !$this->refuses($tag)),
+                Lists::filter($available, fn(Tag $tag): bool => !$this->refuses($tag)),
             );
         }
         $chosen = $this->native->lookup(Languages::tags($available));
@@ -144,7 +145,7 @@ final readonly class AcceptLanguage
      */
     private static function lengths(#[SensitiveParameter] array $ranges, Tag $tag): array
     {
-        $matching = array_filter($ranges, static fn(Range $range): bool => $range->matches($tag));
+        $matching = Lists::filter($ranges, static fn(Range $range): bool => $range->matches($tag));
 
         return array_map(static fn(Range $range): int => \strlen((string) $range), $matching);
     }

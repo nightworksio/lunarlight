@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Locale\Internal;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Locale\Fault;
 use Lunarlight\Locale\Tag;
 use Lunarlight\Locale\TagError;
@@ -54,7 +55,7 @@ final readonly class LanguageId
         }
         $variants = $tag->variants();
         sort($variants, SORT_STRING);
-        $rest = implode('-', array_filter(
+        $rest = implode('-', Lists::filter(
             [$tag->extensions(), $tag->privateUse()],
             static fn(#[SensitiveParameter] ?string $part): bool => $part !== null,
         ));
@@ -77,7 +78,7 @@ final readonly class LanguageId
     {
         $subtags = [$this->language ?? 'und', $this->script, $this->region, ...$this->variants, $this->rest];
 
-        return Tag::read(implode('-', array_filter($subtags, static fn(
+        return Tag::read(implode('-', Lists::filter($subtags, static fn(
             #[SensitiveParameter]
             ?string $subtag,
         ): bool => $subtag !== null)));
