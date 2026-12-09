@@ -76,6 +76,8 @@ mod log;
 #[cfg(feature = "problem")]
 mod problem;
 mod summary;
+#[cfg(test)]
+mod tables;
 pub mod results;
 pub mod workflow;
 

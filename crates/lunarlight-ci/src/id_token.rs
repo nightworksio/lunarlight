@@ -34,7 +34,7 @@ pub const MOST_ID_TOKEN_BYTES: usize = 16 * 1024;
 
 /// The most bytes of a CI's answer to a request for a token that are read:
 /// the token, twice over for the JSON around it.
-const MOST_ANSWER_BYTES: usize = MOST_ID_TOKEN_BYTES * 2;
+pub(crate) const MOST_ANSWER_BYTES: usize = MOST_ID_TOKEN_BYTES * 2;
 
 /// Where GitHub Actions takes a job's requests for ID tokens. It is set
 /// only where the job is granted `id-token: write`.

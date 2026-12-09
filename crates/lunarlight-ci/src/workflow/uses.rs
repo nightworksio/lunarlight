@@ -255,6 +255,12 @@ pub struct UsesError {
 }
 
 impl UsesError {
+    /// A refusal of `kind`, for the tables the twins read.
+    #[cfg(test)]
+    pub(crate) const fn of(kind: UsesKind) -> Self {
+        Self { kind }
+    }
+
     /// Why.
     #[must_use]
     pub const fn reason(&self) -> UsesKind {

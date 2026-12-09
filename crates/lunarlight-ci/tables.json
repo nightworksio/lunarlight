@@ -1,0 +1,84 @@
+{
+  "AZURE_ACCESS_TOKEN": "SYSTEM_ACCESSTOKEN",
+  "AZURE_API_VERSION": "7.1",
+  "AZURE_REQUEST_URL": "SYSTEM_OIDCREQUESTURI",
+  "AZURE_SERVICE_CONNECTION": "AZURESUBSCRIPTION_SERVICE_CONNECTION_ID",
+  "CIRCLECI_TOKENS": [
+    "CIRCLE_OIDC_TOKEN_V2",
+    "CIRCLE_OIDC_TOKEN"
+  ],
+  "CIS": [
+    [
+      "forgejo_actions",
+      "Forgejo Actions"
+    ],
+    [
+      "gitea_actions",
+      "Gitea Actions"
+    ],
+    [
+      "github_actions",
+      "GitHub Actions"
+    ],
+    [
+      "gitlab_ci",
+      "GitLab CI"
+    ],
+    [
+      "buildkite",
+      "Buildkite"
+    ],
+    [
+      "circleci",
+      "CircleCI"
+    ],
+    [
+      "azure_pipelines",
+      "Azure Pipelines"
+    ],
+    [
+      "bitbucket_pipelines",
+      "Bitbucket Pipelines"
+    ],
+    [
+      "jenkins",
+      "Jenkins"
+    ]
+  ],
+  "GITHUB_REQUEST_TOKEN": "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
+  "GITHUB_REQUEST_URL": "ACTIONS_ID_TOKEN_REQUEST_URL",
+  "ID_TOKEN_KINDS": [
+    "no_ci",
+    "unsupported",
+    "unnamed",
+    "not_set",
+    "not_granted",
+    "address",
+    "refused",
+    "too_long",
+    "unanswered",
+    "unreadable",
+    "audience",
+    "unreachable"
+  ],
+  "MOST_ID_TOKEN_ANSWER_BYTES": 32768,
+  "MOST_ID_TOKEN_BYTES": 16384,
+  "USES_KINDS": [
+    [
+      "empty",
+      "uses names nothing"
+    ],
+    [
+      "expression",
+      "uses holds an expression, which a runner does not evaluate there"
+    ],
+    [
+      "no_reference",
+      "uses names an action with no ref after an @"
+    ],
+    [
+      "malformed",
+      "uses is not owner/repository[/path]@ref, ./path or docker://image"
+    ]
+  ]
+}
