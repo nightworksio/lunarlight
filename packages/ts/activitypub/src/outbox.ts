@@ -79,9 +79,11 @@ export async function sign(
     const name: Named = key.kind === 'rsa' ? 'rsa-sha256' : 'hs2019';
     let dated = replacing(request, 'Date', SecretText.of(written(now)));
     const covered = ['(request-target)', 'host', 'date'];
-    const body = exposedBody(dated) ?? '';
-    if (body !== '') {
-        dated = replacing(dated, 'Digest', SecretText.of(await digestField('sha-256', utf8(body))));
+    // A body is digested as the bytes it is sent as: a text as its UTF-8, bytes as they are.
+    const sent = exposedBody(dated);
+    const body = typeof sent === 'string' ? utf8(sent) : sent;
+    if (body !== undefined && body.length > 0) {
+        dated = replacing(dated, 'Digest', SecretText.of(await digestField('sha-256', body)));
         covered.push('digest');
         if (headerIn(dated, 'content-type') !== undefined) {
             covered.push('content-type');

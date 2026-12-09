@@ -57,8 +57,13 @@ function received(request: HttpRequest): {
             ['Host', 'inbox.example'],
             ...request.headers.map(([name, value]) => [name, value.expose()] as [string, string]),
         ],
-        body: new TextEncoder().encode(exposedBody(request) ?? ''),
+        body: bytesOf(exposedBody(request)),
     };
+}
+
+/** A request's body as the bytes it is sent as: a text as its UTF-8, bytes as they are. */
+function bytesOf(body: string | Uint8Array | undefined): Uint8Array {
+    return typeof body === 'string' ? new TextEncoder().encode(body) : (body ?? new Uint8Array());
 }
 
 const owned = new Owned(KEY, ACTOR, PublicKey.fromPem(PEM));
