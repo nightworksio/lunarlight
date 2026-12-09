@@ -867,6 +867,12 @@ the architecture table lands with the crate.
       choice: ranges and canonical addresses are a component of their
       own, which `http` and `egress` use. The hard part: an IPv4 address
       written inside an IPv6 one, and IANA's registry, which grows.
+      As built (2026-12-09): a range with host bits set is refused
+      (`around` masks on purpose), a zone id is refused, an IPv4-mapped
+      address matches as IPv4, and `egress` also refuses `lan` and
+      `localdomain` by default. `http` takes no dependency on `ip`: its
+      jar's and `Base`'s host tests are looser on purpose, so only
+      `egress` reads addresses through it.
 - [ ] **P9.24 `redact`: more token shapes.** (agent:
       `lunarlight-extractor`, S) The shapes of Anthropic, OpenAI, Linear,
       npm, Shopify, SendGrid and Cloudflare keys, and an IBAN or a Dutch
