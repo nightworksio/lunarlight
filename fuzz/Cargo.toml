@@ -42,6 +42,7 @@ lunarlight-oci = { path = "../crates/lunarlight-oci" }
 # targets fill with the fuzzer's own bytes.
 lunarlight-rand = { path = "../crates/lunarlight-rand" }
 lunarlight-redact = { path = "../crates/lunarlight-redact" }
+lunarlight-schedule = { path = "../crates/lunarlight-schedule" }
 lunarlight-secret = { path = "../crates/lunarlight-secret" }
 lunarlight-signature = { path = "../crates/lunarlight-signature" }
 lunarlight-sse = { path = "../crates/lunarlight-sse" }
@@ -285,6 +286,15 @@ bench = false
 [[bin]]
 name = "sse_feed"
 path = "fuzz_targets/sse_feed.rs"
+test = false
+doc = false
+bench = false
+
+# A cron expression and a quiet window read from any text, and the instants
+# and the stretches they give, on zones whose clocks change.
+[[bin]]
+name = "schedule_read"
+path = "fuzz_targets/schedule_read.rs"
 test = false
 doc = false
 bench = false

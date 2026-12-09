@@ -1,0 +1,66 @@
+//! Every reader of `lunarlight_schedule` never stops the process, and what
+//! it finds holds on every text the fuzzer writes: a text read as a cron
+//! expression and as a quiet window is read or refused with a kind; the
+//! instants an expression fires at come one after another, each a minute it
+//! names or the instant the clocks jump over one; and the stretch of a
+//! window ends after the instant it was asked about, holding it exactly
+//! where the window does. The zones are POSIX rules whose clocks go forward
+//! and back, by an hour and by half of one, so no database is needed.
+
+#![no_main]
+
+use jiff::tz::TimeZone;
+use jiff::{SignedDuration, Timestamp};
+use libfuzzer_sys::arbitrary::{self, Arbitrary};
+use libfuzzer_sys::fuzz_target;
+use lunarlight_schedule::{Cron, Quiet, Schedule};
+
+/// Zones whose clocks change in each way: never, by an hour in either
+/// hemisphere, and by half an hour.
+const ZONES: [&str; 4] = [
+    "UTC0",
+    "CET-1CEST,M3.5.0,M10.5.0/3",
+    "AEST-10AEDT,M10.1.0,M4.1.0/3",
+    "<+1030>-10:30<+11>-11,M10.1.0,M4.1.0",
+];
+
+/// The seconds from `jiff`'s first instant to its last.
+const SPAN: i64 = 253_402_207_200 + 377_705_023_201;
+
+#[derive(Debug, Arbitrary)]
+struct Input {
+    text: String,
+    zone: u8,
+    after: i64,
+    count: u8,
+}
+
+fuzz_target!(|input: Input| {
+    let zone = TimeZone::posix(ZONES[usize::from(input.zone) % ZONES.len()]).expect("a POSIX rule");
+    let after = Timestamp::from_second(input.after.rem_euclid(SPAN) - 377_705_023_201)
+        .expect("an instant jiff holds");
+    match Cron::parse(&input.text) {
+        Ok(cron) => {
+            let schedule = Schedule::new(cron, zone.clone());
+            let mut last = after;
+            for at in schedule.fires(after).take(usize::from(input.count % 8)) {
+                assert!(at > last, "{at} is not after {last}");
+                let jumped = at
+                    .checked_sub(SignedDuration::from_secs(1))
+                    .is_ok_and(|before| zone.to_offset(at) != zone.to_offset(before));
+                assert!(cron.names(zone.to_datetime(at)) || jumped, "{at}");
+                last = at;
+            }
+        }
+        Err(error) => assert!(!error.kind().is_empty()),
+    }
+    match Quiet::parse(&input.text, zone) {
+        Ok(window) => {
+            if let Some(stretch) = window.stretch(after) {
+                assert!(stretch.end() > after && stretch.start() < stretch.end());
+                assert_eq!(window.holds(after), stretch.holds(after));
+            }
+        }
+        Err(error) => assert!(!error.kind().is_empty()),
+    }
+});
