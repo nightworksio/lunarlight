@@ -617,6 +617,9 @@ the architecture table lands with the crate.
       writes; GitHub's several-file commits write each file as 100644;
       a sticky comment whose marker is not found within the listing
       limits is posted anew.
+      `store-forge` retries a refused write at once, at most five times,
+      and escapes every byte of a key but `a-z 0-9 - _`, capitals
+      included, so a checkout is right on any file system.
 - [ ] **P9.4 `token`: short signed tokens.** (agent:
       `lunarlight-extractor`, then `lunarlight-bindings`, M) A new L2
       component with PHP and TS twins, for Reef's R5.2 and four other
@@ -683,6 +686,10 @@ the architecture table lands with the crate.
       hard part: an ECDSA signature is random, so the vectors verify one
       rather than compare its bytes; Apple refuses a `sub` of any other
       form; and the private key never prints.
+      Confirmed (2026-12-09): which push hosts to trust is the caller's,
+      through `Endpoint::host`; any 2xx answer is created; TypeScript's
+      `HttpRequest` body takes bytes, so a push request is an
+      `HttpRequest` in every language.
 - [ ] **P9.8 `crawl`: robots.txt and sitemaps.** (agent:
       `lunarlight-extractor`, then `lunarlight-bindings`, M) A new L2
       component with PHP and TS twins: robots.txt (RFC 9309) read within
