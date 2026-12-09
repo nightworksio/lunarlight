@@ -15,15 +15,8 @@ mod runner {
         AcceptLanguage, Range, Spelling, Tag, TagError, fallbacks, filter, is_iso_639_1, lookup,
         shortened,
     };
-    use lunarlight_testkit::vectors::answer_every;
+    use lunarlight_testkit::vectors::{Vector, answer_vectors};
     use serde_json::{Value, json};
-
-    /// Every vector under `vectors/locale/`, as its case and its text, read
-    /// when the test runs.
-    fn vectors() -> Vec<(String, String)> {
-        let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/locale");
-        lunarlight_testkit::vectors::read(directory).unwrap()
-    }
 
     fn texts(value: &Value) -> Vec<&str> {
         value
@@ -259,11 +252,11 @@ mod runner {
 
     #[test]
     fn every_vector_is_answered() {
-        answer_every(vectors(), |text| {
-            let mut vector: Value = serde_json::from_str(&text).unwrap();
-            let answer = json!({ "ok": answer(&vector["input"]) });
-            (vector["expect"].take(), answer)
-        })
+        answer_vectors(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/locale"),
+            "locale",
+            |vector: Vector| (vector.expect, json!({ "ok": answer(&vector.input) })),
+        )
         .unwrap();
     }
 }
