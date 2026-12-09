@@ -29,7 +29,7 @@ fn each_option_turns_on_its_own_and_keeps_the_rest() {
         (true, true, true)
     );
     assert_eq!(options.limits, limits);
-    assert_eq!((limits.bytes(), limits.depth()), (1, 2));
+    assert_eq!((limits.most_bytes(), limits.most_depth()), (1, 2));
     assert_eq!(options.tags, Tags::Refused);
     let options = options.yaml_tags();
     assert_eq!(options.tags, Tags::Taken);

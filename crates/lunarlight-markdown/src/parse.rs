@@ -78,11 +78,11 @@ pub(crate) fn parse_as(
     parser: &dyn Fn() -> markdown::ParseOptions,
 ) -> Result<Document, Error> {
     let limits = options.limits;
-    if text.len() > limits.bytes() {
+    if text.len() > limits.most_bytes() {
         let kind = Kind::TooLarge {
-            limit: limits.bytes(),
+            limit: limits.most_bytes(),
         };
-        return Err(Error::new(kind, text, limits.bytes()));
+        return Err(Error::new(kind, text, limits.most_bytes()));
     }
     let front_matter = if options.front_matter {
         FrontMatter::find(text)
@@ -99,7 +99,7 @@ pub(crate) fn parse_as(
     guard::stops(&read, parser)?;
     guard::jsx(&read, options)?;
     let root = to_mdast(&read, &parser()).map_err(|message| Error::parser(text, &message))?;
-    let tree = tree::bounded(root, text, limits.depth())?;
+    let tree = tree::bounded(root, text, limits.most_depth())?;
     Ok(Document { tree, front_matter })
 }
 

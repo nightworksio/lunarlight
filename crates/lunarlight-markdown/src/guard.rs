@@ -54,7 +54,7 @@ pub(crate) fn loose(text: &str) -> bool {
 /// opens, and never fewer. A line ends at `\n`, `\r\n` or `\r`, as
 /// Markdown's lines do.
 pub(crate) fn markers(text: &str, options: &Options) -> Result<(), Error> {
-    let depth = options.limits.depth();
+    let depth = options.limits.most_depth();
     for line in lunarlight_lines::split(text, Ends::All) {
         let mut rest = text.as_bytes().get(line.content).unwrap_or_default();
         let mut count = 0_usize;
@@ -281,7 +281,7 @@ fn blanked<'t>(text: &'t str, ranges: &[Range<usize>]) -> Cow<'t, str> {
 fn parsed(text: &str, parser: &dyn Fn() -> ParseOptions, options: &Options) -> Result<Node, Error> {
     stops(text, parser)?;
     let root = to_mdast(text, &parser()).map_err(|message| Error::parser(text, &message))?;
-    tree::bounded(root, text, options.limits.depth())
+    tree::bounded(root, text, options.limits.most_depth())
 }
 
 /// A JSX element written within a paragraph, a heading or a table cell.

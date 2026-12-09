@@ -220,7 +220,7 @@ impl FrontMatter {
         let written = self.written(text, options.limits)?;
         let read = match self.language {
             Language::Yaml => yaml::fields(written, &options.yaml()),
-            Language::Toml => toml::fields(written, options.limits.depth()),
+            Language::Toml => toml::fields(written, options.limits.most_depth()),
         };
         let mut found =
             read.map_err(|(kind, at)| Error::new(kind, text, self.inner.start.saturating_add(at)))?;
@@ -239,11 +239,11 @@ impl FrontMatter {
 
     /// What is between the fences of `text`, within `limits`.
     fn written<'t>(&self, text: &'t str, limits: Limits) -> Result<&'t str, Error> {
-        if self.inner.len() > limits.bytes() {
-            let at = self.inner.start.saturating_add(limits.bytes());
+        if self.inner.len() > limits.most_bytes() {
+            let at = self.inner.start.saturating_add(limits.most_bytes());
             return Err(Error::new(
                 Kind::TooLarge {
-                    limit: limits.bytes(),
+                    limit: limits.most_bytes(),
                 },
                 text,
                 at,

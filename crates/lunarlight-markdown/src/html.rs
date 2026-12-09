@@ -130,13 +130,13 @@ const MARKUP: [char; 12] = ['\\', '`', '*', '_', '[', ']', '<', '>', '#', '~', '
 const FENCE: usize = 3;
 
 fn read(html: &str, limits: Limits, mut writer: Writer) -> Result<String, Error> {
-    if html.len() > limits.bytes() {
+    if html.len() > limits.most_bytes() {
         let kind = Kind::TooLarge {
-            limit: limits.bytes(),
+            limit: limits.most_bytes(),
         };
-        return Err(Error::new(kind, html, limits.bytes()));
+        return Err(Error::new(kind, html, limits.most_bytes()));
     }
-    let mut reader = Reader::new(html, Options::new(limits.depth()).html());
+    let mut reader = Reader::new(html, Options::new(limits.most_depth()).html());
     loop {
         match reader.read() {
             Ok(Event::Start(element)) => writer.start(&element),
