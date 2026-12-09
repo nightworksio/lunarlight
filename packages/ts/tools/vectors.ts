@@ -79,6 +79,22 @@ export function optional(value: unknown): string | undefined {
 }
 
 /**
+ * What hands out the bytes the hex `drawn` writes, in order, as many as each buffer it fills
+ * holds, and throws once fewer are left, as a source that gives none does: the random bytes a
+ * vector says a message key and a salt were drawn from.
+ */
+export function drawing(drawn: string): (bytes: Uint8Array<ArrayBuffer>) => void {
+    let left = Uint8Array.from(drawn.match(/../g) ?? [], (pair) => Number.parseInt(pair, 16));
+    return (asked) => {
+        if (left.length < asked.length) {
+            throw new RangeError('no more bytes were drawn');
+        }
+        asked.set(left.subarray(0, asked.length));
+        left = left.slice(asked.length);
+    };
+}
+
+/**
  * What went wrong with each vector that `answer` does not answer as expected, a refusal named by its
  * kind and the places `places` reads of it.
  */

@@ -5,7 +5,17 @@ import { join } from 'node:path';
 import { expect, test } from 'vitest';
 
 import { CRATE_ONLY, crateOnlyIn, repository, vectorsOf } from './files.ts';
-import { failures, fields, list, optional, received, sent, text, vector } from './vectors.ts';
+import {
+    drawing,
+    failures,
+    fields,
+    list,
+    optional,
+    received,
+    sent,
+    text,
+    vector,
+} from './vectors.ts';
 
 const written = (input: object, expect: object, more = {}, component = 'a') =>
     vector('a/case.json', JSON.stringify({ component, case: 'case', input, expect, ...more }));
@@ -121,4 +131,18 @@ test('a marker names the vectors below its directory, and one at the top names t
     } finally {
         rmSync(directory, { recursive: true, force: true });
     }
+});
+
+test('drawn bytes are handed out in order, as many as each buffer holds, and no more', () => {
+    const draw = drawing('0a0b0c');
+    const two = new Uint8Array(2);
+    draw(two);
+    expect([...two]).toEqual([10, 11]);
+    const one = new Uint8Array(1);
+    draw(one);
+    expect([...one]).toEqual([12]);
+    draw(new Uint8Array(0));
+    expect(() => {
+        draw(new Uint8Array(1));
+    }).toThrow('no more bytes were drawn');
 });
