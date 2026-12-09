@@ -124,15 +124,13 @@ final class Walker
         if ($event->anchor !== 0) {
             throw new YamlError(Reason::Shared, $this->text, $start);
         }
-        $own = Reading::own($this->text, $start);
-        if ($event->style === Style::Single || $event->style === Style::Double) {
+        $end = match ($event->style) {
+            Style::Literal, Style::Folded => self::trimmed($this->text, $end),
             // The parser's quoted scalar goes on over the comment after its closing quote, which is
             // no part of it.
-            $end = self::closing($this->text, $own);
-        }
-        if ($event->style === Style::Literal || $event->style === Style::Folded) {
-            $end = self::trimmed($this->text, $end);
-        }
+            Style::Single, Style::Double => self::closing($this->text, Reading::own($this->text, $start)),
+            Style::Plain => $end,
+        };
         $last = $this->open[\count($this->open) - 1] ?? null;
         $member = $last?->mapping === true;
         $holder = match (true) {
