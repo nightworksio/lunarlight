@@ -88,6 +88,26 @@ fn a_colon_in_prose_is_no_laravel_placeholder() {
 
 #[test]
 fn printf_reads_c_as_gettext_does() {
+    // The sizes gettext takes for one written as one.
+    assert_eq!(
+        found(
+            Style::Printf,
+            "%qd %Ld %lld %Zu %llf %qf %Lf %lf %b %w32d %wf64x"
+        ),
+        [
+            "%qd|next:1|qd|lld",
+            "%Ld|next:2|Ld|lld",
+            "%lld|next:3|lld|lld",
+            "%Zu|next:4|Zu|zu",
+            "%llf|next:5|llf|Lf",
+            "%qf|next:6|qf|Lf",
+            "%Lf|next:7|Lf|Lf",
+            "%lf|next:8|lf|f",
+            "%b|next:9|b|u",
+            "%w32d|next:10|w32d|w32d",
+            "%wf64x|next:11|wf64x|wf64u",
+        ]
+    );
     assert_eq!(
         found(Style::Printf, "%c %5c"),
         ["%c|next:1|c|c", "%5c|next:2|5c|c"]
@@ -138,11 +158,31 @@ fn printf_reads_c_as_gettext_does() {
 fn printf_takes_the_arguments_of_stars_and_macros() {
     assert_eq!(
         found(Style::Printf, "%*d %.*f"),
-        ["%*d|next:2|*d|*d", "%.*f|next:4|.*f|.*f"]
+        [
+            "%*d|next:2|*d|d",
+            "*|next:1|*|d",
+            "%.*f|next:4|.*f|f",
+            "*|next:3|*|d",
+        ]
     );
     assert_eq!(
-        found(Style::Printf, "%1$*2$.*3$f"),
-        ["%1$*2$.*3$f|positional:1|*2$.*3$f|*2$.*3$f"]
+        found(Style::Printf, "%1$*2$.*3$f %3$*2$d"),
+        [
+            "%1$*2$.*3$f|positional:1|*2$.*3$f|f",
+            "*2$|positional:2|*2$|d",
+            "*3$|positional:3|*3$|d",
+            "%3$*2$d|positional:3|*2$d|d",
+            "*2$|positional:2|*2$|d",
+        ]
+    );
+    assert_eq!(
+        found(Style::Apple, "%*@ %.*@"),
+        [
+            "%*@|next:2|*@|@",
+            "*|next:1|*|d",
+            "%.*@|next:4|.*@|@",
+            "*|next:3|*|d"
+        ]
     );
     assert_eq!(
         found(Style::Printf, "%<PRId64> %<PRIi32> %<PRIxLEAST8>"),
@@ -178,7 +218,10 @@ fn printf_refuses_what_c_gives_no_meaning() {
         ("%ll", "unterminated", 0..3),
         ("%y", "unknown_conversion", 0..2),
         ("%ü", "unknown_conversion", 0..3),
-        ("%q", "unknown_conversion", 0..2),
+        ("%q", "unterminated", 0..2),
+        ("%B", "unknown_conversion", 0..2),
+        ("%w7d", "unknown_conversion", 0..2),
+        ("%wd", "unknown_conversion", 0..2),
         ("%@", "unknown_conversion", 0..2),
         ("%<foo>", "unknown_conversion", 0..6),
         ("%<PRIs64>", "unknown_conversion", 0..9),
@@ -262,7 +305,13 @@ fn python_percent_reads_keys_and_the_order_of_a_tuple() {
     );
     assert_eq!(
         found(Style::PythonPercent, "%*d %.*f %ld"),
-        ["%*d|next:1|*d|*d", "%.*f|next:3|.*f|.*f", "%ld|next:4|ld|d"]
+        [
+            "%*d|next:1|*d|d",
+            "*|next:0|*|d",
+            "%.*f|next:3|.*f|f",
+            "*|next:2|*|d",
+            "%ld|next:4|ld|d",
+        ]
     );
     for (text, kind, span) in [
         ("%(name", "unterminated", 0..6),
@@ -442,12 +491,36 @@ fn i18next_reads_values_formats_and_nestings() {
         ("{{a", "unterminated", 0..3),
         ("$t(a", "unterminated", 0..4),
         ("$t(a(b)", "unterminated", 0..7),
+        // A value in a nesting's options ends before its `)`.
+        ("$t(a {{b) }}", "unterminated", 5..8),
+        ("$t(a, $t(b {{c) }})", "unterminated", 11..14),
         ("{{}}", "empty_name", 0..4),
         ("{{ , number}}", "empty_name", 0..13),
         ("$t()", "empty_name", 0..4),
     ] {
         assert_eq!(refused(Style::I18next, text), (kind, span), "{text}");
     }
+}
+
+#[test]
+fn i18next_reads_a_nesting_within_another_and_values_in_its_options() {
+    assert_eq!(
+        found(
+            Style::I18next,
+            "$t(a, {\"n\": $t(b, {\"m\": {{m}}})}) {{x, Number}}"
+        ),
+        [
+            "$t(a, {\"n\": $t(b, {\"m\": {{m}}})})|linked:a|{\"n\": $t(b, {\"m\": {{m}}})}|-",
+            "$t(b, {\"m\": {{m}}})|linked:b|{\"m\": {{m}}}|-",
+            "{{m}}|named:m||-",
+            "{{x, Number}}|named:x|Number|number",
+        ]
+    );
+    // What the fuzz target found: a value in a nesting's options that runs
+    // past its `)`, which is read as no placeholder holding the other.
+    let text =
+        "$t({!{#RRRRRRRRRRRRRR\u{18}\0\0\0\0\0\0\0R%\0\0\0RRRRRR\\{{{,=)+}}\0\0\0\0\0\0\0)RR$(%";
+    assert_eq!(refused(Style::I18next, text), ("unterminated", 41..46));
 }
 
 #[test]
@@ -471,9 +544,22 @@ fn vue_i18n_reads_names_lists_literals_and_links() {
             "See @:common.save. Or @.lower:name and @:{'key with space'} {'@'} {'it\\'s'}"
         ),
         [
-            "@:common.save|linked:common.save||-",
+            "@:common.save.|linked:common.save.||-",
             "@.lower:name|linked:name|lower|-",
             "@:{'key with space'}|linked:key with space||-",
+        ]
+    );
+    assert_eq!(
+        found(
+            Style::VueI18n,
+            "@:a.b!, @:key(x) @:c@:d @:. {'\\\\ \\' \\u00e9 \\U01F600'}"
+        ),
+        [
+            "@:a.b!,|linked:a.b!,||-",
+            "@:key|linked:key||-",
+            "@:c|linked:c||-",
+            "@:d|linked:d||-",
+            "@:.|linked:.||-",
         ]
     );
     for text in ["mail@example.com", "@.x", "a | b", "@", "100% sure"] {
@@ -491,7 +577,11 @@ fn vue_i18n_reads_names_lists_literals_and_links() {
         ("{'a", "unterminated", 0..3),
         ("{'a' b}", "bad_name", 0..6),
         ("@:", "empty_name", 0..2),
-        ("@:.", "empty_name", 0..2),
+        ("{'\\x'}", "bad_escape", 2..4),
+        ("{'\\u12'}", "bad_escape", 2..6),
+        ("{'\\uD800'}", "bad_escape", 2..8),
+        ("{'\\U110000'}", "bad_escape", 2..10),
+        ("{'a\nb'}", "unterminated", 0..3),
         ("@.:x", "empty_name", 0..3),
         ("@:{name}", "bad_name", 0..8),
         ("{1025}", "too_large", 0..5),
@@ -540,7 +630,18 @@ fn python_brace_reads_fields_as_cpython_does() {
 
 #[test]
 fn python_brace_refuses_what_python_does() {
+    assert_eq!(
+        found(Style::PythonBrace, "{٣} {٣3} {0[a]}"),
+        [
+            "{٣}|positional:3||-",
+            "{٣3}|positional:33||-",
+            "{0[a]}|positional:0|[a]|[a]"
+        ]
+    );
     for (text, kind, span) in [
+        ("{0[]}", "bad_name", 0..5),
+        ("{a[x][]}", "bad_name", 0..8),
+        ("{١٠٢٥}", "too_large", 0..10),
         ("{a", "unterminated", 0..2),
         ("{", "unterminated", 0..1),
         ("{0[", "unterminated", 0..3),
@@ -582,11 +683,11 @@ fn icu_answers_each_argument_and_the_number_of_a_plural() {
         ["{user_name}|named:user_name||-"]
     );
     assert_eq!(
-        found(Style::Icu, "{0} of {1, number, ::currency/EUR} {01}"),
+        found(Style::Icu, "{0} of {1, number, ::currency/EUR} {1a}"),
         [
             "{0}|positional:0||-",
             "{1, number, ::currency/EUR}|positional:1|number, ::currency/EUR|number",
-            "{01}|named:01||-",
+            "{1a}|named:1a||-",
         ]
     );
     let select = "{g, select, f {she} other {they}}";
@@ -598,6 +699,15 @@ fn icu_answers_each_argument_and_the_number_of_a_plural() {
         ]
     );
     assert_eq!(refused(Style::Icu, "Hello {name"), ("syntax_error", 11..11));
+    // ICU refuses a number with a `0` before it, and this module one past
+    // its bound.
+    assert_eq!(refused(Style::Icu, "{0} {01}"), ("bad_name", 4..8));
+    assert_eq!(
+        refused(Style::Icu, "{00, plural, other {x}}"),
+        ("bad_name", 0..23)
+    );
+    assert_eq!(refused(Style::Icu, "{1025}"), ("too_large", 0..6));
+    assert_eq!(found(Style::Icu, "{1024}"), ["{1024}|positional:1024||-"]);
 }
 
 #[test]
@@ -608,9 +718,9 @@ fn mf2_answers_its_expressions_and_its_markup() {
         [
             "{#link}|markup:link|#|open",
             "{/link}|markup:link|/|close",
-            "{$count}|named:count||-",
+            "{$count}|named:count||number",
             "{#br/}|markup:br|#/|standalone",
-            "{$count}|named:count||-",
+            "{$count}|named:count||number",
         ]
     );
     assert_eq!(
@@ -628,6 +738,18 @@ fn mf2_answers_its_expressions_and_its_markup() {
         ]
     );
     assert_eq!(refused(Style::Mf2, "Hello {$name").0, "syntax_error");
+    // A declared variable is about the argument it reads, with the function
+    // its declaration names where the placeholder names none.
+    let text = ".input {$n :number}\n.local $m = {$n :integer}\n.local $k = {$m}\n.local $l = {|5| :number}\n.local $t = {$time}\n{{{$k} {$m :string} {$l} {$t} {$n}}}";
+    assert_eq!(
+        found(Style::Mf2, text),
+        [
+            "{$k}|named:n||integer",
+            "{$m :string}|named:n|:string|string",
+            "{$t}|named:time||-",
+            "{$n}|named:n||number",
+        ]
+    );
 }
 
 #[test]
@@ -820,6 +942,31 @@ fn a_translation_keeps_its_sources_arguments_in_any_order() {
     );
     assert_eq!(
         mismatches(Style::PythonBrace, "{} {}", "{1} {0}"),
+        Vec::<String>::new()
+    );
+    // A star's argument is one of its own, which a translation may place.
+    assert_eq!(
+        mismatches(Style::Printf, "%*d %s", "%3$s %2$*1$d"),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        mismatches(Style::Printf, "%.*f", "%2$.*1$f"),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        mismatches(Style::Printf, "%*d", "%d"),
+        ["missing Positional(2) %*d"]
+    );
+    assert_eq!(
+        mismatches(Style::Printf, "%*d", "%d %d"),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        mismatches(
+            Style::Mf2,
+            ".local $x = {$count :number} {{{$x}}}",
+            "{$count :number}"
+        ),
         Vec::<String>::new()
     );
     assert_eq!(

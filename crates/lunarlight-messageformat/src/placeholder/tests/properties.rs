@@ -217,7 +217,11 @@ fn held(style: Style, text: &str, placeholders: &[Placeholder]) {
         );
         ends.push(span.end);
         let written = &text[span];
-        if style == Style::Icu && written == "#" {
+        // An ICU `#` means a number only within a plural, and a star of the
+        // `printf` family is an argument only within its conversion.
+        let star = matches!(style, Style::Printf | Style::Apple | Style::PythonPercent)
+            && written.starts_with('*');
+        if (style == Style::Icu && written == "#") || star {
             continue;
         }
         let again = style
