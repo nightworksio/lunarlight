@@ -73,7 +73,13 @@ fn every_block_at_the_top_is_found_with_what_is_in_it() {
     );
     assert_eq!(messages.attribute("global"), None);
     assert_eq!(messages.attribute("src"), None);
-    assert_eq!((messages.inside.line, messages.inside.column), (10, 36));
+    assert_eq!(
+        (
+            messages.inside.position.line,
+            messages.inside.position.column
+        ),
+        (10, 36)
+    );
     let script = blocks.get(1).unwrap();
     assert_eq!(
         script.attribute("lang").map(|lang| lang.quote),

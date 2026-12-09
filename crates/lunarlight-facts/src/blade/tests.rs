@@ -103,7 +103,7 @@ fn an_echo_is_php_whose_text_is_output() {
         ["<p>\n  ", "'Pay'", "'cart.pay'", "\n</p>"]
     );
     let call = facts.calls.first().unwrap();
-    assert_eq!((call.at.line, call.at.column), (2, 19));
+    assert_eq!((call.at.position.line, call.at.position.column), (2, 19));
     assert_eq!(
         call.arguments.first().unwrap().value.at.text(source),
         Some("'cart.pay'")
@@ -114,7 +114,7 @@ fn an_echo_is_php_whose_text_is_output() {
 fn what_is_unread_of_an_echo_is_an_error_where_the_template_has_it() {
     assert_eq!(errors("a\n{{ f( }} b"), [("expected", "")]);
     let facts = read("a\n{{ f( }}");
-    assert_eq!(facts.errors.first().unwrap().at.line, 2);
+    assert_eq!(facts.errors.first().unwrap().at.position.line, 2);
 }
 
 #[test]
@@ -670,7 +670,7 @@ fn everything_a_part_says_is_where_the_template_has_it() {
         panic!()
     };
     assert_eq!(inserted.text(source), Some("$i"));
-    assert_eq!((call.at.line, call.at.column), (5, 44));
+    assert_eq!((call.at.position.line, call.at.position.column), (5, 44));
     assert!(facts.exits.get(1).unwrap().value.is_some());
 }
 

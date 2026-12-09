@@ -106,7 +106,7 @@ fn the_deepest_source_is_read_and_one_deeper_is_not() {
     let deeper = nested(tokens::MOST + 1);
     let error = deeper.errors.last().unwrap();
     assert_eq!((deeper.strings.len(), error.code), (0, "nesting-too-deep"));
-    assert_eq!(error.at.column, "<?php ".len() + tokens::MOST + 1);
+    assert_eq!(error.at.position.column, "<?php ".len() + tokens::MOST + 1);
 }
 
 #[test]
@@ -171,7 +171,7 @@ fn the_tree_is_there_for_what_the_facts_leave_out() {
     assert_eq!(facts, Facts::default());
     let [comment] = comments.try_into().unwrap();
     assert_eq!(
-        (comment.text(source), comment.column),
+        (comment.text(source), comment.position.column),
         (Some("/* why */"), 7)
     );
 }

@@ -119,7 +119,7 @@ fn each<Item>(items: &[Item], write: impl Fn(&Item) -> Json) -> Json {
 }
 
 fn at(at: &Location) -> Json {
-    json!([at.start, at.end, at.line, at.column])
+    json!([at.start, at.end, at.position.line, at.position.column])
 }
 
 fn text(text: &Text) -> Json {

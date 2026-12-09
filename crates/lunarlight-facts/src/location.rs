@@ -2,14 +2,16 @@
 
 use std::ops::Range;
 
-use lunarlight_lines::{Ends, Unit};
+use lunarlight_lines::{Ends, Position, Unit};
 
 /// Where a piece of a source is: its exact bytes, and the line and the
 /// column a person finds it at.
 ///
 /// The bytes are the answer an editor of the source needs. Whatever lies
 /// between two locations, such as a comment or a comma, can be copied as it
-/// stands.
+/// stands. The line and the column are a [`Position`], the shape every
+/// component names a place in a text with, so a fact turns into a doctor
+/// finding with `(file, location.position).into()`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub struct Location {
@@ -17,11 +19,11 @@ pub struct Location {
     pub start: usize,
     /// The byte after the last one.
     pub end: usize,
-    /// The line of the first byte, from 1.
-    pub line: usize,
-    /// The column of the first byte, from 1, in characters. An editor that
-    /// counts another unit works it out from [`start`](Self::start).
-    pub column: usize,
+    /// The line and the column of the first byte, both from 1. The column
+    /// counts characters, as a person and a compiler's message do; an editor
+    /// that counts another [`Unit`] works it out from
+    /// [`start`](Self::start) with `lunarlight_lines::Lines`.
+    pub position: Position,
 }
 
 impl Location {
@@ -75,8 +77,7 @@ impl<'source> Lines<'source> {
         Location {
             start,
             end,
-            line: self.lines.line_of(start),
-            column: column.map_or(1, |at| at.column),
+            position: Position::new(self.lines.line_of(start), column.map_or(1, |at| at.column)),
         }
     }
 }
@@ -91,7 +92,7 @@ mod tests {
         let found = Lines::new(source).locate(start..start.saturating_add(needle.len()));
         assert_eq!(found.text(source), Some(needle));
         assert_eq!(found.range(), start..start.saturating_add(needle.len()));
-        (found.line, found.column)
+        (found.position.line, found.position.column)
     }
 
     #[test]
@@ -119,7 +120,10 @@ mod tests {
         let lines = Lines::new(&source);
         for (nth, (start, character)) in source.char_indices().enumerate() {
             let found = lines.locate(start..start + character.len_utf8());
-            assert_eq!((found.line, found.column), (nth / 7 + 1, nth % 7 + 1));
+            assert_eq!(
+                (found.position.line, found.position.column),
+                (nth / 7 + 1, nth % 7 + 1)
+            );
         }
     }
 
@@ -128,7 +132,7 @@ mod tests {
         for length in [0, 1, 63, 64, 65, 128] {
             let source = "x".repeat(length);
             let end = Lines::new(&source).locate(length..length);
-            assert_eq!((end.line, end.column), (1, length + 1));
+            assert_eq!((end.position.line, end.position.column), (1, length + 1));
             assert_eq!(end.range(), length..length);
         }
     }
@@ -144,7 +148,7 @@ mod tests {
         let lines = Lines::new("a\né\u{1f469}x");
         let inside = |start: usize| {
             let found = lines.locate(start..start);
-            (found.start, found.line, found.column)
+            (found.start, found.position.line, found.position.column)
         };
         assert_eq!(inside(3), (3, 2, 2));
         assert_eq!(inside(4), (4, 2, 2));
@@ -158,7 +162,7 @@ mod tests {
         let lines = Lines::new("ab\ncd");
         assert_eq!(lines.locate(4..90), lines.locate(4..5));
         assert_eq!(lines.locate(80..90), lines.locate(5..5));
-        assert_eq!(lines.locate(80..90).line, 2);
+        assert_eq!(lines.locate(80..90).position.line, 2);
         assert_eq!(lines.locate(4..90).text("ab"), None);
     }
 }

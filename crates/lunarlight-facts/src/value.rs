@@ -197,8 +197,7 @@ mod tests {
             at: Location {
                 start: 0,
                 end: 0,
-                line: 1,
-                column: 1,
+                position: lunarlight_lines::Position::new(1, 1),
             },
             kind: Kind::Null,
         };

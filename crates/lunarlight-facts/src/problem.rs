@@ -13,7 +13,7 @@ impl Explain for Error {
             code,
             format!(
                 "The source could not be read at line {}, column {}.",
-                self.at.line, self.at.column
+                self.at.position.line, self.at.position.column
             ),
             "What it holds from there on may be missing from what was read of it.",
             "Correct the source there, or leave the file out of what is read.",

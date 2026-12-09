@@ -90,8 +90,7 @@ fn an_error_answers_its_code_its_message_and_its_place() {
     let at = Location {
         start: 0,
         end: 0,
-        line: 1,
-        column: 1,
+        position: lunarlight_lines::Position::new(1, 1),
     };
     let error = Error {
         code: "unclosed",
