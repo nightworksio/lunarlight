@@ -41,7 +41,28 @@ final readonly class Request
         public ?string $body = null,
         /** The most bytes of the answer's body that are read. */
         public int $mostBytes = self::MOST,
+        /**
+         * Whether sending it again changes nothing that sending it once did not, though its method
+         * is not `GET` or `HEAD`: only the caller can say so.
+         */
+        public bool $repeatable = false,
     ) {}
+
+    /**
+     * The same request carrying `key` as its `Idempotency-Key`, in place of any it carried, and
+     * said to be repeatable: a service that honours the key carries out a request it receives twice
+     * once. Whether the service honours it is the caller's to know.
+     */
+    public function idempotent(IdempotencyKey $key): self
+    {
+        $headers = array_values(array_filter(
+            $this->headers,
+            static fn(array $header): bool => strcasecmp($header[0], IdempotencyKey::HEADER) !== 0,
+        ));
+        $headers[] = [IdempotencyKey::HEADER, SecretText::of($key->asString())];
+
+        return new self($this->method, $this->url, $headers, $this->body, $this->mostBytes, true);
+    }
 
     /** The value of the header `name`, in any case, where it is sent: the first where it is sent more than once. */
     public function header(string $name): ?SecretText
@@ -57,11 +78,12 @@ final readonly class Request
 
     /**
      * Whether it may be sent again where it failed in a way that may pass: it is a `GET` or a
-     * `HEAD`, which only read. A `POST` may make what it asks for, and sent twice it makes two.
+     * `HEAD`, which only read, or it was said to be repeatable. A `POST` may make what it asks for,
+     * and sent twice it makes two.
      */
     public function repeats(): bool
     {
-        return $this->method === 'GET' || $this->method === 'HEAD';
+        return $this->method === 'GET' || $this->method === 'HEAD' || $this->repeatable;
     }
 
     /** @return array{method: string, url: string, headers: list<string>, body: string} */

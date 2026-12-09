@@ -13,6 +13,8 @@ use Lunarlight\Http\Headers;
 use Lunarlight\Http\HostName;
 use Lunarlight\Http\HostNameError;
 use Lunarlight\Http\HttpDate;
+use Lunarlight\Http\IdempotencyKey;
+use Lunarlight\Http\IdempotencyKeyError;
 use Lunarlight\Http\InnerList;
 use Lunarlight\Http\Item;
 use Lunarlight\Http\Link;
@@ -36,8 +38,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Each vector of `vectors/http/date/`, `retry-after/`, `structured/dictionary/`, `host/`,
- * `resolve/`, `base/`, `rate-limit/`, `link/`, `percent/`, `media/` and `cookie/`, answered as the
- * Rust crate's `tests/vectors.rs` describes them. The rest of the crate is Rust's alone.
+ * `resolve/`, `base/`, `rate-limit/`, `link/`, `percent/`, `media/`, `cookie/` and `idempotency/`,
+ * answered as the Rust crate's `tests/vectors.rs` describes them. The rest of the crate is Rust's
+ * alone.
  */
 final class VectorsTest extends VectorsTestCase
 {
@@ -62,7 +65,8 @@ final class VectorsTest extends VectorsTestCase
                 || str_starts_with($case, 'link/')
                 || str_starts_with($case, 'percent/')
                 || str_starts_with($case, 'media/')
-                || str_starts_with($case, 'cookie/'),
+                || str_starts_with($case, 'cookie/')
+                || str_starts_with($case, 'idempotency/'),
             ARRAY_FILTER_USE_KEY,
         );
     }
@@ -89,6 +93,9 @@ final class VectorsTest extends VectorsTestCase
         }
         if (str_contains($this->case, '/http/link/')) {
             return self::links(new Response(200, self::headers($input), ''));
+        }
+        if (str_contains($this->case, '/http/idempotency/')) {
+            return $this->idempotency($input);
         }
         if (str_contains($this->case, '/http/cookie/')) {
             return $this->cookie($input);
@@ -188,6 +195,27 @@ final class VectorsTest extends VectorsTestCase
         }
 
         return ['ok' => ['origin' => $base->origin(), 'path' => $base->path(), 'query' => $base->query()]];
+    }
+
+    /**
+     * The answer to a vector below `idempotency/`: a key checked, made from random bytes, or read.
+     *
+     * @return array<string, mixed>
+     */
+    private function idempotency(Input $input): array
+    {
+        if (str_contains($this->case, '/idempotency/random/')) {
+            return ['ok' => IdempotencyKey::fromRandom((string) hex2bin($input->text('hex')))->asString()];
+        }
+        if (str_contains($this->case, '/idempotency/read/')) {
+            return ['ok' => IdempotencyKey::read(self::headers($input))?->asString()];
+        }
+        self::assertStringContainsString('/idempotency/new/', $this->case);
+        try {
+            return ['ok' => IdempotencyKey::new($input->text('key'))->asString()];
+        } catch (IdempotencyKeyError $refused) {
+            return ['ok' => ['kind' => $refused->kind, 'at' => $refused->at]];
+        }
     }
 
     /**

@@ -1,0 +1,102 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Http;
+
+use Stringable;
+
+/**
+ * The name of one attempt at a change, as an `Idempotency-Key` carries it and as the Rust crate's
+ * `IdempotencyKey` holds it, so that a service that receives a request twice carries it out once.
+ *
+ * It is printable ASCII and spaces, with no space at either end, so that it cannot end the header
+ * it travels in and every service reads it as written. It is no credential, so it is shown.
+ */
+final readonly class IdempotencyKey implements Stringable
+{
+    /** The header a key travels in. */
+    public const string HEADER = 'Idempotency-Key';
+
+    /** The most bytes of a key. */
+    public const int MOST_BYTES = 255;
+
+    private function __construct(private string $key) {}
+
+    /**
+     * `key`, checked.
+     *
+     * @throws IdempotencyKeyError where it is empty, longer than {@see IdempotencyKey::MOST_BYTES},
+     *                             or holds a byte that is not printable ASCII or a space, or a space
+     *                             at an end, naming the byte it is at
+     */
+    public static function new(string $key): self
+    {
+        if ($key === '') {
+            throw new IdempotencyKeyError(IdempotencyKeyKind::Empty, 0);
+        }
+        if (\strlen($key) > self::MOST_BYTES) {
+            throw new IdempotencyKeyError(IdempotencyKeyKind::TooLong, self::MOST_BYTES);
+        }
+        if (preg_match('/\A[\x21-\x7E](?:[\x20-\x7E]*[\x21-\x7E])?\z/', $key) !== 1) {
+            $at = $key[0] === ' ' ? 0 : strspn($key, implode('', array_map(\chr(...), range(0x20, 0x7E))));
+            throw new IdempotencyKeyError(IdempotencyKeyKind::Character, min($at, \strlen($key) - 1));
+        }
+
+        return new self($key);
+    }
+
+    /**
+     * A key made of sixteen `bytes` drawn at random, written as a version 4 UUID, its version and
+     * variant bits set.
+     */
+    public static function fromRandom(string $bytes): self
+    {
+        \assert(\strlen($bytes) === 16);
+        $bytes[6] = \chr((\ord($bytes[6]) & 0x0F) | 0x40);
+        $bytes[8] = \chr((\ord($bytes[8]) & 0x3F) | 0x80);
+
+        return new self(vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4)));
+    }
+
+    /**
+     * The key `headers` carry, as a service reads it: the one `Idempotency-Key` field, bare or a
+     * structured-field string; null where there is none, where there are two, or where it is no key.
+     *
+     * @param list<array{string, string}> $headers
+     */
+    public static function read(array $headers): ?self
+    {
+        $sent = array_values(array_filter(
+            $headers,
+            static fn(array $header): bool => strcasecmp($header[0], self::HEADER) === 0,
+        ));
+        if (\count($sent) !== 1) {
+            return null;
+        }
+        $value = trim($sent[0][1], " \t");
+        if (str_starts_with($value, '"')) {
+            if (preg_match('/\A"((?:[^"\\\\]|\\\\["\\\\])*)"\z/', $value, $quoted) !== 1) {
+                return null;
+            }
+            $value = (string) preg_replace('/\\\\(.)/', '$1', $quoted[1]);
+        }
+        try {
+            return self::new($value);
+        } catch (IdempotencyKeyError) {
+            return null;
+        }
+    }
+
+    /** The key, as written. */
+    public function asString(): string
+    {
+        return $this->key;
+    }
+
+    /** The key as its header writes it: bare, as every service reads it. */
+    public function __toString(): string
+    {
+        return $this->key;
+    }
+}

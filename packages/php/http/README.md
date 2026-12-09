@@ -119,6 +119,11 @@ Timestamp::parse('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
 - `Reference::split` parts a text as RFC 3986 does, and
   `Reference::resolve` resolves a reference against a base strictly as its
   section 5.2 says, decoding nothing.
+- `IdempotencyKey::new` takes the name of one attempt at a change, printable
+  ASCII and spaces within up to 255 bytes, and `fromRandom` writes sixteen
+  drawn bytes as a version 4 UUID; `Request::idempotent` carries one and
+  makes the request repeatable, and `IdempotencyKey::read` is a service's
+  reading of the one field, bare or quoted.
 - `SetCookie::parse` reads a `Set-Cookie` as a user agent does (RFC 6265),
   or is null where it is no cookie; `SetCookie::new` and its attributes
   write one as a server does, refusing what would not read back, with a
