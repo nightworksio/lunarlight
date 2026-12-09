@@ -1,0 +1,28 @@
+{
+  "name": "nightworksio/lunarlight-codegen",
+  "description": "What a code generator writes for each language, as the Rust crate writes it: names cased and kept clear of reserved words, string literals that say exactly their text, and indented lines with doc comments",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4",
+    "nightworksio/lunarlight-bytes": "self.version",
+    "nightworksio/lunarlight-shown": "self.version"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\Codegen\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\Codegen\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh codegen check",
+    "vectors": "../tools/run.sh codegen vectors"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}
