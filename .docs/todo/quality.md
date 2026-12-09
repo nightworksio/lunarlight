@@ -13,9 +13,9 @@ group is in order of impact.
 
 Every **(owner)** item below is decided; take it as written here.
 
-- **Q1.3:** a component-by-binding table in SPEC 2.3, and `locale` in the
-  wasm module with its data as a separate entry and a size budget;
-  `messageformat` follows.
+- **Q1.3:** a component-by-binding table in SPEC 2.3. `locale` and
+  `messageformat` are pure TS packages the module carries no glue for,
+  since crossing into it costs more than their work.
 - **Q1.4:** TS `statement` gets pure TS readers as its fallback, held by the
   vectors like every other twin.
 - **Q1.5:** the JS glue moves out of `lunarlight-store` into a new L3 crate,
