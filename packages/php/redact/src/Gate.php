@@ -99,7 +99,10 @@ final readonly class Gate
         if ($this->finds($text)) {
             throw new Leak();
         }
-        $made = Closure::bind(static fn(string $text): Checked => new Checked($text), null, Checked::class);
+        $made = Closure::bind(static fn(
+            #[SensitiveParameter]
+            string $text,
+        ): Checked => new Checked($text), null, Checked::class);
 
         return $made($text);
     }

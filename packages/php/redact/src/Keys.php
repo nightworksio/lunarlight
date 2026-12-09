@@ -210,7 +210,10 @@ final readonly class Keys
 
         return array_any(
             $this->parts,
-            static fn(array $part): bool => ($part[0] === self::SETTING || $part[0] === self::SETTING_WORD)
+            static fn(
+                #[SensitiveParameter]
+                array $part,
+            ): bool => ($part[0] === self::SETTING || $part[0] === self::SETTING_WORD)
                 && self::holds($part[0], $part[1], $key, $plain),
         );
     }

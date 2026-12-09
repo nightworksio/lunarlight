@@ -36,7 +36,10 @@ final class Spelled
             Spelling::FormSpaced => Percent::encode($value, '', Percent::FORM),
             Spelling::Json => (string) preg_replace_callback(
                 '/[\x00-\x1F"\\\\]/',
-                static fn(array $sign): string => self::ESCAPES[$sign[0]] ?? \sprintf('\u%04x', \ord($sign[0])),
+                static fn(
+                    #[SensitiveParameter]
+                    array $sign,
+                ): string => self::ESCAPES[$sign[0]] ?? \sprintf('\u%04x', \ord($sign[0])),
                 $value,
             ),
             Spelling::Base64 => base64_encode($value),

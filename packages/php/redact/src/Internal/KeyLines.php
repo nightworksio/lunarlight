@@ -295,7 +295,12 @@ final readonly class KeyLines
         foreach ($bodies as [, [$body, $start]]) {
             $all[] = [$start, $start + \strlen((string) $body), true, true];
         }
-        usort($all, static fn(array $one, array $other): int => $one[0] <=> $other[0]);
+        usort($all, static fn(
+            #[SensitiveParameter]
+            array $one,
+            #[SensitiveParameter]
+            array $other,
+        ): int => $one[0] <=> $other[0]);
 
         return $all;
     }

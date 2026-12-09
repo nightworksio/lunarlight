@@ -71,7 +71,7 @@ final class Layers
                 self::decoded($text, '&'),
                 strtr($text, '+', ' '),
             ],
-            static fn(string $reading): bool => $reading !== $text,
+            static fn(#[SensitiveParameter] string $reading): bool => $reading !== $text,
         );
         $readings = [
             ...$decoded,
@@ -79,7 +79,10 @@ final class Layers
             ...array_map(static fn(int $skip): string => self::fromHex($text, $shortest, $skip), [0, 1]),
         ];
 
-        return array_values(array_filter($readings, static fn(string $reading): bool => $reading !== ''));
+        return array_values(array_filter($readings, static fn(
+            #[SensitiveParameter]
+            string $reading,
+        ): bool => $reading !== ''));
     }
 
     /**

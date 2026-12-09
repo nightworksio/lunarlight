@@ -366,7 +366,10 @@ final readonly class Redactor
             'message' => $thrown->getMessage(),
             'at' => "{$thrown->getFile()}:{$thrown->getLine()}",
             'trace' => array_map(
-                static fn(array $frame): string => ($frame['file'] ?? '') . ':' . ($frame['line'] ?? ''),
+                static fn(
+                    #[SensitiveParameter]
+                    array $frame,
+                ): string => ($frame['file'] ?? '') . ':' . ($frame['line'] ?? ''),
                 $thrown->getTrace(),
             ),
         ];

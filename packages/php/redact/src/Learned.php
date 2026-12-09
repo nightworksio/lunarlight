@@ -241,7 +241,7 @@ final class Learned
     public function __debugInfo(): array
     {
         $values = array_map(
-            static fn(array $value): array => [
+            static fn(#[SensitiveParameter] array $value): array => [
                 'value' => $value['secret']->redacted(),
                 'until' => $value['until'] === self::EVER ? 'ever' : $value['until'],
             ],
@@ -314,7 +314,10 @@ final class Learned
         if ($now === null || $this->next === null || $this->next >= $now) {
             return;
         }
-        $kept = array_values(array_filter($this->values, static fn(array $value): bool => $value['until'] >= $now));
+        $kept = array_values(array_filter($this->values, static fn(
+            #[SensitiveParameter]
+            array $value,
+        ): bool => $value['until'] >= $now));
         if (\count($kept) !== \count($this->values)) {
             $this->built = null;
         }
@@ -370,7 +373,10 @@ final class Learned
         }
 
         return array_map(
-            static fn(string $part): Secret => $secret->name === null ? Secret::of($part) : Secret::named(
+            static fn(
+                #[SensitiveParameter]
+                string $part,
+            ): Secret => $secret->name === null ? Secret::of($part) : Secret::named(
                 $secret->name,
                 $part,
             ),

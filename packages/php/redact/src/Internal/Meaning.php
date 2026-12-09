@@ -118,7 +118,10 @@ final class Meaning
     {
         $drive = preg_match('#^[\x00-\x7F]:\\\\#', $value) === 1;
         $relative = \in_array($value, ['~', '.', '..'], true)
-            || array_any(['~/', './', '../'], static fn(string $start): bool => str_starts_with($value, $start));
+            || array_any(['~/', './', '../'], static fn(
+                #[SensitiveParameter]
+                string $start,
+            ): bool => str_starts_with($value, $start));
         $name = substr($value, 1);
         $random = !str_contains($name, '/')
             && \strlen($name) >= 8

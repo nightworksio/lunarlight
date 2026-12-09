@@ -165,7 +165,7 @@ final readonly class Shape
      */
     public static function standard(): array
     {
-        return array_map(static fn(array $shape): self => new self(...$shape), self::STANDARD);
+        return array_map(static fn(#[SensitiveParameter] array $shape): self => new self(...$shape), self::STANDARD);
     }
 
     /**

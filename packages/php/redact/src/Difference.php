@@ -31,7 +31,7 @@ final readonly class Difference implements Stringable
     public function __toString(): string
     {
         $said = array_map(
-            static fn(int $at, string $pointer): string => $at === 0
+            static fn(int $at, #[SensitiveParameter] string $pointer): string => $at === 0
                 ? "the values differ at \"{$pointer}\""
                 : ", in the JSON it holds at \"{$pointer}\"",
             array_keys($this->pointers),
