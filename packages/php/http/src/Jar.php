@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http;
 
-use Lunarlight\Bytes\Lists;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use LogicException;
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Pcre;
 use Lunarlight\Clock\Clock;
 use Lunarlight\Http\Internal\Kept;
