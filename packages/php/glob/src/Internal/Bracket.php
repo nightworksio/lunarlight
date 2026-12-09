@@ -69,7 +69,10 @@ final readonly class Bracket
     public function takes(#[SensitiveParameter] string $character): bool
     {
         $point = Utf8::ord($character);
-        $member = array_any($this->ranges, static fn(array $range): bool => $range[0] <= $point && $point <= $range[1]);
+        $member = array_any($this->ranges, static fn(
+            #[SensitiveParameter]
+            array $range,
+        ): bool => $range[0] <= $point && $point <= $range[1]);
 
         return $character !== '/' && $member !== $this->negated;
     }
