@@ -51,8 +51,6 @@ test.each([
     ['keys.rs', 'UNITS', keys.UNITS],
     ['keys.rs', 'ACCOUNTS', keys.ACCOUNTS],
     ['keys.rs', 'PRIVATE_CONTENT', keys.PRIVATE_CONTENT],
-    ['keys.rs', 'SETTING_WORDS', keys.SETTING_WORDS],
-    ['keys.rs', 'SETTING_ENDINGS', keys.SETTING_ENDINGS],
 ])('%s has the same %s', (path, name, listed) => {
     expect(listed).toEqual(texts(path, name));
 });

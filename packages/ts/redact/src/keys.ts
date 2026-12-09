@@ -1,6 +1,7 @@
 // Keys whose value is removed whatever it looks like.
 
 import { lower, utf8 } from '@nightworksio/lunarlight-bytes';
+import { ACCOUNT_WORDS, CREDENTIAL_WORDS, WHOLE_WORDS } from '@nightworksio/lunarlight-secret';
 
 /** Keys whose value is a credential. */
 export const CREDENTIALS: readonly string[] = [
@@ -131,22 +132,6 @@ export const PRIVATE_CONTENT: readonly string[] = [
     'source_filename',
 ];
 
-/** Words that name a credential wherever they stand in a setting's name. */
-export const SETTING_WORDS: readonly string[] = [
-    'password',
-    'passphrase',
-    'secret',
-    'token',
-    'credential',
-];
-
-/**
- * What a setting's name ends with when it holds a credential. `keys` is not decoration on `key`:
- * `app.previous_keys` does not end with `key`, and a list of retired keys still opens what was
- * encrypted with them.
- */
-export const SETTING_ENDINGS: readonly string[] = ['key', 'keys'];
-
 /**
  * The keys whose value is removed whatever it contains, in JSON and in text.
  *
@@ -162,7 +147,11 @@ export interface Keys {
      * - `private_content`: what is private and no credential. An uploaded document's name is in
      *   it because a bank names a statement for the account it covers.
      * - `settings`: the keys of an application's configuration, read by the words in them:
-     *   `mail.password`, `APP_KEY`. Too broad for a log, where `token_count` is one of them.
+     *   `mail.password`, `APP_KEY`, `SESSION_ID`, `qbt_sid`. The words are the secret package's,
+     *   which its `isSecret` reads a settings line by, so a setting is withheld there exactly where
+     *   it is redacted here: the words of a credential and of the account it belongs to anywhere in
+     *   the key, and `sid` as a word of its own. Each entry is named in lower case. Too broad for a
+     *   log, where `token_count` is one of them.
      */
     readonly sets?: readonly KeySet[] | undefined;
     /** Whole keys. */
@@ -176,7 +165,7 @@ export interface Keys {
 export type KeySet = 'credentials' | 'private_content' | 'settings';
 
 /** How an entry is compared with a key. */
-type How = 'named' | 'holding' | 'ending' | 'last word';
+type How = 'named' | 'holding' | 'ending' | 'last word' | 'word';
 
 /** An entry: as it is compared, and as it was written, which is what a report calls it. */
 export interface Entry {
@@ -198,7 +187,10 @@ const SETS: Readonly<Record<KeySet, readonly Entry[]>> = {
         ...entries('last word', CREDENTIAL_LAST_WORDS),
     ],
     private_content: entries('named', PRIVATE_CONTENT),
-    settings: [...entries('holding', SETTING_WORDS), ...entries('ending', SETTING_ENDINGS)],
+    settings: [
+        ...entries('holding', [...CREDENTIAL_WORDS, ...ACCOUNT_WORDS].map(lower)),
+        ...entries('word', WHOLE_WORDS.map(lower)),
+    ],
 };
 
 export function listed({ sets = [], named, holding, ending }: Keys): Entry[] {
@@ -223,6 +215,10 @@ export function position(keys: readonly Entry[], key: string): number {
                 return compared.endsWith(plain);
             case 'last word':
                 return compared.endsWith(plain) && (hasLastWord(key, plain) || isAccount(key));
+            case 'word':
+                return lower(key)
+                    .split(/[^a-z0-9]/)
+                    .includes(plain);
         }
     });
 }

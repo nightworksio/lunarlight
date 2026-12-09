@@ -1,3 +1,4 @@
+import { isSecret } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
 import { type Keys, isAccount, listed, meansOtherwise, position } from '../src/keys.ts';
@@ -54,14 +55,48 @@ test('the sets hold different things and go together', () => {
 
 test('settings are read by the words in their names', () => {
     for (const [key, written] of [
-        ['mail.password', 'password'],
+        ['mail.password', 'pass'],
         ['sync.relay_credentials', 'credential'],
         ['APP_KEY', 'key'],
-        ['app.previous_keys', 'keys'],
+        ['app.previous_keys', 'key'],
+        ['keyboard.layout', 'key'],
+        ['USER', 'user'],
+        ['SESSION_ID', 'session'],
+        ['AUTH_MODE', 'auth'],
+        ['qbt_sid', 'sid'],
+        ['SID', 'sid'],
         ['app.kind', undefined],
-        ['keyboard.layout', undefined],
+        ['INSIDE', undefined],
+        ['PHPSESSID', undefined],
     ] as const) {
         expect(entry({ sets: ['settings'] }, key), key).toBe(written);
+    }
+});
+
+test("settings are the withholder's settings", () => {
+    for (const key of [
+        'USER',
+        'SESSION_ID',
+        'AUTH_MODE',
+        'keyboard.layout',
+        'token_count',
+        'qbt_sid',
+        'php.sid',
+        'SID',
+        'INSIDE',
+        'SIDE_PANEL',
+        'PHPSESSID',
+        'DATA_ROOT',
+        'TZ',
+        'app.kind',
+        '',
+        'bearer',
+        'X-Cookie-Name',
+        'PRIVATE_KEY_PATH',
+        'émile_token',
+        'ésid',
+    ]) {
+        expect(entry({ sets: ['settings'] }, key) !== undefined, key).toBe(isSecret(key));
     }
 });
 
