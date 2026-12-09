@@ -6,7 +6,8 @@
 # A component of another layer that has vectors is held the same way: its
 # answers are shared across languages as an engine's are, whichever layer it
 # is in. An engine with no vectors is held all the same, so its first answer
-# comes with a vector.
+# comes with a vector. A test module below src/ is no source of an answer, so
+# a change to one alone asks for no vector.
 #
 # A change that cannot alter an answer says so in a commit message since the
 # base, with a line `Vectors: unchanged (<component>[, <component>...]),
@@ -15,6 +16,7 @@
 #
 #   vectors-touched.sh <base commit>
 #   vectors-touched.sh --waivers < messages   # the components messages waive
+#   vectors-touched.sh --answering < paths    # the paths that can change an answer
 set -euo pipefail
 
 # The components the commit messages on stdin waive, one to a line; each
@@ -31,8 +33,18 @@ waivers() {
   done
 }
 
+# The paths on stdin that can change an answer: those below a crate's src/,
+# but not a test module there, a `tests.rs` or a file in a `tests/`
+# directory, which no answer is read from.
+answering() {
+  grep -E '^crates/[^/]+/src/' | grep -vE '/tests\.rs$|/tests/' || true
+}
 if [[ "${1:-}" == --waivers ]]; then
   waivers
+  exit
+fi
+if [[ "${1:-}" == --answering ]]; then
+  answering
   exit
 fi
 
@@ -58,11 +70,12 @@ done
 # the commit as well as on a pull request.
 changed="$(git diff --name-only "$base" --; git ls-files --others --exclude-standard)"
 waived="$(git log --format=%B "${base}..HEAD" | waivers)"
+answers="$(answering <<<"$changed")"
 
 missing=0
 while IFS= read -r crate; do
   component="${crate#lunarlight-}"
-  grep -q "^crates/${crate}/src/" <<<"$changed" || continue
+  grep -q "^crates/${crate}/src/" <<<"$answers" || continue
   grep -q "^vectors/${component}/" <<<"$changed" && continue
   if grep -qx "$component" <<<"$waived"; then
     echo "vectors-touched: ${crate} changed without its vectors, which a commit says leaves them unchanged"

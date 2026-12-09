@@ -50,5 +50,38 @@ class Waivers(unittest.TestCase):
         self.assertEqual((named, reported), ([], ""))
 
 
+def answering(paths: list[str]) -> list[str]:
+    """The paths among `paths` that vectors-touched.sh holds to a vector."""
+    run = subprocess.run(
+        ["bash", str(SCRIPT), "--answering"],
+        input="".join(f"{path}\n" for path in paths),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return run.stdout.split()
+
+
+class Answering(unittest.TestCase):
+    def test_a_crate_source_is_held_and_its_test_modules_are_not(self):
+        sources = [
+            "crates/lunarlight-gateway/src/discord.rs",
+            "crates/lunarlight-gateway/src/discord/session.rs",
+            "crates/lunarlight-oci/src/tests_of_names.rs",
+        ]
+        tests = [
+            "crates/lunarlight-gateway/src/discord/tests.rs",
+            "crates/lunarlight-redact/src/tests.rs",
+            "crates/lunarlight-redact/src/fields/tests/fields.rs",
+            "crates/lunarlight-gateway/tests/vectors.rs",
+            "vectors/gateway/discord/a.json",
+            "packages/php/gateway/src/Discord.php",
+        ]
+        self.assertEqual(answering(sources + tests), sources)
+
+    def test_nothing_changed_holds_nothing(self):
+        self.assertEqual(answering([]), [])
+
+
 if __name__ == "__main__":
     unittest.main()
