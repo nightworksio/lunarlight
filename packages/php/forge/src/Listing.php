@@ -35,7 +35,7 @@ use SensitiveParameter;
  *
  * It is not `List`, which PHP keeps for itself.
  *
- * @template T of object
+ * @template T
  *
  * @implements Flow<?Listed<T>>
  */
@@ -140,8 +140,25 @@ final class Listing implements Flow
      */
     public function answer(Response $response): Step
     {
+        $step = $this->step($response);
+
+        return $step instanceof Request ? new Send($step) : new Done($step);
+    }
+
+    /**
+     * What follows `response`: the request for the next page, or what was found, null where the
+     * forge has no such repository; for a flow that holds a listing within it.
+     *
+     * @return Request|Listed<T>|null
+     *
+     * @throws ForgeError as {@see Listing::answer()} throws
+     *
+     * @internal
+     */
+    public function step(Response $response): Request|Listed|null
+    {
         if ($this->pages === 1 && $response->status === 404) {
-            return new Done(null);
+            return null;
         }
         $forge = $this->repository->forge();
         $page = ($this->read)($forge, Answer::checked($forge, $response));
@@ -149,20 +166,20 @@ final class Listing implements Flow
         $end = $page[2] ?? self::PAGED;
         $this->found = [...$this->found, ...$items];
         if ($end === self::CUT) {
-            return new Done($this->done(false));
+            return $this->done(false);
         }
         $limits = $this->repository->api()->readWithin();
         $next = $listed === 0 || $end === self::LAST ? null : $this->next($response, $listed);
         if ($next === null) {
-            return new Done($this->done(true));
+            return $this->done(true);
         }
         if (\count($this->found) >= $limits->mostItems() || $this->pages >= $limits->mostPages()) {
-            return new Done($this->done(false));
+            return $this->done(false);
         }
         ++$this->pages;
         $this->url = $next;
 
-        return new Send($this->page($next));
+        return $this->page($next);
     }
 
     /**

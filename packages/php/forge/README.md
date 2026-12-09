@@ -2,8 +2,9 @@
 
 GitHub's, GitLab's and Forgejo's REST APIs as requests and answers: issues,
 pull requests, commits and releases read page by page, the issues, pull
-requests, releases and comments a caller makes, and the files on a branch,
-read and written by compare-and-set, each asked the same way of every forge
+requests, releases and comments a caller makes, the files on a branch,
+read and written by compare-and-set, and what CI said of a commit, each
+asked the same way of every forge
 and answered with the same types. Nothing here sends a request:
 each call is a flow that hands over the requests and reads the answers, so
 any HTTP client sends them. It reads every answer as the Rust crate
@@ -71,6 +72,15 @@ $made = $repository->openIssue(new NewIssue('It broke')->body('Here is how.'))->
   into each. `branch` reads a `Branch`, `createBranch` makes one from a
   commit's full sha, and `tree` lists a tree's `Entry`s however deep. A
   file's content is sent as a `Secret` body, and no dump shows it.
+- `checks` lists a commit's `Check`s, GitHub's check runs and then its
+  statuses, each read into one `CheckState` with the forge's own word kept
+  in `said()`; `requiredChecks` reads what a branch `Required`, GitHub's
+  branch protection and its rulesets together, each check once; and
+  `keepComment` keeps a comment `On` an issue or a pull request up to date:
+  the first that carries its marker, as an HTML comment, is edited in place
+  or left as it is, and one is made where none is within the listing's
+  limits. `by()` takes only a comment the caller's own account wrote, as
+  anyone who may comment may write the marker too.
 - A refusal is a `ForgeError` with the `kind()` it has in every language,
   and `reason()` as a `Kind`: a rate limit reached is told from a token
   refused, with how long to wait where the forge says, by its

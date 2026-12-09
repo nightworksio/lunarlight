@@ -8,6 +8,7 @@ use Lunarlight\Forge\Account;
 use Lunarlight\Forge\Api;
 use Lunarlight\Forge\Branch;
 use Lunarlight\Forge\Change;
+use Lunarlight\Forge\Check;
 use Lunarlight\Forge\Comment;
 use Lunarlight\Forge\Commit;
 use Lunarlight\Forge\Committed;
@@ -16,16 +17,19 @@ use Lunarlight\Forge\File;
 use Lunarlight\Forge\Forge;
 use Lunarlight\Forge\ForgeError;
 use Lunarlight\Forge\Issue;
+use Lunarlight\Forge\Kept;
 use Lunarlight\Forge\Limits;
 use Lunarlight\Forge\Listed;
 use Lunarlight\Forge\Moment;
 use Lunarlight\Forge\NewIssue;
 use Lunarlight\Forge\NewPull;
 use Lunarlight\Forge\NewRelease;
+use Lunarlight\Forge\On;
 use Lunarlight\Forge\Person;
 use Lunarlight\Forge\PullRequest;
 use Lunarlight\Forge\Release;
 use Lunarlight\Forge\Repository;
+use Lunarlight\Forge\Required;
 use Lunarlight\Forge\Revision;
 use Lunarlight\Forge\Token;
 use Lunarlight\Forge\Which;
@@ -53,6 +57,7 @@ final class VectorsTest extends VectorsTestCase
     private const array CALLS = [
         'issues', 'pulls', 'commits', 'releases', 'issue', 'pull', 'commit', 'release', 'open_issue', 'open_pull',
         'publish', 'comment_on_issue', 'comment_on_pull', 'file', 'commit_files', 'branch', 'create_branch', 'tree',
+        'checks', 'required_checks', 'keep_comment',
     ];
 
     /** What an input may hold. */
@@ -282,8 +287,27 @@ final class VectorsTest extends VectorsTestCase
             'commit_files' => self::commitFiles($repository, $call->object('commit_files')),
             'branch' => $repository->branch($call->text('branch')),
             'create_branch' => self::createBranch($repository, $call->object('create_branch')),
-            default => self::tree($repository, $call->object('tree')),
+            'tree' => self::tree($repository, $call->object('tree')),
+            'checks' => $repository->checks($call->text('checks')),
+            'required_checks' => $repository->requiredChecks($call->text('required_checks')),
+            default => self::keepComment($repository, $call->object('keep_comment')),
         };
+    }
+
+    /** @return Flow<mixed> */
+    private static function keepComment(Repository $repository, Input $keep): Flow
+    {
+        $issue = $keep->any('issue');
+        $pull = $keep->any('pull');
+        $on = match (true) {
+            \is_int($issue) && $pull === null => On::issue($issue),
+            $issue === null && \is_int($pull) => On::pull($pull),
+            default => throw new RuntimeException('a comment is kept on an issue or a pull request'),
+        };
+        $keeping = $repository->keepComment($on, $keep->text('marker'), $keep->text('body'));
+        $by = $keep->maybe('by');
+
+        return $by === null ? $keeping : $keeping->by($by);
     }
 
     /** @return Flow<mixed> */
@@ -425,6 +449,8 @@ final class VectorsTest extends VectorsTestCase
                 'base64' => base64_encode($found->content()),
             ],
             $found instanceof Committed => ['commit' => $found->commit()],
+            $found instanceof Required => ['checks' => $found->checks(), 'pipeline' => $found->pipeline()],
+            $found instanceof Kept => ['kept' => $found->name(), 'comment' => self::comment($found->comment())],
             $found instanceof Branch => [
                 'name' => $found->name(), 'sha' => $found->sha(), 'protected' => $found->protected(),
             ],
@@ -435,15 +461,20 @@ final class VectorsTest extends VectorsTestCase
     /**
      * @param Listed<object> $listed
      *
-     * @return array{found: list<int|string|array<string, string>>, whole: bool}
+     * @return array{found: list<int|string|array<string, string|bool|null>>, whole: bool}
      */
     private static function listed(Listed $listed): array
     {
         return [
-            'found' => array_map(static fn(object $item): int|string|array => match (true) {
+            'found' => array_map(static fn(mixed $item): int|string|array => match (true) {
                 $item instanceof Issue, $item instanceof PullRequest => $item->number(),
                 $item instanceof Commit => $item->sha(),
                 $item instanceof Release => $item->tag(),
+                $item instanceof Check => [
+                    'name' => $item->name(), 'kind' => $item->kind()->value, 'state' => $item->state()->value,
+                    'said' => $item->said(), 'url' => $item->url(), 'description' => $item->description(),
+                    'allowed_to_fail' => $item->allowedToFail(),
+                ],
                 $item instanceof Entry => [
                     'path' => $item->path(), 'sha' => $item->sha(), 'kind' => $item->kind()->value,
                 ],

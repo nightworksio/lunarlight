@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Forge;
 
 use Lunarlight\Forge\Internal\Read;
+use Lunarlight\Json\Node;
 use SensitiveParameter;
 
 /** A comment on an issue or a pull request, GitLab's note, as any of the forges describes it. */
@@ -27,9 +28,44 @@ final readonly class Comment
      */
     public static function one(Forge $forge, #[SensitiveParameter] string $body): self
     {
+        return self::read($forge, Read::root($body))[0];
+    }
+
+    /**
+     * The comments one page of `forge`'s comments on an issue or a pull request lists, oldest first,
+     * GitLab's notes the system wrote of what was done left out; how many it lists in all; and where
+     * the listing stands after it. Forgejo answers every comment in one page, as it pages none of
+     * them, and so it is the last.
+     *
+     * @return array{list<self>, int, Listing::PAGED|Listing::LAST}
+     *
+     * @internal
+     */
+    public static function page(Forge $forge, #[SensitiveParameter] string $body): array
+    {
+        $nodes = Read::items(Read::root($body));
+        $comments = [];
+        foreach ($nodes as $node) {
+            [$comment, $system] = self::read($forge, $node);
+            if (!$system) {
+                $comments[] = $comment;
+            }
+        }
+
+        return [$comments, \count($nodes), $forge === Forge::Forgejo ? Listing::LAST : Listing::PAGED];
+    }
+
+    /**
+     * The comment `node` describes, as `forge` writes one, and whether it is a note GitLab's system
+     * wrote.
+     *
+     * @return array{self, bool}
+     */
+    private static function read(Forge $forge, Node $node): array
+    {
         $gitlab = $forge === Forge::GitLab;
-        $members = Read::members(Read::root($body), $gitlab
-            ? ['id', 'body', 'author', 'created_at']
+        $members = Read::members($node, $gitlab
+            ? ['id', 'body', 'author', 'created_at', 'system']
             : ['id', 'body', 'user', 'html_url', 'created_at']);
         [$id, $text, $author, $url, $created] = [
             Read::number($members, 'id'),
@@ -39,7 +75,9 @@ final readonly class Comment
             Read::text($members, 'created_at'),
         ];
 
-        return new self($id, $text ?? '', $author, $url, Read::at($created));
+        $system = $gitlab && Read::flag($members, 'system');
+
+        return [new self($id, $text ?? '', $author, $url, Read::at($created)), $system];
     }
 
     /** Its id, the forge's own. */

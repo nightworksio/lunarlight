@@ -530,6 +530,87 @@ final readonly class Repository
     }
 
     /**
+     * The flow that reads every check of the commit `sha`: its check runs and its statuses on GitHub,
+     * each in the order the forge lists them, its statuses elsewhere, the latest of each name on
+     * GitHub and Forgejo and of each job on GitLab. GitHub and Forgejo take a branch or a tag in
+     * place of a commit; GitLab takes a commit's sha alone.
+     *
+     * Each listing is read within the limits a listing is, and what was found is not whole where
+     * either stopped at them.
+     *
+     * @throws ForgeError {@see Kind::BadName} where `sha` is empty, `.` or `..`, or longer than is read
+     */
+    public function checks(#[SensitiveParameter] string $sha): Checking
+    {
+        $sha = self::segment($sha);
+        $forge = $this->forge();
+        $size = $this->api->readWithin()->pageOn($forge);
+        $runs = $forge === Forge::GitHub
+            ? new Listing($this, "{$this->url}/commits/{$sha}/check-runs?per_page={$size}", Check::runs(...))
+            : null;
+        $tail = match ($forge) {
+            Forge::GitHub => "/commits/{$sha}/status?per_page={$size}",
+            Forge::GitLab => "/repository/commits/{$sha}/statuses?per_page={$size}",
+            Forge::Forgejo => "/commits/{$sha}/status?limit={$size}",
+        };
+
+        return new Checking($runs, new Listing($this, $this->url . $tail, Check::statuses(...)));
+    }
+
+    /**
+     * The flow that reads what the branch `name` requires of a pull request into it before it is
+     * merged.
+     *
+     * @throws ForgeError {@see Kind::BadName} where `name` is empty, `.` or `..`, or longer than is read
+     */
+    public function requiredChecks(#[SensitiveParameter] string $name): Requiring
+    {
+        $named = self::segment($name);
+        $size = $this->api->readWithin()->pageOn($this->forge());
+        $branch = $this->forge() === Forge::GitLab ? "/repository/branches/{$named}" : "/branches/{$named}";
+        $rules = new Listing($this, "{$this->url}/rules/branches/{$named}?per_page={$size}", Requiring::rules(...));
+
+        return new Requiring($this, $this->get($branch), $rules);
+    }
+
+    /**
+     * The flow that keeps the comment `marker` names on what it is `on` up to date with `text`, which
+     * is written with the marker after it.
+     *
+     * @throws ForgeError {@see Kind::Empty} where `text` is blank, and {@see Kind::BadName} where the
+     *                    number is less than none or larger than {@see Repository::MOST_NUMBER}, or
+     *                    the marker is blank, longer than {@see Repository::MOST_NAME}, on more than
+     *                    one line, holds `--`, `<` or `>`, or starts or ends with `-`
+     */
+    public function keepComment(
+        On $on,
+        #[SensitiveParameter]
+        string $marker,
+        #[SensitiveParameter]
+        string $text,
+    ): Keeping {
+        if (self::blank($text)) {
+            throw new ForgeError(Kind::Empty);
+        }
+        $number = self::numbered($on->number);
+        if (!self::marked($marker)) {
+            throw new ForgeError(Kind::BadName);
+        }
+        $forge = $this->forge();
+        $size = $this->api->readWithin()->pageOn($forge);
+        $notes = $on->pull ? 'merge_requests' : 'issues';
+        $tail = match ($forge) {
+            Forge::GitLab => "/{$notes}/{$number}/notes?sort=asc&order_by=created_at&per_page={$size}",
+            Forge::GitHub => "/issues/{$number}/comments?per_page={$size}",
+            Forge::Forgejo => "/issues/{$number}/comments",
+        };
+        $line = "<!-- {$marker} -->";
+        $list = new Listing($this, $this->url . $tail, Comment::page(...));
+
+        return new Keeping($this, $on, $line, "{$text}\n\n{$line}", $list);
+    }
+
+    /**
      * The one request that writes `change` on `branch`, where the forge takes it whole; on GitHub,
      * of its first file alone, which is all it writes where it is the one file the change writes.
      */
@@ -634,6 +715,21 @@ final readonly class Repository
     private static function numbered(int $number): string
     {
         return $number < 0 || $number > self::MOST_NUMBER ? throw new ForgeError(Kind::BadName) : (string) $number;
+    }
+
+    /**
+     * Whether `marker` may be written inside an HTML comment, and found there alone: a line of no
+     * more than {@see Repository::MOST_NAME} bytes, not blank, that neither holds `--`, `<` or `>`
+     * nor starts or ends with `-`, any of which would end the comment early or leave it open.
+     */
+    private static function marked(#[SensitiveParameter] string $marker): bool
+    {
+        return !self::blank($marker)
+            && \strlen($marker) <= self::MOST_NAME
+            && !str_contains($marker, '--')
+            && !str_starts_with($marker, '-')
+            && !str_ends_with($marker, '-')
+            && strpbrk($marker, "<>\n\r") === false;
     }
 
     /** Whether `text` holds nothing but white space. */

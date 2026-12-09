@@ -10,7 +10,7 @@ use SensitiveParameter;
  * What a listing found: its items in the order the forge listed them, and whether they are all it
  * lists.
  *
- * @template T of object
+ * @template T
  */
 final readonly class Listed
 {
