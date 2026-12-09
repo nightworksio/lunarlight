@@ -15,14 +15,14 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem", "lunarlight-yaml/problem"]
 
 [dependencies]
+# The digest a file marked as ours carries of the rest of it.
+lunarlight-crypto.workspace = true
 # Where each line of a file is, and the line an error is on.
 lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # A value at a path of a YAML file, read and set with the file's comments
 # and layout kept.
 lunarlight-yaml.workspace = true
-# The digest a file marked as ours carries of the rest of it.
-sha2.workspace = true
 
 [dev-dependencies]
 # Every vector answered, and every wrong answer named at once.

@@ -1776,13 +1776,13 @@ dependencies = [
 name = "lunarlight-config"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-crypto",
  "lunarlight-lines",
  "lunarlight-problem",
  "lunarlight-testkit",
  "lunarlight-yaml",
  "serde",
  "serde_json",
- "sha2",
 ]
 
 [[package]]

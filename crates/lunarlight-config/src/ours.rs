@@ -17,9 +17,8 @@
 //! nothing after them on the line.
 
 use std::fmt;
-use std::fmt::Write as _;
 
-use sha2::{Digest as _, Sha256};
+use lunarlight_crypto::Digest;
 
 use crate::lined::{breaks, line_end};
 use crate::{Error, Kind};
@@ -102,12 +101,7 @@ impl Marker {
 
 /// The SHA-256 of `rest`, in lower-case hexadecimal.
 fn digest(rest: &str) -> String {
-    let mut hex = String::with_capacity(64);
-    for byte in Sha256::digest(rest.as_bytes()) {
-        // Writing to a `String` cannot fail, so the result says nothing.
-        let _ = write!(hex, "{byte:02x}");
-    }
-    hex
+    Digest::of(rest).hex()
 }
 
 #[cfg(test)]
