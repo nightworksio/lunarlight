@@ -7,6 +7,8 @@ import {
     succeeded,
 } from '@nightworksio/lunarlight-http';
 
+import { excerpt } from '@nightworksio/lunarlight-secret';
+
 import { compact } from './compact.ts';
 import { ForgeError, type Kind } from './error.ts';
 import type { Forge } from './forge.ts';
@@ -111,7 +113,8 @@ function limited(forge: Forge, response: HttpResponse, said: string | undefined)
 /**
  * What `response`'s body says of the refusal, where it says anything: its `message`, or else its
  * `error`, as GitLab names an OAuth refusal; a message that is not a text, such as GitLab's fields
- * and what is wrong with each, written as its JSON.
+ * and what is wrong with each, written as its JSON. At most {@link MOST_SAID} characters of it are
+ * kept, withheld before they are cut.
  */
 function saidIn(response: HttpResponse): string | undefined {
     if (response.body === null) {
@@ -131,6 +134,6 @@ function saidIn(response: HttpResponse): string | undefined {
     if (written === undefined) {
         return undefined;
     }
-    const kept = Array.from(written).slice(0, MOST_SAID).join('');
+    const kept = excerpt(written, MOST_SAID);
     return /^\p{White_Space}*$/u.test(kept) ? undefined : kept;
 }

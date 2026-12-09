@@ -351,6 +351,11 @@ describe('an answer', () => {
         expect(said('{"other":1,"other":2,"message":"b"}')).toBe('b');
         expect(Array.from(said(`{"message":"${'é'.repeat(520)}"}`) ?? '')).toHaveLength(512);
         expect(said('{"message":"bad token: password=hunter2"}')).not.toContain('hunter2');
+        // A URL's password is known by the `@` after it, which the cut takes away: it is withheld first.
+        const password = 'x'.repeat(512);
+        expect(said(`{"message":"refused https://ana:${password}@host.example"}`)).toBe(
+            'refused https://[REDACTED]@host.example',
+        );
     });
 
     test('a message that is no text is written as the Rust crate writes it', () => {
