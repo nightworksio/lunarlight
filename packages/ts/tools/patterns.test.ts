@@ -1,13 +1,17 @@
-// No pattern of a package takes time that grows with the square of a stranger's text.
+// No pattern of a package takes time that grows with the square of a stranger's text, or a frame
+// of the stack for each time a group is repeated over it.
 //
 // A regular expression that is not anchored is tried at every place of a text, one after the other.
-// Where it begins with a run, such as `[ \t]+` or `\s*`, and something after the run can still fail,
-// as `$` does before any other character, each try reads the run on from where it starts, and then
-// fails: a run of n characters is read n times over, and a header of a megabyte takes minutes. So
-// every regular expression literal under a package's `src/` is read with the TypeScript compiler,
-// parsed here, and refused where one of its alternatives begins so. A pattern that is anchored by
-// `^`, sticky, or that opens with a lookbehind which a run's own characters fail, such as
-// `(?<![ \t])[ \t]+$`, is tried once per run, and passes.
+// Where it can begin with a run, such as `[ \t]+` or `\s*`, and something after the run can still
+// fail, as `$` does before any other character, each try reads the run on from where it starts, and
+// then fails: a run of n characters is read n times over, and a header of a megabyte takes minutes.
+// What can match nothing in front of a run, as `-?`, `\B` or a lookahead, is read past, as a try
+// reads past it at every place. And a group repeated without bound takes a frame of V8's stack each
+// time, so a long enough text throws a RangeError. So every regular expression literal under a
+// package's `src/` is read with the TypeScript compiler, parsed here, and refused where it does
+// either. A run held by `^` without the `m` flag, a sticky pattern, or a negative lookbehind of the
+// run's own characters, such as `(?<![ \t])[ \t]+$`, is tried once, and passes; `^` under `m` holds
+// at every line, and another lookbehind can hold within the run.
 //
 // The parse knows what a pattern of these packages is made of, and no more: groups, lookarounds,
 // classes, escapes, alternatives and quantifiers. A pattern made at run time, by `new RegExp`, is
@@ -20,19 +24,29 @@ import { expect, test } from 'vitest';
 
 const here = join(import.meta.dirname, '..');
 
+/** A group repeated at most this often is held to a bound no text can push. */
+const MOST_REPEATED = 64;
+
 /** One part of a pattern: what it matches, and how often. */
 interface Term {
-    /** An anchor or a lookaround matches no character, and can fail where it stands. */
-    readonly kind: 'one' | 'group' | 'assertion';
+    /**
+     * A lookaround or a boundary matches no character, and can fail where it stands or hold at
+     * every place of a run; `^` without the `m` flag is an anchor, which holds at one place of a
+     * text; and a negative lookbehind holds within a run only where its text is not the run's.
+     */
+    readonly kind: 'one' | 'group' | 'assertion' | 'anchor' | 'behind';
     readonly min: number;
     readonly max: number;
     /** The alternatives of a group or a lookaround. */
     readonly alternatives: readonly (readonly Term[])[];
+    /** What a character is written as, or what a lookbehind holds, as written. */
+    readonly text: string;
 }
 
 /** The alternatives of the regular expression `source`, its flags `flags`. */
 export function parsed(source: string, flags: string): Term[][] {
     const nested = flags.includes('v');
+    const lines = flags.includes('m');
     let at = 0;
     const alternatives = (): Term[][] => {
         const all: Term[][] = [[]];
@@ -50,7 +64,13 @@ export function parsed(source: string, flags: string): Term[][] {
         const sign = source[at] ?? '';
         const one = (length: number): Term => {
             at += length;
-            return { kind: 'one', min: 1, max: 1, alternatives: [] };
+            return {
+                kind: 'one',
+                min: 1,
+                max: 1,
+                alternatives: [],
+                text: source.slice(at - length, at),
+            };
         };
         if (
             sign === '^' ||
@@ -59,30 +79,35 @@ export function parsed(source: string, flags: string): Term[][] {
             source.startsWith('\\B', at)
         ) {
             at += sign === '\\' ? 2 : 1;
-            return { kind: 'assertion', min: 1, max: 1, alternatives: [] };
+            const kind = sign === '^' && !lines ? 'anchor' : 'assertion';
+            return { kind, min: 1, max: 1, alternatives: [], text: '' };
         }
         if (sign === '(') {
             const look = /^\(\?<?[=!]/.exec(source.slice(at))?.[0];
             const opened =
                 look ?? /^\((?:\?(?:<[^>=!]*>|[a-z-]*:))?/.exec(source.slice(at))?.[0] ?? '(';
             at += opened.length;
+            const from = at;
             const inner = alternatives();
+            const text = source.slice(from, at);
             at += 1;
             return {
-                kind: look === undefined ? 'group' : 'assertion',
+                kind: look === undefined ? 'group' : look === '(?<!' ? 'behind' : 'assertion',
                 min: 1,
                 max: 1,
                 alternatives: inner,
+                text,
             };
         }
         if (sign === '[') {
+            const from = at;
             let depth = 0;
             do {
                 const next = source[at] ?? ']';
                 at += next === '\\' ? 2 : 1;
                 depth += next === '[' && (depth === 0 || nested) ? 1 : next === ']' ? -1 : 0;
             } while (depth > 0 && at < source.length);
-            return { kind: 'one', min: 1, max: 1, alternatives: [] };
+            return { kind: 'one', min: 1, max: 1, alternatives: [], text: source.slice(from, at) };
         }
         if (sign === '\\') {
             const escape =
@@ -112,19 +137,58 @@ export function parsed(source: string, flags: string): Term[][] {
 
 /** Whether a try can still fail in `rest` once the run before it has been read. */
 function fails(rest: readonly Term[]): boolean {
-    return rest.some((term) => term.kind === 'assertion' || term.min > 0);
+    return rest.some((term) => term.min > 0);
 }
 
-/** Whether `alternative`, followed by `rest`, begins with a run that something after it can fail. */
+/** Whether `term` can match no character. */
+function empty(term: Term): boolean {
+    return (
+        term.min === 0 ||
+        term.kind === 'assertion' ||
+        term.kind === 'behind' ||
+        (term.kind === 'group' && term.alternatives.some((inner) => inner.every(empty)))
+    );
+}
+
+/**
+ * Whether `alternative`, followed by `rest`, can begin with a run that something after it can
+ * fail. What can match nothing in front of the run is read past, as a try reads past it at every
+ * place: only an anchor, or a negative lookbehind of the run's own text, holds a run to one try.
+ */
 function runFirst(alternative: readonly Term[], rest: readonly Term[]): boolean {
-    const [first, ...after] = alternative;
-    if (first === undefined || first.kind === 'assertion') {
-        return false;
+    const terms = [...alternative, ...rest];
+    for (const [at, term] of terms.entries()) {
+        const after = terms.slice(at + 1);
+        const next = after[0];
+        const once = term.kind === 'behind' && next?.max === Infinity && next.text === term.text;
+        if (term.kind === 'anchor' || once) {
+            return false;
+        }
+        const run =
+            term.kind === 'group' && term.max === 1
+                ? term.alternatives.some((inner) => runFirst(inner, after))
+                : term.max === Infinity && fails(after);
+        if (run) {
+            return true;
+        }
+        if (!empty(term)) {
+            return false;
+        }
     }
-    if (first.kind === 'group' && first.max === 1) {
-        return first.alternatives.some((inner) => runFirst(inner, [...after, ...rest]));
-    }
-    return first.max === Infinity && fails([...after, ...rest]);
+    return false;
+}
+
+/**
+ * Whether a group of `alternatives` is repeated without bound: each time it is, V8 takes a frame of
+ * its stack, so a group repeated over a stranger's text throws a RangeError after some millions.
+ */
+function repeats(alternatives: readonly (readonly Term[])[]): boolean {
+    return alternatives.some((alternative) =>
+        alternative.some(
+            (term) =>
+                (term.kind === 'group' && term.max > MOST_REPEATED) || repeats(term.alternatives),
+        ),
+    );
 }
 
 /** Whether the regular expression `source` with `flags` is read again from every place of a run. */
@@ -133,6 +197,11 @@ export function quadratic(source: string, flags: string): boolean {
         !flags.includes('y') &&
         parsed(source, flags).some((alternative) => runFirst(alternative, []))
     );
+}
+
+/** Whether the regular expression `source` with `flags` repeats a group without bound. */
+export function repeated(source: string, flags: string): boolean {
+    return repeats(parsed(source, flags));
 }
 
 /** Every regular expression literal under the packages' `src/`, as where it is and its text. */
@@ -159,12 +228,12 @@ function literals(): [string, string, string][] {
     return found;
 }
 
-test('no pattern reads a run again from each of its characters', () => {
+test('no pattern reads a run again from each of its characters, or repeats a group', () => {
     const all = literals();
     expect(all.length).toBeGreaterThan(100);
     expect(
         all
-            .filter(([, source, flags]) => quadratic(source, flags))
+            .filter(([, source, flags]) => quadratic(source, flags) || repeated(source, flags))
             .map(([place, source]) => `${place}: /${source}/`),
     ).toEqual([]);
 });
@@ -179,6 +248,13 @@ test('a pattern that begins with a run something after can fail is told from one
         String.raw`(?:a|\d+)x`,
         String.raw`[a-z]{2,}\b`,
         String.raw`[\]\\]+(?=x)`,
+        String.raw`-?[ \t]+$`,
+        String.raw`(?:ab|)[ \t]+$`,
+        String.raw`\B[ \t]+$`,
+        String.raw`\bx+$`,
+        String.raw`(?=[ \t])[ \t]+$`,
+        String.raw`(?<=[ \t])[ \t]+$`,
+        String.raw`(?<!a)[ \t]+$`,
     ]) {
         expect(quadratic(source, 'u'), source).toBe(true);
     }
@@ -190,10 +266,36 @@ test('a pattern that begins with a run something after can fail is told from one
         [String.raw`%[0-9A-Fa-f]{2}|[^%]+|%`, 'gu'],
         [String.raw`={1,2}$`, 'u'],
         [String.raw`[ \t]+$`, 'y'],
-        [String.raw`\bx+$`, ''],
+        [String.raw`^-?[ \t]+$`, ''],
+        [String.raw`-?(?<![ \t])[ \t]+$`, ''],
         [String.raw`[[a-z]--[aeiou]]x+$`, 'v'],
         [String.raw`(?<name>a)\k<name>+`, 'u'],
     ] as const) {
         expect(quadratic(source, flags), source).toBe(false);
+    }
+});
+
+test('`^` holds a run to one try only without the `m` flag', () => {
+    expect(quadratic(String.raw`^\s*#`, 'm')).toBe(true);
+    expect(quadratic(String.raw`^[ \t]*#`, 'mu')).toBe(true);
+    expect(quadratic(String.raw`^\s*#`, 'u')).toBe(false);
+});
+
+test('a group repeated without bound is told from one repeated within it', () => {
+    for (const source of [
+        String.raw`^(?:(?=[a-z])\p{L})*$`,
+        String.raw`^(?:ab)+$`,
+        String.raw`^(?:ab){1,65}$`,
+        String.raw`^(?:a(?:bc)*)?$`,
+    ]) {
+        expect(repeated(source, 'u'), source).toBe(true);
+    }
+    for (const source of [
+        String.raw`^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$`,
+        String.raw`^(?:ab){1,64}$`,
+        String.raw`^\p{L}[^\P{Ll}\P{L}]*$`,
+        String.raw`^(?=a+)b*$`,
+    ]) {
+        expect(repeated(source, 'u'), source).toBe(false);
     }
 });
