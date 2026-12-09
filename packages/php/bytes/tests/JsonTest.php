@@ -6,6 +6,7 @@ namespace Lunarlight\Bytes\Tests;
 
 use Lunarlight\Bytes\Json;
 use PHPUnit\Framework\TestCase;
+use stdClass;
 
 final class JsonTest extends TestCase
 {
@@ -53,8 +54,72 @@ final class JsonTest extends TestCase
     {
         self::assertTrue(Json::listed('{"keys":[]}', 'keys'));
         self::assertTrue(Json::listed('{"\u0000":1,"keys":[{"\u0000":2}]}', 'keys'));
+        // A backslash written twice before `u0000` is a backslash, and no U+0000.
+        self::assertTrue(Json::listed('{"\\\\u0000":1,"\u0000":2,"keys":[]}', 'keys'));
         foreach (['{"keys":{}}', '{"keys":{"0":1}}', '{"keys":1}', '{}', '[[]]', '{"other":[]}'] as $not) {
             self::assertFalse(Json::listed($not, 'keys'), $not);
         }
+    }
+
+    public function testATreeKeepsObjectsAndListsApartAndEveryNulWhereItWasWritten(): void
+    {
+        self::assertEquals([(object) ['a' => [1, (object) []], 'b' => []]], Json::tree('{"a":[1,{}],"b":[]}'));
+        $read = Json::tree('{"\u0000": "x\u0000", "\\\\u0000": [{"\u0000y": "\\\\u0000"}]}');
+        self::assertNotNull($read);
+        self::assertSame(
+            ["\0" => "x\0", '\\u0000' => [["\0y" => '\\u0000']]],
+            json_decode((string) json_encode(self::plain($read[0])), true),
+        );
+        $deep = str_repeat('[', 128) . str_repeat(']', 128);
+        foreach (['{"\u0000":1e400}', '[1e400]', '{"\u0000":', '{"\u0000":1,"\ufdd0":2}x', $deep] as $not) {
+            self::assertNull(Json::tree($not), $not);
+        }
+        // Where the text holds the first noncharacter, another stands for U+0000.
+        self::assertEquals(
+            [(object) ["\0" => "\u{FDD0}", "\0\u{FDD1}" => 1]],
+            Json::tree('{"\u0000":"\ufdd0","\u0000\ufdd1":1}'),
+        );
+    }
+
+    /**
+     * A noncharacter the text holds neither as itself nor escaped stands for U+0000 while it is
+     * read; where it holds every one, the text is not read.
+     */
+    public function testEachNoncharacterTheTextHoldsIsPassedOver(): void
+    {
+        $every = '';
+        for ($code = 0xFDD0; $code <= 0xFDEF; ++$code) {
+            $every .= (string) json_decode(\sprintf('"\\u%04x"', $code));
+        }
+        self::assertNull(Json::tree("{\"\\u0000\":\"{$every}\"}"));
+        $last = Json::tree("{\"\\u0000\":\"" . substr($every, 0, -3) . '"}');
+        self::assertEquals([(object) ["\0" => substr($every, 0, -3)]], $last);
+        self::assertEquals([(object) ["\0" => 1, "\u{FDEF}" => 2]], Json::tree("{\"\\u0000\":1,\"\\uFDEF\":2}"));
+    }
+
+    /**
+     * A run of backslashes before `u0000` escapes U+0000 where it is odd, its pairs each an escaped
+     * backslash, and escapes none where it is even.
+     */
+    public function testARunOfBackslashesEscapesNulWhereItIsOdd(): void
+    {
+        $read = Json::tree(<<<'JSON'
+            {"\u0000":1,"\\\u0000":3,"\\\\u0000":4,"\\\\\u0000":5}
+            JSON);
+        self::assertNotNull($read);
+        self::assertSame(
+            ["\0" => 1, "\\\0" => 3, '\\\\u0000' => 4, "\\\\\0" => 5],
+            self::plain($read[0]),
+        );
+    }
+
+    /** `value` with each object an array, which `json_encode` writes with every name. */
+    private static function plain(mixed $value): mixed
+    {
+        if ($value instanceof stdClass) {
+            $value = get_object_vars($value);
+        }
+
+        return \is_array($value) ? array_map(self::plain(...), $value) : $value;
     }
 }
