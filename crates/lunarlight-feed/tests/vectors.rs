@@ -18,7 +18,7 @@
 mod runner {
     use jiff::Timestamp;
     use lunarlight_feed::{Entry, Feed, Limits, Options, Text, read};
-    use lunarlight_testkit::vectors::Vector;
+    use lunarlight_testkit::vectors::{Bounds, Vector};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -35,20 +35,9 @@ mod runner {
         entries: Option<usize>,
     }
 
-    /// The limits a vector reads within.
-    #[derive(Deserialize, Clone, Copy)]
-    #[serde(deny_unknown_fields)]
-    struct Bounds {
-        bytes: usize,
-        depth: usize,
-    }
-
     impl Input {
         fn options(&self) -> Options {
-            let mut options = Options::new();
-            if let Some(bounds) = self.limits {
-                options = options.limits(Limits::new(bounds.bytes, bounds.depth));
-            }
+            let mut options = Options::new().limits(Bounds::limits(self.limits, Limits::new));
             if let Some(most) = self.entries {
                 options = options.entries(most);
             }
