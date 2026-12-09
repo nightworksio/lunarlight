@@ -31,7 +31,7 @@ import { ACTIVITY_JSON } from './media.ts';
 import type { Body } from './read.ts';
 
 /** The most bytes of an inbox's answer read: only its status and its headers are used. */
-export const MOST_ANSWER = 65_536;
+export const MOST_ANSWER_BYTES = 65_536;
 
 /**
  * The request delivering `activity`, an activity's JSON, to `inbox`, saying it is sent by `agent`,
@@ -52,7 +52,7 @@ export function delivery(inbox: string, activity: Body, ids: Ids, agent: string)
             ['User-Agent', SecretText.of(agent)],
         ],
         body: typeof activity === 'string' ? activity : lossy(activity),
-        mostBytes: MOST_ANSWER,
+        mostBytes: MOST_ANSWER_BYTES,
     };
 }
 

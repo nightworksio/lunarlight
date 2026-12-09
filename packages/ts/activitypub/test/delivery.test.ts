@@ -195,7 +195,7 @@ test('a fetch is signed with no digest, and a request that names no id is not si
     expect(outbox.delivery('https://inbox.example/inbox', bytes, new Ids(), 'a').body).toBe(
         '{\uFFFD}',
     );
-    expect(outbox.MOST_ANSWER).toBe(65_536);
+    expect(outbox.MOST_ANSWER_BYTES).toBe(65_536);
 });
 
 test('an inbox’s answer says whether to deliver again, and after how long', () => {
