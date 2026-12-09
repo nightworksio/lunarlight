@@ -62,7 +62,7 @@ final class TagTest extends TestCase
         self::assertSame('aaaa', (string) Tag::parse(str_repeat('a', 4)));
         self::assertSame(128, \strlen((string) Tag::parse('x' . str_repeat('-a', 62) . '-aa')));
         self::assertSame(
-            [Fault::Malformed, "nl_BE\u{1b}/", '"nl_BE\u001b/" cannot be where it is in a language tag'],
+            [Fault::Malformed, "nl_BE\u{1b}/", '"nl_BE\u{1b}/" cannot be where it is in a language tag'],
             self::refused("nl_BE\u{1b}/"),
         );
         $repeated = self::refused('de-1996-1996');
@@ -78,6 +78,21 @@ final class TagTest extends TestCase
         self::assertSame(Fault::NotUtf8, self::refused(str_repeat("\xFF", Tag::LONGEST))[0]);
         self::assertSame(Fault::TooLong, self::refused(str_repeat("\xFF", Tag::LONGEST + 1))[0], 'the length first');
         self::assertSame(Fault::Malformed, self::refused('é')[0], 'text that is no tag');
+        // A subtag is quoted as Rust's `{:?}` quotes it, so the message is the crate's byte for byte.
+        foreach (
+            [
+                "en-\u{e9}" => "\"\u{e9}\"",
+                "en-\x01" => '"\u{1}"',
+                'en-a/b' => '"a/b"',
+                "en-\u{2028}" => '"\u{2028}"',
+                "en-\x7f" => '"\u{7f}"',
+                'en-"\\' => '"\"\\\\"',
+            ] as $text => $quoted
+        ) {
+            [$fault, , $message] = self::refused($text);
+            self::assertSame(Fault::Malformed, $fault);
+            self::assertSame("{$quoted} cannot be where it is in a language tag", $message);
+        }
         try {
             Tag::parse('en-UK')->validate();
             self::fail('it is valid');

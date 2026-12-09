@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Lunarlight\Locale;
 
 use InvalidArgumentException;
+use Lunarlight\Bytes\Text;
 use SensitiveParameter;
 
 /**
  * Why a text is not a language tag, or not one that can be used.
  *
- * It may hold a part of the text, which can be anything: the message escapes it.
+ * It may hold a part of the text, which can be anything: the message quotes it as Rust's `{:?}`
+ * does, so that it reads the same in every language.
  */
 final class TagError extends InvalidArgumentException
 {
@@ -25,7 +27,7 @@ final class TagError extends InvalidArgumentException
         #[SensitiveParameter]
         public readonly ?string $subtag = null,
     ) {
-        $quoted = json_encode($subtag, JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        $quoted = Text::debugQuoted($subtag ?? '');
         parent::__construct(match ($fault) {
             Fault::TooLong => 'the language tag is longer than ' . Tag::LONGEST . ' bytes',
             Fault::Malformed => "{$quoted} cannot be where it is in a language tag",
