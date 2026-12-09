@@ -283,12 +283,15 @@ class Reading {
                     return 'tag';
                 }
                 if (event.kind === 'Scalar') {
-                    // A tag the parser read is always written, as nothing but white space and
-                    // comments stand between the properties; `!` stands for one that could not be
-                    // told otherwise.
-                    const tag = event.tagged ? (writtenTag(this.#chars, index) ?? '!') : undefined;
                     return mapping === undefined
-                        ? this.#scalar(event.text, event.style, event.anchor, at, tag)
+                        ? this.#scalar(
+                              event.text,
+                              event.style,
+                              event.anchor,
+                              at,
+                              event.tagged,
+                              index,
+                          )
                         : this.#key(mapping, event.text, event.style, event.anchor, at);
                 }
                 if (mapping !== undefined) {
@@ -385,16 +388,20 @@ class Reading {
         style: ScalarStyle,
         anchor: number,
         at: number,
-        tag: string | undefined,
+        tagged: boolean,
+        index: number,
     ): Reason | undefined {
         const spread = { values: 1, bytes: bytesOf(text), levels: 0 };
         const refused = this.#reach(spread);
         if (refused !== undefined) {
             return refused;
         }
-        // A tagged scalar is text, whatever its tag says.
-        const value: Held | 'overflow' =
-            tag === undefined ? held(text, style) : { kind: 'string', value: text };
+        // A tagged scalar is text, whatever its tag says, and its tag is as it is written, which
+        // white space and comments alone stand between and the other properties.
+        const value: Held | 'overflow' = tagged
+            ? { kind: 'string', value: text }
+            : held(text, style);
+        const tag = tagged ? writtenTag(this.#chars, index) : undefined;
         if (value === 'overflow') {
             return value;
         }
@@ -495,6 +502,12 @@ function bound(limit: number): number {
     return limit;
 }
 
+/** The white space and the line ends between properties; nothing past the text is none. */
+const BLANKS: readonly (string | undefined)[] = [' ', '\t', '\n', '\r'];
+
+/** What ends a tag or an anchor: white space, a line end, or a flow indicator. */
+const ENDS: readonly (string | undefined)[] = [...BLANKS, ',', '[', ']', '{', '}'];
+
 /**
  * The tag written among the properties that start at character `index` of `chars`: an anchor and a
  * tag, in either order, before the scalar, white space and comments between them. A tag is `!` and what follows up to a space, a line end
@@ -510,7 +523,7 @@ export function writtenTag(chars: readonly string[], index: number): string | un
             }
             end = Math.min(end + 1, chars.length);
         } else {
-            while (end < chars.length && !' \t\n\r,[]{}'.includes(chars[end] ?? ' ')) {
+            while (end < chars.length && !ENDS.includes(chars[end])) {
                 end++;
             }
         }
@@ -534,7 +547,7 @@ export function writtenTag(chars: readonly string[], index: number): string | un
 /** Where the white space from `at` on ends. */
 function skipBlank(chars: readonly string[], at: number): number {
     let index = at;
-    while (' \t\n\r'.includes(chars[index] ?? 'x')) {
+    while (BLANKS.includes(chars[index])) {
         index++;
     }
     return index;

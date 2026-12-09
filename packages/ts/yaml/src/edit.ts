@@ -234,7 +234,7 @@ class Walker {
         return {
             scalar: true,
             start,
-            end: quoted ? (closing(this.#chars, start) ?? end) : last,
+            end: quoted ? closing(this.#chars, start) : last,
             style,
             text,
             flow,
@@ -257,7 +257,7 @@ class Walker {
             if (anchor !== 0) {
                 throw refusal('shared', this.#chars, start);
             }
-            if (!mapping && index(this.#path[depth] ?? '') === undefined) {
+            if (!mapping && index(String(this.#path[depth])) === undefined) {
                 throw refusal('mismatch', this.#chars, start);
             }
         }
@@ -331,8 +331,9 @@ class Walker {
 
     /** The innermost collection's last value ends at `end`. */
     #ended(end: number): void {
-        const frame = this.#open.at(-1);
-        if (frame !== undefined) {
+        // A value ends inside the collection that holds it, which there always is: a value of the
+        // document itself is never off the path.
+        for (const frame of this.#open.slice(-1)) {
             frame.end = Math.max(frame.end, end);
         }
     }
@@ -344,24 +345,29 @@ export function index(step: string): number | undefined {
     return /^(?:0|[1-9]\d*)$/u.test(step) && Number.isSafeInteger(number) ? number : undefined;
 }
 
+/** The white space and the line ends a scalar's place is moved over; nothing past the text is none. */
+const BLANKS: readonly (string | undefined)[] = [' ', '\t', '\n', '\r'];
+
 /**
  * Where the quoted scalar whose properties start at `start` ends: past its closing quote. A `'` is
  * written twice inside single quotes, and `\` escapes the character after it inside double quotes.
  */
-function closing(chars: readonly string[], start: number): number | undefined {
+function closing(chars: readonly string[], start: number): number {
     const at = own(chars, start);
     const quote = chars[at];
-    for (let index = at + 1; index < chars.length; index++) {
+    let index = at + 1;
+    for (; index < chars.length; index++) {
         const character = chars[index];
         if (quote === '"' && character === '\\') {
             index++;
         } else if (character === quote && quote === "'" && chars[index + 1] === "'") {
             index++;
         } else if (character === quote) {
-            return index + 1;
+            break;
         }
     }
-    return undefined;
+    // The parser read the scalar, so its closing quote stands before the end of the text.
+    return index + 1;
 }
 
 /**
@@ -371,7 +377,7 @@ function closing(chars: readonly string[], start: number): number | undefined {
 function own(chars: readonly string[], start: number): number {
     let at = start + Array.from(writtenTag(chars, start) ?? '').length;
     for (;;) {
-        while (' \t\n\r'.includes(chars[at] ?? 'x')) {
+        while (BLANKS.includes(chars[at])) {
             at++;
         }
         if (chars[at] !== '#') {
@@ -395,7 +401,7 @@ function column(chars: readonly string[], at: number): number {
 /** `end` moved back over the white space and the line breaks before it. */
 function trimmed(chars: readonly string[], end: number): number {
     let at = end;
-    while (at > 0 && [' ', '\t', '\n', '\r'].includes(chars[at - 1] ?? '')) {
+    while (BLANKS.includes(chars[at - 1])) {
         at--;
     }
     return at;
@@ -443,26 +449,20 @@ function replaced(
     let spelled = scalar(value, target.style, target.flow);
     let [start, end] = [target.start, target.end];
     if (target.text === '' && target.style === 'plain' && !target.tagged) {
-        // A value written as nothing stands just after its key, before the `:`, so it is written
-        // after the `:`, a space before it.
-        let at = start;
-        while (chars[at] === ' ' || chars[at] === '\t') {
-            at++;
-        }
-        if (target.member && chars[at] !== ':') {
+        // The parser places a value of a mapping written as nothing at its key's `:`, white space
+        // before the `:` or not, so it is written after the `:`, a space before it.
+        if (target.member && chars[start] !== ':') {
             throw refusal('no_path', chars, target.start);
         }
-        const placed = target.member ? at + 1 : afterDash(chars, start);
+        const placed = target.member ? start + 1 : afterDash(chars, start);
         const before = chars[(placed ?? 0) - 1];
         if (placed === undefined || before === '\n' || before === '\r') {
             throw refusal('no_path', chars, target.start);
         }
-        // A space parts it from what stands before it and from a comment straight after it.
+        // A space parts it from what stands before it. What follows it is white space, a line end,
+        // `,`, `]` or `}`, or the end of the text, as a value written as nothing ends there.
         const lead = before === ' ' || before === '\t' ? '' : ' ';
-        const trail = [' ', '\t', '\n', '\r', ',', ']', '}'].includes(chars[placed] ?? ' ')
-            ? ''
-            : ' ';
-        [start, end, spelled] = [placed, placed, lead + spelled + trail];
+        [start, end, spelled] = [placed, placed, lead + spelled];
     }
     return [...chars.slice(0, start), spelled, ...chars.slice(end)].join('');
 }

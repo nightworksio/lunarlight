@@ -101,7 +101,7 @@ function single(text: string): string {
 function double(text: string): string {
     let written = '"';
     for (const character of text) {
-        const code = character.codePointAt(0) ?? 0;
+        const code = Number(character.codePointAt(0));
         written +=
             ESCAPES[character] ??
             (STANDS.test(character)
