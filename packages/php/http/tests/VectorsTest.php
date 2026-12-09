@@ -33,6 +33,8 @@ use Lunarlight\Http\SameSite;
 use Lunarlight\Http\SetCookie;
 use Lunarlight\Http\Structured;
 use Lunarlight\Http\StructuredError;
+use Lunarlight\Http\Target;
+use Lunarlight\Http\TargetError;
 use Lunarlight\Http\Unanswered;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
@@ -45,8 +47,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 /**
  * Each vector of `vectors/http/date/`, `retry-after/`, `structured/dictionary/`, `host/`,
  * `resolve/`, `base/`, `rate-limit/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`,
- * `unanswered/`, `call/` and `authorization/`, answered as the Rust crate's `tests/vectors.rs`
- * describes them. The rest of the crate is Rust's alone.
+ * `unanswered/`, `call/`, `authorization/` and `target/`, answered as the Rust crate's
+ * `tests/vectors.rs` describes them. The rest of the crate is Rust's alone.
  */
 final class VectorsTest extends VectorsTestCase
 {
@@ -75,7 +77,8 @@ final class VectorsTest extends VectorsTestCase
                 || str_starts_with($case, 'idempotency/')
                 || str_starts_with($case, 'unanswered/')
                 || str_starts_with($case, 'call/')
-                || str_starts_with($case, 'authorization/'),
+                || str_starts_with($case, 'authorization/')
+                || str_starts_with($case, 'target/'),
             ARRAY_FILTER_USE_KEY,
         );
     }
@@ -102,6 +105,20 @@ final class VectorsTest extends VectorsTestCase
         }
         if (str_contains($this->case, '/http/link/')) {
             return self::links(new Response(200, self::headers($input), ''));
+        }
+        if (str_contains($this->case, '/http/target/')) {
+            try {
+                $target = Target::read($input->text('target'));
+            } catch (TargetError $refused) {
+                return ['ok' => ['kind' => $refused->kind, 'at' => $refused->at]];
+            }
+
+            return ['ok' => [
+                'path' => $target->path(),
+                'query' => $target->query(),
+                'segments' => $target->segments(),
+                'pairs' => $target->pairs(),
+            ]];
         }
         if (str_contains($this->case, '/http/authorization/')) {
             $read = Authorization::read(self::headers($input));
