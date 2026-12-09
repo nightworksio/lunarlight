@@ -354,7 +354,7 @@ Each feature of the module has a size budget, gzipped, and
   index), `-locale`, `-messageformat`, `-secret`, `-clock`, `-shown`,
   `-backoff`, `-json`, `-http`, `-crypto`, `-crypto-rustcrypto`, `-oauth`,
   `-mail`, `-gateway`, `-forge`, `-activitypub`, `-yaml`, `-sse`, `-glob`,
-  `-codeowners`, `-codegen`, `-schedule`, `-config` and `-webpush`.
+  `-codeowners`, `-codegen`, `-schedule`, `-config`, `-webpush` and `-ip`.
   `-bytes` holds what the packages share, the check of the extension's
   version among it, and is no API of its own.
 - `-secret` holds the `Secret` no printer, dump or serialiser shows, the
@@ -438,7 +438,7 @@ lunarlight/
     lunarlight-port/ -yaml/ -glob/ -sse/ -version/ -oauth/
     lunarlight-codeowners/ -hls/ -ci/ -oci/ -files/ -files-std/ -shown/
     lunarlight-backoff/ -mail/ -gateway/ -forge/ -activitypub/ -codegen/
-    lunarlight-schedule/ -config/ -named/
+    lunarlight-schedule/ -config/ -named/ -ip/
     lunarlight-check/     `check`, the quality baseline a project's CI runs
     lunarlight-arch/      architecture tests (2.1, manifests, vectors, versions,
                           READMEs), the table that places every crate, and a
@@ -471,7 +471,7 @@ lunarlight/
                           markdown, json, yaml, feed, hls, crypto, signature,
                           messageformat, locale, glob, http, sse, version,
                           oauth, codeowners, oci, mail, gateway, activitypub,
-                          forge, schedule, config, llm, token
+                          forge, schedule, config, llm, token, ip
   deny.toml clippy.toml rustfmt.toml cliff.toml typos.toml lychee.toml justfile
   LICENSE.md (Hippocratic 3.0) NOTICE.md SECURITY.md CONTRIBUTING.md CODE_OF_CONDUCT.md
 ```
