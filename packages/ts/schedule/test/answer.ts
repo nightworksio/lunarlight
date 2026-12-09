@@ -1,18 +1,10 @@
 // What this package answers for a case of `vectors/schedule/`, as the Rust crate's
 // `tests/vectors.rs` describes it. A case's kind is the directory its path begins with, `cron/`,
-// `fires/` or `quiet/`, handed over as `kind`, and a case of any other is refused rather than
-// answered as one it resembles. A refusal about a field names it beside its kind.
+// `fires/` or `quiet/`, which `cases.ts` hands over as `kind`, and a case of any other is refused
+// rather than answered as one it resembles. A refusal about a field names it beside its kind.
 
-import { type Fields, type Vector, fields, list, text } from '../../tools/vectors.ts';
+import { type Fields, fields, list, text } from '../../tools/vectors.ts';
 import { Cron, type Field, Quiet, Schedule, ScheduleError } from '../src/index.ts';
-
-/** The vectors `all`, each with its kind, the first directory of its case, in its input. */
-export function kinded(all: readonly Vector[]): Vector[] {
-    return all.map((vector) => ({
-        ...vector,
-        input: { ...vector.input, kind: vector.path.split('/')[0] },
-    }));
-}
 
 /** What a refusal names beside its kind: the field it is about, where it is about one. */
 export function places(error: unknown): Readonly<Record<string, unknown>> {

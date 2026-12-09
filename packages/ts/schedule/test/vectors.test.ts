@@ -1,12 +1,12 @@
 import { expect, test } from 'vitest';
 
-import { vectorsOf } from '../../tools/files.ts';
 import { failures } from '../../tools/vectors.ts';
 import { Cron } from '../src/index.ts';
-import { answer, kinded, places } from './answer.ts';
+import { answer, places } from './answer.ts';
+import { cases } from './cases.ts';
 
 test('every vector of cron/, fires/ and quiet/ is answered', async () => {
-    const all = kinded(vectorsOf('schedule'));
+    const all = cases();
     for (const part of ['cron/', 'fires/', 'quiet/']) {
         expect(all.some(({ path }) => path.startsWith(part))).toBe(true);
     }
