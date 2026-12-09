@@ -612,6 +612,11 @@ the architecture table lands with the crate.
       last commit id, not by a blob sha; a tree listing is cut short;
       and a branch's required checks come from rulesets and from classic
       protection, which overlap.
+      Confirmed (2026-12-09): a 400 on a GitLab or Forgejo write reads as
+      a conflict, and `store-forge` checks the branch is there before it
+      writes; GitHub's several-file commits write each file as 100644;
+      a sticky comment whose marker is not found within the listing
+      limits is posted anew.
 - [ ] **P9.4 `token`: short signed tokens.** (agent:
       `lunarlight-extractor`, then `lunarlight-bindings`, M) A new L2
       component with PHP and TS twins, for Reef's R5.2 and four other
