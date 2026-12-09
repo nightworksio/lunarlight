@@ -219,3 +219,15 @@ in [quality.md](quality.md).
       - `webhook`: a stamped scheme's label (`v1=`) is a parameter of the
         scheme, so a sender that names its signatures by their hash
         (`sha256=`) is signed and verified too.
+- [ ] **What fuzzing found, as the owner decided.** (agent:
+      `lunarlight-extractor`, M) The nightly fuzz run's first findings:
+      - `redact`: a private key whose body is found only on a later
+        reading, as after a known value glued to it is taken out, is
+        redacted on into the lines after it, by the stream as by the
+        one-shot redactor. The stream holds back what may still be such
+        a body until it knows, within its limits, so the two agree by
+        both redacting more, wherever the input is cut. In Rust, PHP and
+        TS, with vectors.
+      - `markdown`: preformatted HTML whose fenced block would not read
+        back is written as a code span per line, ended by hard breaks;
+        the loose-underline guard stays as it is.
