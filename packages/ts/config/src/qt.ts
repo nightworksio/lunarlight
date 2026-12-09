@@ -8,7 +8,7 @@ import { trimmed } from './lines.ts';
 /** What an {@link IniValue} is. */
 export type IniKind = 'text' | 'list' | 'bytes' | 'rect' | 'size' | 'point' | 'invalid' | 'kept';
 
-type Held = string | readonly IniValue[] | Uint8Array | readonly number[] | undefined;
+type Held = string | Uint8Array | readonly number[] | undefined;
 
 /**
  * A value of an INI file, as `QSettings` reads it, as the Rust crate's `ini::Value` holds it: text,
@@ -19,10 +19,13 @@ export class IniValue {
     /** `text`, `list`, `bytes`, `rect`, `size`, `point`, `invalid` or `kept`. */
     readonly kind: IniKind;
     readonly #held: Held;
+    /** A list's items, each of which keeps what it holds to itself. */
+    readonly #items: readonly IniValue[];
 
-    private constructor(kind: IniKind, held?: Held) {
+    private constructor(kind: IniKind, held?: Held, items: readonly IniValue[] = []) {
         this.kind = kind;
         this.#held = held;
+        this.#items = items;
     }
 
     /** Text. */
@@ -32,7 +35,7 @@ export class IniValue {
 
     /** A list, each item a value of its own. Qt writes a list of one item as that item alone. */
     static list(items: readonly IniValue[]): IniValue {
-        return new IniValue('list', [...items]);
+        return new IniValue('list', undefined, [...items]);
     }
 
     /** `@ByteArray(…)`: the bytes. */
@@ -89,16 +92,15 @@ export class IniValue {
 
     /** The items of a list; none for any other value. */
     items(): IniValue[] {
-        return this.kind === 'list' && Array.isArray(this.#held)
-            ? this.#held.filter((item): item is IniValue => item instanceof IniValue)
-            : [];
+        return [...this.#items];
     }
 
     /** The numbers of a geometry, in the order Qt writes them; none for any other value. */
     numbers(): number[] {
-        return this.kind !== 'list' && Array.isArray(this.#held)
-            ? this.#held.filter((item): item is number => typeof item === 'number')
-            : [];
+        const held = this.#held;
+        return held === undefined || typeof held === 'string' || held instanceof Uint8Array
+            ? []
+            : [...held];
     }
 }
 
