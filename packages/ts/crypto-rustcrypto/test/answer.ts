@@ -23,7 +23,7 @@ import {
 } from '@nightworksio/lunarlight-crypto';
 import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
-import { type Fields, fields, text } from '../../tools/vectors.ts';
+import { type Fields, drawing, fields, text } from '../../tools/vectors.ts';
 import {
     agreed,
     agreementPublic,
@@ -107,18 +107,6 @@ async function pushed(kind: string, input: Fields): Promise<Bytes> {
         default:
             throw new RangeError(`no case of ${kind} is answered here`);
     }
-}
-
-/** What hands out the bytes the hex `drawn` writes, in order, and no more. */
-function drawing(drawn: string): (bytes: Uint8Array<ArrayBuffer>) => void {
-    let left = Uint8Array.from(drawn.match(/../g) ?? [], (pair) => Number.parseInt(pair, 16));
-    return (asked) => {
-        if (left.length < asked.length) {
-            throw new RangeError('no more bytes were drawn');
-        }
-        asked.set(left.subarray(0, asked.length));
-        left = left.slice(asked.length);
-    };
 }
 
 /**
