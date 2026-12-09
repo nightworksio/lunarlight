@@ -177,6 +177,9 @@ impl Schema {
     /// [`Kind::OffSchema`] where it does not, naming the first place in the
     /// answer that does not, as a JSON Pointer, and the keyword it does not
     /// meet: `type`, `enum`, `required`, `additionalProperties` or `anyOf`.
+    /// The place is made of the schema's property names and the indexes of
+    /// arrays, never of a key the answer wrote: a property the schema does
+    /// not name is refused at the object that holds it.
     pub fn check(&self, answer: &Value) -> Result<(), Error> {
         meets(&self.value, &self.value, answer, Pointer::root())
             .map_err(|(at, keyword)| Error::new(Kind::OffSchema).placed(at.to_string(), keyword))
@@ -612,6 +615,10 @@ fn whole(number: &serde_json::Number) -> bool {
 
 /// Whether `members`, an object at `at`, meets the object `schema`: every
 /// property there, no other, and each meeting its own schema.
+///
+/// A property the schema does not name is refused at the object, never by
+/// its key: the key is what the model wrote, and may be anything, as long
+/// as anything, so it is never part of a place an error names.
 fn object_meets(
     root: &Value,
     schema: &Value,
@@ -626,8 +633,8 @@ fn object_meets(
     if let Some(missing) = properties.keys().find(|name| !members.contains_key(*name)) {
         return Err((at.child(missing.as_str()), "required"));
     }
-    if let Some(extra) = members.keys().find(|name| !properties.contains_key(*name)) {
-        return Err((at.child(extra.as_str()), "additionalProperties"));
+    if members.keys().any(|name| !properties.contains_key(name)) {
+        return Err((at, "additionalProperties"));
     }
     for (name, property) in properties {
         let member = members.get(name).unwrap_or(&Value::Null);

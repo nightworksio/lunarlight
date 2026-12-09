@@ -382,8 +382,12 @@ fn an_answer_is_checked_as_json_schema_reads_it() {
         pair("/labels", "required")
     );
     assert_eq!(
+        off(&|a| a["reason"]["extra/key"] = json!(1)),
+        pair("/reason", "additionalProperties")
+    );
+    assert_eq!(
         off(&|a| a["extra/key"] = json!(1)),
-        pair("/extra~1key", "additionalProperties")
+        pair("", "additionalProperties")
     );
     assert_eq!(off(&|a| *a = json!([])), pair("", "type"));
     assert!(schema.check(&json!({ "priority": "low", "labels": [], "score": true, "reason": { "said": "" }, "nothing": null })).is_ok());
@@ -398,4 +402,21 @@ fn an_integer_has_no_fraction_however_it_is_written() {
     for n in [json!(0.5), json!("1"), json!(null)] {
         assert!(schema.check(&json!({ "n": n })).is_err(), "{n}");
     }
+}
+
+#[test]
+fn a_key_the_model_wrote_is_never_part_of_a_place() {
+    let schema = Schema::new(object(json!({ "a": { "type": "string" } }))).unwrap();
+    let leaked = schema
+        .check(&json!({ "a": "b", "password=hunter2hunter2": 1 }))
+        .unwrap_err();
+    assert_eq!(
+        (leaked.at(), leaked.keyword()),
+        (Some(""), Some("additionalProperties"))
+    );
+    let shown = format!("{leaked} {leaked:?}");
+    assert!(!shown.contains("hunter2"), "{shown}");
+    let long = "k".repeat(100_000);
+    let error = schema.check(&json!({ "a": "b", long: 1 })).unwrap_err();
+    assert!(error.to_string().len() < 200);
 }
