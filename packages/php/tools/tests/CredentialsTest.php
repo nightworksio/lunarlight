@@ -34,13 +34,15 @@ use SplFileInfo;
  * be serialised, by methods of its own or of a trait it uses, as `Secret` itself does, so that
  * what it holds next to the credential is never written out with it.
  *
- * Three things tell apart a name that only sounds like a credential's:
+ * Two things tell apart a name that only sounds like a credential's:
  *
  * - its type cannot hold text a caller handed over: a number, a truth value, an enum, or a class
  *   of a package here, which is judged where it is declared, as a lexer's `Token` is;
- * - a container's type is what it holds, as a `list<Token>` says in its doc comment;
- * - the credential's words are followed by `name` or `type`, so the name says what one is called
- *   or of what kind, as `secretName` and `tokenType` do, and not what it is.
+ * - a container's type is what it holds, as a `list<Token>` says in its doc comment.
+ *
+ * A name whose credential's words are followed by a word of a line of the list that starts with
+ * `-`, `name` or `type`, says what one is called or of what kind, as `secretName` and `tokenType`
+ * do, and not what it is, and holds none: the list says so, and the Rust rule reads it alike.
  *
  * The Rust rule needs none of these, since a type there escapes it by writing its own `Debug`,
  * and a PHP object has every property dumped, exported and serialised unless it says otherwise.
@@ -54,9 +56,6 @@ final class CredentialsTest extends TestCase
     private const array REDACTING = [
         'Lunarlight\Secret\Secret', 'Lunarlight\Secret\SecretText', 'SensitiveParameterValue',
     ];
-
-    /** What, after a credential's words, makes a name say what one is called or of what kind. */
-    private const array ABOUT = ['name', 'type'];
 
     /** The types, as PHP and its doc comments write them, that hold no text at all. */
     private const array TEXTLESS = [
@@ -647,7 +646,7 @@ final class CredentialsTest extends TestCase
         foreach (self::entries() as $entry) {
             foreach (array_keys($words) as $at) {
                 $named = \array_slice($words, $at, \count($entry)) === $entry
-                    && !\in_array($words[$at + \count($entry)] ?? null, self::ABOUT, true);
+                    && !\in_array($words[$at + \count($entry)] ?? null, self::about(), true);
                 if ($named) {
                     return true;
                 }
@@ -658,7 +657,8 @@ final class CredentialsTest extends TestCase
     }
 
     /**
-     * The lines of the list of words, each as its words, but for a comment and a blank line.
+     * The lines of the list of words, each as its words, but for a comment, a blank line and a
+     * line that starts with `-`, which {@see about()} reads.
      *
      * @return list<list<string>>
      */
@@ -667,13 +667,37 @@ final class CredentialsTest extends TestCase
         $entries = [];
         foreach (explode("\n", Files::read(Files::repository(self::WORDS))) as $line) {
             $words = preg_split('/\s+/', trim($line), flags: PREG_SPLIT_NO_EMPTY);
-            if ($words !== false && $words !== [] && !str_starts_with($words[0], '#')) {
+            if ($words !== false && $words !== [] && !\in_array($words[0][0], ['#', '-'], true)) {
                 $entries[] = $words;
             }
         }
         self::assertNotSame([], $entries);
 
         return $entries;
+    }
+
+    /**
+     * The words of the list that, straight after a line's words, make a name say what a
+     * credential is called or of what kind: each line that starts with `-`, without it.
+     *
+     * @return list<string>
+     */
+    private static function about(): array
+    {
+        $about = [];
+        foreach (explode("\n", Files::read(Files::repository(self::WORDS))) as $line) {
+            $word = trim($line);
+            if (str_starts_with($word, '-') && trim(substr($word, 1)) !== '') {
+                $about[] = trim(substr($word, 1));
+            }
+        }
+
+        return $about;
+    }
+
+    public function testTheWordsAfterACredentialsAreReadFromTheList(): void
+    {
+        self::assertSame(['name', 'type'], self::about());
     }
 
     /**
