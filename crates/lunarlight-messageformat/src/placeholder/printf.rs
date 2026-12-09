@@ -255,6 +255,10 @@ fn c(text: &str, start: usize, dialect: Dialect, numbering: &mut Numbering) -> R
         b'<' if dialect == Dialect::C => {
             return macro_(text, start, at, place, &starred, numbering);
         }
+        // gettext gives `c` and `s` no size but `l`, which makes them wide.
+        b'c' | b's' if dialect == Dialect::C && !matches!(size, "" | "l") => {
+            return unknown(text, start, at);
+        }
         letter if dialect.conversions().contains(&letter) => letter,
         _ => return unknown(text, start, at),
     };
@@ -290,16 +294,18 @@ fn size(text: &str, at: usize, dialect: Dialect) -> &str {
 /// The type of a C or Apple value, as one `printf` spelling names it, with
 /// the sizes gettext takes for one written as one: `L`, `ll` and `q` are
 /// `ll` before an integer and `L` before a floating conversion, before
-/// which an `l` says nothing, and `Z` is `z`.
+/// which an `l` says nothing, `Z` is `z`, and a size before `p`, `C` or
+/// `S` says nothing.
 fn c_type(size: &str, conversion: u8) -> String {
     let letter = match conversion {
         b'd' | b'i' | b'D' => "d",
         b'o' | b'u' | b'x' | b'X' | b'b' | b'U' | b'O' => "u",
         b'c' => "c",
         b's' => "s",
-        b'p' => "p",
         b'n' => "n",
         b'@' => "@",
+        // A size says nothing of a pointer, or of what is wide already.
+        b'p' => return "p".to_owned(),
         b'C' => return "lc".to_owned(),
         b'S' => return "ls".to_owned(),
         // Every floating conversion, which is all that is left.
