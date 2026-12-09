@@ -479,6 +479,21 @@ in the order below, side by side where their files are disjoint.
       architecture test holds; the guard and the refusals of P8.27 cover
       it without a list being edited.
 
+- [ ] **P8.29 `lunarlight-check`, the quality baseline for those who
+      build on Lunarlight.** (agent: `lunarlight-architect`, L) One command
+      that runs the tiers Lunarlight's own CI proves (smoke, test, a
+      coverage floor, mutation of a change, fuzzing, the supply chain,
+      secrets, vectors) on any CI `lunarlight-ci` reads, installs its tools
+      from a checksummed list, and reports through `lunarlight-doctor`
+      (Markdown, SARIF, GitLab Code Quality, after P8.11); with the leak
+      gate of P8.5 over cassettes and P8.2's vectors over a project's own
+      code. Wrappers: GitHub reusable workflows and composite actions first,
+      which Lunarlight's own `ci.yml` calls, then Forgejo and GitLab; presets
+      to extend (gitleaks, nextest, an npm and a Composer package of the
+      tools' configs, a Renovate preset); fixture projects, with failing
+      twins, that a workflow runs every wrapper over. The owner's choices:
+      it is named `lunarlight-check` and versioned `check-vX` with the
+      releases, and it is built from what Q14 proves on Lunarlight first.
 ---
 
 ## Release 0.1.0 (agent: `lunarlight-architect`)
