@@ -1,12 +1,13 @@
 // A file a message carries beside its text, or inside its HTML: its media type, its name as
 // RFC 2231 and RFC 2047 write one, its content id where the HTML shows it, and its bytes in base64.
 
-import { base64, utf8 } from '@nightworksio/lunarlight-bytes';
+import { base64 } from '@nightworksio/lunarlight-bytes';
+import { percentEncode } from '@nightworksio/lunarlight-http';
 
 import { identified } from './address.ts';
 import { bytesOf, control, hides, plain, wellFormed } from './characters.ts';
 import { MOST_FILENAME, MailError } from './error.ts';
-import { Head, MOST_HEADER_LINE, hex } from './head.ts';
+import { Head, MOST_HEADER_LINE } from './head.ts';
 
 /** The most characters of a line of base64 (RFC 2045 §6.8). */
 export const MOST_BASE64_LINE = 76;
@@ -28,11 +29,16 @@ const LINE_BYTES = (MOST_BASE64_LINE / 4) * 3;
 /** What starts a name in RFC 2231's extended form: its charset and an empty language. */
 const EXTENDED = "UTF-8''";
 /**
- * The characters a `cid:` URL holds as themselves besides letters and digits: RFC 3986's
- * unreserved ones and the `@`. Every other byte of a content id is written `%XX` (RFC 2392 §2), so
- * no URL is cut short by a `#` or a `?`, and none closes the HTML attribute it stands in.
+ * The characters a `cid:` URL holds as themselves besides RFC 3986's unreserved ones: the `@`.
+ * Every other byte of a content id is written `%XX` (RFC 2392 §2), so no URL is cut short by a `#`
+ * or a `?`, and none closes the HTML attribute it stands in.
  */
-const URL_CHARACTERS = /^[A-Za-z0-9._~@-]$/;
+const URL_CHARACTERS = '@';
+/**
+ * The characters an RFC 2231 value holds as themselves besides RFC 3986's unreserved ones: the rest
+ * of the `attr-char` of RFC 5987 §3.2.1, which every reader of RFC 2231 takes.
+ */
+const ATTRIBUTE_CHARACTERS = '!#$&+^`|';
 /** A type and a subtype, each a restricted name of RFC 6838 §4.2. */
 const TYPED = /^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}\/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$/;
 
@@ -122,13 +128,7 @@ export class Attachment {
         if (this.contentId === undefined) {
             return undefined;
         }
-        let url = 'cid:';
-        for (const character of this.contentId) {
-            url += URL_CHARACTERS.test(character)
-                ? character
-                : `%${hex(Number(character.codePointAt(0)))}`;
-        }
-        return url;
+        return `cid:${percentEncode(this.contentId, URL_CHARACTERS)}`;
     }
 
     /**
@@ -236,10 +236,5 @@ function extended(filename: string): string[] {
 
 /** `character` in UTF-8, each byte but an `attr-char` written `%XX`. */
 function percentEncoded(character: string): string {
-    let written = '';
-    for (const byte of utf8(character)) {
-        const text = String.fromCodePoint(byte);
-        written += /^[A-Za-z0-9!#$&+.^_`|~-]$/.test(text) ? text : `%${hex(byte)}`;
-    }
-    return written;
+    return percentEncode(character, ATTRIBUTE_CHARACTERS);
 }
