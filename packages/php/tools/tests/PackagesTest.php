@@ -13,6 +13,7 @@ use Lunarlight\Tools\Files;
 use Lunarlight\Tools\Package;
 use Lunarlight\Tools\Tables;
 use Lunarlight\Tools\VectorsTestCase;
+use Override;
 use PhpParser\Node;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Attribute;
@@ -20,9 +21,11 @@ use PhpParser\Node\AttributeGroup;
 use PhpParser\Node\ComplexType;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\ArrowFunction;
+use PhpParser\Node\Expr\Assign;
 use PhpParser\Node\Expr\CallLike;
 use PhpParser\Node\Expr\Closure;
 use PhpParser\Node\Expr\FuncCall;
+use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\FunctionLike;
 use PhpParser\Node\Identifier;
@@ -31,6 +34,9 @@ use PhpParser\Node\NullableType;
 use PhpParser\Node\Param;
 use PhpParser\Node\UnionType;
 use PhpParser\NodeFinder;
+use PhpParser\NodeTraverser;
+use PhpParser\NodeVisitor;
+use PhpParser\NodeVisitorAbstract;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -410,6 +416,28 @@ final class PackagesTest extends TestCase
             "function f({$kept} array \$headers) { return \$this->each(\$headers, fn(\$h) => 1); }",
             [],
         ];
+        yield 'a callback that keeps its items out, held in a local first' => [
+            "function f(array \$names) {\n\$each = static fn({$kept} string \$n) => 1;\n"
+                . "return array_any(\$names, \$each);\n}",
+            [3],
+        ];
+        yield 'a callback held in a local that keeps nothing out' => [
+            "function f(array \$names) {\n\$each = static fn(string \$n) => 1;\nreturn array_any(\$names, \$each);\n}",
+            [],
+        ];
+        yield 'a list built from a kept one' => [
+            "function f({$kept} array \$lines) {\nreturn array_any(array_column(\$lines, 0), fn(\$n) => 1);\n}",
+            [2],
+        ];
+        yield 'a list unwrapped from where it was kept' => [
+            "function f(\$stored) {\n\$lines = \$stored->getValue();\nreturn array_filter(\$lines, fn(\$n) => 1);\n}",
+            [3],
+        ];
+        yield 'a callback that only captures what is kept' => [
+            "function f({$kept} string \$wanted, array \$names) {\n"
+                . "return array_any(\$names, fn(\$n) => \$n === \$wanted);\n}",
+            [],
+        ];
     }
 
     /**
@@ -432,8 +460,11 @@ final class PackagesTest extends TestCase
      * Each call in `parsed` of a function that is handed a callback and what is kept out: a
      * parameter its function keeps out, or a callback that keeps its own parameter out. A
      * callback is a function written in place, one named as `name(...)`, or a parameter of the
-     * function that is a `callable` or a `Closure`. By the call's line, the function's name. A
-     * kept list copied to a variable first is not seen.
+     * function that is a `callable` or a `Closure`, or a local such a callback was put in first.
+     * What is handed is kept out where it is such a parameter, a local unwrapped from a
+     * `SensitiveParameterValue`, or built from either, as `array_column($lines, 0)` is; what a
+     * callback only captures is no argument of the call, and shows nowhere. By the call's line,
+     * the function's name. A kept list copied to a variable by assignment alone is not seen.
      *
      * @param array<Node> $parsed
      * @return array<int, string>
@@ -458,19 +489,43 @@ final class PackagesTest extends TestCase
                     $called[] = $parameter->var->name;
                 }
             }
-            foreach ($finder->findInstanceOf($function->getStmts() ?? [], FuncCall::class) as $call) {
+            $held = [];
+            $own = self::ownNodes($function->getStmts() ?? []);
+            foreach (array_filter($own, static fn(Node $node): bool => $node instanceof Assign) as $assigned) {
+                if (!$assigned->var instanceof Variable || !\is_string($assigned->var->name)) {
+                    continue;
+                }
+                if (self::isCallback($assigned->expr)) {
+                    $held[$assigned->var->name] = $assigned->expr;
+                }
+                if ($assigned->expr instanceof MethodCall && $assigned->expr->name instanceof Identifier
+                    && $assigned->expr->name->toString() === 'getValue') {
+                    $kept[] = $assigned->var->name;
+                }
+            }
+            foreach (array_filter($own, static fn(Node $node): bool => $node instanceof FuncCall) as $call) {
                 if (!$call->name instanceof Name || $call->isFirstClassCallable()) {
                     continue;
                 }
                 $arguments = array_map(static fn(Arg $argument): Expr => $argument->value, $call->getArgs());
-                $callbacks = array_filter(
-                    $arguments,
-                    static fn(Expr $value): bool => self::isCallback($value)
-                        || ($value instanceof Variable && \in_array($value->name, $called, true)),
+                $callbacks = array_map(
+                    static fn(Expr $value): Expr => $value instanceof Variable && \is_string($value->name)
+                        ? $held[$value->name] ?? $value
+                        : $value,
+                    array_filter(
+                        $arguments,
+                        static fn(Expr $value): bool => self::isCallback($value)
+                            || ($value instanceof Variable && \is_string($value->name)
+                                && (\in_array($value->name, $called, true) || isset($held[$value->name]))),
+                    ),
                 );
                 $handed = array_any(
                     $arguments,
-                    static fn(Expr $value): bool => $value instanceof Variable && \in_array($value->name, $kept, true),
+                    static fn(Expr $value): bool => !self::isCallback($value) && array_any(
+                        [$value, ...$finder->findInstanceOf([$value], Variable::class)],
+                        static fn(Expr $part): bool => $part instanceof Variable
+                            && \in_array($part->name, $kept, true),
+                    ),
                 );
                 $keeps = array_any(
                     $callbacks,
@@ -485,6 +540,33 @@ final class PackagesTest extends TestCase
         ksort($found);
 
         return $found;
+    }
+
+    /**
+     * Every node below `nodes` that is its function's own: what a function written inside it
+     * holds is that function's, which is looked at on its own.
+     *
+     * @param array<Node> $nodes
+     * @return list<Node>
+     */
+    private static function ownNodes(array $nodes): array
+    {
+        $collector = new class extends NodeVisitorAbstract {
+            /** @var list<Node> */
+            public array $own = [];
+
+            #[Override]
+            public function enterNode(Node $node): ?int
+            {
+                $this->own[] = $node;
+
+                return $node instanceof FunctionLike ? NodeVisitor::DONT_TRAVERSE_CHILDREN : null;
+            }
+        };
+        $traverser = new NodeTraverser($collector);
+        $traverser->traverse($nodes);
+
+        return $collector->own;
     }
 
     /** Whether `value` is a function written in place, or one named as `name(...)`. */
