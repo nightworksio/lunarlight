@@ -42,6 +42,7 @@ final class Percent
         string $bytes,
         #[SensitiveParameter]
         string $kept = '',
+        #[SensitiveParameter]
         string $base = self::UNRESERVED,
     ): string {
         $kept = $base . preg_replace('/[^\x00-\x24\x26-\x7F]/', '', $kept);

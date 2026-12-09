@@ -16,6 +16,7 @@ use SensitiveParameter;
 final class Kept
 {
     public function __construct(
+        #[SensitiveParameter]
         public readonly string $key,
         public readonly string $name,
         public readonly Secret $value,

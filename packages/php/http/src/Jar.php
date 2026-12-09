@@ -83,7 +83,7 @@ final class Jar
      *
      * @param list<string> $suffixes
      */
-    public function publicSuffixes(array $suffixes): self
+    public function publicSuffixes(#[SensitiveParameter] array $suffixes): self
     {
         $this->suffixes = array_map(
             static fn(#[SensitiveParameter] string $suffix): string => strtolower(
@@ -308,7 +308,7 @@ final class Jar
     }
 
     /** Whether `domain` is a public suffix: one label, or one the caller named. */
-    private function public(string $domain): bool
+    private function public(#[SensitiveParameter] string $domain): bool
     {
         $bare = str_ends_with($domain, '.') ? substr($domain, 0, -1) : $domain;
 
@@ -320,7 +320,7 @@ final class Jar
      *
      * @param array{origin: string, host: string, path: string, secure: bool} $place
      */
-    private function goes(Kept $kept, array $place): bool
+    private function goes(Kept $kept, #[SensitiveParameter] array $place): bool
     {
         $reaches = match (true) {
             $this->scope === Scope::Origin => $kept->key === $place['origin'],
@@ -435,13 +435,13 @@ final class Jar
     }
 
     /** Whether `host` is `domain` or a host under it: an address is under nothing but itself. */
-    private static function domainsMatch(string $host, string $domain): bool
+    private static function domainsMatch(#[SensitiveParameter] string $host, #[SensitiveParameter] string $domain): bool
     {
         return $host === $domain || (!self::isAddress($host) && str_ends_with($host, ".{$domain}"));
     }
 
     /** Whether `host` is an address: bracketed IPv6, or a last label a URL parser reads as a number. */
-    private static function isAddress(string $host): bool
+    private static function isAddress(#[SensitiveParameter] string $host): bool
     {
         $bare = str_ends_with($host, '.') ? substr($host, 0, -1) : $host;
         $last = strrpos($bare, '.');
