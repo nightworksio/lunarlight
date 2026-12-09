@@ -8,8 +8,8 @@
 //! up to the first newline; the rest is the body.
 //!
 //! An answer meets the schema it was asked for. An error is a refusal of
-//! what came back, never of what was asked, has a kind, quotes no more
-//! than the limits allow, names a place made of the schema's property
+//! what came back, never of what was asked, has a kind, quotes what the
+//! limits allow and what withholding the cut adds, names a place made of the schema's property
 //! names and indexes alone, and keeps a stop that is a short word.
 
 #![no_main]
@@ -106,8 +106,11 @@ fuzz_target!(|data: &[u8]| {
                 kind.bytes()
                     .all(|byte| byte.is_ascii_lowercase() || byte == b'_')
             );
+            // The cut is withheld again, which puts the marker in place of
+            // a credential it holds, of one character at the least.
             if let Some(said) = error.said() {
-                assert!(said.as_str().chars().count() <= EXCERPT, "{said}");
+                let most = EXCERPT.saturating_mul(1 + lunarlight_secret::REDACTED.chars().count());
+                assert!(said.as_str().chars().count() <= most, "{said}");
             }
             assert_eq!(error.at().is_some(), error.keyword().is_some());
             for step in error.at().unwrap_or_default().split('/').skip(1) {
