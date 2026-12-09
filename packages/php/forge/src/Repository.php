@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Forge;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Forge\Internal\Written;
 use Lunarlight\Http\Percent;
 use Lunarlight\Http\Request;
@@ -139,7 +140,7 @@ final readonly class Repository
             $body['labels'] = match (true) {
                 $forge === Forge::GitHub => $issue->labels,
                 $forge === Forge::GitLab
-                    && !array_any(
+                    && !Lists::any(
                         $issue->labels,
                         static fn(#[SensitiveParameter] string $label): bool => str_contains($label, ','),
                     ) => implode(',', $issue->labels),
@@ -319,12 +320,18 @@ final readonly class Repository
         if ($gitlab && ($release->draft || $release->prerelease)) {
             throw new ForgeError(Kind::Unsupported);
         }
-        $body = array_filter([
+        $given = [
             'tag_name' => $release->tag,
             $gitlab ? 'ref' : 'target_commitish' => $release->target,
             'name' => $release->name,
             $gitlab ? 'description' : 'body' => $release->body,
-        ], static fn(#[SensitiveParameter] ?string $value): bool => $value !== null);
+        ];
+        $body = [];
+        foreach ($given as $field => $value) {
+            if ($value !== null) {
+                $body[$field] = $value;
+            }
+        }
         if (!$gitlab) {
             $body['draft'] = $release->draft;
             $body['prerelease'] = $release->prerelease;

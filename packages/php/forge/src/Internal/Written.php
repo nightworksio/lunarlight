@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Forge\Internal;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Json\Json;
 use SensitiveParameter;
 
@@ -34,7 +35,7 @@ final class Written
             \is_string($value) => Json::quoted($value),
             \is_bool($value) => $value ? 'true' : 'false',
             \is_int($value) => (string) $value,
-            default => '[' . implode(',', array_map(self::value(...), $value)) . ']',
+            default => '[' . implode(',', Lists::map(self::value(...), $value)) . ']',
         };
     }
 }

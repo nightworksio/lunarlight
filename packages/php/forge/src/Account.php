@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Forge;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Forge\Internal\Read;
 use Lunarlight\Json\Node;
 use SensitiveParameter;
@@ -34,7 +35,7 @@ final readonly class Account
         if ($forge === Forge::GitLab) {
             $username = Read::text(Read::members($node, ['username']), 'username');
             $bot = str_contains($username, self::TOKEN_BOT)
-                || array_any(self::GITLAB_BOT_ENDS, static fn(
+                || Lists::any(self::GITLAB_BOT_ENDS, static fn(
                     #[SensitiveParameter]
                     string $end,
                 ): bool => str_ends_with($username, $end));

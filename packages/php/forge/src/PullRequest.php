@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Forge;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Forge\Internal\Read;
 use Lunarlight\Json\Node;
 use SensitiveParameter;
@@ -232,7 +233,7 @@ final readonly class PullRequest
         };
         $upper = strtoupper($title);
         $marked = $forge === Forge::Forgejo
-            && array_any(self::FORGEJO_DRAFTS, static fn(
+            && Lists::any(self::FORGEJO_DRAFTS, static fn(
                 #[SensitiveParameter]
                 string $mark,
             ): bool => str_starts_with($upper, $mark));
