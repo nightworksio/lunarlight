@@ -701,6 +701,7 @@ name = "lunarlight-codeowners"
 version = "0.0.0"
 dependencies = [
  "lunarlight-glob",
+ "lunarlight-named",
  "regex",
 ]
 
@@ -901,6 +902,10 @@ dependencies = [
  "icu_normalizer",
  "lunarlight-locale",
 ]
+
+[[package]]
+name = "lunarlight-named"
+version = "0.0.0"
 
 [[package]]
 name = "lunarlight-oauth"

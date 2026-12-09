@@ -22,6 +22,9 @@ pub enum Forge {
     Forgejo,
 }
 
+// `Forge::named`, the value whose name is the one asked for.
+lunarlight_named::named!(Forge);
+
 impl Forge {
     /// Every forge, in the order they are named here.
     pub const ALL: [Self; 3] = [Self::GitHub, Self::GitLab, Self::Forgejo];
@@ -35,12 +38,6 @@ impl Forge {
             Self::GitLab => "gitlab",
             Self::Forgejo => "forgejo",
         }
-    }
-
-    /// The forge `name` names, as [`Forge::name`] writes it.
-    #[must_use]
-    pub fn named(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|forge| forge.name() == name)
     }
 
     /// Where the forge looks for the file, below the repository's root, in
