@@ -1730,6 +1730,7 @@ dependencies = [
  "base16ct",
  "boon",
  "lunarlight-ci",
+ "lunarlight-http",
  "lunarlight-lines",
  "lunarlight-port",
  "lunarlight-problem",
