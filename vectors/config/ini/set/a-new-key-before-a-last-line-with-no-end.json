@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/set/a-new-key-before-a-last-line-with-no-end",
+  "input": {
+    "text": "[a]\nx=1\n[b]\ny=2",
+    "section": "a",
+    "key": "k",
+    "value": "1"
+  },
+  "expect": {
+    "ok": "[a]\nx=1\nk=1\n[b]\ny=2"
+  }
+}

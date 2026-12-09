@@ -1,0 +1,21 @@
+{
+  "component": "config",
+  "case": "dotenv/read/at-the-byte-limit",
+  "input": {
+    "text": "A=1\n",
+    "limits": {
+      "bytes": 4
+    }
+  },
+  "expect": {
+    "ok": {
+      "settings": [
+        {
+          "key": "A",
+          "value": "1",
+          "refers": false
+        }
+      ]
+    }
+  }
+}
