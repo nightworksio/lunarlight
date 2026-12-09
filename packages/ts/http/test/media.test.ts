@@ -95,3 +95,34 @@ test('what a caller does with the parameters changes nothing the media type writ
     expect(media.written()).toBe('text/plain; charset=utf-8');
     expect(media.parameters()).not.toBe(held);
 });
+
+test('a lenient reading takes a parameter no grammar reads', () => {
+    const lenient = (text: string) => MediaType.read(text, 'lenient');
+    const profiled = 'application/ld+json; Profile=https://www.w3.org/ns/activitystreams';
+    expect(MediaType.parse(profiled)).toBeUndefined();
+    expect(lenient(profiled)?.parameter('profile')).toBe('https://www.w3.org/ns/activitystreams');
+    const spoken = (text: string) => lenient(text)?.written();
+    expect(spoken('text/plain; charset')).toBe('text/plain');
+    expect(spoken('text/plain; charset ; a=b')).toBe('text/plain; a=b');
+    expect(spoken('text/plain; charset =  utf-8 ')).toBe('text/plain; charset=utf-8');
+    expect(spoken('text/plain; charset=')).toBe('text/plain; charset=""');
+    expect(spoken('*/*;q=0.5 junk')).toBe('*/*; q="0.5 junk"');
+    expect(spoken('a/b; c="d"')).toBe('a/b; c=d');
+    for (const refused of [
+        '',
+        'text',
+        'text/',
+        'text/ plain',
+        'té/x',
+        'a/b; c=d"e',
+        'a/b; c="d',
+        'a/b; c="d"e',
+        'a/b; =c',
+        'a/b; c=é',
+        'a/b; c=d\u007f',
+        'a/b c',
+        `a/b${'; p=v'.repeat(MediaType.MOST_PARAMETERS + 1)}`,
+    ]) {
+        expect(lenient(refused), refused).toBeUndefined();
+    }
+});

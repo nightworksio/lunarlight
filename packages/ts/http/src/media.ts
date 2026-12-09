@@ -4,6 +4,7 @@
 import { lower, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { isToken, parameterIn, quotedAt, tokenAt } from './field.ts';
+import { trimmedEnd } from './trim.ts';
 
 /** The media type of a JSON body, asked for or answered. */
 export const JSON_TYPE = 'application/json';
@@ -59,6 +60,15 @@ export class MediaType {
      * is read past.
      */
     static parse(text: string): MediaType | undefined {
+        return MediaType.read(text, 'strict');
+    }
+
+    /**
+     * `text` read as a media type as `reading` says, strictly as {@link MediaType.parse} reads it
+     * or leniently, within the same bounds; nothing where it is not one.
+     */
+    static read(text: string, reading: MediaReading): MediaType | undefined {
+        const lenient = reading === 'lenient';
         // A text is never longer in UTF-16 code units than in bytes, so the first test spares the
         // second for a long one.
         if (text.length > MediaType.MOST_BYTES || utf8(text).length > MediaType.MOST_BYTES) {
@@ -91,13 +101,24 @@ export class MediaType {
                 return undefined;
             }
             const named = tokenAt(text, at);
-            if (named === undefined || text[named[1]] !== '=') {
+            if (named === undefined) {
                 return undefined;
             }
+            let after = lenient ? space(text, named[1]) : named[1];
+            if (lenient && (after === text.length || text[after] === ';')) {
+                at = after;
+                continue;
+            }
+            if (text[after] !== '=') {
+                return undefined;
+            }
+            after = lenient ? space(text, after + 1) : after + 1;
             const value =
-                text[named[1] + 1] === '"'
-                    ? quotedAt(text, named[1] + 2)
-                    : tokenAt(text, named[1] + 1);
+                text[after] === '"'
+                    ? quotedAt(text, after + 1)
+                    : lenient
+                      ? loose(text, after)
+                      : tokenAt(text, after);
             if (value === undefined) {
                 return undefined;
             }
@@ -161,6 +182,27 @@ export class MediaType {
             this.essence(),
         );
     }
+}
+
+/**
+ * How a media type from elsewhere is read, as the Rust crate's `MediaReading` says it: `strict`, as
+ * RFC 9110 writes one, or `lenient`, which also takes a parameter with no `=`, space around an `=`,
+ * and an unquoted value that runs to the next `;` in printable ASCII but `"`, as some servers write
+ * them. The type and the subtype are still tokens, a quoted string is still whole, and the bounds
+ * are the same.
+ */
+export type MediaReading = 'strict' | 'lenient';
+
+/**
+ * An unquoted value read leniently from `at` of `text`, and where it ends: up to the next `;`,
+ * without the space at its end, where every character is printable ASCII, a space or a tab and none
+ * is a `"`, which would start a string it does not close.
+ */
+function loose(text: string, at: number): readonly [string, number] | undefined {
+    const semicolon = text.indexOf(';', at);
+    const end = semicolon < 0 ? text.length : semicolon;
+    const value = trimmedEnd(text.slice(at, end), /[ \t]/);
+    return /^[\t !#-~]*$/.test(value) ? [value, end] : undefined;
 }
 
 /** Where the space and tabs from `at` of `text` end. */

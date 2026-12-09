@@ -56,6 +56,7 @@ export {
     FORM_TYPE,
     HTML_TYPE,
     JSON_TYPE,
+    type MediaReading,
     MediaType,
     OCTET_STREAM_TYPE,
     PROBLEM_TYPE,

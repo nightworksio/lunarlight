@@ -82,8 +82,12 @@ export function answer(input: Fields): unknown {
         return { limited: rateLimited(response), wait: millis(rateLimitWait(response)) };
     }
     if (path.startsWith('media/')) {
-        fields(input, ['case', 'text']);
-        const media = MediaType.parse(text(input['text']));
+        fields(input, ['case', 'text', 'reading']);
+        const reading = input['reading'] === undefined ? 'strict' : text(input['reading']);
+        if (reading !== 'strict' && reading !== 'lenient') {
+            throw new TypeError(`${reading} is no reading`);
+        }
+        const media = MediaType.read(text(input['text']), reading);
         return media === undefined
             ? null
             : {
