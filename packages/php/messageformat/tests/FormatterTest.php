@@ -197,9 +197,10 @@ final class FormatterTest extends TestCase
                 ? [
                     'value' => ['l', 'm'],
                     'text_error' => 'bad_operand',
-                    'chooses' => ['k'],
+                    // The keys of a list a function answers are not its own: it is read as a list.
+                    'chooses' => ['best' => 'k'],
                     'direction' => 'rtl',
-                    'errors' => ['bad_option'],
+                    'errors' => [3 => 'bad_option'],
                 ]
                 : ['value' => 2, 'text' => 'two'];
         };

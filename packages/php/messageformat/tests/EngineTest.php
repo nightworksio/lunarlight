@@ -25,6 +25,16 @@ final class EngineTest extends TestCase
         self::assertSame("\u{1E09}", Nfc::normal("\u{107}\u{327}"));
         self::assertSame("\u{301}a", Nfc::normal("\u{301}a"));
         self::assertSame('plain', Nfc::normal('plain'));
+        // Only a leading consonant of the 19 and a vowel of the 21 put a syllable together.
+        self::assertSame("a\u{1161}", Nfc::normal("a\u{1161}"));
+        self::assertSame("\u{1113}\u{1161}", Nfc::normal("\u{1113}\u{1161}"));
+        self::assertSame("\u{1112}\u{1176}", Nfc::normal("\u{1112}\u{1176}"));
+    }
+
+    public function testACharacterOfEveryWidthIsWrittenBack(): void
+    {
+        $text = "\u{7F}\u{80}\u{7FF}\u{800}\u{FFFF}\u{10000}\u{1F600}\u{10FFFF}";
+        self::assertSame($text, Nfc::normal($text));
     }
 
     /**
