@@ -1,0 +1,28 @@
+{
+  "component": "http",
+  "case": "cookie/jar/host-domain-with-the-root-dot",
+  "input": {
+    "public_suffixes": [
+      "co.uk"
+    ],
+    "scope": "host",
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://api.example.co.uk/",
+        "set": [
+          "a=1; Domain=co.uk.",
+          "b=1; Domain=example.co.uk."
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "public_suffix",
+        "domain"
+      ]
+    ]
+  }
+}

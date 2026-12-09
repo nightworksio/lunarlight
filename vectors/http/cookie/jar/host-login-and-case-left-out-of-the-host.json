@@ -1,0 +1,28 @@
+{
+  "component": "http",
+  "case": "cookie/jar/host-login-and-case-left-out-of-the-host",
+  "input": {
+    "scope": "host",
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://user@A.Example/",
+        "set": [
+          "a=1; Domain=a.example"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "https://www.a.example/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "kept"
+      ],
+      "a=1"
+    ]
+  }
+}

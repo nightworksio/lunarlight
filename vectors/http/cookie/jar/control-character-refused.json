@@ -7,8 +7,9 @@
         "at": 1700000000,
         "url": "https://a.example/",
         "set": [
+          "n\u0002=1",
           "a=1\u0001",
-          "b=1; Path=/",
+          "b=1; Path=/\u007f",
           "c=1; Domain=a\u0000.example",
           "d=1\t2"
         ]
@@ -22,6 +23,7 @@
   "expect": {
     "ok": [
       [
+        "character",
         "character",
         "character",
         "character",

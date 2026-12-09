@@ -1,0 +1,74 @@
+{
+  "component": "http",
+  "case": "cookie/jar/host-plain-http-shadows-a-secure-one-either-way",
+  "input": {
+    "scope": "host",
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://a.example.com/",
+        "set": [
+          "s=1; Secure; Domain=example.com"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "https://b.example.com/",
+        "set": [
+          "t=1; Secure"
+        ]
+      },
+      {
+        "at": 1700000002,
+        "url": "http://a.example.com/",
+        "set": [
+          "s=2",
+          "u=1",
+          "v=1"
+        ]
+      },
+      {
+        "at": 1700000003,
+        "url": "http://b.example.com/",
+        "set": [
+          "t=2; Domain=example.com",
+          "u=2; Domain=example.com"
+        ]
+      },
+      {
+        "at": 1700000004,
+        "url": "http://a.example.com/",
+        "set": [
+          "u=3; Domain=example.com"
+        ]
+      },
+      {
+        "at": 1700000005,
+        "url": "https://a.example.com/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "kept"
+      ],
+      [
+        "kept"
+      ],
+      [
+        "overwrite",
+        "kept",
+        "kept"
+      ],
+      [
+        "overwrite",
+        "kept"
+      ],
+      [
+        "kept"
+      ],
+      "s=1; u=1; v=1; u=3"
+    ]
+  }
+}

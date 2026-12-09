@@ -1,0 +1,48 @@
+{
+  "component": "http",
+  "case": "cookie/jar/evicted-expired-not-counted",
+  "input": {
+    "per_key": 2,
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://a.example/",
+        "set": [
+          "old=1"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "https://a.example/",
+        "set": [
+          "brief=1; Max-Age=1"
+        ]
+      },
+      {
+        "at": 1700000003,
+        "url": "https://a.example/",
+        "set": [
+          "new=1"
+        ]
+      },
+      {
+        "at": 1700000004,
+        "url": "https://a.example/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "kept"
+      ],
+      [
+        "kept"
+      ],
+      [
+        "kept"
+      ],
+      "old=1; new=1"
+    ]
+  }
+}

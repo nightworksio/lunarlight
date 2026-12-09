@@ -1,0 +1,43 @@
+{
+  "component": "http",
+  "case": "cookie/jar/host-a-name-ending-in-a-digit-is-no-address",
+  "input": {
+    "scope": "host",
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "http://x.a.b1/",
+        "set": [
+          "a=1; Domain=a.b1"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "http://x.a.1b./",
+        "set": [
+          "b=1; Domain=a.1b."
+        ]
+      },
+      {
+        "at": 1700000002,
+        "url": "http://y.a.b1/"
+      },
+      {
+        "at": 1700000003,
+        "url": "http://y.a.1b./"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "kept"
+      ],
+      [
+        "kept"
+      ],
+      "a=1",
+      "b=1"
+    ]
+  }
+}

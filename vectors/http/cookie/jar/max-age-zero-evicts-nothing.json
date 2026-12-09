@@ -1,0 +1,30 @@
+{
+  "component": "http",
+  "case": "cookie/jar/max-age-zero-evicts-nothing",
+  "input": {
+    "per_key": 1,
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://a.example/",
+        "set": [
+          "a=1",
+          "b=1; Max-Age=0"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "https://a.example/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "kept",
+        "kept"
+      ],
+      "a=1"
+    ]
+  }
+}
