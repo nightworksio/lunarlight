@@ -69,8 +69,9 @@ The crypto package keeps what reads a key and names an algorithm; this one
 is what signs and verifies with a key, as the Rust adapter is beside the
 core crate. Its answers are every case of `vectors/crypto/sign/`,
 `verify/`, `agree/`, `agreement-public/`, `push-seal/`, `push-open/`,
-`coded-seal/` and `coded-open/`, here and inside workerd. Its budget is
-3,300 bytes.
+`coded-seal/`, `coded-open/` and `vapid/token/`, here and inside workerd;
+an ECDSA signature is random, so it is checked by the key and not
+compared. Its budget is 3,300 bytes.
 
 ## Lunarlight
 

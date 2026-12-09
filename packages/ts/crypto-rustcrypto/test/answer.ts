@@ -1,19 +1,27 @@
 // What this package answers for a case of `vectors/crypto/sign/` and `verify/`, here and inside
 // workerd, as the Rust crate's `tests/vectors.rs` describes it: the signature, or whether it holds,
-// and the refusals of the ports; and every case of the agreement, the push messages and the
-// coding.
+// and the refusals of the ports; every case of the agreement, the push messages and the coding;
+// and VAPID's tokens, signed here and checked by the key, since ECDSA's signature is random.
 
 import { type Bytes, base64, fromBase64, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     AgreementPrivateKey,
     AgreementPublicKey,
     AuthSecret,
+    Claims,
+    Compact,
     Jwk,
     SharedKey,
+    Subject,
     Subscription,
+    VAPID_LIFETIME,
+    VapidKey,
+    fromBase64url,
     fromJws,
+    vapidAuthorization,
+    vapidToken,
 } from '@nightworksio/lunarlight-crypto';
-import { SecretBytes } from '@nightworksio/lunarlight-secret';
+import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, text } from '../../tools/vectors.ts';
 import {
@@ -39,7 +47,7 @@ const READS: Readonly<Record<string, readonly string[]>> = {
 };
 
 /** The cases of the ports that sign and verify, by how their place starts. */
-export const SIGNATURES: readonly string[] = ['sign/', 'verify/'];
+export const SIGNATURES: readonly string[] = ['sign/', 'verify/', 'vapid/token/'];
 
 /**
  * What this package answers for `input`. A case of a kind it does not answer is refused, rather
@@ -57,6 +65,9 @@ export async function answer(input: Fields): Promise<unknown> {
     }
     if (path.startsWith('verify/')) {
         return verified(input);
+    }
+    if (path.startsWith('vapid/token/')) {
+        return vapid(fields(input, ['case', 'key', 'audience', 'subject', 'now', 'lifetime']));
     }
     throw new RangeError(`no case of ${path} is answered here`);
 }
@@ -136,6 +147,43 @@ async function signed(input: Fields): Promise<unknown> {
         throw new TypeError('a signature holds by its public half and for its message alone');
     }
     return null;
+}
+
+/**
+ * What this package answers for a case of `vapid/token/`: the texts the token signs, once its
+ * signature holds by the key's public half and the authorization carries it.
+ */
+async function vapid(input: Fields): Promise<unknown> {
+    const pair = fields(input['key'], ['public', 'private']);
+    const key = VapidKey.fromBase64url(text(pair['public']), Secret.of(text(pair['private'])));
+    const subject = Subject.of(text(input['subject']));
+    const lifetime = 'lifetime' in input ? Number(input['lifetime']) : VAPID_LIFETIME;
+    const claims = Claims.of(
+        text(input['audience']),
+        subject,
+        new Date(text(input['now'])),
+        lifetime,
+    );
+    const token = await vapidToken(sign, key, claims);
+    const read = Compact.read(token.expose());
+    const message = utf8(read.signingInput());
+    if (
+        !(await verify('EcdsaP256Sha256', key.public(), message, read.signature())) ||
+        (await verify(
+            'EcdsaP256Sha256',
+            key.public(),
+            utf8('another message'),
+            read.signature(),
+        )) ||
+        vapidAuthorization(token, key).expose() !==
+            `vapid t=${token.expose()}, k=${key.applicationServerKey()}`
+    ) {
+        throw new TypeError('a token holds by its key and is carried with it');
+    }
+    const decoded = new TextDecoder().decode(
+        fromBase64url(read.signingInput().split('.')[0] ?? ''),
+    );
+    return { header: decoded, claims: new TextDecoder().decode(read.payload()) };
 }
 
 /** What this package answers for a case of `verify/`: whether the signature holds. */
