@@ -2,7 +2,8 @@
 //!
 //! A component with vectors has a test, `tests/vectors.rs`, that answers
 //! each of them. It reads the whole of `vectors/<component>/` when it runs,
-//! through `lunarlight_testkit::vectors::read`, or `files` where a vector's
+//! through `lunarlight_testkit::vectors::answer_vectors`, which reads each
+//! vector as testkit's one `Vector`, or `read`, or `files` where a vector's
 //! input is a file beside it, with the directory named
 //! from its own manifest's. A runner that names its files one by one passes
 //! over a vector nobody added to the list, and says nothing; one that builds
@@ -34,17 +35,17 @@ fn words(text: &str) -> Option<Vec<String>> {
 }
 
 /// Whether a runner reads the whole of `vectors/<component>/` when it runs:
-/// it calls `lunarlight_testkit::vectors::read` or `files`, and names the
-/// directory as a path from its manifest's.
+/// it calls `lunarlight_testkit::vectors::answer_vectors`, `read` or
+/// `files`, and names the directory as a path from its manifest's.
 #[must_use]
 pub fn reads(runner: &str, component: &str) -> bool {
     let directory = format!("\"/../../vectors/{component}\"");
     words(runner).is_some_and(|words| {
         let called = words.windows(3).any(|path| {
             path.get(..2) == Some(&["lunarlight_testkit".to_owned(), "vectors".to_owned()])
-                && path
-                    .get(2)
-                    .is_some_and(|name| name == "read" || name == "files")
+                && path.get(2).is_some_and(|name| {
+                    ["answer_vectors", "read", "files"].contains(&name.as_str())
+                })
         });
         called && words.contains(&directory)
     })
@@ -107,7 +108,7 @@ fn check_by(prefix: &str, root: &Path) -> Result<Vec<String>, ReadError> {
         let runner = read(&root.join(&member).join("tests/vectors.rs"))?;
         if !runner.is_some_and(|text| reads(&text, &component)) {
             found.push(format!(
-                "{member}/tests/vectors.rs does not read vectors/{component} when it runs; read every vector with `lunarlight_testkit::vectors::read(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../vectors/{component}\"))`, so none is passed over for not being listed or built"
+                "{member}/tests/vectors.rs does not read vectors/{component} when it runs; answer every vector with `lunarlight_testkit::vectors::answer_vectors(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../vectors/{component}\"), \"{component}\", …)`, so none is passed over for not being listed or built"
             ));
         }
     }

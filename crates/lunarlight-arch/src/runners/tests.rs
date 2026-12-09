@@ -22,6 +22,14 @@ fn a_runner_reads_its_own_directory_through_the_testkit() {
         "every file, for the vectors whose input is a file beside them"
     );
     assert!(
+        reads(
+            "use lunarlight_testkit::vectors::Vector;\n\
+             fn every() { lunarlight_testkit::vectors::answer_vectors(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../vectors/redact\"), \"redact\", |v: Vector| (v.expect, v.input)); }\n",
+            "redact"
+        ),
+        "every vector, read as testkit's one vector"
+    );
+    assert!(
         !reads(
             "use lunarlight_testkit::vectors::answer_every;\n\
              const D: &str = \"/../../vectors/redact\";\n",
@@ -121,7 +129,7 @@ fn a_runner_that_lists_its_files_is_named() {
     assert_eq!(
         scratch.check(),
         Ok(vec![
-            "crates/lunarlight-redact/tests/vectors.rs does not read vectors/redact when it runs; read every vector with `lunarlight_testkit::vectors::read(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../vectors/redact\"))`, so none is passed over for not being listed or built".to_owned(),
+            "crates/lunarlight-redact/tests/vectors.rs does not read vectors/redact when it runs; answer every vector with `lunarlight_testkit::vectors::answer_vectors(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../vectors/redact\"), \"redact\", …)`, so none is passed over for not being listed or built".to_owned(),
         ])
     );
 }
