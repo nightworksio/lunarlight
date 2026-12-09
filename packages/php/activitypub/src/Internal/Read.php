@@ -9,6 +9,7 @@ use Lunarlight\ActivityPub\Context;
 use Lunarlight\ActivityPub\Limits;
 use Lunarlight\ActivityPub\Media;
 use Lunarlight\ActivityPub\Rules;
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Json\Json;
 use Lunarlight\Json\JsonError;
 use Lunarlight\Json\JsonNumber;
@@ -68,7 +69,7 @@ final class Read
         ): bool => $node === Media::STREAMS || $node === Media::STREAMS_HTTP;
         $holds = match (true) {
             !$root->has('@context') => $rules->context === Context::Assumed,
-            \is_array($context) => array_any($context, $named),
+            \is_array($context) => Lists::any($context, $named),
             default => $named($context),
         };
 
