@@ -27,9 +27,11 @@
 //! `direction` and `options`.
 //!
 //! `functions` names the application's own functions, which only the host
-//! can answer. The engine asks each call of one through the question loop,
-//! and the message is written again with every answer given so far until
-//! it asks nothing new:
+//! can answer, or is `true` where the host answers for every function the
+//! engine has not of its own, as a host that is handed one callable does.
+//! The engine asks each call of one through the question loop, and the
+//! message is written again with every answer given so far until it asks
+//! nothing new:
 //!
 //! ```text
 //! { "port": "functions", "call": "call", "name": "shop:price", "locale": "nl",
@@ -39,7 +41,8 @@
 //! `variable` names the options whose value is a variable's. The host
 //! answers `{ "ok": <resolved> }`, `{ "ok": null }` where it has no function
 //! of that name, or `{ "error": "<kind>" }` where the function refuses, a
-//! kind of a message's error such as `bad_operand`. A resolved value is
+//! kind of a message's error such as `bad_operand`, which
+//! [`is_function_error`] tells. A resolved value is
 //! `{ "value", "text", "options", "chooses", "direction", "errors" }`: the
 //! value another function is given, how it is written or `text_error` in
 //! place of `text` where it cannot be, the options another function is given
@@ -95,17 +98,38 @@ fn syntax(name: &str) -> Result<Syntax, Failure> {
         "mf2" => Ok(Syntax::Two),
         other => Err(Failure::new(
             Failure::REQUEST,
-            format_args!("{other:?} is no syntax; it is mf1 or mf2"),
+            format_args!("{other} is no syntax; it is mf1 or mf2"),
         )),
     }
 }
 
 /// The number `text` writes, as MF2 writes one.
-fn number(text: &str) -> Result<Number, Failure> {
+fn read_number(text: &str) -> Result<Number, Failure> {
     text.parse()
         .map_err(|refused: lunarlight_messageformat::NotANumber| {
             Failure::new(refused.kind(), refused)
         })
+}
+
+/// The number `text` writes, as MF2 writes one, written as the engine
+/// writes it: `1e3` is `1000`, and `1.0` stays `1.0`. A host that holds a
+/// number of its own between calls holds this text, which is read as the
+/// same number each time it is handed back.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `not_a_number` where `text` writes none, or one
+/// with more digits than a message takes.
+pub fn number(text: &str) -> Result<String, Failure> {
+    read_number(text).map(|number| number.to_string())
+}
+
+/// Whether `kind` names an error an application's function may answer
+/// with. A host that reads a function's answer from values of its own
+/// refuses another kind where it reads it, in the order it reads the rest.
+#[must_use]
+pub fn is_function_error(kind: &str) -> bool {
+    self::kind(kind).is_ok()
 }
 
 /// `errors` as JSON objects of their kind and their place.
@@ -225,7 +249,32 @@ struct Request {
     #[serde(default)]
     arguments: BTreeMap<String, Given>,
     #[serde(default)]
-    functions: BTreeSet<String>,
+    functions: Named,
+}
+
+/// The application's functions the host answers for: those named, or every
+/// one the engine has not of its own.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Named {
+    Every(bool),
+    Names(BTreeSet<String>),
+}
+
+impl Default for Named {
+    fn default() -> Self {
+        Self::Names(BTreeSet::new())
+    }
+}
+
+impl Named {
+    /// Whether the host is asked for the function `name`.
+    fn asks(&self, name: &str) -> bool {
+        match self {
+            Self::Every(every) => *every,
+            Self::Names(names) => names.contains(name),
+        }
+    }
 }
 
 /// A value a message is given, as JSON writes it.
@@ -242,8 +291,8 @@ impl Given {
     fn value(self) -> Result<Value, Failure> {
         Ok(match self {
             Self::Text(text) => Value::Text(text),
-            Self::Number(written) => Value::Number(number(&written.to_string())?),
-            Self::Written { number: written } => Value::Number(number(&written)?),
+            Self::Number(written) => Value::Number(read_number(&written.to_string())?),
+            Self::Written { number: written } => Value::Number(read_number(&written)?),
             Self::List(texts) => Value::List(texts),
         })
     }
@@ -254,7 +303,7 @@ struct Writing {
     locale: Tag,
     isolate: Option<bool>,
     arguments: Arguments,
-    functions: BTreeSet<String>,
+    functions: Named,
 }
 
 impl Writing {
@@ -304,7 +353,7 @@ impl Writing {
 /// that has no answer yet is asked, and the run that asked it is thrown
 /// away: what it wrote stands in for the answer that is not there.
 struct Asked<'a> {
-    names: &'a BTreeSet<String>,
+    names: &'a Named,
     answers: &'a Answers,
     missing: RefCell<Option<String>>,
     unreadable: RefCell<Option<Failure>>,
@@ -312,7 +361,7 @@ struct Asked<'a> {
 
 impl Functions for Asked<'_> {
     fn call(&self, name: &str, call: &Call) -> Option<Result<Resolved, ErrorKind>> {
-        if !self.names.contains(name) {
+        if !self.names.asks(name) {
             return None;
         }
         // What no answer would be, which the run that is thrown away writes.
@@ -353,7 +402,7 @@ fn kind(name: &str) -> Result<ErrorKind, Failure> {
         .ok_or_else(|| {
             Failure::new(
                 Failure::REQUEST,
-                format_args!("{name:?} is no kind of error a function gives"),
+                format_args!("{name} is no kind of error a function gives"),
             )
         })
 }
@@ -422,7 +471,7 @@ fn read_resolved(given: &Json) -> Result<Resolved, Failure> {
         Some(other) => {
             return Err(Failure::new(
                 Failure::REQUEST,
-                format_args!("{other:?} is no direction; it is ltr or rtl"),
+                format_args!("{other} is no direction; it is ltr or rtl"),
             ));
         }
         None => None,
@@ -511,7 +560,7 @@ impl PluralRules {
     ///
     /// A [`Failure`] of kind `not_a_number` where it writes none.
     pub fn category(&self, number: &str) -> Result<&'static str, Failure> {
-        Ok(self.0.category(&self::number(number)?).name())
+        Ok(self.0.category(&read_number(number)?).name())
     }
 
     /// Its categories, each with the rule that chooses it, by name, as

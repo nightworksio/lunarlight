@@ -22,7 +22,25 @@ fn a_message_is_read_in_either_syntax_and_refused_with_every_error() {
     assert_ne!(errors.len(), 0);
     assert_eq!(errors[0]["kind"], "syntax_error");
     assert!(errors[0]["start"].is_u64() && errors[0]["end"].is_u64());
-    assert_eq!(Message::parse("x", "mf3").unwrap_err().kind, "request");
+    let other = Message::parse("x", "mf3").unwrap_err();
+    assert_eq!(
+        (other.kind, other.message.as_str()),
+        ("request", "mf3 is no syntax; it is mf1 or mf2")
+    );
+}
+
+#[test]
+fn a_number_is_written_as_the_engine_writes_it() {
+    assert_eq!(number("1e3").as_deref(), Ok("1000"));
+    assert_eq!(number("1.0").as_deref(), Ok("1.0"));
+    assert_eq!(number("01").unwrap_err().kind, "not_a_number");
+}
+
+#[test]
+fn the_kinds_a_function_answers_with_are_told() {
+    assert!(is_function_error("bad_operand"));
+    assert!(!is_function_error("syntax_error"));
+    assert!(!is_function_error("wrong"));
 }
 
 #[test]
@@ -146,6 +164,19 @@ fn a_function_the_host_has_not_is_unknown_and_one_it_was_not_told_of_is_never_as
 }
 
 #[test]
+fn a_host_that_answers_for_every_function_is_asked_for_each_the_engine_has_not() {
+    let message = Message::parse("{$n :number} {$n :shop:other}", "mf2").unwrap();
+    let every = json!({ "locale": "en", "arguments": { "n": 1 }, "functions": true });
+    let task = asked(message.format(&every.to_string()));
+    assert_eq!(read_json(task.question())["name"], "shop:other");
+    let written = done(task.answer(r#"{ "ok": null }"#)).unwrap();
+    assert_eq!(written["errors"][0]["kind"], "unknown_function");
+    let none = json!({ "locale": "en", "arguments": { "n": 1 }, "functions": false });
+    let written = done(message.format(&none.to_string())).unwrap();
+    assert_eq!(written["errors"][0]["kind"], "unknown_function");
+}
+
+#[test]
 fn an_answer_the_bridge_cannot_read_is_the_hosts_mistake() {
     let message = Message::parse("{$n :shop:price}", "mf2").unwrap();
     for answer in [
@@ -163,6 +194,19 @@ fn an_answer_the_bridge_cannot_read_is_the_hosts_mistake() {
             "{answer}: {failure}"
         );
     }
+    let said = |answer: Json| {
+        done(asked(priced(&message)).answer(&answer.to_string()))
+            .unwrap_err()
+            .message
+    };
+    assert_eq!(
+        said(json!({ "ok": { "value": "x", "text": "x", "direction": "up" } })),
+        "up is no direction; it is ltr or rtl"
+    );
+    assert_eq!(
+        said(json!({ "error": "syntax_error" })),
+        "syntax_error is no kind of error a function gives"
+    );
     let resolved = json!({ "ok": {
         "value": ["a"], "text_error": "bad_operand", "chooses": ["one"], "errors": ["bad_option"]
     } });
