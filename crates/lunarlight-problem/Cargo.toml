@@ -48,8 +48,9 @@ serde_json = { workspace = true, optional = true }
 schemars.workspace = true
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
-# The reader of the shared vectors, in `tests/vectors.rs`.
-lunarlight-testkit.workspace = true
+# The reader of the shared vectors, in `tests/vectors.rs`, and the tables the
+# twins read, written.
+lunarlight-testkit = { workspace = true, features = ["tables"] }
 
 [lints]
 workspace = true

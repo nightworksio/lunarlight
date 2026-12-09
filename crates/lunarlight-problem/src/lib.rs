@@ -55,6 +55,9 @@ mod problem;
 #[cfg(feature = "rand")]
 mod rand;
 mod secret;
+// The one constant the twins read is the index's version.
+#[cfg(all(test, feature = "index"))]
+mod tables;
 mod tried;
 
 pub use code::{Code, Declaration, FAILURE, Severity, exits_with, explained};
