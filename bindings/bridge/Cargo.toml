@@ -17,10 +17,21 @@ publish.workspace = true
 # turns on what it carries.
 [features]
 default = ["engines"]
-engines = ["statement"]
+engines = ["redact", "statement"]
+redact = [
+  # The instants and durations of the values learned, and the host's clock.
+  "dep:jiff",
+  "dep:lunarlight-clock",
+  "dep:lunarlight-redact",
+  "dep:lunarlight-secret",
+]
 statement = ["dep:lunarlight-statement"]
 
 [dependencies]
+jiff = { workspace = true, optional = true }
+lunarlight-clock = { workspace = true, optional = true }
+lunarlight-redact = { workspace = true, optional = true }
+lunarlight-secret = { workspace = true, optional = true }
 lunarlight-statement = { workspace = true, optional = true }
 serde = { workspace = true, features = ["derive", "std"] }
 # A value is read as deep as a package hands one over, which is deeper than

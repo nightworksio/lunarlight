@@ -20,6 +20,9 @@
 //! a number or another object. Each component is behind a feature of its
 //! name, so a binding carries the components it chooses:
 //!
+//! - `redact`: a redactor made from rules, its text, value and stream, and
+//!   the values learned while the process runs, the gate, the spellings of
+//!   a value and the matching by shape beside it;
 //! - `statement`: detecting and reading a bank's export, and its
 //!   self-check.
 //!
@@ -50,6 +53,8 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod failure;
+#[cfg(feature = "redact")]
+pub mod redact;
 #[cfg(feature = "statement")]
 pub mod statement;
 
@@ -63,6 +68,8 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// The components this build carries, and the parts of them that are
 /// features of their own.
 const CARRIED: &[&str] = &[
+    #[cfg(feature = "redact")]
+    "redact",
     #[cfg(feature = "statement")]
     "statement",
 ];
@@ -93,7 +100,10 @@ mod tests {
     fn every_component_carried_is_named_with_the_version_of_the_build() {
         let versions: serde_json::Value = serde_json::from_str(&super::versions()).unwrap();
         let version = super::VERSION;
-        assert_eq!(versions, serde_json::json!({ "statement": version }));
+        assert_eq!(
+            versions,
+            serde_json::json!({ "redact": version, "statement": version })
+        );
         assert_eq!(
             super::versions_of(&["redact", "webhook"]),
             format!(r#"{{"redact":"{0}","webhook":"{0}"}}"#, super::VERSION)

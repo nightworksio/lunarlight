@@ -22,6 +22,9 @@ writes, and bytes where the engine reads bytes, and answers JSON, bytes,
 a number or another object. Each component is behind a feature of its
 name, so a binding carries the components it chooses:
 
+- `redact`: a redactor made from rules, its text, value and stream, and
+  the values learned while the process runs, the gate, the spellings of
+  a value and the matching by shape beside it;
 - `statement`: detecting and reading a bank's export, and its
   self-check.
 

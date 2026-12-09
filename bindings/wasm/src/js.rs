@@ -27,19 +27,16 @@ fn thrown(failure: Failure) -> JsValue {
 
 #[cfg(feature = "redact")]
 mod redact {
-    use jiff::Timestamp;
     use js_sys::{Date, Function, Reflect};
-    use lunarlight_clock::Clock;
-    use lunarlight_redact::{Redactor as Engine, Stream as Running};
+    use lunarlight_bridge::redact;
     use send_wrapper::SendWrapper;
     use wasm_bindgen::prelude::*;
 
     use super::thrown;
-    use crate::redact;
 
     /// A redactor, made once from its rules and used for every text.
     #[wasm_bindgen]
-    pub struct Redactor(Engine);
+    pub struct Redactor(redact::Redactor);
 
     #[wasm_bindgen]
     impl Redactor {
@@ -50,13 +47,13 @@ mod redact {
         /// An `Error` of kind `marker`, `pattern` or `request`.
         #[wasm_bindgen(constructor)]
         pub fn new(rules: &str) -> Result<Self, JsValue> {
-            redact::redactor(rules).map(Self).map_err(thrown)
+            redact::Redactor::new(rules).map(Self).map_err(thrown)
         }
 
         /// `{ "text", "report" }`, as JSON.
         #[must_use]
         pub fn text(&self, text: &str) -> String {
-            redact::text(&self.0, text)
+            self.0.text(text)
         }
 
         /// `{ "value", "report" }`, as JSON, of the JSON `value`.
@@ -65,20 +62,20 @@ mod redact {
         ///
         /// An `Error` of kind `request` where `value` is not JSON.
         pub fn value(&self, value: &str) -> Result<String, JsValue> {
-            redact::value(&self.0, value).map_err(thrown)
+            self.0.value(value).map_err(thrown)
         }
 
         /// A stream, which reads lines of up to `longest_line` bytes whole.
         #[must_use]
         pub fn stream(&self, longest_line: Option<usize>) -> Stream {
-            Stream(redact::stream(&self.0, longest_line))
+            Stream(self.0.stream(longest_line))
         }
     }
 
     /// A chunked scrubber, which answers as the text does wherever its input
     /// is cut.
     #[wasm_bindgen]
-    pub struct Stream(Running);
+    pub struct Stream(redact::Stream);
 
     #[wasm_bindgen]
     impl Stream {
@@ -97,13 +94,13 @@ mod redact {
         /// What was removed so far, by rule, as JSON.
         #[must_use]
         pub fn report(&self) -> String {
-            redact::report(&self.0)
+            self.0.report()
         }
     }
 
     /// What looks for known secrets, however a text writes them.
     #[wasm_bindgen]
-    pub struct Gate(lunarlight_redact::Gate);
+    pub struct Gate(redact::Gate);
 
     #[wasm_bindgen]
     impl Gate {
@@ -114,7 +111,7 @@ mod redact {
         /// An `Error` of kind `known` or `request`.
         #[wasm_bindgen(constructor)]
         pub fn new(secrets: &str) -> Result<Self, JsValue> {
-            redact::gate(secrets).map(Self).map_err(thrown)
+            redact::Gate::new(secrets).map(Self).map_err(thrown)
         }
 
         /// Whether `text` holds a secret, however it is written in it.
@@ -126,7 +123,7 @@ mod redact {
 
     /// Which values are held to their shape alone.
     #[wasm_bindgen]
-    pub struct Alike(lunarlight_redact::Alike);
+    pub struct Alike(redact::Alike);
 
     #[wasm_bindgen]
     impl Alike {
@@ -136,7 +133,7 @@ mod redact {
         #[wasm_bindgen(constructor)]
         #[must_use]
         pub fn new(uuids: bool, hex: &[u32], moments: bool) -> Self {
-            Self(redact::alike(uuids, hex, moments))
+            Self(redact::Alike::new(uuids, hex, moments))
         }
 
         /// The pointers of the first difference of the JSON `taken` from the
@@ -146,7 +143,7 @@ mod redact {
         ///
         /// An `Error` of kind `request` where either is no JSON it reads.
         pub fn difference(&self, held: &str, taken: &str) -> Result<String, JsValue> {
-            redact::difference(&self.0, held, taken).map_err(thrown)
+            self.0.difference(held, taken).map_err(thrown)
         }
     }
 
@@ -154,7 +151,7 @@ mod redact {
     /// hands out. Every method that sets something answers with the same
     /// values, so calls chain as they do in the package.
     #[wasm_bindgen]
-    pub struct Learned(lunarlight_redact::Learned);
+    pub struct Learned(redact::Learned);
 
     #[wasm_bindgen]
     impl Learned {
@@ -166,14 +163,17 @@ mod redact {
         /// An `Error` of kind `pattern` or `request`.
         #[wasm_bindgen(constructor)]
         pub fn new(rules: &str, shortest: u32) -> Result<Self, JsValue> {
-            redact::learned(rules, shortest).map(Self).map_err(thrown)
+            redact::Learned::new(rules, shortest)
+                .map(Self)
+                .map_err(thrown)
         }
 
         /// The same, letting go of a value by the host's `clock`, an object
         /// whose `now()` gives a `Date`.
         #[must_use]
         pub fn timed(&self, clock: JsValue) -> Self {
-            Self(self.0.clone().timed(HostClock(SendWrapper::new(clock))))
+            let clock = SendWrapper::new(clock);
+            Self(self.0.timed(move || read(&clock)))
         }
 
         /// The same, holding a value `seconds` past its expiry.
@@ -182,8 +182,7 @@ mod redact {
         ///
         /// An `Error` of kind `request` where `seconds` is no duration.
         pub fn margin(&self, seconds: f64) -> Result<Self, JsValue> {
-            let margin = redact::seconds(seconds).map_err(thrown)?;
-            Ok(Self(self.0.clone().margin(margin)))
+            self.0.margin(seconds).map(Self).map_err(thrown)
         }
 
         /// The same, holding a value that was only sent for `seconds`.
@@ -192,8 +191,7 @@ mod redact {
         ///
         /// An `Error` of kind `request` where `seconds` is no duration.
         pub fn retained(&self, seconds: f64) -> Result<Self, JsValue> {
-            let retained = redact::seconds(seconds).map_err(thrown)?;
-            Ok(Self(self.0.clone().retained(retained)))
+            self.0.retained(seconds).map(Self).map_err(thrown)
         }
 
         /// The same, taking `many` values for many.
@@ -203,14 +201,13 @@ mod redact {
         /// An `Error` of kind `request` where `many` is 0.
         #[wasm_bindgen(js_name = crowdedPast)]
         pub fn crowded_past(&self, many: u32) -> Result<Self, JsValue> {
-            let many = redact::counted(many, "how many are many").map_err(thrown)?;
-            Ok(Self(self.0.clone().crowded_past(many)))
+            self.0.crowded_past(many).map(Self).map_err(thrown)
         }
 
         /// The same, removing each value in every spelling as well.
         #[must_use]
         pub fn spelled(&self) -> Self {
-            Self(self.0.clone().spelled())
+            Self(self.0.spelled())
         }
 
         /// The secret `secret`, `{ "value", "name" }` as JSON, held for as
@@ -220,8 +217,7 @@ mod redact {
         ///
         /// An `Error` of kind `request` where `secret` is not of that shape.
         pub fn keep(&self, secret: &str) -> Result<(), JsValue> {
-            self.0.keep(&redact::secret(secret).map_err(thrown)?);
-            Ok(())
+            self.0.keep(secret).map_err(thrown)
         }
 
         /// The secret `secret`, which expires `expires` milliseconds after
@@ -233,10 +229,7 @@ mod redact {
         /// An `Error` of kind `request` where `secret` is not of that shape.
         #[wasm_bindgen(js_name = keepUntil)]
         pub fn keep_until(&self, secret: &str, expires: f64) -> Result<(), JsValue> {
-            let secret = redact::secret(secret).map_err(thrown)?;
-            self.0
-                .keep_until(&secret, redact::instant(expires, Timestamp::MAX));
-            Ok(())
+            self.0.keep_until(secret, expires).map_err(thrown)
         }
 
         /// Every secret of the text `text` held until it can no longer be
@@ -246,8 +239,7 @@ mod redact {
         ///
         /// An `Error` of kind `request` where `text` is not of that shape.
         pub fn sent(&self, text: &str) -> Result<(), JsValue> {
-            self.0.sent(&redact::sent(text).map_err(thrown)?);
-            Ok(())
+            self.0.sent(text).map_err(thrown)
         }
 
         /// How many values are held, where more are held than are many,
@@ -263,10 +255,7 @@ mod redact {
         ///
         /// An `Error` of kind `marker` or `known`: write nothing then.
         pub fn redactor(&self) -> Result<Redactor, JsValue> {
-            self.0
-                .redactor()
-                .map(Redactor)
-                .map_err(|error| thrown(redact::failed(error)))
+            self.0.redactor().map(Redactor).map_err(thrown)
         }
 
         /// A gate for every value held now of at least the shortest length.
@@ -275,31 +264,20 @@ mod redact {
         ///
         /// An `Error` of kind `known`.
         pub fn gate(&self) -> Result<Gate, JsValue> {
-            self.0
-                .gate()
-                .map(Gate)
-                .map_err(|error| thrown(redact::failed(error)))
+            self.0.gate().map(Gate).map_err(thrown)
         }
     }
 
-    /// The host's clock: an object whose `now()` gives a `Date`. A clock that
-    /// cannot be read tells the first instant there is, at which no value is
-    /// let go.
-    struct HostClock(SendWrapper<JsValue>);
-
-    impl Clock for HostClock {
-        fn now(&self) -> Timestamp {
-            let clock: &JsValue = &self.0;
-            let read = Reflect::get(clock, &"now".into())
-                .ok()
-                .and_then(|now| now.dyn_into::<Function>().ok())
-                .and_then(|now| now.call0(clock).ok())
-                .and_then(|date| date.dyn_into::<Date>().ok());
-            redact::instant(
-                read.map_or(f64::NAN, |date| date.get_time()),
-                Timestamp::MIN,
-            )
-        }
+    /// The milliseconds since the Unix epoch that the host's clock tells: an
+    /// object whose `now()` gives a `Date`. A clock that cannot be read
+    /// tells `NaN`, which the bridge takes for the first instant there is.
+    fn read(clock: &JsValue) -> f64 {
+        Reflect::get(clock, &"now".into())
+            .ok()
+            .and_then(|now| now.dyn_into::<Function>().ok())
+            .and_then(|now| now.call0(clock).ok())
+            .and_then(|date| date.dyn_into::<Date>().ok())
+            .map_or(f64::NAN, |date| date.get_time())
     }
 
     /// `value` in the spelling named `spelling`.

@@ -114,7 +114,8 @@ mod tests {
             r#"{ "year": 2026 }"#,
             r#"{ "year": 2026, "format": "mt940" }"#,
         ] {
-            let read: Value = serde_json::from_str(&read_statements(MT940, options).unwrap()).unwrap();
+            let read: Value =
+                serde_json::from_str(&read_statements(MT940, options).unwrap()).unwrap();
             assert_eq!(read["format"], "mt940");
             let count = read["statements"].as_array().unwrap().len();
             assert!(count > 0);

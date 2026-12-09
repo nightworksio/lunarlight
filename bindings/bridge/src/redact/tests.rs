@@ -1,0 +1,448 @@
+use super::*;
+
+fn made(rules: &str) -> Redactor {
+    Redactor::new(rules).unwrap()
+}
+
+#[test]
+fn what_is_left_out_is_what_ships() {
+    // Built from pieces so that no scanner takes the source for a leak:
+    // GitHub never issued it, as its last six characters are no checksum.
+    let token = ["ghp", "_0123456789abcdefghij", "ABCDEFGHIJ012345"].concat();
+    let answer = made("{}").text(&format!("password=hunter2 {token}"));
+    let answer: Value = serde_json::from_str(&answer).unwrap();
+    assert_eq!(answer["text"], "password=[REDACTED] [REDACTED]");
+    assert_eq!(answer["report"]["key:password"], 1);
+    assert_eq!(answer["report"].as_object().unwrap().len(), 2);
+}
+
+#[test]
+fn each_rule_is_taken_as_it_is_given() {
+    let rules = r#"{
+        "marker": "[GONE]",
+        "keys": { "sets": ["settings"], "named": ["pin"], "holding": ["code"], "ending": ["_word"] },
+        "shapes": [{ "name": "acme", "pattern": "acme_[a-z]{4}", "proof": "_w" }],
+        "known": [{ "value": "swordfish", "name": "VAULT" }, { "value": "marlin" }]
+    }"#;
+    let said =
+        made(rules).text("pin=1 zipcode=2 pass_word=3 acme_wxyz swordfish marlin password=4");
+    let said: Value = serde_json::from_str(&said).unwrap();
+    assert_eq!(
+        said["text"],
+        "pin=[GONE] zipcode=[GONE] pass_word=[GONE] [GONE] [GONE] [GONE] password=[GONE]"
+    );
+    assert_eq!(said["report"]["known:VAULT"], 1);
+    for set in ["credentials", "private_content"] {
+        let one = made(&format!(r#"{{ "keys": {{ "sets": ["{set}"] }} }}"#));
+        let none = made(r#"{ "keys": {} }"#);
+        let line = if set == "credentials" {
+            "token=a"
+        } else {
+            "filename=a"
+        };
+        assert_ne!(one.text(line), none.text(line), "{set}");
+    }
+    let unproven = made(r#"{ "shapes": [{ "name": "acme", "pattern": "acme_[a-z]{4}" }] }"#);
+    let said: Value = serde_json::from_str(&unproven.text("a acme_wxyz")).unwrap();
+    assert_eq!(said["text"], "a [REDACTED]");
+}
+
+#[test]
+fn a_rule_that_cannot_be_made_is_refused_by_its_kind() {
+    let refused = |rules: &str| Redactor::new(rules).unwrap_err().kind;
+    assert_eq!(refused(r#"{ "marker": "" }"#), "marker");
+    assert_eq!(
+        refused(r#"{ "shapes": [{ "name": "a", "pattern": "(?i)a" }] }"#),
+        "pattern"
+    );
+    assert_eq!(
+        refused(r#"{ "shapes": [{ "name": "a", "pattern": "b", "proof": "(?i)c" }] }"#),
+        "pattern"
+    );
+    assert_eq!(refused(r#"{ "shapes": [{ "name": "a" }] }"#), "request");
+    assert_eq!(refused(r#"{ "more": 1 }"#), "request");
+}
+
+#[test]
+fn a_value_is_redacted_as_json() {
+    let redactor = made("{}");
+    let answer = redactor.value(r#"{"password":"hunter2","n":1}"#).unwrap();
+    assert_eq!(
+        answer,
+        r#"{"report":{"key:password":1},"value":{"n":1,"password":"[REDACTED]"}}"#
+    );
+    assert_eq!(redactor.value("{").unwrap_err().kind, "request");
+}
+
+/// `inner` within `depth - 1` lists, so that a list or an object it opens
+/// with is `depth` deep.
+fn nested(depth: usize, inner: &str) -> String {
+    let around = depth.saturating_sub(1);
+    format!("{}{inner}{}", "[".repeat(around), "]".repeat(around))
+}
+
+/// The report of what the redactor answers for `json`, and whether the
+/// password in it was redacted where it is.
+fn answered(json: &str) -> (Value, bool) {
+    let answer = made("{}").value(json).unwrap();
+    let mut reader = serde_json::Deserializer::from_str(&answer);
+    reader.disable_recursion_limit();
+    let mut answer = Value::deserialize(&mut reader).unwrap();
+    let held = answer.to_string().contains(r#"{"password":"[REDACTED]"}"#);
+    (answer["report"].take(), held)
+}
+
+#[test]
+fn a_value_is_redacted_to_the_redactors_depth_however_deep_it_is_written() {
+    let password = r#"{"password":"x"}"#;
+    assert_eq!(OPAQUE, MOST_DEPTH + 1);
+    assert_eq!(
+        answered(&nested(MOST_DEPTH, password)),
+        (json!({ "key:password": 1 }), true)
+    );
+    for depth in [OPAQUE, OPAQUE + 1, 1_500, 100_000] {
+        let answer = answered(&nested(depth, password));
+        assert_eq!(answer, (json!({ "overlong": 1 }), false), "{depth}");
+    }
+    // Each list or object that deep is the marker, and counted, and nothing
+    // in it is read: not even whether it is JSON.
+    let two = format!(
+        "{0}[[1], {{\"a\": [[2, x]]}}]{1}",
+        "[".repeat(MOST_DEPTH - 1),
+        "]".repeat(MOST_DEPTH - 1)
+    );
+    assert_eq!(answered(&two), (json!({ "overlong": 2 }), false));
+}
+
+#[test]
+fn a_value_is_cut_where_the_redactor_stops_and_nowhere_else() {
+    let deep = |depth: usize| nested(depth, "[1]");
+    assert!(matches!(cut(&deep(OPAQUE - 1)), Cow::Borrowed(_)));
+    assert!(matches!(cut(&deep(OPAQUE)), Cow::Borrowed(_)));
+    let past = deep(OPAQUE + 1);
+    let kept = cut(&past);
+    assert_eq!(kept, nested(OPAQUE, "[]"));
+    assert!(within(&kept, OPAQUE) && !within(&past, OPAQUE));
+    // Brackets within a string are text, and an escaped quote or an escaped
+    // backslash ends no string and is ended by none.
+    let quoted = format!(
+        r#"["{}\"{}\\", {{"a": "]}}", "b": [1]}}]"#,
+        "[".repeat(2_000),
+        "{".repeat(2_000)
+    );
+    assert!(within(&quoted, 3));
+    assert!(!within(&quoted, 2));
+    assert!(matches!(cut(&quoted), Cow::Borrowed(_)));
+    let inside = nested(OPAQUE, r#"["]]]", "\"[[", {"k": "}"}]"#);
+    assert_eq!(cut(&inside), nested(OPAQUE, "[]"));
+    let around = format!(r#"[{}, "]]]", "\\"]"#, nested(OPAQUE - 1, r#"[["["]]"#));
+    let kept = format!(r#"[{}, "]]]", "\\"]"#, nested(OPAQUE - 1, "[]"));
+    assert_eq!(cut(&around), kept);
+}
+
+#[test]
+fn a_value_that_is_not_json_is_refused_however_deep_it_is() {
+    let redactor = made("{}");
+    let unclosed = "[".repeat(OPAQUE + 5);
+    assert_eq!(redactor.value(&unclosed).unwrap_err().kind, "request");
+    assert_eq!(redactor.value("[1] 2").unwrap_err().kind, "request");
+    assert_eq!(redactor.value("]]]").unwrap_err().kind, "request");
+}
+
+#[test]
+fn a_stream_answers_as_the_text_does_and_keeps_its_report() {
+    let redactor = made("{}");
+    let mut whole = redactor.stream(None);
+    let mut out = whole.push(b"password=hun");
+    out.extend(whole.push(b"ter2\n"));
+    out.extend(whole.finish());
+    assert_eq!(out, b"password=[REDACTED]\n");
+    assert_eq!(whole.report(), r#"{"key:password":1}"#);
+
+    let mut short = redactor.stream(Some(4));
+    let mut out = short.push(b"password=hunter2");
+    out.extend(short.finish());
+    assert_eq!(out, b"[REDACTED]");
+}
+
+#[test]
+fn a_value_of_more_values_than_the_engine_reads_is_refused_as_the_engine_refuses_it() {
+    let most = lunarlight_redact::MOST_VALUES;
+    let numbers = |items: usize| format!("[{}7]", "7,".repeat(items - 1));
+    let redactor = made("{}");
+    let at: Value = serde_json::from_str(&redactor.value(&numbers(most - 1)).unwrap()).unwrap();
+    assert_eq!(at["value"].as_array().map(Vec::len), Some(most - 1));
+    assert_eq!(at["report"], json!({}));
+    let past = redactor.value(&numbers(most)).unwrap_err();
+    assert_eq!(past.kind, "too_many");
+    assert_eq!(
+        past.message,
+        "the value holds more than 1000000 values, which is more than is read"
+    );
+}
+
+#[test]
+fn a_gate_finds_what_it_was_given_however_it_is_written() {
+    let gate = Gate::new(r#"["hunter2", " "]"#).unwrap();
+    assert!(gate.finds(b"a hunter2 b"));
+    assert!(gate.finds(b"aHVudGVyMg"));
+    assert!(!gate.finds(b"hunter 2"));
+    assert!(!Gate::new("[]").unwrap().finds(b"anything"));
+    assert!(format!("{gate:?}").contains("secrets: 1"));
+    assert_eq!(Gate::new(r#"["a", 1]"#).unwrap_err().kind, "request");
+    let failure = Gate::new(r#"{"hunter2": 1}"#).unwrap_err();
+    assert!(!failure.message.contains("hunter2"));
+}
+
+#[test]
+fn a_gate_checks_a_text_and_what_a_redactor_left_of_one() {
+    let gate = Gate::new(r#"["hunter2"]"#).unwrap();
+    assert_eq!(gate.check("all clear").as_deref(), Ok("all clear"));
+    let leak = gate.check("say aHVudGVyMg").unwrap_err();
+    assert_eq!(leak.kind, "leak");
+    assert!(!leak.message.contains("hunter2"), "{leak}");
+    let redactor = made(r#"{ "known": [{ "value": "hunter2" }] }"#);
+    assert_eq!(
+        gate.redacted(&redactor, "x hunter2").as_deref(),
+        Ok("x [REDACTED]")
+    );
+    let blind = made("{}");
+    assert_eq!(gate.redacted(&blind, "x hunter2").unwrap_err().kind, "leak");
+}
+
+#[test]
+fn values_are_compared_by_the_shapes_given() {
+    let uuid = r#"["0f8fad5b-d9cb-469f-a165-70867728950e"]"#;
+    let other = r#"["7c9e6679-7425-40de-944c-e07fc1f90ae7"]"#;
+    let alike = |uuids, hex: &[u32], moments| Alike::new(uuids, hex, moments);
+    assert_eq!(
+        alike(true, &[], false).difference(uuid, other).unwrap(),
+        "null"
+    );
+    assert_eq!(
+        alike(false, &[], false).difference(uuid, other).unwrap(),
+        r#"["/0"]"#
+    );
+    let (one, two) = (r#"{"a": "abcd"}"#, r#"{"a": "0123"}"#);
+    assert_eq!(
+        alike(false, &[4], false).difference(one, two).unwrap(),
+        "null"
+    );
+    assert_eq!(
+        alike(false, &[3], false).difference(one, two).unwrap(),
+        r#"["/a"]"#
+    );
+    let moments = (
+        r#""2026-12-07T10:00:00Z""#,
+        r#""2025-01-01T00:00:00+01:00""#,
+    );
+    assert_eq!(
+        alike(false, &[], true)
+            .difference(moments.0, moments.1)
+            .unwrap(),
+        "null"
+    );
+    assert_eq!(
+        alike(true, &[32], false)
+            .difference(moments.0, moments.1)
+            .unwrap(),
+        r#"[""]"#
+    );
+    let held = r#"{"doc": "{\"n\": 1}"}"#;
+    let taken = r#"{"doc": "{\"n\": 2}"}"#;
+    assert_eq!(
+        alike(false, &[], false).difference(held, taken).unwrap(),
+        r#"["/doc","/n"]"#
+    );
+}
+
+#[test]
+fn a_value_that_is_no_json_the_engine_reads_is_refused() {
+    let alike = Alike::new(true, &[32], true);
+    let deep = format!("{}{}", "[".repeat(200), "]".repeat(200));
+    assert_eq!(alike.difference(&deep, "[]").unwrap_err().kind, "request");
+    assert_eq!(alike.difference("[]", &deep).unwrap_err().kind, "request");
+    assert_eq!(alike.difference("[1,", "[]").unwrap_err().kind, "request");
+    assert_eq!(
+        alike.difference("[]", r#"["\ud800"]"#).unwrap_err().kind,
+        "request"
+    );
+}
+
+#[test]
+fn a_value_is_spelled_by_the_name_of_its_spelling() {
+    assert_eq!(spelled("url", "a b/c").unwrap(), "a%20b%2Fc");
+    assert_eq!(spelled("form", "a b/c").unwrap(), "a+b%2Fc");
+    assert_eq!(spelled("base64url_unpadded", "??>").unwrap(), "Pz8-");
+    let refused = spelled("rot13", "hunter2").unwrap_err();
+    assert_eq!(refused.kind, "request");
+    assert_eq!(refused.message, "there is no spelling rot13");
+    assert_eq!(spellings("a b", false), r#"["a b","a%20b","a+b","YSBi"]"#);
+    assert_eq!(spellings(" ", true), "[]");
+    let cased: Vec<String> = serde_json::from_str(&spellings("é", true)).unwrap();
+    assert!(cased.contains(&"%c3%a9".to_owned()) && cased.contains(&"%C3%A9".to_owned()));
+}
+
+#[test]
+fn what_is_learned_is_removed_by_the_redactor_and_found_by_the_gate_it_hands_out() {
+    let learned = Learned::new(r#"{ "marker": "[GONE]" }"#, 4).unwrap();
+    learned
+        .keep(r#"{ "value": "hunter2", "name": "DB" }"#)
+        .unwrap();
+    let text_sent = r#"[{ "plain": "Bearer " }, { "secret": { "value": "tok_abcdef" } },
+        { "secret": { "value": "abc" } }]"#;
+    learned.sent(text_sent).unwrap();
+    let said = learned
+        .redactor()
+        .unwrap()
+        .text("hunter2 tok_abcdef abc Bearer");
+    let said: Value = serde_json::from_str(&said).unwrap();
+    assert_eq!(said["text"], "[GONE] [GONE] abc Bearer");
+    assert_eq!(said["report"], json!({ "known": 1, "known:DB": 1 }));
+    let gate = learned.gate().unwrap();
+    assert!(gate.finds(b"a tok_abcdef") && !gate.finds(b"abc Bearer"));
+    let crowded = Learned::new("{}", 4)
+        .unwrap()
+        .crowded_past(1)
+        .unwrap()
+        .spelled();
+    assert_eq!(crowded.crowded(), None);
+    crowded.keep(r#"{ "value": "hunter2" }"#).unwrap();
+    crowded.keep(r#"{ "value": "swordfish" }"#).unwrap();
+    assert_eq!(crowded.crowded(), Some(2));
+    assert_eq!(crowded.crowded(), None);
+    let spelled = crowded.redactor().unwrap().text("aHVudGVyMg");
+    assert!(spelled.contains("[REDACTED]"), "{spelled}");
+}
+
+#[test]
+fn what_a_learned_is_made_of_is_refused_by_its_kind_and_quoted_nowhere() {
+    let refused = Learned::new("{}", 0).unwrap_err();
+    assert_eq!(
+        (refused.kind, refused.message.as_str()),
+        ("request", "the shortest value is 0")
+    );
+    assert_eq!(
+        Learned::new(r#"{ "more": 1 }"#, 1).unwrap_err().kind,
+        "request"
+    );
+    let pattern = r#"{ "shapes": [{ "name": "a", "pattern": "(?i)a" }] }"#;
+    assert_eq!(Learned::new(pattern, 1).unwrap_err().kind, "pattern");
+    // A marker the redactor cannot have is refused once one is asked for,
+    // as the engine refuses it.
+    let unmade = Learned::new(r#"{ "marker": "" }"#, 1).unwrap();
+    assert_eq!(unmade.redactor().unwrap_err().kind, "marker");
+    assert_eq!(counted(3, "how many are many").unwrap().get(), 3);
+    let learned = Learned::new("{}", 1).unwrap();
+    assert_eq!(learned.crowded_past(0).unwrap_err().kind, "request");
+    let wrong = [
+        learned.keep(r#"{ "value": "hunter2", "more": 1 }"#),
+        learned.keep(r#""hunter2""#),
+        learned.keep_until(r#""hunter2""#, 0.0),
+        learned.sent(r#"[{ "hidden": "hunter2" }]"#),
+        learned.sent(r#"[{ "secret": "hunter2" }]"#),
+    ];
+    for refused in wrong.map(Result::unwrap_err) {
+        assert_eq!(refused.kind, "request");
+        assert!(!refused.message.contains("hunter2"), "{refused}");
+    }
+}
+
+#[test]
+fn a_value_is_let_go_by_the_clock_the_host_reads_or_tells() {
+    let told = Told::new();
+    assert!(told.now().is_nan());
+    let learned = Learned::new("{}", 4).unwrap().told(&told);
+    told.set(0.0);
+    learned
+        .keep_until(r#"{ "value": "hunter2" }"#, 60_000.0)
+        .unwrap();
+    let said = |learned: &Learned| learned.redactor().unwrap().text("hunter2");
+    assert!(said(&learned).contains("[REDACTED]"));
+    // Held ten minutes past its expiry by default, and no longer.
+    told.set(660_000.0);
+    assert!(said(&learned).contains("[REDACTED]"));
+    told.set(660_001.0);
+    assert!(said(&learned).contains("hunter2"), "it expired");
+    // Held past its expiry by the margin, and read through a function.
+    let margined = Learned::new("{}", 4)
+        .unwrap()
+        .timed(|| 61_000.0)
+        .margin(10.0)
+        .unwrap()
+        .retained(1.0)
+        .unwrap();
+    margined
+        .keep_until(r#"{ "value": "hunter2" }"#, 60_000.0)
+        .unwrap();
+    assert!(said(&margined).contains("[REDACTED]"));
+    // A clock that cannot be read lets nothing go.
+    let unread = Learned::new("{}", 4).unwrap().timed(|| f64::NAN);
+    unread
+        .keep_until(r#"{ "value": "hunter2" }"#, -1.0)
+        .unwrap();
+    assert!(said(&unread).contains("[REDACTED]"));
+    assert_eq!(
+        Learned::new("{}", 1)
+            .unwrap()
+            .margin(f64::NAN)
+            .unwrap_err()
+            .kind,
+        "request"
+    );
+    assert_eq!(
+        Learned::new("{}", 1)
+            .unwrap()
+            .retained(1e300)
+            .unwrap_err()
+            .kind,
+        "request"
+    );
+}
+
+#[test]
+fn a_duration_and_an_instant_are_read_as_the_host_gives_them() {
+    assert_eq!(seconds(60.0).unwrap(), SignedDuration::from_mins(1));
+    assert_eq!(seconds(0.001).unwrap(), SignedDuration::from_millis(1));
+    assert_eq!(seconds(-1.5).unwrap(), SignedDuration::from_millis(-1_500));
+    for wrong in [f64::NAN, f64::INFINITY, 1e300] {
+        let refused = seconds(wrong).unwrap_err();
+        assert_eq!(refused.kind, "request", "{wrong}");
+        assert_eq!(
+            refused.message,
+            "the seconds are no duration: not a number, or past what one holds"
+        );
+    }
+    let at = |millis: i64| Timestamp::from_millisecond(millis).unwrap();
+    assert_eq!(instant(61_001.0, Timestamp::MIN), at(61_001));
+    assert_eq!(instant(-1.0, Timestamp::MAX), at(-1));
+    assert_eq!(instant(f64::NAN, Timestamp::MIN), Timestamp::MIN);
+    assert_eq!(instant(f64::NAN, Timestamp::MAX), Timestamp::MAX);
+    // Past the last instant there is, as a duration and as a time.
+    for (millis, clamped) in [(1e300, Timestamp::MAX), (1e15, Timestamp::MAX)] {
+        assert_eq!(instant(millis, Timestamp::MIN), clamped);
+        assert_eq!(instant(-millis, Timestamp::MAX), Timestamp::MIN);
+    }
+    assert_eq!(instant(f64::INFINITY, Timestamp::MIN), Timestamp::MAX);
+}
+
+#[test]
+fn a_number_is_read_and_written_to_its_last_bit() {
+    // The least number above 0, and the first a host writes with an
+    // exponent, cross as the host wrote them, and are written as
+    // `JSON.stringify` writes them.
+    let numbers = "[5e-324, 1e21, 0.30000000000000004]";
+    assert_eq!(
+        made("{}").value(numbers).unwrap(),
+        r#"{"report":{},"value":[5e-324,1e+21,0.30000000000000004]}"#
+    );
+    let alike = Alike::new(false, &[], false);
+    assert_eq!(alike.difference("[5e-324]", "[0]").unwrap(), r#"["/0"]"#);
+    let written = "[1000000000000000000000]";
+    assert_eq!(alike.difference("[1e21]", written).unwrap(), "null");
+    let near = alike.difference("[0.30000000000000004]", "[0.3]").unwrap();
+    assert_eq!(near, r#"["/0"]"#);
+    let documents = (r#"{"doc": "[5e-324]"}"#, r#"{"doc": "[0]"}"#);
+    let inside = alike.difference(documents.0, documents.1).unwrap();
+    assert_eq!(inside, r#"["/doc","/0"]"#);
+}

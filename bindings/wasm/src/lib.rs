@@ -37,8 +37,6 @@ mod failure;
 pub mod id_token;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod js;
-#[cfg(feature = "redact")]
-pub mod redact;
 #[cfg(feature = "webhook")]
 pub mod webhook;
 

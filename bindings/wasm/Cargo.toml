@@ -22,13 +22,7 @@ crate-type = ["cdylib", "rlib"]
 [features]
 default = ["engines", "webhook-sign"]
 engines = ["redact", "statement", "webhook"]
-redact = [
-  # The instants and durations of the values learned, and the host's clock.
-  "dep:jiff",
-  "dep:lunarlight-clock",
-  "dep:lunarlight-redact",
-  "dep:lunarlight-secret",
-]
+redact = ["lunarlight-bridge/redact"]
 statement = ["lunarlight-bridge/statement"]
 webhook = [
   "dep:jiff",
@@ -67,7 +61,6 @@ lunarlight-crypto = { workspace = true, optional = true }
 lunarlight-crypto-rustcrypto = { workspace = true, optional = true, features = ["ed25519", "rsa"] }
 lunarlight-http = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, optional = true }
-lunarlight-redact = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
 lunarlight-webhook = { workspace = true, optional = true }
 serde = { workspace = true, features = ["derive", "std"] }
