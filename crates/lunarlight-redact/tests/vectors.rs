@@ -16,20 +16,11 @@ mod runner {
     };
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_testkit::FakeClock;
-    use lunarlight_testkit::vectors::{answer_every, described};
+    use lunarlight_testkit::vectors::{Vector, described, without_seams};
     use serde_json::{Map, Value, json};
 
-    /// Every vector under `vectors/redact/`, as its case and its text,
-    /// read when the test runs.
-    fn vectors() -> Vec<(String, String)> {
-        let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/redact");
-        lunarlight_testkit::vectors::read(directory).unwrap()
-    }
-
-    /// The vector `text` is, without its seams.
-    fn vector(text: &str) -> Value {
-        serde_json::from_str(&text.replace("<>", "")).unwrap()
-    }
+    /// Where the vectors of `redact` are.
+    const VECTORS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/redact");
 
     fn keys(given: &Value) -> Keys {
         described::texts(&given["sets"])
@@ -332,25 +323,29 @@ mod runner {
 
     #[test]
     fn every_vector_is_answered() {
-        answer_every(vectors(), |text| {
-            let mut vector = vector(&text);
-            let answer = match answer(&vector["input"]) {
-                Ok(answer) => json!({ "ok": answer }),
-                Err(kind) => json!({ "error": kind }),
-            };
-            (vector["expect"].take(), answer)
-        })
+        lunarlight_testkit::vectors::answer_vectors_with(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/redact"),
+            "redact",
+            |_, text| Some(without_seams(&text)),
+            |vector: Vector| {
+                let answer = match answer(&vector.input) {
+                    Ok(answer) => json!({ "ok": answer }),
+                    Err(kind) => json!({ "error": kind }),
+                };
+                (vector.expect, answer)
+            },
+        )
         .unwrap();
     }
 
     #[test]
     fn at_least_two_hundred_ordinary_lines_are_left_alone() {
-        let ordinary: usize = vectors()
+        let ordinary: usize = lunarlight_testkit::vectors::read(VECTORS)
+            .unwrap()
             .into_iter()
             .map(|(_, text)| {
-                described::texts(&vector(&text)["input"]["lines"])
-                    .unwrap()
-                    .len()
+                let vector: Vector = serde_json::from_str(&without_seams(&text)).unwrap();
+                described::texts(&vector.input["lines"]).unwrap().len()
             })
             .sum();
         assert!(ordinary >= 200, "{ordinary}");
