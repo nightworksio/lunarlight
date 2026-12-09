@@ -1,0 +1,12 @@
+{
+  "component": "schedule",
+  "case": "quiet/refused/a-byte-too-long",
+  "input": {
+    "window": "22:00                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      -07:00",
+    "zone": "UTC",
+    "at": []
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}
