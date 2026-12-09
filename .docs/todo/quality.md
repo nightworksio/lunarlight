@@ -407,8 +407,12 @@ Every **(owner)** item below is decided; take it as written here.
       parsed out of `.rs` files with a regular expression, so the Rust
       source's layout is an interface of the PHP and TS suites, and a
       constant built by a `const fn` or a macro cannot be read. Change: the
-      shared tables in `vectors/<component>/tables.json`, which a Rust test
-      writes and fails on when it is stale, and which every runner reads.
+      shared tables in `crates/lunarlight-<component>/tables.json`, which a
+      Rust unit test writes (so it reads private constants) and fails on
+      when it is stale, refreshed by testkit's `LUNARLIGHT_REFRESH_GOLDEN`,
+      and which the PHP and TS tests read in place of `RustConstants`; not
+      under `vectors/`, where every runner would read it as a vector. Taken
+      under the owner's rule of the best design before a release.
 - [ ] **Q5.4 SPEC promises PHP cassette replay for Guzzle and Symfony
       HttpClient, and there is none.** **(owner)** (agent:
       `lunarlight-bindings`, M) `SPEC.md:603`, `packages/php/cassette/src`.
