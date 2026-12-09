@@ -69,7 +69,7 @@ final class Settings
      *
      * @throws ValueError naming one that is not a host name
      */
-    public function domains(array $names): self
+    public function domains(#[SensitiveParameter] array $names): self
     {
         $settings = clone $this;
         $settings->domains = Address::hostNames($names);

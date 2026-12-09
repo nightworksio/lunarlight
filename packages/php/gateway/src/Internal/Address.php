@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Gateway\Internal;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Text;
 use Lunarlight\Gateway\GatewayError;
 use Lunarlight\Gateway\Kind;
@@ -33,9 +34,9 @@ final class Address
      *
      * @throws ValueError naming the first that is none
      */
-    public static function hostNames(array $names): array
+    public static function hostNames(#[SensitiveParameter] array $names): array
     {
-        return array_map(static function (string $name): string {
+        return Lists::map(static function (string $name): string {
             try {
                 return HostName::of($name)->folded();
             } catch (HostNameError) {
@@ -81,7 +82,7 @@ final class Address
         // does, and an IPv6 address is written in brackets.
         $host = rtrim($url->host(), '.');
 
-        return array_any(
+        return Lists::any(
             $domains,
             static fn(
                 #[SensitiveParameter]
