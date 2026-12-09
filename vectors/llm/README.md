@@ -42,9 +42,10 @@ A case's kind is told by its first directory:
   JSON Schema:`. The schema follows it on a line of its own, as RFC 8785
   writes it.
 - `limits`: `{ "answer", "depth", "excerpt", "steps" }`, each left out for
-  its default: 2 MiB, 64 deep, 300 characters and 4,194,304 steps. Steps
-  are taken from 1; a check takes a step for each value of the answer each
-  time it is checked against a schema.
+  its default: 2 MiB, 64 deep, 300 characters and 4,194,304 steps. A depth
+  is taken from 1 to 127, the deepest `serde_json` and most other readers
+  read, and steps from 1; a check takes a step for each value of the
+  answer each time it is checked against a schema.
 
 ## The ask
 
