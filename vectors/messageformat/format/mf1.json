@@ -126,7 +126,8 @@
         "locale": "en",
         "arguments": {"n": 1, "a": 2}
       },
-      {"message": "<b>{a}</b>", "locale": "en", "arguments": {"a": "<i>"}}
+      {"message": "<b>{a}</b>", "locale": "en", "arguments": {"a": "<i>"}},
+      {"message": "{n, plural, =-1 {minus one} other {#}}", "locale": "en", "arguments": {"n": -1}}
     ]
   },
   "expect": {
@@ -169,7 +170,8 @@
         "errors": [["unknown_function", 0, 13], ["unknown_function", 18, 45]],
         "text": "{$n} and {$a}"
       },
-      {"errors": [], "text": "<b><i></b>"}
+      {"errors": [], "text": "<b><i></b>"},
+      {"errors": [], "text": "minus one"}
     ]
   }
 }
