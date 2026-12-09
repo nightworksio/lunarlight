@@ -1,6 +1,6 @@
 {
   "name": "nightworksio/lunarlight-backoff",
-  "description": "How long to wait before trying again: a wait that doubles to a longest, spread between half of it and all of it, and a wait moved by a share of it either way, worked out alike in every language",
+  "description": "How long to wait before trying again: a wait that doubles to a longest, spread between half of it and all of it, a wait moved by a share of it either way, and a circuit breaker a store can hold, worked out alike in every language",
   "type": "library",
   "license": "LicenseRef-Hippocratic-3.0",
   "require": {

@@ -6,8 +6,12 @@ namespace Lunarlight\Backoff\Tests;
 
 use LogicException;
 use Lunarlight\Backoff\Backoff;
+use Lunarlight\Backoff\Breaker;
 use Lunarlight\Backoff\Draw;
 use Lunarlight\Backoff\Jitter;
+use Lunarlight\Backoff\Outcome;
+use Lunarlight\Backoff\Target;
+use Lunarlight\Backoff\Trip;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ValueError;
@@ -18,6 +22,7 @@ final class BackoffTest extends TestCase
     public function testTheStandardWaitsASecondToAMinuteJittered(): void
     {
         $standard = Backoff::standard();
+        $trip = new Trip(2, new Backoff(10_000, 40_000, false), 5_000);
         self::assertSame([1000, 60_000, true], [$standard->first, $standard->longest, $standard->jitter]);
         $plain = new Backoff(1000, 60_000, false);
         self::assertSame([1000, 8000, 60_000], [$plain->wait(0, null), $plain->wait(3, null), $plain->wait(9, null)]);
@@ -96,6 +101,39 @@ final class BackoffTest extends TestCase
             'not 9007199254740992',
         ];
         yield 'a jitter draw past 16 bits' => [static fn(): int => Jitter::tenth()->spread(1, 0x1_0000), 'not 65536'];
+        $standard = Backoff::standard();
+        $trip = new Trip(2, new Backoff(10_000, 40_000, false), 5_000);
+        yield 'negative failures to open a breaker' => [
+            static fn(): Trip => new Trip(-1, $standard, 1),
+            'the failures that open a breaker are a count from 0 to 4294967295, not -1',
+        ];
+        yield 'failures to open a breaker past 32 bits' => [
+            static fn(): Trip => new Trip(0x1_0000_0000, $standard, 1),
+            'not 4294967296',
+        ];
+        yield 'a negative trial' => [
+            static fn(): Trip => new Trip(1, $standard, -1),
+            'a trial is a count of milliseconds',
+        ];
+        yield 'a negative named wait' => [
+            static fn(): Outcome => Outcome::throttled(-1),
+            'the wait a rate limit names is a count',
+        ];
+        yield 'a hash past 32 bits' => [
+            static fn(): Target => Target::hashed(0x1_0000_0000),
+            "a target's hash is a number from 0 to 4294967295, not 4294967296",
+        ];
+        yield 'a negative hash' => [static fn(): Target => Target::hashed(-1), 'not -1'];
+        yield 'a settled draw past 16 bits' => [
+            static fn(): Breaker => Breaker::closed()->settle(
+                $trip,
+                Breaker::closed()->admit($trip, 0),
+                Outcome::answered(),
+                0,
+                0x1_0000,
+            ),
+            'a draw is a number from 0 to 65535',
+        ];
     }
 
     /** @param callable(): mixed $call */
