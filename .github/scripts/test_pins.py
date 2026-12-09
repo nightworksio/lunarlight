@@ -85,9 +85,10 @@ class Downloads(unittest.TestCase):
         with self.assertRaises(ValueError):
             pins.downloads('  HELM_VERSION: "4.3.1"\n  url="https://get.helm.sh/helm-v${HELM_VERSION}.tar.gz"\n')
 
-    def test_the_gate_s_own_downloads_are_read(self):
-        workflow = (pins.ROOT / ".github/workflows/kit-rust.yml").read_text()
-        self.assertEqual([pin.name for pin in pins.downloads(workflow)], ["actionlint", "zizmor"])
+    def test_no_workflow_downloads_a_tool_install_tool_sh_does_not_pin(self):
+        for path in sorted((pins.ROOT / ".github/workflows").glob("*.yml")):
+            with self.subTest(workflow=path.name):
+                self.assertEqual(pins.downloads(path.read_text()), [])
 
 
 class Images(unittest.TestCase):

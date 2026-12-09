@@ -11,7 +11,7 @@ if [[ "${1:-}" == --version ]]; then
   pinned_only=yes
   shift
 fi
-tool="${1:?usage: install-tool.sh <cargo-nextest|cargo-llvm-cov|cargo-deny|cargo-audit|cargo-mutants|cargo-hack|cargo-fuzz|cargo-machete|gitleaks|wasmtime|deno|viceroy|spin|pnpm|wasm-opt>}"
+tool="${1:?usage: install-tool.sh <cargo-nextest|cargo-llvm-cov|cargo-deny|cargo-audit|cargo-mutants|cargo-hack|cargo-fuzz|cargo-machete|gitleaks|actionlint|zizmor|wasmtime|deno|viceroy|spin|pnpm|wasm-opt>}"
 
 # A tool that runs from beside the files of its archive keeps the whole of
 # it, and its command is linked into ~/.cargo/bin.
@@ -71,6 +71,18 @@ case "$tool" in
     url="https://github.com/gitleaks/gitleaks/releases/download/v${version}/gitleaks_${version}_linux_x64.tar.gz"
     sha256="551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
     member="gitleaks"
+    ;;
+  actionlint)
+    version="1.7.12"
+    url="https://github.com/rhysd/actionlint/releases/download/v${version}/actionlint_${version}_linux_amd64.tar.gz"
+    sha256="8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
+    member="actionlint"
+    ;;
+  zizmor)
+    version="1.33.1"
+    url="https://github.com/zizmorcore/zizmor/releases/download/v${version}/zizmor-x86_64-unknown-linux-gnu.tar.gz"
+    sha256="3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43"
+    member="zizmor"
     ;;
   wasmtime)
     version="51.0.1"
