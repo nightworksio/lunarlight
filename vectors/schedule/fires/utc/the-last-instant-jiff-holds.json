@@ -1,0 +1,15 @@
+{
+  "component": "schedule",
+  "case": "fires/utc/the-last-instant-jiff-holds",
+  "input": {
+    "cron": "0,1 22 * * *",
+    "zone": "UTC",
+    "after": "9999-12-30T21:00:00Z",
+    "count": 3
+  },
+  "expect": {
+    "ok": [
+      "9999-12-30T22:00:00Z"
+    ]
+  }
+}

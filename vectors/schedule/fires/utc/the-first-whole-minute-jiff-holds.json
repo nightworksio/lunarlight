@@ -1,0 +1,15 @@
+{
+  "component": "schedule",
+  "case": "fires/utc/the-first-whole-minute-jiff-holds",
+  "input": {
+    "cron": "0 2 * * *",
+    "zone": "UTC",
+    "after": "-009999-01-02T01:59:59Z",
+    "count": 1
+  },
+  "expect": {
+    "ok": [
+      "-009999-01-02T02:00:00Z"
+    ]
+  }
+}
