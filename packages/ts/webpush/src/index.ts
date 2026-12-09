@@ -25,5 +25,5 @@ export {
 export { Endpoint } from './endpoint.ts';
 export { KINDS, type Kind, WebPushError, says } from './error.ts';
 export { Message, Topic, URGENCIES, type Urgency } from './message.ts';
-export { type Options, type PushRequest, type Seal, Sender } from './send.ts';
+export { type Options, type Seal, Sender } from './send.ts';
 export { Subscription } from './subscription.ts';

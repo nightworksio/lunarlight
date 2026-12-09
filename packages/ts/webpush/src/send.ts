@@ -14,7 +14,9 @@ import {
     vapidAuthorization,
     vapidToken,
 } from '@nightworksio/lunarlight-crypto';
+import type { Bytes } from '@nightworksio/lunarlight-bytes';
 import { sealPush, sign } from '@nightworksio/lunarlight-crypto-rustcrypto';
+import type { HttpRequest } from '@nightworksio/lunarlight-http';
 import { SecretText } from '@nightworksio/lunarlight-secret';
 
 import { MOST_ANSWER_BYTES, MOST_TTL } from './bounds.ts';
@@ -26,20 +28,7 @@ import type { Subscription } from './subscription.ts';
  * The payload and its padding sealed for a browser, as RFC 8291 has it: `sealPush` of
  * `@nightworksio/lunarlight-crypto-rustcrypto`, or a caller's own.
  */
-export type Seal = (to: Keys, plain: Uint8Array, padding: number) => Promise<Uint8Array>;
-
-/**
- * A push, as the caller's client sends it: a `POST` to the URL, which is the endpoint with all but
- * its origin held as a secret, with the headers in order, and the sealed body, where there is one,
- * as bytes. It reads at most `mostBytes` of the answer.
- */
-export interface PushRequest {
-    readonly method: 'POST';
-    readonly url: SecretText;
-    readonly headers: readonly (readonly [string, SecretText])[];
-    readonly body: Uint8Array | undefined;
-    readonly mostBytes: number;
-}
+export type Seal = (to: Keys, plain: Uint8Array, padding: number) => Promise<Bytes>;
 
 /** What a sender is made with beside its clock, key and contact. */
 export interface Options {
@@ -95,7 +84,8 @@ export class Sender {
     }
 
     /**
-     * The request that pushes `message` to `to`: a `POST` to its endpoint with the `TTL` in whole
+     * The request that pushes `message` to `to`, which the caller's client sends: a `POST` to its
+     * endpoint, all of it but its origin held as a secret, with the `TTL` in whole
      * seconds, the `Urgency`, the `Topic` where there is one, and with a payload the body sealed in
      * `aes128gcm` with its `Content-Encoding`, and the VAPID `Authorization`. It reads at most
      * {@link MOST_ANSWER_BYTES} of the answer. What the caller asked is checked before anything is
@@ -104,7 +94,7 @@ export class Sender {
      * It throws a {@link WebPushError} of `ttl`, `too_long`, `endpoint` where the endpoint's origin
      * is longer than a token names, `lifetime`, `sealing` and `signing`, in that order.
      */
-    async request(to: Subscription, message: Message): Promise<PushRequest> {
+    async request(to: Subscription, message: Message): Promise<HttpRequest> {
         const ttl = message.ttl();
         if (!Number.isFinite(ttl) || ttl < 0 || Math.floor(ttl) > MOST_TTL) {
             throw new WebPushError('ttl');
@@ -133,7 +123,7 @@ export class Sender {
             }
             throw error;
         }
-        let body: Uint8Array | undefined;
+        let body: Bytes | undefined;
         try {
             body = payload === undefined ? undefined : await this.#seal(to.keys, payload, padding);
         } catch (error) {

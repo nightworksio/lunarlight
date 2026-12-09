@@ -10,6 +10,7 @@ Node's: it runs in a Worker as it does in Node.
 ```ts
 import { systemClock } from '@nightworksio/lunarlight-clock';
 import { Subject, VapidKey } from '@nightworksio/lunarlight-crypto';
+import { exposedBody } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { Answer, Message, Sender, Subscription } from '@nightworksio/lunarlight-webpush';
 
@@ -21,7 +22,7 @@ const push = await sender.request(to, Message.of(payload, 3600).withUrgency('hig
 const response = await fetch(push.url.expose(), {
     method: push.method,
     headers: push.headers.map(([name, value]) => [name, value.expose()]),
-    body: push.body,
+    body: exposedBody(push),
 });
 const answer = Answer.read({
     status: response.status,
@@ -40,7 +41,7 @@ if (answer.isGone()) {
   8292), whose token names the endpoint's origin, is counted from the
   clock and lasts 12 hours unless `lasting` says otherwise, up to 24. A
   message without a payload wakes the service worker and carries no body.
-  Nothing is sent: the caller's own client sends the `PushRequest`, its
+  Nothing is sent: the caller's own client sends the `HttpRequest`, its
   body as bytes, and reads at most 16 KiB of the answer.
 - The token is signed with `sign` and the payload sealed with `sealPush`
   of `@nightworksio/lunarlight-crypto-rustcrypto`, under a message key

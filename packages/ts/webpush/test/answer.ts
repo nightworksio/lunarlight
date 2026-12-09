@@ -14,6 +14,7 @@ import {
     fromBase64url,
 } from '@nightworksio/lunarlight-crypto';
 import { sealPush, verify } from '@nightworksio/lunarlight-crypto-rustcrypto';
+import { exposedBody } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, drawing, fields, list, optional, text } from '../../tools/vectors.ts';
@@ -132,12 +133,16 @@ async function request(input: Fields): Promise<unknown> {
         }
         headers.push([name, shown]);
     }
+    const sent = exposedBody(pushed);
+    if (sent !== undefined && !(sent instanceof Uint8Array)) {
+        throw new TypeError('a push is sent as bytes');
+    }
     return {
         method: pushed.method,
         url: pushed.url.expose(),
         headers,
         token,
-        body: base64(pushed.body ?? new Uint8Array()),
+        body: base64(sent instanceof Uint8Array ? sent : new Uint8Array()),
     };
 }
 

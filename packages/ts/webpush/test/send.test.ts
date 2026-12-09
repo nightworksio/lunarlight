@@ -13,6 +13,7 @@ import {
     fromBase64url,
 } from '@nightworksio/lunarlight-crypto';
 import { sealPush, verify } from '@nightworksio/lunarlight-crypto-rustcrypto';
+import type { HttpRequest } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { inspect } from 'node:util';
 import { expect, test } from 'vitest';
@@ -23,7 +24,6 @@ import {
     MOST_TTL,
     Message,
     type Options,
-    type PushRequest,
     Sender,
     Subscription,
     Topic,
@@ -65,8 +65,8 @@ function rfc8291(): Sender {
     return sender({ seal: (keys: Keys, plain, padding) => sealPush(keys, plain, padding, drawn) });
 }
 
-const names = (request: PushRequest): string[] => request.headers.map(([name]) => name);
-const header = (request: PushRequest, name: string): string | undefined =>
+const names = (request: HttpRequest): string[] => request.headers.map(([name]) => name);
+const header = (request: HttpRequest, name: string): string | undefined =>
     request.headers.find(([held]) => held === name)?.[1].expose();
 
 /** The kind of what `writing` throws. */
