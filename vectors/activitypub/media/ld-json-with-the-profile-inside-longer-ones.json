@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "media/ld-json-with-the-profile-inside-longer-ones",
+  "input": {
+    "content_type": "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams.example https://example.com/https://www.w3.org/ns/activitystreams\""
+  },
+  "expect": {
+    "ok": false
+  }
+}
