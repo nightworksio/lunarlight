@@ -1,6 +1,7 @@
 // A value at a dotted path, in whichever of the formats a file is in, as the Rust crate's `path`
 // reaches one.
 
+import { textOf } from '@nightworksio/lunarlight-bytes';
 import { type Node, put, read, Sequence, YamlError, Mapping } from '@nightworksio/lunarlight-yaml';
 
 import { Dotenv } from './dotenv.ts';
@@ -68,7 +69,7 @@ export function get(
         const [section, key] = sectionAndKey(path);
         const value = Ini.read(text, limits).get(section, key);
         if (value?.kind === 'bytes') {
-            return utf8(value.bytes());
+            return textOf(value.bytes() ?? new Uint8Array());
         }
         return value?.kind === 'text' ? value.said() : undefined;
     }
@@ -181,13 +182,4 @@ function sectionAndKey(path: readonly string[]): readonly [string | undefined, s
         throw new ConfigError('path');
     }
     return rest.length === 0 ? [undefined, first] : [first, rest.join('/')];
-}
-
-/** The text the UTF-8 `bytes` are, or nothing where they are not UTF-8. */
-function utf8(bytes: Uint8Array | undefined): string | undefined {
-    try {
-        return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
-    } catch {
-        return undefined;
-    }
 }
