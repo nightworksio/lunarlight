@@ -10,26 +10,29 @@ authors.workspace = true
 publish.workspace = true
 
 [features]
-# `Spent` converts into a `lunarlight_problem::Problem`. Off by default, so
+# `Spent` and `Tripped` convert into a `lunarlight_problem::Problem`. Off by default, so
 # that taking this crate never brings in the error model.
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
 # The instant the clock answers with, kept to measure the next answer from.
 jiff.workspace = true
-# The doubling wait the sender chooses, and how far it is jittered.
+# The doubling wait the sender chooses, how far it is jittered, and the
+# circuit breaker.
 lunarlight-backoff.workspace = true
 lunarlight-clock.workspace = true
 lunarlight-http.workspace = true
 # The wait a service names in its answer's body, read where a hint says.
 lunarlight-json.workspace = true
+# The twin and the forwards of `Kept`, written by its macro.
+lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # The draws that move a wait, where a caller jitters them.
 lunarlight-rand.workspace = true
+# A store's own words, with any credential in them withheld.
+lunarlight-secret.workspace = true
 
 [dev-dependencies]
-# A URL with a secret in it, to show that a refusal prints none of it.
-lunarlight-secret.workspace = true
 lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand", "vectors"] }
 # The vectors, each a JSON file of one case.
 serde = { workspace = true, features = ["derive", "std"] }

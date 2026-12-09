@@ -5,14 +5,15 @@
 //! that goes wrong sends without end. [`Pace`] holds the requests of a run
 //! to a [`Rate`], and refuses them once its [`Budget`] is spent, in front
 //! of any [`Http`](lunarlight_http::Http). [`AtOnce`] holds them to so many
-//! under way at once, and [`Retrying`] sends one again where it failed in a
-//! way that may pass. Where a request may go is the egress policy's to say;
-//! these say how fast, how many and how often.
+//! under way at once, [`Retrying`] sends one again where it failed in a
+//! way that may pass, and [`Breaking`] stops asking a service that keeps
+//! failing. Where a request may go is the egress policy's to say; these say
+//! how fast, how many and how often.
 //!
 //! What is here:
 //!
-//! - [`Pace`], [`AtOnce`] and [`Retrying`], each of which wraps any `Http`
-//!   and is one itself, so it is a `DynHttp` too.
+//! - [`Pace`], [`AtOnce`], [`Retrying`] and [`Breaking`], each of which
+//!   wraps any `Http` and is one itself, so it is a `DynHttp` too.
 //! - [`Rate`], a token bucket, and [`Budget`], the most a run may send and
 //!   read, with [`Spent`] for the limit a refused request met.
 //! - [`Retry`], how many attempts in all and after how long a request is sent,
@@ -22,9 +23,14 @@
 //!   is waited for as long as it names, and where it names nothing, a
 //!   `429` is not sent again and a refusal in the body is backed off as a
 //!   failure of the server's own is.
+//! - [`Breaker`] and [`Trip`], `lunarlight-backoff`'s circuit breaker, which
+//!   [`Breaking`] keeps through a [`Kept`]: in memory with [`Held`], or in
+//!   whatever store the caller's processes share. [`outcome`] says what an
+//!   answer is to it, and [`Tripped`] why it refused a request; a breaker
+//!   whose store fails refuses every request.
 //!
-//! With the `problem` feature, which is off by default, a [`Spent`]
-//! explains itself as a `lunarlight_problem::Problem`.
+//! With the `problem` feature, which is off by default, a [`Spent`] and a
+//! [`Tripped`] explain themselves as a `lunarlight_problem::Problem`.
 //!
 //! # With the egress policy
 //!
@@ -37,11 +43,13 @@
 //! # In which order
 //!
 //! A request that is sent again is sent through the rest each time, so
-//! [`Retrying`] goes outside: `Retrying::new(AtOnce::new(Egress::new(
-//! Pace::new(client, …), resolver, policy), most), clock, timer, retry)`.
-//! Each sending then takes a place, is checked by the policy, waits its
-//! turn and counts against the budget, and a request waiting to be sent
-//! again holds no place.
+//! [`Retrying`] goes outside: `Retrying::new(Breaking::new(AtOnce::new(
+//! Egress::new(Pace::new(client, …), resolver, policy), most), clock, kept,
+//! trip), clock, timer, retry)`. Each sending is then let through or
+//! refused by the breaker and counted by it, takes a place, is checked by
+//! the policy, waits its turn and counts against the budget; a request
+//! waiting to be sent again holds no place, and one the breaker refuses
+//! takes none and spends nothing.
 //!
 //! # A pace per host
 //!
@@ -95,9 +103,11 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod at_once;
+mod breaking;
 mod budget;
 mod gate;
 mod hint;
+mod kept;
 mod pace;
 #[cfg(feature = "problem")]
 mod problem;
@@ -109,11 +119,16 @@ mod retrying;
 mod testing;
 
 pub use at_once::AtOnce;
+pub use breaking::{Breaking, Tripped, outcome};
 pub use budget::{Budget, Spent};
 pub use hint::Hint;
+pub use kept::{Boxed, DynKept, Held, Kept, KeptError};
 /// How far a wait the sender chose is moved, as [`Retrying::jittered`]
 /// takes it, so a caller names it from the crate it configures.
 pub use lunarlight_backoff::Jitter;
+/// The breaker [`Breaking`] keeps, when it opens, and what a request came
+/// to, as a caller names them from the crate it configures.
+pub use lunarlight_backoff::{Admission, AdmissionKind, Breaker, Outcome, Target, Trip};
 pub use pace::Pace;
 pub use rate::Rate;
 pub use retry::Retry;

@@ -1,0 +1,325 @@
+//! A client that stops asking a service that keeps failing.
+
+use std::fmt;
+
+use jiff::Timestamp;
+use lunarlight_backoff::{Admission, AdmissionKind, Breaker, Outcome, Target, Trip};
+use lunarlight_clock::Clock;
+use lunarlight_http::{Http, HttpError, Request, Response, UnansweredKind, status};
+use lunarlight_rand::{Random, draw};
+
+use crate::hint::Hint;
+use crate::kept::{Kept, KeptError};
+
+/// How many times a change to a breaker is tried where another process
+/// changed it first. A change that keeps losing is to a breaker that many
+/// change at once, and the store is taken as unable to keep it.
+const TRIES: usize = 8;
+
+/// Any [`Http`], asking a service through a [`Breaker`]: after the
+/// [`Trip`]'s failures in a row it refuses every request for a pause,
+/// without asking, and once a pause is over it lets one request at a time
+/// through as a trial.
+///
+/// What an answer says of the service is [`outcome`]'s: a failure of the
+/// server's own other than `501`, a `408`, a request that timed out, found
+/// no connection or broke off are failures; a refusal for the rate limit,
+/// as `http` or a [`Hint`] reads one, opens the breaker at once; a request
+/// that was not sent says nothing; and every other answer closes it. A
+/// failure is counted against the [`Target`] the request is about, where
+/// [`targeted`](Self::targeted) says which.
+///
+/// A refused request is an [`HttpError`] of kind
+/// [`Refused`](UnansweredKind::Refused) whose reason is a [`Tripped`],
+/// which says nothing of the request; [`admit`](Self::admit) answers the
+/// `Tripped` itself, for a caller that asks before it builds a request.
+///
+/// # Kept where the caller keeps it
+///
+/// The breaker is read from a [`Kept`] before each request and written back
+/// after it, only where the store still holds what was read, so isolates
+/// that share no memory share one breaker and let one trial through
+/// between them. [`Held`](crate::Held) keeps one in memory, for one process.
+///
+/// A store that cannot be read or written refuses every request, as a
+/// [`Tripped::Unkept`]: without the breaker there is no telling whether the
+/// service may be asked, and a trial let through blind may be the second.
+/// A store outage is then an outage of every call through it. Where the
+/// store fails after a request went, the answer is the answer; a trial it
+/// was is held no longer than the trip's lease.
+///
+/// # In which order
+///
+/// Inside [`Retrying`](crate::Retrying), so that each sending is let
+/// through or refused and counted, and outside [`AtOnce`](crate::AtOnce)
+/// and [`Pace`](crate::Pace), so that a refused request takes no place and
+/// spends no budget: `Retrying::new(Breaking::new(AtOnce::new(Pace::new(
+/// client, …), most), clock, kept, trip), …)`. A request it refuses is not
+/// sent again.
+///
+/// # Example
+///
+/// ```
+/// use std::time::Duration;
+///
+/// use lunarlight_backoff::{Backoff, Trip};
+/// use lunarlight_http::{Headers, Http, Method, Request, Response, UnansweredKind};
+/// use lunarlight_pace::{Breaking, Held};
+/// use lunarlight_testkit::{FakeClock, ScriptedHttp};
+///
+/// # let mut test = std::pin::pin!(async {
+/// let notes = "https://api.example/notes";
+/// let http = ScriptedHttp::default()
+///     .answering(Method::Get, notes, Response::new(503, Headers::new(), ""))
+///     .answering(Method::Get, notes, Response::new(503, Headers::new(), ""));
+/// let clock = FakeClock::default();
+/// let trip = Trip { failures: 2, ..Trip::STANDARD };
+/// let breaking = Breaking::new(&http, &clock, Held::default(), trip);
+///
+/// let get = || Request::new(Method::Get, notes.into());
+/// assert!(breaking.send(get()).await.is_ok());
+/// assert!(breaking.send(get()).await.is_ok());
+/// // Two failures in a row: the third is refused, and never sent.
+/// let refused = breaking.send(get()).await.unwrap_err();
+/// assert_eq!(refused.unanswered(), UnansweredKind::Refused);
+/// assert!(http.finish().is_ok());
+/// # });
+/// # let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+/// # while test.as_mut().poll(&mut context).is_pending() {}
+/// ```
+pub struct Breaking<H, C, K> {
+    client: H,
+    clock: C,
+    kept: K,
+    trip: Trip,
+    hints: Vec<Hint>,
+    targeting: Option<Targeting>,
+    random: Option<Box<dyn Random + Send>>,
+}
+
+/// What reads the target a request is about.
+type Targeting = Box<dyn Fn(&Request) -> Option<Target> + Send + Sync>;
+
+/// The target and the source are shown as there being one, and nothing
+/// more.
+impl<H: fmt::Debug, C: fmt::Debug, K: fmt::Debug> fmt::Debug for Breaking<H, C, K> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Breaking")
+            .field("client", &self.client)
+            .field("clock", &self.clock)
+            .field("kept", &self.kept)
+            .field("trip", &self.trip)
+            .field("hints", &self.hints)
+            .field("targeted", &self.targeting.is_some())
+            .field("drawing", &self.random.is_some())
+            .finish()
+    }
+}
+
+impl<H, C, K> Breaking<H, C, K> {
+    /// `client`, asked through the breaker `kept` keeps, as `trip` says,
+    /// reading the time from `clock`.
+    #[must_use]
+    pub fn new(client: H, clock: C, kept: K, trip: Trip) -> Self {
+        Self {
+            client,
+            clock,
+            kept,
+            trip,
+            hints: Vec::new(),
+            targeting: None,
+            random: None,
+        }
+    }
+
+    /// The same, reading a refusal for the rate limit, or the wait it names,
+    /// from an answer's body where `hint` says, after any hints it already
+    /// reads.
+    #[must_use]
+    pub fn hinted(mut self, hint: Hint) -> Self {
+        self.hints.push(hint);
+        self
+    }
+
+    /// The same, counting a failure against the target `target` reads from
+    /// its request: the site a request asks a service about, say. A failure
+    /// about the target the last counted one was about is not counted
+    /// again, so one broken site does not pause a service. Without it,
+    /// every failure is counted.
+    #[must_use]
+    pub fn targeted(
+        mut self,
+        target: impl Fn(&Request) -> Option<Target> + Send + Sync + 'static,
+    ) -> Self {
+        self.targeting = Some(Box::new(target));
+        self
+    }
+
+    /// The same, moving each pause by two bytes drawn from `random`, where
+    /// the trip's pause is jittered. A draw the source cannot make, or no
+    /// source, leaves the pause whole.
+    #[must_use]
+    pub fn drawing(mut self, random: impl Random + Send + 'static) -> Self {
+        self.random = Some(Box::new(random));
+        self
+    }
+}
+
+impl<H, C: Clock, K: Kept> Breaking<H, C, K> {
+    /// Whether a request may go now, with the breaker kept holding it where
+    /// it is the trial; the admission is handed to [`settle`](Self::settle)
+    /// once the request is answered. A [`Tripped`] where it may not.
+    ///
+    /// # Errors
+    ///
+    /// Where the breaker is open, its trial is out, or the store cannot
+    /// keep it.
+    pub async fn admit(&self) -> Result<Admission, Tripped> {
+        let now = self.clock.now();
+        let admission = self
+            .change(|breaker| breaker.admit(&self.trip, now))
+            .await
+            .map_err(Tripped::Unkept)?;
+        let until = admission.until().unwrap_or(now);
+        match admission.kind() {
+            AdmissionKind::Open => Err(Tripped::Open { until }),
+            AdmissionKind::Trying => Err(Tripped::Trying { until }),
+            _ => Ok(admission),
+        }
+    }
+
+    /// Keeps what the request `admission` let through came to.
+    ///
+    /// # Errors
+    ///
+    /// Where the store cannot keep it.
+    pub async fn settle(&self, admission: Admission, outcome: Outcome) -> Result<(), KeptError> {
+        let now = self.clock.now();
+        let drawn = self.random.as_deref().and_then(draw);
+        self.change(|breaker| breaker.settle(&self.trip, admission, outcome, now, drawn))
+            .await
+    }
+
+    /// Reads the breaker, changes it as `change` says, and writes it back
+    /// where it changed and the store still holds what was read; read again
+    /// where another changed it first.
+    async fn change<T>(&self, change: impl Fn(&mut Breaker) -> T) -> Result<T, KeptError> {
+        for _ in 0..TRIES {
+            let read = self.kept.read().await?;
+            let mut breaker = read;
+            let answer = change(&mut breaker);
+            if breaker == read || self.kept.swap(read, breaker).await? {
+                return Ok(answer);
+            }
+        }
+        Err(KeptError::new(format!(
+            "the breaker was changed by another each of the {TRIES} times it was read"
+        )))
+    }
+}
+
+impl<H: Http, C: Clock, K: Kept> Http for Breaking<H, C, K> {
+    async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        let target = self.targeting.as_ref().and_then(|target| target(&request));
+        let admission = self
+            .admit()
+            .await
+            .map_err(|tripped| HttpError::new(UnansweredKind::Refused, &request.url, tripped))?;
+        let answer = self.client.send(request).await;
+        let outcome = match outcome(&answer, &self.hints) {
+            Outcome::Failed(_) => Outcome::Failed(target),
+            outcome => outcome,
+        };
+        // The request went, and its answer is the answer: a breaker the
+        // store cannot keep now refuses the next request instead.
+        let _ = self.settle(admission, outcome).await;
+        answer
+    }
+}
+
+/// What `answer` says of the service, as a [`Breaker`] counts it, reading a
+/// refusal for the rate limit and the wait it names from its body through
+/// `hints`.
+///
+/// - A failure of the server's own other than `501`, which says the server
+///   does not do what was asked, a `408`, and a request that timed out,
+///   found no connection or broke off are failures, about no target.
+/// - A refusal for the rate limit is one: a `429`, a `403` that `http`
+///   reads as one or whose wait a hint reads, and any answer a hint reads
+///   as refused for it. It names the wait the first hint reads, or else
+///   its `Retry-After` or when its limit resets, where it says.
+/// - A request that was not sent, which the egress policy or a budget
+///   refused, says nothing.
+/// - Every other answer, a `404` or a `400` among them, says the service
+///   answered.
+#[must_use]
+pub fn outcome(answer: &Result<Response, HttpError>, hints: &[Hint]) -> Outcome {
+    let response = match answer {
+        Ok(response) => response,
+        Err(error) if error.unanswered() == UnansweredKind::Refused => return Outcome::Untold,
+        Err(_) => return Outcome::Failed(None),
+    };
+    let hinted = || hints.iter().find_map(|hint| hint.read(response));
+    let limited = hints.iter().any(|hint| hint.limits(response))
+        || response.rate_limited()
+        || (response.status == status::FORBIDDEN && hinted().is_some());
+    if limited {
+        return Outcome::Throttled(hinted().or_else(|| response.rate_limit_wait()));
+    }
+    match response.status {
+        status::REQUEST_TIMEOUT => Outcome::Failed(None),
+        status::NOT_IMPLEMENTED => Outcome::Answered,
+        status if (status::SERVER_ERROR..600).contains(&status) => Outcome::Failed(None),
+        _ => Outcome::Answered,
+    }
+}
+
+/// Why a [`Breaking`] refused a request. It says nothing of the request, so
+/// it can be shown and logged as it is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Tripped {
+    /// The breaker is open, until `until`.
+    Open {
+        /// When its pause ends.
+        until: Timestamp,
+    },
+    /// The breaker is half-open, and another request is its trial.
+    Trying {
+        /// When that trial stops holding it, at the latest.
+        until: Timestamp,
+    },
+    /// The store the breaker is kept in could not read or write it.
+    Unkept(KeptError),
+}
+
+impl Tripped {
+    /// The kind's name, in `snake_case`: the same in every language,
+    /// whatever the message is worded as.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Open { .. } => "open",
+            Self::Trying { .. } => "trying",
+            Self::Unkept(_) => "unkept",
+        }
+    }
+}
+
+impl fmt::Display for Tripped {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Open { until } => write!(f, "the breaker is open until {until}"),
+            Self::Trying { until } => write!(
+                f,
+                "the breaker is half-open, and another request is its trial until {until}"
+            ),
+            Self::Unkept(error) => write!(f, "the breaker's state could not be kept: {error}"),
+        }
+    }
+}
+
+impl std::error::Error for Tripped {}
+
+#[cfg(test)]
+mod tests;

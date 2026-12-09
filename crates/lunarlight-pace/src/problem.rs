@@ -1,7 +1,8 @@
-//! A spent budget, explained.
+//! A spent budget and a tripped breaker, explained.
 
 use lunarlight_problem::{Code, Explain, Problem};
 
+use crate::breaking::Tripped;
 use crate::budget::Spent;
 
 /// The same sentence as the error, with what to do about it. A spent budget
@@ -26,6 +27,35 @@ impl Explain for Spent {
     }
 }
 
+/// A breaker refused the request before it was sent, so nothing was changed
+/// there. An open one is waited out; one whose store failed is the store's
+/// to mend, and until it is, no request goes through it.
+impl Explain for Tripped {
+    fn explain(&self, code: Code) -> Problem {
+        let (what, todo) = match self {
+            Self::Open { .. } => (
+                "The request was not sent: the service failed too often, and is not asked for a while.",
+                "Wait until the pause is over; a request then is let through to try the service.",
+            ),
+            Self::Trying { .. } => (
+                "The request was not sent: another request is trying whether the service is back.",
+                "Wait for that request's answer, and ask again.",
+            ),
+            Self::Unkept(_) => (
+                "The request was not sent: the breaker's state could not be read or written.",
+                "Check the store the breaker is kept in: until it answers, no request goes through it.",
+            ),
+        };
+        Problem::new(
+            code,
+            what,
+            "Nothing was sent, so nothing was changed there.",
+            todo,
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -33,6 +63,37 @@ mod tests {
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
         SPENT = "ACME-2" { status: 429, title: "Budget spent", docs: "Raise the budget." }
+    }
+
+    #[test]
+    fn a_tripped_breaker_says_why_and_what_to_do() {
+        let until = jiff::Timestamp::UNIX_EPOCH;
+        for (tripped, what, todo) in [
+            (
+                Tripped::Open { until },
+                "The request was not sent: the service failed too often, and is not asked for a while.",
+                "Wait until the pause is over; a request then is let through to try the service.",
+            ),
+            (
+                Tripped::Trying { until },
+                "The request was not sent: another request is trying whether the service is back.",
+                "Wait for that request's answer, and ask again.",
+            ),
+            (
+                Tripped::Unkept(crate::KeptError::new("gone")),
+                "The request was not sent: the breaker's state could not be read or written.",
+                "Check the store the breaker is kept in: until it answers, no request goes through it.",
+            ),
+        ] {
+            let problem = tripped.explain(SPENT);
+            assert_eq!(problem.what(), what);
+            assert_eq!(
+                problem.means(),
+                "Nothing was sent, so nothing was changed there."
+            );
+            assert_eq!(problem.todo(), todo);
+            assert_eq!(problem.detail(), Some(tripped.to_string().as_str()));
+        }
     }
 
     #[test]
