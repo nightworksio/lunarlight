@@ -22,6 +22,8 @@ writes, and bytes where the engine reads bytes, and answers JSON, bytes,
 a number or another object. Each component is behind a feature of its
 name, so a binding carries the components it chooses:
 
+- `locale`: language tags, the ranges someone asks for,
+  `Accept-Language`, and how systems spell a language;
 - `messageformat`: reading, checking and writing translated messages,
   with the application's own functions asked through the question loop,
   the plural rules of a locale, and gettext's `Plural-Forms`; with

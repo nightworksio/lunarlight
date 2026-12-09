@@ -83,6 +83,7 @@ impl std::error::Error for Failure {}
 
 /// The request `json` holds, read as `T`.
 #[cfg(any(
+    feature = "locale",
     feature = "messageformat",
     feature = "redact",
     feature = "statement",
@@ -95,7 +96,7 @@ pub(crate) fn read<'a, T: serde::Deserialize<'a>>(json: &'a str) -> Result<T, Fa
 /// A language tag's refusal, as the host is told it: its kind, and the
 /// part of the tag it is refused for, where it names one, as `subtag` in
 /// its detail, from which a package builds its own error.
-#[cfg(feature = "messageformat")]
+#[cfg(any(feature = "locale", feature = "messageformat"))]
 pub(crate) fn tag(error: &lunarlight_locale::TagError) -> Failure {
     use lunarlight_locale::TagError;
     let failure = Failure::new(error.kind(), error);
@@ -134,7 +135,13 @@ mod tests {
 
     #[test]
     fn what_is_read_is_what_was_written() {
-        #[cfg(any(feature = "redact", feature = "statement", feature = "webhook"))]
+        #[cfg(any(
+            feature = "locale",
+            feature = "messageformat",
+            feature = "redact",
+            feature = "statement",
+            feature = "webhook"
+        ))]
         assert_eq!(read::<Vec<u8>>("[1,2]"), Ok(vec![1, 2]));
         assert_eq!(written(&vec![1, 2]), "[1,2]");
     }

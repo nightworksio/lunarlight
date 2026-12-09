@@ -20,6 +20,8 @@
 //! a number or another object. Each component is behind a feature of its
 //! name, so a binding carries the components it chooses:
 //!
+//! - `locale`: language tags, the ranges someone asks for,
+//!   `Accept-Language`, and how systems spell a language;
 //! - `messageformat`: reading, checking and writing translated messages,
 //!   with the application's own functions asked through the question loop,
 //!   the plural rules of a locale, and gettext's `Plural-Forms`; with
@@ -99,6 +101,8 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod failure;
+#[cfg(feature = "locale")]
+pub mod locale;
 #[cfg(feature = "messageformat")]
 pub mod messageformat;
 #[cfg(feature = "redact")]
@@ -125,6 +129,8 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// The components this build carries, and the parts of them that are
 /// features of their own.
 const CARRIED: &[&str] = &[
+    #[cfg(feature = "locale")]
+    "locale",
     #[cfg(feature = "messageformat")]
     "messageformat",
     #[cfg(feature = "messageformat-dates")]
@@ -172,6 +178,7 @@ mod tests {
         assert_eq!(
             versions,
             serde_json::json!({
+                "locale": version,
                 "messageformat": version,
                 "messageformat-dates": version,
                 "messageformat-lists": version,

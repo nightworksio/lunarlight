@@ -18,12 +18,15 @@ publish.workspace = true
 [features]
 default = [
   "engines",
+  "values",
   "messageformat-dates",
   "messageformat-lists",
   "messageformat-numbers",
   "webhook-sign",
 ]
 engines = ["messageformat", "redact", "statement", "webhook"]
+values = ["locale"]
+locale = ["dep:lunarlight-locale"]
 # The language tags a message is written for, read with the `locale`
 # component.
 messageformat = ["dep:lunarlight-locale", "dep:lunarlight-messageformat"]

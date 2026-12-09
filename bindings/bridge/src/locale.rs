@@ -1,0 +1,313 @@
+//! Language tags, the ranges someone asks for, `Accept-Language`, and how
+//! systems spell a language their own way.
+//!
+//! A tag or a range is read from its bytes, as the engine reads bytes: their
+//! length first, and then that they are UTF-8. A refusal is a [`Failure`] of
+//! the kind of the engine's `TagError`, with the part of the tag it is
+//! refused for as `subtag` in its detail where it names one.
+//!
+//! Where an operation takes several tags or ranges, they are a JSON list of
+//! their texts, and a choice among the available tags answers with its
+//! position in the list it was given, so a package hands back the very
+//! object it was handed.
+
+use std::ptr;
+
+use serde_json::json;
+
+use crate::failure::{Failure, read, tag, written};
+
+/// A well-formed language tag (RFC 5646), such as `nl-BE` or `zh-Hant-TW`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Tag(lunarlight_locale::Tag);
+
+impl Tag {
+    /// The tag `text` writes.
+    ///
+    /// # Errors
+    ///
+    /// A [`Failure`] of the kind of the `TagError`: `too_long`, `not_utf8`,
+    /// `malformed` or `repeated`.
+    pub fn parse(text: &[u8]) -> Result<Self, Failure> {
+        lunarlight_locale::Tag::from_bytes(text)
+            .map(Self)
+            .map_err(|error| tag(&error))
+    }
+
+    /// The tag, as it is written.
+    #[must_use]
+    pub fn text(&self) -> String {
+        self.0.as_str().to_owned()
+    }
+
+    /// Its parts, as JSON: `tag`, the whole in its own case, and
+    /// `language`, `extlang`, `script`, `region`, `variants` (a list),
+    /// `extensions` and `private_use` where it has them.
+    #[must_use]
+    pub fn parts(&self) -> String {
+        let variants: Vec<&str> = self.0.variants().collect();
+        let mut parts = json!({
+            "tag": self.0.as_str(),
+            "language": self.0.language(),
+            "extlang": self.0.extlang(),
+            "script": self.0.script(),
+            "region": self.0.region(),
+            "variants": (!variants.is_empty()).then_some(variants),
+            "extensions": self.0.extensions(),
+            "private_use": self.0.private_use(),
+        });
+        if let Some(fields) = parts.as_object_mut() {
+            fields.retain(|_, part| !part.is_null());
+        }
+        written(&parts)
+    }
+
+    /// The one form of the tags that mean the same (RFC 5646, 4.5).
+    #[must_use]
+    pub fn canonical(&self) -> Self {
+        Self(self.0.canonical())
+    }
+
+    /// Asks the IANA registry whether each subtag exists.
+    ///
+    /// # Errors
+    ///
+    /// A [`Failure`] of kind `unregistered`, with the first subtag that
+    /// does not exist.
+    pub fn validate(&self) -> Result<(), Failure> {
+        self.0.validate().map_err(|error| tag(&error))
+    }
+
+    /// The tag with the script and region it leaves out, as CLDR finds
+    /// them likely.
+    ///
+    /// # Errors
+    ///
+    /// A [`Failure`] of kind `no_likely_subtags` for a language CLDR knows
+    /// nothing of.
+    pub fn maximize(&self) -> Result<Self, Failure> {
+        self.0.maximize().map(Self).map_err(|error| tag(&error))
+    }
+
+    /// The shortest tag that [`Tag::maximize`] gives the same tag for.
+    ///
+    /// # Errors
+    ///
+    /// As [`Tag::maximize`].
+    pub fn minimize(&self) -> Result<Self, Failure> {
+        self.0.minimize().map(Self).map_err(|error| tag(&error))
+    }
+}
+
+/// What someone asks for: a language tag, or a pattern of one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Range(lunarlight_locale::Range);
+
+impl Range {
+    /// The range `text` writes.
+    ///
+    /// # Errors
+    ///
+    /// A [`Failure`] of the kind of the `TagError`.
+    pub fn parse(text: &[u8]) -> Result<Self, Failure> {
+        lunarlight_locale::Range::from_bytes(text)
+            .map(Self)
+            .map_err(|error| tag(&error))
+    }
+
+    /// The range that asks for `tag` and what is more specific than it.
+    #[must_use]
+    pub fn of(tag: &Tag) -> Self {
+        Self(lunarlight_locale::Range::from(&tag.0))
+    }
+
+    /// The range, as it is written.
+    #[must_use]
+    pub fn text(&self) -> String {
+        self.0.as_str().to_owned()
+    }
+
+    /// Whether the range matches `tag`, by extended filtering (RFC 4647,
+    /// 3.3.2).
+    #[must_use]
+    pub fn matches(&self, tag: &Tag) -> bool {
+        self.0.matches(&tag.0)
+    }
+}
+
+/// The tags of `texts`, a JSON list of their texts.
+fn tags(texts: &str) -> Result<Vec<lunarlight_locale::Tag>, Failure> {
+    let texts: Vec<String> = read(texts)?;
+    texts
+        .iter()
+        .map(|text| text.parse().map_err(|error| tag(&error)))
+        .collect()
+}
+
+/// The ranges of `texts`, a JSON list of their texts.
+fn ranges(texts: &str) -> Result<Vec<lunarlight_locale::Range>, Failure> {
+    let texts: Vec<String> = read(texts)?;
+    texts
+        .iter()
+        .map(|text| text.parse().map_err(|error| tag(&error)))
+        .collect()
+}
+
+/// The position in `available` of `chosen`, which is one of them.
+fn position(
+    chosen: &lunarlight_locale::Tag,
+    available: &[lunarlight_locale::Tag],
+) -> Option<usize> {
+    available.iter().position(|tag| ptr::eq(tag, chosen))
+}
+
+fn texts<'a>(of: impl IntoIterator<Item = &'a lunarlight_locale::Range>) -> String {
+    written(
+        &of.into_iter()
+            .map(lunarlight_locale::Range::as_str)
+            .collect::<Vec<_>>(),
+    )
+}
+
+/// `text`, and what is left of it each time a subtag is dropped from its
+/// end, longest first, as a JSON list. The text is taken as it is given: it
+/// need not be a tag, and it is never refused.
+#[must_use]
+pub fn shortened(text: &str) -> String {
+    written(&lunarlight_locale::shortened(text).collect::<Vec<_>>())
+}
+
+/// The positions of the `available` tags that any of the `ranges` matches,
+/// in the order of the ranges, as a JSON list. Both are JSON lists of
+/// texts.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` where either is not a list of texts, and
+/// of the kind of the `TagError` of a text that is no range or no tag.
+pub fn filter(ranges: &str, available: &str) -> Result<String, Failure> {
+    let (ranges, available) = (self::ranges(ranges)?, tags(available)?);
+    let chosen: Vec<usize> = lunarlight_locale::filter(&ranges, &available)
+        .into_iter()
+        .filter_map(|chosen| position(chosen, &available))
+        .collect();
+    Ok(written(&chosen))
+}
+
+/// The position of the one available tag that is best for someone who asks
+/// for `ranges`, their first choice first (RFC 4647, 3.4), or `null`, as
+/// JSON.
+///
+/// # Errors
+///
+/// As [`filter`].
+pub fn lookup(ranges: &str, available: &str) -> Result<String, Failure> {
+    let (ranges, available) = (self::ranges(ranges)?, tags(available)?);
+    let chosen = lunarlight_locale::lookup(&ranges, &available)
+        .and_then(|chosen| position(chosen, &available));
+    Ok(written(&chosen))
+}
+
+/// The tags to look for, most specific first, for someone who asks for
+/// `tags`, a JSON list of texts, as a JSON list of texts.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` where `tags` is not a list of texts, and
+/// of the kind of the `TagError` of a text that is no tag.
+pub fn fallbacks(tags: &str) -> Result<String, Failure> {
+    let fallbacks = lunarlight_locale::fallbacks(&self::tags(tags)?);
+    Ok(written(
+        &fallbacks
+            .iter()
+            .map(lunarlight_locale::Tag::as_str)
+            .collect::<Vec<_>>(),
+    ))
+}
+
+/// What an `Accept-Language` header asks for (RFC 9110, 12.5.4).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AcceptLanguage(lunarlight_locale::AcceptLanguage);
+
+impl AcceptLanguage {
+    /// The value of the header, read from its bytes. It is never refused:
+    /// an entry that cannot be read, and every entry past the first 32, is
+    /// passed over.
+    #[must_use]
+    pub fn read(header: &[u8]) -> Self {
+        Self(lunarlight_locale::AcceptLanguage::read_bytes(header))
+    }
+
+    /// The ranges that are asked for, the most wanted first, as a JSON list
+    /// of texts.
+    #[must_use]
+    pub fn ranges(&self) -> String {
+        texts(self.0.ranges())
+    }
+
+    /// The ranges that are not acceptable, which have a weight of zero, as
+    /// a JSON list of texts.
+    #[must_use]
+    pub fn refused(&self) -> String {
+        texts(self.0.refused())
+    }
+
+    /// The position of the one available tag that is best, among those
+    /// that are not refused, or `null`, as JSON. `available` is a JSON list
+    /// of texts.
+    ///
+    /// # Errors
+    ///
+    /// A [`Failure`] of kind `request` where `available` is not a list of
+    /// texts, and of the kind of the `TagError` of a text that is no tag.
+    pub fn lookup(&self, available: &str) -> Result<String, Failure> {
+        let available = tags(available)?;
+        let chosen = self
+            .0
+            .lookup(&available)
+            .and_then(|chosen| position(chosen, &available));
+        Ok(written(&chosen))
+    }
+}
+
+/// The system named `name`: `posix`, `android` or `underscored`.
+fn spelling(name: &str) -> Result<lunarlight_locale::Spelling, Failure> {
+    match name {
+        "posix" => Ok(lunarlight_locale::Spelling::Posix),
+        "android" => Ok(lunarlight_locale::Spelling::Android),
+        "underscored" => Ok(lunarlight_locale::Spelling::Underscored),
+        other => Err(Failure::new(
+            Failure::REQUEST,
+            format_args!("{other:?} is no spelling"),
+        )),
+    }
+}
+
+/// The language `text` spells in the system `spelling`: `posix`, `android`
+/// or `underscored`.
+///
+/// # Errors
+///
+/// A [`Failure`] of the kind of the `TagError`, and of kind `request` for a
+/// spelling there is not.
+pub fn read_spelled(spelling: &str, text: &[u8]) -> Result<Tag, Failure> {
+    self::spelling(spelling)?
+        .read_bytes(text)
+        .map(Tag)
+        .map_err(|error| tag(&error))
+}
+
+/// `tag` as the system `spelling` spells it.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `unspellable`, with the part that cannot be said,
+/// and of kind `request` for a spelling there is not.
+pub fn write_spelled(spelling: &str, tag: &Tag) -> Result<String, Failure> {
+    self::spelling(spelling)?
+        .write(&tag.0)
+        .map_err(|error| self::tag(&error))
+}
+
+#[cfg(test)]
+mod tests;
