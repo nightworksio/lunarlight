@@ -65,6 +65,9 @@ final class PackagesTest extends TestCase
     /** The file that places every component in its layer (SPEC 2.2), lowest first. */
     private const string LAYERS = 'crates/lunarlight-arch/src/table.rs';
 
+    /** The rows of the table, which place each crate, kept in a file of their own. */
+    private const string ROWS = 'crates/lunarlight-arch/src/table/rows.rs';
+
     /**
      * The packages that are no component and have no crate: what the packages share among
      * themselves and promise nobody else. Each needs PHP alone, and any package may need it.
@@ -173,6 +176,12 @@ final class PackagesTest extends TestCase
         return $version === 'self.version' ? null : 'a component moves with the one that needs it';
     }
 
+    /** The table's source: its types and constants, and the rows that place each crate. */
+    private static function table(): string
+    {
+        return Files::read(Files::repository(self::LAYERS)) . "\n" . Files::read(Files::repository(self::ROWS));
+    }
+
     /**
      * The layer of each component, as a number that is lower for a lower layer: the order of
      * the variants of `Layer`, and the row that places the component's crate.
@@ -181,7 +190,7 @@ final class PackagesTest extends TestCase
      */
     private static function layers(): array
     {
-        $source = Files::read(Files::repository(self::LAYERS));
+        $source = self::table();
         self::assertSame(1, preg_match('/^pub enum Layer \{(.*?)^\}/ms', $source, $enum));
         self::assertGreaterThan(0, preg_match_all('/^    (\w+),$/m', $enum[1], $variants));
         $order = array_flip($variants[1]);
@@ -211,7 +220,7 @@ final class PackagesTest extends TestCase
      */
     private static function adapters(): array
     {
-        $source = Files::read(Files::repository(self::LAYERS));
+        $source = self::table();
         preg_match_all(
             '/(?:Row::new|\badapter)\(\s*"lunarlight-([a-z-]+)",\s*Layer::\w+,\s*(?:Role::Adapter \{\s*of: '
                 . ')?"lunarlight-([a-z-]+)"/',

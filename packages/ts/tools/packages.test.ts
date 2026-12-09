@@ -19,6 +19,9 @@ const here = join(import.meta.dirname, '..');
 /** The file that places every component in its layer (SPEC 2.2), lowest first. */
 const LAYERS = 'crates/lunarlight-arch/src/table.rs';
 
+/** The rows of the table, which place each crate, kept in a file of their own. */
+const ROWS = 'crates/lunarlight-arch/src/table/rows.rs';
+
 /**
  * The packages that are no component and have no crate: what the packages share among themselves
  * and promise nobody else. Each needs nothing, and any package may need it.
@@ -83,7 +86,7 @@ export function layers(text: string): Map<string, number> {
     return placed;
 }
 
-const table = source(LAYERS);
+const table = `${source(LAYERS)}\n${source(ROWS)}`;
 const placed = layers(table);
 const adapted = adapters(table);
 
