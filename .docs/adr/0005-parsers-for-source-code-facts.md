@@ -25,7 +25,7 @@ not.
 | Mago, `mago-syntax` 1.29.0 | its dependencies build | refuses it: two `strum`, three `syn`, `notify` under CC0-1.0, and `paste`, which is unmaintained |
 | `tree-sitter` 0.27.2, for PHP and TypeScript | do not build: the C sources need a compiler for wasm and a C library | accepts it |
 | `php-rs-parser` 0.30.1 | build | accepts it |
-| oxc, `oxc_parser` 0.137.0 | build | accepts it, with an exception for a second `syn` |
+| oxc, `oxc_parser` 0.162.0 | build | accepts it, with exceptions for a second `syn` and a second `phf` |
 | `swc_ecma_parser` 48.1.1 | not built | would need the same exception: it is on the same `phf` macros as oxc |
 | `biome_js_parser` 0.7.3 | not built | refuses it: eight duplicates and a licence |
 | `syn` 3 | build | accepts it |
@@ -41,8 +41,10 @@ not.
 
 3. **oxc reads TypeScript and JavaScript,** with elements in them or without. It
    recovers from most errors, and what it does not recover from is read in
-   parts. Version 0.137.0 is the last on `phf` 0.13, which the rest of the graph
-   is on too. It reads 9,416 files of published packages and reports an error in
+   parts. It is on `phf` 0.14, and the Postgres client beneath
+   `lunarlight-store-postgres` is on 0.13, so `deny.toml` names the older as
+   an exception until the client moves to 0.14.
+   It reads 9,416 files of published packages and reports an error in
    two, which have one. Beneath it, `phf_macros` is on `syn` 2 and the rest of
    the graph is on `syn` 3. The second one is a macro that runs when the
    component is built, and nothing of it is in what is shipped, so `deny.toml`
@@ -90,8 +92,8 @@ stands on swc, which is a second parser of JavaScript.
 own types and the vectors hold its answers, so another parser can take its place
 without a change for anyone but the callers who read its tree.
 
-**oxc is behind its newest release,** which is on `phf` 0.14. It moves to a
-newer one when the rest of the graph does, and the vectors say what changed.
+**oxc moves with its releases,** and the workspace's oldest Rust with it: the
+vectors say what each one changed.
 
 **Where its tree is wrong, the component puts it right.** It leaves the modifiers
 out of the bytes of a class, and a vector holds the correction.

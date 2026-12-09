@@ -54,7 +54,7 @@ impl<'arena> Reader<'_, '_> {
             }
             BindingPattern::ObjectPattern(object) => {
                 for property in &object.properties {
-                    path.push(self.step(&property.key, property.computed));
+                    path.push(self.step(&property.key));
                     self.pattern(&property.value, path, value, None);
                     path.pop();
                 }
@@ -66,7 +66,7 @@ impl<'arena> Reader<'_, '_> {
             }
             BindingPattern::ArrayPattern(list) => {
                 for (index, element) in list.elements.iter().enumerate() {
-                    if let Some(element) = element {
+                    if let Some(element) = element.as_binding_pattern() {
                         path.push(Step::Index(index));
                         self.pattern(element, path, value, None);
                         path.pop();
@@ -112,7 +112,7 @@ impl<'arena> Reader<'_, '_> {
                             path.pop();
                         }
                         AssignmentTargetProperty::AssignmentTargetPropertyProperty(one) => {
-                            path.push(self.step(&one.name, one.computed));
+                            path.push(self.step(&one.name));
                             self.defaulted(&one.binding, path, value);
                             path.pop();
                         }
@@ -126,7 +126,7 @@ impl<'arena> Reader<'_, '_> {
             }
             AssignmentTarget::ArrayAssignmentTarget(list) => {
                 for (index, element) in list.elements.iter().enumerate() {
-                    if let Some(element) = element {
+                    if let Some(element) = element.as_assignment_target_maybe_default() {
                         path.push(Step::Index(index));
                         self.defaulted(element, path, value);
                         path.pop();
@@ -161,9 +161,10 @@ impl<'arena> Reader<'_, '_> {
         }
     }
 
-    /// The step the key of a property takes.
-    fn step(&self, key: &PropertyKey<'arena>, computed: bool) -> Step {
-        let name = (!computed).then(|| self.key_name(key)).flatten();
+    /// The step the key of a property takes. One in brackets is computed,
+    /// whatever is in them.
+    fn step(&self, key: &PropertyKey<'arena>) -> Step {
+        let name = (!key.is_computed()).then(|| self.key_name(key)).flatten();
         name.map_or(Step::Computed, Step::Property)
     }
 

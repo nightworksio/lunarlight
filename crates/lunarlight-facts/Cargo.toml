@@ -23,7 +23,7 @@ php = ["dep:php-ast", "dep:php-lexer", "dep:php-rs-parser"]
 # Reading Rust.
 rust = ["dep:proc-macro2", "dep:syn"]
 # Reading TypeScript, JavaScript and Vue.
-script = ["dep:oxc_allocator", "dep:oxc_ast", "dep:oxc_ast_visit", "dep:oxc_parser", "dep:oxc_span"]
+script = ["dep:oxc_allocator", "dep:oxc_ast", "dep:oxc_ast_visit", "dep:oxc_parser", "dep:oxc_span", "dep:oxc_str"]
 
 [dependencies]
 # The line and the column of a location, counted as every component counts
@@ -35,6 +35,7 @@ oxc_ast = { workspace = true, optional = true }
 oxc_ast_visit = { workspace = true, optional = true }
 oxc_parser = { workspace = true, optional = true }
 oxc_span = { workspace = true, optional = true }
+oxc_str = { workspace = true, optional = true }
 php-ast = { workspace = true, optional = true }
 php-lexer = { workspace = true, optional = true }
 php-rs-parser = { workspace = true, optional = true }

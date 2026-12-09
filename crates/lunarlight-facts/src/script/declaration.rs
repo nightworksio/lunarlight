@@ -4,18 +4,20 @@ use oxc_ast::ast::{
     AssignmentPattern, AssignmentTargetPropertyIdentifier, AssignmentTargetWithDefault,
     BindingPattern, BlockStatement, CatchClause, Class, ClassElement, ComputedMemberExpression,
     Declaration, Decorator, ExportAllDeclaration, ExportDefaultDeclaration,
-    ExportDefaultDeclarationKind, ExportNamedDeclaration, Expression, ForInStatement,
+    ExportDefaultDeclarationKind, ExportFromDeclaration, ExportNamedDeclaration, Expression,
+    ForInStatement,
     ForOfStatement, ForStatement, ForStatementInit, FormalParameter, Function, FunctionBody,
     ImportDeclaration, ImportDeclarationSpecifier, PropertyKey, ReturnStatement, StringLiteral,
     SwitchStatement, TSClassImplements, TSExportAssignment, TSImportEqualsDeclaration,
-    TSInterfaceDeclaration, TSInterfaceHeritage, TSModuleDeclaration, TSModuleDeclarationBody,
-    TSModuleReference, TSSignature, TSType, TSTypeAnnotation, ThrowStatement, VariableDeclaration,
+    TSExternalModuleDeclaration, TSInterfaceDeclaration, TSInterfaceHeritage,
+    TSModuleReference, TSNamespaceDeclaration, TSNamespaceDeclarationBody, TSSignature, TSType, TSTypeAnnotation, ThrowStatement, VariableDeclaration,
     VariableDeclarationKind, VariableDeclarator,
 };
 use oxc_ast_visit::{Visit, walk};
 use oxc_span::{GetSpan, Span};
 
 use super::Reader;
+use super::text::string;
 use crate::place::{ANYWHERE, Place};
 use crate::{
     Attribute, DeclarationKind as Kind, ExitKind, Import, ImportKind, Parent, ParentKind, Position,
@@ -47,7 +49,7 @@ impl<'arena> Visit<'arena> for Reader<'_, '_> {
                 let name = Some(listed.id.name.to_string());
                 self.declare(Kind::Enum, name, span, |reader| {
                     for member in &listed.body.members {
-                        let name = Some(member.id.static_name().to_string());
+                        let name = Some(string(member.id.static_name()));
                         reader.declare(Kind::Case, name, member.span, |reader| {
                             if let Some(value) = &member.initializer {
                                 reader.expression(value, Place::of(Position::Assigned));
@@ -56,7 +58,8 @@ impl<'arena> Visit<'arena> for Reader<'_, '_> {
                     }
                 });
             }
-            Declaration::TSModuleDeclaration(module) => self.module(module),
+            Declaration::TSExternalModuleDeclaration(module) => self.external(module),
+            Declaration::TSNamespaceDeclaration(module) => self.namespace(module),
             Declaration::TSGlobalDeclaration(global) => {
                 self.declare(Kind::Module, Some("global".to_owned()), span, |reader| {
                     reader.visit_ts_module_block(&global.body);
@@ -241,19 +244,19 @@ impl<'arena> Visit<'arena> for Reader<'_, '_> {
         self.source(from);
     }
 
-    fn visit_export_named_declaration(&mut self, export: &ExportNamedDeclaration<'arena>) {
-        if let Some(declaration) = &export.declaration {
-            self.visit_declaration(declaration);
+    // What a module exports of its own names holds no facts: the names are
+    // declared where they are.
+    fn visit_export_named_declaration(&mut self, _: &ExportNamedDeclaration<'arena>) {}
+
+    fn visit_export_from_declaration(&mut self, export: &ExportFromDeclaration<'arena>) {
+        let from = &export.source;
+        for one in &export.specifiers {
+            let name = one.local.name().to_string();
+            let alias = one.exported.name().to_string();
+            let alias = (name != alias).then_some(alias);
+            self.import(Some(name), alias, ImportKind::Name, from, one.span);
         }
-        if let Some(from) = &export.source {
-            for one in &export.specifiers {
-                let name = one.local.name().to_string();
-                let alias = one.exported.name().to_string();
-                let alias = (name != alias).then_some(alias);
-                self.import(Some(name), alias, ImportKind::Name, from, one.span);
-            }
-            self.source(from);
-        }
+        self.source(from);
     }
 
     fn visit_export_all_declaration(&mut self, export: &ExportAllDeclaration<'arena>) {
@@ -320,15 +323,15 @@ impl<'arena> Reader<'_, '_> {
         let name = class.id.as_ref().map(|name| name.name.to_string());
         let place = self.declare(Kind::Class, name, class.span, |reader| {
             reader.visit_decorators(&class.decorators);
-            if let Some(parent) = &class.super_class {
-                reader.expression(parent, ANYWHERE);
+            if let Some(parent) = &class.heritage {
+                reader.expression(&parent.expression, ANYWHERE);
             }
             for member in &class.body.body {
                 reader.member(member);
             }
         });
-        if let Some(parent) = &class.super_class {
-            self.parent(place, ParentKind::Extends, parent.span());
+        if let Some(parent) = &class.heritage {
+            self.parent(place, ParentKind::Extends, parent.expression.span());
         }
         for TSClassImplements { expression, .. } in &class.implements {
             self.parent(place, ParentKind::Implements, expression.span());
@@ -339,7 +342,7 @@ impl<'arena> Reader<'_, '_> {
     fn member(&mut self, member: &ClassElement<'arena>) {
         match member {
             ClassElement::MethodDefinition(method) => {
-                self.computed(&method.key);
+                self.read_key(&method.key, Place::of(Position::Key));
                 let name = self.key_name(&method.key);
                 self.visit_decorators_of(
                     Kind::Method,
@@ -383,7 +386,7 @@ impl<'arena> Reader<'_, '_> {
         value: Option<&Expression<'arena>>,
         span: Span,
     ) {
-        self.computed(key);
+        self.read_key(key, Place::of(Position::Key));
         let name = self.key_name(key);
         self.visit_decorators_of(Kind::Property, name, decorators, span, |reader| {
             if let Some(value) = value {
@@ -409,10 +412,18 @@ impl<'arena> Reader<'_, '_> {
         });
     }
 
-    /// Reads the key of a property, where it is an expression.
-    fn computed(&mut self, key: &PropertyKey<'arena>) {
-        if let Some(key) = key.as_expression() {
-            self.expression(key, Place::of(Position::Key));
+    /// Reads the key of a property for `place`: a text in quotes is one,
+    /// in brackets or not, and an expression in brackets is read as one.
+    pub(super) fn read_key(&mut self, key: &PropertyKey<'arena>, place: Place) {
+        match key {
+            PropertyKey::StaticStringLiteral(text) => {
+                self.literal(self.text(text), place, self.at(text.span));
+            }
+            key => {
+                if let Some(key) = key.as_expression() {
+                    self.expression(key, place);
+                }
+            }
         }
     }
 
@@ -434,22 +445,28 @@ impl<'arena> Reader<'_, '_> {
                 reader.signature(member);
             }
         });
-        for TSInterfaceHeritage { expression, .. } in &interface.extends {
-            self.parent(place, ParentKind::Extends, expression.span());
+        for TSInterfaceHeritage { type_name, .. } in &interface.extends {
+            self.parent(place, ParentKind::Extends, type_name.span());
         }
     }
 
-    /// Reads a module or a namespace. `a.b` is one in another.
-    fn module(&mut self, module: &TSModuleDeclaration<'arena>) {
-        let name = Some(module.id.name().to_string());
+    /// Reads a module named by a string, which may declare no body.
+    fn external(&mut self, module: &TSExternalModuleDeclaration<'arena>) {
+        let name = Some(string(module.id.value));
         self.declare(Kind::Module, name, module.span, |reader| {
-            match &module.body {
-                Some(TSModuleDeclarationBody::TSModuleDeclaration(inner)) => reader.module(inner),
-                Some(TSModuleDeclarationBody::TSModuleBlock(block)) => {
-                    reader.visit_ts_module_block(block);
-                }
-                None => {}
+            if let Some(block) = &module.body {
+                reader.visit_ts_module_block(block);
             }
+        });
+    }
+
+    /// Reads a namespace, or a module named by a name. `a.b` is one in
+    /// another.
+    fn namespace(&mut self, module: &TSNamespaceDeclaration<'arena>) {
+        let name = Some(module.id.name.to_string());
+        self.declare(Kind::Module, name, module.span, |reader| match &module.body {
+            TSNamespaceDeclarationBody::TSNamespaceDeclaration(inner) => reader.namespace(inner),
+            TSNamespaceDeclarationBody::TSModuleBlock(block) => reader.visit_ts_module_block(block),
         });
     }
 
@@ -515,7 +532,7 @@ impl<'arena> Reader<'_, '_> {
         from: &StringLiteral<'arena>,
         span: Span,
     ) {
-        let module = from.value.to_string();
+        let module = string(from.value);
         let (path, from) = match name {
             Some(name) => (name, Some(module)),
             None => (module, None),

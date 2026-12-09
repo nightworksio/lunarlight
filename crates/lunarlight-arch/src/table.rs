@@ -300,6 +300,7 @@ pub const ALLOWS: &[Allows<Layer>] = &[
             "oxc_ast_visit",
             "oxc_parser",
             "oxc_span",
+            "oxc_str",
             "php-ast",
             "php-lexer",
             "php-rs-parser",

@@ -181,11 +181,11 @@ impl Reader<'_, '_> {
         let ParserReturn {
             program,
             diagnostics,
-            panicked,
+            fatal_error,
             ..
         } = parser.parse();
         self.base = bytes.start;
-        let read = !panicked && safe == source;
+        let read = !fatal_error && safe == source;
         if read {
             (self.more)(&program, bytes.start);
             self.visit_program(&program);

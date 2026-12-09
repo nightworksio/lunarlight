@@ -521,3 +521,46 @@ fn values_are_taken_apart_as_deep_as_the_deepest_and_no_deeper() {
     }
     assert_eq!(depth, crate::MOST_DEPTH);
 }
+
+#[test]
+fn a_name_with_half_of_a_surrogate_pair_keeps_its_digits() {
+    let facts = read(
+        r#"import a from "\ud800�"; enum E { "\udc00" = 1 }"#,
+        Dialect::TypeScript,
+    );
+    let imported: Vec<_> = facts.imports.iter().map(|one| one.from.as_deref()).collect();
+    assert_eq!(imported, [Some("\u{fffd}d800\u{fffd}fffd")]);
+    let names: Vec<_> = facts.declarations.iter().map(|one| one.name.as_deref()).collect();
+    assert_eq!(names, [Some("E"), Some("\u{fffd}dc00")]);
+}
+
+#[test]
+fn a_key_is_what_it_writes_and_a_method_is_a_function() {
+    let source = r#"f({ "k": 1, 2: 3, [4]: 5, 1e21() {}, [6]() {} });"#;
+    let object = given(source).into_iter().next().unwrap();
+    let crate::Kind::Array(elements) = &object.kind else {
+        panic!("an object is a list of its properties");
+    };
+    let keys: Vec<_> = elements
+        .iter()
+        .map(|element| shape(source, element.key.as_ref().unwrap()))
+        .collect();
+    assert_eq!(keys, ["\"k\"", "2", "4", "1e21", "6"]);
+    let values: Vec<_> = elements.iter().map(|element| &element.value.kind).collect();
+    assert_eq!(values.get(3), Some(&&crate::Kind::Function));
+    let facts = read(source, Dialect::TypeScript);
+    let methods: Vec<_> = facts.declarations.iter().map(|one| one.name.as_deref()).collect();
+    assert_eq!(methods, [Some("1000000000000000000000"), Some("6")]);
+    let keyed = facts.strings.iter().filter(|one| one.position == crate::Position::Key);
+    assert_eq!(keyed.count(), 1);
+}
+
+#[test]
+fn a_module_named_by_a_string_may_have_no_body() {
+    let facts = read(
+        r#"declare module "m"; declare module "n" { const a: 1; } namespace a.b {}"#,
+        Dialect::Declarations,
+    );
+    let names: Vec<_> = facts.declarations.iter().map(|one| one.name.as_deref()).collect();
+    assert_eq!(names, [Some("m"), Some("n"), Some("a"), Some("a"), Some("b")]);
+}

@@ -21,6 +21,8 @@ skip = [
   { crate = "wasip2@1.0.4", reason = "wasi 0.14, beneath whoami and tokio-postgres, requires 1 on a WASI target only, where that client is never built, and lunarlight-egress-spin requires 2" },
   { crate = "wit-bindgen@0.57.1", reason = "the bindings beneath wasip2 1, which the line above names" },
   { crate = "syn@2.0.119", reason = "phf_macros, beneath oxc, requires 2 and the rest of the graph requires 3" },
+  { crate = "phf@0.13.1", reason = "tokio-postgres requires 0.13 and oxc, beneath lunarlight-facts, requires 0.14; it goes when tokio-postgres takes 0.14" },
+  { crate = "phf_shared@0.13.1", reason = "the hashing of phf 0.13, which the line above names, and goes with it" },
 ]
 deny = [
   { crate = "amplitude", reason = "reports on the person running it" },

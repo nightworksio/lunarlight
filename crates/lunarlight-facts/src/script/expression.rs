@@ -3,14 +3,14 @@
 use oxc_ast::ast::{
     Argument as Passed, ArrayExpression, ArrayExpressionElement, AssignmentExpression,
     AssignmentOperator, BinaryExpression, BinaryOperator, CallExpression, ChainElement, Expression,
-    LogicalOperator, MemberExpression, ObjectExpression, ObjectPropertyKind, PropertyKind,
-    TemplateLiteral, UnaryOperator,
+    LogicalOperator, MemberExpression, ObjectExpression, ObjectPropertyKind, TemplateLiteral,
+    UnaryOperator,
 };
 use oxc_ast_visit::{Visit, walk};
 use oxc_span::{GetSpan, Span};
 
 use super::Reader;
-use super::text::{Literal, literal};
+use super::text::{Literal, literal, string};
 use crate::place::{ANYWHERE, Place};
 use crate::{
     Argument, Call, CallKind, DeclarationKind, Element, Exit, ExitKind, Kind, MOST_DEPTH, Position,
@@ -183,9 +183,12 @@ impl<'arena> Reader<'_, '_> {
             }
             Expression::ArrowFunctionExpression(function) => {
                 self.declare(DeclarationKind::Function, None, function.span, |reader| {
-                    reader.takes(&function.params, |reader| match function.get_expression() {
-                        Some(value) => reader.returned(value, value.span()),
-                        None => reader.visit_function_body(&function.body),
+                    reader.takes(&function.params, |reader| {
+                        if let Some(value) = function.get_expression() {
+                            reader.returned(value, value.span());
+                        } else if let Some(body) = function.get_function_body() {
+                            reader.visit_function_body(body);
+                        }
                     });
                 });
             }
@@ -231,19 +234,14 @@ impl<'arena> Reader<'_, '_> {
                     self.expression(&more.argument, Place::of(Position::Element));
                 }
                 ObjectPropertyKind::ObjectProperty(property) => {
-                    if let Some(key) = property.key.as_expression() {
-                        self.expression(key, Place::of(Position::Key));
-                    }
-                    match &property.value {
-                        Expression::FunctionExpression(function)
-                            if property.method || property.kind != PropertyKind::Init =>
-                        {
-                            let name = self.key_name(&property.key);
-                            let kind = DeclarationKind::Method;
-                            self.function(kind, name, function, property.span);
-                        }
-                        value => self.expression(value, Place::of(Position::Element)),
-                    }
+                    self.read_key(&property.key, Place::of(Position::Key));
+                    self.expression(&property.value, Place::of(Position::Element));
+                }
+                ObjectPropertyKind::MethodProperty(method) => {
+                    self.read_key(&method.key, Place::of(Position::Key));
+                    let name = self.key_name(&method.key);
+                    let kind = DeclarationKind::Method;
+                    self.function(kind, name, &method.value, method.span);
                 }
             }
         }
@@ -310,7 +308,7 @@ impl<'arena> Reader<'_, '_> {
                 let access = target.as_member_expression();
                 let name = access.and_then(MemberExpression::static_property_name);
                 let on = access.map(|access| self.at(access.object().span()));
-                (name.map(Into::into), on)
+                (name.map(string), on)
             }
         };
         let kind = match kind {
@@ -454,6 +452,15 @@ impl<'arena> Reader<'_, '_> {
                 at,
                 key: Some(self.key(&property.key)),
                 value: self.value_in(&property.value, depth),
+                spread: false,
+            },
+            ObjectPropertyKind::MethodProperty(method) => Element {
+                at,
+                key: Some(self.key(&method.key)),
+                value: Value {
+                    at: self.at(method.value.span),
+                    kind: Kind::Function,
+                },
                 spread: false,
             },
             ObjectPropertyKind::SpreadProperty(more) => Element {
