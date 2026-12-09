@@ -63,6 +63,7 @@ export {
     XML_TYPE,
 } from './media.ts';
 export {
+    FORM_KEPT,
     PercentError,
     type PercentKind,
     UNRESERVED,

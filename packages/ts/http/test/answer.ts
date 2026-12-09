@@ -38,6 +38,8 @@ import {
     originOf,
     percentDecode,
     percentDecodeText,
+    FORM_KEPT,
+    UNRESERVED,
     percentEncode,
     type Plain,
     jsonBodyOf,
@@ -430,9 +432,13 @@ function idempotency(input: Fields, path: string): unknown {
 /** What a case below `percent/` asks: a text encoded, decoded into its bytes, or decoded strictly. */
 function percent(input: Fields, path: string): unknown {
     if (path.startsWith('percent/encode/')) {
-        fields(input, ['case', 'text', 'kept']);
+        fields(input, ['case', 'text', 'kept', 'form']);
         const kept = input['kept'] === undefined ? '' : text(input['kept']);
-        return percentEncode(text(input['text']), kept);
+        return percentEncode(
+            text(input['text']),
+            kept,
+            input['form'] === true ? FORM_KEPT : UNRESERVED,
+        );
     }
     fields(input, ['case', 'text']);
     if (path.startsWith('percent/decode/')) {

@@ -7,6 +7,13 @@ import { type Bytes, lossy, RefusedAt, utf8 } from '@nightworksio/lunarlight-byt
 /** The unreserved characters (RFC 3986, section 2.3), which mean the same escaped or not. */
 export const UNRESERVED = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
 
+/**
+ * What a form keeps, as the WHATWG URL standard writes `application/x-www-form-urlencoded`: letters,
+ * digits and `*-._`, and not `~`. A form writes a space as `+`, which is the caller's to do: the
+ * encoder escapes it.
+ */
+export const FORM_KEPT = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789*-._';
+
 /** What makes a text unreadable to {@link percentDecodeText}, by its name in every language. */
 export type PercentKind = 'escape' | 'text';
 
@@ -29,12 +36,17 @@ export class PercentError extends RefusedAt<PercentKind> {
 }
 
 /**
- * `bytes`, or a text's UTF-8, with every byte but the unreserved characters and the ASCII characters
- * of `kept` written as `%` and two upper-case hexadecimal digits. A `%` in `kept` is not kept, as it
- * would read as the start of an escape, and nor is a character past ASCII.
+ * `bytes`, or a text's UTF-8, with every byte but the characters of `base`, the unreserved ones or a
+ * form's, and the ASCII characters of `kept` written as `%` and two upper-case hexadecimal digits.
+ * A `%` in `kept` is not kept, as it would read as the start of an escape, and nor is a character
+ * past ASCII.
  */
-export function percentEncode(bytes: Uint8Array | string, kept = ''): string {
-    const held = new Set(`${UNRESERVED}${kept}`.replace(/[^\0-$&-\x7f]/gu, ''));
+export function percentEncode(
+    bytes: Uint8Array | string,
+    kept = '',
+    base: string = UNRESERVED,
+): string {
+    const held = new Set(`${base}${kept}`.replace(/[^\0-$&-\x7f]/gu, ''));
     let encoded = '';
     for (const byte of typeof bytes === 'string' ? utf8(bytes) : bytes) {
         const character = String.fromCharCode(byte);

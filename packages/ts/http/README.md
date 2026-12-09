@@ -183,7 +183,8 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
   and `JSON_TYPE`, `PROBLEM_TYPE`, `FORM_TYPE`, `OCTET_STREAM_TYPE`,
   `XML_TYPE`, `TEXT_TYPE` and `HTML_TYPE` name the common ones.
 - `percentEncode` writes bytes or a text's UTF-8 percent-encoded, keeping the
-  unreserved characters and any others it is told to; `percentDecode` reads
+  unreserved characters, or a form's (`FORM_KEPT`, which keeps `*` and not
+  `~`), and any others it is told to; `percentDecode` reads
   a text a service wrote into its bytes, a `%` that starts no escape as
   itself, and `percentDecodeText` reads a value that has to mean one thing,
   refusing that `%` and bytes that are no UTF-8 with a `PercentError` that

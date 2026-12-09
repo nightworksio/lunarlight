@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 
 import {
+    FORM_KEPT,
     PercentError,
     UNRESERVED,
     percentDecode,
@@ -21,6 +22,8 @@ test('a set keeps what it is told to, but never a percent or a character past AS
     expect(percentEncode('100%', '%')).toBe('100%25');
     expect(percentEncode('é', 'é')).toBe('%C3%A9');
     expect(percentEncode('$&', '$')).toBe('$%26');
+    expect(percentEncode('aZ09*-._~ /', '', FORM_KEPT)).toBe('aZ09*-._%7E%20%2F');
+    expect(percentEncode('a*~/', '/', FORM_KEPT)).toBe('a*%7E/');
 });
 
 test('the lenient decoder reads an escape in either case and anything else as itself', () => {
