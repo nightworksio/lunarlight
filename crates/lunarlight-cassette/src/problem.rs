@@ -1,9 +1,10 @@
-//! A cassette that could not be read, and a recording that is not handed
-//! over, explained.
+//! A cassette that could not be read, a recording that is not handed over,
+//! and a replay that strayed from its cassette, explained.
 
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::read::ReadError;
+use crate::replay::Strayed;
 use crate::scrub::Refused;
 
 /// What it means that a cassette was not read.
@@ -56,6 +57,21 @@ impl Explain for Refused {
             )
             .with_detail(&error.to_string()),
         }
+    }
+}
+
+/// What was asked and what was recorded, each without its credentials, is
+/// the detail: which side is out of date is the tester's to say.
+impl Explain for Strayed {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "What the test asked is not what the cassette holds.",
+            "The test did not run against the exchanges that were recorded.",
+            "Record the cassette again where the code asks something new, or correct the code \
+             where it should not.",
+        )
+        .with_detail(&self.to_string())
     }
 }
 
@@ -146,5 +162,39 @@ mod tests {
             assert_eq!(problem.todo(), todo);
             assert_eq!(problem.detail(), Some(detail));
         }
+    }
+
+    #[test]
+    fn a_replay_that_strayed_says_what_was_asked_and_not_recorded() {
+        let file = r#"{ "version": 1, "exchanges": [{
+            "request": { "method": "GET", "url": "https://api.example/notes", "headers": [],
+                         "body": { "text": [] } },
+            "response": { "status": 200, "headers": [], "body": { "text": ["[]"] } }
+        }] }"#;
+        let replay =
+            crate::Replay::new(crate::Cassette::from_json(file, crate::Limits::new()).unwrap());
+        let strayed = replay.finish().unwrap_err();
+        let problem = strayed.explain(CASSETTE);
+        assert_eq!(problem.code(), CASSETTE);
+        assert_eq!(
+            problem.what(),
+            "What the test asked is not what the cassette holds."
+        );
+        assert_eq!(
+            problem.means(),
+            "The test did not run against the exchanges that were recorded."
+        );
+        assert_eq!(
+            problem.todo(),
+            "Record the cassette again where the code asks something new, or correct the code \
+             where it should not."
+        );
+        assert_eq!(
+            problem.detail(),
+            Some(
+                "what was asked is not what the cassette holds\n\
+                 - recorded, and not asked: GET https://api.example/notes (exchange 0)"
+            )
+        );
     }
 }
