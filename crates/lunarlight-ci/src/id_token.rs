@@ -20,10 +20,10 @@ use lunarlight_http::percent::{self, Kept};
 use lunarlight_http::{
     Base, CallError, Flow, HttpError, MediaReading, Method, Plain, Request, Response, Step, media,
 };
-use lunarlight_secret::withheld::Quoted;
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value;
 
+use crate::answered::Answered;
 use crate::claims;
 use crate::job::{Ci, Variables};
 
@@ -436,8 +436,7 @@ impl IdTokenKind {
 pub struct IdTokenError {
     kind: IdTokenKind,
     ci: Option<Ci>,
-    call: Option<CallError>,
-    http: Option<HttpError>,
+    answered: Answered,
 }
 
 impl IdTokenError {
@@ -445,8 +444,7 @@ impl IdTokenError {
         Self {
             kind,
             ci,
-            call: None,
-            http: None,
+            answered: Answered::NONE,
         }
     }
 
@@ -458,7 +456,7 @@ impl IdTokenError {
             _ => IdTokenKind::Refused,
         };
         Self {
-            call: Some(call),
+            answered: Answered::called(call),
             ..Self::new(kind, Some(ci))
         }
     }
@@ -484,29 +482,26 @@ impl IdTokenError {
     /// The status the CI answered with, where it answered.
     #[must_use]
     pub fn status(&self) -> Option<u16> {
-        self.call.as_ref().map(CallError::status)
+        self.answered.status()
     }
 
     /// What the CI said of a refusal, with every credential withheld.
     #[must_use]
     pub fn said(&self) -> Option<&str> {
-        self.call
-            .as_ref()
-            .and_then(CallError::said)
-            .map(Quoted::as_str)
+        self.answered.said()
     }
 
     /// Why nothing answered, where nothing did.
     #[must_use]
     pub const fn http(&self) -> Option<&HttpError> {
-        self.http.as_ref()
+        self.answered.http.as_ref()
     }
 }
 
 impl From<HttpError> for IdTokenError {
     fn from(http: HttpError) -> Self {
         Self {
-            http: Some(http),
+            answered: Answered::unanswered(http),
             ..Self::new(IdTokenKind::Unreachable, None)
         }
     }
@@ -566,7 +561,7 @@ impl fmt::Display for IdTokenError {
             IdTokenKind::Audience => {
                 write!(f, "the ID token from {ci} is not meant for the audience asked")
             }
-            IdTokenKind::Unreachable => match &self.http {
+            IdTokenKind::Unreachable => match &self.answered.http {
                 Some(http) => write!(f, "the request for an ID token went unanswered: {http}"),
                 None => f.write_str("the request for an ID token went unanswered"),
             },
@@ -576,11 +571,7 @@ impl fmt::Display for IdTokenError {
 
 impl std::error::Error for IdTokenError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match (&self.call, &self.http) {
-            (Some(call), _) => Some(call),
-            (None, Some(http)) => Some(http),
-            (None, None) => None,
-        }
+        self.answered.source()
     }
 }
 

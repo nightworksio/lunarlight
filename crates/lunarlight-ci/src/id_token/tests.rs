@@ -2,6 +2,8 @@ use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use lunarlight_http::{Headers, Method, UnansweredKind};
 
+use lunarlight_testkit::exchange::header;
+
 use super::*;
 
 /// An invented JWT whose claims are `claims`.
@@ -59,10 +61,6 @@ fn kind(variables: &Variables, ask: &Ask) -> IdTokenKind {
 
 fn answer(status: u16, body: &str) -> Response {
     Response::new(status, Headers::new(), body)
-}
-
-fn header(request: &Request, name: &str) -> Option<String> {
-    request.headers.get(name).map(|value| value.expose().to_string())
 }
 
 #[test]

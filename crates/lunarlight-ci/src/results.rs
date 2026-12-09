@@ -32,10 +32,10 @@ use std::fmt;
 use lunarlight_http::{
     Base, CallError, HttpError, MediaReading, Method, Plain, Request, Response, base,
 };
-use lunarlight_secret::withheld::Quoted;
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Map, Value, json};
 
+use crate::answered::Answered;
 use crate::claims;
 use crate::job::Variables;
 
@@ -672,16 +672,14 @@ impl ResultsKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResultsError {
     kind: ResultsKind,
-    call: Option<CallError>,
-    http: Option<HttpError>,
+    answered: Answered,
 }
 
 impl ResultsError {
     const fn new(kind: ResultsKind) -> Self {
         Self {
             kind,
-            call: None,
-            http: None,
+            answered: Answered::NONE,
         }
     }
 
@@ -692,7 +690,7 @@ impl ResultsError {
             _ => ResultsKind::Refused,
         };
         Self {
-            call: Some(call),
+            answered: Answered::called(call),
             ..Self::new(kind)
         }
     }
@@ -712,29 +710,26 @@ impl ResultsError {
     /// The status the service answered with, where it answered.
     #[must_use]
     pub fn status(&self) -> Option<u16> {
-        self.call.as_ref().map(CallError::status)
+        self.answered.status()
     }
 
     /// What the service said of a refusal, with every credential withheld.
     #[must_use]
     pub fn said(&self) -> Option<&str> {
-        self.call
-            .as_ref()
-            .and_then(CallError::said)
-            .map(Quoted::as_str)
+        self.answered.said()
     }
 
     /// Why nothing answered, where nothing did.
     #[must_use]
     pub const fn http(&self) -> Option<&HttpError> {
-        self.http.as_ref()
+        self.answered.http.as_ref()
     }
 }
 
 impl From<HttpError> for ResultsError {
     fn from(http: HttpError) -> Self {
         Self {
-            http: Some(http),
+            answered: Answered::unanswered(http),
             ..Self::new(ResultsKind::Unreachable)
         }
     }
@@ -771,7 +766,7 @@ impl fmt::Display for ResultsError {
                 f.write_str("the results service answered with what its method does not")
             }
             ResultsKind::NotKept => f.write_str("the results service did not keep what it was asked to"),
-            ResultsKind::Unreachable => match &self.http {
+            ResultsKind::Unreachable => match &self.answered.http {
                 Some(http) => write!(f, "the results service went unanswered: {http}"),
                 None => f.write_str("the results service went unanswered"),
             },
@@ -781,11 +776,7 @@ impl fmt::Display for ResultsError {
 
 impl std::error::Error for ResultsError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match (&self.call, &self.http) {
-            (Some(call), _) => Some(call),
-            (None, Some(http)) => Some(http),
-            (None, None) => None,
-        }
+        self.answered.source()
     }
 }
 

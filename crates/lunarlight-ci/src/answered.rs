@@ -1,0 +1,59 @@
+//! What an error of a request holds of its answer, read one way for every
+//! request here: the refusal the call read, or why nothing answered.
+
+use lunarlight_http::{CallError, HttpError};
+use lunarlight_secret::withheld::Quoted;
+
+/// The refusal a call read, or why nothing answered; neither where the
+/// error is the request's own.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Answered {
+    pub(crate) call: Option<CallError>,
+    pub(crate) http: Option<HttpError>,
+}
+
+impl Answered {
+    /// Neither: the error is the request's own.
+    pub(crate) const NONE: Self = Self {
+        call: None,
+        http: None,
+    };
+
+    /// The answer to a call that read a refusal.
+    pub(crate) const fn called(call: CallError) -> Self {
+        Self {
+            call: Some(call),
+            http: None,
+        }
+    }
+
+    /// A request nothing answered.
+    pub(crate) const fn unanswered(http: HttpError) -> Self {
+        Self {
+            call: None,
+            http: Some(http),
+        }
+    }
+
+    /// The status the service answered with, where it answered.
+    pub(crate) fn status(&self) -> Option<u16> {
+        self.call.as_ref().map(CallError::status)
+    }
+
+    /// What the service said of a refusal, with every credential withheld.
+    pub(crate) fn said(&self) -> Option<&str> {
+        self.call
+            .as_ref()
+            .and_then(CallError::said)
+            .map(Quoted::as_str)
+    }
+
+    /// The error beneath: the call's refusal, or else why nothing answered.
+    pub(crate) fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match (&self.call, &self.http) {
+            (Some(call), _) => Some(call),
+            (None, Some(http)) => Some(http),
+            (None, None) => None,
+        }
+    }
+}
