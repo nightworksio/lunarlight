@@ -97,7 +97,7 @@ final class DeliveryTest extends TestCase
         $verified = $signed->verify(self::owned(), new Rules());
         self::assertSame([self::ACTOR, 'Follow'], [$verified->actor, $verified->activity->kind]);
         self::assertSame('inbox.example', $inbox->host());
-        self::assertSame(self::ACTOR, $signed->fetch(new Rules(), 'tester/1.0')->url);
+        self::assertSame(self::ACTOR, $signed->fetch(new Rules(), 'tester/1.0')->url->expose());
     }
 
     public function testAHeaderThatHoldsASecretIsSignedAsItIsSentAndNotAsItIsShown(): void
@@ -308,7 +308,7 @@ final class DeliveryTest extends TestCase
             'headers="(request-target) host date digest"',
             $other->header('signature')?->expose() ?? '',
         );
-        self::assertSame('foo://Social.Example:8443/in/../inbox', $other->url);
+        self::assertSame('foo://Social.Example:8443/in/../inbox', $other->url->expose());
         foreach (['mailto:ana@social.example', 'not a url', 'foo:///inbox'] as $url) {
             self::assertSame('bad_id', self::refusal(
                 static fn() => Outbox::sign(

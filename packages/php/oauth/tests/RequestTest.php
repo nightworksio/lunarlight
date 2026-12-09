@@ -160,7 +160,7 @@ final class RequestTest extends TestCase
             ->request(self::ENDPOINT, Client::basic('app', Secret::of('s')));
         self::assertSame(
             ['POST', self::ENDPOINT, Token::MOST_ANSWER_BYTES],
-            [$request->method, $request->url, $request->mostBytes],
+            [$request->method, $request->url->expose(), $request->mostBytes],
         );
         self::assertSame(['Content-Type', 'Accept', 'Authorization'], array_column($request->headers, 0));
         self::assertSame(
@@ -238,7 +238,10 @@ final class RequestTest extends TestCase
             'bad_url',
             self::kind(static fn() => Grant::clientCredentials()->request($plain, Client::unnamed())),
         );
-        self::assertSame($plain, Grant::clientCredentials()->allowingHttp()->request($plain, Client::unnamed())->url);
+        self::assertSame(
+            $plain,
+            Grant::clientCredentials()->allowingHttp()->request($plain, Client::unnamed())->url->expose(),
+        );
         self::assertNull(
             self::kind(
                 static fn() => Grant::clientCredentials()->request('http://localhost:1/token', Client::unnamed()),

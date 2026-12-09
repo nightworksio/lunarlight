@@ -282,7 +282,7 @@ final class VectorsTest extends VectorsTestCase
                 return array_map(static fn(Slack\Effect $effect): array => match ($effect->act) {
                     Slack\Act::Open => ['open' => [
                         'method' => $effect->request?->method,
-                        'url' => $effect->request?->url,
+                        'url' => $effect->request?->url->expose(),
                         'headers' => array_map(
                             static fn(array $header): array => [$header[0], $header[1]->expose()],
                             $effect->request->headers ?? [],

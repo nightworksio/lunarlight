@@ -64,11 +64,11 @@ final class MomentTest extends TestCase
         self::assertEquals($at, $moment->toDateTime());
         self::assertStringEndsWith(
             '&updated_after=1969-12-31T23:59:59.25Z',
-            Api::gitlab()->repository('a/b')->issues(Which::Open)->since($moment)->start()->url,
+            Api::gitlab()->repository('a/b')->issues(Which::Open)->since($moment)->start()->url->expose(),
         );
         self::assertStringEndsWith(
             '&since=1969-12-31T23:59:59.25Z',
-            Api::github()->repository('a/b')->issues(Which::All)->since($at)->start()->url,
+            Api::github()->repository('a/b')->issues(Which::All)->since($at)->start()->url->expose(),
         );
     }
 }

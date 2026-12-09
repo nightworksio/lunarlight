@@ -87,7 +87,7 @@ final class DocumentsTest extends TestCase
         self::assertSame(
             'https://social.example/.well-known/webfinger?resource=acct%3Aanab%40social.example&rel=self&rel=a+b%2F%C3'
                 . '%A9*%7E',
-            $request->url,
+            $request->url->expose(),
         );
         self::assertSame(['application/jrd+json', 10], [$request->header('accept')?->expose(), $request->mostBytes]);
         [$resource, $rels] = WebFinger::asked(
@@ -140,12 +140,12 @@ final class DocumentsTest extends TestCase
         $discovered = NodeInfo::discover('social.example', 'tester/1.0');
         self::assertSame(
             ['https://social.example/.well-known/nodeinfo', 'application/json'],
-            [$discovered->url, $discovered->header('accept')?->expose()],
+            [$discovered->url->expose(), $discovered->header('accept')?->expose()],
         );
         $located = Located::read(NodeInfo::links('https://social.example/nodeinfo/2.1'));
         self::assertSame(
             ['2.1', 'https://social.example/nodeinfo/2.1'],
-            [$located->version, $located->fetch('a')->url],
+            [$located->version, $located->fetch('a')->url->expose()],
         );
         $https = '{"links":[{"rel":"https://nodeinfo.diaspora.software/ns/schema/2.0","href":"x"},{"rel":"other"},{"hr'
             . 'ef":"y"}]}';

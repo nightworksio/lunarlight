@@ -204,7 +204,7 @@ final class VectorsTest extends VectorsTestCase
         $document = $input->text('key_document');
         $owner = $input->maybe('owner_document');
         $signed = new Inbox($host)->within($window * 1000)->check($delivery, $now);
-        self::assertSame(Ids::documentOf($signed->keyId()), $signed->fetch($rules, 'vectors')->url);
+        self::assertSame(Ids::documentOf($signed->keyId()), $signed->fetch($rules, 'vectors')->url->expose());
         $found = Actor::key($document, $signed->keyId(), $rules);
         $owned = $found instanceof Claimed ? $found->confirm($owner ?? '', $rules) : $found;
         $verified = $signed->verify($owned, $rules);
@@ -219,7 +219,7 @@ final class VectorsTest extends VectorsTestCase
             $rels = $input->texts('rels');
             $request = WebFinger::request(Resource::parse($resource), $rels, 'vectors');
 
-            return ['url' => $request->url];
+            return ['url' => $request->url->expose()];
         }
         if ($sort === 'asked') {
             [$resource, $rels] = WebFinger::asked($input->text('query'));
@@ -312,7 +312,7 @@ final class VectorsTest extends VectorsTestCase
 
         return [
             'method' => $signed->method,
-            'url' => $signed->url,
+            'url' => $signed->url->expose(),
             'headers' => array_map(
                 static fn(array $header): array => [$header[0], $header[1]->expose()],
                 $signed->headers,

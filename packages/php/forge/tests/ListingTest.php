@@ -27,10 +27,13 @@ final class ListingTest extends TestCase
             ->repository('a/b')
             ->releases();
         $page = '[{"tag_name":"v","html_url":"u"}]';
-        self::assertSame('https://ghe.example/api/v3/repos/a/b/releases?per_page=1', $listing->start()->url);
+        self::assertSame('https://ghe.example/api/v3/repos/a/b/releases?per_page=1', $listing->start()->url->expose());
         $next = $listing->answer(new Response(200, [['Link', '<releases?per_page=1&page=2>; rel=next']], $page));
         self::assertInstanceOf(Send::class, $next);
-        self::assertSame('https://ghe.example/api/v3/repos/a/b/releases?per_page=1&page=2', $next->request->url);
+        self::assertSame(
+            'https://ghe.example/api/v3/repos/a/b/releases?per_page=1&page=2',
+            $next->request->url->expose(),
+        );
         self::assertSame(
             Kind::BadLink,
             self::refused(
@@ -64,7 +67,10 @@ final class ListingTest extends TestCase
         $forgejo->start();
         $next = $forgejo->answer(new Response(200, [], $page));
         self::assertInstanceOf(Send::class, $next);
-        self::assertSame('https://codeberg.org/api/v1/repos/a/b/releases?limit=50&page=2', $next->request->url);
+        self::assertSame(
+            'https://codeberg.org/api/v1/repos/a/b/releases?limit=50&page=2',
+            $next->request->url->expose(),
+        );
         self::assertSame(
             Kind::Answered,
             self::refused(static fn() => $forgejo->answer(new Response(404, [], '')))?->reason(),
@@ -80,7 +86,7 @@ final class ListingTest extends TestCase
         $asked = [];
         $releases = Api::github()->limits(new Limits(1))->repository('a/b')->releases();
         $listed = $releases->run(static function (Request $request) use (&$asked): Response {
-            $asked[] = $request->url;
+            $asked[] = $request->url->expose();
 
             return new Response(200, [], \count($asked) < 3 ? '[{"tag_name":"v","html_url":"u"}]' : '[]');
         });
@@ -118,9 +124,12 @@ final class ListingTest extends TestCase
             Kind::BadName,
             self::refused(static fn() => Api::gitlab()->repository('a/b')->commentOnPull(-1, 'hi'))?->reason(),
         );
-        self::assertStringEndsWith('/merge_requests/0', Api::gitlab()->repository('a/b')->pull(0)->start()->url);
+        self::assertStringEndsWith(
+            '/merge_requests/0',
+            Api::gitlab()->repository('a/b')->pull(0)->start()->url->expose(),
+        );
         $most = \Lunarlight\Forge\Repository::MOST_NUMBER;
-        self::assertStringEndsWith("/issues/{$most}", $github->issue($most)->start()->url);
+        self::assertStringEndsWith("/issues/{$most}", $github->issue($most)->start()->url->expose());
         self::assertSame(Kind::BadName, self::refused(static fn() => $github->issue($most + 1))?->reason());
         $forgejo = Api::codeberg()->repository('a/b');
         self::assertSame(

@@ -424,6 +424,9 @@ final class SignatureTest extends TestCase
         $key = new ActorKey('https://a.example/ana#main-key', 'https://a.example/ana', self::PEM);
         self::assertSame('ed25519', $key->publicKey()->kind());
         $claimed = new Claimed('https://a.example/keys/1', 'https://a.example/ana', $key->publicKey());
-        self::assertSame(Ids::documentOf('https://a.example/ana'), $claimed->fetch(new Rules(), 'tester/1.0')->url);
+        self::assertSame(
+            Ids::documentOf('https://a.example/ana'),
+            $claimed->fetch(new Rules(), 'tester/1.0')->url->expose(),
+        );
     }
 }

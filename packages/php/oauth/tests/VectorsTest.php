@@ -136,7 +136,7 @@ final class VectorsTest extends VectorsTestCase
 
         return [
             'method' => $request->method,
-            'url' => $request->url,
+            'url' => $request->url->expose(),
             'headers' => array_map(
                 static fn(array $header): array => [$header[0], $header[1]->expose()],
                 $request->headers,

@@ -147,7 +147,7 @@ final class VectorsTest extends VectorsTestCase
 
         return [
             'method' => $request->method,
-            'url' => $request->url,
+            'url' => $request->url->expose(),
             'headers' => array_map(
                 static fn(array $header): string => "{$header[0]}: {$header[1]->expose()}",
                 $request->headers,
@@ -205,14 +205,14 @@ final class VectorsTest extends VectorsTestCase
      */
     private static function driven(Flow $flow, array $answers): array
     {
-        $asked = [$flow->start()->url];
+        $asked = [$flow->start()->url->expose()];
         foreach ($answers as $response) {
             $step = $flow->answer($response);
             if ($step instanceof Done) {
                 return [self::written($step->found), $asked];
             }
             \assert($step instanceof Send);
-            $asked[] = $step->request->url;
+            $asked[] = $step->request->url->expose();
         }
         throw new RuntimeException('the flow asked for more than was answered');
     }

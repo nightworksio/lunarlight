@@ -74,7 +74,7 @@ final class Outbox
         Clock $clock,
     ): Request {
         $now = $clock->now();
-        $url = Url::parse($request->url);
+        $url = Url::parse($request->url->expose());
         if ($url === null || $url->host() === '') {
             throw new ActivityPubError('bad_id');
         }

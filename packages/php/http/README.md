@@ -112,10 +112,11 @@ Timestamp::parse('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
   of another request or `Done` with what it found. It sends nothing, so the
   same code runs on any client, a recorded one included: `Flows::run` sends
   each request through the caller's callable, and a caller may call `start`
-  and `answer` itself. A `Request` is its method, its URL, its headers as
-  `SecretText` and its body, a `Secret` where it carries a credential, which
-  the client reads through `exposedBody`; a dump shows the URL and body by
-  their length and each header redacted. `replacing` sets a header alone, in
+  and `answer` itself. A `Request` is its method, its URL and its headers as
+  `SecretText`, a URL given as text held as one with no secret, and its
+  body, a `Secret` where it carries a credential, which the client reads
+  through `exposedBody`; a dump, an export or JSON shows the URL and each
+  header redacted and the body by its length. `replacing` sets a header alone, in
   place of any of its name, and `repeats` says whether it may be sent again
   where it failed in a way that may pass, as a `GET` or a `HEAD` may.
 - `Reference::split` parts a text as RFC 3986 does, and

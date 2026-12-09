@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http\Tests;
 
+use LogicException;
 use Lunarlight\Http\Done;
 use Lunarlight\Http\Flow;
 use Lunarlight\Http\Flows;
@@ -48,7 +49,7 @@ final class FlowTest extends TestCase
         };
         $asked = [];
         $found = Flows::run($pages, static function (Request $request) use (&$asked): Response {
-            $asked[] = $request->url;
+            $asked[] = $request->url->expose();
 
             return new Response(
                 200,
@@ -83,7 +84,7 @@ final class FlowTest extends TestCase
         self::assertSame(
             [
                 'method' => 'POST',
-                'url' => '21 bytes',
+                'url' => 'https://api.example/a',
                 'headers' => ['Authorization: Bearer [REDACTED]', 'authorization: x'],
                 'body' => '2 bytes',
             ],
@@ -107,11 +108,39 @@ final class FlowTest extends TestCase
         );
         self::assertSame(
             ['POST', 'https://api.example/a', '{}', 10, false],
-            [$replaced->method, $replaced->url, $replaced->body, $replaced->mostBytes, $replaced->repeatable],
+            [$replaced->method, $replaced->url->expose(), $replaced->body, $replaced->mostBytes, $replaced->repeatable],
         );
         $keyed = $request->idempotent(IdempotencyKey::new('k'));
         self::assertTrue($keyed->replacing('X', SecretText::of('x'))->repeatable);
         self::assertTrue($plain->repeats());
         self::assertTrue(new Request('HEAD', 'https://api.example')->repeats());
+    }
+
+    public function testARequestWhoseUrlCarriesATokenShowsNoneOfIt(): void
+    {
+        $url = SecretText::of('https://api.telegram.example/bot')
+            ->thenSecret(Secret::of('123:hunter2'))
+            ->then('/send');
+        $bearer = SecretText::of('Bearer ')->thenSecret(Secret::of('t0k'));
+        $request = new Request('POST', $url, [['Authorization', $bearer]]);
+        self::assertSame('https://api.telegram.example/bot123:hunter2/send', $request->url->expose());
+        self::assertSame('https://api.telegram.example/bot[REDACTED]/send', $request->__debugInfo()['url']);
+        $shown = print_r($request, true) . var_export($request, true) . json_encode($request, JSON_THROW_ON_ERROR);
+        self::assertStringNotContainsString('hunter2', $shown);
+        self::assertStringNotContainsString('t0k', $shown);
+        $replaced = $request->replacing('X', SecretText::of('x'));
+        self::assertStringNotContainsString('hunter2', json_encode($replaced, JSON_THROW_ON_ERROR));
+        $this->expectException(LogicException::class);
+        serialize($request);
+    }
+
+    public function testAPlainUrlIsHeldAsATextWithNoSecret(): void
+    {
+        $request = new Request('GET', 'https://api.example/a?b=c');
+        self::assertSame(['https://api.example/a?b=c', 'https://api.example/a?b=c'], [
+            $request->url->expose(),
+            $request->url->redacted(),
+        ]);
+        self::assertSame($request->url, new Request('GET', $request->url)->url);
     }
 }

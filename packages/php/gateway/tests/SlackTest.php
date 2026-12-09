@@ -44,7 +44,7 @@ final class SlackTest extends TestCase
         $request = new Session(Secret::of('xapp-1'), new Settings()->api('https://proxy.example/api'))->opening();
         self::assertSame(
             ['POST', 'https://proxy.example/api/apps.connections.open', 65_536],
-            [$request->method, $request->url, $request->mostBytes],
+            [$request->method, $request->url->expose(), $request->mostBytes],
         );
         self::assertSame(
             [['Content-Type', 'application/x-www-form-urlencoded'], ['Authorization', 'Bearer [REDACTED]']],
@@ -52,9 +52,12 @@ final class SlackTest extends TestCase
         );
         self::assertSame(
             'https://p.example/apps.connections.open',
-            new Session(Secret::of('x'), new Settings()->api('https://p.example/'))->opening()->url,
+            new Session(Secret::of('x'), new Settings()->api('https://p.example/'))->opening()->url->expose(),
         );
-        self::assertSame(Session::API . 'apps.connections.open', new Session(Secret::of('x'))->opening()->url);
+        self::assertSame(
+            Session::API . 'apps.connections.open',
+            new Session(Secret::of('x'))->opening()->url->expose(),
+        );
     }
 
     public function testItIsSetUpWithinWhatRustHolds(): void

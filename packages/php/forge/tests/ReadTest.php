@@ -243,8 +243,8 @@ final class ReadTest extends TestCase
         self::assertSame([false, false], [$release->draft, $release->prerelease]);
         $longest = str_repeat('a', Repository::MOST_NAME);
         $github = Api::github()->repository('a/b');
-        self::assertStringEndsWith("/commits/{$longest}", $github->commit($longest)->start()->url);
-        self::assertStringEndsWith("&sha={$longest}", $github->commits($longest)->start()->url);
+        self::assertStringEndsWith("/commits/{$longest}", $github->commit($longest)->start()->url->expose());
+        self::assertStringEndsWith("&sha={$longest}", $github->commits($longest)->start()->url->expose());
     }
 
     public function testALinkOfASpecialSchemeThatIsNoUrlIsRefused(): void

@@ -49,7 +49,7 @@ final class IdempotencyKeyTest extends TestCase
         );
         self::assertSame(
             ['POST', 'https://api.example/charges', null, Request::MOST],
-            [$keyed->method, $keyed->url, $keyed->body, $keyed->mostBytes],
+            [$keyed->method, $keyed->url->expose(), $keyed->body, $keyed->mostBytes],
         );
     }
 }

@@ -217,8 +217,11 @@ final class ApiTest extends TestCase
         }
         self::assertSame(Kind::BadName, self::refused(static fn() => $github->commits('')));
         self::assertSame(Kind::BadName, self::refused(static fn() => $github->commits(str_repeat('a', 1025))));
-        self::assertStringEndsWith('&sha=feature%2Fa+b%26c*%7E..', $github->commits('feature/a b&c*~..')->start()->url);
-        self::assertStringEndsWith('/commits/v1.0%2Frc', $github->commit('v1.0/rc')->start()->url);
+        self::assertStringEndsWith(
+            '&sha=feature%2Fa+b%26c*%7E..',
+            $github->commits('feature/a b&c*~..')->start()->url->expose(),
+        );
+        self::assertStringEndsWith('/commits/v1.0%2Frc', $github->commit('v1.0/rc')->start()->url->expose());
     }
 
     public function testABodyIsWrittenAsTheRustCrateWritesOne(): void
@@ -238,10 +241,10 @@ final class ApiTest extends TestCase
             '{"labels":[3,4],"title":"t"}',
             Api::codeberg()->repository('a/b')->openIssue(new NewIssue('t')->labelIds([3, 4]))->start()->body,
         );
-        self::assertStringEndsWith('/issues/1/comments', $github->commentOnIssue(1, 'hi')->start()->url);
+        self::assertStringEndsWith('/issues/1/comments', $github->commentOnIssue(1, 'hi')->start()->url->expose());
         self::assertStringEndsWith(
             '/merge_requests/1/notes',
-            Api::gitlab()->repository('a/b')->commentOnPull(1, 'hi')->start()->url,
+            Api::gitlab()->repository('a/b')->commentOnPull(1, 'hi')->start()->url->expose(),
         );
     }
 

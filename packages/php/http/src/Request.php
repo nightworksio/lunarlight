@@ -12,9 +12,10 @@ use SensitiveParameter;
  * One request, as a value: nothing here sends it, so the caller hands it to its own client and the
  * answer back to the flow that asked for it.
  *
- * Its headers are {@see SecretText}, so a token it carries is not shown where the request is
- * printed, and a dump shows its URL and body by their length alone, since a signed link or what a
- * caller wrote may be in them. A body that carries a credential, as a form with a client's secret
+ * Its URL and its headers are {@see SecretText}, as the Rust crate's are, so a token a URL carries
+ * in its path or its query, or a header carries, is not shown where the request is printed, exported
+ * or encoded as JSON, and a dump shows its body by its length alone, since what a caller wrote may
+ * be in it. A body that carries a credential, as a form with a client's secret
  * does, is a {@see Secret}, which no export or serialisation shows either, as the Rust crate's
  * sealed body is shown by its length alone; the client reads it through
  * {@see Request::exposedBody()}. The client reads at most {@see Request::$mostBytes} of the answer,
@@ -28,6 +29,9 @@ final readonly class Request
      */
     public const int MOST = 32 << 20;
 
+    /** The absolute URL, with each secret in it held as one: a text is taken as wholly plain. */
+    public SecretText $url;
+
     /**
      * @param string $method what it does to the resource, in upper case: `GET`, `POST`
      * @param list<array{string, SecretText}> $headers each name and value, in the order they are sent
@@ -35,9 +39,8 @@ final readonly class Request
     public function __construct(
         #[SensitiveParameter]
         public string $method,
-        /** The absolute URL. */
         #[SensitiveParameter]
-        public string $url,
+        string|SecretText $url,
         #[SensitiveParameter]
         public array $headers = [],
         /** The body, or null where it has none: a {@see Secret} where it carries a credential. */
@@ -50,7 +53,9 @@ final readonly class Request
          * is not `GET` or `HEAD`: only the caller can say so.
          */
         public bool $repeatable = false,
-    ) {}
+    ) {
+        $this->url = SecretText::of($url);
+    }
 
     /**
      * The same request sending `body`, which is JSON, saying so by its `Content-Type` and asking
@@ -127,7 +132,7 @@ final readonly class Request
     {
         return [
             'method' => $this->method,
-            'url' => \strlen($this->url) . ' bytes',
+            'url' => $this->url->redacted(),
             'headers' => array_map(
                 static fn(array $header): string => "{$header[0]}: {$header[1]->redacted()}",
                 $this->headers,
