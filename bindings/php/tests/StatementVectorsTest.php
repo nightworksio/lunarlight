@@ -40,16 +40,16 @@ final class StatementVectorsTest extends VectorsTestCase
         $op = $input->text('op');
         $format = $input->maybe('format');
         $year = $input->has('year') ? $input->number('year') : 0;
-        $ceilings = (array) ($input->any('ceilings') ?? []);
+        $limits = (array) ($input->any('limits') ?? []);
         if ($op === 'options') {
-            return ['ok' => self::refusal($year, $ceilings, $format)];
+            return ['ok' => self::refusal($year, $limits, $format)];
         }
         $bytes = Files::read(\dirname($this->path) . '/' . $input->text('file'));
         if ($op === 'detect') {
             return ['ok' => Format::detect($bytes)];
         }
         try {
-            $statements = Reader::read($bytes, new Options($year, $ceilings), $format);
+            $statements = Reader::read($bytes, new Options($year, $limits), $format);
         } catch (Unreadable $error) {
             return ['error' => $error->kind];
         }
@@ -72,14 +72,14 @@ final class StatementVectorsTest extends VectorsTestCase
      * The message options are refused with, or null where they are taken: an empty file is read
      * with them, and what it is refused for is not the options' doing. A format that is refused
      * is refused by `Format::named` in the same words, and is asked about only where the year
-     * and the ceilings are taken.
+     * and the limits are taken.
      *
-     * @param array<array-key, mixed> $ceilings
+     * @param array<array-key, mixed> $limits
      */
-    private static function refusal(int $year, array $ceilings, ?string $format): ?string
+    private static function refusal(int $year, array $limits, ?string $format): ?string
     {
         try {
-            $options = new Options($year, $ceilings);
+            $options = new Options($year, $limits);
         } catch (ValueError $refused) {
             // The options are looked at before the format, which is then not asked about.
             return $refused->getMessage();

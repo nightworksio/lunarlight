@@ -3,9 +3,9 @@
 use super::Filed;
 use super::rows::{Row, rows};
 use crate::amount;
-use crate::ceiling::Options;
 use crate::date;
 use crate::error::Error;
+use crate::limit::Options;
 use crate::model::{Counterparty, Entry, Statement};
 use crate::money::{Currency, Money};
 use crate::text::{collapse, decode, stated};
@@ -312,19 +312,19 @@ impl Named<'_> {
     /// signature, [`Error::MissingColumn`] when it lacks another the
     /// profile names, [`Error::DuplicateColumn`] when it names one twice,
     /// [`Error::RaggedRow`] for a row that is not as wide as the header,
-    /// an error of a ceiling when the file passes one, and otherwise the
+    /// an error of a limit when the file passes one, and otherwise the
     /// error of the cell that could not be read, with its line.
     pub fn read(&self, bytes: &[u8], options: &Options) -> Result<Vec<Statement>, Error> {
-        options.ceilings.admit(bytes)?;
+        options.limits.admit(bytes)?;
         let text = decode(bytes);
-        let rows = rows(&text, self.delimiter, &options.ceilings)?;
+        let rows = rows(&text, self.delimiter, &options.limits)?;
         let mut rows = rows.iter().filter(|row| !row.blank());
         let header = rows.next().ok_or(Error::NotThisFormat)?;
         let layout = self.layout(header)?;
         let mut filed = Filed::default();
         for (count, row) in rows.enumerate() {
             // Fewer rows than bytes, so one more is never past `usize`.
-            options.ceilings.admit_entries(count.saturating_add(1))?;
+            options.limits.admit_entries(count.saturating_add(1))?;
             if row.cells.len() != header.cells.len() {
                 return Err(Error::RaggedRow { line: row.line });
             }

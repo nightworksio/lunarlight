@@ -1,7 +1,7 @@
 use jiff::civil::date;
 
 use super::*;
-use crate::ceiling::Ceilings;
+use crate::limit::Limits;
 use crate::money::Money;
 
 const PROFILE: Positional<'static> = Positional {
@@ -224,35 +224,27 @@ fn a_file_of_several_accounts_is_a_statement_for_each() {
 }
 
 #[test]
-fn the_ceilings_are_held() {
+fn the_limits_are_held() {
     let text = "03-04-2026;;;;1.00;;;\n04-04-2026;;;;2.00;;;\n";
-    let with = |ceilings: Ceilings| {
-        PROFILE.read(
-            text.as_bytes(),
-            &Options {
-                ceilings,
-                year: 2026,
-            },
-        )
-    };
-    let entries = with(Ceilings {
+    let with = |limits: Limits| PROFILE.read(text.as_bytes(), &Options { limits, year: 2026 });
+    let entries = with(Limits {
         entries: 1,
-        ..Ceilings::default()
+        ..Limits::default()
     });
     assert_eq!(entries, Err(Error::TooManyEntries { limit: 1 }));
-    let exact = with(Ceilings {
+    let exact = with(Limits {
         entries: 2,
-        ..Ceilings::default()
+        ..Limits::default()
     });
     assert_eq!(exact.map(|read| read[0].entries.len()), Ok(2));
-    let bytes = with(Ceilings {
+    let bytes = with(Limits {
         bytes: 10,
-        ..Ceilings::default()
+        ..Limits::default()
     });
     assert_eq!(bytes, Err(Error::TooLarge { limit: 10 }));
-    let line = with(Ceilings {
+    let line = with(Limits {
         line: 10,
-        ..Ceilings::default()
+        ..Limits::default()
     });
     assert_eq!(line, Err(Error::LineTooLong { line: 1, limit: 10 }));
 }

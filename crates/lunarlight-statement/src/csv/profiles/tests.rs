@@ -1,5 +1,5 @@
 use super::*;
-use crate::ceiling::Options;
+use crate::limit::Options;
 use crate::model::{Direction, Entry, Remark, Statement};
 
 fn options() -> Options {

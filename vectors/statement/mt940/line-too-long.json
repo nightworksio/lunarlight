@@ -6,7 +6,7 @@
     "format": "mt940",
     "file": "structured-narrative.mt940",
     "year": 2026,
-    "ceilings": {
+    "limits": {
       "line": 20
     }
   },

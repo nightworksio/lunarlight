@@ -35,9 +35,9 @@ mod line;
 mod narrative;
 
 use crate::amount;
-use crate::ceiling::Options;
 use crate::date;
 use crate::error::Error;
+use crate::limit::Options;
 use crate::model::{Account, Balance, Counterparty, Entry, Period, Remark, Statement};
 use crate::money::Currency;
 use crate::text::{decode, reference, stated};
@@ -194,9 +194,9 @@ impl Reading<'_> {
     /// belongs to a statement that never opened.
     fn enter(&mut self, field: &Field) -> Result<(), Error> {
         let (line, options) = (field.line, self.options);
-        // Counts of entries stop at the ceiling, far below `usize`.
+        // Counts of entries stop at the limit, far below `usize`.
         self.entries = self.entries.saturating_add(1);
-        options.ceilings.admit_entries(self.entries)?;
+        options.limits.admit_entries(self.entries)?;
         let open = self.current();
         if open.statement.account.is_none() {
             return Err(Error::NoAccount { line });
@@ -292,12 +292,12 @@ fn entry(line: Line, told: &Narrative, narrative: Option<&str>) -> Entry {
 /// # Errors
 ///
 /// [`Error::NotThisFormat`] when the file has no `:20:` field, an error of
-/// a ceiling when it passes one, and the error of the line that could not
+/// a limit when it passes one, and the error of the line that could not
 /// be read otherwise.
 pub fn read(bytes: &[u8], options: &Options) -> Result<Vec<Statement>, Error> {
-    options.ceilings.admit(bytes)?;
+    options.limits.admit(bytes)?;
     let text = decode(bytes);
-    let fields = lexer::fields(&text, &options.ceilings)?;
+    let fields = lexer::fields(&text, &options.limits)?;
     if !fields.iter().any(|field| field.tag == "20") {
         return Err(Error::NotThisFormat);
     }

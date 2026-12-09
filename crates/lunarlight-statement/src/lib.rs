@@ -11,7 +11,7 @@
 //! # What a reader promises
 //!
 //! - **It does not panic and it does not grow without bound.** A file is
-//!   untrusted. Every reader holds it to [`Ceilings`], counts amounts with
+//!   untrusted. Every reader holds it to [`Limits`], counts amounts with
 //!   checked arithmetic, and answers anything it cannot read with an
 //!   [`Error`].
 //! - **It says where, never what.** An [`Error`] carries a line number or a
@@ -35,13 +35,13 @@
 
 mod amount;
 pub mod camt;
-mod ceiling;
 mod check;
 pub mod coda;
 pub mod csv;
 mod date;
 mod error;
 mod format;
+mod limit;
 mod model;
 mod money;
 pub mod mt940;
@@ -52,9 +52,9 @@ mod problem;
 mod testing;
 mod text;
 
-pub use ceiling::{Ceilings, NoSuchCeiling, NotALimit, Options, YearOutOfReach};
 pub use check::{Unbalanced, Unchecked, Verdict};
 pub use error::Error;
 pub use format::{Format, NoSuchFormat, detect, read};
+pub use limit::{Limits, NoSuchLimit, NotALimit, Options, YearOutOfReach};
 pub use model::{Account, Balance, Counterparty, Direction, Entry, Period, Remark, Statement};
 pub use money::{Currency, Money};

@@ -4,8 +4,8 @@ use super::*;
 use crate::testing::tree;
 
 /// The first error reading `text` to its end gives, in this crate's words.
-fn refusal(text: &str, ceilings: &Ceilings) -> Error {
-    let mut source = reader(text, ceilings);
+fn refusal(text: &str, limits: &Limits) -> Error {
+    let mut source = reader(text, limits);
     loop {
         match source.read() {
             Ok(Event::Eof) => panic!("{text:?} is read"),
@@ -17,33 +17,30 @@ fn refusal(text: &str, ceilings: &Ceilings) -> Error {
 
 #[test]
 fn an_entity_a_document_would_have_to_declare_is_refused() {
-    let ceilings = Ceilings::default();
+    let limits = Limits::default();
     assert_eq!(
-        refusal("<a>\n&bank;</a>", &ceilings),
+        refusal("<a>\n&bank;</a>", &limits),
         Error::Entity { line: 2 }
     );
+    assert_eq!(refusal("<a>&nbsp;</a>", &limits), Error::Entity { line: 1 });
     assert_eq!(
-        refusal("<a>&nbsp;</a>", &ceilings),
-        Error::Entity { line: 1 }
-    );
-    assert_eq!(
-        refusal("<a>\n\n&#0;</a>", &ceilings),
+        refusal("<a>\n\n&#0;</a>", &limits),
         Error::Malformed { line: 3 }
     );
     assert_eq!(
-        refusal("<a>&#xZZ;</a>", &ceilings),
+        refusal("<a>&#xZZ;</a>", &limits),
         Error::Malformed { line: 1 }
     );
 }
 
 #[test]
 fn a_document_type_is_refused_before_anything_it_declares_is_read() {
-    let ceilings = Ceilings::default();
+    let limits = Limits::default();
     let bomb = "<?xml version=\"1.0\"?>\n<!DOCTYPE a [\n<!ENTITY x \"xxxxxxxxxx\">\n\
                 <!ENTITY y \"&x;&x;&x;&x;&x;&x;&x;&x;\">\n]>\n<a>&y;</a>";
-    assert_eq!(refusal(bomb, &ceilings), Error::Dtd { line: 2 });
+    assert_eq!(refusal(bomb, &limits), Error::Dtd { line: 2 });
     let external = "<!DOCTYPE a SYSTEM \"file:///etc/passwd\"><a/>";
-    assert_eq!(refusal(external, &ceilings), Error::Dtd { line: 1 });
+    assert_eq!(refusal(external, &limits), Error::Dtd { line: 1 });
 }
 
 /// A document the reader refuses for anything but a document type, an
@@ -51,7 +48,7 @@ fn a_document_type_is_refused_before_anything_it_declares_is_read() {
 /// Only one with no element at all is no message.
 #[test]
 fn a_document_that_is_not_well_formed_is_refused_with_its_line() {
-    let ceilings = Ceilings::default();
+    let limits = Limits::default();
     let malformed = [
         ("<a>\n<b>\n</a>", 3),
         ("<a>\n<b></b>", 2),
@@ -65,28 +62,28 @@ fn a_document_that_is_not_well_formed_is_refused_with_its_line() {
     ];
     for (text, line) in malformed {
         assert_eq!(
-            refusal(text, &ceilings),
+            refusal(text, &limits),
             Error::Malformed { line },
             "{text:?}"
         );
     }
     assert_eq!(
-        refusal("<?xml version=\"1.0\"?>", &ceilings),
+        refusal("<?xml version=\"1.0\"?>", &limits),
         Error::NotThisFormat
     );
 }
 
 #[test]
-fn elements_nest_no_deeper_than_the_ceiling() {
-    let ceilings = Ceilings {
+fn elements_nest_no_deeper_than_the_limit() {
+    let limits = Limits {
         depth: 2,
-        ..Ceilings::default()
+        ..Limits::default()
     };
     assert_eq!(
-        refusal("<a><b><c/></b></a>", &ceilings),
+        refusal("<a><b><c/></b></a>", &limits),
         Error::TooDeep { limit: 2 }
     );
-    let mut source = reader("<a><b>x</b><b/></a>", &ceilings);
+    let mut source = reader("<a><b>x</b><b/></a>", &limits);
     let Ok(Event::Start(root)) = source.read() else {
         panic!("a opens")
     };
@@ -96,10 +93,10 @@ fn elements_nest_no_deeper_than_the_ceiling() {
     );
 }
 
-/// Each element of a tree is held to the ceiling on its own text, and the
+/// Each element of a tree is held to the limit on its own text, and the
 /// text of the elements in it is theirs.
 #[test]
-fn the_text_of_one_element_is_no_longer_than_the_field_ceiling() {
+fn the_text_of_one_element_is_no_longer_than_the_field_limit() {
     let text = "<a>ab&amp;c<b>cd</b></a>";
     assert_eq!(held(&tree(text), text, 4), Ok(()));
     let long = "<a>\nab<b>cd</b>\nc&amp;c</a>";
@@ -138,7 +135,7 @@ fn a_tree_answers_what_it_states_and_its_currency() {
 
 #[test]
 fn every_other_refusal_of_the_reader_is_malformed() {
-    let ceilings = Ceilings::default();
+    let limits = Limits::default();
     let cases = [
         "<a b='1' b='2'/>",
         "<a>&#0;</a>",
@@ -150,7 +147,7 @@ fn every_other_refusal_of_the_reader_is_malformed() {
     ];
     for text in cases {
         assert!(
-            matches!(refusal(text, &ceilings), Error::Malformed { .. }),
+            matches!(refusal(text, &limits), Error::Malformed { .. }),
             "{text:?}"
         );
     }

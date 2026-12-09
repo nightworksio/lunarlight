@@ -20,40 +20,40 @@ use std::io;
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Error {
-    /// The input is longer than [`Ceilings::bytes`](crate::Ceilings::bytes).
+    /// The input is longer than [`Limits::bytes`](crate::Limits::bytes).
     TooLarge {
-        /// The ceiling, in bytes.
+        /// The limit, in bytes.
         limit: usize,
     },
-    /// One line is longer than [`Ceilings::line`](crate::Ceilings::line).
+    /// One line is longer than [`Limits::line`](crate::Limits::line).
     LineTooLong {
-        /// The line that ran past the ceiling.
+        /// The line that ran past the limit.
         line: usize,
-        /// The ceiling, in bytes.
+        /// The limit, in bytes.
         limit: usize,
     },
-    /// The file has more lines than [`Ceilings::lines`](crate::Ceilings::lines).
+    /// The file has more lines than [`Limits::lines`](crate::Limits::lines).
     TooManyLines {
-        /// The ceiling, in lines.
+        /// The limit, in lines.
         limit: usize,
     },
     /// One field, gathered over its continuation lines, is longer than
-    /// [`Ceilings::field`](crate::Ceilings::field).
+    /// [`Limits::field`](crate::Limits::field).
     FieldTooLong {
-        /// The line the field passed the ceiling on.
+        /// The line the field passed the limit on.
         line: usize,
-        /// The ceiling, in bytes.
+        /// The limit, in bytes.
         limit: usize,
     },
     /// The file holds more entries than
-    /// [`Ceilings::entries`](crate::Ceilings::entries).
+    /// [`Limits::entries`](crate::Limits::entries).
     TooManyEntries {
-        /// The ceiling, in entries.
+        /// The limit, in entries.
         limit: usize,
     },
-    /// The XML nests deeper than [`Ceilings::depth`](crate::Ceilings::depth).
+    /// The XML nests deeper than [`Limits::depth`](crate::Limits::depth).
     TooDeep {
-        /// The ceiling, in elements.
+        /// The limit, in elements.
         limit: usize,
     },
     /// The stream the input came from failed while it was read.

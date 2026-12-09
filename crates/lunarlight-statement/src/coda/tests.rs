@@ -1,7 +1,7 @@
 use jiff::civil::date;
 
 use super::*;
-use crate::ceiling::Ceilings;
+use crate::limit::Limits;
 use crate::model::{Counterparty, Remark};
 use crate::testing::raw;
 
@@ -751,43 +751,35 @@ fn a_two_digit_year_is_read_around_the_year_of_the_reading() {
 }
 
 #[test]
-fn the_ceilings_are_held() {
+fn the_limits_are_held() {
     let two = file(&around(&[
         movement("0001", "0000", "0", "000000000012340", &[]),
         movement("0002", "0000", "0", "000000000012340", &[]),
     ]));
-    let with = |ceilings: Ceilings| {
-        read(
-            two.as_bytes(),
-            &Options {
-                ceilings,
-                year: 2026,
-            },
-        )
-    };
-    let entries = with(Ceilings {
+    let with = |limits: Limits| read(two.as_bytes(), &Options { limits, year: 2026 });
+    let entries = with(Limits {
         entries: 1,
-        ..Ceilings::default()
+        ..Limits::default()
     });
     assert_eq!(entries, Err(Error::TooManyEntries { limit: 1 }));
-    let exact = with(Ceilings {
+    let exact = with(Limits {
         entries: 2,
-        ..Ceilings::default()
+        ..Limits::default()
     });
     assert_eq!(exact.map(|read| read[0].entries.len()), Ok(2));
-    let bytes = with(Ceilings {
+    let bytes = with(Limits {
         bytes: 100,
-        ..Ceilings::default()
+        ..Limits::default()
     });
     assert_eq!(bytes, Err(Error::TooLarge { limit: 100 }));
-    let lines = with(Ceilings {
+    let lines = with(Limits {
         lines: 3,
-        ..Ceilings::default()
+        ..Limits::default()
     });
     assert_eq!(lines, Err(Error::TooManyLines { limit: 3 }));
-    let line = with(Ceilings {
+    let line = with(Limits {
         line: 100,
-        ..Ceilings::default()
+        ..Limits::default()
     });
     assert_eq!(
         line,

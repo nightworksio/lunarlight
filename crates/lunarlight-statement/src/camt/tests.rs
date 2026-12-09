@@ -1,7 +1,7 @@
 use jiff::civil::date;
 
 use super::*;
-use crate::ceiling::Ceilings;
+use crate::limit::Limits;
 use crate::model::Entry;
 use crate::money::Money;
 use crate::testing::moves;
@@ -368,49 +368,41 @@ fn a_document_that_is_cut_off_is_malformed() {
 }
 
 #[test]
-fn the_ceilings_are_held() {
+fn the_limits_are_held() {
     let two = statement_of(&format!(
         "{}{}",
         entry("CRDT", "1.00", ""),
         entry("CRDT", "2.00", "<Sts>PDNG</Sts>")
     ));
-    let with = |ceilings: Ceilings| {
-        read(
-            two.as_bytes(),
-            &Options {
-                ceilings,
-                year: 2026,
-            },
-        )
-    };
-    let entries = with(Ceilings {
+    let with = |limits: Limits| read(two.as_bytes(), &Options { limits, year: 2026 });
+    let entries = with(Limits {
         entries: 1,
-        ..Ceilings::default()
+        ..Limits::default()
     });
     assert_eq!(entries, Err(Error::TooManyEntries { limit: 1 }));
-    let exact = with(Ceilings {
+    let exact = with(Limits {
         entries: 2,
-        ..Ceilings::default()
+        ..Limits::default()
     });
     assert_eq!(exact.map(|read| read.len()), Ok(1));
-    let bytes = with(Ceilings {
+    let bytes = with(Limits {
         bytes: 100,
-        ..Ceilings::default()
+        ..Limits::default()
     });
     assert_eq!(bytes, Err(Error::TooLarge { limit: 100 }));
-    let depth = with(Ceilings {
+    let depth = with(Limits {
         depth: 4,
-        ..Ceilings::default()
+        ..Limits::default()
     });
     assert_eq!(depth, Err(Error::TooDeep { limit: 4 }));
-    let deep_enough = with(Ceilings {
+    let deep_enough = with(Limits {
         depth: 6,
-        ..Ceilings::default()
+        ..Limits::default()
     });
     assert_eq!(deep_enough.map(|read| read.len()), Ok(1));
-    let field = with(Ceilings {
+    let field = with(Limits {
         field: 3,
-        ..Ceilings::default()
+        ..Limits::default()
     });
     assert_eq!(field, Err(Error::FieldTooLong { line: 4, limit: 3 }));
 }

@@ -64,9 +64,9 @@
 use jiff::civil::Date;
 
 use crate::amount;
-use crate::ceiling::Options;
 use crate::date;
 use crate::error::Error;
+use crate::limit::Options;
 use crate::model::{Account, Balance, Direction, Entry, Period, Statement};
 use crate::money::{Currency, Money};
 use crate::text::{decode, reference, stated};
@@ -311,9 +311,9 @@ impl Reading<'_> {
     /// Record `2.1`: a movement.
     fn movement(&mut self, record: &Record) -> Result<(), Error> {
         let (line, around) = (record.line, self.options.year);
-        // Counts of entries stop at the ceiling, far below `usize`.
+        // Counts of entries stop at the limit, far below `usize`.
         self.entries = self.entries.saturating_add(1);
-        self.options.ceilings.admit_entries(self.entries)?;
+        self.options.limits.admit_entries(self.entries)?;
         let open = self.current(line)?;
         let amount = record.amount(33, open.currency)?;
         let value = record.day(48, around)?;
@@ -344,7 +344,7 @@ impl Reading<'_> {
             details: 0,
         };
         if detail == MAIN {
-            // Sums of `i64` amounts, as many as the entry ceiling allows,
+            // Sums of `i64` amounts, as many as the entry limit allows,
             // stay far inside an `i128`.
             let moved = i128::from(amount.minor());
             if debit {
@@ -470,10 +470,10 @@ impl Reading<'_> {
 /// statement without its trailer, and a part or a detail whose movement is
 /// not before it. [`Error::BadTotal`] when a statement disagrees with its
 /// trailer. [`Error::NoAccount`] for a record before the account is
-/// stated, an error of a ceiling when the file passes one, and otherwise
+/// stated, an error of a limit when the file passes one, and otherwise
 /// the error of the field that could not be read, with its line.
 pub fn read(bytes: &[u8], options: &Options) -> Result<Vec<Statement>, Error> {
-    options.ceilings.admit(bytes)?;
+    options.limits.admit(bytes)?;
     let text = decode(bytes);
     let mut reading = Reading {
         options,
@@ -486,7 +486,7 @@ pub fn read(bytes: &[u8], options: &Options) -> Result<Vec<Statement>, Error> {
     for (index, line) in text.lines().enumerate() {
         // Fewer lines than bytes, so one more is never past `usize`.
         let number = index.saturating_add(1);
-        options.ceilings.admit_line(number, line)?;
+        options.limits.admit_line(number, line)?;
         if line.trim().is_empty() {
             continue;
         }

@@ -13,7 +13,7 @@ person exported. It logs in nowhere.
 ## What a reader promises
 
 - **It does not panic and it does not grow without bound.** A file is
-  untrusted. Every reader holds it to `Ceilings`, counts amounts with
+  untrusted. Every reader holds it to `Limits`, counts amounts with
   checked arithmetic, and answers anything it cannot read with an
   `Error`.
 - **It says where, never what.** An `Error` carries a line number or a

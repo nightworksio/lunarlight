@@ -1,6 +1,0 @@
-{
-  "component": "statement",
-  "case": "options/ceiling-with-a-fraction",
-  "input": { "op": "options", "year": 2026, "ceilings": { "line": 1.5 } },
-  "expect": { "ok": "a ceiling is a whole number of zero or more" }
-}

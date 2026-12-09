@@ -6,7 +6,7 @@
     "format": "revolut-csv",
     "file": "states-and-fees.csv",
     "year": 2026,
-    "ceilings": {
+    "limits": {
       "entries": 4
     }
   },

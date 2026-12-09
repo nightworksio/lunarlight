@@ -3,20 +3,20 @@
 //! A cap on an upload is a cap on the file, not on what the file expands
 //! into: one line of two million cells, or sixty thousand entries, fits
 //! under ten megabytes and exhausts a phone's heap. So each thing that grows
-//! with the input has a ceiling of its own, and a file past one is refused
-//! with the ceiling named, before the reader has built anything from it.
+//! with the input has a limit of its own, and a file past one is refused
+//! with the limit named, before the reader has built anything from it.
 
 use std::fmt;
 use std::io::Read;
 
 use crate::error::Error;
 
-/// The ceilings a reader holds a file to.
+/// The limits a reader holds a file to.
 ///
 /// The defaults fit every statement a bank exports for one account over
 /// several years. A caller with a larger file raises the one it needs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Ceilings {
+pub struct Limits {
     /// The most bytes a file may have. Everything a reader builds is a
     /// bounded multiple of this, because nothing in a file expands: no
     /// entity is resolved and no reference is followed.
@@ -38,7 +38,7 @@ pub struct Ceilings {
     pub depth: usize,
 }
 
-impl Default for Ceilings {
+impl Default for Limits {
     fn default() -> Self {
         Self {
             bytes: 16 * 1024 * 1024,
@@ -51,21 +51,21 @@ impl Default for Ceilings {
     }
 }
 
-impl Ceilings {
-    /// Lowers or raises the ceiling called `name` to `limit`: `bytes`,
+impl Limits {
+    /// Lowers or raises the limit called `name` to `most`: `bytes`,
     /// `line`, `lines`, `field`, `entries` or `depth`, as the fields are
     /// called.
     ///
-    /// This is how a caller that is handed ceilings by name, such as a
+    /// This is how a caller that is handed limits by name, such as a
     /// binding to another language, sets them, so that a name there is not
     /// is refused in the same words in every language.
     ///
     /// # Errors
     ///
-    /// [`NoSuchCeiling`] when `name` is none of the six, and the ceilings
+    /// [`NoSuchLimit`] when `name` is none of the six, and the limits
     /// are then as they were.
-    pub fn set(&mut self, name: &str, limit: usize) -> Result<(), NoSuchCeiling> {
-        let ceiling = match name {
+    pub fn set(&mut self, name: &str, most: usize) -> Result<(), NoSuchLimit> {
+        let slot = match name {
             "bytes" => &mut self.bytes,
             "line" => &mut self.line,
             "lines" => &mut self.lines,
@@ -73,12 +73,12 @@ impl Ceilings {
             "entries" => &mut self.entries,
             "depth" => &mut self.depth,
             _ => {
-                return Err(NoSuchCeiling {
+                return Err(NoSuchLimit {
                     name: name.to_owned(),
                 });
             }
         };
-        *ceiling = limit;
+        *slot = most;
         Ok(())
     }
 
@@ -86,10 +86,10 @@ impl Ceilings {
     /// over: a whole number, or `None` where what it was handed is no whole
     /// number at all, such as a text or a fraction.
     ///
-    /// A ceiling is a whole number of zero or more. One past what this
-    /// platform counts to is no ceiling a file can reach, and is held as
+    /// A limit is a whole number of zero or more. One past what this
+    /// platform counts to is no limit a file can reach, and is held as
     /// the most it counts to. Every language refuses the rest in the same
-    /// words, and looks at a ceiling's limit before its name.
+    /// words, and looks at a limit's value before its name.
     ///
     /// # Errors
     ///
@@ -105,11 +105,11 @@ impl Ceilings {
     /// more than [`bytes`](Self::bytes).
     ///
     /// This is how a file reaches a reader from a stream: no more than the
-    /// ceiling and one byte is ever held, however much the stream has.
+    /// limit and one byte is ever held, however much the stream has.
     ///
     /// # Errors
     ///
-    /// [`Error::TooLarge`] when the stream is longer than the ceiling, and
+    /// [`Error::TooLarge`] when the stream is longer than the limit, and
     /// [`Error::Unreadable`] when it fails.
     pub fn read(&self, input: impl Read) -> Result<Vec<u8>, Error> {
         let most = u64::try_from(self.bytes)
@@ -126,7 +126,7 @@ impl Ceilings {
 
     /// Refuses `bytes` when they are more than [`bytes`](Self::bytes). Every
     /// reader asks this first, so a slice handed over directly is held to
-    /// the same ceiling as a stream.
+    /// the same limit as a stream.
     pub(crate) const fn admit(&self, bytes: &[u8]) -> Result<(), Error> {
         if bytes.len() > self.bytes {
             return Err(Error::TooLarge { limit: self.bytes });
@@ -162,22 +162,22 @@ impl Ceilings {
     }
 }
 
-/// A ceiling was named that there is not.
+/// A limit was named that there is not.
 ///
 /// It is the caller's mistake and says nothing of a file. Its message
 /// quotes the name as Rust's `{:?}` writes a string, so a name with a
 /// control character in it is seen for what it is, and every language
 /// writes the same message for it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NoSuchCeiling {
+pub struct NoSuchLimit {
     name: String,
 }
 
-impl NoSuchCeiling {
+impl NoSuchLimit {
     /// The name of this refusal, the same in every language.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
-        "no_such_ceiling"
+        "no_such_limit"
     }
 
     /// The name that was given.
@@ -187,15 +187,15 @@ impl NoSuchCeiling {
     }
 }
 
-impl fmt::Display for NoSuchCeiling {
+impl fmt::Display for NoSuchLimit {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "there is no ceiling {:?}", self.name)
+        write!(f, "there is no limit {:?}", self.name)
     }
 }
 
-impl std::error::Error for NoSuchCeiling {}
+impl std::error::Error for NoSuchLimit {}
 
-/// A ceiling was given a limit that is no whole number of zero or more.
+/// A limit was given a value that is no whole number of zero or more.
 ///
 /// It is the caller's mistake and says nothing of a file. Its message does
 /// not repeat what was given, which a binding may have been handed as
@@ -213,7 +213,7 @@ impl NotALimit {
 
 impl fmt::Display for NotALimit {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("a ceiling is a whole number of zero or more")
+        f.write_str("a limit is a whole number of zero or more")
     }
 }
 
@@ -245,8 +245,8 @@ impl std::error::Error for YearOutOfReach {}
 /// What a reader is told besides the file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Options {
-    /// The ceilings the file is held to.
-    pub ceilings: Ceilings,
+    /// The limits the file is held to.
+    pub limits: Limits,
     /// The year the file is read in. MT940 and CODA write a year in two
     /// digits, and it is read as the one within fifty years of this. A
     /// component reads no clock, so the caller says which year it is.
@@ -260,22 +260,22 @@ impl Options {
     /// The latest year a reader reads in.
     pub const LATEST_YEAR: i16 = i16::MAX;
 
-    /// The default ceilings, for a file read in `year`.
+    /// The default limits, for a file read in `year`.
     #[must_use]
     pub fn in_year(year: i16) -> Self {
         Self {
-            ceilings: Ceilings::default(),
+            limits: Limits::default(),
             year,
         }
     }
 
-    /// The default ceilings, for a file read in `year` as a binding to
+    /// The default limits, for a file read in `year` as a binding to
     /// another language hands it over: a whole number, or `None` where what
     /// it was handed is no whole number at all.
     ///
     /// This is how such a caller takes a year, so that one a reader does not
     /// read in is refused in the same words in every language. A year is
-    /// looked at before the ceilings and the format.
+    /// looked at before the limits and the format.
     ///
     /// # Errors
     ///
@@ -302,50 +302,44 @@ mod tests {
         }
     }
 
-    fn small() -> Ceilings {
-        Ceilings {
+    fn small() -> Limits {
+        Limits {
             bytes: 4,
-            ..Ceilings::default()
+            ..Limits::default()
         }
     }
 
-    fn tight() -> Ceilings {
-        Ceilings {
+    fn tight() -> Limits {
+        Limits {
             line: 3,
             lines: 2,
             entries: 1,
-            ..Ceilings::default()
+            ..Limits::default()
         }
     }
 
     #[test]
     fn the_defaults_fit_years_of_one_account() {
-        let ceilings = Ceilings::default();
-        assert_eq!(ceilings.bytes, 16_777_216);
-        assert_eq!(ceilings.line, 65_536);
-        assert_eq!(ceilings.lines, 100_000);
-        assert_eq!(ceilings.field, 16_384);
-        assert_eq!(ceilings.entries, 20_000);
-        assert_eq!(ceilings.depth, 64);
-        assert_eq!(
-            Options::in_year(2026),
-            Options {
-                ceilings,
-                year: 2026
-            }
-        );
+        let limits = Limits::default();
+        assert_eq!(limits.bytes, 16_777_216);
+        assert_eq!(limits.line, 65_536);
+        assert_eq!(limits.lines, 100_000);
+        assert_eq!(limits.field, 16_384);
+        assert_eq!(limits.entries, 20_000);
+        assert_eq!(limits.depth, 64);
+        assert_eq!(Options::in_year(2026), Options { limits, year: 2026 });
     }
 
     #[test]
-    fn a_ceiling_is_set_by_its_name_and_a_name_there_is_not_is_refused_quoted() {
-        let mut ceilings = Ceilings::default();
+    fn a_limit_is_set_by_its_name_and_a_name_there_is_not_is_refused_quoted() {
+        let mut limits = Limits::default();
         for (at, name) in ["bytes", "line", "lines", "field", "entries", "depth"]
             .into_iter()
             .enumerate()
         {
-            assert_eq!(ceilings.set(name, at), Ok(()));
+            assert_eq!(limits.set(name, at), Ok(()));
         }
-        let expected = Ceilings {
+        let expected = Limits {
             bytes: 0,
             line: 1,
             lines: 2,
@@ -353,34 +347,34 @@ mod tests {
             entries: 4,
             depth: 5,
         };
-        assert_eq!(ceilings, expected);
+        assert_eq!(limits, expected);
         for (name, said) in [
-            ("pages", r#"there is no ceiling "pages""#),
-            ("Bytes", r#"there is no ceiling "Bytes""#),
-            ("line\u{7}", r#"there is no ceiling "line\u{7}""#),
-            ("\"de\\pth\"\n", r#"there is no ceiling "\"de\\pth\"\n""#),
-            ("", r#"there is no ceiling """#),
+            ("pages", r#"there is no limit "pages""#),
+            ("Bytes", r#"there is no limit "Bytes""#),
+            ("line\u{7}", r#"there is no limit "line\u{7}""#),
+            ("\"de\\pth\"\n", r#"there is no limit "\"de\\pth\"\n""#),
+            ("", r#"there is no limit """#),
         ] {
-            let refused = ceilings.set(name, 9).unwrap_err();
-            assert_eq!(refused.kind(), "no_such_ceiling");
+            let refused = limits.set(name, 9).unwrap_err();
+            assert_eq!(refused.kind(), "no_such_limit");
             assert_eq!(refused.name(), name);
             assert_eq!(refused.to_string(), said);
         }
-        assert_eq!(ceilings, expected, "a refused name changes nothing");
+        assert_eq!(limits, expected, "a refused name changes nothing");
     }
 
     #[test]
     fn a_limit_is_a_whole_number_of_zero_or_more_and_one_too_large_to_count_is_the_most() {
-        assert_eq!(Ceilings::limit(Some(0)), Ok(0));
-        assert_eq!(Ceilings::limit(Some(64)), Ok(64));
+        assert_eq!(Limits::limit(Some(0)), Ok(0));
+        assert_eq!(Limits::limit(Some(64)), Ok(64));
         let most = usize::try_from(i64::MAX).unwrap_or(usize::MAX);
-        assert_eq!(Ceilings::limit(Some(i64::MAX)), Ok(most));
+        assert_eq!(Limits::limit(Some(i64::MAX)), Ok(most));
         for refused in [None, Some(-1), Some(i64::MIN)] {
-            let refused = Ceilings::limit(refused).unwrap_err();
+            let refused = Limits::limit(refused).unwrap_err();
             assert_eq!(refused.kind(), "not_a_limit");
             assert_eq!(
                 refused.to_string(),
-                "a ceiling is a whole number of zero or more"
+                "a limit is a whole number of zero or more"
             );
         }
     }
@@ -406,7 +400,7 @@ mod tests {
     }
 
     #[test]
-    fn a_stream_is_read_up_to_the_ceiling_and_refused_one_byte_past_it() {
+    fn a_stream_is_read_up_to_the_limit_and_refused_one_byte_past_it() {
         assert_eq!(small().read(&b"abcd"[..]), Ok(b"abcd".to_vec()));
         assert_eq!(small().read(&b""[..]), Ok(Vec::new()));
         assert_eq!(
@@ -420,10 +414,10 @@ mod tests {
     }
 
     #[test]
-    fn a_ceiling_no_stream_can_reach_refuses_nothing() {
-        let unbounded = Ceilings {
+    fn a_limit_no_stream_can_reach_refuses_nothing() {
+        let unbounded = Limits {
             bytes: usize::MAX,
-            ..Ceilings::default()
+            ..Limits::default()
         };
         assert_eq!(unbounded.read(&b"abcde"[..]), Ok(b"abcde".to_vec()));
     }
@@ -437,7 +431,7 @@ mod tests {
     }
 
     #[test]
-    fn a_slice_is_held_to_the_same_ceiling_as_a_stream() {
+    fn a_slice_is_held_to_the_same_limit_as_a_stream() {
         assert_eq!(small().admit(b"abcd"), Ok(()));
         assert_eq!(small().admit(b"abcde"), Err(Error::TooLarge { limit: 4 }));
     }

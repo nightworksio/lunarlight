@@ -1,7 +1,7 @@
 use jiff::civil::date;
 
 use super::*;
-use crate::ceiling::Ceilings;
+use crate::limit::Limits;
 use crate::model::{Direction, Remark};
 
 const PROFILE: Named<'static> = Named {
@@ -422,35 +422,27 @@ fn a_row_in_a_state_that_is_not_booked_is_left_out_and_counted() {
 }
 
 #[test]
-fn the_ceilings_are_held() {
+fn the_limits_are_held() {
     let text = "Date,Amount\n2026-04-01,1.00\n2026-04-02,2.00\n";
-    let with = |ceilings: Ceilings| {
-        Named::PLAIN.read(
-            text.as_bytes(),
-            &Options {
-                ceilings,
-                year: 2026,
-            },
-        )
-    };
-    let entries = with(Ceilings {
+    let with = |limits: Limits| Named::PLAIN.read(text.as_bytes(), &Options { limits, year: 2026 });
+    let entries = with(Limits {
         entries: 1,
-        ..Ceilings::default()
+        ..Limits::default()
     });
     assert_eq!(entries, Err(Error::TooManyEntries { limit: 1 }));
-    let exact = with(Ceilings {
+    let exact = with(Limits {
         entries: 2,
-        ..Ceilings::default()
+        ..Limits::default()
     });
     assert_eq!(exact.map(|read| read[0].entries.len()), Ok(2));
-    let bytes = with(Ceilings {
+    let bytes = with(Limits {
         bytes: 10,
-        ..Ceilings::default()
+        ..Limits::default()
     });
     assert_eq!(bytes, Err(Error::TooLarge { limit: 10 }));
-    let lines = with(Ceilings {
+    let lines = with(Limits {
         lines: 2,
-        ..Ceilings::default()
+        ..Limits::default()
     });
     assert_eq!(lines, Err(Error::TooManyLines { limit: 2 }));
 }

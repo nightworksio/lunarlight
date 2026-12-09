@@ -1,6 +1,0 @@
-{
-  "component": "statement",
-  "case": "options/no-such-ceiling-with-a-control-character",
-  "input": { "op": "options", "year": 2026, "ceilings": { "line\u0007\"\\": 1 } },
-  "expect": { "ok": "there is no ceiling \"line\\u{7}\\\"\\\\\"" }
-}

@@ -1,0 +1,6 @@
+{
+  "component": "statement",
+  "case": "options/limit-of-true",
+  "input": { "op": "options", "year": 2026, "limits": { "entries": true } },
+  "expect": { "ok": "a limit is a whole number of zero or more" }
+}

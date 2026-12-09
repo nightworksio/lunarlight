@@ -3,21 +3,21 @@
 //!
 //! The first byte chooses the reader, from `Format::ALL` or the one that
 //! detects the format first, the year the file is read in, and whether the
-//! file is held to the default ceilings or to ceilings small enough for the
+//! file is held to the default limits or to limits small enough for the
 //! fuzzer to reach each of them. The rest is the file. Statements that are
 //! read are checked against their balances, which counts every amount again.
 
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use lunarlight_statement::{Ceilings, Format, Options, Statement, read};
+use lunarlight_statement::{Format, Limits, Options, Statement, read};
 
 /// Years around the edges of the fifty either side of now that a year in two
 /// digits is read within.
 const YEARS: [i16; 4] = [1970, 1999, 2026, 2050];
 
-/// Ceilings a short input reaches.
-const TIGHT: Ceilings = Ceilings {
+/// Limits a short input reaches.
+const TIGHT: Limits = Limits {
     bytes: 2048,
     line: 80,
     lines: 24,
@@ -31,8 +31,8 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     let options = Options {
-        ceilings: if choice & 0x10 == 0 {
-            Ceilings::default()
+        limits: if choice & 0x10 == 0 {
+            Limits::default()
         } else {
             TIGHT
         },

@@ -1,0 +1,6 @@
+{
+  "component": "statement",
+  "case": "options/no-such-limit-with-a-control-character",
+  "input": { "op": "options", "year": 2026, "limits": { "line\u0007\"\\": 1 } },
+  "expect": { "ok": "there is no limit \"line\\u{7}\\\"\\\\\"" }
+}

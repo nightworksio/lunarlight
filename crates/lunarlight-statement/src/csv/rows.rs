@@ -5,8 +5,8 @@
 //! very start: one further in is an inch mark or a typing error, and is
 //! kept as written.
 
-use crate::ceiling::Ceilings;
 use crate::error::Error;
+use crate::limit::Limits;
 
 /// One row of the file.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,15 +32,15 @@ impl Row {
 
 /// Every row of `text`, in the order of the file.
 ///
-/// The ceilings on the length of a row, the number of rows and the length
+/// The limits on the length of a row, the number of rows and the length
 /// of a cell are held here, so a file of one endless row is refused before
 /// anything is built from it.
 ///
 /// # Errors
 ///
-/// The error of the ceiling the file passes, and [`Error::Malformed`] for
+/// The error of the limit the file passes, and [`Error::Malformed`] for
 /// a quoted cell that never closes.
-pub(crate) fn rows(text: &str, delimiter: char, ceilings: &Ceilings) -> Result<Vec<Row>, Error> {
+pub(crate) fn rows(text: &str, delimiter: char, limits: &Limits) -> Result<Vec<Row>, Error> {
     let mut rows = Vec::new();
     let mut row = Row {
         line: 1,
@@ -85,21 +85,21 @@ pub(crate) fn rows(text: &str, delimiter: char, ceilings: &Ceilings) -> Result<V
         } else {
             cell.push(found);
         }
-        if rows.len() > ceilings.lines {
+        if rows.len() > limits.lines {
             return Err(Error::TooManyLines {
-                limit: ceilings.lines,
+                limit: limits.lines,
             });
         }
-        if length > ceilings.line {
+        if length > limits.line {
             return Err(Error::LineTooLong {
                 line: row.line,
-                limit: ceilings.line,
+                limit: limits.line,
             });
         }
-        if cell.len() > ceilings.field {
+        if cell.len() > limits.field {
             return Err(Error::FieldTooLong {
                 line: row.line,
-                limit: ceilings.field,
+                limit: limits.field,
             });
         }
     }
@@ -110,9 +110,9 @@ pub(crate) fn rows(text: &str, delimiter: char, ceilings: &Ceilings) -> Result<V
         row.cells.push(cell);
         rows.push(row);
     }
-    if rows.len() > ceilings.lines {
+    if rows.len() > limits.lines {
         return Err(Error::TooManyLines {
-            limit: ceilings.lines,
+            limit: limits.lines,
         });
     }
     Ok(rows)
@@ -123,17 +123,17 @@ mod tests {
     use super::*;
 
     fn cells(text: &str) -> Vec<Vec<String>> {
-        let rows = rows(text, ',', &Ceilings::default()).unwrap();
+        let rows = rows(text, ',', &Limits::default()).unwrap();
         rows.into_iter().map(|row| row.cells).collect()
     }
 
-    fn refusal(text: &str, ceilings: Ceilings) -> Error {
-        rows(text, ',', &ceilings).unwrap_err()
+    fn refusal(text: &str, limits: Limits) -> Error {
+        rows(text, ',', &limits).unwrap_err()
     }
 
     #[test]
     fn a_file_is_rows_of_cells_numbered_by_the_line_they_start_on() {
-        let read = rows("a,b\n\nc,\"d\ne\"\nf", ',', &Ceilings::default()).unwrap();
+        let read = rows("a,b\n\nc,\"d\ne\"\nf", ',', &Limits::default()).unwrap();
         let lines: Vec<usize> = read.iter().map(|row| row.line).collect();
         assert_eq!(lines, [1, 2, 3, 5]);
         assert_eq!(
@@ -171,13 +171,13 @@ mod tests {
 
     #[test]
     fn another_delimiter_cuts_the_same_way() {
-        let read = rows("a;b,c;\"d;e\"", ';', &Ceilings::default()).unwrap();
+        let read = rows("a;b,c;\"d;e\"", ';', &Limits::default()).unwrap();
         assert_eq!(read[0].cells, ["a", "b,c", "d;e"]);
     }
 
     #[test]
     fn a_row_says_whether_it_holds_anything_and_gives_no_cell_past_its_end() {
-        let read = rows(" , \nx,y", ',', &Ceilings::default()).unwrap();
+        let read = rows(" , \nx,y", ',', &Limits::default()).unwrap();
         assert!(read[0].blank());
         assert!(!read[1].blank());
         assert_eq!(
@@ -189,16 +189,16 @@ mod tests {
     #[test]
     fn a_quote_that_never_closes_is_malformed_on_the_line_its_row_starts() {
         assert_eq!(
-            refusal("a\nb,\"c\nd\n", Ceilings::default()),
+            refusal("a\nb,\"c\nd\n", Limits::default()),
             Error::Malformed { line: 2 }
         );
     }
 
     #[test]
-    fn the_ceilings_are_held() {
-        let lines = Ceilings {
+    fn the_limits_are_held() {
+        let lines = Limits {
             lines: 2,
-            ..Ceilings::default()
+            ..Limits::default()
         };
         assert_eq!(rows("a\nb\n", ',', &lines).map(|rows| rows.len()), Ok(2));
         assert_eq!(rows("a\nb", ',', &lines).map(|rows| rows.len()), Ok(2));
@@ -207,9 +207,9 @@ mod tests {
             Error::TooManyLines { limit: 2 }
         );
         assert_eq!(refusal("a\nb\nc", lines), Error::TooManyLines { limit: 2 });
-        let line = Ceilings {
+        let line = Limits {
             line: 4,
-            ..Ceilings::default()
+            ..Limits::default()
         };
         assert_eq!(rows("abc\nab,c", ',', &line).map(|rows| rows.len()), Ok(2));
         assert_eq!(
@@ -220,9 +220,9 @@ mod tests {
             refusal("abc\n\"b\nc\"", line),
             Error::LineTooLong { line: 2, limit: 4 }
         );
-        let field = Ceilings {
+        let field = Limits {
             field: 2,
-            ..Ceilings::default()
+            ..Limits::default()
         };
         assert_eq!(rows("ab,cd", ',', &field).map(|rows| rows.len()), Ok(1));
         assert_eq!(

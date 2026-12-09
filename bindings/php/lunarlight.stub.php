@@ -335,11 +335,11 @@ namespace Lunarlight\Native\Statement {
     final class Options
     {
         /**
-         * @param array<array-key, mixed> $ceilings
+         * @param array<array-key, mixed> $limits
          *
          * @throws \ValueError
          */
-        public function __construct(int $year, ?array $ceilings = null) {}
+        public function __construct(int $year, ?array $limits = null) {}
     }
 
     final class Reader

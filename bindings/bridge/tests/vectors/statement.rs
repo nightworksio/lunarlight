@@ -15,7 +15,7 @@ const VECTORS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/statem
 /// the year 0, as the crate's runner reads it.
 fn options(input: &Value) -> String {
     let mut options = json!({ "year": input.get("year").cloned().unwrap_or(json!(0)) });
-    for name in ["format", "ceilings"] {
+    for name in ["format", "limits"] {
         if let Some(given) = input.get(name) {
             options[name] = given.clone();
         }

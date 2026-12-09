@@ -1,6 +1,0 @@
-{
-  "component": "statement",
-  "case": "options/ceiling-before-format",
-  "input": { "op": "options", "format": "pdf", "year": 2026, "ceilings": { "pages": 1 } },
-  "expect": { "ok": "there is no ceiling \"pages\"" }
-}

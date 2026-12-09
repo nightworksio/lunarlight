@@ -1,0 +1,6 @@
+{
+  "component": "statement",
+  "case": "options/limit-below-zero",
+  "input": { "op": "options", "year": 2026, "limits": { "bytes": -1 } },
+  "expect": { "ok": "a limit is a whole number of zero or more" }
+}

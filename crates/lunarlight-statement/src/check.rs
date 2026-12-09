@@ -99,7 +99,7 @@ impl Statement {
             net = net.saturating_add(i128::from(amount.minor()));
         }
         // `net` is opening + entries - closing, and no file under the entry
-        // ceiling can take an i128 anywhere near its range, so neither the
+        // limit can take an i128 anywhere near its range, so neither the
         // sum nor its negation saturates.
         match i64::try_from(net.saturating_neg())
             .ok()

@@ -3,14 +3,14 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::ceiling::{NoSuchCeiling, NotALimit, YearOutOfReach};
 use crate::check::Unbalanced;
 use crate::error::Error;
 use crate::format::NoSuchFormat;
+use crate::limit::{NoSuchLimit, NotALimit, YearOutOfReach};
 
-/// What to do about a file that is larger than a ceiling.
+/// What to do about a file that is larger than a limit.
 const SHORTER: &str =
-    "Export a shorter period, or raise the ceiling if a file of this size is expected.";
+    "Export a shorter period, or raise the limit if a file of this size is expected.";
 
 /// What to do about a file that is not what it was read as.
 const WHICH: &str = "Check which export of the bank this file is, and read it as that.";
@@ -89,25 +89,25 @@ impl Explain for NoSuchFormat {
     }
 }
 
-/// A ceiling is named as its field is, and the names are few.
-impl Explain for NoSuchCeiling {
+/// A limit is named as its field is, and the names are few.
+impl Explain for NoSuchLimit {
     fn explain(&self, code: Code) -> Problem {
         Problem::new(
             code,
-            "There is no ceiling of a statement reader by the name given.",
+            "There is no limit of a statement reader by the name given.",
             UNMADE,
-            "Name one of the ceilings: bytes, line, lines, field, entries or depth.",
+            "Name one of the limits: bytes, line, lines, field, entries or depth.",
         )
         .with_detail(&self.to_string())
     }
 }
 
-/// A ceiling is a count, so nothing but a whole number holds one.
+/// A limit is a count, so nothing but a whole number holds one.
 impl Explain for NotALimit {
     fn explain(&self, code: Code) -> Problem {
         Problem::new(
             code,
-            "A ceiling of a statement reader is not a whole number.",
+            "A limit of a statement reader is not a whole number.",
             UNMADE,
             "Give it as a whole number of zero or more.",
         )
@@ -207,8 +207,8 @@ mod tests {
     #[test]
     fn what_a_reader_is_made_with_says_what_it_takes() {
         let format = "pdf".parse::<crate::Format>().unwrap_err();
-        let ceiling = crate::Ceilings::default().set("pages", 1).unwrap_err();
-        let limit = crate::Ceilings::limit(Some(-1)).unwrap_err();
+        let no_such = crate::Limits::default().set("pages", 1).unwrap_err();
+        let limit = crate::Limits::limit(Some(-1)).unwrap_err();
         let year = crate::Options::in_given_year(Some(40_000)).unwrap_err();
         for (problem, what, todo, detail) in [
             (
@@ -218,16 +218,16 @@ mod tests {
                 "there is no format \"pdf\"",
             ),
             (
-                ceiling.explain(REFUSED),
-                "There is no ceiling of a statement reader by the name given.",
-                "Name one of the ceilings: bytes, line, lines, field, entries or depth.",
-                "there is no ceiling \"pages\"",
+                no_such.explain(REFUSED),
+                "There is no limit of a statement reader by the name given.",
+                "Name one of the limits: bytes, line, lines, field, entries or depth.",
+                "there is no limit \"pages\"",
             ),
             (
                 limit.explain(REFUSED),
-                "A ceiling of a statement reader is not a whole number.",
+                "A limit of a statement reader is not a whole number.",
                 "Give it as a whole number of zero or more.",
-                "a ceiling is a whole number of zero or more",
+                "a limit is a whole number of zero or more",
             ),
             (
                 year.explain(REFUSED),

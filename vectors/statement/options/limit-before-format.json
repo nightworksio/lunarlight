@@ -1,0 +1,6 @@
+{
+  "component": "statement",
+  "case": "options/limit-before-format",
+  "input": { "op": "options", "format": "pdf", "year": 2026, "limits": { "pages": 1 } },
+  "expect": { "ok": "there is no limit \"pages\"" }
+}

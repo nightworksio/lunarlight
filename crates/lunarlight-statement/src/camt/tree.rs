@@ -10,18 +10,18 @@
 //!
 //! The document is read an event at a time. Only one element is ever held
 //! as a tree: an entry, a balance or the account, each of which is small
-//! and bounded by the ceilings.
+//! and bounded by the limits.
 
 use lunarlight_xml::{Element, Kind, Node, Options, Reader};
 
-use crate::ceiling::Ceilings;
 use crate::error::Error;
+use crate::limit::Limits;
 use crate::text::{line_of, stated};
 
-/// A reader at the start of `text`, nesting no deeper than the ceiling
+/// A reader at the start of `text`, nesting no deeper than the limit
 /// allows.
-pub(crate) fn reader<'t>(text: &'t str, ceilings: &Ceilings) -> Reader<'t> {
-    Reader::new(text, Options::new(ceilings.depth))
+pub(crate) fn reader<'t>(text: &'t str, limits: &Limits) -> Reader<'t> {
+    Reader::new(text, Options::new(limits.depth))
 }
 
 /// The error a document is refused with, in the words of this crate.
@@ -42,9 +42,9 @@ pub(crate) fn refused(error: lunarlight_xml::Error) -> Error {
 }
 
 /// Refuses `element` when it, or an element within it, holds more text
-/// directly than the field ceiling.
+/// directly than the field limit.
 ///
-/// The ceiling is on what one element of a tree holds. The elements that
+/// The limit is on what one element of a tree holds. The elements that
 /// are read as a stream, the document and a statement among them, hold
 /// little but the space between their children, and a statement with
 /// thousands of entries holds a lot of that.

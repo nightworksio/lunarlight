@@ -18,24 +18,24 @@
 //!           | "revolut-csv",
 //!   "file": "paged.mt940",
 //!   "year": 2026,
-//!   "ceilings": { "bytes": 64, "line": …, "lines": …, "field": …,
+//!   "limits": { "bytes": 64, "line": …, "lines": …, "field": …,
 //!                 "entries": …, "depth": … } }
 //! ```
 //!
 //! `file` is relative to the vector's own directory, and its bytes are the
 //! input as they are, line endings and encoding included. `year` is the
-//! year the file is read in, which settles a two-digit year. `ceilings` may
-//! be left out, and names only the ceilings a case lowers. `format` may be
+//! year the file is read in, which settles a two-digit year. `limits` may
+//! be left out, and names only the limits a case lowers. `format` may be
 //! left out of a `read` or a `check`, and the file is then read as the
 //! format it is detected to be.
 //!
 //! `options` asks about the options alone and takes no `file`: `expect` is
-//! `{ "ok": "<message>" }`, the message a year, a ceiling or a format is
+//! `{ "ok": "<message>" }`, the message a year, a limit or a format is
 //! refused with, a name there is not quoted as Rust's `{:?}` writes a
 //! string, or `{ "ok": null }` where the options are taken. Its `year` may be
-//! one no reader reads in, and its `ceilings` may name any ceiling with any
+//! one no reader reads in, and its `limits` may name any limit with any
 //! value, so that each refusal can be asked about. They are taken as
-//! `Options::in_given_year` and `Ceilings::limit` take what a binding is
+//! `Options::in_given_year` and `Limits::limit` take what a binding is
 //! handed.
 //!
 //! For `detect`, which takes only `file`, `expect` is `{ "ok": "<format>" }`
@@ -70,7 +70,7 @@ mod runner {
 
     use std::collections::BTreeMap;
 
-    use lunarlight_statement::{Ceilings, Error, Format, Options, Statement, detect};
+    use lunarlight_statement::{Error, Format, Limits, Options, Statement, detect};
     use lunarlight_testkit::vectors::answer_every;
     use serde::Deserialize;
     use serde_json::{Value, json};
@@ -95,7 +95,7 @@ mod runner {
         #[serde(default)]
         year: i64,
         #[serde(default)]
-        ceilings: BTreeMap<String, Value>,
+        limits: BTreeMap<String, Value>,
     }
 
     /// What is asked about the file.
@@ -114,11 +114,10 @@ mod runner {
         fn options(&self) -> Result<Options, String> {
             let mut options =
                 Options::in_given_year(Some(self.year)).map_err(|refused| refused.to_string())?;
-            for (name, limit) in &self.ceilings {
-                let limit =
-                    Ceilings::limit(limit.as_i64()).map_err(|refused| refused.to_string())?;
+            for (name, limit) in &self.limits {
+                let limit = Limits::limit(limit.as_i64()).map_err(|refused| refused.to_string())?;
                 options
-                    .ceilings
+                    .limits
                     .set(name, limit)
                     .map_err(|refused| refused.to_string())?;
             }

@@ -5,8 +5,8 @@
 //! `-` that ends a message. Some exporters wrap each message in the SWIFT
 //! envelope, `{1:…}{2:…}{4:` before it and `-}` after, and some do not.
 
-use crate::ceiling::Ceilings;
 use crate::error::Error;
+use crate::limit::Limits;
 
 /// One field of the file.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,16 +32,16 @@ fn opening(line: &str) -> Option<(&str, &str)> {
 
 /// Every field of `text`, in the order of the file.
 ///
-/// The ceilings on line length, line count and field length are held
+/// The limits on line length, line count and field length are held
 /// here, so a file of one endless line or of nothing but continuation
 /// lines is refused before anything is built from it.
-pub(crate) fn fields(text: &str, ceilings: &Ceilings) -> Result<Vec<Field>, Error> {
+pub(crate) fn fields(text: &str, limits: &Limits) -> Result<Vec<Field>, Error> {
     let mut found = Vec::new();
     let mut open: Option<Field> = None;
     for (index, raw) in text.lines().enumerate() {
         // Fewer lines than bytes, so one more is never past `usize`.
         let number = index.saturating_add(1);
-        ceilings.admit_line(number, raw)?;
+        limits.admit_line(number, raw)?;
         // Block 4 of the envelope holds the message, and its first field
         // may share the line with the block's opening.
         let (enveloped, line) = match raw.rsplit_once("{4:") {
@@ -63,11 +63,11 @@ pub(crate) fn fields(text: &str, ceilings: &Ceilings) -> Result<Vec<Field>, Erro
         }
         if open
             .as_ref()
-            .is_some_and(|field| field.content.len() > ceilings.field)
+            .is_some_and(|field| field.content.len() > limits.field)
         {
             return Err(Error::FieldTooLong {
                 line: number,
-                limit: ceilings.field,
+                limit: limits.field,
             });
         }
     }
@@ -85,7 +85,7 @@ mod tests {
     use super::*;
 
     fn pairs(text: &str) -> Vec<(String, String)> {
-        let fields = fields(text, &Ceilings::default()).unwrap();
+        let fields = fields(text, &Limits::default()).unwrap();
         fields
             .into_iter()
             .map(|field| (field.tag, field.content))
@@ -98,7 +98,7 @@ mod tests {
 
     #[test]
     fn each_tag_line_opens_a_field_numbered_by_its_line() {
-        let read = fields(":20:REF\n:25:ACCOUNT\n:28C:1/1\n", &Ceilings::default()).unwrap();
+        let read = fields(":20:REF\n:25:ACCOUNT\n:28C:1/1\n", &Limits::default()).unwrap();
         assert_eq!(
             read,
             vec![
@@ -185,52 +185,52 @@ mod tests {
 
     #[test]
     fn a_file_is_refused_past_its_line_count() {
-        let ceilings = Ceilings {
+        let limits = Limits {
             lines: 2,
-            ..Ceilings::default()
+            ..Limits::default()
         };
-        assert_eq!(fields("\n\n", &ceilings), Ok(Vec::new()));
+        assert_eq!(fields("\n\n", &limits), Ok(Vec::new()));
         assert_eq!(
-            fields("\n\n\n", &ceilings),
+            fields("\n\n\n", &limits),
             Err(Error::TooManyLines { limit: 2 })
         );
     }
 
     #[test]
     fn a_line_is_refused_past_its_length() {
-        let ceilings = Ceilings {
+        let limits = Limits {
             line: 8,
-            ..Ceilings::default()
+            ..Limits::default()
         };
-        assert_eq!(fields(":20:abcd", &ceilings).map(|read| read.len()), Ok(1));
+        assert_eq!(fields(":20:abcd", &limits).map(|read| read.len()), Ok(1));
         assert_eq!(
-            fields(":20:A\n:20:abcde", &ceilings),
+            fields(":20:A\n:20:abcde", &limits),
             Err(Error::LineTooLong { line: 2, limit: 8 })
         );
     }
 
     #[test]
-    fn a_field_is_refused_once_its_continuation_lines_pass_the_ceiling() {
-        let ceilings = Ceilings {
+    fn a_field_is_refused_once_its_continuation_lines_pass_the_limit() {
+        let limits = Limits {
             field: 5,
-            ..Ceilings::default()
+            ..Limits::default()
         };
         assert_eq!(
-            pairs_of(":86:ab\ncd", &ceilings),
+            pairs_of(":86:ab\ncd", &limits),
             Ok(vec![pair("86", "ab\ncd")])
         );
         assert_eq!(
-            fields(":86:ab\ncd\ne", &ceilings),
+            fields(":86:ab\ncd\ne", &limits),
             Err(Error::FieldTooLong { line: 3, limit: 5 })
         );
         assert_eq!(
-            fields(":20:A\n:86:abcdef", &ceilings),
+            fields(":20:A\n:86:abcdef", &limits),
             Err(Error::FieldTooLong { line: 2, limit: 5 })
         );
     }
 
-    fn pairs_of(text: &str, ceilings: &Ceilings) -> Result<Vec<(String, String)>, Error> {
-        let fields = fields(text, ceilings)?;
+    fn pairs_of(text: &str, limits: &Limits) -> Result<Vec<(String, String)>, Error> {
+        let fields = fields(text, limits)?;
         Ok(fields
             .into_iter()
             .map(|field| (field.tag, field.content))

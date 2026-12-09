@@ -40,8 +40,8 @@
 mod entry;
 mod tree;
 
-use crate::ceiling::Options;
 use crate::error::Error;
+use crate::limit::Options;
 use crate::model::{Account, Balance, Period, Remark, Statement};
 use crate::money::Currency;
 use crate::text::without_bom;
@@ -136,10 +136,10 @@ impl Reading<'_> {
     }
 
     /// The rest of the element `node` opened, read into a tree, with no
-    /// element in it holding more text than the field ceiling.
+    /// element in it holding more text than the field limit.
     fn tree<'t>(&self, source: &mut Reader<'t>, node: Element<'t>) -> Result<Element<'t>, Error> {
         let tree = source.complete(node).map_err(refused)?;
-        held(&tree, self.text, self.options.ceilings.field)?;
+        held(&tree, self.text, self.options.limits.field)?;
         Ok(tree)
     }
 
@@ -170,9 +170,9 @@ impl Reading<'_> {
                 }
             }
             "Ntry" => {
-                // Counts of entries stop at the ceiling, far below `usize`.
+                // Counts of entries stop at the limit, far below `usize`.
                 self.entries = self.entries.saturating_add(1);
-                self.options.ceilings.admit_entries(self.entries)?;
+                self.options.limits.admit_entries(self.entries)?;
                 match entry::read(node, &self.context())? {
                     Some(entries) => statement.entries.extend(entries),
                     None => open.not_booked = open.not_booked.saturating_add(1),
@@ -221,16 +221,16 @@ impl Reading<'_> {
 /// [`Error::NotText`] when the bytes are not UTF-8, [`Error::NotThisFormat`]
 /// when they are not XML or the document is not one of the three messages,
 /// [`Error::Dtd`] and [`Error::Entity`] for a document type and for a
-/// reference to anything one would declare, an error of a ceiling when the
+/// reference to anything one would declare, an error of a limit when the
 /// file passes one, and otherwise the error of the element that could not
 /// be read, with its line.
 pub fn read(bytes: &[u8], options: &Options) -> Result<Vec<Statement>, Error> {
-    options.ceilings.admit(bytes)?;
+    options.limits.admit(bytes)?;
     let text = without_bom(std::str::from_utf8(bytes).map_err(|_| Error::NotText)?);
     if !text.trim_start().starts_with('<') {
         return Err(Error::NotThisFormat);
     }
-    let mut source = reader(text, &options.ceilings);
+    let mut source = reader(text, &options.limits);
     let mut reading = Reading {
         options,
         text,

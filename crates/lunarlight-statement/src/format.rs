@@ -10,10 +10,10 @@ use std::str::FromStr;
 
 use serde::{Serialize, Serializer};
 
-use crate::ceiling::Options;
 use crate::csv::rows::{Row, rows};
 use crate::csv::{Named, Positional};
 use crate::error::Error;
+use crate::limit::Options;
 use crate::model::Statement;
 use crate::text::decode;
 use crate::{camt, coda, mt940, paypal};
@@ -223,7 +223,7 @@ pub fn detect(bytes: &[u8]) -> Option<Format> {
     if coda::heads(first) {
         return Some(Format::Coda);
     }
-    let rows = rows(head, ',', &Options::in_year(0).ceilings).ok()?;
+    let rows = rows(head, ',', &Options::in_year(0).limits).ok()?;
     csv(rows.iter().find(|row| !row.blank())?)
 }
 

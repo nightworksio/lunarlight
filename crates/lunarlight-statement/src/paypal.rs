@@ -47,10 +47,10 @@
 use jiff::civil::Date;
 
 use crate::amount;
-use crate::ceiling::Options;
 use crate::csv::rows::{Row, rows};
 use crate::date;
 use crate::error::Error;
+use crate::limit::Options;
 use crate::model::{Counterparty, Entry, Remark, Statement};
 use crate::money::{Currency, Money};
 use crate::text::{decode, stated};
@@ -392,11 +392,11 @@ pub(crate) fn speaks(header: &Row) -> bool {
 /// [`Error::UnsupportedLanguage`] when it is PayPal's in a language this
 /// crate has no profile for, [`Error::UnknownEvent`] for a row of an event
 /// the profile does not know, [`Error::RaggedRow`] for a row that is not as
-/// wide as the header, and an error of a ceiling when the file passes one.
+/// wide as the header, and an error of a limit when the file passes one.
 pub fn read(bytes: &[u8], options: &Options) -> Result<Vec<Statement>, Error> {
-    options.ceilings.admit(bytes)?;
+    options.limits.admit(bytes)?;
     let text = decode(bytes);
-    let rows = rows(&text, ',', &options.ceilings)?;
+    let rows = rows(&text, ',', &options.limits)?;
     let mut rows = rows.iter().filter(|row| !row.blank());
     let header = rows.next().ok_or(Error::NotThisFormat)?;
     // PayPal pads some headers with a space, and not the same ones in
@@ -419,7 +419,7 @@ pub fn read(bytes: &[u8], options: &Options) -> Result<Vec<Statement>, Error> {
     let mut held = 0_usize;
     for (count, row) in rows.enumerate() {
         // Fewer rows than bytes, so one more is never past `usize`.
-        options.ceilings.admit_entries(count.saturating_add(1))?;
+        options.limits.admit_entries(count.saturating_add(1))?;
         if row.cells.len() != header.cells.len() {
             return Err(Error::RaggedRow { line: row.line });
         }

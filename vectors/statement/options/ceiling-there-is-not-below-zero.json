@@ -1,6 +1,0 @@
-{
-  "component": "statement",
-  "case": "options/ceiling-there-is-not-below-zero",
-  "input": { "op": "options", "year": 2026, "ceilings": { "pages": -1 } },
-  "expect": { "ok": "a ceiling is a whole number of zero or more" }
-}

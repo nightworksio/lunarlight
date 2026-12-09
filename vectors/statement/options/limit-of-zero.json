@@ -1,0 +1,6 @@
+{
+  "component": "statement",
+  "case": "options/limit-of-zero",
+  "input": { "op": "options", "year": 2026, "limits": { "bytes": 0 } },
+  "expect": { "ok": null }
+}

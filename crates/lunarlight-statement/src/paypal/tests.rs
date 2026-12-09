@@ -1,5 +1,5 @@
 use super::*;
-use crate::ceiling::Ceilings;
+use crate::limit::Limits;
 use crate::model::Direction;
 use crate::testing::money;
 
@@ -587,7 +587,7 @@ fn optional_columns_may_be_missing_from_the_file() {
 }
 
 #[test]
-fn a_ragged_row_and_the_ceilings_refuse_the_file() {
+fn a_ragged_row_and_the_limits_refuse_the_file() {
     let ragged = format!("{}\"4/3/2026\",\"10:00:00\"\n", payment_ok());
     assert_eq!(attempt(&ragged), Err(Error::RaggedRow { line: 3 }));
     let two = format!(
@@ -595,33 +595,25 @@ fn a_ragged_row_and_the_ceilings_refuse_the_file() {
         payment_ok(),
         row(["4/3/2026", "", "Hold", "EUR", "1,00", "", "", "", ""])
     );
-    let with = |ceilings: Ceilings| {
-        read(
-            two.as_bytes(),
-            &Options {
-                ceilings,
-                year: 2026,
-            },
-        )
-    };
-    let entries = with(Ceilings {
+    let with = |limits: Limits| read(two.as_bytes(), &Options { limits, year: 2026 });
+    let entries = with(Limits {
         entries: 1,
-        ..Ceilings::default()
+        ..Limits::default()
     });
     assert_eq!(entries, Err(Error::TooManyEntries { limit: 1 }));
-    let exact = with(Ceilings {
+    let exact = with(Limits {
         entries: 2,
-        ..Ceilings::default()
+        ..Limits::default()
     });
     assert_eq!(exact.map(|read| read[0].entries.len()), Ok(1));
-    let bytes = with(Ceilings {
+    let bytes = with(Limits {
         bytes: 10,
-        ..Ceilings::default()
+        ..Limits::default()
     });
     assert_eq!(bytes, Err(Error::TooLarge { limit: 10 }));
-    let line = with(Ceilings {
+    let line = with(Limits {
         line: 20,
-        ..Ceilings::default()
+        ..Limits::default()
     });
     assert_eq!(line, Err(Error::LineTooLong { line: 1, limit: 20 }));
 }

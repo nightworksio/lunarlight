@@ -79,44 +79,44 @@ impl Format {
 }
 
 /// What a reader is told besides the file: the year it is read in, which
-/// settles a two-digit year, and the ceilings the file is held to.
+/// settles a two-digit year, and the limits the file is held to.
 #[php_class]
 #[php(name = "Lunarlight\\Native\\Statement\\Options")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
 pub struct Options {
     year: i64,
-    /// The ceilings that are lowered or raised, by name, each a whole
+    /// The limits that are lowered or raised, by name, each a whole
     /// number or `null` for a value that is none.
-    ceilings: Map<String, Value>,
+    limits: Map<String, Value>,
 }
 
 #[php_impl]
 impl Options {
-    /// The options of a file read in `year`, with the ceilings `ceilings`
+    /// The options of a file read in `year`, with the limits `limits`
     /// lowers or raises by name: `bytes`, `line`, `lines`, `field`, `entries`
     /// and `depth`.
     ///
     /// # Errors
     ///
-    /// A `ValueError` for a year outside what a reader reads, a ceiling that
+    /// A `ValueError` for a year outside what a reader reads, a limit that
     /// is not a whole number of zero or more, or one there is not, each in
     /// the crate's words, which every language refuses them in.
-    pub fn __construct(year: i64, ceilings: Option<&ZendHashTable>) -> PhpResult<Self> {
+    pub fn __construct(year: i64, limits: Option<&ZendHashTable>) -> PhpResult<Self> {
         let check = |options: &Value| {
             bridge::check_options(&options.to_string()).map_err(|failure| refused(&failure))
         };
         check(&json!({ "year": year }))?;
         let mut given = Map::new();
-        // Each ceiling is checked alone, in the order it is given, so the
+        // Each limit is checked alone, in the order it is given, so the
         // first that is refused is the one named.
-        for (name, value) in ceilings.into_iter().flat_map(ZendHashTable::iter) {
+        for (name, value) in limits.into_iter().flat_map(ZendHashTable::iter) {
             let (name, limit) = (name.to_string(), json!(value.long()));
-            check(&json!({ "year": year, "ceilings": { name.as_str(): limit } }))?;
+            check(&json!({ "year": year, "limits": { name.as_str(): limit } }))?;
             given.insert(name, limit);
         }
         Ok(Self {
             year,
-            ceilings: given,
+            limits: given,
         })
     }
 }
@@ -142,7 +142,7 @@ impl Reader {
         options: &Options,
         format: Option<&str>,
     ) -> PhpResult<Vec<Statement>> {
-        let mut request = json!({ "year": options.year, "ceilings": options.ceilings });
+        let mut request = json!({ "year": options.year, "limits": options.limits });
         if let (Some(format), Value::Object(fields)) = (format, &mut request) {
             fields.insert("format".to_owned(), json!(format));
         }

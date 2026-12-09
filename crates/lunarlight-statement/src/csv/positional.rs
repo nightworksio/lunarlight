@@ -3,9 +3,9 @@
 use super::Filed;
 use super::rows::{Row, rows};
 use crate::amount;
-use crate::ceiling::Options;
 use crate::date;
 use crate::error::Error;
+use crate::limit::Options;
 use crate::model::{Counterparty, Entry, Statement};
 use crate::money::Currency;
 use crate::text::{collapse, decode, stated};
@@ -130,13 +130,13 @@ impl Positional<'_> {
     ///
     /// [`Error::NotThisFormat`] when the first row is neither the header
     /// nor of a width the export has, [`Error::RaggedRow`] for a later row
-    /// of another width, an error of a ceiling when the file passes one,
+    /// of another width, an error of a limit when the file passes one,
     /// and otherwise the error of the cell that could not be read, with
     /// its line.
     pub fn read(&self, bytes: &[u8], options: &Options) -> Result<Vec<Statement>, Error> {
-        options.ceilings.admit(bytes)?;
+        options.limits.admit(bytes)?;
         let text = decode(bytes);
-        let rows = rows(&text, self.delimiter, &options.ceilings)?;
+        let rows = rows(&text, self.delimiter, &options.limits)?;
         let mut rows = rows.iter().filter(|row| !row.blank()).peekable();
         let headed = rows.next_if(|first| self.headed(first));
         let first = rows
@@ -148,7 +148,7 @@ impl Positional<'_> {
         let mut filed = Filed::default();
         for (count, row) in rows.enumerate() {
             // Fewer rows than bytes, so one more is never past `usize`.
-            options.ceilings.admit_entries(count.saturating_add(1))?;
+            options.limits.admit_entries(count.saturating_add(1))?;
             if !self.widths.contains(&row.cells.len()) {
                 return Err(Error::RaggedRow { line: row.line });
             }

@@ -1,7 +1,7 @@
 use jiff::civil::date;
 
 use super::*;
-use crate::ceiling::Ceilings;
+use crate::limit::Limits;
 use crate::money::Money;
 use crate::testing::moves;
 
@@ -460,14 +460,14 @@ fn a_file_without_a_statement_reference_is_not_mt940() {
 }
 
 #[test]
-fn the_ceilings_are_held() {
+fn the_limits_are_held() {
     let two = format!(
         ":20:S\n:25:{ACCOUNT}\n:60F:C260401EUR1,00\n:61:260402C1,00NTRFA\n:61:260402C1,00NTRFB\n"
     );
     let entries = Options {
-        ceilings: Ceilings {
+        limits: Limits {
             entries: 1,
-            ..Ceilings::default()
+            ..Limits::default()
         },
         year: 2026,
     };
@@ -476,17 +476,17 @@ fn the_ceilings_are_held() {
         Err(Error::TooManyEntries { limit: 1 })
     );
     let exact = Options {
-        ceilings: Ceilings {
+        limits: Limits {
             entries: 2,
-            ..Ceilings::default()
+            ..Limits::default()
         },
         year: 2026,
     };
     assert_eq!(read(two.as_bytes(), &exact).map(|read| read.len()), Ok(1));
     let bytes = Options {
-        ceilings: Ceilings {
+        limits: Limits {
             bytes: 10,
-            ..Ceilings::default()
+            ..Limits::default()
         },
         year: 2026,
     };
@@ -495,9 +495,9 @@ fn the_ceilings_are_held() {
         Err(Error::TooLarge { limit: 10 })
     );
     let lines = Options {
-        ceilings: Ceilings {
+        limits: Limits {
             lines: 2,
-            ..Ceilings::default()
+            ..Limits::default()
         },
         year: 2026,
     };
