@@ -49,4 +49,11 @@ test('a URL held as a secret text is shown without its secrets, in the URL and i
         .thenSecret(Secret.of('abcd'))
         .thenSecret(Secret.of(''));
     expect(new HttpError('broken', nested, 'abcd and ab').reason).toBe('[REDACTED] and [REDACTED]');
+    // A secret is shown by no name, which would read as announcing the segment after it.
+    const named = SecretText.of('https://api.example/v1/')
+        .thenSecret(Secret.named('API_TOKEN', 'abc123'))
+        .then('/items');
+    expect(new HttpError('broken', named, 'reset').url).toBe(
+        'https://api.example/v1/[REDACTED]/items',
+    );
 });
