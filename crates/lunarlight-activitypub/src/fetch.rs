@@ -112,7 +112,10 @@ mod tests {
             Err("not_activity_json")
         );
         let long = Response::new(200, typed("application/activity+json"), "{}").within(1);
-        assert_eq!(answered(&long, &Rules::new()).map_err(|e| e.kind()), Err("too_large"));
+        assert_eq!(
+            answered(&long, &Rules::new()).map_err(|e| e.kind()),
+            Err("too_large")
+        );
         let unquoted = Response::new(
             200,
             typed("application/ld+json; profile=https://www.w3.org/ns/activitystreams"),

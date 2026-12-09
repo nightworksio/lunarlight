@@ -63,7 +63,10 @@ mod tests {
             "application/ld+json; charset=utf-8; profile=\"https://www.w3.org/ns/activitystreams\"",
             "application/ld+json; Profile=\"https://www.w3.org/ns/activitystreams\"",
         ] {
-            assert!(is_activity_json(Some(served), MediaReading::Strict), "{served}");
+            assert!(
+                is_activity_json(Some(served), MediaReading::Strict),
+                "{served}"
+            );
         }
         for served in [
             "application/json",
@@ -74,7 +77,10 @@ mod tests {
             "application/activity+json; charset",
             "",
         ] {
-            assert!(!is_activity_json(Some(served), MediaReading::Strict), "{served}");
+            assert!(
+                !is_activity_json(Some(served), MediaReading::Strict),
+                "{served}"
+            );
         }
         assert!(!is_activity_json(None, MediaReading::Lenient));
         let unquoted = "application/ld+json; profile=https://www.w3.org/ns/activitystreams";

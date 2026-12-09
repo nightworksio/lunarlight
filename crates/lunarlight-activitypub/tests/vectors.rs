@@ -267,7 +267,10 @@ mod runner {
             Some("lenient") => MediaReading::Lenient,
             Some(other) => panic!("{other} is no reading"),
         };
-        json!(media::is_activity_json(input.content_type.as_deref(), reading))
+        json!(media::is_activity_json(
+            input.content_type.as_deref(),
+            reading
+        ))
     }
 
     fn actor(input: Json) -> Answer {
