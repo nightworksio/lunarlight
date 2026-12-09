@@ -1,3 +1,5 @@
+use lunarlight_testkit::exchange::header;
+
 use super::*;
 use crate::Reason;
 
@@ -7,13 +9,6 @@ fn secret(text: &str) -> Secret<String> {
 
 fn body(request: &Request) -> String {
     String::from_utf8_lossy(&request.body).into_owned()
-}
-
-fn header(request: &Request, name: &str) -> Option<String> {
-    request
-        .headers
-        .get(name)
-        .map(|value| value.expose().as_str().to_owned())
 }
 
 /// RFC 6749's example client, with its secret.
