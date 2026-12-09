@@ -1,0 +1,136 @@
+# The functions written more than once in the PHP packages, which
+# tests/TwiceTest.php knows of. Each group says why its copies are there: the
+# item of the duplication audit (.docs/todo/quality.md, Q13) that takes them
+# out, or why they stay apart. A copy that is taken out takes its line out
+# with it, and a new copy is never added here: call the one there is.
+
+# Q13.5: strict base64url is written once, in bytes; crypto and the tests
+# call it.
+packages/php/activitypub/tests/KeysTest.php:KeysTest::url
+packages/php/crypto/src/Base64Url.php:Base64Url::encoded
+packages/php/oauth/tests/SignerTest.php:SignerTest::b64
+packages/php/webhook/tests/IdTokenTest.php:IdTokenTest::part
+packages/php/webhook/tests/OpenIdTest.php:OpenIdTest::part
+
+# Not in Q13: four vector tests find the kind of their case the same way;
+# VectorsTestCase in the tools answers it.
+packages/php/backoff/tests/VectorsTest.php:VectorsTest::kind
+packages/php/gateway/tests/VectorsTest.php:VectorsTest::kind
+packages/php/glob/tests/VectorsTest.php:VectorsTest::kind
+packages/php/mail/tests/VectorsTest.php:VectorsTest::kind
+
+# Q13.5: bytes holds `Text::cut`, which statement and webhook write again.
+packages/php/bytes/src/Text.php:Text::cut
+packages/php/statement/src/Internal/Amount.php:Amount::cut
+packages/php/webhook/src/Internal/Text.php:Text::cut
+
+# Not in Q13: codeowners' Go and edge tests compile a pattern the same way.
+packages/php/codeowners/tests/EdgesTest.php:EdgesTest::anywhere
+packages/php/codeowners/tests/GoTest.php:GoTest::anywhere
+
+# Not in Q13: codeowners' Go and edge tests read a pattern the same way.
+packages/php/codeowners/tests/EdgesTest.php:EdgesTest::reads
+packages/php/codeowners/tests/GoTest.php:GoTest::reads
+
+# Not in Q13: two packages refuse a negative pair of limits the same way.
+packages/php/config/src/Limits.php:Limits::__construct
+packages/php/json/src/Limits.php:Limits::__construct
+
+# Not in Q13: two packages refuse a negative trio of limits the same way.
+packages/php/sse/src/Limits.php:Limits::__construct
+packages/php/yaml/src/Options.php:Options::__construct
+
+# Not in Q13: crypto-rustcrypto's vector test is crypto's, written again.
+packages/php/crypto-rustcrypto/tests/VectorsTest.php:VectorsTest::testTheVectorIsAnswered
+packages/php/crypto/tests/VectorsTest.php:VectorsTest::testTheVectorIsAnswered
+
+# Not in Q13: crypto's two 32-byte secrets are read the same way.
+packages/php/crypto/src/AgreementPrivateKey.php:AgreementPrivateKey::of
+packages/php/crypto/src/AuthSecret.php:AuthSecret::of
+
+# Not in Q13: crypto's two 32-byte secrets are read the same way.
+packages/php/crypto/src/AgreementPrivateKey.php:AgreementPrivateKey::fromBase64url
+packages/php/crypto/src/AuthSecret.php:AuthSecret::fromBase64url
+
+# Not in Q13: crypto's tests catch a key's refusal the same way.
+packages/php/crypto/tests/EdgeTest.php:EdgeTest::refused
+packages/php/crypto/tests/KeyTest.php:KeyTest::refused
+
+# Not in Q13: forge's tests catch a refusal the same way.
+packages/php/forge/tests/AnswerTest.php:AnswerTest::kindOf
+packages/php/forge/tests/ApiTest.php:ApiTest::refused
+packages/php/forge/tests/ReadTest.php:ReadTest::kindOf
+
+# Not in Q13: gateway's Discord and Slack settings set their domains the
+# same way.
+packages/php/gateway/src/Discord/Settings.php:Settings::domains
+packages/php/gateway/src/Slack/Settings.php:Settings::domains
+
+# Not in Q13: gateway's Discord and Slack settings set their greeting's wait
+# the same way.
+packages/php/gateway/src/Discord/Settings.php:Settings::helloWithin
+packages/php/gateway/src/Slack/Settings.php:Settings::helloWithin
+
+# Not in Q13: two errors of http are made the same way.
+packages/php/http/src/HostNameError.php:HostNameError::__construct
+packages/php/http/src/PercentError.php:PercentError::__construct
+
+# Not in Q13: two errors of http are made the same way.
+packages/php/http/src/BaseError.php:BaseError::__construct
+packages/php/http/src/LinkError.php:LinkError::__construct
+
+# Q13.5: lines and places matching `Ends::All` are written once, in bytes.
+packages/php/json/src/JsonError.php:JsonError::__construct
+packages/php/yaml/src/YamlError.php:YamlError::__construct
+
+# Not in Q13 (with Q13.5): a text's characters are cut out the same way;
+# bytes holds it.
+packages/php/mail/src/Internal/Characters.php:Characters::of
+packages/php/statement/src/Internal/Text.php:Text::characters
+
+# Not in Q13: messageformat's two mistakes are made the same way.
+packages/php/messageformat/src/Internal/FormsMistake.php:FormsMistake::__construct
+packages/php/messageformat/src/Internal/Mistake.php:Mistake::__construct
+
+# Not in Q13 (with Q13.5): a code point is written as UTF-8 the same way;
+# bytes holds it.
+packages/php/messageformat/src/Internal/Chars.php:Chars::chr
+packages/php/statement/src/Internal/Text.php:Text::chr
+
+# Not in Q13: oauth catches a failure the same way in three classes and two
+# tests.
+packages/php/oauth/src/Authorization.php:Authorization::tried
+packages/php/oauth/src/Exchange.php:Exchange::tried
+packages/php/oauth/src/Grant.php:Grant::tried
+packages/php/oauth/tests/PkceTest.php:PkceTest::failed
+packages/php/oauth/tests/TokenTest.php:TokenTest::failed
+
+# Not in Q13: oauth's grant and authorization add a parameter the same way.
+packages/php/oauth/src/Authorization.php:Authorization::with
+packages/php/oauth/src/Grant.php:Grant::with
+packages/php/oauth/src/Grant.php:Grant::withSecret
+
+# Not in Q13: oauth's grant and authorization are cloned the same way.
+packages/php/oauth/src/Authorization.php:Authorization::__clone
+packages/php/oauth/src/Grant.php:Grant::__clone
+
+# Not in Q13: oauth's grant and authorization are changed the same way.
+packages/php/oauth/src/Authorization.php:Authorization::changed
+packages/php/oauth/src/Grant.php:Grant::changed
+
+# Not in Q13: oauth's tests catch a failure's kind the same way.
+packages/php/oauth/tests/DiscoveryTest.php:DiscoveryTest::kind
+packages/php/oauth/tests/RequestTest.php:RequestTest::kind
+
+# Not in Q13: redact's stream and redactor read their rules the same way.
+packages/php/redact/src/Redactor.php:Redactor::rules
+packages/php/redact/src/Stream.php:Stream::rules
+
+# Not in Q13: redact's tests make a shape without the extension the same way.
+packages/php/redact/tests/ShapeTest.php:ShapeTest::own
+packages/php/redact/tests/SyntaxTest.php:SyntaxTest::own
+
+# Not in Q13: two tests of the tools list every package but the tools the
+# same way.
+packages/php/tools/tests/CredentialsTest.php:CredentialsTest::packages
+packages/php/tools/tests/PackagesTest.php:PackagesTest::packages
