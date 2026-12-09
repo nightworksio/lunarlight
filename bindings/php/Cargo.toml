@@ -27,7 +27,7 @@ lunarlight-secret = { path = "../../crates/lunarlight-secret" }
 # `libloading`, which deny.toml refuses, so bindgen links it instead, and
 # `enum` is not used.
 ext-php-rs = { version = "0.17.1", default-features = false }
-jiff = { version = "0.2", default-features = false, features = ["std"] }
+jiff = { version = "1.1", default-features = false, features = ["std"] }
 # An object keeps the order of its fields, as a PHP array does: what an
 # engine writes reaches PHP in the order every other language writes it.
 serde_json = { version = "1", features = ["preserve_order"] }
