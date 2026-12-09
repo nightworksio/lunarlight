@@ -275,8 +275,10 @@ fn a_key_is_the_one_the_token_names_or_else_the_only_one() {
         Some(Refused::UnknownKey)
     );
     assert_eq!(check(&[], &unnamed), Some(Refused::UnknownKey));
+    // A key is named by text alone, and a token that names one otherwise is
+    // not in its form.
     let numbered = signed_by(&pair(), &json!({ "alg": "EdDSA", "kid": 1 }), &claims());
-    assert_eq!(check(&[key(&pair())], &numbered), None);
+    assert_eq!(check(&[key(&pair())], &numbered), Some(malformed()));
     assert_eq!(check(&[second], &unnamed), Some(Refused::WrongSignature));
 }
 
