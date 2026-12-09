@@ -1,6 +1,6 @@
 use super::*;
 
-const KINDS: &[(Kind, &str)] = &[
+pub(crate) const KINDS: &[(Kind, &str)] = &[
     (Kind::Empty, "empty"),
     (Kind::Control, "control"),
     (Kind::Unaddressed, "unaddressed"),

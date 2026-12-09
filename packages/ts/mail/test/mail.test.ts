@@ -4,6 +4,9 @@ import { utf8 } from '@nightworksio/lunarlight-bytes';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
+import { tables } from '../../tools/files.ts';
+import { ATEXT } from '../src/characters.ts';
+import * as mail from '../src/index.ts';
 import {
     Address,
     Attachment,
@@ -29,6 +32,18 @@ import {
 test('every kind has a sentence of its own', () => {
     const sentences = KINDS.map((kind) => new MailError(kind).message);
     expect(new Set(sentences).size).toBe(35);
+});
+
+test('every bound, every word and every sentence is the Rust crate’s', () => {
+    const { ATEXT: atext, KINDS: said, ...constants } = tables('mail');
+    const exported: Readonly<Record<string, unknown>> = mail;
+    expect(ATEXT).toBe(atext);
+    expect(
+        Object.fromEntries(Object.keys(constants).map((name) => [name, exported[name]])),
+    ).toEqual(constants);
+    expect(Object.fromEntries(KINDS.map((kind) => [kind, new MailError(kind).message]))).toEqual(
+        said,
+    );
 });
 
 test('an error says its stage, its recipient, its codes and its sizes, and no words of the server', () => {

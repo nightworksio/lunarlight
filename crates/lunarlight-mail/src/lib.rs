@@ -92,6 +92,8 @@ mod message;
 #[cfg(feature = "problem")]
 mod problem;
 mod reply;
+#[cfg(test)]
+mod tables;
 
 pub use address::{Address, MOST_ADDRESS, MOST_LABEL, MOST_LOCAL, MOST_NAME, Mailbox};
 pub use attachment::{

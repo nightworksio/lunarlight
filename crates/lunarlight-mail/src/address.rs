@@ -17,7 +17,7 @@ pub const MOST_NAME: usize = 256;
 
 /// The printable ASCII an atom holds besides letters and digits
 /// (RFC 5322 §3.2.3, `atext`).
-const ATEXT: &str = "!#$%&'*+-/=?^_`{|}~";
+pub(crate) const ATEXT: &str = "!#$%&'*+-/=?^_`{|}~";
 
 /// Which characters a local part may hold.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

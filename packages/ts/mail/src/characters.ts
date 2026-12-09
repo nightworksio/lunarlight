@@ -5,7 +5,7 @@
 import { lossy, utf8 } from '@nightworksio/lunarlight-bytes';
 
 /** The printable ASCII an atom holds besides letters and digits (RFC 5322 §3.2.3, `atext`). */
-const ATEXT = "!#$%&'*+-/=?^_`{|}~";
+export const ATEXT = "!#$%&'*+-/=?^_`{|}~";
 
 /** `text` as a string of Rust holds it: half a character as U+FFFD. */
 export function wellFormed(text: string): string {
