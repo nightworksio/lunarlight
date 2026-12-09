@@ -68,7 +68,8 @@ export interface Carried {
     below?: Below | undefined;
     /**
      * Whether the text was read before. A key at the margin was at the margin then, and what is
-     * read again may start within a line.
+     * read again may start within a line. Neither a value below a key nor a private key goes past
+     * its line then.
      */
     readonly again?: boolean;
 }
@@ -382,7 +383,11 @@ export class Rules {
                 }
                 continue;
             }
-            const { found, open } = keysIn(line);
+            const keys = keysIn(line);
+            const { found } = keys;
+            // A key read again goes no further than its line, as a value below a key does not: a
+            // stream reads again only what it lets go of, and the lines after it are not yet there.
+            const open = carried.again ? undefined : keys.open;
             if (found.length > 0) {
                 carried.open = open;
             }
