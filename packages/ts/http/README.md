@@ -128,6 +128,10 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
   that may pass, as a `GET` or a `HEAD` may.
 - `split` parts a text as RFC 3986 does, and `resolve` resolves a reference
   against a base strictly as its section 5.2 says, decoding nothing.
+- `Authorization.read` reads the one `Authorization` a request carries, and
+  `Authorization.parse` one value, as RFC 9110 writes credentials: `is`
+  matches the scheme in any case, `bearer` is a `Bearer` token and `basic` a
+  `Basic` user and password, each a `Secret`, as is every parameter.
 - A JSON call: `withJson` sends a body as JSON and asks for JSON back, and
   `jsonBodyOf` hands the caller's JSON reader the body of a success, or
   throws a `CallError` for a refusal, one too long or one that is not JSON.
@@ -168,7 +172,7 @@ every runtime this runs in has; nothing here stands in for it.
 The answers are those of `vectors/http/date/`, `retry-after/`,
 `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`,
 `link/`, `percent/`, `media/read/`, `cookie/`, `idempotency/`,
-`unanswered/` and `call/`. The rest of the crate, its other fields, its request builders and
+`unanswered/`, `call/` and `authorization/read/`. The rest of the crate, its other fields, its request builders and
 its port for a client, is Rust's alone.
 
 ## Lunarlight

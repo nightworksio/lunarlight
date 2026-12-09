@@ -1,11 +1,12 @@
 // HTTP read as the Rust crate `lunarlight-http` reads it: an HTTP date, the wait a `Retry-After`
 // asks for, whether a response refuses for a rate limit and for how long, a structured field's
 // dictionary, a host name, a base a credential may be sent below, a reference resolved against a
-// base, the links a response points onward with and an RFC 3339 timestamp; cookies read and
-// written; a JSON call sent and read; an idempotency key made, carried and read; how a request went unanswered; a media type
-// read; percent-encoding written and read; and a conversation with a service held as values, which
-// sends nothing itself.
+// base, the links a response points onward with and an RFC 3339 timestamp; the `Authorization` a
+// request carries; cookies read and written; a JSON call sent and read; an idempotency key made,
+// carried and read; how a request went unanswered; a media type read; percent-encoding written and
+// read; and a conversation with a service held as values, which sends nothing itself.
 
+export { Authorization } from './authorization.ts';
 export { Base, BaseError, type BaseFault, type Plain, originOf } from './base.ts';
 export { CallError, type CallKind, MOST_SAID, jsonBodyOf, withJson } from './call.ts';
 export {

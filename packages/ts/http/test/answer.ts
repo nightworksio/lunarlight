@@ -1,11 +1,12 @@
 // What this package answers for a vector of `vectors/http/date/`, `retry-after/`,
-// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/` and `call/`, here and inside
+// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/` and `authorization/`, here and inside
 // workerd, as the Rust crate's `tests/vectors.rs` describes them.
 
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, list, text } from '../../tools/vectors.ts';
 import {
+    Authorization,
     type Bare,
     Base,
     CallError,
@@ -84,6 +85,20 @@ export function answer(input: Fields): unknown {
                   xml: media.isXml(),
                   parameters: media.parameters(),
                   written: media.written(),
+              };
+    }
+    if (path.startsWith('authorization/')) {
+        fields(input, ['case', 'headers']);
+        const read = Authorization.read(headersOf(input));
+        const basic = read?.basic();
+        return read === undefined
+            ? null
+            : {
+                  scheme: read.scheme(),
+                  token68: read.token68()?.expose() ?? null,
+                  parameters: read.parameters().map(([name, value]) => [name, value.expose()]),
+                  bearer: read.bearer()?.expose() ?? null,
+                  basic: basic === undefined ? null : basic.map((part) => part.expose()),
               };
     }
     if (path.startsWith('call/')) {
