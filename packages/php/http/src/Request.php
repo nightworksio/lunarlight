@@ -58,15 +58,25 @@ final readonly class Request
      */
     public function json(#[SensitiveParameter] string $body): self
     {
+        $typed = $this->replacing('Content-Type', SecretText::of(MediaType::JSON))
+            ->replacing('Accept', SecretText::of(MediaType::JSON));
+
+        return new self($this->method, $this->url, $typed->headers, $body, $this->mostBytes, $this->repeatable);
+    }
+
+    /**
+     * The same request with the header `name`, in any case, set to `value` alone, after the headers
+     * it keeps, as the Rust crate's `Request::replacing` sets it.
+     */
+    public function replacing(string $name, #[SensitiveParameter] SecretText $value): self
+    {
         $headers = array_values(array_filter(
             $this->headers,
-            static fn(array $header): bool => strcasecmp($header[0], 'content-type') !== 0
-                && strcasecmp($header[0], 'accept') !== 0,
+            static fn(array $header): bool => strcasecmp($header[0], $name) !== 0,
         ));
-        $headers[] = ['Content-Type', SecretText::of(MediaType::JSON)];
-        $headers[] = ['Accept', SecretText::of(MediaType::JSON)];
+        $headers[] = [$name, $value];
 
-        return new self($this->method, $this->url, $headers, $body, $this->mostBytes, $this->repeatable);
+        return new self($this->method, $this->url, $headers, $this->body, $this->mostBytes, $this->repeatable);
     }
 
     /**
@@ -76,13 +86,9 @@ final readonly class Request
      */
     public function idempotent(IdempotencyKey $key): self
     {
-        $headers = array_values(array_filter(
-            $this->headers,
-            static fn(array $header): bool => strcasecmp($header[0], IdempotencyKey::HEADER) !== 0,
-        ));
-        $headers[] = [IdempotencyKey::HEADER, SecretText::of($key->asString())];
+        $keyed = $this->replacing(IdempotencyKey::HEADER, SecretText::of($key->asString()));
 
-        return new self($this->method, $this->url, $headers, $this->body, $this->mostBytes, true);
+        return new self($this->method, $this->url, $keyed->headers, $this->body, $this->mostBytes, true);
     }
 
     /** The value of the header `name`, in any case, where it is sent: the first where it is sent more than once. */

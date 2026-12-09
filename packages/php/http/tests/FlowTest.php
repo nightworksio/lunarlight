@@ -7,6 +7,7 @@ namespace Lunarlight\Http\Tests;
 use Lunarlight\Http\Done;
 use Lunarlight\Http\Flow;
 use Lunarlight\Http\Flows;
+use Lunarlight\Http\IdempotencyKey;
 use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
 use Lunarlight\Http\Send;
@@ -99,6 +100,17 @@ final class FlowTest extends TestCase
         self::assertSame(['secret=hunter2', '14 bytes'], [$sealed->exposedBody(), $sealed->__debugInfo()['body']]);
         self::assertStringNotContainsString('hunter2', var_export($sealed, true) . json_encode($sealed));
         self::assertSame('{}', $request->exposedBody());
+        $replaced = $request->replacing('AUTHORIZATION', SecretText::of('y'));
+        self::assertSame(
+            [['AUTHORIZATION', 'y']],
+            array_map(static fn(array $header): array => [$header[0], $header[1]->expose()], $replaced->headers),
+        );
+        self::assertSame(
+            ['POST', 'https://api.example/a', '{}', 10, false],
+            [$replaced->method, $replaced->url, $replaced->body, $replaced->mostBytes, $replaced->repeatable],
+        );
+        $keyed = $request->idempotent(IdempotencyKey::new('k'));
+        self::assertTrue($keyed->replacing('X', SecretText::of('x'))->repeatable);
         self::assertTrue($plain->repeats());
         self::assertTrue(new Request('HEAD', 'https://api.example')->repeats());
     }

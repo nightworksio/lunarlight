@@ -115,9 +115,9 @@ Timestamp::parse('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
   and `answer` itself. A `Request` is its method, its URL, its headers as
   `SecretText` and its body, a `Secret` where it carries a credential, which
   the client reads through `exposedBody`; a dump shows the URL and body by
-  their length and each header redacted. `repeats` says whether it may be
-  sent again where it failed in a way that may pass, as a `GET` or a `HEAD`
-  may.
+  their length and each header redacted. `replacing` sets a header alone, in
+  place of any of its name, and `repeats` says whether it may be sent again
+  where it failed in a way that may pass, as a `GET` or a `HEAD` may.
 - `Reference::split` parts a text as RFC 3986 does, and
   `Reference::resolve` resolves a reference against a base strictly as its
   section 5.2 says, decoding nothing.
