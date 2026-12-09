@@ -36,15 +36,25 @@ final class Field
      */
     public static function quoted(#[SensitiveParameter] string $text, int &$at): ?string
     {
-        // A newline, escaped or not, is a control character, and refused whichever way it is read.
-        if (preg_match('/\G((?:[^"\\\\]|\\\\.)*)"/u', $text, $found, 0, $at) !== 1) {
+        // The closing quote is found a run at a time, an escape and the byte it escapes as one, so a
+        // long string costs no stack, as a pattern that repeats a group would.
+        $end = $at;
+        $length = \strlen($text);
+        while (true) {
+            $end += strcspn($text, '"\\', $end);
+            if ($end >= $length) {
+                return null;
+            }
+            if ($text[$end] === '"') {
+                break;
+            }
+            $end += 2;
+        }
+        $value = preg_replace('/\\\\(.)/su', '$1', substr($text, $at, $end - $at));
+        if ($value === null || preg_match('/[^\P{Cc}\t]/u', $value) !== 0) {
             return null;
         }
-        $value = preg_replace('/\\\\(.)/su', '$1', $found[1]) ?? '';
-        if (preg_match('/[^\P{Cc}\t]/u', $value) === 1) {
-            return null;
-        }
-        $at += \strlen($found[0]);
+        $at = $end + 1;
 
         return $value;
     }
