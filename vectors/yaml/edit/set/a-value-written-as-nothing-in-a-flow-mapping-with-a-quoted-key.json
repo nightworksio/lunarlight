@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/a-value-written-as-nothing-in-a-flow-mapping-with-a-quoted-key",
+  "input": {
+    "text": "{\"a\":}\n",
+    "path": [
+      "a"
+    ],
+    "value": "x"
+  },
+  "expect": {
+    "ok": "{\"a\": x}\n"
+  }
+}

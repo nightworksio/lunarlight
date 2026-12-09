@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/a-value-written-as-nothing-at-the-end-of-the-text",
+  "input": {
+    "text": "b: 1\na:",
+    "path": [
+      "a"
+    ],
+    "value": "x"
+  },
+  "expect": {
+    "ok": "b: 1\na: x"
+  }
+}

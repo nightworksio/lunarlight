@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/a-value-written-as-nothing-after-a-space-before-its-colon",
+  "input": {
+    "text": "a :\nb: 1\n",
+    "path": [
+      "a"
+    ],
+    "value": "x"
+  },
+  "expect": {
+    "ok": "a : x\nb: 1\n"
+  }
+}

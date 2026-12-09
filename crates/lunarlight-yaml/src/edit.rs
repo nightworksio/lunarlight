@@ -560,15 +560,13 @@ fn replaced(text: &str, target: &Target, value: Scalar<'_>) -> Result<String, Er
     let spelled = spell::scalar(value, Some(target.style), target.flow);
     let nothing = target.text.is_empty() && target.style == ScalarStyle::Plain && !target.tagged;
     let (start, end, spelled) = if nothing {
-        // A value written as nothing stands just after its key, before the
-        // `:`, so it is written after the `:`, a space before it.
+        // The parser places a value of a mapping written as nothing at its
+        // key's `:`, white space before the `:` or not, so it is written
+        // after the `:`, a space before it.
         let rest = text.get(target.start..).unwrap_or_default();
-        let blank = rest
-            .len()
-            .saturating_sub(rest.trim_start_matches([' ', '\t']).len());
-        let colon = rest.get(blank..).is_some_and(|rest| rest.starts_with(':'));
+        let colon = rest.starts_with(':');
         let start = match (target.member, colon) {
-            (true, true) => target.start.saturating_add(blank).saturating_add(1),
+            (true, true) => target.start.saturating_add(1),
             (false, _) => after_dash(text, target.start)
                 .ok_or_else(|| Error::new(Kind::NoPath, text, target.start))?,
             (true, false) => return Err(Error::new(Kind::NoPath, text, target.start)),

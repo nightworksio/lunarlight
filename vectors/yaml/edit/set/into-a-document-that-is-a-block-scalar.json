@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/into-a-document-that-is-a-block-scalar",
+  "input": {
+    "text": "|\n  x\n",
+    "path": [
+      "a"
+    ],
+    "value": "y"
+  },
+  "expect": {
+    "error": "mismatch"
+  }
+}

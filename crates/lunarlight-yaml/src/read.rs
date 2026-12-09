@@ -254,14 +254,10 @@ impl Reader<'_> {
             Event::SequenceStart(_, Some(_)) | Event::MappingStart(_, Some(_)) => Err(Kind::Tag),
             Event::Scalar(_, _, _, Some(_)) if !self.options.tags => Err(Kind::Tag),
             Event::Scalar(text, style, anchor, tag) => {
-                // A tag the parser read is always written, as nothing but
-                // white space and comments stand between the properties;
-                // `!` stands for one that could not be told otherwise.
-                let tag = tag.map(|_| written_tag(self.text, at).unwrap_or("!"));
                 if self.document.awaits_key() {
                     self.key(&text, style, anchor, at)
                 } else {
-                    self.scalar(&text, style, anchor, at, tag)
+                    self.scalar(&text, style, anchor, at, tag.is_some())
                 }
             }
             Event::Alias(_) | Event::SequenceStart(..) | Event::MappingStart(..)
@@ -364,7 +360,7 @@ impl Reader<'_> {
         style: ScalarStyle,
         anchor: usize,
         at: usize,
-        tag: Option<&str>,
+        tagged: bool,
     ) -> Result<(), Kind> {
         let spread = Spread {
             values: 1,
@@ -372,16 +368,17 @@ impl Reader<'_> {
             levels: 0,
         };
         self.reach(spread)?;
-        let node = match tag {
-            // A tagged scalar is text, whatever its tag says.
-            Some(tag) => {
-                let node = self.document.node(at, Held::String(text.into()));
-                if let Some(stored) = self.document.nodes.get_mut(node) {
-                    stored.tag = Some(tag.into());
-                }
-                node
+        let node = if tagged {
+            // A tagged scalar is text, whatever its tag says, and its tag
+            // is as it is written, which white space and comments alone
+            // stand between and the other properties.
+            let node = self.document.node(at, Held::String(text.into()));
+            if let Some(stored) = self.document.nodes.get_mut(node) {
+                stored.tag = written_tag(self.text, at).map(Into::into);
             }
-            None => self.document.node(at, held(text, style)?),
+            node
+        } else {
+            self.document.node(at, held(text, style)?)
         };
         if anchor != 0 {
             self.document
