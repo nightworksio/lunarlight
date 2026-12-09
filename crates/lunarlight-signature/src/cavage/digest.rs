@@ -26,7 +26,7 @@ pub fn field(hash: Hash, body: &[u8]) -> String {
 
 /// Whether the `Digest` header `field`, all its lines joined by `, `,
 /// names `body`: it holds at most `most` bytes, at least one digest by a
-/// [`Hash`], and every such digest is `body`'s. Digests by other
+/// [`Hash`](enum@Hash), and every such digest is `body`'s. Digests by other
 /// algorithms are passed over. An algorithm's name is read in any case, as
 /// RFC 3230 has it.
 ///

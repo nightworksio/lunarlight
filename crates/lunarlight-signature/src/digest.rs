@@ -74,7 +74,7 @@ pub enum Unnamed {
     },
     /// The field is not a dictionary of algorithms.
     Malformed,
-    /// The field names no algorithm of [`Hash`], so nothing in it can be
+    /// The field names no algorithm of [`Hash`](enum@Hash), so nothing in it can be
     /// trusted.
     Unknown,
     /// A digest of a known algorithm is not the body's.
@@ -114,7 +114,7 @@ impl std::error::Error for Unnamed {}
 
 /// Whether the digest field `field`, all its lines joined by `, `, names
 /// `body`: it holds at most `most` bytes, at least one digest by a
-/// [`Hash`], and every such digest is `body`'s. Digests by other
+/// [`Hash`](enum@Hash), and every such digest is `body`'s. Digests by other
 /// algorithms are passed over, as RFC 9530 asks of a receiver that does not
 /// know them.
 ///
