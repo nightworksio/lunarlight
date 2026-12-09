@@ -6,7 +6,7 @@
 
 import type { Format } from '../statement.ts';
 import * as camt from './camt/index.ts';
-import { DEFAULTS, type Told } from './ceiling.ts';
+import { DEFAULTS, type Told } from './limit.ts';
 import * as coda from './coda/index.ts';
 import * as named from './csv/named.ts';
 import * as positional from './csv/positional.ts';

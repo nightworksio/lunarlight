@@ -2,7 +2,7 @@
 // the delimiter, a line break or a doubled quote as text. A quote opens a cell only at its very
 // start: one further in is an inch mark or a typing error, and is kept as written.
 
-import type { Held } from '../ceiling.ts';
+import type { Held } from '../limit.ts';
 import { fieldTooLong, lineTooLong, malformed, tooManyLines } from '../refused.ts';
 import { bytesOf, trim } from '../text.ts';
 
@@ -22,9 +22,9 @@ export function cell(row: Row, index: number): string {
     return row.cells[index] ?? '';
 }
 
-/** The rows of `text`, its cells cut at `delimiter`, held to the ceilings. */
-export function rows(text: string, delimiter: string, ceilings: Held): Row[] {
-    const cutter = new Cutter(delimiter, ceilings);
+/** The rows of `text`, its cells cut at `delimiter`, held to the limits. */
+export function rows(text: string, delimiter: string, limits: Held): Row[] {
+    const cutter = new Cutter(delimiter, limits);
     const glyphs = Array.from(text);
     let at = 0;
     while (at < glyphs.length) {
@@ -38,7 +38,7 @@ export function rows(text: string, delimiter: string, ceilings: Held): Row[] {
 /** What reads a delimited text a glyph at a time, into rows of cells. */
 class Cutter {
     readonly #delimiter: string;
-    readonly #ceilings: Held;
+    readonly #limits: Held;
     readonly #found: Row[] = [];
     #row: Row = { line: 1, cells: [] };
     #cell = '';
@@ -52,9 +52,9 @@ class Cutter {
     /** The bytes of the cell so far. */
     #held = 0;
 
-    constructor(delimiter: string, ceilings: Held) {
+    constructor(delimiter: string, limits: Held) {
         this.#delimiter = delimiter;
-        this.#ceilings = ceilings;
+        this.#limits = limits;
     }
 
     /** Reads `glyph`, which `next` follows, and says whether `next` was read with it. */
@@ -76,16 +76,16 @@ class Cutter {
         return false;
     }
 
-    /** Throws where what is read so far passes a ceiling. */
+    /** Throws where what is read so far passes a limit. */
     held(): void {
-        if (this.#found.length > this.#ceilings.lines) {
-            throw tooManyLines(this.#ceilings.lines);
+        if (this.#found.length > this.#limits.lines) {
+            throw tooManyLines(this.#limits.lines);
         }
-        if (this.#length > this.#ceilings.line) {
-            throw lineTooLong(this.#row.line, this.#ceilings.line);
+        if (this.#length > this.#limits.line) {
+            throw lineTooLong(this.#row.line, this.#limits.line);
         }
-        if (this.#held > this.#ceilings.field) {
-            throw fieldTooLong(this.#row.line, this.#ceilings.field);
+        if (this.#held > this.#limits.field) {
+            throw fieldTooLong(this.#row.line, this.#limits.field);
         }
     }
 
@@ -98,8 +98,8 @@ class Cutter {
             this.#row.cells.push(this.#cell);
             this.#found.push(this.#row);
         }
-        if (this.#found.length > this.#ceilings.lines) {
-            throw tooManyLines(this.#ceilings.lines);
+        if (this.#found.length > this.#limits.lines) {
+            throw tooManyLines(this.#limits.lines);
         }
         return this.#found;
     }

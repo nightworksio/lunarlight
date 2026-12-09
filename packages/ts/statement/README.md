@@ -29,15 +29,15 @@ whichever settles first.
 
 `year` is the year the file is read in, which settles a two-digit year: the
 reader reads no clock. `format` may be left out or `null`, and the file is
-then read as the format it is detected to be. `ceilings` lowers or raises what a file may
+then read as the format it is detected to be. `limits` lowers or raises what a file may
 hold, of `bytes`, `line`, `lines`, `field`, `entries` and `depth`. A `year`
-that is not a whole number from -32768 to 32767, a ceiling that is not a whole
-number of zero or more below 2^63, and a ceiling or a `format` there is not
+that is not a whole number from -32768 to 32767, a limit that is not a whole
+number of zero or more below 2^63, and a limit or a `format` there is not
 are a `TypeError`, in the words of every language: `the year is outside what
-a reader reads`, `a ceiling is a whole number of zero or more`, and `there is
-no ceiling "<name>"` or `there is no format "<name>"`, the name quoted as
+a reader reads`, `a limit is a whole number of zero or more`, and `there is
+no limit "<name>"` or `there is no format "<name>"`, the name quoted as
 Rust's `{:?}` writes a string. The year is looked at first, then each
-ceiling, its value before its name, and the format last.
+limit, its value before its name, and the format last.
 
 A file that cannot be read is a `StatementError`, whose `kind` is the same
 word in every language and whose message names a line or a limit and never

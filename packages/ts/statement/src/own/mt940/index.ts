@@ -12,7 +12,7 @@
 
 import type { Balance } from '../../statement.ts';
 import * as amount from '../amount.ts';
-import { type Held, type Told, admit, admitEntries } from '../ceiling.ts';
+import { type Held, type Told, admit, admitEntries } from '../limit.ts';
 import * as date from '../date.ts';
 import { type Building, type Open, entry, note, party, statement } from '../model.ts';
 import { negated } from '../money.ts';
@@ -65,11 +65,11 @@ class Reading {
     pending: Line | undefined;
     entries = 0;
 
-    readonly ceilings: Held;
+    readonly limits: Held;
     readonly year: number;
 
-    constructor(ceilings: Held, year: number) {
-        this.ceilings = ceilings;
+    constructor(limits: Held, year: number) {
+        this.limits = limits;
         this.year = year;
     }
 
@@ -133,7 +133,7 @@ class Reading {
     enter(field: Field): void {
         const { line } = field;
         this.entries++;
-        admitEntries(this.ceilings, this.entries);
+        admitEntries(this.limits, this.entries);
         const open = this.current();
         if (open.statement.account === null) {
             throw noAccount(line);
@@ -227,13 +227,13 @@ function booked(line: Line, told: Narrative, narrative: string | undefined): Bui
 }
 
 /** Every statement of the MT940 file `bytes`. */
-export function read(bytes: Uint8Array, { ceilings, year }: Told): Open[] {
-    admit(ceilings, bytes);
-    const found = fields(decode(bytes), ceilings);
+export function read(bytes: Uint8Array, { limits, year }: Told): Open[] {
+    admit(limits, bytes);
+    const found = fields(decode(bytes), limits);
     if (!found.some((field) => field.tag === '20')) {
         throw notThisFormat();
     }
-    const reading = new Reading(ceilings, year);
+    const reading = new Reading(limits, year);
     for (const field of found) {
         reading.read(field);
     }

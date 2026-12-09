@@ -3,7 +3,7 @@
 // message. Some exporters wrap each message in the SWIFT envelope, `{1:…}{2:…}{4:` before it and
 // `-}` after, and some do not.
 
-import { type Held, admitLine } from '../ceiling.ts';
+import { type Held, admitLine } from '../limit.ts';
 import { fieldTooLong } from '../refused.ts';
 import { bytesOf, lines, trimmedEnd } from '../text.ts';
 
@@ -32,13 +32,13 @@ function inBlock(raw: string): [string, boolean] {
     return [line, enveloped || line === '-' || line.startsWith('-}')];
 }
 
-/** The fields of `text`, each held to the ceilings. */
-export function fields(text: string, ceilings: Held): Field[] {
+/** The fields of `text`, each held to the limits. */
+export function fields(text: string, limits: Held): Field[] {
     const found: Field[] = [];
     let open: Field | undefined;
     for (const [index, raw] of lines(text).entries()) {
         const number = index + 1;
-        admitLine(ceilings, number, raw);
+        admitLine(limits, number, raw);
         const [line, ends] = inBlock(raw);
         const opened = opening(line);
         if (opened !== undefined || ends) {
@@ -52,8 +52,8 @@ export function fields(text: string, ceilings: Held): Field[] {
         } else if (open !== undefined) {
             open.content += `\n${line}`;
         }
-        if (open !== undefined && bytesOf(open.content) > ceilings.field) {
-            throw fieldTooLong(number, ceilings.field);
+        if (open !== undefined && bytesOf(open.content) > limits.field) {
+            throw fieldTooLong(number, limits.field);
         }
     }
     if (open !== undefined) {

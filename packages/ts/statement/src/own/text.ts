@@ -94,7 +94,7 @@ export function splitAtBytes(text: string, count: number): [string, string] | un
     return bytes === count ? [text.slice(0, at), text.slice(at)] : undefined;
 }
 
-/** How many bytes `text` is in UTF-8, which is what every ceiling counts. */
+/** How many bytes `text` is in UTF-8, which is what every limit counts. */
 export function bytesOf(text: string): number {
     let count = 0;
     for (let at = 0; at < text.length; at++) {

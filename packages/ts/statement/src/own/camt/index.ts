@@ -7,13 +7,13 @@
 // answers one statement per `Stmt`, `Rpt` or `Ntfctn`.
 //
 // The document is read as a stream, and only one element of it at a time is held as a tree: an
-// entry, a balance or the account, each of which is small and bounded by the ceilings. The text has
+// entry, a balance or the account, each of which is small and bounded by the limits. The text has
 // to be UTF-8, which is what banks write.
 
 import { textOf } from '@nightworksio/lunarlight-bytes';
 
 import type { Account, Balance } from '../../statement.ts';
-import { admit, admitEntries, type Held, type Told } from '../ceiling.ts';
+import { admit, admitEntries, type Held, type Told } from '../limit.ts';
 import { iso } from '../date.ts';
 import { currency, directed } from '../money.ts';
 import { type Open, statement } from '../model.ts';
@@ -72,9 +72,9 @@ function refused(refusal: Refusal, text: string, depth: number): Error {
 
 /**
  * Refuses `element` when it, or an element within it, holds more text directly than the field
- * ceiling.
+ * limit.
  *
- * The ceiling is on what one element of a tree holds. The elements that are read as a stream, the
+ * The limit is on what one element of a tree holds. The elements that are read as a stream, the
  * document and a statement among them, hold little but the space between their children, and a
  * statement with thousands of entries holds a lot of that.
  */
@@ -107,12 +107,12 @@ class Reading {
     entries = 0;
     readonly done: Open[] = [];
 
-    readonly ceilings: Held;
+    readonly limits: Held;
     readonly text: string;
     readonly source: Reader;
 
-    constructor(ceilings: Held, text: string, source: Reader) {
-        this.ceilings = ceilings;
+    constructor(limits: Held, text: string, source: Reader) {
+        this.limits = limits;
         this.text = text;
         this.source = source;
     }
@@ -177,7 +177,7 @@ class Reading {
         }
     }
 
-    /** The rest of the element `node` opened, read into a tree, held to the field ceiling. */
+    /** The rest of the element `node` opened, read into a tree, held to the field limit. */
     tree(node: Element): Element {
         let tree: Element;
         try {
@@ -185,13 +185,13 @@ class Reading {
         } catch (error) {
             throw this.#refused(error);
         }
-        held(tree, this.text, this.ceilings.field);
+        held(tree, this.text, this.limits.field);
         return tree;
     }
 
     #refused(error: unknown): unknown {
         // The XML reader refuses with a `Refusal`, and nothing else.
-        return refused(error as Refusal, this.text, this.ceilings.depth);
+        return refused(error as Refusal, this.text, this.limits.depth);
     }
 
     /** Adds to `being` what one element directly inside a statement says. */
@@ -227,7 +227,7 @@ class Reading {
             }
             case 'Ntry': {
                 this.entries++;
-                admitEntries(this.ceilings, this.entries);
+                admitEntries(this.limits, this.entries);
                 const booked = entries(node, this.context());
                 if (booked === undefined) {
                     being.notBooked++;
@@ -286,11 +286,11 @@ function opened(reading: Reading, start: Element, depth: number): number {
  *
  * It refuses with `not_text` when the bytes are not UTF-8, `not_this_format` when they are not XML or
  * the document is not one of the three messages, `dtd` and `entity` for a document type and for a
- * reference to anything one would declare, the error of a ceiling when the file passes one, and
+ * reference to anything one would declare, the error of a limit when the file passes one, and
  * otherwise the error of the element that could not be read, with its line.
  */
-export function read(bytes: Uint8Array, { ceilings }: Told): Open[] {
-    admit(ceilings, bytes);
+export function read(bytes: Uint8Array, { limits }: Told): Open[] {
+    admit(limits, bytes);
     const decoded = textOf(bytes);
     if (decoded === undefined) {
         throw notText();
@@ -299,7 +299,7 @@ export function read(bytes: Uint8Array, { ceilings }: Told): Open[] {
     if (!trimStart(text).startsWith('<')) {
         throw notThisFormat();
     }
-    const reading = new Reading(ceilings, text, new Reader(text, ceilings.depth));
+    const reading = new Reading(limits, text, new Reader(text, limits.depth));
     // How many of `Document` and its message element are open.
     let depth = 0;
     let found = false;

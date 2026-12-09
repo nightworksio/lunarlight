@@ -270,18 +270,18 @@ function decoded(written: string): Uint8Array {
  * file, and is answered with the message they are refused in, or `null` where they are taken.
  */
 function statement(engines: Engines, input: Fields): unknown {
-    const { op, format, bytes, year, ceilings } = fields(input, [
+    const { op, format, bytes, year, limits } = fields(input, [
         'op',
         'format',
         'bytes',
         'year',
-        'ceilings',
+        'limits',
     ]);
     // `null` is a format left out, as every language reads it.
     const options = JSON.stringify({
         format: format === null ? null : optional(format),
         year: year ?? 0,
-        ceilings,
+        limits,
     });
     if (op === 'options') {
         return refusal(present(engines.readStatements), options);

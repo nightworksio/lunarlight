@@ -21,7 +21,7 @@ test('every vector is answered through the module, and each reaches it', async (
     expect(await failures(vectors, reaching(count, answer))).toEqual([]);
 });
 
-test('a year or a ceiling the vectors cannot hold is refused by the module in the same words', async () => {
+test('a year or a limit the vectors cannot hold is refused by the module in the same words', async () => {
     expect(await useWasm(module)).toBe(true);
     const refused = (options: unknown) => {
         try {
@@ -38,11 +38,11 @@ test('a year or a ceiling the vectors cannot hold is refused by the module in th
         expect(refused({ year })).toBe('the year is outside what a reader reads');
     }
     for (const depth of [Number.NaN, Number.POSITIVE_INFINITY, 2 ** 63, -0.5]) {
-        expect(refused({ year: 2026, ceilings: { depth } })).toBe(
-            'a ceiling is a whole number of zero or more',
+        expect(refused({ year: 2026, limits: { depth } })).toBe(
+            'a limit is a whole number of zero or more',
         );
     }
-    expect(refused({ year: 2026, ceilings: { depth: 2 ** 62, line: undefined } })).toBeNull();
+    expect(refused({ year: 2026, limits: { depth: 2 ** 62, line: undefined } })).toBeNull();
 });
 
 test('every file is read by a vector', () => {

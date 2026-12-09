@@ -2,7 +2,7 @@
 
 import type { Money } from '../../statement.ts';
 import * as amount from '../amount.ts';
-import { type Told, admit, admitEntries } from '../ceiling.ts';
+import { type Told, admit, admitEntries } from '../limit.ts';
 import * as date from '../date.ts';
 import { type Building, type Open, entry, note, party } from '../model.ts';
 import { currency as named, directed, money } from '../money.ts';
@@ -229,9 +229,9 @@ export function recognises(profile: Named, header: Row): boolean {
 }
 
 /** Every statement of the CSV `bytes`, read by `profile`. */
-export function read(profile: Named, bytes: Uint8Array, { ceilings }: Told): Open[] {
-    admit(ceilings, bytes);
-    const found = rows(decode(bytes), profile.delimiter, ceilings).filter((row) => !blank(row));
+export function read(profile: Named, bytes: Uint8Array, { limits }: Told): Open[] {
+    admit(limits, bytes);
+    const found = rows(decode(bytes), profile.delimiter, limits).filter((row) => !blank(row));
     const [header, ...body] = found;
     if (header === undefined) {
         throw notThisFormat();
@@ -246,7 +246,7 @@ export function read(profile: Named, bytes: Uint8Array, { ceilings }: Told): Ope
     const layout = new Layout(profile, header.cells, columns);
     const filed = new Filed();
     for (const [count, row] of body.entries()) {
-        admitEntries(ceilings, count + 1);
+        admitEntries(limits, count + 1);
         if (row.cells.length !== header.cells.length) {
             throw raggedRow(row.line);
         }

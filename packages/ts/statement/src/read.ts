@@ -6,7 +6,7 @@ import { handoff, through } from '@nightworksio/lunarlight-handoff';
 
 import { StatementError } from './error.ts';
 import { check } from './own/check.ts';
-import { DEFAULTS, type Held } from './own/ceiling.ts';
+import { DEFAULTS, type Held } from './own/limit.ts';
 import { detect as detected, readAs } from './own/format.ts';
 import { written as answered } from './own/model.ts';
 import { notThisFormat } from './own/refused.ts';
@@ -24,7 +24,7 @@ export const VERSION = '0.0.0';
  * The most a file may hold before it is refused, of each thing the reader counts. Each that is left
  * out is the reader's own, and one that is given is lowered or raised to it.
  */
-export interface Ceilings {
+export interface Limits {
     readonly bytes?: number | undefined;
     readonly line?: number | undefined;
     readonly lines?: number | undefined;
@@ -42,7 +42,7 @@ export interface Options {
     readonly format?: Format | null | undefined;
     /** The year it is read in, which settles a two-digit year: the reader reads no clock. */
     readonly year: number;
-    readonly ceilings?: Ceilings | undefined;
+    readonly limits?: Limits | undefined;
 }
 
 /** What this package asks of the module. */
@@ -102,20 +102,20 @@ export function detect(bytes: Uint8Array): Format | null {
  * Every statement of the file `bytes` hold, in the order of the file, and the check of each.
  *
  * @throws {@link StatementError} where the file cannot be read, and `TypeError` where `options`
- * give a year no reader reads in or a ceiling that is no whole number of zero or more, or name a
- * ceiling or a format there is not. Each is refused in the words every language refuses it in, a
+ * give a year no reader reads in or a limit that is no whole number of zero or more, or name a
+ * limit or a format there is not. Each is refused in the words every language refuses it in, a
  * name quoted as Rust's `{:?}` writes a string, and the year is looked at first, then each
- * ceiling, its value before its name, and the format last.
+ * limit, its value before its name, and the format last.
  */
 export function read(bytes: Uint8Array, options: Options): Read {
-    const { format, year, ceilings } = options;
+    const { format, year, limits } = options;
     const module = taken.module();
     if (module === undefined) {
-        return own(bytes, format, year, ceilings);
+        return own(bytes, format, year, limits);
     }
-    // The ceilings as they were given, so that the module refuses one there is not, as this
+    // The limits as they were given, so that the module refuses one there is not, as this
     // package's own reader does.
-    const written = JSON.stringify({ format, year, ceilings });
+    const written = JSON.stringify({ format, year, limits });
     return through(
         () => JSON.parse(module.readStatements(bytes, written)) as Read,
         (kind, said) => new StatementError(kind as Kind, said),
@@ -127,13 +127,13 @@ function own(
     bytes: Uint8Array,
     named: string | null | undefined,
     year: number,
-    given: Ceilings | undefined,
+    given: Limits | undefined,
 ): Read {
     // What a caller written in JavaScript hands over may be anything.
     if (!whole(year) || year < -32_768 || year > 32_767) {
         throw new TypeError('the year is outside what a reader reads');
     }
-    const ceilings = held(given);
+    const limits = held(given);
     let format: Format;
     if (named === undefined || named === null) {
         const found = detected(bytes);
@@ -148,15 +148,15 @@ function own(
         }
         format = found;
     }
-    const statements = readAs(format, bytes, { ceilings, year }).map(answered);
+    const statements = readAs(format, bytes, { limits, year }).map(answered);
     return { format, statements, checks: statements.map(check) };
 }
 
 /**
- * The ceilings `given` names, and the reader's own for those it leaves out. Each that is given is
+ * The limits `given` names, and the reader's own for those it leaves out. Each that is given is
  * looked at in its order, its value before its name, as every language does.
  */
-function held(given: Ceilings | undefined): Held {
+function held(given: Limits | undefined): Held {
     const told: { -readonly [Name in keyof Held]: number } = { ...DEFAULTS };
     // What a caller written in JavaScript hands over may be anything.
     for (const [name, value] of Object.entries(given ?? {}) as [string, unknown][]) {
@@ -165,17 +165,17 @@ function held(given: Ceilings | undefined): Held {
         }
         // The limit is the most a 64-bit signed number holds, as it is in PHP and in Rust.
         if (!whole(value) || value < 0 || value >= 2 ** 63) {
-            throw new TypeError('a ceiling is a whole number of zero or more');
+            throw new TypeError('a limit is a whole number of zero or more');
         }
         if (!Object.hasOwn(DEFAULTS, name)) {
-            throw new TypeError(`there is no ceiling ${debugQuoted(name)}`);
+            throw new TypeError(`there is no limit ${debugQuoted(name)}`);
         }
         told[name as keyof Held] = value;
     }
     return told;
 }
 
-/** Whether `value` is a whole number, which a ceiling and a year are. */
+/** Whether `value` is a whole number, which a limit and a year are. */
 function whole(value: unknown): value is number {
     return typeof value === 'number' && Number.isInteger(value);
 }

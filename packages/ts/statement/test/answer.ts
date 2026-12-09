@@ -7,18 +7,18 @@ import { type Format, type Options, StatementError, detect, read } from '../src/
  * is also detected as it.
  */
 export function answer(input: Fields): unknown {
-    const { op, format, bytes, year, ceilings } = fields(input, [
+    const { op, format, bytes, year, limits } = fields(input, [
         'op',
         'format',
         'bytes',
         'year',
-        'ceilings',
+        'limits',
     ]);
     const options: Options = {
         // `null` is a format left out, as every language reads it.
         format: format === null ? null : (optional(format) as Format | undefined),
         year: (year ?? 0) as number,
-        ceilings: ceilings as Options['ceilings'],
+        limits: limits as Options['limits'],
     };
     if (op === 'options') {
         return refusal(options);

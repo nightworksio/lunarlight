@@ -23,7 +23,7 @@
 
 import type { Money, Remark } from '../statement.ts';
 import * as amount from './amount.ts';
-import { type Told, admit, admitEntries } from './ceiling.ts';
+import { type Told, admit, admitEntries } from './limit.ts';
 import * as date from './date.ts';
 import { type Building, type Open, entry, note, party, statement } from './model.ts';
 import { currency as named, directed, money } from './money.ts';
@@ -355,9 +355,9 @@ export function speaks(header: Row): boolean {
 }
 
 /** The one statement of the PayPal export `bytes`. */
-export function read(bytes: Uint8Array, { ceilings }: Told): Open[] {
-    admit(ceilings, bytes);
-    const found = rows(decode(bytes), ',', ceilings).filter((row) => !blank(row));
+export function read(bytes: Uint8Array, { limits }: Told): Open[] {
+    admit(limits, bytes);
+    const found = rows(decode(bytes), ',', limits).filter((row) => !blank(row));
     const [header, ...body] = found;
     if (header === undefined) {
         throw notThisFormat();
@@ -372,7 +372,7 @@ export function read(bytes: Uint8Array, { ceilings }: Told): Open[] {
     const lines: Line[] = [];
     let held = 0;
     for (const [count, row] of body.entries()) {
-        admitEntries(ceilings, count + 1);
+        admitEntries(limits, count + 1);
         if (row.cells.length !== header.cells.length) {
             throw raggedRow(row.line);
         }

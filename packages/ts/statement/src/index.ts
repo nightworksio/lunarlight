@@ -9,7 +9,7 @@
  */
 
 export {
-    type Ceilings,
+    type Limits,
     type Options,
     StatementError,
     detect,

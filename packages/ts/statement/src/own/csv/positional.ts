@@ -1,7 +1,7 @@
 // Reading a CSV that names no columns, by where each fact stands.
 
 import * as amount from '../amount.ts';
-import { type Told, admit, admitEntries } from '../ceiling.ts';
+import { type Told, admit, admitEntries } from '../limit.ts';
 import * as date from '../date.ts';
 import { type Building, type Open, entry, note, party } from '../model.ts';
 import { currency as named } from '../money.ts';
@@ -100,9 +100,9 @@ function booked(profile: Positional, row: Row): [string | undefined, Building] {
 }
 
 /** Every statement of the CSV `bytes`, read by `profile`. */
-export function read(profile: Positional, bytes: Uint8Array, { ceilings }: Told): Open[] {
-    admit(ceilings, bytes);
-    const found = rows(decode(bytes), profile.delimiter, ceilings).filter((row) => !blank(row));
+export function read(profile: Positional, bytes: Uint8Array, { limits }: Told): Open[] {
+    admit(limits, bytes);
+    const found = rows(decode(bytes), profile.delimiter, limits).filter((row) => !blank(row));
     const [first] = found;
     const body = first !== undefined && headed(profile, first) ? found.slice(1) : found;
     const opening = body[0];
@@ -112,7 +112,7 @@ export function read(profile: Positional, bytes: Uint8Array, { ceilings }: Told)
     }
     const filed = new Filed();
     for (const [count, row] of body.entries()) {
-        admitEntries(ceilings, count + 1);
+        admitEntries(limits, count + 1);
         if (!profile.widths.includes(row.cells.length)) {
             throw raggedRow(row.line);
         }

@@ -14,7 +14,7 @@
 
 import type { Money } from '../../statement.ts';
 import * as amount from '../amount.ts';
-import { type Held, type Told, admit, admitEntries, admitLine } from '../ceiling.ts';
+import { type Held, type Told, admit, admitEntries, admitLine } from '../limit.ts';
 import * as date from '../date.ts';
 import { type Open, entry, note, party, statement } from '../model.ts';
 import { currency as named, directed } from '../money.ts';
@@ -145,11 +145,11 @@ class Reading {
     readonly done: Open[] = [];
     entries = 0;
 
-    readonly ceilings: Held;
+    readonly limits: Held;
     readonly year: number;
 
-    constructor(ceilings: Held, year: number) {
-        this.ceilings = ceilings;
+    constructor(limits: Held, year: number) {
+        this.limits = limits;
         this.year = year;
     }
 
@@ -228,7 +228,7 @@ class Reading {
     movement(record: Written): void {
         const { line } = record;
         this.entries++;
-        admitEntries(this.ceilings, this.entries);
+        admitEntries(this.limits, this.entries);
         const open = this.current(line);
         const amount = record.amount(33, open.currency);
         const value = record.day(48, this.year);
@@ -390,13 +390,13 @@ class Reading {
 }
 
 /** Every statement of the CODA file `bytes`. */
-export function read(bytes: Uint8Array, { ceilings, year }: Told): Open[] {
-    admit(ceilings, bytes);
-    const reading = new Reading(ceilings, year);
+export function read(bytes: Uint8Array, { limits, year }: Told): Open[] {
+    admit(limits, bytes);
+    const reading = new Reading(limits, year);
     let lastLine: number | undefined;
     for (const [index, line] of lines(decode(bytes)).entries()) {
         const number = index + 1;
-        admitLine(ceilings, number, line);
+        admitLine(limits, number, line);
         if (trim(line) === '') {
             continue;
         }
