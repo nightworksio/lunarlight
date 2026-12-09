@@ -27,6 +27,7 @@ final class PercentTest extends TestCase
         self::assertSame('%C3%A9', Percent::encode('é', 'é'));
         self::assertSame('$%26', Percent::encode('$&', "\x24"));
         self::assertSame('aZ09*-._%7E%20%2F', Percent::encode('aZ09*-._~ /', '', Percent::FORM));
+        self::assertSame('%25%34%31%20%C3%A9', Percent::encode('%41 é', '', 'A%é'));
         self::assertSame('a*%7E/', Percent::encode('a*~/', '/', Percent::FORM));
         self::assertSame('a+b%2Bc*%7E', Percent::form('a b+c*~'));
         self::assertSame(['++', '', '%C3%A9'], [Percent::form('  '), Percent::form(''), Percent::form('é')]);
@@ -49,7 +50,8 @@ final class PercentTest extends TestCase
         self::assertSame('café', Percent::decodeText('café'));
         foreach ([['100%', 3, PercentKind::Escape], ['%4g', 0, PercentKind::Escape],
             ['%FF', 0, PercentKind::Text], ['a%C3%28', 1, PercentKind::Text],
-            ['%41%E2%82', 3, PercentKind::Text], ['é%ED%A0%80', 2, PercentKind::Text]] as [$text, $at, $kind]) {
+            ['%41%E2%82', 3, PercentKind::Text], ['é%ED%A0%80', 2, PercentKind::Text],
+            ["\n%FF", 1, PercentKind::Text]] as [$text, $at, $kind]) {
             try {
                 Percent::decodeText($text);
                 self::fail("{$text} was decoded");

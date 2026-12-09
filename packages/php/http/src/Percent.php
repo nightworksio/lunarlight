@@ -34,8 +34,8 @@ final class Percent
     /**
      * `bytes` with every byte but the characters of `base`, the unreserved ones or a form's, and the
      * ASCII characters of `kept` written as `%` and two upper-case hexadecimal digits. A `%` in
-     * `kept` is not kept, as it would read as the start of an escape, and nor is a byte past ASCII,
-     * which is no character of a URL.
+     * `base` or `kept` is not kept, as it would read as the start of an escape, and nor is a byte past
+     * ASCII, which is no character of a URL.
      */
     public static function encode(
         #[SensitiveParameter]
@@ -45,7 +45,7 @@ final class Percent
         #[SensitiveParameter]
         string $base = self::UNRESERVED,
     ): string {
-        $kept = $base . preg_replace('/[^\x00-\x24\x26-\x7F]/', '', $kept);
+        $kept = preg_replace('/[^\x00-\x24\x26-\x7F]/', '', "{$base}{$kept}") ?? '';
         $encoded = '';
         $length = \strlen($bytes);
         for ($at = 0; $at < $length; $at += $run === 0 ? 1 : $run) {
@@ -97,14 +97,10 @@ final class Percent
         $decoded = self::decode($text);
         $valid = Utf8::validUpTo($decoded);
         if ($valid < \strlen($decoded)) {
-            // Where in the text each byte it names is written, so that a byte that starts no whole
-            // character is named where the caller wrote it.
-            $places = [];
-            $length = \strlen($text);
-            for ($at = 0; $at < $length; $at += $text[$at] === '%' ? 3 : 1) {
-                $places[] = $at;
-            }
-            throw new PercentError(PercentKind::Text, $places[$valid]);
+            // Where in the text each byte it names is written, an escape or a byte as itself, so that a
+            // byte that starts no whole character is named where the caller wrote it.
+            preg_match_all('/%[0-9A-Fa-f]{2}|./s', $text, $written, PREG_OFFSET_CAPTURE);
+            throw new PercentError(PercentKind::Text, $written[0][$valid][1]);
         }
 
         return $decoded;
