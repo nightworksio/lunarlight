@@ -140,7 +140,6 @@ interface Frame {
     readonly at: number;
     /** How many steps of the path name it, where it is on the path. */
     readonly depth: number | undefined;
-    found: boolean;
     key: string | undefined;
     index: number;
     /** The column its keys start at, for a block mapping. */
@@ -263,12 +262,13 @@ class Walker {
         // has no bracket of its own, and is flow as all it stands in is.
         const last = this.#open.at(-1);
         const bracket = this.#chars[end - 1];
-        const flow = last?.flow === true || (end > start && (bracket === '[' || bracket === '{'));
+        const flow = last?.flow === true || bracket === '[' || bracket === '{';
         // A block mapping's event ends where its first entry starts, at its key or at the `?`
         // before it, past any anchor: the column its keys are written at.
         const at = mapping && !flow ? column(this.#chars, end) : undefined;
         const parent = last?.column;
-        if (this.#step === undefined && parent !== undefined && at !== undefined && at > parent) {
+        // A block mapping within another stands deeper than it.
+        if (this.#step === undefined && parent !== undefined && at !== undefined) {
             this.#step = at - parent;
         }
         this.#open.push({
@@ -276,7 +276,6 @@ class Walker {
             flow,
             at: start,
             depth,
-            found: false,
             key: undefined,
             index: 0,
             column: at,
@@ -287,7 +286,9 @@ class Walker {
     /** The innermost collection, `closed`, closes, its event ending at `end`. */
     #closed(closed: Frame, end: number): Found | undefined {
         const last = closed.flow ? end : closed.end;
-        if (closed.depth !== undefined && !closed.found) {
+        // A collection on the path that has the next step never closes: the walk ends at the value
+        // that step names, or deeper. One that closes does not have it.
+        if (closed.depth !== undefined) {
             return {
                 scalar: false,
                 start: closed.at,
@@ -321,7 +322,6 @@ class Walker {
             return [undefined, frame.flow];
         }
         const names = frame.mapping ? name === step : index(step) === next;
-        frame.found ||= names;
         return [names ? frame.depth + 1 : undefined, frame.flow];
     }
 

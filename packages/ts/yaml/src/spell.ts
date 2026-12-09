@@ -106,7 +106,7 @@ function double(text: string): string {
             ESCAPES[character] ??
             (STANDS.test(character)
                 ? character
-                : code < 0x100
+                : code <= 0x9f
                   ? `\\x${code.toString(16).padStart(2, '0')}`
                   : `\\u${code.toString(16).padStart(4, '0')}`);
     }
