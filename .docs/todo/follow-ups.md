@@ -247,3 +247,16 @@ in [quality.md](quality.md).
       (`__debugInfo`, the refusals to serialise, the TS inspector hook)
       is repeated on `SharedKey`, `PrivateKey`, `AgreementPrivateKey` and
       `AuthSecret` in both languages, and is written once beside `Secret`.
+- [ ] **The json twins keep what they read behind methods.** (agent:
+      `lunarlight-bindings`, M) PHP json's public readonly properties
+      (`Node::$said`, `Key::$name`, `JsonNumber::$written`,
+      `Document::$values`) show values to `var_export`, `(array)` and
+      `json_encode`, and TS `inspect` with `customInspect: false` shows the
+      fields. The owner's choice: as yaml's twins do, values in private
+      fields behind methods, and activitypub, forge, gateway and oauth
+      follow. The inspector hook that shows a value as its `toJSON`
+      (cassette's `inspectedAs`, oauth's `shownAsJson`, json's `shown.ts`,
+      and copies in forge, mail and gateway) is written once, beside
+      `Secret`. Published content (forge's bodies, ActivityPub objects,
+      markdown documents) prints, and what routinely carries a credential
+      does not, as the owner chose.
