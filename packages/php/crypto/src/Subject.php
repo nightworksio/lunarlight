@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Crypto;
 
+use SensitiveParameter;
+
 /**
  * Whom a push service may contact about an application server: the `sub` of its VAPID token.
  *
@@ -13,7 +15,7 @@ namespace Lunarlight\Crypto;
  */
 final readonly class Subject
 {
-    private function __construct(public string $text) {}
+    private function __construct(#[SensitiveParameter] public string $text) {}
 
     /**
      * The contact `text`: `mailto:` and a mailbox with an `@` that is neither first nor last, or
@@ -21,7 +23,7 @@ final readonly class Subject
      *
      * @throws VapidError as `subject` where it is not one
      */
-    public static function of(string $text): self
+    public static function of(#[SensitiveParameter] string $text): self
     {
         $mailbox = str_starts_with($text, Vapid::MAILTO) ? substr($text, \strlen(Vapid::MAILTO)) : null;
         $at = $mailbox === null ? false : strpos($mailbox, '@');

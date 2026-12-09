@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Crypto;
 
 use Lunarlight\Secret\Secret;
+use SensitiveParameter;
 
 /**
  * How an application server names itself to a push service (RFC 8292): a token signed with its
@@ -67,7 +68,7 @@ final class Vapid
      * @internal The host at the start of `rest`, up to a path, query or fragment, where there is
      * one and it holds no login.
      */
-    public static function host(string $rest): ?string
+    public static function host(#[SensitiveParameter] string $rest): ?string
     {
         $host = substr($rest, 0, strcspn($rest, '/?#'));
 
@@ -75,7 +76,7 @@ final class Vapid
     }
 
     /** @internal Whether every byte of `text` is one a URI holds unencoded. */
-    public static function unencoded(string $text): bool
+    public static function unencoded(#[SensitiveParameter] string $text): bool
     {
         return strspn($text, self::UNENCODED . 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789')
             === \strlen($text);

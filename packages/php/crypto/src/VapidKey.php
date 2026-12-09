@@ -7,6 +7,7 @@ namespace Lunarlight\Crypto;
 use JsonSerializable;
 use Lunarlight\Secret\HoldsSecret;
 use Lunarlight\Secret\Secret;
+use SensitiveParameter;
 use Stringable;
 
 /**
@@ -26,6 +27,7 @@ final readonly class VapidKey implements JsonSerializable, Stringable
     private function __construct(
         private PrivateKey $private,
         private PublicKey $public,
+        #[SensitiveParameter]
         private string $written,
     ) {
         $this->secret = $private->exposePkcs8();
@@ -57,7 +59,7 @@ final readonly class VapidKey implements JsonSerializable, Stringable
      *                  point is compressed, and as `invalid` where the point or the scalar is not
      *                  as long as one on P-256; a refusal of the scalar names its secret
      */
-    public static function fromBase64Url(string $public, Secret $private): self
+    public static function fromBase64Url(#[SensitiveParameter] string $public, Secret $private): self
     {
         $point = Base64Url::decoded($public) ?? throw new KeyError(Reason::Encoding);
         $key = PublicKey::ec(Curve::P256, $point);
