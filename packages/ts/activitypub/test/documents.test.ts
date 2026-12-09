@@ -73,7 +73,7 @@ test('a WebFinger request asks for its resource and relations, and a query is re
         resource,
         ['self', 'a b/\u00e9'],
         'tester/1.0',
-        new Limits(10),
+        new Limits().bytes(10),
     );
     expect(request.url.expose()).toBe(
         'https://social.example/.well-known/webfinger?resource=acct%3Aanab%40social.example&rel=self&rel=a+b%2F%C3%A9',
@@ -225,10 +225,17 @@ test('a document is read as JSON within its limits, as the Rust crate reads it',
     expect(kind(() => webfinger.Jrd.read(Uint8Array.from([0x7b, 0xff, 0x7d])))).toBe('not_json');
     expect(kind(() => webfinger.Jrd.read('{"links":[],"links":[]}'))).toBe('repeated');
     expect(kind(() => webfinger.Jrd.read('[]'))).toBe('not_object');
-    expect(kind(() => webfinger.Jrd.read('{"a":[[]]}', new Limits(1024, 2)))).toBe('too_deep');
-    expect(kind(() => webfinger.Jrd.read('{"a":[]}', new Limits(1024, 2)))).toBe('ok');
-    expect(kind(() => webfinger.Jrd.read('{}', new Limits(1)))).toBe('too_large');
-    expect(kind(() => webfinger.Jrd.read('{}', new Limits(2)))).toBe('ok');
+    const shallow = new Limits().depth(2);
+    expect(kind(() => webfinger.Jrd.read('{"a":[[]]}', shallow))).toBe('too_deep');
+    expect(kind(() => webfinger.Jrd.read('{"a":[]}', shallow))).toBe('ok');
+    expect(kind(() => webfinger.Jrd.read('{}', new Limits().depth(-1)))).toBe('too_deep');
+    expect(kind(() => webfinger.Jrd.read('{}', new Limits().bytes(1)))).toBe('too_large');
+    expect(kind(() => webfinger.Jrd.read('{}', new Limits().bytes(2)))).toBe('ok');
+    expect(kind(() => webfinger.Jrd.read('', new Limits().bytes(-1)))).toBe('too_large');
+    expect([new Limits().mostBytes(), new Limits().mostDepth()]).toEqual([256 * 1024, 32]);
+    const set = shallow.bytes(5);
+    expect([set.mostBytes(), set.mostDepth()]).toEqual([5, 2]);
+    expect([set.depth(7).mostBytes(), set.depth(7).mostDepth()]).toEqual([5, 7]);
 });
 
 test('a request date is read as RFC 2822 writes it, and written as HTTP writes one', () => {

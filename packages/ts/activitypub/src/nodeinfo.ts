@@ -54,7 +54,7 @@ function asking(url: string, agent: string, limits: Limits): HttpRequest {
             ['User-Agent', SecretText.of(agent)],
         ],
         body: undefined,
-        mostBytes: limits.bytes,
+        mostBytes: limits.mostBytes(),
     };
 }
 

@@ -160,7 +160,7 @@ export function request(
             ['User-Agent', SecretText.of(agent)],
         ],
         body: undefined,
-        mostBytes: limits.bytes,
+        mostBytes: limits.mostBytes(),
     };
 }
 

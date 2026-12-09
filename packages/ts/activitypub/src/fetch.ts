@@ -33,7 +33,7 @@ export function fetch(id: string, rules: Rules, agent: string): HttpRequest {
             ['User-Agent', SecretText.of(agent)],
         ],
         body: undefined,
-        mostBytes: rules.limits.bytes,
+        mostBytes: rules.limits.mostBytes(),
     };
 }
 

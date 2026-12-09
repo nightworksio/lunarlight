@@ -16,6 +16,7 @@ import {
     type JsonError,
     JsonNumber,
     JsonObject,
+    Limits as JsonLimits,
     parse,
 } from '@nightworksio/lunarlight-json';
 
@@ -30,14 +31,37 @@ export type Body = Uint8Array | string;
  * How much of a document is read: its bytes, and how deep its arrays and objects nest. By default
  * 256 KiB, 32 deep: far past any actor's document, and small enough that a request naming a
  * hostile document costs its reader little.
+ *
+ * `new Limits()` gives those, and each method that sets a bound answers new limits. A bound below
+ * zero reads nothing: no document is that short or that shallow.
  */
 export class Limits {
-    readonly bytes: number;
-    readonly depth: number;
+    readonly #bytes: number;
+    readonly #depth: number;
 
     constructor(bytes: number = 256 * 1024, depth = 32) {
-        this.bytes = bytes;
-        this.depth = depth;
+        this.#bytes = bytes;
+        this.#depth = depth;
+    }
+
+    /** The same limits, reading at most `bytes` bytes of a document. */
+    bytes(bytes: number): Limits {
+        return new Limits(bytes, this.#depth);
+    }
+
+    /** The same limits, reading arrays and objects nested at most `depth` deep. */
+    depth(depth: number): Limits {
+        return new Limits(this.#bytes, depth);
+    }
+
+    /** The most bytes of a document read. */
+    mostBytes(): number {
+        return this.#bytes;
+    }
+
+    /** The deepest arrays and objects nest in a document read. */
+    mostDepth(): number {
+        return this.#depth;
     }
 }
 
@@ -87,16 +111,21 @@ export function bytesOf(body: Body): Bytes {
 /** `body` read as a JSON object within `limits`, with no key written twice. */
 export function object(body: Body, limits: Limits): JsonObject {
     const bytes = bytesOf(body);
-    if (bytes.length > limits.bytes) {
+    // The bytes are held here, where a bound below zero holds no text too, so the JSON reader
+    // never finds a text longer than its bound.
+    if (bytes.length > limits.mostBytes()) {
         throw refused('too_large');
     }
     const text = textOf(bytes);
     if (text === undefined) {
         throw refused('not_json');
     }
+    const within = new JsonLimits()
+        .bytes(limits.mostBytes())
+        .depth(Math.max(0, limits.mostDepth()));
     let document;
     try {
-        document = parse(text, { bytes: limits.bytes, depth: limits.depth });
+        document = parse(text, within);
     } catch (error) {
         // The JSON reader refuses a text with a `JsonError`, and nothing else.
         const { kind } = error as JsonError;
