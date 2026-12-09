@@ -74,7 +74,11 @@ fn a_number_names_a_character_as_a_browser_reads_it() {
             "{text}"
         );
     }
-    for (number, char) in WINDOWS {
-        assert_eq!(character(number), char);
+    // From 128 to 159, Windows-1252, whose five gaps stand for themselves.
+    let windows = "€\u{81}‚ƒ„…†‡ˆ‰Š‹Œ\u{8D}Ž\u{8F}\u{90}‘’“”•–—˜™š›œ\u{9D}žŸ";
+    for (number, char) in (0x80..=0x9F).zip(windows.chars()) {
+        assert_eq!(character(number), char, "{number:#x}");
     }
+    assert_eq!(character(0x7F), '\u{7F}');
+    assert_eq!(character(0xA0), '\u{A0}');
 }

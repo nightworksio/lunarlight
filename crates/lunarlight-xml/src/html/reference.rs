@@ -5,44 +5,13 @@
 //! character whatever it is. Nothing here fails, and nothing a reference
 //! says is longer than two characters.
 
+use lunarlight_lines::windows_1252;
+
 use crate::decode::Said;
 use crate::html::entities::{LEGACY, NAMED};
 
 /// The longest name in the list, without its `;`.
 const LONGEST: usize = 31;
-
-/// The characters the numbers 128 to 159 stand for, as windows-1252 has
-/// them, which is what a page that writes `&#150;` means. A number this
-/// leaves out stands for itself.
-const WINDOWS: [(u32, char); 27] = [
-    (0x80, '\u{20ac}'),
-    (0x82, '\u{201a}'),
-    (0x83, '\u{192}'),
-    (0x84, '\u{201e}'),
-    (0x85, '\u{2026}'),
-    (0x86, '\u{2020}'),
-    (0x87, '\u{2021}'),
-    (0x88, '\u{2c6}'),
-    (0x89, '\u{2030}'),
-    (0x8a, '\u{160}'),
-    (0x8b, '\u{2039}'),
-    (0x8c, '\u{152}'),
-    (0x8e, '\u{17d}'),
-    (0x91, '\u{2018}'),
-    (0x92, '\u{2019}'),
-    (0x93, '\u{201c}'),
-    (0x94, '\u{201d}'),
-    (0x95, '\u{2022}'),
-    (0x96, '\u{2013}'),
-    (0x97, '\u{2014}'),
-    (0x98, '\u{2dc}'),
-    (0x99, '\u{2122}'),
-    (0x9a, '\u{161}'),
-    (0x9b, '\u{203a}'),
-    (0x9c, '\u{153}'),
-    (0x9e, '\u{17e}'),
-    (0x9f, '\u{178}'),
-];
 
 /// The reference `rest` starts with, after its `&`, or `None` where the `&`
 /// is only itself. In an attribute's value, a name written without its `;`
@@ -129,11 +98,14 @@ fn numbered(number: &str) -> Option<Said> {
     })
 }
 
-/// The character a number stands for. Zero, a surrogate and a number past
-/// the last character stand for U+FFFD, the replacement character.
+/// The character a number stands for. From 128 to 159 it is the character
+/// of Windows-1252, which is what a page that writes `&#150;` means, and
+/// a number Windows-1252 leaves undefined stands for itself. Zero, a
+/// surrogate and a number past the last character stand for U+FFFD, the
+/// replacement character.
 fn character(value: u32) -> char {
-    if let Some((_, char)) = WINDOWS.iter().find(|(number, _)| *number == value) {
-        return *char;
+    if let Ok(byte @ 0x80..=0x9F) = u8::try_from(value) {
+        return windows_1252(byte);
     }
     match value {
         0 => char::REPLACEMENT_CHARACTER,
