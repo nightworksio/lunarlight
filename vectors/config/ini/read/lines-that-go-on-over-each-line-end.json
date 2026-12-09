@@ -1,0 +1,35 @@
+{
+  "component": "config",
+  "case": "ini/read/lines-that-go-on-over-each-line-end",
+  "input": {
+    "text": "a=x\\\r\ny\nb=x\\\n\ry\nc=x\\\ry\n"
+  },
+  "expect": {
+    "ok": {
+      "sections": [],
+      "settings": [
+        {
+          "section": null,
+          "key": "a",
+          "value": {
+            "text": "xy"
+          }
+        },
+        {
+          "section": null,
+          "key": "b",
+          "value": {
+            "text": "xy"
+          }
+        },
+        {
+          "section": null,
+          "key": "c",
+          "value": {
+            "text": "xy"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "component": "config",
+  "case": "ini/read/keys-with-a-percent-that-escapes-nothing",
+  "input": {
+    "text": "a%zzb=1\nc%U00zzd=2\ne%4=3\n"
+  },
+  "expect": {
+    "ok": {
+      "sections": [],
+      "settings": [
+        {
+          "section": null,
+          "key": "a%zzb",
+          "value": {
+            "text": "1"
+          }
+        },
+        {
+          "section": null,
+          "key": "c%U00zzd",
+          "value": {
+            "text": "2"
+          }
+        },
+        {
+          "section": null,
+          "key": "e%4",
+          "value": {
+            "text": "3"
+          }
+        }
+      ]
+    }
+  }
+}

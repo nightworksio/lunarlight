@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "path/get/ini-a-list-is-none",
+  "input": {
+    "format": "ini",
+    "text": "k=a, b\n",
+    "path": [
+      "k"
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

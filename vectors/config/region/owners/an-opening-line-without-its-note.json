@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "region/owners/an-opening-line-without-its-note",
+  "input": {
+    "opens": "> ",
+    "closes": "< ",
+    "note": " (ours)",
+    "text": "> a\n< a\n"
+  },
+  "expect": {
+    "ok": {
+      "owners": [],
+      "holds": true
+    }
+  }
+}

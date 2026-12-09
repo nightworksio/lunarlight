@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/set/a-key-beyond-latin-1",
+  "input": {
+    "text": "",
+    "section": null,
+    "key": "é€",
+    "value": "1"
+  },
+  "expect": {
+    "ok": "%E9%U20AC=1\n"
+  }
+}

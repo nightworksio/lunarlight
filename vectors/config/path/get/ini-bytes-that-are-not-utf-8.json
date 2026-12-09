@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "path/get/ini-bytes-that-are-not-utf-8",
+  "input": {
+    "format": "ini",
+    "text": "k=@ByteArray(\\xff)\n",
+    "path": [
+      "k"
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}
