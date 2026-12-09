@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http\Internal;
 
+use Lunarlight\Bytes\Lists;
 use SensitiveParameter;
 
 /**
@@ -116,7 +117,7 @@ final class Ip
                 [$start, $length] = [$at + 1 - $run, $run];
             }
         }
-        $hex = array_map(dechex(...), $groups);
+        $hex = Lists::map(dechex(...), $groups);
         if ($start === null) {
             return implode(':', $hex);
         }

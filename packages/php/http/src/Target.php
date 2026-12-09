@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http;
 
+use Lunarlight\Bytes\Lists;
 use SensitiveParameter;
 
 /**
@@ -112,7 +113,7 @@ final readonly class Target
      */
     public function segments(): array
     {
-        return array_map(static fn(
+        return Lists::map(static fn(
             #[SensitiveParameter]
             array $segment,
         ): string => Percent::decode($segment[1]), $this->rawSegments());

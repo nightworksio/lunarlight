@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
 use SensitiveParameter;
@@ -75,9 +76,9 @@ final readonly class Request
      */
     public function replacing(string $name, #[SensitiveParameter] SecretText $value): self
     {
-        $headers = array_values(array_filter(
+        $headers = array_values(Lists::filter(
             $this->headers,
-            static fn(array $header): bool => strcasecmp($header[0], $name) !== 0,
+            static fn(#[SensitiveParameter] array $header): bool => strcasecmp($header[0], $name) !== 0,
         ));
         $headers[] = [$name, $value];
 
@@ -133,8 +134,8 @@ final readonly class Request
         return [
             'method' => $this->method,
             'url' => $this->url->redacted(),
-            'headers' => array_map(
-                static fn(array $header): string => "{$header[0]}: {$header[1]->redacted()}",
+            'headers' => Lists::map(
+                static fn(#[SensitiveParameter] array $header): string => "{$header[0]}: {$header[1]->redacted()}",
                 $this->headers,
             ),
             'body' => $this->body === null ? 'none' : \strlen((string) $this->exposedBody()) . ' bytes',

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Pcre;
 use Lunarlight\Bytes\Utf8;
 use SensitiveParameter;
@@ -64,7 +65,7 @@ final class Percent
      */
     public static function form(#[SensitiveParameter] string $bytes): string
     {
-        return implode('+', array_map(
+        return implode('+', Lists::map(
             static fn(#[SensitiveParameter] string $part): string => self::encode($part, '', self::FORM),
             explode(' ', $bytes),
         ));
@@ -76,7 +77,7 @@ final class Percent
      */
     public static function decode(#[SensitiveParameter] string $text): string
     {
-        return (string) preg_replace_callback(
+        return Pcre::replacedBy(
             '/%([0-9A-Fa-f]{2})/',
             static fn(#[SensitiveParameter] array $escape): string => \chr((int) hexdec($escape[1])),
             $text,

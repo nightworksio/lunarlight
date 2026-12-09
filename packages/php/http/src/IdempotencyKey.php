@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Pcre;
 use SensitiveParameter;
 use Stringable;
@@ -72,9 +73,9 @@ final readonly class IdempotencyKey implements Stringable
      */
     public static function read(#[SensitiveParameter] array $headers): ?self
     {
-        $sent = array_values(array_filter(
+        $sent = array_values(Lists::filter(
             $headers,
-            static fn(array $header): bool => strcasecmp($header[0], self::HEADER) === 0,
+            static fn(#[SensitiveParameter] array $header): bool => strcasecmp($header[0], self::HEADER) === 0,
         ));
         if (\count($sent) !== 1) {
             return null;

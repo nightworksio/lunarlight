@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http;
 
+use Lunarlight\Bytes\Lists;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use LogicException;
@@ -102,7 +103,7 @@ final class Jar
      */
     public function publicSuffixes(#[SensitiveParameter] array $suffixes): self
     {
-        $this->suffixes = new SensitiveParameterValue(array_map(
+        $this->suffixes = new SensitiveParameterValue(Lists::map(
             static fn(#[SensitiveParameter] string $suffix): string => strtolower(
                 str_starts_with($suffix, '.') ? substr($suffix, 1) : $suffix,
             ),

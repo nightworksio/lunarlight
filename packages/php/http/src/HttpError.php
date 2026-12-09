@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
 use Lunarlight\Secret\Withholder;
@@ -49,7 +50,7 @@ final class HttpError extends RuntimeException
         // Each secret as `[REDACTED]` and none by its name, which `redacted()` would write: a name
         // such as `API_TOKEN` standing in a path reads as announcing the segment after it, and the
         // withholder would take that too.
-        $shown = implode('', array_map(
+        $shown = implode('', Lists::map(
             static fn(
                 #[SensitiveParameter]
                 string|Secret $segment,
@@ -86,7 +87,7 @@ final class HttpError extends RuntimeException
                 $values[] = $segment->expose();
             }
         }
-        usort($values, static fn(
+        $values = Lists::sorted($values, static fn(
             #[SensitiveParameter]
             string $one,
             #[SensitiveParameter]
