@@ -1,7 +1,7 @@
 // What a delivery carries, read by its vendor's row and not yet believed.
 
-import { type Bytes, fromBase64, joined, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
-import { percentDecode } from '@nightworksio/lunarlight-http';
+import { type Bytes, fromBase64, joined, utf8 } from '@nightworksio/lunarlight-bytes';
+import { formFields } from '@nightworksio/lunarlight-http';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
 import { cut, hex, json, unhex } from './bytes.ts';
@@ -267,7 +267,7 @@ export function keyBytes(form: KeyForm, written: string): Bytes | undefined {
 /** The hash the address names for a body that is no form. */
 export function bodyHash(sent: Sent | undefined): string | undefined {
     const parts = sent && cut(sent.url, '?');
-    return parts && form(utf8(parts[1])).find(([name]) => name === 'bodySHA256')?.[1];
+    return parts && formFields(parts[1]).find(([name]) => name === 'bodySHA256')?.[1];
 }
 
 /**
@@ -319,29 +319,8 @@ function decodedUrl(url: string): string {
 function fields(body: Uint8Array): Bytes | undefined {
     // A string sorts by its UTF-16 units, which is another order. Hex sorts as bytes do, and
     // a space before all of it.
-    const pairs = form(body).map(([name, value]) => `${hex(utf8(name))} ${hex(utf8(value))}`);
+    const pairs = formFields(body).map(([name, value]) => `${hex(utf8(name))} ${hex(utf8(value))}`);
     // Stryker disable next-line EqualityOperator: no two pairs are equal, so `<=` orders them as `<` does.
     const sorted = Array.from(new Set(pairs)).sort((one, other) => (one < other ? -1 : 1));
     return unhex(sorted.join('').replaceAll(' ', ''));
-}
-
-/** The names and values of a form or a query, as the URL Standard reads them. */
-function form(body: Uint8Array): [string, string][] {
-    // Each byte as the character of its value, so that the form is cut where it is written and
-    // each part decoded as its bytes: a decoder of text would replace half a character that the
-    // other half follows encoded.
-    const written = Array.from(body, (byte) => String.fromCharCode(byte)).join('');
-    return written
-        .split('&')
-        .filter((pair) => pair !== '')
-        .map((pair) => {
-            const [name, value] = cut(pair, '=') ?? [pair, ''];
-            return [formDecoded(name), formDecoded(value)];
-        });
-}
-
-/** `part`, one byte a character, with `+` as a space and each `%2F` as its byte, as UTF-8. */
-function formDecoded(part: string): string {
-    const bytes = Uint8Array.from(part.replaceAll('+', ' '), (one) => one.charCodeAt(0));
-    return lossy(percentDecode(bytes));
 }
