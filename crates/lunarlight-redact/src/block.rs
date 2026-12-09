@@ -120,26 +120,13 @@ impl Lines {
                 found.push(edge.range.start..end.range.end);
             }
         }
-        // How far each key may go: to the next edge the line says is there.
-        // A body is no bound, as the key before it may go on into it. Found
-        // from the end in one pass, so a line of many bodies is not looked
-        // along again for each of them.
-        let mut bound = line.len();
-        let mut bounds: Vec<usize> = unclosed
-            .iter()
-            .rev()
-            .map(|edge| {
-                let after = bound;
-                if !edge.bare {
-                    bound = edge.range.start;
-                }
-                after
-            })
-            .collect();
-        bounds.reverse();
         let mut open = None;
+        // How far the key before goes. A key stops at the first dash, so it
+        // never goes on into the edge of the next: only a header takes one,
+        // and the name of one is read as a word of a body before it could be
+        // read as a header.
         let mut reached = 0;
-        for (edge, next) in unclosed.iter().zip(bounds) {
+        for edge in &unclosed {
             // A body the key before it goes on into is of that key. One it
             // stops short of is a key of its own, which goes on as far as it
             // reads as one.
@@ -147,7 +134,7 @@ impl Lines {
                 continue;
             }
             let range = &edge.range;
-            let rest = line.get(range.end..next).unwrap_or_default();
+            let rest = line.get(range.end..).unwrap_or_default();
             let end = range
                 .end
                 .saturating_add(self.within.find(rest).map_or(0, |found| found.end()));
