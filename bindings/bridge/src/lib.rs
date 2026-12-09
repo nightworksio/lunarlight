@@ -20,6 +20,12 @@
 //! a number or another object. Each component is behind a feature of its
 //! name, so a binding carries the components it chooses:
 //!
+//! - `messageformat`: reading, checking and writing translated messages,
+//!   with the application's own functions asked through the question loop,
+//!   the plural rules of a locale, and gettext's `Plural-Forms`; with
+//!   `messageformat-dates`, `messageformat-lists` and
+//!   `messageformat-numbers`, how a locale writes each, which a binding may
+//!   leave out;
 //! - `redact`: a redactor made from rules, its text, value and stream, and
 //!   the values learned while the process runs, the gate, the spellings of
 //!   a value and the matching by shape beside it;
@@ -55,12 +61,12 @@
 //!
 //! # The question loop
 //!
-//! An engine may take a port that only the host can answer, such as a
-//! store asked whether a delivery was seen before. A host that cannot be
-//! called back, as a C caller or a module with no imports cannot, answers
-//! it in a loop instead. An operation that may ask answers a [`Step`]:
-//! [`Step::Done`] with its answer or its failure, or [`Step::Asks`] with a
-//! [`Task`]. The task's [`Task::question`] is JSON that names the port, the
+//! An engine may take a port that only the host can answer: a store asked
+//! whether a delivery was seen before, or an application's own functions
+//! asked to write a value. A host that cannot be called back, as a C
+//! caller or a module with no imports cannot, answers it in a loop instead.
+//! An operation that may ask answers a [`Step`]: [`Step::Done`] with its
+//! answer or its failure, or [`Step::Asks`] with a [`Task`]. The task's [`Task::question`] is JSON that names the port, the
 //! call of it, and what the call is given:
 //!
 //! ```text
@@ -78,7 +84,10 @@
 //! with the promises of a JavaScript store.
 //!
 //! An engine that awaits its port is suspended: its future stands where the
-//! port's call stands, and goes on from there with the answer.
+//! port's call stands, and goes on from there with the answer. An engine
+//! whose port is not awaited, and whose operation has nothing to undo, is
+//! run again from the start with every answer given so far, until it asks
+//! nothing new. The host sees the same loop for both.
 //!
 //! A port that is read at once and never awaited, a clock, is no question:
 //! a host that can be called back hands over a function that reads it, and
@@ -90,11 +99,13 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod failure;
+#[cfg(feature = "messageformat")]
+pub mod messageformat;
 #[cfg(feature = "redact")]
 pub mod redact;
 #[cfg(feature = "statement")]
 pub mod statement;
-#[cfg(feature = "webhook")]
+#[cfg(any(feature = "messageformat", feature = "webhook"))]
 mod task;
 #[cfg(feature = "webhook")]
 pub mod webhook;
@@ -103,7 +114,7 @@ pub mod webhook;
 mod testing;
 
 pub use failure::Failure;
-#[cfg(feature = "webhook")]
+#[cfg(any(feature = "messageformat", feature = "webhook"))]
 pub use task::{Step, Task};
 
 /// The version of every component the bridge carries. The components are
@@ -114,6 +125,14 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// The components this build carries, and the parts of them that are
 /// features of their own.
 const CARRIED: &[&str] = &[
+    #[cfg(feature = "messageformat")]
+    "messageformat",
+    #[cfg(feature = "messageformat-dates")]
+    "messageformat-dates",
+    #[cfg(feature = "messageformat-lists")]
+    "messageformat-lists",
+    #[cfg(feature = "messageformat-numbers")]
+    "messageformat-numbers",
     #[cfg(feature = "redact")]
     "redact",
     #[cfg(feature = "statement")]
@@ -153,6 +172,10 @@ mod tests {
         assert_eq!(
             versions,
             serde_json::json!({
+                "messageformat": version,
+                "messageformat-dates": version,
+                "messageformat-lists": version,
+                "messageformat-numbers": version,
                 "redact": version,
                 "statement": version,
                 "webhook": version,

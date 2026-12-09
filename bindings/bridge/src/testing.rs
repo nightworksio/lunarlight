@@ -1,7 +1,7 @@
 //! What the tests of the question loop share: the task a step asks, and
 //! the answer a step is done with.
 
-#![cfg(feature = "webhook")]
+#![cfg(any(feature = "messageformat", feature = "webhook"))]
 
 use crate::{Failure, Step, Task};
 

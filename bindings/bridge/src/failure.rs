@@ -82,9 +82,31 @@ impl fmt::Display for Failure {
 impl std::error::Error for Failure {}
 
 /// The request `json` holds, read as `T`.
-#[cfg(any(feature = "redact", feature = "statement", feature = "webhook"))]
+#[cfg(any(
+    feature = "messageformat",
+    feature = "redact",
+    feature = "statement",
+    feature = "webhook"
+))]
 pub(crate) fn read<'a, T: serde::Deserialize<'a>>(json: &'a str) -> Result<T, Failure> {
     serde_json::from_str(json).map_err(|error| Failure::request(&error))
+}
+
+/// A language tag's refusal, as the host is told it: its kind, and the
+/// part of the tag it is refused for, where it names one, as `subtag` in
+/// its detail, from which a package builds its own error.
+#[cfg(feature = "messageformat")]
+pub(crate) fn tag(error: &lunarlight_locale::TagError) -> Failure {
+    use lunarlight_locale::TagError;
+    let failure = Failure::new(error.kind(), error);
+    match error {
+        TagError::Malformed { subtag }
+        | TagError::Repeated { subtag }
+        | TagError::Unregistered { subtag }
+        | TagError::Unspellable { part: subtag }
+        | TagError::NoLikelySubtags { language: subtag } => failure.with("subtag", subtag.as_str()),
+        _ => failure,
+    }
 }
 
 /// `value` as JSON. Nothing that is handed out here can fail to be written:

@@ -16,8 +16,22 @@ publish.workspace = true
 # clippy and the coverage floor read every line; a binding over the bridge
 # turns on what it carries.
 [features]
-default = ["engines", "webhook-sign"]
-engines = ["redact", "statement", "webhook"]
+default = [
+  "engines",
+  "messageformat-dates",
+  "messageformat-lists",
+  "messageformat-numbers",
+  "webhook-sign",
+]
+engines = ["messageformat", "redact", "statement", "webhook"]
+# The language tags a message is written for, read with the `locale`
+# component.
+messageformat = ["dep:lunarlight-locale", "dep:lunarlight-messageformat"]
+# How a locale writes dates, lists and numbers, each a part a binding may
+# leave out: their data is large, that of dates over three times the rest.
+messageformat-dates = ["messageformat", "lunarlight-messageformat/dates"]
+messageformat-lists = ["messageformat", "lunarlight-messageformat/lists"]
+messageformat-numbers = ["messageformat", "lunarlight-messageformat/numbers"]
 redact = [
   # The instants and durations of the values learned, and the host's clock.
   "dep:jiff",
@@ -65,6 +79,8 @@ lunarlight-crypto = { workspace = true, optional = true }
 # both.
 lunarlight-crypto-rustcrypto = { workspace = true, optional = true, features = ["ed25519", "rsa"] }
 lunarlight-http = { workspace = true, optional = true }
+lunarlight-locale = { workspace = true, optional = true }
+lunarlight-messageformat = { workspace = true, optional = true }
 lunarlight-port = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, optional = true }
 lunarlight-redact = { workspace = true, optional = true }

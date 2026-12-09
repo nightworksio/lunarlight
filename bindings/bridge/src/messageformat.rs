@@ -1,0 +1,671 @@
+//! Reading, checking and writing translated messages, and gettext's
+//! `Plural-Forms`.
+//!
+//! A [`Message`] is read once, in `mf1` or `mf2`, and then asked about and
+//! written. What the engine answers in a struct is a JSON object with the
+//! names of its fields, and a place is the first byte of the message in
+//! UTF-8 and the one after the last, as in the vectors. An error is
+//! `{ "kind", "start", "end" }`, and a finding `{ "kind", "name", "start",
+//! "end" }`.
+//!
+//! A message is written with a request:
+//!
+//! ```text
+//! { "locale": "nl", "isolate": false,
+//!   "arguments": { "name": "Ada", "count": 3, "price": { "number": "1.50" }, "names": ["a", "b"] },
+//!   "functions": ["shop:price"] }
+//! ```
+//!
+//! A value is text, a list of texts, or a number: a JSON number, or
+//! `{ "number": "<as MF2 writes it>" }` where its spelling matters, so that
+//! `1.0` stays `1.0`, which a JSON reader of any host may not keep. Where
+//! `isolate` is left out, the characters that keep the direction of a value
+//! from moving the text around it are written in MF2 and not in MF1. The
+//! answer is `{ "text", "parts", "errors" }`: a part that is text is itself,
+//! and every other an object with one of `value`, `isolate`, `fallback`,
+//! `open`, `close` and `standalone`, and where there are any its `id`,
+//! `direction` and `options`.
+//!
+//! `functions` names the application's own functions, which only the host
+//! can answer. The engine asks each call of one through the question loop,
+//! and the message is written again with every answer given so far until
+//! it asks nothing new:
+//!
+//! ```text
+//! { "port": "functions", "call": "call", "name": "shop:price", "locale": "nl",
+//!   "operand": <resolved> | null, "options": { "currency": "EUR" }, "variable": ["currency"] }
+//! ```
+//!
+//! `variable` names the options whose value is a variable's. The host
+//! answers `{ "ok": <resolved> }`, `{ "ok": null }` where it has no function
+//! of that name, or `{ "error": "<kind>" }` where the function refuses, a
+//! kind of a message's error such as `bad_operand`. A resolved value is
+//! `{ "value", "text", "options", "chooses", "direction", "errors" }`: the
+//! value another function is given, how it is written or `text_error` in
+//! place of `text` where it cannot be, the options another function is given
+//! with it, the keys it chooses best first or `null`, `ltr` or `rtl` or
+//! `null`, and the kinds of what is wrong though there is an answer. Only
+//! `value` and `text` or `text_error` are needed. A function is asked of
+//! again with the same question each time the message is written, so it
+//! answers the same.
+
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet};
+
+use lunarlight_locale::Tag;
+use lunarlight_messageformat::{
+    Arguments, Call, Category, Direction, ErrorKind, Finding, FormFinding, FormattedPart,
+    Formatter, Functions, MessageError, Number, Resolved, Syntax, Value,
+};
+use serde::Deserialize;
+use serde_json::{Value as Json, json};
+
+use crate::failure::{Failure, read, written};
+use crate::task::{Answer, Answers, Ran, Step, replayed};
+
+/// The kinds of error an application's function may answer with. A syntax
+/// error is the reader's alone.
+const KINDS: [ErrorKind; 15] = [
+    ErrorKind::TooLong,
+    ErrorKind::TooDeep,
+    ErrorKind::VariantKeyMismatch,
+    ErrorKind::MissingFallbackVariant,
+    ErrorKind::MissingSelectorAnnotation,
+    ErrorKind::DuplicateDeclaration,
+    ErrorKind::DuplicateOptionName,
+    ErrorKind::DuplicateVariant,
+    ErrorKind::UnresolvedVariable,
+    ErrorKind::UnknownFunction,
+    ErrorKind::BadSelector,
+    ErrorKind::BadOperand,
+    ErrorKind::BadOption,
+    ErrorKind::BadVariantKey,
+    ErrorKind::UnsupportedOperation,
+];
+
+/// The locale `text` writes.
+fn locale(text: &str) -> Result<Tag, Failure> {
+    text.parse().map_err(|error| crate::failure::tag(&error))
+}
+
+/// The syntax named `name`: `mf1` or `mf2`.
+fn syntax(name: &str) -> Result<Syntax, Failure> {
+    match name {
+        "mf1" => Ok(Syntax::One),
+        "mf2" => Ok(Syntax::Two),
+        other => Err(Failure::new(
+            Failure::REQUEST,
+            format_args!("{other:?} is no syntax; it is mf1 or mf2"),
+        )),
+    }
+}
+
+/// The number `text` writes, as MF2 writes one.
+fn number(text: &str) -> Result<Number, Failure> {
+    text.parse()
+        .map_err(|refused: lunarlight_messageformat::NotANumber| {
+            Failure::new(refused.kind(), refused)
+        })
+}
+
+/// `errors` as JSON objects of their kind and their place.
+fn errors(errors: &[MessageError]) -> Json {
+    let errors = errors.iter().map(|error| {
+        json!({ "kind": error.kind(), "start": error.span().start, "end": error.span().end })
+    });
+    errors.collect()
+}
+
+/// `findings` as JSON objects of their kind, the name they are about and
+/// their place.
+fn findings(findings: &[Finding]) -> String {
+    let findings: Vec<Json> = findings
+        .iter()
+        .map(|finding| {
+            json!({
+                "kind": finding.kind.name(),
+                "name": finding.name,
+                "start": finding.span.start,
+                "end": finding.span.end,
+            })
+        })
+        .collect();
+    written(&findings)
+}
+
+/// A message that was read, and has nothing wrong with it.
+#[derive(Debug, Clone)]
+pub struct Message(lunarlight_messageformat::Message);
+
+impl Message {
+    /// The message `text` writes, in `syntax`: `mf1` or `mf2`.
+    ///
+    /// # Errors
+    ///
+    /// A [`Failure`] of the kind of the first error, with every error under
+    /// `errors` in its detail, where the message has one, and of kind
+    /// `request` for another syntax.
+    pub fn parse(text: &str, syntax: &str) -> Result<Self, Failure> {
+        lunarlight_messageformat::Message::parse(text, self::syntax(syntax)?)
+            .map(Self)
+            .map_err(|found| {
+                let (kind, message) = found
+                    .first()
+                    .map_or(("syntax_error", String::new()), |first| {
+                        (first.kind(), first.to_string())
+                    });
+                Failure::new(kind, message).with("errors", errors(&found))
+            })
+    }
+
+    /// Its arguments, by name, as JSON: `{ "kinds", "start", "end" }`, the
+    /// kinds of value it takes each for and the first place of each.
+    #[must_use]
+    pub fn arguments(&self) -> String {
+        let arguments: serde_json::Map<String, Json> = self
+            .0
+            .arguments()
+            .into_iter()
+            .map(|argument| {
+                let kinds: Vec<_> = argument.kinds.iter().map(|kind| kind.name()).collect();
+                let place = json!({
+                    "kinds": kinds,
+                    "start": argument.span.start,
+                    "end": argument.span.end,
+                });
+                (argument.name, place)
+            })
+            .collect();
+        written(&arguments)
+    }
+
+    /// What someone should look at in it, written for `locale`, as a JSON
+    /// list of findings.
+    ///
+    /// # Errors
+    ///
+    /// A [`Failure`] of the kind a locale is refused for, where `locale` is
+    /// no language tag.
+    pub fn check(&self, locale: &str) -> Result<String, Failure> {
+        Ok(findings(&self.0.check(&self::locale(locale)?)))
+    }
+
+    /// What someone should look at in it, as a translation of `source`, as
+    /// a JSON list of findings.
+    #[must_use]
+    pub fn compare(&self, source: &Self) -> String {
+        findings(&self.0.compare(&source.0))
+    }
+
+    /// The message written as `request` asks, which asks the host for each
+    /// call of a function the request names.
+    ///
+    /// It is done with `{ "text", "parts", "errors" }`, or with a
+    /// [`Failure`] of kind `request` where the request or a function's
+    /// answer cannot be read, of the kind a locale is refused for, or of
+    /// kind `not_a_number` for a number no message is given.
+    #[must_use]
+    pub fn format(&self, request: &str) -> Step<String> {
+        match Writing::read(request) {
+            Ok(writing) => {
+                let message = self.0.clone();
+                replayed(move |answers| writing.write(&message, answers))
+            }
+            Err(failure) => Step::Done(Err(failure)),
+        }
+    }
+}
+
+/// What a message is written with, as JSON describes it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Request {
+    locale: String,
+    isolate: Option<bool>,
+    #[serde(default)]
+    arguments: BTreeMap<String, Given>,
+    #[serde(default)]
+    functions: BTreeSet<String>,
+}
+
+/// A value a message is given, as JSON writes it.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Given {
+    Text(String),
+    Number(serde_json::Number),
+    Written { number: String },
+    List(Vec<String>),
+}
+
+impl Given {
+    fn value(self) -> Result<Value, Failure> {
+        Ok(match self {
+            Self::Text(text) => Value::Text(text),
+            Self::Number(written) => Value::Number(number(&written.to_string())?),
+            Self::Written { number: written } => Value::Number(number(&written)?),
+            Self::List(texts) => Value::List(texts),
+        })
+    }
+}
+
+/// A request, read.
+struct Writing {
+    locale: Tag,
+    isolate: Option<bool>,
+    arguments: Arguments,
+    functions: BTreeSet<String>,
+}
+
+impl Writing {
+    fn read(request: &str) -> Result<Self, Failure> {
+        let request: Request = read(request)?;
+        let mut arguments = Arguments::new();
+        for (name, given) in request.arguments {
+            arguments = arguments.with(&name, given.value()?);
+        }
+        Ok(Self {
+            locale: locale(&request.locale)?,
+            isolate: request.isolate,
+            arguments,
+            functions: request.functions,
+        })
+    }
+
+    /// One run of writing `message` with every answer given so far.
+    fn write(&self, message: &lunarlight_messageformat::Message, answers: &Answers) -> Ran<String> {
+        let asked = Asked {
+            names: &self.functions,
+            answers,
+            missing: RefCell::new(None),
+            unreadable: RefCell::new(None),
+        };
+        let mut engine = Formatter::new(self.locale.clone()).with(&asked);
+        if let Some(isolate) = self.isolate {
+            engine = engine.isolating(isolate);
+        }
+        let formatted = engine.format(message, &self.arguments);
+        if let Some(failure) = asked.unreadable.into_inner() {
+            return Ran::Done(Err(failure));
+        }
+        if let Some(question) = asked.missing.into_inner() {
+            return Ran::Asks(question);
+        }
+        let parts: Vec<Json> = formatted.parts.iter().map(part).collect();
+        Ran::Done(Ok(written(&json!({
+            "text": formatted.to_string(),
+            "parts": parts,
+            "errors": errors(&formatted.errors),
+        }))))
+    }
+}
+
+/// The application's functions, asked through the question loop. A call
+/// that has no answer yet is asked, and the run that asked it is thrown
+/// away: what it wrote stands in for the answer that is not there.
+struct Asked<'a> {
+    names: &'a BTreeSet<String>,
+    answers: &'a Answers,
+    missing: RefCell<Option<String>>,
+    unreadable: RefCell<Option<Failure>>,
+}
+
+impl Functions for Asked<'_> {
+    fn call(&self, name: &str, call: &Call) -> Option<Result<Resolved, ErrorKind>> {
+        if !self.names.contains(name) {
+            return None;
+        }
+        // What no answer would be, which the run that is thrown away writes.
+        let standing = Some(Err(ErrorKind::UnsupportedOperation));
+        let question = written(&json!({
+            "port": "functions",
+            "call": "call",
+            "name": name,
+            "locale": call.locale.as_str(),
+            "operand": call.operand.map(resolved),
+            "options": call.options,
+            "variable": call.variable,
+        }));
+        let answered = match self.answers.get(&question) {
+            Some(Answer::Ok(Json::Null)) => return None,
+            Some(Answer::Ok(given)) => read_resolved(given).map(Ok),
+            Some(Answer::Error(kind)) => self::kind(kind).map(Err),
+            None => {
+                self.missing.borrow_mut().get_or_insert(question);
+                return standing;
+            }
+        };
+        match answered {
+            Ok(answer) => Some(answer),
+            Err(failure) => {
+                self.unreadable.borrow_mut().get_or_insert(failure);
+                standing
+            }
+        }
+    }
+}
+
+/// The kind of error named `name`.
+fn kind(name: &str) -> Result<ErrorKind, Failure> {
+    KINDS
+        .into_iter()
+        .find(|kind| kind.name() == name)
+        .ok_or_else(|| {
+            Failure::new(
+                Failure::REQUEST,
+                format_args!("{name:?} is no kind of error a function gives"),
+            )
+        })
+}
+
+/// `resolved` as a function is given it.
+fn resolved(resolved: &Resolved) -> Json {
+    let value = match &resolved.value {
+        Value::Text(text) => json!(text),
+        Value::Number(number) => json!({ "number": number.to_string() }),
+        Value::List(texts) => json!(texts),
+    };
+    let (text, text_error) = match &resolved.text {
+        Ok(text) => (Some(text.as_str()), None),
+        Err(kind) => (None, Some(kind.name())),
+    };
+    let errors: Vec<_> = resolved.errors.iter().map(|kind| kind.name()).collect();
+    json!({
+        "value": value,
+        "options": resolved.options,
+        "text": text,
+        "text_error": text_error,
+        "chooses": resolved.chooses,
+        "direction": resolved.direction.map(direction),
+        "errors": errors,
+    })
+}
+
+fn direction(direction: Direction) -> &'static str {
+    match direction {
+        Direction::Ltr => "ltr",
+        Direction::Rtl => "rtl",
+    }
+}
+
+/// What a function resolved to, as the host answers it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Answered {
+    value: Given,
+    #[serde(default)]
+    options: BTreeMap<String, String>,
+    text: Option<String>,
+    text_error: Option<String>,
+    chooses: Option<Vec<String>>,
+    direction: Option<String>,
+    #[serde(default)]
+    errors: Vec<String>,
+}
+
+/// `given` read as what a function resolved to.
+fn read_resolved(given: &Json) -> Result<Resolved, Failure> {
+    let answered = Answered::deserialize(given).map_err(|error| Failure::request(&error))?;
+    let text = match (answered.text, answered.text_error) {
+        (Some(text), _) => Ok(text),
+        (None, Some(error)) => Err(kind(&error)?),
+        (None, None) => {
+            return Err(Failure::new(
+                Failure::REQUEST,
+                "a function resolves to a text or a text_error",
+            ));
+        }
+    };
+    let direction = match answered.direction.as_deref() {
+        Some("ltr") => Some(Direction::Ltr),
+        Some("rtl") => Some(Direction::Rtl),
+        Some(other) => {
+            return Err(Failure::new(
+                Failure::REQUEST,
+                format_args!("{other:?} is no direction; it is ltr or rtl"),
+            ));
+        }
+        None => None,
+    };
+    Ok(Resolved {
+        value: answered.value.value()?,
+        options: answered.options,
+        text,
+        chooses: answered.chooses,
+        direction,
+        errors: answered
+            .errors
+            .iter()
+            .map(|name| kind(name))
+            .collect::<Result<_, _>>()?,
+    })
+}
+
+/// `part` as the answer writes it.
+fn part(part: &FormattedPart) -> Json {
+    let (mut written, id) = match part {
+        FormattedPart::Text(text) => return json!(text),
+        FormattedPart::Isolate(mark) => return json!({ "isolate": mark }),
+        FormattedPart::Fallback(source) => return json!({ "fallback": source }),
+        FormattedPart::Value {
+            text,
+            id,
+            direction,
+        } => {
+            let mut written = json!({ "value": text });
+            if let (Some(direction), Json::Object(fields)) = (direction, &mut written) {
+                fields.insert("direction".to_owned(), json!(self::direction(*direction)));
+            }
+            (written, id)
+        }
+        FormattedPart::Markup {
+            kind,
+            name,
+            id,
+            options,
+        } => {
+            let mut written = json!({ kind.name(): name });
+            if let (false, Json::Object(fields)) = (options.is_empty(), &mut written) {
+                fields.insert("options".to_owned(), json!(options));
+            }
+            (written, id)
+        }
+    };
+    if let (Some(id), Json::Object(fields)) = (id, &mut written) {
+        fields.insert("id".to_owned(), json!(id));
+    }
+    written
+}
+
+/// The plural rules of a locale, cardinal (`1 file`) or ordinal (`1st`).
+#[derive(Debug, Clone, Copy)]
+pub struct PluralRules(lunarlight_messageformat::PluralRules);
+
+impl PluralRules {
+    /// The rules by which `locale` counts.
+    ///
+    /// # Errors
+    ///
+    /// A [`Failure`] of the kind a locale is refused for.
+    pub fn cardinal(locale: &str) -> Result<Self, Failure> {
+        Ok(Self(lunarlight_messageformat::PluralRules::cardinal(
+            &self::locale(locale)?,
+        )))
+    }
+
+    /// The rules by which `locale` orders.
+    ///
+    /// # Errors
+    ///
+    /// A [`Failure`] of the kind a locale is refused for.
+    pub fn ordinal(locale: &str) -> Result<Self, Failure> {
+        Ok(Self(lunarlight_messageformat::PluralRules::ordinal(
+            &self::locale(locale)?,
+        )))
+    }
+
+    /// The category of the number `number` writes as MF2 writes one, such
+    /// as `one` or `other`: `1.0` is not `1`.
+    ///
+    /// # Errors
+    ///
+    /// A [`Failure`] of kind `not_a_number` where it writes none.
+    pub fn category(&self, number: &str) -> Result<&'static str, Failure> {
+        Ok(self.0.category(&self::number(number)?).name())
+    }
+
+    /// Its categories, each with the rule that chooses it, by name, as
+    /// JSON.
+    #[must_use]
+    pub fn categories(&self) -> String {
+        let categories: BTreeMap<&str, &str> = self
+            .0
+            .categories()
+            .map(|(category, rule)| (category.name(), rule))
+            .collect();
+        written(&categories)
+    }
+}
+
+/// What a `Plural-Forms` field says: how many forms a language has, and
+/// which of them a count takes.
+///
+/// A count and the value of an expression are 64-bit unsigned numbers,
+/// which a JSON number does not hold, so both cross as decimal text.
+#[derive(Debug, Clone)]
+pub struct PluralForms(lunarlight_messageformat::PluralForms);
+
+/// The failure of a header that cannot be read, with its one error under
+/// `errors`: reading stops at the first.
+fn unreadable(error: &lunarlight_messageformat::PluralFormsError) -> Failure {
+    let errors = json!([{
+        "kind": error.kind(),
+        "start": error.span().start,
+        "end": error.span().end,
+    }]);
+    Failure::new(error.kind(), error).with("errors", errors)
+}
+
+/// The count `text` writes.
+fn count(text: &str) -> Result<u64, Failure> {
+    lunarlight_messageformat::PluralForms::count(text)
+        .map_err(|refused| Failure::new(refused.kind(), refused))
+}
+
+fn names(categories: &[Category]) -> Vec<&'static str> {
+    categories.iter().map(|category| category.name()).collect()
+}
+
+impl PluralForms {
+    /// The value of a `Plural-Forms` field, `nplurals=N; plural=EXPR;`.
+    ///
+    /// # Errors
+    ///
+    /// A [`Failure`] of the kind of the error, with it and its place under
+    /// `errors` in its detail, where it cannot be read.
+    pub fn parse(value: &str) -> Result<Self, Failure> {
+        lunarlight_messageformat::PluralForms::parse(value)
+            .map(Self)
+            .map_err(|error| unreadable(&error))
+    }
+
+    /// The `Plural-Forms` of a PO header, the `msgstr` of the entry with an
+    /// empty `msgid`, and nothing where it has none.
+    ///
+    /// # Errors
+    ///
+    /// As [`PluralForms::parse`], with its place in the header, and where
+    /// the field is there twice.
+    pub fn from_header(header: &str) -> Result<Option<Self>, Failure> {
+        lunarlight_messageformat::PluralForms::from_header(header)
+            .map(|found| found.map(Self))
+            .map_err(|error| unreadable(&error))
+    }
+
+    /// How many forms the language has.
+    #[must_use]
+    pub fn nplurals(&self) -> usize {
+        self.0.nplurals()
+    }
+
+    /// The value of the expression for `count`, both in decimal.
+    ///
+    /// # Errors
+    ///
+    /// A [`Failure`] of kind `not_a_count` where `count` is no count, in
+    /// the words every language refuses it in, and of kind
+    /// `division_by_zero` or `too_deep` where the expression has no value
+    /// for it.
+    pub fn evaluate(&self, count: &str) -> Result<String, Failure> {
+        self.0
+            .evaluate(self::count(count)?)
+            .map(|value| value.to_string())
+            .map_err(|error| Failure::new(error.kind(), error))
+    }
+
+    /// The form gettext takes for `count`, in decimal: the value of the
+    /// expression, or the first form where it has none or the value is not
+    /// below `nplurals`.
+    ///
+    /// # Errors
+    ///
+    /// A [`Failure`] of kind `not_a_count` where `count` is no count.
+    pub fn form(&self, count: &str) -> Result<usize, Failure> {
+        Ok(self.0.form(self::count(count)?))
+    }
+
+    /// How the forms go with the cardinal categories CLDR gives `locale`,
+    /// as JSON: `forms`, the categories of each form; `names`, the category
+    /// that names each form, or `null`; `findings`, where the header and
+    /// CLDR disagree, each with its `kind` and what it is about; and
+    /// `agrees`, whether there is none.
+    ///
+    /// # Errors
+    ///
+    /// A [`Failure`] of the kind a locale is refused for.
+    pub fn categories(&self, locale: &str) -> Result<String, Failure> {
+        let mapping = self.0.categories(&self::locale(locale)?);
+        let forms: Vec<Vec<&str>> = mapping.forms().iter().map(|form| names(form)).collect();
+        let named: Vec<Option<&str>> = (0..forms.len())
+            .map(|form| mapping.category(form).map(Category::name))
+            .collect();
+        let findings: Vec<Json> = mapping.findings().iter().map(form_finding).collect();
+        Ok(written(&json!({
+            "forms": forms,
+            "names": named,
+            "findings": findings,
+            "agrees": mapping.agrees(),
+        })))
+    }
+
+    /// The field as it is written back: `nplurals=N; plural=EXPR;`, with
+    /// the parentheses C needs and no others.
+    #[must_use]
+    pub fn written(&self) -> String {
+        self.0.to_string()
+    }
+}
+
+fn form_finding(finding: &FormFinding) -> Json {
+    let kind = finding.name();
+    match finding {
+        FormFinding::Unevaluable { count, error } => {
+            json!({ "kind": kind, "count": count.to_string(), "error": error.kind() })
+        }
+        FormFinding::OutOfRange { count, value } => {
+            json!({ "kind": kind, "count": count.to_string(), "value": value.to_string() })
+        }
+        FormFinding::UnusedForm { form } => json!({ "kind": kind, "form": form }),
+        FormFinding::SharedForm { form, categories } => {
+            json!({ "kind": kind, "form": form, "categories": names(categories) })
+        }
+        FormFinding::SplitCategory { category, forms } => {
+            json!({ "kind": kind, "category": category.name(), "forms": forms })
+        }
+        // A finding this build does not know says its kind.
+        _ => json!({ "kind": kind }),
+    }
+}
+
+#[cfg(test)]
+mod tests;

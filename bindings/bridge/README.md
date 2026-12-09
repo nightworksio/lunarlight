@@ -22,6 +22,12 @@ writes, and bytes where the engine reads bytes, and answers JSON, bytes,
 a number or another object. Each component is behind a feature of its
 name, so a binding carries the components it chooses:
 
+- `messageformat`: reading, checking and writing translated messages,
+  with the application's own functions asked through the question loop,
+  the plural rules of a locale, and gettext's `Plural-Forms`; with
+  `messageformat-dates`, `messageformat-lists` and
+  `messageformat-numbers`, how a locale writes each, which a binding may
+  leave out;
 - `redact`: a redactor made from rules, its text, value and stream, and
   the values learned while the process runs, the gate, the spellings of
   a value and the matching by shape beside it;
@@ -57,12 +63,12 @@ its own code where the build leaves it out.
 
 ## The question loop
 
-An engine may take a port that only the host can answer, such as a
-store asked whether a delivery was seen before. A host that cannot be
-called back, as a C caller or a module with no imports cannot, answers
-it in a loop instead. An operation that may ask answers a `Step`:
-`Step::Done` with its answer or its failure, or `Step::Asks` with a
-`Task`. The task's `Task::question` is JSON that names the port, the
+An engine may take a port that only the host can answer: a store asked
+whether a delivery was seen before, or an application's own functions
+asked to write a value. A host that cannot be called back, as a C
+caller or a module with no imports cannot, answers it in a loop instead.
+An operation that may ask answers a `Step`: `Step::Done` with its
+answer or its failure, or `Step::Asks` with a `Task`. The task's `Task::question` is JSON that names the port, the
 call of it, and what the call is given:
 
 ```text
@@ -80,7 +86,10 @@ that can be called back runs the same loop, as the wasm module does
 with the promises of a JavaScript store.
 
 An engine that awaits its port is suspended: its future stands where the
-port's call stands, and goes on from there with the answer.
+port's call stands, and goes on from there with the answer. An engine
+whose port is not awaited, and whose operation has nothing to undo, is
+run again from the start with every answer given so far, until it asks
+nothing new. The host sees the same loop for both.
 
 A port that is read at once and never awaited, a clock, is no question:
 a host that can be called back hands over a function that reads it, and
