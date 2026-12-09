@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "id/a-label-beginning-with-a-hyphen",
+  "input": {
+    "id": "https://-social.example/users/ana"
+  },
+  "expect": {
+    "error": "bad_id"
+  }
+}

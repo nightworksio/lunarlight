@@ -7,9 +7,20 @@
 //! it is written exactly as the WHATWG URL parser, which browsers and most
 //! servers read URLs with, writes it back: its scheme and host in lower
 //! case, no dot segment, no default port, and a host in ASCII. Its host is
-//! a name, never an address, and has no empty label, and it carries no
-//! user or password, which would be sent to whoever serves the id.
+//! a name, never an address, and it carries no user or password, which
+//! would be sent to whoever serves the id.
+//!
+//! The host is held to the host-name grammar
+//! [`HostName`](lunarlight_http::HostName) reads, as a `WebFinger` account's
+//! is, and not to the URL parser's wider one: a label is letters, digits
+//! and hyphens, at most 63 bytes, neither beginning nor ending with a
+//! hyphen. The URL parser takes `_` and a label of any length, which a
+//! resolver refuses or another server reads apart, so an id with such a
+//! host would name a document no one can fetch alike. The root's dot is no
+//! part of an id either: `social.example.` is a second spelling of
+//! `social.example`.
 
+use lunarlight_http::HostName;
 use lunarlight_http::base::origin_of;
 use url::{Host, Url};
 
@@ -71,7 +82,7 @@ impl Ids {
             && (self.ports || url.port().is_none())
             && url.username().is_empty()
             && url.password().is_none()
-            && host.split('.').all(|label| !label.is_empty());
+            && HostName::new(host).is_ok_and(|name| !name.is_rooted());
         sound.then_some(url)
     }
 

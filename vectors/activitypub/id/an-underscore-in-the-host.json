@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "id/an-underscore-in-the-host",
+  "input": {
+    "id": "https://social_media.example/users/ana"
+  },
+  "expect": {
+    "error": "bad_id"
+  }
+}

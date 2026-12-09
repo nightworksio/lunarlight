@@ -59,6 +59,29 @@ fn an_id_has_an_origin_only_where_it_is_the_url_the_parser_reads() {
 }
 
 #[test]
+fn an_id_host_is_held_to_the_host_name_grammar_and_not_the_parsers() {
+    let ids = Ids::new();
+    let longest = format!("https://{}.example/users/ana", "a".repeat(63));
+    assert_eq!(
+        ids.origin(&longest),
+        Some(format!("https://{}.example", "a".repeat(63)))
+    );
+    let longer = format!("https://{}.example/users/ana", "a".repeat(64));
+    let whole = format!("https://{}a/users/ana", "a.".repeat(127));
+    for id in [
+        "https://social_media.example/users/ana",
+        "https://_dmarc.social.example/users/ana",
+        "https://-social.example/users/ana",
+        "https://social-.example/users/ana",
+        "https://soc~ial.example/users/ana",
+        longer.as_str(),
+        whole.as_str(),
+    ] {
+        assert_eq!(ids.origin(id), None, "{id}");
+    }
+}
+
+#[test]
 fn ids_on_one_origin_are_the_same_origin_and_others_are_not() {
     let ids = Ids::new();
     assert!(ids.same_origin(KEY, ANA));

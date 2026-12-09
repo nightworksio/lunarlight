@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "id/a-label-over-63-bytes",
+  "input": {
+    "id": "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example/users/ana"
+  },
+  "expect": {
+    "error": "bad_id"
+  }
+}

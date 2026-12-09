@@ -1,0 +1,13 @@
+{
+  "component": "activitypub",
+  "case": "id/a-label-of-63-bytes",
+  "input": {
+    "id": "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example/users/ana"
+  },
+  "expect": {
+    "ok": {
+      "origin": "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example",
+      "document": "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example/users/ana"
+    }
+  }
+}
