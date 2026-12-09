@@ -65,7 +65,8 @@ final class ListsTest extends TestCase
         yield 'two out of order' => [[2, 1]];
         yield 'an odd number' => [[5, 3, 9, 1, 7]];
         yield 'level ones' => [[3, 1, 3, 2, 1, 3, 2]];
-        yield 'past a run that doubles' => [[9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 11, 10, 12]];
+        yield 'halves of unlike lengths' => [[9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 11, 10, 12]];
+        yield 'a length that halves to the end' => [[8, 7, 6, 5, 4, 3, 2, 1]];
         yield 'already sorted' => [[1, 2, 3, 4, 5, 6, 7, 8, 9]];
     }
 
@@ -79,10 +80,15 @@ final class ListsTest extends TestCase
         $sorted = $items;
         usort($sorted, $order);
         self::assertSame($sorted, Lists::sorted($items, $order));
-        self::assertSame(
-            $sorted,
-            Lists::sorted(array_combine(array_map(strval(...), array_keys($items)), $items), $order),
-        );
+        // Keys that are not a list's are dropped, as `usort` drops them.
+        $keyed = array_combine(array_map(static fn(int $key): string => "k{$key}", array_keys($items)), $items);
+        self::assertSame($sorted, Lists::sorted($keyed, $order));
+    }
+
+    public function testKeysAreDroppedWhereThereIsNothingToSort(): void
+    {
+        self::assertSame([5], Lists::sorted(['a' => 5], static fn(int $one, int $other): int => $one <=> $other));
+        self::assertSame([5], Lists::sorted([3 => 5], static fn(int $one, int $other): int => $one <=> $other));
     }
 
     /** @return iterable<string, array{Closure(Closure): mixed}> */

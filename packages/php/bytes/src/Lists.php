@@ -160,7 +160,8 @@ final class Lists
      * The items of `items` in the order `order` puts them, as `usort` sorts them: a list, and two
      * items `order` puts level keep the order they had.
      *
-     * It merges runs that double in length, so it compares about as often as `usort` does.
+     * It sorts each half and merges the two, so it compares about as often as `usort` does, and
+     * each of its frames keeps the list out as the first does.
      *
      * @template T
      *
@@ -171,33 +172,25 @@ final class Lists
      */
     public static function sorted(#[SensitiveParameter] array $items, callable $order): array
     {
-        $sorted = array_values($items);
-        $count = \count($sorted);
-        for ($run = 1; $run < $count; $run *= 2) {
-            $merged = [];
-            for ($start = 0; $start < $count; $start += 2 * $run) {
-                $left = $start;
-                $middle = min($start + $run, $count);
-                $right = $middle;
-                $end = min($start + 2 * $run, $count);
-                while ($left < $middle && $right < $end) {
-                    // The left item goes first where the two are level, which keeps the order.
-                    if ($order($sorted[$left], $sorted[$right]) <= 0) {
-                        $merged[] = $sorted[$left++];
-                    } else {
-                        $merged[] = $sorted[$right++];
-                    }
-                }
-                while ($left < $middle) {
-                    $merged[] = $sorted[$left++];
-                }
-                while ($right < $end) {
-                    $merged[] = $sorted[$right++];
-                }
+        $count = \count($items);
+        if ($count < 2) {
+            return array_values($items);
+        }
+        $half = intdiv($count, 2);
+        $left = self::sorted(\array_slice($items, 0, $half), $order);
+        $right = self::sorted(\array_slice($items, $half), $order);
+        $merged = [];
+        $fromLeft = 0;
+        $fromRight = 0;
+        while ($fromLeft < $half && $fromRight < $count - $half) {
+            // The left item goes first where the two are level, which keeps the order.
+            if ($order($left[$fromLeft], $right[$fromRight]) <= 0) {
+                $merged[] = $left[$fromLeft++];
+            } else {
+                $merged[] = $right[$fromRight++];
             }
-            $sorted = $merged;
         }
 
-        return $sorted;
+        return [...$merged, ...\array_slice($left, $fromLeft), ...\array_slice($right, $fromRight)];
     }
 }
