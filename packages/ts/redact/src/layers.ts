@@ -2,6 +2,7 @@
 // host that has no module, or a module of another version.
 
 import { fromLenientBase64, utf8 } from '@nightworksio/lunarlight-bytes';
+import { percentDecode } from '@nightworksio/lunarlight-http';
 
 /**
  * How often a text is decoded again, and read once more: a secret that is escaped in JSON that is
@@ -71,7 +72,7 @@ type Escaped = readonly [said: string, length: number] | undefined;
 function readings(text: string, shortest: number): string[] {
     const decoded = [
         decodedBy(text, '\\', escape),
-        decodedBy(text, '%', percent),
+        binary(percentDecode(Uint8Array.from(text, (one) => one.charCodeAt(0)))),
         decodedBy(text, '&', entity),
         text.replaceAll('+', ' '),
     ].filter((reading) => reading !== text);
@@ -123,13 +124,6 @@ function escape(text: string, at: number): Escaped {
         return undefined;
     }
     return [{ n: '\n', r: '\r', t: '\t' }[sign] ?? sign, 2];
-}
-
-/** `%2F`, as a URL and a form write a byte. */
-function percent(text: string, at: number): Escaped {
-    const digits = text.slice(at + 1, at + 3);
-    const byte = digits.length === 2 ? hex(digits) : undefined;
-    return byte === undefined ? undefined : [String.fromCodePoint(byte), 3];
 }
 
 /** What each entity XML and HTML write by a name stands for. */
