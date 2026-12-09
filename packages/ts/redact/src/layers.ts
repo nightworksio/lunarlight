@@ -39,7 +39,18 @@ export class Layers implements Finds {
                 readings(text, this.#shortest).some((reading) => this.#within(reading, depth - 1)))
         );
     }
+
+    /** How many secrets it holds, and none of them: its JSON, and what Node's inspector prints. */
+    toJSON(): { readonly secrets: number } {
+        return { secrets: this.#secrets.length };
+    }
 }
+
+Object.defineProperty(Layers.prototype, Symbol.for('nodejs.util.inspect.custom'), {
+    value(this: Layers): string {
+        return `Layers { secrets: ${String(this.toJSON().secrets)} }`;
+    },
+});
 
 /** `bytes` as a text of one character for each byte, which the searches of a text read fast. */
 function binary(bytes: Uint8Array): string {

@@ -4,6 +4,7 @@ import { Secret } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
 import { Checked, Gate, Leak, MOST_LAYERS, Redactor } from '../src/index.ts';
+import { Layers } from '../src/layers.ts';
 
 const SECRET = 'hunter2hunter2';
 const gate = new Gate([new Secret(SECRET, 'PASSWORD'), new Secret(' \t')]);
@@ -41,6 +42,11 @@ test('a leak says neither which secret nor where, and a gate shows none', () => 
     expect(inspect(leak, { showHidden: true })).not.toContain(SECRET);
     expect(inspect(gate, { showHidden: true, depth: 9 })).not.toContain(SECRET);
     expect(JSON.stringify(gate)).not.toContain(SECRET);
+    const layers = new Layers([SECRET, 'another']);
+    expect([JSON.stringify(layers), inspect(layers)]).toEqual([
+        '{"secrets":2}',
+        'Layers { secrets: 2 }',
+    ]);
 });
 
 test('what a redactor writes is checked', () => {
