@@ -43,7 +43,8 @@ use crate::difference::first_difference;
 use crate::round_trip::{RoundTrip, Trip, trip};
 
 /// The variable of the environment that, set to `1`, writes the `.golden` files
-/// anew. It is off unless it is set to exactly that.
+/// anew, and a crate's [`tables`](crate::tables) file where that is built. It
+/// is off unless it is set to exactly that.
 ///
 /// CI must never set it: a check that refreshes passes whatever the writer
 /// gives.
@@ -208,7 +209,7 @@ impl Golden {
 }
 
 /// Whether the value of [`REFRESH`] asks for the golden files to be written.
-fn asks_refresh(value: Option<&OsStr>) -> bool {
+pub(crate) fn asks_refresh(value: Option<&OsStr>) -> bool {
     value.is_some_and(|value| value == "1")
 }
 

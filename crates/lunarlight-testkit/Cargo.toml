@@ -27,6 +27,7 @@ default = [
     "secret",
     "store",
     "store-spin",
+    "tables",
     "webhook",
 ]
 clock = ["dep:jiff", "dep:lunarlight-clock"]
@@ -46,6 +47,8 @@ secret = ["dep:lunarlight-secret"]
 store = ["dep:lunarlight-secret", "dep:lunarlight-store"]
 # A store over the fake bucket draws its versionstamps, so its test needs randomness.
 store-spin = ["dep:lunarlight-store-spin", "rand", "store"]
+# The file of a crate's constants is JSON.
+tables = ["dep:serde_json"]
 # What was seen is remembered for a while, so it needs a clock.
 webhook = ["clock", "dep:lunarlight-webhook"]
 

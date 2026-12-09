@@ -2,7 +2,9 @@
 # `std::fs::read`, `std::fs::read_dir`, `std::fs::write` and
 # `std::fs::create_dir_all`. A directory of golden files is read whole, and
 # refreshed when `LUNARLIGHT_REFRESH_GOLDEN` asks for it, which is what
-# `src/golden.rs` is for; it is the one place in `src/` that does any of this.
+# `src/golden.rs` is for, and a crate's file of constants is read and
+# refreshed the same way, which is what `src/tables.rs` is for; they are the
+# places in `src/` that do any of this.
 # Its tests make the directories they refresh in, under the target directory.
 # Clippy reads the nearest clippy.toml and no other, so every other ban is
 # repeated here and still holds, in the tests as well.

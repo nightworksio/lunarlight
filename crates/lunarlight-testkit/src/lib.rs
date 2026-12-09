@@ -27,6 +27,8 @@
 //!   which makes damaged copies of good files from a seed, and asks that a
 //!   format refuses each or gives it back unchanged, and never panics. A format
 //!   is a [`RoundTrip`] to both.
+//! - [`tables`], which holds the file a crate writes its constants into for
+//!   its twins in other languages to read, and writes it anew when asked.
 //! - [`live`], the gate before a test that reaches a real service: it runs
 //!   where the variables it needs are set and its hosts reached, and is
 //!   otherwise skipped, naming what was missing, or refused where the run
@@ -114,6 +116,8 @@ mod secrets;
 mod seen;
 #[cfg(feature = "store")]
 mod sql;
+#[cfg(feature = "tables")]
+pub mod tables;
 #[cfg(feature = "clock")]
 mod time;
 pub mod vectors;
