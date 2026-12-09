@@ -120,9 +120,26 @@ impl Lines {
                 found.push(edge.range.start..end.range.end);
             }
         }
+        // How far each key may go: to the next edge the line says is there.
+        // A body is no bound, as the key before it may go on into it. Found
+        // from the end in one pass, so a line of many bodies is not looked
+        // along again for each of them.
+        let mut bound = line.len();
+        let mut bounds: Vec<usize> = unclosed
+            .iter()
+            .rev()
+            .map(|edge| {
+                let after = bound;
+                if !edge.bare {
+                    bound = edge.range.start;
+                }
+                after
+            })
+            .collect();
+        bounds.reverse();
         let mut open = None;
         let mut reached = 0;
-        for (at, edge) in unclosed.iter().enumerate() {
+        for (edge, next) in unclosed.iter().zip(bounds) {
             // A body the key before it goes on into is of that key. One it
             // stops short of is a key of its own, which goes on as far as it
             // reads as one.
@@ -130,12 +147,6 @@ impl Lines {
                 continue;
             }
             let range = &edge.range;
-            let next = unclosed
-                .get(at.saturating_add(1)..)
-                .unwrap_or_default()
-                .iter()
-                .find(|edge| !edge.bare)
-                .map_or(line.len(), |edge| edge.range.start);
             let rest = line.get(range.end..next).unwrap_or_default();
             let end = range
                 .end
