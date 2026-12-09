@@ -61,7 +61,7 @@ final class Form
     /** Whether it has a parameter named `name`. */
     public function has(string $name): bool
     {
-        return array_any($this->pairs, static fn(array $pair): bool => $pair[0] === $name);
+        return array_any($this->pairs, static fn(#[SensitiveParameter] array $pair): bool => $pair[0] === $name);
     }
 
     /**
@@ -72,7 +72,7 @@ final class Form
      */
     public function then(self $other): void
     {
-        if (array_any($other->pairs, fn(array $pair): bool => $this->has($pair[0]))) {
+        if (array_any($other->pairs, fn(#[SensitiveParameter] array $pair): bool => $this->has($pair[0]))) {
             throw new Failure(Reason::Setting);
         }
         $this->pairs = [...$this->pairs, ...$other->pairs];
@@ -82,7 +82,10 @@ final class Form
     public function written(): string
     {
         return implode('&', array_map(
-            static fn(array $pair): string => Percent::form($pair[0]) . '=' . Percent::form(self::sent($pair[1])),
+            static fn(
+                #[SensitiveParameter]
+                array $pair,
+            ): string => Percent::form($pair[0]) . '=' . Percent::form(self::sent($pair[1])),
             $this->pairs,
         ));
     }

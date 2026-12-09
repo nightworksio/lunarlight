@@ -89,7 +89,10 @@ final readonly class Tenant implements Stringable
         $last = $labels[\count($labels) - 1];
 
         return \strlen($text) <= self::MOST_BYTES && \count($labels) > 1
-            && array_all($labels, static fn(string $label): bool => \strlen($label) <= self::MOST_LABEL_BYTES
+            && array_all($labels, static fn(
+                #[SensitiveParameter]
+                string $label,
+            ): bool => \strlen($label) <= self::MOST_LABEL_BYTES
                 && preg_match('/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$/D', $label) === 1)
             && preg_match('/^(?:[0-9]+|0[xX][0-9a-fA-F]*)$/D', $last) !== 1;
     }

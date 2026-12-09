@@ -71,7 +71,7 @@ final class Failure extends RuntimeException
         $said = $reason->says();
         $named = array_filter(
             [$code, $number === null ? null : ($code === null ? (string) $number : "({$number})")],
-            static fn(?string $part): bool => $part !== null,
+            static fn(#[SensitiveParameter] ?string $part): bool => $part !== null,
         );
         $said .= $named === [] ? '' : ': ' . implode(' ', $named);
         $said .= $status === null ? '' : ", status {$status}";
