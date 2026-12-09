@@ -14,6 +14,10 @@
 //! crate refuses them in, which every language shares: so `year` and each
 //! ceiling are taken as any JSON value, and one of the wrong shape is refused
 //! as the year or the ceiling it is, not as JSON that cannot be read.
+//!
+//! A host whose options are made apart from the file, before it is read,
+//! checks them where they are made with [`check_options`], and names the
+//! formats with [`formats`] and [`format`].
 
 use std::collections::BTreeMap;
 
@@ -42,6 +46,58 @@ pub fn detect(bytes: &[u8]) -> Option<String> {
     lunarlight_statement::detect(bytes).map(|format| format.name().to_owned())
 }
 
+/// The name of every format, in the order [`detect`] tries them, as JSON.
+#[must_use]
+pub fn formats() -> String {
+    let names: Vec<&str> = Format::ALL.iter().map(|format| format.name()).collect();
+    written(&names)
+}
+
+/// The format `name` names, by the name it has in every language.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` for a format there is not, in the words
+/// the crate refuses it in.
+pub fn format(name: &str) -> Result<String, Failure> {
+    known(name).map(|format| format.name().to_owned())
+}
+
+/// The format `name` names.
+fn known(name: &str) -> Result<Format, Failure> {
+    name.parse()
+        .map_err(|refused| Failure::new(Failure::REQUEST, refused))
+}
+
+/// The options `options` writes, `{ "year", "ceilings", "format" }`,
+/// checked as [`read_statements`] checks them, without reading a file.
+///
+/// # Errors
+///
+/// As [`read_statements`] refuses its options.
+pub fn check_options(options: &str) -> Result<(), Failure> {
+    let given: Given = read(options)?;
+    self::options(&given)?;
+    given.format.as_deref().map(known).transpose()?;
+    Ok(())
+}
+
+/// The options of a reader that `given` names: the year first, and then
+/// each ceiling.
+fn options(given: &Given) -> Result<Options, Failure> {
+    let mut options = Options::in_given_year(given.year.as_i64())
+        .map_err(|refused| Failure::new(Failure::REQUEST, refused))?;
+    for (name, limit) in given.ceilings.iter().flatten() {
+        let limit = Ceilings::limit(limit.as_i64())
+            .map_err(|refused| Failure::new(Failure::REQUEST, refused))?;
+        options
+            .ceilings
+            .set(name, limit)
+            .map_err(|refused| Failure::new(Failure::REQUEST, refused))?;
+    }
+    Ok(options)
+}
+
 /// Every statement of the file, and the self-check of each:
 /// `{ "format", "statements": [ … ], "checks": [ … ] }`.
 ///
@@ -58,21 +114,10 @@ pub fn detect(bytes: &[u8]) -> Option<String> {
 /// ceiling or a format there is not.
 pub fn read_statements(bytes: &[u8], options: &str) -> Result<String, Failure> {
     let given: Given = read(options)?;
-    let mut options = Options::in_given_year(given.year.as_i64())
-        .map_err(|refused| Failure::new(Failure::REQUEST, refused))?;
-    for (name, limit) in given.ceilings.iter().flatten() {
-        let limit = Ceilings::limit(limit.as_i64())
-            .map_err(|refused| Failure::new(Failure::REQUEST, refused))?;
-        options
-            .ceilings
-            .set(name, limit)
-            .map_err(|refused| Failure::new(Failure::REQUEST, refused))?;
-    }
+    let options = self::options(&given)?;
     let (format, statements) = match given.format.as_deref() {
         Some(name) => {
-            let format: Format = name
-                .parse()
-                .map_err(|refused| Failure::new(Failure::REQUEST, refused))?;
+            let format = known(name)?;
             (format, format.read(bytes, &options))
         }
         None => match lunarlight_statement::read(bytes, &options) {
@@ -186,6 +231,36 @@ mod tests {
         );
         let read = read_statements(MT940, r#"{ "year": 2026, "ceilings": null }"#);
         assert!(read.is_ok());
+    }
+
+    #[test]
+    fn the_formats_are_named_and_options_are_checked_without_a_file() {
+        let names: Vec<String> = serde_json::from_str(&formats()).unwrap();
+        assert_eq!(names.len(), Format::ALL.len());
+        assert!(names.contains(&"mt940".to_owned()));
+        assert_eq!(format("mt940").as_deref(), Ok("mt940"));
+        assert_eq!(
+            format("pdf").unwrap_err().message,
+            r#"there is no format "pdf""#
+        );
+        assert_eq!(check_options(r#"{ "year": 2026 }"#), Ok(()));
+        let ceiling = r#"{ "year": 2026, "ceilings": { "bytes": 8 }, "format": "mt940" }"#;
+        assert_eq!(check_options(ceiling), Ok(()));
+        let refused = |options: &str| check_options(options).unwrap_err().message;
+        assert_eq!(refused("{}"), "the year is outside what a reader reads");
+        assert_eq!(
+            refused(r#"{ "year": 2026, "ceilings": { "bytes": -1 } }"#),
+            "a ceiling is a whole number of zero or more"
+        );
+        assert_eq!(
+            refused(r#"{ "year": 2026, "ceilings": { "pages": 1 } }"#),
+            r#"there is no ceiling "pages""#
+        );
+        assert_eq!(
+            refused(r#"{ "year": 2026, "format": "pdf" }"#),
+            r#"there is no format "pdf""#
+        );
+        assert_eq!(check_options("[]").unwrap_err().kind, "request");
     }
 
     #[test]
