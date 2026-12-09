@@ -15,12 +15,71 @@ export const SIXTEEN_MIB: number = 16 * 1024 * 1024;
  *
  * Sixteen MiB for a line and for an event, and thirty-two held at once, as in Rust: an event of
  * megabytes arrives, and a stream that never ends a line is refused long before it fills the
- * memory of a small host.
+ * memory of a small host. `new Limits()` gives those, and each method that sets a bound answers
+ * new limits.
  */
-export interface Limits {
-    readonly line?: number;
-    readonly event?: number;
-    readonly held?: number;
+export class Limits {
+    readonly #line: number;
+    readonly #event: number;
+    readonly #held: number;
+
+    /**
+     * At most `line` bytes in a line, `event` in an event's data and `held` at once.
+     *
+     * @throws {RangeError} where one is negative or not whole
+     */
+    constructor(
+        line: number = SIXTEEN_MIB,
+        event: number = SIXTEEN_MIB,
+        held: number = 2 * SIXTEEN_MIB,
+    ) {
+        this.#line = bound(line);
+        this.#event = bound(event);
+        this.#held = bound(held);
+    }
+
+    /**
+     * The same limits, with at most `line` bytes in one line, its end not counted.
+     *
+     * @throws {RangeError} where it is negative or not whole
+     */
+    line(line: number): Limits {
+        return new Limits(line, this.#event, this.#held);
+    }
+
+    /**
+     * The same limits, with at most `event` bytes of data in one event, its lines joined with `\n`.
+     *
+     * @throws {RangeError} where it is negative or not whole
+     */
+    event(event: number): Limits {
+        return new Limits(this.#line, event, this.#held);
+    }
+
+    /**
+     * The same limits, holding at most `held` bytes at once: the line being read and the data and
+     * name of the event being gathered.
+     *
+     * @throws {RangeError} where it is negative or not whole
+     */
+    held(held: number): Limits {
+        return new Limits(this.#line, this.#event, held);
+    }
+
+    /** The most bytes a line may have. */
+    mostLine(): number {
+        return this.#line;
+    }
+
+    /** The most bytes an event's data may have. */
+    mostEvent(): number {
+        return this.#event;
+    }
+
+    /** The most bytes held at once. */
+    mostHeld(): number {
+        return this.#held;
+    }
 }
 
 const BOM = Uint8Array.of(0xef, 0xbb, 0xbf);
@@ -106,13 +165,11 @@ export class Parser {
      * A parser for a connection: a first one, or one that resumes from `reconnect`. An event with
      * no `id` of its own carries the id the last connection dispatched, as a browser's
      * `EventSource` gives it.
-     *
-     * @throws {RangeError} where a limit is negative or not whole
      */
-    constructor(limits: Limits = {}, reconnect: Reconnect = new Reconnect()) {
-        this.#line = bound(limits.line ?? SIXTEEN_MIB);
-        this.#event = bound(limits.event ?? SIXTEEN_MIB);
-        this.#held = bound(limits.held ?? 2 * SIXTEEN_MIB);
+    constructor(limits: Limits = new Limits(), reconnect: Reconnect = new Reconnect()) {
+        this.#line = limits.mostLine();
+        this.#event = limits.mostEvent();
+        this.#held = limits.mostHeld();
         this.#lastEventId = reconnect.lastEventId ?? '';
         this.#id = utf8(this.#lastEventId);
         this.#retry = reconnect.retry;

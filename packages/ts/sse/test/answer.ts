@@ -6,7 +6,7 @@
 import { fromBase64, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { type Fields, fields, optional, sorted, text } from '../../tools/vectors.ts';
-import { type Event, Frame, type Limits, Parser, Reconnect, SseError } from '../src/index.ts';
+import { type Event, Frame, Limits, Parser, Reconnect, SseError } from '../src/index.ts';
 
 /** The longest stream fed cut in every way there is. */
 const EVERY_WAY = 12;
@@ -41,8 +41,18 @@ function parsed(input: Fields): unknown {
     if (bytes === undefined) {
         throw new TypeError('give stream or stream_base64');
     }
+    const given =
+        limits === undefined
+            ? undefined
+            : (fields(limits, ['line', 'event', 'held']) as {
+                  line: number;
+                  event: number;
+                  held: number;
+              });
     const bounds =
-        limits === undefined ? {} : (fields(limits, ['line', 'event', 'held']) as Limits);
+        given === undefined
+            ? new Limits()
+            : new Limits().line(given.line).event(given.event).held(given.held);
     let resumed = Reconnect.resuming(optional(last_event_id) ?? '');
     if (retry !== undefined) {
         resumed = resumed.withRetry(retry as number);

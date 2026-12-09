@@ -6,6 +6,7 @@ import { expect, test } from 'vitest';
 import {
     Event,
     Frame,
+    Limits,
     MOST_RETRY,
     Parser,
     Reconnect,
@@ -75,10 +76,18 @@ test('a wait or a limit that is no number of its kind is a range error', () => {
         expect(() => new Frame().retry(wait)).toThrow(RangeError);
         expect(() => new Reconnect().withRetry(wait)).toThrow(RangeError);
     }
-    expect(() => new Parser({ line: -1 })).toThrow(RangeError);
-    expect(() => new Parser({ event: 0.5 })).toThrow(RangeError);
-    expect(() => new Parser({ held: -1 })).toThrow(RangeError);
+    expect(() => new Limits().line(-1)).toThrow(RangeError);
+    expect(() => new Limits().event(0.5)).toThrow(RangeError);
+    expect(() => new Limits().held(-1)).toThrow(RangeError);
     expect(SIXTEEN_MIB).toBe(16_777_216);
+    const most = (limits: Limits): number[] => [
+        limits.mostLine(),
+        limits.mostEvent(),
+        limits.mostHeld(),
+    ];
+    expect(most(new Limits())).toEqual([SIXTEEN_MIB, SIXTEEN_MIB, 2 * SIXTEEN_MIB]);
+    expect(most(new Limits().line(1).event(2).held(3))).toEqual([1, 2, 3]);
+    expect(most(new Limits().event(2))).toEqual([SIXTEEN_MIB, 2, 2 * SIXTEEN_MIB]);
 });
 
 test('a first connection has no id and waits as the caller says', () => {
@@ -103,7 +112,7 @@ test('a kept id is sent back and an asked wait is waited', () => {
 });
 
 test('a resumed parser carries the id and the wait', () => {
-    const parser = new Parser({}, Reconnect.resuming('9').withRetry(10));
+    const parser = new Parser(new Limits(), Reconnect.resuming('9').withRetry(10));
     const events: Event[] = [];
     parser.feed(utf8('data: a\n\n'), events);
     expect(events[0]?.id).toBe('9');
@@ -111,7 +120,7 @@ test('a resumed parser carries the id and the wait', () => {
 });
 
 test('a refused stream is read no further and says the same each time', () => {
-    const parser = new Parser({ line: 4, event: 100, held: 100 });
+    const parser = new Parser(new Limits().line(4).event(100).held(100));
     const events: Event[] = [];
     parser.feed(utf8('data\n\n'), events);
     const refused = thrown(() => {
@@ -133,12 +142,12 @@ test('each reason says what it means with its limit', () => {
     const said = (made: () => unknown): string => (thrown(made) as SseError).message;
     expect(
         said(() => {
-            new Parser({ event: 5 }).feed(utf8('data: 123456\n'), []);
+            new Parser(new Limits().event(5)).feed(utf8('data: 123456\n'), []);
         }),
     ).toBe('the stream has an event larger than 5 bytes');
     expect(
         said(() => {
-            new Parser({ held: 6 }).feed(utf8('data: 123456'), []);
+            new Parser(new Limits().held(6)).feed(utf8('data: 123456'), []);
         }),
     ).toBe('the stream asks to hold more than 6 bytes');
     expect(said(() => new Frame().id('\n'))).toBe('the id holds a line break');

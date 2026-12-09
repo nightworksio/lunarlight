@@ -7,7 +7,7 @@ reconnection needs. It needs `@nightworksio/lunarlight-bytes` and nothing of
 Node's: it runs in a Worker as it does in Node.
 
 ```ts
-import { type Event, Frame, Parser, SseError } from '@nightworksio/lunarlight-sse';
+import { type Event, Frame, Limits, Parser, SseError } from '@nightworksio/lunarlight-sse';
 
 new Response(Frame.message('first line\nsecond').id('7').name('note').write());
 // id: 7
@@ -15,7 +15,7 @@ new Response(Frame.message('first line\nsecond').id('7').name('note').write());
 // data: first line
 // data: second
 
-const parser = new Parser({ line: 65_536, event: 1_048_576, held: 2_097_152 });
+const parser = new Parser(new Limits().line(65_536).event(1_048_576).held(2_097_152));
 const events: Event[] = [];
 try {
     for await (const chunk of body) {
@@ -26,7 +26,7 @@ try {
         error.kind; // line_too_long
     }
 }
-const next = new Parser({}, parser.finish());
+const next = new Parser(new Limits(), parser.finish());
 ```
 
 - `Parser` reads the bytes of one connection, fed in chunks however the
@@ -38,7 +38,8 @@ const next = new Parser({}, parser.finish());
   an id holding NUL is ignored; `retry` is digits or nothing; a blank line
   with no data dispatches nothing.
 - `Limits` bound the bytes of one line, of one event's data, and of what is
-  held at once: 16, 16 and 32 MiB unless told otherwise. Past one the parser
+  held at once: 16, 16 and 32 MiB unless `line()`, `event()` or `held()`
+  sets another. Past one the parser
   throws an `SseError` and reads nothing more.
 - `Frame` writes an event. Data with line breaks in it is written as several
   `data` lines, which a reader joins again, and an id or a name that would
