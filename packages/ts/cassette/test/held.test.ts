@@ -4,7 +4,17 @@ import { format, inspect } from 'node:util';
 
 import { expect, test } from 'vitest';
 
-import { Answered, Asked, Cassette, Held, Recorder, Replay, Sent, Strayed } from '../src/index.ts';
+import {
+    Answered,
+    Asked,
+    Cassette,
+    Held,
+    Recorder,
+    Replay,
+    Scrub,
+    Sent,
+    Strayed,
+} from '../src/index.ts';
 
 const KEY = 'specimen-value-1234';
 const URL = `https://u:${KEY}@api.example/notes?key=${KEY}`;
@@ -50,6 +60,7 @@ async function holders(): Promise<unknown[]> {
         { recordedAt: new Date(0), exchanges: [exchange] },
         cassette,
         recorder,
+        new Scrub().knowing([KEY]).replacing(KEY, 'gone'),
         replay,
         played,
         finished,
@@ -107,6 +118,25 @@ test('a log shows the method, the URL without credentials, the names of headers 
     );
     expect(JSON.stringify(new Asked('GET', URL, HEADERS, body))).toBe('{"method":"GET"}');
     expect(JSON.stringify(body)).toBe('{"scrubbed":true}');
+});
+
+test('a recorder shows nothing it holds, and a scrub what it keeps and none of what it knows', async () => {
+    const recorder = new Recorder(() => Promise.resolve(new Response('')));
+    await recorder.fetch(`https://api.example/?key=${KEY}`);
+    expect([inspect(recorder), JSON.stringify(recorder)]).toEqual(['Recorder {}', '{}']);
+    const scrub = new Scrub().knowing([KEY]).keeping('x-kept').atMost(3);
+    const kept = (JSON.parse(JSON.stringify(new Scrub())) as { headers: string[] }).headers;
+    expect(kept).toContain('set-cookie');
+    expect(JSON.parse(JSON.stringify(scrub))).toEqual({
+        keys: null,
+        shapes: null,
+        ids: null,
+        headers: [...kept, 'x-kept'],
+        longest: 3,
+    });
+    expect(inspect(scrub)).toMatch(
+        /^Scrub \{\n {2}keys: null,\n {2}shapes: null,\n {2}ids: null,\n {2}headers: \[/,
+    );
 });
 
 test('a response a replay answers with is shown by its status and the names of its headers', async () => {

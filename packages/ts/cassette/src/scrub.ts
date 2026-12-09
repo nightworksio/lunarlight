@@ -13,6 +13,7 @@ import { Answered, Asked, type Exchange, type Header, type Recording } from './c
 import { carries, held, masked } from './credentials.ts';
 import { Cassette } from './file.ts';
 import { Given, type Ids } from './ids.ts';
+import { inspectedAs } from './inspected.ts';
 import { type Rewrite, rewritten as rewrittenJson } from './json.ts';
 import { leaks } from './leak.ts';
 import { REDACTED, alone, outside } from './marker.ts';
@@ -165,6 +166,20 @@ export class Scrub {
     }
 
     /**
+     * What it keeps and how, and nothing of the secrets it knows or the texts it replaces: what a
+     * log of it shows, as its JSON and as what Node's inspector prints.
+     */
+    toJSON(): object {
+        return {
+            keys: this.#redact.keys ?? null,
+            shapes: this.#redact.shapes ?? null,
+            ids: this.#ids ?? null,
+            headers: this.#headers,
+            longest: this.#longest,
+        };
+    }
+
+    /**
      * `recording`, scrubbed: for one that was recorded elsewhere, or before these rules.
      *
      * What is removed is looked for before anything is replaced as well as after, because a secret
@@ -247,6 +262,8 @@ export class Scrub {
             : body;
     }
 }
+
+inspectedAs(Scrub, 'Scrub', (scrub) => scrub.toJSON());
 
 /** Throws where `gate` finds a credential in `recording`. */
 function passes(gate: Gate, recording: Recording): void {

@@ -4,6 +4,7 @@ import { type Secret } from '@nightworksio/lunarlight-secret';
 import { Held } from './body.ts';
 import { Answered, Asked, type Exchange, type Failure, FAILURES, address } from './cassette.ts';
 import { Cassette } from './file.ts';
+import { inspectedAs } from './inspected.ts';
 import { REDACTED } from './marker.ts';
 import type { ReadError } from './read.ts';
 import { Refused, Scrub } from './scrub.ts';
@@ -122,6 +123,14 @@ export class Recorder {
         }
     }
 
+    /**
+     * Nothing of what it holds, as its JSON and as what Node's inspector prints: what it recorded
+     * is not scrubbed yet, and the secrets it knows are kept with it.
+     */
+    toJSON(): object {
+        return {};
+    }
+
     /** `request` as the cassette keeps it, with a marker for each secret it carries. */
     #asked(request: Sent): Asked {
         return new Asked(
@@ -149,6 +158,8 @@ export class Recorder {
             );
     }
 }
+
+inspectedAs(Recorder, 'Recorder', () => ({}));
 
 /** How far a request got that `error` ended, as well as the error says. */
 function failure(error: unknown): Failure {
