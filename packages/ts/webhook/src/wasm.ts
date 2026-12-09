@@ -220,7 +220,7 @@ export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
     // Rules that cannot be read are refused as the package's own code refuses them.
     const rules = rulesOf(check);
     const request = {
-        token: check.token,
+        token: check.token.expose(),
         // Keys that are not there are none, which is what JSON says with `null`.
         jwks: check.jwks ?? null,
         issuers: rules.issuers,

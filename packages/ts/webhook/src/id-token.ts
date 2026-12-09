@@ -6,6 +6,7 @@
 import { type Bytes, utf8 } from '@nightworksio/lunarlight-bytes';
 import { PublicKey, fromBase64url } from '@nightworksio/lunarlight-crypto';
 import { ed25519Verifies } from '@nightworksio/lunarlight-crypto-rustcrypto';
+import type { Secret } from '@nightworksio/lunarlight-secret';
 
 import { hex, json } from './bytes.ts';
 import { LAST, secondsOf } from './clock.ts';
@@ -19,8 +20,11 @@ export type { TokenAlgorithm } from './openid.ts';
 
 /** An ID token, and the rules it is held to. */
 export interface IdTokenCheck {
-    /** The token, as it was presented. */
-    readonly token: string;
+    /**
+     * The token, as it was presented. It is a bearer's credential, so it is held as a secret, and a
+     * check that is printed shows its redaction.
+     */
+    readonly token: Secret;
     /**
      * The issuer's public keys, as it publishes them, parsed. They are yours to fetch and keep:
      * `unknown_key` is the sign to fetch them again, and not more than once in a while.
@@ -195,7 +199,7 @@ export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
     if (!Array.isArray(keys)) {
         throw new Refused('unusable_key');
     }
-    const token = check.token;
+    const token = check.token.expose();
     if (utf8(token).length > MOST) {
         malformed();
     }

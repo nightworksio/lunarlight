@@ -55,7 +55,7 @@ async function presented(input: Fields): Promise<Verified> {
     const seconds = (value: unknown) => (value === undefined ? undefined : Number(value));
     const now = new Date(text(input['now']));
     const checked = await checkIdToken({
-        token: text(given['token']),
+        token: Secret.of(text(given['token'])),
         jwks: given['jwks'],
         now,
         issuers: list(given['issuers']).map(text),

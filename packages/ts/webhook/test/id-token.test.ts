@@ -1,5 +1,6 @@
 import { inspect } from 'node:util';
 
+import { Secret } from '@nightworksio/lunarlight-secret';
 import { beforeAll, expect, test, vi } from 'vitest';
 
 import { type IdTokenCheck, IdToken, Refused, checkIdToken, once } from '../src/index.ts';
@@ -63,7 +64,7 @@ async function signed(
 
 async function check(token: string, more: Partial<IdTokenCheck> = {}): Promise<IdToken> {
     return checkIdToken({
-        token,
+        token: Secret.of(token),
         jwks: { keys: [edKey, rsaKey] },
         now,
         issuers: [ISSUER],
@@ -438,8 +439,28 @@ test('what a token says is held to the rules in their order', async () => {
     }
 });
 
+test('a check that is printed shows its token redacted', () => {
+    const check: IdTokenCheck = {
+        token: Secret.named('ID_TOKEN', 'eyJ.the-token.sig'),
+        jwks: null,
+        now,
+        issuers: [ISSUER],
+        audiences: [AUDIENCE],
+    };
+    for (const shown of [JSON.stringify(check), inspect(check, { showHidden: true, depth: 9 })]) {
+        expect(shown).not.toContain('the-token');
+        expect(shown).toContain('[REDACTED:ID_TOKEN]');
+    }
+});
+
 test('rules that cannot be read are a TypeError', () => {
-    const rules = { token: '', jwks: null, now, issuers: [ISSUER], audiences: [AUDIENCE] };
+    const rules = {
+        token: Secret.of(''),
+        jwks: null,
+        now,
+        issuers: [ISSUER],
+        audiences: [AUDIENCE],
+    };
     for (const wrong of [
         { issuers: [] },
         { audiences: [] },

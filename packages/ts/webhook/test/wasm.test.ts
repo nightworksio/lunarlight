@@ -224,7 +224,7 @@ test('an ID token is handed over with its keys and its rules, and read back', as
     const proven = { proof: 'presented', id: 'openid:ab', until: '2026-01-01T00:06:00Z' };
     const { module, asked } = fake(proven);
     await useWasm(module);
-    const check = { token: 't', now: NOW, issuers: ['i'], audiences: ['a'] };
+    const check = { token: Secret.of('t'), now: NOW, issuers: ['i'], audiences: ['a'] };
     const token = await checkIdToken({
         ...check,
         jwks: { keys: [] },
@@ -284,7 +284,7 @@ test('an ID token is handed over with its keys and its rules, and read back', as
 test('a refusal of an ID token by the module names the claim as the package does', async () => {
     const said = 'the token carries no accepted value of the claim repository';
     await useWasm(fake(undefined, failed('wrong_claim', said)).module);
-    const check = { token: 't', jwks: null, now: NOW, issuers: ['i'], audiences: ['a'] };
+    const check = { token: Secret.of('t'), jwks: null, now: NOW, issuers: ['i'], audiences: ['a'] };
     const error = await checkIdToken(check).catch((thrown: unknown) => thrown);
     expect(error).toBeInstanceOf(Refused);
     expect(error).toMatchObject({ kind: 'wrong_claim', message: said });

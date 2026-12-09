@@ -62,10 +62,11 @@ cannot be read is refused there with a `KeyError` of
 a service, against the rules you state, with the issuer's keys you fetched:
 
 ```ts
+import { Secret } from '@nightworksio/lunarlight-secret';
 import { checkIdToken, once } from '@nightworksio/lunarlight-webhook';
 
 const token = await checkIdToken({
-    token: bearer,
+    token: Secret.of(bearer),
     jwks: await keysOf(issuer), // yours to fetch and keep
     now: new Date(),
     issuers: ['https://token.actions.githubusercontent.com'],
