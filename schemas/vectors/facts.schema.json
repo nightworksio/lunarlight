@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "allOf": [
+    {
+      "$ref": "../vector.schema.json"
+    }
+  ],
+  "description": "A vector of `vectors/facts/`, in the format of `../vector.schema.json`. Its kind is told by a key of its input, as the table in `vectors/README.md` names them; a runner refuses any other. What `input` and `expect.ok` hold is written in the head of `crates/lunarlight-facts/tests/vectors.rs`. This file is written from that table by `cargo run -p lunarlight-arch -- vector-schema facts`.",
+  "properties": {
+    "component": {
+      "const": "facts"
+    },
+    "input": {
+      "description": "`language` says the case's kind.",
+      "properties": {
+        "language": {
+          "enum": [
+            "blade",
+            "javascript",
+            "php",
+            "rust",
+            "tsx",
+            "typescript",
+            "vue"
+          ]
+        }
+      },
+      "required": [
+        "language"
+      ],
+      "type": "object"
+    }
+  },
+  "title": "facts vector"
+}

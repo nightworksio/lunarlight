@@ -36,6 +36,20 @@ fn valid(schema: &Value, value: &Value) -> bool {
     let rules = schema.as_object().expect("a schema is an object");
     rules.iter().all(|(keyword, rule)| match keyword.as_str() {
         "$schema" | "title" | "description" => true,
+        "$ref" => {
+            assert_eq!(
+                rule, "../vector.schema.json",
+                "the one schema a schema refers to"
+            );
+            valid(&self::schema(), value)
+        }
+        "allOf" => rule
+            .as_array()
+            .expect("allOf is a list")
+            .iter()
+            .all(|one| valid(one, value)),
+        "const" => value == rule,
+        "enum" => rule.as_array().expect("enum is a list").contains(value),
         "type" => match rule.as_str().expect("a type is named") {
             "object" => value.is_object(),
             "string" => value.is_string(),
@@ -91,9 +105,18 @@ fn valid(schema: &Value, value: &Value) -> bool {
 }
 
 /// Whether `text` matches `pattern`, which is one character class repeated,
-/// `^[…]+$`, of ranges such as `a-z` and single characters. The schema uses
-/// no other form, and any other panics.
+/// `^[…]+$`, of ranges such as `a-z` and single characters, or texts one of
+/// which the text begins with, `^(?:a/|b/)`, each character of which is
+/// itself or escaped. The schemas use no other form, and any other panics.
 fn matches(pattern: &str, text: &str) -> bool {
+    if let Some(either) = pattern
+        .strip_prefix("^(?:")
+        .and_then(|rest| rest.strip_suffix(')'))
+    {
+        return either
+            .split('|')
+            .any(|start| text.starts_with(&start.replace('\\', "")));
+    }
     let class = pattern
         .strip_prefix("^[")
         .and_then(|rest| rest.strip_suffix("]+$"))
@@ -269,6 +292,118 @@ fn the_schema_refuses_what_the_rule_refuses() {
         assert_eq!(ruled, *good, "the rule over {text}");
         assert_eq!(valid(&schema, &vector), *good, "the schema over {text}");
     }
+}
+
+/// Every schema of `schemas/vectors/`, by its component.
+fn component_schemas() -> Vec<(String, Value)> {
+    let directory = root().join("schemas/vectors");
+    let mut found: Vec<(String, Value)> = fs::read_dir(&directory)
+        .expect("schemas/vectors/ can be read")
+        .map(|entry| {
+            let path = entry.expect("the entry can be read").path();
+            let name = path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .and_then(|name| name.strip_suffix(".schema.json"))
+                .expect("a schema is named for its component")
+                .to_owned();
+            let text = fs::read_to_string(&path).expect("a schema is UTF-8");
+            (name, serde_json::from_str(&text).expect("a schema is JSON"))
+        })
+        .collect();
+    found.sort_by(|one, other| one.0.cmp(&other.0));
+    found
+}
+
+/// AGENTS.md rule 4, for an implementation outside this repository: every
+/// vector is valid against the schema of its component, which names the
+/// component's kinds of case.
+#[test]
+fn every_vector_is_valid_against_its_component_s_schema() {
+    let schemas = component_schemas();
+    assert!(!schemas.is_empty(), "there are schemas to check");
+    let mut refused = Vec::new();
+    for (component, schema) in &schemas {
+        let mut found = Vec::new();
+        files(&root().join("vectors").join(component), &mut found);
+        assert!(!found.is_empty(), "{component} has vectors");
+        for file in found {
+            let text = fs::read_to_string(&file).expect("a vector is UTF-8");
+            let vector: Value = serde_json::from_str(&text).expect("a vector is JSON");
+            if !valid(schema, &vector) {
+                refused.push(file.display().to_string());
+            }
+        }
+    }
+    assert!(
+        refused.is_empty(),
+        "these vectors are not valid against their component's schema:\n  {}",
+        refused.join("\n  ")
+    );
+}
+
+/// A component's schema refuses a case of a kind its row does not name, as
+/// the table's rule does, and what the format refuses.
+#[test]
+fn a_component_s_schema_refuses_a_kind_its_row_does_not_name() {
+    let schemas = component_schemas();
+    let of = |component: &str| {
+        schemas
+            .iter()
+            .find(|(name, _)| name == component)
+            .map(|(_, schema)| schema)
+            .expect("the component has a schema")
+    };
+    let vector = |component: &str, case: &str, input: Value| serde_json::json!({ "component": component, "case": case, "input": input, "expect": { "ok": null } });
+    let backoff = of("backoff");
+    assert!(valid(backoff, &vector("backoff", "wait/a", Value::Null)));
+    assert!(!valid(
+        backoff,
+        &vector("backoff", "waiting/a", Value::Null)
+    ));
+    assert!(!valid(backoff, &vector("lines", "wait/a", Value::Null)));
+    assert!(!valid(
+        backoff,
+        &serde_json::json!({ "component": "backoff", "case": "wait/a", "input": 1 })
+    ));
+    let aws = of("aws");
+    assert!(valid(
+        aws,
+        &vector("aws", "a", serde_json::json!({ "sign": {} }))
+    ));
+    assert!(!valid(
+        aws,
+        &vector(
+            "aws",
+            "a",
+            serde_json::json!({ "sign": {}, "endpoint": {} })
+        )
+    ));
+    assert!(!valid(
+        aws,
+        &vector("aws", "a", serde_json::json!({ "now": 1 }))
+    ));
+    assert!(!valid(aws, &vector("aws", "a", serde_json::json!("sign"))));
+    let statement = of("statement");
+    assert!(valid(
+        statement,
+        &vector("statement", "a", serde_json::json!({ "op": "read" }))
+    ));
+    assert!(!valid(
+        statement,
+        &vector("statement", "a", serde_json::json!({ "op": "write" }))
+    ));
+    assert!(!valid(
+        statement,
+        &vector("statement", "a", serde_json::json!({}))
+    ));
+}
+
+#[test]
+fn a_pattern_is_one_class_repeated_or_texts_to_begin_with() {
+    assert!(matches("^(?:wait/|a\\.b/)", "a.b/c"));
+    assert!(matches("^(?:wait/|a\\.b/)", "wait/"));
+    assert!(!matches("^(?:wait/|a\\.b/)", "await/"));
 }
 
 #[test]

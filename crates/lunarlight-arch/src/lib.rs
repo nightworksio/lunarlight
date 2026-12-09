@@ -24,6 +24,10 @@
 //!   withheld by the one type, and a fixed bound that is named `MOST_…`.
 //! - [`vectors`] reads the shared test vectors, so every implementation is
 //!   handed files of one format.
+//! - [`kinds`] reads the table of components in `vectors/README.md`
+//!   beside the vectors, each Rust runner and each component's schema: a
+//!   row for every directory, and every kind of case it names that and no
+//!   other.
 //! - [`readers`] reads the numbers and the names of the vectors, so a
 //!   reader in every language reads each alike.
 //! - [`runners`] reads the Rust runner of each component's vectors, and the
@@ -57,6 +61,7 @@
 #![forbid(unsafe_code)]
 
 pub mod graph;
+pub mod kinds;
 pub mod layout;
 pub mod lints;
 pub mod manifests;

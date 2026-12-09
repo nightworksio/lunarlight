@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "allOf": [
+    {
+      "$ref": "../vector.schema.json"
+    }
+  ],
+  "description": "A vector of `vectors/messageformat/`, in the format of `../vector.schema.json`. Its kind is told by the one key of its kind its input holds, as the table in `vectors/README.md` names them; a runner refuses any other. What `input` and `expect.ok` hold is written in `vectors/messageformat/README.md`. This file is written from that table by `cargo run -p lunarlight-arch -- vector-schema messageformat`.",
+  "properties": {
+    "component": {
+      "const": "messageformat"
+    },
+    "input": {
+      "description": "The input holds exactly one key of a kind.",
+      "oneOf": [
+        {
+          "required": [
+            "format"
+          ]
+        },
+        {
+          "required": [
+            "parse"
+          ]
+        },
+        {
+          "required": [
+            "check"
+          ]
+        },
+        {
+          "required": [
+            "compare"
+          ]
+        },
+        {
+          "required": [
+            "arguments"
+          ]
+        },
+        {
+          "required": [
+            "cardinal"
+          ]
+        },
+        {
+          "required": [
+            "ordinal"
+          ]
+        },
+        {
+          "required": [
+            "plural_categories"
+          ]
+        },
+        {
+          "required": [
+            "plural_evaluate"
+          ]
+        },
+        {
+          "required": [
+            "plural_header"
+          ]
+        },
+        {
+          "required": [
+            "plural_forms"
+          ]
+        }
+      ],
+      "type": "object"
+    }
+  },
+  "title": "messageformat vector"
+}

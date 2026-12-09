@@ -111,7 +111,9 @@ fn it_says_how_it_is_used_when_asked_anything_else() {
         assert_eq!(output.stdout, b"");
         assert_eq!(
             lines(&output.stderr),
-            ["usage: lunarlight-arch <core|engines|js|readme <crate directory>>"]
+            [
+                "usage: lunarlight-arch <core|engines|js|readme <crate directory>|vector-schema <component>>"
+            ]
         );
     }
 }
@@ -146,5 +148,37 @@ fn it_says_why_a_readme_cannot_be_written() {
         ["lunarlight-arch: ./Cargo.toml names no package"]
     );
     let output = asked(&["readme"]);
+    assert_eq!(output.status.code(), Some(2));
+}
+
+#[test]
+fn it_writes_the_schema_a_component_s_row_gives() {
+    let output = asked(&["vector-schema", "backoff"]);
+    assert!(output.status.success());
+    assert_eq!(output.stderr, b"");
+    let written: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("the schema is JSON");
+    assert_eq!(written["properties"]["component"]["const"], "backoff");
+    assert_eq!(
+        written["allOf"][0]["$ref"],
+        serde_json::Value::from("../vector.schema.json")
+    );
+}
+
+#[test]
+fn it_says_why_a_vector_schema_cannot_be_written() {
+    let output = asked(&["vector-schema", "payments"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(output.stdout, b"");
+    assert_eq!(
+        lines(&output.stderr),
+        ["lunarlight-arch: vectors/README.md has no row for `payments`"]
+    );
+    let output = asked_in(&std::env::temp_dir(), &["vector-schema", "backoff"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(lines(&output.stderr).first().is_some_and(|line| {
+        line.starts_with("lunarlight-arch: vectors/README.md could not be read: ")
+    }));
+    let output = asked(&["vector-schema"]);
     assert_eq!(output.status.code(), Some(2));
 }

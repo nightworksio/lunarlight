@@ -10,7 +10,9 @@
 //!
 //! `readme <crate directory>` prints the README that the crate doc of the
 //! crate in that directory gives, which is what the rules hold its
-//! `README.md` to.
+//! `README.md` to. `vector-schema <component>` prints the JSON Schema of a
+//! component's vectors that its row in `vectors/README.md` gives, which is
+//! what the rules hold `schemas/vectors/<component>.schema.json` to.
 
 #![forbid(unsafe_code)]
 
@@ -18,7 +20,7 @@ use std::io::Write;
 use std::path::Path;
 use std::process::ExitCode;
 
-use lunarlight_arch::{Workspace, readmes, table};
+use lunarlight_arch::{Workspace, kinds, readmes, table};
 
 /// The README of the crate in `directory`, as its crate doc gives it, or
 /// why it cannot be written.
@@ -38,11 +40,26 @@ fn readme(directory: &str) -> Result<String, String> {
     Ok(readmes::from_doc(name, &read("src/lib.rs")?, depth))
 }
 
+/// The schema of `component`'s vectors, as its row in the README gives it,
+/// or why it cannot be written.
+fn vector_schema(component: &str) -> Result<String, String> {
+    let readme = std::fs::read_to_string(kinds::README)
+        .map_err(|error| format!("{} could not be read: {error}", kinds::README))?;
+    kinds::rows(&readme)
+        .iter()
+        .find(|row| row.component == component)
+        .map(kinds::schema)
+        .ok_or_else(|| format!("{} has no row for `{component}`", kinds::README))
+}
+
 fn main() -> ExitCode {
-    if let (Some("readme"), Some(directory)) =
-        (std::env::args().nth(1).as_deref(), std::env::args().nth(2))
-    {
-        return match readme(&directory) {
+    let asked = match (std::env::args().nth(1).as_deref(), std::env::args().nth(2)) {
+        (Some("readme"), Some(directory)) => Some(readme(&directory)),
+        (Some("vector-schema"), Some(component)) => Some(vector_schema(&component)),
+        _ => None,
+    };
+    if let Some(asked) = asked {
+        return match asked {
             Ok(text) => {
                 let written = std::io::stdout().lock().write_all(text.as_bytes());
                 ExitCode::from(u8::from(written.is_err()))
@@ -70,7 +87,7 @@ fn main() -> ExitCode {
             }
         },
         _ => {
-            let usage = "usage: lunarlight-arch <core|engines|js|readme <crate directory>>\n";
+            let usage = "usage: lunarlight-arch <core|engines|js|readme <crate directory>|vector-schema <component>>\n";
             // Nothing is left to do when the usage itself cannot be written.
             let _ = std::io::stderr().write_all(usage.as_bytes());
             return ExitCode::from(2);

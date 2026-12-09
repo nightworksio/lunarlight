@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "allOf": [
+    {
+      "$ref": "../vector.schema.json"
+    }
+  ],
+  "description": "A vector of `vectors/locale/`, in the format of `../vector.schema.json`. Its kind is told by the one key of its kind its input holds, as the table in `vectors/README.md` names them; a runner refuses any other. What `input` and `expect.ok` hold is written in `vectors/locale/README.md`. This file is written from that table by `cargo run -p lunarlight-arch -- vector-schema locale`.",
+  "properties": {
+    "component": {
+      "const": "locale"
+    },
+    "input": {
+      "description": "The input holds exactly one key of a kind.",
+      "oneOf": [
+        {
+          "required": [
+            "parse"
+          ]
+        },
+        {
+          "required": [
+            "canonical"
+          ]
+        },
+        {
+          "required": [
+            "validate"
+          ]
+        },
+        {
+          "required": [
+            "spelling"
+          ]
+        },
+        {
+          "required": [
+            "likely"
+          ]
+        },
+        {
+          "required": [
+            "shortened"
+          ]
+        },
+        {
+          "required": [
+            "fallbacks"
+          ]
+        },
+        {
+          "required": [
+            "accept"
+          ]
+        },
+        {
+          "required": [
+            "filter"
+          ]
+        },
+        {
+          "required": [
+            "lookup"
+          ]
+        }
+      ],
+      "type": "object"
+    }
+  },
+  "title": "locale vector"
+}

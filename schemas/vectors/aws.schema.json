@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "allOf": [
+    {
+      "$ref": "../vector.schema.json"
+    }
+  ],
+  "description": "A vector of `vectors/aws/`, in the format of `../vector.schema.json`. Its kind is told by the one key of its kind its input holds, as the table in `vectors/README.md` names them; a runner refuses any other. What `input` and `expect.ok` hold is written in `vectors/aws/README.md`. This file is written from that table by `cargo run -p lunarlight-arch -- vector-schema aws`.",
+  "properties": {
+    "component": {
+      "const": "aws"
+    },
+    "input": {
+      "description": "The input holds exactly one key of a kind.",
+      "oneOf": [
+        {
+          "required": [
+            "sign"
+          ]
+        },
+        {
+          "required": [
+            "presign"
+          ]
+        },
+        {
+          "required": [
+            "endpoint"
+          ]
+        },
+        {
+          "required": [
+            "configured"
+          ]
+        }
+      ],
+      "type": "object"
+    }
+  },
+  "title": "aws vector"
+}

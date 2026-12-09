@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "allOf": [
+    {
+      "$ref": "../vector.schema.json"
+    }
+  ],
+  "description": "A vector of `vectors/doctor/`, in the format of `../vector.schema.json`. Its kind is told by nothing, since it is asked one thing, as the table in `vectors/README.md` names them; a runner refuses any other. What `input` and `expect.ok` hold is written in the head of `crates/lunarlight-doctor/tests/vectors.rs`. This file is written from that table by `cargo run -p lunarlight-arch -- vector-schema doctor`.",
+  "properties": {
+    "component": {
+      "const": "doctor"
+    }
+  },
+  "title": "doctor vector"
+}

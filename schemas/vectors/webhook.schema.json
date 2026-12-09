@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "allOf": [
+    {
+      "$ref": "../vector.schema.json"
+    }
+  ],
+  "description": "A vector of `vectors/webhook/`, in the format of `../vector.schema.json`. Its kind is told by the one key of its kind its input holds, as the table in `vectors/README.md` names them; a runner refuses any other. What `input` and `expect.ok` hold is written in `vectors/webhook/README.md`. This file is written from that table by `cargo run -p lunarlight-arch -- vector-schema webhook`.",
+  "properties": {
+    "component": {
+      "const": "webhook"
+    },
+    "input": {
+      "description": "The input holds exactly one key of a kind.",
+      "oneOf": [
+        {
+          "required": [
+            "vendor"
+          ]
+        },
+        {
+          "required": [
+            "scheme"
+          ]
+        },
+        {
+          "required": [
+            "openid"
+          ]
+        },
+        {
+          "required": [
+            "id_token"
+          ]
+        }
+      ],
+      "type": "object"
+    }
+  },
+  "title": "webhook vector"
+}
