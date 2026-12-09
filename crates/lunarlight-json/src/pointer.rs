@@ -21,14 +21,14 @@ use crate::options::Limits;
 /// one.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub struct Pointer {
-    tokens: Vec<String>,
+    parts: Vec<String>,
 }
 
 impl Pointer {
     /// The pointer to the whole document.
     #[must_use]
     pub const fn root() -> Self {
-        Self { tokens: Vec::new() }
+        Self { parts: Vec::new() }
     }
 
     /// `text` read as a pointer, within the default [`Limits`].
@@ -73,33 +73,33 @@ impl Pointer {
             tokens.push(unescaped(written, at)?);
             at = at.saturating_add(written.len()).saturating_add(1);
         }
-        Ok(Self { tokens })
+        Ok(Self { parts: tokens })
     }
 
     /// The pointer one token deeper: `token` is a key or an index, as it
     /// reads, and is escaped where the pointer is written.
     #[must_use]
     pub fn child(mut self, token: impl Into<String>) -> Self {
-        self.tokens.push(token.into());
+        self.parts.push(token.into());
         self
     }
 
     /// The tokens, from the outermost, as they read.
     pub fn tokens(&self) -> impl Iterator<Item = &str> {
-        self.tokens.iter().map(String::as_str)
+        self.parts.iter().map(String::as_str)
     }
 
     /// Whether it names the whole document.
     #[must_use]
     pub fn is_root(&self) -> bool {
-        self.tokens.is_empty()
+        self.parts.is_empty()
     }
 }
 
 /// The pointer as RFC 6901 writes it, each token escaped.
 impl fmt::Display for Pointer {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.tokens.iter().try_for_each(|token| {
+        self.parts.iter().try_for_each(|token| {
             f.write_str("/")?;
             f.write_str(&token.replace('~', "~0").replace('/', "~1"))
         })
@@ -161,7 +161,7 @@ impl Node<'_> {
             Step::Index(index) => index.to_string(),
         });
         Pointer {
-            tokens: tokens.collect(),
+            parts: tokens.collect(),
         }
     }
 }
