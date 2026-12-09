@@ -39,13 +39,16 @@ final readonly class KeyLines
 
     /**
      * How far a key goes on in a line that it does not end in, as in a JSON string with
-     * its breaks written `\n`: as long as it reads as a key.
+     * its breaks written `\n`: as long as it reads as a key. A header is read before a word
+     * of the body, as each of its names would read as one, and its value goes on to a
+     * backslash, or to the five dashes every edge begins with and no further, so a key never
+     * goes on into the next one.
      *
      * The groups are possessive, here and in the body, because what follows one never
      * needs back what it took, and PCRE would remember every turn of it.
      */
-    public const string WITHIN = '^(?:\\\\+[nr/]|[A-Za-z0-9+/=]+|[ \t]+[A-Za-z0-9+/=]{40,}'
-        . '|(?:Proc-Type|DEK-Info|Version|Comment): [^\\\\]*)*+[ \t]*';
+    public const string WITHIN = '^(?:(?:Proc-Type|DEK-Info|Version|Comment): (?:[^\\\\-]|-{1,4}(?:[^-]|$))*+'
+        . '|\\\\+[nr/]|[A-Za-z0-9+/=]+|[ \t]+[A-Za-z0-9+/=]{40,})*+[ \t]*';
 
     /**
      * Where a key's body begins with no line before it that says so. It is the start of what
@@ -259,9 +262,8 @@ final readonly class KeyLines
      * line.
      *
      * The look starts at `from` in the whole line rather than in a copy of the rest of it, as
-     * a line of many bodies would be copied again for each of them. It stops at the first
-     * dash, so no key goes on into the edge of the next: only a header takes a dash, and the
-     * name of one is read as a word of a body before it could be read as a header.
+     * a line of many bodies would be copied again for each of them. No key goes on into the
+     * edge of the next, as no part of it takes five dashes.
      */
     private function goesOn(#[SensitiveParameter] string $line, int $from): int
     {

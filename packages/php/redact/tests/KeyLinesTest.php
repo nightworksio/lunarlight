@@ -150,6 +150,30 @@ final class KeyLinesTest extends TestCase
         self::assertSame([[[0, 19], [21, 40]], 1], $lines->found("{$body}``{$body}"));
     }
 
+    /**
+     * A header in a line is read before a word of the body, and its value goes on past up to four
+     * dashes, the last of them before a backslash or at the end of the line as well, to a
+     * backslash or to the end of the line, and stops at the five dashes an edge begins with.
+     */
+    public function testAHeaderGoesOnToABackslashOrToTheNextEdge(): void
+    {
+        $lines = new KeyLines();
+        $begin = '-----BEGIN RSA PRIV' . 'ATE KEY-----';
+        $values = [
+            'Proc-Type: 4,ENCRYPTED\\nDEK-Info: AES-128-CBC,00FF\\nQUJD',
+            'Comment: a--',
+            'Comment: a----b',
+            'Comment: a-\\nQUJD',
+        ];
+        foreach ($values as $value) {
+            $line = "{$begin}\\n{$value}";
+            self::assertSame([[[0, \strlen($line)]], 0], $lines->found($line), $value);
+        }
+        $next = "{$begin}\\nComment: a {$begin} b";
+        $second = \strlen($next) - \strlen($begin) - 2;
+        self::assertSame([[[0, $second], [$second, $second + \strlen($begin) + 1]], null], $lines->found($next));
+    }
+
     public function testAnEndThatIsFirstInItsLineIsTold(): void
     {
         $lines = new KeyLines();
