@@ -553,19 +553,35 @@ fn row_problems(
         return Ok(found);
     };
     found.extend(held(component, told, cases));
-    let runner = format!("crates/{prefix}{component}/tests/vectors.rs");
-    if let Some(words) = text(&root.join(&runner))?.as_deref().and_then(code_words) {
-        found.extend(
-            told.words()
-                .into_iter()
-                .filter(|word| !words.contains(&folded(word)))
-                .map(|word| {
-                    format!(
-                        "{runner} does not name `{word}` in its code, and the row of `{component}` in {README} tells a kind by it"
-                    )
-                }),
-        );
+    let told_by = told.words();
+    if told_by.is_empty() {
+        return Ok(found);
     }
+    // Where there is no runner to read, the kinds are held to no code, and
+    // that is said rather than passed over.
+    let runner = format!("crates/{prefix}{component}/tests/vectors.rs");
+    let Some(source) = text(&root.join(&runner))? else {
+        found.push(format!(
+            "{runner} does not exist, so no runner's code tells apart the kinds the row of `{component}` in {README} names"
+        ));
+        return Ok(found);
+    };
+    let Some(words) = code_words(&source) else {
+        found.push(format!(
+            "{runner} is not Rust this rule can read, so no runner's code tells apart the kinds the row of `{component}` in {README} names"
+        ));
+        return Ok(found);
+    };
+    found.extend(
+        told_by
+            .into_iter()
+            .filter(|word| !words.contains(&folded(word)))
+            .map(|word| {
+                format!(
+                    "{runner} does not name `{word}` in its code, and the row of `{component}` in {README} tells a kind by it"
+                )
+            }),
+    );
     Ok(found)
 }
 

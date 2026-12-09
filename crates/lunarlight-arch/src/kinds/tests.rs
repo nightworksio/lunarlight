@@ -331,6 +331,14 @@ fn agreeing(name: &str) -> Scratch {
     scratch.write("vectors/aws/README.md", "Shapes.\n");
     scratch.write("vectors/statement/README.md", "Shapes.\n");
     scratch.write("crates/lunarlight-doctor/tests/vectors.rs", "fn a() {}\n");
+    scratch.write(
+        "crates/lunarlight-aws/tests/vectors.rs",
+        "struct Input { sign: Option<u8>, endpoint: Option<u8> }\n",
+    );
+    scratch.write(
+        "crates/lunarlight-statement/tests/vectors.rs",
+        "struct Input { op: Op }\nenum Op { Detect, Read }\n",
+    );
     for row in &rows[1..] {
         scratch.write(
             &format!("schemas/vectors/{}.schema.json", row.component),
@@ -410,9 +418,24 @@ fn a_kind_the_runner_s_code_does_not_name_is_named() {
             "crates/lunarlight-backoff/tests/vectors.rs does not name `share` in its code, and the row of `backoff` in vectors/README.md tells a kind by it".to_owned(),
         ])
     );
-    // A runner that is not Rust, or not there, is the runners rule's to name.
+    // A runner that is not Rust, or not there, holds the kinds to nothing,
+    // and is named.
     scratch.write("crates/lunarlight-backoff/tests/vectors.rs", "fn a( {");
-    assert_eq!(scratch.check(), Ok(Vec::new()));
+    assert_eq!(
+        scratch.check(),
+        Ok(vec![
+            "crates/lunarlight-backoff/tests/vectors.rs is not Rust this rule can read, so no runner's code tells apart the kinds the row of `backoff` in vectors/README.md names".to_owned(),
+        ])
+    );
+    std::fs::remove_file(scratch.0.join("crates/lunarlight-backoff/tests/vectors.rs"))
+        .expect("removed");
+    assert_eq!(
+        scratch.check(),
+        Ok(vec![
+            "vectors/README.md: the row of `backoff` writes its shapes in crates/lunarlight-backoff/tests/vectors.rs, which does not exist".to_owned(),
+            "crates/lunarlight-backoff/tests/vectors.rs does not exist, so no runner's code tells apart the kinds the row of `backoff` in vectors/README.md names".to_owned(),
+        ])
+    );
 }
 
 #[test]
