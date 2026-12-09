@@ -299,6 +299,24 @@ pub(super) const ROWS: &[Component] = &[
     // workspace of its own, built by nothing but its script.
     harness("lunarlight-redact-probe"),
     Component {
+        // The quality baseline a project runs in its CI. It starts the
+        // tools, reads its arguments, its environment and the manifest of
+        // pins, and writes the step's summary and a SARIF log, which are the
+        // bans it lifts; it holds every other.
+        bans: Bans::Lifts(&[
+            "std::env::args_os",
+            "std::env::vars_os",
+            "std::fs::read_to_string",
+            "std::fs::write",
+            "std::fs::create_dir_all",
+            "std::fs::remove_dir_all",
+            "std::fs::remove_file",
+            "std::fs::OpenOptions",
+            "std::process::Command",
+        ]),
+        ..Row::new("lunarlight-check", Layer::Tools, Role::Host)
+    },
+    Component {
         // It reads the manifests and the sources from disk. Its README says
         // how another workspace takes it, which is written by hand.
         bans: Bans::Own,

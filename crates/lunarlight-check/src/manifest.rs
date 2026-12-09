@@ -1,0 +1,130 @@
+//! The manifest of the tools' pins, which the kit's install script installs
+//! from and the checks hold what they run to.
+
+use std::collections::BTreeMap;
+use std::fmt;
+
+use serde_json::Value;
+
+/// A tool's pin: the version it is held to, and the SHA-256 of the release
+/// asset it is installed from, which is what makes the version one that was
+/// checked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pin {
+    version: String,
+    sha256: String,
+}
+
+impl Pin {
+    /// The version the tool is held to, as its release names it.
+    #[must_use]
+    pub fn version(&self) -> &str {
+        &self.version
+    }
+
+    /// The SHA-256 of the release asset, in lower-case hexadecimal.
+    #[must_use]
+    pub fn sha256(&self) -> &str {
+        &self.sha256
+    }
+}
+
+/// Every tool's pin, by the tool's name.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Manifest {
+    pins: BTreeMap<String, Pin>,
+}
+
+impl Manifest {
+    /// The manifest `text` holds, `{"tools": {"<tool>": {"version": …,
+    /// "sha256": …}}}`, each pin with whatever else the install script
+    /// reads, or why it is not one. A pin with no version, or with no
+    /// SHA-256 of 64 lower-case hexadecimal digits, is refused: a tool held
+    /// to it would be held to nothing that was checked.
+    ///
+    /// # Errors
+    ///
+    /// [`ManifestError`] where `text` is not JSON, has no `tools` object, or
+    /// holds a pin that lacks one of the two.
+    pub fn parse(text: &str) -> Result<Self, ManifestError> {
+        let value: Value =
+            serde_json::from_str(text).map_err(|error| ManifestError::Json(error.to_string()))?;
+        let tools = value
+            .get("tools")
+            .and_then(Value::as_object)
+            .ok_or(ManifestError::NoTools)?;
+        let mut pins = BTreeMap::new();
+        for (tool, pin) in tools {
+            let field = |key: &str| pin.get(key).and_then(Value::as_str);
+            let lacks = |lacks| ManifestError::Pin {
+                tool: tool.clone(),
+                lacks,
+            };
+            let version = field("version")
+                .filter(|version| !version.is_empty())
+                .ok_or_else(|| lacks(VERSION))?;
+            let sha256 = field("sha256")
+                .filter(|sha256| is_digest(sha256))
+                .ok_or_else(|| lacks(SHA256))?;
+            pins.insert(
+                tool.clone(),
+                Pin {
+                    version: version.to_owned(),
+                    sha256: sha256.to_owned(),
+                },
+            );
+        }
+        Ok(Self { pins })
+    }
+
+    /// The pin of `tool`, where the manifest holds one.
+    #[must_use]
+    pub fn pin(&self, tool: &str) -> Option<&Pin> {
+        self.pins.get(tool)
+    }
+}
+
+/// What a pin lacks when it has no version.
+const VERSION: &str = "version";
+
+/// What a pin lacks when its digest is missing or malformed.
+const SHA256: &str = "SHA-256 of 64 lower-case hexadecimal digits";
+
+/// Whether `text` is a SHA-256 as the manifest writes one.
+fn is_digest(text: &str) -> bool {
+    text.len() == 64
+        && text
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}
+
+/// Why a manifest could not be read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ManifestError {
+    /// It is not JSON; the parser's reason.
+    Json(String),
+    /// It has no `tools` object.
+    NoTools,
+    /// A tool's pin lacks what it must hold.
+    Pin {
+        /// The tool.
+        tool: String,
+        /// What the pin lacks.
+        lacks: &'static str,
+    },
+}
+
+impl fmt::Display for ManifestError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Json(reason) => write!(f, "the manifest is not JSON: {reason}"),
+            Self::NoTools => f.write_str("the manifest has no `tools` object"),
+            Self::Pin { tool, lacks } => write!(f, "the pin of {tool} has no {lacks}"),
+        }
+    }
+}
+
+impl std::error::Error for ManifestError {}
+
+#[cfg(test)]
+mod tests;

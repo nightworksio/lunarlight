@@ -1,0 +1,109 @@
+use super::*;
+
+const DIGEST: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+fn manifest(pin: &str) -> String {
+    format!(r#"{{"tools": {{"zizmor": {pin}}}}}"#)
+}
+
+#[test]
+fn a_pin_is_read_with_its_version_and_digest_and_whatever_else_it_holds() {
+    let read = Manifest::parse(&manifest(&format!(
+        r#"{{"version": "1.33.1", "sha256": "{DIGEST}", "url": "https://example.com/{{version}}", "why": "it is"}}"#
+    )))
+    .unwrap();
+    let pin = read.pin("zizmor").unwrap();
+    assert_eq!(pin.version(), "1.33.1");
+    assert_eq!(pin.sha256(), DIGEST);
+    assert_eq!(read.pin("actionlint"), None);
+}
+
+#[test]
+fn lunarlight_s_own_manifest_is_read() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../.github/tools.json"
+    ))
+    .unwrap();
+    let read = Manifest::parse(&text).unwrap();
+    assert!(read.pin("actionlint").is_some());
+    assert!(read.pin("zizmor").is_some());
+}
+
+#[test]
+fn a_pin_with_no_version_is_refused() {
+    for pin in [
+        format!(r#"{{"sha256": "{DIGEST}"}}"#),
+        format!(r#"{{"version": "", "sha256": "{DIGEST}"}}"#),
+        format!(r#"{{"version": 1, "sha256": "{DIGEST}"}}"#),
+    ] {
+        assert_eq!(
+            Manifest::parse(&manifest(&pin)),
+            Err(ManifestError::Pin {
+                tool: "zizmor".to_owned(),
+                lacks: VERSION
+            }),
+            "{pin}"
+        );
+    }
+}
+
+#[test]
+fn a_pin_with_no_digest_of_its_shape_is_refused() {
+    let digits = "0".repeat(64);
+    let letters = "f".repeat(64);
+    for good in [&digits, &letters] {
+        assert!(is_digest(good), "{good}");
+    }
+    for digest in [
+        String::new(),
+        DIGEST[1..].to_owned(),
+        format!("{DIGEST}0"),
+        DIGEST.to_uppercase(),
+        format!("g{}", &DIGEST[1..]),
+        format!("/{}", &DIGEST[1..]),
+        format!(":{}", &DIGEST[1..]),
+        format!("`{}", &DIGEST[1..]),
+    ] {
+        assert_eq!(
+            Manifest::parse(&manifest(&format!(
+                r#"{{"version": "1", "sha256": "{digest}"}}"#
+            ))),
+            Err(ManifestError::Pin {
+                tool: "zizmor".to_owned(),
+                lacks: SHA256
+            }),
+            "{digest}"
+        );
+    }
+}
+
+#[test]
+fn what_is_not_a_manifest_says_why() {
+    assert!(matches!(Manifest::parse("{"), Err(ManifestError::Json(_))));
+    assert_eq!(Manifest::parse("{}"), Err(ManifestError::NoTools));
+    assert_eq!(
+        Manifest::parse(r#"{"tools": []}"#),
+        Err(ManifestError::NoTools)
+    );
+}
+
+#[test]
+fn each_reason_is_written_for_a_person() {
+    assert_eq!(
+        ManifestError::Json("EOF".to_owned()).to_string(),
+        "the manifest is not JSON: EOF"
+    );
+    assert_eq!(
+        ManifestError::NoTools.to_string(),
+        "the manifest has no `tools` object"
+    );
+    assert_eq!(
+        ManifestError::Pin {
+            tool: "zizmor".to_owned(),
+            lacks: SHA256
+        }
+        .to_string(),
+        "the pin of zizmor has no SHA-256 of 64 lower-case hexadecimal digits"
+    );
+}

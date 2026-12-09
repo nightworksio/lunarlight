@@ -54,7 +54,7 @@ fn the_engines_are_the_crates_of_layer_two() {
 }
 
 #[test]
-fn a_clippy_toml_of_its_own_is_for_the_adapters_the_tooling_two_ports_and_the_golden_files() {
+fn a_clippy_toml_of_its_own_is_for_the_adapters_the_tooling_two_ports_the_golden_files_and_the_check() {
     let own: Vec<&str> = COMPONENTS
         .iter()
         .filter(|component| component.bans == Bans::Own)
@@ -90,7 +90,8 @@ fn a_clippy_toml_of_its_own_is_for_the_adapters_the_tooling_two_ports_and_the_go
         [
             ("lunarlight-secret", 2),
             ("lunarlight-clock", 1),
-            ("lunarlight-testkit", 5)
+            ("lunarlight-testkit", 5),
+            ("lunarlight-check", 9)
         ],
         "rand asks the host through getrandom, which no ban names"
     );
@@ -156,6 +157,7 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
             "lunarlight",
             "lunarlight-fuzz",
             "lunarlight-redact-probe",
+            "lunarlight-check",
         ],
         "every other crate that is not core adapts a component"
     );

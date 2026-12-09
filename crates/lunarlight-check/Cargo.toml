@@ -1,0 +1,23 @@
+[package]
+name = "lunarlight-check"
+description = "The quality baseline a project that builds on Lunarlight runs in its CI, as one command"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+# Where the job's CI wants the step's summary, and whether it reads
+# annotations of GitHub's kind.
+lunarlight-ci.workspace = true
+# One report of every check, written as text, annotations, the step's
+# summary and SARIF.
+lunarlight-doctor.workspace = true
+# The manifest of the tools' pins is JSON.
+serde_json.workspace = true
+
+[lints]
+workspace = true

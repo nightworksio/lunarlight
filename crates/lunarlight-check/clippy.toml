@@ -1,0 +1,51 @@
+# The workspace's clippy.toml, less the bans on what a command reaches:
+# `std::env::args_os` and `std::env::vars_os`, its arguments and its
+# environment, read once in `src/main.rs`; `std::fs::read_to_string`, the
+# manifest of pins; `std::fs::write` and `std::fs::OpenOptions`, the SARIF log
+# and the step's summary; and `std::process::Command`, the tools it starts,
+# which is its purpose (`src/tools.rs`). The tests lay out a project of fake
+# tools for each case, which takes `std::fs::create_dir_all`,
+# `std::fs::remove_dir_all` and `std::fs::remove_file` too. Clippy reads the
+# nearest clippy.toml and no other, so every other ban is repeated here and
+# still holds.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+# Names that are written in prose as their owners write them.
+doc-valid-idents = ["MathML", "NightWorks", "PayPal", "WebCrypto", ".."]
+
+disallowed-methods = [
+  { path = "std::env::args", reason = "argv belongs to the application" },
+  { path = "std::env::var", reason = "the environment is read through Secrets" },
+  { path = "std::env::var_os", reason = "the environment is read through Secrets" },
+  { path = "std::env::vars", reason = "the environment is read through Secrets" },
+  { path = "std::env::set_var", reason = "the environment belongs to the application" },
+  { path = "std::env::remove_var", reason = "the environment belongs to the application" },
+  { path = "std::env::current_dir", reason = "the working directory belongs to the application" },
+  { path = "std::env::set_current_dir", reason = "the working directory belongs to the application" },
+  { path = "std::env::temp_dir", reason = "the filesystem belongs to the caller" },
+  { path = "std::fs::read", reason = "the filesystem belongs to the caller" },
+  { path = "std::fs::copy", reason = "the filesystem belongs to the caller" },
+  { path = "std::fs::create_dir", reason = "the filesystem belongs to the caller" },
+  { path = "std::fs::metadata", reason = "the filesystem belongs to the caller" },
+  { path = "std::fs::read_dir", reason = "the filesystem belongs to the caller" },
+  { path = "std::fs::remove_dir", reason = "the filesystem belongs to the caller" },
+  { path = "std::fs::rename", reason = "the filesystem belongs to the caller" },
+  { path = "std::net::ToSocketAddrs::to_socket_addrs", reason = "names are resolved by an egress adapter" },
+  { path = "std::process::exit", reason = "a component never ends the process" },
+  { path = "std::process::abort", reason = "a component never ends the process" },
+  { path = "std::thread::sleep", reason = "waiting is done through Timer" },
+  { path = "std::thread::spawn", reason = "a component starts no thread" },
+  { path = "std::time::Instant::now", reason = "time is read through Clock" },
+  { path = "std::time::Instant::elapsed", reason = "time is read through Clock" },
+  { path = "std::time::SystemTime::now", reason = "time is read through Clock" },
+  { path = "jiff::Timestamp::now", reason = "time is read through Clock" },
+  { path = "jiff::ZonedDateTime::now", reason = "time is read through Clock" },
+]
+disallowed-types = [
+  { path = "std::fs::File", reason = "the filesystem belongs to the caller" },
+  { path = "std::net::TcpListener", reason = "the network is reached through Http" },
+  { path = "std::net::TcpStream", reason = "the network is reached through Http" },
+  { path = "std::net::UdpSocket", reason = "the network is reached through Http" },
+]
