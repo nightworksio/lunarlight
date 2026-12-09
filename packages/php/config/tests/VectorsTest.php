@@ -52,6 +52,7 @@ final class VectorsTest extends VectorsTestCase
             $limits = new Limits(
                 $bounds->has('bytes') ? $bounds->number('bytes') : Limits::BYTES,
                 $bounds->has('lines') ? $bounds->number('lines') : Limits::LINES,
+                new \Lunarlight\Yaml\Limits(tags: $bounds->any('tags') === true),
             );
         }
         try {
