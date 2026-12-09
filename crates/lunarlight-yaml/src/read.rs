@@ -57,11 +57,11 @@ enum Stream {
 
 fn documents(text: &str, options: &Options, stream: Stream) -> Result<Vec<Document>, Error> {
     let limits = options.limits;
-    if text.len() > limits.bytes() {
+    if text.len() > limits.most_bytes() {
         let kind = Kind::TooLarge {
-            limit: limits.bytes(),
+            limit: limits.most_bytes(),
         };
-        return Err(Error::new(kind, text, limits.bytes()));
+        return Err(Error::new(kind, text, limits.most_bytes()));
     }
     let offsets = Offsets::new(text);
     let mut reader = Reader {
@@ -322,14 +322,14 @@ impl Reader<'_> {
                 limit: self.options.values,
             });
         }
-        if self.spent.bytes > limits.bytes() {
+        if self.spent.bytes > limits.most_bytes() {
             return Err(Kind::TooLong {
-                limit: limits.bytes(),
+                limit: limits.most_bytes(),
             });
         }
-        if deepest > limits.depth() {
+        if deepest > limits.most_depth() {
             return Err(Kind::TooDeep {
-                limit: limits.depth(),
+                limit: limits.most_depth(),
             });
         }
         Ok(())

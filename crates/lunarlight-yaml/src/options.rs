@@ -94,8 +94,8 @@ mod tests {
     #[test]
     fn the_defaults_are_a_mebibyte_sixty_four_deep_and_a_hundred_thousand_values() {
         let options = Options::new();
-        assert_eq!(options.limits.bytes(), 1_048_576);
-        assert_eq!(options.limits.depth(), 64);
+        assert_eq!(options.limits.most_bytes(), 1_048_576);
+        assert_eq!(options.limits.most_depth(), 64);
         assert_eq!(options.values, 100_000);
         assert!(!options.tags, "tags are refused unless they are taken");
         assert!(options.tags(true).tags);
@@ -107,7 +107,7 @@ mod tests {
     fn each_setter_changes_its_own_bound_and_no_other() {
         let options = Options::new().limits(Limits::new(10, 2));
         assert_eq!(
-            (options.limits.bytes(), options.limits.depth()),
+            (options.limits.most_bytes(), options.limits.most_depth()),
             (10, 2),
             "the limits are the ones set"
         );
