@@ -1,0 +1,12 @@
+{
+  "component": "config",
+  "case": "dotenv/set/a-plain-value-after-a-quote-left-open",
+  "input": {
+    "text": "A=\"never closed\n",
+    "key": "C",
+    "value": "plain"
+  },
+  "expect": {
+    "ok": "A=\"never closed\nC=plain\n"
+  }
+}

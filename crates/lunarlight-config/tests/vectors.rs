@@ -34,7 +34,8 @@
 //!   `ours`, `changed` and `unmarked`, with `rest` for `ours`.
 //!
 //! An error is its kind: `too_large`, `too_many_lines`, `line_break`,
-//! `key`, `path`, `marks`, `body`, or a kind `lunarlight-yaml` names.
+//! `key`, `path`, `marks`, `body`, `unclosed`, or a kind `lunarlight-yaml`
+//! names.
 
 #[cfg(test)]
 mod directory {

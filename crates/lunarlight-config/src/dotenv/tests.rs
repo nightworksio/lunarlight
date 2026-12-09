@@ -186,6 +186,21 @@ fn a_quoted_value_over_several_lines_is_one_setting_and_is_set_whole() {
 }
 
 #[test]
+fn a_value_a_quote_left_open_would_take_is_refused() {
+    let text = "A=\"never closed\nB='open\\\n";
+    let mut file = read(text);
+    let refused = file.set("B", "${HOME}").unwrap_err();
+    assert_eq!((refused.kind(), refused.at()), ("unclosed", Some(0)));
+    assert_eq!(
+        file.set("C", "a b").map_err(|error| error.kind()),
+        Err("unclosed")
+    );
+    assert_eq!(file.text(), text);
+    file.set("C", "plain").unwrap();
+    assert_eq!(file.text(), format!("{text}C=plain\n"));
+}
+
+#[test]
 fn removing_a_key_drops_its_line_and_keeps_the_rest() {
     let mut file = read("# what B is for\nA=1\nB=2\n");
     assert!(file.remove("A"));

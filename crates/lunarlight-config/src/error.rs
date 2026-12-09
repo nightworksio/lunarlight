@@ -43,6 +43,10 @@ pub enum Kind {
     /// A region's body holds a line that starts as one of its marks, which
     /// would end the region early or open another inside it.
     Body,
+    /// A setting of a `.env` file opens a quote that nothing closes, and
+    /// the value written would close it, so that setting, and the ones
+    /// after it, would read otherwise. Compose refuses such a file.
+    Unclosed,
     /// The YAML is refused, for the reason `lunarlight-yaml` names.
     Yaml(lunarlight_yaml::Kind),
 }
@@ -61,6 +65,7 @@ impl Kind {
             Self::Path => "path",
             Self::Marks => "marks",
             Self::Body => "body",
+            Self::Unclosed => "unclosed",
             Self::Yaml(kind) => kind.name(),
         }
     }
@@ -76,6 +81,7 @@ impl fmt::Display for Kind {
             Self::Path => f.write_str("the format cannot name the path"),
             Self::Marks => f.write_str("the marks could be read as each other or as nothing"),
             Self::Body => f.write_str("the region's body holds a line that starts as a mark"),
+            Self::Unclosed => f.write_str("a quote nothing closes would take the value written"),
             Self::Yaml(kind) => kind.fmt(f),
         }
     }
@@ -202,6 +208,11 @@ mod tests {
                 Kind::Body,
                 "body",
                 "the region's body holds a line that starts as a mark",
+            ),
+            (
+                Kind::Unclosed,
+                "unclosed",
+                "a quote nothing closes would take the value written",
             ),
             (
                 Kind::Yaml(lunarlight_yaml::Kind::NoPath),

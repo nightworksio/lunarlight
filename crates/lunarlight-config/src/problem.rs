@@ -42,6 +42,11 @@ impl Explain for Error {
                 UNCHANGED,
                 "Take that line out of what is written into the region.",
             ),
+            Kind::Unclosed => (
+                "A setting in the file opens a quote that nothing closes.",
+                UNCHANGED,
+                "Close the quote, or take the setting out, and set the value again.",
+            ),
             Kind::Yaml(_) => (
                 "The YAML cannot be read, or the setting cannot be written in it.",
                 UNREAD,
@@ -78,6 +83,7 @@ mod tests {
                 .unwrap_err(),
             path::get(Format::Yaml, "[", &["a"], &Limits::new()).unwrap_err(),
             path::set(Format::Ini, "", &["a"], "x\ny", &Limits::new()).unwrap_err(),
+            path::set(Format::Dotenv, "A=\"open\n", &["B"], "a b", &Limits::new()).unwrap_err(),
         ];
         let said: Vec<(String, String)> = errors
             .iter()
@@ -117,6 +123,10 @@ mod tests {
                 ),
                 (
                     "A value holds a line end, which the file holds no value across.",
+                    UNCHANGED
+                ),
+                (
+                    "A setting in the file opens a quote that nothing closes.",
                     UNCHANGED
                 ),
             ]

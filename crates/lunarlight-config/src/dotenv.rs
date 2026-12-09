@@ -162,8 +162,10 @@ impl Dotenv {
     ///
     /// # Errors
     ///
-    /// [`Kind::Key`] for a key Compose would not read, and the bounds of
-    /// the limits it was read within over the file it would make.
+    /// [`Kind::Key`] for a key Compose would not read, [`Kind::Unclosed`]
+    /// where a setting before it opens a quote nothing closes, which the
+    /// value written would close, and the bounds of the limits it was read
+    /// within over the file it would make.
     pub fn set(&mut self, key: &str, value: &str) -> Result<(), Error> {
         if !is_key(key) {
             return Err(Error::asked(Kind::Key));
@@ -178,8 +180,29 @@ impl Dotenv {
             let first = if ended { "" } else { end };
             format!("{}{first}{key}={written}{end}", self.text)
         };
-        *self = Self::read(&text, self.limits)?;
+        let read = Self::read(&text, self.limits)?;
+        // A quote an earlier setting leaves open, which Compose refuses,
+        // would close at a quote the value is written in: that setting
+        // would read otherwise, and so would every one after it.
+        if read.others(key) != self.others(key) {
+            let open = self
+                .entries
+                .iter()
+                .find(|entry| entry.value.text.starts_with(['"', '\'']));
+            let at = open.map_or(0, |entry| entry.start);
+            return Err(Error::new(Kind::Unclosed, &self.text, at));
+        }
+        *self = read;
         Ok(())
+    }
+
+    /// Every setting but those of `key`, in order.
+    fn others(&self, key: &str) -> Vec<(&str, &Value)> {
+        self.entries
+            .iter()
+            .filter(|entry| entry.key != key)
+            .map(|entry| (entry.key.as_str(), &entry.value))
+            .collect()
     }
 
     /// Takes out the lines that set `key` last, the ones [`set`](Self::set)
