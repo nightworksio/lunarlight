@@ -24,7 +24,7 @@
 //!   the secret crate calls `withheld_text` itself: a type that withholds
 //!   as it is made cannot be handed a text that skipped it.
 //! - Every public error of a core crate converts into a `Problem` behind a
-//!   feature, as [`explained`] says.
+//!   feature, as the `explained` module says.
 //!
 //! Each rule reads tokens, the way [`crate::source`] does, and names a file
 //! and a line. What each one cannot see is written on the function that
