@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Locale;
 
-use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Extension;
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Locale\Internal\Subtags;
 use Lunarlight\Native\Locale\Spelling as NativeSpelling;

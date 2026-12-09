@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Locale;
 
-use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Extension;
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Native\Locale\AcceptLanguage as NativeAcceptLanguage;
 use SensitiveParameter;
 
