@@ -1,5 +1,5 @@
 //! What `lunarlight_ci` reads from outside never stops the process: a
-//! workflow file, a `uses:`, a CI's answer to a request for the run's ID
+//! workflow file, an action's `action.yml`, a `uses:`, a CI's answer to a request for the run's ID
 //! token, a token a variable holds, and each answer of the results service.
 //!
 //! A workflow read is within the bounds it was read with, and every
@@ -15,7 +15,7 @@
 use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
 use lunarlight_ci::results::{self, Reservation};
-use lunarlight_ci::workflow::{Options, Uses, Workflow};
+use lunarlight_ci::workflow::{ActionFile, Options, Uses, Workflow};
 use lunarlight_ci::{Ask, Found, MOST_ID_TOKEN_BYTES, Variables, id_token};
 use lunarlight_http::{Headers, Response};
 
@@ -44,6 +44,16 @@ fuzz_target!(|case: Case| {
                     used.pinned(),
                     Uses::read(used.text()).is_ok_and(|uses| uses.pinned())
                 );
+            }
+        }
+        Err(error) => assert!(error.line() >= 1),
+    }
+
+    match ActionFile::read(&case.text, &options) {
+        Ok(action) => {
+            for used in action.uses() {
+                assert!(used.line() >= 1);
+                assert_eq!(used.uses().ok(), Uses::read(used.text()).ok().as_ref());
             }
         }
         Err(error) => assert!(error.line() >= 1),
