@@ -125,7 +125,7 @@ async fn check(
         // sending the other would make it a new delivery.
         let id = claim.id.or_else(|| {
             (proof == ProofKind::Signed)
-                .then(|| base16ct::lower::encode_string(&Sha256::digest(&content)))
+                .then(|| lunarlight_crypto::Digest::of(&content).hex())
         });
         return Ok(Verified {
             proof,

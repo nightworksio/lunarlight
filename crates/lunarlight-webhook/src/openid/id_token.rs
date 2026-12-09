@@ -25,7 +25,6 @@ use lunarlight_crypto::jws::Compact;
 use lunarlight_crypto::{Algorithm, JwkSet, Verifier};
 use lunarlight_secret::{REDACTED, Secret};
 use serde_json::{Map, Value};
-use sha2::{Digest as _, Sha256};
 
 use super::{MOST, pattern, refused, signed, whole};
 use crate::refused::Refused;
@@ -228,7 +227,7 @@ impl Rules {
         let until = self.believed(&claims, clock.now())?;
         let issuer = text(&claims, "iss").unwrap_or_default().to_owned();
         let subject = text(&claims, "sub").unwrap_or_default().to_owned();
-        let digest = base16ct::lower::encode_string(&Sha256::digest(token.signing_input()));
+        let digest = lunarlight_crypto::Digest::of(token.signing_input()).hex();
         Ok(IdToken {
             issuer,
             subject,

@@ -8,7 +8,6 @@ use jiff::Timestamp;
 use lunarlight_crypto::SharedKey;
 use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
-use sha2::{Digest as _, Sha256};
 
 use crate::key::Key;
 use crate::refused::Refused;
@@ -185,7 +184,7 @@ impl Delivery<'_> {
     pub(crate) fn another_body(&self, scheme: &Scheme<'_>) -> bool {
         scheme.content.contains(&Part::Fields)
             && self.body_hash().is_some_and(|hash| {
-                let body = base16ct::lower::encode_string(&Sha256::digest(self.body));
+                let body = lunarlight_crypto::Digest::of(self.body).hex();
                 !hash.eq_ignore_ascii_case(&body)
             })
     }

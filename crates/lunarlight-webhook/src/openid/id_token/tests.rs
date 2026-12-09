@@ -151,7 +151,7 @@ fn a_token_its_issuer_signed_is_taken_with_what_it_says() {
     let verified = accepted.verified();
     assert_eq!(verified.proof(), ProofKind::Presented);
     let signed = token.rsplit_once('.').unwrap().0;
-    let digest = base16ct::lower::encode_string(&Sha256::digest(signed));
+    let digest = lunarlight_crypto::Digest::of(signed).hex();
     assert_eq!(verified.id(), Some(format!("openid:{digest}").as_str()));
     assert_eq!(
         verified.until,
