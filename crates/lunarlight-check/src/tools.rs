@@ -17,6 +17,7 @@ pub struct Tools {
 pub struct Ran {
     passed: bool,
     output: String,
+    stdout: String,
 }
 
 impl Tools {
@@ -52,17 +53,18 @@ impl Tools {
             .current_dir(&self.directory)
             .output();
         Some(match ran {
-            Ok(output) => Ran {
-                passed: output.status.success(),
-                output: format!(
-                    "{}{}",
-                    String::from_utf8_lossy(&output.stdout),
-                    String::from_utf8_lossy(&output.stderr)
-                ),
-            },
+            Ok(output) => {
+                let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+                Ran {
+                    passed: output.status.success(),
+                    output: format!("{stdout}{}", String::from_utf8_lossy(&output.stderr)),
+                    stdout,
+                }
+            }
             Err(error) => Ran {
                 passed: false,
                 output: format!("{} could not be started: {error}", file.display()),
+                stdout: String::new(),
             },
         })
     }
@@ -80,5 +82,12 @@ impl Ran {
     #[must_use]
     pub fn output(&self) -> &str {
         &self.output
+    }
+
+    /// What the tool wrote to its standard output alone: what it answers,
+    /// without the warnings it writes beside it.
+    #[must_use]
+    pub fn stdout(&self) -> &str {
+        &self.stdout
     }
 }

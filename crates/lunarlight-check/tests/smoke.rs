@@ -56,7 +56,7 @@ mod smoke {
             );
             project.tool(
                 "git",
-                r#"[ -f tools.json ] && [ "$*" = "ls-files -z *.sh" ] && printf 'a.sh\0b c.sh\0'"#,
+                r#"[ -f tools.json ] && [ "$*" = "ls-files -z *.sh" ] && printf 'a.sh\0b c.sh\0' && echo 'a warning' >&2"#,
             );
             project.tool(
             "shellcheck",

@@ -156,8 +156,10 @@ fn scripts(tools: &Tools, manifest: &Manifest) -> Finding {
             &ran,
         ),
         Some(ran) => {
+            // The names alone, without a warning git writes to its standard
+            // error beside them.
             let files: Vec<&str> = ran
-                .output()
+                .stdout()
                 .split('\0')
                 .filter(|file| !file.is_empty())
                 .collect();
