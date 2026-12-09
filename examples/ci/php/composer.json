@@ -1,0 +1,32 @@
+{
+  "name": "lunarlight/kit-fixture",
+  "description": "A project that builds on Lunarlight, as small as one can be, which kit.yml holds kit-php.yml's tiers to",
+  "type": "project",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4"
+  },
+  "require-dev": {
+    "infection/infection": "^0.35",
+    "phpunit/phpunit": "^13.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "KitFixture\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "KitFixture\\Tests\\": "tests/"
+    }
+  },
+  "config": {
+    "allow-plugins": {
+      "infection/extension-installer": false
+    },
+    "platform": {
+      "php": "8.4.1"
+    },
+    "sort-packages": true
+  }
+}

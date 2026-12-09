@@ -42,6 +42,9 @@ class Lockfiles(unittest.TestCase):
             self.assertIn(path, read)
         self.assertEqual(read["fuzz/Cargo.lock"], "cargo")
         self.assertEqual(read["packages/ts/pnpm-lock.yaml"], "pnpm")
+        # The projects kit.yml holds the kit to are tooling, whatever their kind.
+        for path in ["examples/ci/rust/Cargo.lock", "examples/ci/ts/pnpm-lock.yaml", "examples/ci/php/composer.lock"]:
+            self.assertEqual(purposes[path], "tooling")
         # What a user installs is told apart from the tools that build and test it.
         self.assertEqual({path for path, purpose in purposes.items() if purpose == "shipped"}, {
             "Cargo.lock", "bindings/php/Cargo.lock", "standalone/lunarlight-store-fastly-kv/Cargo.lock",

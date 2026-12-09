@@ -1,0 +1,14 @@
+// Infection over src, with its own mutators, and a log of what it found.
+{
+    "$schema": "vendor/infection/infection/resources/schema.json",
+    "source": {
+        "directories": ["src"]
+    },
+    "mutators": {
+        "@default": true
+    },
+    "logs": {
+        "text": "build/infection.log"
+    },
+    "tmpDir": "build/infection"
+}
