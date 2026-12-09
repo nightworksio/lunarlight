@@ -1,10 +1,10 @@
 import type { Unanswered as HowFar } from '@nightworksio/lunarlight-http';
 import { withoutCredentials } from '@nightworksio/lunarlight-problem';
+import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import { bytesOf } from './body.ts';
 import { type Answered, type Exchange, shown } from './cassette.ts';
 import type { Cassette } from './file.ts';
-import { inspectedAs } from './inspected.ts';
 import { Matching } from './matching.ts';
 import { type Sent, sent } from './sent.ts';
 

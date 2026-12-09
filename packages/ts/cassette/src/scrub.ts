@@ -6,14 +6,13 @@ import {
     type RuleError,
     spellings,
 } from '@nightworksio/lunarlight-redact';
-import { Secret } from '@nightworksio/lunarlight-secret';
+import { inspectedAs, Secret } from '@nightworksio/lunarlight-secret';
 
 import { type Body, Held, bytesOf } from './body.ts';
 import { Answered, Asked, type Exchange, type Header, type Recording } from './cassette.ts';
 import { carries, held, masked } from './credentials.ts';
 import { Cassette } from './file.ts';
 import { Given, type Ids } from './ids.ts';
-import { inspectedAs } from './inspected.ts';
 import { type Rewrite, rewritten as rewrittenJson } from './json.ts';
 import { leaks } from './leak.ts';
 import { REDACTED, alone, outside } from './marker.ts';

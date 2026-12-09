@@ -2,9 +2,9 @@ import { same } from '@nightworksio/lunarlight-bytes';
 import type { Unanswered } from '@nightworksio/lunarlight-http';
 
 import { withoutCredentials } from '@nightworksio/lunarlight-problem';
+import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import type { Body } from './body.ts';
-import { inspectedAs } from './inspected.ts';
 
 /** A header, as its name and its value. */
 export type Header = readonly [name: string, value: string];

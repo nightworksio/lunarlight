@@ -1,7 +1,7 @@
 import { withoutCredentials } from '@nightworksio/lunarlight-problem';
+import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import type { Header } from './cassette.ts';
-import { inspectedAs } from './inspected.ts';
 
 /** A request as `fetch` is handed one. */
 export type Fetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;

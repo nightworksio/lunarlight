@@ -1,11 +1,10 @@
 import { type Clock, systemClock } from '@nightworksio/lunarlight-clock';
 import { UNANSWERED, type Unanswered } from '@nightworksio/lunarlight-http';
-import { type Secret } from '@nightworksio/lunarlight-secret';
+import { inspectedAs, type Secret } from '@nightworksio/lunarlight-secret';
 
 import { Held } from './body.ts';
 import { Answered, Asked, type Exchange, address } from './cassette.ts';
 import { Cassette } from './file.ts';
-import { inspectedAs } from './inspected.ts';
 import { REDACTED } from './marker.ts';
 import type { ReadError } from './read.ts';
 import { Refused, Scrub } from './scrub.ts';
