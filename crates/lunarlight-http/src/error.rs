@@ -26,6 +26,14 @@ pub enum UnansweredKind {
 }
 
 impl UnansweredKind {
+    /// Every kind, in the order a request gets further.
+    pub const ALL: [Self; 4] = [
+        Self::Refused,
+        Self::Unconnected,
+        Self::Broken,
+        Self::TimedOut,
+    ];
+
     /// The kind's name, in `snake_case`: the same in every language,
     /// whatever the message is worded as.
     #[must_use]
@@ -56,6 +64,8 @@ impl UnansweredKind {
         matches!(self, Self::Broken | Self::TimedOut)
     }
 }
+
+lunarlight_named::named!(UnansweredKind);
 
 /// Nothing answered.
 ///

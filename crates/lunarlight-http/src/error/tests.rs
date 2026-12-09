@@ -39,11 +39,17 @@ fn each_kind_has_a_name_of_its_own_and_says_whether_anything_was_sent_or_connect
     ];
     for (unanswered, kind, unsent, connected) in kinds {
         assert_eq!(unanswered.name(), kind);
+        assert_eq!(UnansweredKind::named(kind), Some(unanswered));
         assert_eq!(unanswered.unsent(), unsent, "{kind}");
         assert_eq!(unanswered.connected(), connected, "{kind}");
         let error = HttpError::new(unanswered, &plain(), "why");
         assert_eq!(error.connected(), connected, "{kind}");
     }
+    assert_eq!(
+        UnansweredKind::ALL.map(UnansweredKind::name),
+        kinds.map(|(_, kind, ..)| kind)
+    );
+    assert_eq!(UnansweredKind::named("Refused"), None);
 }
 
 #[test]

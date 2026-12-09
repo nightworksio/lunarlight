@@ -1168,6 +1168,7 @@ dependencies = [
  "base64",
  "jiff",
  "lunarlight-clock",
+ "lunarlight-named",
  "lunarlight-port",
  "lunarlight-secret",
 ]

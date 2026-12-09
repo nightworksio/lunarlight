@@ -21,6 +21,8 @@ base64.workspace = true
 jiff.workspace = true
 # The time a cookie jar lets a cookie go by.
 lunarlight-clock.workspace = true
+# A kind found again by its name.
+lunarlight-named.workspace = true
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true

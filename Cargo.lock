@@ -2015,6 +2015,7 @@ dependencies = [
  "base64 0.23.1",
  "jiff",
  "lunarlight-clock",
+ "lunarlight-named",
  "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-secret",
