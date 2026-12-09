@@ -13,6 +13,8 @@ empty, and names each place when it is not.
 | `source`    | No `#[allow]` or `#[expect]`, no `unwrap(`, `expect(`, `panic!` or `todo!` outside `#[cfg(test)]`, `unsafe` only where the row allows it, no derive that prints a credential. |
 | `shape`     | Every core crate's root denies `clippy::arithmetic_side_effects`; every public error enum and kind is `#[non_exhaustive]` but `SecretError`, whose variants are all there can be, every public error answers `kind()` and every kind `name()`, an error's reasons are answered by `reason()` and its fields are not public; every port is declared in `port!`, and no crate but the port crate boxes a future of its own; no error's code outside the secret crate calls `withheld_text`; a public fixed bound is `MOST_<WHAT>`, never `MAX_…` or `…_LIMIT`. |
 | `vectors`   | Shared test vectors under `vectors/<component>/`, in one format.                                                                                                              |
+| `readers`   | No vector holds an integer a double does not hold exactly, an answer of `-0`, or a name that begins with a dot, so a reader in every language reads each alike. |
+| `kinds`     | The table of components in `vectors/README.md` names every directory of vectors, and every kind of case each asks, whole, in its Rust runner's code, and in the schema of its vectors. |
 | `runners`   | A Rust runner for each directory of vectors that reads all of it.                                                                                                             |
 | `lints`     | A crate that cannot inherit the root's lints sets each of them at the same level or a stricter one.                                                                           |
 | `readmes`   | A README for every crate with a library and every package that is installed, and a crate's is its crate doc as Markdown.                                                      |
@@ -24,6 +26,9 @@ binary prints lists from it for the build steps:
 `cargo run -p lunarlight-arch -- core|engines|js`.
 `cargo run -p lunarlight-arch -- readme <crate directory>` prints the README
 a crate's doc gives, which is what its `README.md` is held to.
+`cargo run -p lunarlight-arch -- vector-schema <component>` prints the
+schema of a component's vectors its row in `vectors/README.md` gives,
+which is what `schemas/vectors/<component>.schema.json` is held to.
 
 ## In another workspace
 
