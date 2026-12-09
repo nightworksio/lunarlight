@@ -1,7 +1,7 @@
 //! What SQLite says went wrong, without any value it says it about.
 
-use lunarlight_store::StoreError;
-use rusqlite::{Error, ErrorCode, ffi};
+use lunarlight_store::{StoreError, sqlite};
+use rusqlite::{Error, ffi};
 
 /// The database could not be opened, or a transaction could not begin or end.
 pub(crate) fn unopened(error: &Error) -> StoreError {
@@ -30,14 +30,7 @@ pub(crate) fn unrun(place: usize, error: &Error) -> StoreError {
 fn named(error: &Error) -> String {
     match error {
         Error::SqliteFailure(failure, Some(message))
-            if matches!(
-                failure.extended_code,
-                ffi::SQLITE_CONSTRAINT_CHECK
-                    | ffi::SQLITE_CONSTRAINT_FOREIGNKEY
-                    | ffi::SQLITE_CONSTRAINT_UNIQUE
-                    | ffi::SQLITE_CONSTRAINT_PRIMARYKEY
-                    | ffi::SQLITE_CONSTRAINT_NOTNULL
-            ) =>
+            if sqlite::of_the_table(failure.extended_code) =>
         {
             message.clone()
         }
@@ -49,22 +42,18 @@ fn named(error: &Error) -> String {
 /// `error` as a store's, for `reason`. What another process or the disk was in
 /// the way of may work the next time, and the rest will not.
 fn told(error: &Error, reason: &str) -> StoreError {
-    match error.sqlite_error_code() {
-        Some(
-            ErrorCode::DatabaseBusy
-            | ErrorCode::DatabaseLocked
-            | ErrorCode::SystemIoFailure
-            | ErrorCode::DiskFull
-            | ErrorCode::CannotOpen
-            | ErrorCode::FileLockingProtocolFailed,
-        ) => StoreError::unavailable(reason),
-        _ => StoreError::refused(reason),
+    let code = error.sqlite_error().map(|failure| failure.extended_code);
+    if code.is_some_and(sqlite::may_work_later) {
+        StoreError::unavailable(reason)
+    } else {
+        StoreError::refused(reason)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use lunarlight_store::FailedKind;
+    use rusqlite::ErrorCode;
 
     use super::*;
 
@@ -89,6 +78,34 @@ mod tests {
             assert_eq!(unrun(1, &failure(code)).failed(), failed, "{code}");
         }
         assert_eq!(unrun(1, &Error::InvalidQuery).failed(), FailedKind::Refused);
+    }
+
+    #[test]
+    fn the_shared_table_numbers_each_code_as_sqlite_does() {
+        let later = [
+            (ffi::SQLITE_BUSY, ErrorCode::DatabaseBusy),
+            (ffi::SQLITE_LOCKED, ErrorCode::DatabaseLocked),
+            (ffi::SQLITE_IOERR, ErrorCode::SystemIoFailure),
+            (ffi::SQLITE_FULL, ErrorCode::DiskFull),
+            (ffi::SQLITE_CANTOPEN, ErrorCode::CannotOpen),
+            (ffi::SQLITE_PROTOCOL, ErrorCode::FileLockingProtocolFailed),
+        ];
+        for (code, (number, kind)) in sqlite::MAY_WORK_LATER.iter().zip(later) {
+            assert_eq!(code.number, number, "{}", code.name);
+            assert_eq!(ffi::Error::new(number).code, kind, "{}", code.name);
+        }
+        let table = [
+            ffi::SQLITE_CONSTRAINT_CHECK,
+            ffi::SQLITE_CONSTRAINT_FOREIGNKEY,
+            ffi::SQLITE_CONSTRAINT_UNIQUE,
+            ffi::SQLITE_CONSTRAINT_PRIMARYKEY,
+            ffi::SQLITE_CONSTRAINT_NOTNULL,
+        ];
+        for (code, number) in sqlite::OF_THE_TABLE.iter().zip(table) {
+            assert_eq!(code.number, number, "{}", code.name);
+        }
+        let extended = Error::SqliteFailure(ffi::Error::new(ffi::SQLITE_IOERR_READ), None);
+        assert_eq!(unrun(1, &extended).failed(), FailedKind::Unavailable);
     }
 
     #[test]
