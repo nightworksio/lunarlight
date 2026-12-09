@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "idempotency/new/quote-first-unclosed",
+  "input": {
+    "key": "\"abc"
+  },
+  "expect": {
+    "ok": {
+      "kind": "character",
+      "at": 0
+    }
+  }
+}

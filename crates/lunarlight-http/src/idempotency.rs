@@ -22,11 +22,13 @@ pub const MOST_BYTES: usize = 255;
 /// The name of one attempt at a change, as an `Idempotency-Key` carries
 /// it.
 ///
-/// It is printable ASCII and spaces, with no space at either end, so that
-/// it cannot end the header it travels in, and every service reads it as
-/// it was written: a control character would end the header early and
-/// start another, a byte past ASCII is read differently by each stack, and
-/// a space at an end is trimmed by some and kept by others.
+/// It is printable ASCII and spaces, with no space at either end and no
+/// `"` first, so that it cannot end the header it travels in, and every
+/// service reads it as it was written: a control character would end the
+/// header early and start another, a byte past ASCII is read differently
+/// by each stack, a space at an end is trimmed by some and kept by others,
+/// and a key written bare that starts with a quote is read as a quoted
+/// string, `"abc"` as `abc`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct IdempotencyKey(String);
 
@@ -37,7 +39,7 @@ impl IdempotencyKey {
     ///
     /// [`IdempotencyKeyError`] where the key is empty, longer than
     /// [`MOST_BYTES`], or holds a byte that is not printable ASCII or a
-    /// space, or a space at an end, naming the byte it is at.
+    /// space, a space at an end or a `"` first, naming the byte it is at.
     pub fn new(key: &str) -> Result<Self, IdempotencyKeyError> {
         if key.is_empty() {
             return Err(IdempotencyKeyError::new(IdempotencyKeyKind::Empty, 0));
@@ -51,7 +53,8 @@ impl IdempotencyKey {
         let last = key.len().saturating_sub(1);
         let refused = key.bytes().enumerate().find(|&(at, byte)| {
             let edge = at == 0 || at == last;
-            !(byte.is_ascii_graphic() || (byte == b' ' && !edge))
+            let quote = at == 0 && byte == b'"';
+            quote || !(byte.is_ascii_graphic() || (byte == b' ' && !edge))
         });
         match refused {
             Some((at, _)) => Err(IdempotencyKeyError::new(IdempotencyKeyKind::Character, at)),
@@ -147,8 +150,8 @@ pub enum IdempotencyKeyKind {
     Empty,
     /// It is longer than [`MOST_BYTES`].
     TooLong,
-    /// It holds a byte that is not printable ASCII or a space, or a space
-    /// at an end.
+    /// It holds a byte that is not printable ASCII or a space, a space at
+    /// an end, or a `"` first.
     Character,
 }
 
@@ -170,7 +173,7 @@ impl fmt::Display for IdempotencyKeyKind {
             Self::Empty => "an idempotency key is not empty",
             Self::TooLong => "an idempotency key is at most 255 bytes",
             Self::Character => {
-                "an idempotency key is printable ASCII and spaces, with no space at an end"
+                "an idempotency key is printable ASCII and spaces, with no space at an end and no `\"` first"
             }
         })
     }

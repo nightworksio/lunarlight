@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "idempotency/new/quote-first-would-read-as-quoted",
+  "input": {
+    "key": "\"abc\""
+  },
+  "expect": {
+    "ok": {
+      "kind": "character",
+      "at": 0
+    }
+  }
+}

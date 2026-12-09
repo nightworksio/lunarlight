@@ -11,6 +11,7 @@ fn a_key_is_printable_ascii_and_spaces_within() {
         "8e03978e-40d5-43e8-bc93-6894a57f9324",
         "order 17 try 2",
         "!~",
+        "a\"b\"",
     ] {
         assert_eq!(IdempotencyKey::new(key).unwrap().as_str(), key);
     }
@@ -29,6 +30,8 @@ fn a_key_that_could_end_its_header_or_read_two_ways_is_refused_where_it_goes_wro
         ("a\tb", IdempotencyKeyKind::Character, 1),
         ("caf\u{e9}", IdempotencyKeyKind::Character, 3),
         ("a\u{7f}", IdempotencyKeyKind::Character, 1),
+        ("\"abc\"", IdempotencyKeyKind::Character, 0),
+        ("\"abc", IdempotencyKeyKind::Character, 0),
     ] {
         let refused = IdempotencyKey::new(key).unwrap_err();
         assert_eq!((refused.reason(), refused.at()), (kind, at), "{key:?}");
@@ -104,7 +107,7 @@ fn an_error_says_where_and_what_rule() {
     let refused = IdempotencyKey::new("a b ").unwrap_err();
     assert_eq!(
         refused.to_string(),
-        "an idempotency key is printable ASCII and spaces, with no space at an end, at byte 3"
+        "an idempotency key is printable ASCII and spaces, with no space at an end and no `\"` first, at byte 3"
     );
     assert_eq!(
         IdempotencyKey::new("").unwrap_err().to_string(),
