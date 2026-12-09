@@ -51,7 +51,8 @@ impl Explain for Error {
             Kind::Spelling => (
                 "The JSON cannot be changed.",
                 UNCHANGED,
-                "Spell the number as JSON does, such as 12, -0.5 or 6.02e23.",
+                "Spell the number as JSON does, such as 12, -0.5 or 6.02e23, and give a raw \
+                 value as one JSON value with nothing around it.",
             ),
             Kind::Range => (
                 "The JSON cannot be changed.",

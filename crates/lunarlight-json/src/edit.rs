@@ -11,7 +11,7 @@
 use crate::document::{Document, Node, Slot, Step, Value};
 use crate::new::New;
 use crate::style::{Style, line};
-use crate::{Edits, Error, Kind};
+use crate::{Edits, Error, Kind, Limits, Options, parse};
 
 impl Document<'_> {
     /// Replaces the value `path` names with `value`, written as this
@@ -22,7 +22,8 @@ impl Document<'_> {
     /// # Errors
     ///
     /// [`Kind::NoPath`] or [`Kind::Mismatch`] where the path leads nowhere,
-    /// [`Kind::Spelling`] for a number JSON does not spell so, and
+    /// [`Kind::Spelling`] for a number JSON does not spell so or a raw value
+    /// that is not one JSON value, and
     /// [`Kind::TooLarge`] or [`Kind::TooDeep`] where the text would pass
     /// the document's limits.
     pub fn set(&self, path: &[Step<'_>], value: &New<'_>) -> Result<Edits, Error> {
@@ -335,6 +336,11 @@ impl Document<'_> {
 
     /// Refuses `value` where it is no JSON, or would nest deeper than the
     /// limits allow with `around` arrays and objects around it.
+    ///
+    /// A raw value is read as a document of its own, with the room in depth
+    /// its place leaves, and must be one value with nothing around it, not
+    /// even space: what is added is laid out by this document, and a raw
+    /// value's inside is the only layout it keeps.
     fn check(&self, value: &New<'_>, around: usize, at: usize) -> Result<(), Error> {
         let measure = value.measure();
         if !measure.spelled {
@@ -343,6 +349,23 @@ impl Document<'_> {
         let limit = self.limits.depth();
         if around.saturating_add(measure.depth) > limit {
             return Err(self.error(Kind::TooDeep { limit }, at));
+        }
+        for (text, depth) in measure.raw {
+            // The check above holds `around + depth` within the limit,
+            // since a raw value is within `depth` of the arrays and objects
+            // the value has.
+            let room = limit.saturating_sub(around.saturating_add(depth));
+            let limits = Limits::new(self.limits.bytes(), room);
+            let kind = match parse(text, &Options::new().limits(limits)) {
+                Ok(read) if read.root().span() == (0..text.len()) => continue,
+                Ok(_) => Kind::Spelling,
+                Err(error) => match error.reason() {
+                    Kind::TooDeep { .. } => Kind::TooDeep { limit },
+                    Kind::TooLarge { limit } => Kind::TooLarge { limit },
+                    _ => Kind::Spelling,
+                },
+            };
+            return Err(self.error(kind, at));
         }
         Ok(())
     }

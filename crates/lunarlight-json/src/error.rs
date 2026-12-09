@@ -57,7 +57,8 @@ pub enum Kind {
     /// The object has the key more than once, so a rename would bring back
     /// the value it hides.
     DuplicateKey,
-    /// A new number is not spelled as JSON spells one.
+    /// A new number is not spelled as JSON spells one, or a new raw value
+    /// is not one JSON value with nothing around it.
     Spelling,
     /// A replacement is not within the text, does not start and end on a
     /// character's boundary, or overlaps another.
@@ -119,7 +120,7 @@ impl fmt::Display for Kind {
             Self::Mismatch => f.write_str("the path steps into a value of another kind"),
             Self::KeyExists => f.write_str("the object has that key already"),
             Self::DuplicateKey => f.write_str("the object has that key more than once"),
-            Self::Spelling => f.write_str("the new number is not spelled as JSON spells one"),
+            Self::Spelling => f.write_str("the new value is not spelled as JSON spells one"),
             Self::Range => f.write_str("a replacement does not fit the text"),
             Self::Repeated => f.write_str("an object has a key more than once"),
             Self::Overflow => f.write_str("a number is past the largest double"),

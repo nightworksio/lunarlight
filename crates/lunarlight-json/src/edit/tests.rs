@@ -493,6 +493,77 @@ fn an_edit_that_would_pass_the_limits_is_refused() {
 }
 
 #[test]
+fn a_raw_value_is_put_in_as_it_is_written() {
+    let text = "{\n  \"a\": 1\n}";
+    let raw = New::Object(vec![("b", New::Raw("{\"c\" : [1,2], \"\\u00e9\": null}"))]);
+    let edits = document(text).set(&keys(&["a"]), &raw).expect("it is set");
+    assert_eq!(
+        applied(text, &edits),
+        "{\n  \"a\": {\n    \"b\": {\"c\" : [1,2], \"\\u00e9\": null}\n  }\n}"
+    );
+    let edits = document(text)
+        .set(&keys(&["a"]), &New::Raw("1"))
+        .expect("it is set");
+    assert_eq!(applied(text, &edits), text);
+}
+
+#[test]
+fn a_raw_value_must_be_one_json_value_and_nothing_around_it() {
+    let text = r#"{"a": 1}"#;
+    for raw in [
+        "",
+        " 1",
+        "1 ",
+        "01",
+        "[1,]",
+        "1 2",
+        "{\"a\"}",
+        "'a'",
+        "\"\u{1}\"",
+    ] {
+        assert_eq!(
+            refused(document(text).set(&keys(&["a"]), &New::Raw(raw))),
+            (Kind::Spelling, 6),
+            "{raw:?}"
+        );
+        // Refused where a number spelled wrong in its place is.
+        let within = |value| New::Array(vec![value]);
+        assert_eq!(
+            refused(document(text).insert(&[], "b", &within(New::Raw(raw)))),
+            refused(document(text).insert(&[], "b", &within(New::Number("01")))),
+            "{raw:?}"
+        );
+    }
+}
+
+#[test]
+fn a_raw_value_is_held_to_the_limits_of_its_place() {
+    let options = Options::new().limits(Limits::new(16, 3));
+    let text = r#"{"a": [1]}"#;
+    let document = parse(text, &options).expect("it is JSON");
+    let two = New::Raw("[[]]");
+    let edits = document.set(&keys(&["a"]), &two).expect("it fits");
+    assert_eq!(applied(text, &edits), r#"{"a": [[]]}"#);
+    assert_eq!(
+        refused(document.set(&keys(&["a"]), &New::Array(vec![two.clone()]))),
+        (Kind::TooDeep { limit: 3 }, 6)
+    );
+    assert_eq!(
+        refused(document.set(&[Step::Key("a"), Step::Index(0)], &two)),
+        (Kind::TooDeep { limit: 3 }, 7)
+    );
+    assert_eq!(
+        refused(document.set(&keys(&["a"]), &New::Raw("\"a long string\""))),
+        (Kind::TooLarge { limit: 16 }, 6)
+    );
+    let long = "\"".to_owned() + &"a".repeat(20) + "\"";
+    assert_eq!(
+        refused(document.set(&keys(&["a"]), &New::Raw(&long))),
+        (Kind::TooLarge { limit: 16 }, 6)
+    );
+}
+
+#[test]
 fn objects_are_put_only_so_deep() {
     let deep = |depth: usize| "{\"a\":".repeat(depth - 1) + "{}" + &"}".repeat(depth - 1);
     let document = document("{}");

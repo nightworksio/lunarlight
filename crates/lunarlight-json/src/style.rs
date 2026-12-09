@@ -1,10 +1,12 @@
-//! How a document is written, for what is added to it.
+//! How a document is written, for what is added to it, and how compact
+//! JSON is.
 //!
 //! A value added to a file kept by hand should look as if its author had
 //! written it: on its own line where the members are, indented as theirs
 //! are, with the colon spaced as theirs is, and with the characters its
 //! strings escape escaped. Each of these is read from the file, and the
-//! caller's [`Options`] are used only where the file shows nothing.
+//! caller's [`Options`] are used only where the file shows nothing. A value
+//! written on its own is written in one style, [`Style::compact`].
 
 use crate::Options;
 use crate::document::{Slot, What};
@@ -170,6 +172,23 @@ impl Style {
         }
     }
 
+    /// The style of compact JSON, as `JSON.stringify` writes it: no space
+    /// anywhere, and only what JSON must escape escaped, the control
+    /// characters with lower-case hex, so that a string is written as
+    /// [`quoted`](crate::quoted) writes it.
+    pub(crate) fn compact() -> Self {
+        Self {
+            lead: String::new(),
+            indent: String::new(),
+            colon: ":".to_owned(),
+            comma: None,
+            wide: false,
+            escape: 0,
+            short_slash: false,
+            upper: false,
+        }
+    }
+
     /// What is before the members of an object or array added where `lead`
     /// is before its own.
     pub(crate) fn inside(&self, lead: &str) -> String {
@@ -289,6 +308,7 @@ impl Style {
             New::Bool(false) => return out.push_str("false"),
             New::Number(number) => return out.push_str(number),
             New::String(text) => return out.push_str(&self.quote(text)),
+            New::Raw(text) => return out.push_str(text),
             New::Array(items) if items.is_empty() => return out.push_str("[]"),
             New::Object(members) if members.is_empty() => return out.push_str("{}"),
             New::Array(items) => (Rest::Items(items.iter()), ']'),

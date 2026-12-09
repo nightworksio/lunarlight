@@ -1,10 +1,12 @@
-//! A value a caller writes into a document.
+//! A value a caller writes into a document, or as JSON text of its own.
 
 use std::fmt;
 
 use crate::scan;
+use crate::style::Style;
 
-/// A value to write into a document, in the document's own style.
+/// A value to write into a document, in the document's own style, or on
+/// its own as compact JSON with [`compact`](Self::compact).
 ///
 /// A number is given as it is to be spelled, so that `1.50` is written as
 /// `1.50`, and is refused unless JSON spells numbers so. An array or object
@@ -24,6 +26,11 @@ pub enum New<'v> {
     /// An object of these, its members in this order. A key given twice is
     /// written twice.
     Object(Vec<(&'v str, New<'v>)>),
+    /// A value written as JSON already, such as one read from another
+    /// document or written canonically, put in as it is: its layout and its
+    /// escapes are its own. An edit reads it first, and refuses it unless
+    /// it is one JSON value and nothing around it.
+    Raw(&'v str),
 }
 
 impl New<'_> {
@@ -36,6 +43,7 @@ impl New<'_> {
             Self::String(_) => "string",
             Self::Array(_) => "array",
             Self::Object(_) => "object",
+            Self::Raw(_) => "raw",
         }
     }
 }
@@ -60,31 +68,65 @@ impl From<bool> for New<'_> {
     }
 }
 
-/// How deep a value nests, and whether each of its numbers is spelled as
-/// JSON spells one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Measure {
+impl New<'_> {
+    /// The value written as compact JSON, as `JSON.stringify` writes it: on
+    /// one line with no space, the members of an object in the order they
+    /// are given, and strings escaped as [`quoted`](crate::quoted) escapes
+    /// them. A document written so is the same bytes in every language,
+    /// which a hash, a signature or a shared vector needs.
+    ///
+    /// A number and a raw value are written as they are given, unread: a
+    /// writer that takes either from a stranger reads what it gets with
+    /// [`parse`](crate::parse) first.
+    ///
+    /// ```
+    /// use lunarlight_json::New;
+    ///
+    /// let value = New::Object(vec![
+    ///     ("b", New::Array(vec![New::from("x\n"), New::Number("1")])),
+    ///     ("a", New::Raw("{\"c\": null}")),
+    /// ]);
+    /// assert_eq!(value.compact(), r#"{"b":["x\n",1],"a":{"c": null}}"#);
+    /// ```
+    #[must_use]
+    pub fn compact(&self) -> String {
+        let mut out = String::new();
+        Style::compact().spell(self, "", &mut out);
+        out
+    }
+}
+
+/// How deep a value nests, whether each of its numbers is spelled as JSON
+/// spells one, and the raw values in it, each with how deep it is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Measure<'v> {
     /// How many arrays and objects are within each other in it.
     pub(crate) depth: usize,
     /// Whether every number in it is spelled as JSON spells one.
     pub(crate) spelled: bool,
+    /// Each raw value in it, and how many arrays and objects of it are
+    /// around that value, which the raw value's own nesting adds to.
+    pub(crate) raw: Vec<(&'v str, usize)>,
 }
 
-impl New<'_> {
-    /// How deep it nests, and whether its numbers are spelled well.
+impl<'v> New<'v> {
+    /// How deep it nests, whether its numbers are spelled well, and the
+    /// raw values in it.
     ///
     /// The value is the caller's, and may nest as deep as it likes, so it
     /// is walked with a list of what is left rather than a call for each
     /// level.
-    pub(crate) fn measure(&self) -> Measure {
+    pub(crate) fn measure(&self) -> Measure<'v> {
         let mut measure = Measure {
             depth: 0,
             spelled: true,
+            raw: Vec::new(),
         };
         let mut pending = vec![(self, 0_usize)];
         while let Some((value, depth)) = pending.pop() {
             match value {
                 Self::Number(number) => measure.spelled &= scan::is_number(number),
+                Self::Raw(text) => measure.raw.push((text, depth)),
                 Self::Array(items) => {
                     measure.depth = measure.depth.max(depth.saturating_add(1));
                     pending.extend(items.iter().map(|item| (item, depth.saturating_add(1))));

@@ -14,7 +14,8 @@ fn a_scalar_is_no_deeper_than_nothing() {
             value.measure(),
             Measure {
                 depth: 0,
-                spelled: true
+                spelled: true,
+                raw: vec![],
             }
         );
     }
@@ -66,4 +67,74 @@ fn a_number_anywhere_in_it_must_be_spelled_as_json_spells_one() {
         ("b", New::Array(vec![New::Number("2"), New::Number("x")])),
     ]);
     assert!(!value.measure().spelled);
+}
+
+#[test]
+fn each_raw_value_is_measured_with_the_arrays_and_objects_around_it() {
+    let value = New::Object(vec![
+        ("a", New::Raw("[1]")),
+        ("b", New::Array(vec![New::Raw("{}")])),
+    ]);
+    let measure = value.measure();
+    assert_eq!(measure.depth, 2);
+    assert!(measure.spelled);
+    let mut raw = measure.raw;
+    raw.sort_unstable();
+    assert_eq!(raw, vec![("[1]", 1), ("{}", 2)]);
+    assert_eq!(New::Raw("x").measure().raw, vec![("x", 0)]);
+    assert_eq!(format!("{:?}", New::Raw("secret")), "raw");
+}
+
+#[test]
+fn a_value_is_written_compact_with_its_members_in_the_order_given() {
+    let value = New::Object(vec![
+        ("z", New::from("last \"first\"\n\u{1}/\u{e9}\u{2028}\u{7f}")),
+        ("m", New::Array(vec![New::from("x"), New::Number("1.50")])),
+        ("b", New::Array(vec![])),
+        ("c", New::Object(vec![])),
+        ("t", New::from(true)),
+        ("f", New::from(false)),
+        ("n", New::Null),
+        ("r", New::Raw("{\"k\" : [ 1 ]}")),
+        ("z", New::Number("-0")),
+    ]);
+    assert_eq!(
+        value.compact(),
+        "{\"z\":\"last \\\"first\\\"\\n\\u0001/\u{e9}\u{2028}\u{7f}\",\"m\":[\"x\",1.50],\
+         \"b\":[],\"c\":{},\"t\":true,\"f\":false,\"n\":null,\"r\":{\"k\" : [ 1 ]},\"z\":-0}"
+    );
+    assert_eq!(New::Null.compact(), "null");
+    assert_eq!(New::Raw(" 1 ").compact(), " 1 ");
+}
+
+#[test]
+fn a_string_is_written_compact_as_quoted_writes_it() {
+    let text: String = (0..=0x80_u8)
+        .map(char::from)
+        .chain(['\u{2028}', '\u{1f600}'])
+        .collect();
+    assert_eq!(New::from(text.as_str()).compact(), crate::quoted(&text));
+    assert_eq!(
+        New::Object(vec![(text.as_str(), New::Null)]).compact(),
+        format!("{{{}:null}}", crate::quoted(&text))
+    );
+}
+
+#[test]
+fn a_value_that_nests_very_deep_is_written_compact_without_a_call_for_each_level() {
+    let mut value = New::Raw("0");
+    for _ in 0..100_000 {
+        value = New::Object(vec![("a", New::Array(vec![value]))]);
+    }
+    let written = value.compact();
+    while let New::Object(mut members) = value {
+        value = match members.pop() {
+            Some((_, New::Array(mut items))) => items.pop().unwrap_or(New::Null),
+            _ => New::Null,
+        };
+    }
+    assert_eq!(
+        written,
+        "{\"a\":[".repeat(100_000) + "0" + &"]}".repeat(100_000)
+    );
 }

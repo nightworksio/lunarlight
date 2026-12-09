@@ -59,7 +59,7 @@ fn each_kind_has_a_name_and_a_message() {
         (
             Kind::Spelling,
             "spelling",
-            "the new number is not spelled as JSON spells one",
+            "the new value is not spelled as JSON spells one",
         ),
         (Kind::Range, "range", "a replacement does not fit the text"),
         (
