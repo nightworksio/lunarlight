@@ -559,10 +559,12 @@ lunarlight/
   caller's until a byte of it changes), two of `llm` (`llm_read`, any
   answer of each provider with any status, an answer that meets its schema
   or a refusal of what came back, and `llm_schema`, any JSON as a schema,
-  written again as itself, and any answer checked against one it took) and
+  written again as itself, and any answer checked against one it took),
   `token_read` (a text nobody signed read against a ring of keys it cannot
   sign with, and a token minted from any purpose, life, subject, nonce and
-  time read back as the same claims and hash).
+  time read back as the same claims and hash) and `webpush_read` (any
+  endpoint, subscription and push service's answer, and the request of any
+  message, held to what a push service takes).
   The `fuzz` workflow runs each of them every night, from the inputs the
   nights before kept, and an input that takes longer than 30 seconds is a
   finding as a panic is.

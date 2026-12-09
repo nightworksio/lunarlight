@@ -811,6 +811,7 @@ dependencies = [
  "lunarlight-token",
  "lunarlight-version",
  "lunarlight-webhook",
+ "lunarlight-webpush",
  "lunarlight-yaml",
  "serde",
  "serde_json",
@@ -1043,8 +1044,10 @@ version = "0.0.0"
 dependencies = [
  "jiff",
  "lunarlight-clock",
+ "lunarlight-crypto",
  "lunarlight-port",
  "lunarlight-rand",
+ "lunarlight-secret",
 ]
 
 [[package]]
@@ -1083,6 +1086,18 @@ dependencies = [
  "serde_json",
  "sha1",
  "sha2",
+]
+
+[[package]]
+name = "lunarlight-webpush"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-http",
+ "lunarlight-named",
+ "lunarlight-secret",
+ "serde_json",
 ]
 
 [[package]]

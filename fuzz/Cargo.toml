@@ -52,12 +52,14 @@ lunarlight-signature = { path = "../crates/lunarlight-signature" }
 lunarlight-sse = { path = "../crates/lunarlight-sse" }
 lunarlight-statement = { path = "../crates/lunarlight-statement" }
 # The fakes every test draws and tells the time with: a source of the bytes
-# it is handed, which the gateway targets fill with the fuzzer's own, and a
-# clock that stands still.
-lunarlight-testkit = { path = "../crates/lunarlight-testkit", default-features = false, features = ["clock", "rand"] }
+# it is handed, which the gateway targets fill with the fuzzer's own, a
+# clock that stands still, and ports that sign and seal without
+# cryptography, which a push is written through.
+lunarlight-testkit = { path = "../crates/lunarlight-testkit", default-features = false, features = ["clock", "crypto", "rand"] }
 lunarlight-token = { path = "../crates/lunarlight-token" }
 lunarlight-version = { path = "../crates/lunarlight-version" }
 lunarlight-webhook = { path = "../crates/lunarlight-webhook" }
+lunarlight-webpush = { path = "../crates/lunarlight-webpush" }
 lunarlight-yaml = { path = "../crates/lunarlight-yaml" }
 # The time a delivery is received, which `webhook::verify` is handed.
 jiff = { version = "1", default-features = false, features = ["std"] }
@@ -199,6 +201,15 @@ bench = false
 [[bin]]
 name = "token_read"
 path = "fuzz_targets/token_read.rs"
+test = false
+doc = false
+bench = false
+
+# `webpush`'s readers of any endpoint, subscription and answer, and the
+# request of any message.
+[[bin]]
+name = "webpush_read"
+path = "fuzz_targets/webpush_read.rs"
 test = false
 doc = false
 bench = false
