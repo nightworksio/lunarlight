@@ -3,10 +3,10 @@
 // request's query in this form (RFC 6749, appendix B), and one spelling for every language lets a
 // vector hold the body itself.
 
+import { percentForm } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { Failure } from './failure.ts';
-import { encoded } from './text.ts';
 
 /** A parameter's value: plain, or a credential, which is shown as its redaction. */
 export type Value = string | Secret;
@@ -67,7 +67,7 @@ export class Form {
     /** The parameters, written. */
     written(): string {
         return this.#pairs
-            .map(([name, value]) => `${encoded(name)}=${encoded(sent(value))}`)
+            .map(([name, value]) => `${percentForm(name)}=${percentForm(sent(value))}`)
             .join('&');
     }
 }

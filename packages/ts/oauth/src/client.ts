@@ -1,11 +1,11 @@
 // The client a token is asked for by, and how it proves it is that client.
 
 import { base64, utf8 } from '@nightworksio/lunarlight-bytes';
+import { percentForm } from '@nightworksio/lunarlight-http';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { Failure } from './failure.ts';
 import { Form } from './form.ts';
-import { encoded } from './text.ts';
 
 /** What a client assertion is, to the token endpoint (RFC 7523, section 2.2). */
 export const CLIENT_ASSERTION_TYPE = 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer';
@@ -93,7 +93,7 @@ export class Client {
         if (this.id === '' || proof.secret.expose() === '') {
             throw new Failure('bad_setting');
         }
-        const joined = `${encoded(this.id)}:${encoded(proof.secret.expose())}`;
+        const joined = `${percentForm(this.id)}:${percentForm(proof.secret.expose())}`;
         return SecretText.of('Basic ').thenSecret(Secret.of(base64(utf8(joined))));
     }
 }

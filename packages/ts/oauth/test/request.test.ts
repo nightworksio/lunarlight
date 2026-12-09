@@ -13,7 +13,7 @@ import {
 } from '../src/index.ts';
 import { secure, withQuery } from '../src/address.ts';
 import { Form } from '../src/form.ts';
-import { encoded, fields } from '../src/text.ts';
+import { fields } from '../src/text.ts';
 
 const kind = (made: () => unknown): unknown => {
     try {
@@ -75,8 +75,7 @@ describe('an address', () => {
 
 describe('a form', () => {
     test('is written as the URL Standard writes it', () => {
-        expect(encoded('a Z0*-._~+/é')).toBe('a+Z0*-._%7E%2B%2F%C3%A9');
-        expect(encoded('\n')).toBe('%0A');
+        expect(new Form().add('a Z0*-._~+/é', '\n').written()).toBe('a+Z0*-._%7E%2B%2F%C3%A9=%0A');
     });
 
     test('is read as the URL Standard reads it', () => {

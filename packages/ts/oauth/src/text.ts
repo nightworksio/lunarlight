@@ -1,24 +1,7 @@
-// The `application/x-www-form-urlencoded` form, as every implementation writes and reads it.
+// The `application/x-www-form-urlencoded` form, as every implementation reads it.
 
-import { lossy, utf8 } from '@nightworksio/lunarlight-bytes';
-
-/**
- * `text` written as one value of a form, as the URL Standard serialises it, which
- * `URLSearchParams` and every browser follow: ASCII letters, digits and `*-._` as they are, a
- * space as `+`, and every other byte of the UTF-8 as `%XX` in capitals.
- */
-export function encoded(text: string): string {
-    let written = '';
-    for (const byte of utf8(text)) {
-        const character = String.fromCodePoint(byte);
-        if (/^[A-Za-z0-9*._-]$/.test(character)) {
-            written += character;
-        } else {
-            written += byte === 0x20 ? '+' : `%${byte.toString(16).toUpperCase().padStart(2, '0')}`;
-        }
-    }
-    return written;
-}
+import { lossy } from '@nightworksio/lunarlight-bytes';
+import { percentDecode } from '@nightworksio/lunarlight-http';
 
 /**
  * The name and the value of each field of `written`, a form or a query, in the order they are
@@ -40,16 +23,7 @@ export function fields(written: string): [string, string][] {
 
 /** `written` with `+` as a space and each `%XX` as its byte, read as UTF-8 with U+FFFD for what is none. */
 function decoded(written: string): string {
-    // Each byte is held as the character of its value, so an escape is read where it stands.
-    const bytes = Array.from(utf8(written.replaceAll('+', ' ')), (byte) =>
-        String.fromCodePoint(byte),
-    );
-    const unescaped = bytes
-        .join('')
-        .replace(/%([0-9A-Fa-f]{2})/g, (_, hex: string) =>
-            String.fromCodePoint(Number.parseInt(hex, 16)),
-        );
-    return lossy(Uint8Array.from(unescaped, (one) => Number(one.codePointAt(0))));
+    return lossy(percentDecode(written.replaceAll('+', ' ')));
 }
 
 /**
