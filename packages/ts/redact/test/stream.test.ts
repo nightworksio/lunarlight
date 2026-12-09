@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import { RUN } from '../src/block.ts';
 import { Redactor, shapes } from '../src/index.ts';
@@ -74,6 +74,12 @@ test('a stream that finished can begin again', () => {
     expect(together([stream.push(utf8('12345'))])).toBe('[REDACTED]');
     expect(stream.finish()).toHaveLength(0);
     expect(together([stream.push(utf8('123\n'))])).toBe('123\n');
+    // A key that only a reading after the first found is not open in the next text.
+    const again = new Redactor({ known: known('abab') }).stream();
+    const key = utf8(joined('ababMIIEvQIB<>ADANBgkqhki\n'));
+    expect(together([again.push(key)])).toBe('[REDACTED][REDACTED]');
+    expect(again.finish()).toHaveLength(0);
+    expect(together([again.push(utf8('EvQ\n'))])).toBe('EvQ\n');
 });
 
 test('nothing of a private key is held, and what follows a key that never ends is left', () => {
@@ -185,4 +191,18 @@ test('the longest line is a whole number of bytes that fits in 32 bits', () => {
         expect(answered(longest, '1'.repeat(65_536))).toBe('1'.repeat(65_536));
         expect(answered(longest, '1'.repeat(65_537))).toBe('[X]');
     }
+});
+
+test('what nothing is found in is read again once for each letting go', () => {
+    // Where a private key can be found, a reading after the first is read only where the one before
+    // it changed something or it has a key open. A text with nothing in it, let go of a line at a
+    // time, is read again once for each line and once at its end, and not as often as a text can be.
+    const reading = vi.spyOn(Rules.prototype, 'reading');
+    const stream = new Redactor().stream();
+    for (const piece of chunks(utf8('a plain line\n'.repeat(20)), 13)) {
+        stream.push(piece);
+    }
+    stream.finish();
+    expect(reading).toHaveBeenCalledTimes(21);
+    reading.mockRestore();
 });

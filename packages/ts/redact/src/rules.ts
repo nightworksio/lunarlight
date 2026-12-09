@@ -430,16 +430,6 @@ export class Rules {
         }
     }
 
-    /** Whether a private key may go on past its line, which only its own shape lets it. */
-    get followsKeys(): boolean {
-        return this.#shapes.some((shape) => shape.isBlock);
-    }
-
-    /** The marker, as it is written. */
-    get written(): Uint8Array {
-        return this.#marker;
-    }
-
     /**
      * `text`, which was read `before` so often, without what the rules match, or nothing where they
      * match nothing.
