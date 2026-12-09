@@ -389,9 +389,9 @@ export class Dispatch {
         return this.#data;
     }
 
-    /** It with its data shown by its length. */
+    /** It with its data shown by its length, as the crate's `Debug` writes it. */
     redacted(): string {
-        return `Dispatch { name: ${debugQuoted(this.#name)}, sequence: ${this.#sequence ?? 'none'}, data: ${utf8(this.#data).length} bytes }`;
+        return `Dispatch { name: ${debugQuoted(this.#name)}, sequence: ${this.#sequence === undefined ? 'None' : `Some(${this.#sequence})`}, data: ${utf8(this.#data).length} bytes }`;
     }
 
     /** It with its data shown by its length. */

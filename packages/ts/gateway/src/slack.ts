@@ -268,12 +268,12 @@ export class Envelope {
         return this.#reason;
     }
 
-    /** It with its payload shown by its length. */
+    /** It with its payload shown by its length, as the crate's `Debug` writes it. */
     redacted(): string {
         return (
             `Envelope { id: ${debugQuoted(this.#id)}, kind: ${debugQuoted(this.#kind)}, ` +
             `payload: ${utf8(this.#payload).length} bytes, accepts_response_payload: ${this.#accepts}, ` +
-            `retry_attempt: ${this.#attempt}, retry_reason: ${this.#reason === undefined ? 'none' : debugQuoted(this.#reason)} }`
+            `retry_attempt: ${this.#attempt}, retry_reason: ${this.#reason === undefined ? 'None' : `Some(${debugQuoted(this.#reason)})`} }`
         );
     }
 

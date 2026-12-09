@@ -168,14 +168,14 @@ describe('a Discord session', () => {
             undefined,
             '{"token":"é"}',
         ]);
-        const shown = 'Dispatch { name: "MESSAGE_CREATE", sequence: none, data: 14 bytes }';
+        const shown = 'Dispatch { name: "MESSAGE_CREATE", sequence: None, data: 14 bytes }';
         expect([String(dispatch), inspect(dispatch), JSON.stringify(dispatch)]).toEqual([
             shown,
             shown,
             '{"name":"MESSAGE_CREATE","sequence":null,"data":"14 bytes"}',
         ]);
         expect(String(new discord.Dispatch('A"\u0001\u00e9', 5, 'null'))).toBe(
-            'Dispatch { name: "A\\"\\u{1}é", sequence: 5, data: 4 bytes }',
+            'Dispatch { name: "A\\"\\u{1}é", sequence: Some(5), data: 4 bytes }',
         );
         const [ready] = held().received(at(20), '{"op":0,"s":5,"t":"READY"}');
         expect(ready?.act === 'dispatch' && JSON.stringify(ready.dispatch)).toBe(
@@ -483,7 +483,7 @@ describe('a Slack session', () => {
             envelope.retryReason(),
         ]).toEqual(['e-1', 'events_api', '{"a":"é"}', true, 2, 'timeout']);
         const shown =
-            'Envelope { id: "e-1", kind: "events_api", payload: 10 bytes, accepts_response_payload: true, retry_attempt: 2, retry_reason: "timeout" }';
+            'Envelope { id: "e-1", kind: "events_api", payload: 10 bytes, accepts_response_payload: true, retry_attempt: 2, retry_reason: Some("timeout") }';
         expect([String(envelope), inspect(envelope)]).toEqual([shown, shown]);
         expect(JSON.stringify(envelope)).toBe(
             '{"id":"e-1","kind":"events_api","payload":"10 bytes","acceptsResponsePayload":true,"retryAttempt":2,"retryReason":"timeout"}',
@@ -497,10 +497,10 @@ describe('a Slack session', () => {
             '{"id":"e-2","kind":"x","payload":"4 bytes","acceptsResponsePayload":false,"retryAttempt":0,"retryReason":null}',
         );
         expect(plain?.act === 'envelope' && String(plain.envelope)).toBe(
-            'Envelope { id: "e-2", kind: "x", payload: 4 bytes, accepts_response_payload: false, retry_attempt: 0, retry_reason: none }',
+            'Envelope { id: "e-2", kind: "x", payload: 4 bytes, accepts_response_payload: false, retry_attempt: 0, retry_reason: None }',
         );
         expect(String(new slack.Envelope('e\u0001', 'k\u200b', '', false, 0, 'r\u00a0'))).toBe(
-            'Envelope { id: "e\\u{1}", kind: "k\\u{200b}", payload: 0 bytes, accepts_response_payload: false, retry_attempt: 0, retry_reason: "r\\u{a0}" }',
+            'Envelope { id: "e\\u{1}", kind: "k\\u{200b}", payload: 0 bytes, accepts_response_payload: false, retry_attempt: 0, retry_reason: Some("r\\u{a0}") }',
         );
         expect(
             kindOf(() =>
