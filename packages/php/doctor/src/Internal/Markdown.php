@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Doctor\Internal;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Pcre;
 use Lunarlight\Doctor\Checked;
 use Lunarlight\Doctor\Report;
@@ -108,7 +109,7 @@ final class Markdown
      */
     private static function inert(#[SensitiveParameter] string $text): string
     {
-        $lines = array_map(
+        $lines = Lists::map(
             static fn(
                 #[SensitiveParameter]
                 string $line,

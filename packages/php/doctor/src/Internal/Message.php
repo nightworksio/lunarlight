@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Doctor\Internal;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Doctor\Checked;
 use Lunarlight\Doctor\Evidence;
 use SensitiveParameter;
@@ -20,7 +21,7 @@ final class Message
     public static function of(Checked $checked): string
     {
         $finding = $checked->finding;
-        $said = array_filter(
+        $said = Lists::filter(
             [$finding->what, $finding->means, $finding->todo],
             static fn(#[SensitiveParameter] ?string $said): bool => $said !== null,
         );

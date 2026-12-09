@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Doctor\Internal;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Doctor\Report;
 use SensitiveParameter;
 
@@ -32,7 +33,7 @@ final class Json
 
         // PHP indents by four spaces, and the format by two. A string holds no line break of its
         // own, so each line starts with its indentation, and half of it is all that is taken.
-        return $pretty ? implode("\n", array_map(
+        return $pretty ? implode("\n", Lists::map(
             static fn(#[SensitiveParameter] string $line): string => substr($line, intdiv(strspn($line, ' '), 2)),
             explode("\n", $json),
         )) : $json;

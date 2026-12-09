@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Doctor;
 
+use Lunarlight\Bytes\Lists;
 use JsonSerializable;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
@@ -68,7 +69,7 @@ final readonly class Evidence implements JsonSerializable
             return true;
         }
         $segments = $this->value->segments();
-        $secret = array_any($segments, static fn(
+        $secret = Lists::any($segments, static fn(
             #[SensitiveParameter]
             string|Secret $segment,
         ): bool => $segment instanceof Secret);
