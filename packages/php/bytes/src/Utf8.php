@@ -61,7 +61,7 @@ final class Utf8
     /** The code point of the one character of UTF-8 that `character` is. */
     public static function ord(#[SensitiveParameter] string $character): int
     {
-        $bytes = array_map(\ord(...), str_split($character));
+        $bytes = Lists::map(\ord(...), str_split($character));
         $point = $bytes[0] - [0, 0xC0, 0xE0, 0xF0][\count($bytes) - 1];
         foreach (\array_slice($bytes, 1) as $byte) {
             $point = ($point << 6) + $byte - 0x80;
