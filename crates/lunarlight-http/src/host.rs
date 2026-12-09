@@ -1,5 +1,19 @@
 //! Host names as DNS writes them: checked once, kept as written, and
-//! compared without regard to case.
+//! compared without regard to case; and the names that lead nowhere on the
+//! internet.
+//!
+//! A special-use name is one that no resolver on the internet answers for
+//! anyone: `localhost`, a name of the local network such as one under
+//! `local` or `home.arpa`, one set aside for tests and examples such as
+//! `example` and `test`, `onion`. [`special_use`] answers whether a name is
+//! one by IANA's registry of special-use domain names (RFC 6761) and by
+//! `internal`, which ICANN set aside in 2024 for names a network gives
+//! itself. [`customary`] answers for `lan` and `localdomain`, which home
+//! routers and operating systems answer for their own network but no
+//! registry sets aside, so a caller asks for them by name. The lists are
+//! read from `data/special-use.txt`, which `data/regenerate.py` writes from
+//! IANA's registry with its date: the registry grows as RFCs set names
+//! aside, and a newer one is taken by running the script again.
 
 use std::cmp::Ordering;
 use std::fmt;
@@ -22,6 +36,16 @@ const DOT: u8 = b'.';
 
 /// What a label may hold but not begin or end with.
 const HYPHEN: u8 = b'-';
+
+/// The special-use names, a set to a line: its name, then its names.
+const SPECIAL_USE: &str = include_str!("../data/special-use.txt");
+
+/// The sets of [`SPECIAL_USE`] that [`special_use`] reads: IANA's registry,
+/// and the names ICANN set aside for a network's own.
+const SPECIAL: [&str; 2] = ["registry", "private"];
+
+/// The set of [`SPECIAL_USE`] that [`customary`] reads.
+const CUSTOMARY: [&str; 1] = ["customary"];
 
 /// A host name, such as `api.example`: labels of ASCII letters, digits and
 /// hyphens, parted by dots.
@@ -103,6 +127,20 @@ impl HostName {
         self.unrooted().to_ascii_lowercase()
     }
 
+    /// The special-use name this name is or is under, as [`special_use`]
+    /// answers it: `example` for `api.example`.
+    #[must_use]
+    pub fn special_use(&self) -> Option<&'static str> {
+        special_use(&self.written)
+    }
+
+    /// The customary name of a local network this name is or is under, as
+    /// [`customary`] answers it: `lan` for `printer.lan`.
+    #[must_use]
+    pub fn customary(&self) -> Option<&'static str> {
+        customary(&self.written)
+    }
+
     /// The name without its root's dot.
     fn unrooted(&self) -> &str {
         unrooted(&self.written)
@@ -119,6 +157,65 @@ impl HostName {
 /// `text` without the one dot after its last label that stands for the root.
 fn unrooted(text: &str) -> &str {
     text.strip_suffix('.').unwrap_or(text)
+}
+
+/// The special-use name `name` is or is under, by IANA's registry of
+/// special-use domain names and `internal`, or nothing where it is neither.
+///
+/// `name` is any text a host is written as: labels parted by dots, with
+/// any one dot of the root after them, compared without regard to ASCII
+/// case. A name is under a listed one where it ends in a dot and that name,
+/// so `api.example` is under `example` and `myexample` is not. The listed
+/// name is answered in lower case and without its root, the longest where
+/// two would answer. A host a URL holds may be no host name, such as one
+/// with an underscore, and is answered all the same, so that a check
+/// before a request is sent misses no host for being written oddly.
+#[must_use]
+pub fn special_use(name: &str) -> Option<&'static str> {
+    listed(name, &SPECIAL)
+}
+
+/// The customary name of a local network `name` is or is under, `lan` or
+/// `localdomain`, read as [`special_use`] reads a name, or nothing where it
+/// is neither.
+///
+/// No registry sets these aside and no top-level domain has taken them,
+/// yet a home router answers for `lan` and many systems name themselves
+/// under `localdomain`, so a name under one reaches the caller's own
+/// network. They are a set of their own because only a caller can say
+/// whether its own network is somewhere a name may lead.
+#[must_use]
+pub fn customary(name: &str) -> Option<&'static str> {
+    listed(name, &CUSTOMARY)
+}
+
+/// The longest name of the sets `sets` of [`SPECIAL_USE`] that `name` is or
+/// is under.
+fn listed(name: &str, sets: &[&str]) -> Option<&'static str> {
+    let name = unrooted(name).as_bytes();
+    SPECIAL_USE
+        .lines()
+        .filter_map(|line| line.split_once(' '))
+        .filter(|(set, _)| sets.contains(set))
+        .flat_map(|(_, names)| names.split(' '))
+        .filter(|listed| under(name, listed.as_bytes()))
+        .max_by_key(|listed| listed.len())
+}
+
+/// Whether `name` is `listed` or a name under it, without regard to ASCII
+/// case.
+fn under(name: &[u8], listed: &[u8]) -> bool {
+    let Some(start) = name.len().checked_sub(listed.len()) else {
+        return false;
+    };
+    let ends = name
+        .get(start..)
+        .is_some_and(|end| end.eq_ignore_ascii_case(listed));
+    let parted = match start.checked_sub(1) {
+        None => true,
+        Some(dot) => name.get(dot) == Some(&DOT),
+    };
+    ends && parted
 }
 
 /// Nothing where `text` is a host name; otherwise its first fault.

@@ -16,7 +16,10 @@
 //!   whether it is JSON or XML by its `+json` or `+xml` suffix.
 //! - [`HostName`], a DNS host name as RFC 1123 writes it: checked, kept as
 //!   written and compared without regard to case, with each refusal
-//!   named by its kind and the byte it is at.
+//!   named by its kind and the byte it is at; and whether a name is a
+//!   special-use one that leads nowhere on the internet, by IANA's
+//!   registry and `internal` ([`host::special_use`]), or a customary name
+//!   of a local network, `lan` or `localdomain` ([`host::customary`]).
 //! - [`Headers`], which a request and a response both carry, and which a
 //!   webhook verifier takes on its own.
 //! - An [`IdempotencyKey`], the name of one attempt at a change, which

@@ -253,3 +253,71 @@ fn an_error_says_its_kind_and_place_and_never_the_text() {
     assert!(!error.to_string().contains("word"));
     assert!(!format!("{error:?}").contains("word"));
 }
+
+#[test]
+fn a_special_use_name_is_one_of_the_registry_or_internal_or_under_one() {
+    for (name, special) in [
+        ("localhost", Some("localhost")),
+        ("LOCALHOST.", Some("localhost")),
+        ("api.example", Some("example")),
+        ("api.Example.COM", Some("example.com")),
+        ("example.com", Some("example.com")),
+        ("printer.local", Some("local")),
+        ("router.home.arpa", Some("home.arpa")),
+        ("1.0.0.10.in-addr.arpa", Some("10.in-addr.arpa")),
+        ("db.internal", Some("internal")),
+        ("internal", Some("internal")),
+        ("a_b.test", Some("test")),
+        ("x.onion", Some("onion")),
+        ("x.alt", Some("alt")),
+        ("x.eap-noob.arpa", Some("eap-noob.arpa")),
+        ("myexample", None),
+        ("example.co", None),
+        ("example.com.evil", None),
+        ("in-addr.arpa", None),
+        ("11.in-addr.arpa", None),
+        ("arpa", None),
+        ("printer.lan", None),
+        ("", None),
+        (".", None),
+        ("example..", None),
+        ("..example", Some("example")),
+    ] {
+        assert_eq!(special_use(name), special, "{name:?}");
+    }
+}
+
+#[test]
+fn a_customary_name_is_asked_for_apart() {
+    for (name, customary_name) in [
+        ("printer.lan", Some("lan")),
+        ("LAN", Some("lan")),
+        ("box.localdomain.", Some("localdomain")),
+        ("plan", None),
+        ("lan.example", None),
+        ("localhost", None),
+    ] {
+        assert_eq!(customary(name), customary_name, "{name:?}");
+    }
+    assert_eq!(special_use("printer.lan"), None);
+}
+
+#[test]
+fn a_host_name_answers_for_itself() {
+    let name = HostName::new("API.Example.").unwrap();
+    assert_eq!(name.special_use(), Some("example"));
+    assert_eq!(name.customary(), None);
+    let name = HostName::new("nas.lan").unwrap();
+    assert_eq!((name.special_use(), name.customary()), (None, Some("lan")));
+    assert_eq!(HostName::new("api.acme.dev").unwrap().special_use(), None);
+}
+
+#[test]
+fn every_set_of_the_list_is_read() {
+    let sets: Vec<&str> = SPECIAL_USE
+        .lines()
+        .filter_map(|line| line.split_once(' ').map(|(set, _)| set))
+        .collect();
+    assert_eq!(sets, ["date", "registry", "private", "customary"]);
+    assert!(SPECIAL_USE.lines().nth(1).unwrap().split(' ').count() > 40);
+}
