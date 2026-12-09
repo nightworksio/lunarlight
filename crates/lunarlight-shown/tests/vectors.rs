@@ -21,31 +21,12 @@
 use std::fmt::Write as _;
 
 use lunarlight_shown::{Shown, ShownLines};
+use lunarlight_testkit::vectors::Vector;
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 
-#[cfg(test)]
-mod directory {
-    //! `vectors/shown/`, read when the test runs.
-
-    /// Every vector of `vectors/shown/`, in the order of their cases.
-    pub(crate) fn vectors() -> Vec<(String, String)> {
-        let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/shown");
-        lunarlight_testkit::vectors::read(directory).unwrap()
-    }
-}
-
-use directory::vectors;
-
-/// A vector, as `vectors/README.md` defines one.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Vector {
-    component: String,
-    case: String,
-    input: Texts,
-    expect: Value,
-}
+/// `vectors/shown/`, read when each test runs.
+const VECTORS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/shown");
 
 /// Texts, under the name of the wrapper that writes them.
 #[derive(Deserialize)]
@@ -99,31 +80,26 @@ fn held(text: &str) -> String {
 
 #[test]
 fn every_vector_is_answered_as_it_expects() {
-    let mut expected = Vec::new();
-    let mut answered = Vec::new();
-    for (case, text) in vectors() {
-        let vector: Vector = serde_json::from_str(&text).unwrap();
-        assert_eq!(
-            (vector.component.as_str(), vector.case.as_str()),
-            ("shown", case.as_str())
-        );
+    lunarlight_testkit::vectors::answer_vectors(VECTORS, "shown", |vector: Vector<Texts>| {
+        let case = &vector.case;
         assert!(
             case.starts_with(&format!("{}/", vector.input.kind())),
             "{case}"
         );
         let expect = vector.expect["ok"].as_object().unwrap();
-        for (text, answer) in expect {
-            let label = format!("vectors/shown/{case}.json: {}", held(text));
-            expected.push((label, held(answer.as_str().unwrap())));
-        }
-        for (text, answer) in shown(&vector.input) {
-            let label = format!("vectors/shown/{case}.json: {}", held(text));
-            answered.push((label, held(&answer)));
-        }
-    }
-    expected.sort();
-    answered.sort();
-    assert_eq!(answered, expected);
+        let mut expected: Vec<(String, String)> = expect
+            .iter()
+            .map(|(text, answer)| (held(text), held(answer.as_str().unwrap())))
+            .collect();
+        let mut answered: Vec<(String, String)> = shown(&vector.input)
+            .into_iter()
+            .map(|(text, answer)| (held(text), held(&answer)))
+            .collect();
+        expected.sort();
+        answered.sort();
+        (json!(expected), json!(answered))
+    })
+    .unwrap();
 }
 
 #[test]
@@ -157,7 +133,8 @@ fn a_character_outside_ascii_is_shown_as_a_vector_writes_it() {
 
 #[test]
 fn the_directory_holds_vectors_of_both_kinds_and_each_is_read_by_its_case() {
-    let cases: Vec<String> = vectors().into_iter().map(|(case, _)| case).collect();
+    let vectors = lunarlight_testkit::vectors::read(VECTORS).unwrap();
+    let cases: Vec<String> = vectors.into_iter().map(|(case, _)| case).collect();
     assert!(cases.len() >= 11, "{cases:?}");
     for case in ["value/bidi", "value/controls", "lines/line-endings"] {
         assert!(cases.iter().any(|read| read == case), "{case}");
