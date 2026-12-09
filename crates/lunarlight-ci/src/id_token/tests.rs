@@ -341,12 +341,22 @@ fn a_named_variable_is_read_on_any_ci_and_none_is_asked() {
 }
 
 #[test]
+fn bitbucket_holds_a_step_s_token_where_the_step_asks_for_one() {
+    let token = jwt(r#"{"aud":"ari:cloud:bitbucket::workspace/0000"}"#);
+    let step = variables(&[("BITBUCKET_BUILD_NUMBER", "7"), (BITBUCKET_TOKEN, &token)]);
+    let ask = Ask::new().audience("ari:cloud:bitbucket::workspace/0000");
+    assert_eq!(held(&step, &ask), token);
+    let error = id_token(&variables(&[("BITBUCKET_BUILD_NUMBER", "7")]), &Ask::new()).unwrap_err();
+    assert_eq!(error.reason(), IdTokenKind::NotSet);
+    assert_eq!(
+        error.to_string(),
+        "Bitbucket Pipelines set no variable that holds the ID token"
+    );
+}
+
+#[test]
 fn a_ci_with_no_token_here_and_no_ci_are_each_told() {
-    for marker in [
-        ("BUILDKITE", "true"),
-        ("BITBUCKET_BUILD_NUMBER", "7"),
-        ("BUILD_TAG", "j"),
-    ] {
+    for marker in [("BUILDKITE", "true"), ("BUILD_TAG", "j")] {
         let error = id_token(&variables(&[marker]), &Ask::new()).unwrap_err();
         assert_eq!(error.reason(), IdTokenKind::Unsupported, "{marker:?}");
         assert!(error.ci().is_some());

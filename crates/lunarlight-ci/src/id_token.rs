@@ -4,8 +4,8 @@
 //! a token its CI signs for it: the cloud trusts the CI's issuer, and
 //! exchanges the token for one of its own. Each CI hands the token over
 //! its own way. GitHub Actions and Azure Pipelines answer a request the
-//! job sends with a token of their own; GitLab CI and `CircleCI` hold it
-//! in a variable from the start. [`id_token`] reads which way the job's
+//! job sends with a token of their own; GitLab CI, `CircleCI` and
+//! Bitbucket Pipelines hold it in a variable from the start. [`id_token`] reads which way the job's
 //! variables say, and answers with the token itself or with the request
 //! that asks for it. What comes back is a [`Secret`], which a caller hands
 //! to `oauth` as a client assertion or as the subject of a token exchange.
@@ -63,6 +63,10 @@ pub const AZURE_API_VERSION: &str = "7.1";
 /// The variables `CircleCI` holds a job's token in, the newer first: the
 /// second version names the project in its subject.
 pub const CIRCLECI_TOKENS: [&str; 2] = ["CIRCLE_OIDC_TOKEN_V2", "CIRCLE_OIDC_TOKEN"];
+
+/// The variable Bitbucket Pipelines holds a step's token in, set where the
+/// step says `oidc: true`.
+pub const BITBUCKET_TOKEN: &str = "BITBUCKET_STEP_OIDC_TOKEN";
 
 /// What GitHub Actions answers a token under.
 const GITHUB_FIELD: &str = "value";
@@ -150,8 +154,8 @@ pub enum Found {
 ///
 /// Which way is the CI's, as [`Ci::detect`] tells it: a variable the
 /// caller names first, then GitHub Actions' request, or Forgejo's or
-/// Gitea's where their runner sets the same variables; `CircleCI`'s
-/// variables; and Azure Pipelines' request. GitLab CI holds a token only in
+/// Gitea's where their runner sets the same variables; `CircleCI`'s and
+/// Bitbucket Pipelines' variables; and Azure Pipelines' request. GitLab CI holds a token only in
 /// a variable the job's `id_tokens` names, so the caller names it.
 ///
 /// # Errors
@@ -175,10 +179,9 @@ pub fn id_token(variables: &Variables, ask: &Ask) -> Result<Found, IdTokenError>
         Ci::GithubActions | Ci::ForgejoActions | Ci::GiteaActions => github(variables, ask, ci),
         Ci::GitlabCi => Err(error(IdTokenKind::Unnamed)),
         Ci::Circleci => held(variables, &CIRCLECI_TOKENS, ask, ci),
+        Ci::BitbucketPipelines => held(variables, &[BITBUCKET_TOKEN], ask, ci),
         Ci::AzurePipelines => azure(variables, ask),
-        Ci::Buildkite | Ci::BitbucketPipelines | Ci::Jenkins => {
-            Err(error(IdTokenKind::Unsupported))
-        }
+        Ci::Buildkite | Ci::Jenkins => Err(error(IdTokenKind::Unsupported)),
     }
 }
 

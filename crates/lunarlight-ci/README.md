@@ -33,8 +33,8 @@ set an output or stop every command after it. Here both are values:
   (`STEP_SUMMARY`), saying what it left out.
 - `id_token`, the run's own OIDC ID token from what its CI hands the
   job: held in a variable on GitLab CI, which a job's `id_tokens`
-  names, and on `CircleCI`, or the `Asking` request GitHub Actions and
-  Azure Pipelines answer one to. The token is a
+  names, on `CircleCI` and on Bitbucket Pipelines, or the `Asking`
+  request GitHub Actions and Azure Pipelines answer one to. The token is a
   `Secret`, which a caller hands to `oauth`
   as a client assertion or the subject of a token exchange, for a cloud
   that trusts the CI in place of a stored key.

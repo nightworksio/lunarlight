@@ -11,7 +11,8 @@ use crate::id_token::{IdTokenKind, MOST_ANSWER_BYTES};
 use crate::workflow::{UsesError, UsesKind};
 use crate::{
     AZURE_ACCESS_TOKEN, AZURE_API_VERSION, AZURE_REQUEST_URL, AZURE_SERVICE_CONNECTION,
-    CIRCLECI_TOKENS, Ci, GITHUB_REQUEST_TOKEN, GITHUB_REQUEST_URL, MOST_ID_TOKEN_BYTES,
+    BITBUCKET_TOKEN, CIRCLECI_TOKENS, Ci, GITHUB_REQUEST_TOKEN, GITHUB_REQUEST_URL,
+    MOST_ID_TOKEN_BYTES,
 };
 
 /// Every kind of a refused ID token, in the order the enum declares them.
@@ -46,6 +47,7 @@ fn the_tables_are_the_constants() {
             "AZURE_API_VERSION": AZURE_API_VERSION,
             "AZURE_REQUEST_URL": AZURE_REQUEST_URL,
             "AZURE_SERVICE_CONNECTION": AZURE_SERVICE_CONNECTION,
+            "BITBUCKET_TOKEN": BITBUCKET_TOKEN,
             "CIRCLECI_TOKENS": CIRCLECI_TOKENS,
             "CIS": Ci::ALL.map(|ci| json!([ci.name(), ci.title()])),
             "GITHUB_REQUEST_TOKEN": GITHUB_REQUEST_TOKEN,

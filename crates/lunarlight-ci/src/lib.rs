@@ -31,8 +31,8 @@
 //!   ([`STEP_SUMMARY`]), saying what it left out.
 //! - [`id_token`], the run's own OIDC ID token from what its CI hands the
 //!   job: held in a variable on GitLab CI, which a job's `id_tokens`
-//!   names, and on `CircleCI`, or the [`Asking`] request GitHub Actions and
-//!   Azure Pipelines answer one to. The token is a
+//!   names, on `CircleCI` and on Bitbucket Pipelines, or the [`Asking`]
+//!   request GitHub Actions and Azure Pipelines answer one to. The token is a
 //!   [`Secret`](lunarlight_secret::Secret), which a caller hands to `oauth`
 //!   as a client assertion or the subject of a token exchange, for a cloud
 //!   that trusts the CI in place of a stored key.
@@ -84,8 +84,8 @@ pub mod workflow;
 pub use command::{Annotation, Level, OutputError, escape_message, escape_property, masks, output};
 pub use id_token::{
     AZURE_ACCESS_TOKEN, AZURE_API_VERSION, AZURE_REQUEST_URL, AZURE_SERVICE_CONNECTION, Ask,
-    Asking, CIRCLECI_TOKENS, Found, GITHUB_REQUEST_TOKEN, GITHUB_REQUEST_URL, IdTokenError,
-    IdTokenKind, MOST_ID_TOKEN_BYTES, id_token,
+    Asking, BITBUCKET_TOKEN, CIRCLECI_TOKENS, Found, GITHUB_REQUEST_TOKEN, GITHUB_REQUEST_URL,
+    IdTokenError, IdTokenKind, MOST_ID_TOKEN_BYTES, id_token,
 };
 pub use job::{Ci, Job, PullRequest, Variables};
 pub use log::{LogLine, continuing, inert};
