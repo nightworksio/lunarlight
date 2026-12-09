@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Json;
 
+use Lunarlight\Bytes\Lists;
 use SensitiveParameter;
 use SensitiveParameterValue;
 
@@ -77,7 +78,7 @@ final readonly class NewValue
      */
     public static function strings(#[SensitiveParameter] array $texts): self
     {
-        return self::array(array_map(self::string(...), $texts));
+        return self::array(Lists::map(self::string(...), $texts));
     }
 
     /**
