@@ -19,8 +19,12 @@ final class Jws
      * they are given, so a writer that wants the same token from every language writes the same
      * bytes.
      */
-    public static function signingInput(string $header, #[SensitiveParameter] string $payload): string
-    {
+    public static function signingInput(
+        #[SensitiveParameter]
+        string $header,
+        #[SensitiveParameter]
+        string $payload,
+    ): string {
         return Base64Url::encoded($header) . '.' . Base64Url::encoded($payload);
     }
 
@@ -44,6 +48,7 @@ final class Jws
         callable $sign,
         Algorithm $algorithm,
         SharedKey|PrivateKey $key,
+        #[SensitiveParameter]
         string $header,
         #[SensitiveParameter]
         string $payload,

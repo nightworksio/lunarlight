@@ -46,6 +46,7 @@ final readonly class Compact
 
     /** @param array<mixed> $header */
     private function __construct(
+        #[SensitiveParameter]
         private array $header,
         #[SensitiveParameter]
         string $signed,

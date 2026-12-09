@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Crypto;
 
 use JsonSerializable;
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Crypto\Internal\Der;
 use Lunarlight\Crypto\Internal\Pem;
 use Lunarlight\Secret\HoldsSecret;
@@ -131,7 +132,7 @@ final readonly class PrivateKey implements JsonSerializable, Stringable
      */
     public static function rsaNumbers(#[SensitiveParameter] array $numbers, ?string $name): self
     {
-        $integers = implode('', array_map(Der::integer(...), $numbers));
+        $integers = implode('', Lists::map(Der::integer(...), $numbers));
 
         return self::pkcs1(Der::write(Der::SEQUENCE, self::VERSION_0 . $integers), $name);
     }
