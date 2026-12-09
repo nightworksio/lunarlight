@@ -3,7 +3,7 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{ErrorKind, EvaluationError, MessageError, PluralFormsError};
+use crate::{ErrorKind, EvaluationError, MessageError, NotACount, NotANumber, PluralFormsError};
 
 /// What it means that a message was written with errors.
 const WRITTEN: &str =
@@ -57,6 +57,34 @@ impl Explain for EvaluationError {
     }
 }
 
+/// A number is handed to a message by the application, which wrote it.
+impl Explain for NotANumber {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "A number could not be read.",
+            "No message is formatted with it.",
+            "Write it as a message writes a number, such as 12, -0.5 or 6.02e23, with no more \
+             digits than a number holds.",
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
+/// A count is handed over to choose a plural form, which none is chosen
+/// by when it is no whole number.
+impl Explain for NotACount {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "A count could not be read.",
+            "No plural form is chosen by it.",
+            "Give a whole number of 0 or more in decimal digits, no larger than 64 bits hold.",
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -84,7 +112,11 @@ mod tests {
             (ErrorKind::UnsupportedOperation, WRITTEN, check),
             (ErrorKind::TooLong, long, "Make several messages of it."),
             (ErrorKind::TooDeep, long, "Make several messages of it."),
-            (ErrorKind::TooManyCalls, long, "Make several messages of it."),
+            (
+                ErrorKind::TooManyCalls,
+                long,
+                "Make several messages of it.",
+            ),
             (
                 ErrorKind::DuplicateVariant,
                 "Nothing is written of it.",
@@ -132,5 +164,32 @@ mod tests {
             "gettext shows the first form for that count."
         );
         assert_eq!(problem.todo(), "Correct the expression of the header.");
+    }
+
+    #[test]
+    fn a_number_and_a_count_that_are_none_say_how_to_write_one() {
+        let problem = NotANumber.explain(BAD_MESSAGE);
+        assert_eq!(problem.code(), BAD_MESSAGE);
+        assert_eq!(problem.what(), "A number could not be read.");
+        assert_eq!(problem.means(), "No message is formatted with it.");
+        assert_eq!(
+            problem.todo(),
+            "Write it as a message writes a number, such as 12, -0.5 or 6.02e23, with no more \
+             digits than a number holds."
+        );
+        assert_eq!(
+            problem.detail(),
+            Some("not a number, or one with too many digits")
+        );
+        let refused = crate::PluralForms::count("-1").unwrap_err();
+        let problem = refused.explain(BAD_MESSAGE);
+        assert_eq!(problem.code(), BAD_MESSAGE);
+        assert_eq!(problem.what(), "A count could not be read.");
+        assert_eq!(problem.means(), "No plural form is chosen by it.");
+        assert_eq!(
+            problem.todo(),
+            "Give a whole number of 0 or more in decimal digits, no larger than 64 bits hold."
+        );
+        assert_eq!(problem.detail(), Some(refused.to_string().as_str()));
     }
 }
