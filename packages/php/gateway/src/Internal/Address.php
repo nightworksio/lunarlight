@@ -83,7 +83,10 @@ final class Address
 
         return array_any(
             $domains,
-            static fn(string $domain): bool => $host === $domain || str_ends_with($host, ".{$domain}"),
+            static fn(
+                #[SensitiveParameter]
+                string $domain,
+            ): bool => $host === $domain || str_ends_with($host, ".{$domain}"),
         );
     }
 }
