@@ -257,7 +257,7 @@ function slackAnswer(answer: unknown): HttpResponse | Unanswered {
         'unanswered',
     ]);
     if (unanswered !== undefined) {
-        return { unanswered: text(unanswered) as Unanswered['unanswered'] };
+        return text(unanswered) as Unanswered;
     }
     return {
         status: number(status),

@@ -10,6 +10,7 @@
 
 import { Backoff } from '@nightworksio/lunarlight-backoff';
 import { debugQuoted, utf8 } from '@nightworksio/lunarlight-bytes';
+import type { HttpRequest, HttpResponse, Unanswered } from '@nightworksio/lunarlight-http';
 import { quoted } from '@nightworksio/lunarlight-json';
 import { Secret, SecretText, inspectedAsRedacted } from '@nightworksio/lunarlight-secret';
 
@@ -29,13 +30,7 @@ import {
     textOf,
     unspaced,
 } from './frame.ts';
-import {
-    type HttpRequest,
-    type HttpResponse,
-    type Unanswered,
-    bodyText,
-    retryAfter,
-} from './http.ts';
+import { bodyText, retryAfter } from './http.ts';
 import { instant, later, millis } from './time.ts';
 
 /** Where Slack's Web API is, which the request for a connection goes to where the session is told nowhere else. */
@@ -392,6 +387,7 @@ export class Session {
                 ['Content-Type', SecretText.of('application/x-www-form-urlencoded')],
                 ['Authorization', SecretText.of('Bearer ').thenSecret(this.#token)],
             ],
+            body: undefined,
             mostBytes: MOST_ANSWER_BYTES,
         };
     }
@@ -641,8 +637,8 @@ export class Session {
 
     /** What `answer` says of the connection asked for. */
     #address(answer: HttpResponse | Unanswered): Opened {
-        if ('unanswered' in answer) {
-            return answer.unanswered === 'refused'
+        if (typeof answer === 'string') {
+            return answer === 'refused'
                 ? { stop: new GatewayError('unreachable') }
                 : { again: undefined };
         }

@@ -415,9 +415,9 @@ describe('a Slack session', () => {
         };
         const waited = [[], 1000];
         for (const answer of [
-            { unanswered: 'unconnected' },
-            { unanswered: 'broken' },
-            { unanswered: 'timed_out' },
+            'unconnected',
+            'broken',
+            'timed_out',
             { status: 500, headers: [], body: '' },
             { status: 199, headers: [], body: '' },
             { status: 429, headers: [], body: '' },

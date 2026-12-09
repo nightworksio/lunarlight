@@ -34,5 +34,5 @@
 export * as discord from './discord.ts';
 export { type Context, GatewayError, KINDS, type Kind } from './error.ts';
 export { Limits } from './frame.ts';
-export type { HttpRequest, HttpResponse, Unanswered } from './http.ts';
+export type { HttpRequest, HttpResponse, Unanswered } from '@nightworksio/lunarlight-http';
 export * as slack from './slack.ts';
