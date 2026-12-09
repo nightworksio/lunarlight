@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Crypto\Internal;
 
+use Lunarlight\Bytes\Base64;
 use Lunarlight\Bytes\Text;
 use Lunarlight\Bytes\Utf8;
 use SensitiveParameter;
@@ -74,24 +75,12 @@ final class Pem
     }
 
     /**
-     * The bytes `inner` holds in base64, read across any white space of ASCII and ending at its
-     * padding. Each four characters are the spelling of the bytes they are, so a dash of a second
-     * block, and a last group of fewer than four, are refused with any other.
+     * The bytes `inner` holds in base64, read across any white space of ASCII and otherwise as an
+     * encoder writes it, so a dash of a second block, padding before the end, and a last group of
+     * fewer than four are refused with any other.
      */
     private static function decoded(#[SensitiveParameter] string $inner): ?string
     {
-        $written = str_replace([' ', "\t", "\n", "\f", "\r"], '', $inner);
-        $der = '';
-        $padded = false;
-        foreach ($written === '' ? [] : str_split($written, 4) as $quad) {
-            $bytes = base64_decode($quad, true);
-            if ($padded || !\is_string($bytes) || base64_encode($bytes) !== $quad) {
-                return null;
-            }
-            $der .= $bytes;
-            $padded = \strlen($bytes) < 3;
-        }
-
-        return $der;
+        return Base64::decoded(str_replace([' ', "\t", "\n", "\f", "\r"], '', $inner));
     }
 }
