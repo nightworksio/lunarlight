@@ -115,7 +115,7 @@ test('a code that explains nothing, or that is taken, is not declared', () => {
         ['é', '"é"'],
         ['A\u0001', '"A\\u{1}"'],
         ['A\u00a0', '"A\\u{a0}"'],
-    ]) {
+    ] as const) {
         expect(() => Code.declared({ code, status: 400, title: 't', docs: 'd', index })).toThrow(
             new TypeError(
                 `${quoted} explains nothing; a code is letters, digits, - and _, its status is from 400 to 599, its exit code from 1 to 125, and its title and docs are not blank`,
