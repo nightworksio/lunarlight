@@ -192,7 +192,7 @@ validator, and is written from the row.
 | `glob` | the head of `crates/lunarlight-glob/tests/vectors.rs` | the directory: `match/` or `below/` |
 | `hls` | the head of `crates/lunarlight-hls/tests/vectors.rs` | the directory: `read/`, `rewrite/` or `value/` |
 | `http` | the head of `crates/lunarlight-http/tests/vectors.rs` | the directories: `template/check/`, `template/match/`, `template/fill/`, `host/read/`, `host/refused/`, `host/same/`, `resolve/`, `date/`, `retry-after/`, `structured/dictionary/`, `base/read/`, `base/below/`, `base/origin/`, `rate-limit/`, `link/`, `cookie/set/`, `cookie/header/`, `cookie/write/`, `cookie/pairs/`, `idempotency/new/`, `idempotency/random/`, `idempotency/read/`, `unanswered/kind/`, `unanswered/error/`, `call/answer/`, `call/request/`, `authorization/read/`, `target/read/`, `media/read/`, `percent/encode/`, `percent/decode/` or `percent/text/` |
-| `json` | the head of `crates/lunarlight-json/tests/vectors.rs` | the directory: `parse/`, `edit/`, `canonical/`, `quoted/`, `pointer/read/` or `pointer/resolve/` |
+| `json` | the head of `crates/lunarlight-json/tests/vectors.rs` | the directory: `parse/`, `edit/`, `canonical/`, `quoted/`, `compact/`, `pointer/read/` or `pointer/resolve/` |
 | `lines` | the head of `crates/lunarlight-lines/tests/vectors.rs` | the directory: `map/`, `position/`, `offset/` or `line/` |
 | `locale` | [`locale/README.md`](locale/README.md) | the key of `input`: `parse`, `canonical`, `validate`, `spelling`, `likely`, `shortened`, `fallbacks`, `accept`, `filter` or `lookup` |
 | `mail` | the head of `crates/lunarlight-mail/tests/vectors.rs` | the directory: `address/`, `mailbox/`, `message-id/`, `header/`, `body/`, `date/`, `message/`, `attachment/`, `stuffing/`, `reply/` or `dialogue/` |

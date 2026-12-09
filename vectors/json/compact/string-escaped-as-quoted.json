@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "compact/string-escaped-as-quoted",
+  "input": {
+    "value": "a\"b\\c\n\u0001é"
+  },
+  "expect": {
+    "ok": "\"a\\\"b\\\\c\\n\\u0001é\""
+  }
+}

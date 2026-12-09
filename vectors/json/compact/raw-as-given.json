@@ -1,0 +1,28 @@
+{
+  "component": "json",
+  "case": "compact/raw-as-given",
+  "input": {
+    "value": {
+      "object": [
+        [
+          "b",
+          [
+            "x\n",
+            {
+              "number": "1"
+            }
+          ]
+        ],
+        [
+          "a",
+          {
+            "raw": "{\"c\": null}"
+          }
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": "{\"b\":[\"x\\n\",1],\"a\":{\"c\": null}}"
+  }
+}

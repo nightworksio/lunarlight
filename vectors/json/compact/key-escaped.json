@@ -1,0 +1,17 @@
+{
+  "component": "json",
+  "case": "compact/key-escaped",
+  "input": {
+    "value": {
+      "object": [
+        [
+          "k\"\n",
+          true
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": "{\"k\\\"\\n\":true}"
+  }
+}

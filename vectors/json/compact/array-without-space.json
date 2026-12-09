@@ -1,0 +1,16 @@
+{
+  "component": "json",
+  "case": "compact/array-without-space",
+  "input": {
+    "value": [
+      {
+        "number": "1"
+      },
+      "x",
+      null
+    ]
+  },
+  "expect": {
+    "ok": "[1,\"x\",null]"
+  }
+}

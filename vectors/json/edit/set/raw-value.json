@@ -1,0 +1,26 @@
+{
+  "component": "json",
+  "case": "edit/set/raw-value",
+  "input": {
+    "text": "{\"a\": 1}",
+    "op": "set",
+    "path": [
+      "a"
+    ],
+    "value": {
+      "raw": "[1,  2]"
+    }
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          6,
+          7,
+          "[1,  2]"
+        ]
+      ],
+      "text": "{\"a\": [1,  2]}"
+    }
+  }
+}

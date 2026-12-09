@@ -9,7 +9,7 @@
   "properties": {
     "case": {
       "description": "The case's path begins with the directory of its kind.",
-      "pattern": "^(?:parse/|edit/|canonical/|quoted/|pointer/read/|pointer/resolve/)"
+      "pattern": "^(?:parse/|edit/|canonical/|quoted/|compact/|pointer/read/|pointer/resolve/)"
     },
     "component": {
       "const": "json"

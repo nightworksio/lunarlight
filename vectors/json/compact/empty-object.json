@@ -1,0 +1,12 @@
+{
+  "component": "json",
+  "case": "compact/empty-object",
+  "input": {
+    "value": {
+      "object": []
+    }
+  },
+  "expect": {
+    "ok": "{}"
+  }
+}

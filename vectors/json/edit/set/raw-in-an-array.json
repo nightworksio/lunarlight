@@ -1,0 +1,28 @@
+{
+  "component": "json",
+  "case": "edit/set/raw-in-an-array",
+  "input": {
+    "text": "{\"a\": 1}",
+    "op": "set",
+    "path": [
+      "a"
+    ],
+    "value": [
+      {
+        "raw": "{\"b\":true}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "edits": [
+        [
+          6,
+          7,
+          "[{\"b\":true}]"
+        ]
+      ],
+      "text": "{\"a\": [{\"b\":true}]}"
+    }
+  }
+}

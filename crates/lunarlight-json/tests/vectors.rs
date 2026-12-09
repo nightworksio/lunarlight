@@ -27,6 +27,9 @@
 //!   default, or `"rounded"`. `expect` is `{ "ok": "<the canonical text>" }`.
 //! - `quoted/…`: `input` is `{ "quote" }`, a string, and `expect` is
 //!   `{ "ok": "<the string written as JSON>" }`, as `quoted` writes it.
+//! - `compact/…`: `input` is `{ "value" }`, a new value, and `expect` is
+//!   `{ "ok": "<the value written as compact JSON>" }`, as `New::compact`
+//!   writes it.
 //! - `pointer/read/…`: `input` is `{ "pointer", "limits" }`, and `limits`
 //!   may be left out. `expect` is `{ "ok": { "tokens", "written" } }`, the
 //!   tokens as they read and the pointer written back, or
@@ -39,8 +42,9 @@
 //!
 //! A path is a list of keys, as strings, and indexes, as numbers. A new
 //! value is written as JSON, but for a number, which is `{ "number":
-//! "<as it is written>" }`, and an object, which is `{ "object": [[key,
-//! value], …] }`, so that its order and its repeated keys are kept. A span
+//! "<as it is written>" }`, an object, which is `{ "object": [[key,
+//! value], …] }`, so that its order and its repeated keys are kept, and a
+//! value written as JSON already, which is `{ "raw": "<its text>" }`. A span
 //! is `[start, end]`, in bytes from 0. `limits` is `{ "bytes", "depth" }`;
 //! without it, the default limits hold. An error is its kind.
 
@@ -171,6 +175,10 @@ mod runner {
             Json::String(text) => New::String(text),
             Json::Array(items) => New::Array(items.iter().map(new).collect()),
             Json::Object(tagged) => match (tagged.get("number"), tagged.get("object")) {
+                _ if tagged.len() == 1 && tagged.contains_key("raw") => match tagged.get("raw") {
+                    Some(Json::String(raw)) => New::Raw(raw),
+                    _ => panic!("{value} is no raw value"),
+                },
                 (Some(Json::String(number)), None) => New::Number(number),
                 (None, Some(Json::Array(members))) => New::Object(
                     members
@@ -196,6 +204,8 @@ mod runner {
         } else if case.starts_with("quoted/") {
             let text = input.quote.as_deref().expect("the vector names a string");
             Ok(Json::String(lunarlight_json::quoted(text)))
+        } else if case.starts_with("compact/") {
+            Ok(Json::String(input.value().compact()))
         } else if case.starts_with("pointer/") {
             Ok(pointer(case, input))
         } else if case.starts_with("canonical/") {

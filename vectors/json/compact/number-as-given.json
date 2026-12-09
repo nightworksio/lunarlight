@@ -1,0 +1,12 @@
+{
+  "component": "json",
+  "case": "compact/number-as-given",
+  "input": {
+    "value": {
+      "number": "1.50"
+    }
+  },
+  "expect": {
+    "ok": "1.50"
+  }
+}

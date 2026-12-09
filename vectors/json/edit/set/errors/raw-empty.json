@@ -1,0 +1,17 @@
+{
+  "component": "json",
+  "case": "edit/set/errors/raw-empty",
+  "input": {
+    "text": "{\"a\": 1}",
+    "op": "set",
+    "path": [
+      "a"
+    ],
+    "value": {
+      "raw": ""
+    }
+  },
+  "expect": {
+    "error": "spelling"
+  }
+}

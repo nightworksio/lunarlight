@@ -1,0 +1,17 @@
+{
+  "component": "json",
+  "case": "edit/set/errors/raw-space-around",
+  "input": {
+    "text": "{\"a\": 1}",
+    "op": "set",
+    "path": [
+      "a"
+    ],
+    "value": {
+      "raw": " 1"
+    }
+  },
+  "expect": {
+    "error": "spelling"
+  }
+}

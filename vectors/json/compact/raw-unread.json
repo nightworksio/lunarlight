@@ -1,0 +1,12 @@
+{
+  "component": "json",
+  "case": "compact/raw-unread",
+  "input": {
+    "value": {
+      "raw": "not json"
+    }
+  },
+  "expect": {
+    "ok": "not json"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "json",
+  "case": "edit/set/errors/raw-too-large",
+  "input": {
+    "text": "{\"a\": 1}",
+    "op": "set",
+    "path": [
+      "a"
+    ],
+    "value": {
+      "raw": "\"0123456789\""
+    },
+    "limits": {
+      "bytes": 12,
+      "depth": 128
+    }
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

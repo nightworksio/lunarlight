@@ -1,0 +1,21 @@
+{
+  "component": "json",
+  "case": "edit/set/errors/raw-too-deep-for-its-place",
+  "input": {
+    "text": "{\"a\": 1}",
+    "op": "set",
+    "path": [
+      "a"
+    ],
+    "value": {
+      "raw": "[[1]]"
+    },
+    "limits": {
+      "bytes": 1048576,
+      "depth": 2
+    }
+  },
+  "expect": {
+    "error": "too_deep"
+  }
+}

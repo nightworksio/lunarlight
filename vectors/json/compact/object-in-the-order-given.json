@@ -1,0 +1,25 @@
+{
+  "component": "json",
+  "case": "compact/object-in-the-order-given",
+  "input": {
+    "value": {
+      "object": [
+        [
+          "b",
+          {
+            "number": "2"
+          }
+        ],
+        [
+          "a",
+          {
+            "number": "1"
+          }
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": "{\"b\":2,\"a\":1}"
+  }
+}

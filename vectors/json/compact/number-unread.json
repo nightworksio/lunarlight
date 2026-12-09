@@ -1,0 +1,12 @@
+{
+  "component": "json",
+  "case": "compact/number-unread",
+  "input": {
+    "value": {
+      "number": "01"
+    }
+  },
+  "expect": {
+    "ok": "01"
+  }
+}

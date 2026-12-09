@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "compact/empty-array",
+  "input": {
+    "value": []
+  },
+  "expect": {
+    "ok": "[]"
+  }
+}

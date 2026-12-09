@@ -1,0 +1,10 @@
+{
+  "component": "json",
+  "case": "compact/null",
+  "input": {
+    "value": null
+  },
+  "expect": {
+    "ok": "null"
+  }
+}

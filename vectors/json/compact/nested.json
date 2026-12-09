@@ -1,0 +1,23 @@
+{
+  "component": "json",
+  "case": "compact/nested",
+  "input": {
+    "value": [
+      [
+        [
+          {
+            "object": [
+              [
+                "x",
+                []
+              ]
+            ]
+          }
+        ]
+      ]
+    ]
+  },
+  "expect": {
+    "ok": "[[[{\"x\":[]}]]]"
+  }
+}
