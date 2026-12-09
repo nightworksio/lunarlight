@@ -164,17 +164,6 @@
 //! key it prints.
 
 #[cfg(test)]
-mod directory {
-    //! `vectors/crypto/`, read when the test runs.
-
-    /// Every vector of `vectors/crypto/`, in the order of their cases.
-    pub(crate) fn vectors() -> Vec<(String, String)> {
-        let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/crypto");
-        lunarlight_testkit::vectors::read(directory).unwrap()
-    }
-}
-
-#[cfg(test)]
 mod runner {
     use std::fmt::Write as _;
 
@@ -190,10 +179,8 @@ mod runner {
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_secret::Secret;
     use lunarlight_testkit::FakeRandom;
-    use lunarlight_testkit::vectors::answer_every;
+    use lunarlight_testkit::vectors::Vector;
     use serde_json::{Value, json};
-
-    use super::directory;
 
     fn text(value: &Value) -> &str {
         value.as_str().unwrap()
@@ -702,17 +689,14 @@ mod runner {
 
     #[test]
     fn every_vector_is_answered_as_it_expects() {
-        let cases = directory::vectors()
-            .into_iter()
-            .map(|(path, text)| (path.clone(), (path, text)));
-        answer_every(cases, |(path, text)| {
-            let vector: Value = serde_json::from_str(&text).unwrap();
-            assert_eq!(vector["component"], "crypto");
-            assert_eq!(vector["case"], path.as_str());
-            let expected = vector["expect"].clone();
-            let answered = answer(&path, &vector["input"], &expected);
-            (expected, answered)
-        })
+        lunarlight_testkit::vectors::answer_vectors(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/crypto"),
+            "crypto",
+            |vector: Vector| {
+                let answered = answer(&vector.case, &vector.input, &vector.expect);
+                (vector.expect, answered)
+            },
+        )
         .unwrap();
     }
 }

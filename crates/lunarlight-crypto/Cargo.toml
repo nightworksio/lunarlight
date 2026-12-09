@@ -36,7 +36,7 @@ zeroize.workspace = true
 lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdh", "ecdsa", "ed25519", "push", "rsa", "seal", "sealed-box"] }
 # Every vector answered, and every wrong answer named at once, random bytes
 # a vector chose, and the tables the twins read, written.
-lunarlight-testkit = { workspace = true, features = ["rand", "tables"] }
+lunarlight-testkit = { workspace = true, features = ["rand", "tables", "vectors"] }
 
 [lints]
 workspace = true
