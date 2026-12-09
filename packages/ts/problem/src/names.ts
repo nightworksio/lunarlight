@@ -1,25 +1,7 @@
-// What a name says about the value after it, and where an address carries a credential.
+// What a name says about the value after it, and where an address carries a credential. Whether a
+// setting's name holds a credential is the secret package's `isSecret`, by its words.
 
-/**
- * The words that name a credential itself: a setting called by one is secret, and a path segment
- * after one is the credential it names.
- */
-const KEY_MARKERS = ['KEY', 'PASS', 'SECRET', 'TOKEN', 'PRIVATE', 'CREDENTIAL', 'BEARER'];
-
-/**
- * The words that name the account or the sign-in a credential belongs to: a setting called by one
- * is secret too.
- *
- * A path segment after one is not withheld, because a path names accounts and sign-ins by their
- * routes, and withholding the route hides what somebody came to read.
- */
-const ACCOUNT_MARKERS = ['AUTH', 'USER', 'SESSION', 'COOKIE'];
-
-/**
- * Names that are a credential only as a whole word, being too short to look for inside a longer
- * one: a session cookie is called `SID`, and `INSIDE` is not one.
- */
-const SECRET_WORDS: ReadonlySet<string> = new Set(['SID']);
+import { CREDENTIAL_WORDS } from '@nightworksio/lunarlight-secret';
 
 /**
  * Headers whose whole value is a credential, whatever it is written in. A scheme comes first and
@@ -64,15 +46,6 @@ export function shouted(text: string): string {
     return text.replace(/[a-z]+/g, (letters) => letters.toUpperCase());
 }
 
-/** Whether a setting's value must be withheld when configuration is displayed. */
-export function isSecret(key: string): boolean {
-    const upper = shouted(key);
-    return (
-        [...KEY_MARKERS, ...ACCOUNT_MARKERS].some((marker) => upper.includes(marker)) ||
-        upper.split(/[^A-Z0-9]/).some((word) => SECRET_WORDS.has(word))
-    );
-}
-
 /** Whether a name is a header whose whole value is a credential. */
 export function hidesTheLine(name: string): boolean {
     return SECRET_HEADERS.has(shouted(name));
@@ -107,7 +80,7 @@ export function readsAsSetting(name: string, value: string): boolean {
 /** Whether a path segment names a credential, so the segment after it is that credential. */
 export function namesAKey(segment: string): boolean {
     const upper = shouted(segment);
-    return KEY_MARKERS.some((marker) => upper.includes(marker));
+    return CREDENTIAL_WORDS.some((marker) => upper.includes(marker));
 }
 
 /** `text` cut at the first `separator`, or nothing where it holds none. */

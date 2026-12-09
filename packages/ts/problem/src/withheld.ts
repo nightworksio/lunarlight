@@ -1,9 +1,8 @@
-import { REDACTED } from '@nightworksio/lunarlight-secret';
+import { REDACTED, isSecret } from '@nightworksio/lunarlight-secret';
 
 import {
     cut,
     hidesTheLine,
-    isSecret,
     loginEnds,
     namesAField,
     namesAKey,

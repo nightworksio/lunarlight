@@ -35,7 +35,8 @@ export {
     respond,
 } from './problem.ts';
 export { FIRST_RETRY, Retry, s, stillFailing } from './tried.ts';
-export { isSecret, login } from './names.ts';
+export { login } from './names.ts';
+export { isSecret } from '@nightworksio/lunarlight-secret';
 export {
     REDACTED,
     Withholder,
