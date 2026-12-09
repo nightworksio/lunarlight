@@ -58,7 +58,6 @@ crates/lunarlight-forge/src/api.rs:Forge::named
 crates/lunarlight-messageformat/src/plural.rs:Category::named
 crates/lunarlight-signature/src/cavage.rs:Named::from_name
 crates/lunarlight-statement/src/format.rs:Format::named
-crates/lunarlight-webhook/src/openid/id_token.rs:Algorithm::named
 
 # Kept apart (Q13.16): the two `Forge` enums are both in L2, so neither can
 # use the other's; `named(other.name())` converts between them.
