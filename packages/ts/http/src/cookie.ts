@@ -1,0 +1,307 @@
+// Cookies, as RFC 6265 writes them and as the Rust crate's `cookie` module reads and writes them: a
+// `Set-Cookie` a service answered with, read as a user agent reads one and written as a server
+// writes one, and the `Cookie` a request carries. A value is held as a secret wherever it is held,
+// and no error repeats a name or a value.
+
+import { lower, utf8 } from '@nightworksio/lunarlight-bytes';
+import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
+
+import { httpDate } from './date.ts';
+import { isToken } from './field.ts';
+import { trimmed } from './trim.ts';
+
+/** The most bytes of one `Set-Cookie` that are read, as RFC 6265 asks a user agent to hold. */
+export const MOST_COOKIE_BYTES = 4096;
+/** The most bytes of a `Cookie` header that are read. */
+export const MOST_COOKIE_HEADER_BYTES = 16 << 10;
+/** The longest a cookie lives, in seconds: 400 days, at which RFC 6265bis caps a `Max-Age`. */
+export const MOST_MAX_AGE = 400 * 24 * 60 * 60;
+
+/** Where a cookie may be sent from another site, as its `SameSite` writes it. */
+export type SameSite = 'Strict' | 'Lax' | 'None';
+
+const SAME_SITE: readonly SameSite[] = ['Strict', 'Lax', 'None'];
+
+/** What a cookie or a `Cookie` header could not be written with, by its name in every language. */
+export type CookieKind = 'name' | 'value' | 'attribute';
+
+const SAYS: Readonly<Record<CookieKind, string>> = {
+    name: "a cookie's name is a token",
+    value: 'a cookie\'s value is printable ASCII without a space, `"`, `,`, `;` or `\\`',
+    attribute:
+        "a cookie's domain is letters, digits, `-` and `.`, and its path starts with `/` and holds no `;` or control",
+};
+
+/** Why a cookie could not be written. It holds the kind alone: a cookie's value is a session. */
+export class CookieError extends Error {
+    override readonly name = 'CookieError';
+    /** The kind's name, the same in every language. */
+    readonly kind: CookieKind;
+
+    /** @internal */
+    constructor(kind: CookieKind) {
+        super(SAYS[kind]);
+        this.kind = kind;
+    }
+}
+
+/** What a cookie holds beside its name and its value. */
+interface Attributes {
+    readonly expires: number | undefined;
+    readonly maxAge: number | undefined;
+    readonly domain: string | undefined;
+    readonly path: string | undefined;
+    readonly secure: boolean;
+    readonly httpOnly: boolean;
+    readonly sameSite: SameSite | undefined;
+}
+
+const NONE: Attributes = {
+    expires: undefined,
+    maxAge: undefined,
+    domain: undefined,
+    path: undefined,
+    secure: false,
+    httpOnly: false,
+    sameSite: undefined,
+};
+
+/**
+ * One cookie a service sets, or a server is to set: a name, a value held as a secret, and the
+ * attributes that say where it goes and how long it lives.
+ */
+export class SetCookie {
+    readonly #name: string;
+    readonly #value: Secret;
+    readonly #attributes: Attributes;
+
+    private constructor(name: string, value: Secret, attributes: Attributes) {
+        this.#name = name;
+        this.#value = value;
+        this.#attributes = attributes;
+    }
+
+    /**
+     * The cookie `name` of `value`, with no attribute, for a server to set. A `CookieError` where
+     * the name is no token, or the value holds a control, a space, `"`, `,`, `;`, `\` or a character
+     * past ASCII.
+     */
+    static new(name: string, value: Secret): SetCookie {
+        check(name, value);
+        return new SetCookie(name, value, NONE);
+    }
+
+    /**
+     * One `Set-Cookie` value read as a user agent reads it (RFC 6265, section 5.2); nothing where it
+     * is longer than {@link MOST_COOKIE_BYTES}, or has no `=` or an empty name before its first `;`.
+     * An attribute that cannot be read is read past, and the last that can holds; a `Max-Age` is 0
+     * for none or less and at most {@link MOST_MAX_AGE}.
+     */
+    static parse(text: string): SetCookie | undefined {
+        if (utf8(text).length > MOST_COOKIE_BYTES) {
+            return undefined;
+        }
+        const [pair = '', ...parts] = text.split(';');
+        const equals = pair.indexOf('=');
+        const name = blankless(pair.slice(0, equals));
+        if (equals < 0 || name === '') {
+            return undefined;
+        }
+        let read: Attributes = NONE;
+        for (const part of parts) {
+            const at = part.indexOf('=');
+            const attribute = lower(blankless(at < 0 ? part : part.slice(0, at)));
+            const value = at < 0 ? '' : blankless(part.slice(at + 1));
+            read = { ...read, ...attributeOf(attribute, value, read) };
+        }
+        return new SetCookie(name, Secret.of(blankless(pair.slice(equals + 1))), read);
+    }
+
+    /** The cookie, expiring at `at`, in seconds since 1970. */
+    expires(at: number): SetCookie {
+        return this.#with({ expires: at });
+    }
+
+    /** The cookie, living `seconds` from when it is set: 0 takes it away. */
+    maxAge(seconds: number): SetCookie {
+        return this.#with({ maxAge: Math.max(0, seconds) });
+    }
+
+    /** The cookie, sent to `domain` and the hosts under it; a `CookieError` where it would not read back. */
+    domain(domain: string): SetCookie {
+        if (!/^[A-Za-z0-9.-]+$/.test(domain)) {
+            throw new CookieError('attribute');
+        }
+        return this.#with({ domain: lower(domain) });
+    }
+
+    /** The cookie, sent below `path`; a `CookieError` where it does not start with `/` or holds a `;` or a control. */
+    path(path: string): SetCookie {
+        if (!path.startsWith('/') || /[;\p{Cc}]/u.test(path)) {
+            throw new CookieError('attribute');
+        }
+        return this.#with({ path });
+    }
+
+    /** The cookie, sent over a secure connection alone. */
+    secure(): SetCookie {
+        return this.#with({ secure: true });
+    }
+
+    /** The cookie, kept from a page's scripts. */
+    httpOnly(): SetCookie {
+        return this.#with({ httpOnly: true });
+    }
+
+    /** The cookie, sent from another site as `sameSite` says. */
+    sameSite(sameSite: SameSite): SetCookie {
+        return this.#with({ sameSite });
+    }
+
+    /** Its name, as written. */
+    name(): string {
+        return this.#name;
+    }
+
+    /** Its value, as written. */
+    value(): Secret {
+        return this.#value;
+    }
+
+    /** When it expires, in seconds since 1970, where its `Expires` says. */
+    expiresAt(): number | undefined {
+        return this.#attributes.expires;
+    }
+
+    /** How many seconds it lives from when it is set, where its `Max-Age` says; 0 takes it away. */
+    maxAgeSeconds(): number | undefined {
+        return this.#attributes.maxAge;
+    }
+
+    /** The domain it is sent to, in lower case and without a `.` before it, where it names one. */
+    domainNamed(): string | undefined {
+        return this.#attributes.domain;
+    }
+
+    /** The path it is sent below, where its `Path` names one. */
+    pathNamed(): string | undefined {
+        return this.#attributes.path;
+    }
+
+    /** Whether it is sent over a secure connection alone. */
+    isSecure(): boolean {
+        return this.#attributes.secure;
+    }
+
+    /** Whether it is kept from a page's scripts. */
+    isHttpOnly(): boolean {
+        return this.#attributes.httpOnly;
+    }
+
+    /** Where it may be sent from another site, where its `SameSite` says. */
+    sameSiteNamed(): SameSite | undefined {
+        return this.#attributes.sameSite;
+    }
+
+    /** The cookie as a `Set-Cookie` writes it, its value held as a secret. */
+    header(): SecretText {
+        const { expires, maxAge, domain, path, secure, httpOnly, sameSite } = this.#attributes;
+        const attributes = [
+            expires === undefined ? '' : `; Expires=${new Date(expires * 1000).toUTCString()}`,
+            maxAge === undefined ? '' : `; Max-Age=${maxAge}`,
+            domain === undefined ? '' : `; Domain=${domain}`,
+            path === undefined ? '' : `; Path=${path}`,
+            secure ? '; Secure' : '',
+            httpOnly ? '; HttpOnly' : '',
+            sameSite === undefined ? '' : `; SameSite=${sameSite}`,
+        ].join('');
+        return SecretText.of(`${this.#name}=`).thenSecret(this.#value).then(attributes);
+    }
+
+    #with(changed: Partial<Attributes>): SetCookie {
+        return new SetCookie(this.#name, this.#value, { ...this.#attributes, ...changed });
+    }
+}
+
+/**
+ * The cookies of a `Cookie` header, each a name and a value held as a secret, in the order written;
+ * none where the header is longer than {@link MOST_COOKIE_HEADER_BYTES}. A pair without an `=` or
+ * with an empty name is read past; a value keeps its quotes, and a name written twice is kept twice.
+ */
+export function cookiesOf(header: string): (readonly [string, Secret])[] {
+    if (utf8(header).length > MOST_COOKIE_HEADER_BYTES) {
+        return [];
+    }
+    return header.split(';').flatMap((pair) => {
+        const at = pair.indexOf('=');
+        const name = blankless(pair.slice(0, at));
+        return at < 0 || name === ''
+            ? []
+            : [[name, Secret.of(blankless(pair.slice(at + 1)))] as const];
+    });
+}
+
+/**
+ * A `Cookie` header carrying `pairs`, each a name and its value: `a=1; b=2`. A `CookieError` where a
+ * name is no token or a value holds a character a cookie does not.
+ */
+export function cookieHeader(pairs: readonly (readonly [string, Secret])[]): SecretText {
+    return pairs.reduce((header, [name, value], at) => {
+        check(name, value);
+        return header.then(`${at === 0 ? '' : '; '}${name}=`).thenSecret(value);
+    }, SecretText.empty());
+}
+
+/** The attribute `attribute` of `value` read into what `read` holds, or nothing where it is read past. */
+function attributeOf(attribute: string, value: string, read: Attributes): Partial<Attributes> {
+    switch (attribute) {
+        case 'expires':
+            return { expires: httpDate(value) ?? read.expires };
+        case 'max-age':
+            return { maxAge: seconds(value) ?? read.maxAge };
+        case 'domain':
+            return value === ''
+                ? {}
+                : { domain: lower(value.startsWith('.') ? value.slice(1) : value) };
+        case 'path':
+            return value.startsWith('/') ? { path: value } : {};
+        case 'secure':
+            return { secure: true };
+        case 'httponly':
+            return { httpOnly: true };
+        case 'samesite':
+            return {
+                sameSite: SAME_SITE.find((kind) => lower(kind) === lower(value)) ?? read.sameSite,
+            };
+        default:
+            return {};
+    }
+}
+
+/** A `Max-Age` as a user agent reads it: digits after an optional `-`; 0 for none or less, capped. */
+function seconds(value: string): number | undefined {
+    const digits = value.startsWith('-') ? value.slice(1) : value;
+    if (!/^\d+$/.test(digits)) {
+        return undefined;
+    }
+    if (digits !== value) {
+        return 0;
+    }
+    const significant = digits.replace(/^0+/, '');
+    return significant.length > 8 ? MOST_MAX_AGE : Math.min(Number(significant), MOST_MAX_AGE);
+}
+
+/** Whether `name` and `value` are a cookie's as a server writes them: a `CookieError` where not. */
+function check(name: string, value: Secret): void {
+    if (!isToken(name)) {
+        throw new CookieError('name');
+    }
+    if (/[^\x21\x23-\x2b\x2d-\x3a\x3c-\x5b\x5d-\x7e]/.test(value.expose())) {
+        throw new CookieError('value');
+    }
+}
+
+/** `text` without the space and tabs around it, which RFC 6265 reads past. */
+function blankless(text: string): string {
+    return trimmed(text, /[ \t]/);
+}

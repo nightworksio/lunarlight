@@ -1,6 +1,8 @@
 // What this package answers for a vector of `vectors/http/date/`, `retry-after/`,
-// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `link/`, `percent/` and `media/`, here and inside
+// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `link/`, `percent/`, `media/` and `cookie/`, here and inside
 // workerd, as the Rust crate's `tests/vectors.rs` describes them.
+
+import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, list, text } from '../../tools/vectors.ts';
 import {
@@ -15,6 +17,8 @@ import {
     type Member,
     type Parameters,
     PercentError,
+    type SameSite,
+    SetCookie,
     StructuredError,
     dictionary,
     httpDate,
@@ -24,6 +28,8 @@ import {
     percentDecodeText,
     percentEncode,
     type Plain,
+    cookieHeader,
+    cookiesOf,
     rateLimitWait,
     rateLimited,
     resolve,
@@ -36,6 +42,9 @@ import {
  * `field`.
  */
 export function answer(input: Fields): unknown {
+    if (typeof input['case'] === 'string' && input['case'].startsWith('cookie/')) {
+        return cookie(input, input['case']);
+    }
     if ('name' in input) {
         return host(input);
     }
@@ -146,6 +155,86 @@ function base(input: Fields, path: string): unknown {
             ? Base.endpoint(text(input['text']), plain)
             : Base.new(text(input['text']), plain);
     return { origin: read.origin(), path: read.path(), query: read.query() ?? null };
+}
+
+/** What a case below `cookie/` asks: a cookie or a `Cookie` header, read or written. */
+function cookie(input: Fields, path: string): unknown {
+    if (path.startsWith('cookie/set/')) {
+        fields(input, ['case', 'text']);
+        const read = SetCookie.parse(text(input['text']));
+        return read === undefined
+            ? null
+            : {
+                  name: read.name(),
+                  value: read.value().expose(),
+                  expires: read.expiresAt() ?? null,
+                  max_age: read.maxAgeSeconds() ?? null,
+                  domain: read.domainNamed() ?? null,
+                  path: read.pathNamed() ?? null,
+                  secure: read.isSecure(),
+                  http_only: read.isHttpOnly(),
+                  same_site: read.sameSiteNamed() ?? null,
+              };
+    }
+    if (path.startsWith('cookie/header/')) {
+        fields(input, ['case', 'text']);
+        return cookiesOf(text(input['text'])).map(([name, value]) => [name, value.expose()]);
+    }
+    if (path.startsWith('cookie/pairs/')) {
+        fields(input, ['case', 'pairs']);
+        const pairs = list(input['pairs']).map((pair) => {
+            const [name, value] = list(pair);
+            return [text(name), Secret.of(text(value))] as const;
+        });
+        return cookieHeader(pairs).expose();
+    }
+    if (!path.startsWith('cookie/write/')) {
+        throw new TypeError(`${path} is no case of a cookie`);
+    }
+    fields(input, [
+        'case',
+        'name',
+        'value',
+        'expires',
+        'max_age',
+        'domain',
+        'path',
+        'secure',
+        'http_only',
+        'same_site',
+    ]);
+    let written = SetCookie.new(text(input['name']), Secret.of(text(input['value'])));
+    const {
+        expires,
+        max_age: maxAge,
+        domain,
+        path: below,
+        secure,
+        http_only: httpOnly,
+        same_site: sameSite,
+    } = input;
+    if (typeof expires === 'number') {
+        written = written.expires(expires);
+    }
+    if (typeof maxAge === 'number') {
+        written = written.maxAge(maxAge);
+    }
+    if (domain !== undefined) {
+        written = written.domain(text(domain));
+    }
+    if (below !== undefined) {
+        written = written.path(text(below));
+    }
+    if (secure === true) {
+        written = written.secure();
+    }
+    if (httpOnly === true) {
+        written = written.httpOnly();
+    }
+    if (sameSite !== undefined) {
+        written = written.sameSite(text(sameSite) as SameSite);
+    }
+    return written.header().expose();
 }
 
 /** What a case below `percent/` asks: a text encoded, decoded into its bytes, or decoded strictly. */

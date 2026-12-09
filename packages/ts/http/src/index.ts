@@ -1,10 +1,22 @@
 // HTTP read as the Rust crate `lunarlight-http` reads it: an HTTP date, the wait a `Retry-After`
 // asks for, whether a response refuses for a rate limit and for how long, a structured field's
 // dictionary, a host name, a base a credential may be sent below, a reference resolved against a
-// base, the links a response points onward with and an RFC 3339 timestamp; a media type
-// read; percent-encoding written and read; and a conversation with a service held as values, which sends nothing itself.
+// base, the links a response points onward with and an RFC 3339 timestamp; cookies read and
+// written; a media type read; percent-encoding written and read; and a conversation with a service
+// held as values, which sends nothing itself.
 
 export { Base, BaseError, type BaseFault, type Plain, originOf } from './base.ts';
+export {
+    CookieError,
+    type CookieKind,
+    MOST_COOKIE_BYTES,
+    MOST_COOKIE_HEADER_BYTES,
+    MOST_MAX_AGE,
+    type SameSite,
+    SetCookie,
+    cookieHeader,
+    cookiesOf,
+} from './cookie.ts';
 export { httpDate } from './date.ts';
 export {
     type Flow,
@@ -46,6 +58,7 @@ export {
 export { type Parts, resolve, split } from './reference.ts';
 export {
     type HttpResponse,
+    cookiesSetBy,
     headerOf,
     linksOf,
     mediaTypeOf,

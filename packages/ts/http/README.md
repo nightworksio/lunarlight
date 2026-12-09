@@ -128,6 +128,12 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
   that may pass, as a `GET` or a `HEAD` may.
 - `split` parts a text as RFC 3986 does, and `resolve` resolves a reference
   against a base strictly as its section 5.2 says, decoding nothing.
+- `SetCookie.parse` reads a `Set-Cookie` as a user agent does (RFC 6265), or
+  is nothing where it is no cookie; `SetCookie.new` and its attributes write
+  one as a server does, refusing what would not read back with a
+  `CookieError`. `cookiesOf` reads a `Cookie` header and `cookieHeader`
+  writes one, and `cookiesSetBy` reads every cookie a response sets. A value
+  is a `Secret` throughout.
 - `MediaType.parse` reads a `Content-Type` as RFC 9110 writes one, or is
   nothing where it cannot: `essence` is its base value in lower case,
   `suffix` its structured syntax suffix, and `isJson` and `isXml` tell JSON
@@ -146,7 +152,7 @@ every runtime this runs in has; nothing here stands in for it.
 
 The answers are those of `vectors/http/date/`, `retry-after/`,
 `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`,
-`link/`, `percent/` and `media/read/`. The rest of the crate, its other fields, its request builders and
+`link/`, `percent/`, `media/read/` and `cookie/`. The rest of the crate, its other fields, its request builders and
 its port for a client, is Rust's alone.
 
 ## Lunarlight

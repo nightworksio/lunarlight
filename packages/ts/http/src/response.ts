@@ -1,5 +1,8 @@
 // What a request came to, as the caller's client received it, and what its headers say.
 
+import { lower } from '@nightworksio/lunarlight-bytes';
+
+import { SetCookie } from './cookie.ts';
 import { type Link, linksIn } from './link.ts';
 import { MediaType } from './media.ts';
 import { noneLeft, rateLimitReset } from './ratelimit.ts';
@@ -25,6 +28,17 @@ export function succeeded(response: HttpResponse): boolean {
 /** The first value of the header `name` of `response`, in any case of ASCII, where it was sent. */
 export function headerOf(response: HttpResponse, name: string): string | undefined {
     return header(response.headers, name);
+}
+
+/**
+ * The cookies `response` sets, one for each `Set-Cookie` that reads as one, in the order they were
+ * sent, as {@link SetCookie.parse} reads them.
+ */
+export function cookiesSetBy(response: HttpResponse): SetCookie[] {
+    return response.headers.flatMap(([name, value]) => {
+        const cookie = lower(name) === 'set-cookie' ? SetCookie.parse(value) : undefined;
+        return cookie === undefined ? [] : [cookie];
+    });
 }
 
 /**
