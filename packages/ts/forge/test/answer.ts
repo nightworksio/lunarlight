@@ -12,6 +12,7 @@ import {
     Api,
     Branch,
     Change,
+    Check,
     Comment,
     Commit,
     Committed,
@@ -20,16 +21,19 @@ import {
     type Flow,
     type HttpResponse,
     Issue,
+    Kept,
     Limits,
     Listed,
     Moment,
     NewIssue,
     NewPull,
     NewRelease,
+    On,
     type Person,
     PullRequest,
     Release,
     type Repository,
+    Required,
     Revision,
     Token,
     type Which,
@@ -96,6 +100,9 @@ const CALLS = [
     'branch',
     'create_branch',
     'tree',
+    'checks',
+    'required_checks',
+    'keep_comment',
 ];
 
 /** `value` as a number. */
@@ -354,11 +361,39 @@ function flow(asked: Repository, call: unknown): Flow<unknown> {
             const { name: called, from } = fields(value, ['name', 'from']);
             return asked.createBranch(text(called), text(from));
         }
-        default: {
+        case 'tree': {
             const { reference, path } = fields(value, ['reference', 'path']);
             return asked.tree(text(reference), optional(path));
         }
+        case 'checks':
+            return asked.checks(text(value));
+        case 'required_checks':
+            return asked.requiredChecks(text(value));
+        default:
+            return keepComment(asked, value);
     }
+}
+
+/** The flow that keeps the comment `value` names up to date. */
+function keepComment(asked: Repository, value: unknown): Flow<unknown> {
+    const { issue, pull, marker, body, by } = fields(value, [
+        'issue',
+        'pull',
+        'marker',
+        'body',
+        'by',
+    ]);
+    let on: On;
+    if (issue !== undefined && pull === undefined) {
+        on = On.issue(number(issue));
+    } else if (issue === undefined && pull !== undefined) {
+        on = On.pull(number(pull));
+    } else {
+        throw new TypeError('a comment is kept on an issue or a pull request');
+    }
+    const keeping = asked.keepComment(on, text(marker), text(body));
+    const login = optional(by);
+    return login === undefined ? keeping : keeping.by(login);
 }
 
 /** The flow that commits the change `value` names. */
@@ -419,6 +454,17 @@ function written(found: unknown): unknown {
                 }
                 if (item instanceof Entry) {
                     return { path: item.path(), sha: item.sha(), kind: item.kind() };
+                }
+                if (item instanceof Check) {
+                    return {
+                        name: item.name(),
+                        kind: item.kind(),
+                        state: item.state(),
+                        said: item.said(),
+                        url: item.url() ?? null,
+                        description: item.description() ?? null,
+                        allowed_to_fail: item.allowedToFail(),
+                    };
                 }
                 throw new TypeError('an item no vector writes');
             }),
@@ -484,6 +530,12 @@ function written(found: unknown): unknown {
             created: time(found.created()),
             published: time(found.published()),
         };
+    }
+    if (found instanceof Required) {
+        return { checks: found.checks(), pipeline: found.pipeline() };
+    }
+    if (found instanceof Kept) {
+        return { kept: found.name(), comment: written(found.comment()) };
     }
     if (found instanceof Comment) {
         return {

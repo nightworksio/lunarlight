@@ -12,8 +12,8 @@
  *   request, in the header the forge reads, and is never shown.
  * - {@link Repository} is one repository below it, by its path, or a GitLab project by its number
  *   ({@link Api.project}). It lists and reads issues, pull requests, commits and releases, opens
- *   issues and pull requests, publishes releases and comments, and reads and writes the files on
- *   a branch.
+ *   issues and pull requests, publishes releases and comments, reads and writes the files on a
+ *   branch, and reads what CI said of a commit.
  * - Each of those is a {@link Flow} of the http package, here as there: it hands over each request
  *   and reads each answer, so the caller sends them with any client, in Node, in a Worker or in a
  *   test. Its `run`, or {@link run}, drives one with a function that sends a request.
@@ -28,6 +28,14 @@
  *   must tell each write from every other writes something new into each. A {@link Branch} is
  *   read or made from a commit's full sha, and a tree's {@link Entry}s are listed however deep. A
  *   file's content is sent as a `Secret` body, and no JSON of a file or a change shows it.
+ * - {@link Repository.checks} lists a commit's {@link Check}s, GitHub's check runs and then its
+ *   statuses, each read into one {@link CheckState} with the forge's own word kept beside it;
+ *   {@link Repository.requiredChecks} reads what a branch {@link Required}, GitHub's branch
+ *   protection and its rulesets together, each check once; and {@link Repository.keepComment}
+ *   keeps a comment {@link On} an issue or a pull request up to date: the first that carries its
+ *   marker, as an HTML comment, is edited in place or left as it is, and one is made where none is
+ *   within the listing's limits. {@link Keeping.by} takes only a comment the caller's own account
+ *   wrote, as anyone who may comment may write the marker too.
  *
  * Every answer is read as strictly as the Rust crate reads it, and every time is a {@link Moment}
  * to the nanosecond. A refusal is a {@link ForgeError} of the kind it has in every language: a
@@ -48,6 +56,17 @@ export {
 } from './api.ts';
 export { MOST_SAID } from './answer.ts';
 export { Branch } from './branch.ts';
+export {
+    CHECK_KINDS,
+    CHECK_STATES,
+    Check,
+    type CheckKind,
+    type CheckState,
+    Checking,
+    Required,
+    Requiring,
+} from './check.ts';
+export { type KeptAs, Keeping, Kept, On } from './keep.ts';
 export {
     MOST_CHANGED,
     MOST_FILE_PATH,

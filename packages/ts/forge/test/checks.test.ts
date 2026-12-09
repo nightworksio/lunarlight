@@ -1,0 +1,145 @@
+import { describe, expect, test } from 'vitest';
+
+import {
+    Api,
+    CHECK_KINDS,
+    CHECK_STATES,
+    Check,
+    type CheckState,
+    type Forge,
+    ForgeError,
+    type HttpResponse,
+    Kept,
+    type Kind,
+    Listed,
+    On,
+    Required,
+} from '../src/index.ts';
+
+/** A response of `status` and `body`. */
+function response(status: number, body: string): HttpResponse {
+    return { status, headers: [], body };
+}
+
+/** The kind of what `asked` throws, or nothing where it throws nothing. */
+function kindOf(asked: () => unknown): Kind | undefined {
+    try {
+        asked();
+    } catch (error) {
+        if (error instanceof ForgeError) {
+            return error.kind;
+        }
+        throw error;
+    }
+    return undefined;
+}
+
+/** A client that answers each request with the next of `bodies`. */
+function answering(...bodies: string[]): () => Promise<HttpResponse> {
+    return () => Promise.resolve(response(200, bodies.shift() ?? ''));
+}
+
+describe('what CI said', () => {
+    test("each forge's status is read into one state", () => {
+        const states: [Forge, string, boolean, CheckState][] = [
+            ['github', 'success', false, 'passed'],
+            ['github', 'failure', false, 'failed'],
+            ['github', 'error', false, 'failed'],
+            ['github', 'pending', false, 'pending'],
+            ['github', 'skipped', false, 'pending'],
+            ['github', 'warning', false, 'pending'],
+            ['forgejo', 'warning', false, 'passed'],
+            ['forgejo', 'failed', false, 'pending'],
+            ['gitlab', 'skipped', false, 'passed'],
+            ['gitlab', 'failed', true, 'failed'],
+            ['gitlab', 'canceled', false, 'failed'],
+            ['gitlab', 'manual', false, 'pending'],
+            ['gitlab', 'manual', true, 'passed'],
+            ['gitlab', 'failure', false, 'failed'],
+            ['gitlab', 'warning', false, 'pending'],
+        ];
+        for (const [forge, said, allowed, state] of states) {
+            const body =
+                forge === 'gitlab'
+                    ? JSON.stringify([{ name: 'x', status: said, allow_failure: allowed }])
+                    : JSON.stringify({ statuses: [{ context: 'x', state: said }] });
+            const [[check]] = Check.statuses(forge, body);
+            expect([check?.state(), check?.allowedToFail()], `${forge} ${said}`).toEqual([
+                state,
+                allowed,
+            ]);
+        }
+        const [[forgejo]] = Check.statuses(
+            'forgejo',
+            '{"statuses":[{"context":"x","status":"success"}]}',
+        );
+        expect([forgejo?.said(), forgejo?.state()]).toEqual(['success', 'passed']);
+        for (const body of [
+            '{"statuses":[{"context":"x","state":"a","status":"b"}]}',
+            '{"statuses":[{"context":"x"}]}',
+        ]) {
+            expect(kindOf(() => Check.statuses('github', body))).toBe('malformed');
+        }
+        expect(CHECK_STATES).toEqual(['pending', 'passed', 'failed']);
+        expect(CHECK_KINDS).toEqual(['run', 'status']);
+    });
+
+    test('every flow is run with any client', async () => {
+        const checks = await Api.github()
+            .repository('a/b')
+            .checks('main')
+            .run(
+                answering(
+                    '{"check_runs":[{"name":"a","status":"completed","conclusion":"skipped"}]}',
+                    '{"statuses":[]}',
+                ),
+            );
+        expect(checks).toBeInstanceOf(Listed);
+        expect(checks?.items()[0]?.state()).toBe('passed');
+        const required = await Api.codeberg()
+            .repository('a/b')
+            .requiredChecks('main')
+            .run(answering('{"enable_status_check":true,"status_check_contexts":["c"]}'));
+        expect(required).toBeInstanceOf(Required);
+        expect(required?.checks()).toEqual(['c']);
+        expect(new Required().pipeline()).toBe(false);
+        const kept = await Api.gitlab()
+            .repository('a/b')
+            .keepComment(On.issue(1), 'r', 't')
+            .run(answering('[]', '{"id":1,"body":"t","created_at":"2026-01-01T00:00:00Z"}'));
+        expect(kept).toBeInstanceOf(Kept);
+        expect([kept?.name(), kept?.comment().id()]).toEqual(['made', 1]);
+    });
+
+    test('a marker is one an HTML comment holds whole', () => {
+        const github = Api.github().repository('a/b');
+        for (const marker of [
+            '',
+            ' ',
+            'a--b',
+            '-a',
+            'a-',
+            'a<b',
+            'a>b',
+            'a\nb',
+            'a\rb',
+            'm'.repeat(1025),
+        ]) {
+            expect(
+                kindOf(() => github.keepComment(On.issue(1), marker, 't')),
+                marker,
+            ).toBe('bad_name');
+        }
+        expect(kindOf(() => github.keepComment(On.issue(1), 'é'.repeat(513), 't'))).toBe(
+            'bad_name',
+        );
+        expect(github.keepComment(On.issue(1), 'm'.repeat(1024), 't').start().url.expose()).toBe(
+            'https://api.github.com/repos/a/b/issues/1/comments?per_page=100',
+        );
+        expect([On.pull(3).pull, On.pull(3).number]).toEqual([true, 3]);
+        for (const number of [-1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+            expect(kindOf(() => github.keepComment(On.issue(number), 'r', 't'))).toBe('bad_name');
+        }
+        expect(kindOf(() => github.keepComment(On.issue(1), 'r', ' \t'))).toBe('empty');
+    });
+});

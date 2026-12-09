@@ -12,6 +12,7 @@ import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { type Sent, bodyOf } from './body.ts';
 import { Branch, HEADS } from './branch.ts';
+import { Check, Checking, Requiring } from './check.ts';
 import {
     type Change,
     Committing,
@@ -37,6 +38,7 @@ import {
 import { Create, Get } from './flow.ts';
 import { Comment, Commit, Issue, Release } from './items.ts';
 import { PullRequest } from './pull.ts';
+import { Keeping, type On } from './keep.ts';
 import { Listing } from './listing.ts';
 import { trimmedEnd } from './moment.ts';
 
@@ -810,6 +812,87 @@ export class Repository {
     }
 
     /**
+     * The flow that reads every check of the commit `sha`: its check runs and its statuses on
+     * GitHub, each in the order the forge lists them, its statuses elsewhere, the latest of each
+     * name on GitHub and Forgejo and of each job on GitLab. GitHub and Forgejo take a branch or a
+     * tag in place of a commit; GitLab takes a commit's sha alone.
+     *
+     * Each listing is read within the limits a listing is, and what was found is not whole where
+     * either stopped at them.
+     *
+     * @throws {ForgeError} `bad_name` where `sha` is empty, `.` or `..`, or longer than is read
+     */
+    checks(sha: string): Checking {
+        const named = segment(sha);
+        const forge = this.forge();
+        const size = this.#size();
+        const runs =
+            forge === 'github'
+                ? new Listing(
+                      this,
+                      `${this.#url}/commits/${named}/check-runs?per_page=${String(size)}`,
+                      (_, body) => Check.runs(body),
+                  )
+                : undefined;
+        let tail = `/commits/${named}/status?per_page=${String(size)}`;
+        if (forge === 'gitlab') {
+            tail = `/repository/commits/${named}/statuses?per_page=${String(size)}`;
+        } else if (forge === 'forgejo') {
+            tail = `/commits/${named}/status?limit=${String(size)}`;
+        }
+        return new Checking(
+            runs,
+            new Listing(this, this.#url + tail, (on, body) => Check.statuses(on, body)),
+        );
+    }
+
+    /**
+     * The flow that reads what the branch `name` requires of a pull request into it before it is
+     * merged.
+     *
+     * @throws {ForgeError} `bad_name` where `name` is empty, `.` or `..`, or longer than is read
+     */
+    requiredChecks(name: string): Requiring {
+        const named = segment(name);
+        const branch =
+            this.forge() === 'gitlab' ? `/repository/branches/${named}` : `/branches/${named}`;
+        const first = `${this.#url}/rules/branches/${named}?per_page=${String(this.#size())}`;
+        const rules = new Listing(this, first, (_, body) => Requiring.rules(body));
+        return new Requiring(this, this.#get(branch), rules);
+    }
+
+    /**
+     * The flow that keeps the comment `marker` names on what it is `on` up to date with `text`,
+     * which is written with the marker after it.
+     *
+     * @throws {ForgeError} `empty` where `text` is blank, and `bad_name` where the number is not a
+     *   whole number of none or more, or is larger than {@link MOST_NUMBER}, or the marker is
+     *   blank, longer than {@link MOST_NAME}, on more than one line, holds `--`, `<` or `>`, or
+     *   starts or ends with `-`
+     */
+    keepComment(on: On, marker: string, text: string): Keeping {
+        if (blank(text)) {
+            throw new ForgeError('empty');
+        }
+        const number = numbered(on.number);
+        if (!marked(marker)) {
+            throw new ForgeError('bad_name');
+        }
+        const forge = this.forge();
+        const size = String(this.#size());
+        let tail = `/issues/${number}/comments?per_page=${size}`;
+        if (forge === 'gitlab') {
+            const notes = on.pull ? 'merge_requests' : 'issues';
+            tail = `/${notes}/${number}/notes?sort=asc&order_by=created_at&per_page=${size}`;
+        } else if (forge === 'forgejo') {
+            tail = `/issues/${number}/comments`;
+        }
+        const line = `<!-- ${marker} -->`;
+        const list = new Listing(this, this.#url + tail, (at, body) => Comment.page(at, body));
+        return new Keeping(this, on, line, `${text}\n\n${line}`, list);
+    }
+
+    /**
      * The one request that writes `change` on `branch`, where the forge takes it whole; on GitHub,
      * of its first file alone, which is all it writes where it is the one file the change writes.
      */
@@ -899,6 +982,22 @@ function numbered(number: number): string {
         throw new ForgeError('bad_name');
     }
     return String(number);
+}
+
+/**
+ * Whether `marker` may be written inside an HTML comment, and found there alone: a line of no more
+ * than {@link MOST_NAME} bytes, not blank, that neither holds `--`, `<` or `>` nor starts or ends
+ * with `-`, any of which would end the comment early or leave it open.
+ */
+function marked(marker: string): boolean {
+    return (
+        !blank(marker) &&
+        utf8(marker).length <= MOST_NAME &&
+        !marker.includes('--') &&
+        !marker.startsWith('-') &&
+        !marker.endsWith('-') &&
+        !/[<>\n\r]/u.test(marker)
+    );
 }
 
 /** Whether `text` holds nothing but white space. */

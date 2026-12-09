@@ -5,11 +5,13 @@ import type { Node } from '@nightworksio/lunarlight-json';
 
 import { Account, type Page, Person, paged } from './account.ts';
 import type { Forge, State } from './forge.ts';
+import type { End } from './listing.ts';
 import type { Moment } from './moment.ts';
 import {
     at,
     atAny,
     flag,
+    items,
     labels,
     listed,
     malformed,
@@ -577,11 +579,33 @@ export class Comment {
      * @internal
      */
     static one(forge: Forge, body: string): Comment {
+        return Comment.read(forge, root(body))[0];
+    }
+
+    /**
+     * The comments one page of `forge`'s comments on an issue or a pull request lists, oldest
+     * first, GitLab's notes the system wrote of what was done left out; how many it lists in all;
+     * and where the listing stands after it. Forgejo answers every comment in one page, as it pages
+     * none of them, and so it is the last.
+     *
+     * @internal
+     */
+    static page(forge: Forge, body: string): readonly [readonly Comment[], number, End] {
+        const nodes = items(root(body));
+        const comments = nodes
+            .map((node) => Comment.read(forge, node))
+            .filter(([, system]) => !system)
+            .map(([comment]) => comment);
+        return [comments, nodes.length, forge === 'forgejo' ? 'last' : 'paged'];
+    }
+
+    /** The comment `node` describes, as `forge` writes one, and whether it is a note GitLab's system wrote. */
+    static read(forge: Forge, node: Node): readonly [Comment, boolean] {
         const gitlab = forge === 'gitlab';
         const found = members(
-            root(body),
+            node,
             gitlab
-                ? ['id', 'body', 'author', 'created_at']
+                ? ['id', 'body', 'author', 'created_at', 'system']
                 : ['id', 'body', 'user', 'html_url', 'created_at'],
         );
         const read = {
@@ -591,7 +615,15 @@ export class Comment {
             url: gitlab ? undefined : maybeText(found, 'html_url'),
             created: text(found, 'created_at'),
         };
-        return new Comment(read.id, read.text ?? '', read.author, read.url, at(read.created));
+        const system = gitlab && flag(found, 'system');
+        const comment = new Comment(
+            read.id,
+            read.text ?? '',
+            read.author,
+            read.url,
+            at(read.created),
+        );
+        return [comment, system];
     }
 
     /** Its id, the forge's own. */
