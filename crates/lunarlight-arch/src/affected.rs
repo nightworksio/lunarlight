@@ -7,10 +7,12 @@
 //! those, which a change reaches no further since a crate's tests are no part
 //! of what depends on it; a crate whose code changed, or its vectors,
 //! reaches the component's packages in the other languages; and a package
-//! reaches every package that requires it. A file that every check reads,
-//! such as the lockfile, the toolchain, CI itself or the vectors' format,
-//! reaches everything, and so does a file this module does not know, since
-//! a check that is passed over by mistake passes unseen.
+//! reaches every package that requires it. Any of those, and the
+//! specification, reaches the crate of the architecture rules, which read
+//! them all. A file that every check reads, such as the lockfile, the
+//! toolchain, CI itself or the vectors' format, reaches everything, and so
+//! does a file this module does not know, since a check that is passed over
+//! by mistake passes unseen.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -43,6 +45,15 @@ const SHARED_DIRECTORIES: [&str; 9] = [
     "packages/php/tools/",
     "packages/ts/tools/",
 ];
+
+/// The prose the architecture rules read beside the code: the specification,
+/// whose diagram and headings they hold to the table.
+const READ_BY_THE_RULES: [&str; 2] = ["SPEC.md", ".docs/spec/"];
+
+/// The crate whose suite holds the architecture rules, which read every
+/// crate's sources, every vector and every package's manifest: whatever a
+/// change reaches, it reaches this crate too.
+const RULES: &str = env!("CARGO_PKG_NAME");
 
 /// The directories no check reads: prose, and the notes beside the
 /// repository.
@@ -146,6 +157,7 @@ pub fn reached(paths: &[&str], graph: &Graph) -> Reach {
     let mut php = BTreeSet::new();
     let mut ts = BTreeSet::new();
     let mut components = BTreeSet::new();
+    let mut rules = false;
     for path in paths {
         if SHARED_FILES.contains(path)
             || SHARED_DIRECTORIES
@@ -153,6 +165,13 @@ pub fn reached(paths: &[&str], graph: &Graph) -> Reach {
                 .any(|directory| path.starts_with(directory))
         {
             return Reach::Everything;
+        }
+        if READ_BY_THE_RULES
+            .iter()
+            .any(|entry| path.starts_with(entry))
+        {
+            rules = true;
+            continue;
         }
         let prose = !path.contains('/')
             && Path::new(path)
@@ -182,6 +201,7 @@ pub fn reached(paths: &[&str], graph: &Graph) -> Reach {
         } else {
             return Reach::Everything;
         }
+        rules = true;
     }
     let code = dependants(&graph.crates, crates);
     let crates: BTreeSet<String> = graph
@@ -196,6 +216,11 @@ pub fn reached(paths: &[&str], graph: &Graph) -> Reach {
     // change to them reaches that crate and none that depends on it.
     let crates: BTreeSet<String> = crates
         .into_iter()
+        .chain(
+            rules
+                .then(|| RULES.to_owned())
+                .filter(|name| graph.crates.contains_key(name)),
+        )
         .chain(
             components
                 .iter()

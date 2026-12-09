@@ -28,6 +28,7 @@ fn small() -> Graph {
             ),
             ("lunarlight-glob", &[]),
             ("lunarlight-testkit", &["lunarlight-glob"]),
+            ("lunarlight-arch", &[]),
         ]),
         tests: map(&[
             ("lunarlight-http", &["lunarlight-testkit"]),
@@ -54,7 +55,7 @@ fn a_crate_reaches_what_depends_on_it_and_their_packages_and_vectors() {
     assert_eq!(
         reached(&["crates/lunarlight-http/src/lib.rs"], &small()),
         some(
-            &["lunarlight-http", "lunarlight-webhook"],
+            &["lunarlight-arch", "lunarlight-http", "lunarlight-webhook"],
             &["webhook"],
             &["webhook"],
             &["webhook"]
@@ -63,7 +64,12 @@ fn a_crate_reaches_what_depends_on_it_and_their_packages_and_vectors() {
     assert_eq!(
         reached(&["crates/lunarlight-secret/src/lib.rs"], &small()),
         some(
-            &["lunarlight-http", "lunarlight-secret", "lunarlight-webhook"],
+            &[
+                "lunarlight-arch",
+                "lunarlight-http",
+                "lunarlight-secret",
+                "lunarlight-webhook"
+            ],
             &["secret", "webhook"],
             &["secret", "webhook"],
             &["webhook"]
@@ -76,7 +82,12 @@ fn a_crate_reaches_the_tests_that_use_it_and_no_further() {
     assert_eq!(
         reached(&["crates/lunarlight-glob/src/lib.rs"], &small()),
         some(
-            &["lunarlight-glob", "lunarlight-http", "lunarlight-testkit"],
+            &[
+                "lunarlight-arch",
+                "lunarlight-glob",
+                "lunarlight-http",
+                "lunarlight-testkit"
+            ],
             &["glob"],
             &[],
             &["glob"]
@@ -89,7 +100,7 @@ fn a_component_s_vectors_reach_its_crate_and_packages_alone() {
     assert_eq!(
         reached(&["vectors/webhook/a.json"], &small()),
         some(
-            &["lunarlight-webhook"],
+            &["lunarlight-arch", "lunarlight-webhook"],
             &["webhook"],
             &["webhook"],
             &["webhook"]
@@ -101,11 +112,11 @@ fn a_component_s_vectors_reach_its_crate_and_packages_alone() {
 fn a_package_reaches_the_packages_that_require_it() {
     assert_eq!(
         reached(&["packages/php/secret/src/Secret.php"], &small()),
-        some(&[], &["secret", "webhook"], &[], &[])
+        some(&["lunarlight-arch"], &["secret", "webhook"], &[], &[])
     );
     assert_eq!(
         reached(&["packages/ts/webhook/src/index.ts"], &small()),
-        some(&[], &[], &["webhook"], &[])
+        some(&["lunarlight-arch"], &[], &["webhook"], &[])
     );
 }
 
@@ -129,6 +140,20 @@ fn a_file_every_check_reads_or_one_not_known_reaches_everything() {
             "{path}"
         );
     }
+}
+
+#[test]
+fn the_specification_reaches_the_crate_of_the_rules_alone() {
+    for path in ["SPEC.md", ".docs/spec/l0.md"] {
+        assert_eq!(
+            reached(&[path], &small()),
+            some(&["lunarlight-arch"], &[], &[], &[]),
+            "{path}"
+        );
+    }
+    let mut without = small();
+    without.crates.remove("lunarlight-arch");
+    assert_eq!(reached(&["SPEC.md"], &without), some(&[], &[], &[], &[]));
 }
 
 #[test]
@@ -273,6 +298,6 @@ fn a_crate_named_for_no_component_reaches_no_package() {
         .insert("bridge".to_owned(), set(&["lunarlight-secret"]));
     assert_eq!(
         reached(&["crates/bridge/src/lib.rs"], &graph),
-        some(&["bridge"], &[], &[], &[])
+        some(&["bridge", "lunarlight-arch"], &[], &[], &[])
     );
 }
