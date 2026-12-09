@@ -289,11 +289,17 @@ final class Walker
         return $at + 1;
     }
 
-    /** The column of byte `at`: how many bytes stand before it on its line. */
+    /**
+     * The column of byte `at`: how many bytes stand before it on its line, past a byte order mark
+     * that starts the line, which is no part of it to the parser.
+     */
     private static function column(#[SensitiveParameter] string $text, int $at): int
     {
         $before = substr($text, 0, $at);
         $line = max((int) strrpos("\n" . $before, "\n"), (int) strrpos("\n" . $before, "\r"));
+        while (substr($before, $line, 3) === "\u{FEFF}") {
+            $line += 3;
+        }
 
         return $at - $line;
     }
