@@ -4,6 +4,7 @@ use lunarlight_crypto::{AGREED_LENGTH, BoxPublicKey, PublicKey};
 
 use super::*;
 use crate::FakeCrypto;
+use crate::conformance::Failures;
 use crate::testing::finished;
 
 /// One way an implementation of the ports is written wrong.
@@ -13,10 +14,25 @@ enum Flaw {
     SignsWithAnyKey,
     /// It refuses such a key as an algorithm it does not carry out.
     RefusesAsUnsupported,
+    /// It refuses a key of another kind without naming it.
+    NamesNoWrongKey,
+    /// It signs under ECDSA with a private key of any kind.
+    SignsUnderEcdsaWithAnyKey,
+    /// It answers a check under a key of another kind as a signature that
+    /// does not hold.
+    ChecksWithAnyKey,
     /// It holds every signature it is asked about.
     HoldsAnything,
+    /// It checks a signature by a shared key under a key of its own.
+    HoldsUnderAnyKey,
+    /// It holds a signature with its first or its last byte changed.
+    HoldsAnEndChanged,
+    /// It holds a signature by a public key too short to be one.
+    HoldsUnreadable,
     /// It leaves the last byte off a signature.
     SignsShort,
+    /// It leaves the last byte off a signature by a private key.
+    SignsPrivateShort,
     /// It signs one message another way each time.
     SignsAtRandom,
     /// It opens a value for whatever purpose and data it is asked.
@@ -25,6 +41,10 @@ enum Flaw {
     SealsAlike,
     /// It writes a byte after a sealed value.
     SealsLonger,
+    /// It writes the value as it is between the nonce and the tag.
+    SealsInTheClear,
+    /// It opens a sealed value with a byte after it.
+    OpensLonger,
     /// It opens a sealed value too short to be one as nothing.
     OpensTheCut,
     /// It refuses to open without naming the key.
@@ -37,16 +57,33 @@ enum Flaw {
     BoxOpensForAnyKey,
     /// It opens a box too short to be one as nothing.
     BoxOpensTheCut,
+    /// It opens a box with a byte after its value.
+    BoxOpensLonger,
     /// It agrees a secret with the other side's half alone.
     AgreesAlone,
     /// It takes a scalar outside the curve as another.
     TakesAnyScalar,
     /// It answers another public half each time.
     HalvesDiffer,
+    /// It answers one public half for every key.
+    OneHalf,
     /// It opens a push message for whatever browser it is asked.
     PushOpensForAnyBrowser,
+    /// It opens a push message under whatever auth secret it is asked.
+    PushOpensUnderAnyAuth,
+    /// It opens a push message with a byte after it.
+    PushOpensLonger,
+    /// It writes a byte after a push message.
+    PushSealsLonger,
+    /// It writes another record size in a push message's header.
+    NamesAnotherRecordSize,
     /// It pads a push message by a byte more than the padding asked for.
     PadsMore,
+    /// It pads a push message only as far as the most a push holds.
+    PadsWhatFits,
+    /// It adds the padding to the message's length with wrapping, so a
+    /// padding past every length is none.
+    WrapsPadding,
     /// It refuses a message too long as one it cannot seal.
     TooLongAsUnsealable,
     /// It opens a push message too short to be one as nothing.
@@ -55,6 +92,12 @@ enum Flaw {
     CodesAlike,
     /// It codes in records it cannot write as the fewest it can.
     CodesAnyCoding,
+    /// It codes under the first 255 bytes of a longer key id.
+    CodesLongKeyIds,
+    /// It codes under no key id whatever it is asked.
+    CodesUnderNoKeyId,
+    /// It opens a coded body with a byte after it.
+    CodedOpensLonger,
     /// It leaves all but the first bytes off a coded body.
     CodesShort,
     /// It opens what it cannot open as nothing.
@@ -91,9 +134,21 @@ impl Signer for Flawed {
             Err(CryptoError::WrongKey { algorithm, .. }) if self.is(Flaw::RefusesAsUnsupported) => {
                 return Err(CryptoError::Unsupported { algorithm });
             }
+            Err(CryptoError::WrongKey { algorithm, .. }) if self.is(Flaw::NamesNoWrongKey) => {
+                return Err(CryptoError::WrongKey {
+                    algorithm,
+                    name: None,
+                });
+            }
+            Err(CryptoError::WrongKey {
+                algorithm: Algorithm::EcdsaP256Sha256,
+                ..
+            }) if self.is(Flaw::SignsUnderEcdsaWithAnyKey) => vec![0; 64],
             signed => signed?,
         };
-        if self.is(Flaw::SignsShort) {
+        if self.is(Flaw::SignsShort)
+            || (self.is(Flaw::SignsPrivateShort) && matches!(key, SigningKey::Private(_)))
+        {
             signed.pop();
         }
         if self.is(Flaw::SignsAtRandom) {
@@ -115,11 +170,29 @@ impl Verifier for Flawed {
         message: &[u8],
         signature: &[u8],
     ) -> Result<bool, CryptoError> {
+        let own = shared("HMAC_KEY", b"lunarlight-conformance-key").unwrap();
+        let key = match key {
+            VerifyingKey::Shared(_) if self.is(Flaw::HoldsUnderAnyKey) => {
+                VerifyingKey::Shared(&own)
+            }
+            VerifyingKey::Public(_) if self.is(Flaw::HoldsUnreadable) && signature.len() < 2 => {
+                return Ok(true);
+            }
+            key => key,
+        };
         match self.0.verify(algorithm, key, message, signature).await {
             Err(CryptoError::WrongKey { algorithm, .. }) if self.is(Flaw::RefusesAsUnsupported) => {
                 Err(CryptoError::Unsupported { algorithm })
             }
+            Err(CryptoError::WrongKey { .. }) if self.is(Flaw::ChecksWithAnyKey) => Ok(false),
             Ok(_) if self.is(Flaw::HoldsAnything) => Ok(true),
+            Ok(false) if self.is(Flaw::HoldsAnEndChanged) => {
+                let last = signature.len().saturating_sub(1);
+                let first = changed(signature, 0);
+                let end = changed(signature, last);
+                Ok(self.0.verify(algorithm, key, message, &first).await?
+                    || self.0.verify(algorithm, key, message, &end).await?)
+            }
             verified => verified,
         }
     }
@@ -138,6 +211,9 @@ impl Sealer for Flawed {
         let mut sealed = self.0.seal(key, sealing, plain).await?;
         if self.is(Flaw::SealsLonger) {
             sealed.push(0);
+        }
+        if self.is(Flaw::SealsInTheClear) {
+            sealed[NONCE_LENGTH..sum(&[NONCE_LENGTH, plain.len()])].copy_from_slice(plain);
         }
         Ok(sealed)
     }
@@ -163,12 +239,13 @@ impl Sealer for Flawed {
         } else {
             sealed
         };
-        match self.0.open(key, sealing, sealed).await {
+        let opened = match self.0.open(key, sealing, sealed).await {
             Err(CryptoError::Unsealed { .. }) if self.is(Flaw::NamesNoKey) => {
                 Err(CryptoError::Unsealed { name: None })
             }
             opened => opened,
-        }
+        };
+        longer(opened, self.is(Flaw::OpensLonger))
     }
 }
 
@@ -205,12 +282,29 @@ impl BoxSealer for Flawed {
         } else {
             sealed
         };
-        self.0.open_box(key, sealed).await
+        longer(
+            self.0.open_box(key, sealed).await,
+            self.is(Flaw::BoxOpensLonger),
+        )
     }
 
     async fn box_public(&self, key: &BoxPrivateKey) -> Result<BoxPublicKey, CryptoError> {
         self.0.box_public(key).await
     }
+}
+
+/// `opened` with a byte after it where `longer` says so.
+fn longer(
+    opened: Result<Secret<Vec<u8>>, CryptoError>,
+    longer: bool,
+) -> Result<Secret<Vec<u8>>, CryptoError> {
+    let mut opened = opened?;
+    if longer {
+        let mut bytes = opened.expose().clone();
+        bytes.push(0);
+        opened = Secret::new(bytes);
+    }
+    Ok(opened)
 }
 
 impl Flawed {
@@ -245,6 +339,9 @@ impl KeyAgreement for Flawed {
                 .agreement_public(&scalar_key([self.counted(); 32]).unwrap())
                 .await;
         }
+        if self.is(Flaw::OneHalf) {
+            return self.0.agreement_public(&scalar_key([1; 32]).unwrap()).await;
+        }
         self.0.agreement_public(&self.taken(key).await).await
     }
 }
@@ -258,15 +355,26 @@ impl PushSealer for Flawed {
     ) -> Result<Vec<u8>, CryptoError> {
         let padding = if self.is(Flaw::PadsMore) && padding > 0 {
             padding.saturating_add(1)
+        } else if self.is(Flaw::PadsWhatFits) && plain.len() <= MOST_PUSH_BYTES {
+            padding.min(MOST_PUSH_BYTES.saturating_sub(plain.len()))
+        } else if self.is(Flaw::WrapsPadding) && plain.len().checked_add(padding).is_none() {
+            0
         } else {
             padding
         };
-        match self.0.seal_push(to, plain, padding).await {
+        let mut sealed = match self.0.seal_push(to, plain, padding).await {
             Err(CryptoError::TooLong { .. }) if self.is(Flaw::TooLongAsUnsealable) => {
-                Err(CryptoError::Unsealable { name: None })
+                return Err(CryptoError::Unsealable { name: None });
             }
-            sealed => sealed,
+            sealed => sealed?,
+        };
+        if self.is(Flaw::PushSealsLonger) {
+            sealed.push(0);
         }
+        if self.is(Flaw::NamesAnotherRecordSize) {
+            sealed[SALT_LENGTH..SALT_LENGTH + 4].copy_from_slice(&4095_u32.to_be_bytes());
+        }
+        Ok(sealed)
     }
 
     async fn open_push(
@@ -282,7 +390,16 @@ impl PushSealer for Flawed {
             let receiver = agreement_key("RECEIVER", RECEIVER).unwrap();
             return self.0.open_push(&receiver, auth, sealed).await;
         }
-        self.0.open_push(key, auth, sealed).await
+        if self.is(Flaw::PushOpensUnderAnyAuth) {
+            return self
+                .0
+                .open_push(key, &super::auth(7).unwrap(), sealed)
+                .await;
+        }
+        longer(
+            self.0.open_push(key, auth, sealed).await,
+            self.is(Flaw::PushOpensLonger),
+        )
     }
 
     async fn seal_coded(
@@ -297,6 +414,11 @@ impl PushSealer for Flawed {
         let coding = if self.is(Flaw::CodesAnyCoding) {
             let key_id = coding.key_id.get(..255).unwrap_or(coding.key_id);
             Coding::new(coding.record_size.max(18), key_id)
+        } else if self.is(Flaw::CodesLongKeyIds) {
+            let key_id = coding.key_id.get(..255).unwrap_or(coding.key_id);
+            Coding::new(coding.record_size, key_id)
+        } else if self.is(Flaw::CodesUnderNoKeyId) {
+            Coding::new(coding.record_size, b"")
         } else {
             coding
         };
@@ -314,13 +436,13 @@ impl PushSealer for Flawed {
     ) -> Result<Secret<Vec<u8>>, CryptoError> {
         match self.0.open_coded(key, sealed).await {
             Err(_) if self.is(Flaw::OpensAnything) => Ok(Secret::new(vec![])),
-            opened => opened,
+            opened => longer(opened, self.is(Flaw::CodedOpensLonger)),
         }
     }
 }
 
-/// The names of the cases every suite fails for `flawed`.
-fn failed(flawed: &Flawed) -> Vec<String> {
+/// What every suite fails for `flawed`.
+fn failures(flawed: &Flawed) -> Vec<Failures> {
     [
         finished(signing_conformance().run(flawed)),
         finished(sealer_conformance().run(flawed)),
@@ -330,8 +452,15 @@ fn failed(flawed: &Flawed) -> Vec<String> {
     ]
     .into_iter()
     .filter_map(Result::err)
-    .flat_map(|failures| failures.cases().map(str::to_owned).collect::<Vec<_>>())
     .collect()
+}
+
+/// The names of the cases every suite fails for `flawed`.
+fn failed(flawed: &Flawed) -> Vec<String> {
+    failures(flawed)
+        .iter()
+        .flat_map(|failures| failures.cases().map(str::to_owned).collect::<Vec<_>>())
+        .collect()
 }
 
 /// The fake passes again and again, so a second run over what a first
@@ -356,6 +485,9 @@ const CHANGED_BOX: &str = "a changed or cut box does not open";
 const EXPECTED: &[(Flaw, &[&str])] = &[
     (Flaw::SignsWithAnyKey, &[WRONG_KEY]),
     (Flaw::RefusesAsUnsupported, &[WRONG_KEY]),
+    (Flaw::NamesNoWrongKey, &[WRONG_KEY]),
+    (Flaw::SignsUnderEcdsaWithAnyKey, &[WRONG_KEY]),
+    (Flaw::ChecksWithAnyKey, &[WRONG_KEY]),
     (
         Flaw::HoldsAnything,
         &[
@@ -365,7 +497,26 @@ const EXPECTED: &[(Flaw, &[&str])] = &[
         ],
     ),
     (
+        Flaw::HoldsUnderAnyKey,
+        &["a signature by a shared key holds for its message and its key alone"],
+    ),
+    (
+        Flaw::HoldsAnEndChanged,
+        &[
+            "a signature by a shared key holds for its message and its key alone",
+            "a signature by a private key holds under its public half alone",
+        ],
+    ),
+    (
+        Flaw::HoldsUnreadable,
+        &["a signature that cannot be read does not hold"],
+    ),
+    (
         Flaw::SignsShort,
+        &["a signature is as long as its algorithm writes it"],
+    ),
+    (
+        Flaw::SignsPrivateShort,
         &["a signature is as long as its algorithm writes it"],
     ),
     (
@@ -386,6 +537,14 @@ const EXPECTED: &[(Flaw, &[&str])] = &[
             "a sealed value is a nonce the value and a tag",
             CHANGED_VALUE,
         ],
+    ),
+    (
+        Flaw::SealsInTheClear,
+        &["a sealed value is a nonce the value and a tag"],
+    ),
+    (
+        Flaw::OpensLonger,
+        &["a sealed value opens under its key for its purpose and its data"],
     ),
     (Flaw::OpensTheCut, &[CHANGED_VALUE]),
     (
@@ -409,6 +568,10 @@ const EXPECTED: &[(Flaw, &[&str])] = &[
     ),
     (Flaw::BoxOpensTheCut, &[CHANGED_BOX]),
     (
+        Flaw::BoxOpensLonger,
+        &["a box opens under the key it was sealed for"],
+    ),
+    (
         Flaw::AgreesAlone,
         &[
             "two keys agree one secret whichever side asks",
@@ -420,6 +583,26 @@ const EXPECTED: &[(Flaw, &[&str])] = &[
         &["a scalar that is zero or not below the order is refused"],
     ),
     (Flaw::HalvesDiffer, &["a public half is the same each time"]),
+    (
+        Flaw::OneHalf,
+        &["two keys agree one secret whichever side asks"],
+    ),
+    (
+        Flaw::PushOpensUnderAnyAuth,
+        &["a push message opens for its browser alone"],
+    ),
+    (
+        Flaw::PushOpensLonger,
+        &["a push message opens for its browser alone"],
+    ),
+    (
+        Flaw::PushSealsLonger,
+        &["a push message is one record under a header that names its key"],
+    ),
+    (
+        Flaw::NamesAnotherRecordSize,
+        &["a push message is one record under a header that names its key"],
+    ),
     (
         Flaw::PushOpensForAnyBrowser,
         &["a push message opens for its browser alone"],
@@ -433,6 +616,14 @@ const EXPECTED: &[(Flaw, &[&str])] = &[
         &["a message past the most a push holds is too long"],
     ),
     (
+        Flaw::PadsWhatFits,
+        &["a message past the most a push holds is too long"],
+    ),
+    (
+        Flaw::WrapsPadding,
+        &["a message past the most a push holds is too long"],
+    ),
+    (
         Flaw::PushOpensTheCut,
         &["a changed or cut push message does not open"],
     ),
@@ -443,6 +634,18 @@ const EXPECTED: &[(Flaw, &[&str])] = &[
     (
         Flaw::CodesAnyCoding,
         &["a coding the header cannot write is uncodable"],
+    ),
+    (
+        Flaw::CodesLongKeyIds,
+        &["a coding the header cannot write is uncodable"],
+    ),
+    (
+        Flaw::CodesUnderNoKeyId,
+        &["a body is coded under a header of its salt record size and key id"],
+    ),
+    (
+        Flaw::CodedOpensLonger,
+        &["a coded body opens under its keying material alone"],
     ),
     (Flaw::CodesShort, &["records swapped or cut do not open"]),
     (
@@ -464,6 +667,78 @@ fn each_flaw_fails_the_case_that_is_about_it() {
                 "{flaw:?} did not fail \"{case}\": {failed:?}"
             );
         }
+    }
+}
+
+/// Where a case checks several things, the flaws that pass the first
+/// checks of their case, and what each case says it found.
+const SAID: &[(Flaw, &str)] = &[
+    (Flaw::NamesNoWrongKey, "a shared key signed under Ed25519"),
+    (
+        Flaw::SignsUnderEcdsaWithAnyKey,
+        "an RSA key signed under ECDSA",
+    ),
+    (
+        Flaw::ChecksWithAnyKey,
+        "a shared key checked a signature under RSA",
+    ),
+    (
+        Flaw::HoldsUnderAnyKey,
+        "a signature holds under another key",
+    ),
+    (Flaw::HoldsAnEndChanged, "a changed signature holds"),
+    (
+        Flaw::HoldsUnreadable,
+        "a signature that cannot be read holds",
+    ),
+    (Flaw::SignsPrivateShort, "a signature is of another length"),
+    (Flaw::SealsInTheClear, "a sealed value shows the value"),
+    (Flaw::OpensLonger, "a sealed value opened as another"),
+    (Flaw::BoxOpensLonger, "a box opened as another value"),
+    (Flaw::OneHalf, "two keys have one public half"),
+    (
+        Flaw::PushOpensUnderAnyAuth,
+        "a push message opened under another auth secret",
+    ),
+    (Flaw::PushOpensLonger, "a push message opened as another"),
+    (
+        Flaw::PushSealsLonger,
+        "a push message is not one record of the message, its delimiter and its tag",
+    ),
+    (
+        Flaw::NamesAnotherRecordSize,
+        "a push message's header names another record size",
+    ),
+    (
+        Flaw::PadsWhatFits,
+        "a message padded past the most a push holds was sealed",
+    ),
+    (
+        Flaw::WrapsPadding,
+        "a message padded past every length was sealed",
+    ),
+    (
+        Flaw::CodesLongKeyIds,
+        "a body was coded under a key id of 256 bytes",
+    ),
+    (
+        Flaw::CodesUnderNoKeyId,
+        "a coded body's header is not its record size and its key id",
+    ),
+    (Flaw::CodedOpensLonger, "a coded body opened as another"),
+];
+
+#[test]
+fn a_flaw_past_the_first_checks_of_its_case_fails_the_check_about_it() {
+    for &(flaw, said) in SAID {
+        let failures: Vec<String> = failures(&Flawed::new(flaw))
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        assert!(
+            failures.iter().any(|failures| failures.contains(said)),
+            "{flaw:?} did not say \"{said}\": {failures:?}"
+        );
     }
 }
 
