@@ -1,0 +1,30 @@
+[package]
+name = "lunarlight-bridge"
+description = "The engines of Lunarlight as one surface of JSON and bytes, which every binding to another language is a layer over"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+# One feature per component, one per layer that turns on the components of
+# that layer it carries (SPEC 2.3, ADR-0011), and one per part of a
+# component that a binding may leave out, named `<component>-<part>` after
+# the component's own feature. The default is all of them, so the suite,
+# clippy and the coverage floor read every line; a binding over the bridge
+# turns on what it carries.
+[features]
+default = []
+
+[dependencies]
+serde = { workspace = true, features = ["derive", "std"] }
+# A value is read as deep as a package hands one over, which is deeper than
+# serde_json's own bound: redact measures it first. A number is read to its
+# last bit, as `JSON.parse` reads it, so what crosses is the number the host
+# wrote.
+serde_json = { workspace = true, features = ["float_roundtrip", "unbounded_depth"] }
+
+[lints]
+workspace = true

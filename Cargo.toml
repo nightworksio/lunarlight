@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "bindings/wasm"]
+members = ["crates/*", "bindings/bridge", "bindings/wasm"]
 # The fuzz harness is its own workspace: it builds on nightly with a sanitizer
 # and must not inherit the lints below, since reaching a panic is its purpose.
 # So is the PHP extension, `bindings/php`: it builds against a PHP and
@@ -28,6 +28,9 @@ publish = false
 lunarlight-activitypub = { path = "crates/lunarlight-activitypub" }
 lunarlight-aws = { path = "crates/lunarlight-aws" }
 lunarlight-backoff = { path = "crates/lunarlight-backoff" }
+# The surface the bindings to other languages are layers over. Without its
+# default features: a binding turns on the components it carries.
+lunarlight-bridge = { path = "bindings/bridge", default-features = false }
 lunarlight-cassette = { path = "crates/lunarlight-cassette" }
 lunarlight-ci = { path = "crates/lunarlight-ci" }
 lunarlight-clock = { path = "crates/lunarlight-clock" }

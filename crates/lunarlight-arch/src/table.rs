@@ -51,8 +51,11 @@ pub enum Layer {
     /// may name it.
     Umbrella,
     /// Above the umbrella: the bindings that carry the engines to another
-    /// language, `php` for PHP and `wasm` for JavaScript hosts. They may
-    /// name any component and the umbrella, and no component names them.
+    /// language, `php` for PHP and `wasm` for JavaScript hosts, and
+    /// `bridge`, the surface of JSON and bytes that a binding to any other
+    /// language is a layer over. They may name any component and the
+    /// umbrella, and no component names them; a binding names `bridge`
+    /// where its row says so.
     Bindings,
     /// Above the bindings: the programs that run the components to prove
     /// them, which are the fuzz targets and the probes that answer for Rust
@@ -351,6 +354,10 @@ pub const COMPONENTS: &[Component] = &[
         readme_by_hand: true,
         ..Row::new("lunarlight-php", Layer::Bindings, Role::Host)
     },
+    // The engines as one surface of JSON and bytes, which a binding to any
+    // other language is a layer over. Plain Rust, built and tested with the
+    // workspace on the host, and its README is its crate doc.
+    Row::new(BRIDGE, Layer::Bindings, Role::Host),
     // The engines as one WebAssembly module: glue to a JavaScript host,
     // built and run there by its own step rather than as a core crate.
     // Its README is written by hand, as the PHP extension's is.
@@ -422,6 +429,10 @@ pub const CARRIERS: Carriers<Layer> = Carriers {
             whole: false,
         },
         Carrier {
+            name: BRIDGE,
+            whole: false,
+        },
+        Carrier {
             name: "lunarlight-wasm",
             whole: false,
         },
@@ -434,6 +445,10 @@ pub const CARRIERS: Carriers<Layer> = Carriers {
 
 /// The feature of a component that converts its errors into a `Problem`.
 const PROBLEM_FEATURE: &str = "problem";
+
+/// The surface of JSON and bytes the bindings to other languages are
+/// layers over.
+const BRIDGE: &str = "lunarlight-bridge";
 
 /// The crate that writes every port's plumbing.
 const PORT: &str = "lunarlight-port";
@@ -881,6 +896,7 @@ mod tests {
             hosts,
             [
                 "lunarlight-php",
+                "lunarlight-bridge",
                 "lunarlight-wasm",
                 "lunarlight",
                 "lunarlight-fuzz",
@@ -1045,6 +1061,7 @@ mod tests {
             [
                 ("lunarlight", true),
                 ("lunarlight-php", false),
+                ("lunarlight-bridge", false),
                 ("lunarlight-wasm", false)
             ]
         );

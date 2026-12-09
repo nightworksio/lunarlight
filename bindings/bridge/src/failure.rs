@@ -1,0 +1,126 @@
+//! What the surface answers where an engine does not.
+
+use std::fmt;
+
+use serde_json::{Map, Value, json};
+
+/// Why an engine did not answer, as a host is told it.
+///
+/// `kind` is the engine's own kind, the name the vectors expect and every
+/// language shares, or one of the surface's own where what was handed in is
+/// not what it reads. The message is the engine's, which names no secret it
+/// was given. `detail` holds what else an engine's error says, by name, for
+/// a package that builds its own error from it: the subtag a tag is refused
+/// for, or every error of a message that cannot be read. It is empty for
+/// most.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Failure {
+    /// The name of the kind in every language.
+    pub kind: &'static str,
+    /// What went wrong, in words.
+    pub message: String,
+    /// What else the error says, by name.
+    pub detail: Map<String, Value>,
+}
+
+impl Failure {
+    /// The kind of a request that cannot be read: it is the caller's mistake,
+    /// and no engine was asked anything.
+    pub const REQUEST: &str = "request";
+
+    /// The kind of an engine that waited for an answer no host is asked
+    /// for. The surface hands every engine ports that answer at once or ask
+    /// the host, so it is a fault of the surface, and never the caller's.
+    pub const UNANSWERED: &str = "unanswered";
+
+    /// A failure of `kind`, said with `message`.
+    #[must_use]
+    pub fn new(kind: &'static str, message: impl fmt::Display) -> Self {
+        Self {
+            kind,
+            message: message.to_string(),
+            detail: Map::new(),
+        }
+    }
+
+    /// A request that is not JSON of the shape the function reads. The
+    /// message says where, and quotes nothing of what was given, since that
+    /// may hold a secret.
+    #[must_use]
+    pub fn request(error: &serde_json::Error) -> Self {
+        Self::new(
+            Self::REQUEST,
+            format_args!(
+                "the request cannot be read, at line {} column {}",
+                error.line(),
+                error.column()
+            ),
+        )
+    }
+
+    /// The same, saying `value` under `name` as well.
+    #[must_use]
+    pub fn with(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.detail.insert(name.to_owned(), value.into());
+        self
+    }
+
+    /// The failure as JSON, `{ "kind", "message", "detail" }`, for a host
+    /// that is handed text alone.
+    #[must_use]
+    pub fn json(&self) -> String {
+        written(&json!({ "kind": self.kind, "message": self.message, "detail": self.detail }))
+    }
+}
+
+impl fmt::Display for Failure {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: {}", self.kind, self.message)
+    }
+}
+
+impl std::error::Error for Failure {}
+
+/// `value` as JSON. Nothing that is handed out here can fail to be written:
+/// every type is a tree of strings, numbers and lists.
+pub(crate) fn written(value: &impl serde::Serialize) -> String {
+    serde_json::to_string(value).unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_request_that_cannot_be_read_says_where_and_not_what() {
+        let error = serde_json::from_str::<Vec<u8>>("[1, \"hunter2\"]").unwrap_err();
+        let failure = Failure::request(&error);
+        assert_eq!(failure.kind, "request");
+        assert_eq!(
+            failure.to_string(),
+            "request: the request cannot be read, at line 1 column 13"
+        );
+        assert!(!failure.message.contains("hunter2"));
+        assert!(failure.detail.is_empty());
+    }
+
+    #[test]
+    fn what_is_written_is_json() {
+        assert_eq!(written(&vec![1, 2]), "[1,2]");
+    }
+
+    #[test]
+    fn a_failure_is_written_with_what_else_it_says() {
+        let failure = Failure::new("malformed", "the subtag is malformed").with("subtag", "x");
+        assert_eq!(
+            failure.json(),
+            r#"{"detail":{"subtag":"x"},"kind":"malformed","message":"the subtag is malformed"}"#
+        );
+        assert_eq!(
+            Failure::new(Failure::UNANSWERED, "it waited").json(),
+            r#"{"detail":{},"kind":"unanswered","message":"it waited"}"#
+        );
+        let error: &dyn std::error::Error = &failure;
+        assert_eq!(error.to_string(), "malformed: the subtag is malformed");
+    }
+}
