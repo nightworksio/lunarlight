@@ -6,6 +6,7 @@ namespace Lunarlight\Bytes\Tests;
 
 use Lunarlight\Bytes\PcreFailed;
 use Lunarlight\Bytes\Text;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 
 final class TextTest extends TestCase
@@ -45,7 +46,9 @@ final class TextTest extends TestCase
      * A long run of spaces that does not reach the end is read once, also by PCRE without its JIT,
      * which would read it again from each of its characters were the end tried at every one: this
      * one would take minutes.
+     * A pattern compiled before keeps its JIT, so this has a process of its own.
      */
+    #[RunInSeparateProcess]
     public function testALongRunOfSpacesInsideATextIsReadOnce(): void
     {
         $jit = ini_set('pcre.jit', '0');
