@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-percent-sign-where-no-directive-can-be",
+  "input": {
+    "text": "a: %b"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}

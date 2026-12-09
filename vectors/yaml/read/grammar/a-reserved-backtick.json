@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/grammar/a-reserved-backtick",
+  "input": {
+    "text": "`a"
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}
