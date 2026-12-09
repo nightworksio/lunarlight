@@ -394,10 +394,9 @@ mod runner {
             })
         };
         let default = Limits::default();
-        Limits::new(
-            limit("bytes", default.most_bytes()),
-            limit("depth", default.most_depth()),
-        )
+        Limits::default()
+            .bytes(limit("bytes", default.most_bytes()))
+            .depth(limit("depth", default.most_depth()))
     }
 
     fn time(value: &Value) -> Timestamp {

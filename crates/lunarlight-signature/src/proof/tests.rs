@@ -500,7 +500,7 @@ fn a_document_that_cannot_be_proved_says_why() {
 #[test]
 fn a_document_is_read_and_proved_within_the_caller_s_limits() {
     let document = r#"{"a":[[1]]}"#;
-    let within = |bytes, depth| Limits::new(bytes, depth);
+    let within = |bytes, depth| Limits::default().bytes(bytes).depth(depth);
     assert_eq!(
         unproved(document, &options(KEY_ID), within(document.len() - 1, 8)),
         Err(Unproven::Unreadable(Kind::TooLarge {
