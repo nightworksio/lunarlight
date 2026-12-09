@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/put/no-step-is-taken-from-a-sequence",
+  "input": {
+    "text": "x:\n  -   b: 1\n",
+    "path": [
+      "y",
+      "z"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "ok": "x:\n  -   b: 1\ny:\n  z: 1\n"
+  }
+}
