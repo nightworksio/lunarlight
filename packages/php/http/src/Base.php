@@ -58,6 +58,21 @@ final readonly class Base implements Stringable
      */
     public static function originOf(#[SensitiveParameter] string $url): ?string
     {
+        $site = self::site($url);
+
+        return $site === null ? null : $site['origin'];
+    }
+
+    /**
+     * The origin of `url`, as {@see Base::originOf} writes it, and its host in lower case, where it
+     * is an `http` or `https` URL with a host: what a cookie jar keeps a cookie by.
+     *
+     * @return ?array{origin: string, host: string}
+     *
+     * @internal
+     */
+    public static function site(#[SensitiveParameter] string $url): ?array
+    {
         $parts = Reference::split($url);
         $scheme = strtolower($parts->scheme ?? '');
         $own = match ($scheme) {
@@ -74,7 +89,8 @@ final readonly class Base implements Stringable
             return null;
         }
         [$host, $port] = $found;
-        $origin = $scheme . '://' . strtolower($host);
+        $host = strtolower($host);
+        $origin = $scheme . '://' . $host;
         if ($port !== null) {
             $port = ltrim($port, '0');
             $port = $port === '' ? '0' : $port;
@@ -83,7 +99,7 @@ final readonly class Base implements Stringable
             }
         }
 
-        return $origin;
+        return ['origin' => $origin, 'host' => $host];
     }
 
     /** The URL, as it was written. */

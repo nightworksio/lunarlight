@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http;
 
-use DateTimeInterface;
+use DateTimeImmutable;
 use InvalidArgumentException;
 use LogicException;
 use Lunarlight\Clock\Clock;
@@ -51,7 +51,7 @@ final class Jar
     /** @var list<string> */
     private array $suffixes = [];
 
-    /** @var list<Kept> */
+    /** @var array<int, Kept> */
     private array $cookies = [];
 
     /** Counts each cookie set and each header written, which orders what happens to them. */
@@ -145,13 +145,15 @@ final class Jar
         $value = $cookie->value()->expose();
         $path = $cookie->pathNamed() ?? self::defaultPath($place['path']);
         $written = $cookie->domainNamed() ?? '';
-        if (preg_match('/[\x00-\x08\x0A-\x1F\x7F]/', $name . $value . $path . $written) === 1) {
+        if (preg_grep('/[\x00-\x08\x0A-\x1F\x7F]/', [$name, $value, $path, $written]) !== []) {
             throw new JarError(JarKind::Character);
         }
         if (\strlen($name) + \strlen($value) > SetCookie::MOST_BYTES) {
             throw new JarError(JarKind::TooLong);
         }
         $named = $written === '' ? null : $written;
+        // In origin scope a cookie is held to the origin that set it, and a domain widens nothing.
+        $byHost = $this->scope === Scope::Host;
         $domain = $place['host'];
         $hostOnly = true;
         if ($named !== null && $this->public($named)) {
@@ -162,23 +164,19 @@ final class Jar
             if (!self::domainsMatch($place['host'], $named)) {
                 throw new JarError(JarKind::Domain);
             }
-            $domain = $named;
-            $hostOnly = false;
+            if ($byHost) {
+                $domain = $named;
+                $hostOnly = false;
+            }
         }
-        // In origin scope a cookie is held to the origin that set it.
-        $byHost = $this->scope === Scope::Host;
         $key = $byHost ? $domain : $place['origin'];
-        if (!$byHost) {
-            $domain = $place['host'];
-            $hostOnly = true;
-        }
         $secure = $cookie->isSecure();
         if ($secure && !$place['secure']) {
             throw new JarError(JarKind::Secure);
         }
         $this->prune($now);
         if ($byHost && !$secure && !$place['secure']) {
-            foreach ($this->cookies as $old) {
+            foreach ($this->held() as $old) {
                 if (
                     $old->secure
                     && $old->name === $name
@@ -201,25 +199,20 @@ final class Jar
             throw new JarError(JarKind::Prefix);
         }
         $expires = self::expiry($cookie, $now);
-        $tick = ++$this->tick;
-        $created = $tick;
-        foreach ($this->cookies as $old) {
-            if (
-                $old->key === $key
+        $same = array_find(
+            $this->held(),
+            static fn(Kept $old): bool => $old->key === $key
                 && $old->name === $name
                 && $old->domain === $domain
                 && $old->hostOnly === $hostOnly
-                && $old->path === $path
-            ) {
-                $created = $old->created;
-                $this->without($old);
-                break;
-            }
-        }
+                && $old->path === $path,
+        );
+        $tick = ++$this->tick;
+        $this->without($same);
         if ($expires !== null && $expires <= $now) {
             return;
         }
-        $this->cookies[] = new Kept(
+        $kept = new Kept(
             $key,
             $name,
             $cookie->value(),
@@ -228,16 +221,12 @@ final class Jar
             $path,
             $secure,
             $expires,
-            $created,
+            $same->created ?? $tick,
             $tick,
         );
-        $ours = static fn(Kept $kept): bool => $kept->key === $key;
-        while (\count(array_filter($this->cookies, $ours)) > $this->perKey) {
-            $this->dropOldest($ours);
-        }
-        while (\count($this->cookies) > $this->total) {
-            $this->dropOldest(static fn(Kept $kept): bool => true);
-        }
+        $this->hold([...$this->held(), $kept]);
+        $this->trim($key, $this->perKey);
+        $this->trim(null, $this->total);
     }
 
     /**
@@ -254,7 +243,7 @@ final class Jar
         }
         $this->prune(self::microseconds($this->clock->now()));
         $tick = ++$this->tick;
-        $sent = array_filter($this->cookies, fn(Kept $kept): bool => $this->goes($kept, $place));
+        $sent = array_filter($this->held(), fn(Kept $kept): bool => $this->goes($kept, $place));
         if ($sent === []) {
             return null;
         }
@@ -277,7 +266,7 @@ final class Jar
     {
         $this->prune(self::microseconds($this->clock->now()));
 
-        return \count($this->cookies);
+        return \count($this->held());
     }
 
     /** Whether it holds no cookie that has not expired. */
@@ -289,7 +278,7 @@ final class Jar
     /** Every cookie let go, as at the end of a session. */
     public function clear(): void
     {
-        $this->cookies = [];
+        $this->hold([]);
     }
 
     /** @return array<string, mixed> */
@@ -299,8 +288,8 @@ final class Jar
             'scope' => $this->scope,
             'perKey' => $this->perKey,
             'total' => $this->total,
-            'suffixes' => \count($this->suffixes),
-            'held' => \count($this->cookies),
+            'suffixes' => \count($this->suffixes()),
+            'held' => \count($this->held()),
         ];
     }
 
@@ -321,7 +310,7 @@ final class Jar
     {
         $bare = str_ends_with($domain, '.') ? substr($domain, 0, -1) : $domain;
 
-        return !str_contains($bare, '.') || \in_array($bare, $this->suffixes, true);
+        return !str_contains($bare, '.') || \in_array($bare, $this->suffixes(), true);
     }
 
     /**
@@ -345,31 +334,58 @@ final class Jar
     /** Every cookie that has expired by `now` let go. */
     private function prune(int $now): void
     {
-        $this->cookies = array_values(array_filter(
-            $this->cookies,
+        $this->hold(array_filter(
+            $this->held(),
             static fn(Kept $kept): bool => $kept->expires === null || $kept->expires > $now,
         ));
     }
 
     /**
-     * The cookie used longest ago of those `among` takes, and of two used at once the one made first,
-     * let go.
-     *
-     * @param callable(Kept): bool $among
+     * The cookies of `key`, or of every key where it is null, past the `most` used last let go: the
+     * one used longest ago first, and of two used at once the one made first.
      */
-    private function dropOldest(callable $among): void
+    private function trim(#[SensitiveParameter] ?string $key, int $most): void
     {
-        $oldest = null;
-        foreach (array_filter($this->cookies, $among) as $kept) {
-            $oldest = $oldest === null || $kept->before($oldest) ? $kept : $oldest;
+        $among = array_filter($this->held(), static fn(Kept $kept): bool => $key === null || $kept->key === $key);
+        usort(
+            $among,
+            static fn(Kept $one, Kept $other): int => [$other->used, $other->created] <=> [$one->used, $one->created],
+        );
+        foreach (array_slice($among, $most) as $gone) {
+            $this->without($gone);
         }
-        $this->without($oldest);
     }
 
     /** The cookies held, `gone` among them no longer. */
     private function without(?Kept $gone): void
     {
-        $this->cookies = array_values(array_filter($this->cookies, static fn(Kept $kept): bool => $kept !== $gone));
+        $this->hold(array_filter($this->held(), static fn(Kept $kept): bool => $kept !== $gone));
+    }
+
+    /**
+     * The cookies held.
+     *
+     * @return array<int, Kept>
+     */
+    private function held(): array
+    {
+        return $this->cookies;
+    }
+
+    /** @param array<int, Kept> $cookies */
+    private function hold(#[SensitiveParameter] array $cookies): void
+    {
+        $this->cookies = $cookies;
+    }
+
+    /**
+     * The public suffixes the caller named.
+     *
+     * @return list<string>
+     */
+    private function suffixes(): array
+    {
+        return $this->suffixes;
     }
 
     /**
@@ -379,27 +395,24 @@ final class Jar
      */
     private static function place(#[SensitiveParameter] string $url): ?array
     {
-        $origin = Base::originOf($url);
-        $parts = Reference::split($url);
-        if ($origin === null || $parts->authority === null) {
+        $site = Base::site($url);
+        if ($site === null) {
             return null;
         }
-        $at = strrpos($parts->authority, '@');
-        $authority = $at === false ? $parts->authority : substr($parts->authority, $at + 1);
-        [$host] = Base::hostAndPort($authority) ?? [''];
+        $path = Reference::split($url)->path;
 
         return [
-            'origin' => $origin,
-            'host' => strtolower($host),
-            'path' => $parts->path === '' ? '/' : $parts->path,
-            'secure' => str_starts_with($origin, 'https:'),
+            'origin' => $site['origin'],
+            'host' => $site['host'],
+            'path' => $path === '' ? '/' : $path,
+            'secure' => str_starts_with($site['origin'], 'https:'),
         ];
     }
 
     /** `time` in microseconds since 1970. */
-    private static function microseconds(DateTimeInterface $time): int
+    private static function microseconds(DateTimeImmutable $time): int
     {
-        return (int) $time->format('U') * self::MICROSECONDS + (int) $time->format('u');
+        return $time->getTimestamp() * self::MICROSECONDS + $time->getMicrosecond();
     }
 
     /**

@@ -30,10 +30,4 @@ final class Kept
         public readonly int $created,
         public int $used,
     ) {}
-
-    /** Whether it was used before `other`, or used at once and made before it. */
-    public function before(self $other): bool
-    {
-        return [$this->used, $this->created] < [$other->used, $other->created];
-    }
 }

@@ -104,6 +104,8 @@ final class JarTest extends TestCase
         self::assertSame('character', self::refused($jar, 'https://a.example/', "a=1\x01"));
         self::assertSame('character', self::refused($jar, 'https://a.example/', "a=1; Domain=a\x7F.example"));
         self::assertNull(self::refused($jar, 'https://a.example/', "a=1\t2\u{e9}"));
+        $jar->set('https://a.example/', SetCookie::new('a', Secret::of(str_repeat('v', 4095))));
+        self::assertSame(1, $jar->len());
         $long = SetCookie::new('a', Secret::of(str_repeat('v', 4096)));
         try {
             $jar->set('https://a.example/', $long);
@@ -118,6 +120,10 @@ final class JarTest extends TestCase
         foreach (JarKind::cases() as $kind) {
             self::assertNotSame('', $kind->says());
         }
+        self::assertSame(
+            'a `__Secure-` cookie is secure, and a `__Host-` one secure, with no domain and the path `/`',
+            JarKind::Prefix->says(),
+        );
     }
 
     public function testAPathHoldsItselfAndWhatIsBelowItTheLongestFirst(): void
@@ -159,6 +165,17 @@ final class JarTest extends TestCase
         $last = new Jar(new StoppedClock(new DateTimeImmutable('@253402207200')));
         $last->set($url, self::cookie('a=1; Max-Age=5'));
         self::assertSame(1, $last->len());
+    }
+
+    public function testATimeIsReadToTheMicrosecond(): void
+    {
+        $clock = new StoppedClock(new DateTimeImmutable('@1700000000.900000'));
+        $jar = new Jar($clock);
+        $jar->set('https://a.example/', self::cookie('a=1; Max-Age=1'));
+        $clock->advance(999);
+        self::assertSame(1, $jar->len());
+        $clock->advance(1);
+        self::assertSame(0, $jar->len());
     }
 
     public function testALimitBelowOneIsRefused(): void
