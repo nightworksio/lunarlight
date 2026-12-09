@@ -600,7 +600,9 @@ Every **(owner)** item below is decided; take it as written here.
         workerd cases run one at a time.
       - typescript:S2301: a flag that is the PHP twin's (`json(indented)`
         in `doctor`) or that each caller works out from precedence
-        (`within(parenthesised)` in `messageformat/src/forms.ts`).
+        (`within(parenthesised)` in `messageformat/src/forms.ts`, and
+        `fold(folding, broken)` in `yaml/src/styles.ts`, whose callers
+        each learn it from the white space they skipped).
       - typescript:S1940: `!(a <= b)` in `webhook/src/id-token.ts`, so a
         claim that is not a number is refused.
       - typescript:S2871: subtags sorted by code unit in
