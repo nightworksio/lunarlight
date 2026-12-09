@@ -1,0 +1,4 @@
+﻿"Datum","Tijd","Tijdzone","Naam","Omschrijving","Valuta","Bruto ","Kosten ","Netto","Saldo","Transactiereferentie","Van e-mailadres","Naam bank","Bankrekening","Reference Txn ID"
+"5/15/2026","10:00:00","Europe/Berlin","Paper Mill Ltd","Express Checkout-betaling","USD","0,00","0,00","0,00","0,00","TXN0000000000057","","","",""
+"5/15/2026","10:00:00","Europe/Berlin","","Algemene valutaomrekening","USD","0,00","0,00","0,00","0,00","TXN0000000000058","","","","TXN0000000000057"
+"5/15/2026","10:00:00","Europe/Berlin","","Algemene valutaomrekening","EUR","1,00","0,00","1,00","0,00","TXN0000000000059","","","","TXN0000000000057"

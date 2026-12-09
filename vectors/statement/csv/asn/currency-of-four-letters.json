@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "csv/asn/currency-of-four-letters",
+  "input": {
+    "op": "read",
+    "format": "asn-csv",
+    "file": "currency-of-four-letters.csv",
+    "year": 2026
+  },
+  "expect": {
+    "error": "bad_currency"
+  }
+}

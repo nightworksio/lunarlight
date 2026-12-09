@@ -1,0 +1,166 @@
+{
+  "component": "statement",
+  "case": "paypal/nl/conversion-rows-without-an-id-or-under-their-own",
+  "input": {
+    "op": "read",
+    "format": "paypal-csv",
+    "file": "conversion-rows-without-an-id-or-under-their-own.csv",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": null,
+        "closing": null,
+        "entries": [
+          {
+            "amount": {
+              "currency": "USD",
+              "minor": -1000
+            },
+            "bank_reference": "TXN0000000000061",
+            "booked": "2026-05-16",
+            "counterparty": {
+              "account": null,
+              "bic": null,
+              "name": "Paper Mill Ltd"
+            },
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "Express Checkout-betaling",
+            "raw": {
+              "Bruto": "-10,00",
+              "Datum": "5/16/2026",
+              "Kosten": "0,00",
+              "Naam": "Paper Mill Ltd",
+              "Netto": "-10,00",
+              "Omschrijving": "Express Checkout-betaling",
+              "Saldo": "0,00",
+              "Tijd": "10:00:00",
+              "Tijdzone": "Europe/Berlin",
+              "Transactiereferentie": "TXN0000000000061",
+              "Valuta": "USD",
+              "conversion_ids": "TXN0000000000062"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": null
+          },
+          {
+            "amount": {
+              "currency": "USD",
+              "minor": -1000
+            },
+            "bank_reference": "TXN0000000000061",
+            "booked": "2026-05-16",
+            "counterparty": {
+              "account": null,
+              "bic": null,
+              "name": "Paper Mill Ltd"
+            },
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "Express Checkout-betaling",
+            "raw": {
+              "Bruto": "-10,00",
+              "Datum": "5/16/2026",
+              "Kosten": "0,00",
+              "Naam": "Paper Mill Ltd",
+              "Netto": "-10,00",
+              "Omschrijving": "Express Checkout-betaling",
+              "Saldo": "0,00",
+              "Tijd": "10:00:00",
+              "Tijdzone": "Europe/Berlin",
+              "Transactiereferentie": "TXN0000000000061",
+              "Valuta": "USD"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": null
+          },
+          {
+            "amount": {
+              "currency": "USD",
+              "minor": 1000
+            },
+            "bank_reference": "TXN0000000000061",
+            "booked": "2026-05-16",
+            "counterparty": null,
+            "direction": "credit",
+            "end_to_end_id": null,
+            "kind": "Algemene valutaomrekening",
+            "raw": {
+              "Bruto": "10,00",
+              "Datum": "5/16/2026",
+              "Kosten": "0,00",
+              "Netto": "10,00",
+              "Omschrijving": "Algemene valutaomrekening",
+              "Reference Txn ID": "TXN0000000000061",
+              "Saldo": "0,00",
+              "Tijd": "10:00:00",
+              "Tijdzone": "Europe/Berlin",
+              "Transactiereferentie": "TXN0000000000061",
+              "Valuta": "USD"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": null
+          },
+          {
+            "amount": {
+              "currency": "USD",
+              "minor": -2000
+            },
+            "bank_reference": "TXN0000000000063",
+            "booked": "2026-05-17",
+            "counterparty": {
+              "account": null,
+              "bic": null,
+              "name": "Hotel De Zon"
+            },
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "Express Checkout-betaling",
+            "raw": {
+              "Bruto": "-20,00",
+              "Datum": "5/17/2026",
+              "Kosten": "0,00",
+              "Naam": "Hotel De Zon",
+              "Netto": "-20,00",
+              "Omschrijving": "Express Checkout-betaling",
+              "Saldo": "0,00",
+              "Tijd": "10:00:00",
+              "Tijdzone": "Europe/Berlin",
+              "Transactiereferentie": "TXN0000000000063",
+              "Valuta": "USD",
+              "conversion_ids": "TXN0000000000064 TXN0000000000065"
+            },
+            "remittance": null,
+            "settled": null,
+            "value_date": null
+          }
+        ],
+        "id": null,
+        "opening": null,
+        "period": null,
+        "remarks": [
+          {
+            "orphaned": {
+              "count": 1
+            }
+          },
+          {
+            "unsettled": {
+              "lines": [
+                2,
+                3,
+                6
+              ]
+            }
+          }
+        ],
+        "sequence": null
+      }
+    ]
+  }
+}

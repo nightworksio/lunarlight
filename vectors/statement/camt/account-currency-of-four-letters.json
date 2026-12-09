@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "camt/account-currency-of-four-letters",
+  "input": {
+    "op": "read",
+    "format": "camt053",
+    "file": "account-currency-of-four-letters.xml",
+    "year": 2026
+  },
+  "expect": {
+    "error": "bad_currency"
+  }
+}

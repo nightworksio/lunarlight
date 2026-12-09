@@ -1,0 +1,61 @@
+{
+  "component": "statement",
+  "case": "paypal/nl/payment-of-nothing-converted",
+  "input": {
+    "op": "read",
+    "format": "paypal-csv",
+    "file": "payment-of-nothing-converted.csv",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": null,
+        "closing": null,
+        "entries": [
+          {
+            "amount": {
+              "currency": "USD",
+              "minor": 0
+            },
+            "bank_reference": "TXN0000000000057",
+            "booked": "2026-05-15",
+            "counterparty": {
+              "account": null,
+              "bic": null,
+              "name": "Paper Mill Ltd"
+            },
+            "direction": "credit",
+            "end_to_end_id": null,
+            "kind": "Express Checkout-betaling",
+            "raw": {
+              "Bruto": "0,00",
+              "Datum": "5/15/2026",
+              "Kosten": "0,00",
+              "Naam": "Paper Mill Ltd",
+              "Netto": "0,00",
+              "Omschrijving": "Express Checkout-betaling",
+              "Saldo": "0,00",
+              "Tijd": "10:00:00",
+              "Tijdzone": "Europe/Berlin",
+              "Transactiereferentie": "TXN0000000000057",
+              "Valuta": "USD",
+              "conversion_ids": "TXN0000000000058 TXN0000000000059"
+            },
+            "remittance": null,
+            "settled": {
+              "currency": "EUR",
+              "minor": 100
+            },
+            "value_date": null
+          }
+        ],
+        "id": null,
+        "opening": null,
+        "period": null,
+        "remarks": [],
+        "sequence": null
+      }
+    ]
+  }
+}

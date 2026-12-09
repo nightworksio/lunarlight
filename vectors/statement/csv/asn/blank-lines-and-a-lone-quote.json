@@ -1,0 +1,95 @@
+{
+  "component": "statement",
+  "case": "csv/asn/blank-lines-and-a-lone-quote",
+  "input": {
+    "op": "read",
+    "format": "asn-csv",
+    "file": "blank-lines-and-a-lone-quote.csv",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": {
+          "currency": null,
+          "number": "NL45LUNA0000000001"
+        },
+        "closing": null,
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -1250
+            },
+            "bank_reference": "101",
+            "booked": "2026-04-02",
+            "counterparty": {
+              "account": "NL18LUNA0000000002",
+              "bic": null,
+              "name": "Tuinvereniging De Spade"
+            },
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": null,
+            "raw": {
+              "column_00": "02-04-2026",
+              "column_01": "NL45LUNA0000000001",
+              "column_02": "NL18LUNA0000000002",
+              "column_03": "Tuinvereniging De Spade",
+              "column_07": "EUR",
+              "column_08": "1000.00",
+              "column_09": "EUR",
+              "column_10": "-12.50",
+              "column_11": "02-04-2026",
+              "column_12": "02-04-2026",
+              "column_13": "8810",
+              "column_14": "INC",
+              "column_15": "101",
+              "column_16": "'E2E-2026-0001'",
+              "column_17": "'",
+              "column_18": "4"
+            },
+            "remittance": "E2E-2026-0001 / '",
+            "settled": null,
+            "value_date": "2026-04-02"
+          },
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -100
+            },
+            "bank_reference": "102",
+            "booked": "2026-04-03",
+            "counterparty": null,
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": null,
+            "raw": {
+              "column_00": "03-04-2026",
+              "column_01": "NL45LUNA0000000001",
+              "column_07": "EUR",
+              "column_08": "987.50",
+              "column_09": "EUR",
+              "column_10": "-1.00",
+              "column_11": "03-04-2026",
+              "column_12": "03-04-2026",
+              "column_13": "8810",
+              "column_14": "INC",
+              "column_15": "102",
+              "column_17": "'Kosten'",
+              "column_18": "4"
+            },
+            "remittance": "Kosten",
+            "settled": null,
+            "value_date": "2026-04-03"
+          }
+        ],
+        "id": null,
+        "opening": null,
+        "period": null,
+        "remarks": [],
+        "sequence": null
+      }
+    ]
+  }
+}
