@@ -79,6 +79,22 @@ export function optional(value: unknown): string | undefined {
 }
 
 /**
+ * `vectors`, each with the kind of case its place says it is in its input, as `kind`, which its
+ * component's answer reads: the first directory of its place, or the first `depth` of them where
+ * the component's kinds are told by more, as `depth` says of each place.
+ */
+export function kinded(
+    vectors: readonly Vector[],
+    depth: number | ((path: string) => number) = 1,
+): Vector[] {
+    return vectors.map((vector) => {
+        const deep = typeof depth === 'number' ? depth : depth(vector.path);
+        const kind = vector.path.split('/').slice(0, deep).join('/');
+        return { ...vector, input: { ...vector.input, kind } };
+    });
+}
+
+/**
  * What hands out the bytes the hex `drawn` writes, in order, as many as each buffer it fills
  * holds, and throws once fewer are left, as a source that gives none does: the random bytes a
  * vector says a message key and a salt were drawn from.

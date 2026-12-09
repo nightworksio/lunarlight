@@ -9,6 +9,7 @@ import {
     drawing,
     failures,
     fields,
+    kinded,
     list,
     optional,
     received,
@@ -145,4 +146,22 @@ test('drawn bytes are handed out in order, as many as each buffer holds, and no 
     expect(() => {
         draw(new Uint8Array(1));
     }).toThrow('no more bytes were drawn');
+});
+
+test('a vector is told its kind by the first directories of its place', () => {
+    const vectors = [
+        { path: 'edit/set/one.json', input: { at: 1 }, expect: null },
+        { path: 'read/two.json', input: {}, expect: null },
+    ];
+    expect(kinded(vectors).map(({ input }) => input)).toEqual([
+        { at: 1, kind: 'edit' },
+        { kind: 'read' },
+    ]);
+    expect(kinded(vectors, 2).map(({ input }) => input['kind'])).toEqual([
+        'edit/set',
+        'read/two.json',
+    ]);
+    const deep = kinded(vectors, (path) => (path.startsWith('edit/') ? 2 : 1));
+    expect(deep.map(({ input }) => input['kind'])).toEqual(['edit/set', 'read']);
+    expect(deep[0]?.path).toBe('edit/set/one.json');
 });
