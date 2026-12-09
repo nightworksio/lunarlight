@@ -297,7 +297,10 @@ fn extended(filename: &str) -> Vec<String> {
 /// `character` in UTF-8, each byte but an `attr-char` written `%XX`.
 fn percent_encoded(character: char) -> String {
     let mut bytes = [0; 4];
-    encode(character.encode_utf8(&mut bytes).as_bytes(), ATTRIBUTE_CHARACTERS)
+    encode(
+        character.encode_utf8(&mut bytes).as_bytes(),
+        ATTRIBUTE_CHARACTERS,
+    )
 }
 
 /// `bytes` in base64 (RFC 2045 §6.8), in lines of [`MOST_BASE64_LINE`]
