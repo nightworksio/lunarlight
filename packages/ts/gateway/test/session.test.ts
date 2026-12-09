@@ -180,6 +180,12 @@ describe('a Discord session', () => {
         );
     });
 
+    test('hands over a number too large for a float as it was written', () => {
+        const large = '-99999999999999999999.5E899999999999';
+        const [event] = held().received(at(20), `{"op":0,"s":6,"t":"","d":${large}}`);
+        expect(event?.act === 'dispatch' && event.dispatch.data()).toBe(large);
+    });
+
     test('does not follow a resume address that is not a wss URL', () => {
         const session = held();
         session.received(

@@ -263,6 +263,13 @@ final class DiscordTest extends TestCase
         self::assertSame('Dispatch { name: "R", sequence: 5, data: 4 bytes }', (string) new Dispatch('R', 5, 'null'));
     }
 
+    public function testItHandsOverANumberTooLargeForAFloatAsItWasWritten(): void
+    {
+        $large = '-99999999999999999999.5E899999999999';
+        $event = self::held()->received(self::at(20), "{\"op\":0,\"s\":6,\"t\":\"\",\"d\":{$large}}");
+        self::assertSame($large, ($event[0]->dispatch ?? throw new RuntimeException('no dispatch'))->data());
+    }
+
     public function testItDoesNotFollowAResumeAddressThatIsNotAWssUrl(): void
     {
         $session = self::held();
