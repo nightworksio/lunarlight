@@ -68,6 +68,28 @@ impl From<bool> for New<'_> {
     }
 }
 
+impl<'v> New<'v> {
+    /// An array of the strings `texts`, in their order: a list of names,
+    /// addresses or aliases, which every document that lists them writes
+    /// the same way.
+    ///
+    /// ```
+    /// use lunarlight_json::New;
+    ///
+    /// let names = ["a".to_owned(), "b\"".to_owned()];
+    /// assert_eq!(New::strings(&names).compact(), r#"["a","b\""]"#);
+    /// ```
+    #[must_use]
+    pub fn strings<S: AsRef<str>>(texts: &'v [S]) -> Self {
+        Self::Array(
+            texts
+                .iter()
+                .map(|text| Self::String(text.as_ref()))
+                .collect(),
+        )
+    }
+}
+
 impl New<'_> {
     /// The value written as compact JSON, as `JSON.stringify` writes it: on
     /// one line with no space, the members of an object in the order they

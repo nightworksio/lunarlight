@@ -156,3 +156,14 @@ fn a_value_that_nests_very_deep_is_written_compact_without_a_call_for_each_level
         "{\"a\":[".repeat(100_000) + "0" + &"]}".repeat(100_000)
     );
 }
+
+#[test]
+fn strings_are_an_array_of_each_in_its_order() {
+    let owned = ["b".to_owned(), "a".to_owned()];
+    assert_eq!(
+        New::strings(&owned),
+        New::Array(vec![New::String("b"), New::String("a")])
+    );
+    assert_eq!(New::strings(&["x", "y"]).compact(), r#"["x","y"]"#);
+    assert_eq!(New::strings::<String>(&[]), New::Array(vec![]));
+}
