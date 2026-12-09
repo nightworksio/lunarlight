@@ -3,6 +3,7 @@
 
 import { fromLenientBase64, utf8 } from '@nightworksio/lunarlight-bytes';
 import { percentDecode } from '@nightworksio/lunarlight-http';
+import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
 /**
  * How often a text is decoded again, and read once more: a secret that is escaped in JSON that is
@@ -47,11 +48,7 @@ export class Layers implements Finds {
     }
 }
 
-Object.defineProperty(Layers.prototype, Symbol.for('nodejs.util.inspect.custom'), {
-    value(this: Layers): string {
-        return `Layers { secrets: ${String(this.toJSON().secrets)} }`;
-    },
-});
+inspectedAs(Layers, 'Layers', (one) => one.toJSON());
 
 /** `bytes` as a text of one character for each byte, which the searches of a text read fast. */
 function binary(bytes: Uint8Array): string {
