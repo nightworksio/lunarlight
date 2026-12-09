@@ -51,7 +51,9 @@ component's directory that is not `.json` is one of four things:
   twin carries. Every binding and twin passes over them through the reader
   its language's tools share (`lunarlight_testkit::vectors::shared`,
   `Vector::paths`, `vectorsOf`), so none lists them again, and the crate's
-  runner answers them with the rest.
+  runner answers them with the rest. Only a directory `lunarlight-arch`'s
+  table names in its `crate_only` may hold one, so a twin cannot hide the
+  vectors it fails.
 
 ## The format
 
