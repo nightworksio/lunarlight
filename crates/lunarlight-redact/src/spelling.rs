@@ -8,6 +8,7 @@
 
 use base64::Engine as _;
 use base64::engine::general_purpose::{STANDARD, STANDARD_NO_PAD, URL_SAFE, URL_SAFE_NO_PAD};
+use lunarlight_http::percent::{Kept, encode};
 use lunarlight_secret::Secret;
 
 /// One way a text carries a value.
@@ -78,9 +79,9 @@ impl Spelling {
         let bytes = value.as_bytes();
         match self {
             Self::Written => value.to_owned(),
-            Self::Url => percent(bytes, |byte| matches!(byte, b'-' | b'.' | b'_' | b'~')),
+            Self::Url => encode(bytes, Kept::UNRESERVED),
             Self::Form => form(bytes),
-            Self::FormSpaced => percent(bytes, kept_by_a_form),
+            Self::FormSpaced => encode(bytes, Kept::FORM),
             Self::Json => json(value),
             Self::Base64 => STANDARD.encode(bytes),
             Self::Base64Unpadded => STANDARD_NO_PAD.encode(bytes),
@@ -142,35 +143,11 @@ fn spelled(secret: &Secret<String>, cased: impl Fn(String) -> Vec<String>) -> Ve
         .collect()
 }
 
-/// `half` of a byte as the hexadecimal digit a percent-encoding writes,
-/// upper case.
-fn digit(half: u8) -> char {
-    char::from_digit(u32::from(half), 16).map_or('0', |digit| digit.to_ascii_uppercase())
-}
-
-/// `bytes` with each but a letter, a digit and those `kept` allows as `%XX`.
-fn percent(bytes: &[u8], kept: impl Fn(u8) -> bool) -> String {
-    bytes.iter().fold(String::new(), |mut out, &byte| {
-        if byte.is_ascii_alphanumeric() || kept(byte) {
-            out.push(char::from(byte));
-        } else {
-            out.push('%');
-            out.extend([byte >> 4, byte & 0x0F].map(digit));
-        }
-        out
-    })
-}
-
-/// Whether a form writes `byte` as it is, beside the letters and the digits.
-fn kept_by_a_form(byte: u8) -> bool {
-    matches!(byte, b'*' | b'-' | b'.' | b'_')
-}
-
 /// `bytes` as a form writes them: a space as `+`.
 fn form(bytes: &[u8]) -> String {
     bytes
         .split(|byte| *byte == b' ')
-        .map(|part| percent(part, kept_by_a_form))
+        .map(|part| encode(part, Kept::FORM))
         .collect::<Vec<_>>()
         .join("+")
 }

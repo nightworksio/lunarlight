@@ -2103,6 +2103,7 @@ dependencies = [
  "base64",
  "jiff",
  "lunarlight-clock",
+ "lunarlight-http",
  "lunarlight-problem",
  "lunarlight-secret",
  "lunarlight-testkit",

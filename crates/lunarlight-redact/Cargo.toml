@@ -21,6 +21,9 @@ base64.workspace = true
 # The time a learned value is held until.
 jiff.workspace = true
 lunarlight-clock.workspace = true
+# A value's spelling in a URL and in a form, and a percent-encoded secret
+# read again, by http's one encoder and its lenient decoder.
+lunarlight-http.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 regex.workspace = true

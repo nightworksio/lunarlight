@@ -13,6 +13,7 @@ use aho_corasick::AhoCorasick;
 use base64::Engine as _;
 use base64::alphabet;
 use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
+use lunarlight_http::percent;
 use lunarlight_secret::Secret;
 use serde::{Serialize, Serializer};
 
@@ -185,7 +186,7 @@ fn readings(text: &[u8], shortest: usize) -> Vec<Vec<u8>> {
         .map(|byte| if *byte == b'+' { b' ' } else { *byte });
     let mut readings = vec![
         decoded(text, escape),
-        decoded(text, percent),
+        percent::decode(text),
         decoded(text, entity),
         spaced.collect(),
     ];
@@ -243,14 +244,6 @@ fn escape(text: &[u8]) -> Escaped<'_> {
         }
         _ => None,
     }
-}
-
-/// `%2F`, as a URL and a form write a byte.
-fn percent(text: &[u8]) -> Escaped<'_> {
-    let [b'%', high, low, after @ ..] = text else {
-        return None;
-    };
-    Some((vec![u8::try_from(hex(&[*high, *low])?).ok()?], after))
 }
 
 /// `&amp;` and `&#x2F;`, as XML and HTML write a character.

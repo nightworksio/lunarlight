@@ -2,7 +2,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::{STANDARD, STANDARD_NO_PAD, URL_SAFE, URL_SAFE_NO_PAD};
 use lunarlight_secret::Secret;
 
-use super::{Spelling, digit, spellings, spellings_in_either_case};
+use super::{Spelling, spellings, spellings_in_either_case};
 use crate::Redactor;
 
 /// A value with every sign some spelling writes otherwise.
@@ -135,7 +135,8 @@ fn a_redactor_given_the_spellings_removes_the_value_in_each() {
 }
 
 #[test]
-fn half_a_byte_is_written_as_its_upper_case_digit() {
-    let digits: String = (0..16).map(digit).collect();
-    assert_eq!(digits, "0123456789ABCDEF");
+fn a_url_and_a_form_escape_in_upper_case_and_keep_what_each_keeps() {
+    assert_eq!(Spelling::Url.of("a~*\u{1f} é"), "a~%2A%1F%20%C3%A9");
+    assert_eq!(Spelling::FormSpaced.of("a~*\u{1f} é"), "a%7E*%1F%20%C3%A9");
+    assert_eq!(Spelling::Form.of("a~*\u{1f} é"), "a%7E*%1F+%C3%A9");
 }
