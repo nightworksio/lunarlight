@@ -376,6 +376,15 @@ describe('a public key', () => {
         );
     });
 
+    test('made from a Buffer holds a copy of it', () => {
+        // `slice` of a Node Buffer is a view of its memory, not a copy.
+        const written = decoded('11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=');
+        const given = Buffer.from(written);
+        const key = PublicKey.ed25519(given);
+        given.fill(0);
+        expect(key.material()).toEqual({ kind: 'ed25519', key: written });
+    });
+
     test('says what it is made of', () => {
         const key = decoded('11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=');
         const ed25519 = PublicKey.ed25519(key);

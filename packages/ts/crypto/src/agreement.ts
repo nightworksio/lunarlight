@@ -57,7 +57,8 @@ export class AgreementPublicKey {
         if (bytes[0] !== 4) {
             throw new KeyError('unsupported');
         }
-        return new AgreementPublicKey(bytes.slice());
+        // A copy: `slice` of a Node `Buffer` is a view of the caller's memory.
+        return new AgreementPublicKey(new Uint8Array(bytes));
     }
 
     /** The key whose point `text` writes in base64url without padding, as `p256dh` is written. */
@@ -67,7 +68,7 @@ export class AgreementPublicKey {
 
     /** The point's bytes. A copy. */
     bytes(): Bytes {
-        return this.#bytes.slice();
+        return new Uint8Array(this.#bytes);
     }
 
     /** The point in base64url without padding. */

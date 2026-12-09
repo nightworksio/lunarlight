@@ -101,7 +101,8 @@ export class PublicKey {
 
     private constructor(kind: KeyKind, numbers: readonly Bytes[]) {
         this.#kind = kind;
-        this.#numbers = numbers.map((number) => number.slice());
+        // Copies: `slice` of a Node `Buffer` is a view of the caller's memory.
+        this.#numbers = numbers.map((number) => new Uint8Array(number));
     }
 
     /** The Ed25519 key whose 32 bytes are `key`; refused as `invalid` where it is not 32 bytes long. */
@@ -269,8 +270,8 @@ export class PublicKey {
 
     /** The numbers the key is, each a copy. */
     material(): Material {
-        const [first = new Uint8Array(), second = new Uint8Array()] = this.#numbers.map((number) =>
-            number.slice(),
+        const [first = new Uint8Array(), second = new Uint8Array()] = this.#numbers.map(
+            (number) => new Uint8Array(number),
         );
         const curve = curveOf(this.#kind);
         if (this.#kind === 'rsa') {

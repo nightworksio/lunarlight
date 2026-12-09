@@ -107,6 +107,15 @@ test('each failure names its kind and the secret', () => {
     );
 });
 
+test('a public key made from a Buffer holds a copy of it', () => {
+    const given = Buffer.from(fromBase64url(RECEIVER) ?? new Uint8Array());
+    const key = AgreementPublicKey.of(given);
+    given.fill(0);
+    expect(key.base64url()).toBe(RECEIVER);
+    key.bytes().fill(0);
+    expect(key.base64url()).toBe(RECEIVER);
+});
+
 test('the bounds of the coding are the crate’s, so no implementation writes past what another reads', () => {
     const rust = source('crates/lunarlight-crypto/src/push.rs');
     for (const [name, value] of Object.entries({
