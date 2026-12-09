@@ -408,6 +408,14 @@ fn every_event_is_handed_over_with_its_data_as_discord_wrote_it() {
     );
     assert_eq!(session.sequence(), Some(5), "no sequence keeps the last");
     assert_eq!(session.received(at(22), r#"{"op":3}"#), Ok(vec![]));
+    // A number too large for a float is JSON, and is handed over as written.
+    let large = "-99999999999999999999.5E899999999999";
+    let frame = format!(r#"{{"op":0,"s":6,"t":"","d":{large}}}"#);
+    let effects = session.received(at(23), &frame).unwrap();
+    assert!(
+        matches!(effects.as_slice(), [Effect::Dispatch(x)] if x.data() == large),
+        "{effects:?}"
+    );
 }
 
 #[test]
