@@ -45,11 +45,11 @@ final class PayPal
      *
      * @return list<Open>
      */
-    public static function read(#[SensitiveParameter] string $bytes, Ceilings $ceilings): array
+    public static function read(#[SensitiveParameter] string $bytes, Limits $limits): array
     {
-        $ceilings->admit($bytes);
+        $limits->admit($bytes);
         $found = array_filter(
-            Row::all(Text::decode($bytes), ',', $ceilings),
+            Row::all(Text::decode($bytes), ',', $limits),
             static fn(Row $row): bool => !$row->blank(),
         );
         // Taking the header off numbers the rows left from 0, as their count is read below.
@@ -65,7 +65,7 @@ final class PayPal
         $lines = [];
         $held = 0;
         foreach ($found as $count => $row) {
-            $ceilings->admitEntries($count + 1);
+            $limits->admitEntries($count + 1);
             if (\count($row->cells) !== \count($header->cells)) {
                 throw Refused::raggedRow($row->line);
             }

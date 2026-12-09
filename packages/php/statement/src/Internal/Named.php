@@ -117,11 +117,11 @@ final readonly class Named
      *
      * @return list<Open>
      */
-    public function read(#[SensitiveParameter] string $bytes, Ceilings $ceilings): array
+    public function read(#[SensitiveParameter] string $bytes, Limits $limits): array
     {
-        $ceilings->admit($bytes);
+        $limits->admit($bytes);
         $found = array_filter(
-            Row::all(Text::decode($bytes), $this->delimiter, $ceilings),
+            Row::all(Text::decode($bytes), $this->delimiter, $limits),
             static fn(Row $row): bool => !$row->blank(),
         );
         // Taking the header off numbers the rows left from 0, as their count is read below.
@@ -136,7 +136,7 @@ final readonly class Named
         $layout = new NamedLayout($this, $header->cells, $columns);
         $filed = new Filed();
         foreach ($found as $count => $row) {
-            $ceilings->admitEntries($count + 1);
+            $limits->admitEntries($count + 1);
             if (\count($row->cells) !== \count($header->cells)) {
                 throw Refused::raggedRow($row->line);
             }

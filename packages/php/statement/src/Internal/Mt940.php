@@ -43,21 +43,21 @@ final class Mt940
 
     private int $entries = 0;
 
-    private function __construct(private readonly Ceilings $ceilings, private readonly int $year) {}
+    private function __construct(private readonly Limits $limits, private readonly int $year) {}
 
     /**
      * Every statement of the MT940 file `bytes`.
      *
      * @return list<Open>
      */
-    public static function read(#[SensitiveParameter] string $bytes, Ceilings $ceilings, int $year): array
+    public static function read(#[SensitiveParameter] string $bytes, Limits $limits, int $year): array
     {
-        $ceilings->admit($bytes);
-        $found = Mt940Field::all(Text::decode($bytes), $ceilings);
+        $limits->admit($bytes);
+        $found = Mt940Field::all(Text::decode($bytes), $limits);
         if (!array_any($found, static fn(Mt940Field $field): bool => $field->tag === '20')) {
             throw Refused::notThisFormat();
         }
-        $reading = new self($ceilings, $year);
+        $reading = new self($limits, $year);
         foreach ($found as $field) {
             $reading->field($field);
         }
@@ -154,7 +154,7 @@ final class Mt940
     {
         $line = $field->line;
         ++$this->entries;
-        $this->ceilings->admitEntries($this->entries);
+        $this->limits->admitEntries($this->entries);
         $open = $this->current();
         if ($open->account === null) {
             throw Refused::noAccount($line);

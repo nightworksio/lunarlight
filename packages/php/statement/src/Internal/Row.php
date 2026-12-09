@@ -17,7 +17,7 @@ final class Row
     public function __construct(public readonly int $line, #[SensitiveParameter] public array $cells = []) {}
 
     /**
-     * The rows of `text`, its cells cut at `delimiter`, held to the ceilings. A cell may be
+     * The rows of `text`, its cells cut at `delimiter`, held to the limits. A cell may be
      * wrapped in double quotes, and then holds the delimiter, a line break or a doubled quote as
      * text. A quote opens a cell only at its very start: one further in is an inch mark or a
      * typing error, and is kept as written.
@@ -32,7 +32,7 @@ final class Row
         string $text,
         #[SensitiveParameter]
         string $delimiter,
-        Ceilings $ceilings,
+        Limits $limits,
     ): array {
         $found = [];
         $row = new self(1);
@@ -77,14 +77,14 @@ final class Row
                 $cell .= $glyph;
                 ++$held;
             }
-            if (\count($found) > $ceilings->lines) {
-                throw Refused::tooManyLines($ceilings->lines);
+            if (\count($found) > $limits->lines) {
+                throw Refused::tooManyLines($limits->lines);
             }
-            if ($length > $ceilings->line) {
-                throw Refused::lineTooLong($row->line, $ceilings->line);
+            if ($length > $limits->line) {
+                throw Refused::lineTooLong($row->line, $limits->line);
             }
-            if ($held > $ceilings->field) {
-                throw Refused::fieldTooLong($row->line, $ceilings->field);
+            if ($held > $limits->field) {
+                throw Refused::fieldTooLong($row->line, $limits->field);
             }
         }
         if ($quoted) {
@@ -94,8 +94,8 @@ final class Row
             $row->cells[] = $cell;
             $found[] = $row;
         }
-        if (\count($found) > $ceilings->lines) {
-            throw Refused::tooManyLines($ceilings->lines);
+        if (\count($found) > $limits->lines) {
+            throw Refused::tooManyLines($limits->lines);
         }
 
         return $found;

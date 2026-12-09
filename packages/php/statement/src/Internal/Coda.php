@@ -61,7 +61,7 @@ final class Coda
 
     private int $entries = 0;
 
-    private function __construct(private readonly Ceilings $ceilings, private readonly int $year)
+    private function __construct(private readonly Limits $limits, private readonly int $year)
     {
         [$this->debit, $this->credit] = [new Total(), new Total()];
     }
@@ -78,14 +78,14 @@ final class Coda
      *
      * @return list<Open>
      */
-    public static function read(#[SensitiveParameter] string $bytes, Ceilings $ceilings, int $year): array
+    public static function read(#[SensitiveParameter] string $bytes, Limits $limits, int $year): array
     {
-        $ceilings->admit($bytes);
-        $reading = new self($ceilings, $year);
+        $limits->admit($bytes);
+        $reading = new self($limits, $year);
         $lastLine = null;
         foreach (Text::lines(Text::decode($bytes)) as $index => $line) {
             $number = $index + 1;
-            $ceilings->admitLine($number, $line);
+            $limits->admitLine($number, $line);
             if (Text::trim($line) === '') {
                 continue;
             }
@@ -216,7 +216,7 @@ final class Coda
     {
         $line = $record->line;
         ++$this->entries;
-        $this->ceilings->admitEntries($this->entries);
+        $this->limits->admitEntries($this->entries);
         $this->current($line);
         $amount = $record->amount(33, $this->currency);
         $value = $record->day(48, $this->year);

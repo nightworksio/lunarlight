@@ -16,7 +16,7 @@ use ValueError;
 /** What the public classes promise beyond what the vectors hold. */
 final class ReaderTest extends TestCase
 {
-    public function testAnOptionTakesTheDefaultOfEveryCeilingItDoesNotName(): void
+    public function testAnOptionTakesTheDefaultOfEveryLimitItDoesNotName(): void
     {
         self::assertSame(
             [
@@ -27,12 +27,12 @@ final class ReaderTest extends TestCase
                 'entries' => 20_000,
                 'depth' => 7,
             ],
-            new Options(2026, ['depth' => 7])->ceilings,
+            new Options(2026, ['depth' => 7])->limits,
         );
         self::assertSame(2026, new Options(2026)->year);
         self::assertSame(Options::EARLIEST_YEAR, new Options(-32_768)->year);
         self::assertSame(Options::LATEST_YEAR, new Options(32_767)->year);
-        self::assertSame(0, new Options(0, ['bytes' => 0])->ceilings['bytes']);
+        self::assertSame(0, new Options(0, ['bytes' => 0])->limits['bytes']);
     }
 
     /** @return array<string, array{int, array<array-key, mixed>, string}> */
@@ -41,38 +41,38 @@ final class ReaderTest extends TestCase
         return [
             'a year before the earliest' => [-32_769, [], 'the year is outside what a reader reads'],
             'a year after the latest' => [32_768, [], 'the year is outside what a reader reads'],
-            'a ceiling below zero' => [2026, ['depth' => -1], 'a ceiling is a whole number of zero or more'],
-            'a ceiling of text' => [2026, ['depth' => '7'], 'a ceiling is a whole number of zero or more'],
-            'a ceiling of a fraction' => [2026, ['depth' => 7.0], 'a ceiling is a whole number of zero or more'],
-            'a ceiling there is not, of no whole number' => [
+            'a limit below zero' => [2026, ['depth' => -1], 'a limit is a whole number of zero or more'],
+            'a limit of text' => [2026, ['depth' => '7'], 'a limit is a whole number of zero or more'],
+            'a limit of a fraction' => [2026, ['depth' => 7.0], 'a limit is a whole number of zero or more'],
+            'a limit there is not, of no whole number' => [
                 2026,
                 ['width' => -1],
-                'a ceiling is a whole number of zero or more',
+                'a limit is a whole number of zero or more',
             ],
-            'a ceiling there is not' => [2026, ['width' => 1], 'there is no ceiling "width"'],
-            'a ceiling by a number' => [2026, [1], 'there is no ceiling "0"'],
-            'a ceiling with what is escaped' => [
+            'a limit there is not' => [2026, ['width' => 1], 'there is no limit "width"'],
+            'a limit by a number' => [2026, [1], 'there is no limit "0"'],
+            'a limit with what is escaped' => [
                 2026,
                 ["a\"\\\t\n\r\0\x01\u{85}\u{E9}" => 1],
-                'there is no ceiling "a\"\\\\\t\n\r\0\u{1}\u{85}' . "\u{E9}\"",
+                'there is no limit "a\"\\\\\t\n\r\0\u{1}\u{85}' . "\u{E9}\"",
             ],
-            'a ceiling that is no UTF-8' => [2026, ["\xFF" => 1], "there is no ceiling \"\u{FFFD}\""],
-            'a ceiling with what shows as nothing' => [
+            'a limit that is no UTF-8' => [2026, ["\xFF" => 1], "there is no limit \"\u{FFFD}\""],
+            'a limit with what shows as nothing' => [
                 2026,
                 ["\u{301}x\u{301} \u{A0}\u{200B}\u{E000}\u{2028}\u{FEFF}\x7F" => 1],
-                'there is no ceiling "\u{301}x\u{301} \u{a0}\u{200b}\u{e000}\u{2028}\u{feff}\u{7f}"',
+                'there is no limit "\u{301}x\u{301} \u{a0}\u{200b}\u{e000}\u{2028}\u{feff}\u{7f}"',
             ],
         ];
     }
 
-    /** @param array<array-key, mixed> $ceilings */
+    /** @param array<array-key, mixed> $limits */
     #[DataProvider('wrongOptions')]
-    public function testAnOptionThatCannotBeIsRefused(int $year, array $ceilings, string $message): void
+    public function testAnOptionThatCannotBeIsRefused(int $year, array $limits, string $message): void
     {
         $this->expectException(ValueError::class);
         $this->expectExceptionMessage($message);
 
-        new Options($year, $ceilings);
+        new Options($year, $limits);
     }
 
     public function testAFormatIsTakenByItsName(): void

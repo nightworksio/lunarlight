@@ -27,17 +27,17 @@ final class Mt940Field
     ) {}
 
     /**
-     * The fields of `text`, each held to the ceilings.
+     * The fields of `text`, each held to the limits.
      *
      * @return list<self>
      */
-    public static function all(#[SensitiveParameter] string $text, Ceilings $ceilings): array
+    public static function all(#[SensitiveParameter] string $text, Limits $limits): array
     {
         $found = [];
         $open = null;
         foreach (Text::lines($text) as $index => $raw) {
             $number = $index + 1;
-            $ceilings->admitLine($number, $raw);
+            $limits->admitLine($number, $raw);
             // Block 4 of the envelope holds the message, and its first field may share the line
             // with the block's opening.
             $block = strrpos($raw, '{4:');
@@ -56,8 +56,8 @@ final class Mt940Field
             } elseif ($open !== null) {
                 $open->content .= "\n{$line}";
             }
-            if ($open !== null && \strlen($open->content) > $ceilings->field) {
-                throw Refused::fieldTooLong($number, $ceilings->field);
+            if ($open !== null && \strlen($open->content) > $limits->field) {
+                throw Refused::fieldTooLong($number, $limits->field);
             }
         }
         if ($open !== null) {

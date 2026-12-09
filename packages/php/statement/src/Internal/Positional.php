@@ -85,12 +85,12 @@ final readonly class Positional
      *
      * @return list<Open>
      */
-    public function read(#[SensitiveParameter] string $bytes, Ceilings $ceilings): array
+    public function read(#[SensitiveParameter] string $bytes, Limits $limits): array
     {
-        $ceilings->admit($bytes);
+        $limits->admit($bytes);
         $found = array_values(
             array_filter(
-                Row::all(Text::decode($bytes), $this->delimiter, $ceilings),
+                Row::all(Text::decode($bytes), $this->delimiter, $limits),
                 static fn(Row $row): bool => !$row->blank(),
             ),
         );
@@ -102,7 +102,7 @@ final readonly class Positional
         }
         $filed = new Filed();
         foreach ($body as $count => $row) {
-            $ceilings->admitEntries($count + 1);
+            $limits->admitEntries($count + 1);
             if (!\in_array(\count($row->cells), $this->widths, true)) {
                 throw Refused::raggedRow($row->line);
             }

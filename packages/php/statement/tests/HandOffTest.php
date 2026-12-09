@@ -39,21 +39,21 @@ final class HandOffTest extends TestCase
                 $format === null ? null : Format::from($format),
                 $input->has('year') ? $input->number('year') : 0,
                 Files::read(\dirname($path) . '/' . $input->text('file')),
-                (array) ($input->any('ceilings') ?? []),
+                (array) ($input->any('limits') ?? []),
             ];
         }
 
         return $files;
     }
 
-    /** @param array<array-key, mixed> $ceilings */
+    /** @param array<array-key, mixed> $limits */
     #[DataProvider('files')]
-    public function testEitherEngineAnswersAFileAlike(?Format $format, int $year, string $bytes, array $ceilings): void
+    public function testEitherEngineAnswersAFileAlike(?Format $format, int $year, string $bytes, array $limits): void
     {
-        $answer = static function () use ($format, $year, $bytes, $ceilings): array {
+        $answer = static function () use ($format, $year, $bytes, $limits): array {
             $detected = Format::detect($bytes);
             try {
-                $read = Reader::read($bytes, new Options($year, $ceilings), $format);
+                $read = Reader::read($bytes, new Options($year, $limits), $format);
             } catch (Unreadable $error) {
                 return [$detected, $error->kind, $error->getMessage()];
             }
@@ -69,18 +69,18 @@ final class HandOffTest extends TestCase
         self::assertSame(Extension::without($answer), $answer());
     }
 
-    public function testEitherEngineRefusesACeilingThereIsNotAlike(): void
+    public function testEitherEngineRefusesALimitThereIsNotAlike(): void
     {
-        foreach (ReaderTest::wrongOptions() as [$year, $ceilings]) {
+        foreach (ReaderTest::wrongOptions() as [$year, $limits]) {
             $own = self::refusal(
-                static fn(): Options => Extension::without(static fn(): Options => new Options($year, $ceilings)),
+                static fn(): Options => Extension::without(static fn(): Options => new Options($year, $limits)),
             );
             $native = Extension::answers('statement') ? self::refusal(
-                static fn(): NativeOptions => new NativeOptions($year, $ceilings),
+                static fn(): NativeOptions => new NativeOptions($year, $limits),
             ) : $own;
 
             self::assertSame($native, $own);
-            self::assertSame($own, self::refusal(static fn(): Options => new Options($year, $ceilings)));
+            self::assertSame($own, self::refusal(static fn(): Options => new Options($year, $limits)));
         }
     }
 

@@ -52,7 +52,7 @@ final class VectorsTest extends VectorsTestCase
             $input->any('op');
             $input->any('format');
             $input->any('year');
-            $input->any('ceilings');
+            $input->any('limits');
         }
         $files = [];
         foreach (new RecursiveIteratorIterator(
@@ -73,9 +73,9 @@ final class VectorsTest extends VectorsTestCase
         $op = $input->text('op');
         $named = $input->maybe('format');
         $year = $input->has('year') ? $input->number('year') : 0;
-        $ceilings = (array) ($input->any('ceilings') ?? []);
+        $limits = (array) ($input->any('limits') ?? []);
         if ($op === 'options') {
-            return ['ok' => self::refusal($year, $ceilings, $named)];
+            return ['ok' => self::refusal($year, $limits, $named)];
         }
         $format = $named === null ? null : Format::named($named);
         $bytes = Files::read(\dirname($this->path) . '/' . $input->text('file'));
@@ -83,7 +83,7 @@ final class VectorsTest extends VectorsTestCase
             return ['ok' => Format::detect($bytes)?->value];
         }
         try {
-            $statements = Reader::read($bytes, new Options($year, $ceilings), $format);
+            $statements = Reader::read($bytes, new Options($year, $limits), $format);
         } catch (Unreadable $error) {
             return ['error' => $error->kind];
         }
@@ -110,12 +110,12 @@ final class VectorsTest extends VectorsTestCase
      * The message options are refused with, or null where they are taken: an empty file is read
      * with them, and what it is refused for is not the options' doing.
      *
-     * @param array<array-key, mixed> $ceilings
+     * @param array<array-key, mixed> $limits
      */
-    private static function refusal(int $year, array $ceilings, ?string $format): ?string
+    private static function refusal(int $year, array $limits, ?string $format): ?string
     {
         try {
-            Reader::read('', new Options($year, $ceilings), $format === null ? null : Format::named($format));
+            Reader::read('', new Options($year, $limits), $format === null ? null : Format::named($format));
         } catch (ValueError $refused) {
             return $refused->getMessage();
         } catch (Unreadable) {

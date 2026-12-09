@@ -50,7 +50,7 @@ final class Formats
             return 'coda';
         }
         try {
-            $rows = Row::all($head, ',', new Ceilings());
+            $rows = Row::all($head, ',', new Limits());
         } catch (Unreadable) {
             return null;
         }
@@ -72,18 +72,18 @@ final class Formats
         string $format,
         #[SensitiveParameter]
         string $bytes,
-        Ceilings $ceilings,
+        Limits $limits,
         int $year,
     ): array {
         return match ($format) {
-            'camt052', 'camt053', 'camt054' => Camt::read($bytes, $ceilings),
-            'mt940' => Mt940::read($bytes, $ceilings, $year),
-            'coda' => Coda::read($bytes, $ceilings, $year),
-            'paypal-csv' => PayPal::read($bytes, $ceilings),
-            'asn-csv' => Positional::asn()->read($bytes, $ceilings),
-            'ing-nl-csv' => Named::ingNl()->read($bytes, $ceilings),
-            'n26-csv' => Named::n26()->read($bytes, $ceilings),
-            default => Named::revolut()->read($bytes, $ceilings),
+            'camt052', 'camt053', 'camt054' => Camt::read($bytes, $limits),
+            'mt940' => Mt940::read($bytes, $limits, $year),
+            'coda' => Coda::read($bytes, $limits, $year),
+            'paypal-csv' => PayPal::read($bytes, $limits),
+            'asn-csv' => Positional::asn()->read($bytes, $limits),
+            'ing-nl-csv' => Named::ingNl()->read($bytes, $limits),
+            'n26-csv' => Named::n26()->read($bytes, $limits),
+            default => Named::revolut()->read($bytes, $limits),
         };
     }
 

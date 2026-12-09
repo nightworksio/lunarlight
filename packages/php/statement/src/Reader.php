@@ -9,8 +9,8 @@ use Lunarlight\Native\Statement\Options as NativeOptions;
 use Lunarlight\Native\Statement\Reader as NativeReader;
 use Lunarlight\Native\Statement\Statement as NativeStatement;
 use Lunarlight\Native\Statement\Unreadable as NativeUnreadable;
-use Lunarlight\Statement\Internal\Ceilings;
 use Lunarlight\Statement\Internal\Formats;
+use Lunarlight\Statement\Internal\Limits;
 use Lunarlight\Statement\Internal\Open;
 use Lunarlight\Statement\Internal\Refused;
 use SensitiveParameter;
@@ -19,8 +19,8 @@ use SensitiveParameter;
  * Reads the statement files a bank exports: CAMT.052, .053 and .054, MT940, CODA, the activity
  * export of PayPal and the CSV exports of ASN Bank, ING, N26 and Revolut.
  *
- * A file is held to the ceilings of its {@see Options} before it is read, and an XML document
- * that declares a document type, names an entity or nests deeper than its ceiling is refused, so
+ * A file is held to the limits of its {@see Options} before it is read, and an XML document
+ * that declares a document type, names an entity or nests deeper than its limit is refused, so
  * a file that was uploaded can be read as it is.
  */
 final class Reader
@@ -39,7 +39,7 @@ final class Reader
             try {
                 $read = NativeReader::read(
                     $bytes,
-                    new NativeOptions($options->year, $options->ceilings),
+                    new NativeOptions($options->year, $options->limits),
                     $format?->value,
                 );
             } catch (NativeUnreadable $unreadable) {
@@ -52,11 +52,11 @@ final class Reader
             );
         }
         $named = ($format === null ? Formats::detect($bytes) : $format->value) ?? throw Refused::notThisFormat();
-        $ceilings = new Ceilings(...$options->ceilings);
+        $limits = new Limits(...$options->limits);
 
         return array_map(
             static fn(Open $statement): Statement => new Statement($statement, null),
-            Formats::read($named, $bytes, $ceilings, $options->year),
+            Formats::read($named, $bytes, $limits, $options->year),
         );
     }
 }

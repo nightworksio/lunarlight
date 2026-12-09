@@ -8,12 +8,12 @@ use SensitiveParameter;
 
 /**
  * How much of a file the reader will take. A cap on an upload is a cap on the file, not on what the
- * file expands into, so each thing that grows with the input has a ceiling of its own, and a file
- * past one is refused with the ceiling named, before anything is built from it.
+ * file expands into, so each thing that grows with the input has a limit of its own, and a file
+ * past one is refused with the limit named, before anything is built from it.
  *
  * @internal
  */
-final readonly class Ceilings
+final readonly class Limits
 {
     /** The defaults, which fit every statement a bank exports for one account over several years. */
     public const array DEFAULTS = [
@@ -34,7 +34,7 @@ final readonly class Ceilings
         public int $depth = self::DEFAULTS['depth'],
     ) {}
 
-    /** Refuses `bytes` when they are more than the ceiling. Every reader asks this first. */
+    /** Refuses `bytes` when they are more than the limit. Every reader asks this first. */
     public function admit(#[SensitiveParameter] string $bytes): void
     {
         if (\strlen($bytes) > $this->bytes) {
@@ -53,7 +53,7 @@ final readonly class Ceilings
         }
     }
 
-    /** Refuses a file whose entries now number `count`, when that is past the ceiling. */
+    /** Refuses a file whose entries now number `count`, when that is past the limit. */
     public function admitEntries(int $count): void
     {
         if ($count > $this->entries) {

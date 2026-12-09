@@ -18,7 +18,7 @@ use SensitiveParameter;
  * them, and answers one statement per `Stmt`, `Rpt` or `Ntfctn`.
  *
  * The document is read as a stream, and only one element of it at a time is held as a tree: an
- * entry, a balance or the account, each of which is small and bounded by the ceilings. The text
+ * entry, a balance or the account, each of which is small and bounded by the limits. The text
  * has to be UTF-8, which is what banks write.
  *
  * @internal
@@ -48,7 +48,7 @@ final class Camt
     private array $done = [];
 
     private function __construct(
-        private readonly Ceilings $ceilings,
+        private readonly Limits $limits,
         #[SensitiveParameter]
         private readonly string $text,
         private readonly Xml $source,
@@ -60,14 +60,14 @@ final class Camt
      *
      * It refuses with `not_text` when the bytes are not UTF-8, `not_this_format` when they are not
      * XML or the document is not one of the three messages, `dtd` and `entity` for a document type
-     * and for a reference to anything one would declare, the error of a ceiling when the file
+     * and for a reference to anything one would declare, the error of a limit when the file
      * passes one, and otherwise the error of the element that could not be read, with its line.
      *
      * @return list<Open>
      */
-    public static function read(#[SensitiveParameter] string $bytes, Ceilings $ceilings): array
+    public static function read(#[SensitiveParameter] string $bytes, Limits $limits): array
     {
-        $ceilings->admit($bytes);
+        $limits->admit($bytes);
         if (!Utf8::is($bytes)) {
             throw Refused::notText();
         }
@@ -75,7 +75,7 @@ final class Camt
         if (!str_starts_with(Text::trimStart($text), '<')) {
             throw Refused::notThisFormat();
         }
-        $reading = new self($ceilings, $text, new Xml($text, $ceilings->depth));
+        $reading = new self($limits, $text, new Xml($text, $limits->depth));
         // How many of `Document` and its message element are open.
         $depth = 0;
         $found = false;
@@ -179,7 +179,7 @@ final class Camt
         }
     }
 
-    /** The rest of the element `node` opened, read into a tree, held to the field ceiling. */
+    /** The rest of the element `node` opened, read into a tree, held to the field limit. */
     private function tree(XmlElement $node): XmlElement
     {
         try {
@@ -203,7 +203,7 @@ final class Camt
         return match ($refusal->kind) {
             'doctype' => Refused::dtd($line),
             'entity' => Refused::entity($line),
-            'too_deep' => Refused::tooDeep($this->ceilings->depth),
+            'too_deep' => Refused::tooDeep($this->limits->depth),
             'no_root' => Refused::notThisFormat(),
             default => Refused::malformed($line),
         };
@@ -211,9 +211,9 @@ final class Camt
 
     /**
      * Refuses `element` when it, or an element within it, holds more text directly than the
-     * field ceiling.
+     * field limit.
      *
-     * The ceiling is on what one element of a tree holds. The elements that are read as a stream,
+     * The limit is on what one element of a tree holds. The elements that are read as a stream,
      * the document and a statement among them, hold little but the space between their children,
      * and a statement with thousands of entries holds a lot of that.
      */
@@ -229,8 +229,8 @@ final class Camt
                     continue;
                 }
                 $holds += \strlen($node->said);
-                if ($holds > $this->ceilings->field) {
-                    throw Refused::fieldTooLong(Text::lineOf($this->text, $node->start), $this->ceilings->field);
+                if ($holds > $this->limits->field) {
+                    throw Refused::fieldTooLong(Text::lineOf($this->text, $node->start), $this->limits->field);
                 }
             }
         }
@@ -268,7 +268,7 @@ final class Camt
                 break;
             case 'Ntry':
                 ++$this->entries;
-                $this->ceilings->admitEntries($this->entries);
+                $this->limits->admitEntries($this->entries);
                 $booked = CamtEntry::read($node, $this->context());
                 if ($booked === null) {
                     ++$notBooked;
