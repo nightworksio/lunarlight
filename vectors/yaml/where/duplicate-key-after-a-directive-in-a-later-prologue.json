@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "where/duplicate-key-after-a-directive-in-a-later-prologue",
+  "input": {
+    "text": "...\n\ufeff%FOO é\n---\nk: v\nk: w\n"
+  },
+  "expect": {
+    "ok": {
+      "error": "duplicate_key",
+      "at": 24,
+      "line": 5
+    }
+  }
+}

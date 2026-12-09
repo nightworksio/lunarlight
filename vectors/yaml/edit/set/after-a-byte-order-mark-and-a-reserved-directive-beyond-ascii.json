@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/after-a-byte-order-mark-and-a-reserved-directive-beyond-ascii",
+  "input": {
+    "text": "\ufeff%FOO é\n---\nk: v\n",
+    "path": [
+      "k"
+    ],
+    "value": "w"
+  },
+  "expect": {
+    "ok": "\ufeff%FOO é\n---\nk: w\n"
+  }
+}

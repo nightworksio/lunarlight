@@ -11,7 +11,9 @@
 //! document's prologue: at the start of the text or after a `...` that ends
 //! a document, before the `---` or the first line of content that starts
 //! the next. A `%` that starts a line anywhere else is no directive, as a
-//! text that reads holds none there.
+//! text that reads holds none there. A byte order mark that starts a line
+//! is no part of it to the parser, which counts it as one, whatever line
+//! it stands on, and reads a `%` after it as the line's first character.
 
 /// Where each of the parser's counts is in bytes.
 pub(crate) struct Offsets {
@@ -47,23 +49,25 @@ fn counts(text: &str) -> Vec<usize> {
     let mut at = 0_usize;
     for line in text.split_inclusive(['\n', '\r']) {
         let body = line.trim_end_matches(['\n', '\r']);
-        // A byte order mark that opens the text is no part of its first line.
-        let seen = if at == 0 {
-            body.trim_start_matches('\u{feff}')
-        } else {
-            body
-        };
+        let seen = body.trim_start_matches('\u{feff}');
+        let marks = body.len().saturating_sub(seen.len());
         let directive = prologue && seen.starts_with('%');
         let name = seen.get(1..).unwrap_or_default().split([' ', '\t']).next();
         let in_bytes = directive && !matches!(name, Some("YAML" | "TAG"));
-        if prologue && !directive && !blank(seen) {
-            prologue = false;
-        } else if !prologue && marker(seen, "...") {
+        // A `...` ends a document, or none where it stands in a prologue,
+        // and what follows it is a prologue either way.
+        if marker(seen, "...") {
             prologue = true;
+        } else if prologue && !directive && !blank(seen) {
+            prologue = false;
         }
         for (offset, character) in line.char_indices() {
             let start = at.saturating_add(offset);
-            let taken = if in_bytes { character.len_utf8() } else { 1 };
+            let taken = if in_bytes && offset >= marks {
+                character.len_utf8()
+            } else {
+                1
+            };
             starts.extend(std::iter::repeat_n(start, taken));
         }
         at = at.saturating_add(line.len());
@@ -111,8 +115,18 @@ mod tests {
         let offsets = Offsets::new(text);
         assert_eq!(offsets.byte(16), 16, "the `a`");
         assert_eq!(text.get(16..17), Some("a"));
+        // A byte order mark before it is one count, as on any line.
         let text = "\u{feff}%FOO \u{e9}\n--- a\n";
-        assert_eq!(Offsets::new(text).byte(12), 12);
+        assert_eq!(Offsets::new(text).byte(13), 15, "the `a`");
+        assert_eq!(text.get(15..16), Some("a"));
+        // And a `%` after one in a later prologue starts a directive.
+        let text = "a\n...\n\u{feff}%FOO \u{e9}\n--- b\n";
+        assert_eq!(Offsets::new(text).byte(19), 21, "the `b`");
+        assert_eq!(text.get(21..22), Some("b"));
+        // A `...` that starts the text leaves it in its prologue.
+        let text = "...\n\u{feff}%FOO \u{e9}\n---\nk: v\n";
+        assert_eq!(Offsets::new(text).byte(17), 19, "the `k`");
+        assert_eq!(text.get(19..20), Some("k"));
     }
 
     #[test]

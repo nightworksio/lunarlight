@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "where/duplicate-key-after-a-byte-order-mark-and-a-reserved-directive",
+  "input": {
+    "text": "\ufeff%FOO é\n---\nk: v\nk: w\n"
+  },
+  "expect": {
+    "ok": {
+      "error": "duplicate_key",
+      "at": 20,
+      "line": 4
+    }
+  }
+}
