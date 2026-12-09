@@ -8,6 +8,7 @@ use Lunarlight\Forge\Forge;
 use Lunarlight\Forge\ForgeError;
 use Lunarlight\Forge\Kind;
 use Lunarlight\Http\Response;
+use Lunarlight\Secret\Withholder;
 use SensitiveParameter;
 
 /**
@@ -102,7 +103,8 @@ final class Answer
     /**
      * What `response`'s body says of the refusal, where it says anything: its `message`, or else its
      * `error`, as GitLab names an OAuth refusal; a message that is not a text, such as GitLab's
-     * fields and what is wrong with each, written as its JSON.
+     * fields and what is wrong with each, written as its JSON. At most {@see Answer::MOST_SAID}
+     * characters of it are kept, withheld before they are cut.
      */
     private static function said(Response $response): ?string
     {
@@ -123,7 +125,7 @@ final class Answer
         if ($text === null) {
             return null;
         }
-        $text = mb_substr($text, 0, self::MOST_SAID, 'UTF-8');
+        $text = Withholder::standard()->excerpt($text, self::MOST_SAID);
 
         return preg_match('/\P{White_Space}/u', $text) === 0 ? null : $text;
     }

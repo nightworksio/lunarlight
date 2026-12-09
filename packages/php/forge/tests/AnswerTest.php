@@ -58,6 +58,12 @@ final class AnswerTest extends TestCase
         self::assertNull(self::refusal(Forge::GitHub, new Response(500, [], null))->said);
         self::assertSame(512, mb_strlen($said('{"message":"' . str_repeat('é', 520) . '"}') ?? ''));
         self::assertStringNotContainsString('hunter2', $said('{"message":"bad token: password=hunter2"}') ?? '');
+        // A URL's password is known by the `@` after it, which the cut takes away: it is withheld first.
+        $password = str_repeat('x', 512);
+        self::assertSame(
+            'refused https://[REDACTED]@host.example',
+            $said("{\"message\":\"refused https://ana:{$password}@host.example\"}"),
+        );
     }
 
     public function testAMessageThatIsNoTextIsWrittenAsTheRustCrateWritesIt(): void
