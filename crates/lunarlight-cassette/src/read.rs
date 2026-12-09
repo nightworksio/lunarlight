@@ -192,7 +192,7 @@ fn exchange(at: &At<'_>) -> Result<Exchange, ReadError> {
     let request = at.field("request")?;
     let answer = match (at.optional("response")?, at.optional("failure")?) {
         (Some(response), None) => Ok(answered(&response)?),
-        (None, Some(failure)) => Err(failure.text("a kind of failure", unanswered)?),
+        (None, Some(failure)) => Err(failure.text("a kind of failure", UnansweredKind::named)?),
         _ => return at.wrong("a request with either a response or a failure"),
     };
     let (headers, body) = message(&request)?;
@@ -242,17 +242,6 @@ fn is_address(url: &str) -> bool {
         .unwrap_or_default();
     let host = rest.split(['/', '?']).next().unwrap_or_default();
     !host.is_empty() && !host.contains('@') && !rest.contains(|c: char| c <= ' ' || c == '#')
-}
-
-fn unanswered(kind: &str) -> Option<UnansweredKind> {
-    [
-        UnansweredKind::Refused,
-        UnansweredKind::Unconnected,
-        UnansweredKind::Broken,
-        UnansweredKind::TimedOut,
-    ]
-    .into_iter()
-    .find(|unanswered| unanswered.name() == kind)
 }
 
 type Message = (Vec<(String, String)>, Body);
@@ -310,8 +299,7 @@ fn read_body(at: &At<'_>) -> Result<(Body, bool), ReadError> {
             (Body::Held { bytes, scrubbed }, false)
         }
         (None, None, Some(omitted)) => {
-            let reason = |kind: &str| OmittedKind::ALL.into_iter().find(|why| why.name() == kind);
-            let why = omitted.text("a reason to leave a body out", reason)?;
+            let why = omitted.text("a reason to leave a body out", OmittedKind::named)?;
             (Body::Omitted(why), false)
         }
         _ => return at.wrong("a body in one of its forms: `text`, `base64` or `omitted`"),

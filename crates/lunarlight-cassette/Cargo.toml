@@ -22,6 +22,8 @@ form_urlencoded.workspace = true
 jiff.workspace = true
 lunarlight-clock.workspace = true
 lunarlight-http.workspace = true
+# A reason a body is left out, found again by its name.
+lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-redact.workspace = true
 lunarlight-secret.workspace = true

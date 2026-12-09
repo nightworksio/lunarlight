@@ -1699,6 +1699,7 @@ dependencies = [
  "jiff",
  "lunarlight-clock",
  "lunarlight-http",
+ "lunarlight-named",
  "lunarlight-problem",
  "lunarlight-redact",
  "lunarlight-secret",

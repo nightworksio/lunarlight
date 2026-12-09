@@ -29,7 +29,7 @@ pub enum OmittedKind {
 
 impl OmittedKind {
     /// Both reasons.
-    pub(crate) const ALL: [Self; 2] = [Self::TooLong, Self::Secret];
+    pub const ALL: [Self; 2] = [Self::TooLong, Self::Secret];
 
     /// The reason as the format spells it.
     #[must_use]
@@ -40,6 +40,8 @@ impl OmittedKind {
         }
     }
 }
+
+lunarlight_named::named!(OmittedKind);
 
 impl Body {
     /// The body `bytes`, as they were sent.
