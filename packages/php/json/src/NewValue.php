@@ -91,26 +91,53 @@ final readonly class NewValue
      * `New::compact` does: on one line with no space, an object's members in the order given, and
      * strings as {@see Json::quoted()} writes them. A number and a raw value are written as they are
      * given, unread.
+     *
+     * The values are walked with a list of their own, and not by a call for each, so that an array
+     * nested as deep as memory holds is written, as the crate writes it, and no depth reaches the
+     * stack.
      */
     public function compact(): string
     {
-        /** @var array{string, list<array{string, NewValue}>} $held */
-        $held = $this->held->getValue();
-        [$text, $members] = $held;
+        $written = '';
+        // What is still to be written, its next part last: a value, or text written as it is.
+        $left = [$this];
+        while ($left !== []) {
+            $next = array_pop($left);
+            if (\is_string($next)) {
+                $written .= $next;
+                continue;
+            }
+            /** @var array{string, list<array{string, NewValue}>} $held */
+            $held = $next->held->getValue();
+            [$text, $members] = $held;
+            $parts = [];
+            foreach ($next->kind === 'object' ? $members : $next->items as $at => $part) {
+                if ($at > 0) {
+                    $parts[] = ',';
+                }
+                if (\is_array($part)) {
+                    $parts[] = Json::quoted($part[0]) . ':';
+                    $part = $part[1];
+                }
+                $parts[] = $part;
+            }
+            $written .= match ($next->kind) {
+                'null' => 'null',
+                'bool' => $next->truth ? 'true' : 'false',
+                'string' => Json::quoted($text),
+                'number', 'raw' => $text,
+                'array' => '[',
+                'object' => '{',
+            };
+            if ($next->kind === 'array' || $next->kind === 'object') {
+                $left[] = $next->kind === 'array' ? ']' : '}';
+                for ($at = \count($parts) - 1; $at >= 0; $at--) {
+                    $left[] = $parts[$at];
+                }
+            }
+        }
 
-        return match ($this->kind) {
-            'null' => 'null',
-            'bool' => $this->truth ? 'true' : 'false',
-            'string' => Json::quoted($text),
-            'number', 'raw' => $text,
-            'array' => '['
-                . implode(',', array_map(static fn(self $item): string => $item->compact(), $this->items))
-                . ']',
-            'object' => '{' . implode(',', array_map(
-                static fn(array $member): string => Json::quoted($member[0]) . ':' . $member[1]->compact(),
-                $members,
-            )) . '}',
-        };
+        return $written;
     }
 
     /** @return array{kind: string} */
