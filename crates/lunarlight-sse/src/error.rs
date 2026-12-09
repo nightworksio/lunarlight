@@ -36,7 +36,7 @@ pub enum Error {
     /// An event name to be written holds a line break, which would end its
     /// line and start another field.
     NameBreaksLine,
-    /// A `retry` to be written is longer than [`crate::LONGEST_RETRY`]
+    /// A `retry` to be written is longer than [`crate::MOST_RETRY`]
     /// milliseconds, which a reader here ignores.
     RetryTooLong,
 }

@@ -5,7 +5,7 @@ use std::fmt;
 use std::mem;
 
 use crate::Error;
-use crate::reconnect::{LONGEST_RETRY, Reconnect};
+use crate::reconnect::{MOST_RETRY, Reconnect};
 
 /// The byte order mark, which a stream may open with and which is no part
 /// of its first line.
@@ -355,7 +355,7 @@ impl fmt::Debug for Parser {
 }
 
 /// A `retry` value as milliseconds: ASCII digits and nothing else, at least
-/// one, and no more than [`LONGEST_RETRY`]. Anything else is ignored.
+/// one, and no more than [`MOST_RETRY`]. Anything else is ignored.
 fn milliseconds(value: &[u8]) -> Option<u64> {
     if value.is_empty() {
         return None;
@@ -366,7 +366,7 @@ fn milliseconds(value: &[u8]) -> Option<u64> {
             let digit = byte.is_ascii_digit().then(|| byte.saturating_sub(b'0'))?;
             sum.checked_mul(10)?.checked_add(u64::from(digit))
         })
-        .filter(|milliseconds| *milliseconds <= LONGEST_RETRY)
+        .filter(|milliseconds| *milliseconds <= MOST_RETRY)
 }
 
 #[cfg(test)]

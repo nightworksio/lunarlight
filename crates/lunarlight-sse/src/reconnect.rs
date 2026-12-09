@@ -8,7 +8,7 @@ use crate::Error;
 /// every language holds exactly, so a reader in each answers the same. It
 /// is some 285,000 years; a longer one is ignored, as one that is not
 /// digits is.
-pub const LONGEST_RETRY: u64 = (1 << 53) - 1;
+pub const MOST_RETRY: u64 = (1 << 53) - 1;
 
 /// What a stream leaves for the connection after it: the last event id it
 /// dispatched and the reconnection time it asked for.
@@ -64,7 +64,7 @@ impl Reconnect {
     ///
     /// # Errors
     ///
-    /// [`Error::RetryTooLong`] where it is longer than [`LONGEST_RETRY`]
+    /// [`Error::RetryTooLong`] where it is longer than [`MOST_RETRY`]
     /// milliseconds, which no stream can ask for.
     pub fn with_retry(self, wait: Duration) -> Result<Self, Error> {
         Ok(Self {
@@ -126,7 +126,7 @@ impl Reconnect {
 pub(crate) fn milliseconds(wait: Duration) -> Result<u64, Error> {
     u64::try_from(wait.as_millis())
         .ok()
-        .filter(|milliseconds| *milliseconds <= LONGEST_RETRY)
+        .filter(|milliseconds| *milliseconds <= MOST_RETRY)
         .ok_or(Error::RetryTooLong)
 }
 
@@ -159,10 +159,10 @@ mod tests {
     #[test]
     fn a_kept_wait_is_waited_and_one_no_stream_asks_for_is_refused() {
         let kept = Reconnect::new()
-            .with_retry(Duration::from_millis(LONGEST_RETRY))
+            .with_retry(Duration::from_millis(MOST_RETRY))
             .unwrap();
-        assert_eq!(kept.retry(), Some(Duration::from_millis(LONGEST_RETRY)));
-        let longer = Duration::from_millis(LONGEST_RETRY).saturating_add(Duration::from_millis(1));
+        assert_eq!(kept.retry(), Some(Duration::from_millis(MOST_RETRY)));
+        let longer = Duration::from_millis(MOST_RETRY).saturating_add(Duration::from_millis(1));
         assert_eq!(
             Reconnect::new().with_retry(longer),
             Err(Error::RetryTooLong)
@@ -191,6 +191,6 @@ mod tests {
 
     #[test]
     fn the_longest_retry_is_the_largest_exact_integer_of_a_double() {
-        assert_eq!(LONGEST_RETRY, 9_007_199_254_740_991);
+        assert_eq!(MOST_RETRY, 9_007_199_254_740_991);
     }
 }

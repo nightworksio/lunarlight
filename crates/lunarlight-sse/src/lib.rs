@@ -72,5 +72,5 @@ mod write;
 
 pub use error::Error;
 pub use parse::{Event, Limits, Parser};
-pub use reconnect::{LONGEST_RETRY, Reconnect};
+pub use reconnect::{MOST_RETRY, Reconnect};
 pub use write::Frame;

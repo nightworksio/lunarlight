@@ -183,7 +183,7 @@ fn retry_is_digits_or_nothing() {
         (&b"retry: 3000\n"[..], Some(3000)),
         (b"retry:0\n", Some(0)),
         (b"retry: 0012\n", Some(12)),
-        (b"retry: 9007199254740991\n", Some(LONGEST_RETRY)),
+        (b"retry: 9007199254740991\n", Some(MOST_RETRY)),
         (b"retry: 9007199254740992\n", None),
         (b"retry: 99999999999999999999999\n", None),
         (b"retry: 30s\n", None),

@@ -110,7 +110,7 @@ impl Frame {
     ///
     /// # Errors
     ///
-    /// [`Error::RetryTooLong`] where it is longer than [`crate::LONGEST_RETRY`]
+    /// [`Error::RetryTooLong`] where it is longer than [`crate::MOST_RETRY`]
     /// milliseconds, which a reader ignores.
     pub fn retry(self, wait: Duration) -> Result<Self, Error> {
         Ok(Self {

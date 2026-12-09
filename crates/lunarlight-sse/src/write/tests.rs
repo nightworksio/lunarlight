@@ -1,5 +1,5 @@
 use super::*;
-use crate::{Event, LONGEST_RETRY, Limits, Parser, Reconnect};
+use crate::{Event, Limits, MOST_RETRY, Parser, Reconnect};
 
 /// What a reader makes of `wire`.
 fn read(wire: &str) -> (Vec<Event>, Reconnect) {
@@ -111,7 +111,7 @@ fn a_comment_of_several_lines_is_a_comment_on_each() {
 
 #[test]
 fn a_retry_a_reader_would_ignore_is_refused() {
-    let longest = Duration::from_millis(LONGEST_RETRY);
+    let longest = Duration::from_millis(MOST_RETRY);
     assert!(Frame::new().retry(longest).is_ok());
     let longer = longest.saturating_add(Duration::from_millis(1));
     assert_eq!(Frame::new().retry(longer), Err(Error::RetryTooLong));
