@@ -334,7 +334,9 @@ jobs:
 
   # The TypeScript packages: types, lint, format, coverage and sizes, and
   # then their vectors inside workerd. `just ts` and `just ts workerd` run
-  # the same.
+  # the same. Each is a step of its own that runs whatever the one before it
+  # said, so one failure does not hide the rest; `types` builds what `sizes`
+  # measures.
   ts:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -356,9 +358,20 @@ jobs:
         with:
           path: ${{ steps.pnpm.outputs.store }}
           key: pnpm-${{ hashFiles('packages/ts/pnpm-lock.yaml') }}
-      - run: pnpm --dir packages/ts install --frozen-lockfile
-      - run: pnpm --dir packages/ts run check
-      - run: pnpm --dir packages/ts run workerd
+      - id: install
+        run: pnpm --dir packages/ts install --frozen-lockfile
+      - if: &installed ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm --dir packages/ts run types
+      - if: *installed
+        run: pnpm --dir packages/ts run lint
+      - if: *installed
+        run: pnpm --dir packages/ts run format
+      - if: *installed
+        run: pnpm --dir packages/ts run test
+      - if: *installed
+        run: pnpm --dir packages/ts run sizes
+      - if: *installed
+        run: pnpm --dir packages/ts run workerd
 
   # Stryker over every TypeScript package, with the type checker on, takes
   # about an hour, so it runs nightly and when started by hand. `just ts
