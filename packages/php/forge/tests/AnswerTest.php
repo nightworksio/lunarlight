@@ -10,9 +10,9 @@ use Lunarlight\Forge\ForgeError;
 use Lunarlight\Forge\Issue;
 use Lunarlight\Forge\Kind;
 use Lunarlight\Forge\Release;
-use Lunarlight\Forge\Unanswered;
 use Lunarlight\Http\Done;
 use Lunarlight\Http\Response;
+use Lunarlight\Http\Unanswered;
 use Lunarlight\Problem\Code;
 use PHPUnit\Framework\TestCase;
 

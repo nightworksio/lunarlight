@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Forge;
 
+use Lunarlight\Http\Unanswered;
 use Lunarlight\Problem\Code;
 use Lunarlight\Problem\Explain;
 use Lunarlight\Problem\Problem;

@@ -11,11 +11,11 @@ use Lunarlight\Forge\Kind;
 use Lunarlight\Forge\Limits;
 use Lunarlight\Forge\Listed;
 use Lunarlight\Forge\PullRequest;
-use Lunarlight\Forge\Unanswered;
 use Lunarlight\Http\Done;
 use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
 use Lunarlight\Http\Send;
+use Lunarlight\Http\Unanswered;
 use PHPUnit\Framework\TestCase;
 
 final class ListingTest extends TestCase
