@@ -239,3 +239,11 @@ in [quality.md](quality.md).
       branch comes first and a key stops before the next key's dashes, in
       Rust, PHP and TS, with vectors; taken as the owner chose for the
       stream, to redact more and never less, and put to the owner.
+- [ ] **Random bytes and a withheld key are written once in PHP and TS.**
+      (agent: `lunarlight-bindings`, S) The TS callback that draws random
+      bytes is written in `gateway`, `oauth` and `crypto-rustcrypto`, and
+      PHP has no source of them to share: a `rand` twin, or a type in
+      `-bytes`, holds it. The redaction of a key that holds a secret
+      (`__debugInfo`, the refusals to serialise, the TS inspector hook)
+      is repeated on `SharedKey`, `PrivateKey`, `AgreementPrivateKey` and
+      `AuthSecret` in both languages, and is written once beside `Secret`.
