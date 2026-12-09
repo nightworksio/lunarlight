@@ -13,6 +13,9 @@ test('every vector of read/, stream/, suite/, where/ and edit/ is answered', asy
 
 test('an input this runner does not know is refused', () => {
     expect(() => answer({ kind: 'guess', text: '' })).toThrow('no kind of case guess');
+    expect(() => answer({ kind: 'edit', how: 'guess', text: '' })).toThrow(
+        'edit/guess is no kind of edit this runner knows',
+    );
     expect(() => answer({ kind: 'read', text: 1 })).toThrow('is no text');
     expect(() => answer({ kind: 'read', text: '', more: 1 })).toThrow(
         'does not know how to answer more',

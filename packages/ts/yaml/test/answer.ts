@@ -51,8 +51,14 @@ export function answer(input: Fields): unknown {
             }
         case 'edit': {
             const steps = Array.isArray(path) ? path.map((step) => text(step)) : [];
-            const edited = how === 'put' ? put : set;
-            return edited(yaml, steps, scalarOf(given), options);
+            switch (how) {
+                case 'put':
+                    return put(yaml, steps, scalarOf(given), options);
+                case 'set':
+                    return set(yaml, steps, scalarOf(given), options);
+                default:
+                    throw new TypeError(`edit/${String(how)} is no kind of edit this runner knows`);
+            }
         }
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
