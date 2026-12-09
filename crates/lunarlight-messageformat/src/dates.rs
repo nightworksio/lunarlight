@@ -8,7 +8,7 @@ use icu_datetime::options::{Length, TimePrecision};
 use icu_locale_core::extensions::unicode::{Value as Keyword, key, value};
 
 use crate::function::{Asked, Call, Resolved};
-use crate::{ErrorKind, Value, localize, numeric};
+use crate::{FunctionErrorKind, Value, localize, numeric};
 
 /// The options that go with a date to the next function for dates. The others
 /// say how one function writes it.
@@ -18,12 +18,12 @@ const KEPT: [&str; 3] = ["calendar", "hour12", "timeZone"];
 ///
 /// The time is written as it is in the value. No clock and no time zone of the
 /// machine has a say in it, so a message is the same wherever it is written.
-pub(crate) fn format(name: &str, call: &Call) -> Result<Resolved, ErrorKind> {
-    let operand = call.operand.ok_or(ErrorKind::BadOperand)?;
+pub(crate) fn format(name: &str, call: &Call) -> Result<Resolved, FunctionErrorKind> {
+    let operand = call.operand.ok_or(FunctionErrorKind::BadOperand)?;
     let Value::Text(text) = &operand.value else {
-        return Err(ErrorKind::BadOperand);
+        return Err(FunctionErrorKind::BadOperand);
     };
-    let (moment, offset) = read(text).ok_or(ErrorKind::BadOperand)?;
+    let (moment, offset) = read(text).ok_or(FunctionErrorKind::BadOperand)?;
     let mut asked = Asked {
         options: operand.options.clone(),
         errors: Vec::new(),
@@ -36,20 +36,20 @@ pub(crate) fn format(name: &str, call: &Call) -> Result<Resolved, ErrorKind> {
         if kept || !call.variable.contains(name) {
             asked.options.insert(name.clone(), value.clone());
         } else {
-            asked.errors.push(ErrorKind::BadOption);
+            asked.errors.push(FunctionErrorKind::BadOption);
         }
     }
     match (asked.options.get("timeZone").map(String::as_str), offset) {
-        (Some("input"), None) => asked.errors.push(ErrorKind::BadOperand),
+        (Some("input"), None) => asked.errors.push(FunctionErrorKind::BadOperand),
         // Another zone means another time, and the rules of every time zone
         // are not here to say which.
         (Some(zone), Some(offset)) if zone != "input" && same(zone) != Some(offset) => {
-            return Err(ErrorKind::BadOption);
+            return Err(FunctionErrorKind::BadOption);
         }
         _ => {}
     }
     if asked.options.contains_key("timeZoneStyle") {
-        asked.errors.push(ErrorKind::UnsupportedOperation);
+        asked.errors.push(FunctionErrorKind::UnsupportedOperation);
     }
     let mut fields = FieldSetBuilder::new();
     let (date, length, time) = match name {
@@ -80,9 +80,9 @@ pub(crate) fn format(name: &str, call: &Call) -> Result<Resolved, ErrorKind> {
         keywords.set(key!("ca"), calendar);
     }
     let fields = fields.build_composite_datetime();
-    let fields = fields.map_err(|_| ErrorKind::UnsupportedOperation)?;
+    let fields = fields.map_err(|_| FunctionErrorKind::UnsupportedOperation)?;
     let formatter = DateTimeFormatter::try_new(locale.into(), fields);
-    let formatter = formatter.map_err(|_| ErrorKind::UnsupportedOperation)?;
+    let formatter = formatter.map_err(|_| FunctionErrorKind::UnsupportedOperation)?;
     Ok(Resolved {
         options: asked.options,
         direction: Some(numeric::direction(call.locale)),

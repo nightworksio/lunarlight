@@ -222,10 +222,10 @@ fn a_value_is_handed_to_a_function_as_it_was_resolved() {
     let resolved = Resolved {
         value: Value::Text("a".to_owned()),
         options: BTreeMap::from([("k".to_owned(), "v".to_owned())]),
-        text: Err(ErrorKind::BadOperand),
+        text: Err(FunctionErrorKind::BadOperand),
         chooses: Some(vec!["one".to_owned()]),
         direction: Some(Direction::Rtl),
-        errors: vec![ErrorKind::BadOption],
+        errors: vec![FunctionErrorKind::BadOption],
     };
     assert_eq!(
         super::resolved(&resolved),

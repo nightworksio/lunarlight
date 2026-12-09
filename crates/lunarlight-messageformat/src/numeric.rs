@@ -8,7 +8,7 @@ use lunarlight_locale::Tag;
 
 use crate::function::{Asked, Call, Resolved};
 use crate::localize::{self, Grouping};
-use crate::{Direction, ErrorKind, Number, PluralRules, Value, locales};
+use crate::{Direction, FunctionErrorKind, Number, PluralRules, Value, locales};
 
 /// How many digits after the decimal point are written when a message does not
 /// say, as in ICU and in JavaScript.
@@ -60,12 +60,12 @@ pub(crate) fn direction(locale: &Tag) -> Direction {
 }
 
 /// `:number`, `:integer`, `:offset` and `:percent`
-pub(crate) fn number(name: &str, call: &Call) -> Result<Resolved, ErrorKind> {
-    let operand = call.operand.ok_or(ErrorKind::BadOperand)?;
+pub(crate) fn number(name: &str, call: &Call) -> Result<Resolved, FunctionErrorKind> {
+    let operand = call.operand.ok_or(FunctionErrorKind::BadOperand)?;
     let number = match &operand.value {
         Value::Number(number) => number.clone(),
-        Value::Text(text) => text.parse().map_err(|_| ErrorKind::BadOperand)?,
-        Value::List(_) => return Err(ErrorKind::BadOperand),
+        Value::Text(text) => text.parse().map_err(|_| FunctionErrorKind::BadOperand)?,
+        Value::List(_) => return Err(FunctionErrorKind::BadOperand),
     };
     let (mut asked, hidden) = Asked::of(name, operand, call);
     let number = match name {
@@ -121,7 +121,7 @@ impl Asked {
         let elsewhere = elsewhere && !unknown.contains(&"select");
         if elsewhere {
             asked.options.remove("select");
-            asked.errors.push(ErrorKind::BadOption);
+            asked.errors.push(FunctionErrorKind::BadOption);
         }
         (asked, elsewhere)
     }
@@ -220,16 +220,16 @@ impl Asked {
 }
 
 /// The number an `:offset` makes of `number`.
-fn offset(number: &Number, call: &Call) -> Result<Number, ErrorKind> {
+fn offset(number: &Number, call: &Call) -> Result<Number, FunctionErrorKind> {
     let (add, subtract) = (call.options.get("add"), call.options.get("subtract"));
     let offset = match (add, subtract) {
         (Some(add), None) => digits(add),
         (None, Some(subtract)) => digits(subtract).and_then(i16::checked_neg),
         _ => None,
     };
-    let offset = offset.ok_or(ErrorKind::BadOption)?;
+    let offset = offset.ok_or(FunctionErrorKind::BadOption)?;
     let sum = number.plus(offset.into());
-    sum.ok_or(ErrorKind::UnsupportedOperation)
+    sum.ok_or(FunctionErrorKind::UnsupportedOperation)
 }
 
 fn digits(text: &str) -> Option<i16> {

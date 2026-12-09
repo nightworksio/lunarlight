@@ -89,3 +89,37 @@ fn an_error_says_what_is_wrong_and_where() {
         assert_eq!(error.to_string(), format!("{words} (at byte 3)"));
     }
 }
+
+#[test]
+fn a_function_answers_with_every_kind_but_the_reader_s_and_the_formatter_s() {
+    let names: Vec<&str> = FunctionErrorKind::ALL
+        .iter()
+        .map(|kind| kind.name())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "too_long",
+            "too_deep",
+            "variant_key_mismatch",
+            "missing_fallback_variant",
+            "missing_selector_annotation",
+            "duplicate_declaration",
+            "duplicate_option_name",
+            "duplicate_variant",
+            "unresolved_variable",
+            "unknown_function",
+            "bad_selector",
+            "bad_operand",
+            "bad_option",
+            "bad_variant_key",
+            "unsupported_operation",
+        ]
+    );
+    for kind in FunctionErrorKind::ALL {
+        let message = ErrorKind::from(kind);
+        assert_eq!(message, kind.kind());
+        assert_eq!(message.name(), kind.name());
+        assert_eq!(kind.to_string(), message.to_string());
+    }
+}

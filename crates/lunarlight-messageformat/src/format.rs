@@ -11,8 +11,8 @@ use crate::function::{self, Call, Direction, Functions, Options, Resolved};
 use crate::number::is_number;
 use crate::tree::{Expression, Function, Key, Markup, Operand, Part, Setting, Span, Variant};
 use crate::{
-    Arguments, Category, ErrorKind, MarkupKind, Message, MessageError, Syntax, Value, locales,
-    localize, numeric,
+    Arguments, Category, ErrorKind, FunctionErrorKind, MarkupKind, Message, MessageError, Syntax,
+    Value, locales, localize, numeric,
 };
 
 /// Writes messages of one locale.
@@ -182,20 +182,26 @@ struct Counted<'f> {
     left: Cell<usize>,
 }
 
-impl Functions for Counted<'_> {
-    fn call(&self, name: &str, call: &Call) -> Option<Result<Resolved, ErrorKind>> {
+impl Counted<'_> {
+    /// What the application's function of this name answers: a function it
+    /// does not have is unknown, and each call past the bound is too many,
+    /// which is the formatter's to say and no function's.
+    fn call(&self, name: &str, call: &Call) -> Result<Resolved, ErrorKind> {
         let Some(left) = self.left.get().checked_sub(1) else {
-            return Some(Err(ErrorKind::TooManyCalls));
+            return Err(ErrorKind::TooManyCalls);
         };
         self.left.set(left);
-        self.functions.call(name, call)
+        let answer = self.functions.call(name, call);
+        answer
+            .unwrap_or(Err(FunctionErrorKind::UnknownFunction))
+            .map_err(ErrorKind::from)
     }
 }
 
 struct Writing<'w> {
     formatter: &'w Formatter<'w>,
     /// The application's functions, counted.
-    functions: &'w dyn Functions,
+    functions: &'w Counted<'w>,
     arguments: &'w Arguments,
     declared: BTreeMap<&'w str, Found<'w>>,
     /// The declared variables whose errors are in the answer.
@@ -240,7 +246,7 @@ impl<'w> Writing<'w> {
             }
             none => {
                 if let Some(Err(kind)) = none {
-                    self.error(*kind, &expression.span);
+                    self.error(ErrorKind::from(*kind), &expression.span);
                 }
                 self.isolated(FormattedPart::Fallback(source(expression)), None, false);
             }
@@ -398,12 +404,15 @@ impl<'w> Writing<'w> {
             options,
             variable,
         };
-        let answer = function::call(&function.name, &call, self.functions);
+        let answer = function::built_in(&function.name, &call).map_or_else(
+            || self.functions.call(&function.name, &call),
+            |answer| answer.map_err(ErrorKind::from),
+        );
         let mut errors = Vec::new();
         found.id = id;
         found.value = match answer {
             Ok(resolved) => {
-                errors.extend(&resolved.errors);
+                errors.extend(resolved.errors.iter().map(|&kind| ErrorKind::from(kind)));
                 found.direction = resolved.direction;
                 Some(Rc::new(resolved))
             }

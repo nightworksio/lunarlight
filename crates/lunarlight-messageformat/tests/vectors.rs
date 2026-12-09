@@ -10,8 +10,8 @@ mod runner {
     use lunarlight_locale::Tag;
     use lunarlight_messageformat::placeholder::{self, Placeholder, PlaceholderKind, Style};
     use lunarlight_messageformat::{
-        Arguments, Call, Category, Direction, ErrorKind, Finding, FormFinding, Formatted,
-        FormattedPart, Formatter, Functions, Message, MessageError, Number, PluralForms,
+        Arguments, Call, Category, Direction, Finding, FormFinding, Formatted, FormattedPart,
+        Formatter, FunctionErrorKind, Functions, Message, MessageError, Number, PluralForms,
         PluralFormsError, PluralRules, Resolved, Span, Syntax, Value as Given,
     };
     use lunarlight_testkit::vectors::answer_every;
@@ -168,7 +168,7 @@ mod runner {
     struct Tested;
 
     impl Functions for Tested {
-        fn call(&self, name: &str, call: &Call) -> Option<Result<Resolved, ErrorKind>> {
+        fn call(&self, name: &str, call: &Call) -> Option<Result<Resolved, FunctionErrorKind>> {
             let (writes, chooses) = match name {
                 "test:function" => (true, true),
                 "test:format" => (true, false),
@@ -179,12 +179,12 @@ mod runner {
         }
     }
 
-    fn tested(call: &Call, writes: bool, chooses: bool) -> Result<Resolved, ErrorKind> {
-        let operand = call.operand.ok_or(ErrorKind::BadOperand)?;
+    fn tested(call: &Call, writes: bool, chooses: bool) -> Result<Resolved, FunctionErrorKind> {
+        let operand = call.operand.ok_or(FunctionErrorKind::BadOperand)?;
         let number: Number = match &operand.value {
             Given::Number(number) => number.clone(),
-            Given::Text(text) => text.parse().map_err(|_| ErrorKind::BadOperand)?,
-            Given::List(_) => return Err(ErrorKind::BadOperand),
+            Given::Text(text) => text.parse().map_err(|_| FunctionErrorKind::BadOperand)?,
+            Given::List(_) => return Err(FunctionErrorKind::BadOperand),
         };
         let mut options = operand.options.clone();
         options.extend(call.options.clone());
@@ -194,7 +194,7 @@ mod runner {
         let (text, keys) = match option("decimalPlaces") {
             "" | "0" => (whole.to_owned(), vec!["1"]),
             "1" => (format!("{whole}.{}", &fraction[..1]), vec!["1.0", "1"]),
-            _ => return Err(ErrorKind::BadOption),
+            _ => return Err(FunctionErrorKind::BadOption),
         };
         let keys = keys.into_iter().filter(|_| written == "1");
         let mut errors = Vec::new();
@@ -204,13 +204,13 @@ mod runner {
             "select" => (writes, false),
             "always" => (false, false),
             _ => {
-                errors.push(ErrorKind::BadOption);
+                errors.push(FunctionErrorKind::BadOption);
                 (writes, chooses)
             }
         };
         Ok(Resolved {
             value: number.into(),
-            text: writes.then_some(text).ok_or(ErrorKind::BadOption),
+            text: writes.then_some(text).ok_or(FunctionErrorKind::BadOption),
             chooses: chooses.then(|| keys.map(str::to_owned).collect()),
             options,
             direction: None,

@@ -59,35 +59,14 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use lunarlight_locale::Tag;
 use lunarlight_messageformat::{
-    Arguments, Call, Category, Direction, ErrorKind, Finding, FormFinding, FormattedPart,
-    Formatter, Functions, MessageError, Number, Resolved, Syntax, Value,
+    Arguments, Call, Category, Direction, Finding, FormFinding, FormattedPart, Formatter,
+    FunctionErrorKind, Functions, MessageError, Number, Resolved, Syntax, Value,
 };
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
 use crate::failure::{Failure, read, written};
 use crate::task::{Answer, Answers, Ran, Step, replayed};
-
-/// The kinds of error an application's function may answer with. A syntax
-/// error is the reader's alone, and too many calls the formatter's: a
-/// function that answered it would read as the bound on calls.
-const KINDS: [ErrorKind; 15] = [
-    ErrorKind::TooLong,
-    ErrorKind::TooDeep,
-    ErrorKind::VariantKeyMismatch,
-    ErrorKind::MissingFallbackVariant,
-    ErrorKind::MissingSelectorAnnotation,
-    ErrorKind::DuplicateDeclaration,
-    ErrorKind::DuplicateOptionName,
-    ErrorKind::DuplicateVariant,
-    ErrorKind::UnresolvedVariable,
-    ErrorKind::UnknownFunction,
-    ErrorKind::BadSelector,
-    ErrorKind::BadOperand,
-    ErrorKind::BadOption,
-    ErrorKind::BadVariantKey,
-    ErrorKind::UnsupportedOperation,
-];
 
 /// The locale `text` writes.
 fn locale(text: &str) -> Result<Tag, Failure> {
@@ -363,12 +342,12 @@ struct Asked<'a> {
 }
 
 impl Functions for Asked<'_> {
-    fn call(&self, name: &str, call: &Call) -> Option<Result<Resolved, ErrorKind>> {
+    fn call(&self, name: &str, call: &Call) -> Option<Result<Resolved, FunctionErrorKind>> {
         if !self.names.asks(name) {
             return None;
         }
         // What no answer would be, which the run that is thrown away writes.
-        let standing = Some(Err(ErrorKind::UnsupportedOperation));
+        let standing = Some(Err(FunctionErrorKind::UnsupportedOperation));
         // A run that asks or fails is thrown away, so no question is written
         // for a call after it: each run costs one question at most.
         if self.missing.borrow().is_some() || self.unreadable.borrow().is_some() {
@@ -403,8 +382,8 @@ impl Functions for Asked<'_> {
 }
 
 /// The kind of error named `name`.
-fn kind(name: &str) -> Result<ErrorKind, Failure> {
-    KINDS
+fn kind(name: &str) -> Result<FunctionErrorKind, Failure> {
+    FunctionErrorKind::ALL
         .into_iter()
         .find(|kind| kind.name() == name)
         .ok_or_else(|| {

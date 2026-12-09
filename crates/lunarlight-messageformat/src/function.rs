@@ -7,7 +7,7 @@ use lunarlight_locale::Tag;
 #[cfg(feature = "dates")]
 use crate::dates;
 use crate::name::normal;
-use crate::{ErrorKind, Value, localize, numeric};
+use crate::{FunctionErrorKind, Value, localize, numeric};
 
 /// Options by name.
 pub type Options = BTreeMap<String, String>;
@@ -28,11 +28,13 @@ pub enum Direction {
 /// is never asked for here.
 pub trait Functions {
     /// What the function of this name answers, or nothing when there is none.
-    fn call(&self, name: &str, call: &Call) -> Option<Result<Resolved, ErrorKind>>;
+    /// What is wrong is a [`FunctionErrorKind`], which cannot say the message
+    /// is unreadable or that it calls too often.
+    fn call(&self, name: &str, call: &Call) -> Option<Result<Resolved, FunctionErrorKind>>;
 }
 
 impl Functions for () {
-    fn call(&self, _: &str, _: &Call) -> Option<Result<Resolved, ErrorKind>> {
+    fn call(&self, _: &str, _: &Call) -> Option<Result<Resolved, FunctionErrorKind>> {
         None
     }
 }
@@ -59,14 +61,14 @@ pub struct Resolved {
     /// The options another function is given with it.
     pub options: Options,
     /// How it is written. It is an error for a value that only chooses.
-    pub text: Result<String, ErrorKind>,
+    pub text: Result<String, FunctionErrorKind>,
     /// The keys of the variants it chooses, best first. A value nothing can be
     /// chosen by has none.
     pub chooses: Option<Vec<String>>,
     /// Which way the text is read, when that is known.
     pub direction: Option<Direction>,
     /// What is wrong, though there is an answer.
-    pub errors: Vec<ErrorKind>,
+    pub errors: Vec<FunctionErrorKind>,
 }
 
 impl Resolved {
@@ -88,7 +90,7 @@ impl Resolved {
 #[derive(Default)]
 pub(crate) struct Asked {
     pub(crate) options: Options,
-    pub(crate) errors: Vec<ErrorKind>,
+    pub(crate) errors: Vec<FunctionErrorKind>,
 }
 
 impl Asked {
@@ -98,15 +100,16 @@ impl Asked {
         let value = read(self.options.get(name)?);
         if value.is_none() {
             self.options.remove(name);
-            self.errors.push(ErrorKind::BadOption);
+            self.errors.push(FunctionErrorKind::BadOption);
         }
         value
     }
 }
 
-/// What the function of this name answers.
-pub(crate) fn call(name: &str, call: &Call, others: &dyn Functions) -> Result<Resolved, ErrorKind> {
-    match name {
+/// What the function of this name answers, where it is one every message
+/// can use, and nothing where it is the application's to answer.
+pub(crate) fn built_in(name: &str, call: &Call) -> Option<Result<Resolved, FunctionErrorKind>> {
+    Some(match name {
         "string" => string(call),
         "number" | "integer" | "offset" | "percent" => numeric::number(name, call),
         "icu:list" => list(call),
@@ -114,29 +117,27 @@ pub(crate) fn call(name: &str, call: &Call, others: &dyn Functions) -> Result<Re
             #[cfg(feature = "dates")]
             let written = dates::format(name, call);
             #[cfg(not(feature = "dates"))]
-            let written = Err(ErrorKind::UnsupportedOperation);
+            let written = Err(FunctionErrorKind::UnsupportedOperation);
             written
         }
-        _ => others
-            .call(name, call)
-            .unwrap_or(Err(ErrorKind::UnknownFunction)),
-    }
+        _ => return None,
+    })
 }
 
-fn list(call: &Call) -> Result<Resolved, ErrorKind> {
+fn list(call: &Call) -> Result<Resolved, FunctionErrorKind> {
     let Some(Value::List(items)) = call.operand.map(|operand| &operand.value) else {
-        return Err(ErrorKind::BadOperand);
+        return Err(FunctionErrorKind::BadOperand);
     };
     let style = call.options.get("style").map_or("", String::as_str);
     let text = localize::list(call.locale, items, style);
     Ok(Resolved::new(Value::List(items.clone()), text))
 }
 
-fn string(call: &Call) -> Result<Resolved, ErrorKind> {
+fn string(call: &Call) -> Result<Resolved, FunctionErrorKind> {
     let text = match call.operand.map(|operand| &operand.value) {
         Some(Value::Text(text)) => text.clone(),
         Some(Value::Number(number)) => number.to_string(),
-        Some(Value::List(_)) | None => return Err(ErrorKind::BadOperand),
+        Some(Value::List(_)) | None => return Err(FunctionErrorKind::BadOperand),
     };
     Ok(Resolved {
         chooses: Some(vec![normal(&text)]),
