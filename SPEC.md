@@ -336,8 +336,9 @@ Each feature of the module has a size budget, gzipped, and
   `-codeowners`, `-codegen`, `-schedule` and `-config`.
   `-bytes` holds what the packages share, the check of the extension's
   version among it, and is no API of its own.
-- `-secret` holds the `Secret` no printer, dump or serialiser shows, and
-  the withholder that takes credentials out of another service's words.
+- `-secret` holds the `Secret` no printer, dump or serialiser shows, the
+  withholder that takes credentials out of another service's words, and
+  `HoldsSecret`, the trait every key uses to be shown as its secret.
   Every package that takes a key or a credential takes it as that `Secret`,
   and `-problem` re-exports the withholder, as the crates do.
 - A statement that does not balance is a value, as Rust's `check()` answers
@@ -387,9 +388,10 @@ Each feature of the module has a size budget, gzipped, and
   a second time through the module, inside a count of every call into it:
   a case that does not reach the module fails, and so does a case that
   reaches a module of another version.
-- `@nightworksio/lunarlight-secret` is the TS `Secret` and withholder, as
-  `-secret` is in PHP, and every package that takes a key takes it as that
-  `Secret`. `-bytes` and `-handoff` are internal to the packages: text and
+- `@nightworksio/lunarlight-secret` is the TS `Secret`, `SecretBytes` and
+  withholder, as `-secret` is in PHP. Every package that takes a key takes
+  it as a `Secret`, or a `SecretBytes` where the key is bytes, and every
+  key extends `HoldsSecret`. `-bytes` and `-handoff` are internal to the packages: text and
   bytes read as the crates read them, and how a package takes the module
   and reads what it throws.
 - For a Workers application: one vendor catalogue in place of signature code
