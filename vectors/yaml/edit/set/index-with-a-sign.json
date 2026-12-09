@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/set/index-with-a-sign",
+  "input": {
+    "text": "a: [1, 2]\n",
+    "path": [
+      "a",
+      "+1"
+    ],
+    "value": 3
+  },
+  "expect": {
+    "error": "mismatch"
+  }
+}

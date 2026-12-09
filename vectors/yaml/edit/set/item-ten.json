@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/set/item-ten",
+  "input": {
+    "text": "list: [a, b, c, d, e, f, g, h, i, j, k]\n",
+    "path": [
+      "list",
+      "10"
+    ],
+    "value": "z"
+  },
+  "expect": {
+    "ok": "list: [a, b, c, d, e, f, g, h, i, j, z]\n"
+  }
+}

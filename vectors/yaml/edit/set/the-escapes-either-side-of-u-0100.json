@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/the-escapes-either-side-of-u-0100",
+  "input": {
+    "text": "a: x\n",
+    "path": [
+      "a"
+    ],
+    "value": "\u009fĀ\u2028"
+  },
+  "expect": {
+    "ok": "a: \"\\x9fĀ\\u2028\"\n"
+  }
+}

@@ -124,7 +124,9 @@ fn double(text: &str) -> String {
             '\u{1B}' => written.push_str("\\e"),
             other if stands(other) => written.push(other),
             // Writing to a `String` cannot fail, so the result says nothing.
-            other if u32::from(other) < 0x100 => {
+            // The last character below `U+0100` that does not stand is
+            // `U+009F`; the first above it is `U+2028`.
+            other if u32::from(other) <= 0x9F => {
                 let _ = write!(written, "\\x{:02x}", u32::from(other));
             }
             other => {

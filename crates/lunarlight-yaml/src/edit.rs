@@ -203,8 +203,6 @@ struct Frame {
     at: usize,
     /// How many steps of the path name it, where it is on the path.
     depth: Option<usize>,
-    /// Whether the step after `depth` names one of its values.
-    found: bool,
     /// For a mapping, the key whose value is next.
     key: Option<String>,
     /// For a sequence, the index of the next item.
@@ -347,21 +345,21 @@ impl Walker<'_, '_> {
         // bracket of its own, and is flow as all it stands in is.
         let before = self.text.get(..end).unwrap_or_default();
         let inside = self.open.last().is_some_and(|frame| frame.flow);
-        let flow = inside || (end > start && before.ends_with(['[', '{']));
+        let flow = inside || before.ends_with(['[', '{']);
         // A block mapping's event ends where its first entry starts, at its
         // key or at the `?` before it, past any anchor: the column its keys
         // are written at.
         let column = (mapping && !flow).then(|| column(self.text, end));
         let parent = self.open.last().and_then(|frame| frame.column);
+        // A block mapping within another stands deeper than it.
         if let (None, Some(parent), Some(column)) = (self.step, parent, column) {
-            self.step = column.checked_sub(parent).filter(|step| *step > 0);
+            self.step = column.checked_sub(parent);
         }
         self.open.push(Frame {
             mapping,
             flow,
             at: start,
             depth,
-            found: false,
             key: None,
             index: 0,
             column,
@@ -376,7 +374,10 @@ impl Walker<'_, '_> {
     fn closed(&mut self, end: usize) -> Option<Found> {
         let closed = self.open.pop()?;
         let last = if closed.flow { end } else { closed.end };
-        if let (Some(depth), false) = (closed.depth, closed.found) {
+        // A collection on the path that has the next step never closes:
+        // the walk ends at the value that step names, or deeper. One that
+        // closes does not have it.
+        if let Some(depth) = closed.depth {
             let place = (closed.mapping && !closed.flow).then(|| Place {
                 column: closed.column.unwrap_or_default(),
                 step: self.step.unwrap_or(STEP),
@@ -421,7 +422,6 @@ fn slot(open: &mut [Frame], path: &[&str]) -> (Option<usize>, bool) {
     } else {
         index(step) == Some(next)
     };
-    frame.found |= names;
     (names.then(|| depth.saturating_add(1)), frame.flow)
 }
 
@@ -434,7 +434,8 @@ fn ended(open: &mut [Frame], end: usize) {
 
 /// The index `step` names: decimal digits without a leading zero.
 fn index(step: &str) -> Option<usize> {
-    let digits = !step.is_empty() && step.bytes().all(|byte| byte.is_ascii_digit());
+    // An empty step is all digits, and no number: it parses as none.
+    let digits = step.bytes().all(|byte| byte.is_ascii_digit());
     let leading = step.len() > 1 && step.starts_with('0');
     (digits && !leading).then(|| step.parse().ok()).flatten()
 }
