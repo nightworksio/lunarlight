@@ -47,8 +47,8 @@ final class Reader
      */
     public static function read(#[SensitiveParameter] string $json, Limits $limits): array
     {
-        if (\strlen($json) > $limits->bytes) {
-            throw ReadError::tooLong($limits->bytes);
+        if (\strlen($json) > $limits->mostBytes()) {
+            throw ReadError::tooLong($limits->mostBytes());
         }
         $document = Json::decoded($json) ?? throw ReadError::notJson();
         $value = $document[0];

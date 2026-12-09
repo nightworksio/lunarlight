@@ -419,7 +419,7 @@ final class ScrubTest extends TestCase
             Make::exposed($recorded),
             Make::exposed(self::knowing('hunter2')->atMost(10)->scrubbed($recorded)),
         );
-        $long = str_repeat('a', Scrub::LONGEST_BODY);
+        $long = str_repeat('a', Scrub::MOST_BODY_BYTES);
         self::assertSame($long, self::scrubbed(new Scrub(), $long));
         $made = self::alone(new Scrub(), Make::asked(self::URL), Make::answered(200, "{$long}a"))->answer;
         self::assertInstanceOf(Answered::class, $made);
@@ -447,7 +447,7 @@ final class ScrubTest extends TestCase
         self::assertStringNotContainsString('Jane', $shown);
         self::assertSame(['keys', 'shapes', 'ids', 'headers', 'longest'], array_keys($scrub->__debugInfo()));
         self::assertSame(
-            [Scrub::KEPT, Scrub::LONGEST_BODY],
+            [Scrub::KEPT, Scrub::MOST_BODY_BYTES],
             [$scrub->__debugInfo()['headers'], $scrub->__debugInfo()['longest']],
         );
         $base = new Scrub();

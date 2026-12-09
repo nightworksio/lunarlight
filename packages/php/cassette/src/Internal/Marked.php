@@ -22,7 +22,7 @@ final readonly class Marked
      * The longest name a marker has, in characters. A text full of markers that do not end is
      * not read to its end for each of them.
      */
-    public const int LONGEST = 128;
+    public const int MOST_MARKER_CHARS = 128;
 
     /**
      * @param non-empty-list<string> $around what is around the markers: one more than there are markers
@@ -135,7 +135,7 @@ final readonly class Marked
             if ($text[$at] === ']') {
                 return $length === 0 ? null : $at + 1;
             }
-            if ($length === self::LONGEST || Text::spaceAt($text, $at) > 0) {
+            if ($length === self::MOST_MARKER_CHARS || Text::spaceAt($text, $at) > 0) {
                 return null;
             }
             ++$length;

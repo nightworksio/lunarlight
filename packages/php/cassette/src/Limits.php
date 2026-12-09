@@ -21,11 +21,31 @@ final readonly class Limits
     /** 16 MiB, the most bytes a file has by default. */
     public const int BYTES = 16 << 20;
 
-    /** @throws InvalidArgumentException where the bound is negative */
-    public function __construct(public int $bytes = self::BYTES)
+    /**
+     * Limits of at most `bytes` bytes of a file read.
+     *
+     * @throws InvalidArgumentException where the bound is negative
+     */
+    public function __construct(private int $bytes = self::BYTES)
     {
         if ($bytes < 0) {
             throw new InvalidArgumentException('limits are not negative');
         }
+    }
+
+    /**
+     * The same limits, reading at most `bytes` bytes of a file.
+     *
+     * @throws InvalidArgumentException where the bound is negative
+     */
+    public function bytes(int $bytes): self
+    {
+        return new self($bytes);
+    }
+
+    /** The most bytes of a file that are read. */
+    public function mostBytes(): int
+    {
+        return $this->bytes;
     }
 }

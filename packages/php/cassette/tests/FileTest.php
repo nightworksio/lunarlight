@@ -139,7 +139,20 @@ final class FileTest extends TestCase
         } catch (ReadError $error) {
             self::assertSame('too_long', $error->kind, 'the length is checked before the text is read');
         }
-        self::assertSame(0, (new Limits(0))->bytes);
+        self::assertSame(
+            [Limits::BYTES, 0, 3, 3],
+            [
+                (new Limits())->mostBytes(),
+                (new Limits(0))->mostBytes(),
+                (new Limits())->bytes(3)->mostBytes(),
+                new Limits(3)->mostBytes(),
+            ],
+        );
+        try {
+            (new Limits())->bytes(-1);
+            self::fail('a negative bound is set');
+        } catch (InvalidArgumentException) {
+        }
         $this->expectException(InvalidArgumentException::class);
         new Limits(-1);
     }

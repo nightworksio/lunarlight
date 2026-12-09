@@ -57,7 +57,7 @@ final class Scrub
     ];
 
     /** The longest body that is kept, in bytes, unless a scrub says otherwise. */
-    public const int LONGEST_BODY = 1 << 20;
+    public const int MOST_BODY_BYTES = 1 << 20;
 
     private ?Keys $keys = null;
 
@@ -75,7 +75,7 @@ final class Scrub
     /** @var list<string> */
     private array $headers = self::KEPT;
 
-    private int $longest = self::LONGEST_BODY;
+    private int $longest = self::MOST_BODY_BYTES;
 
     public function __construct()
     {

@@ -25,8 +25,8 @@ final class TablesTest extends TestCase
         yield 'telling length' => ['TELLING', Credentials::TELLING];
         yield 'naming members' => ['NAMING', Document::NAMING];
         yield 'named members' => ['NAMED', Document::NAMED];
-        yield 'longest name' => ['LONGEST', Marked::LONGEST];
-        yield 'longest body' => ['LONGEST_BODY', Scrub::LONGEST_BODY];
+        yield 'longest name' => ['MOST_MARKER_CHARS', Marked::MOST_MARKER_CHARS];
+        yield 'longest body' => ['MOST_BODY_BYTES', Scrub::MOST_BODY_BYTES];
     }
 
     #[DataProvider('constants')]
