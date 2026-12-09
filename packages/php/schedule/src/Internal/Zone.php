@@ -47,7 +47,7 @@ final class Zone
         }
         $instant = $instants === [] ? self::jump($transitions, $local) : min($instants);
 
-        return $instant !== null && $instant >= self::FIRST && $instant <= self::LAST ? $instant : null;
+        return $instant >= self::FIRST && $instant <= self::LAST ? $instant : null;
     }
 
     /** The offset of `zone` at `instant`, in seconds. */
@@ -60,18 +60,23 @@ final class Zone
      * The instant the clocks jump over the wall clock `local`: the transition whose offset rises
      * past it.
      *
+     * It is asked only of a wall clock no offset of the zone reaches, which is one the clocks skip,
+     * and the transition that skips it is listed, as the list reaches further either side than any
+     * offset. So one transition is found, and the first of the list, which no offset rises to, is
+     * never what is answered.
+     *
      * @param non-empty-list<array{int, int}> $transitions each instant the offset changes, and the offset from it
      */
-    private static function jump(#[SensitiveParameter] array $transitions, int $local): ?int
+    private static function jump(#[SensitiveParameter] array $transitions, int $local): int
     {
-        [, $before] = $transitions[0];
+        [$jump, $before] = $transitions[0];
         foreach ($transitions as [$instant, $after]) {
             if ($local >= $instant + $before && $local < $instant + $after) {
-                return $instant;
+                $jump = $instant;
             }
             $before = $after;
         }
 
-        return null;
+        return $jump;
     }
 }

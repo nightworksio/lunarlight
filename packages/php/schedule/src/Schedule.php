@@ -27,12 +27,12 @@ final readonly class Schedule
     public function nextAfter(DateTimeImmutable $after): ?DateTimeImmutable
     {
         $seconds = $after->getTimestamp();
-        $from = Wall::of($this->zone, $after);
-        while ($from !== null) {
+        // Each way of reaching no instant, the last minute that is read among them, ends the loop.
+        for ($from = Wall::of($this->zone, $after); $from !== null; $from = $wall->nextMinute()) {
             $wall = $this->cron->nextWall($from);
             $at = $wall === null ? null : Zone::instant($this->zone, $wall);
             if ($wall === null || $at === null) {
-                return null;
+                break;
             }
             // A minute reached no later than `after` is passed over: the one `after` falls in, and a
             // minute the clocks repeat, which is reached first before `after` where `after` is in
@@ -40,7 +40,6 @@ final readonly class Schedule
             if ($at > $seconds) {
                 return new DateTimeImmutable("@{$at}");
             }
-            $from = $wall->nextMinute();
         }
 
         return null;
