@@ -221,7 +221,7 @@ fn taking_out_every_region_in_one_pass_answers_as_taking_them_out_one_by_one() {
     for text in &arrangements {
         for ended in [text.clone(), text.trim_end_matches('\n').to_owned()] {
             assert_eq!(
-                short().cleared(&ended, "a"),
+                short().cleared(&ended, |owner| owner == "a"),
                 cleared_again(&ended, "a"),
                 "{ended:?}"
             );

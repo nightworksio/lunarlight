@@ -21,6 +21,7 @@
 //! line ends at `\n`, a `\r` before which is part of its end, and a line a
 //! region adds is written with the line end of the file's first line.
 
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 use crate::lined::{breaks, line_end, lines};
@@ -200,17 +201,33 @@ impl Regions {
         if owner.is_empty() {
             return Err(Error::asked(Kind::Key));
         }
+        lines(text, self.limits)?;
+        let end = line_end(text);
+        let mut written = self.cleared(text, |named| named == owner);
+        self.append(&mut written, owner, body, end)?;
+        lines(&written, self.limits)?;
+        Ok(written)
+    }
+
+    /// `written` with `owner`'s region holding `body` after it, set apart
+    /// from what is above it by one blank line, where anything is above it.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Body`] where a line of the body starts as one of the marks.
+    fn append(
+        &self,
+        written: &mut String,
+        owner: &str,
+        body: &str,
+        end: &str,
+    ) -> Result<(), Error> {
         let marked = body
             .split('\n')
             .any(|line| line.starts_with(&self.opens) || line.starts_with(&self.closes));
         if marked {
             return Err(Error::asked(Kind::Body));
         }
-        lines(text, self.limits)?;
-        let end = line_end(text);
-        let mut written = self.cleared(text, owner);
-        // Set apart from what is above it by one blank line, where anything
-        // is above it.
         if !written.is_empty() {
             if !written.ends_with('\n') {
                 written.push_str(end);
@@ -225,32 +242,35 @@ impl Regions {
         }
         written.push_str(&self.closing(owner));
         written.push_str(end);
-        lines(&written, self.limits)?;
-        Ok(written)
+        Ok(())
     }
 
-    /// `text` with every region of `owner` taken out, in one pass.
+    /// `text` with every region of an owner `owns` names taken out, in one
+    /// pass.
     ///
     /// Taking out the first region found and looking again until none is
     /// left gives this answer too, as each region taken out is two marks
     /// with none between them, which no other region taken out changes. So
-    /// each mark kept is held on a stack: a closing line of the owner takes
-    /// out the region that the opening line on top of the stack starts,
+    /// each mark kept is held on a stack: a closing line of such an owner
+    /// takes out the region that the opening line of that owner on top of
+    /// the stack starts,
     /// and is kept itself where any other mark is on top. What stands
     /// before a region's opening line, which says whether the blank line
     /// before it goes with it, is what is kept by then.
-    fn cleared(&self, text: &str, owner: &str) -> String {
+    fn cleared<'t>(&self, text: &'t str, owns: impl Fn(&str) -> bool) -> String {
         let mut kept = String::with_capacity(text.len());
-        // Each mark kept: where the region an opening line of the owner
-        // starts, or nothing for any other mark.
-        let mut marks: Vec<Option<usize>> = Vec::new();
+        // Each mark kept: the owner an opening line names, where `owns`
+        // names it, and where its region starts, or nothing for any other.
+        let mut marks: Vec<Option<(&'t str, usize)>> = Vec::new();
         for line in text.split_inclusive('\n') {
             match self.mark(line) {
                 Some(Mark::Opens(named)) => {
-                    marks.push((named == owner).then(|| set_apart(&kept)));
+                    marks.push(owns(named).then(|| (named, set_apart(&kept))));
                 }
                 Some(Mark::Closes(named)) => {
-                    if let (true, Some(&Some(start))) = (named == owner, marks.last()) {
+                    if let Some(&Some((opened, start))) = marks.last()
+                        && opened == named
+                    {
                         marks.pop();
                         kept.truncate(start);
                         continue;
@@ -287,19 +307,36 @@ impl Regions {
     /// would have the next pass read the file as out of date and write the
     /// shipped copy over them.
     ///
+    /// Every region of an owner the file on disk has one of is taken out of
+    /// `desired` first, in one pass, and each owner's last region on disk
+    /// is written at the end, in the order those stand, each set apart by a
+    /// blank line and written with the line end of `desired`'s first line.
+    ///
     /// # Errors
     ///
-    /// [`Kind::TooLarge`] and [`Kind::TooManyLines`] for a file on disk past
-    /// the [`limits`](Self::limits), and as [`put`](Self::put) of each
-    /// region, whose body read intact is never refused but whose file may
-    /// grow past them.
+    /// [`Kind::TooLarge`] and [`Kind::TooManyLines`] for either file past
+    /// the [`limits`](Self::limits), or one the regions would make so, and
+    /// [`Kind::Body`] for a body read intact with a line that starts as an
+    /// opening mark without its note.
     pub fn carried(&self, on_disk: &str, desired: &str) -> Result<String, Error> {
         lines(on_disk, self.limits)?;
-        self.found(on_disk)
-            .into_iter()
-            .try_fold(desired.to_owned(), |text, found| {
-                self.put(&text, found.owner, found.body)
-            })
+        lines(desired, self.limits)?;
+        let found = self.found(on_disk);
+        let last: HashMap<&str, usize> = found
+            .iter()
+            .enumerate()
+            .map(|(index, region)| (region.owner, index))
+            .collect();
+        let owners: HashSet<&str> = last.keys().copied().collect();
+        let end = line_end(desired);
+        let mut written = self.cleared(desired, |named| owners.contains(named));
+        for (index, region) in found.iter().enumerate() {
+            if last.get(region.owner) == Some(&index) {
+                self.append(&mut written, region.owner, region.body, end)?;
+            }
+        }
+        lines(&written, self.limits)?;
+        Ok(written)
     }
 
     /// Every region in `text` whose two marks are both intact, in the order

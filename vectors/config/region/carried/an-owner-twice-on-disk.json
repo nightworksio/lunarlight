@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "region/carried/an-owner-twice-on-disk",
+  "input": {
+    "opens": "> ",
+    "closes": "< ",
+    "text": "> a\n1\n< a\n> b\n2\n< b\n> a\n3\n< a\n",
+    "desired": "keep\n"
+  },
+  "expect": {
+    "ok": "keep\n\n> b\n2\n< b\n\n> a\n3\n< a\n"
+  }
+}

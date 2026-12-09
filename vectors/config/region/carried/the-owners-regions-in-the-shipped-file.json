@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "region/carried/the-owners-regions-in-the-shipped-file",
+  "input": {
+    "opens": "> ",
+    "closes": "< ",
+    "text": "> a\n1\n< a\n",
+    "desired": "> a\nold\n< a\nkeep\n> c\n0\n< c\n"
+  },
+  "expect": {
+    "ok": "keep\n> c\n0\n< c\n\n> a\n1\n< a\n"
+  }
+}
