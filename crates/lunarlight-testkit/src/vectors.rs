@@ -9,7 +9,10 @@
 //! A runner finds its vectors with [`read`], or [`files`] where a vector's
 //! input is a file beside it, which read its whole directory when the test
 //! runs, and hands the cases here. A binding's runner reads them with
-//! [`shared`], which passes over a directory the crate alone answers. The architecture rules check
+//! [`shared`], which passes over a directory the crate alone answers. A
+//! runner whose vectors are JSON hands its directory to `answer_vectors`,
+//! behind the feature `vectors`, which reads each as a `Vector` of the
+//! runner's own types and holds it to its component and its case. The architecture rules check
 //! that every runner does. A runner whose vectors describe a value rather
 //! than write it out reads its answers back with [`described`], behind the
 //! feature of that name.
@@ -28,6 +31,11 @@ use std::path::Path;
 
 #[cfg(feature = "described")]
 pub mod described;
+#[cfg(feature = "vectors")]
+mod runner;
+
+#[cfg(feature = "vectors")]
+pub use runner::{Vector, answer_vectors};
 
 use crate::golden::{read as read_file, walk};
 use crate::round_trip::guarded;
@@ -161,15 +169,30 @@ where
     N: fmt::Display,
     T: PartialEq + fmt::Display,
 {
+    answer_each(cases, |case| Ok(answer(case)))
+}
+
+/// [`answer_every`], where a case can be refused before it is answered, by
+/// the words `answer` gives for it: a vector that cannot be read, or that
+/// is not where it says it is. A refused case is answered otherwise.
+pub(crate) fn answer_each<N, C, T>(
+    cases: impl IntoIterator<Item = (N, C)>,
+    mut answer: impl FnMut(C) -> Result<(T, T), String>,
+) -> Result<usize, Failures>
+where
+    N: fmt::Display,
+    T: PartialEq + fmt::Display,
+{
     let mut answered = 0_usize;
     let mut wrong = Vec::new();
     for (name, case) in cases {
         answered = answered.saturating_add(1);
         match guarded(|| answer(case)) {
-            Ok((expected, given)) if expected == given => {}
-            Ok((expected, given)) => wrong.push(format!(
+            Ok(Ok((expected, given))) if expected == given => {}
+            Ok(Ok((expected, given))) => wrong.push(format!(
                 "{name}\n<<< expected\n{expected:#}\n>>>\n<<< answered\n{given:#}\n>>>"
             )),
+            Ok(Err(refused)) => wrong.push(format!("{name}\n  {refused}")),
             Err(panic) => wrong.push(format!("{name}\n  panicked: {panic}")),
         }
     }

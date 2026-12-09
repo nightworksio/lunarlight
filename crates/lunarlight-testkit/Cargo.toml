@@ -28,6 +28,7 @@ default = [
     "store",
     "store-spin",
     "tables",
+    "vectors",
     "webhook",
 ]
 clock = ["dep:jiff", "dep:lunarlight-clock"]
@@ -52,6 +53,10 @@ tables = ["dep:serde_json"]
 # What was seen is remembered for a while, so it needs a clock.
 webhook = ["clock", "dep:lunarlight-webhook"]
 
+# A vector read as `vectors/README.md` defines one, each runner's `input`
+# and `expect` as its own types, and every vector of a directory answered.
+vectors = ["dep:serde", "dep:serde_json"]
+
 [dependencies]
 base64 = { workspace = true, optional = true }
 jiff = { workspace = true, optional = true }
@@ -67,6 +72,7 @@ lunarlight-secret = { workspace = true, optional = true }
 lunarlight-store = { workspace = true, optional = true }
 lunarlight-store-spin = { workspace = true, optional = true }
 lunarlight-webhook = { workspace = true, optional = true }
+serde = { workspace = true, features = ["derive", "std"], optional = true }
 serde_json = { workspace = true, optional = true }
 
 [dev-dependencies]
