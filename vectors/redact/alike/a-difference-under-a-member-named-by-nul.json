@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "alike/a-difference-under-a-member-named-by-nul",
+  "input": {
+    "alike": {
+      "held": {
+        "value": "{\"\\u0000\": 1}"
+      },
+      "taken": {
+        "value": "{\"\\u0000\": 2}"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "difference": [
+        "/value",
+        "/\u0000"
+      ]
+    }
+  }
+}

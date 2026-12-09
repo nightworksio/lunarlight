@@ -1,0 +1,19 @@
+{
+  "component": "redact",
+  "case": "alike/a-member-named-by-nul-in-a-string-of-json",
+  "input": {
+    "alike": {
+      "held": {
+        "value": "{\"\\u0000\": 1, \"a\\u0000\": [true]}"
+      },
+      "taken": {
+        "value": "{\"a\\u0000\":[true],\"\\u0000\":1}"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "difference": null
+    }
+  }
+}
