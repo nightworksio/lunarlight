@@ -148,6 +148,42 @@ fn a_value_written_as_nothing_is_written_after_its_colon() {
 }
 
 #[test]
+fn a_value_written_as_nothing_before_a_comment_is_parted_from_it() {
+    assert_eq!(
+        set_in("- # why\n- b\n", "0", Scalar::Integer(1)).unwrap(),
+        "- 1 # why\n- b\n"
+    );
+}
+
+#[test]
+fn a_key_put_takes_the_column_of_an_explicit_key_s_question_mark() {
+    assert_eq!(
+        put_in("? a\n? b\nc:\n", "d", Scalar::Integer(1)).unwrap(),
+        "? a\n? b\nc:\nd: 1\n"
+    );
+    assert_eq!(
+        put_in("a:\n  ?\nb: c\n", "a.d", Scalar::Integer(1)).unwrap(),
+        "a:\n  ?\n  d: 1\nb: c\n"
+    );
+}
+
+#[test]
+fn a_text_whose_reserved_directive_holds_more_than_ascii_is_not_edited() {
+    assert_eq!(
+        set_in("%FOO \u{1F600} b\n--- a\n", "", Scalar::Null),
+        Err("syntax")
+    );
+    assert_eq!(
+        set_in("%YAML 1.2 # \u{e9}\n--- a\n", "", Scalar::Null).unwrap(),
+        "%YAML 1.2 # \u{e9}\n--- null\n"
+    );
+    assert_eq!(
+        set_in("%FOO b\n--- \u{e9}\n", "", Scalar::Null).unwrap(),
+        "%FOO b\n--- null\n"
+    );
+}
+
+#[test]
 fn a_value_written_as_nothing_with_no_place_after_it_is_refused() {
     assert_eq!(
         set_in("? a\nb: 1\n", "a", Scalar::Integer(1)),
@@ -157,6 +193,10 @@ fn a_value_written_as_nothing_with_no_place_after_it_is_refused() {
     assert_eq!(set_in("---\n", "", Scalar::Integer(1)), Err("no_path"));
     assert_eq!(
         set_in("--- \n...\n", "", Scalar::Integer(1)),
+        Err("no_path")
+    );
+    assert_eq!(
+        set_in("---\n# alone", "", Scalar::Integer(1)),
         Err("no_path")
     );
     assert_eq!(

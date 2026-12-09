@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "edit/set/a-document-of-a-comment-alone",
+  "input": {
+    "text": "---\n# alone",
+    "path": [],
+    "value": 1
+  },
+  "expect": {
+    "error": "no_path"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "edit/set/a-version-directive-with-a-comment-beyond-ascii",
+  "input": {
+    "text": "%YAML 1.2 # é\n--- a\n",
+    "path": [],
+    "value": null
+  },
+  "expect": {
+    "ok": "%YAML 1.2 # é\n--- null\n"
+  }
+}

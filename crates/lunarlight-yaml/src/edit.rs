@@ -24,6 +24,11 @@
 //! text indents by, and a new line the line end the text's first line
 //! ends with. A value that already says what the new one says, however it
 //! is written, is left as it is.
+//!
+//! The parser counts the rest of a line of a reserved directive, any but
+//! `%YAML` and `%TAG`, in bytes where it counts characters everywhere else,
+//! so where such a line holds a character beyond ASCII no place after it
+//! can be told, and the text is refused as [`Kind::Syntax`] there.
 
 use saphyr_parser::{Event, Parser, ScalarStyle};
 
@@ -127,6 +132,7 @@ fn edit(
             added(text, &place, path, value)
         }
         Err(error) => return Err(error),
+        Ok(_) if let Some(at) = reserved(text) => return Err(Error::new(Kind::Syntax, text, at)),
         Ok(_) => match walk(text, path).map_err(|(kind, at)| Error::new(kind, text, at))? {
             Found::Scalar(scalar) => replaced(text, &scalar, value)?,
             Found::Missing {
@@ -208,10 +214,8 @@ struct Frame {
     key: Option<String>,
     /// For a sequence, the index of the next item.
     index: usize,
-    /// The column its first key starts at, for a block mapping.
+    /// The column its keys start at, for a block mapping.
     column: Option<usize>,
-    /// The column of the block mapping it is a value of.
-    parent: Option<usize>,
     /// Where its last value ends.
     end: usize,
 }
@@ -261,7 +265,7 @@ impl Walker<'_, '_> {
     ) -> Option<Result<Found, (Kind, usize)>> {
         match event {
             Event::Scalar(name, ..) if awaits_key(&self.open) => {
-                self.key(name.into_owned(), start);
+                self.key(name.into_owned());
                 None
             }
             Event::Scalar(said, style, anchor, _) => {
@@ -315,18 +319,10 @@ impl Walker<'_, '_> {
     }
 
     /// The innermost mapping has the key `name`, which starts at `start`.
-    fn key(&mut self, name: String, start: usize) {
-        let Some(frame) = self.open.last_mut() else {
-            return;
-        };
-        if !frame.flow && frame.column.is_none() {
-            let column = column(self.text, start);
-            if let (None, Some(parent)) = (self.step, frame.parent) {
-                self.step = column.checked_sub(parent).filter(|step| *step > 0);
-            }
-            frame.column = Some(column);
+    fn key(&mut self, name: String) {
+        if let Some(frame) = self.open.last_mut() {
+            frame.key = Some(name);
         }
-        frame.key = Some(name);
     }
 
     /// A sequence or a mapping opens, from `start` to `end`.
@@ -357,11 +353,14 @@ impl Walker<'_, '_> {
         let before = self.text.get(..end).unwrap_or_default();
         let inside = self.open.last().is_some_and(|frame| frame.flow);
         let flow = inside || (end > start && before.ends_with(['[', '{']));
-        let parent = self
-            .open
-            .last()
-            .filter(|frame| frame.mapping && !frame.flow)
-            .and_then(|frame| frame.column);
+        // A block mapping's event ends where its first entry starts, at its
+        // key or at the `?` before it, past any anchor: the column its keys
+        // are written at.
+        let column = (mapping && !flow).then(|| column(self.text, end));
+        let parent = self.open.last().and_then(|frame| frame.column);
+        if let (None, Some(parent), Some(column)) = (self.step, parent, column) {
+            self.step = column.checked_sub(parent).filter(|step| *step > 0);
+        }
         self.open.push(Frame {
             mapping,
             flow,
@@ -370,8 +369,7 @@ impl Walker<'_, '_> {
             found: false,
             key: None,
             index: 0,
-            column: None,
-            parent: parent.filter(|_| mapping && !flow),
+            column,
             end,
         });
         Ok(())
@@ -437,6 +435,24 @@ fn ended(open: &mut [Frame], end: usize) {
     if let Some(frame) = open.last_mut() {
         frame.end = frame.end.max(end);
     }
+}
+
+/// Where a reserved directive, any but `%YAML` and `%TAG`, holds a character
+/// beyond ASCII. The parser counts the rest of such a line in bytes where it
+/// counts characters everywhere else, so no place after it can be told, and
+/// a text with one is not edited.
+fn reserved(text: &str) -> Option<usize> {
+    let mut at = 0_usize;
+    for line in text.split_inclusive('\n') {
+        let name = line
+            .strip_prefix('%')
+            .and_then(|rest| rest.split([' ', '\t', '\r', '\n']).next());
+        if name.is_some_and(|name| name != "YAML" && name != "TAG") && !line.is_ascii() {
+            return Some(at);
+        }
+        at = at.saturating_add(line.len());
+    }
+    None
 }
 
 /// The index `step` names: decimal digits without a leading zero.
@@ -512,7 +528,8 @@ fn replaced(text: &str, target: &Target, value: Scalar<'_>) -> Result<String, Er
         let colon = rest.get(blank..).is_some_and(|rest| rest.starts_with(':'));
         let start = match (target.member, colon) {
             (true, true) => target.start.saturating_add(blank).saturating_add(1),
-            (false, _) => target.start,
+            (false, _) => after_dash(text, target.start)
+                .ok_or_else(|| Error::new(Kind::NoPath, text, target.start))?,
             (true, false) => return Err(Error::new(Kind::NoPath, text, target.start)),
         };
         let before = text.get(..start).unwrap_or_default();
@@ -532,6 +549,24 @@ fn replaced(text: &str, target: &Target, value: Scalar<'_>) -> Result<String, Er
     let before = text.get(..start).unwrap_or_default();
     let after = text.get(end..).unwrap_or_default();
     Ok(format!("{before}{spelled}{after}"))
+}
+
+/// Where an item written as nothing at `start` is written: there, or, where
+/// a comment stands before `start` on its line, as the parser puts a value
+/// written as nothing past its comment, straight after the item's `-`. A
+/// value with a comment before it and no `-`, such as that of a document of
+/// a comment alone, has no place.
+fn after_dash(text: &str, start: usize) -> Option<usize> {
+    let before = text.get(..start).unwrap_or_default();
+    let line = before
+        .rfind(['\n', '\r'])
+        .map_or(0, |at| at.saturating_add(1));
+    let on_line = before.get(line..).unwrap_or_default();
+    let Some(hash) = on_line.find('#') else {
+        return Some(start);
+    };
+    let dash = on_line.get(..hash).unwrap_or_default().rfind('-')?;
+    Some(line.saturating_add(dash).saturating_add(1))
 }
 
 /// Whether the target already says what `value` says.

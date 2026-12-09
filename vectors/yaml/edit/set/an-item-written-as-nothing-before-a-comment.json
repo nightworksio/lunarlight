@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/an-item-written-as-nothing-before-a-comment",
+  "input": {
+    "text": "- # why\n- b\n",
+    "path": [
+      "0"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "ok": "- 1 # why\n- b\n"
+  }
+}

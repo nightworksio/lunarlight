@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/put/beside-explicit-keys",
+  "input": {
+    "text": "? a\n? b\nc:\n",
+    "path": [
+      "d"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "ok": "? a\n? b\nc:\nd: 1\n"
+  }
+}

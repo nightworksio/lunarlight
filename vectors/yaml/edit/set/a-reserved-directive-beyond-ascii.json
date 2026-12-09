@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "edit/set/a-reserved-directive-beyond-ascii",
+  "input": {
+    "text": "%FOO 😀 b\n--- a\n",
+    "path": [],
+    "value": null
+  },
+  "expect": {
+    "error": "syntax"
+  }
+}
