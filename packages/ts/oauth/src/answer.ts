@@ -3,7 +3,7 @@
 
 import { textOf } from '@nightworksio/lunarlight-bytes';
 import { retryAfterOf } from '@nightworksio/lunarlight-http';
-import { JsonNumber, JsonObject, read } from '@nightworksio/lunarlight-json';
+import { JsonNumber, JsonObject, Limits, read } from '@nightworksio/lunarlight-json';
 
 import { Failure } from './failure.ts';
 import { type HttpResponse, bytesOf } from './http.ts';
@@ -115,7 +115,7 @@ function objectOf(body: Uint8Array): JsonObject | undefined {
         return undefined;
     }
     try {
-        const found = read(written, { depth: MOST_DEPTH });
+        const found = read(written, new Limits().depth(MOST_DEPTH));
         return found instanceof JsonObject ? found : undefined;
     } catch {
         return undefined;
