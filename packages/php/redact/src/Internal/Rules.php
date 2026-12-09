@@ -123,6 +123,12 @@ final readonly class Rules
         return $position === null ? null : $this->names[$this->firstKey + $position];
     }
 
+    /** Whether `key` is one of the settings' keys, whose value goes whatever it says. */
+    public function setting(#[SensitiveParameter] string $key): bool
+    {
+        return $this->keys->isSetting($key);
+    }
+
     /**
      * How much to keep of the end of a line that is too long: what may begin a known
      * value, or the edge of a private key.

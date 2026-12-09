@@ -327,10 +327,13 @@ final readonly class Redactor
         foreach ($fields as $name => $value) {
             $name = (string) $name;
             $shown = $this->once($name, $report, $texts);
-            $rule = $rules->key($name) ?? $rules->key($shown);
-            $otherwise = \is_int($value) || \is_float($value)
+            $matched = $rules->key($name) !== null ? $name : $shown;
+            $rule = $rules->key($matched);
+            // A setting's value goes whatever it says, as the withholder takes it; a key of
+            // another set keeps a count or a result.
+            $otherwise = !$rules->setting($matched) && (\is_int($value) || \is_float($value)
                 ? Meaning::count($name, $value)
-                : Meaning::otherwise($name, self::written($value));
+                : Meaning::otherwise($name, self::written($value)));
             if ($rule !== null && !$otherwise) {
                 if ($value !== $rules->marker) {
                     $report->add($rule);

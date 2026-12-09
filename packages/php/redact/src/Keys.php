@@ -29,7 +29,10 @@ final readonly class Keys
     private const int HOLDING = 1;
     private const int ENDING = 2;
     private const int LAST_WORD = 3;
-    private const int WORD = 4;
+    /** A word of {@see Keys::settings()} anywhere in a key, whose value goes whatever it says. */
+    private const int SETTING = 4;
+    /** A word of {@see Keys::settings()} as a word of a key's own. */
+    private const int SETTING_WORD = 5;
 
     /**
      * Each entry as it was written, which is the name a report gives it.
@@ -116,14 +119,18 @@ final readonly class Keys
      * its own, between characters that are no ASCII letter or digit. Each entry is named in
      * lower case.
      *
+     * What is under one goes whatever it says, as the withholder takes it: `MYAPP_PASS=12345`
+     * and `BACKUP_PASS=ok` go, which under a key of another set are a count and a result of a
+     * test and stay.
+     *
      * Not part of what a {@see Redactor} is made with, because it is too broad for a
      * log: `token_count` holds one of its words.
      */
     public static function settings(): self
     {
         $held = array_map(strtolower(...), [...Withholder::CREDENTIAL_WORDS, ...Withholder::ACCOUNT_WORDS]);
-        $entries = self::with([], self::HOLDING, $held);
-        $entries = self::with($entries, self::WORD, array_map(strtolower(...), Withholder::WHOLE_WORDS));
+        $entries = self::with([], self::SETTING, $held);
+        $entries = self::with($entries, self::SETTING_WORD, array_map(strtolower(...), Withholder::WHOLE_WORDS));
 
         return new self($entries, Extension::answers('redact') ? NativeKeys::settings() : null);
     }
@@ -183,19 +190,41 @@ final readonly class Keys
                 // @infection-ignore-all equivalent: passing over the rest finds the same entry
                 break;
             }
-            $found = match ($how) {
-                self::HOLDING => str_contains($plain, $entry),
-                self::ENDING => str_ends_with($plain, $entry),
-                self::WORD => \in_array($entry, Pcre::pieces('/[^a-z0-9]+/', strtolower($key)), true),
-                default => str_ends_with($plain, $entry)
-                    && (Meaning::lastWord($key, $entry) || Meaning::account($key)),
-            };
-            if ($found) {
+            if (self::holds($how, $entry, $key, $plain)) {
                 return $position;
             }
         }
 
         return $whole;
+    }
+
+    /**
+     * Whether one of {@see Keys::settings()} among these holds `key`, whichever entry is first:
+     * its value then goes whatever it says.
+     *
+     * @internal
+     */
+    public function isSetting(#[SensitiveParameter] string $key): bool
+    {
+        $plain = self::plain($key);
+
+        return array_any(
+            $this->parts,
+            static fn(array $part): bool => ($part[0] === self::SETTING || $part[0] === self::SETTING_WORD)
+                && self::holds($part[0], $part[1], $key, $plain),
+        );
+    }
+
+    /** Whether the entry `entry`, compared as `how` says, holds `key`, which is `plain` compared. */
+    private static function holds(int $how, string $entry, #[SensitiveParameter] string $key, string $plain): bool
+    {
+        return match ($how) {
+            self::HOLDING, self::SETTING => str_contains($plain, $entry),
+            self::ENDING => str_ends_with($plain, $entry),
+            self::SETTING_WORD => \in_array($entry, Pcre::pieces('/[^a-z0-9]+/', strtolower($key)), true),
+            default => str_ends_with($plain, $entry)
+                && (Meaning::lastWord($key, $entry) || Meaning::account($key)),
+        };
     }
 
     /**

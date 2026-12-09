@@ -71,7 +71,7 @@ final class KeysTest extends TestCase
             'SID' => 'sid',
             'app.kind' => null,
             'INSIDE' => null,
-            'PHPSESSID' => null,
+            'PHPSESSID' => 'phpsessid',
         ] as $key => $entry) {
             self::assertSame($entry, self::entry(Keys::settings(), $key), $key);
         }
@@ -82,7 +82,7 @@ final class KeysTest extends TestCase
         foreach ([
             'USER', 'SESSION_ID', 'AUTH_MODE', 'keyboard.layout', 'token_count', 'qbt_sid', 'php.sid', 'SID',
             'INSIDE', 'SIDE_PANEL', 'PHPSESSID', 'DATA_ROOT', 'TZ', 'app.kind', '', 'bearer', 'X-Cookie-Name',
-            'PRIVATE_KEY_PATH', 'émile_token', 'ésid',
+            'PRIVATE_KEY_PATH', 'émile_token', 'ésid', 'TO_KEN', 'P-ASS', 'SE CRET', 'S_ID', 'MYAPP_PASS',
         ] as $key) {
             self::assertSame(Withholder::isSecret($key), self::entry(Keys::settings(), $key) !== null, $key);
         }

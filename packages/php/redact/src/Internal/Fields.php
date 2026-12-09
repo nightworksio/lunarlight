@@ -184,7 +184,12 @@ final class Fields
         [$start, $end] = $value;
         // Asked of a short value only, because what stays is read again by what starts
         // within it.
-        if ($end - $start <= Scan::LOOK && Meaning::otherwise($name, substr($line, $start, $end - $start))) {
+        // A setting's value goes whatever it says, as the withholder takes it.
+        if (
+            $end - $start <= Scan::LOOK
+            && !$keys->isSetting($name)
+            && Meaning::otherwise($name, substr($line, $start, $end - $start))
+        ) {
             return null;
         }
 
