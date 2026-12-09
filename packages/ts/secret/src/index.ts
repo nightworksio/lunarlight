@@ -16,12 +16,14 @@
  *   {@link CREDENTIAL_WORDS}, {@link ACCOUNT_WORDS} and {@link WHOLE_WORDS}.
  * - {@link Withholder} and {@link withheld}, which take credentials out of another service's words
  *   before an operator is shown them, as the Rust crate's `withheld` module does.
+ * - {@link inspectedAs} and {@link inspectedAsRedacted}, how Node's inspector shows a type of any
+ *   package that holds what may be a credential: by its name and a view of it, or as a redaction.
  */
 
 export { HoldsSecret, SecretBytes } from './bytes.ts';
 export { login } from './login.ts';
 export { ACCOUNT_WORDS, CREDENTIAL_WORDS, WHOLE_WORDS, isSecret, plainName } from './names.ts';
-export { REDACTED, Secret, inspectedAsRedacted } from './secret.ts';
+export { REDACTED, Secret, inspectedAs, inspectedAsRedacted } from './secret.ts';
 export { type Segment, SecretText } from './text.ts';
 export {
     Withholder,

@@ -11,6 +11,7 @@ import {
     Secret,
     SecretText,
     WHOLE_WORDS,
+    inspectedAs,
 } from '../src/index.ts';
 import { KEY_LENGTH, SECRET_HEADERS } from '../src/login.ts';
 import { answer, templated } from './answer.ts';
@@ -175,4 +176,20 @@ test('a template literal shows the redaction', () => {
 
 test('what workerd is asked, this package answers', async () => {
     expect(await failures(cases(), answer)).toEqual([]);
+});
+
+test('a type of any package is inspected as its name and the view it gives of itself', () => {
+    class Held {
+        readonly #value = VALUE;
+        readonly kind = 'held';
+
+        toJSON(): { readonly kind: string; readonly value: string } {
+            return { kind: this.kind, value: Secret.of(this.#value).redacted() };
+        }
+    }
+    inspectedAs(Held, 'Held', (held) => held.toJSON());
+    const shown = inspect(new Held(), { depth: 4 });
+    expect(shown).toBe(`Held { kind: 'held', value: '${REDACTED}' }`);
+    expect(inspect({ inner: new Held() })).toContain('Held {');
+    expect(shown).not.toContain(VALUE);
 });
