@@ -825,7 +825,9 @@ in follow-ups, it adds to that item and does not replace it.
 - [ ] **Q13.11 One URL `led` and one base in Rust.** (agent:
       `lunarlight-extractor`, S) `led` is the same in
       `egress/src/redirect.rs:51` and `oci/src/flow.rs:50`, and
-      `aws/src/endpoint.rs:107` re-reads what `http::Base` reads.
+      `aws/src/endpoint.rs:107` re-reads what `http::Base` reads. The
+      owner's choice: `Base` refuses a port above 65535 in every
+      language, and keeps its byte-by-byte rule for a host's contents.
 - [ ] **Q13.12 The Rust vector runners share their scaffolding.** (agent:
       `lunarlight-extractor`, then `lunarlight-architect`, S–M) 28 runners
       define the same `Vector` and 25 the same reader: one
