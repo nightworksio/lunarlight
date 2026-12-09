@@ -316,32 +316,34 @@ fn part_named(known: &Known, file: &str, part: usize, names: &[(usize, &str)]) -
         .iter()
         .filter(|placed| placed.part == part)
         .collect();
-    let literal = |name: &str| !name.contains('<');
     let mut found = Vec::new();
     for (index, &(number, name)) in names.iter().enumerate() {
         if names.iter().take(index).any(|(_, before)| *before == name) {
             found.push(format!("{file}:{number}: the diagram names `{name}` twice"));
-        } else if literal(name) && !placed.iter().any(|placed| placed.short == name) {
-            found.push(format!(
-                "{file}:{number}: the diagram names `{name}` in {label}, where the table places no such crate"
-            ));
-        } else if let Some((stem, _)) = name.split_once('<')
-            && !placed.iter().any(|placed| {
+        } else if !name.contains('<') {
+            if !placed.iter().any(|placed| placed.short == name) {
+                found.push(format!(
+                    "{file}:{number}: the diagram names `{name}` in {label}, where the table places no such crate"
+                ));
+            }
+        } else if let Some(stem) = stem(name) {
+            if !placed.iter().any(|placed| {
                 placed.short.starts_with(stem)
                     && !names.iter().any(|(_, other)| *other == placed.short)
-            })
-        {
+            }) {
+                found.push(format!(
+                    "{file}:{number}: the diagram's `{name}` stands for no crate of {label} the line leaves out"
+                ));
+            }
+        } else {
             found.push(format!(
-                "{file}:{number}: the diagram's `{name}` stands for no crate of {label} the line leaves out"
+                "{file}:{number}: the diagram's `{name}` is neither a crate's name nor a component's name, a `-` and a placeholder, such as `store-<backend>`"
             ));
         }
     }
     for placed in placed {
         let covered = names.iter().any(|(_, name)| {
-            *name == placed.short
-                || name
-                    .split_once('<')
-                    .is_some_and(|(stem, _)| placed.short.starts_with(stem))
+            *name == placed.short || stem(name).is_some_and(|stem| placed.short.starts_with(stem))
         });
         if !covered {
             found.push(format!(
@@ -351,6 +353,18 @@ fn part_named(known: &Known, file: &str, part: usize, names: &[(usize, &str)]) -
         }
     }
     found
+}
+
+/// What the crates a placeholder of the diagram stands for start with: the
+/// `store-` of `store-<backend>`. A name is a placeholder only where a
+/// component's name and a `-` come before one `<…>` that ends it, so that
+/// `<all>` or `<backend>` alone stands for nothing and leaves every crate
+/// to be named.
+fn stem(name: &str) -> Option<&str> {
+    let (stem, rest) = name.split_once('<')?;
+    let inside = rest.strip_suffix('>')?;
+    let named = stem.strip_suffix('-')?;
+    (!named.is_empty() && !inside.is_empty() && !inside.contains(['<', '>'])).then_some(stem)
 }
 
 /// The cells of a row of a Markdown table, trimmed.

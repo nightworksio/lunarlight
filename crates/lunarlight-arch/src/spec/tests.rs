@@ -178,6 +178,47 @@ fn a_diagram_is_refused_for_each_crate_it_leaves_out_or_names_wrongly() {
         ],
         "a label is a whole word, and a line may name nothing"
     );
+    let text =
+        "```\nL0 base <all>\nL1 top <all> c-x c-<> -<x> c-<x>y c<x> c-<a<b>\nbindings ext\n```\n";
+    let refused = |line: usize, name: &str| {
+        format!(
+            "S:{line}: the diagram's `{name}` is neither a crate's name nor a component's name, a `-` and a placeholder, such as `store-<backend>`"
+        )
+    };
+    let mut expected = vec![
+        refused(2, "<all>"),
+        "S: the diagram leaves `a` out of L0 base".to_owned(),
+        "S: the diagram leaves `b` out of L0 base".to_owned(),
+    ];
+    expected.extend(
+        ["<all>", "c-<>", "-<x>", "c-<x>y", "c<x>", "c-<a<b>"].map(|name| refused(3, name)),
+    );
+    expected.extend(
+        [
+            "S: the diagram leaves `c` out of L1 top",
+            "S: the diagram leaves `c-one` out of L1 top",
+            "S: the diagram leaves `c-two` out of L1 top",
+        ]
+        .map(str::to_owned),
+    );
+    assert_eq!(
+        diagram(&known(&crates), "S", &numbered(text), "### 2.2"),
+        expected,
+        "a placeholder is a component's name, a `-` and one `<…>` that ends it, and nothing else stands for a crate"
+    );
+    assert_eq!(stem("store-<backend>"), Some("store-"));
+    for name in [
+        "<all>",
+        "store-<>",
+        "-<x>",
+        "store-<x>y",
+        "store<x>",
+        "store-<a<b>",
+        "store-<a>>",
+        "store",
+    ] {
+        assert_eq!(stem(name), None, "{name}");
+    }
     assert_eq!(
         diagram(&known(&crates), "S", &numbered("no fence\n"), "### 2.2 "),
         ["S has no diagram of the layers under `### 2.2`"]
