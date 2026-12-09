@@ -274,8 +274,8 @@ export async function openPush(
 /**
  * `plain` coded under the keying material `key` in records of `recordSize` bytes under the key id
  * `keyId`, with a salt of 16 bytes drawn from `random`. It throws a {@link CryptoError} as
- * `unsealable` for a record size below 18 or past 2^32 - 1, a key id past 255 bytes, or no bytes
- * drawn.
+ * `uncodable` for a record size below 18 or past 2^32 - 1 or a key id past 255 bytes, which is
+ * asked before anything is drawn, and as `unsealable` where no bytes are drawn.
  */
 export async function sealCoded(
     key: SharedKey,
@@ -284,16 +284,15 @@ export async function sealCoded(
     plain: Uint8Array,
     random: Random = HOST,
 ): Promise<Bytes> {
-    const unsealable = new CryptoError('unsealable', key.name());
     if (
         !Number.isInteger(recordSize) ||
         recordSize < FEWEST_RECORD_BYTES ||
         recordSize > 0xffff_ffff ||
         keyId.length > 255
     ) {
-        throw unsealable;
+        throw new CryptoError('uncodable');
     }
-    const salt = drawn(random, SALT) ?? throwing(unsealable);
+    const salt = drawn(random, SALT) ?? throwing(new CryptoError('unsealable', key.name()));
     return coded(key.exposeBytes(), salt, recordSize, keyId, plain, 0);
 }
 

@@ -60,15 +60,21 @@ test('what the coding cannot write is refused', async () => {
         'too_long',
     );
     const key = SharedKey.of(SecretBytes.named('IKM', utf8('keying material')));
+    const none = (): void => {
+        throw new Error('no bytes');
+    };
     for (const [recordSize, keyId] of [
         [17, new Uint8Array()],
         [18.5, new Uint8Array()],
         [0x1_0000_0000, new Uint8Array()],
         [18, new Uint8Array(256)],
     ] as const) {
-        const error = await failure(() => sealCoded(key, recordSize, keyId, utf8('x')));
-        expect([error.kind, error.secretName]).toEqual(['unsealable', 'IKM']);
+        // Refused as a coding before a byte is asked for, of a source that has none.
+        const error = await failure(() => sealCoded(key, recordSize, keyId, utf8('x'), none));
+        expect([error.kind, error.secretName]).toEqual(['uncodable', undefined]);
     }
+    const unsealable = await failure(() => sealCoded(key, 18, new Uint8Array(), utf8('x'), none));
+    expect([unsealable.kind, unsealable.secretName]).toEqual(['unsealable', 'IKM']);
     expect((await sealCoded(key, 0xffff_ffff, new Uint8Array(255), new Uint8Array())).length).toBe(
         21 + 255 + 17,
     );
