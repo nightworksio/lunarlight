@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Codegen;
 
+use SensitiveParameter;
+
 /**
  * How the words of a name are joined. Each joins the words {@see Casing::words()} finds, so a name
  * in any case is written in any other the same way in every language. Upper and lower case are
@@ -45,7 +47,7 @@ enum Casing: string
      *
      * @return list<string>
      */
-    public static function words(string $text): array
+    public static function words(#[SensitiveParameter] string $text): array
     {
         $words = [];
         $start = null;
@@ -82,7 +84,7 @@ enum Casing: string
      * in a digit and the next starts with one, `_` stands between them, so that `v1.2` is `v1_2`
      * and not the number `v12`.
      */
-    public function of(string $text): string
+    public function of(#[SensitiveParameter] string $text): string
     {
         $cased = '';
         $before = null;
@@ -102,7 +104,7 @@ enum Casing: string
     }
 
     /** What stands between the word `before` and the word `after`. */
-    private function between(string $before, string $after): string
+    private function between(#[SensitiveParameter] string $before, #[SensitiveParameter] string $after): string
     {
         return match ($this) {
             self::Snake, self::ScreamingSnake => '_',
@@ -120,8 +122,13 @@ enum Casing: string
      * Whether `byte`, which follows `before` in a run of letters and digits and comes before
      * `next`, starts a word of its own. Past the end of the text `next` is NUL, which is no letter.
      */
-    private static function startsWord(string $before, string $byte, string $next): bool
-    {
+    private static function startsWord(
+        #[SensitiveParameter]
+        string $before,
+        string $byte,
+        #[SensitiveParameter]
+        string $next,
+    ): bool {
         return self::upper($byte)
             && (self::lower($before) || ((self::upper($before) || self::digit($before)) && self::lower($next)));
     }

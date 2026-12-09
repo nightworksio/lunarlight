@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Codegen;
 
 use Lunarlight\Codegen\Internal\Escape;
+use SensitiveParameter;
 use ValueError;
 
 /**
@@ -101,7 +102,7 @@ final class Writer
      *
      * @throws ValueError where `text` is not UTF-8
      */
-    public function doc(string $text): static
+    public function doc(#[SensitiveParameter] string $text): static
     {
         return $this->documented($text, '///');
     }
@@ -112,7 +113,7 @@ final class Writer
      *
      * @throws ValueError where `text` is not UTF-8
      */
-    public function moduleDoc(string $text): static
+    public function moduleDoc(#[SensitiveParameter] string $text): static
     {
         return $this->documented($text, '//!');
     }
@@ -122,7 +123,7 @@ final class Writer
      *
      * @throws ValueError where `text` is not UTF-8
      */
-    public function comment(string $text): static
+    public function comment(#[SensitiveParameter] string $text): static
     {
         $mark = $this->language === Language::Python ? '#' : '//';
         foreach (self::lines($text) as $line) {
@@ -143,7 +144,7 @@ final class Writer
     }
 
     /** @throws ValueError where `text` is not UTF-8 */
-    private function documented(string $text, string $rust): static
+    private function documented(#[SensitiveParameter] string $text, #[SensitiveParameter] string $rust): static
     {
         $said = self::lines($text);
         switch ($this->language) {
@@ -185,7 +186,7 @@ final class Writer
      * `line` of a comment, its white space at the end dropped and each character shown as a
      * comment shows it.
      */
-    private function shown(string $line): string
+    private function shown(#[SensitiveParameter] string $line): string
     {
         $said = '';
         foreach (Escape::characters(rtrim($line, " \t")) as $character) {
@@ -196,7 +197,7 @@ final class Writer
     }
 
     /** Writes a line of comment: `mark`, and after a space `said`, where it says anything. */
-    private function commented(string $mark, string $said): void
+    private function commented(#[SensitiveParameter] string $mark, #[SensitiveParameter] string $said): void
     {
         $this->said($said === '' ? $mark : "{$mark} {$said}");
     }
@@ -206,7 +207,7 @@ final class Writer
      * on either of Python's first two lines that matches `coding[:=]` as the encoding of the
      * file, so one written there names none.
      */
-    private function said(string $line): void
+    private function said(#[SensitiveParameter] string $line): void
     {
         if ($this->language === Language::Python && $this->lines < 2 && str_starts_with(ltrim($line, " \t"), '#')) {
             $line = str_replace(['coding:', 'coding='], ['coding :', 'coding ='], $line);
@@ -215,7 +216,7 @@ final class Writer
     }
 
     /** Writes `line` at the current depth, or an empty line where it is empty. */
-    private function push(string $line): void
+    private function push(#[SensitiveParameter] string $line): void
     {
         if ($line !== '') {
             $this->written .= str_repeat($this->indent->level(), $this->depth) . $line;
@@ -230,7 +231,7 @@ final class Writer
      *
      * @return non-empty-list<string>
      */
-    private static function lines(string $text): array
+    private static function lines(#[SensitiveParameter] string $text): array
     {
         $text = match (true) {
             str_ends_with($text, "\r\n") => substr($text, 0, -2),
@@ -250,7 +251,7 @@ final class Writer
      *
      * @throws ValueError where `line` is not UTF-8
      */
-    private static function docstring(string $line, bool $last): string
+    private static function docstring(#[SensitiveParameter] string $line, bool $last): string
     {
         $characters = Escape::characters(rtrim($line, " \t"));
         $written = '';

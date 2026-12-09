@@ -8,6 +8,7 @@ use Lunarlight\Bytes\Pcre;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Codegen\Language;
 use Lunarlight\Shown\Shown;
+use SensitiveParameter;
 use ValueError;
 
 /**
@@ -34,7 +35,7 @@ final class Escape
      *
      * @throws ValueError where it is not UTF-8
      */
-    public static function characters(string $text): array
+    public static function characters(#[SensitiveParameter] string $text): array
     {
         if (!Utf8::is($text)) {
             throw new ValueError('the text is not UTF-8');
@@ -49,7 +50,7 @@ final class Escape
      * being a line feed ({@see Shown::isInvisible()}), a space that is not U+0020, and, where only
      * ASCII is written, every character beyond it.
      */
-    public static function hidden(string $character, bool $ascii): bool
+    public static function hidden(#[SensitiveParameter] string $character, bool $ascii): bool
     {
         $code = Utf8::ord($character);
 
@@ -66,7 +67,7 @@ final class Escape
      * TypeScript and Python write `\x` up to U+00FF, then four digits after `\u`, and above the
      * basic plane TypeScript writes `\u{…}` and Python eight digits after `\U`.
      */
-    public static function spell(Language $language, string $character): string
+    public static function spell(Language $language, #[SensitiveParameter] string $character): string
     {
         $code = Utf8::ord($character);
 
@@ -87,7 +88,7 @@ final class Escape
      * character {@see Escape::hidden()} finds as `language` would escape it in a string, so that it
      * is seen and does nothing, and every other character as itself.
      */
-    public static function shown(Language $language, string $character): string
+    public static function shown(Language $language, #[SensitiveParameter] string $character): string
     {
         return $character !== "\t" && self::hidden($character, false) ? self::spell($language, $character) : $character;
     }

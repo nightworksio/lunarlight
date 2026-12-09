@@ -6,6 +6,7 @@ namespace Lunarlight\Codegen;
 
 use Lunarlight\Codegen\Internal\Escape;
 use Lunarlight\Codegen\Internal\Reserved;
+use SensitiveParameter;
 use ValueError;
 
 /**
@@ -79,7 +80,7 @@ enum Language: string
      * holds no ASCII letter or digit, and in kebab case, whose `-` no language here takes in a
      * name.
      */
-    public function identifier(string $text, Casing $casing, Place $place): ?string
+    public function identifier(#[SensitiveParameter] string $text, Casing $casing, Place $place): ?string
     {
         $cased = $casing->of($text);
         if ($casing === Casing::Kebab || $cased === '') {
@@ -103,7 +104,7 @@ enum Language: string
      *
      * @throws ValueError where `text` is not UTF-8
      */
-    public function literal(string $text, Style $style = new Style()): string
+    public function literal(#[SensitiveParameter] string $text, Style $style = new Style()): string
     {
         $characters = Escape::characters($text);
         $quote = $this->quote($text, $characters, $style);
@@ -128,8 +129,13 @@ enum Language: string
      *
      * @param list<string> $characters
      */
-    private function quote(string $text, array $characters, Style $style): Quote
-    {
+    private function quote(
+        #[SensitiveParameter]
+        string $text,
+        #[SensitiveParameter]
+        array $characters,
+        Style $style,
+    ): Quote {
         if ($this === self::Rust) {
             return Quote::Double;
         }
