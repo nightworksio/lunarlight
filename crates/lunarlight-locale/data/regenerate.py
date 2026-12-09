@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes the two data files beside it from the IANA language subtag registry.
+"""Writes subtags.txt and canonical.txt beside it from the IANA language subtag registry.
 
     curl -sS https://www.iana.org/assignments/language-subtag-registry/language-subtag-registry |
         python3 crates/lunarlight-locale/data/regenerate.py
@@ -41,6 +41,12 @@ def bitmap(subtags):
     return f"{int(bits, 2):0{len(bits) // 4}x}"
 
 
+# The two-letter code ISO 639-1 withdrew that the registry keeps as it was, with neither a
+# `Deprecated` field nor a replacement: Serbo-Croatian, whose languages each have a code of their
+# own. ISO 639-1's list, which the Library of Congress publishes beside ISO 639-2's, does not hold it.
+WITHDRAWN = {"sh"}
+
+
 def write(name, date, lines):
     text = "".join(f"{kind} {' '.join(names)}\n" for kind, names in lines.items())
     Path(__file__).with_name(name).write_text(f"date {date}\n{text}")
@@ -62,6 +68,8 @@ def main():
             canonical.setdefault("tag" if whole else kind, []).append(f"{name}={preferred}")
         if kind in ("language", "script", "region", "variant"):
             subtags.setdefault(kind, []).extend(spread(name))
+        if kind == "language" and len(name) == 2 and "Deprecated" not in entry and name not in WITHDRAWN:
+            canonical.setdefault("iso-639-1", []).append(name)
     languages = subtags["language"]
     subtags["language"] = [name for name in languages if len(name) == 2]
     subtags["language-3"] = [bitmap({name for name in languages if len(name) == 3})]

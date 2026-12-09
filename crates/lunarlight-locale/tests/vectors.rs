@@ -12,7 +12,8 @@ mod runner {
     use base64::Engine;
     use base64::engine::general_purpose::STANDARD;
     use lunarlight_locale::{
-        AcceptLanguage, Range, Spelling, Tag, TagError, fallbacks, filter, lookup, shortened,
+        AcceptLanguage, Range, Spelling, Tag, TagError, fallbacks, filter, is_iso_639_1, lookup,
+        shortened,
     };
     use lunarlight_testkit::vectors::answer_every;
     use serde_json::{Value, json};
@@ -171,6 +172,28 @@ mod runner {
         Ok(json!({ "maximize": either(&max), "minimize": either(&min) }))
     }
 
+    /// What CLDR calls the language of a tag in English and in that language.
+    fn names(text: &str) -> Result<Value, TagError> {
+        let tag: Tag = text.parse()?;
+        Ok(json!({ "english": tag.english_name(), "own": tag.own_name() }))
+    }
+
+    /// The language a name is of, which is named so again.
+    fn named(text: &str) -> Value {
+        let tag = Tag::named(text);
+        if let Some(tag) = &tag {
+            let names = [tag.english_name(), tag.own_name()];
+            assert!(
+                names
+                    .into_iter()
+                    .flatten()
+                    .any(|name| Tag::named(name).as_ref() == Some(tag)),
+                "{text}"
+            );
+        }
+        json!(tag.as_ref().map(Tag::as_str))
+    }
+
     /// What `answer` gives for each of the texts, under the text.
     fn each(texts: &Value, answer: impl Fn(&str) -> Result<Value, TagError>) -> Value {
         self::texts(texts)
@@ -224,6 +247,12 @@ mod runner {
             "write" => each(given, |text| write(spelling(input), text)),
             "likely" => each(given, likely),
             "shortened" => each(given, |text| Ok(shortened(text).collect())),
+            "names" => each(given, names),
+            "named" => each(given, |text| Ok(named(text))),
+            "direction" => each(given, |text| {
+                Ok(json!(text.parse::<Tag>()?.direction().name()))
+            }),
+            "iso_639_1" => each(given, |text| Ok(json!(is_iso_639_1(text)))),
             other => panic!("{other} is nothing to ask"),
         }
     }

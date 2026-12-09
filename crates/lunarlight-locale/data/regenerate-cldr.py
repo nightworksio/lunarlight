@@ -1,11 +1,18 @@
 #!/usr/bin/env python3
-"""Writes likely.txt and aliases.txt beside it from CLDR's likely subtags and alias data.
+"""Writes likely.txt, aliases.txt and names.txt beside it from CLDR's likely subtags, its script
+metadata, its alias data and its names of languages.
 
     version=49.0.0
-    base=https://raw.githubusercontent.com/unicode-org/cldr-json/$version/cldr-json/cldr-core/supplemental
-    mkdir cldr && curl -sS -o cldr/likelySubtags.json "$base/likelySubtags.json" \
-        && curl -sS -o cldr/aliases.json "$base/aliases.json"
+    base=https://raw.githubusercontent.com/unicode-org/cldr-json/$version/cldr-json/cldr-core
+    mkdir cldr && curl -sSf -o cldr/likelySubtags.json "$base/supplemental/likelySubtags.json" \
+        && curl -sSf -o cldr/aliases.json "$base/supplemental/aliases.json" \
+        && curl -sSf -o cldr/scriptMetadata.json "$base/scriptMetadata.json" \
+        && curl -sSf "https://registry.npmjs.org/cldr-localenames-full/-/cldr-localenames-full-$version.tgz" \
+        | tar -xz -C cldr
     python3 -I crates/lunarlight-locale/data/regenerate-cldr.py cldr
+
+The folding table of names.txt is what Python's `unicodedata` says of each character, and its
+Unicode version is written beside it, so that a run with another one shows in the diff.
 
 Unicode releases CLDR under the Unicode License v3. README.md says what the lines hold.
 """
@@ -14,6 +21,7 @@ import json
 import re
 import string
 import sys
+import unicodedata
 from itertools import product
 from pathlib import Path
 
@@ -64,7 +72,7 @@ def words(pairs):
     return " ".join(f"{key}={value}" for key, value in sorted(pairs, key=lambda pair: pair[0].encode()))
 
 
-def likely(data, version):
+def likely(data, scripts, version):
     entries = data["supplemental"]["likelySubtags"]
     bits, values, rest = {}, {}, []
     for key, value in entries.items():
@@ -86,7 +94,15 @@ def likely(data, version):
         f"languages-3 {hexadecimal}\n"
         f"languages {stream}\n"
         f"tags {words(rest)}\n"
+        f"rtl {' '.join(rtl(scripts))}\n"
     )
+
+
+def rtl(data):
+    """The scripts written from right to left, as a tag writes them, in order."""
+    found = sorted(script for script, about in data["scriptMetadata"].items() if about["rtl"] == "YES")
+    assert found and all(SCRIPT.fullmatch(script.lower()) for script in found), found
+    return found
 
 
 def aliases(data, version):
@@ -119,15 +135,149 @@ def aliases(data, version):
     return f"cldr {version}\nlegacy {words(legacy)}\nrules {words(rules)}\n"
 
 
+# Where the vectors of the names are written: every key's names, and every name's key.
+VECTORS = Path(__file__).resolve().parents[3] / "vectors/locale"
+
+
+def vector(case, asked, answers):
+    """A vector that asks `asked` of each text, answered by `answers`."""
+    text = {
+        "component": "locale",
+        "case": case,
+        "input": {asked: list(answers)},
+        "expect": {"ok": answers},
+    }
+    path = VECTORS / f"{case}.json"
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(json.dumps(text, indent=2, ensure_ascii=False) + "\n")
+
+
+# The names of a language CLDR keeps beside its plain one: a shorter, a longer or another form for
+# a menu, which a name of each language does without.
+OTHER_FORM = re.compile(r"-(alt|menu)-")
+
+
+def languages(main, locale):
+    """CLDR's names of languages in `locale`, by the key each names, or None where CLDR has no
+    such locale. The files are resolved: each holds what its parents give it too."""
+    path = main / locale / "languages.json"
+    if not path.exists():
+        return None
+    held = json.loads(path.read_text())["main"][locale]["localeDisplayNames"]["languages"]
+    return {key: name for key, name in held.items() if not OTHER_FORM.search(key)}
+
+
+def unmarked(text):
+    """`text` decomposed, without the combining marks that are not spacing ones."""
+    return "".join(c for c in unicodedata.normalize("NFD", text) if unicodedata.category(c) != "Mn")
+
+
+def folded(character):
+    """What a name is matched as for one character: without its accents and its case. Case
+    folding can give a character that decomposes again, as `İ` gives `i̇`, so the marks are taken
+    off once more after it."""
+    return unmarked(unmarked(character).casefold())
+
+
+def fold_table(names):
+    """`character=folded` for every character that folds to other characters of the names as they
+    are folded, sorted by their bytes: each character a name has, and each another way of writing
+    one, such as its capital or its letter with an accent. A mark is folded to nothing where it is
+    one of those characters' own or a name has it. ASCII is left out, since every reader puts its
+    capitals in lower case itself. A character the table does not hold is matched as it is, and is
+    in no folded name."""
+    alphabet = {c for name in names for character in name for c in folded(character)}
+    table = {}
+    for point in range(0x80, 0x110000):
+        character = chr(point)
+        if unicodedata.category(character) == "Cs":
+            continue
+        fold = folded(character)
+        if fold != character and fold and set(fold) <= alphabet:
+            table[character] = fold
+    marks = {
+        mark
+        for character in [*table, *(c for name in names for c in name)]
+        for mark in unicodedata.normalize("NFD", character)
+        if unicodedata.category(mark) == "Mn"
+    }
+    table.update({mark: "" for mark in marks})
+    for character, fold in table.items():
+        assert not set(character + fold) & set(" =|\n"), character
+    return [f"{character}={table[character]}" for character in sorted(table, key=str.encode)]
+
+
+def fold(text, table):
+    """`text` as the readers fold it: ASCII in lower case, and every other character through the
+    table."""
+    lookup = dict(word.split("=", 1) for word in table)
+    return "".join(c.lower() if c.isascii() else lookup.get(c, c) for c in text)
+
+
+def of_names(keys, english, own):
+    """Every name, English and own, with the key it is of."""
+    found = {}
+    for key, name in [*((key, english[key]) for key in keys), *zip(keys, own)]:
+        if name:
+            found[name] = key
+    return found
+
+
+def names(main, version):
+    """Each language CLDR names in English, its English name and its own: its name in the locale
+    of its key, or, where CLDR has none, in that of its language, as `pt-BR` is named in `pt`."""
+    english = languages(main, "en")
+    keys = sorted(english, key=str.encode)
+    own = []
+    for key in keys:
+        held = languages(main, key) or languages(main, key.split("-")[0]) or {}
+        own.append(held.get(key, ""))
+    every = [*(english[key] for key in keys), *own]
+    for name in every:
+        assert "|" not in name and "\n" not in name and name == name.strip(), name
+    for key in keys:
+        assert fields(key) is not None and " " not in key, key
+    table = fold_table([name for name in every if name])
+    # Each name, folded, is of one key, so that the code a name is of is never a guess.
+    of = {}
+    for key, name in [*zip(keys, (english[key] for key in keys)), *zip(keys, own)]:
+        if name:
+            assert of.setdefault(fold(name, table), key) == key, (name, key, of[fold(name, table)])
+    # A key without an own name is named as its language is, the shorter form a lookup tries.
+    owned = dict(zip(keys, own))
+    vector(
+        "names/cldr",
+        "names",
+        {
+            key: {"english": english[key], "own": owned[key] or owned.get(key.split("-")[0]) or None}
+            for key in keys
+        },
+    )
+    vector("named/cldr", "named", {name: key for name, key in sorted(of_names(keys, english, own).items())})
+    return (
+        f"cldr {version}\n"
+        f"unicode {unicodedata.unidata_version}\n"
+        f"keys {' '.join(keys)}\n"
+        f"english {'|'.join(english[key] for key in keys)}\n"
+        f"own {'|'.join(own)}\n"
+        f"fold {' '.join(table)}\n"
+    )
+
+
 def main():
     source = Path(sys.argv[1])
     likely_data = json.loads((source / "likelySubtags.json").read_text())
     alias_data = json.loads((source / "aliases.json").read_text())
+    script_data = json.loads((source / "scriptMetadata.json").read_text())
     version = likely_data["supplemental"]["version"]["_cldrVersion"]
     assert version == alias_data["supplemental"]["version"]["_cldrVersion"]
+    main_dir = source / "package/main"
+    named = json.loads((source / "package/package.json").read_text())["version"]
+    assert named.split(".")[0] == version, named
     here = Path(__file__).parent
-    (here / "likely.txt").write_text(likely(likely_data, version))
+    (here / "likely.txt").write_text(likely(likely_data, script_data, version))
     (here / "aliases.txt").write_text(aliases(alias_data, version))
+    (here / "names.txt").write_text(names(main_dir, version))
 
 
 if __name__ == "__main__":

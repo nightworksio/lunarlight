@@ -2,7 +2,8 @@
 //!
 //! Two files, so that a program that never validates a tag does not carry
 //! every subtag there is. `data/README.md` says what the lines hold and how
-//! to take a newer registry. Everything here is asked in lower case.
+//! to take a newer registry. Everything here but ISO 639-1's codes is asked in
+//! lower case.
 
 use crate::bitmap;
 
@@ -19,6 +20,26 @@ fn words(data: &'static str, kind: &str) -> impl Iterator<Item = &'static str> {
         .find(|(named, _)| *named == kind)
         .into_iter()
         .flat_map(|(_, words)| words.split(' '))
+}
+
+/// Whether `code` is a code of ISO 639-1, the two-letter codes of languages,
+/// in any case: `nl` and `NL` are, and `nld` and `nl-BE` are not.
+///
+/// The deprecated codes `iw`, `in`, `ji`, `jw` and `mo` are not, though
+/// [`Tag::canonical`](crate::Tag::canonical) reads each as its successor
+/// (`he`, `id`, `yi`, `jv` and `ro`), nor is `bh`, which the registry
+/// replaces with a collection, nor `sh`, which ISO 639-1 withdrew and the
+/// registry keeps without marking it.
+///
+/// ```
+/// use lunarlight_locale::is_iso_639_1;
+///
+/// assert!(is_iso_639_1("he"));
+/// assert!(!is_iso_639_1("iw"));
+/// ```
+#[must_use]
+pub fn is_iso_639_1(code: &str) -> bool {
+    code.len() == 2 && words(CANONICAL, "iso-639-1").any(|word| word.eq_ignore_ascii_case(code))
 }
 
 /// Whether `tag` was registered whole, before there were subtags.
@@ -48,3 +69,6 @@ pub(crate) fn is_registered(kind: &str, subtag: &str) -> bool {
     }
     words(SUBTAGS, kind).any(|word| word == subtag)
 }
+
+#[cfg(test)]
+mod tests;

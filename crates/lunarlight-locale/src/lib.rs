@@ -15,9 +15,15 @@
 //! - [`Spelling`] reads a language as another system writes it, such as
 //!   `pt_BR` in a POSIX locale or `pt-rBR` in an Android resource, and
 //!   writes a tag back the same way, or says that it cannot.
+//! - [`Tag::english_name`] and [`Tag::own_name`] are what CLDR calls a
+//!   language in English and in that language, and [`Tag::named`] the
+//!   language a name is of, matched without case or accents.
+//! - [`Tag::direction`] is which way a language is written, from its
+//!   script, and [`is_iso_639_1`] whether a code is one of ISO 639-1's.
 //!
-//! The data is the IANA registry, and CLDR's likely subtags and aliases,
-//! each in its own file, so that what is not used is not carried.
+//! The data is the IANA registry, and CLDR's likely subtags, scripts,
+//! aliases and names of languages, each in its own file, so that what is not
+//! used is not carried.
 //!
 //! With the `problem` feature, which is off by default, a [`TagError`]
 //! explains itself as a `lunarlight_problem::Problem`.
@@ -35,9 +41,11 @@ mod alias;
 mod bitmap;
 mod canonical;
 mod cldr;
+mod direction;
 mod error;
 mod fallback;
 mod likely;
+mod names;
 #[cfg(feature = "problem")]
 mod problem;
 mod range;
@@ -47,8 +55,10 @@ mod tag;
 mod validate;
 
 pub use accept::AcceptLanguage;
+pub use direction::Direction;
 pub use error::TagError;
 pub use fallback::{fallbacks, shortened};
 pub use range::{Range, filter, lookup};
+pub use registry::is_iso_639_1;
 pub use spelling::Spelling;
 pub use tag::Tag;
