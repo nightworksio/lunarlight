@@ -202,12 +202,12 @@ impl FakeCrypto {
         plain: &[u8],
     ) -> Result<Vec<u8>, CryptoError> {
         self.asked()?;
+        if coding.record_size < FEWEST_RECORD_BYTES || u8::try_from(coding.key_id.len()).is_err() {
+            return Err(CryptoError::Uncodable);
+        }
         let unsealable = || CryptoError::Unsealable {
             name: named(key.name()),
         };
-        if coding.record_size < FEWEST_RECORD_BYTES || u8::try_from(coding.key_id.len()).is_err() {
-            return Err(unsealable());
-        }
         let salt = self.counted_salt();
         coded(key.secret().expose(), &salt, coding, plain, 0).ok_or_else(unsealable)
     }

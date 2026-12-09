@@ -117,17 +117,17 @@ fn a_coded_body_opens_under_its_key_alone_and_unchanged() {
         changed[at] ^= 1;
         assert_eq!(open(&shared(1), &changed), refused, "{at}");
     }
-    let unsealable = Err(CryptoError::Unsealable {
-        name: Some("IKM".to_owned()),
-    });
     assert_eq!(
         finished(crypto.seal_coded(&shared(1), Coding::new(17, b""), PLAIN)),
-        unsealable
+        Err(CryptoError::Uncodable)
     );
     assert_eq!(
         finished(crypto.seal_coded(&shared(1), Coding::new(18, &[0; 256]), PLAIN)),
-        unsealable
+        Err(CryptoError::Uncodable)
     );
+    // A coding refused counts no salt: the next body's is the second.
+    let next = finished(crypto.seal_coded(&shared(1), Coding::new(25, b""), PLAIN)).unwrap();
+    assert_eq!(next.get(SALT_LENGTH - 1), Some(&2));
 }
 
 /// Laid over what was not coded here, the mask leaves no delimiter, or one

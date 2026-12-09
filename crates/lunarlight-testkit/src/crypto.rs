@@ -60,7 +60,8 @@ const UNCOMPRESSED: u8 = 0x04;
 ///   padding; a push message and its padding past
 ///   [`MOST_PUSH_BYTES`](lunarlight_crypto::MOST_PUSH_BYTES) are
 ///   [`CryptoError::TooLong`], and a record size or a key id the coding
-///   cannot write is [`CryptoError::Unsealable`].
+///   cannot write is [`CryptoError::Uncodable`], before the salt is
+///   counted.
 ///
 /// The public half it answers for a private key is a stand-in made from the
 /// key's bytes, not the half the key has outside a test: only this fake pairs
