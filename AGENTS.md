@@ -24,7 +24,9 @@ an internal note in `.planning/internal/`, which git ignores.
    `vectors/<component>/` in the batch of commits it is pushed in, and every
    implementation passes the vectors at that batch's last commit. Each
    commit builds on its own, so a crate, its vectors and each twin land as
-   commits of their own; `vectors-touched` checks the pushed range.
+   commits of their own; `vectors-touched` checks the pushed range. A
+   twin's test reads its crate's constants from the crate's `tables.json`,
+   never from Rust source.
 5. `unsafe` is forbidden except in `bindings/php`, where every block carries
    `// SAFETY:`. No `unwrap`/`expect`/`panic!`/`todo!` outside tests. No
    `#[allow]` in `src/`: change the code or the rule.
