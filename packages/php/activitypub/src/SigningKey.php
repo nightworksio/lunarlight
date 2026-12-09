@@ -92,7 +92,23 @@ final class SigningKey
         return ['kind' => $this->kind()];
     }
 
+    /**
+     * It holds the key itself, so there is no serialised signing key: the PEM or the JWK it was
+     * read from is kept where it has to be kept.
+     *
+     * @return never
+     */
     public function __serialize(): array
+    {
+        throw new ActivityPubError('bad_key');
+    }
+
+    /**
+     * Nor is one made from a serialised text, which could hold anything at all.
+     *
+     * @param array<mixed> $data
+     */
+    public function __unserialize(#[SensitiveParameter] array $data): never
     {
         throw new ActivityPubError('bad_key');
     }

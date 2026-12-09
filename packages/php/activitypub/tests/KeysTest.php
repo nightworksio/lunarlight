@@ -224,8 +224,14 @@ final class KeysTest extends TestCase
         self::assertIsArray($private);
         self::assertIsString($private['d']);
         self::assertStringNotContainsString($private['d'], print_r($key, true));
+        try {
+            serialize($key);
+            self::fail('it is serialised');
+        } catch (ActivityPubError $refused) {
+            self::assertSame('bad_key', $refused->kind);
+        }
         $this->expectException(ActivityPubError::class);
-        serialize($key);
+        unserialize('O:' . \strlen(SigningKey::class) . ':"' . SigningKey::class . '":0:{}');
     }
 
     public function testAPublicKeyTheLibraryWouldRefuseIsRefusedAndASignatureNotInItsFormIsNone(): void
