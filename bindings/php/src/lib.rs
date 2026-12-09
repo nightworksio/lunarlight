@@ -33,10 +33,17 @@
 //! principle 6). It holds it only where the engine's memory is read without
 //! a safe wrapper, and every block says why that is sound.
 
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "statement",
+    feature = "webhook"
+))]
 mod failure;
 #[cfg(feature = "guard")]
 mod guard;
-#[cfg(any(feature = "statement", feature = "messageformat"))]
+#[cfg(any(feature = "messageformat", feature = "redact", feature = "statement"))]
 mod json;
 #[cfg(feature = "locale")]
 mod locale;

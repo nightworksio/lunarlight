@@ -73,6 +73,12 @@ pub(crate) fn thrown() -> PhpException {
     PhpException::new("the call failed".to_owned(), 0, ce::error())
 }
 
+#[cfg(any(
+    feature = "messageformat",
+    feature = "redact",
+    feature = "statement",
+    feature = "webhook"
+))]
 /// That the extension could not do `what`, and why: an `Error`, as PHP
 /// throws for what no caller can have caused. What fails is never answered
 /// as nothing, as zero or as the first day of 1970: such an answer is right
