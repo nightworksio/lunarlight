@@ -3,6 +3,7 @@
 use jiff::Timestamp;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
+use lunarlight_testkit::exchange::header;
 use lunarlight_testkit::{FakeClock, FakeRandom, answered};
 
 use super::*;
@@ -12,13 +13,6 @@ const KEY: &str = "https://social.example/users/ana#main-key";
 
 fn now() -> Timestamp {
     "2027-01-15T08:00:00Z".parse().unwrap()
-}
-
-fn header(request: &Request, name: &str) -> Option<String> {
-    request
-        .headers
-        .get(name)
-        .map(|value| value.expose().to_string())
 }
 
 fn signed(request: Request, key_id: &str, key: &PrivateKey) -> Result<Request, Error> {
