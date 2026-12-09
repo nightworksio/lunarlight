@@ -93,7 +93,9 @@ impl Explain for ResultsError {
                 "Pass on the ACTIONS_RESULTS_URL and ACTIONS_RUNTIME_TOKEN the runner hands an action."
             }
             ResultsKind::Address => "Reach the results service and its storage over https.",
-            _ => "Ask again; GitHub changes the service as its toolkit changes, so check the toolkit if it answers the same.",
+            _ => {
+                "Ask again; GitHub changes the service as its toolkit changes, so check the toolkit if it answers the same."
+            }
         };
         Problem::new(
             code,
@@ -154,15 +156,25 @@ mod tests {
         ]
         .into_iter()
         .collect();
-        let audience: Variables = [("GITLAB_CI", "true"), ("T", "e30.e30.c2ln")].into_iter().collect();
+        let audience: Variables = [("GITLAB_CI", "true"), ("T", "e30.e30.c2ln")]
+            .into_iter()
+            .collect();
         for (variables, ask, todo) in [
             (&none, Ask::new(), "Run the job on a CI"),
             (&unsupported, Ask::new(), "Run the job on a CI"),
             (&gitlab, Ask::new(), "Give the job its ID token"),
             (&ungranted, Ask::new(), "Give the job its ID token"),
             (&plain, Ask::new(), "Run the job where"),
-            (&audience, Ask::new().variable("T").audience("a"), "Ask for the audience"),
-            (&audience, Ask::new().variable("T").audience("a").variable("U"), "Give the job"),
+            (
+                &audience,
+                Ask::new().variable("T").audience("a"),
+                "Ask for the audience",
+            ),
+            (
+                &audience,
+                Ask::new().variable("T").audience("a").variable("U"),
+                "Give the job",
+            ),
         ] {
             let error = id_token(variables, &ask).unwrap_err();
             let problem = error.explain(NO_OUTPUT);
@@ -175,13 +187,23 @@ mod tests {
             &lunarlight_secret::SecretText::plain("https://t.example"),
             "down",
         ));
-        assert!(unreachable.explain(NO_OUTPUT).todo().starts_with("Ask again"));
+        assert!(
+            unreachable
+                .explain(NO_OUTPUT)
+                .todo()
+                .starts_with("Ask again")
+        );
 
         let uses = Uses::read("").unwrap_err().explain(NO_OUTPUT);
         assert_eq!(uses.what(), "A uses: names nothing a runner runs.");
 
         let shape = Workflow::read("jobs: []", &Options::new()).unwrap_err();
-        assert!(shape.explain(NO_OUTPUT).todo().starts_with("Write the value"));
+        assert!(
+            shape
+                .explain(NO_OUTPUT)
+                .todo()
+                .starts_with("Write the value")
+        );
         let yaml = Workflow::read("a: [", &Options::new()).unwrap_err();
         let problem = yaml.explain(NO_OUTPUT);
         assert!(problem.todo().starts_with("Write the file as YAML"));

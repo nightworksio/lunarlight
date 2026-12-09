@@ -18,11 +18,7 @@ fn token(scopes: &str) -> String {
 const RUN: &str = "Actions.GenericRead:00000000 Actions.Results:run-1:job-2";
 
 fn results() -> Results {
-    Results::new(
-        "https://results.example/some/path",
-        Secret::new(token(RUN)),
-    )
-    .unwrap()
+    Results::new("https://results.example/some/path", Secret::new(token(RUN))).unwrap()
 }
 
 fn answer(status: u16, body: &str) -> Response {
@@ -51,7 +47,10 @@ fn the_service_is_the_origin_of_its_url_asked_with_the_runtime_token() {
         request.url.expose().as_str(),
         "https://results.example/twirp/github.actions.results.api.v1.CacheService/GetCacheEntryDownloadURL"
     );
-    assert_eq!(header(&request, "authorization"), format!("Bearer {}", token(RUN)));
+    assert_eq!(
+        header(&request, "authorization"),
+        format!("Bearer {}", token(RUN))
+    );
     assert_eq!(header(&request, "content-type"), "application/json");
     assert_eq!(header(&request, "accept"), "application/json");
     assert_eq!(request.most, MOST_ANSWER_BYTES);
@@ -66,11 +65,23 @@ fn the_service_is_the_origin_of_its_url_asked_with_the_runtime_token() {
 fn a_cache_entry_is_reserved_and_finalized_with_its_size_as_text() {
     let results = results();
     let reserve = results.reserve("k", "v");
-    assert!(reserve.url.expose().as_str().ends_with(".CacheService/CreateCacheEntry"));
+    assert!(
+        reserve
+            .url
+            .expose()
+            .as_str()
+            .ends_with(".CacheService/CreateCacheEntry")
+    );
     assert_eq!(body(&reserve), json!({ "key": "k", "version": "v" }));
     assert!(!reserve.repeats());
     let finalize = results.finalize("k", "v", 1234);
-    assert!(finalize.url.expose().as_str().ends_with(".CacheService/FinalizeCacheEntryUpload"));
+    assert!(
+        finalize
+            .url
+            .expose()
+            .as_str()
+            .ends_with(".CacheService/FinalizeCacheEntryUpload")
+    );
     assert_eq!(
         body(&finalize),
         json!({ "key": "k", "version": "v", "size_bytes": "1234" })
@@ -86,13 +97,23 @@ fn an_artifact_names_the_run_and_the_job_its_token_names() {
         all.extend(more.as_object().unwrap().clone());
         Value::Object(all)
     };
-    let create = results.create_artifact("report", "application/zip").unwrap();
-    assert!(create.url.expose().as_str().ends_with(".ArtifactService/CreateArtifact"));
+    let create = results
+        .create_artifact("report", "application/zip")
+        .unwrap();
+    assert!(
+        create
+            .url
+            .expose()
+            .as_str()
+            .ends_with(".ArtifactService/CreateArtifact")
+    );
     assert_eq!(
         body(&create),
         with(json!({ "name": "report", "version": 7, "mime_type": "application/zip" }))
     );
-    let finalize = results.finalize_artifact("report", 9, Some("ab12")).unwrap();
+    let finalize = results
+        .finalize_artifact("report", 9, Some("ab12"))
+        .unwrap();
     assert_eq!(
         body(&finalize),
         with(json!({ "name": "report", "size": "9", "hash": "sha256:ab12" }))
@@ -100,16 +121,33 @@ fn an_artifact_names_the_run_and_the_job_its_token_names() {
     let bare = results.finalize_artifact("report", 0, None).unwrap();
     assert_eq!(body(&bare), with(json!({ "name": "report", "size": "0" })));
     let list = results.list_artifacts(None).unwrap();
-    assert!(list.url.expose().as_str().ends_with(".ArtifactService/ListArtifacts"));
+    assert!(
+        list.url
+            .expose()
+            .as_str()
+            .ends_with(".ArtifactService/ListArtifacts")
+    );
     assert!(list.repeats());
     assert_eq!(body(&list), ids);
     let named = results.list_artifacts(Some("report")).unwrap();
     assert_eq!(body(&named), with(json!({ "name_filter": "report" })));
     let address = results.artifact_address("report").unwrap();
-    assert!(address.url.expose().as_str().ends_with(".ArtifactService/GetSignedArtifactURL"));
+    assert!(
+        address
+            .url
+            .expose()
+            .as_str()
+            .ends_with(".ArtifactService/GetSignedArtifactURL")
+    );
     assert!(address.repeats());
     let delete = results.delete_artifact("report").unwrap();
-    assert!(delete.url.expose().as_str().ends_with(".ArtifactService/DeleteArtifact"));
+    assert!(
+        delete
+            .url
+            .expose()
+            .as_str()
+            .ends_with(".ArtifactService/DeleteArtifact")
+    );
     assert_eq!(body(&delete), with(json!({ "name": "report" })));
 }
 
@@ -139,7 +177,14 @@ fn a_token_that_names_no_run_makes_no_artifact_but_reaches_the_cache() {
         ] {
             assert_eq!(refused.unwrap_err().reason(), ResultsKind::NoRun);
         }
-        assert!(results.reserve("k", "v").url.expose().as_str().contains("CacheService"));
+        assert!(
+            results
+                .reserve("k", "v")
+                .url
+                .expose()
+                .as_str()
+                .contains("CacheService")
+        );
     }
 }
 
@@ -153,7 +198,9 @@ fn the_service_is_named_by_the_job_s_variables() {
     .collect();
     let results = Results::from_variables(&variables).unwrap();
     assert_eq!(results.origin(), "https://results.example");
-    let unset: Variables = [(RESULTS_URL, "https://results.example/")].into_iter().collect();
+    let unset: Variables = [(RESULTS_URL, "https://results.example/")]
+        .into_iter()
+        .collect();
     assert_eq!(
         Results::from_variables(&unset).unwrap_err().reason(),
         ResultsKind::NotSet
@@ -167,7 +214,10 @@ fn the_service_is_named_by_the_job_s_variables() {
 fn neither_the_service_nor_an_address_shows_what_it_grants() {
     let results = results();
     let shown = format!("{results:?}");
-    assert!(!shown.contains(&token(RUN)) && !shown.contains("run-1"), "{shown}");
+    assert!(
+        !shown.contains(&token(RUN)) && !shown.contains("run-1"),
+        "{shown}"
+    );
     let signed = signed();
     assert_eq!(signed.origin(), "https://blob.example");
     let shown = format!("{signed:?} {}", signed.upload(b"x".to_vec(), "text/plain"));
@@ -183,7 +233,10 @@ fn bytes_are_put_as_one_block_blob_and_read_back_within_a_bound() {
     let signed = signed();
     let upload = signed.upload(b"bytes".to_vec(), "application/octet-stream");
     assert_eq!(upload.method, Method::Put);
-    assert_eq!(upload.url.expose().as_str(), signed.expose().expose().as_str());
+    assert_eq!(
+        upload.url.expose().as_str(),
+        signed.expose().expose().as_str()
+    );
     assert_eq!(header(&upload, "x-ms-blob-type"), "BlockBlob");
     assert_eq!(header(&upload, "content-type"), "application/octet-stream");
     assert_eq!(upload.body, b"bytes");
@@ -239,13 +292,21 @@ fn a_reservation_answers_where_to_put_or_why_nothing_is_put() {
         r#"{"ok":true,"signed_upload_url":"https://blob.example/u?sig=s"}"#,
     ))
     .unwrap();
-    assert!(matches!(upload, Reservation::Upload(signed) if signed.origin() == "https://blob.example"));
-    assert_eq!(read_reserved(&answer(409, "{}")).unwrap(), Reservation::Taken);
+    assert!(
+        matches!(upload, Reservation::Upload(signed) if signed.origin() == "https://blob.example")
+    );
+    assert_eq!(
+        read_reserved(&answer(409, "{}")).unwrap(),
+        Reservation::Taken
+    );
     assert_eq!(
         read_reserved(&answer(200, r#"{"ok":false,"message":"already exists"}"#)).unwrap(),
         Reservation::Taken
     );
-    assert_eq!(read_reserved(&answer(200, "{}")).unwrap(), Reservation::Taken);
+    assert_eq!(
+        read_reserved(&answer(200, "{}")).unwrap(),
+        Reservation::Taken
+    );
     assert_eq!(
         read_reserved(&answer(
             200,
@@ -255,15 +316,23 @@ fn a_reservation_answers_where_to_put_or_why_nothing_is_put() {
         Reservation::Denied
     );
     assert_eq!(
-        read_reserved(&answer(200, r#"{"ok":true}"#)).unwrap_err().reason(),
+        read_reserved(&answer(200, r#"{"ok":true}"#))
+            .unwrap_err()
+            .reason(),
         ResultsKind::Unanswered
     );
 }
 
 #[test]
 fn what_is_kept_answers_its_id_written_as_text_or_as_a_number() {
-    assert_eq!(read_finalized(&answer(200, r#"{"ok":true,"entry_id":"77"}"#)), Ok(77));
-    assert_eq!(read_finalized(&answer(200, r#"{"ok":true,"entryId":78}"#)), Ok(78));
+    assert_eq!(
+        read_finalized(&answer(200, r#"{"ok":true,"entry_id":"77"}"#)),
+        Ok(77)
+    );
+    assert_eq!(
+        read_finalized(&answer(200, r#"{"ok":true,"entryId":78}"#)),
+        Ok(78)
+    );
     assert_eq!(read_finalized(&answer(200, r#"{"ok":true}"#)), Ok(0));
     assert_eq!(
         read_finalized(&answer(200, r#"{"ok":false,"message":"too large"}"#))
@@ -279,7 +348,9 @@ fn what_is_kept_answers_its_id_written_as_text_or_as_a_number() {
         r#"{"ok":true,"entry_id":true}"#,
     ] {
         assert_eq!(
-            read_finalized(&answer(200, unanswered)).unwrap_err().reason(),
+            read_finalized(&answer(200, unanswered))
+                .unwrap_err()
+                .reason(),
             ResultsKind::Unanswered,
             "{unanswered}"
         );
@@ -288,7 +359,10 @@ fn what_is_kept_answers_its_id_written_as_text_or_as_a_number() {
         read_artifact_finalized(&answer(200, r#"{"ok":true,"artifact_id":"5"}"#)),
         Ok(5)
     );
-    assert_eq!(read_deleted(&answer(200, r#"{"ok":true,"artifactId":"6"}"#)), Ok(6));
+    assert_eq!(
+        read_deleted(&answer(200, r#"{"ok":true,"artifactId":"6"}"#)),
+        Ok(6)
+    );
 }
 
 #[test]
@@ -300,7 +374,9 @@ fn an_artifact_made_answers_where_to_put_it() {
     .unwrap();
     assert_eq!(signed.origin(), "https://blob.example");
     assert_eq!(
-        read_created(&answer(200, r#"{"ok":false}"#)).unwrap_err().reason(),
+        read_created(&answer(200, r#"{"ok":false}"#))
+            .unwrap_err()
+            .reason(),
         ResultsKind::NotKept
     );
     let address = read_address(&answer(200, r#"{"signed_url":"https://blob.example/d"}"#));
@@ -323,15 +399,29 @@ fn a_listing_answers_each_artifact() {
     .unwrap();
     assert_eq!(listed.len(), 2);
     assert_eq!(
-        (listed[0].id(), listed[0].name(), listed[0].size(), listed[0].digest()),
+        (
+            listed[0].id(),
+            listed[0].name(),
+            listed[0].size(),
+            listed[0].digest()
+        ),
         (11, "report", 20, Some("sha256:ab"))
     );
     assert_eq!(
-        (listed[1].id(), listed[1].name(), listed[1].size(), listed[1].digest()),
+        (
+            listed[1].id(),
+            listed[1].name(),
+            listed[1].size(),
+            listed[1].digest()
+        ),
         (12, "logs", 0, None)
     );
     assert_eq!(read_listed(&answer(200, "{}")).unwrap(), []);
-    for unanswered in [r#"{"artifacts":{}}"#, r#"{"artifacts":[1]}"#, r#"{"artifacts":[{}]}"#] {
+    for unanswered in [
+        r#"{"artifacts":{}}"#,
+        r#"{"artifacts":[1]}"#,
+        r#"{"artifacts":[{}]}"#,
+    ] {
         assert_eq!(
             read_listed(&answer(200, unanswered)).unwrap_err().reason(),
             ResultsKind::Unanswered,
@@ -345,7 +435,10 @@ fn a_refusal_keeps_its_status_and_what_was_said_withheld() {
     let token = ["ghp", "_0123456789abcdef", "ABCDEF0123456789abcd"].concat();
     let said = format!(r#"{{"msg":"Bad credentials","token":"{token}"}}"#);
     let error = read_lookup(&answer(401, &said)).unwrap_err();
-    assert_eq!((error.reason(), error.status()), (ResultsKind::Refused, Some(401)));
+    assert_eq!(
+        (error.reason(), error.status()),
+        (ResultsKind::Refused, Some(401))
+    );
     assert!(!error.said().unwrap().contains(&token));
     assert!(
         error
@@ -354,10 +447,17 @@ fn a_refusal_keeps_its_status_and_what_was_said_withheld() {
     );
     assert!(std::error::Error::source(&error).is_some());
     let long = answer(200, &"x".repeat(10)).within(4);
-    assert_eq!(read_finalized(&long).unwrap_err().reason(), ResultsKind::TooLong);
+    assert_eq!(
+        read_finalized(&long).unwrap_err().reason(),
+        ResultsKind::TooLong
+    );
     let mut html = answer(200, "{}");
-    html.headers.add("Content-Type", SecretText::plain("text/html"));
-    assert_eq!(read_listed(&html).unwrap_err().reason(), ResultsKind::Unanswered);
+    html.headers
+        .add("Content-Type", SecretText::plain("text/html"));
+    assert_eq!(
+        read_listed(&html).unwrap_err().reason(),
+        ResultsKind::Unanswered
+    );
 }
 
 #[test]
@@ -367,7 +467,11 @@ fn nothing_answering_is_unreachable() {
     assert_eq!(error.reason(), ResultsKind::Unreachable);
     assert!(error.http().is_some());
     assert!(std::error::Error::source(&error).is_some());
-    assert!(error.to_string().starts_with("the results service went unanswered: "));
+    assert!(
+        error
+            .to_string()
+            .starts_with("the results service went unanswered: ")
+    );
 }
 
 #[test]

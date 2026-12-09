@@ -53,7 +53,10 @@ fn a_workflow_is_read_with_its_triggers_permissions_and_jobs() {
     let workflow = read(WORKFLOW);
     assert_eq!(workflow.name(), Some("Build ${{ github.ref_name }}"));
     let events: Vec<&str> = workflow.triggers().iter().map(Trigger::event).collect();
-    assert_eq!(events, ["push", "pull_request", "schedule", "workflow_dispatch"]);
+    assert_eq!(
+        events,
+        ["push", "pull_request", "schedule", "workflow_dispatch"]
+    );
     let push = &workflow.triggers()[0];
     assert_eq!(
         push.filter("branches"),
@@ -75,10 +78,19 @@ fn a_workflow_is_read_with_its_triggers_permissions_and_jobs() {
     let [build, release, report] = workflow.jobs() else {
         panic!("three jobs");
     };
-    assert_eq!((build.id(), build.line(), build.name()), ("build", 18, Some("Build")));
-    assert_eq!(build.condition(), Some("${{ github.event_name == 'push' }}"));
+    assert_eq!(
+        (build.id(), build.line(), build.name()),
+        ("build", 18, Some("Build"))
+    );
+    assert_eq!(
+        build.condition(),
+        Some("${{ github.event_name == 'push' }}")
+    );
     assert_eq!(build.permissions(), Some(&Permissions::ReadAll));
-    assert_eq!(build.permissions().unwrap().access("anything"), Access::Read);
+    assert_eq!(
+        build.permissions().unwrap().access("anything"),
+        Access::Read
+    );
     assert_eq!(build.needs(), Vec::<String>::new());
     let [checkout, test, setup] = build.steps() else {
         panic!("three steps");
@@ -87,21 +99,28 @@ fn a_workflow_is_read_with_its_triggers_permissions_and_jobs() {
     assert!(checkout.uses().unwrap().pinned());
     assert_eq!(
         (test.id(), test.name(), test.condition(), test.run()),
-        (Some("test"), Some("Test"), Some("false"), Some("cargo test"))
+        (
+            Some("test"),
+            Some("Test"),
+            Some("false"),
+            Some("cargo test")
+        )
     );
     assert!(test.uses().is_none());
     assert_eq!(setup.uses().unwrap().uses().unwrap().form(), "local");
     assert_eq!(release.needs(), ["build"]);
     assert_eq!(release.steps(), []);
     let called = release.uses().unwrap();
-    assert_eq!((called.text(), called.line(), called.pinned()), (
-        "acme/ci/.github/workflows/release.yml@v1",
-        31,
-        false
-    ));
+    assert_eq!(
+        (called.text(), called.line(), called.pinned()),
+        ("acme/ci/.github/workflows/release.yml@v1", 31, false)
+    );
     assert_eq!(report.needs(), ["build", "release"]);
     assert_eq!(report.permissions(), Some(&Permissions::Scopes(Vec::new())));
-    assert_eq!(report.permissions().unwrap().access("contents"), Access::None);
+    assert_eq!(
+        report.permissions().unwrap().access("contents"),
+        Access::None
+    );
 }
 
 #[test]
@@ -114,7 +133,11 @@ fn every_uses_is_found_in_order_with_its_line_and_what_it_names() {
     assert_eq!(
         found,
         [
-            ("actions/checkout@8e5e7e5ab8b370d6c329ec480221332ada57f0ab", 23, true),
+            (
+                "actions/checkout@8e5e7e5ab8b370d6c329ec480221332ada57f0ab",
+                23,
+                true
+            ),
             ("./.github/actions/setup", 28, true),
             ("acme/ci/.github/workflows/release.yml@v1", 31, false),
             ("${{ matrix.action }}", 36, false),
@@ -202,7 +225,10 @@ fn what_is_not_in_a_runner_s_shape_is_refused_at_its_line() {
 #[test]
 fn what_yaml_refuses_is_refused_by_yaml_s_kind() {
     assert_eq!(refused("a: &a 1\n<<: *a\n"), ("merge_key", 2));
-    assert_eq!(refused("on: push\non: pull_request\n"), ("duplicate_key", 2));
+    assert_eq!(
+        refused("on: push\non: pull_request\n"),
+        ("duplicate_key", 2)
+    );
     let options = Options::new().values(3);
     let error = Workflow::read("on: [a, b, c]\n", &options).unwrap_err();
     assert_eq!(error.kind(), "too_many");

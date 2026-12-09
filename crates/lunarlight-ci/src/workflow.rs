@@ -78,7 +78,9 @@ impl Workflow {
         };
         Ok(Self {
             name: reading.text(top.get("name"))?,
-            triggers: top.get("on").map_or(Ok(Vec::new()), |on| reading.triggers(on))?,
+            triggers: top
+                .get("on")
+                .map_or(Ok(Vec::new()), |on| reading.triggers(on))?,
             permissions: reading.permissions(top.get("permissions"))?,
             jobs,
         })

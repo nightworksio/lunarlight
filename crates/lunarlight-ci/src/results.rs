@@ -130,7 +130,8 @@ impl Results {
     #[must_use]
     pub fn lookup(&self, key: &str, restore: &[&str], version: &str) -> Request {
         let body = json!({ "key": key, "restore_keys": restore, "version": version });
-        self.call(CACHE, "GetCacheEntryDownloadURL", &body).repeatable()
+        self.call(CACHE, "GetCacheEntryDownloadURL", &body)
+            .repeatable()
     }
 
     /// The request that reserves an entry under `key` at `version`, for the
@@ -614,7 +615,9 @@ fn number(answer: &Map<String, Value>, name: &str) -> Result<u64, ResultsError> 
     let unanswered = || ResultsError::new(ResultsKind::Unanswered);
     match field(answer, name) {
         None => Ok(0),
-        Some(Value::String(text)) if !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit()) => {
+        Some(Value::String(text))
+            if !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit()) =>
+        {
             text.parse().map_err(|_| unanswered())
         }
         Some(Value::Number(number)) => number.as_u64().ok_or_else(unanswered),

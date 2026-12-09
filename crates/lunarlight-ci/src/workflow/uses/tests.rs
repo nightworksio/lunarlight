@@ -29,7 +29,11 @@ fn an_action_is_its_owner_its_repository_its_path_and_its_ref() {
 
 #[test]
 fn an_action_is_pinned_only_to_a_full_commit_in_lower_case() {
-    assert!(Uses::read(&format!("actions/checkout@{COMMIT}")).unwrap().pinned());
+    assert!(
+        Uses::read(&format!("actions/checkout@{COMMIT}"))
+            .unwrap()
+            .pinned()
+    );
     for reference in [
         "v4",
         "8e5e7e5",
@@ -81,7 +85,10 @@ fn an_image_is_pinned_by_its_digest_alone() {
 fn what_names_nothing_a_runner_runs_is_refused_by_its_kind() {
     assert_eq!(refused(""), UsesKind::Empty);
     assert_eq!(refused("${{ matrix.action }}"), UsesKind::Expression);
-    assert_eq!(refused("actions/checkout@${{ env.REF }}"), UsesKind::Expression);
+    assert_eq!(
+        refused("actions/checkout@${{ env.REF }}"),
+        UsesKind::Expression
+    );
     assert_eq!(refused("actions/checkout"), UsesKind::NoReference);
     assert_eq!(refused("actions/checkout@"), UsesKind::NoReference);
     for malformed in [

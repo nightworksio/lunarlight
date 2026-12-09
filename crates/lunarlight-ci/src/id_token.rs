@@ -183,12 +183,7 @@ pub fn id_token(variables: &Variables, ask: &Ask) -> Result<Found, IdTokenError>
 }
 
 /// The token the first of `names` that is set holds.
-fn held(
-    variables: &Variables,
-    names: &[&str],
-    ask: &Ask,
-    ci: Ci,
-) -> Result<Found, IdTokenError> {
+fn held(variables: &Variables, names: &[&str], ask: &Ask, ci: Ci) -> Result<Found, IdTokenError> {
     let token = names
         .iter()
         .find_map(|name| variables.get(name))
@@ -511,7 +506,9 @@ impl fmt::Display for IdTokenError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let ci = self.ci.map_or("the CI", Ci::title);
         match self.kind {
-            IdTokenKind::NoCi => f.write_str("no CI known here runs this job, so it has no ID token"),
+            IdTokenKind::NoCi => {
+                f.write_str("no CI known here runs this job, so it has no ID token")
+            }
             IdTokenKind::Unsupported => write!(
                 f,
                 "{ci} hands a job no ID token in a way read here; name the variable that holds one"
@@ -559,7 +556,10 @@ impl fmt::Display for IdTokenError {
                 "the ID token from {ci} is no JWT of at most {MOST_ID_TOKEN_BYTES} bytes"
             ),
             IdTokenKind::Audience => {
-                write!(f, "the ID token from {ci} is not meant for the audience asked")
+                write!(
+                    f,
+                    "the ID token from {ci} is not meant for the audience asked"
+                )
             }
             IdTokenKind::Unreachable => match &self.answered.http {
                 Some(http) => write!(f, "the request for an ID token went unanswered: {http}"),

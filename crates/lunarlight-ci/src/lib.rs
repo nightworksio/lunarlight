@@ -75,10 +75,10 @@ mod job;
 mod log;
 #[cfg(feature = "problem")]
 mod problem;
+pub mod results;
 mod summary;
 #[cfg(test)]
 mod tables;
-pub mod results;
 pub mod workflow;
 
 pub use command::{Annotation, Level, OutputError, escape_message, escape_property, masks, output};

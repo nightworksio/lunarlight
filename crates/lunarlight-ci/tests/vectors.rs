@@ -372,24 +372,46 @@ mod runner {
     /// request of a `call`, and `answer/…` reads an answer as `read` says.
     fn results(case: &str, input: &Value) -> Result<Value, Value> {
         let refused = |error: ResultsError| json!({ "error": error.kind() });
-        let shown = |made: Result<Request, ResultsError>| made.map(|made| request(&made)).map_err(refused);
+        let shown =
+            |made: Result<Request, ResultsError>| made.map(|made| request(&made)).map_err(refused);
         if case.starts_with("results/request/") {
             let service = match input.get("variables") {
                 Some(_) => Results::from_variables(&variables(input)),
-                None => Results::new(text(input, "url"), Secret::new(text(input, "token").to_owned())),
+                None => Results::new(
+                    text(input, "url"),
+                    Secret::new(text(input, "token").to_owned()),
+                ),
             }
             .map_err(refused)?;
             let call = &input["call"];
             let name = |key: &str| call[key].as_str().unwrap();
             let texts = |key: &str| -> Vec<&str> {
-                call[key].as_array().map(Vec::as_slice).unwrap_or_default().iter().map(|one| one.as_str().unwrap()).collect()
+                call[key]
+                    .as_array()
+                    .map(Vec::as_slice)
+                    .unwrap_or_default()
+                    .iter()
+                    .map(|one| one.as_str().unwrap())
+                    .collect()
             };
             return match name("method") {
-                "lookup" => Ok(request(&service.lookup(name("key"), &texts("restore"), name("version")))),
+                "lookup" => Ok(request(&service.lookup(
+                    name("key"),
+                    &texts("restore"),
+                    name("version"),
+                ))),
                 "reserve" => Ok(request(&service.reserve(name("key"), name("version")))),
-                "finalize" => Ok(request(&service.finalize(name("key"), name("version"), call["size"].as_u64().unwrap()))),
+                "finalize" => Ok(request(&service.finalize(
+                    name("key"),
+                    name("version"),
+                    call["size"].as_u64().unwrap(),
+                ))),
                 "create_artifact" => shown(service.create_artifact(name("name"), name("media"))),
-                "finalize_artifact" => shown(service.finalize_artifact(name("name"), call["size"].as_u64().unwrap(), call["digest"].as_str())),
+                "finalize_artifact" => shown(service.finalize_artifact(
+                    name("name"),
+                    call["size"].as_u64().unwrap(),
+                    call["digest"].as_str(),
+                )),
                 "list_artifacts" => shown(service.list_artifacts(call["name"].as_str())),
                 "artifact_address" => shown(service.artifact_address(name("name"))),
                 "delete_artifact" => shown(service.delete_artifact(name("name"))),
@@ -399,9 +421,10 @@ mod runner {
         let response = response(input);
         let signed = |signed: &Signed| signed.expose().expose().clone();
         match text(input, "read") {
-            "lookup" => Ok(results::read_lookup(&response).map_err(refused)?.map_or(Value::Null, |hit| {
-                json!({ "key": hit.key(), "address": signed(hit.address()) })
-            })),
+            "lookup" => Ok(results::read_lookup(&response).map_err(refused)?.map_or(
+                Value::Null,
+                |hit| json!({ "key": hit.key(), "address": signed(hit.address()) }),
+            )),
             "reserved" => Ok(match results::read_reserved(&response).map_err(refused)? {
                 Reservation::Upload(address) => json!({ "upload": signed(&address) }),
                 Reservation::Taken => json!("taken"),
@@ -409,10 +432,16 @@ mod runner {
                 _ => panic!("no other reservation"),
             }),
             "finalized" => Ok(json!(results::read_finalized(&response).map_err(refused)?)),
-            "created" => Ok(json!(signed(&results::read_created(&response).map_err(refused)?))),
-            "artifact_finalized" => Ok(json!(results::read_artifact_finalized(&response).map_err(refused)?)),
+            "created" => Ok(json!(signed(
+                &results::read_created(&response).map_err(refused)?
+            ))),
+            "artifact_finalized" => Ok(json!(
+                results::read_artifact_finalized(&response).map_err(refused)?
+            )),
             "deleted" => Ok(json!(results::read_deleted(&response).map_err(refused)?)),
-            "address" => Ok(json!(signed(&results::read_address(&response).map_err(refused)?))),
+            "address" => Ok(json!(signed(
+                &results::read_address(&response).map_err(refused)?
+            ))),
             "listed" => Ok(json!(
                 results::read_listed(&response)
                     .map_err(refused)?

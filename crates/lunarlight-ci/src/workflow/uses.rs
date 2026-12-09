@@ -93,7 +93,10 @@ impl Uses {
             return refused(UsesKind::Malformed);
         };
         let path: Vec<&str> = parts.collect();
-        let empty = [owner, repository].iter().chain(&path).any(|part| part.is_empty());
+        let empty = [owner, repository]
+            .iter()
+            .chain(&path)
+            .any(|part| part.is_empty());
         if empty || named.contains('\\') {
             return refused(UsesKind::Malformed);
         }
@@ -278,7 +281,9 @@ impl fmt::Display for UsesError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self.kind {
             UsesKind::Empty => "uses names nothing",
-            UsesKind::Expression => "uses holds an expression, which a runner does not evaluate there",
+            UsesKind::Expression => {
+                "uses holds an expression, which a runner does not evaluate there"
+            }
             UsesKind::NoReference => "uses names an action with no ref after an @",
             UsesKind::Malformed => {
                 "uses is not owner/repository[/path]@ref, ./path or docker://image"
