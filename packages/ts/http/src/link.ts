@@ -25,9 +25,6 @@ const SHOWN: ReadonlySet<string> = new Set([
 /** A token (RFC 9110, section 5.6.2), from where it is asked for. */
 const TOKEN = /[!#$%&'*+\-.^_`|~0-9A-Za-z]+/y;
 
-/** A quoted string's rest, after its opening quote, from where it is asked for. */
-const QUOTED = /((?:[^"\\]|\\.)*)"/suy;
-
 /** Why the links a response points onward with could not be read, by its name in every language. */
 export type LinkFault = 'too_long' | 'too_many' | 'malformed';
 
@@ -284,20 +281,28 @@ class Reader {
     /**
      * The rest of a quoted string, after its opening quote, with each escaped character taken as
      * itself (RFC 9110, section 5.6.4). It is not read where it is not closed, or holds a control
-     * character other than a tab: what is not whole is not read.
+     * character other than a tab: what is not whole is not read. Its closing quote is found a
+     * character at a time, an escape and the character it escapes as one, where a pattern would be
+     * tried again from every character of a long string that is not closed.
      */
     #quoted(): string {
-        QUOTED.lastIndex = this.#at;
-        const read = QUOTED.exec(this.#text);
-        if (read === null) {
-            throw new LinkError('malformed');
+        const text = this.#text;
+        let end = this.#at;
+        for (;;) {
+            const character = text[end];
+            if (character === undefined) {
+                throw new LinkError('malformed');
+            }
+            if (character === '"') {
+                break;
+            }
+            end += character === '\\' ? 2 : 1;
         }
-        const [, inner = ''] = read;
-        const value = inner.replace(/\\(.)/gsu, '$1');
+        const value = text.slice(this.#at, end).replace(/\\(.)/gsu, '$1');
         if (/[^\P{Cc}\t]/u.test(value)) {
             throw new LinkError('malformed');
         }
-        this.#at += read[0].length;
+        this.#at = end + 1;
         return value;
     }
 }
