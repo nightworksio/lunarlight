@@ -1,19 +1,27 @@
-# Every fuzz target, for two minutes each, every night. A run starts from
-# the inputs the runs before it kept, so the nights add up. `just fuzz-each`
-# runs the same, and `just fuzz <target>` one target for as long as it is
-# left to run.
+# Every fuzz target, for two minutes each, every night, dealt over four jobs.
+# A night starts from the inputs the nights before kept, so the nights add
+# up. A push to main runs the targets of what it changed for a minute each,
+# from the newest inputs a night kept. fuzz.sh builds once, fails a target
+# that ran no input, and writes a table of what each ran to the job's
+# summary. `just fuzz-each` runs the same, and `just fuzz <target>` one
+# target for as long as it is left to run.
 name: fuzz
 
 on:
   schedule:
     - cron: "47 3 * * *"
+  push:
+    branches: [main]
+    paths: ["crates/**", "fuzz/**"]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# A night started while another runs waits for it. A push's run is grouped
+# by itself, so it never waits for a night and never cancels one.
 concurrency:
-  group: ${{ github.workflow }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.run_id || 'nightly' }}
   cancel-in-progress: false
 
 env:
@@ -22,8 +30,14 @@ env:
 
 jobs:
   fuzz:
+    name: fuzz ${{ matrix.shard }}
+    if: ${{ github.event_name != 'push' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,15 +52,74 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
           key: fuzz-${{ hashFiles('fuzz/Cargo.lock') }}
-      # A cache is written once under its key, so each run saves the corpus
-      # under a key of its own and starts from the newest one before it.
+      # A cache is written once under its key, so each night's shard saves
+      # the corpus under a key of its own and starts from its newest one.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: fuzz/corpus
-          key: fuzz-corpus-${{ github.run_id }}
-          restore-keys: fuzz-corpus-
+          key: fuzz-corpus-${{ matrix.shard }}-${{ github.run_id }}
+          restore-keys: |
+            fuzz-corpus-${{ matrix.shard }}-
+            fuzz-corpus-
       - run: .github/scripts/install-tool.sh cargo-fuzz
-      - run: .github/scripts/fuzz.sh 120
+      - env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
+        run: .github/scripts/fuzz.sh 120 --shard "${SHARD}/${SHARDS}"
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-artifacts-${{ matrix.shard }}
+          path: fuzz/artifacts
+          retention-days: 30
+
+  # The targets a push reaches (fuzz.sh names the rule), against the commit
+  # main was at before it, or its parent where that is not in the history,
+  # as after a forced push. A push that reaches none builds nothing.
+  changed:
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: reached
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          base="$BEFORE"
+          if ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            echo "${base} is not a commit of this history, so the push is read against HEAD^."
+            base="$(git rev-parse HEAD^)"
+          fi
+          targets="$(git diff --name-only "$base" HEAD | .github/scripts/fuzz.sh --changed)"
+          echo "The push reaches: ${targets:-no target}"
+          echo "base=${base}" >> "$GITHUB_OUTPUT"
+          echo "any=$([ -n "$targets" ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+      - if: steps.reached.outputs.any == 'yes'
+        run: rustup toolchain install nightly --profile minimal
+      - if: steps.reached.outputs.any == 'yes'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+          key: fuzz-${{ hashFiles('fuzz/Cargo.lock') }}
+      - if: steps.reached.outputs.any == 'yes'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: fuzz/corpus
+          key: fuzz-corpus-
+          restore-keys: fuzz-corpus-
+      - if: steps.reached.outputs.any == 'yes'
+        run: .github/scripts/install-tool.sh cargo-fuzz
+      - if: steps.reached.outputs.any == 'yes'
+        env:
+          BASE: ${{ steps.reached.outputs.base }}
+        run: .github/scripts/fuzz.sh 60 --since "$BASE"
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

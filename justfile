@@ -320,12 +320,14 @@ vectors-touched BASE='origin/main':
 bench:
     cargo bench --locked -p lunarlight-facts --all-features --bench full_pass
 
-# Not part of `ci`, and part of CI, nightly (fuzz.yml): it needs the nightly
-# toolchain and cargo-fuzz. fuzz.sh says what counts as a finding.
+# Not part of `ci`, and part of CI, nightly and on a push for the targets of
+# what it changed (fuzz.yml): it needs the nightly toolchain and cargo-fuzz.
+# fuzz.sh says what counts as a finding, and what follows SECONDS goes to it:
+# `just fuzz-each 60 --since origin/main` runs the targets a change reaches.
 
 # Every fuzz target, for SECONDS each.
-fuzz-each SECONDS='60':
-    .github/scripts/fuzz.sh {{SECONDS}}
+fuzz-each SECONDS='60' *ARGS:
+    .github/scripts/fuzz.sh {{SECONDS}} {{ARGS}}
 
 # Not part of `ci`: it needs the nightly toolchain and cargo-fuzz. Without
 # a fuzz workspace this says so and fails.
