@@ -110,12 +110,15 @@ final readonly class Plural
      *
      * @return array{list<string>, bool}
      */
-    private static function listed(string $field): array
+    private static function listed(#[SensitiveParameter] string $field): array
     {
         $more = str_ends_with($field, "\u{2026}");
         $entries = $more ? substr($field, 0, -\strlen("\u{2026}")) : $field;
 
-        $kept = array_filter(explode(',', $entries), static fn(string $entry): bool => $entry !== '');
+        $kept = Lists::filter(
+            explode(',', $entries),
+            static fn(#[SensitiveParameter] string $entry): bool => $entry !== '',
+        );
 
         return [array_values($kept), $more];
     }

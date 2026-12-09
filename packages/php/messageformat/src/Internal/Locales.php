@@ -6,6 +6,7 @@ namespace Lunarlight\MessageFormat\Internal;
 
 use Lunarlight\Bytes\Lists;
 use Lunarlight\Locale\Tag;
+use SensitiveParameter;
 
 /**
  * What CLDR says of each locale, from `data/locales.txt`. `data/README.md` says what its lines
@@ -35,7 +36,12 @@ final class Locales
     /** What the line of this `kind` about `und` says: what a locale on no line of it has. */
     public static function undetermined(string $kind): ?string
     {
-        return Lists::find(self::lines($kind), static fn(array $line): bool => self::has($line[0], 'und'))[1] ?? null;
+        $line = Lists::find(
+            self::lines($kind),
+            static fn(#[SensitiveParameter] array $line): bool => self::has($line[0], 'und'),
+        );
+
+        return $line[1] ?? null;
     }
 
     /**

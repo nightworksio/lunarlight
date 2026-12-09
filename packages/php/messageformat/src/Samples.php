@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\MessageFormat;
 
 use Lunarlight\Bytes\Lists;
+use SensitiveParameter;
 
 /** CLDR's samples of the numbers a plural category is for. */
 final readonly class Samples
@@ -17,8 +18,10 @@ final readonly class Samples
      * @param bool $moreDecimals whether CLDR has more numbers with a fraction than these
      */
     private function __construct(
+        #[SensitiveParameter]
         public array $integers,
         public bool $moreIntegers,
+        #[SensitiveParameter]
         public array $decimals,
         public bool $moreDecimals,
     ) {}
@@ -31,8 +34,14 @@ final readonly class Samples
      * @param list<string> $integers
      * @param list<string> $decimals
      */
-    public static function written(array $integers, bool $moreIntegers, array $decimals, bool $moreDecimals): self
-    {
+    public static function written(
+        #[SensitiveParameter]
+        array $integers,
+        bool $moreIntegers,
+        #[SensitiveParameter]
+        array $decimals,
+        bool $moreDecimals,
+    ): self {
         return new self(
             Lists::map(Sample::written(...), $integers),
             $moreIntegers,

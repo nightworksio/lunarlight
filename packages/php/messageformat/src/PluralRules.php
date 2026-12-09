@@ -6,6 +6,7 @@ namespace Lunarlight\MessageFormat;
 
 use LogicException;
 use Lunarlight\Bytes\Extension;
+use Lunarlight\Bytes\Lists;
 use Lunarlight\MessageFormat\Internal\Decimal;
 use Lunarlight\MessageFormat\Internal\Given;
 use Lunarlight\MessageFormat\Internal\Plural;
@@ -121,8 +122,8 @@ final readonly class PluralRules
              */
             $native = $this->native->samples();
 
-            return array_map(
-                static fn(array $samples): Samples => Samples::written(
+            return Lists::map(
+                static fn(#[SensitiveParameter] array $samples): Samples => Samples::written(
                     $samples['integers'],
                     $samples['more_integers'],
                     $samples['decimals'],
