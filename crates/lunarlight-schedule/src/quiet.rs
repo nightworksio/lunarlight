@@ -138,16 +138,15 @@ impl Quiet {
         // does, so a stretch on a day it holds is still found.
         let mut day = today.checked_sub(1.day()).unwrap_or(Date::MIN);
         let last = today.checked_add(DAYS_AHEAD.days()).unwrap_or(Date::MAX);
-        while day <= last {
+        loop {
             if let Some(stretch) = self.on(day)
                 && stretch.end > after
                 && stretch.start < stretch.end
             {
                 return Some(stretch);
             }
-            day = day.tomorrow().ok()?;
+            day = day.tomorrow().ok().filter(|next| *next <= last)?;
         }
-        None
     }
 
     /// Whether `at` is inside the window.

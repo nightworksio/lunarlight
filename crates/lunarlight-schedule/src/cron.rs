@@ -129,11 +129,14 @@ impl Cron {
     #[must_use]
     pub fn next_wall(&self, wall: DateTime) -> Option<DateTime> {
         let last = wall.year().saturating_add(HORIZON_YEARS).min(LAST_YEAR);
+        // Each day or month on stops the search past the horizon, as the
+        // end of the calendar stops it.
+        let within = |date: Date| (date.year() <= last).then_some(date);
         let mut date = wall.date();
         let mut from = (unsigned(wall.hour()), unsigned(wall.minute()));
-        while date.year() <= last {
+        loop {
             if !has(self.field(Field::Month), unsigned(date.month())) {
-                date = next_month(date)?;
+                date = next_month(date).and_then(within)?;
                 from = (0, 0);
                 continue;
             }
@@ -151,10 +154,9 @@ impl Cron {
                 )
                 .ok();
             }
-            date = date.tomorrow().ok()?;
+            date = date.tomorrow().ok().and_then(within)?;
             from = (0, 0);
         }
-        None
     }
 
     /// The bits of `field`.
