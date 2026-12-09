@@ -9,9 +9,10 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
+use lunarlight_crypto::Algorithm;
 use lunarlight_secret::Secret;
 use lunarlight_webhook::Refused;
-use lunarlight_webhook::openid::{self, Algorithm};
+use lunarlight_webhook::openid;
 
 use super::{Jwks, Verified, at_once, refusal, time, verifier};
 use crate::failure;
@@ -81,7 +82,9 @@ impl IdTokenRules {
         }
         let algorithms = algorithms
             .into_iter()
-            .map(|name| Algorithm::named(&name))
+            .map(|name| {
+                Algorithm::from_jws(&name).filter(|named| openid::ALGORITHMS.contains(named))
+            })
             .collect::<Option<Vec<_>>>()
             .ok_or_else(|| failure::value_error("a token is signed with RS256 or EdDSA"))?;
         rules = rules.algorithms(&algorithms);

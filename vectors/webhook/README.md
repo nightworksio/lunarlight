@@ -18,6 +18,12 @@ The tokens of the `openid` and `id_token` vectors are signed with RSA and
 Ed25519 keys made for these vectors alone, which are test keys with no other
 use. Only their public halves are here, as each vector's `jwks`.
 
+A `jwks` is read as `crypto` reads a JWK set: one that is not an object with
+a list of `keys` is refused as `unusable_key`, and a member it cannot read is
+passed over, as RFC 7517 allows, so the other keys are still found. A token
+that names a member that was passed over is refused as `unusable_key`, and
+one that names no key takes the only key that was read.
+
 ## The input
 
 | Key | What it holds |
@@ -31,7 +37,7 @@ use. Only their public halves are here, as each vector's `jwks`.
 | `method`, `url` | How it was sent, for a vendor that signs that. |
 | `seen` | Where it is present, the delivery is also asked to be new, of a store that has seen these ids. |
 | `openid` | In place of `vendor` and `keys`, `{ "jwks", "audience", "email" }`: the delivery carries Google's signed token. |
-| `id_token` | In place of everything but `now` and `seen`, an ID token and the rules it is held to: `{ "token", "jwks", "issuers", "audiences", "party", "nonce", "algorithms", "leeway", "max_age", "lifetime", "claims" }`. `issuers` and `audiences` are lists of one or more; the rest may be left out. `leeway`, `max_age` and `lifetime` are whole seconds, the leeway 60 where it is left out. `claims` is an object of a pattern by the claim's name. |
+| `id_token` | In place of everything but `now` and `seen`, an ID token and the rules it is held to: `{ "token", "jwks", "issuers", "audiences", "party", "nonce", "algorithms", "leeway", "max_age", "lifetime", "claims" }`. `issuers` and `audiences` are lists of one or more; the rest may be left out. `leeway`, `max_age` and `lifetime` are whole seconds, the leeway 60 where it is left out. `algorithms` names each by its JWS name, `RS256` or `EdDSA`. `claims` is an object of a pattern by the claim's name. |
 
 ## The answer
 

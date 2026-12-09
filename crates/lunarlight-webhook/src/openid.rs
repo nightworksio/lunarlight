@@ -6,6 +6,12 @@
 //! few weeks, so [`Refused::UnknownKey`] is the sign to fetch them again, and
 //! not more than once in a while: anyone can name a key that does not exist.
 //!
+//! The keys are a [`JwkSet`] of `crypto`, which passes over a key it cannot
+//! read, as RFC 7517 allows, so an issuer that publishes one of a new kind
+//! still has its others found; a token that names such a key is refused as
+//! [`Refused::UnusableKey`]. A token is read, its algorithm checked and its
+//! key looked up by `crypto::jws`.
+//!
 //! A key is RSA, for RS256. Its modulus is from [`FEWEST_RSA_BITS`] to 8192
 //! bits, counted without leading zero bytes, and its exponent at most
 //! 2^33 - 1. An ID token may also be signed with Ed25519, by a key of type
@@ -21,16 +27,14 @@
 //! takes no key here that would be refused, and one that takes more refuses
 //! the keys between as [`Refused::UnusableKey`].
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jiff::Timestamp;
-use lunarlight_crypto::{MOST_RSA_BITS, PublicKey, Verifier};
+use lunarlight_crypto::jws::{Compact, JwsError};
+use lunarlight_crypto::{Algorithm, JwkSet, Verifier};
 use lunarlight_http::Headers;
 use serde_json::Value;
 
-pub use id_token::{Algorithm, IdToken, Rules};
+pub use id_token::{ALGORITHMS, IdToken, Rules};
 
-use crate::check::signed_by;
 use crate::delivery::one;
 use crate::refused::Refused;
 use crate::verified::{ProofKind, Verified};
@@ -46,12 +50,9 @@ pub const FEWEST_RSA_BITS: usize = 8 * 255 + 1;
 /// The header the token is in.
 const HEADER: &str = "authorization";
 /// The one algorithm that is accepted. A list would let the token choose.
-const ALGORITHM: &str = "RS256";
+const ALGORITHM: Algorithm = Algorithm::RsaPkcs1Sha256;
 /// The most bytes a token is read from.
 const MOST: usize = 16 * 1024;
-/// The most bytes a signature is read from: those of one by the longest key
-/// there is. A longer one is no signature, whatever key is named.
-const LONGEST: usize = MOST_RSA_BITS.div_ceil(8);
 /// How many seconds the issuer's clock and this one may differ.
 const SKEW: i64 = 60;
 /// The most seconds a claim may say either way of 1970: 2^53 - 1, the most
@@ -83,82 +84,48 @@ impl<'a> Expected<'a> {
     }
 }
 
-/// An issuer's public keys.
-#[derive(Debug, Clone)]
-pub struct Jwks(Vec<Value>);
-
-impl Jwks {
-    /// The keys in `json`, as the issuer publishes them.
-    ///
-    /// # Errors
-    ///
-    /// Where it is not a JSON object with a list of `keys`.
-    pub fn read(json: &[u8]) -> Result<Self, Refused> {
-        match serde_json::from_slice::<Value>(json)
-            .ok()
-            .as_mut()
-            .and_then(|set| set.get_mut("keys"))
-        {
-            Some(Value::Array(keys)) => Ok(Self(std::mem::take(keys))),
-            _ => Err(Refused::UnusableKey),
-        }
-    }
-
-    /// The key `id`, where there is one and it is for [`ALGORITHM`].
-    fn verifying(&self, id: &str) -> Result<PublicKey, Refused> {
-        rsa(self.typed(Some(id), Algorithm::Rs256)?)
-    }
-
-    /// The key `id` names, or with no id the only key there is, where it is
-    /// of the type `algorithm` is checked with, and says it is for no other
-    /// algorithm and no other use.
-    fn typed(&self, id: Option<&str>, algorithm: Algorithm) -> Result<&Value, Refused> {
-        let key = match id {
-            Some(id) => self.0.iter().find(|key| text(key, "kid") == Some(id)),
-            None => match self.0.as_slice() {
-                [only] => Some(only),
-                _ => None,
-            },
-        }
-        .ok_or(Refused::UnknownKey)?;
-        let is = |name, wanted| text(key, name).is_none_or(|value| value == wanted);
-        let (kind, curve) = algorithm.key();
-        if text(key, "kty") != Some(kind)
-            || curve.is_some_and(|curve| text(key, "crv") != Some(curve))
-            || !is("alg", algorithm.name())
-            || !is("use", "sig")
-        {
-            return Err(Refused::Algorithm);
-        }
-        Ok(key)
+/// The refusal of a token `crypto::jws` refused, its form named `what`. A
+/// key that does not fit the algorithm is a token signed with an algorithm
+/// its key is not for.
+fn refused(error: JwsError, what: &str) -> Refused {
+    match error {
+        JwsError::Malformed => Refused::Malformed {
+            what: what.to_owned(),
+        },
+        JwsError::UnknownKey => Refused::UnknownKey,
+        JwsError::UnusableKey => Refused::UnusableKey,
+        JwsError::WrongSignature => Refused::WrongSignature,
+        _ => Refused::Algorithm,
     }
 }
 
-/// The bytes the member `name` of `key` writes in base64url.
-fn bytes(key: &Value, name: &str) -> Option<Vec<u8>> {
-    text(key, name).and_then(|value| URL_SAFE_NO_PAD.decode(value).ok())
-}
-
-/// The RSA key `key` writes, where it is one worth checking with: one that
-/// `crypto` takes from [`FEWEST_RSA_BITS`].
+/// Whether one of `keys` signed `token` under `algorithm`, as `verifier`
+/// checks it: the key the token names, which fits the algorithm, and is one
+/// worth checking with, an RSA key from [`FEWEST_RSA_BITS`] up.
 ///
 /// Leading zero bytes add no bits, and the key is measured without them: a
-/// short key padded with zeros is still short.
-fn rsa(key: &Value) -> Result<PublicKey, Refused> {
-    bytes(key, "n")
-        .zip(bytes(key, "e"))
-        .and_then(|(modulus, exponent)| PublicKey::rsa(&modulus, &exponent).ok())
-        .filter(|key| key.takes_from(FEWEST_RSA_BITS))
-        .ok_or(Refused::UnusableKey)
-}
-
-/// The Ed25519 key `key` writes: its 32 bytes. Whether they are a point
-/// worth checking with is the signature check's to say, which refuses one
-/// that fits more than one message.
-fn ed25519(key: &Value) -> Result<PublicKey, Refused> {
-    bytes(key, "x")
-        .and_then(|bytes| PublicKey::ed25519(&bytes).ok())
-        .ok_or(Refused::UnusableKey)
+/// short key padded with zeros is still short. Whether an Ed25519 key's
+/// bytes are a point worth checking with is the signature check's to say,
+/// which refuses one that fits more than one message.
+async fn signed(
+    verifier: &impl Verifier,
+    token: &Compact<'_>,
+    keys: &JwkSet,
+    algorithm: Algorithm,
+) -> Result<(), Refused> {
+    let key = token
+        .key(keys, algorithm)
+        .map_err(|error| refused(error, ""))?;
+    if !key
+        .public()
+        .is_some_and(|key| key.takes_from(FEWEST_RSA_BITS))
+    {
+        return Err(Refused::UnusableKey);
+    }
+    token
+        .verify(verifier, algorithm, key)
+        .await
+        .map_err(|error| refused(error, ""))
 }
 
 /// Whether the token a delivery carries is the one `expected`, signed by one
@@ -175,7 +142,7 @@ fn ed25519(key: &Value) -> Result<PublicKey, Refused> {
 pub fn verify(
     verifier: &impl Verifier,
     headers: &Headers,
-    keys: &Jwks,
+    keys: &JwkSet,
     expected: &Expected<'_>,
     now: Timestamp,
 ) -> impl Future<Output = Result<Verified, Refused>> + Send {
@@ -187,7 +154,7 @@ pub fn verify(
 async fn pushed(
     verifier: &impl Verifier,
     headers: &Headers,
-    keys: &Jwks,
+    keys: &JwkSet,
     expected: &Expected<'_>,
     now: Timestamp,
 ) -> Result<Verified, Refused> {
@@ -199,37 +166,16 @@ async fn pushed(
     if !scheme.eq_ignore_ascii_case("bearer") || written.len() > MOST {
         return Err(malformed());
     }
-    let (signed, signature) = written.rsplit_once('.').ok_or_else(malformed)?;
-    let (head, claims) = signed.split_once('.').ok_or_else(malformed)?;
-    let object = |part| {
-        URL_SAFE_NO_PAD
-            .decode(part)
-            .ok()
-            .and_then(|json| serde_json::from_slice::<Value>(&json).ok())
-            .ok_or_else(malformed)
-    };
-    let (head, claims) = (object(head)?, object(claims)?);
+    let token = Compact::read_within(written, MOST).map_err(|error| refused(error, HEADER))?;
+    let claims = serde_json::from_slice::<Value>(token.payload()).map_err(|_| malformed())?;
     // Before the key is looked for, so no token can choose how it is checked.
-    if text(&head, "alg") != Some(ALGORITHM) || head.get("crit").is_some() {
-        return Err(Refused::Algorithm);
+    let algorithm = token
+        .algorithm(&[ALGORITHM])
+        .map_err(|error| refused(error, HEADER))?;
+    if token.key_id().is_none() {
+        return Err(Refused::UnknownKey);
     }
-    let key = keys.verifying(text(&head, "kid").ok_or(Refused::UnknownKey)?)?;
-    let signature = URL_SAFE_NO_PAD
-        .decode(signature)
-        .ok()
-        .filter(|signature| signature.len() <= LONGEST)
-        .ok_or_else(malformed)?;
-    if !signed_by(
-        verifier,
-        Algorithm::Rs256.checked(),
-        &key,
-        signed.as_bytes(),
-        &signature,
-    )
-    .await?
-    {
-        return Err(Refused::WrongSignature);
-    }
+    signed(verifier, &token, keys, algorithm).await?;
     believed(&claims, expected, now)?;
     Ok(Verified {
         proof: ProofKind::Presented,

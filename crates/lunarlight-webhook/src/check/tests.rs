@@ -82,7 +82,7 @@ fn a_token_whose_key_the_verifier_refuses_cannot_be_used() {
     );
     let modulus = URL_SAFE_NO_PAD.encode([0xC5; 256]);
     let jwks = json!({ "keys": [{ "kty": "RSA", "kid": "one", "n": modulus, "e": "AQAB" }] });
-    let keys = openid::Jwks::read(jwks.to_string().as_bytes()).unwrap();
+    let keys = lunarlight_crypto::JwkSet::read(jwks.to_string().as_bytes()).unwrap();
     let headers = Headers::received([("authorization", format!("Bearer {token}"))]);
     let expected = openid::Expected::google("https://hooks.example", "push@example.com");
     let verified = openid::verify(&Refusing, &headers, &keys, &expected, at());

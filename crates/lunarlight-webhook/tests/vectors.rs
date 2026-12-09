@@ -17,6 +17,7 @@ mod runner {
     use std::time::Duration;
 
     use jiff::Timestamp;
+    use lunarlight_crypto::{Algorithm, JwkSet};
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_http::Headers;
     use lunarlight_secret::Secret;
@@ -89,8 +90,8 @@ mod runner {
             rules = rules.nonce(Secret::new(nonce.to_owned()));
         }
         if given.get("algorithms").is_some() {
-            let named: Vec<openid::Algorithm> = texts("algorithms")
-                .map(|name| openid::Algorithm::named(name).unwrap())
+            let named: Vec<Algorithm> = texts("algorithms")
+                .map(|name| Algorithm::from_jws(name).unwrap())
                 .collect();
             rules = rules.algorithms(&named);
         }
@@ -115,7 +116,7 @@ mod runner {
 
     /// The ID token an `id_token` input presents, checked at `now`.
     fn id_token(given: &Value, now: Timestamp) -> Result<Verified, Refused> {
-        let keys = openid::Jwks::read(given["jwks"].to_string().as_bytes())?;
+        let keys = JwkSet::read(given["jwks"].to_string().as_bytes())?;
         let written = given["token"].as_str().unwrap();
         let (rules, verifier, clock) = (rules(given), verifier(), FakeClock::at(now));
         let accepted = answered(rules.check(&verifier, written, &keys, &clock)).unwrap()?;
@@ -130,7 +131,7 @@ mod runner {
                 .map(|header| (header[0].as_str().unwrap(), header[1].as_str().unwrap())),
         );
         if let Some(given) = input.get("openid") {
-            let keys = openid::Jwks::read(given["jwks"].to_string().as_bytes())?;
+            let keys = JwkSet::read(given["jwks"].to_string().as_bytes())?;
             let given = |name: &str| given[name].as_str().unwrap();
             let expected = openid::Expected::google(given("audience"), given("email"));
             return answered(openid::verify(&verifier(), &headers, &keys, &expected, now)).unwrap();

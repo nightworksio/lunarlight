@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use lunarlight_crypto::KeyError;
+
 use crate::seen::SeenError;
 
 /// Why a delivery is refused.
@@ -77,6 +79,15 @@ pub enum Refused {
         /// The claim, by the name it was given a pattern under.
         what: String,
     },
+}
+
+/// A set of keys that cannot be read, such as one that is not a JSON object
+/// with a list of `keys`, is a key that cannot be used: a setting to
+/// correct.
+impl From<KeyError> for Refused {
+    fn from(_: KeyError) -> Self {
+        Self::UnusableKey
+    }
 }
 
 impl Refused {

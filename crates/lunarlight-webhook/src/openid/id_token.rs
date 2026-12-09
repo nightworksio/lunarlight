@@ -19,17 +19,15 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::time::Duration;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
-use lunarlight_crypto::Verifier;
+use lunarlight_crypto::jws::Compact;
+use lunarlight_crypto::{Algorithm, JwkSet, Verifier};
 use lunarlight_secret::{REDACTED, Secret};
 use serde_json::{Map, Value};
 use sha2::{Digest as _, Sha256};
 
-use super::{Jwks, MOST, pattern, whole};
-use crate::check::signed_by;
+use super::{MOST, pattern, refused, signed, whole};
 use crate::refused::Refused;
 use crate::seen::Seen;
 use crate::verified::{ProofKind, Verified};
@@ -42,57 +40,13 @@ const SCHEME: &str = "openid";
 /// says otherwise.
 const LEEWAY: Duration = Duration::from_secs(60);
 
-/// An algorithm an ID token may be signed with.
+/// Every algorithm an ID token is checked with: RSASSA-PKCS1-v1_5 with
+/// SHA-256, the one every issuer signs with, and Ed25519.
 ///
 /// Every one is asymmetric. A token signed with a shared secret could have
 /// been made by anyone the secret was shared with, and one signed with
 /// `none` by anyone at all, so neither is here to be chosen.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum Algorithm {
-    /// RSASSA-PKCS1-v1_5 with SHA-256, the one every issuer signs with.
-    Rs256,
-    /// Ed25519.
-    EdDsa,
-}
-
-impl Algorithm {
-    /// Every algorithm a token is checked with.
-    pub const ALL: [Self; 2] = [Self::Rs256, Self::EdDsa];
-
-    /// Its name, as a token's header and a key write it.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Rs256 => "RS256",
-            Self::EdDsa => "EdDSA",
-        }
-    }
-
-    /// The algorithm `name` names, of those a token is checked with.
-    #[must_use]
-    pub fn named(name: &str) -> Option<Self> {
-        Self::ALL
-            .into_iter()
-            .find(|algorithm| algorithm.name() == name)
-    }
-
-    /// The type of key it is checked with, and that key's curve where the
-    /// type has several.
-    pub(super) const fn key(self) -> (&'static str, Option<&'static str>) {
-        match self {
-            Self::Rs256 => ("RSA", None),
-            Self::EdDsa => ("OKP", Some("Ed25519")),
-        }
-    }
-
-    /// The algorithm a signature under it is checked as.
-    pub(super) const fn checked(self) -> lunarlight_crypto::Algorithm {
-        match self {
-            Self::Rs256 => lunarlight_crypto::Algorithm::RsaPkcs1Sha256,
-            Self::EdDsa => lunarlight_crypto::Algorithm::Ed25519,
-        }
-    }
-}
+pub const ALGORITHMS: [Algorithm; 2] = [Algorithm::RsaPkcs1Sha256, Algorithm::Ed25519];
 
 /// What an ID token has to say to be accepted.
 ///
@@ -114,7 +68,7 @@ pub struct Rules {
 
 impl Rules {
     /// A token `issuer` issued for `audience`, signed with any of
-    /// [`Algorithm::ALL`], held to its times give or take a minute.
+    /// [`ALGORITHMS`], held to its times give or take a minute.
     ///
     /// The issuer is compared as it is written, so an issuer that writes
     /// itself two ways is given both, with [`Rules::with_issuer`].
@@ -125,7 +79,7 @@ impl Rules {
             audiences: vec![audience.into()],
             party: None,
             nonce: None,
-            algorithms: Algorithm::ALL.to_vec(),
+            algorithms: ALGORITHMS.to_vec(),
             leeway: LEEWAY,
             max_age: None,
             lifetime: None,
@@ -169,7 +123,8 @@ impl Rules {
         self
     }
 
-    /// The algorithms a token may be signed with, of [`Algorithm::ALL`].
+    /// The algorithms a token may be signed with, of [`ALGORITHMS`]: any
+    /// other is not accepted, whatever is said here.
     #[must_use]
     pub fn algorithms(mut self, algorithms: &[Algorithm]) -> Self {
         self.algorithms = algorithms.to_vec();
@@ -237,7 +192,7 @@ impl Rules {
         &self,
         verifier: &impl Verifier,
         token: &str,
-        keys: &Jwks,
+        keys: &JwkSet,
         clock: &impl Clock,
     ) -> impl Future<Output = Result<IdToken, Refused>> + Send {
         self.checked(verifier, token, keys, clock)
@@ -249,56 +204,31 @@ impl Rules {
         &self,
         verifier: &impl Verifier,
         token: &str,
-        keys: &Jwks,
+        keys: &JwkSet,
         clock: &impl Clock,
     ) -> Result<IdToken, Refused> {
-        let malformed = || Refused::Malformed {
-            what: WHAT.to_owned(),
+        let token = Compact::read_within(token, MOST).map_err(|error| refused(error, WHAT))?;
+        let Ok(Value::Object(claims)) = serde_json::from_slice::<Value>(token.payload()) else {
+            return Err(Refused::Malformed {
+                what: WHAT.to_owned(),
+            });
         };
-        if token.len() > MOST {
-            return Err(malformed());
-        }
-        let (signed, signature) = token.rsplit_once('.').ok_or_else(malformed)?;
-        let (head, body) = signed.split_once('.').ok_or_else(malformed)?;
-        if body.contains('.') {
-            return Err(malformed());
-        }
-        let object = |part: &str| match URL_SAFE_NO_PAD
-            .decode(part)
-            .ok()
-            .and_then(|json| serde_json::from_slice::<Value>(&json).ok())
-        {
-            Some(Value::Object(object)) => Ok(object),
-            _ => Err(malformed()),
-        };
-        let (head, claims) = (object(head)?, object(body)?);
         // Before the key is looked for, so no token can choose how it is
         // checked.
-        let algorithm = text(&head, "alg")
-            .and_then(Algorithm::named)
-            .filter(|algorithm| self.algorithms.contains(algorithm) && !head.contains_key("crit"))
-            .ok_or(Refused::Algorithm)?;
-        let key = keys.typed(text(&head, "kid"), algorithm)?;
-        let key = match algorithm {
-            Algorithm::Rs256 => super::rsa(key)?,
-            Algorithm::EdDsa => super::ed25519(key)?,
-        };
-        let signature = URL_SAFE_NO_PAD.decode(signature).map_err(|_| malformed())?;
-        if !signed_by(
-            verifier,
-            algorithm.checked(),
-            &key,
-            signed.as_bytes(),
-            &signature,
-        )
-        .await?
-        {
-            return Err(Refused::WrongSignature);
-        }
+        let accepted: Vec<Algorithm> = self
+            .algorithms
+            .iter()
+            .copied()
+            .filter(|algorithm| ALGORITHMS.contains(algorithm))
+            .collect();
+        let algorithm = token
+            .algorithm(&accepted)
+            .map_err(|error| refused(error, WHAT))?;
+        signed(verifier, &token, keys, algorithm).await?;
         let until = self.believed(&claims, clock.now())?;
         let issuer = text(&claims, "iss").unwrap_or_default().to_owned();
         let subject = text(&claims, "sub").unwrap_or_default().to_owned();
-        let digest = base16ct::lower::encode_string(&Sha256::digest(signed));
+        let digest = base16ct::lower::encode_string(&Sha256::digest(token.signing_input()));
         Ok(IdToken {
             issuer,
             subject,

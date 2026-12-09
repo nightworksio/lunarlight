@@ -83,6 +83,9 @@ statement = ["dep:lunarlight-statement", "dep:serde_json"]
 webhook = [
   "dep:jiff",
   "dep:lunarlight-clock",
+  # The keys a token is checked with, read as a JWK set, and the algorithms
+  # a token's rules name.
+  "dep:lunarlight-crypto",
   # What every signature is checked with: the engine takes the port, and the
   # extension hands it the pure implementation.
   "dep:lunarlight-crypto-rustcrypto",

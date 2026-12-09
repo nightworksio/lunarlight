@@ -1,6 +1,8 @@
 use std::future::{Future, ready};
 use std::sync::Mutex;
 
+use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use lunarlight_crypto::{PrivateKey, SigningKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_testkit::{FakeClock, FakeRandom, answered};
@@ -68,8 +70,8 @@ fn key(pair: &KeyPair) -> Value {
     json!({ "kty": "OKP", "crv": "Ed25519", "x": URL_SAFE_NO_PAD.encode(&pair.public), "kid": "one" })
 }
 
-fn keys(listed: &[Value]) -> Jwks {
-    Jwks::read(json!({ "keys": listed }).to_string().as_bytes()).unwrap()
+fn keys(listed: &[Value]) -> JwkSet {
+    JwkSet::read(json!({ "keys": listed }).to_string().as_bytes()).unwrap()
 }
 
 fn claims() -> Value {
@@ -116,7 +118,7 @@ fn verifier() -> RustCrypto<()> {
 
 /// `token`, checked against `rules` with `keys`, through [`verifier`], which
 /// answers at once.
-fn checking(rules: &Rules, token: &str, keys: &Jwks) -> Result<IdToken, Refused> {
+fn checking(rules: &Rules, token: &str, keys: &JwkSet) -> Result<IdToken, Refused> {
     answered(rules.check(&verifier(), token, keys, &clock())).unwrap()
 }
 
@@ -197,11 +199,16 @@ fn a_token_not_in_its_form_is_malformed() {
 
 #[test]
 fn a_token_is_read_up_to_its_most_bytes() {
-    // The algorithm is judged before the signature is read, so a token of
+    // The algorithm is judged before the signature is checked, so a token of
     // any length that names none is refused for that, where it is read.
-    let start = format!("{}.{}.", part(&json!({ "alg": "none" })), part(&json!({})));
-    let longest = format!("{start}{}", "A".repeat(MOST - start.len()));
-    assert_eq!(longest.len(), MOST);
+    let token = |fill: usize, signature: &str| {
+        let head = json!({ "alg": "none", "fill": "a".repeat(fill) });
+        format!("{}.{}.{signature}", part(&head), part(&json!({})))
+    };
+    let longest = (MOST * 3 / 4 - 64..MOST)
+        .flat_map(|fill| ["", "AA", "AAA"].map(|signature| token(fill, signature)))
+        .find(|token| token.len() == MOST)
+        .unwrap();
     assert_eq!(checked(&rules(), &longest).err(), Some(Refused::Algorithm));
     let longer = format!("{longest}A");
     assert_eq!(checked(&rules(), &longer).err(), Some(malformed()));
@@ -223,32 +230,28 @@ fn a_token_chooses_no_algorithm_that_is_not_accepted() {
         assert_eq!(refused(&head, &rules()), Some(Refused::Algorithm), "{head}");
     }
     let head = json!({ "alg": "EdDSA", "kid": "one" });
-    let narrowed = rules().algorithms(&[Algorithm::Rs256]);
+    let narrowed = rules().algorithms(&[Algorithm::RsaPkcs1Sha256]);
     assert_eq!(refused(&head, &narrowed), Some(Refused::Algorithm));
     assert_eq!(
-        refused(&head, &rules().algorithms(&[Algorithm::EdDsa])),
+        refused(&head, &rules().algorithms(&[Algorithm::Ed25519])),
         None
     );
+    // A shared secret signs no token, whatever the rules say.
+    let shared = json!({ "alg": "HS256", "kid": "one" });
+    let anyone = rules().algorithms(&[Algorithm::HmacSha256, Algorithm::Ed25519]);
+    assert_eq!(refused(&shared, &anyone), Some(Refused::Algorithm));
 }
 
 #[test]
-fn every_algorithm_has_a_name_of_its_own() {
-    for algorithm in Algorithm::ALL {
-        assert_eq!(Algorithm::named(algorithm.name()), Some(algorithm));
-    }
-    assert_eq!(Algorithm::Rs256.name(), "RS256");
-    assert_eq!(Algorithm::EdDsa.name(), "EdDSA");
-    assert_eq!(Algorithm::named("none"), None);
-    assert_eq!(Algorithm::Rs256.key(), ("RSA", None));
-    assert_eq!(Algorithm::EdDsa.key(), ("OKP", Some("Ed25519")));
-    assert_eq!(
-        Algorithm::Rs256.checked(),
-        lunarlight_crypto::Algorithm::RsaPkcs1Sha256
+fn a_token_is_signed_with_rs256_or_ed25519_by_either_of_its_names() {
+    assert_eq!(ALGORITHMS.map(Algorithm::jws), ["RS256", "EdDSA"]);
+    // RFC 9864 names the algorithm by its curve.
+    let curved = signed_by(
+        &pair(),
+        &json!({ "alg": "Ed25519", "kid": "one" }),
+        &claims(),
     );
-    assert_eq!(
-        Algorithm::EdDsa.checked(),
-        lunarlight_crypto::Algorithm::Ed25519
-    );
+    assert!(checked(&rules(), &curved).is_ok());
 }
 
 #[test]
@@ -282,15 +285,18 @@ fn a_key_is_of_the_type_the_algorithm_is_checked_with() {
         }
         checking(&rules(), &token, &keys(&[key])).err()
     };
+    for changes in [json!({ "alg": "RS256" }), json!({ "use": "enc" })] {
+        assert_eq!(check(&changes), Some(Refused::Algorithm), "{changes}");
+    }
+    // A key that is not read is passed over, and a token that names it
+    // names one that cannot be used.
     for changes in [
         json!({ "kty": "RSA" }),
         json!({ "kty": "EC" }),
         json!({ "crv": "X25519" }),
         json!({ "crv": "Ed448" }),
-        json!({ "alg": "RS256" }),
-        json!({ "use": "enc" }),
     ] {
-        assert_eq!(check(&changes), Some(Refused::Algorithm), "{changes}");
+        assert_eq!(check(&changes), Some(Refused::UnusableKey), "{changes}");
     }
     assert_eq!(check(&json!({ "alg": "EdDSA", "use": "sig" })), None);
     for changes in [

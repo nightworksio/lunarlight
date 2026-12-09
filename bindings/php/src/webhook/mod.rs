@@ -27,6 +27,7 @@ use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
+use lunarlight_crypto::JwkSet;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
 use lunarlight_port::poll_once;
@@ -488,11 +489,12 @@ impl OpenId {
     }
 }
 
-/// An issuer's public keys.
+/// An issuer's public keys, read as `crypto` reads a JWK set: a member it
+/// cannot read is passed over, and the others are found.
 #[php_class]
 #[php(name = "Lunarlight\\Native\\Webhook\\Jwks")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
-pub struct Jwks(pub(super) openid::Jwks);
+pub struct Jwks(pub(super) JwkSet);
 
 #[php_impl]
 impl Jwks {
@@ -504,8 +506,8 @@ impl Jwks {
     /// `keys`.
     #[php(sensitive(json))]
     pub fn read(json: ext_php_rs::binary_slice::BinarySlice<u8>) -> PhpResult<Self> {
-        openid::Jwks::read(json.into())
+        JwkSet::read(json.into())
             .map(Self)
-            .map_err(|refused| refusal(&refused, None))
+            .map_err(|error| refusal(&Refused::from(error), None))
     }
 }

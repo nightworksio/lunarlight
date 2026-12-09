@@ -77,3 +77,9 @@ fn a_credential_the_store_quotes_is_printed_nowhere() {
         assert!(matches!(refused, Refused::Unkept { reason } if reason.kind() == "unkept"));
     }
 }
+
+#[test]
+fn a_set_of_keys_that_cannot_be_read_is_a_key_that_cannot_be_used() {
+    let unread = lunarlight_crypto::JwkSet::read(b"[]").unwrap_err();
+    assert_eq!(Refused::from(unread), Refused::UnusableKey);
+}
