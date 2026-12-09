@@ -74,7 +74,10 @@ final readonly class PullRequest
      */
     public static function page(Forge $forge, #[SensitiveParameter] string $body): array
     {
-        $read = array_map(static fn(Node $item): self => self::read($forge, $item), Read::items(Read::root($body)));
+        $read = [];
+        foreach (Read::items(Read::root($body)) as $item) {
+            $read[] = self::read($forge, $item);
+        }
 
         return [$read, \count($read)];
     }

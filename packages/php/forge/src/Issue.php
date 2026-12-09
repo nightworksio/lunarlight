@@ -133,9 +133,16 @@ final readonly class Issue
      */
     public static function page(Forge $forge, #[SensitiveParameter] string $body): array
     {
-        $read = array_map(static fn(Node $item): ?self => self::read($forge, $item), Read::items(Read::root($body)));
+        $items = Read::items(Read::root($body));
+        $issues = [];
+        foreach ($items as $item) {
+            $issue = self::read($forge, $item);
+            if ($issue !== null) {
+                $issues[] = $issue;
+            }
+        }
 
-        return [array_values(array_filter($read, static fn(?self $issue): bool => $issue !== null)), \count($read)];
+        return [$issues, \count($items)];
     }
 
     /**

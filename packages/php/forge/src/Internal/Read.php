@@ -180,7 +180,12 @@ final class Read
      */
     public static function texts(#[SensitiveParameter] array $members, string $name): array
     {
-        return array_map(self::textOf(...), self::listed($members, $name));
+        $texts = [];
+        foreach (self::listed($members, $name) as $item) {
+            $texts[] = self::textOf($item);
+        }
+
+        return $texts;
     }
 
     /**
@@ -192,10 +197,12 @@ final class Read
      */
     public static function labels(#[SensitiveParameter] array $members): array
     {
-        return array_map(
-            static fn(Node $label): string => self::text(self::members($label, ['name']), 'name'),
-            self::listed($members, 'labels'),
-        );
+        $names = [];
+        foreach (self::listed($members, 'labels') as $label) {
+            $names[] = self::text(self::members($label, ['name']), 'name');
+        }
+
+        return $names;
     }
 
     /** The moment `text` writes, as RFC 3339 does, with any offset. */

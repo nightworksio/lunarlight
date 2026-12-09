@@ -39,6 +39,11 @@ final class Path
     /** `path` as the path of a URL, each of its names one segment. */
     public static function segments(#[SensitiveParameter] string $path): string
     {
-        return implode('/', array_map(Percent::encode(...), explode('/', $path)));
+        $segments = [];
+        foreach (explode('/', $path) as $name) {
+            $segments[] = Percent::encode($name);
+        }
+
+        return implode('/', $segments);
     }
 }
