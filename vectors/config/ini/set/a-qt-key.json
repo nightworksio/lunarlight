@@ -4,7 +4,7 @@
   "input": {
     "text": "[BitTorrent]\nSession\\Port=6881\n\n; set by hand, keep\n[Preferences]\nWebUI\\Port=8080\nWebUI\\Password_PBKDF2=\"@ByteArray(c2FsdA==:aGFzaA==)\"\nWebUI\\Username=admin\n",
     "section": "Preferences",
-    "key": "WebUI\\Port",
+    "key": "WebUI/Port",
     "value": "9090"
   },
   "expect": {

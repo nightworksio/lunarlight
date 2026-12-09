@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/set/a-section-escaped",
+  "input": {
+    "text": "",
+    "section": "b c",
+    "key": "k",
+    "value": "1"
+  },
+  "expect": {
+    "ok": "[b%20c]\nk=1\n"
+  }
+}

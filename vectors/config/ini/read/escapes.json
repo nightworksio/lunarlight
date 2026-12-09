@@ -1,0 +1,56 @@
+{
+  "component": "config",
+  "case": "ini/read/escapes",
+  "input": {
+    "text": "a=a\\tb\\nc\\\\d\\x41\\101\\'\\?\\q\nb=\\x20ac\\x1\nc=\\xd83d\\xde00 \\xd800\nd=a\\xZ\ne=\\0\nf=\\x12345\n"
+  },
+  "expect": {
+    "ok": {
+      "sections": [],
+      "settings": [
+        {
+          "section": null,
+          "key": "a",
+          "value": {
+            "text": "a\tb\nc\\dAA'?"
+          }
+        },
+        {
+          "section": null,
+          "key": "b",
+          "value": {
+            "text": "€\u0001"
+          }
+        },
+        {
+          "section": null,
+          "key": "c",
+          "value": {
+            "text": "😀 �"
+          }
+        },
+        {
+          "section": null,
+          "key": "d",
+          "value": {
+            "text": "aZ"
+          }
+        },
+        {
+          "section": null,
+          "key": "e",
+          "value": {
+            "text": "\u0000"
+          }
+        },
+        {
+          "section": null,
+          "key": "f",
+          "value": {
+            "text": "⍅"
+          }
+        }
+      ]
+    }
+  }
+}

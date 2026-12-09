@@ -1,13 +1,13 @@
 {
   "component": "config",
-  "case": "ini/set/a-value-with-a-backslash-is-quoted",
+  "case": "ini/set/text-with-empty",
   "input": {
     "text": "k=x\n",
     "section": null,
     "key": "k",
-    "value": "C:\\x"
+    "value": ""
   },
   "expect": {
-    "ok": "k=\"C:\\\\x\"\n"
+    "ok": "k=\n"
   }
 }

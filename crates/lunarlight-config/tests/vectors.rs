@@ -14,9 +14,14 @@
 //!   once the key is set.
 //! - `dotenv/remove/…`: `{ "text", "key" }`, and `{ "text", "removed" }`.
 //! - `ini/read/…`: `{ "text" }`, and `{ "sections", "settings" }`: the name
-//!   of every section header in order, and every setting, each `{
-//!   "section", "key", "value" }`, `section` `null` for none.
-//! - `ini/set/…`: `{ "text", "section", "key", "value" }`, and the text.
+//!   of every section header in order, `null` for `General`, and every
+//!   setting, each `{ "section", "key", "value" }`, `section` `null` for
+//!   none and `key` with its groups parted by `/`. A value is one of `{
+//!   "text" }`, `{ "list": [<value>, …] }`, `{ "bytes_hex" }`, `{ "rect":
+//!   [x, y, width, height] }`, `{ "size": [width, height] }`, `{ "point":
+//!   [x, y] }`, `{ "invalid": true }` and `{ "kept" }`.
+//! - `ini/set/…`: `{ "text", "section", "key", "value" }`, `value` text, or
+//!   `typed` in its place, a value as above; and the text.
 //! - `ini/remove/…`: `{ "text", "section", "key" }`, and `{ "text",
 //!   "removed" }`.
 //! - `path/dotted/…`: `{ "path" }`, and its steps.
@@ -34,9 +39,12 @@
 //! - `ours/check/…`: `{ "prefix", "text" }`, and `{ "standing" }`, one of
 //!   `ours`, `changed` and `unmarked`, with `rest` for `ours`.
 //!
-//! An error is its kind: `too_large`, `too_many_lines`, `line_break`,
-//! `key`, `path`, `marks`, `body`, `unclosed`, or a kind `lunarlight-yaml`
-//! names.
+//! A refusal is answered as `{ "ok": { "error", "at", "line" } }`: its
+//! kind, the byte from 0 and the line from 1 it is at, in the text that was
+//! read or, for a change past the bounds, in the text it would make, and
+//! `null` for both where what was asked is the reason. The kinds are
+//! `too_large`, `too_many_lines`, `line_break`, `key`, `path`, `marks`,
+//! `body`, `unclosed`, `nested`, and those `lunarlight-yaml` names.
 
 #[cfg(test)]
 mod directory {
@@ -51,6 +59,9 @@ mod directory {
 
 #[cfg(test)]
 mod runner {
+    use std::fmt::Write as _;
+
+    use lunarlight_config::ini::Value as IniValue;
     use lunarlight_config::{Dotenv, Error, Format, Ini, Limits, Marker, Regions, Standing, path};
     use lunarlight_testkit::vectors::answer_every;
     use serde::Deserialize;
@@ -88,6 +99,8 @@ mod runner {
         body: Option<String>,
         desired: Option<String>,
         prefix: Option<String>,
+        /// A value of a type for an INI file, in place of `value`'s text.
+        typed: Option<Json>,
     }
 
     /// The bounds a vector reads within.
@@ -138,10 +151,80 @@ mod runner {
         }
     }
 
+    /// The answer, or the refusal as its kind, the byte and the line it
+    /// is at, `null` where what was asked is the reason.
     fn answered(answer: Result<Json, Error>) -> Json {
         match answer {
             Ok(answer) => json!({ "ok": answer }),
-            Err(error) => json!({ "error": error.kind() }),
+            Err(error) => {
+                json!({ "ok": { "error": error.kind(), "at": error.at(), "line": error.line() } })
+            }
+        }
+    }
+
+    /// An INI value, as a vector writes one.
+    fn ini_value(value: &IniValue) -> Json {
+        match value {
+            IniValue::Text(text) => json!({ "text": text }),
+            IniValue::List(items) => {
+                json!({ "list": items.iter().map(ini_value).collect::<Vec<_>>() })
+            }
+            IniValue::Bytes(bytes) => {
+                let hex: String = bytes.iter().fold(String::new(), |mut hex, byte| {
+                    let _ = write!(hex, "{byte:02x}");
+                    hex
+                });
+                json!({ "bytes_hex": hex })
+            }
+            IniValue::Rect(x, y, width, height) => json!({ "rect": [x, y, width, height] }),
+            IniValue::Size(width, height) => json!({ "size": [width, height] }),
+            IniValue::Point(x, y) => json!({ "point": [x, y] }),
+            IniValue::Invalid => json!({ "invalid": true }),
+            IniValue::Kept(text) => json!({ "kept": text }),
+        }
+    }
+
+    /// The INI value a vector writes.
+    fn ini_typed(json: &Json) -> IniValue {
+        let (kind, held) = json
+            .as_object()
+            .and_then(|object| object.iter().next())
+            .expect("a value is an object of one key");
+        let said = || held.as_str().expect("text").to_owned();
+        let numbers: Vec<i32> = held
+            .as_array()
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(Json::as_i64)
+                    .map(|number| i32::try_from(number).expect("32 bits"))
+                    .collect()
+            })
+            .unwrap_or_default();
+        match (kind.as_str(), numbers.as_slice()) {
+            ("text", _) => IniValue::Text(said()),
+            ("kept", _) => IniValue::Kept(said()),
+            ("list", _) => IniValue::List(
+                held.as_array()
+                    .expect("a list")
+                    .iter()
+                    .map(ini_typed)
+                    .collect(),
+            ),
+            ("bytes_hex", _) => {
+                let hex = said();
+                let pairs = (0..hex.len()).step_by(2);
+                IniValue::Bytes(
+                    pairs
+                        .map(|at| u8::from_str_radix(&hex[at..at + 2], 16).expect("hex"))
+                        .collect(),
+                )
+            }
+            ("rect", &[x, y, width, height]) => IniValue::Rect(x, y, width, height),
+            ("size", &[width, height]) => IniValue::Size(width, height),
+            ("point", &[x, y]) => IniValue::Point(x, y),
+            ("invalid", _) => IniValue::Invalid,
+            (other, _) => panic!("no value {other}"),
         }
     }
 
@@ -188,17 +271,22 @@ mod runner {
                 json!({ "text": file.text(), "removed": removed })
             }),
             ["ini", "read"] => Ini::read(input.text(), limits).map(|file| {
-                let sections: Vec<&str> = file.sections().collect();
+                let sections: Vec<Option<&str>> = file.sections().collect();
                 let settings: Vec<Json> = file
                     .settings()
                     .map(|(section, key, value)| {
-                        json!({ "section": section, "key": key, "value": value })
+                        json!({ "section": section, "key": key, "value": ini_value(value) })
                     })
                     .collect();
                 json!({ "sections": sections, "settings": settings })
             }),
             ["ini", "set"] => Ini::read(input.text(), limits).and_then(|mut file| {
-                file.set(section().as_deref(), &key(), &value())?;
+                match &input.typed {
+                    Some(typed) => {
+                        file.set_value(section().as_deref(), &key(), &ini_typed(typed))?;
+                    }
+                    None => file.set(section().as_deref(), &key(), &value())?,
+                }
                 Ok(json!(file.text()))
             }),
             ["ini", "remove"] => Ini::read(input.text(), limits).map(|mut file| {

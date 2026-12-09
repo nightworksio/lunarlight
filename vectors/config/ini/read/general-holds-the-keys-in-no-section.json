@@ -1,0 +1,38 @@
+{
+  "component": "config",
+  "case": "ini/read/general-holds-the-keys-in-no-section",
+  "input": {
+    "text": "key=outside\n[GENERAL]\ng=1\n[%General]\nkey=group\n"
+  },
+  "expect": {
+    "ok": {
+      "sections": [
+        null,
+        "General"
+      ],
+      "settings": [
+        {
+          "section": null,
+          "key": "key",
+          "value": {
+            "text": "outside"
+          }
+        },
+        {
+          "section": null,
+          "key": "g",
+          "value": {
+            "text": "1"
+          }
+        },
+        {
+          "section": "General",
+          "key": "key",
+          "value": {
+            "text": "group"
+          }
+        }
+      ]
+    }
+  }
+}

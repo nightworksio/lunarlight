@@ -1,0 +1,17 @@
+{
+  "component": "config",
+  "case": "ini/set/an-empty-key",
+  "input": {
+    "text": "k=1\n",
+    "section": null,
+    "key": "",
+    "value": "v"
+  },
+  "expect": {
+    "ok": {
+      "error": "key",
+      "at": null,
+      "line": null
+    }
+  }
+}

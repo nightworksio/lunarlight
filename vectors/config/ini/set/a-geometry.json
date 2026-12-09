@@ -1,0 +1,20 @@
+{
+  "component": "config",
+  "case": "ini/set/a-geometry",
+  "input": {
+    "text": "k=x\n",
+    "section": null,
+    "key": "k",
+    "typed": {
+      "rect": [
+        1,
+        -2,
+        3,
+        4
+      ]
+    }
+  },
+  "expect": {
+    "ok": "k=@Rect(1 -2 3 4)\n"
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "component": "config",
+  "case": "ini/read/keys-and-sections-escaped",
+  "input": {
+    "text": "[s%20p]\nx%20y=1\nWebUI\\Port=2\nk%U00E9%e9=3\n100%=4\n"
+  },
+  "expect": {
+    "ok": {
+      "sections": [
+        "s p"
+      ],
+      "settings": [
+        {
+          "section": "s p",
+          "key": "x y",
+          "value": {
+            "text": "1"
+          }
+        },
+        {
+          "section": "s p",
+          "key": "WebUI/Port",
+          "value": {
+            "text": "2"
+          }
+        },
+        {
+          "section": "s p",
+          "key": "kéé",
+          "value": {
+            "text": "3"
+          }
+        },
+        {
+          "section": "s p",
+          "key": "100%",
+          "value": {
+            "text": "4"
+          }
+        }
+      ]
+    }
+  }
+}

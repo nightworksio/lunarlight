@@ -1,13 +1,13 @@
 {
   "component": "config",
-  "case": "ini/set/a-value-with-a-hash-is-quoted",
+  "case": "ini/set/text-with-a-semicolon",
   "input": {
     "text": "k=x\n",
     "section": null,
     "key": "k",
-    "value": "a#b"
+    "value": "a;b"
   },
   "expect": {
-    "ok": "k=\"a#b\"\n"
+    "ok": "k=\"a;b\"\n"
   }
 }

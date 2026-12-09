@@ -13,7 +13,9 @@
         {
           "section": "a",
           "key": "k",
-          "value": "v"
+          "value": {
+            "text": "v"
+          }
         }
       ]
     }

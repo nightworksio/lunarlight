@@ -10,6 +10,10 @@
     "body": ""
   },
   "expect": {
-    "error": "line_break"
+    "ok": {
+      "at": null,
+      "error": "line_break",
+      "line": null
+    }
   }
 }

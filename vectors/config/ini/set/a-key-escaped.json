@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/set/a-key-escaped",
+  "input": {
+    "text": "[a]\n",
+    "section": "a",
+    "key": "my key=;[x]",
+    "value": "1"
+  },
+  "expect": {
+    "ok": "[a]\nmy%20key%3D%3B%5Bx%5D=1\n"
+  }
+}

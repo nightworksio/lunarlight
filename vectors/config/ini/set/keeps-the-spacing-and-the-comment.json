@@ -1,6 +1,6 @@
 {
   "component": "config",
-  "case": "ini/set/keeps-the-spacing-before-the-value",
+  "case": "ini/set/keeps-the-spacing-and-the-comment",
   "input": {
     "text": "[s]\nk = old ; no\r\n",
     "section": "s",
@@ -8,6 +8,6 @@
     "value": "new"
   },
   "expect": {
-    "ok": "[s]\nk = new\r\n"
+    "ok": "[s]\nk = new ; no\r\n"
   }
 }

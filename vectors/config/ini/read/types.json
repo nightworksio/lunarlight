@@ -1,0 +1,109 @@
+{
+  "component": "config",
+  "case": "ini/read/types",
+  "input": {
+    "text": "b=@ByteArray(\\xff\\0\\x20ac)\ns=@String(a\\0b)\nv=@Variant(\\0\\0\\0\\x7f)\nd=@DateTime(x)\nr=@Rect(1 -2 +3 x)\nr3=@Rect(1 2 3)\nz=@Size(1)2)\np=@Point(9999999999 7)\ni=@Invalid()\nat=@@Invalid()\nu=@Unknown(1)\no=@ByteArray(open\n"
+  },
+  "expect": {
+    "ok": {
+      "sections": [],
+      "settings": [
+        {
+          "section": null,
+          "key": "b",
+          "value": {
+            "bytes_hex": "ff003f"
+          }
+        },
+        {
+          "section": null,
+          "key": "s",
+          "value": {
+            "text": "a\u0000b"
+          }
+        },
+        {
+          "section": null,
+          "key": "v",
+          "value": {
+            "kept": "@Variant(\u0000\u0000\u0000\u007f)"
+          }
+        },
+        {
+          "section": null,
+          "key": "d",
+          "value": {
+            "kept": "@DateTime(x)"
+          }
+        },
+        {
+          "section": null,
+          "key": "r",
+          "value": {
+            "rect": [
+              1,
+              -2,
+              3,
+              0
+            ]
+          }
+        },
+        {
+          "section": null,
+          "key": "r3",
+          "value": {
+            "text": "@Rect(1 2 3)"
+          }
+        },
+        {
+          "section": null,
+          "key": "z",
+          "value": {
+            "size": [
+              1,
+              12
+            ]
+          }
+        },
+        {
+          "section": null,
+          "key": "p",
+          "value": {
+            "point": [
+              0,
+              7
+            ]
+          }
+        },
+        {
+          "section": null,
+          "key": "i",
+          "value": {
+            "invalid": true
+          }
+        },
+        {
+          "section": null,
+          "key": "at",
+          "value": {
+            "text": "@Invalid()"
+          }
+        },
+        {
+          "section": null,
+          "key": "u",
+          "value": {
+            "text": "@Unknown(1)"
+          }
+        },
+        {
+          "section": null,
+          "key": "o",
+          "value": {
+            "text": "@ByteArray(open"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/set/the-section-general",
+  "input": {
+    "text": "",
+    "section": "General",
+    "key": "k",
+    "value": "1"
+  },
+  "expect": {
+    "ok": "[%General]\nk=1\n"
+  }
+}

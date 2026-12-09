@@ -1,13 +1,13 @@
 {
   "component": "config",
-  "case": "ini/set/a-value-with-a-quote-is-quoted",
+  "case": "ini/set/text-with-an-equals-sign",
   "input": {
     "text": "k=x\n",
     "section": null,
     "key": "k",
-    "value": "say \"hi\""
+    "value": "a=b"
   },
   "expect": {
-    "ok": "k=\"say \\\"hi\\\"\"\n"
+    "ok": "k=\"a=b\"\n"
   }
 }

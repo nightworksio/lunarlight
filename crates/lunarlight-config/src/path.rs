@@ -8,16 +8,16 @@
 //! - In YAML, each step is a key of a mapping, or the index of an item of
 //!   a sequence, as `lunarlight-yaml` follows one.
 //! - In an INI file, the first step is the section and the rest is the
-//!   key, its steps joined by `\`, the way Qt keeps a group within a
-//!   group: `Preferences.WebUI.Port` is the key `WebUI\Port` of
-//!   `[Preferences]`. A path of one step is a key in no section. Qt writes
-//!   its keys in no group under `[General]`, so in a Qt file such a key is
-//!   `General.key`.
+//!   key, its steps joined by `/` as Qt names a group within a group:
+//!   `Preferences.WebUI.Port` is the key `WebUI/Port` of `[Preferences]`,
+//!   which the file writes `WebUI\Port`. A path of one step is a key in no
+//!   section, which Qt writes under `[General]`.
 //! - In a `.env` file, the one step is the key.
 
 use lunarlight_yaml::edit::{self, Scalar};
 use lunarlight_yaml::{Node, Value};
 
+use crate::ini::Value as IniValue;
 use crate::{Dotenv, Error, Ini, Kind, Limits};
 
 /// The format of a file a value is reached in.
@@ -61,10 +61,11 @@ pub fn dotted(path: &str) -> Result<Vec<String>, Error> {
 }
 
 /// The value at `path` of `text`, a file in `format`, as text: a string as
-/// it reads, and in YAML an integer in decimal and a boolean as `true` or
-/// `false`. Nothing where the file holds no such value, or holds a null, a
-/// float, which has no one spelling in every language, a sequence or a
-/// mapping there.
+/// it reads; in YAML an integer in decimal and a boolean as `true` or
+/// `false`; in an INI file a byte array that is UTF-8 as its text. Nothing
+/// where the file holds no such value, or holds a null, a float, which has
+/// no one spelling in every language, a sequence or a mapping there, or in
+/// an INI file a list, a geometry, no value or a binary stream.
 ///
 /// # Errors
 ///
@@ -89,7 +90,11 @@ pub fn get(
         Format::Ini => {
             let (section, key) = section_and_key(path)?;
             let file = Ini::read(text, *limits)?;
-            Ok(file.get(section, &key).map(str::to_owned))
+            Ok(file.get(section, &key).and_then(|value| match value {
+                IniValue::Text(text) => Some(text.clone()),
+                IniValue::Bytes(bytes) => String::from_utf8(bytes.clone()).ok(),
+                _ => None,
+            }))
         }
         Format::Yaml => {
             let document = match lunarlight_yaml::read(text, &limits.yaml) {
@@ -196,12 +201,12 @@ fn only<'p>(path: &[&'p str]) -> Result<&'p str, Error> {
 }
 
 /// The section and the key an INI file's path names: the first step and
-/// the rest joined by `\`, or no section and the one step.
+/// the rest joined by `/`, or no section and the one step.
 fn section_and_key<'p>(path: &[&'p str]) -> Result<(Option<&'p str>, String), Error> {
     match path {
         [] => Err(Error::asked(Kind::Path)),
         [key] => Ok((None, (*key).to_owned())),
-        [section, key @ ..] => Ok((Some(section), key.join("\\"))),
+        [section, key @ ..] => Ok((Some(section), key.join("/"))),
     }
 }
 

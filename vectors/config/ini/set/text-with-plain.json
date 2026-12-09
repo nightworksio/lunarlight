@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/set/text-with-plain",
+  "input": {
+    "text": "k=x\n",
+    "section": null,
+    "key": "k",
+    "value": "plain"
+  },
+  "expect": {
+    "ok": "k=plain\n"
+  }
+}

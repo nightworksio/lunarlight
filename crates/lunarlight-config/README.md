@@ -15,8 +15,11 @@ and written back unchanged is the same bytes.
 - `Dotenv` reads an environment file as Compose reads it, quotes,
   escapes, `export` and `$$` among them, and sets a value so that
   Compose reads back exactly that value and expands nothing in it.
-- `Ini` reads an INI file as Qt's settings do, with a key's groups
-  parted by `\`, and sets a value in its section.
+- `Ini` reads an INI file as Qt's settings do: its sections and keys
+  unescaped, a key's groups parted by `/`, and each value a
+  `ini::Value` of the type Qt reads, text, a list, bytes, a geometry,
+  no value or a binary stream kept as written; and it sets a value as Qt
+  writes it.
 - `path` reaches a value by a dotted path, `server.auth.token`, in a
   YAML, an INI or a `.env` file alike, through `Format`. YAML is read
   and edited by `lunarlight-yaml`.

@@ -1,8 +1,8 @@
 {
   "component": "config",
-  "case": "ini/read/quoted-values",
+  "case": "ini/read/spaces-and-quotes",
   "input": {
-    "text": "a=\"x \\\"y\\\" \\\\z\"\nb=\"\\n stays\"\nc=\"not\" whole\nd=\"open\ne= spaced  \nf=\"\ng=\"\"\n"
+    "text": "a=  x y  \nb=\" x \"  \nc=x\"y\"z\nd=a\\t  \ne=a \\x20\nf=\ng=\"\"\n"
   },
   "expect": {
     "ok": {
@@ -11,37 +11,51 @@
         {
           "section": null,
           "key": "a",
-          "value": "x \"y\" \\z"
+          "value": {
+            "text": "x y"
+          }
         },
         {
           "section": null,
           "key": "b",
-          "value": "\\n stays"
+          "value": {
+            "text": " x "
+          }
         },
         {
           "section": null,
           "key": "c",
-          "value": "\"not\" whole"
+          "value": {
+            "text": "xyz"
+          }
         },
         {
           "section": null,
           "key": "d",
-          "value": "\"open"
+          "value": {
+            "text": "a\t"
+          }
         },
         {
           "section": null,
           "key": "e",
-          "value": "spaced"
+          "value": {
+            "text": "a  "
+          }
         },
         {
           "section": null,
           "key": "f",
-          "value": "\""
+          "value": {
+            "text": ""
+          }
         },
         {
           "section": null,
           "key": "g",
-          "value": ""
+          "value": {
+            "text": ""
+          }
         }
       ]
     }

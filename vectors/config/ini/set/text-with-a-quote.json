@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/set/text-with-a-quote",
+  "input": {
+    "text": "k=x\n",
+    "section": null,
+    "key": "k",
+    "value": "say \"hi\""
+  },
+  "expect": {
+    "ok": "k=say \\\"hi\\\"\n"
+  }
+}

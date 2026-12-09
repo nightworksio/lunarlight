@@ -5,6 +5,10 @@
     "path": ""
   },
   "expect": {
-    "error": "path"
+    "ok": {
+      "at": null,
+      "error": "path",
+      "line": null
+    }
   }
 }

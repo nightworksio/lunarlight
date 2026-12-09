@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/set/a-value-over-lines-is-set-whole",
+  "input": {
+    "text": "m = \"one\ntwo\"\nn=1\n",
+    "section": null,
+    "key": "m",
+    "value": "x"
+  },
+  "expect": {
+    "ok": "m = x\nn=1\n"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "config",
+  "case": "ini/set/a-list",
+  "input": {
+    "text": "k=x\n",
+    "section": null,
+    "key": "k",
+    "typed": {
+      "list": [
+        {
+          "text": "a b"
+        },
+        {
+          "text": "c,d"
+        },
+        {
+          "invalid": true
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": "k=a b, \"c,d\", @Invalid()\n"
+  }
+}

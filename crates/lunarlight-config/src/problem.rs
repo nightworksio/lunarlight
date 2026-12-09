@@ -42,6 +42,11 @@ impl Explain for Error {
                 UNCHANGED,
                 "Take that line out of what is written into the region.",
             ),
+            Kind::Nested => (
+                "A list within a list has no place in the file.",
+                UNCHANGED,
+                "Write the list's items as a list of text, or each under a key of its own.",
+            ),
             Kind::Unclosed => (
                 "A setting in the file opens a quote that nothing closes.",
                 UNCHANGED,
@@ -82,7 +87,10 @@ mod tests {
                 .put("", "x", "# < x")
                 .unwrap_err(),
             path::get(Format::Yaml, "[", &["a"], &Limits::new()).unwrap_err(),
-            path::set(Format::Ini, "", &["a"], "x\ny", &Limits::new()).unwrap_err(),
+            Regions::new("# >", "# <")
+                .unwrap()
+                .put("", "a\nb", "")
+                .unwrap_err(),
             path::set(Format::Dotenv, "A=\"open\n", &["B"], "a b", &Limits::new()).unwrap_err(),
         ];
         let said: Vec<(String, String)> = errors

@@ -1,13 +1,13 @@
 {
   "component": "config",
-  "case": "ini/set/a-value-with-a-edge-space-is-quoted",
+  "case": "ini/set/text-with-a-comma",
   "input": {
     "text": "k=x\n",
     "section": null,
     "key": "k",
-    "value": " lead"
+    "value": "a,b"
   },
   "expect": {
-    "ok": "k=\" lead\"\n"
+    "ok": "k=\"a,b\"\n"
   }
 }

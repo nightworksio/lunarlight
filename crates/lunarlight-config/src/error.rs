@@ -22,14 +22,12 @@ pub enum Kind {
         /// The most lines the caller allows.
         limit: usize,
     },
-    /// A value, a key, a section, an owner or a mark that is written into
-    /// one line holds a line end, which would end that line and start
-    /// another the next reader takes as the file's own.
+    /// A region's owner holds a line end, which would end the line of its
+    /// mark and start another the next reader takes as the file's own.
     LineBreak,
     /// A key or a section that the format cannot write: in a `.env` file
-    /// anything but letters, digits, `_`, `.` and `-`; in an INI file a key
-    /// with `=` in it or that starts like a section or a comment, a section
-    /// with `]` in it, or either empty or with white space at an edge.
+    /// anything but letters, digits, `_`, `.` and `-`; an empty key or
+    /// section in an INI file; an empty owner of a region.
     Key,
     /// A path that the format cannot name: an empty step, a `\` in a dotted
     /// path that escapes neither `.` nor `\`, or a number of steps the
@@ -43,6 +41,9 @@ pub enum Kind {
     /// A region's body holds a line that starts as one of its marks, which
     /// would end the region early or open another inside it.
     Body,
+    /// A list within a list was to be written into an INI file, which Qt
+    /// writes only as its binary stream.
+    Nested,
     /// A setting of a `.env` file opens a quote that nothing closes, and
     /// the value written would close it, so that setting, and the ones
     /// after it, would read otherwise. Compose refuses such a file.
@@ -66,6 +67,7 @@ impl Kind {
             Self::Marks => "marks",
             Self::Body => "body",
             Self::Unclosed => "unclosed",
+            Self::Nested => "nested",
             Self::Yaml(kind) => kind.name(),
         }
     }
@@ -82,6 +84,7 @@ impl fmt::Display for Kind {
             Self::Marks => f.write_str("the marks could be read as each other or as nothing"),
             Self::Body => f.write_str("the region's body holds a line that starts as a mark"),
             Self::Unclosed => f.write_str("a quote nothing closes would take the value written"),
+            Self::Nested => f.write_str("a list within a list has no place in an INI file"),
             Self::Yaml(kind) => kind.fmt(f),
         }
     }
@@ -208,6 +211,11 @@ mod tests {
                 Kind::Body,
                 "body",
                 "the region's body holds a line that starts as a mark",
+            ),
+            (
+                Kind::Nested,
+                "nested",
+                "a list within a list has no place in an INI file",
             ),
             (
                 Kind::Unclosed,

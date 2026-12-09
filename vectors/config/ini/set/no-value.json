@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "ini/set/no-value",
+  "input": {
+    "text": "k=x\n",
+    "section": null,
+    "key": "k",
+    "typed": {
+      "invalid": true
+    }
+  },
+  "expect": {
+    "ok": "k=@Invalid()\n"
+  }
+}

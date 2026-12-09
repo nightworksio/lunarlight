@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/set/text-with-controls",
+  "input": {
+    "text": "k=x\n",
+    "section": null,
+    "key": "k",
+    "value": "\u0007\b\f\r\t\u000b\u0001a\u007f"
+  },
+  "expect": {
+    "ok": "k=\\a\\b\\f\\r\\t\\v\\x1\\x61\u007f\n"
+  }
+}

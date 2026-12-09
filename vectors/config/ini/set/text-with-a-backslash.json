@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/set/text-with-a-backslash",
+  "input": {
+    "text": "k=x\n",
+    "section": null,
+    "key": "k",
+    "value": "C:\\x"
+  },
+  "expect": {
+    "ok": "k=C:\\\\x\n"
+  }
+}

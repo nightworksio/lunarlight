@@ -1,0 +1,23 @@
+{
+  "component": "config",
+  "case": "ini/set/a-list-within-a-list",
+  "input": {
+    "text": "k=x\n",
+    "section": null,
+    "key": "k",
+    "typed": {
+      "list": [
+        {
+          "list": []
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "error": "nested",
+      "at": null,
+      "line": null
+    }
+  }
+}

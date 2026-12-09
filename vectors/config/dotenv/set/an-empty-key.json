@@ -7,6 +7,10 @@
     "value": "x"
   },
   "expect": {
-    "error": "key"
+    "ok": {
+      "at": null,
+      "error": "key",
+      "line": null
+    }
   }
 }

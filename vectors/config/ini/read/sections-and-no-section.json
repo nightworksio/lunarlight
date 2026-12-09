@@ -2,7 +2,7 @@
   "component": "config",
   "case": "ini/read/sections-and-no-section",
   "input": {
-    "text": "; written by the service\nkey = outside\n[other]\nkey = no\n[server]\nkey = k4\n# key = commented\n"
+    "text": "; written by the service\nkey = outside\n[other]\nkey = no\n[server]\nkey = k4\n"
   },
   "expect": {
     "ok": {
@@ -14,17 +14,23 @@
         {
           "section": null,
           "key": "key",
-          "value": "outside"
+          "value": {
+            "text": "outside"
+          }
         },
         {
           "section": "other",
           "key": "key",
-          "value": "no"
+          "value": {
+            "text": "no"
+          }
         },
         {
           "section": "server",
           "key": "key",
-          "value": "k4"
+          "value": {
+            "text": "k4"
+          }
         }
       ]
     }

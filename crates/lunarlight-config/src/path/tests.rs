@@ -137,7 +137,10 @@ fn a_value_set_in_each_format_changes_its_own_bytes() {
         Ok("a: 1\nb:\n  c: x\n".to_owned())
     );
     assert_eq!(set_in(Format::Yaml, "a: {b: 1}\n", "a.c", "x"), Err("flow"));
-    assert_eq!(set_in(Format::Ini, "", "a", "x\ny"), Err("line_break"));
+    assert_eq!(
+        set_in(Format::Ini, "", "a", "x\ny"),
+        Ok("a=x\\ny\n".to_owned())
+    );
 }
 
 #[test]

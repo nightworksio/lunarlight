@@ -1,0 +1,86 @@
+{
+  "component": "config",
+  "case": "ini/read/lists",
+  "input": {
+    "text": "l=a, b ,c\nq=\"a, b\"\nm=\"a \", b\ne=a,,\nt=@Size(1 2), @@x\n"
+  },
+  "expect": {
+    "ok": {
+      "sections": [],
+      "settings": [
+        {
+          "section": null,
+          "key": "l",
+          "value": {
+            "list": [
+              {
+                "text": "a"
+              },
+              {
+                "text": "b"
+              },
+              {
+                "text": "c"
+              }
+            ]
+          }
+        },
+        {
+          "section": null,
+          "key": "q",
+          "value": {
+            "text": "a, b"
+          }
+        },
+        {
+          "section": null,
+          "key": "m",
+          "value": {
+            "list": [
+              {
+                "text": "a "
+              },
+              {
+                "text": "b"
+              }
+            ]
+          }
+        },
+        {
+          "section": null,
+          "key": "e",
+          "value": {
+            "list": [
+              {
+                "text": "a"
+              },
+              {
+                "text": ""
+              },
+              {
+                "text": ""
+              }
+            ]
+          }
+        },
+        {
+          "section": null,
+          "key": "t",
+          "value": {
+            "list": [
+              {
+                "size": [
+                  1,
+                  2
+                ]
+              },
+              {
+                "text": "@x"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

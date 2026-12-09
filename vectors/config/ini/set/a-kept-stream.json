@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "ini/set/a-kept-stream",
+  "input": {
+    "text": "k=x\n",
+    "section": null,
+    "key": "k",
+    "typed": {
+      "kept": "@Variant(\u0000é)"
+    }
+  },
+  "expect": {
+    "ok": "k=@Variant(\\0\\xe9)\n"
+  }
+}

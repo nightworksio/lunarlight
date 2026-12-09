@@ -2,24 +2,29 @@
   "component": "config",
   "case": "ini/read/lines-that-are-neither",
   "input": {
-    "text": "[ a ]\nk=1\n=no key\njust words\n[unclosed\n  [b]  \nx = y = z\n"
+    "text": "[ a ] after\nk=1\n=no key\njust words\n[unclosed\n  [b]  \nx = y = z\n"
   },
   "expect": {
     "ok": {
       "sections": [
         "a",
+        "unclosed",
         "b"
       ],
       "settings": [
         {
           "section": "a",
           "key": "k",
-          "value": "1"
+          "value": {
+            "text": "1"
+          }
         },
         {
           "section": "b",
           "key": "x",
-          "value": "y = z"
+          "value": {
+            "text": "y = z"
+          }
         }
       ]
     }

@@ -9,6 +9,10 @@
     ]
   },
   "expect": {
-    "error": "tag"
+    "ok": {
+      "at": 4,
+      "error": "tag",
+      "line": 1
+    }
   }
 }

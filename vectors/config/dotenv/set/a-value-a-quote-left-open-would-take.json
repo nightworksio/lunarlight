@@ -7,6 +7,10 @@
     "value": "${HOME}"
   },
   "expect": {
-    "error": "unclosed"
+    "ok": {
+      "at": 0,
+      "error": "unclosed",
+      "line": 1
+    }
   }
 }

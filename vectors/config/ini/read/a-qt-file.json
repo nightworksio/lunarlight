@@ -13,23 +13,31 @@
       "settings": [
         {
           "section": "BitTorrent",
-          "key": "Session\\Port",
-          "value": "6881"
+          "key": "Session/Port",
+          "value": {
+            "text": "6881"
+          }
         },
         {
           "section": "Preferences",
-          "key": "WebUI\\Port",
-          "value": "8080"
+          "key": "WebUI/Port",
+          "value": {
+            "text": "8080"
+          }
         },
         {
           "section": "Preferences",
-          "key": "WebUI\\Password_PBKDF2",
-          "value": "@ByteArray(c2FsdA==:aGFzaA==)"
+          "key": "WebUI/Password_PBKDF2",
+          "value": {
+            "bytes_hex": "6332467364413d3d3a6147467a61413d3d"
+          }
         },
         {
           "section": "Preferences",
-          "key": "WebUI\\Username",
-          "value": "admin"
+          "key": "WebUI/Username",
+          "value": {
+            "text": "admin"
+          }
         }
       ]
     }

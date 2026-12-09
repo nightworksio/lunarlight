@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "ini/set/text-with-an-edge-space",
+  "input": {
+    "text": "k=x\n",
+    "section": null,
+    "key": "k",
+    "value": " lead"
+  },
+  "expect": {
+    "ok": "k=\" lead\"\n"
+  }
+}

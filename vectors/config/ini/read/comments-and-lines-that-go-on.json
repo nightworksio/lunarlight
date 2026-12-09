@@ -1,0 +1,49 @@
+{
+  "component": "config",
+  "case": "ini/read/comments-and-lines-that-go-on",
+  "input": {
+    "text": "; c\n  ;indented\n#key=not a comment\nk = v ; c\nq = \"a ; b\"\nm = \"one\ntwo\"\nc = a\\\nb\n"
+  },
+  "expect": {
+    "ok": {
+      "sections": [],
+      "settings": [
+        {
+          "section": null,
+          "key": "#key",
+          "value": {
+            "text": "not a comment"
+          }
+        },
+        {
+          "section": null,
+          "key": "k",
+          "value": {
+            "text": "v"
+          }
+        },
+        {
+          "section": null,
+          "key": "q",
+          "value": {
+            "text": "a ; b"
+          }
+        },
+        {
+          "section": null,
+          "key": "m",
+          "value": {
+            "text": "one\ntwo"
+          }
+        },
+        {
+          "section": null,
+          "key": "c",
+          "value": {
+            "text": "ab"
+          }
+        }
+      ]
+    }
+  }
+}
