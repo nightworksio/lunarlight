@@ -70,14 +70,14 @@ final readonly class Envelope implements JsonSerializable, Stringable
         return $this->reason;
     }
 
-    /** It with its payload shown by its length. */
+    /** It with its payload shown by its length, as the crate's `Debug` writes it. */
     public function __toString(): string
     {
         return 'Envelope { id: ' . Text::debugQuoted($this->id) . ', kind: ' . Text::debugQuoted($this->kind)
             . ', payload: ' . \strlen($this->payload) . ' bytes, accepts_response_payload: '
             . ($this->accepts ? 'true' : 'false')
             . ", retry_attempt: {$this->attempt}, retry_reason: "
-            . ($this->reason === null ? 'none' : Text::debugQuoted($this->reason)) . ' }';
+            . ($this->reason === null ? 'None' : 'Some(' . Text::debugQuoted($this->reason) . ')') . ' }';
     }
 
     /**

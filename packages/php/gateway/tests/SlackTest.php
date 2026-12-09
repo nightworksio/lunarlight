@@ -210,7 +210,7 @@ final class SlackTest extends TestCase
         );
         self::assertSame(
             'Envelope { id: "e-1", kind: "events_api", payload: 10 bytes, accepts_response_payload: true, '
-                . 'retry_attempt: 2, retry_reason: "timeout" }',
+                . 'retry_attempt: 2, retry_reason: Some("timeout") }',
             (string) $envelope,
         );
         $shown = '{"id":"e-1","kind":"events_api","payload":"10 '
@@ -225,7 +225,7 @@ final class SlackTest extends TestCase
         );
         self::assertSame(
             'Envelope { id: "e-2", kind: "x", payload: 4 bytes, accepts_response_payload: false, retry_attempt: 0, '
-                . 'retry_reason: none }',
+                . 'retry_reason: None }',
             (string) $plain[0]->envelope,
         );
         self::assertSame(

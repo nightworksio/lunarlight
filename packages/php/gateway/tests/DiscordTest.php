@@ -252,7 +252,7 @@ final class DiscordTest extends TestCase
             ['MESSAGE_CREATE', null, '{"token":"é"}'],
             [$dispatch->name(), $dispatch->sequence(), $dispatch->data()],
         );
-        self::assertSame('Dispatch { name: "MESSAGE_CREATE", sequence: none, data: 14 bytes }', (string) $dispatch);
+        self::assertSame('Dispatch { name: "MESSAGE_CREATE", sequence: None, data: 14 bytes }', (string) $dispatch);
         self::assertSame('{"name":"MESSAGE_CREATE","sequence":null,"data":"14 bytes"}', json_encode($dispatch));
         self::assertSame(
             ['name' => 'MESSAGE_CREATE', 'sequence' => null, 'data' => '14 bytes'],
@@ -260,7 +260,10 @@ final class DiscordTest extends TestCase
         );
         $ready = self::held()->received(self::at(20), '{"op":0,"s":5,"t":"READY"}');
         self::assertSame('{"name":"READY","sequence":5,"data":"4 bytes"}', json_encode($ready[0]->dispatch));
-        self::assertSame('Dispatch { name: "R", sequence: 5, data: 4 bytes }', (string) new Dispatch('R', 5, 'null'));
+        self::assertSame(
+            'Dispatch { name: "R", sequence: Some(5), data: 4 bytes }',
+            (string) new Dispatch('R', 5, 'null'),
+        );
     }
 
     public function testItHandsOverANumberTooLargeForAFloatAsItWasWritten(): void

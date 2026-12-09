@@ -44,10 +44,10 @@ final readonly class Dispatch implements JsonSerializable, Stringable
         return $this->data;
     }
 
-    /** It with its data shown by its length. */
+    /** It with its data shown by its length, as the crate's `Debug` writes it. */
     public function __toString(): string
     {
-        $sequence = $this->sequence ?? 'none';
+        $sequence = $this->sequence === null ? 'None' : "Some({$this->sequence})";
 
         return 'Dispatch { name: ' . Text::debugQuoted($this->name) . ", sequence: {$sequence}, data: "
             . \strlen($this->data) . ' bytes }';
