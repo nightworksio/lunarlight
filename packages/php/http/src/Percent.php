@@ -63,7 +63,7 @@ final class Percent
     public static function form(#[SensitiveParameter] string $bytes): string
     {
         return implode('+', array_map(
-            static fn(string $part): string => self::encode($part, '', self::FORM),
+            static fn(#[SensitiveParameter] string $part): string => self::encode($part, '', self::FORM),
             explode(' ', $bytes),
         ));
     }
@@ -76,7 +76,7 @@ final class Percent
     {
         return (string) preg_replace_callback(
             '/%([0-9A-Fa-f]{2})/',
-            static fn(array $escape): string => \chr((int) hexdec($escape[1])),
+            static fn(#[SensitiveParameter] array $escape): string => \chr((int) hexdec($escape[1])),
             $text,
         );
     }

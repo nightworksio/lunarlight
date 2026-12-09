@@ -112,7 +112,10 @@ final readonly class Target
      */
     public function segments(): array
     {
-        return array_map(static fn(array $segment): string => Percent::decode($segment[1]), $this->rawSegments());
+        return array_map(static fn(
+            #[SensitiveParameter]
+            array $segment,
+        ): string => Percent::decode($segment[1]), $this->rawSegments());
     }
 
     /**

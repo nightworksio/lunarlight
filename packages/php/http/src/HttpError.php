@@ -47,7 +47,10 @@ final class HttpError extends RuntimeException
         $withholder = Withholder::standard();
         $held = \is_string($url) ? SecretText::of($url) : $url;
         $shown = implode('', array_map(
-            static fn(string|Secret $segment): string => \is_string($segment) ? $segment : Secret::REDACTED,
+            static fn(
+                #[SensitiveParameter]
+                string|Secret $segment,
+            ): string => \is_string($segment) ? $segment : Secret::REDACTED,
             $held->segments(),
         ));
         $this->kind = $unanswered->value;
@@ -80,7 +83,12 @@ final class HttpError extends RuntimeException
                 $values[] = $segment->expose();
             }
         }
-        usort($values, static fn(string $one, string $other): int => \strlen($other) <=> \strlen($one));
+        usort($values, static fn(
+            #[SensitiveParameter]
+            string $one,
+            #[SensitiveParameter]
+            string $other,
+        ): int => \strlen($other) <=> \strlen($one));
 
         return str_replace($values, Secret::REDACTED, $text);
     }

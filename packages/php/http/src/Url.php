@@ -260,7 +260,7 @@ final readonly class Url
     /** @return array<string, bool|int|string|null> */
     public function __debugInfo(): array
     {
-        $length = static fn(?string $part): ?int => $part === null ? null : \strlen($part);
+        $length = static fn(#[SensitiveParameter] ?string $part): ?int => $part === null ? null : \strlen($part);
 
         return [
             'scheme' => $this->scheme,

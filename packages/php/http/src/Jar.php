@@ -86,7 +86,7 @@ final class Jar
     public function publicSuffixes(array $suffixes): self
     {
         $this->suffixes = array_map(
-            static fn(string $suffix): string => strtolower(
+            static fn(#[SensitiveParameter] string $suffix): string => strtolower(
                 str_starts_with($suffix, '.') ? substr($suffix, 1) : $suffix,
             ),
             $suffixes,
