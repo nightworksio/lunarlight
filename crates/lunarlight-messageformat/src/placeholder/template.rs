@@ -1,7 +1,9 @@
 //! The syntaxes of braces: Mustache's and i18next's `{{name}}`, and
 //! vue-i18n's `{name}`.
 
-use super::scan::{Found, Read, after, bounded, byte, char_end, position, refused, run, slice};
+use super::scan::{
+    Found, Read, after, bounded, byte, char_end, closing, position, refused, run, slice,
+};
 use super::{Placeholder, PlaceholderErrorKind, PlaceholderKind};
 
 /// The end of the first `close` at or after `from`, where there is one.
@@ -69,40 +71,48 @@ pub(super) fn i18next(text: &str) -> Read<Vec<Placeholder>> {
     bounded(text)?;
     let mut found = Found::default();
     let mut at = 0;
+    // The ends of the nestings being read, the innermost last: what a
+    // nesting's options hold is read within them, and ends before its `)`.
+    let mut within: Vec<usize> = Vec::new();
     loop {
-        let rest = text.get(at..).unwrap_or_default();
+        let to = within.last().copied().unwrap_or(text.len());
+        let rest = text.get(at..to).unwrap_or_default();
         let value = rest.find("{{");
         let nesting = rest.find("$t(");
         let (offset, nested) = match (value, nesting) {
-            (None, None) => break,
+            (None, None) => {
+                // Past the nesting's `)`, or at the end of the message.
+                if within.pop().is_none() {
+                    break;
+                }
+                at = after(to, 1);
+                continue;
+            }
             (Some(value), Some(nesting)) if nesting < value => (nesting, true),
             (Some(value), _) => (value, false),
             (None, Some(nesting)) => (nesting, true),
         };
         let start = after(at, offset);
-        let placeholder = if nested {
-            nest(text, start)?
+        if nested {
+            let placeholder = nest(text, start, to)?;
+            at = after(start, 3);
+            within.push(placeholder.span.end.saturating_sub(1));
+            found.push(placeholder)?;
         } else {
-            interpolation(text, start)?
-        };
-        // What a nesting's options hold is read after it, for the
-        // placeholders written in them.
-        at = if nested {
-            after(start, 3)
-        } else {
-            placeholder.span.end
-        };
-        found.push(placeholder)?;
+            let placeholder = interpolation(text, start, to)?;
+            at = placeholder.span.end;
+            found.push(placeholder)?;
+        }
     }
     Ok(found.placeholders)
 }
 
-/// The value i18next writes at `start`: `{{name}}`, `{{- name}}` or
-/// `{{name, format}}`.
-fn interpolation(text: &str, start: usize) -> Read<Placeholder> {
+/// The value i18next writes at `start`, `{{name}}`, `{{- name}}` or
+/// `{{name, format}}`, which ends before `to`.
+fn interpolation(text: &str, start: usize, to: usize) -> Read<Placeholder> {
     let inside = after(start, 2);
-    let end = closed(text, inside, "}}").map_or_else(
-        || refused(PlaceholderErrorKind::Unterminated, start..text.len()),
+    let end = closed(slice(text, 0..to), inside, "}}").map_or_else(
+        || refused(PlaceholderErrorKind::Unterminated, start..to),
         Ok,
     )?;
     let span = start..end;
@@ -120,10 +130,14 @@ fn interpolation(text: &str, start: usize) -> Read<Placeholder> {
         (true, false) => format!("- {formats}"),
         (false, _) => formats.to_owned(),
     };
+    // i18next finds a format by its name in small letters.
     let conversion = (!formats.is_empty()).then(|| {
         top_level(formats)
             .iter()
-            .map(|format| format.split('(').next().unwrap_or_default().trim())
+            .map(|format| {
+                let name = format.split('(').next().unwrap_or_default();
+                name.trim().to_lowercase()
+            })
             .collect::<Vec<_>>()
             .join(",")
     });
@@ -139,17 +153,20 @@ fn interpolation(text: &str, start: usize) -> Read<Placeholder> {
 /// parentheses: `number(minimumFractionDigits: 2), lowercase` is two.
 fn top_level(formats: &str) -> Vec<&str> {
     let mut parts = Vec::new();
-    let mut depth = 0_usize;
     let mut start = 0;
-    for (at, character) in formats.char_indices() {
-        match character {
-            '(' => depth = after(depth, 1),
-            ')' => depth = depth.saturating_sub(1),
-            ',' if depth == 0 => {
-                parts.push(formats.get(start..at).unwrap_or_default());
-                start = after(at, 1);
-            }
-            _ => {}
+    let mut at = 0;
+    while let Some(offset) = formats.get(at..).and_then(|rest| rest.find([',', '('])) {
+        let found = after(at, offset);
+        if byte(formats, found) == Some(b',') {
+            parts.push(slice(formats, start..found));
+            start = after(found, 1);
+            at = start;
+        } else {
+            // A parenthesis that is not closed holds the rest.
+            let Some(close) = closing(formats, after(found, 1), formats.len(), *b"()") else {
+                break;
+            };
+            at = after(close, 1);
         }
     }
     parts.push(formats.get(start..).unwrap_or_default());
@@ -157,32 +174,11 @@ fn top_level(formats: &str) -> Vec<&str> {
 }
 
 /// The nesting at `start`, `$t(key)` or `$t(key, options)`, which ends at
-/// the `)` that closes its own `(`.
-fn nest(text: &str, start: usize) -> Read<Placeholder> {
+/// the `)` that closes its own `(`, before `to`.
+fn nest(text: &str, start: usize, to: usize) -> Read<Placeholder> {
     let inside = after(start, 3);
-    let mut depth = 1_usize;
-    let mut end = None;
-    for (offset, next) in text
-        .as_bytes()
-        .get(inside..)
-        .unwrap_or_default()
-        .iter()
-        .enumerate()
-    {
-        match next {
-            b'(' => depth = after(depth, 1),
-            b')' => {
-                depth = depth.saturating_sub(1);
-                if depth == 0 {
-                    end = Some(after(inside, offset));
-                    break;
-                }
-            }
-            _ => {}
-        }
-    }
-    let Some(close) = end else {
-        return refused(PlaceholderErrorKind::Unterminated, start..text.len());
+    let Some(close) = closing(text, inside, to, *b"()") else {
+        return refused(PlaceholderErrorKind::Unterminated, start..to);
     };
     let span = start..after(close, 1);
     let held = slice(text, inside..close);
@@ -269,9 +265,7 @@ fn braces(text: &str, start: usize, open: usize) -> Read<(Braced, usize)> {
             return refused(PlaceholderErrorKind::EmptyName, start..after(at, 1));
         }
         Some(b'\'') => {
-            let Some((literal, end)) = literal(text, at) else {
-                return unterminated();
-            };
+            let (literal, end) = literal(text, start, at)?;
             at = end;
             Braced::Literal(literal)
         }
@@ -298,18 +292,57 @@ fn braces(text: &str, start: usize, open: usize) -> Read<(Braced, usize)> {
 }
 
 /// The text of the literal whose `'` is at `open`, and where its closing
-/// `'` ends. A `\` makes the character after it part of the text.
-fn literal(text: &str, open: usize) -> Option<(String, usize)> {
+/// `'` ends, as vue-i18n's tokenizer reads it: `\\` and `\'` write the
+/// character after the `\`, `\uXXXX` and `\UXXXXXX` the character of their
+/// hexadecimal digits, and a line feed or the end of the message before the
+/// closing `'` leaves it unclosed. A refusal's place starts at `start`.
+fn literal(text: &str, start: usize, open: usize) -> Read<(String, usize)> {
     let mut written = String::new();
-    let mut characters = text.get(after(open, 1)..)?.char_indices();
-    while let Some((offset, character)) = characters.next() {
+    let mut at = after(open, 1);
+    loop {
+        let Some(character) = text.get(at..).and_then(|rest| rest.chars().next()) else {
+            return refused(PlaceholderErrorKind::Unterminated, start..text.len());
+        };
+        let next = after(at, character.len_utf8());
         match character {
-            '\'' => return Some((written, after(open, after(offset, 2)))),
-            '\\' => written.push(characters.next()?.1),
-            other => written.push(other),
+            '\'' => return Ok((written, next)),
+            '\n' => return refused(PlaceholderErrorKind::Unterminated, start..at),
+            '\\' => {
+                let (escaped, end) = escape(text, at)?;
+                written.push(escaped);
+                at = end;
+            }
+            other => {
+                written.push(other);
+                at = next;
+            }
         }
     }
-    None
+}
+
+/// The character the escape whose `\` is at `at` writes in a literal, and
+/// where the escape ends.
+fn escape(text: &str, at: usize) -> Read<(char, usize)> {
+    let letter = after(at, 1);
+    let digits = match byte(text, letter) {
+        Some(escaped @ (b'\\' | b'\'')) => return Ok((char::from(escaped), after(letter, 1))),
+        Some(b'u') => 4,
+        Some(b'U') => 6,
+        _ => {
+            let end = char_end(text, letter);
+            return refused(PlaceholderErrorKind::BadEscape, at..end);
+        }
+    };
+    let from = after(letter, 1);
+    let end = run(text, from, |next| next.is_ascii_hexdigit()).min(after(from, digits));
+    let character = (end == after(from, digits))
+        .then(|| u32::from_str_radix(slice(text, from..end), 16).ok())
+        .flatten()
+        .and_then(char::from_u32);
+    character.map_or_else(
+        || refused(PlaceholderErrorKind::BadEscape, at..end),
+        |character| Ok((character, end)),
+    )
 }
 
 /// The linked message at `start`, `@:key` or `@.modifier:key`, or `None`
@@ -343,13 +376,13 @@ fn linked(text: &str, start: usize) -> Read<Option<Placeholder>> {
             }
         }
     } else {
-        let mut end = run(text, from, |next| {
-            next.is_ascii_alphanumeric() || matches!(next, b'_' | b'-' | b'.')
-        });
-        // A full stop at the end ends the sentence, not the key.
-        while end > from && byte(text, end.saturating_sub(1)) == Some(b'.') {
-            end = end.saturating_sub(1);
-        }
+        // As vue-i18n's tokenizer reads a key: up to a brace, an `@`, a
+        // `|`, a parenthesis or white space, with a full stop at its end.
+        let rest = text.get(from..).unwrap_or_default();
+        let length = rest
+            .find(|next: char| next.is_whitespace() || "{@|()".contains(next))
+            .unwrap_or(rest.len());
+        let end = after(from, length);
         (slice(text, from..end).to_owned(), end)
     };
     if key.is_empty() {
