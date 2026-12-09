@@ -73,6 +73,7 @@ fn its_own_clippy_toml_is_for_adapters_tooling_two_ports_golden_files_and_the_ch
             "lunarlight-store-deno-kv",
             "lunarlight-store-durable-object",
             "lunarlight-store-dynamodb",
+            "lunarlight-store-forge",
             "lunarlight-store-postgres",
             "lunarlight-store-spin",
             "lunarlight-store-sqlite",

@@ -1,0 +1,30 @@
+use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_secret::SecretText;
+use lunarlight_store::FailedKind;
+
+use super::*;
+
+fn unanswered(kind: UnansweredKind) -> Error {
+    let url = SecretText::plain("https://api.github.com/repos/a/b");
+    Error::unanswered(HttpError::new(kind, &url, "no answer"))
+}
+
+#[test]
+fn what_may_be_answered_later_is_unavailable_and_the_rest_refused() {
+    for (error, failed_kind) in [
+        (
+            unanswered(UnansweredKind::TimedOut),
+            FailedKind::Unavailable,
+        ),
+        (
+            unanswered(UnansweredKind::Unconnected),
+            FailedKind::Unavailable,
+        ),
+        (unanswered(UnansweredKind::Refused), FailedKind::Refused),
+    ] {
+        let reason = error.to_string();
+        let failed = failed(error);
+        assert_eq!(failed.failed(), failed_kind, "{reason}");
+        assert_eq!(failed.reason(), reason);
+    }
+}

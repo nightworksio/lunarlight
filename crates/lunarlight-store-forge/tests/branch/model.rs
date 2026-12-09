@@ -1,0 +1,689 @@
+//! GitHub's, GitLab's and Forgejo's APIs, as much of them as the store asks
+//! for, answered in this process, so the suite of every key-value store runs
+//! on every test run with no network and no forge.
+//!
+//! It answers the requests the store sends the way each forge documents
+//! them: a file read with its blob sha, and on GitLab the last commit that
+//! changed it; a write refused, with the forge's own status, where it names a
+//! file that changed, is there where it was to be made, or is gone; a tree
+//! listed whole on GitHub and page by page elsewhere. A blob sha is the hash
+//! of what the file holds, as git's is, so a file written back as it was has
+//! the sha it had. A request it does not read is answered `400` and kept, so
+//! the store cannot start to send something new without a test failing.
+//!
+//! Each answer is handed over only after the future that waits for it has
+//! once been told to wait, so writers that run together take turns between
+//! each request and its answer, where a lost update would be.
+
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::future::Future;
+use std::hash::{DefaultHasher, Hash as _, Hasher as _};
+use std::pin::Pin;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::task::{Context, Poll};
+
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use lunarlight_forge::{Forge, Repository};
+use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
+use lunarlight_secret::SecretText;
+use serde_json::{Value, json};
+
+/// The branch the store is kept in.
+pub const BRANCH: &str = "state";
+
+/// What the model answers a request with, in place of what the forge would.
+pub enum Failing {
+    /// This status, with this body and these headers.
+    Answer(u16, &'static str, &'static [(&'static str, &'static str)]),
+    /// Nothing, as this kind of client failure.
+    Unanswered(UnansweredKind),
+}
+
+/// A file on the branch.
+struct File {
+    content: Vec<u8>,
+    /// The last commit that changed it, which GitLab compares.
+    commit: String,
+}
+
+/// What the model holds, and what it was asked.
+#[derive(Default)]
+struct State {
+    files: BTreeMap<String, File>,
+    branchless: bool,
+    commits: u64,
+    /// How many writes to come are refused as though the branch moved on.
+    busy: usize,
+    /// What the requests to come are answered with in place of the forge.
+    failing: VecDeque<Failing>,
+    /// Whether GitHub says it cut a tree short.
+    truncated: bool,
+    /// The file that is gone once the next tree is listed.
+    vanishing_after_tree: Option<String>,
+    /// The file that is gone once the next write is asked for.
+    vanishing_before_write: Option<String>,
+    /// The status the next write is refused with.
+    failing_write: Option<u16>,
+    /// Each request, as its method and its URL below the repository.
+    asked: Vec<String>,
+    /// The message of each commit made.
+    messages: Vec<String>,
+    /// Each request the model did not read.
+    strays: Vec<String>,
+}
+
+/// One repository on one forge, in this process.
+pub struct Model {
+    forge: Forge,
+    url: String,
+    state: Mutex<State>,
+}
+
+impl Model {
+    /// The repository `repository` names, with the branch [`BRANCH`] and
+    /// nothing on it.
+    pub fn new(repository: &Repository) -> Self {
+        Self {
+            forge: repository.forge(),
+            url: repository.url().to_owned(),
+            state: Mutex::default(),
+        }
+    }
+
+    fn state(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The same, with no branch [`BRANCH`].
+    pub fn branchless(self) -> Self {
+        self.state().branchless = true;
+        self
+    }
+
+    /// Refuses the next `writes` writes as though the branch moved on while
+    /// each was made.
+    pub fn busy(&self, writes: usize) {
+        self.state().busy = writes;
+    }
+
+    /// Answers the next request with `failing`, after those already failing.
+    pub fn failing(&self, failing: Failing) {
+        self.state().failing.push_back(failing);
+    }
+
+    /// Says GitHub cut each tree it lists short.
+    pub fn truncated(&self) {
+        self.state().truncated = true;
+    }
+
+    /// Takes the file at `path` away once the next tree is listed.
+    pub fn vanishing_after_tree(&self, path: &str) {
+        self.state().vanishing_after_tree = Some(path.to_owned());
+    }
+
+    /// Takes the file at `path` away when the next write is asked for.
+    pub fn vanishing_before_write(&self, path: &str) {
+        self.state().vanishing_before_write = Some(path.to_owned());
+    }
+
+    /// Refuses the next write with `status`.
+    pub fn failing_write(&self, status: u16) {
+        self.state().failing_write = Some(status);
+    }
+
+    /// Puts `content` at `path`, as another writer would.
+    pub fn put(&self, path: &str, content: &[u8]) {
+        let mut state = self.state();
+        let commit = state.commit();
+        let file = File {
+            content: content.to_vec(),
+            commit,
+        };
+        state.files.insert(path.to_owned(), file);
+    }
+
+    /// What the file at `path` holds, where there is one.
+    pub fn file(&self, path: &str) -> Option<Vec<u8>> {
+        self.state()
+            .files
+            .get(path)
+            .map(|file| file.content.clone())
+    }
+
+    /// Each request, as its method and its URL below the repository.
+    pub fn asked(&self) -> Vec<String> {
+        self.state().asked.clone()
+    }
+
+    /// The message of each commit made.
+    pub fn messages(&self) -> Vec<String> {
+        self.state().messages.clone()
+    }
+
+    /// Each request the model did not read.
+    pub fn strays(&self) -> Vec<String> {
+        self.state().strays.clone()
+    }
+
+    /// What the forge answers `request` with.
+    fn answer(&self, request: &Request) -> Result<Response, HttpError> {
+        let url = request.url.expose();
+        let mut state = self.state();
+        let below = url
+            .strip_prefix(self.url.as_str())
+            .unwrap_or(url.as_str())
+            .to_owned();
+        state
+            .asked
+            .push(format!("{} {below}", request.method.as_str()));
+        match state.failing.pop_front() {
+            Some(Failing::Answer(status, body, headers)) => {
+                let mut written = Headers::new();
+                for (name, value) in headers {
+                    written.add(*name, SecretText::plain(*value));
+                }
+                return Ok(Response::new(status, written, body));
+            }
+            Some(Failing::Unanswered(kind)) => {
+                return Err(HttpError::new(
+                    kind,
+                    &request.url,
+                    "the model did not answer",
+                ));
+            }
+            None => {}
+        }
+        let (path, query) = below.split_once('?').unwrap_or((&below, ""));
+        let query: BTreeMap<String, String> = url::form_urlencoded::parse(query.as_bytes())
+            .into_owned()
+            .collect();
+        let body: Value = serde_json::from_slice(&request.body).unwrap_or(Value::Null);
+        let answered = if self.forge == Forge::GitLab {
+            state.lab(request.method, path, &query, &body)
+        } else {
+            state.hub(self.forge, request.method, path, &query, &body)
+        };
+        Ok(answered.unwrap_or_else(|| {
+            state
+                .strays
+                .push(format!("{} {below}", request.method.as_str()));
+            answer(400, &json!({"message": "the model does not read this"}))
+        }))
+    }
+}
+
+impl Http for Model {
+    fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
+        Turn {
+            answer: Some(self.answer(&request)),
+            waited: false,
+        }
+    }
+}
+
+/// An answer handed over once its future has been told to wait.
+struct Turn {
+    answer: Option<Result<Response, HttpError>>,
+    waited: bool,
+}
+
+impl Future for Turn {
+    type Output = Result<Response, HttpError>;
+
+    fn poll(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
+        if !self.waited {
+            self.waited = true;
+            context.waker().wake_by_ref();
+            return Poll::Pending;
+        }
+        Poll::Ready(self.answer.take().expect("an answer is handed over once"))
+    }
+}
+
+impl State {
+    /// A commit made, and its id.
+    fn commit(&mut self) -> String {
+        self.commits += 1;
+        format!("{:040x}", self.commits)
+    }
+
+    /// The head of the branch.
+    fn head(&self) -> String {
+        format!("{:040x}", self.commits)
+    }
+
+    /// GitHub's or Forgejo's answer to `method` at `path`.
+    fn hub(
+        &mut self,
+        forge: Forge,
+        method: Method,
+        path: &str,
+        query: &BTreeMap<String, String>,
+        body: &Value,
+    ) -> Option<Response> {
+        if let Some(branch) = path.strip_prefix("/branches/") {
+            return Some(self.branch(forge, &decoded(branch)));
+        }
+        if let Some(tree) = path.strip_prefix("/git/trees/") {
+            let tree = decoded(tree);
+            let (reference, below) = tree.split_once(':').unwrap_or((&tree, ""));
+            return Some(self.hub_tree(forge, reference, below, query));
+        }
+        let file = decoded(path.strip_prefix("/contents/")?);
+        if method == Method::Get {
+            return Some(self.hub_file(&file, query.get("ref")?));
+        }
+        let written = Written::of(body, "message", body, "sha")?;
+        Some(self.hub_write(forge, method, &file, &written))
+    }
+
+    /// The branch, as `forge` describes it.
+    fn branch(&self, forge: Forge, name: &str) -> Response {
+        if self.branchless || name != BRANCH {
+            return answer(404, &json!({"message": "Branch not found"}));
+        }
+        let commit = if forge == Forge::GitHub {
+            json!({"sha": self.head(), "commit": {"tree": {"sha": "t"}}})
+        } else {
+            json!({"id": self.head()})
+        };
+        answer(
+            200,
+            &json!({"name": name, "commit": commit, "protected": false}),
+        )
+    }
+
+    /// Whether `reference` is the branch, and it is there.
+    fn on_branch(&self, reference: &str) -> bool {
+        !self.branchless && reference == BRANCH
+    }
+
+    fn hub_file(&self, path: &str, reference: &str) -> Response {
+        let Some(file) = self.files.get(path).filter(|_| self.on_branch(reference)) else {
+            return answer(404, &json!({"message": "Not Found"}));
+        };
+        // GitHub breaks the base64 into lines of 60.
+        let encoded = STANDARD.encode(&file.content);
+        let lines: Vec<&str> = encoded
+            .as_bytes()
+            .chunks(60)
+            .map(|line| std::str::from_utf8(line).unwrap())
+            .collect();
+        answer(
+            200,
+            &json!({
+                "type": "file",
+                "encoding": "base64",
+                "size": file.content.len(),
+                "path": path,
+                "content": lines.join("\n"),
+                "sha": blob(&file.content),
+            }),
+        )
+    }
+
+    /// GitHub's or Forgejo's answer to a write of one file through its
+    /// contents API: Forgejo makes a file by `POST` and replaces it by
+    /// `PUT`, and GitHub does either by `PUT`.
+    fn hub_write(
+        &mut self,
+        forge: Forge,
+        method: Method,
+        path: &str,
+        written: &Written,
+    ) -> Response {
+        if let Some(refused) = self.before_write() {
+            return refused;
+        }
+        if !self.on_branch(&written.branch) {
+            return answer(404, &json!({"message": "Branch not found"}));
+        }
+        if self.busy > 0 {
+            self.busy -= 1;
+            return answer(409, &json!({"message": "the branch moved on"}));
+        }
+        let held = self.files.get(path).map(|file| blob(&file.content));
+        // GitHub refuses a sha that is not the file's as `409`, Forgejo as `422`.
+        let mismatch = if forge == Forge::GitHub { 409 } else { 422 };
+        let refused = match (
+            method,
+            held.as_deref(),
+            written.revision.as_deref(),
+            &written.content,
+        ) {
+            (Method::Delete, None, _, _) => Some(404),
+            (Method::Delete, Some(held), Some(revision), None) if held == revision => None,
+            (Method::Post, None, None, Some(_)) if forge == Forge::Forgejo => None,
+            (Method::Post, Some(_), None, Some(_)) if forge == Forge::Forgejo => Some(422),
+            (Method::Put, None, None, Some(_)) if forge == Forge::GitHub => None,
+            (Method::Put, Some(_), None, Some(_)) if forge == Forge::GitHub => Some(422),
+            (Method::Put, None, Some(_), Some(_)) => {
+                Some(if forge == Forge::GitHub { 409 } else { 404 })
+            }
+            (Method::Put, Some(held), Some(revision), Some(_)) if held == revision => None,
+            (Method::Put, Some(_), Some(_), Some(_)) | (Method::Delete, Some(_), _, None) => {
+                Some(mismatch)
+            }
+            _ => return self.stray(),
+        };
+        if let Some(status) = refused {
+            return answer(
+                status,
+                &json!({"message": "the file is not what the write expects"}),
+            );
+        }
+        let commit = self.wrote(path, written);
+        let status = if held.is_none() { 201 } else { 200 };
+        let content = self
+            .files
+            .get(path)
+            .map(|file| json!({"path": path, "sha": blob(&file.content)}));
+        answer(
+            status,
+            &json!({"content": content, "commit": {"sha": commit}}),
+        )
+    }
+
+    /// GitHub's or Forgejo's tree of `below` at `reference`.
+    fn hub_tree(
+        &mut self,
+        forge: Forge,
+        reference: &str,
+        below: &str,
+        query: &BTreeMap<String, String>,
+    ) -> Response {
+        let Some(entries) = self.tree(reference, below) else {
+            return answer(404, &json!({"message": "Not Found"}));
+        };
+        let from = if below.is_empty() { 0 } else { below.len() + 1 };
+        let written: Vec<Value> = entries
+            .iter()
+            .map(|(path, sha, directory)| {
+                let (mode, kind) = if *directory {
+                    ("040000", "tree")
+                } else {
+                    ("100644", "blob")
+                };
+                json!({"path": &path[from..], "mode": mode, "type": kind, "sha": sha})
+            })
+            .collect();
+        if forge == Forge::GitHub {
+            return answer(
+                200,
+                &json!({"sha": "t", "tree": written, "truncated": self.truncated}),
+            );
+        }
+        let (page, more) = paged(&written, query);
+        answer(200, &json!({"sha": "t", "tree": page, "truncated": more}))
+    }
+
+    /// GitLab's answer to `method` at `path`.
+    fn lab(
+        &mut self,
+        method: Method,
+        path: &str,
+        query: &BTreeMap<String, String>,
+        body: &Value,
+    ) -> Option<Response> {
+        if let Some(branch) = path.strip_prefix("/repository/branches/") {
+            return Some(self.branch(Forge::GitLab, &decoded(branch)));
+        }
+        if path == "/repository/tree" {
+            let below = query.get("path").map_or("", String::as_str).to_owned();
+            let reference = query.get("ref")?;
+            let Some(entries) = self.tree(reference, &below) else {
+                return Some(answer(404, &json!({"message": "404 Tree Not Found"})));
+            };
+            let written: Vec<Value> = entries
+                .iter()
+                .map(|(path, sha, directory)| {
+                    let (mode, kind) = if *directory {
+                        ("040000", "tree")
+                    } else {
+                        ("100644", "blob")
+                    };
+                    let name = path.rsplit('/').next().unwrap_or(path);
+                    json!({"id": sha, "name": name, "type": kind, "path": path, "mode": mode})
+                })
+                .collect();
+            return Some(answer(200, &Value::Array(paged(&written, query).0)));
+        }
+        if path == "/repository/commits" && method == Method::Post {
+            return Some(self.lab_commit(body));
+        }
+        let file = decoded(path.strip_prefix("/repository/files/")?);
+        let reference = query.get("ref")?;
+        let Some(held) = self.files.get(&file).filter(|_| self.on_branch(reference)) else {
+            return Some(answer(404, &json!({"message": "404 File Not Found"})));
+        };
+        Some(answer(
+            200,
+            &json!({
+                "file_name": file.rsplit('/').next(),
+                "file_path": file,
+                "size": held.content.len(),
+                "encoding": "base64",
+                "content": STANDARD.encode(&held.content),
+                "ref": reference,
+                "blob_id": blob(&held.content),
+                "commit_id": self.head(),
+                "last_commit_id": held.commit,
+            }),
+        ))
+    }
+
+    /// GitLab's answer to a commit of the store's one action.
+    fn lab_commit(&mut self, body: &Value) -> Response {
+        if let Some(refused) = self.before_write() {
+            return refused;
+        }
+        let actions = body
+            .get("actions")
+            .and_then(Value::as_array)
+            .map(Vec::as_slice);
+        let Some([action]) = actions else {
+            return self.stray();
+        };
+        let named = |name: &str| action.get(name).and_then(Value::as_str);
+        let (Some(written), Some(word), Some(path)) = (
+            Written::of(body, "commit_message", action, "last_commit_id"),
+            named("action"),
+            named("file_path"),
+        ) else {
+            return self.stray();
+        };
+        if written.content.is_some() && named("encoding") != Some("base64") {
+            return self.stray();
+        }
+        if !self.on_branch(&written.branch) {
+            return answer(
+                400,
+                &json!({"message": "You can only create or edit files when you are on a branch"}),
+            );
+        }
+        if self.busy > 0 {
+            self.busy -= 1;
+            return answer(409, &json!({"message": "the branch moved on"}));
+        }
+        let held = self.files.get(path).map(|file| file.commit.clone());
+        let message = match (
+            word,
+            held.as_deref(),
+            written.revision.as_deref(),
+            &written.content,
+        ) {
+            ("create", None, None, Some(_)) => None,
+            ("create", Some(_), None, Some(_)) => Some("A file with this name already exists"),
+            ("update" | "delete", None, Some(_), _) => Some("A file with this name doesn't exist"),
+            ("update", Some(held), Some(revision), Some(_))
+            | ("delete", Some(held), Some(revision), None)
+                if held == revision =>
+            {
+                None
+            }
+            ("update", Some(_), Some(_), Some(_)) | ("delete", Some(_), Some(_), None) => Some(
+                "You are attempting to update a file that has changed since you started editing it.",
+            ),
+            _ => return self.stray(),
+        };
+        if let Some(message) = message {
+            return answer(400, &json!({"message": message}));
+        }
+        let commit = self.wrote(path, &written);
+        answer(201, &json!({"id": commit, "short_id": &commit[..8]}))
+    }
+
+    /// Writes `written` at `path`, as one commit, and answers its id.
+    fn wrote(&mut self, path: &str, written: &Written) -> String {
+        let commit = self.commit();
+        self.messages.push(written.message.clone());
+        match &written.content {
+            Some(content) => {
+                let file = File {
+                    content: content.clone(),
+                    commit: commit.clone(),
+                };
+                self.files.insert(path.to_owned(), file);
+            }
+            None => {
+                self.files.remove(path);
+            }
+        }
+        commit
+    }
+
+    /// Every entry below `below` at `reference`, however deep, by its path
+    /// from the root: its path, its sha, and whether it is a directory.
+    /// Nothing where `below` is no directory.
+    fn tree(&mut self, reference: &str, below: &str) -> Option<Vec<(String, String, bool)>> {
+        if !self.on_branch(reference) {
+            return None;
+        }
+        let under = |path: &str| {
+            below.is_empty()
+                || path
+                    .strip_prefix(below)
+                    .is_some_and(|rest| rest.starts_with('/'))
+        };
+        let mut directories = BTreeSet::new();
+        let mut entries = Vec::new();
+        for (path, file) in &self.files {
+            if !under(path) {
+                continue;
+            }
+            let mut at = path.as_str();
+            while let Some((directory, _)) = at.rsplit_once('/') {
+                if under(directory) {
+                    directories.insert(directory.to_owned());
+                }
+                at = directory;
+            }
+            entries.push((path.clone(), blob(&file.content), false));
+        }
+        if !below.is_empty() && entries.is_empty() {
+            return None;
+        }
+        entries.extend(directories.into_iter().map(|directory| {
+            let sha = blob(directory.as_bytes());
+            (directory, sha, true)
+        }));
+        entries.sort();
+        if let Some(path) = self.vanishing_after_tree.take() {
+            self.files.remove(&path);
+        }
+        Some(entries)
+    }
+
+    /// What comes before a write: the file that vanishes then is taken
+    /// away, and the status it is refused with, where it is, answered.
+    fn before_write(&mut self) -> Option<Response> {
+        if let Some(path) = self.vanishing_before_write.take() {
+            self.files.remove(&path);
+        }
+        let status = self.failing_write.take()?;
+        Some(answer(status, &json!({"message": "the write failed"})))
+    }
+
+    fn stray(&mut self) -> Response {
+        self.strays
+            .push("a write the model does not read".to_owned());
+        answer(400, &json!({"message": "the model does not read this"}))
+    }
+}
+
+/// What a write asks for: its branch, its message, what it holds where it
+/// writes a file, and the revision it names.
+struct Written {
+    branch: String,
+    message: String,
+    content: Option<Vec<u8>>,
+    revision: Option<String>,
+}
+
+impl Written {
+    /// The write `body` asks for, with its message named `message`, and the
+    /// file `file` names: its `content` and its revision named `revision`.
+    fn of(body: &Value, message: &str, file: &Value, revision: &str) -> Option<Self> {
+        let text = |of: &Value, name: &str| of.get(name).and_then(Value::as_str).map(str::to_owned);
+        let content = match file.get("content") {
+            Some(content) => Some(STANDARD.decode(content.as_str()?).ok()?),
+            None => None,
+        };
+        Some(Self {
+            branch: text(body, "branch")?,
+            message: text(body, message)?,
+            content,
+            revision: text(file, revision),
+        })
+    }
+}
+
+/// The page `query` asks for of `entries`, and whether there are more.
+fn paged(entries: &[Value], query: &BTreeMap<String, String>) -> (Vec<Value>, bool) {
+    let size: usize = query
+        .get("per_page")
+        .map_or(Ok(100), |size| size.parse())
+        .unwrap();
+    let page: usize = query
+        .get("page")
+        .map_or(Ok(1), |page| page.parse())
+        .unwrap();
+    let from = (page - 1) * size;
+    let page: Vec<Value> = entries.iter().skip(from).take(size).cloned().collect();
+    (page, entries.len() > from + size)
+}
+
+/// The sha of the blob that holds `content`: the same for the same bytes, as
+/// git's is.
+fn blob(content: &[u8]) -> String {
+    let mut hasher = DefaultHasher::new();
+    content.hash(&mut hasher);
+    format!("{:016x}", hasher.finish())
+}
+
+/// `written`, each `%` and the two hexadecimal digits after it read as the
+/// byte they write.
+fn decoded(written: &str) -> String {
+    let bytes = written.as_bytes();
+    let mut read = Vec::with_capacity(bytes.len());
+    let mut at = 0;
+    while at < bytes.len() {
+        if let (b'%', Some(digits)) = (bytes[at], bytes.get(at + 1..at + 3)) {
+            let digits = std::str::from_utf8(digits).unwrap();
+            read.push(u8::from_str_radix(digits, 16).unwrap());
+            at += 3;
+        } else {
+            read.push(bytes[at]);
+            at += 1;
+        }
+    }
+    String::from_utf8(read).unwrap()
+}
+
+/// A response of `status` with the JSON `body`.
+fn answer(status: u16, body: &Value) -> Response {
+    let mut headers = Headers::new();
+    headers.add("Content-Type", SecretText::plain("application/json"));
+    Response::new(status, headers, body.to_string())
+}

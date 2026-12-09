@@ -1,0 +1,411 @@
+//! The store against the model of the forges in `model.rs`.
+
+use lunarlight_forge::{Api, Forge, Limits, Repository, Token};
+use lunarlight_http::UnansweredKind;
+use lunarlight_secret::Secret;
+use lunarlight_store::{FailedKind, Kv as _, StoreError, Versionstamp};
+use lunarlight_store_forge::BranchKv;
+use lunarlight_testkit::FakeRandom;
+use lunarlight_testkit::conformance::{kv_conformance, lease_conformance};
+
+use crate::model::{BRANCH, Failing, Model};
+
+/// The repository on `forge`, its token given and its pages of `page` items.
+fn repository(forge: Forge, page: usize) -> Repository {
+    let api = Api::at(forge, forge.public_api()).unwrap();
+    let token = Token::Access(Secret::new("the token".to_owned()));
+    api.token(token)
+        .limits(Limits::default().page(page))
+        .repository("acme/app")
+        .unwrap()
+}
+
+/// The store below `state/kv` of the model's branch.
+fn store(model: &Model, repository: Repository) -> BranchKv<&Model, FakeRandom> {
+    BranchKv::new(repository, BRANCH, model, FakeRandom::seeded(7))
+        .unwrap()
+        .below("state/kv")
+        .unwrap()
+}
+
+/// The key of the one part `name`.
+fn at(name: &str) -> Vec<String> {
+    vec![name.to_owned()]
+}
+
+/// How many requests of `model` are `asked`, a method and a URL below the
+/// repository.
+fn count(model: &Model, asked: &str) -> usize {
+    model.asked().iter().filter(|seen| *seen == asked).count()
+}
+
+/// The URL below the repository that `forge` reads the branch at.
+fn branch_of(forge: Forge) -> String {
+    if forge == Forge::GitLab {
+        format!("GET /repository/branches/{BRANCH}")
+    } else {
+        format!("GET /branches/{BRANCH}")
+    }
+}
+
+const FORGES: [Forge; 3] = [Forge::GitHub, Forge::GitLab, Forge::Forgejo];
+
+#[tokio::test]
+async fn a_branch_on_each_forge_passes_the_suites() {
+    for forge in FORGES {
+        let repository = repository(forge, 2);
+        let model = Model::new(&repository);
+        let kv = store(&model, repository);
+        kv_conformance().run(&kv).await.unwrap();
+        lease_conformance().run(&kv).await.unwrap();
+        assert_eq!(model.strays(), Vec::<String>::new(), "{forge:?}");
+        assert!(model.asked().len() > 100, "{forge:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_store_at_the_root_of_its_branch_passes_the_suite_beside_another_s_files() {
+    for forge in FORGES {
+        let repository = repository(forge, 3);
+        let model = Model::new(&repository);
+        for path in [
+            "README.md",
+            "_a/notes",
+            "_A/value",
+            "docs/_a/value",
+            "_a%2/value",
+        ] {
+            model.put(path, b"another's");
+        }
+        let kv = BranchKv::new(repository, BRANCH, &model, FakeRandom::seeded(1)).unwrap();
+        kv_conformance().run(&kv).await.unwrap();
+        // What the suite left is listed, and nothing another wrote.
+        let listed = kv.list(&[]).await.unwrap();
+        assert!(!listed.is_empty(), "{forge:?}");
+        assert!(
+            listed
+                .iter()
+                .all(|pair| pair.key[0] == "lunarlight-conformance")
+        );
+        assert_eq!(model.file("README.md").unwrap(), b"another's");
+        assert_eq!(model.strays(), Vec::<String>::new(), "{forge:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_value_written_back_as_it_was_has_another_stamp() {
+    for forge in FORGES {
+        let repository = repository(forge, 100);
+        let model = Model::new(&repository);
+        let kv = store(&model, repository);
+        let key = vec!["Jobs".to_owned(), "nightly run".to_owned()];
+        let first = kv
+            .set_if(&key, b"idle".to_vec(), None)
+            .await
+            .unwrap()
+            .unwrap();
+        let path = "state/kv/_%4Aobs/_nightly%20run/value";
+        let file = model.file(path).unwrap();
+        assert_eq!(file, [first.0.as_bytes(), b"\nidle"].concat());
+        let second = kv
+            .set_if(&key, b"busy".to_vec(), Some(first.clone()))
+            .await
+            .unwrap()
+            .unwrap();
+        let third = kv
+            .set_if(&key, b"idle".to_vec(), Some(second))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_ne!(model.file(path).unwrap(), file);
+        assert_ne!(third, first);
+        // The value is what it was when `first` was answered, and still the
+        // write that saw it is refused.
+        assert_eq!(
+            kv.set_if(&key, b"lost".to_vec(), Some(first.clone()))
+                .await
+                .unwrap(),
+            None
+        );
+        assert!(!kv.delete_if(&key, first).await.unwrap());
+        assert_eq!(kv.get(&key).await.unwrap().unwrap().value, b"idle");
+    }
+}
+
+#[tokio::test]
+async fn the_branch_is_read_before_the_first_write_and_after_a_conflict_alone() {
+    for forge in FORGES {
+        let repository = repository(forge, 100);
+        let model = Model::new(&repository);
+        let kv = store(&model, repository);
+        let key = at("a");
+        let made = kv.set_if(&key, b"1".to_vec(), None).await.unwrap().unwrap();
+        let replaced = kv
+            .set_if(&key, b"2".to_vec(), Some(made))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(count(&model, &branch_of(forge)), 1, "{forge:?}");
+        model.busy(4);
+        let written = kv
+            .set_if(&key, b"3".to_vec(), Some(replaced))
+            .await
+            .unwrap();
+        assert!(written.is_some(), "{forge:?}");
+        assert_eq!(count(&model, &branch_of(forge)), 5, "{forge:?}");
+        assert_eq!(kv.get(&key).await.unwrap().unwrap().value, b"3");
+        assert_eq!(model.messages().len(), 3);
+    }
+}
+
+#[tokio::test]
+async fn a_write_refused_five_times_while_the_file_holds_what_it_expects_is_given_up() {
+    for forge in FORGES {
+        let repository = repository(forge, 100);
+        let model = Model::new(&repository);
+        let kv = store(&model, repository);
+        let key = at("a");
+        model.busy(5);
+        let refused = kv.set_if(&key, b"1".to_vec(), None).await.unwrap_err();
+        assert_eq!(refused.failed(), FailedKind::Unavailable);
+        assert!(refused.reason().contains("5 times"), "{}", refused.reason());
+        assert_eq!(kv.get(&key).await.unwrap(), None);
+        let made = kv.set_if(&key, b"1".to_vec(), None).await.unwrap().unwrap();
+        model.busy(5);
+        let refused = kv.delete_if(&key, made.clone()).await.unwrap_err();
+        assert_eq!(refused.failed(), FailedKind::Unavailable);
+        assert!(kv.delete_if(&key, made).await.unwrap());
+    }
+}
+
+#[tokio::test]
+async fn a_write_on_a_branch_that_is_not_there_is_refused() {
+    for forge in FORGES {
+        let repository = repository(forge, 100);
+        let model = Model::new(&repository).branchless();
+        let kv = store(&model, repository);
+        let key = at("a");
+        assert_eq!(kv.get(&key).await.unwrap(), None);
+        assert_eq!(kv.list(&[]).await.unwrap(), Vec::new());
+        let refused = kv.set_if(&key, b"1".to_vec(), None).await.unwrap_err();
+        assert_eq!(refused.failed(), FailedKind::Refused);
+        assert!(
+            refused.reason().contains("branch is not there"),
+            "{}",
+            refused.reason()
+        );
+        let refused = kv
+            .delete_if(&key, Versionstamp("s".to_owned()))
+            .await
+            .unwrap_err();
+        assert_eq!(refused.failed(), FailedKind::Refused);
+        assert_eq!(model.messages(), Vec::<String>::new());
+    }
+}
+
+#[tokio::test]
+async fn a_file_gone_since_it_was_read_is_absent() {
+    for forge in FORGES {
+        let repository = repository(forge, 100);
+        let model = Model::new(&repository);
+        let kv = store(&model, repository);
+        let key = at("a");
+        let path = "state/kv/_a/value";
+        let made = kv.set_if(&key, b"1".to_vec(), None).await.unwrap().unwrap();
+        model.vanishing_before_write(path);
+        assert!(
+            !kv.delete_if(&key, made.clone()).await.unwrap(),
+            "{forge:?}"
+        );
+        let made = kv.set_if(&key, b"1".to_vec(), None).await.unwrap().unwrap();
+        model.vanishing_before_write(path);
+        assert_eq!(
+            kv.set_if(&key, b"2".to_vec(), Some(made)).await.unwrap(),
+            None
+        );
+        kv.set_if(&key, b"1".to_vec(), None).await.unwrap().unwrap();
+        kv.set_if(&at("b"), b"2".to_vec(), None)
+            .await
+            .unwrap()
+            .unwrap();
+        model.vanishing_after_tree(path);
+        let listed = kv.list(&[]).await.unwrap();
+        assert_eq!(listed.len(), 1, "{forge:?}");
+        assert_eq!(
+            (listed[0].key.clone(), listed[0].value.clone()),
+            (at("b"), b"2".to_vec())
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_file_another_wrote_at_a_key_s_path_is_refused() {
+    for forge in FORGES {
+        let repository = repository(forge, 100);
+        let model = Model::new(&repository);
+        let kv = store(&model, repository);
+        model.put("state/kv/_a/value", b"by hand");
+        let refused = kv.get(&at("a")).await.unwrap_err();
+        assert_eq!(refused.failed(), FailedKind::Refused);
+        assert!(refused.reason().contains("no write stamp"));
+        assert_eq!(kv.list(&[]).await.unwrap_err(), refused);
+        assert_eq!(
+            kv.set_if(&at("a"), b"1".to_vec(), None).await.unwrap_err(),
+            refused
+        );
+        assert_eq!(model.file("state/kv/_a/value").unwrap(), b"by hand");
+    }
+}
+
+#[tokio::test]
+async fn a_tree_longer_than_is_read_is_refused() {
+    let github = repository(Forge::GitHub, 100);
+    let model = Model::new(&github);
+    let kv = store(&model, github);
+    kv.set_if(&at("a"), b"1".to_vec(), None).await.unwrap();
+    model.truncated();
+    let refused = kv.list(&[]).await.unwrap_err();
+    assert_eq!(refused.failed(), FailedKind::Refused);
+    assert!(refused.reason().contains("longer than is read"));
+    for forge in [Forge::GitLab, Forge::Forgejo] {
+        let api = repository(forge, 2).api().clone();
+        let limited = api.limits(Limits::default().page(2).items(3));
+        let repository = limited.repository("acme/app").unwrap();
+        let model = Model::new(&repository);
+        let kv = store(&model, repository);
+        for name in ["a", "b"] {
+            kv.set_if(&at(name), b"1".to_vec(), None).await.unwrap();
+        }
+        let refused = kv.list(&[]).await.unwrap_err();
+        assert!(
+            refused.reason().contains("longer than is read"),
+            "{forge:?}"
+        );
+        assert_eq!(kv.list(&at("a")).await.unwrap(), Vec::new());
+    }
+}
+
+#[tokio::test]
+async fn what_the_forge_may_answer_later_is_unavailable_and_the_rest_refused() {
+    let cases: [(Failing, FailedKind); 6] = [
+        (
+            Failing::Answer(429, "{}", &[("Retry-After", "30")]),
+            FailedKind::Unavailable,
+        ),
+        (Failing::Answer(503, "{}", &[]), FailedKind::Unavailable),
+        (Failing::Answer(500, "{}", &[]), FailedKind::Unavailable),
+        (Failing::Answer(401, "{}", &[]), FailedKind::Refused),
+        (
+            Failing::Unanswered(UnansweredKind::TimedOut),
+            FailedKind::Unavailable,
+        ),
+        (
+            Failing::Unanswered(UnansweredKind::Refused),
+            FailedKind::Refused,
+        ),
+    ];
+    for (failing, failed) in cases {
+        let repository = repository(Forge::GitHub, 100);
+        let model = Model::new(&repository);
+        let kv = store(&model, repository);
+        model.failing(failing);
+        assert_eq!(kv.get(&at("a")).await.unwrap_err().failed(), failed);
+    }
+    for (status, failed) in [(500, FailedKind::Unavailable), (403, FailedKind::Refused)] {
+        let repository = repository(Forge::GitLab, 100);
+        let model = Model::new(&repository);
+        let kv = store(&model, repository);
+        let key = at("a");
+        let made = kv.set_if(&key, b"1".to_vec(), None).await.unwrap().unwrap();
+        model.failing_write(status);
+        let refused = kv
+            .set_if(&key, b"2".to_vec(), Some(made))
+            .await
+            .unwrap_err();
+        assert_eq!(refused.failed(), failed, "{status}");
+        assert_eq!(count(&model, "POST /repository/commits"), 2);
+    }
+}
+
+#[tokio::test]
+async fn a_write_whose_stamp_cannot_be_drawn_is_unavailable_and_writes_nothing() {
+    let repository = repository(Forge::Forgejo, 100);
+    let model = Model::new(&repository);
+    let kv = BranchKv::new(repository, BRANCH, &model, FakeRandom::of([])).unwrap();
+    let refused = kv.set_if(&at("a"), b"1".to_vec(), None).await.unwrap_err();
+    assert_eq!(refused.failed(), FailedKind::Unavailable);
+    assert_eq!(model.messages(), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn each_commit_is_made_with_the_message_given() {
+    let repository = repository(Forge::GitLab, 100);
+    let model = Model::new(&repository);
+    let kv = store(&model, repository)
+        .message("chore: state [skip ci]")
+        .unwrap();
+    let made = kv
+        .set_if(&at("a"), b"1".to_vec(), None)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(kv.delete_if(&at("a"), made).await.unwrap());
+    assert_eq!(model.messages(), ["chore: state [skip ci]"; 2]);
+    let repository = self::repository(Forge::GitHub, 100);
+    let model = Model::new(&repository);
+    store(&model, repository)
+        .set_if(&at("a"), b"1".to_vec(), None)
+        .await
+        .unwrap();
+    assert_eq!(model.messages(), ["Write the stored values"]);
+}
+
+#[test]
+fn a_store_is_named_as_the_forge_takes_names() {
+    let repository = repository(Forge::GitHub, 100);
+    let model = Model::new(&repository);
+    let refused = |made: Result<BranchKv<&Model, FakeRandom>, StoreError>| {
+        let refused = made.unwrap_err();
+        assert_eq!(refused.failed(), FailedKind::Refused);
+        refused.reason().to_owned()
+    };
+    let new =
+        |branch: &str| BranchKv::new(repository.clone(), branch, &model, FakeRandom::seeded(1));
+    for branch in ["", ".", ".."] {
+        assert!(refused(new(branch)).contains("names nothing"));
+    }
+    for directory in ["", "/a", "a/", "a//b", "a/../b"] {
+        let made = new(BRANCH).unwrap().below(directory);
+        assert!(refused(made).contains("path"), "{directory}");
+    }
+    for message in ["", " \n"] {
+        assert!(refused(new(BRANCH).unwrap().message(message)).contains("empty"));
+    }
+    let kv = new(BRANCH).unwrap().below("a/b").unwrap();
+    let shown = format!("{kv:?}");
+    assert_eq!(
+        shown,
+        r#"BranchKv { forge: GitHub, repository: "acme/app", branch: "state", root: "a/b", .. }"#
+    );
+    assert!(!shown.contains("the token"));
+}
+
+#[tokio::test]
+async fn a_key_no_path_holds_is_refused_before_anything_is_asked() {
+    let repository = repository(Forge::GitHub, 100);
+    let model = Model::new(&repository);
+    let kv = store(&model, repository);
+    let long = vec!["x".repeat(255)];
+    for refused in [
+        kv.get(&[]).await.unwrap_err(),
+        kv.get(&long).await.unwrap_err(),
+        kv.set_if(&long, Vec::new(), None).await.unwrap_err(),
+        kv.delete_if(&long, Versionstamp("s".to_owned()))
+            .await
+            .unwrap_err(),
+        kv.list(&long).await.unwrap_err(),
+    ] {
+        assert_eq!(refused.failed(), FailedKind::Refused);
+    }
+    assert_eq!(model.asked(), Vec::<String>::new());
+}

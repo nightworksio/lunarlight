@@ -217,6 +217,9 @@ pub use lunarlight_store_durable_object as store_durable_object;
 #[cfg(feature = "store-dynamodb")]
 pub use lunarlight_store_dynamodb as store_dynamodb;
 
+#[cfg(feature = "store-forge")]
+pub use lunarlight_store_forge as store_forge;
+
 #[cfg(all(feature = "store-postgres", not(target_family = "wasm")))]
 pub use lunarlight_store_postgres as store_postgres;
 

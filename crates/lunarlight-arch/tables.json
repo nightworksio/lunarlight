@@ -10,6 +10,7 @@
     "store-durable-object": "store",
     "store-dynamodb": "store",
     "store-fastly-kv": "store",
+    "store-forge": "store",
     "store-js": "store",
     "store-postgres": "store",
     "store-spin": "store",

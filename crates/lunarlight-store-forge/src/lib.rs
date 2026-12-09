@@ -1,0 +1,30 @@
+//! Layer 3, edges, adapter: the key-value port kept in a branch on GitHub,
+//! GitLab or Forgejo.
+//!
+//! [`BranchKv`] is a [`Kv`](lunarlight_store::Kv) whose every value is a file
+//! on one branch of a repository, written through `lunarlight-forge`'s requests
+//! and sent by any [`Http`](lunarlight_http::Http). So a tool that already has a
+//! token for a repository keeps its state there, in the open and in its
+//! history, with no database beside it.
+//!
+//! Each file holds, before its value, a write stamp drawn for that write
+//! alone, and a write compares that stamp with the one the caller read. A
+//! forge compares a file by its blob sha, which is the hash of what it holds,
+//! so a value written back as it was has the sha it had: a write that saw the
+//! first value would be taken over one it never saw. The stamp makes every
+//! write's file one no earlier write made, so the blob sha the forge compares
+//! changes with each write, and the versionstamp the store answers is the
+//! stamp.
+//!
+//! A write is a commit, so a branch keeps what is written seldom: settings, a
+//! cursor, a lease, the state of a scheduled job. Every write is a request or
+//! two and a commit, a forge limits how often a token may ask, and a branch
+//! that every write runs CI on runs it for each.
+
+#![forbid(unsafe_code)]
+
+mod key;
+mod store;
+mod stored;
+
+pub use store::BranchKv;

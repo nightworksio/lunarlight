@@ -29,6 +29,7 @@ default = [
   "store-deno-kv",
   "store-durable-object",
   "store-dynamodb",
+  "store-forge",
   "store-postgres",
   "store-spin",
   "store-sqlite",
@@ -226,6 +227,7 @@ store-d1 = ["dep:lunarlight-store-d1"]
 store-deno-kv = ["dep:lunarlight-store-deno-kv"]
 store-durable-object = ["dep:lunarlight-store-durable-object"]
 store-dynamodb = ["dep:lunarlight-store-dynamodb"]
+store-forge = ["dep:lunarlight-store-forge"]
 store-js = ["dep:lunarlight-store-js"]
 store-postgres = ["dep:lunarlight-store-postgres"]
 store-spin = ["dep:lunarlight-store-spin"]
@@ -291,6 +293,7 @@ lunarlight-store-d1 = { workspace = true, optional = true }
 lunarlight-store-deno-kv = { workspace = true, optional = true }
 lunarlight-store-durable-object = { workspace = true, optional = true }
 lunarlight-store-dynamodb = { workspace = true, optional = true }
+lunarlight-store-forge = { workspace = true, optional = true }
 lunarlight-store-js = { workspace = true, optional = true }
 lunarlight-store-spin = { workspace = true, optional = true }
 lunarlight-token = { workspace = true, optional = true }

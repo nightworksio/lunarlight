@@ -1,0 +1,315 @@
+//! A branch, as a key-value store.
+
+use std::fmt;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use lunarlight_forge::{Change, Committing, EntryKind, Error, Kind, Repository, Revision};
+use lunarlight_http::{Http, UnansweredKind, run};
+use lunarlight_rand::Random;
+use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
+
+use crate::key::{directory, key_of, path};
+use crate::stored::{drawn, read, written};
+
+/// How many times a write is tried where the forge refuses it as a conflict
+/// while the file still holds what the caller expects. GitHub refuses a
+/// write when the branch moved on while it was made, even by a commit of
+/// another file, so a write among others is tried again; one refused this
+/// many times is given up, as something keeps refusing it.
+const MOST_TRIES: usize = 5;
+
+/// The message of each commit a write makes, where the caller names none.
+const MESSAGE: &str = "Write the stored values";
+
+/// What a file of the store holds where it is read to be written: its stamp
+/// and the revision a write names to replace it.
+struct Held {
+    stamp: Versionstamp,
+    revision: Revision,
+}
+
+/// A key-value store kept in one branch of a repository on GitHub, GitLab
+/// or Forgejo.
+///
+/// The value of a key is the file `value` in a directory of each of its
+/// parts, below the store's directory: `["jobs", "Nightly"]` is kept in
+/// `_jobs/_%4Eightly/value`. Each part is written with `_` before it, and
+/// with every byte but a lower-case letter, a digit, `-` and `_` escaped, so
+/// a key is one path on any file system the branch is checked out to, and a
+/// part is written in no more than the 255 bytes a file's name takes. Each
+/// file holds the 32 hexadecimal digits of its write stamp, a line feed, and
+/// the value as it was given.
+///
+/// A write reads the file, compares its stamp, and writes it with a new one,
+/// naming the revision it read, so the forge refuses it where another write
+/// came between. Where the branch moved on but the file did not, the write
+/// is tried again, up to five times in all. A list reads the tree of the
+/// prefix's directory and then each file in it, one request each, and is
+/// refused where the tree is longer than the API's [`Limits`] read or than
+/// GitHub answers whole; a file another wrote at a key's path is refused,
+/// so keep the store below a directory of its own.
+///
+/// [`Limits`]: lunarlight_forge::Limits
+pub struct BranchKv<H, R> {
+    repository: Repository,
+    branch: String,
+    root: String,
+    message: String,
+    http: H,
+    random: R,
+    // Whether the branch was found, so each write does not ask again; one
+    // refused as a conflict asks again, in case the branch went away.
+    found: AtomicBool,
+}
+
+impl<H: Http, R: Random> BranchKv<H, R> {
+    /// The store at the root of `branch` in `repository`, whose requests are
+    /// sent through `http` with the token `repository`'s API holds. `random`
+    /// draws each write's stamp.
+    ///
+    /// The branch must be there before a write: each store's first write
+    /// reads it, and is refused where it is not, as a forge that is asked to
+    /// write on no branch answers as if the file had changed.
+    ///
+    /// # Errors
+    ///
+    /// Where `branch` names no branch a forge is asked for: empty, `.` or
+    /// `..`, or longer than is read.
+    pub fn new(
+        repository: Repository,
+        branch: &str,
+        http: H,
+        random: R,
+    ) -> Result<Self, StoreError> {
+        repository.branch(branch).map_err(failed)?;
+        Ok(Self {
+            repository,
+            branch: branch.to_owned(),
+            root: String::new(),
+            message: MESSAGE.to_owned(),
+            http,
+            random,
+            found: AtomicBool::new(false),
+        })
+    }
+
+    /// The same store, kept below `directory` of the branch, a path such as
+    /// `state/jobs`, and nothing else of the branch taken for its own.
+    ///
+    /// # Errors
+    ///
+    /// Where `directory` is not a path the forge names a file by: empty,
+    /// starting or ending with `/`, or holding an empty, `.` or `..` name.
+    pub fn below(mut self, directory: &str) -> Result<Self, StoreError> {
+        self.repository
+            .tree(&self.branch, Some(directory))
+            .map_err(failed)?;
+        directory.clone_into(&mut self.root);
+        Ok(self)
+    }
+
+    /// The same store, each of its commits made with `message`: one a CI
+    /// that runs on every push passes over, such as GitHub's and GitLab's
+    /// `[skip ci]`, keeps the store's writes from running it.
+    ///
+    /// # Errors
+    ///
+    /// Where `message` is blank, which a commit's message may not be.
+    pub fn message(mut self, message: &str) -> Result<Self, StoreError> {
+        if message.trim().is_empty() {
+            return Err(StoreError::refused("a commit's message is empty"));
+        }
+        message.clone_into(&mut self.message);
+        Ok(self)
+    }
+
+    /// The file at `path`, its stamp read, where there is one.
+    async fn held(&self, path: &str) -> Result<Option<(Stamped, Revision)>, StoreError> {
+        let flow = self.repository.file(&self.branch, path).map_err(failed)?;
+        let Some(file) = run(flow, &self.http).await.map_err(failed)? else {
+            return Ok(None);
+        };
+        let revision = file.revision().clone();
+        Ok(Some((read(file.into_content())?, revision)))
+    }
+
+    /// Reads the branch where it was not found yet.
+    ///
+    /// # Errors
+    ///
+    /// Where it is not there, or the forge does not answer.
+    async fn found(&self) -> Result<(), StoreError> {
+        if self.found.load(Ordering::Acquire) {
+            return Ok(());
+        }
+        let flow = self.repository.branch(&self.branch).map_err(failed)?;
+        if run(flow, &self.http).await.map_err(failed)?.is_none() {
+            return Err(StoreError::refused(
+                "the store's branch is not there, or the token is not shown it",
+            ));
+        }
+        self.found.store(true, Ordering::Release);
+        Ok(())
+    }
+
+    /// Writes `change`, which names the revision each file was read at.
+    /// Answers whether the forge took it: not where it refused it as a
+    /// conflict, or as naming what is not there, which a file deleted since
+    /// it was read is.
+    async fn wrote(&self, change: &Change) -> Result<bool, StoreError> {
+        let flow: Committing = self
+            .repository
+            .commit_files(&self.branch, change)
+            .map_err(failed)?;
+        match run(flow, &self.http).await {
+            Ok(_) => Ok(true),
+            Err(error) if matches!(error.reason(), Kind::Conflict | Kind::Missing) => {
+                self.found.store(false, Ordering::Release);
+                Ok(false)
+            }
+            Err(error) => Err(failed(error)),
+        }
+    }
+
+    /// Writes what `write` makes of the file at `path` as it is held, its
+    /// stamp and its revision, where `write` makes a change of it: tried
+    /// again while the forge refuses it and the file still holds what was
+    /// read. Answers what `write` answered with, or nothing where it made no
+    /// change.
+    async fn tried<T>(
+        &self,
+        path: &str,
+        write: impl Fn(Option<Held>) -> Result<Option<(Change, T)>, StoreError>,
+    ) -> Result<Option<T>, StoreError> {
+        for _ in 0..MOST_TRIES {
+            self.found().await?;
+            let held = self.held(path).await?.map(|(stamped, revision)| Held {
+                stamp: stamped.versionstamp,
+                revision,
+            });
+            let Some((change, answer)) = write(held)? else {
+                return Ok(None);
+            };
+            if self.wrote(&change).await? {
+                return Ok(Some(answer));
+            }
+        }
+        Err(StoreError::unavailable(format_args!(
+            "the forge refused a write {MOST_TRIES} times while the file held what it expected"
+        )))
+    }
+}
+
+impl<H, R> fmt::Debug for BranchKv<H, R> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("BranchKv")
+            .field("forge", &self.repository.forge())
+            .field("repository", &self.repository.path())
+            .field("branch", &self.branch)
+            .field("root", &self.root)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<H: Http, R: Random> Kv for BranchKv<H, R> {
+    async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+        let path = path(&self.root, key)?;
+        Ok(self.held(&path).await?.map(|(stamped, _)| stamped))
+    }
+
+    async fn set_if(
+        &self,
+        key: &[String],
+        value: Vec<u8>,
+        expected: Option<Versionstamp>,
+    ) -> Result<Option<Versionstamp>, StoreError> {
+        let path = path(&self.root, key)?;
+        let message = self.message.as_str();
+        self.tried(&path, |held| {
+            let change = Change::new(message);
+            let (change, stamp) = match (held, &expected) {
+                (None, None) => {
+                    // Drawn for each try, so no two files a write made are
+                    // the same.
+                    let stamp = drawn(&self.random)?;
+                    (change.create(&path, written(&stamp, &value)), stamp)
+                }
+                (Some(held), Some(expected)) if held.stamp == *expected => {
+                    let stamp = drawn(&self.random)?;
+                    let content = written(&stamp, &value);
+                    (change.update(&path, content, held.revision), stamp)
+                }
+                _ => return Ok(None),
+            };
+            Ok(Some((change, Versionstamp(stamp))))
+        })
+        .await
+    }
+
+    async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
+        let path = path(&self.root, key)?;
+        let message = self.message.as_str();
+        let deleted = self
+            .tried(&path, |held| {
+                let held = held.filter(|held| held.stamp == expected);
+                Ok(held.map(|held| (Change::new(message).delete(&path, held.revision), ())))
+            })
+            .await?;
+        Ok(deleted.is_some())
+    }
+
+    async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
+        let below = directory(&self.root, prefix)?;
+        let tree = self
+            .repository
+            .tree(
+                &self.branch,
+                Some(below.as_str()).filter(|below| !below.is_empty()),
+            )
+            .map_err(failed)?;
+        let Some(listed) = run(tree, &self.http).await.map_err(failed)? else {
+            return Ok(Vec::new());
+        };
+        if !listed.whole() {
+            return Err(StoreError::refused(
+                "the tree below the prefix is longer than is read: raise the API's limits",
+            ));
+        }
+        let mut pairs = Vec::new();
+        for entry in listed.items() {
+            let Some(key) = key_of(&self.root, entry.path()) else {
+                continue;
+            };
+            if entry.kind() != EntryKind::File || key.len() <= prefix.len() {
+                continue;
+            }
+            // A file deleted since the tree was read is passed over.
+            if let Some((stamped, _)) = self.held(entry.path()).await? {
+                pairs.push(Pair {
+                    key,
+                    value: stamped.value,
+                });
+            }
+        }
+        Ok(pairs)
+    }
+}
+
+/// What the store says of what the forge answered: unavailable where it may
+/// answer otherwise later, as where nothing answered, its rate limit was
+/// reached or it failed itself, and refused where it would refuse again.
+fn failed(error: Error) -> StoreError {
+    let later = match error.reason() {
+        Kind::Unanswered(kind) => kind != UnansweredKind::Refused,
+        Kind::RateLimited => true,
+        _ => error.status().is_some_and(|status| status >= 500),
+    };
+    if later {
+        StoreError::unavailable(error)
+    } else {
+        StoreError::refused(error)
+    }
+}
+
+#[cfg(test)]
+mod tests;

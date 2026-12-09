@@ -1,0 +1,59 @@
+//! What a file of the store holds: the write stamp of the write that made
+//! it, on a line of its own, then the value as it was given.
+
+use lunarlight_rand::Random;
+use lunarlight_store::{Stamped, StoreError, Versionstamp};
+
+/// How many random bytes a stamp is drawn from: enough that no two writes,
+/// of any number, draw the same.
+const DRAWN: usize = 16;
+
+/// How many bytes a stamp is written in: two hexadecimal digits for each it
+/// was drawn from.
+const WRITTEN: usize = DRAWN * 2;
+
+/// A stamp no earlier write drew, written in lower-case hexadecimal.
+///
+/// # Errors
+///
+/// Where the host has no randomness to give, which may pass.
+pub(crate) fn drawn(random: &impl Random) -> Result<String, StoreError> {
+    let bytes = random.bytes(DRAWN).map_err(StoreError::unavailable)?;
+    Ok(base16ct::lower::encode_string(&bytes))
+}
+
+/// The file that holds `value`, written with `stamp`.
+pub(crate) fn written(stamp: &str, value: &[u8]) -> Vec<u8> {
+    [stamp.as_bytes(), b"\n", value].concat()
+}
+
+/// The value the file `content` holds, and its stamp.
+///
+/// # Errors
+///
+/// Where the file is not one this store wrote: what another wrote at a key's
+/// path is refused, not taken for a value.
+pub(crate) fn read(mut content: Vec<u8>) -> Result<Stamped, StoreError> {
+    let stamped = content.get(..=WRITTEN).is_some_and(|head| {
+        let (stamp, line) = head.split_at(WRITTEN);
+        line == b"\n"
+            && stamp
+                .iter()
+                .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+    });
+    if !stamped {
+        return Err(StoreError::refused(
+            "a file at a key's path holds no write stamp: the store did not write it",
+        ));
+    }
+    let value = content.split_off(WRITTEN.saturating_add(1));
+    content.truncate(WRITTEN);
+    let stamp = String::from_utf8(content).map_err(StoreError::refused)?;
+    Ok(Stamped {
+        value,
+        versionstamp: Versionstamp(stamp),
+    })
+}
+
+#[cfg(test)]
+mod tests;

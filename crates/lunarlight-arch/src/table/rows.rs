@@ -222,6 +222,9 @@ pub(super) const ROWS: &[Component] = &[
         Layer::Edges,
         "lunarlight-store",
     ),
+    // A branch on GitHub, GitLab or Forgejo, written through `forge`'s
+    // requests, each file stamped so its compare-and-set holds.
+    adapter("lunarlight-store-forge", Layer::Edges, "lunarlight-store"),
     adapter(
         "lunarlight-store-postgres",
         Layer::Edges,

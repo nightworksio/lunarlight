@@ -1600,6 +1600,7 @@ dependencies = [
  "lunarlight-store-deno-kv",
  "lunarlight-store-durable-object",
  "lunarlight-store-dynamodb",
+ "lunarlight-store-forge",
  "lunarlight-store-js",
  "lunarlight-store-postgres",
  "lunarlight-store-spin",
@@ -2382,6 +2383,23 @@ dependencies = [
  "lunarlight-testkit",
  "serde_json",
  "tokio",
+]
+
+[[package]]
+name = "lunarlight-store-forge"
+version = "0.0.0"
+dependencies = [
+ "base16ct",
+ "base64 0.23.1",
+ "lunarlight-forge",
+ "lunarlight-http",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "lunarlight-store",
+ "lunarlight-testkit",
+ "serde_json",
+ "tokio",
+ "url",
 ]
 
 [[package]]
