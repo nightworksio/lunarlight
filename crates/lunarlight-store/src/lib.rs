@@ -20,6 +20,9 @@
 //!   however many copies of the program start together.
 //! - [`StoreError`], why either port did not do what it was asked, and
 //!   [`RecordError`], why a record was not read or changed.
+//! - [`sqlite`], which of SQLite's failures may work the next time, and
+//!   which say what they say about the table alone, by a code's number and
+//!   by its name, for every backend over SQLite to read alike.
 //!
 //! What a store holds is its application's, and may be a credential or a
 //! person's address. So no value prints itself: the `Debug` of everything that
@@ -59,6 +62,7 @@ mod records;
 #[cfg(feature = "seal")]
 mod seal;
 mod sql;
+pub mod sqlite;
 
 #[cfg(test)]
 mod testing;
