@@ -242,6 +242,8 @@ test('a request date is read as RFC 2822 writes it, and written as HTTP writes o
 test('an id is taken only as the URL parser writes it, and a host only as a name', () => {
     const ids = new Ids();
     expect(ids.origin('https://xn--caf-dma.example/a?b=c#d')).toBe('https://xn--caf-dma.example');
+    const longest = `https://${'a'.repeat(63)}.example`;
+    expect(ids.origin(`${longest}/`)).toBe(longest);
     const any = new Ids(true, true);
     expect(any.origin('http://a.example:8080/')).toBe('http://a.example:8080');
     expect(ids.origin('https://a.example:8443/')).toBeUndefined();
@@ -259,6 +261,11 @@ test('an id is taken only as the URL parser writes it, and a host only as a name
         'https://10.0.0.1/',
         'https://[::1]/',
         'https://a.example./',
+        'https://a_b.example/',
+        'https://-a.example/',
+        'https://a-.example/',
+        `https://${'a'.repeat(64)}.example/`,
+        `https://${'a.'.repeat(127)}a/`,
         'not a url',
     ]) {
         expect(any.origin(wrong), wrong).toBeUndefined();
