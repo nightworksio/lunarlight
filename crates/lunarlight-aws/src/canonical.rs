@@ -8,6 +8,8 @@
 
 use url::Url;
 
+use lunarlight_http::percent::{self, Kept};
+
 use crate::error::Error;
 
 /// What a request's URL says that is signed: the host the client sends, and
@@ -52,42 +54,14 @@ pub(crate) fn target(url: &str) -> Result<Target<'_>, Error> {
 /// `bytes` with every byte that is not unreserved written as `%` and two
 /// capital hexadecimal digits, as RFC 3986 and AWS write them.
 pub(crate) fn encoded(bytes: &[u8]) -> String {
-    const DIGITS: &[u8; 16] = b"0123456789ABCDEF";
-    let mut text = String::with_capacity(bytes.len());
-    for &byte in bytes {
-        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
-            text.push(char::from(byte));
-        } else {
-            let digit = |at: u8| DIGITS.get(usize::from(at)).copied().map_or('0', char::from);
-            text.extend(['%', digit(byte >> 4), digit(byte & 0x0f)]);
-        }
-    }
-    text
+    percent::encode(bytes, Kept::UNRESERVED)
 }
 
 /// `text` with every `%` and two hexadecimal digits read as the byte they
 /// write. A `%` that is not followed by two is itself, and `+` is a plus:
 /// AWS reads neither as anything else.
 pub(crate) fn decoded(text: &str) -> Vec<u8> {
-    let hex = |byte: u8| {
-        char::from(byte)
-            .to_digit(16)
-            .and_then(|digit| u8::try_from(digit).ok())
-    };
-    let mut bytes = Vec::with_capacity(text.len());
-    let mut rest = text.as_bytes();
-    while let Some((&byte, after)) = rest.split_first() {
-        let written = match after {
-            [high, low, more @ ..] if byte == b'%' => hex(*high)
-                .zip(hex(*low))
-                .map(|(high, low)| ((high << 4) | low, more)),
-            _ => None,
-        };
-        let (byte, more) = written.unwrap_or((byte, after));
-        bytes.push(byte);
-        rest = more;
-    }
-    bytes
+    percent::decode(text)
 }
 
 /// A segment of a path, as it is signed: read, and written again once, or
