@@ -95,17 +95,6 @@
 //! so no vector expects what the library under test made itself.
 
 #[cfg(test)]
-mod directory {
-    //! `vectors/signature/`, read when the test runs.
-
-    /// Every vector of `vectors/signature/`, in the order of their cases.
-    pub(crate) fn vectors() -> Vec<(String, String)> {
-        let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/signature");
-        lunarlight_testkit::vectors::read(directory).unwrap()
-    }
-}
-
-#[cfg(test)]
 mod runner {
     use std::fmt::Write as _;
 
@@ -128,10 +117,8 @@ mod runner {
     use lunarlight_signature::proof;
     use lunarlight_testkit::FakeClock;
     use lunarlight_testkit::FakeRandom;
-    use lunarlight_testkit::vectors::answer_every;
+    use lunarlight_testkit::vectors::Vector;
     use serde_json::{Value, json};
-
-    use super::directory;
 
     fn text(value: &Value) -> &str {
         value.as_str().unwrap()
@@ -571,15 +558,11 @@ mod runner {
 
     #[test]
     fn every_vector_is_answered_as_it_expects() {
-        let cases = directory::vectors()
-            .into_iter()
-            .map(|(path, text)| (path.clone(), (path, text)));
-        answer_every(cases, |(path, text)| {
-            let vector: Value = serde_json::from_str(&text).unwrap();
-            assert_eq!(vector["component"], "signature");
-            assert_eq!(vector["case"], path.as_str());
-            (vector["expect"].clone(), answer(&path, &vector["input"]))
-        })
+        lunarlight_testkit::vectors::answer_vectors(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/signature"),
+            "signature",
+            |vector: Vector| (vector.expect, answer(&vector.case, &vector.input)),
+        )
         .unwrap();
     }
 }

@@ -48,7 +48,7 @@ hmac.workspace = true
 lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "ed25519", "rsa"] }
 # Every vector answered, and every wrong answer named at once, and a clock
 # that stands still.
-lunarlight-testkit = { workspace = true, features = ["clock", "rand"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "rand", "vectors"] }
 serde_json.workspace = true
 
 [lints]
