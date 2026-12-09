@@ -1,0 +1,303 @@
+//! The rows of [`super::COMPONENTS`], one for every crate, kept apart from
+//! the lists the rules read beside them.
+
+use super::{
+    BRIDGE, CASSETTE, Component, Layer, PORT, PROBLEM, STORE_JS, TESTKIT, UMBRELLA, adapter,
+    ambient, core, harness,
+};
+use crate::layout::{Bans, Role, Row};
+
+/// Every crate of the root workspace and of each of [`super::WORKSPACES`].
+/// A crate that is not listed here fails the placement rule, and so does a
+/// row whose crate no longer exists.
+pub(super) const ROWS: &[Component] = &[
+    // The environment-backed `Secrets` reads the environment and the files
+    // it names. Its port is written by `port`, a sideways edge SPEC 2.2
+    // lists.
+    Component {
+        siblings: &[PORT],
+        ..ambient(
+            "lunarlight-secret",
+            Layer::Base,
+            &["std::env::vars_os", "std::fs::read_to_string"],
+        )
+    },
+    // The system clock reads the host's time. Its ports are written by
+    // `port` in the same way.
+    Component {
+        siblings: &[PORT],
+        ..ambient(
+            "lunarlight-clock",
+            Layer::Base,
+            &["std::time::SystemTime::now"],
+        )
+    },
+    // The system source of random bytes asks the host through getrandom,
+    // which the workspace's file does not ban. Its port is written by
+    // `port` in the same way.
+    Component {
+        siblings: &[PORT],
+        ..core("lunarlight-rand", Layer::Base)
+    },
+    core("lunarlight-lines", Layer::Base),
+    core("lunarlight-glob", Layer::Base),
+    // Text from elsewhere, written so that a terminal or a log shows what it
+    // is. Its lines end where `lines` ends them, a sideways edge SPEC 2.2
+    // lists: `lines` names nothing, so no circle can close through it.
+    Component {
+        siblings: &["lunarlight-lines"],
+        ..core("lunarlight-shown", Layer::Base)
+    },
+    // How long to wait before trying again, and the share of a wait a draw
+    // moves it by. It names nothing: the caller brings the draw.
+    core("lunarlight-backoff", Layer::Base),
+    // The plumbing every port has: the boxed future, the twin and the
+    // forwards, written by one declarative macro. It names nothing, so the
+    // ports of its own layer are written with it.
+    core(PORT, Layer::Base),
+    Component {
+        // `http` converts its error into a `Problem` behind its `problem`
+        // feature, a sideways edge SPEC 2.2 lists.
+        siblings: &[PROBLEM],
+        ..core("lunarlight-http", Layer::Values)
+    },
+    core(PROBLEM, Layer::Values),
+    Component {
+        // `locale` converts its error in the same way, behind the same
+        // feature.
+        siblings: &[PROBLEM],
+        ..core("lunarlight-locale", Layer::Values)
+    },
+    Component {
+        // `xml` converts its error in the same way, behind the same feature.
+        siblings: &[PROBLEM],
+        ..core("lunarlight-xml", Layer::Values)
+    },
+    Component {
+        // `json` converts its error in the same way, behind the same feature.
+        siblings: &[PROBLEM],
+        ..core("lunarlight-json", Layer::Values)
+    },
+    Component {
+        // `yaml` converts its error in the same way, behind the same feature.
+        siblings: &[PROBLEM],
+        ..core("lunarlight-yaml", Layer::Values)
+    },
+    Component {
+        // `crypto` converts its errors in the same way, behind the same
+        // feature. Its vectors are answered through its pure-Rust adapter,
+        // which only its tests can name: the adapter is built on `crypto`,
+        // and cargo takes that circle from a dev-dependency alone.
+        siblings: &[PROBLEM, "lunarlight-crypto-rustcrypto"],
+        ..core("lunarlight-crypto", Layer::Values)
+    },
+    // Server-Sent Events, read, written and resumed. It names nothing but
+    // `problem`, behind the same feature.
+    Component {
+        siblings: &[PROBLEM],
+        ..core("lunarlight-sse", Layer::Values)
+    },
+    // Versions of four schemes, read and ordered. It names nothing but
+    // `problem`, behind the same feature.
+    Component {
+        siblings: &[PROBLEM],
+        ..core("lunarlight-version", Layer::Values)
+    },
+    // Cron expressions and quiet hours on a zone's wall clock, over `jiff`
+    // and `clock`'s port. It names nothing else but `problem`, behind the
+    // same feature.
+    Component {
+        siblings: &[PROBLEM],
+        ..core("lunarlight-schedule", Layer::Values)
+    },
+    // What a code generator writes for each language: names, string
+    // literals, and lines with doc comments. It names nothing but `shown`,
+    // in the layer below, for the characters it escapes.
+    core("lunarlight-codegen", Layer::Values),
+    // Signing, verifying and sealing in pure Rust. The libraries it does
+    // them with stay out of `crypto`, and out of the list of what a core
+    // crate of the layer may name. It needs no runtime and no C compiler,
+    // so it builds for both wasm32 targets, beneath every core crate that
+    // names it.
+    Row::new(
+        "lunarlight-crypto-rustcrypto",
+        Layer::Values,
+        Role::Adapter {
+            of: "lunarlight-crypto",
+        },
+    ),
+    core("lunarlight-redact", Layer::Engines),
+    core("lunarlight-webhook", Layer::Engines),
+    core("lunarlight-statement", Layer::Engines),
+    core("lunarlight-messageformat", Layer::Engines),
+    core("lunarlight-facts", Layer::Engines),
+    core("lunarlight-markdown", Layer::Engines),
+    // AWS's signatures and endpoints, over `http`'s request.
+    core("lunarlight-aws", Layer::Engines),
+    core("lunarlight-feed", Layer::Engines),
+    // Signatures that travel with a message, over `http`'s structured
+    // fields and `json`'s canonical form.
+    core("lunarlight-signature", Layer::Engines),
+    // OAuth 2.0 token requests and their answers, over `http`'s request
+    // and response and `crypto`'s signer.
+    core("lunarlight-oauth", Layer::Engines),
+    // A CODEOWNERS file as each forge reads it, over `glob`.
+    core("lunarlight-codeowners", Layer::Engines),
+    // HLS playlists read, their addresses resolved and rewritten, over
+    // `lines` and `secret`.
+    core("lunarlight-hls", Layer::Engines),
+    // Which CI a job runs in, and what it writes to the CI's log.
+    core("lunarlight-ci", Layer::Engines),
+    // The OCI Distribution API as requests and answers, over `http`'s
+    // request and challenges, with a tag read by `version`.
+    core("lunarlight-oci", Layer::Engines),
+    // Mail as values: messages written as RFC 5322 writes them, and an
+    // SMTP dialogue that sends and reads bytes it is handed.
+    core("lunarlight-mail", Layer::Engines),
+    // Discord's Gateway and Slack's Socket Mode as sessions that do no I/O,
+    // over `http`'s request and response and `json`'s reader.
+    core("lunarlight-gateway", Layer::Engines),
+    // GitHub's, GitLab's and Forgejo's REST APIs as requests and answers,
+    // over `http`'s request, response and links.
+    core("lunarlight-forge", Layer::Engines),
+    // Files other programs own, edited a value at a time: `.env` and INI
+    // files, regions and a marker of whose a file is, and a value at a
+    // dotted path in YAML through `yaml`'s edits.
+    core("lunarlight-config", Layer::Engines),
+    core("lunarlight-egress", Layer::Edges),
+    adapter(
+        "lunarlight-egress-reqwest",
+        Layer::Edges,
+        "lunarlight-egress",
+    ),
+    adapter("lunarlight-egress-fetch", Layer::Edges, "lunarlight-egress"),
+    adapter("lunarlight-egress-spin", Layer::Edges, "lunarlight-egress"),
+    core("lunarlight-pace", Layer::Edges),
+    core("lunarlight-store", Layer::Edges),
+    // What the backends behind a JavaScript binding share, out of the port
+    // crate so that a change to it is no change to the ports. It reaches
+    // nothing the workspace bans, and names `js-sys` and `wasm-bindgen` on
+    // wasm32-unknown-unknown alone.
+    Row::new(
+        STORE_JS,
+        Layer::Edges,
+        Role::Adapter {
+            of: "lunarlight-store",
+        },
+    ),
+    // The three backends behind a JavaScript binding are written with it.
+    Component {
+        siblings: &[STORE_JS],
+        ..adapter("lunarlight-store-d1", Layer::Edges, "lunarlight-store")
+    },
+    Component {
+        siblings: &[STORE_JS],
+        ..adapter("lunarlight-store-deno-kv", Layer::Edges, "lunarlight-store")
+    },
+    Component {
+        siblings: &[STORE_JS],
+        ..adapter(
+            "lunarlight-store-durable-object",
+            Layer::Edges,
+            "lunarlight-store",
+        )
+    },
+    adapter(
+        "lunarlight-store-dynamodb",
+        Layer::Edges,
+        "lunarlight-store",
+    ),
+    adapter(
+        "lunarlight-store-postgres",
+        Layer::Edges,
+        "lunarlight-store",
+    ),
+    adapter("lunarlight-store-spin", Layer::Edges, "lunarlight-store"),
+    adapter("lunarlight-store-sqlite", Layer::Edges, "lunarlight-store"),
+    // A workspace of its own, `standalone/lunarlight-store-fastly-kv`:
+    // Fastly's library brings second versions of crates the root's lockfile
+    // holds one of.
+    adapter(
+        "lunarlight-store-fastly-kv",
+        Layer::Edges,
+        "lunarlight-store",
+    ),
+    // Files below a directory: the port and the rules of its paths, which
+    // name `glob` for whether a path stays below its root.
+    core("lunarlight-files", Layer::Edges),
+    // The files port over the host's file system, through the directory-handle
+    // calls on Unix.
+    adapter("lunarlight-files-std", Layer::Edges, "lunarlight-files"),
+    // ActivityPub's documents, inbox checks and deliveries, over
+    // `signature`'s `cavage`, which is an engine, so it stands above them.
+    core("lunarlight-activitypub", Layer::Edges),
+    // The golden files: a fixture directory is listed and read, an opt-in
+    // variable asks for the goldens to be written again, and the tests make
+    // their own directories to read. Its fake bucket is the host's store a
+    // test of the Spin backend runs over, so it names that adapter, behind
+    // its `store-spin` feature: a fake of what an adapter is built on is
+    // written against the adapter's own trait.
+    Component {
+        adapters: &["lunarlight-store-spin"],
+        ..ambient(
+            TESTKIT,
+            Layer::Proof,
+            &[
+                "std::env::var_os",
+                "std::fs::read",
+                "std::fs::read_dir",
+                "std::fs::write",
+                "std::fs::create_dir_all",
+            ],
+        )
+    },
+    core(CASSETTE, Layer::Proof),
+    core("lunarlight-doctor", Layer::Proof),
+    // The engines as a PHP extension: glue to PHP through ext-php-rs, built
+    // against a PHP and run there by its own step. A workspace of its own,
+    // `bindings/php`, which the architecture tests read beside this one. The
+    // one crate that may hold `unsafe` (SPEC 2.1, principle 6), each block
+    // under its reason.
+    // Its README says how it is built and loaded, which is written by hand.
+    Component {
+        unsafe_allowed: true,
+        readme_by_hand: true,
+        ..Row::new("lunarlight-php", Layer::Bindings, Role::Host)
+    },
+    // The engines as one surface of JSON and bytes, which a binding to any
+    // other language is a layer over. Plain Rust, built and tested with the
+    // workspace on the host, and its README is its crate doc.
+    Row::new(BRIDGE, Layer::Bindings, Role::Host),
+    // The engines as one WebAssembly module: glue to a JavaScript host,
+    // built and run there by its own step rather than as a core crate.
+    // Its README is written by hand, as the PHP extension's is. It reaches
+    // every engine through the bridge, a binding of its own layer.
+    Component {
+        siblings: &[BRIDGE],
+        readme_by_hand: true,
+        ..Row::new("lunarlight-wasm", Layer::Bindings, Role::Host)
+    },
+    // The fuzz targets, the workspace `fuzz`: each reports a fault by
+    // reaching a panic, so the ban on stopping the process is not theirs.
+    // Every component in one dependency, each behind a feature of its short
+    // name. It holds no code, and its README is its crate doc. It reaches
+    // the runtimes its adapters do, so it is no core crate: its layer
+    // features build for wasm32, and `umbrella` holds what it names.
+    Row::new(UMBRELLA, Layer::Umbrella, Role::Host),
+    Component {
+        stops_allowed: true,
+        ..harness("lunarlight-fuzz")
+    },
+    // The programs that answer for the Rust crate, so that the tests of a
+    // TypeScript package can hold their own answers against them. Each is a
+    // workspace of its own, built by nothing but its script.
+    harness("lunarlight-problem-probe"),
+    harness("lunarlight-redact-probe"),
+    Component {
+        // It reads the manifests and the sources from disk. Its README says
+        // how another workspace takes it, which is written by hand.
+        bans: Bans::Own,
+        readme_by_hand: true,
+        ..Row::new("lunarlight-arch", Layer::Tooling, Role::Tooling)
+    },
+];
