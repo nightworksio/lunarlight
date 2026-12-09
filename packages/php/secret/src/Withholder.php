@@ -342,7 +342,12 @@ final readonly class Withholder
      */
     private function joined(#[SensitiveParameter] string $token): ?string
     {
-        $separators = array_filter([strpos($token, ':'), strpos($token, '=')], is_int(...));
+        $separators = [];
+        foreach ([strpos($token, ':'), strpos($token, '=')] as $separator) {
+            if ($separator !== false) {
+                $separators[] = $separator;
+            }
+        }
         sort($separators);
         foreach ($separators as $at) {
             $name = substr($token, 0, $at);
