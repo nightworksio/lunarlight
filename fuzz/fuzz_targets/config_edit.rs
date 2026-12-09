@@ -7,6 +7,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
+use lunarlight_config::ini::Value;
 use lunarlight_config::{Dotenv, Ini, Limits, Marker, Regions, Standing};
 
 /// Values that each writer writes in its own way, or not at all.
@@ -33,7 +34,9 @@ fuzz_target!(|data: &[u8]| {
     let value = VALUES[usize::from(choice) % VALUES.len()];
     dotenv(text, limits, which, value);
     ini(text, limits, which, value);
-    let regions = Regions::new("# >>> fuzz: ", "# <<< fuzz: ").expect("the marks are apart");
+    let regions = Regions::new("# >>> fuzz: ", "# <<< fuzz: ")
+        .expect("the marks are apart")
+        .limits(limits);
     if let Ok(put) = regions.put(text, "owner", value) {
         let held = regions
             .within(&put, "owner")
@@ -111,7 +114,7 @@ fn ini(text: &str, limits: Limits, which: u8, value: &str) {
     if set.set(section.as_deref(), &key, value).is_ok() {
         assert_eq!(
             set.get(section.as_deref(), &key),
-            Some(value),
+            Some(&Value::Text(value.to_owned())),
             "a value set reads back"
         );
         for (other_section, other) in &settings {
