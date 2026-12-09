@@ -28,7 +28,7 @@ use SensitiveParameter;
 final class Outbox
 {
     /** The most bytes of an inbox's answer read: only its status and its headers are used. */
-    public const int MOST_ANSWER = 65_536;
+    public const int MOST_ANSWER_BYTES = 65_536;
 
     /**
      * The request delivering `activity`, an activity's JSON, to `inbox`, saying it is sent by
@@ -54,7 +54,7 @@ final class Outbox
             $inbox,
             [['Content-Type', SecretText::of(Media::ACTIVITY_JSON)], ['User-Agent', SecretText::of($agent)]],
             $activity,
-            self::MOST_ANSWER,
+            self::MOST_ANSWER_BYTES,
         );
     }
 

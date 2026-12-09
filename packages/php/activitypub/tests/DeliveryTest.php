@@ -325,7 +325,7 @@ final class DeliveryTest extends TestCase
         );
         self::assertSame(new Rules()->limits->bytes, Fetch::request(self::ACTOR, new Rules(), 'a')->mostBytes);
         self::assertSame(
-            Outbox::MOST_ANSWER,
+            Outbox::MOST_ANSWER_BYTES,
             Outbox::delivery('https://inbox.example/inbox', '{}', new Ids(), 'a')->mostBytes,
         );
     }
