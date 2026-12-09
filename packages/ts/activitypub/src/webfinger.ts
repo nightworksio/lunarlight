@@ -6,12 +6,12 @@
 // named by its owner's domain and served by another, so nothing here holds the two to one origin:
 // the actor's document is fetched next, and its id must be the URL it is fetched from.
 
-import { lossy, lower, utf8 } from '@nightworksio/lunarlight-bytes';
+import { lower, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     HostName,
     type HttpRequest,
     type MediaReading,
-    percentDecode,
+    formFields,
     percentForm,
 } from '@nightworksio/lunarlight-http';
 import { SecretText } from '@nightworksio/lunarlight-secret';
@@ -138,11 +138,6 @@ export class Resource {
     }
 }
 
-/** `text` as a form's query is read: a `+` is a space, an escape its byte, and bytes that are no UTF-8 as U+FFFD. */
-function unformed(text: string): string {
-    return lossy(percentDecode(text.replaceAll('+', ' ')));
-}
-
 /**
  * The request asking the host of `resource` about it, for the links of `rels` alone where any are
  * named, saying it is sent by `agent`, and reading no more of the answer than `limits` read.
@@ -184,13 +179,7 @@ export interface Asked {
 export function asked(query: string): Asked {
     const resources: string[] = [];
     const rels: string[] = [];
-    for (const pair of query.split('&')) {
-        if (pair === '') {
-            continue;
-        }
-        const at = pair.indexOf('=');
-        const key = unformed(at < 0 ? pair : pair.slice(0, at));
-        const value = unformed(at < 0 ? '' : pair.slice(at + 1));
+    for (const [key, value] of formFields(query)) {
         if (key === 'resource') {
             resources.push(value);
         } else if (key === 'rel') {
