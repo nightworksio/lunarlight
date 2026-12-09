@@ -22,14 +22,10 @@ if [[ ",${features}," == *,guard,* ]]; then
 fi
 
 here="$(cd "$(dirname "$0")" && pwd)"
-if ! command -v php-config > /dev/null; then
-  echo "php: php-config is not on the PATH; install PHP 8.4 or later with its development files" >&2
-  exit 1
-fi
-if [[ "$(uname)" == Darwin && -z "${DYLD_FALLBACK_LIBRARY_PATH:-}" ]]; then
-  DYLD_FALLBACK_LIBRARY_PATH="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib"
-  export DYLD_FALLBACK_LIBRARY_PATH
-fi
+# shellcheck source=toolchain.sh
+. "$(dirname "$0")/toolchain.sh"
+needs_php_config
+finds_libclang
 
 cargo build --locked --release --manifest-path "${here}/Cargo.toml" \
   --no-default-features --features "$features" >&2

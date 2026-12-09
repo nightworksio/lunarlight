@@ -1,0 +1,3 @@
+# A file one script sources is read with it, from where the script is.
+external-sources=true
+source-path=SCRIPTDIR

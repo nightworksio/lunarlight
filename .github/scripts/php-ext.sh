@@ -18,10 +18,9 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
-if [[ "$(uname)" == Darwin && -z "${DYLD_FALLBACK_LIBRARY_PATH:-}" ]]; then
-  DYLD_FALLBACK_LIBRARY_PATH="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib"
-  export DYLD_FALLBACK_LIBRARY_PATH
-fi
+# shellcheck source=../../bindings/php/toolchain.sh
+. bindings/php/toolchain.sh
+finds_libclang
 manifest=(--manifest-path bindings/php/Cargo.toml)
 
 step() {
