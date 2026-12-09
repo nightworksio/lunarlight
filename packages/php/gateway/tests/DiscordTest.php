@@ -196,6 +196,10 @@ final class DiscordTest extends TestCase
         );
         self::assertStringNotContainsString('session"', print_r($resumable, true));
         self::assertStringNotContainsString("'session'", var_export($resumable->__debugInfo(), true));
+        self::assertSame(
+            'Resumable { id: [REDACTED], sequence: 3, url: Some("wss://resume.discord.gg/?x=\\\\y") }',
+            (string) new Resumable(Secret::of('s'), 3, 'wss://resume.discord.gg/?x=\\y'),
+        );
         $bare = new Resumable(Secret::of('s'), 2);
         self::assertSame(
             [

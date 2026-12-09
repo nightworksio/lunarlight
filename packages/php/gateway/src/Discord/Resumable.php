@@ -6,6 +6,7 @@ namespace Lunarlight\Gateway\Discord;
 
 use JsonSerializable;
 use LogicException;
+use Lunarlight\Bytes\Text;
 use Lunarlight\Gateway\GatewayError;
 use Lunarlight\Gateway\Internal\Address;
 use Lunarlight\Gateway\Kind;
@@ -78,7 +79,7 @@ final readonly class Resumable implements JsonSerializable, Stringable
         $url = $this->url();
 
         return "Resumable { id: {$this->sessionId->redacted()}, sequence: {$this->sequence}, url: "
-            . ($url === null ? 'None' : "Some(\"{$url}\")") . ' }';
+            . ($url === null ? 'None' : 'Some(' . Text::debugQuoted($url) . ')') . ' }';
     }
 
     /**
