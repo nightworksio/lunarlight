@@ -114,3 +114,13 @@ description = "JWS compact tokens in crypto's vectors"
 condition = "AND"
 targetRules = ["generic-api-key", "jwt"]
 paths = ['''^vectors/crypto/jws/[a-z0-9-]+\.json$''']
+
+# mail's vendors tests: Resend's own example of an answer to a refused key,
+# which quotes a made-up key of letters and digits in order. The test
+# asserts the quote is withheld.
+[[allowlists]]
+description = "Resend's example key, letters and digits in order, in mail's vendors tests"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^crates/lunarlight-mail/src/vendors/tests/answer\.rs$''', '''^packages/ts/mail/test/vendors\.test\.ts$''']
+regexes = ['''^api_key=re_123456789abcdefghijklmnopqrstu$''']
