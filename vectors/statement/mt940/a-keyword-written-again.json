@@ -1,0 +1,70 @@
+{
+  "component": "statement",
+  "case": "mt940/a-keyword-written-again",
+  "input": {
+    "op": "read",
+    "format": "mt940",
+    "file": "a-keyword-written-again.mt940",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": {
+          "currency": null,
+          "number": "NL45LUNA0000000001"
+        },
+        "closing": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 99745
+          },
+          "date": "2026-04-30"
+        },
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -255
+            },
+            "bank_reference": "B260430000000004",
+            "booked": "2026-04-30",
+            "counterparty": {
+              "account": null,
+              "bic": null,
+              "name": "Bakkerij Het Zoete Broodje"
+            },
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": "NTRF",
+            "raw": {
+              "MREF": "M1",
+              "SVWZ": "second",
+              "customer_reference": "NONREF",
+              "gvc": "166",
+              "narrative": "166?20EREF+E1+SVWZ+first?21+SVWZ+second+MREF+M1+EREF+\n?32Bakkerij Het Zoete Broodje",
+              "status": "D"
+            },
+            "remittance": "second",
+            "settled": null,
+            "value_date": "2026-04-30"
+          }
+        ],
+        "id": "STMT20260430",
+        "opening": {
+          "amount": {
+            "currency": "EUR",
+            "minor": 100000
+          },
+          "date": "2026-04-01"
+        },
+        "period": {
+          "from": "2026-04-01",
+          "to": "2026-04-30"
+        },
+        "remarks": [],
+        "sequence": "4/1"
+      }
+    ]
+  }
+}

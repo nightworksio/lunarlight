@@ -103,7 +103,7 @@
         <NtryDtls>
           <TxDtls>
             <RltdPties>
-              <Cdtr><Nm>Fietsenwinkel Trapper</Nm></Cdtr>
+              <Cdtr><Nm>Fietsenwinkel Trapper</Nm><Pty><Nm>Trapper Rijwielen</Nm></Pty></Cdtr>
               <CdtrAcct><Id><Othr><Id>TERMINAL-00417</Id></Othr></Id></CdtrAcct>
             </RltdPties>
             <RmtInf><Ustrd>Betaalautomaat   28-04
