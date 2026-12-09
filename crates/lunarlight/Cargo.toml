@@ -140,7 +140,10 @@ json = ["dep:lunarlight-json"]
 lines = ["dep:lunarlight-lines"]
 llm = ["dep:lunarlight-llm"]
 locale = ["dep:lunarlight-locale"]
-mail = ["dep:lunarlight-mail"]
+mail = [
+  "dep:lunarlight-mail",
+  "lunarlight-mail/vendors",
+]
 markdown = [
   "dep:lunarlight-markdown",
   "lunarlight-markdown/html",
