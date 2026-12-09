@@ -35,15 +35,29 @@ final class Path
      */
     public static function dotted(string $path): array
     {
-        if (preg_match('/^(?:[^.\\\\]|\\\\[.\\\\])+(?:\.(?:[^.\\\\]|\\\\[.\\\\])+)*$/sD', $path) !== 1) {
-            throw new ConfigError(Reason::Path);
+        // Read a run at a time, as the crate reads it: a pattern that repeats a character or an
+        // escape takes a frame of PCRE's stack for each, and refuses a path of some thousands.
+        $steps = [];
+        $step = '';
+        $at = 0;
+        while (true) {
+            $run = strcspn($path, '.\\', $at);
+            $step .= substr($path, $at, $run);
+            $at += $run;
+            $sign = $path[$at] ?? '';
+            if ($sign === '\\') {
+                $escaped = $path[$at + 1] ?? '';
+                $step .= $escaped === '.' || $escaped === '\\' ? $escaped : throw new ConfigError(Reason::Path);
+                $at += 2;
+                continue;
+            }
+            $steps[] = $step !== '' ? $step : throw new ConfigError(Reason::Path);
+            if ($sign === '') {
+                return $steps;
+            }
+            $step = '';
+            ++$at;
         }
-        preg_match_all('/(?:[^.\\\\]|\\\\[.\\\\])+/s', $path, $steps);
-
-        return array_map(
-            static fn(string $step): string => (string) preg_replace('/\\\\(.)/s', '$1', $step),
-            $steps[0],
-        );
     }
 
     /**

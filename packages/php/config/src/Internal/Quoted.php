@@ -28,6 +28,9 @@ final class Quoted
         't' => "\t", 'v' => "\x0B",
     ];
 
+    /** What a reference's name begins with, after its `$`: `{`, an ASCII letter or `_`. */
+    private const string NAME_STARTS = '{_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+
     /**
      * The value as it is written into the file: as it is where it holds nothing but letters, digits
      * and `_-./:@+,=%~`, and otherwise in double quotes with every `\`, `"` and `$` escaped, and
@@ -106,9 +109,22 @@ final class Quoted
         );
     }
 
-    /** Whether Compose expands a reference: a `$` that is not one of a `$$`, before `{`, a letter or `_`. */
+    /**
+     * Whether Compose expands a reference: a `$` that is not one of a `$$`, before `{`, a letter or
+     * `_`. The `$$` pair from the left, so a run of `$` refers where its length is odd and what
+     * follows it can begin a name. Each run is measured, where a pattern that repeats the pair
+     * takes a frame of PCRE's stack for each and gives up on a run of some ten thousands.
+     */
     private static function refers(#[SensitiveParameter] string $value): bool
     {
-        return preg_match('/(?<!\$)(?:\$\$)*\$(?=[{_A-Za-z])/', $value) === 1;
+        $at = 0;
+        while (($run = strpos($value, '$', $at)) !== false) {
+            $at = $run + strspn($value, '$', $run);
+            if (($at - $run) % 2 === 1 && strspn($value, self::NAME_STARTS, $at, 1) === 1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

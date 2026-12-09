@@ -1,0 +1,24 @@
+{
+  "component": "config",
+  "case": "ini/read/geometry-numbers-with-many-leading-zeros",
+  "input": {
+    "text": "z=@Size(0000000000007 -00000000000000000002)\n"
+  },
+  "expect": {
+    "ok": {
+      "sections": [],
+      "settings": [
+        {
+          "section": null,
+          "key": "z",
+          "value": {
+            "size": [
+              7,
+              -2
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

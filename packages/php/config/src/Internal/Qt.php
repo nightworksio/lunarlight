@@ -268,10 +268,16 @@ final class Qt
      */
     private static function number(string $item): int
     {
-        if (preg_match('/^([+-]?)0*([0-9]+)$/D', Lines::trimmed($item), $parts) !== 1 || \strlen($parts[2]) > 10) {
+        // The zeros in front are taken off after the digits are read: `0*` before `[0-9]+` would
+        // try every way of parting a run of zeros between the two before giving up on what follows.
+        if (preg_match('/^([+-]?)([0-9]+)$/D', Lines::trimmed($item), $parts) !== 1) {
             return 0;
         }
-        $number = (int) $parts[2] * ($parts[1] === '-' ? -1 : 1);
+        $digits = ltrim($parts[2], '0');
+        if (\strlen($digits) > 10) {
+            return 0;
+        }
+        $number = (int) $digits * ($parts[1] === '-' ? -1 : 1);
 
         return $number >= -2_147_483_648 && $number <= 2_147_483_647 ? $number : 0;
     }

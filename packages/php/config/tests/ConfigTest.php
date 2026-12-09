@@ -102,6 +102,20 @@ final class ConfigTest extends TestCase
         self::assertStringNotContainsString('secret', print_r($ini, true));
     }
 
+    /**
+     * A long run of `$` refers where its length is odd, as a short one does: the run is measured,
+     * and no pattern that repeats `$$` runs out of PCRE's stack.
+     */
+    public function testALongRunOfDollarsRefersAsAShortOneDoes(): void
+    {
+        $run = str_repeat('$$', 40_000);
+        $file = Dotenv::read("A={$run}\$HOME\nB={$run}HOME\nC=\"{$run}\$\$HOME\"\n");
+        self::assertTrue($file->get('A')?->refers);
+        self::assertFalse($file->get('B')?->refers);
+        self::assertFalse($file->get('C')?->refers);
+        self::assertSame(str_repeat('$', 40_000) . '$HOME', $file->get('A')?->text());
+    }
+
     public function testAnIniValueAnswersAsItsKindAndShowsNothingElse(): void
     {
         $ini = Ini::read("k=a, @Rect(1 2 3 4)\nb=@ByteArray(hunter2)\n");
