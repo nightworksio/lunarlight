@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Mail;
 
+use Lunarlight\Bytes\Lists;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Lunarlight\Mail\Internal\Characters;
@@ -352,7 +353,7 @@ final readonly class Message
             $shown = self::multipart(
                 'multipart/related; type="text/html"',
                 Attachment::RELATED_BOUNDARY,
-                [$shown, ...array_map(static fn(Attachment $part): array => [$part], $inline)],
+                [$shown, ...Lists::map(static fn(Attachment $part): array => [$part], $inline)],
             );
         }
 
