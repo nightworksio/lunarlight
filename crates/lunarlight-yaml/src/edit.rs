@@ -24,6 +24,11 @@
 //! text indents by, and a new line the line end the text's first line
 //! ends with. A value that already says what the new one says, however it
 //! is written, is left as it is.
+//!
+//! Where [`Options::tags`](crate::Options::tags) takes tags, a tagged
+//! scalar is read, and a value set over it takes the place of its tag too:
+//! the new value is what the caller wrote, and a tag such as `!secret`
+//! would make it say something else, the name of a value kept elsewhere.
 
 use saphyr_parser::{Event, Parser, ScalarStyle};
 
@@ -184,6 +189,9 @@ struct Target {
     /// Whether it is a mapping's value, which a value written as nothing
     /// is written after the `:` of.
     member: bool,
+    /// Whether it is written with a tag, which its bytes start with and a
+    /// new value takes the place of.
+    tagged: bool,
 }
 
 /// Where a block mapping is added a key: the column its keys start at,
@@ -261,7 +269,7 @@ impl Walker<'_, '_> {
                 self.key(name.into_owned());
                 None
             }
-            Event::Scalar(said, style, anchor, _) => {
+            Event::Scalar(said, style, anchor, tag) => {
                 let (depth, flow) = slot(&mut self.open, self.path);
                 let Some(depth) = depth else {
                     // A block scalar ends past the blank lines after it,
@@ -288,6 +296,7 @@ impl Walker<'_, '_> {
                     text,
                     flow,
                     member,
+                    tagged: tag.is_some(),
                 };
                 Some(Ok(Found::Scalar(target)))
             }
@@ -495,7 +504,7 @@ fn replaced(text: &str, target: &Target, value: Scalar<'_>) -> Result<String, Er
         return Ok(text.to_owned());
     }
     let spelled = spell::scalar(value, Some(target.style), target.flow);
-    let nothing = target.text.is_empty() && target.style == ScalarStyle::Plain;
+    let nothing = target.text.is_empty() && target.style == ScalarStyle::Plain && !target.tagged;
     let (start, end, spelled) = if nothing {
         // A value written as nothing stands just after its key, before the
         // `:`, so it is written after the `:`, a space before it.
@@ -549,6 +558,10 @@ fn after_dash(text: &str, start: usize) -> Option<usize> {
 
 /// Whether the target already says what `value` says.
 fn says(target: &Target, value: Scalar<'_>) -> bool {
+    if target.tagged {
+        // A tag says something of the value the new one does not.
+        return false;
+    }
     match (held(&target.text, target.style), value) {
         (Ok(Held::Null), Scalar::Null) => true,
         (Ok(Held::Bool(old)), Scalar::Bool(new)) => old == new,

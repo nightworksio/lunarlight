@@ -1,0 +1,45 @@
+{
+  "component": "yaml",
+  "case": "read/tags/taken",
+  "input": {
+    "text": "db: !secret db_password # kept elsewhere\nport: !!int 5\nv: !<tag:example.com,2026:y> 'z'\nn: &n !e\nlist: [!a b, c]\n",
+    "tags": true
+  },
+  "expect": {
+    "ok": {
+      "db": {
+        "$tagged": [
+          "!secret",
+          "db_password"
+        ]
+      },
+      "port": {
+        "$tagged": [
+          "!!int",
+          "5"
+        ]
+      },
+      "v": {
+        "$tagged": [
+          "!<tag:example.com,2026:y>",
+          "z"
+        ]
+      },
+      "n": {
+        "$tagged": [
+          "!e",
+          ""
+        ]
+      },
+      "list": [
+        {
+          "$tagged": [
+            "!a",
+            "b"
+          ]
+        },
+        "c"
+      ]
+    }
+  }
+}

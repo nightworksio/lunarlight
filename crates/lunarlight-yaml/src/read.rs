@@ -63,6 +63,7 @@ fn documents(text: &str, options: &Options, stream: Stream) -> Result<Vec<Docume
     }
     let offsets = Offsets::new(text);
     let mut reader = Reader {
+        text,
         options: *options,
         spent: Spread::default(),
         document: Building::default(),
@@ -208,7 +209,11 @@ impl Building {
 
     /// A new value at `at`, and its number.
     fn node(&mut self, at: usize, held: Held) -> usize {
-        self.nodes.push(Stored { at, held });
+        self.nodes.push(Stored {
+            at,
+            held,
+            tag: None,
+        });
         self.nodes.len().saturating_sub(1)
     }
 
@@ -234,24 +239,26 @@ impl Building {
 
 /// The reader of a text: the bounds, what is spent of them over every
 /// document so far, and the document being read.
-struct Reader {
+struct Reader<'t> {
+    /// The text, which a tag is taken from as it is written.
+    text: &'t str,
     options: Options,
     spent: Spread,
     document: Building,
 }
 
-impl Reader {
+impl Reader<'_> {
     /// Takes in one event of the parser, which is written at `at`.
     fn take(&mut self, event: Event<'_>, at: usize) -> Result<(), Kind> {
         match event {
-            Event::Scalar(_, _, _, Some(_))
-            | Event::SequenceStart(_, Some(_))
-            | Event::MappingStart(_, Some(_)) => Err(Kind::Tag),
-            Event::Scalar(text, style, anchor, None) => {
+            Event::SequenceStart(_, Some(_)) | Event::MappingStart(_, Some(_)) => Err(Kind::Tag),
+            Event::Scalar(_, _, _, Some(_)) if !self.options.tags => Err(Kind::Tag),
+            Event::Scalar(text, style, anchor, tag) => {
+                let tag = tag.and_then(|_| written_tag(self.text, at));
                 if self.document.awaits_key() {
                     self.key(&text, style, anchor, at)
                 } else {
-                    self.scalar(&text, style, anchor, at)
+                    self.scalar(&text, style, anchor, at, tag)
                 }
             }
             Event::Alias(_) | Event::SequenceStart(..) | Event::MappingStart(..)
@@ -354,6 +361,7 @@ impl Reader {
         style: ScalarStyle,
         anchor: usize,
         at: usize,
+        tag: Option<&str>,
     ) -> Result<(), Kind> {
         let spread = Spread {
             values: 1,
@@ -361,7 +369,17 @@ impl Reader {
             levels: 0,
         };
         self.reach(spread)?;
-        let node = self.document.node(at, held(text, style)?);
+        let node = match tag {
+            // A tagged scalar is text, whatever its tag says.
+            Some(tag) => {
+                let node = self.document.node(at, Held::String(text.into()));
+                if let Some(stored) = self.document.nodes.get_mut(node) {
+                    stored.tag = Some(tag.into());
+                }
+                node
+            }
+            None => self.document.node(at, held(text, style)?),
+        };
         if anchor != 0 {
             self.document
                 .anchors
@@ -428,6 +446,31 @@ impl Reader {
                 .insert(closed.anchor, Anchored { node, spread });
         }
         document.put(closed.node);
+    }
+}
+
+/// The tag written among the properties that start at byte `at` of `text`:
+/// an anchor and a tag, in either order, before the scalar. A tag is `!`
+/// and what follows up to a space, a line end or a flow indicator, or a
+/// verbatim tag, `!<` up to its `>`.
+pub(crate) fn written_tag(text: &str, at: usize) -> Option<&str> {
+    let mut rest = text.get(at..)?;
+    loop {
+        let end = if rest.starts_with("!<") {
+            rest.find('>')
+                .map_or(rest.len(), |close| close.saturating_add(1))
+        } else {
+            rest.find([' ', '\t', '\n', '\r', ',', '[', ']', '{', '}'])
+                .unwrap_or(rest.len())
+        };
+        let (property, after) = rest.split_at(end);
+        if property.starts_with('!') {
+            return Some(property);
+        }
+        if !property.starts_with('&') {
+            return None;
+        }
+        rest = after.trim_start_matches([' ', '\t', '\n', '\r']);
     }
 }
 

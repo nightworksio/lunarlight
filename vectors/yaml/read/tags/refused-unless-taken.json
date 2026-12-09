@@ -1,0 +1,10 @@
+{
+  "component": "yaml",
+  "case": "read/tags/refused-unless-taken",
+  "input": {
+    "text": "db: !secret db_password\n"
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

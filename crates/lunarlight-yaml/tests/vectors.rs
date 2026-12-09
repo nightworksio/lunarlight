@@ -2,9 +2,10 @@
 //!
 //! # The shape of a vector
 //!
-//! `input` is `{ "text", "limits" }`. `limits` is `{ "bytes", "depth",
-//! "values" }` and may be left out, and then the default limits hold. A
-//! vector's case says what is asked of the text.
+//! `input` is `{ "text", "limits", "tags" }`. `limits` is `{ "bytes",
+//! "depth", "values" }` and may be left out, and then the default limits
+//! hold. `tags`, `false` where it is left out, says whether a tagged scalar
+//! is read. A vector's case says what is asked of the text.
 //!
 //! - `read/…`: the one document of the text. `expect` is `{ "ok": <value>
 //!   }`, or the kind of the error.
@@ -36,7 +37,10 @@
 //! `1000.0` and `1e3` are the same answer, any two NaNs are, and `0.0` and
 //! `-0.0` are not.
 //!
-//! No document of a vector has a key that starts with `$`, so the two
+//! A scalar read with its tag, where `input.tags` is `true`, is `{
+//! "$tagged": [<tag>, <text>] }`, the tag as it is written.
+//!
+//! No document of a vector has a key that starts with `$`, so the
 //! tagged forms are never taken for a mapping.
 
 #[cfg(test)]
@@ -78,6 +82,9 @@ mod runner {
         limits: Option<Bounds>,
         /// The steps to the value an edit writes.
         path: Option<Vec<String>>,
+        /// Whether tags are taken.
+        #[serde(default)]
+        tags: bool,
         /// The value an edit writes, which may be `null`.
         #[serde(default)]
         value: Json,
@@ -94,11 +101,13 @@ mod runner {
 
     impl Input {
         fn options(&self) -> Options {
-            self.limits.map_or_else(Options::new, |bounds| {
-                Options::new()
-                    .limits(Limits::new(bounds.bytes, bounds.depth))
-                    .values(bounds.values)
-            })
+            self.limits
+                .map_or_else(Options::new, |bounds| {
+                    Options::new()
+                        .limits(Limits::new(bounds.bytes, bounds.depth))
+                        .values(bounds.values)
+                })
+                .tags(self.tags)
         }
     }
 
@@ -144,7 +153,10 @@ mod runner {
                         written.push(json!({ "$integer": value.to_string() }));
                     }
                     Value::Float(value) => written.push(float(value)),
-                    Value::String(text) => written.push(json!(text)),
+                    Value::String(text) => match node.tag() {
+                        Some(tag) => written.push(json!({ "$tagged": [tag, text] })),
+                        None => written.push(json!(text)),
+                    },
                     Value::Sequence(sequence) => {
                         steps.push(Step::Sequence(sequence.len()));
                         steps.extend(sequence.items().rev().map(Step::Write));

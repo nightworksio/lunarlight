@@ -1,0 +1,13 @@
+{
+  "component": "yaml",
+  "case": "read/tags/a-tagged-key-is-its-text",
+  "input": {
+    "text": "!k a: b\n",
+    "tags": true
+  },
+  "expect": {
+    "ok": {
+      "a": "b"
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "component": "yaml",
+  "case": "read/tags/an-alias-to-a-tagged-scalar",
+  "input": {
+    "text": "a: &x !s v\nb: *x\n",
+    "tags": true
+  },
+  "expect": {
+    "ok": {
+      "a": {
+        "$tagged": [
+          "!s",
+          "v"
+        ]
+      },
+      "b": {
+        "$tagged": [
+          "!s",
+          "v"
+        ]
+      }
+    }
+  }
+}

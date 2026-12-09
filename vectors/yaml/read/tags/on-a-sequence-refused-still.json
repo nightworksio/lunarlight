@@ -1,0 +1,11 @@
+{
+  "component": "yaml",
+  "case": "read/tags/on-a-sequence-refused-still",
+  "input": {
+    "text": "a: !s [1]\n",
+    "tags": true
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

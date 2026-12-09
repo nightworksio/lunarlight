@@ -1,0 +1,11 @@
+{
+  "component": "yaml",
+  "case": "read/tags/on-a-mapping-refused-still",
+  "input": {
+    "text": "a: !!map {b: 1}\n",
+    "tags": true
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

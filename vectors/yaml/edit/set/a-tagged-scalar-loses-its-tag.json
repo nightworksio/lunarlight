@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/set/a-tagged-scalar-loses-its-tag",
+  "input": {
+    "text": "db: !secret db_password # kept elsewhere\nhost: h\nempty: !e\n",
+    "tags": true,
+    "path": [
+      "db"
+    ],
+    "value": "hunter2"
+  },
+  "expect": {
+    "ok": "db: hunter2 # kept elsewhere\nhost: h\nempty: !e\n"
+  }
+}

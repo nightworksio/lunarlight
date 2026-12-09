@@ -3,9 +3,10 @@
 What the `input` and the `expect` of a vector in this directory hold. The
 format around them is in [`vectors/README.md`](../README.md).
 
-`input` is `{ "text", "limits" }`. `text` is the YAML. `limits` is
+`input` is `{ "text", "limits", "tags" }`. `text` is the YAML. `limits` is
 `{ "bytes", "depth", "values" }` and may be left out: without it the default
-limits hold, which are 1048576 bytes, 64 deep and 100000 values.
+limits hold, which are 1048576 bytes, 64 deep and 100000 values. `tags` says
+whether a tagged scalar is read, and is `false` where it is left out.
 
 A vector's case says what is asked of the text.
 
@@ -41,8 +42,12 @@ integer: `nan`, `inf`, `-inf`, or a decimal that reads as that double. An
 answer is compared as the double it is, and not as its text: `1000.0` and
 `1e3` are the same answer, any two NaNs are, and `0.0` and `-0.0` are not.
 
-No document of a vector has a key that starts with `$`, so the two tagged
-forms are never taken for a mapping.
+A scalar read with its tag, where `tags` is `true`, is
+`{ "$tagged": [<tag>, <text>] }`, the tag as it is written: a tagged scalar is
+text, whatever its tag says.
+
+No document of a vector has a key that starts with `$`, so the tagged forms
+are never taken for a mapping.
 
 ## The kinds
 

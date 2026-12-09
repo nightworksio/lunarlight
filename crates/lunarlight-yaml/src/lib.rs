@@ -63,7 +63,7 @@
 //! | anything that is not YAML, an alias to an anchor its document does not set | [`Kind::Syntax`] |
 //! | no document at all, asked for one | [`Kind::Empty`] |
 //! | a second document, asked for one | [`Kind::Documents`] |
-//! | any tag: `!!str`, `!!binary`, `!custom`, `!` | [`Kind::Tag`] |
+//! | any tag: `!!str`, `!!binary`, `!custom`, `!`, but a scalar's where [`Options::tags`] takes them | [`Kind::Tag`] |
 //! | a merge key, `<<` without quotes | [`Kind::MergeKey`] |
 //! | a key that is a sequence, a mapping or an alias | [`Kind::Key`] |
 //! | a key twice in one mapping | [`Kind::DuplicateKey`] |
@@ -78,6 +78,12 @@
 //! value is refused for more than one reason, a tag comes first, then a
 //! key that is no scalar, a merge key and a key written twice, then the
 //! bounds in the order of the table, then an integer too large.
+//!
+//! A file of settings may name a value it keeps elsewhere by a tag its own
+//! program reads, as `password: !secret db_password` does. With
+//! [`Options::tags`], which is off by default, a tagged scalar is read as
+//! the text it says, with its tag as written, which [`Node::tag`] answers;
+//! a tag is not followed, so `!!int 5` is the text `5`.
 //!
 //! The three bounds on what the text expands to are what refuse a "billion
 //! laughs": each value is counted where it is written and again wherever

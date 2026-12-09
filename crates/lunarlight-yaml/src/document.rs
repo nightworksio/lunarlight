@@ -24,6 +24,9 @@ pub struct Document {
 pub(crate) struct Stored {
     pub(crate) at: usize,
     pub(crate) held: Held,
+    /// The tag a scalar is written with, as it is written, where the
+    /// options take tags.
+    pub(crate) tag: Option<Box<str>>,
 }
 
 /// What a value is, with a collection as the range of its items or members.
@@ -51,6 +54,7 @@ pub(crate) struct Member {
 static ABSENT: Stored = Stored {
     at: 0,
     held: Held::Null,
+    tag: None,
 };
 
 impl Document {
@@ -131,6 +135,15 @@ impl<'d> Node<'d> {
     #[must_use]
     pub fn at(self) -> usize {
         self.document.stored(self.id).at
+    }
+
+    /// The tag the value is written with, as it is written: `!secret`,
+    /// `!!str`, `!<tag:example.com,2026:x>`. Only a scalar has one, and
+    /// only where [`Options::tags`](crate::Options::tags) takes tags; such
+    /// a scalar is text, whatever its tag says.
+    #[must_use]
+    pub fn tag(self) -> Option<&'d str> {
+        self.document.stored(self.id).tag.as_deref()
     }
 
     /// Whether the value is a null.

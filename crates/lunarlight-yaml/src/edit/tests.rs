@@ -401,3 +401,32 @@ fn the_helpers_answer_at_the_edges_of_a_text() {
     assert_eq!(column("ab\ncd", 4), 1);
     assert_eq!(trimmed("a \n\n", 4), 1);
 }
+
+#[test]
+fn a_tagged_scalar_is_set_without_its_tag_where_tags_are_taken() {
+    let options = Options::new().tags(true);
+    let text = "db: !secret db_password # kept elsewhere\nhost: h\nempty: !e\n";
+    let set_with =
+        |path: &[&str], value| set(text, path, value, &options).map_err(|error| error.kind());
+    assert_eq!(
+        set_with(&["host"], Scalar::Text("g")).unwrap(),
+        text.replace("host: h", "host: g")
+    );
+    assert_eq!(
+        set_with(&["db"], Scalar::Text("hunter2")).unwrap(),
+        text.replace("!secret db_password", "hunter2")
+    );
+    assert_eq!(
+        set_with(&["db"], Scalar::Text("db_password")).unwrap(),
+        text.replace("!secret db_password", "db_password"),
+        "the same text without its tag is another value"
+    );
+    assert_eq!(
+        set_with(&["empty"], Scalar::Integer(1)).unwrap(),
+        text.replace("!e", "1")
+    );
+    assert_eq!(
+        set(text, &["host"], Scalar::Text("g"), &Options::new()).map_err(|error| error.kind()),
+        Err("tag")
+    );
+}

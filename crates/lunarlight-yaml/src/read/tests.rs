@@ -658,6 +658,7 @@ fn outside_a_mapping_no_key_is_awaited_kept_or_repeated() {
 #[test]
 fn an_end_with_nothing_open_changes_nothing() {
     let mut reader = Reader {
+        text: "",
         options: Options::new(),
         spent: Spread::default(),
         document: Building::default(),
@@ -676,4 +677,48 @@ fn an_end_with_nothing_open_changes_nothing() {
         assert_eq!(reader.take(event, 0), Ok(()));
     }
     assert_eq!(reader.spent.values, 0);
+}
+
+#[test]
+fn a_tagged_scalar_is_text_kept_with_its_tag_where_tags_are_taken() {
+    let options = Options::new().tags(true);
+    let text =
+        "db: !secret db_password\nport: !!int 5\nv: !<tag:x,2026:y> 'z'\na: &n !e\nb: !f &m q\n";
+    let document = read(text, &options).expect("it is read");
+    let root = document.root();
+    let tagged = |key: &str| root.get(key).map(|node| (node.tag(), node.as_str()));
+    assert_eq!(tagged("db"), Some((Some("!secret"), Some("db_password"))));
+    assert_eq!(tagged("port"), Some((Some("!!int"), Some("5"))));
+    assert_eq!(tagged("v"), Some((Some("!<tag:x,2026:y>"), Some("z"))));
+    assert_eq!(tagged("a"), Some((Some("!e"), Some(""))));
+    assert_eq!(tagged("b"), Some((Some("!f"), Some("q"))));
+    assert_eq!(root.tag(), None);
+    let flow = read("[!a b, !c d]", &options).expect("it is read");
+    assert_eq!(flow.root().item(1).and_then(Node::tag), Some("!c"));
+    assert_eq!(
+        read("!k a: b", &options)
+            .expect("a tagged key is its text")
+            .root()
+            .get("a")
+            .and_then(Node::as_str),
+        Some("b")
+    );
+}
+
+#[test]
+fn a_tag_is_refused_where_tags_are_not_taken_and_on_a_collection_always() {
+    assert_eq!(refused("a: !secret b").0, "tag");
+    let options = Options::new().tags(true);
+    assert_eq!(refused_within("a: !!map {b: 1}", &options).0, "tag");
+    assert_eq!(refused_within("a: !s [1]", &options).0, "tag");
+}
+
+#[test]
+fn a_written_tag_is_found_among_its_properties() {
+    assert_eq!(written_tag("&a !t x", 0), Some("!t"));
+    assert_eq!(written_tag("&a\n  !t x", 0), Some("!t"));
+    assert_eq!(written_tag("&a x", 0), None);
+    assert_eq!(written_tag("!<a b>", 0), Some("!<a b>"));
+    assert_eq!(written_tag("!<open", 0), Some("!<open"));
+    assert_eq!(written_tag("x", 9), None);
 }

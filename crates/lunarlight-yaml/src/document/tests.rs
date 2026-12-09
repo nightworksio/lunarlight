@@ -174,10 +174,12 @@ fn a_value_the_list_does_not_have_reads_as_a_null_in_no_bytes() {
             Stored {
                 at: 4,
                 held: Held::Sequence(0..9),
+                tag: None,
             },
             Stored {
                 at: 6,
                 held: Held::Mapping(3..9),
+                tag: None,
             },
         ],
         items: vec![1, 7],

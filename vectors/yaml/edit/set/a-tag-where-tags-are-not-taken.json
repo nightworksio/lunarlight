@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/a-tag-where-tags-are-not-taken",
+  "input": {
+    "text": "db: !secret db_password # kept elsewhere\nhost: h\nempty: !e\n",
+    "path": [
+      "host"
+    ],
+    "value": "g"
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

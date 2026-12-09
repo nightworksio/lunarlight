@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/set/the-same-text-without-its-tag",
+  "input": {
+    "text": "db: !secret db_password # kept elsewhere\nhost: h\nempty: !e\n",
+    "tags": true,
+    "path": [
+      "db"
+    ],
+    "value": "db_password"
+  },
+  "expect": {
+    "ok": "db: db_password # kept elsewhere\nhost: h\nempty: !e\n"
+  }
+}

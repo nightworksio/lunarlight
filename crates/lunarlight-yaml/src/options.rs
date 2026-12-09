@@ -21,6 +21,7 @@ pub type Limits = lunarlight_lines::Limits<{ 1024 * 1024 }, 64>;
 pub struct Options {
     pub(crate) limits: Limits,
     pub(crate) values: usize,
+    pub(crate) tags: bool,
 }
 
 impl Options {
@@ -42,6 +43,20 @@ impl Options {
     #[must_use]
     pub const fn limits(self, limits: Limits) -> Self {
         Self { limits, ..self }
+    }
+
+    /// Whether a tagged scalar is read, off by default.
+    ///
+    /// A file of settings may name a value it keeps elsewhere by a tag
+    /// that its own program reads, as `password: !secret db_password` does.
+    /// With tags taken, such a scalar is read as text, kept with its tag as
+    /// written, which [`Node::tag`](crate::Node::tag) answers, so the file
+    /// is read and its other values edited. A tag is not followed: `!!int
+    /// 5` is the text `5`. A tag on a sequence or a mapping is refused
+    /// still, as a tag is where they are not taken.
+    #[must_use]
+    pub const fn tags(self, take: bool) -> Self {
+        Self { tags: take, ..self }
     }
 
     /// With at most `most` values, each alias counted as the value it
@@ -67,6 +82,7 @@ impl Default for Options {
         Self {
             limits: Limits::default(),
             values: Self::VALUES,
+            tags: false,
         }
     }
 }
@@ -81,6 +97,8 @@ mod tests {
         assert_eq!(options.limits.bytes(), 1_048_576);
         assert_eq!(options.limits.depth(), 64);
         assert_eq!(options.values, 100_000);
+        assert!(!options.tags, "tags are refused unless they are taken");
+        assert!(options.tags(true).tags);
         assert_eq!(Options::VALUES, 100_000);
         assert_eq!(options, Options::default());
     }
