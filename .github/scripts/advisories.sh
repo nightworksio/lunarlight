@@ -23,9 +23,13 @@
 #   advisories.sh           read every lockfile
 #   advisories.sh --list    name each lockfile, its reader and what it is
 #                           for, reading nothing
+#
+# It reads the repository it is in, or the one ADVISORIES_ROOT names, as the
+# kit's supply-chain tier names the project it checks. A Cargo.lock with no
+# deny.toml above it is read by each tool's own defaults.
 set -euo pipefail
 
-cd "$(dirname "$0")/../.."
+cd "${ADVISORIES_ROOT:-$(dirname "$0")/../..}"
 
 # The reader of a lockfile, by its name.
 reader() {
@@ -63,11 +67,14 @@ read_one() {
       config="$(rules "$directory")"
       # Read in a loop rather than with mapfile, which the bash macOS ships
       # lacks, and `just advisories` runs this on a developer's machine too.
-      local ignored=()
-      while IFS= read -r id; do
-        ignored+=(--ignore "$id")
-      done < <(grep -o 'RUSTSEC-[0-9]*-[0-9]*' "$config" || true)
-      cargo deny --locked --manifest-path "${directory}/Cargo.toml" --config "$config" check advisories &&
+      local ignored=() given=()
+      if [[ -f "$config" ]]; then
+        given=(--config "$config")
+        while IFS= read -r id; do
+          ignored+=(--ignore "$id")
+        done < <(grep -o 'RUSTSEC-[0-9]*-[0-9]*' "$config" || true)
+      fi
+      cargo deny --locked --manifest-path "${directory}/Cargo.toml" ${given[@]+"${given[@]}"} check advisories &&
         cargo audit --deny warnings ${ignored[@]+"${ignored[@]}"} --file "$lockfile"
       ;;
     pnpm) pnpm --dir "$directory" audit "--${3:-prod}" ;;

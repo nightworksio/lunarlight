@@ -19,7 +19,8 @@
 # catches and that makes another loop is caught and not timed out.
 set -euo pipefail
 
-cd "$(dirname "$0")/../.."
+here="$(cd "$(dirname "$0")" && pwd)"
+cd "${here}/../.."
 
 target=(--workspace)
 if [[ "$#" -gt 0 && "$1" != -* ]]; then
@@ -27,26 +28,9 @@ if [[ "$#" -gt 0 && "$1" != -* ]]; then
   shift
 fi
 
-scope=()
-from=""
-case "${EVENT:-}" in
-  pull_request)
-    from="$(git merge-base "${BASE:?BASE is the commit the pull request is made against}" HEAD)"
-    ;;
-  push)
-    if git cat-file -e "${BASE:?BASE is the commit the branch was at before the push}^{commit}" 2>/dev/null; then
-      from="$BASE"
-    else
-      echo "mutants: ${BASE} is not a commit of this history, so every mutant is taken"
-    fi
-    ;;
-  # Any other run, a nightly or a local one, takes every mutant.
-  *) ;;
-esac
-if [[ -n "$from" ]]; then
-  git diff "$from" HEAD > "${RUNNER_TEMP:?}/change.diff"
-  scope=(--in-diff "${RUNNER_TEMP}/change.diff")
-fi
+# The change since BASE, as kit-diff.sh reads EVENT and BASE, or nothing.
+scope="$("${here}/kit-diff.sh" in-diff)"
+read -r -a scope <<<"$scope"
 
 export NEXTEST_PROFILE=mutants
 cargo mutants "${target[@]}" --no-shuffle ${scope[@]+"${scope[@]}"} "$@"

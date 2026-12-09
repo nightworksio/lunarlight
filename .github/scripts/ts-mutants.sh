@@ -11,26 +11,13 @@
 #                                   as Stryker's --mutate takes them
 set -euo pipefail
 
+here="$(cd "$(dirname "$0")" && pwd)"
+
 # Each changed file of packages/ts/<package>/src, and tools/vectors.ts, with
 # the lines the diff on stdin adds, as `<file>:<first>-<last>` relative to
-# packages/ts, comma separated.
+# packages/ts, comma separated, as kit-diff.sh reads any diff.
 ranges() {
-  awk '
-    /^\+\+\+ / {
-      file = substr($2, 3)
-      keep = (file ~ /^packages\/ts\/[^\/]+\/src\/.*\.ts$/ || file == "packages/ts/tools/vectors.ts")
-      sub(/^packages\/ts\//, "", file)
-      next
-    }
-    /^@@ / && keep {
-      split($3, added, ",")
-      first = substr(added[1], 2)
-      count = (2 in added) ? added[2] : 1
-      if (count > 0) {
-        printf "%s%s:%d-%d", (n++ ? "," : ""), file, first, first + count - 1
-      }
-    }
-  '
+  "${here}/kit-diff.sh" --ranges packages/ts/ '^([^/]+/src/.*[.]ts|tools/vectors[.]ts)$'
 }
 
 if [[ "${1:-}" == --ranges ]]; then
@@ -38,7 +25,7 @@ if [[ "${1:-}" == --ranges ]]; then
   exit
 fi
 
-cd "$(dirname "$0")/../.."
+cd "${here}/../.."
 
 if [[ -z "${1:-}" ]]; then
   exec pnpm --dir packages/ts run mutants
