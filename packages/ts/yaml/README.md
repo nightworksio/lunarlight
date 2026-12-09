@@ -3,8 +3,8 @@
 YAML a stranger wrote, read within bounds into the values the core schema of
 YAML 1.2 says it holds, as the Rust crate `lunarlight-yaml` reads it: the same
 values, at the same bytes, and the same refusals by the same names. It needs
-nothing of Node's and no other package: it runs in a Worker as it does in
-Node.
+`@nightworksio/lunarlight-bytes` and nothing of Node's: it runs in a Worker as
+it does in Node.
 
 ```ts
 import { read, YamlError } from '@nightworksio/lunarlight-yaml';
