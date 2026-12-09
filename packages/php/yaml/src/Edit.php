@@ -118,29 +118,38 @@ final class Edit
         return $written;
     }
 
-    /** `text` with the target written as `value`, or as it is where it says the same already. */
+    /**
+     * `text` with the target written as `value`, or as it is where it says the same already.
+     *
+     * @throws YamlError `no_path` for a value written as nothing that no new value has a place after:
+     *                   one whose key has no `:` after it, as `? a` and `{a}` are written, or one that
+     *                   stands at the start of a line, as the value of a document that says nothing
+     */
     private static function replaced(string $text, Found $target, bool|int|string|null $value): string
     {
         if (self::says($target, $value)) {
             return $text;
         }
         $spelled = Spell::scalar($value, $target->style, $target->flow);
-        $start = $target->start;
-        if ($target->start === $target->end) {
+        [$start, $end] = [$target->start, $target->end];
+        if ($target->text === '' && $target->style === 'plain') {
             // A value written as nothing stands just after its key, before the `:`, so it is
             // written after the `:`, a space before it.
-            $rest = substr($text, $start);
-            $at = strspn($rest, " \t");
-            if ($target->member && ($rest[$at] ?? '') === ':') {
-                $start += $at + 1;
+            $blank = strspn($text, " \t", $start);
+            $colon = ($text[$start + $blank] ?? '') === ':';
+            if ($target->member && !$colon) {
+                throw new YamlError(Reason::NoPath, $text, $target->start);
             }
+            $start += $target->member ? $blank + 1 : 0;
             $before = substr($text, 0, $start);
-            if (!str_ends_with($before, ' ') && !str_ends_with($before, "\t")) {
-                $spelled = " {$spelled}";
+            if (str_ends_with($before, "\n") || str_ends_with($before, "\r")) {
+                throw new YamlError(Reason::NoPath, $text, $target->start);
             }
+            $spaced = str_ends_with($before, ' ') || str_ends_with($before, "\t");
+            [$end, $spelled] = [$start, $spaced ? $spelled : " {$spelled}"];
         }
 
-        return substr($text, 0, $start) . $spelled . substr($text, max($target->end, $start));
+        return substr($text, 0, $start) . $spelled . substr($text, $end);
     }
 
     /** Whether the target already says what `value` says. */

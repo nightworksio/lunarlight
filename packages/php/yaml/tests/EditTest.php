@@ -30,7 +30,7 @@ final class EditTest extends TestCase
     private static function refusal(string $text, string $path, bool $put = false): string
     {
         try {
-            $put ? Edit::put($text, self::path($path), null) : Edit::set($text, self::path($path), null);
+            $put ? Edit::put($text, self::path($path), 1) : Edit::set($text, self::path($path), 1);
         } catch (YamlError $error) {
             return $error->kind;
         }
@@ -97,6 +97,12 @@ final class EditTest extends TestCase
         self::assertSame("a: x\nb: 1\n", Edit::set("a:\nb: 1\n", ['a'], 'x'));
         self::assertSame("a: 1 # why\n", Edit::set("a: # why\n", ['a'], 1));
         self::assertSame("- x\n- b\n", Edit::set("- \n- b\n", ['0'], 'x'));
+        self::assertSame("- x\n- b\n", Edit::set("-\n- b\n", ['0'], 'x'));
+        self::assertSame("{a: 2 , b: 1}\n", Edit::set("{a: , b: 1}\n", ['a'], 2));
+        self::assertSame("? a\n", Edit::set("? a\n", ['a'], null));
+        self::assertSame('no_path', self::refusal("? a\nb: 1\n", 'a'));
+        self::assertSame('no_path', self::refusal("{a}\n", 'a'));
+        self::assertSame('no_path', self::refusal("--- \n...\n", ''));
     }
 
     public function testABlockScalarIsReplacedAndTheLinesAfterItStay(): void
