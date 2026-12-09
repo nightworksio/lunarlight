@@ -36,6 +36,35 @@ final class Answer
     }
 
     /**
+     * The body of `response` to a write that is compared with what the branch holds, where it
+     * succeeded.
+     *
+     * A conflict is told by each forge's own statuses: `409` and `412` on every forge; `422` on
+     * GitHub and Forgejo, which GitHub answers a file made where one is, or a branch moved on from
+     * the head a commit was made on, and Forgejo a sha that is not the file's; and `400` on GitLab,
+     * which it answers a file made where one is or changed since the commit named, and on Forgejo,
+     * which answers it a file removed at another sha. A `404` is what the write names not there.
+     *
+     * @throws ForgeError {@see Kind::Conflict} and {@see Kind::Missing} as above, and as
+     *                    {@see Answer::checked()} throws otherwise
+     */
+    public static function written(Forge $forge, Response $response): string
+    {
+        $status = $response->status;
+        $kind = match (true) {
+            \in_array($status, [409, 412], true),
+            $status === 422 && $forge !== Forge::GitLab,
+            $status === 400 && $forge !== Forge::GitHub => Kind::Conflict,
+            $status === 404 => Kind::Missing,
+            default => null,
+        };
+
+        return $kind === null
+            ? self::checked($forge, $response)
+            : throw new ForgeError($kind, $status, said: self::said($response));
+    }
+
+    /**
      * The refusal `response` is, which did not succeed: the rate limit reached, with how long until
      * it resets where the forge said, by its `Retry-After` or else its reset; a token missing or
      * refused; one without the permission; or any other status. Each keeps what the forge said.

@@ -9,6 +9,7 @@ use Lunarlight\Http\BaseError;
 use Lunarlight\Http\Percent;
 use Lunarlight\Http\Plain;
 use Lunarlight\Http\Request;
+use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
 use SensitiveParameter;
 
@@ -230,9 +231,11 @@ final readonly class Api
     }
 
     /**
-     * A request with `method` to `url`, with the headers the forge reads and the token.
+     * A request with `method` to `url`, with the headers the forge reads and the token, and `body`
+     * where it has one: a {@see Secret} where it holds what a file holds, so that it is shown by its
+     * length alone.
      *
-     * @param 'GET'|'POST' $method
+     * @param 'GET'|'POST'|'PUT'|'PATCH'|'DELETE' $method
      *
      * @internal
      */
@@ -242,7 +245,7 @@ final readonly class Api
         #[SensitiveParameter]
         string $url,
         #[SensitiveParameter]
-        ?string $body = null,
+        string|Secret|null $body = null,
     ): Request {
         $headers = $this->forge === Forge::GitHub
             ? [

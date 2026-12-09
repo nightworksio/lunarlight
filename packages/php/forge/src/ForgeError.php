@@ -81,11 +81,26 @@ final class ForgeError extends RuntimeException implements Explain
     public function explain(Code $code): Problem
     {
         [$what, $means, $todo] = match ($this->reason) {
-            Kind::BadUrl, Kind::BadRepository, Kind::BadName, Kind::Empty => [
+            Kind::BadUrl, Kind::BadRepository, Kind::BadName, Kind::BadPath, Kind::Empty, Kind::TooMany => [
                 'The forge, the repository or what was asked of it is not written as the forge reads it.',
                 self::UNASKED,
-                'Name the API by its HTTPS URL, the repository as `owner/name` or a GitLab project\'s full path, and '
-                    . 'give each title, branch and tag.',
+                'Name the API by its HTTPS URL, the repository as `owner/name` or a GitLab project\'s full path, give '
+                    . 'each title, branch, tag and message, and each file by its path, once.',
+            ],
+            Kind::Conflict => [
+                'The branch holds other than the write expected.',
+                'Nothing was written.',
+                'Read what the branch holds now, then write again against it.',
+            ],
+            Kind::NotAFile => [
+                'What is at the path is not a file: a directory, a link or a submodule.',
+                self::REFUSED,
+                'Name the path of a file.',
+            ],
+            Kind::Missing => [
+                'The repository, the branch or the commit the write names is not there.',
+                'Nothing was written.',
+                'Make the branch, or name one that is there.',
             ],
             Kind::Unsupported => [
                 "The forge's API cannot do what was asked.",

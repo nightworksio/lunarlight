@@ -6,8 +6,13 @@ namespace Lunarlight\Forge\Tests;
 
 use Lunarlight\Forge\Account;
 use Lunarlight\Forge\Api;
+use Lunarlight\Forge\Branch;
+use Lunarlight\Forge\Change;
 use Lunarlight\Forge\Comment;
 use Lunarlight\Forge\Commit;
+use Lunarlight\Forge\Committed;
+use Lunarlight\Forge\Entry;
+use Lunarlight\Forge\File;
 use Lunarlight\Forge\Forge;
 use Lunarlight\Forge\ForgeError;
 use Lunarlight\Forge\Issue;
@@ -21,10 +26,12 @@ use Lunarlight\Forge\Person;
 use Lunarlight\Forge\PullRequest;
 use Lunarlight\Forge\Release;
 use Lunarlight\Forge\Repository;
+use Lunarlight\Forge\Revision;
 use Lunarlight\Forge\Token;
 use Lunarlight\Forge\Which;
 use Lunarlight\Http\Done;
 use Lunarlight\Http\Flow;
+use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
 use Lunarlight\Http\Send;
 use Lunarlight\Secret\Secret;
@@ -45,7 +52,7 @@ final class VectorsTest extends VectorsTestCase
     /** What a call may be named. */
     private const array CALLS = [
         'issues', 'pulls', 'commits', 'releases', 'issue', 'pull', 'commit', 'release', 'open_issue', 'open_pull',
-        'publish', 'comment_on_issue', 'comment_on_pull',
+        'publish', 'comment_on_issue', 'comment_on_pull', 'file', 'commit_files', 'branch', 'create_branch', 'tree',
     ];
 
     /** What an input may hold. */
@@ -73,6 +80,7 @@ final class VectorsTest extends VectorsTestCase
                 'request' => self::request($input),
                 'answer' => self::answered($input),
                 'pages' => self::pages($input),
+                'flow' => self::flowed($input),
                 default => throw new RuntimeException("no kind of case {$this->case}"),
             }];
         } catch (ForgeError $error) {
@@ -181,7 +189,39 @@ final class VectorsTest extends VectorsTestCase
             throw new RuntimeException('a listing found no listing');
         }
 
-        return ['found' => $found['found'] ?? null, 'whole' => $found['whole'] ?? null, 'asked' => $asked];
+        return [
+            'found' => $found['found'] ?? null,
+            'whole' => $found['whole'] ?? null,
+            'asked' => array_map(static fn(Request $request): string => $request->url->expose(), $asked),
+        ];
+    }
+
+    /** @return array{found: mixed, asked: list<array{method: string, url: string, body: mixed}>} */
+    private static function flowed(Input $input): array
+    {
+        $repository = self::repository($input, 'repository');
+        $responses = array_map(
+            static fn(Input $page): Response => new Response(
+                $page->number('status'),
+                array_map(self::pair(...), $page->list('headers')),
+                $page->maybe('body'),
+            ),
+            $input->objects('answers'),
+        );
+        [$found, $asked] = self::driven(self::flow($repository, $input->object('call')), $responses);
+
+        return [
+            'found' => $found,
+            'asked' => array_map(static function (Request $request): array {
+                $body = $request->exposedBody();
+
+                return [
+                    'method' => $request->method,
+                    'url' => $request->url->expose(),
+                    'body' => $body === null ? null : json_decode($body, flags: JSON_THROW_ON_ERROR),
+                ];
+            }, $asked),
+        ];
     }
 
     /** @return array{string, string} */
@@ -195,24 +235,23 @@ final class VectorsTest extends VectorsTestCase
     }
 
     /**
-     * What `flow` makes of `answers`, written as a vector writes it, and the URL of each request it
-     * asked for.
+     * What `flow` makes of `answers`, written as a vector writes it, and each request it asked for.
      *
      * @param Flow<mixed> $flow
      * @param list<Response> $answers
      *
-     * @return array{mixed, list<string>}
+     * @return array{mixed, list<Request>}
      */
     private static function driven(Flow $flow, array $answers): array
     {
-        $asked = [$flow->start()->url->expose()];
+        $asked = [$flow->start()];
         foreach ($answers as $response) {
             $step = $flow->answer($response);
             if ($step instanceof Done) {
                 return [self::written($step->found), $asked];
             }
             \assert($step instanceof Send);
-            $asked[] = $step->request->url->expose();
+            $asked[] = $step->request;
         }
         throw new RuntimeException('the flow asked for more than was answered');
     }
@@ -238,8 +277,57 @@ final class VectorsTest extends VectorsTestCase
             'open_pull' => self::openPull($repository, $call->object('open_pull')),
             'publish' => self::publish($repository, $call->object('publish')),
             'comment_on_issue' => self::commented($repository, $call->object('comment_on_issue'), false),
-            default => self::commented($repository, $call->object('comment_on_pull'), true),
+            'comment_on_pull' => self::commented($repository, $call->object('comment_on_pull'), true),
+            'file' => self::file($repository, $call->object('file')),
+            'commit_files' => self::commitFiles($repository, $call->object('commit_files')),
+            'branch' => $repository->branch($call->text('branch')),
+            'create_branch' => self::createBranch($repository, $call->object('create_branch')),
+            default => self::tree($repository, $call->object('tree')),
         };
+    }
+
+    /** @return Flow<mixed> */
+    private static function file(Repository $repository, Input $placed): Flow
+    {
+        return $repository->file($placed->text('branch'), $placed->text('path'));
+    }
+
+    /** @return Flow<mixed> */
+    private static function createBranch(Repository $repository, Input $made): Flow
+    {
+        return $repository->createBranch($made->text('name'), $made->text('from'));
+    }
+
+    /** @return Flow<mixed> */
+    private static function tree(Repository $repository, Input $treed): Flow
+    {
+        return $repository->tree($treed->text('reference'), $treed->maybe('path'));
+    }
+
+    /** @return Flow<mixed> */
+    private static function commitFiles(Repository $repository, Input $changing): Flow
+    {
+        $change = Change::new($changing->text('message'));
+        foreach ($changing->objects('files') as $file) {
+            $text = $file->maybe('content');
+            $base64 = $file->maybe('base64');
+            $bytes = $text ?? ($base64 === null ? '' : base64_decode($base64, true));
+            if (!\is_string($bytes)) {
+                throw new RuntimeException('a file holds no base64');
+            }
+            $revision = new Revision($file->maybe('revision') ?? '');
+            $create = $file->maybe('create');
+            $update = $file->maybe('update');
+            $delete = $file->maybe('delete');
+            $change = match (true) {
+                $create !== null && $update === null && $delete === null => $change->create($create, $bytes),
+                $create === null && $update !== null && $delete === null => $change->update($update, $bytes, $revision),
+                $create === null && $update === null && $delete !== null => $change->delete($delete, $revision),
+                default => throw new RuntimeException('a file is created, updated or deleted'),
+            };
+        }
+
+        return $repository->commitFiles($changing->text('branch'), $change);
     }
 
     /** @return Flow<mixed> */
@@ -332,6 +420,14 @@ final class VectorsTest extends VectorsTestCase
             $found instanceof Commit => self::commit($found),
             $found instanceof Release => self::release($found),
             $found instanceof Comment => self::comment($found),
+            $found instanceof File => [
+                'path' => $found->path(), 'sha' => $found->sha(), 'revision' => $found->revision()->asStr(),
+                'base64' => base64_encode($found->content()),
+            ],
+            $found instanceof Committed => ['commit' => $found->commit()],
+            $found instanceof Branch => [
+                'name' => $found->name(), 'sha' => $found->sha(), 'protected' => $found->protected(),
+            ],
             default => throw new RuntimeException('a flow found what no vector writes'),
         };
     }
@@ -339,15 +435,18 @@ final class VectorsTest extends VectorsTestCase
     /**
      * @param Listed<object> $listed
      *
-     * @return array{found: list<int|string>, whole: bool}
+     * @return array{found: list<int|string|array<string, string>>, whole: bool}
      */
     private static function listed(Listed $listed): array
     {
         return [
-            'found' => array_map(static fn(object $item): int|string => match (true) {
+            'found' => array_map(static fn(object $item): int|string|array => match (true) {
                 $item instanceof Issue, $item instanceof PullRequest => $item->number(),
                 $item instanceof Commit => $item->sha(),
                 $item instanceof Release => $item->tag(),
+                $item instanceof Entry => [
+                    'path' => $item->path(), 'sha' => $item->sha(), 'kind' => $item->kind()->value,
+                ],
                 default => throw new RuntimeException('an item no vector writes'),
             }, $listed->items()),
             'whole' => $listed->whole(),

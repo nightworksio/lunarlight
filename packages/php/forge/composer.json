@@ -1,6 +1,6 @@
 {
   "name": "nightworksio/lunarlight-forge",
-  "description": "GitHub's, GitLab's and Forgejo's REST APIs as requests and answers: issues, pull requests, commits and releases read page by page, and the ones a caller opens",
+  "description": "GitHub's, GitLab's and Forgejo's REST APIs as requests and answers: issues, pull requests, commits and releases read page by page, the ones a caller opens, and the files on a branch, written by compare-and-set",
   "type": "library",
   "license": "LicenseRef-Hippocratic-3.0",
   "require": {

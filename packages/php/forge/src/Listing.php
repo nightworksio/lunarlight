@@ -41,6 +41,29 @@ use SensitiveParameter;
  */
 final class Listing implements Flow
 {
+    /**
+     * Where a listing stands after a page that is found as any listing's next page is.
+     *
+     * @internal
+     */
+    public const int PAGED = 0;
+
+    /**
+     * Where a listing stands after a page that is all the forge lists, as GitHub answers a tree
+     * whole, in one page.
+     *
+     * @internal
+     */
+    public const int LAST = 1;
+
+    /**
+     * Where a listing stands after a page that is only part of what it lists, past which the
+     * forge lists no more, as GitHub cuts a tree short past its own limit.
+     *
+     * @internal
+     */
+    public const int CUT = 2;
+
     /** The schemes a URL parser reads by rules of their own, so that one it cannot read is no URL. */
     private const array SPECIAL = ['http', 'https', 'ws', 'wss', 'ftp'];
 
@@ -53,10 +76,11 @@ final class Listing implements Flow
 
     /**
      * The listing of `first`, the URL of its first page, each page read by `read`, which answers
-     * the items it lists that are asked for and how many it lists in all; `since` names the query
-     * parameter that asks for the items changed since a moment, where the listing has one.
+     * the items it lists that are asked for, how many it lists in all, and where the listing stands
+     * after it, {@see Listing::PAGED} where it does not say; `since` names the query parameter that
+     * asks for the items changed since a moment, where the listing has one.
      *
-     * @param Closure(Forge, string): array{list<T>, int} $read
+     * @param Closure(Forge, string): array{0: list<T>, 1: int, 2?: self::PAGED|self::LAST|self::CUT} $read
      *
      * @internal
      */
@@ -120,10 +144,15 @@ final class Listing implements Flow
             return new Done(null);
         }
         $forge = $this->repository->forge();
-        [$items, $listed] = ($this->read)($forge, Answer::checked($forge, $response));
+        $page = ($this->read)($forge, Answer::checked($forge, $response));
+        [$items, $listed] = $page;
+        $end = $page[2] ?? self::PAGED;
         $this->found = [...$this->found, ...$items];
+        if ($end === self::CUT) {
+            return new Done($this->done(false));
+        }
         $limits = $this->repository->api()->readWithin();
-        $next = $listed === 0 ? null : $this->next($response, $listed);
+        $next = $listed === 0 || $end === self::LAST ? null : $this->next($response, $listed);
         if ($next === null) {
             return new Done($this->done(true));
         }

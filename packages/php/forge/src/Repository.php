@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Lunarlight\Forge;
 
 use Lunarlight\Bytes\Lists;
+use Lunarlight\Forge\Internal\Path;
 use Lunarlight\Forge\Internal\Written;
 use Lunarlight\Http\Percent;
 use Lunarlight\Http\Request;
+use Lunarlight\Secret\Secret;
 use SensitiveParameter;
 
 /**
@@ -29,6 +31,9 @@ final readonly class Repository
 
     /** The most bytes of a tag, a branch or a commit read where it is named in a request. */
     public const int MOST_NAME = 1024;
+
+    /** The most bytes of a file's path read: as long a path as git and the file systems it checks out to take. */
+    public const int MOST_FILE_PATH = 4096;
 
     /**
      * The largest number of an issue, a pull request, a comment, a label or a GitLab project that
@@ -387,6 +392,222 @@ final readonly class Repository
         return new Create($this->forge(), $this->send($tail, ['body' => $text]), Comment::one(...));
     }
 
+    /**
+     * The flow that reads the file at `path` on `branch`, a branch, a tag or a commit, with what a
+     * write names to replace it.
+     *
+     * @throws ForgeError {@see Kind::BadPath} where `path` is not a file's path, and
+     *                    {@see Kind::BadName} where `branch` is empty or longer than is read
+     */
+    public function file(#[SensitiveParameter] string $branch, #[SensitiveParameter] string $path): ReadFile
+    {
+        $path = Path::checked($path);
+        $reference = self::queried($branch);
+        $tail = $this->forge() === Forge::GitLab
+            ? '/repository/files/' . Percent::encode($path) . "?ref={$reference}"
+            : '/contents/' . Path::segments($path) . "?ref={$reference}";
+
+        return new ReadFile($this, $path, $this->get($tail));
+    }
+
+    /**
+     * The flow that writes `change` on `branch` as one commit, each of its files compared with what
+     * it expects.
+     *
+     * GitHub takes one file through its contents API and several through its Git data API, which
+     * writes each file as a plain file; Forgejo takes one through its contents API and several
+     * through its own API of changed files; GitLab takes any through its commits API.
+     *
+     * @throws ForgeError {@see Kind::BadName} where `branch` names nothing or a revision is empty or
+     *                    longer than is read; {@see Kind::BadPath} where a path is not a file's;
+     *                    {@see Kind::Empty} where the message is blank or the change writes no
+     *                    file; and {@see Kind::TooMany} where it writes more than
+     *                    {@see Change::MOST_CHANGED} files or one twice
+     */
+    public function commitFiles(#[SensitiveParameter] string $branch, Change $change): Committing
+    {
+        self::segment($branch);
+        if ($change->isEmpty() || self::blank($change->message())) {
+            throw new ForgeError(Kind::Empty);
+        }
+        if ($change->len() > Change::MOST_CHANGED) {
+            throw new ForgeError(Kind::TooMany);
+        }
+        $paths = [];
+        foreach ($change->files() as [, $path, , $revision]) {
+            if (isset($paths[Path::checked($path)])) {
+                throw new ForgeError(Kind::TooMany);
+            }
+            $paths[$path] = true;
+            if ($revision !== null && ($revision->asStr() === '' || \strlen($revision->asStr()) > self::MOST_NAME)) {
+                throw new ForgeError(Kind::BadName);
+            }
+        }
+
+        return new Committing($this, $branch, $change, $this->whole($branch, $change));
+    }
+
+    /**
+     * The flow that reads the branch `name`: it, or null where there is none.
+     *
+     * @return Get<Branch>
+     *
+     * @throws ForgeError {@see Kind::BadName} where `name` is empty, `.` or `..`, or longer than is read
+     */
+    public function branch(#[SensitiveParameter] string $name): Get
+    {
+        $name = self::segment($name);
+        $tail = $this->forge() === Forge::GitLab ? "/repository/branches/{$name}" : "/branches/{$name}";
+
+        return new Get($this->forge(), $this->get($tail), Branch::one(...));
+    }
+
+    /**
+     * The flow that makes the branch `name` at the commit `from`, and reads it as it was made.
+     *
+     * A branch is made from a commit's full sha alone, as a branch or a tag named in its place
+     * would be read as each forge reads it, which differs, and a short sha as GitHub reads none.
+     *
+     * @return Create<Branch>
+     *
+     * @throws ForgeError {@see Kind::BadName} where `name` is empty, `.` or `..`, or longer than is
+     *                    read, or `from` is not a full sha of 40 or 64 lower-case hexadecimal
+     *                    digits. The forge refuses a branch that is there as a
+     *                    {@see Kind::Conflict}, and a commit that is not there as a
+     *                    {@see Kind::Missing} or a {@see Kind::Conflict}, as it tells them.
+     */
+    public function createBranch(#[SensitiveParameter] string $name, #[SensitiveParameter] string $from): Create
+    {
+        self::segment($name);
+        if (preg_match('/\A(?:[0-9a-f]{40}|[0-9a-f]{64})\z/', $from) !== 1) {
+            throw new ForgeError(Kind::BadName);
+        }
+        $request = match ($this->forge()) {
+            Forge::GitHub => $this->send('/git/refs', ['ref' => Branch::HEADS . $name, 'sha' => $from]),
+            Forge::GitLab => $this->send(
+                '/repository/branches?branch=' . self::queried($name) . '&ref=' . Percent::encode($from),
+                [],
+            ),
+            Forge::Forgejo => $this->send('/branches', ['new_branch_name' => $name, 'old_ref_name' => $from]),
+        };
+
+        return new Create($this->forge(), $request, Branch::made(...), compared: true);
+    }
+
+    /**
+     * The flow that lists the entries of the tree at `reference`, a branch, a tag or a commit,
+     * below `path`, or below its root where it names none, however deep, each with its path from
+     * the root.
+     *
+     * GitHub answers it in one page, which it cuts short past its own limit, and the listing is not
+     * whole where it does; Forgejo and GitLab page it.
+     *
+     * @return Listing<Entry>
+     *
+     * @throws ForgeError {@see Kind::BadPath} where `path` is not a path, and {@see Kind::BadName}
+     *                    where `reference` names nothing
+     */
+    public function tree(#[SensitiveParameter] string $reference, #[SensitiveParameter] ?string $path = null): Listing
+    {
+        $path = $path === null ? null : Path::checked($path);
+        $forge = $this->forge();
+        $size = $this->api->readWithin()->pageOn($forge);
+        if ($forge === Forge::GitLab) {
+            $below = $path === null ? '' : 'path=' . Percent::form($path) . '&';
+            $tail = "/repository/tree?{$below}ref=" . self::queried($reference) . "&recursive=true&per_page={$size}";
+        } else {
+            $tree = self::segment($reference) . ($path === null ? '' : ':' . Path::segments($path));
+            $query = $forge === Forge::GitHub ? 'recursive=1' : "recursive=true&per_page={$size}";
+            $tail = "/git/trees/{$tree}?{$query}";
+        }
+        $below = $path ?? '';
+
+        return new Listing(
+            $this,
+            $this->url . $tail,
+            static fn(Forge $forge, #[SensitiveParameter] string $body): array => Entry::page($forge, $below, $body),
+        );
+    }
+
+    /**
+     * The one request that writes `change` on `branch`, where the forge takes it whole; on GitHub,
+     * of its first file alone, which is all it writes where it is the one file the change writes.
+     */
+    private function whole(#[SensitiveParameter] string $branch, Change $change): Request
+    {
+        $message = $change->message();
+        $files = $change->files();
+        $forge = $this->forge();
+        if ($forge === Forge::GitLab) {
+            $actions = Lists::map(static function (#[SensitiveParameter] array $file): array {
+                [$word, $path, $content, $revision] = $file;
+                $action = ['action' => $word, 'file_path' => $path];
+                if ($content !== null) {
+                    $action['content'] = base64_encode($content);
+                    $action['encoding'] = 'base64';
+                }
+                if ($revision !== null) {
+                    $action['last_commit_id'] = $revision->asStr();
+                }
+
+                return $action;
+            }, $files);
+            $body = ['branch' => $branch, 'commit_message' => $message, 'actions' => $actions];
+
+            return $this->sealed('POST', '/repository/commits', $body);
+        }
+        if ($forge === Forge::Forgejo && \count($files) > 1) {
+            $changed = Lists::map(static function (#[SensitiveParameter] array $file): array {
+                [$word, $path, $content, $revision] = $file;
+                $written = ['operation' => $word, 'path' => $path];
+                if ($content !== null) {
+                    $written['content'] = base64_encode($content);
+                }
+                if ($revision !== null) {
+                    $written['sha'] = $revision->asStr();
+                }
+
+                return $written;
+            }, $files);
+
+            $body = ['branch' => $branch, 'message' => $message, 'files' => $changed];
+
+            return $this->sealed('POST', '/contents', $body);
+        }
+        [$word, $path, $content, $revision] = $files[0];
+        $method = match (true) {
+            $word === 'delete' => 'DELETE',
+            $forge === Forge::Forgejo && $word === 'create' => 'POST',
+            default => 'PUT',
+        };
+        $body = ['message' => $message, 'branch' => $branch];
+        if ($content !== null) {
+            $body['content'] = base64_encode($content);
+        }
+        if ($revision !== null) {
+            $body['sha'] = $revision->asStr();
+        }
+
+        return $this->sealed($method, '/contents/' . Path::segments($path), $body);
+    }
+
+    /**
+     * A request sending `body` as JSON with `method` to `tail` below it, sealed, as it holds what a
+     * file holds.
+     *
+     * @param 'POST'|'PUT'|'DELETE' $method
+     * @param array<string, mixed> $body
+     */
+    private function sealed(
+        string $method,
+        #[SensitiveParameter]
+        string $tail,
+        #[SensitiveParameter]
+        array $body,
+    ): Request {
+        return $this->api->request($method, $this->url . $tail, Secret::of(Written::object($body)));
+    }
+
     /** A request reading `tail` below it. */
     private function get(#[SensitiveParameter] string $tail): Request
     {
@@ -396,7 +617,7 @@ final readonly class Repository
     /**
      * A request posting `body` as JSON to `tail` below it.
      *
-     * @param array<string, string|int|bool|list<string>|list<int>> $body
+     * @param array<string, mixed> $body
      */
     private function send(#[SensitiveParameter] string $tail, #[SensitiveParameter] array $body): Request
     {

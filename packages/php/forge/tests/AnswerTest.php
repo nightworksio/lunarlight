@@ -152,10 +152,13 @@ final class AnswerTest extends TestCase
             Code::declare('https://acme.example/errors', 'ACME-8', 502, 'Forge', 'Look at the forge.'),
         )->todo;
         self::assertSame(
-            'Name the API by its HTTPS URL, the repository as `owner/name` or a GitLab project\'s full path, and give '
-                . 'each title, branch and tag.',
+            'Name the API by its HTTPS URL, the repository as `owner/name` or a GitLab project\'s full path, give each '
+                . 'title, branch, tag and message, and each file by its path, once.',
             $todo(Kind::BadUrl),
         );
+        self::assertSame('Read what the branch holds now, then write again against it.', $todo(Kind::Conflict));
+        self::assertSame('Name the path of a file.', $todo(Kind::NotAFile));
+        self::assertSame('Make the branch, or name one that is there.', $todo(Kind::Missing));
         self::assertSame(
             'Ask it another way the forge takes, such as without labels by name on Forgejo or without a draft on '
                 . 'GitLab.',

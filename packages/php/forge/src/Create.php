@@ -26,10 +26,18 @@ final readonly class Create implements Flow
 {
     /**
      * @param Closure(Forge, string): ?T $read what reads what the forge made
+     * @param bool $compared whether it is a write the forge compares with what the branch holds,
+     *                       whose conflicts it tells by its own statuses, as
+     *                       {@see Answer::written()} reads them
      *
      * @internal
      */
-    public function __construct(private Forge $forge, private Request $request, private Closure $read) {}
+    public function __construct(
+        private Forge $forge,
+        private Request $request,
+        private Closure $read,
+        private bool $compared = false,
+    ) {}
 
     public function start(): Request
     {
@@ -39,11 +47,16 @@ final readonly class Create implements Flow
     /**
      * @throws ForgeError where the forge refuses, as it does a repository the token may not write
      *                    to with `404` or `403` and a pull request whose branch has one open with
-     *                    `422`, or answers what is too long or not what it made
+     *                    `422`, or answers what is too long or not what it made. A write compared
+     *                    with what the branch holds is refused as a {@see Kind::Conflict} or a
+     *                    {@see Kind::Missing} by the forge's statuses.
      */
     public function answer(Response $response): Step
     {
-        $made = ($this->read)($this->forge, Answer::checked($this->forge, $response));
+        $body = $this->compared
+            ? Answer::written($this->forge, $response)
+            : Answer::checked($this->forge, $response);
+        $made = ($this->read)($this->forge, $body);
 
         return new Done($made ?? throw new ForgeError(Kind::Malformed));
     }

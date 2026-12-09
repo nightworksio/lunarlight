@@ -1,9 +1,10 @@
 # nightworksio/lunarlight-forge
 
 GitHub's, GitLab's and Forgejo's REST APIs as requests and answers: issues,
-pull requests, commits and releases read page by page, and the issues, pull
-requests, releases and comments a caller makes, each asked the same way of
-every forge and answered with the same types. Nothing here sends a request:
+pull requests, commits and releases read page by page, the issues, pull
+requests, releases and comments a caller makes, and the files on a branch,
+read and written by compare-and-set, each asked the same way of every forge
+and answered with the same types. Nothing here sends a request:
 each call is a flow that hands over the requests and reads the answers, so
 any HTTP client sends them. It reads every answer as the Rust crate
 `lunarlight-forge` does, and the shared vectors in `vectors/forge` hold both
@@ -56,6 +57,20 @@ $made = $repository->openIssue(new NewIssue('It broke')->body('Here is how.'))->
   `source_branch`, a Forgejo issue's labels by their ids, a draft marked in
   the title where the forge has no drafts of its own. What a forge cannot do
   is refused before it is asked, as `unsupported`.
+- `file` reads a `File` on a branch with the `Revision` a write names to
+  replace it, and `commitFiles` writes a `Change` of one file or several as
+  one commit: each file made only where none is, and replaced or removed
+  only at the revision it names. A write is refused as `conflict` where the
+  branch does not hold what it expects, as each forge tells by its own
+  statuses, and nothing is written. GitLab compares the last commit that
+  changed a file in place of its blob sha; GitHub takes several files
+  through its Git data API, which compares each at the branch's head and
+  moves the branch on from that head alone. A blob sha is the hash of what
+  a file holds, so a file written back as it was has the sha it had: a
+  caller that must tell each write from every other writes something new
+  into each. `branch` reads a `Branch`, `createBranch` makes one from a
+  commit's full sha, and `tree` lists a tree's `Entry`s however deep. A
+  file's content is sent as a `Secret` body, and no dump shows it.
 - A refusal is a `ForgeError` with the `kind()` it has in every language,
   and `reason()` as a `Kind`: a rate limit reached is told from a token
   refused, with how long to wait where the forge says, by its
