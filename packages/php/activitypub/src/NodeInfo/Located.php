@@ -7,7 +7,7 @@ namespace Lunarlight\ActivityPub\NodeInfo;
 use Lunarlight\ActivityPub\ActivityPubError;
 use Lunarlight\ActivityPub\Internal\Read;
 use Lunarlight\ActivityPub\Limits;
-use Lunarlight\ActivityPub\Request;
+use Lunarlight\Http\Request;
 use Lunarlight\Json\JsonObject;
 use SensitiveParameter;
 

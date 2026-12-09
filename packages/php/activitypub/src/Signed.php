@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\ActivityPub;
 
+use Lunarlight\Http\Request;
 use SensitiveParameter;
 
 /** A delivery that is signed as its inbox demands, whose key is still to be fetched and its signature checked. */

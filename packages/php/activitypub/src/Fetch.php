@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Lunarlight\ActivityPub;
 
+use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
+use Lunarlight\Secret\SecretText;
 use SensitiveParameter;
 
 /**
@@ -34,9 +36,8 @@ final class Fetch
         return new Request(
             'GET',
             Ids::documentOf($id),
-            [['Accept', Media::ACTIVITY_JSON], ['User-Agent', $agent]],
-            '',
-            $rules->limits->bytes,
+            [['Accept', SecretText::of(Media::ACTIVITY_JSON)], ['User-Agent', SecretText::of($agent)]],
+            mostBytes: $rules->limits->bytes,
         );
     }
 

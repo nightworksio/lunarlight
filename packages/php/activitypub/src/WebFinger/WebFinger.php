@@ -7,8 +7,9 @@ namespace Lunarlight\ActivityPub\WebFinger;
 use Lunarlight\ActivityPub\ActivityPubError;
 use Lunarlight\ActivityPub\Limits;
 use Lunarlight\ActivityPub\Media;
-use Lunarlight\ActivityPub\Request;
 use Lunarlight\Bytes\Form;
+use Lunarlight\Http\Request;
+use Lunarlight\Secret\SecretText;
 use SensitiveParameter;
 
 /**
@@ -48,9 +49,8 @@ final class WebFinger
         return new Request(
             'GET',
             "https://{$resource->host}" . self::WELL_KNOWN . "?{$query}",
-            [['Accept', Media::JRD_JSON], ['User-Agent', $agent]],
-            '',
-            $limits->bytes,
+            [['Accept', SecretText::of(Media::JRD_JSON)], ['User-Agent', SecretText::of($agent)]],
+            mostBytes: $limits->bytes,
         );
     }
 

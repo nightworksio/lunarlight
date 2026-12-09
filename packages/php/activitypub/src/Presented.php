@@ -97,7 +97,7 @@ final readonly class Presented
      */
     public static function find(#[SensitiveParameter] array $headers, int $most, int $mostCovered): self
     {
-        $lines = Request::all($headers, 'signature');
+        $lines = self::all($headers, 'signature');
         if ($lines === []) {
             throw self::refusal('unsigned');
         }
@@ -421,6 +421,27 @@ final readonly class Presented
     }
 
     /**
+     * Every value of the header `name` of `headers`, in any case, in the order they were sent.
+     *
+     * @param list<array{string, string}> $headers
+     *
+     * @return list<string>
+     *
+     * @internal
+     */
+    public static function all(#[SensitiveParameter] array $headers, string $name): array
+    {
+        $values = [];
+        foreach ($headers as [$held, $value]) {
+            if (strcasecmp($held, $name) === 0) {
+                $values[] = $value;
+            }
+        }
+
+        return $values;
+    }
+
+    /**
      * Every value of the header `name`, each trimmed and with its folded lines made one, joined by `, `.
      *
      * @param list<array{string, string}> $headers
@@ -429,7 +450,7 @@ final readonly class Presented
     {
         $values = array_map(
             static fn(string $value): string => self::unfolded(trim($value, " \t")),
-            Request::all($headers, $name),
+            self::all($headers, $name),
         );
 
         return $values === [] ? throw self::refusal('missing') : implode(', ', $values);

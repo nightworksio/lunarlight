@@ -20,7 +20,6 @@ use Lunarlight\ActivityPub\NodeInfo\Located;
 use Lunarlight\ActivityPub\NodeInfo\NodeInfo;
 use Lunarlight\ActivityPub\Outbox;
 use Lunarlight\ActivityPub\PublicKey;
-use Lunarlight\ActivityPub\Request;
 use Lunarlight\ActivityPub\Rules;
 use Lunarlight\ActivityPub\SigningKey;
 use Lunarlight\ActivityPub\WebFinger\Jrd;
@@ -28,6 +27,7 @@ use Lunarlight\ActivityPub\WebFinger\Link;
 use Lunarlight\ActivityPub\WebFinger\Resource;
 use Lunarlight\ActivityPub\WebFinger\WebFinger;
 use Lunarlight\Clock\StoppedClock;
+use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tools\Input;
@@ -310,6 +310,13 @@ final class VectorsTest extends VectorsTestCase
         }
         $signed = Outbox::sign($request, $keyId, SigningKey::fromJwk($jwk), $now);
 
-        return ['method' => $signed->method, 'url' => $signed->url, 'headers' => $signed->headers];
+        return [
+            'method' => $signed->method,
+            'url' => $signed->url,
+            'headers' => array_map(
+                static fn(array $header): array => [$header[0], $header[1]->expose()],
+                $signed->headers,
+            ),
+        ];
     }
 }

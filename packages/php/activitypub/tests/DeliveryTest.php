@@ -15,10 +15,10 @@ use Lunarlight\ActivityPub\Outbox;
 use Lunarlight\ActivityPub\Outcome;
 use Lunarlight\ActivityPub\Owned;
 use Lunarlight\ActivityPub\PublicKey;
-use Lunarlight\ActivityPub\Request;
 use Lunarlight\ActivityPub\Rules;
 use Lunarlight\ActivityPub\SigningKey;
 use Lunarlight\Clock\StoppedClock;
+use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
 use Lunarlight\Secret\Secret;
 use OpenSSLAsymmetricKey;
@@ -69,10 +69,11 @@ final class DeliveryTest extends TestCase
     {
         $headers = [['Host', 'inbox.example']];
         foreach ($request->headers as [$name, $value]) {
-            $headers[] = [$name, $changed !== null && $name === 'Signature' ? $changed($value) : $value];
+            $shown = $value->expose();
+            $headers[] = [$name, $changed !== null && $name === 'Signature' ? $changed($shown) : $shown];
         }
 
-        return new Delivery($request->method, '/inbox', $headers, $request->body);
+        return new Delivery($request->method, '/inbox', $headers, $request->exposedBody() ?? '');
     }
 
     /** The kind of the refusal `run` meets. */
@@ -271,14 +272,17 @@ final class DeliveryTest extends TestCase
 
     public function testAFetchIsSignedWithNoDigestAndARequestThatNamesNoIdIsNotSigned(): void
     {
-        $get = new Request('GET', 'https://social.example:8443/users/bo', [], '', 1);
+        $get = new Request('GET', 'https://social.example:8443/users/bo', mostBytes: 1);
         $signed = Outbox::sign($get, self::KEY, self::key(), self::clock());
         self::assertNull($signed->header('digest'));
-        self::assertStringContainsString('headers="(request-target) host date"', (string) $signed->header('signature'));
+        self::assertStringContainsString(
+            'headers="(request-target) host date"',
+            $signed->header('signature')?->expose() ?? '',
+        );
         $untyped = new Request('POST', 'https://social.example/inbox', [], "\x01", 1);
         self::assertStringContainsString(
             'headers="(request-target) host date digest"',
-            (string) Outbox::sign($untyped, self::KEY, self::key(), self::clock())->header('signature'),
+            Outbox::sign($untyped, self::KEY, self::key(), self::clock())->header('signature')?->expose() ?? '',
         );
         $other = Outbox::sign(
             new Request('POST', 'foo://Social.Example:8443/in/../inbox', [], "\x01", 1),
@@ -288,7 +292,7 @@ final class DeliveryTest extends TestCase
         );
         self::assertStringContainsString(
             'headers="(request-target) host date digest"',
-            (string) $other->header('signature'),
+            $other->header('signature')?->expose() ?? '',
         );
         self::assertSame('foo://Social.Example:8443/in/../inbox', $other->url);
         foreach (['mailto:ana@social.example', 'not a url', 'foo:///inbox'] as $url) {
@@ -305,10 +309,10 @@ final class DeliveryTest extends TestCase
             'bad_id',
             self::refusal(static fn() => Outbox::delivery('http://inbox.example/inbox', '{}', new Ids(), 'a')),
         );
-        self::assertSame(new Rules()->limits->bytes, Fetch::request(self::ACTOR, new Rules(), 'a')->most);
+        self::assertSame(new Rules()->limits->bytes, Fetch::request(self::ACTOR, new Rules(), 'a')->mostBytes);
         self::assertSame(
             Outbox::MOST_ANSWER,
-            Outbox::delivery('https://inbox.example/inbox', '{}', new Ids(), 'a')->most,
+            Outbox::delivery('https://inbox.example/inbox', '{}', new Ids(), 'a')->mostBytes,
         );
     }
 
@@ -349,8 +353,5 @@ final class DeliveryTest extends TestCase
             self::refusal(static fn() => Fetch::answered(new Response(200, [], '{}'))),
         );
         self::assertSame('too_large', self::refusal(static fn() => Fetch::answered(new Response(200, $typed, null))));
-        $request = new Request('GET', 'https://a.example/', [['Accept', 'x'], ['accept', 'y']], '', 1);
-        self::assertSame([['ACCEPT', 'z']], $request->replacing('ACCEPT', 'z')->headers);
-        self::assertSame('x', $request->header('ACCEPT'));
     }
 }

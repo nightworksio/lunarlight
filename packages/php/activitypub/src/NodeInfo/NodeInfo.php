@@ -8,8 +8,9 @@ use Lunarlight\ActivityPub\ActivityPubError;
 use Lunarlight\ActivityPub\Internal\Read;
 use Lunarlight\ActivityPub\Internal\Write;
 use Lunarlight\ActivityPub\Limits;
-use Lunarlight\ActivityPub\Request;
+use Lunarlight\Http\Request;
 use Lunarlight\Json\JsonObject;
+use Lunarlight\Secret\SecretText;
 use SensitiveParameter;
 
 /**
@@ -177,7 +178,12 @@ final readonly class NodeInfo
         string $agent,
         Limits $limits,
     ): Request {
-        return new Request('GET', $url, [['Accept', 'application/json'], ['User-Agent', $agent]], '', $limits->bytes);
+        return new Request(
+            'GET',
+            $url,
+            [['Accept', SecretText::of('application/json')], ['User-Agent', SecretText::of($agent)]],
+            mostBytes: $limits->bytes,
+        );
     }
 
     /**

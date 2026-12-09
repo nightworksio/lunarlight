@@ -7,8 +7,10 @@ namespace Lunarlight\ActivityPub;
 use Lunarlight\ActivityPub\Internal\Date;
 use Lunarlight\ActivityPub\Internal\Digest;
 use Lunarlight\Clock\Clock;
+use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
 use Lunarlight\Http\Url;
+use Lunarlight\Secret\SecretText;
 use SensitiveParameter;
 
 /**
@@ -49,7 +51,7 @@ final class Outbox
         return new Request(
             'POST',
             $inbox,
-            [['Content-Type', Media::ACTIVITY_JSON], ['User-Agent', $agent]],
+            [['Content-Type', SecretText::of(Media::ACTIVITY_JSON)], ['User-Agent', SecretText::of($agent)]],
             $activity,
             self::MOST_ANSWER,
         );
@@ -77,20 +79,24 @@ final class Outbox
             throw new ActivityPubError('bad_id');
         }
         $name = $key->kind() === 'rsa' ? 'rsa-sha256' : 'hs2019';
-        $dated = $request->replacing('Date', Date::written($now));
+        $dated = $request->replacing('Date', SecretText::of(Date::written($now)));
         $covered = ['(request-target)', 'host', 'date'];
-        if ($dated->body !== '') {
-            $dated = $dated->replacing('Digest', Digest::field($dated->body));
+        $body = $dated->exposedBody() ?? '';
+        if ($body !== '') {
+            $dated = $dated->replacing('Digest', SecretText::of(Digest::field($body)));
             $covered[] = 'digest';
             if ($dated->header('content-type') !== null) {
                 $covered[] = 'content-type';
             }
         }
-        $signing = $dated->replacing('Host', Ids::authorityOf($url))->headers;
+        $signing = array_map(
+            static fn(array $header): array => [$header[0], $header[1]->expose()],
+            $dated->replacing('Host', SecretText::of(Ids::authorityOf($url)))->headers,
+        );
         $header = Presented::header($keyId, $name, $covered);
         $signature = $key->sign(Presented::stringOf($covered, $name, $dated->method, $url->href(), $signing));
 
-        return $dated->replacing('Signature', Presented::signed($header, $signature));
+        return $dated->replacing('Signature', SecretText::of(Presented::signed($header, $signature)));
     }
 
     /**

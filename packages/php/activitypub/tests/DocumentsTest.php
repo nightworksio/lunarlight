@@ -21,6 +21,7 @@ use Lunarlight\ActivityPub\WebFinger\Jrd;
 use Lunarlight\ActivityPub\WebFinger\Link;
 use Lunarlight\ActivityPub\WebFinger\Resource;
 use Lunarlight\ActivityPub\WebFinger\WebFinger;
+use Lunarlight\Http\Request;
 use Lunarlight\Json\JsonObject;
 use PHPUnit\Framework\TestCase;
 
@@ -88,7 +89,7 @@ final class DocumentsTest extends TestCase
                 . '%A9*%7E',
             $request->url,
         );
-        self::assertSame(['application/jrd+json', 10], [$request->header('accept'), $request->most]);
+        self::assertSame(['application/jrd+json', 10], [$request->header('accept')?->expose(), $request->mostBytes]);
         [$resource, $rels] = WebFinger::asked(
             '&rel=a+b%2F%C3%A9&resource=acct%3Aana%40x.example&other=1&bare&rel=%zz%',
         );
@@ -139,7 +140,7 @@ final class DocumentsTest extends TestCase
         $discovered = NodeInfo::discover('social.example', 'tester/1.0');
         self::assertSame(
             ['https://social.example/.well-known/nodeinfo', 'application/json'],
-            [$discovered->url, $discovered->header('accept')],
+            [$discovered->url, $discovered->header('accept')?->expose()],
         );
         $located = Located::read(NodeInfo::links('https://social.example/nodeinfo/2.1'));
         self::assertSame(
@@ -262,10 +263,14 @@ final class DocumentsTest extends TestCase
         self::assertSame('shape', self::kind(static fn() => Jrd::read('{"links":[1]}')));
         self::assertSame('missing', self::kind(static fn() => Jrd::read('{"links":[{}]}')));
         $request = WebFinger::request(Resource::parse('acct:ana@social.example'), [], 'tester/1.0');
-        self::assertSame([['Accept', 'application/jrd+json'], ['User-Agent', 'tester/1.0']], $request->headers);
+        $shown = static fn(Request $request): array => array_map(
+            static fn(array $header): array => [$header[0], $header[1]->expose()],
+            $request->headers,
+        );
+        self::assertSame([['Accept', 'application/jrd+json'], ['User-Agent', 'tester/1.0']], $shown($request));
         self::assertSame(
             [['Accept', 'application/json'], ['User-Agent', 'tester/1.0']],
-            NodeInfo::discover('social.example', 'tester/1.0')->headers,
+            $shown(NodeInfo::discover('social.example', 'tester/1.0')),
         );
     }
 

@@ -145,7 +145,7 @@ final readonly class Inbox
     {
         $carried = false;
         foreach (['digest' => Digest::check(...), 'content-digest' => Digest::checkContent(...)] as $name => $check) {
-            $lines = Request::all($headers, $name);
+            $lines = Presented::all($headers, $name);
             if ($lines !== []) {
                 $carried = true;
                 $wrong = $check(implode(', ', $lines), $body, self::MOST_DIGEST);
