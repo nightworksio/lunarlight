@@ -291,7 +291,8 @@ side where their files are disjoint.
       hold. Every manifest names the licence as
       `LicenseRef-Hippocratic-3.0`, as the PHP packages do, so a user's
       `cargo deny` takes a Lunarlight crate without a clarification of its
-      own for each.
+      own for each. The owner's choice: `oxc` moves to its latest release
+      in the same package, with the MSRV raised to the one it needs.
 - [ ] **P8.2 Vectors an outside implementation can run.** (agent:
       `lunarlight-architect`, M) `vectors/README.md` states the format and a
       small runner contract precisely enough that a project's own code in
@@ -544,7 +545,16 @@ the architecture table lands with the crate.
       parser `messageformat` has, so that a check holds a translation's
       placeholders to its source's as a multiset. The owner's choices:
       three copies in one project earn it a place because they build on
-      `messageformat`, and it is Rust only until another language asks.
+      `messageformat`, and it is Rust only until another language asks;
+      `compare` counts placeholders as a multiset and reports a different
+      count as `other_count`; printf reads `50% off` as C does (`% o`); a
+      message that does not parse as ICU or MF2 is refused with the
+      parser's error; an unterminated form is refused, and a stray `@` in
+      vue-i18n is text; Android's syntax is read as aapt2 reads it; and
+      printf's argument holes and whether a size fits its conversion are
+      left to a catalog linter. Symfony's `%name%`, i18next's own
+      delimiters, Handlebars' `\{{` and `{{~`, vue-i18n's `@:(key)` and
+      Unicode digits as Python positions are added when someone asks.
       The hard part: printf's grammar (positions, flags, `%%`), Laravel's
       `:name` beside a colon in prose, and each placeholder's bytes exact,
       so that a writer can put it back.
@@ -842,4 +852,6 @@ Not now, each with what would change that:
 - [ ] All P0–P4 boxes ticked except P2.6, vectors green in five implementations, fuzzers
       run 1h each without a finding.
 - [ ] Flip `publish = true`, publish crates, Packagist and npm, tag `v0.1.0`,
-      and announce it.
+      and announce it. The release copies `LICENSE.md` into each crate,
+      Composer and npm package before it is packaged, and a release check
+      fails a package that lacks it.
