@@ -54,12 +54,3 @@ pub(crate) fn shown() -> Profile {
 pub(crate) fn all() -> [Profile; 5] {
     [backslash(), piped(), plain(), html(), shown()]
 }
-
-/// A step of xorshift, for the tests that try many texts: the same texts on
-/// every run, so a failure names a text that fails again.
-pub(crate) fn next(seed: &mut u64) -> u64 {
-    *seed ^= *seed << 13;
-    *seed ^= *seed >> 7;
-    *seed ^= *seed << 17;
-    *seed >> 16
-}

@@ -1,5 +1,7 @@
 use std::cell::Cell;
 
+use lunarlight_testkit::Seeded;
+
 use super::*;
 use crate::chat::examples::{all, backslash, html, piped, plain};
 use crate::chat::inert::inert;
@@ -310,15 +312,9 @@ fn a_long_body_on_one_line_is_cut_without_a_part_past_its_limit() {
 }
 
 /// Paragraphs of words, from `seed`.
-fn paragraphs(seed: &mut u64) -> Vec<Vec<String>> {
-    let count = |seed: &mut u64, most: u64| {
-        usize::try_from(
-            crate::chat::examples::next(seed)
-                .checked_rem(most)
-                .unwrap()
-                .saturating_add(1),
-        )
-        .unwrap()
+fn paragraphs(seed: &mut Seeded) -> Vec<Vec<String>> {
+    let count = |seed: &mut Seeded, most: u64| {
+        usize::try_from(seed.number().checked_rem(most).unwrap().saturating_add(1)).unwrap()
     };
     (0..count(seed, 7))
         .map(|_| {
@@ -331,11 +327,11 @@ fn paragraphs(seed: &mut u64) -> Vec<Vec<String>> {
 
 #[test]
 fn no_part_passes_its_limit_and_no_word_is_lost() {
-    let mut seed = 0x9E37_79B9_7F4A_7C15;
+    let mut seed = Seeded::new(0x9E37_79B9_7F4A_7C15);
     for _ in 0..300 {
         let paragraphs = paragraphs(&mut seed);
-        let first = usize::try_from(crate::chat::examples::next(&mut seed) % 188 + 12).unwrap();
-        let rest = usize::try_from(crate::chat::examples::next(&mut seed) % 188 + 12).unwrap();
+        let first = usize::try_from(seed.number() % 188 + 12).unwrap();
+        let rest = usize::try_from(seed.number() % 188 + 12).unwrap();
         let markdown = paragraphs
             .iter()
             .map(|words| words.join(" "))
@@ -353,9 +349,9 @@ fn no_part_passes_its_limit_and_no_word_is_lost() {
 
 #[test]
 fn every_part_of_a_cut_code_block_is_fenced() {
-    let mut seed = 0x1234_5678_9ABC_DEF1;
+    let mut seed = Seeded::new(0x1234_5678_9ABC_DEF1);
     for _ in 0..200 {
-        let next = |seed: &mut u64| crate::chat::examples::next(seed);
+        let next = |seed: &mut Seeded| seed.number();
         let lines: Vec<String> = (0..=(next(&mut seed) % 39))
             .map(|_| {
                 "ab cd ef gh ij kl mn op qr st"
@@ -375,10 +371,10 @@ fn every_part_of_a_cut_code_block_is_fenced() {
 
 #[test]
 fn hostile_texts_are_cut_into_inert_parts_that_fit_and_keep_every_grapheme_whole() {
-    let mut seed = 0x0DDB_1A5E_5BAD_5EED;
+    let mut seed = Seeded::new(0x0DDB_1A5E_5BAD_5EED);
     for _ in 0..400 {
         let markdown = crate::chat::tests::hostile(&mut seed, 16);
-        let limit = usize::try_from(crate::chat::examples::next(&mut seed) % 64 + 24).unwrap();
+        let limit = usize::try_from(seed.number() % 64 + 24).unwrap();
         for profile in all() {
             let profile = room(profile, limit, limit);
             match profile.chunk(&markdown) {

@@ -1,3 +1,4 @@
+use lunarlight_testkit::Seeded;
 use markdown::mdast::Node;
 
 use super::*;
@@ -274,12 +275,11 @@ fn html_past_the_limits_is_refused() {
 
 #[test]
 fn markup_free_text_keeps_its_words() {
-    let mut seed = 0xC0FF_EE00_D15E_A5E5_u64;
+    let mut seed = Seeded::new(0xC0FF_EE00_D15E_A5E5);
     for _ in 0..200 {
-        let words: Vec<String> = (0..=(crate::chat::examples::next(&mut seed) % 8))
+        let words: Vec<String> = (0..=(seed.number() % 8))
             .map(|_| {
-                let length =
-                    usize::try_from(crate::chat::examples::next(&mut seed) % 8 + 1).unwrap();
+                let length = usize::try_from(seed.number() % 8 + 1).unwrap();
                 "a1b2c3d4".get(..length).unwrap().to_owned()
             })
             .collect();
@@ -337,14 +337,11 @@ const PIECES: &[&str] = &[
 
 #[test]
 fn no_tag_and_no_link_but_the_html_s_own_survives() {
-    let mut seed = 0x0005_EED0_FA11_u64;
+    let mut seed = Seeded::new(0x0005_EED0_FA11);
     for _ in 0..3_000 {
-        let count = usize::try_from(crate::chat::examples::next(&mut seed) % 16).unwrap();
+        let count = usize::try_from(seed.number() % 16).unwrap();
         let html: String = (0..count)
-            .map(|_| {
-                PIECES[usize::try_from(crate::chat::examples::next(&mut seed)).unwrap()
-                    % PIECES.len()]
-            })
+            .map(|_| PIECES[usize::try_from(seed.number()).unwrap() % PIECES.len()])
             .collect();
         let converted = md(&html);
         let (tags, links) = read_back(&converted);

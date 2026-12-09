@@ -1,4 +1,6 @@
-use super::examples::{all, backslash, html, next, piped, plain, shown};
+use lunarlight_testkit::Seeded;
+
+use super::examples::{all, backslash, html, piped, plain, shown};
 use super::inert::{inert, literal_inert};
 use super::*;
 use crate::{Kind, Limits};
@@ -513,18 +515,10 @@ const PIECES: &[&str] = &[
 ];
 
 /// A text of up to `pieces` of [`PIECES`], chosen by `seed`.
-pub(super) fn hostile(seed: &mut u64, pieces: usize) -> String {
+pub(super) fn hostile(seed: &mut Seeded, pieces: usize) -> String {
     let mut text = String::new();
-    let count = usize::try_from(next(seed))
-        .unwrap()
-        .checked_rem(pieces.saturating_add(1))
-        .unwrap();
-    for _ in 0..count {
-        let index = usize::try_from(next(seed))
-            .unwrap()
-            .checked_rem(PIECES.len())
-            .unwrap();
-        text.push_str(PIECES[index]);
+    for _ in 0..seed.below(pieces.saturating_add(1)) {
+        text.push_str(PIECES[seed.below(PIECES.len())]);
     }
     text
 }
@@ -556,7 +550,7 @@ fn every_two_hostile_pieces_convert_to_an_inert_message() {
 #[test]
 fn many_hostile_texts_convert_to_inert_messages() {
     let profiles = all();
-    let mut seed = 0x2545_F491_4F6C_DD1D;
+    let mut seed = Seeded::new(0x2545_F491_4F6C_DD1D);
     for _ in 0..1_500 {
         let markdown = hostile(&mut seed, 24);
         for profile in &profiles {
