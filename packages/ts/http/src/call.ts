@@ -3,7 +3,7 @@
 // refusal quotes an excerpt of its body, withheld whole before it is cut. No JSON is parsed here.
 
 import { lossy, utf8 } from '@nightworksio/lunarlight-bytes';
-import { SecretText, withheldText } from '@nightworksio/lunarlight-secret';
+import { SecretText, excerpt } from '@nightworksio/lunarlight-secret';
 
 import { type HttpRequest, replacing } from './flow.ts';
 import { JSON_TYPE, type MediaReading, MediaType } from './media.ts';
@@ -12,7 +12,10 @@ import { type HttpResponse, headerOf, succeeded } from './response.ts';
 /** The most characters of a refusal's body that its error quotes. */
 export const MOST_SAID = 300;
 
-/** The most bytes of a refusal's body read to make its excerpt. */
+/**
+ * The most bytes of a refusal's body read as UTF-8 to make its excerpt, which reads ahead of its cut
+ * as the secret package's `excerpt` does: a long body costs nothing.
+ */
 const MOST_READ = 4096;
 
 /** Why the answer to a JSON call is not the JSON it should be, by its name in every language. */
@@ -30,7 +33,7 @@ export class CallError extends Error {
 
     /** @internal */
     constructor(kind: CallKind, status: number, body?: Uint8Array | string | null) {
-        const said = body === undefined || body === null ? undefined : excerpt(body);
+        const said = body === undefined || body === null ? undefined : excerptOf(body);
         super(
             kind === 'status'
                 ? `the service answered ${status}${said === undefined ? '' : `: ${said}`}`
@@ -78,10 +81,7 @@ export function jsonBodyOf(
 }
 
 /** At most {@link MOST_SAID} characters of `body`, withheld before it is cut. */
-function excerpt(body: Uint8Array | string): string {
+function excerptOf(body: Uint8Array | string): string {
     const bytes = typeof body === 'string' ? utf8(body) : body;
-    const withheld = withheldText(lossy(bytes.subarray(0, MOST_READ)));
-    // Withholding what is already withheld leaves it as it is.
-    // A character is a code point, as Rust counts one.
-    return withheldText(Array.from(withheld).slice(0, MOST_SAID).join(''));
+    return excerpt(lossy(bytes.subarray(0, MOST_READ)), MOST_SAID);
 }
