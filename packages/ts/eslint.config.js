@@ -16,4 +16,24 @@ export default defineConfig(
         },
     },
     { files: ['tools/*.ts'], rules: { 'no-console': 'off' } },
+    {
+        // A decoder made without `ignoreBOM` drops a byte order mark in front, and the text is
+        // another than the one Rust reads; `bytes` holds the one encoder and the decoders that
+        // keep it, so that no package can come to read bytes differently.
+        files: ['*/src/**/*.ts'],
+        ignores: ['bytes/src/**'],
+        rules: {
+            'no-restricted-globals': [
+                'error',
+                {
+                    name: 'TextDecoder',
+                    message: 'Read bytes as text with textOf or lossy of the bytes package.',
+                },
+                {
+                    name: 'TextEncoder',
+                    message: 'Write text as bytes with utf8 of the bytes package.',
+                },
+            ],
+        },
+    },
 );
