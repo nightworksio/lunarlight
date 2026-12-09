@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Webhook;
 
+use LogicException;
 use Lunarlight\Secret\Secret;
 use SensitiveParameter;
 
@@ -30,5 +31,23 @@ final readonly class Key
     public function expose(): string
     {
         return $this->secret->expose();
+    }
+
+    /** @return array{secret: string, id: ?string} its redaction and its id, as the Rust key's Debug shows them */
+    public function __debugInfo(): array
+    {
+        return ['secret' => $this->secret->redacted(), 'id' => $this->id];
+    }
+
+    /** @return never */
+    public function __serialize(): array
+    {
+        throw new LogicException('a key is not serialised: expose it where it has to be used');
+    }
+
+    /** @param array<mixed> $data */
+    public function __unserialize(#[SensitiveParameter] array $data): never
+    {
+        throw new LogicException('a key is not unserialised: make it with new Key');
     }
 }

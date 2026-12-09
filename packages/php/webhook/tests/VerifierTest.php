@@ -279,6 +279,24 @@ final class VerifierTest extends TestCase
         self::assertNull(new Key(self::secret())->id);
     }
 
+    public function testAKeyShowsItsRedactionAndItsIdAndIsNotMadeFromASerialisedText(): void
+    {
+        self::assertSame(
+            ['secret' => '[REDACTED:STRIPE]', 'id' => 'the-key-id'],
+            new Key(Secret::named('STRIPE', self::SECRET), 'the-key-id')->__debugInfo(),
+        );
+        self::assertSame(['secret' => '[REDACTED]', 'id' => null], new Key(self::secret())->__debugInfo());
+        try {
+            serialize(new Key(self::secret()));
+            self::fail('a key was serialised');
+        } catch (LogicException $error) {
+            self::assertSame('a key is not serialised: expose it where it has to be used', $error->getMessage());
+        }
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('a key is not unserialised: make it with new Key');
+        unserialize('O:' . \strlen(Key::class) . ':"' . Key::class . '":0:{}');
+    }
+
     /** With the arguments of a trace kept, which a server's settings may do. */
     public function testNoRefusalShowsWhatWasPresented(): void
     {
