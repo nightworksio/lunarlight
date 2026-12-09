@@ -3,8 +3,15 @@ import { format, inspect } from 'node:util';
 import { expect, test } from 'vitest';
 
 import { failures } from '../../tools/vectors.ts';
-import { source } from '../../tools/files.ts';
-import { REDACTED, Secret, SecretText } from '../src/index.ts';
+import { tables } from '../../tools/files.ts';
+import {
+    ACCOUNT_WORDS,
+    CREDENTIAL_WORDS,
+    REDACTED,
+    Secret,
+    SecretText,
+    WHOLE_WORDS,
+} from '../src/index.ts';
 import { answer, templated } from './answer.ts';
 import { cases } from './workerd.ts';
 
@@ -36,10 +43,18 @@ test('a secret with no name shows the marker alone', () => {
 });
 
 test('the marker is the Rust crate’s', () => {
-    const rust = source('crates/lunarlight-secret/src/secret.rs');
-    expect(rust).toContain(`pub const REDACTED: &str = "${REDACTED}";`);
-    expect(rust).toContain('const NAMED: &str = "[REDACTED:";');
-    expect(Secret.named('A', VALUE).redacted()).toBe('[REDACTED:A]');
+    const rust = tables('secret');
+    expect(rust['REDACTED']).toBe(REDACTED);
+    expect(Secret.named('A', VALUE).redacted()).toBe(`${String(rust['NAMED'])}A]`);
+});
+
+test('the words a setting is withheld by are the Rust crate’s', () => {
+    const rust = tables('secret');
+    expect([CREDENTIAL_WORDS, ACCOUNT_WORDS, WHOLE_WORDS]).toEqual([
+        rust['CREDENTIAL_WORDS'],
+        rust['ACCOUNT_WORDS'],
+        rust['WHOLE_WORDS'],
+    ]);
 });
 
 test('secrets are the same by their name and their whole value', () => {

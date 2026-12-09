@@ -1,0 +1,30 @@
+{
+  "ACCOUNT_WORDS": [
+    "AUTH",
+    "USER",
+    "SESSION",
+    "COOKIE"
+  ],
+  "CREDENTIAL_WORDS": [
+    "KEY",
+    "PASS",
+    "SECRET",
+    "TOKEN",
+    "PRIVATE",
+    "CREDENTIAL",
+    "BEARER"
+  ],
+  "KEY_LENGTH": 20,
+  "NAMED": "[REDACTED:",
+  "REDACTED": "[REDACTED]",
+  "SECRET_HEADERS": [
+    "AUTHORIZATION",
+    "PROXY-AUTHORIZATION",
+    "COOKIE",
+    "SET-COOKIE"
+  ],
+  "WHOLE_WORDS": [
+    "SID",
+    "PHPSESSID"
+  ]
+}

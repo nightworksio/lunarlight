@@ -38,6 +38,8 @@ pub mod withheld;
 #[cfg(test)]
 mod leak;
 #[cfg(test)]
+mod tables;
+#[cfg(test)]
 mod testing;
 
 pub use environment::EnvSecrets;

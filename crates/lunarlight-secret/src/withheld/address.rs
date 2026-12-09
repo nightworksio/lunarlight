@@ -4,7 +4,7 @@
 ///
 /// Longer than any word or version a path is built from, and shorter than the keys
 /// and passkeys services put there: thirty-two hexadecimal digits is the usual shape.
-const KEY_LENGTH: usize = 20;
+pub(crate) const KEY_LENGTH: usize = 20;
 
 /// Where a URL carries a login in front of its host: what stands before `://`, the
 /// login, and the rest of the value from its `@` on.

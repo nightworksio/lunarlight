@@ -35,7 +35,7 @@ pub const WHOLE_WORDS: &[&str] = &["SID", "PHPSESSID"];
 /// A scheme comes first and the credential second (`Bearer …`, `Basic …`) and a cookie
 /// line is a list of pairs, so neither reads as a setting with one value after it. The
 /// rest of the line goes, rather than the next word.
-const SECRET_HEADERS: &[&str] = &[
+pub(crate) const SECRET_HEADERS: &[&str] = &[
     "AUTHORIZATION",
     "PROXY-AUTHORIZATION",
     "COOKIE",

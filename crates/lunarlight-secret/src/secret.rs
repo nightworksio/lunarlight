@@ -15,7 +15,7 @@ pub const REDACTED: &str = "[REDACTED]";
 /// What a named secret is shown opening with, its name and a `]` following.
 /// It is [`REDACTED`] without its closing bracket, so a search for
 /// `[REDACTED` finds both.
-const NAMED: &str = "[REDACTED:";
+pub(crate) const NAMED: &str = "[REDACTED:";
 
 /// A secret's value, with the name its configuration gives it where it has
 /// one.

@@ -36,3 +36,15 @@ export function vectorsOf(component: string): Vector[] {
 export function source(path: string): string {
     return readFileSync(join(repository, path), 'utf8');
 }
+
+/**
+ * Every table of the Rust crate of `component`, by the name of its constant: what a unit test of
+ * the crate writes into `tables.json`, and fails on when the file is not what they are. Reading
+ * them from there keeps a package from drifting from the crate, without reading the Rust source.
+ */
+export function tables(component: string): Readonly<Record<string, unknown>> {
+    return JSON.parse(source(`crates/lunarlight-${component}/tables.json`)) as Record<
+        string,
+        unknown
+    >;
+}

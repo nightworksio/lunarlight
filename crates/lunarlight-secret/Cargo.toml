@@ -17,8 +17,8 @@ zeroize.workspace = true
 
 [dev-dependencies]
 base16ct.workspace = true
-# The vectors answered.
-lunarlight-testkit.workspace = true
+# The vectors answered, and the tables the twins read written.
+lunarlight-testkit = { workspace = true, features = ["tables"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 

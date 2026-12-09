@@ -37,8 +37,8 @@
 //! An error that quotes another system holds its words in a [`Quoted`], which can only
 //! be made by withholding them, so every such error withholds by the same rule.
 
-mod address;
-mod names;
+pub(crate) mod address;
+pub(crate) mod names;
 mod quoted;
 
 pub use address::login;
