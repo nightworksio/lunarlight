@@ -75,13 +75,20 @@ A token is eight parts of URL-safe ASCII joined by `.`, so it is written
 into an address as it is, and its claims can be read by eye:
 
 ```text
-v1.<key id>.<purpose>.<issued>.<expires>.<nonce>.<subject>.<signature>
+llt1.<key id>.<purpose>.<issued>.<expires>.<nonce>.<subject>.<signature>
 ```
 
-- `v1` is the version. A first part of `v` and digits other than `1` is
-  a token of another version, `Kind::UnknownVersion`, told apart from
-  one that is not a token at all, so a reader that meets a later format
-  says so.
+- `llt1` is the version: `VERSION_PREFIX` and the version's digits. A
+  first part of `llt` and digits other than `1` is a token of another
+  version, `Kind::UnknownVersion`, told apart from one that is not a
+  token at all, so a reader that meets a later format says so.
+- `llt` is there for a secret scanner. No word starts with it, so a
+  pattern for a token finds one in a log, a commit or a paste and
+  nothing else, and `lunarlight-redact` withholds one by that pattern.
+  It is joined to the key id by a `.`, as every part is, and not by the
+  `_` other credentials take: a key id may start with `_`, and no part
+  holds a `.`, so where the version ends is plain to a reader and a
+  pattern alike.
 - The key id names the key the token is signed under, and the purpose
   what it is for. Each is 1 to `MOST_NAME_BYTES` of the ASCII letters,
   digits, `-` and `_`.

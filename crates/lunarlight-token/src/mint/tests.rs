@@ -6,10 +6,10 @@ use crate::testing::{NONCE, NOW, clock, crypto, ed25519_private, key, minted};
 
 /// The invite [`NOW`] for a day under the shared key of the tests as `k1`,
 /// its HMAC worked out by Python's `hmac`.
-const INVITE: &str = "v1.k1.invite.1800000000.1800086400.AAECAwQFBgcICQoLDA0ODw..Xw5vtfZjsM-nIjgPoBQTiSNVOyUwT_V-mjM-0pj4tIg";
+const INVITE: &str = "llt1.k1.invite.1800000000.1800086400.AAECAwQFBgcICQoLDA0ODw..TaKlj-C1W8XcLd4NFyTFJ_UhP8LSLnpWQjOgLv2VATY";
 
 /// The same under RFC 8037's Ed25519 key as `e1`, signed by OpenSSL.
-const SIGNED: &str = "v1.e1.invite.1800000000.1800086400.AAECAwQFBgcICQoLDA0ODw..loZ8IlrHWTzKc9_9IW5jup7lR64Y4eDjjgrY6pvRL8muUAeouOZGD1GomkeQ30x6NLF5OaCjLwkFUq0Xkp82AA";
+const SIGNED: &str = "llt1.e1.invite.1800000000.1800086400.AAECAwQFBgcICQoLDA0ODw..2NtqlhZBmF_fcwyZbj_PZARQtaTj-XrfcRcik3_ZZ5JqjfEpcbvpKfsXhraZKnC0zaDKSC0Ipc3y1jwhVkOWDQ";
 
 const DAY: Duration = Duration::from_hours(24);
 
@@ -27,7 +27,7 @@ fn a_token_is_its_claims_and_the_hmac_of_them() {
     assert_eq!(minted.token().expose(), INVITE);
     assert_eq!(
         minted.hash().to_string(),
-        "sha256:a837e8a86def303119841531610f44c1bc8d8879b32e0fb39743b9c66ca8be36"
+        "sha256:a9b6cbe58d7321046466b4aba8c6b955526d5f843e196799af12696d139147fd"
     );
     assert_eq!(minted.issued(), Timestamp::from_second(NOW).unwrap());
     assert_eq!(
@@ -49,7 +49,7 @@ fn a_subject_travels_in_base64url() {
     let minted = minted(&hmac(), &Mint::new("invite", DAY).subject("project-7")).unwrap();
     assert_eq!(
         minted.token().expose(),
-        "v1.k1.invite.1800000000.1800086400.AAECAwQFBgcICQoLDA0ODw.cHJvamVjdC03.VAwoy_UUF2zzSImAB5CPpOqOsHUQztwHI-OSxG3SJRI"
+        "llt1.k1.invite.1800000000.1800086400.AAECAwQFBgcICQoLDA0ODw.cHJvamVjdC03.xCr4QTCZvrNseiJKgU3udpBZoimQPCuo5HAL6M_zR-U"
     );
 }
 
@@ -162,9 +162,9 @@ fn no_token_is_made_without_random_bytes_or_a_signature() {
 fn a_minted_token_prints_its_hash_and_times_and_never_itself() {
     let minted = minted(&hmac(), &Mint::new("invite", DAY)).unwrap();
     let printed = format!("{minted:?}");
-    assert!(!printed.contains("v1."), "{printed}");
+    assert!(!printed.contains("llt1."), "{printed}");
     assert!(printed.contains("Token([REDACTED])"), "{printed}");
-    assert!(printed.contains("sha256:a837e8a8"), "{printed}");
+    assert!(printed.contains("sha256:a9b6cbe5"), "{printed}");
     assert_eq!(
         format!("{:?}", Mint::new("invite", DAY).subject("s")),
         "Mint { purpose: \"invite\", lasts: 86400s, subject: Some(\"s\") }"

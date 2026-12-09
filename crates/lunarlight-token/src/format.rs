@@ -12,8 +12,13 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 
 use crate::error::Kind;
 
-/// The version a token of this form starts with.
-pub const VERSION: &str = "v1";
+/// The first part of a token of this form: [`VERSION_PREFIX`] and the version.
+pub const VERSION: &str = "llt1";
+
+/// What the first part of a token of any version starts with, before the
+/// version's digits: letters no word starts with, so a secret scanner that
+/// meets them knows a token is there.
+pub const VERSION_PREFIX: &str = "llt";
 
 /// What a token's signature is made over before the token up to its last
 /// `.`: a signature made with the same key for another protocol does not
@@ -21,7 +26,7 @@ pub const VERSION: &str = "v1";
 pub const LABEL: &[u8] = b"lunarlight-token\n";
 
 /// The most bytes a token is read from. The longest a token of this form
-/// can be is 438, with an Ed25519 signature and the longest subject.
+/// can be is 440, with an Ed25519 signature and the longest subject.
 pub const MOST_TOKEN_BYTES: usize = 512;
 
 /// The most bytes of a key id or a purpose.
@@ -81,8 +86,8 @@ pub(crate) struct Parts<'a> {
 ///
 /// # Errors
 ///
-/// [`Kind::UnknownVersion`] where its first part is `v` and digits other
-/// than [`VERSION`]'s, and [`Kind::Malformed`] where it is no token of this
+/// [`Kind::UnknownVersion`] where its first part is [`VERSION_PREFIX`] and digits
+/// other than [`VERSION`]'s, and [`Kind::Malformed`] where it is no token of this
 /// form.
 pub(crate) fn read(token: &str) -> Result<Parts<'_>, Kind> {
     if token.len() > MOST_TOKEN_BYTES {
@@ -177,9 +182,10 @@ pub(crate) fn name(text: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
 }
 
-/// Whether `text` is `v` and digits, as a version of any form is written.
+/// Whether `text` is [`VERSION_PREFIX`] and digits, as the first part of a token
+/// of any version is written.
 fn versioned(text: &str) -> bool {
-    text.strip_prefix('v').is_some_and(|digits| {
+    text.strip_prefix(VERSION_PREFIX).is_some_and(|digits| {
         !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit())
     })
 }

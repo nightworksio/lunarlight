@@ -6,7 +6,7 @@ const NONCE: &str = "AAECAwQFBgcICQoLDA0ODw";
 /// The parts of a token of this form, its signature 32 zero bytes.
 fn good() -> [String; 8] {
     [
-        "v1",
+        "llt1",
         "k1",
         "invite",
         "1800000000",
@@ -87,24 +87,26 @@ fn the_longest_token_of_the_form_is_read() {
     parts[6] = encoded(&[b'a'; MOST_SUBJECT_BYTES]);
     parts[7] = encoded(&[0; ED25519_BYTES]);
     let token = parts.join(".");
-    assert_eq!(token.len(), 438);
+    assert_eq!(token.len(), 440);
     assert!(read(&token).is_ok());
 }
 
 #[test]
 fn a_text_longer_than_a_token_is_read_from_is_refused_before_its_version() {
-    let longest = format!("v2.{}", "a".repeat(MOST_TOKEN_BYTES - 3));
+    let longest = format!("llt2.{}", "a".repeat(MOST_TOKEN_BYTES - 5));
     assert_eq!(kind(&longest), Kind::UnknownVersion);
     assert_eq!(kind(&format!("{longest}a")), Kind::Malformed);
 }
 
 #[test]
 fn a_version_of_another_form_is_told_apart_from_a_text_that_is_no_token() {
-    for version in ["v2", "v10", "v0", "v01"] {
+    for version in ["llt2", "llt10", "llt0", "llt01"] {
         assert_eq!(kind(&with(0, version)), Kind::UnknownVersion, "{version}");
     }
-    assert_eq!(kind("v2"), Kind::UnknownVersion);
-    for version in ["v", "V1", "1", "x", "v1x", "v-1", ""] {
+    assert_eq!(kind("llt2"), Kind::UnknownVersion);
+    for version in [
+        "llt", "LLT1", "Llt1", "1", "v1", "x", "llt1x", "llt-1", "llt_1", "lt1", "",
+    ] {
         assert_eq!(kind(&with(0, version)), Kind::Malformed, "{version}");
     }
     assert_eq!(kind(""), Kind::Malformed);
@@ -116,7 +118,7 @@ fn a_token_is_eight_parts() {
     let token = good().join(".");
     assert_eq!(kind(&format!("{token}.x")), Kind::Malformed);
     assert_eq!(kind(&good()[..7].join(".")), Kind::Malformed);
-    assert_eq!(kind("v1"), Kind::Malformed);
+    assert_eq!(kind("llt1"), Kind::Malformed);
 }
 
 #[test]
@@ -204,10 +206,11 @@ fn each_base64url_part_is_written_the_one_way() {
 fn a_name_and_a_version_are_told_by_their_bytes() {
     assert!(name("abc-DEF_123"));
     assert!(!name(""));
-    assert!(versioned("v1"));
-    assert!(versioned("v99"));
-    assert!(!versioned("v"));
-    assert!(!versioned("w1"));
+    assert!(versioned("llt1"));
+    assert!(versioned("llt99"));
+    assert!(!versioned("llt"));
+    assert!(!versioned("llu1"));
+    assert!(!versioned("v1"));
     assert_eq!(second("0"), Some(0));
     assert_eq!(second("99999999999"), Some(MOST_SECOND));
     assert_eq!(second("00"), None);

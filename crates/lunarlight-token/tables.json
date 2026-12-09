@@ -104,5 +104,6 @@
   "MOST_TOKEN_BYTES": 512,
   "NONCE_BYTES": 16,
   "RANDOM_BYTES": 32,
-  "VERSION": "v1"
+  "VERSION": "llt1",
+  "VERSION_PREFIX": "llt"
 }

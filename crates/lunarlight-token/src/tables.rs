@@ -10,7 +10,7 @@ use crate::testing::KINDS;
 use crate::{
     ED25519_BYTES, FEWEST_KEY_BYTES, HASH_PREFIX, HMAC_BYTES, LABEL, LEEWAY, MOST_LIFE,
     MOST_NAME_BYTES, MOST_SECOND, MOST_SUBJECT_BYTES, MOST_TOKEN_BYTES, NONCE_BYTES, RANDOM_BYTES,
-    VERSION,
+    VERSION, VERSION_PREFIX,
 };
 
 #[test]
@@ -35,6 +35,7 @@ fn the_tables_are_the_constants() {
             "NONCE_BYTES": NONCE_BYTES,
             "RANDOM_BYTES": RANDOM_BYTES,
             "VERSION": VERSION,
+            "VERSION_PREFIX": VERSION_PREFIX,
         }))
         .unwrap();
 }
