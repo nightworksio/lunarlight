@@ -22,12 +22,11 @@
 //! bytes every reference adds are counted together against
 //! [`Limits::expanded`](crate::Limits::expanded).
 
-use lunarlight_http::percent;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt;
 
-use lunarlight_http::reference;
+use lunarlight_http::{percent, reference};
 
 /// The variables a playlist defined, in the order it defined them.
 ///
