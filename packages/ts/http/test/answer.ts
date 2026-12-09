@@ -2,6 +2,7 @@
 // `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/` and `target/`, here and inside
 // workerd, as the Rust crate's `tests/vectors.rs` describes them.
 
+import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, list, text } from '../../tools/vectors.ts';
@@ -17,6 +18,10 @@ import {
     IdempotencyKey,
     IdempotencyKeyError,
     type Item,
+    JAR_PER_KEY,
+    JAR_TOTAL,
+    Jar,
+    JarError,
     type Link,
     MediaType,
     type Member,
@@ -209,8 +214,53 @@ function base(input: Fields, path: string): unknown {
     return { origin: read.origin(), path: read.path(), query: read.query() ?? null };
 }
 
+/** What each step of a case below `cookie/jar/` came to: what was kept, or the header sent. */
+function jar(input: Fields): unknown {
+    fields(input, ['case', 'scope', 'per_key', 'total', 'public_suffixes', 'steps']);
+    const clock = new StoppedClock(new Date(0));
+    const { scope = 'origin', per_key: perKey = JAR_PER_KEY, total = JAR_TOTAL } = input;
+    if (
+        (scope !== 'origin' && scope !== 'host') ||
+        typeof perKey !== 'number' ||
+        typeof total !== 'number'
+    ) {
+        throw new TypeError('a jar is kept by origin or host, within counts');
+    }
+    const held = new Jar(clock)
+        .scope(scope)
+        .limits(perKey, total)
+        .publicSuffixes(list(input['public_suffixes']).map(text));
+    return list(input['steps']).map((written) => {
+        const step = fields(written, ['at', 'url', 'set']);
+        const at = step['at'];
+        if (typeof at !== 'number') {
+            throw new TypeError(`${JSON.stringify(at)} is no moment`);
+        }
+        clock.set(new Date(at * 1000));
+        const url = text(step['url']);
+        if (step['set'] === undefined) {
+            return held.header(url)?.expose() ?? null;
+        }
+        return list(step['set']).map((cookie) => {
+            const read = SetCookie.parse(text(cookie));
+            if (read === undefined) {
+                throw new TypeError(`${JSON.stringify(cookie)} is no cookie`);
+            }
+            try {
+                held.set(url, read);
+                return 'kept';
+            } catch (error) {
+                return (error as JarError).kind;
+            }
+        });
+    });
+}
+
 /** What a case below `cookie/` asks: a cookie or a `Cookie` header, read or written. */
 function cookie(input: Fields, path: string): unknown {
+    if (path.startsWith('cookie/jar/')) {
+        return jar(input);
+    }
     if (path.startsWith('cookie/set/')) {
         fields(input, ['case', 'text']);
         const read = SetCookie.parse(text(input['text']));

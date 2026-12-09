@@ -1,0 +1,400 @@
+// A cookie jar, as the Rust crate's `jar` module keeps one: the cookies responses set, kept within
+// bounds and offered back to the requests they belong to.
+//
+// RFC 6265 scopes a cookie to a host and leaves its port out, so a store that follows it hands a
+// session one service set to every other service on the same address. So a jar keeps cookies by
+// origin unless asked otherwise: each held to the scheme, host and port that set it. `host` keeps
+// them as the RFC does. Either way a cookie is checked as RFC 6265bis checks one before it is kept,
+// and in origin scope a `Domain` widens nothing. A cookie lives as its `Max-Age`, or else its
+// `Expires`, says, read on a clock and never past 400 days. Every value is a secret, and nothing
+// the jar says shows a name or a value.
+
+import { lower, utf8 } from '@nightworksio/lunarlight-bytes';
+import type { Clock } from '@nightworksio/lunarlight-clock';
+import { SecretText } from '@nightworksio/lunarlight-secret';
+
+import { hostAndPort, originOf } from './base.ts';
+import { MOST_COOKIE_BYTES, MOST_MAX_AGE, type SetCookie } from './cookie.ts';
+import { numeric } from './host.ts';
+import { split } from './reference.ts';
+import { type HttpResponse, cookiesSetBy } from './response.ts';
+import { LATEST_TIMESTAMP } from './timestamp.ts';
+
+/** Which requests a cookie is sent with: those to its origin alone, or those RFC 6265 sends it with. */
+export type Scope = 'origin' | 'host';
+
+/** Why a jar did not keep a cookie, by its name in every language. */
+export type JarKind =
+    | 'url'
+    | 'character'
+    | 'too_long'
+    | 'domain'
+    | 'public_suffix'
+    | 'secure'
+    | 'overwrite'
+    | 'same_site'
+    | 'prefix';
+
+const SAYS: Readonly<Record<JarKind, string>> = {
+    url: 'a cookie is kept for an `http` or `https` URL with a host',
+    character: 'a cookie holds no control character',
+    too_long: "a cookie's name and value are 4096 bytes at most together",
+    domain: "a cookie's domain is one the host that set it is within",
+    public_suffix: "a cookie's domain is no public suffix",
+    secure: 'a secure cookie is set over `https`',
+    overwrite: 'plain `http` sets no cookie beside a secure one of its name',
+    same_site: 'a cookie sent from every site is secure',
+    prefix: 'a `__Secure-` cookie is secure, and a `__Host-` one secure, with no domain and the path `/`',
+};
+
+/** Why a jar did not keep a cookie. It holds the kind alone: a cookie's value is a session. */
+export class JarError extends Error {
+    override readonly name = 'JarError';
+    /** The kind's name, the same in every language. */
+    readonly kind: JarKind;
+
+    /** @internal */
+    constructor(kind: JarKind) {
+        super(SAYS[kind]);
+        this.kind = kind;
+    }
+}
+
+/** How many cookies one origin, or one domain by host, holds unless the caller says otherwise. */
+export const JAR_PER_KEY = 50;
+/** How many cookies a jar holds in all unless the caller says otherwise. */
+export const JAR_TOTAL = 3000;
+
+/** The last millisecond the Rust crate's clock holds: an expiry past it is it. */
+const LAST = (LATEST_TIMESTAMP + 1) * 1000 - 1;
+
+/** One cookie held, its times in milliseconds since 1970. */
+interface Kept {
+    readonly key: string;
+    readonly name: string;
+    readonly value: ReturnType<SetCookie['value']>;
+    readonly domain: string;
+    readonly hostOnly: boolean;
+    readonly path: string;
+    readonly secure: boolean;
+    readonly expires: number | undefined;
+    readonly created: number;
+    used: number;
+}
+
+/** Where a request goes, as a cookie is matched against it. */
+interface Place {
+    readonly origin: string;
+    readonly host: string;
+    readonly path: string;
+    readonly secure: boolean;
+}
+
+/**
+ * The cookies responses set, kept for the requests they belong to: by origin unless
+ * {@link Jar.scope} says by host. It holds at most {@link JAR_PER_KEY} cookies for one origin, or
+ * one domain by host, and {@link JAR_TOTAL} in all, RFC 6265's minimums; past either, the expired
+ * go first and then the one sent or set longest ago.
+ *
+ * What it holds is in fields of its own, which no inspection and no JSON reaches.
+ */
+export class Jar {
+    readonly #clock: Clock;
+    #scope: Scope = 'origin';
+    #perKey = JAR_PER_KEY;
+    #total = JAR_TOTAL;
+    #suffixes: string[] = [];
+    #cookies: Kept[] = [];
+    /** Counts each cookie set and each header written, which orders what happens to them. */
+    #tick = 0;
+
+    /** An empty jar that keeps cookies by origin and reads the time from `clock`. */
+    constructor(clock: Clock) {
+        this.#clock = clock;
+    }
+
+    /** The same, keeping cookies as `scope` says. */
+    scope(scope: Scope): this {
+        this.#scope = scope;
+        return this;
+    }
+
+    /** The same, holding at most `perKey` cookies for one origin, or one domain by host, and `total` in all. */
+    limits(perKey: number, total: number): this {
+        this.#perKey = perKey;
+        this.#total = total;
+        return this;
+    }
+
+    /**
+     * The same, refusing a `Domain` that is one of `suffixes`, such as `co.uk`, unless it is the host
+     * itself, beside a domain of one label, which always is one.
+     */
+    publicSuffixes(suffixes: readonly string[]): this {
+        this.#suffixes = suffixes.map((suffix) => lower(suffix.replace(/^\./, '')));
+        return this;
+    }
+
+    /** How it keeps cookies. */
+    keptBy(): Scope {
+        return this.#scope;
+    }
+
+    /**
+     * Every cookie `response` sets kept for `url`, the URL the request it answered was sent to; each
+     * refused, with why, in the order they were sent.
+     */
+    store(url: string, response: HttpResponse): JarError[] {
+        return cookiesSetBy(response).flatMap((cookie) => {
+            try {
+                this.set(url, cookie);
+                return [];
+            } catch (error) {
+                return [error as JarError];
+            }
+        });
+    }
+
+    /**
+     * `cookie` kept, as the answer to a request sent to `url` set it, in the place of one of the same
+     * name, domain and path, keeping when that one was made; one that has expired takes the one it
+     * names away. A `JarError` where RFC 6265bis would not keep it, and nothing held changes then.
+     */
+    set(url: string, cookie: SetCookie): void {
+        const place = placeOf(url);
+        if (place === undefined) {
+            throw new JarError('url');
+        }
+        const now = this.#clock.now().getTime();
+        const name = cookie.name();
+        const value = cookie.value().expose();
+        const path = cookie.pathNamed() ?? defaultPath(place.path);
+        // Anything but a tab, printable ASCII and what is past ASCII is a control character.
+        if (/[^\t -~\u0080-\uffff]/.test(name + value + path + (cookie.domainNamed() ?? ''))) {
+            throw new JarError('character');
+        }
+        if (utf8(name).length + utf8(value).length > MOST_COOKIE_BYTES) {
+            throw new JarError('too_long');
+        }
+        const written = cookie.domainNamed();
+        const named = written === '' ? undefined : written;
+        let domain = place.host;
+        let hostOnly = true;
+        if (named !== undefined && this.#public(named)) {
+            if (named !== place.host) {
+                throw new JarError('public_suffix');
+            }
+        } else if (named !== undefined) {
+            if (!domainsMatch(place.host, named)) {
+                throw new JarError('domain');
+            }
+            domain = named;
+            hostOnly = false;
+        }
+        // In origin scope a cookie is held to the origin that set it.
+        const byHost = this.#scope === 'host';
+        const key = byHost ? domain : place.origin;
+        if (!byHost) {
+            domain = place.host;
+            hostOnly = true;
+        }
+        const secure = cookie.isSecure();
+        if (secure && !place.secure) {
+            throw new JarError('secure');
+        }
+        this.#prune(now);
+        const shadows =
+            byHost &&
+            !secure &&
+            !place.secure &&
+            this.#cookies.some(
+                (old) =>
+                    old.secure &&
+                    old.name === name &&
+                    (domainsMatch(old.domain, domain) || domainsMatch(domain, old.domain)) &&
+                    pathsMatch(path, old.path),
+            );
+        if (shadows) {
+            throw new JarError('overwrite');
+        }
+        if (cookie.sameSiteNamed() === 'None' && !secure) {
+            throw new JarError('same_site');
+        }
+        const lowered = lower(name);
+        if (
+            (lowered.startsWith('__secure-') && !secure) ||
+            (lowered.startsWith('__host-') &&
+                !(secure && named === undefined && cookie.pathNamed() === '/'))
+        ) {
+            throw new JarError('prefix');
+        }
+        const expires = expiry(cookie, now);
+        const same = this.#cookies.find(
+            (old) =>
+                old.key === key &&
+                old.name === name &&
+                old.domain === domain &&
+                old.hostOnly === hostOnly &&
+                old.path === path,
+        );
+        const tick = ++this.#tick;
+        const created = same?.created ?? tick;
+        this.#cookies = this.#cookies.filter((kept) => kept !== same);
+        if (expires !== undefined && expires <= now) {
+            return;
+        }
+        this.#cookies.push({
+            key,
+            name,
+            value: cookie.value(),
+            domain,
+            hostOnly,
+            path,
+            secure,
+            expires,
+            created,
+            used: tick,
+        });
+        while (this.#cookies.filter((kept) => kept.key === key).length > this.#perKey) {
+            this.#dropOldest((kept) => kept.key === key);
+        }
+        while (this.#cookies.length > this.#total) {
+            this.#dropOldest(() => true);
+        }
+    }
+
+    /**
+     * The `Cookie` header a request to `url` carries: every cookie held for it, those of the longest
+     * path first and of a path as long the one made first first, each value held as a secret.
+     * Nothing where it holds none, or `url` is no `http` or `https` URL with a host. A client's every
+     * request is its own, so `SameSite` and `HttpOnly` hold nothing back.
+     */
+    header(url: string): SecretText | undefined {
+        const place = placeOf(url);
+        if (place === undefined) {
+            return undefined;
+        }
+        this.#prune(this.#clock.now().getTime());
+        const tick = ++this.#tick;
+        const sent = this.#cookies
+            .filter((kept) => this.#goes(kept, place))
+            .sort(
+                (one, other) =>
+                    utf8(other.path).length - utf8(one.path).length || one.created - other.created,
+            );
+        if (sent.length === 0) {
+            return undefined;
+        }
+        return sent.reduce((header, kept, at) => {
+            kept.used = tick;
+            return header.then(`${at === 0 ? '' : '; '}${kept.name}=`).thenSecret(kept.value);
+        }, SecretText.empty());
+    }
+
+    /** How many cookies it holds that have not expired. */
+    len(): number {
+        this.#prune(this.#clock.now().getTime());
+        return this.#cookies.length;
+    }
+
+    /** Whether it holds no cookie that has not expired. */
+    isEmpty(): boolean {
+        return this.len() === 0;
+    }
+
+    /** Every cookie let go, as at the end of a session. */
+    clear(): void {
+        this.#cookies = [];
+    }
+
+    /** Whether `domain` is a public suffix: one label, or one the caller named. */
+    #public(domain: string): boolean {
+        const bare = domain.endsWith('.') ? domain.slice(0, -1) : domain;
+        return !bare.includes('.') || this.#suffixes.includes(bare);
+    }
+
+    /** Whether `kept` goes with a request to `place`. */
+    #goes(kept: Kept, place: Place): boolean {
+        const reaches =
+            this.#scope === 'origin'
+                ? kept.key === place.origin
+                : kept.hostOnly
+                  ? kept.domain === place.host
+                  : domainsMatch(place.host, kept.domain);
+        return reaches && pathsMatch(place.path, kept.path) && (place.secure || !kept.secure);
+    }
+
+    /** Every cookie that has expired by `now` let go. */
+    #prune(now: number): void {
+        this.#cookies = this.#cookies.filter(
+            (kept) => kept.expires === undefined || kept.expires > now,
+        );
+    }
+
+    /** The cookie used longest ago of those `among` takes, and of two used at once the one made first, let go. */
+    #dropOldest(among: (kept: Kept) => boolean): void {
+        let oldest: Kept | undefined;
+        for (const kept of this.#cookies.filter(among)) {
+            if (
+                oldest === undefined ||
+                kept.used < oldest.used ||
+                (kept.used === oldest.used && kept.created < oldest.created)
+            ) {
+                oldest = kept;
+            }
+        }
+        this.#cookies = this.#cookies.filter((kept) => kept !== oldest);
+    }
+}
+
+/** The place of `url`, where it is an `http` or `https` URL with a host. */
+function placeOf(url: string): Place | undefined {
+    const origin = originOf(url);
+    const { authority, path } = split(url);
+    const found = hostAndPort(authority?.slice(authority.lastIndexOf('@') + 1) ?? '');
+    return origin === undefined || found === undefined
+        ? undefined
+        : {
+              origin,
+              host: lower(found[0]),
+              path: path === '' ? '/' : path,
+              secure: origin.startsWith('https:'),
+          };
+}
+
+/** When `cookie`, set at `now`, expires: its `Max-Age` from now, or else its `Expires`, held to 400 days. */
+function expiry(cookie: SetCookie, now: number): number | undefined {
+    const after = (seconds: number): number => Math.min(now + seconds * 1000, LAST);
+    const maxAge = cookie.maxAgeSeconds();
+    const expires = cookie.expiresAt();
+    if (maxAge !== undefined) {
+        return after(maxAge);
+    }
+    return expires === undefined ? undefined : Math.min(expires * 1000, after(MOST_MAX_AGE));
+}
+
+/** The path a cookie without a `Path` goes below: the request's up to its last `/`, or `/`. */
+function defaultPath(path: string): string {
+    const at = path.lastIndexOf('/');
+    return at <= 0 ? '/' : path.slice(0, at);
+}
+
+/** Whether a request's `path` is `below` or below it, the rest beginning after a `/`. */
+function pathsMatch(path: string, below: string): boolean {
+    if (!path.startsWith(below)) {
+        return false;
+    }
+    const rest = path.slice(below.length);
+    return rest === '' || below.endsWith('/') || rest.startsWith('/');
+}
+
+/** Whether `host` is `domain` or a host under it: an address is under nothing but itself. */
+function domainsMatch(host: string, domain: string): boolean {
+    return host === domain || (!isAddress(host) && host.endsWith(`.${domain}`));
+}
+
+/** Whether `host` is an address: bracketed IPv6, or a last label a URL parser reads as a number. */
+function isAddress(host: string): boolean {
+    const bare = host.endsWith('.') ? host.slice(0, -1) : host;
+    return host.startsWith('[') || numeric(bare.slice(bare.lastIndexOf('.') + 1));
+}

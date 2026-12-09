@@ -41,11 +41,12 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // An HTTP date, a Retry-After, a rate limit's fields, an RFC 3339 timestamp, the whole of a
     // structured dictionary's reader, a host name, a base, a reference resolved and the links of
     // RFC 8288, each read byte by byte as the Rust crate reads it, percent-encoding with its two
-    // decoders, a media type read with its essence and its suffix, cookies read and written, an
-    // idempotency key made, carried and read, how a request went unanswered, a JSON call, the
+    // decoders, a media type read with its essence and its suffix, cookies read and written and
+    // kept in a jar by origin or by host, which checks each as RFC 6265bis does (near 1,500 of it),
+    // an idempotency key made, carried and read, how a request went unanswered, a JSON call, the
     // `Authorization` a request carries, and its target held to its normal form; its errors are
     // `bytes`' `RefusedAt` each with a name of its own.
-    http: 11_900,
+    http: 13_400,
     // The whole reader, each value with its span and each key written twice, JSON Pointer read,
     // written and resolved, and the compact writer; its bytes are read as text by `bytes`.
     json: 3_400,

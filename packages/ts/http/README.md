@@ -6,8 +6,9 @@ and for how long, a structured field's dictionary, a host name, a base a
 credential may be sent below, a reference resolved against a base, the
 links a response points onward with and an RFC 3339 timestamp; and a
 conversation with a service held as values, which sends nothing itself. It
-needs `@nightworksio/lunarlight-bytes` and `@nightworksio/lunarlight-secret`,
-and nothing of Node's: it runs in a Worker as it does in Node.
+needs `@nightworksio/lunarlight-bytes`, `@nightworksio/lunarlight-clock` and
+`@nightworksio/lunarlight-secret`, and nothing of Node's: it runs in a Worker
+as it does in Node.
 
 ```ts
 import {
@@ -161,6 +162,20 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
   `CookieError`. `cookiesOf` reads a `Cookie` header and `cookieHeader`
   writes one, and `cookiesSetBy` reads every cookie a response sets. A value
   is a `Secret` throughout.
+- A `Jar` keeps the cookies responses set (`store`, `set`) and writes the
+  `Cookie` header of a request (`header`). By default each is held to the
+  scheme, host and port that set it, so services on one address are handed
+  none of each other's sessions and a `Domain` widens nothing;
+  `scope('host')` keeps them as RFC 6265 does. Either way a cookie is checked
+  as RFC 6265bis checks one, and one it would not keep is refused with a
+  `JarError` naming why: `secure` over plain `http`, a `domain` the host is
+  not within, a `public_suffix` of one label or of `publicSuffixes`,
+  `same_site` `None` without `Secure`, a `prefix` it does not hold to, a
+  control `character`, `too_long`, an `overwrite` beside a secure cookie, or
+  no `url` it can be kept for. It lives as its `Max-Age` or `Expires` says,
+  read on the `Clock` it was given and never past 400 days, and `limits` holds
+  it to so many for one origin and in all (`JAR_PER_KEY`, 50, and `JAR_TOTAL`,
+  3000), the one used longest ago going first.
 - `MediaType.parse` reads a `Content-Type` as RFC 9110 writes one, or is
   nothing where it cannot: `essence` is its base value in lower case,
   `suffix` its structured syntax suffix, and `isJson` and `isXml` tell JSON

@@ -208,7 +208,7 @@ function lowered(text: string): string {
  * The host of `authority` and its port, where it has a host and any port is digits that name a
  * port: 65535 at most, with any zeros before.
  */
-function hostAndPort(authority: string): readonly [string, string | undefined] | undefined {
+export function hostAndPort(authority: string): readonly [string, string | undefined] | undefined {
     let host: string;
     let port: string | undefined;
     if (authority.startsWith('[')) {
