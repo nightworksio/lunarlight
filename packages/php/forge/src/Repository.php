@@ -620,7 +620,10 @@ final readonly class Repository
         $files = $change->files();
         $forge = $this->forge();
         if ($forge === Forge::GitLab) {
-            $actions = Lists::map(static function (#[SensitiveParameter] array $file): array {
+            $actions = Lists::map(static function (
+                #[SensitiveParameter]
+                array $file,
+            ): array {
                 [$word, $path, $content, $revision] = $file;
                 $action = ['action' => $word, 'file_path' => $path];
                 if ($content !== null) {
@@ -638,7 +641,10 @@ final readonly class Repository
             return $this->sealed('POST', '/repository/commits', $body);
         }
         if ($forge === Forge::Forgejo && \count($files) > 1) {
-            $changed = Lists::map(static function (#[SensitiveParameter] array $file): array {
+            $changed = Lists::map(static function (
+                #[SensitiveParameter]
+                array $file,
+            ): array {
                 [$word, $path, $content, $revision] = $file;
                 $written = ['operation' => $word, 'path' => $path];
                 if ($content !== null) {

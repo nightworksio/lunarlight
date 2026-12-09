@@ -29,7 +29,10 @@ final class Path
     {
         $named = Lists::all(
             explode('/', $path),
-            static fn(#[SensitiveParameter] string $name): bool => !\in_array($name, ['', '.', '..'], true)
+            static fn(
+                #[SensitiveParameter]
+                string $name,
+            ): bool => !\in_array($name, ['', '.', '..'], true)
                 && !str_contains($name, "\0"),
         );
 
