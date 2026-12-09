@@ -1,0 +1,20 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/ses/internal-failure",
+  "input": {
+    "provider": "ses",
+    "status": 500,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"__type\": \"InternalFailure\"}"
+  },
+  "expect": {
+    "code": "InternalFailure",
+    "error": "provider_down",
+    "status": 500
+  }
+}

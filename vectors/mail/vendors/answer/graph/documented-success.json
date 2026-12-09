@@ -1,0 +1,15 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/graph/documented-success",
+  "input": {
+    "provider": "graph",
+    "status": 202,
+    "headers": [],
+    "body": ""
+  },
+  "expect": {
+    "ok": {
+      "id": null
+    }
+  }
+}

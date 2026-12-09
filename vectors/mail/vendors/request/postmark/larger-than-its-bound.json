@@ -1,0 +1,23 @@
+{
+  "component": "mail",
+  "case": "vendors/request/postmark/larger-than-its-bound",
+  "input": {
+    "provider": "postmark",
+    "most": 100,
+    "message": {
+      "from": "Releases <releases@example.org>",
+      "to": [
+        "ops@example.org"
+      ],
+      "subject": "Version 2.0 is out",
+      "text": "Read all about it.",
+      "id": "<1a2b3c@example.org>",
+      "date": "2026-12-09T10:00:00Z"
+    }
+  },
+  "expect": {
+    "count": 132,
+    "error": "too_large",
+    "most": 100
+  }
+}

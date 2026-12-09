@@ -1,0 +1,20 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/ses/throttling",
+  "input": {
+    "provider": "ses",
+    "status": 400,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"__type\": \"com.amazonaws.sesv2#ThrottlingException\", \"message\": \"Maximum sending rate exceeded.\"}"
+  },
+  "expect": {
+    "code": "ThrottlingException",
+    "error": "rate_limited",
+    "status": 400
+  }
+}

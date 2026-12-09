@@ -1,0 +1,20 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/resend/concurrent-idempotent-requests",
+  "input": {
+    "provider": "resend",
+    "status": 409,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"statusCode\": 409, \"name\": \"concurrent_idempotent_requests\", \"message\": \"Same idempotency key used while original request is still in progress.\"}"
+  },
+  "expect": {
+    "code": "concurrent_idempotent_requests",
+    "error": "transient",
+    "status": 409
+  }
+}

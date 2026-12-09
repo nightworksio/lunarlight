@@ -1,0 +1,38 @@
+{
+  "component": "mail",
+  "case": "vendors/request/resend/documented-example",
+  "input": {
+    "provider": "resend",
+    "message": {
+      "from": "Acme <onboarding@resend.dev>",
+      "to": [
+        "delivered@resend.dev"
+      ],
+      "subject": "hello world",
+      "html": "<p>it works!</p>",
+      "id": "<1a2b3c@resend.dev>",
+      "date": "2026-12-09T10:00:00Z"
+    }
+  },
+  "expect": {
+    "ok": {
+      "body": {
+        "from": "\"Acme\" <onboarding@resend.dev>",
+        "html": "<p>it works!</p>",
+        "subject": "hello world",
+        "text": "",
+        "to": [
+          "delivered@resend.dev"
+        ]
+      },
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "Authorization: Bearer test-key"
+      ],
+      "method": "POST",
+      "repeatable": false,
+      "url": "https://api.resend.com/emails"
+    }
+  }
+}

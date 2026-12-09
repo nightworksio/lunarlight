@@ -1,0 +1,24 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/ses/header-beside-no-json",
+  "input": {
+    "provider": "ses",
+    "status": 403,
+    "headers": [
+      [
+        "Content-Type",
+        "text/plain"
+      ],
+      [
+        "X-Amzn-ErrorType",
+        "AccessDeniedException:http://internal.amazon.com/coral/com.amazonaws.sesv2/"
+      ]
+    ],
+    "body": "Forbidden"
+  },
+  "expect": {
+    "code": "AccessDeniedException",
+    "error": "auth_failed",
+    "status": 403
+  }
+}

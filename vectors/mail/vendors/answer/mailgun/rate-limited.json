@@ -1,0 +1,23 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/mailgun/rate-limited",
+  "input": {
+    "provider": "mailgun",
+    "status": 429,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "X-RateLimit-Reset",
+        "1765274400000"
+      ]
+    ],
+    "body": "{\"message\": \"Too many requests\"}"
+  },
+  "expect": {
+    "error": "rate_limited",
+    "status": 429
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/ses/account-suspended",
+  "input": {
+    "provider": "ses",
+    "status": 400,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"__type\": \"AccountSuspendedException\", \"message\": \"Your account has been suspended.\"}"
+  },
+  "expect": {
+    "code": "AccountSuspendedException",
+    "error": "refused",
+    "status": 400
+  }
+}

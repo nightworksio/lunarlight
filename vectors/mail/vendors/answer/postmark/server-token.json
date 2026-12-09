@@ -1,0 +1,20 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/postmark/server-token",
+  "input": {
+    "provider": "postmark",
+    "status": 401,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"ErrorCode\": 10, \"Message\": \"The Server Token you provided in the X-Postmark-Server-Token request header was invalid.\"}"
+  },
+  "expect": {
+    "code": "10",
+    "error": "auth_failed",
+    "status": 401
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "component": "mail",
+  "case": "vendors/request/graph/a-user-by-name",
+  "input": {
+    "provider": "graph",
+    "user": "releases@example.org",
+    "credential": "graph-token",
+    "message": {
+      "from": "Releases <releases@example.org>",
+      "to": [
+        "ops@example.org"
+      ],
+      "subject": "Version 2.0 is out",
+      "text": "Read all about it.",
+      "id": "<1a2b3c@example.org>",
+      "date": "2026-12-09T10:00:00Z"
+    }
+  },
+  "expect": {
+    "ok": {
+      "body": "RGF0ZTogV2VkLCAwOSBEZWMgMjAyNiAxMDowMDowMCArMDAwMA0KRnJvbTogIlJlbGVhc2VzIiA8cmVsZWFzZXNAZXhhbXBsZS5vcmc+DQpUbzogPG9wc0BleGFtcGxlLm9yZz4NClN1YmplY3Q6IFZlcnNpb24gMi4wIGlzIG91dA0KTWVzc2FnZS1JRDogPDFhMmIzY0BleGFtcGxlLm9yZz4NCk1JTUUtVmVyc2lvbjogMS4wDQpDb250ZW50LVR5cGU6IHRleHQvcGxhaW47IGNoYXJzZXQ9dXRmLTgNCkNvbnRlbnQtVHJhbnNmZXItRW5jb2Rpbmc6IHF1b3RlZC1wcmludGFibGUNCg0KUmVhZCBhbGwgYWJvdXQgaXQuDQo=",
+      "headers": [
+        "Content-Type: text/plain",
+        "Accept: application/json",
+        "Authorization: Bearer graph-token"
+      ],
+      "method": "POST",
+      "repeatable": false,
+      "url": "https://graph.microsoft.com/v1.0/users/releases%40example.org/sendMail"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/postmark/error-code-not-digits",
+  "input": {
+    "provider": "postmark",
+    "status": 422,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"ErrorCode\": \"406\", \"Message\": \"x\"}"
+  },
+  "expect": {
+    "error": "refused",
+    "status": 422
+  }
+}

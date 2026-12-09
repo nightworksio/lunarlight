@@ -1,0 +1,20 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/resend/invalid-attachment",
+  "input": {
+    "provider": "resend",
+    "status": 422,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"statusCode\": 422, \"name\": \"invalid_attachment\", \"message\": \"Attachment must have either a content or path.\"}"
+  },
+  "expect": {
+    "code": "invalid_attachment",
+    "error": "refused",
+    "status": 422
+  }
+}

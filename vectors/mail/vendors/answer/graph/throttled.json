@@ -1,0 +1,25 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/graph/throttled",
+  "input": {
+    "provider": "graph",
+    "status": 429,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Retry-After",
+        "10"
+      ]
+    ],
+    "body": "{\"error\": {\"code\": \"ApplicationThrottled\", \"message\": \"Application is over its MailboxConcurrency limit.\"}}"
+  },
+  "expect": {
+    "code": "ApplicationThrottled",
+    "error": "rate_limited",
+    "status": 429,
+    "wait_ms": 10000
+  }
+}

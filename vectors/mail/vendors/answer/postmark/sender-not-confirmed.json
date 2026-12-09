@@ -1,0 +1,20 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/postmark/sender-not-confirmed",
+  "input": {
+    "provider": "postmark",
+    "status": 422,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"ErrorCode\": 400, \"Message\": \"The 'From' address you supplied is not a Sender Signature on your account.\"}"
+  },
+  "expect": {
+    "code": "400",
+    "error": "refused",
+    "status": 422
+  }
+}

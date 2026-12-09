@@ -1,0 +1,20 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/ses/unrecognized-client",
+  "input": {
+    "provider": "ses",
+    "status": 400,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"__type\": \"UnrecognizedClientException\", \"message\": \"The security token included in the request is invalid.\"}"
+  },
+  "expect": {
+    "code": "UnrecognizedClientException",
+    "error": "auth_failed",
+    "status": 400
+  }
+}

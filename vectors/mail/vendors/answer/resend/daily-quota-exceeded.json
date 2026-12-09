@@ -1,0 +1,20 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/resend/daily-quota-exceeded",
+  "input": {
+    "provider": "resend",
+    "status": 429,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"statusCode\": 429, \"name\": \"daily_quota_exceeded\", \"message\": \"You have reached your daily email sending quota.\"}"
+  },
+  "expect": {
+    "code": "daily_quota_exceeded",
+    "error": "rate_limited",
+    "status": 429
+  }
+}

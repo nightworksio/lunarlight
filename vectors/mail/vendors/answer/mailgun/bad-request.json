@@ -1,0 +1,19 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/mailgun/bad-request",
+  "input": {
+    "provider": "mailgun",
+    "status": 400,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"message\": \"'from' parameter is not a valid address. please check documentation\"}"
+  },
+  "expect": {
+    "error": "refused",
+    "status": 400
+  }
+}

@@ -9,7 +9,7 @@
   "properties": {
     "case": {
       "description": "The case's path begins with the directory of its kind.",
-      "pattern": "^(?:address/|mailbox/|message-id/|header/|body/|date/|message/|attachment/|stuffing/|reply/|dialogue/)"
+      "pattern": "^(?:address/|mailbox/|message-id/|header/|body/|date/|message/|attachment/|stuffing/|reply/|dialogue/|vendors/request/|vendors/answer/)"
     },
     "component": {
       "const": "mail"

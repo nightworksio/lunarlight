@@ -1,0 +1,38 @@
+{
+  "component": "mail",
+  "case": "vendors/request/postmark/tracking-off",
+  "input": {
+    "provider": "postmark",
+    "tracking": false,
+    "message": {
+      "from": "Releases <releases@example.org>",
+      "to": [
+        "ops@example.org"
+      ],
+      "subject": "Version 2.0 is out",
+      "text": "Read all about it.",
+      "id": "<1a2b3c@example.org>",
+      "date": "2026-12-09T10:00:00Z"
+    }
+  },
+  "expect": {
+    "ok": {
+      "body": {
+        "From": "\"Releases\" <releases@example.org>",
+        "Subject": "Version 2.0 is out",
+        "TextBody": "Read all about it.",
+        "To": "ops@example.org",
+        "TrackLinks": "None",
+        "TrackOpens": false
+      },
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "X-Postmark-Server-Token: test-key"
+      ],
+      "method": "POST",
+      "repeatable": false,
+      "url": "https://api.postmarkapp.com/email"
+    }
+  }
+}

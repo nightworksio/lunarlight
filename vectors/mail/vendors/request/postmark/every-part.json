@@ -1,0 +1,120 @@
+{
+  "component": "mail",
+  "case": "vendors/request/postmark/every-part",
+  "input": {
+    "provider": "postmark",
+    "agent": "releases/2.0",
+    "tracking": true,
+    "tags": [
+      "release"
+    ],
+    "metadata": [
+      [
+        "color",
+        "blue"
+      ],
+      [
+        "client-id",
+        "12345"
+      ]
+    ],
+    "message": {
+      "from": "Releases <releases@example.org>",
+      "to": [
+        "Team <team@example.org>",
+        "ops@example.org"
+      ],
+      "subject": "Version 2.0 is out",
+      "text": "",
+      "id": "<1a2b3c@example.org>",
+      "date": "2026-12-09T10:00:00Z",
+      "cc": [
+        "lead@example.org"
+      ],
+      "bcc": [
+        "hidden@example.org"
+      ],
+      "reply_to": "replies@example.org",
+      "html": "<p>Read <img src=\"cid:logo@example.org\"></p>",
+      "in_reply_to": "<parent@example.org>",
+      "references": [
+        "<first@example.org>"
+      ],
+      "fields": [
+        [
+          "Auto-Submitted",
+          "auto-generated"
+        ]
+      ],
+      "attachments": [
+        {
+          "filename": "readme.txt",
+          "type": "text/plain",
+          "content_base64": "dGVzdCBjb250ZW50"
+        },
+        {
+          "filename": "logo.png",
+          "type": "image/png",
+          "content_base64": "iVBORw0KGgo=",
+          "content_id": "logo@example.org"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "body": {
+        "Attachments": [
+          {
+            "Content": "dGVzdCBjb250ZW50",
+            "ContentType": "text/plain",
+            "Name": "readme.txt"
+          },
+          {
+            "Content": "iVBORw0KGgo=",
+            "ContentID": "cid:logo@example.org",
+            "ContentType": "image/png",
+            "Name": "logo.png"
+          }
+        ],
+        "Bcc": "hidden@example.org",
+        "Cc": "lead@example.org",
+        "From": "\"Releases\" <releases@example.org>",
+        "Headers": [
+          {
+            "Name": "In-Reply-To",
+            "Value": "<parent@example.org>"
+          },
+          {
+            "Name": "References",
+            "Value": "<first@example.org> <parent@example.org>"
+          },
+          {
+            "Name": "Auto-Submitted",
+            "Value": "auto-generated"
+          }
+        ],
+        "HtmlBody": "<p>Read <img src=\"cid:logo@example.org\"></p>",
+        "Metadata": {
+          "client-id": "12345",
+          "color": "blue"
+        },
+        "ReplyTo": "replies@example.org",
+        "Subject": "Version 2.0 is out",
+        "Tag": "release",
+        "To": "\"Team\" <team@example.org>, ops@example.org",
+        "TrackLinks": "HtmlAndText",
+        "TrackOpens": true
+      },
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "X-Postmark-Server-Token: test-key",
+        "User-Agent: releases/2.0"
+      ],
+      "method": "POST",
+      "repeatable": false,
+      "url": "https://api.postmarkapp.com/email"
+    }
+  }
+}

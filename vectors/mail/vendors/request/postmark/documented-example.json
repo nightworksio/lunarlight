@@ -1,0 +1,39 @@
+{
+  "component": "mail",
+  "case": "vendors/request/postmark/documented-example",
+  "input": {
+    "provider": "postmark",
+    "message": {
+      "from": "sender@example.com",
+      "to": [
+        "receiver@example.com"
+      ],
+      "subject": "Postmark test",
+      "text": "Hello dear Postmark user.",
+      "html": "<html><body><strong>Hello</strong> dear Postmark user.</body></html>",
+      "id": "<1a2b3c@example.com>",
+      "date": "2026-12-09T10:00:00Z"
+    },
+    "stream": "outbound"
+  },
+  "expect": {
+    "ok": {
+      "body": {
+        "From": "sender@example.com",
+        "HtmlBody": "<html><body><strong>Hello</strong> dear Postmark user.</body></html>",
+        "MessageStream": "outbound",
+        "Subject": "Postmark test",
+        "TextBody": "Hello dear Postmark user.",
+        "To": "receiver@example.com"
+      },
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "X-Postmark-Server-Token: test-key"
+      ],
+      "method": "POST",
+      "repeatable": false,
+      "url": "https://api.postmarkapp.com/email"
+    }
+  }
+}

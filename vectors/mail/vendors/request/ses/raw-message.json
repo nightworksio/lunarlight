@@ -1,0 +1,53 @@
+{
+  "component": "mail",
+  "case": "vendors/request/ses/raw-message",
+  "input": {
+    "provider": "ses",
+    "message": {
+      "from": "Releases <releases@example.org>",
+      "to": [
+        "Team <team@example.org>"
+      ],
+      "subject": "Version 2.0 is out",
+      "text": "Read all about it.",
+      "id": "<1a2b3c@example.org>",
+      "date": "2026-12-09T10:00:00Z",
+      "cc": [
+        "lead@example.org"
+      ],
+      "bcc": [
+        "hidden@example.org"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "body": {
+        "Content": {
+          "Raw": {
+            "Data": "RGF0ZTogV2VkLCAwOSBEZWMgMjAyNiAxMDowMDowMCArMDAwMA0KRnJvbTogIlJlbGVhc2VzIiA8cmVsZWFzZXNAZXhhbXBsZS5vcmc+DQpUbzogIlRlYW0iIDx0ZWFtQGV4YW1wbGUub3JnPg0KQ2M6IDxsZWFkQGV4YW1wbGUub3JnPg0KU3ViamVjdDogVmVyc2lvbiAyLjAgaXMgb3V0DQpNZXNzYWdlLUlEOiA8MWEyYjNjQGV4YW1wbGUub3JnPg0KTUlNRS1WZXJzaW9uOiAxLjANCkNvbnRlbnQtVHlwZTogdGV4dC9wbGFpbjsgY2hhcnNldD11dGYtOA0KQ29udGVudC1UcmFuc2Zlci1FbmNvZGluZzogcXVvdGVkLXByaW50YWJsZQ0KDQpSZWFkIGFsbCBhYm91dCBpdC4NCg=="
+          }
+        },
+        "Destination": {
+          "BccAddresses": [
+            "hidden@example.org"
+          ],
+          "CcAddresses": [
+            "lead@example.org"
+          ],
+          "ToAddresses": [
+            "team@example.org"
+          ]
+        },
+        "FromEmailAddress": "releases@example.org"
+      },
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json"
+      ],
+      "method": "POST",
+      "repeatable": false,
+      "url": "https://email.us-east-1.amazonaws.com/v2/email/outbound-emails"
+    }
+  }
+}

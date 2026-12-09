@@ -1,0 +1,25 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/graph/unavailable",
+  "input": {
+    "provider": "graph",
+    "status": 503,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Retry-After",
+        "30"
+      ]
+    ],
+    "body": "{\"error\": {\"code\": \"serviceNotAvailable\", \"message\": \"Service unavailable\"}}"
+  },
+  "expect": {
+    "code": "serviceNotAvailable",
+    "error": "provider_down",
+    "status": 503,
+    "wait_ms": 30000
+  }
+}

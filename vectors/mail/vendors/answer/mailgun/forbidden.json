@@ -1,0 +1,19 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/mailgun/forbidden",
+  "input": {
+    "provider": "mailgun",
+    "status": 401,
+    "headers": [
+      [
+        "Content-Type",
+        "text/plain"
+      ]
+    ],
+    "body": "Forbidden"
+  },
+  "expect": {
+    "error": "auth_failed",
+    "status": 401
+  }
+}

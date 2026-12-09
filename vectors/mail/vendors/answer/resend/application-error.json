@@ -1,0 +1,20 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/resend/application-error",
+  "input": {
+    "provider": "resend",
+    "status": 500,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"statusCode\": 500, \"name\": \"application_error\", \"message\": \"An unexpected error occurred.\"}"
+  },
+  "expect": {
+    "code": "application_error",
+    "error": "provider_down",
+    "status": 500
+  }
+}

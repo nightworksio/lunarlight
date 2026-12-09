@@ -1,0 +1,25 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/resend/rate-limit-exceeded",
+  "input": {
+    "provider": "resend",
+    "status": 429,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Retry-After",
+        "1"
+      ]
+    ],
+    "body": "{\"statusCode\": 429, \"name\": \"rate_limit_exceeded\", \"message\": \"Too many requests.\"}"
+  },
+  "expect": {
+    "code": "rate_limit_exceeded",
+    "error": "rate_limited",
+    "status": 429,
+    "wait_ms": 1000
+  }
+}

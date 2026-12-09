@@ -1,0 +1,76 @@
+{
+  "component": "mail",
+  "case": "vendors/request/postmark/fifty-one-recipients",
+  "input": {
+    "provider": "postmark",
+    "message": {
+      "from": "Releases <releases@example.org>",
+      "to": [
+        "r0@example.org",
+        "r1@example.org",
+        "r2@example.org",
+        "r3@example.org",
+        "r4@example.org",
+        "r5@example.org",
+        "r6@example.org",
+        "r7@example.org",
+        "r8@example.org",
+        "r9@example.org",
+        "r10@example.org",
+        "r11@example.org",
+        "r12@example.org",
+        "r13@example.org",
+        "r14@example.org",
+        "r15@example.org",
+        "r16@example.org",
+        "r17@example.org",
+        "r18@example.org",
+        "r19@example.org",
+        "r20@example.org",
+        "r21@example.org",
+        "r22@example.org",
+        "r23@example.org",
+        "r24@example.org",
+        "r25@example.org",
+        "r26@example.org",
+        "r27@example.org",
+        "r28@example.org",
+        "r29@example.org"
+      ],
+      "subject": "Version 2.0 is out",
+      "text": "Read all about it.",
+      "id": "<1a2b3c@example.org>",
+      "date": "2026-12-09T10:00:00Z",
+      "cc": [
+        "r30@example.org",
+        "r31@example.org",
+        "r32@example.org",
+        "r33@example.org",
+        "r34@example.org",
+        "r35@example.org",
+        "r36@example.org",
+        "r37@example.org",
+        "r38@example.org",
+        "r39@example.org",
+        "r40@example.org",
+        "r41@example.org",
+        "r42@example.org",
+        "r43@example.org",
+        "r44@example.org",
+        "r45@example.org",
+        "r46@example.org",
+        "r47@example.org",
+        "r48@example.org",
+        "r49@example.org"
+      ],
+      "bcc": [
+        "r50@example.org"
+      ]
+    }
+  },
+  "expect": {
+    "count": 51,
+    "error": "too_many_recipients",
+    "most": 50
+  }
+}

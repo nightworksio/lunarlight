@@ -1,0 +1,24 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/ses/message-rejected",
+  "input": {
+    "provider": "ses",
+    "status": 400,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "X-Amzn-ErrorType",
+        "MessageRejected:http://internal.amazon.com/coral/com.amazonaws.sesv2/"
+      ]
+    ],
+    "body": "{\"message\": \"Email address is not verified. The following identities failed the check in region US-EAST-1: releases@example.org\"}"
+  },
+  "expect": {
+    "code": "MessageRejected",
+    "error": "refused",
+    "status": 400
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/postmark/inactive-recipient",
+  "input": {
+    "provider": "postmark",
+    "status": 422,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"ErrorCode\": 406, \"Message\": \"You tried to send to a recipient that has been marked as inactive.\"}"
+  },
+  "expect": {
+    "code": "406",
+    "error": "rejected_recipient",
+    "status": 422
+  }
+}

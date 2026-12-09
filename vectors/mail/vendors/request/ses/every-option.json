@@ -1,0 +1,70 @@
+{
+  "component": "mail",
+  "case": "vendors/request/ses/every-option",
+  "input": {
+    "provider": "ses",
+    "configuration_set": "transactional",
+    "tracking": true,
+    "metadata": [
+      [
+        "campaign",
+        "release-2"
+      ],
+      [
+        "kind",
+        "launch"
+      ]
+    ],
+    "message": {
+      "from": "Releases <releases@example.org>",
+      "to": [
+        "ops@example.org"
+      ],
+      "subject": "Version 2.0 is out",
+      "text": "Read all about it.",
+      "id": "<1a2b3c@example.org>",
+      "date": "2026-12-09T10:00:00Z"
+    }
+  },
+  "expect": {
+    "ok": {
+      "body": {
+        "ConfigurationOverrides": {
+          "Tracking": {
+            "ClickTrackingEnabled": "ENABLED",
+            "OpenTrackingEnabled": "ENABLED"
+          }
+        },
+        "ConfigurationSetName": "transactional",
+        "Content": {
+          "Raw": {
+            "Data": "RGF0ZTogV2VkLCAwOSBEZWMgMjAyNiAxMDowMDowMCArMDAwMA0KRnJvbTogIlJlbGVhc2VzIiA8cmVsZWFzZXNAZXhhbXBsZS5vcmc+DQpUbzogPG9wc0BleGFtcGxlLm9yZz4NClN1YmplY3Q6IFZlcnNpb24gMi4wIGlzIG91dA0KTWVzc2FnZS1JRDogPDFhMmIzY0BleGFtcGxlLm9yZz4NCk1JTUUtVmVyc2lvbjogMS4wDQpDb250ZW50LVR5cGU6IHRleHQvcGxhaW47IGNoYXJzZXQ9dXRmLTgNCkNvbnRlbnQtVHJhbnNmZXItRW5jb2Rpbmc6IHF1b3RlZC1wcmludGFibGUNCg0KUmVhZCBhbGwgYWJvdXQgaXQuDQo="
+          }
+        },
+        "Destination": {
+          "ToAddresses": [
+            "ops@example.org"
+          ]
+        },
+        "EmailTags": [
+          {
+            "Name": "campaign",
+            "Value": "release-2"
+          },
+          {
+            "Name": "kind",
+            "Value": "launch"
+          }
+        ],
+        "FromEmailAddress": "releases@example.org"
+      },
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json"
+      ],
+      "method": "POST",
+      "repeatable": false,
+      "url": "https://email.us-east-1.amazonaws.com/v2/email/outbound-emails"
+    }
+  }
+}

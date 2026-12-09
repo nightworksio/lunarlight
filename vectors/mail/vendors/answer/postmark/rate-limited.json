@@ -1,0 +1,25 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/postmark/rate-limited",
+  "input": {
+    "provider": "postmark",
+    "status": 429,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Retry-After",
+        "20"
+      ]
+    ],
+    "body": "{\"ErrorCode\": 429, \"Message\": \"Rate limit exceeded.\"}"
+  },
+  "expect": {
+    "code": "429",
+    "error": "rate_limited",
+    "status": 429,
+    "wait_ms": 20000
+  }
+}

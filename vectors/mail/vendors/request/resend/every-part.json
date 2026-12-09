@@ -1,0 +1,109 @@
+{
+  "component": "mail",
+  "case": "vendors/request/resend/every-part",
+  "input": {
+    "provider": "resend",
+    "agent": "releases/2.0",
+    "idempotency_key": "welcome-user/123456789",
+    "metadata": [
+      [
+        "category",
+        "confirm_email"
+      ]
+    ],
+    "message": {
+      "from": "Releases <releases@example.org>",
+      "to": [
+        "Team <team@example.org>",
+        "ops@example.org"
+      ],
+      "subject": "Version 2.0 is out",
+      "text": "Read all about it.",
+      "id": "<1a2b3c@example.org>",
+      "date": "2026-12-09T10:00:00Z",
+      "cc": [
+        "lead@example.org"
+      ],
+      "bcc": [
+        "hidden@example.org"
+      ],
+      "reply_to": "Replies <replies@example.org>",
+      "html": "<p>Read <img src=\"cid:logo@example.org\"></p>",
+      "in_reply_to": "<parent@example.org>",
+      "fields": [
+        [
+          "X-Entity-Ref-ID",
+          "123456789"
+        ]
+      ],
+      "attachments": [
+        {
+          "filename": "invoice.pdf",
+          "type": "application/pdf",
+          "content_base64": "JVBERi0xLjQ="
+        },
+        {
+          "filename": "logo.png",
+          "type": "image/png",
+          "content_base64": "iVBORw0KGgo=",
+          "content_id": "logo@example.org"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "body": {
+        "attachments": [
+          {
+            "content": "JVBERi0xLjQ=",
+            "content_type": "application/pdf",
+            "filename": "invoice.pdf"
+          },
+          {
+            "content": "iVBORw0KGgo=",
+            "content_id": "logo@example.org",
+            "content_type": "image/png",
+            "filename": "logo.png"
+          }
+        ],
+        "bcc": [
+          "hidden@example.org"
+        ],
+        "cc": [
+          "lead@example.org"
+        ],
+        "from": "\"Releases\" <releases@example.org>",
+        "headers": {
+          "In-Reply-To": "<parent@example.org>",
+          "References": "<parent@example.org>",
+          "X-Entity-Ref-ID": "123456789"
+        },
+        "html": "<p>Read <img src=\"cid:logo@example.org\"></p>",
+        "reply_to": "\"Replies\" <replies@example.org>",
+        "subject": "Version 2.0 is out",
+        "tags": [
+          {
+            "name": "category",
+            "value": "confirm_email"
+          }
+        ],
+        "text": "Read all about it.",
+        "to": [
+          "\"Team\" <team@example.org>",
+          "ops@example.org"
+        ]
+      },
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "Authorization: Bearer test-key",
+        "User-Agent: releases/2.0",
+        "Idempotency-Key: welcome-user/123456789"
+      ],
+      "method": "POST",
+      "repeatable": true,
+      "url": "https://api.resend.com/emails"
+    }
+  }
+}

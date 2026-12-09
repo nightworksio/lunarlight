@@ -1,0 +1,20 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/ses/entity-too-large",
+  "input": {
+    "provider": "ses",
+    "status": 413,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"code\": \"RequestEntityTooLargeException\"}"
+  },
+  "expect": {
+    "code": "RequestEntityTooLargeException",
+    "error": "too_large",
+    "status": 413
+  }
+}

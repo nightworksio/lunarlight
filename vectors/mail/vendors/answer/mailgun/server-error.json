@@ -1,0 +1,19 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/mailgun/server-error",
+  "input": {
+    "provider": "mailgun",
+    "status": 500,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": ""
+  },
+  "expect": {
+    "error": "provider_down",
+    "status": 500
+  }
+}

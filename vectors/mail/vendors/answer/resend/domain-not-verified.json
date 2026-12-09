@@ -1,0 +1,20 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/resend/domain-not-verified",
+  "input": {
+    "provider": "resend",
+    "status": 403,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"statusCode\": 403, \"name\": \"validation_error\", \"message\": \"The example.org domain is not verified.\"}"
+  },
+  "expect": {
+    "code": "validation_error",
+    "error": "refused",
+    "status": 403
+  }
+}

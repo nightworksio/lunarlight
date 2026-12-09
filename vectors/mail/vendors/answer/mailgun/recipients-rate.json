@@ -1,0 +1,28 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/mailgun/recipients-rate",
+  "input": {
+    "provider": "mailgun",
+    "status": 420,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Retry-After",
+        "60"
+      ],
+      [
+        "X-RateLimit-Reset",
+        "1765274400000"
+      ]
+    ],
+    "body": "{\"message\": \"Domain example.org is not allowed to send more than its rate\"}"
+  },
+  "expect": {
+    "error": "rate_limited",
+    "status": 420,
+    "wait_ms": 60000
+  }
+}

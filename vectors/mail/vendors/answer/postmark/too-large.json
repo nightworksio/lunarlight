@@ -1,0 +1,19 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/postmark/too-large",
+  "input": {
+    "provider": "postmark",
+    "status": 413,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": ""
+  },
+  "expect": {
+    "error": "too_large",
+    "status": 413
+  }
+}

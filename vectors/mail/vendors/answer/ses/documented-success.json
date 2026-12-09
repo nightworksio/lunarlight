@@ -1,0 +1,20 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/ses/documented-success",
+  "input": {
+    "provider": "ses",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"MessageId\": \"010001853e3e6f2e-9d1f2a0b-example-000000\"}"
+  },
+  "expect": {
+    "ok": {
+      "id": "010001853e3e6f2e-9d1f2a0b-example-000000"
+    }
+  }
+}

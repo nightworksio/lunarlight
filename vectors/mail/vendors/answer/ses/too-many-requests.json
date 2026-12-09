@@ -1,0 +1,25 @@
+{
+  "component": "mail",
+  "case": "vendors/answer/ses/too-many-requests",
+  "input": {
+    "provider": "ses",
+    "status": 429,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Retry-After",
+        "2"
+      ]
+    ],
+    "body": "{\"__type\": \"TooManyRequestsException\", \"message\": \"Too many requests.\"}"
+  },
+  "expect": {
+    "code": "TooManyRequestsException",
+    "error": "rate_limited",
+    "status": 429,
+    "wait_ms": 2000
+  }
+}

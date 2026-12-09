@@ -1,0 +1,34 @@
+{
+  "component": "mail",
+  "case": "vendors/request/graph/me-in-mime",
+  "input": {
+    "provider": "graph",
+    "message": {
+      "from": "Releases <releases@example.org>",
+      "to": [
+        "Team <team@example.org>"
+      ],
+      "subject": "Version 2.0 is out",
+      "text": "Read all about it.",
+      "id": "<1a2b3c@example.org>",
+      "date": "2026-12-09T10:00:00Z",
+      "bcc": [
+        "hidden@example.org"
+      ],
+      "bcc_written": true
+    }
+  },
+  "expect": {
+    "ok": {
+      "body": "RGF0ZTogV2VkLCAwOSBEZWMgMjAyNiAxMDowMDowMCArMDAwMA0KRnJvbTogIlJlbGVhc2VzIiA8cmVsZWFzZXNAZXhhbXBsZS5vcmc+DQpUbzogIlRlYW0iIDx0ZWFtQGV4YW1wbGUub3JnPg0KQmNjOiA8aGlkZGVuQGV4YW1wbGUub3JnPg0KU3ViamVjdDogVmVyc2lvbiAyLjAgaXMgb3V0DQpNZXNzYWdlLUlEOiA8MWEyYjNjQGV4YW1wbGUub3JnPg0KTUlNRS1WZXJzaW9uOiAxLjANCkNvbnRlbnQtVHlwZTogdGV4dC9wbGFpbjsgY2hhcnNldD11dGYtOA0KQ29udGVudC1UcmFuc2Zlci1FbmNvZGluZzogcXVvdGVkLXByaW50YWJsZQ0KDQpSZWFkIGFsbCBhYm91dCBpdC4NCg==",
+      "headers": [
+        "Content-Type: text/plain",
+        "Accept: application/json",
+        "Authorization: Bearer test-key"
+      ],
+      "method": "POST",
+      "repeatable": false,
+      "url": "https://graph.microsoft.com/v1.0/me/sendMail"
+    }
+  }
+}
