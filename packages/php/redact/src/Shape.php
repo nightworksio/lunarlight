@@ -117,6 +117,15 @@ final readonly class Shape
         ['slack', 'xox[abeoprs]-[A-Za-z0-9-]{10,}', null],
         ['stripe', '(?:[rs]k_(?:live|test)|whsec)_[A-Za-z0-9+/=]{10,}', self::RANDOM],
         ['aws', 'A(?:KIA|SIA)[A-Z0-9]{16,}', '^A(?:KIA|SIA)[A-Z]*[0-9]'],
+        // A signed token of `lunarlight-token`'s form. Its first part, `llt1`, is there for
+        // scanners to find, and every part after it is held to the form, so a dotted name that
+        // starts with it is left alone.
+        [
+            'lunarlight_token',
+            'llt1\.[A-Za-z0-9_-]{1,64}\.[A-Za-z0-9_-]{1,64}\.(?:0|[1-9][0-9]{0,10})\.[1-9][0-9]{0,10}'
+                . '\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{0,171}\.[A-Za-z0-9_-]{43,86}',
+            null,
+        ],
     ];
 
     /**
