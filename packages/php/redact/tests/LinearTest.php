@@ -43,6 +43,29 @@ final class LinearTest extends TestCase
         self::assertLessThan(5 * $work(2_000) / 2, $work(4_000));
     }
 
+    /**
+     * What a stream's first reading wrote is read again, where a private key can be found, only
+     * as far as a reading finds something or holds something: a text with nothing in it is read
+     * again once, and not as often as a text can be. A stream looks along it twice as often as
+     * a whole text is read, or a little more, and each reading again would be one time more.
+     */
+    public function testWhatNothingIsFoundInIsReadAgainOnceInAStream(): void
+    {
+        require_once __DIR__ . '/counting.php';
+        $redactor = new Redactor();
+        $text = str_repeat("a plain line\n", 200);
+        $whole = Work::of(static fn(): string => $redactor->text($text));
+        $streamed = Work::of(static function () use ($redactor, $text): void {
+            $stream = $redactor->stream();
+            foreach (str_split($text, 13) as $piece) {
+                $stream->push($piece);
+            }
+            $stream->finish();
+        });
+        // Nothing is counted where the extension redacts.
+        self::assertLessThan(4 * $whole + 1, $streamed);
+    }
+
     public function testWhetherALineHasACommandInItIsAskedOnce(): void
     {
         require_once __DIR__ . '/counting.php';

@@ -25,10 +25,14 @@ final class Carried
     /**
      * @param bool $again Whether the text was read before. A key at the margin was at the
      *                    margin then, and what is read again may start within a line.
-     *                    Neither a value below a key nor a private key goes past its
-     *                    line then.
      */
     public function __construct(public readonly bool $again = false) {}
+
+    /** Whether a private key is open, which the next line may go on. */
+    public function keepsKey(): bool
+    {
+        return $this->open !== null;
+    }
 
     /** Forgets what the lines before have left. */
     public function forget(): void

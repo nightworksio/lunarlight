@@ -48,9 +48,19 @@ final class Held
     /** What the line before it left to it. */
     public Carried $carried;
 
+    /**
+     * Each reading after the first, in turn.
+     *
+     * @var list<Again>
+     */
+    public array $again = [];
+
     public function __construct()
     {
         $this->carried = new Carried();
+        for ($before = 1; $before <= Rules::READINGS; ++$before) {
+            $this->again[] = new Again(new Carried(true));
+        }
     }
 
     /** Takes the next `piece`. */

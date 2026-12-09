@@ -38,7 +38,7 @@ final readonly class Rules
      * for the next, and this is what keeps a text from being read once for everything in
      * it. Few texts need a second.
      */
-    private const int READINGS = 8;
+    public const int READINGS = 8;
 
     /** @var array<int, string> the known values by their order */
     private array $known;
@@ -326,10 +326,6 @@ final readonly class Rules
             foreach ($this->shapes as $position => $shape) {
                 if ($shape->block) {
                     [$found, $open] = $this->keyLines->found($line);
-                    // A key read again goes no further than its line, as a value below a
-                    // key does not: a stream reads again only what it lets go of, and the
-                    // lines after it are not yet there.
-                    $open = $carried->again ? null : $open;
                     $last = array_pop($found);
                     if ($last !== null) {
                         $carried->open = $open;
@@ -533,17 +529,43 @@ final readonly class Rules
     public function redacted(#[SensitiveParameter] string $text, int $before, Report $report): string
     {
         for (; $before <= self::READINGS; ++$before) {
-            $spans = $this->spans($text, \strlen($text), new Carried($before > 0));
-            if (array_all($spans, static fn(Span $span): bool => $span->order === self::MARKER)) {
+            $read = $this->reading($text, $before, new Carried($before > 0), $report);
+            if ($read === null) {
                 break;
             }
-            if ($before === self::READINGS) {
-                $spans = self::wholeLines($text, $spans);
-            }
-            [$text] = $this->write($text, 0, \strlen($text), $spans, $report);
+            $text = $read;
         }
 
         return $text;
+    }
+
+    /**
+     * `text`, which was read `before` so often, with each match replaced once, or the line it
+     * is in where that is {@see self::READINGS} times, or nothing where there is none. It
+     * goes on from lines that left `carried`, and leaves it to the lines after it.
+     */
+    public function reading(
+        #[SensitiveParameter]
+        string $text,
+        int $before,
+        Carried $carried,
+        Report $report,
+    ): ?string {
+        $spans = $this->spans($text, \strlen($text), $carried);
+        if (array_all($spans, static fn(Span $span): bool => $span->order === self::MARKER)) {
+            return null;
+        }
+        if ($before === self::READINGS) {
+            $spans = self::wholeLines($text, $spans);
+        }
+
+        return $this->write($text, 0, \strlen($text), $spans, $report)[0];
+    }
+
+    /** Whether a private key may go on past its line, which only its own shape lets it. */
+    public function followsKeys(): bool
+    {
+        return array_any($this->shapes, static fn(Shape $shape): bool => $shape->block);
     }
 
     /**
