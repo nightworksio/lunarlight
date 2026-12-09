@@ -53,11 +53,10 @@ fn fed(
 }
 
 fuzz_target!(|input: Input| {
-    let limits = Limits::new(
-        usize::from(input.line),
-        usize::from(input.event),
-        usize::from(input.held),
-    );
+    let limits = Limits::default()
+        .line(usize::from(input.line))
+        .event(usize::from(input.event))
+        .held(usize::from(input.held));
     let resumed = input
         .resumed
         .as_deref()
@@ -81,7 +80,7 @@ fuzz_target!(|input: Input| {
     let bytes: Vec<&[u8]> = stream.chunks(1).collect();
     assert_eq!(fed(limits, &resumed, &bytes), whole);
     for event in &whole.0 {
-        assert!(event.data().len() <= limits.event() * 3);
+        assert!(event.data().len() <= limits.most_event() * 3);
         assert!(event.id().is_none_or(|id| !id.contains(['\r', '\n', '\0'])));
     }
     if let Some(id) = whole.2.last_event_id() {
