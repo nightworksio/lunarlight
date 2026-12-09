@@ -1258,6 +1258,7 @@ version = "0.0.0"
 dependencies = [
  "jiff",
  "lunarlight-lines",
+ "lunarlight-named",
  "lunarlight-xml",
  "serde",
 ]

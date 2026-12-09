@@ -48,6 +48,9 @@ pub enum Format {
     RevolutCsv,
 }
 
+// `Format::named`, the value whose name is the one asked for.
+lunarlight_named::named!(Format);
+
 impl Format {
     /// Every format, in the order [`detect`] tries them.
     pub const ALL: [Self; 10] = [
@@ -78,12 +81,6 @@ impl Format {
             Self::N26Csv => "n26-csv",
             Self::RevolutCsv => "revolut-csv",
         }
-    }
-
-    /// The format `name` names, or `None` when it names none.
-    #[must_use]
-    pub fn named(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|format| format.name() == name)
     }
 
     /// Reads `bytes` as this format.

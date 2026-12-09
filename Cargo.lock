@@ -2184,6 +2184,7 @@ version = "0.0.0"
 dependencies = [
  "jiff",
  "lunarlight-lines",
+ "lunarlight-named",
  "lunarlight-problem",
  "lunarlight-testkit",
  "lunarlight-xml",
