@@ -30,6 +30,10 @@ impl Quoted {
     /// is cut, so that a credential the excerpt holds part of is withheld
     /// whole. A character is a Unicode scalar value.
     ///
+    /// The cut is withheld again: what reads as a sentence whole, such as
+    /// `token: a b`, can read as a credential cut short, and is withheld as
+    /// one, which may make the excerpt longer than the cut.
+    ///
     /// A credential that starts inside the excerpt ends within a few
     /// hundred characters of it, so four times as many, and never fewer
     /// than 1024, are read and withheld before the cut: the rest of a long
@@ -42,8 +46,6 @@ impl Quoted {
             .collect();
         let withheld = withheld_text(&read);
         let cut: String = withheld.chars().take(most_characters).collect();
-        // Withholding what is already withheld leaves it as it is, so the
-        // excerpt is kept as it was cut.
         Self::new(cut)
     }
 
@@ -94,6 +96,15 @@ mod tests {
         assert_eq!(
             Quoted::excerpt(&said, 100).as_str(),
             format!("refused https://{REDACTED}@host.example")
+        );
+    }
+
+    #[test]
+    fn a_cut_that_leaves_a_value_alone_is_withheld_again() {
+        assert_eq!(withheld_text("token: a b"), "token: a b");
+        assert_eq!(
+            Quoted::excerpt("token: a b", 8).as_str(),
+            format!("token: {REDACTED}")
         );
     }
 

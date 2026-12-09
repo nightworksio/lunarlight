@@ -28,7 +28,7 @@
 //!   and the most characters kept of them. `expect` is `{ "ok": <text> }`,
 //!   what `Quoted::excerpt` keeps: at most `most` characters, withheld
 //!   before they are cut, of `said` as far as four times `most`, and 1024
-//!   characters at the least, reaches.
+//!   characters at the least, reaches, and the cut withheld again.
 
 #[cfg(test)]
 mod runner {
