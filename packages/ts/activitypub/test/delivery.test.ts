@@ -1,4 +1,5 @@
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
+import { type HttpRequest, exposedBody, headerIn } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
@@ -11,7 +12,6 @@ import {
     Owned,
     Presented,
     PublicKey,
-    Request,
     answered,
     outbox,
     rules,
@@ -39,12 +39,12 @@ const FOLLOW = JSON.stringify({
     object: 'https://inbox.example/users/bo',
 });
 
-async function delivered(body = FOLLOW, keyId = KEY): Promise<Request> {
+async function delivered(body = FOLLOW, keyId = KEY): Promise<HttpRequest> {
     const request = outbox.delivery('https://inbox.example/inbox', body, new Ids(), 'tester/1.0');
     return outbox.sign(request, keyId, await signingJwk(Secret.of(JWK)), clock);
 }
 
-function received(request: Request): {
+function received(request: HttpRequest): {
     method: string;
     path: string;
     headers: [string, string][];
@@ -55,13 +55,18 @@ function received(request: Request): {
         path: '/inbox',
         headers: [
             ['Host', 'inbox.example'],
-            ...request.headers.map(([name, value]) => [name, value] as [string, string]),
+            ...request.headers.map(([name, value]) => [name, value.expose()] as [string, string]),
         ],
-        body: request.body,
+        body: new TextEncoder().encode(exposedBody(request) ?? ''),
     };
 }
 
 const owned = new Owned(KEY, ACTOR, PublicKey.fromPem(PEM));
+
+/** A request of `method` to `url` with no headers, sending `body`, reading one byte of the answer. */
+function asked(method: string, url: string, body?: string): HttpRequest {
+    return { method, url, headers: [], body, mostBytes: 1 };
+}
 
 test('a delivery signed by the outbox is taken by the inbox as its sender’s', async () => {
     const inbox = new Inbox('inbox.example');
@@ -153,26 +158,28 @@ test('a delivery is verified only with the key it names, of the algorithm it nam
 
 test('a fetch is signed with no digest, and a request that names no id is not signed', async () => {
     const key = await signingJwk(Secret.of(JWK));
-    const get = new Request('GET', 'https://social.example:8443/users/bo', [], new Uint8Array(), 1);
+    const get = asked('GET', 'https://social.example:8443/users/bo');
     const signed = await outbox.sign(get, KEY, key, clock);
-    expect(signed.header('digest')).toBeUndefined();
-    expect(signed.header('signature')).toContain('headers="(request-target) host date"');
-    const untyped = new Request('POST', 'https://social.example/inbox', [], new Uint8Array([1]), 1);
-    expect((await outbox.sign(untyped, KEY, key, clock)).header('signature')).toContain(
+    expect(headerIn(signed, 'digest')?.expose()).toBeUndefined();
+    expect(headerIn(signed, 'signature')?.expose()).toContain(
+        'headers="(request-target) host date"',
+    );
+    const untyped = asked('POST', 'https://social.example/inbox', '\x01');
+    expect(headerIn(await outbox.sign(untyped, KEY, key, clock), 'signature')?.expose()).toContain(
         'headers="(request-target) host date digest"',
     );
     const other = await outbox.sign(
-        new Request('POST', 'foo://Social.Example:8443/in/../inbox', [], new Uint8Array([1]), 1),
+        asked('POST', 'foo://Social.Example:8443/in/../inbox', '\x01'),
         KEY,
         key,
         clock,
     );
-    expect(other.header('signature')).toContain('headers="(request-target) host date digest"');
+    expect(headerIn(other, 'signature')?.expose()).toContain(
+        'headers="(request-target) host date digest"',
+    );
     expect(other.url).toBe('foo://Social.Example:8443/in/../inbox');
     for (const url of ['mailto:ana@social.example', 'not a url', 'foo:///inbox']) {
-        await expect(
-            outbox.sign(new Request('POST', url, [], new Uint8Array(), 1), KEY, key, clock),
-        ).rejects.toMatchObject({
+        await expect(outbox.sign(asked('POST', url), KEY, key, clock)).rejects.toMatchObject({
             kind: 'bad_id',
         });
     }
@@ -220,17 +227,6 @@ test('a document is taken from an answer only where it succeeded as ActivityPub 
     expect(() => answered({ status: 200, headers: typed, body: null })).toThrow(
         expect.objectContaining({ kind: 'too_large' }),
     );
-    const request = new Request(
-        'GET',
-        'https://a.example/',
-        [
-            ['Accept', 'x'],
-            ['accept', 'y'],
-        ],
-        body,
-        1,
-    );
-    expect(request.replacing('ACCEPT', 'z').headers).toEqual([['ACCEPT', 'z']]);
 });
 
 /** Why `run` throws, or `ok`. */
@@ -343,7 +339,7 @@ test('a signing string is made only of what is there, on one line, for a target 
 });
 
 test('a delivery with no body is checked with no digest', async () => {
-    const get = new Request('GET', 'https://inbox.example/inbox', [], new Uint8Array(), 1);
+    const get = asked('GET', 'https://inbox.example/inbox');
     const signed = await outbox.sign(get, KEY, await signingJwk(Secret.of(JWK)), clock);
     const checked = await new Inbox('inbox.example').check(received(signed), clock);
     expect(checked.presented.covered).toEqual([...COVERED]);
@@ -380,7 +376,7 @@ test('a signature by an ECDSA key is checked where it names the algorithm, and o
     const spki = new Uint8Array(await crypto.subtle.exportKey('spki', pair.publicKey));
     const pem = `-----BEGIN PUBLIC KEY-----\n${btoa(String.fromCharCode(...spki))}\n-----END PUBLIC KEY-----\n`;
     const request = outbox.delivery('https://inbox.example/inbox', FOLLOW, new Ids(), 'tester/1.0');
-    const renamed = (sent: Request): ReturnType<typeof received> => {
+    const renamed = (sent: HttpRequest): ReturnType<typeof received> => {
         const delivery = received(sent);
         return {
             ...delivery,

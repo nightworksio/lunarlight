@@ -7,14 +7,14 @@
 // the actor's document is fetched next, and its id must be the URL it is fetched from.
 
 import { lossy, lower, utf8 } from '@nightworksio/lunarlight-bytes';
-import { HostName } from '@nightworksio/lunarlight-http';
+import { HostName, type HttpRequest } from '@nightworksio/lunarlight-http';
+import { SecretText } from '@nightworksio/lunarlight-secret';
 
 import { refused } from './error.ts';
 import { named, parsed } from './id.ts';
 import { type Json } from '@nightworksio/lunarlight-json';
 import { ACTIVITY_JSON, JRD_JSON, isActivityJson } from './media.ts';
 import { type Body, isObject, Limits, member, object, required, text } from './read.ts';
-import { Request } from './request.ts';
 
 /** Where a host answers WebFinger. */
 export const WELL_KNOWN = '/.well-known/webfinger';
@@ -164,21 +164,21 @@ export function request(
     rels: readonly string[],
     agent: string,
     limits: Limits = new Limits(),
-): Request {
+): HttpRequest {
     const query = [
         `resource=${formed(resource.uri())}`,
         ...rels.map((rel) => `rel=${formed(rel)}`),
     ].join('&');
-    return new Request(
-        'GET',
-        `https://${resource.host}${WELL_KNOWN}?${query}`,
-        [
-            ['Accept', JRD_JSON],
-            ['User-Agent', agent],
+    return {
+        method: 'GET',
+        url: `https://${resource.host}${WELL_KNOWN}?${query}`,
+        headers: [
+            ['Accept', SecretText.of(JRD_JSON)],
+            ['User-Agent', SecretText.of(agent)],
         ],
-        new Uint8Array(),
-        limits.bytes,
-    );
+        body: undefined,
+        mostBytes: limits.bytes,
+    };
 }
 
 /** What a request to WebFinger asks: its resource, and the relations of the links it asks for. */

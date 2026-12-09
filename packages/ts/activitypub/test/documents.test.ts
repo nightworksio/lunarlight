@@ -1,3 +1,4 @@
+import { headerIn } from '@nightworksio/lunarlight-http';
 import { expect, test } from 'vitest';
 
 import {
@@ -77,7 +78,10 @@ test('a WebFinger request asks for its resource and relations, and a query is re
     expect(request.url).toBe(
         'https://social.example/.well-known/webfinger?resource=acct%3Aanab%40social.example&rel=self&rel=a+b%2F%C3%A9',
     );
-    expect([request.header('accept'), request.most]).toEqual(['application/jrd+json', 10]);
+    expect([headerIn(request, 'accept')?.expose(), request.mostBytes]).toEqual([
+        'application/jrd+json',
+        10,
+    ]);
     const asked = webfinger.asked(
         '&rel=a+b%2F%C3%A9&resource=acct%3Aana%40x.example&other=1&bare&rel=%zz%',
     );
@@ -143,7 +147,7 @@ test('a JRD is read, asked for its actor and what it names, and written with its
 
 test('NodeInfo is discovered, read and written', () => {
     const discovered = nodeinfo.discover('social.example', 'tester/1.0');
-    expect([discovered.url, discovered.header('accept')]).toEqual([
+    expect([discovered.url, headerIn(discovered, 'accept')?.expose()]).toEqual([
         'https://social.example/.well-known/nodeinfo',
         'application/json',
     ]);

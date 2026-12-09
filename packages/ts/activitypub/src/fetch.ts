@@ -3,33 +3,38 @@
 // The request reaches whatever host the id names, which a stranger chose, so send it through a
 // client that reaches only public addresses.
 
-import { type HttpResponse, headerOf, succeeded } from '@nightworksio/lunarlight-http';
+import {
+    type HttpRequest,
+    type HttpResponse,
+    headerOf,
+    succeeded,
+} from '@nightworksio/lunarlight-http';
+import { SecretText } from '@nightworksio/lunarlight-secret';
 
 import { refused, ActivityPubError } from './error.ts';
 import { documentOf } from './id.ts';
 import { ACTIVITY_JSON, isActivityJson } from './media.ts';
 import { type Rules, bytesOf } from './read.ts';
-import { Request } from './request.ts';
 
 /**
  * The request for the document `id` names: a `GET` of the id without its fragment, asking for
  * ActivityPub JSON, saying it is sent by `agent`, and reading no more of the answer than `rules`
  * read of a document.
  */
-export function fetch(id: string, rules: Rules, agent: string): Request {
+export function fetch(id: string, rules: Rules, agent: string): HttpRequest {
     if (rules.ids.origin(id) === undefined) {
         throw refused('bad_id');
     }
-    return new Request(
-        'GET',
-        documentOf(id),
-        [
-            ['Accept', ACTIVITY_JSON],
-            ['User-Agent', agent],
+    return {
+        method: 'GET',
+        url: documentOf(id),
+        headers: [
+            ['Accept', SecretText.of(ACTIVITY_JSON)],
+            ['User-Agent', SecretText.of(agent)],
         ],
-        new Uint8Array(),
-        rules.limits.bytes,
-    );
+        body: undefined,
+        mostBytes: rules.limits.bytes,
+    };
 }
 
 /** The body of `response`, the answer to a {@link fetch}, where it is a document. */

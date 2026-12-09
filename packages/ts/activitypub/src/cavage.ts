@@ -7,7 +7,9 @@ import { type Bytes, base64, fromBase64, lower, utf8 } from '@nightworksio/lunar
 
 import { rfc2822 } from './date.ts';
 import { ActivityPubError } from './error.ts';
-import { type Headers, all, trim, trimmed, trimmedEnd } from './request.ts';
+import type { Headers } from '@nightworksio/lunarlight-http';
+
+import { all, trim, trimmed, trimmedEnd } from './request.ts';
 import { split } from '@nightworksio/lunarlight-http';
 
 const SENTENCES = {

@@ -31,7 +31,9 @@ import { checkContentDigest, checkDigest } from './digest.ts';
 import { ActivityPubError, refused } from './error.ts';
 import { fetch } from './fetch.ts';
 import { type Body, type Rules, bytesOf } from './read.ts';
-import { type Headers, type Request, all, trim } from './request.ts';
+import type { Headers, HttpRequest } from '@nightworksio/lunarlight-http';
+
+import { all, trim } from './request.ts';
 
 /** The names every delivery's signature covers, beside a digest where it has a body. */
 export const COVERED: readonly string[] = ['(request-target)', 'host', 'date'];
@@ -178,7 +180,7 @@ export class Signed {
     }
 
     /** The request for the document of the key it is signed with, as {@link fetch} makes it. */
-    fetch(rules: Rules, agent: string): Request {
+    fetch(rules: Rules, agent: string): HttpRequest {
         return fetch(this.keyId(), rules, agent);
     }
 

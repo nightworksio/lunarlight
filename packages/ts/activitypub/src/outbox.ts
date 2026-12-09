@@ -9,7 +9,17 @@
 // without one and the client writes it from the URL, as every client does.
 
 import type { Clock } from '@nightworksio/lunarlight-clock';
-import { type HttpResponse, retryAfterOf, succeeded } from '@nightworksio/lunarlight-http';
+import { lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import {
+    type HttpRequest,
+    type HttpResponse,
+    exposedBody,
+    headerIn,
+    replacing,
+    retryAfterOf,
+    succeeded,
+} from '@nightworksio/lunarlight-http';
+import { SecretText } from '@nightworksio/lunarlight-secret';
 
 import { type Named, type Target, header, signed, signingString } from './cavage.ts';
 import { written } from './date.ts';
@@ -18,8 +28,7 @@ import { refused } from './error.ts';
 import { type Ids, parsed } from './id.ts';
 import { type Signing, sign as signedBy } from './keys.ts';
 import { ACTIVITY_JSON } from './media.ts';
-import { type Body, bytesOf } from './read.ts';
-import { Request } from './request.ts';
+import type { Body } from './read.ts';
 
 /** The most bytes of an inbox's answer read: only its status and its headers are used. */
 export const MOST_ANSWER = 65_536;
@@ -27,22 +36,24 @@ export const MOST_ANSWER = 65_536;
 /**
  * The request delivering `activity`, an activity's JSON, to `inbox`, saying it is sent by `agent`,
  * still to be {@link sign}ed. An `inbox` that is no id `ids` take is refused as `bad_id`, so that
- * nothing is delivered to an inbox a follower's document could not have named.
+ * nothing is delivered to an inbox a follower's document could not have named. The request holds
+ * its body as text, so bytes of it that are not UTF-8 are sent as U+FFFD, which no server reads as
+ * JSON either.
  */
-export function delivery(inbox: string, activity: Body, ids: Ids, agent: string): Request {
+export function delivery(inbox: string, activity: Body, ids: Ids, agent: string): HttpRequest {
     if (ids.origin(inbox) === undefined) {
         throw refused('bad_id');
     }
-    return new Request(
-        'POST',
-        inbox,
-        [
-            ['Content-Type', ACTIVITY_JSON],
-            ['User-Agent', agent],
+    return {
+        method: 'POST',
+        url: inbox,
+        headers: [
+            ['Content-Type', SecretText.of(ACTIVITY_JSON)],
+            ['User-Agent', SecretText.of(agent)],
         ],
-        bytesOf(activity),
-        MOST_ANSWER,
-    );
+        body: typeof activity === 'string' ? activity : lossy(activity),
+        mostBytes: MOST_ANSWER,
+    };
 }
 
 /**
@@ -55,35 +66,38 @@ export function delivery(inbox: string, activity: Body, ids: Ids, agent: string)
  * port taken, is refused as `bad_id`.
  */
 export async function sign(
-    request: Request,
+    request: HttpRequest,
     keyId: string,
     key: Signing,
     clock: Clock,
-): Promise<Request> {
+): Promise<HttpRequest> {
     const now = clock.now();
     const url = parsed(request.url);
     if (url === undefined || url.host === '') {
         throw refused('bad_id');
     }
     const name: Named = key.kind === 'rsa' ? 'rsa-sha256' : 'hs2019';
-    let dated = request.replacing('Date', written(now));
+    let dated = replacing(request, 'Date', SecretText.of(written(now)));
     const covered = ['(request-target)', 'host', 'date'];
-    if (dated.body.length > 0) {
-        dated = dated.replacing('Digest', await digestField('sha-256', dated.body));
+    const body = exposedBody(dated) ?? '';
+    if (body !== '') {
+        dated = replacing(dated, 'Digest', SecretText.of(await digestField('sha-256', utf8(body))));
         covered.push('digest');
-        if (dated.header('content-type') !== undefined) {
+        if (headerIn(dated, 'content-type') !== undefined) {
             covered.push('content-type');
         }
     }
     const target: Target = {
         method: dated.method,
         target: url.href,
-        headers: dated.replacing('Host', url.host).headers,
+        headers: replacing(dated, 'Host', SecretText.of(url.host)).headers.map(
+            ([name, value]) => [name, value.expose()] as const,
+        ),
     };
     // A header that cannot be written is found before anything is signed.
     const begun = header(keyId, name, covered);
     const signature = await signedBy(key, signingString(covered, name, target));
-    return dated.replacing('Signature', signed(begun, signature));
+    return replacing(dated, 'Signature', SecretText.of(signed(begun, signature)));
 }
 
 /** What an inbox's answer to a delivery means. */

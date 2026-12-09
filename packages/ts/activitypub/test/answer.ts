@@ -3,6 +3,7 @@
 // what is not given is `null`.
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
+import type { HttpRequest } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
@@ -12,7 +13,6 @@ import {
     Claimed,
     Ids,
     Inbox,
-    Request,
     type Rules,
     documentOf,
     fetch,
@@ -286,15 +286,15 @@ async function delivered(sort: string, input: Fields): Promise<unknown> {
         'rules',
     ]);
     const rules = rulesOf(given['rules']);
-    const made: Request =
+    const made: HttpRequest =
         sort === 'sign'
-            ? new Request(
-                  'POST',
-                  text(given['url']),
-                  [],
-                  new TextEncoder().encode(text(given['body'])),
-                  1,
-              )
+            ? {
+                  method: 'POST',
+                  url: text(given['url']),
+                  headers: [],
+                  body: text(given['body']),
+                  mostBytes: 1,
+              }
             : sort === 'deliver'
               ? outbox.delivery(
                     text(given['inbox']),
@@ -313,6 +313,6 @@ async function delivered(sort: string, input: Fields): Promise<unknown> {
     return {
         method: signed.method,
         url: signed.url,
-        headers: signed.headers.map(([name, value]) => [name, value]),
+        headers: signed.headers.map(([name, value]) => [name, value.expose()]),
     };
 }

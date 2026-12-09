@@ -6,7 +6,9 @@
 // guessed.
 
 import { refused } from './error.ts';
+import type { HttpRequest } from '@nightworksio/lunarlight-http';
 import { type Json } from '@nightworksio/lunarlight-json';
+import { SecretText } from '@nightworksio/lunarlight-secret';
 import {
     type Body,
     isObject,
@@ -18,7 +20,6 @@ import {
     strings,
     text,
 } from './read.ts';
-import { Request } from './request.ts';
 
 /** Where a server lists its NodeInfo documents. */
 export const WELL_KNOWN = '/.well-known/nodeinfo';
@@ -44,21 +45,21 @@ function version(rel: string): string | undefined {
 }
 
 /** A `GET` of `url`, asking for JSON, saying it is sent by `agent`, reading no more than `limits` read. */
-function asking(url: string, agent: string, limits: Limits): Request {
-    return new Request(
-        'GET',
-        url,
-        [
-            ['Accept', JSON_TYPE],
-            ['User-Agent', agent],
+function asking(url: string, agent: string, limits: Limits): HttpRequest {
+    return {
+        method: 'GET',
+        url: url,
+        headers: [
+            ['Accept', SecretText.of(JSON_TYPE)],
+            ['User-Agent', SecretText.of(agent)],
         ],
-        new Uint8Array(),
-        limits.bytes,
-    );
+        body: undefined,
+        mostBytes: limits.bytes,
+    };
 }
 
 /** The request for `host`'s discovery document, saying it is sent by `agent`, reading no more of the answer than `limits` read. */
-export function discover(host: string, agent: string, limits: Limits = new Limits()): Request {
+export function discover(host: string, agent: string, limits: Limits = new Limits()): HttpRequest {
     return asking(`https://${host}${WELL_KNOWN}`, agent, limits);
 }
 
@@ -110,7 +111,7 @@ export class Located {
     }
 
     /** The request for it, saying it is sent by `agent`, reading no more of the answer than `limits` read. */
-    fetch(agent: string, limits: Limits = new Limits()): Request {
+    fetch(agent: string, limits: Limits = new Limits()): HttpRequest {
         return asking(this.href, agent, limits);
     }
 }

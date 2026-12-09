@@ -34,6 +34,5 @@ export * as media from './media.ts';
 export * as nodeinfo from './nodeinfo.ts';
 export * as outbox from './outbox.ts';
 export { type Body, type Context, Limits, MOST_COUNT, type Rules, rules } from './read.ts';
-export { type Headers, Request } from './request.ts';
-export type { HttpResponse } from '@nightworksio/lunarlight-http';
+export type { Headers, HttpRequest, HttpResponse } from '@nightworksio/lunarlight-http';
 export * as webfinger from './webfinger.ts';

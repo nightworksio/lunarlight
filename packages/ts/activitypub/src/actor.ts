@@ -18,6 +18,7 @@
 import { refused } from './error.ts';
 import { fetch } from './fetch.ts';
 import { documentOf } from './id.ts';
+import type { HttpRequest } from '@nightworksio/lunarlight-http';
 import { type Json, type JsonObject } from '@nightworksio/lunarlight-json';
 import { PublicKey } from './keys.ts';
 import {
@@ -31,7 +32,6 @@ import {
     streams,
     text,
 } from './read.ts';
-import type { Request } from './request.ts';
 
 /** The types Activity Streams gives an actor. */
 export const ACTOR_TYPES: readonly string[] = [
@@ -207,7 +207,7 @@ export class Claimed {
     }
 
     /** The request for the owner's document, as {@link fetch} makes it. */
-    fetch(rules: Rules, agent: string): Request {
+    fetch(rules: Rules, agent: string): HttpRequest {
         return fetch(this.owner, rules, agent);
     }
 
