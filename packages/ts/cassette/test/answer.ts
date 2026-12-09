@@ -1,7 +1,15 @@
 import { base64, textOf } from '@nightworksio/lunarlight-bytes';
 
 import { type Fields, fields, list, text } from '../../tools/vectors.ts';
-import { type Body, Cassette, Matching, Replay, Strayed, Unanswered } from '../src/index.ts';
+import {
+    type Body,
+    Cassette,
+    Limits,
+    Matching,
+    Replay,
+    Strayed,
+    Unanswered,
+} from '../src/index.ts';
 
 /** A body as a vector writes it: its form and what it holds, or why it is left out. */
 function body(held: Body): object {
@@ -116,7 +124,7 @@ export async function answer(input: Fields): Promise<unknown> {
     ]);
     const written = file === undefined ? JSON.stringify(cassette) : text(file);
     const limits = input['limits'] as { bytes: number } | undefined;
-    const found = Cassette.fromJson(written, limits);
+    const found = Cassette.fromJson(written, new Limits(limits?.bytes));
     // A vector that sets the limits is not held to writing the file again.
     if (file !== undefined && limits === undefined && found.toJson() !== written) {
         throw new Error(`${found.toJson()}\nis written otherwise than\n${written}`);

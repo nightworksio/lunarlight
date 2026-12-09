@@ -1,5 +1,5 @@
 import { type Exchange, type Recording, over } from './cassette.ts';
-import { type Limits, read } from './read.ts';
+import { Limits, read } from './read.ts';
 import { write } from './write.ts';
 
 /**
@@ -22,7 +22,7 @@ export class Cassette implements Recording {
      * @throws {@link ReadError} where `json` is longer than `limits` let it be, or is no cassette of
      * {@link VERSION}.
      */
-    static fromJson(json: string, limits: Limits = {}): Cassette {
+    static fromJson(json: string, limits: Limits = new Limits()): Cassette {
         const { exchanges, recordedAt } = read(json, limits);
         return new Cassette(exchanges, recordedAt);
     }

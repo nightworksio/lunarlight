@@ -21,8 +21,34 @@ export const BYTES: number = 16 << 20;
  * this was most likely recorded by mistake. What a recorder hands over, and what `toJson` writes,
  * is read back within the default, so every recording reads within it.
  */
-export interface Limits {
-    readonly bytes?: number;
+export class Limits {
+    readonly #bytes: number;
+
+    /**
+     * Limits of at most `bytes` bytes of UTF-8 of a file read.
+     *
+     * @throws {RangeError} where the bound is negative
+     */
+    constructor(bytes: number = BYTES) {
+        if (bytes < 0) {
+            throw new RangeError('limits are not negative');
+        }
+        this.#bytes = bytes;
+    }
+
+    /**
+     * The same limits, reading at most `bytes` bytes of UTF-8 of a file.
+     *
+     * @throws {RangeError} where the bound is negative
+     */
+    bytes(bytes: number): Limits {
+        return new Limits(bytes);
+    }
+
+    /** The most bytes of UTF-8 of a file that are read. */
+    mostBytes(): number {
+        return this.#bytes;
+    }
 }
 
 /** Why a cassette could not be read, by the kind it has in every language. */
@@ -149,8 +175,8 @@ class At {
  * The recording `json` holds, where it is within `limits`. Fields it does not know are passed over,
  * as the format asks. Its length is checked before it is decoded.
  */
-export function read(json: string, limits: Limits = {}): Recording {
-    const most = limits.bytes ?? BYTES;
+export function read(json: string, limits: Limits = new Limits()): Recording {
+    const most = limits.mostBytes();
     // A UTF-16 unit is at least one byte of UTF-8, so a text longer in units is longer in bytes.
     if (json.length > most || utf8(json).length > most) {
         throw ReadError.tooLong(most);

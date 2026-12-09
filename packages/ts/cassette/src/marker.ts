@@ -16,7 +16,7 @@ const OPENED = '[REDACTED';
  * The longest name a marker has, in characters. A text full of markers that do not end is not read
  * to its end for each of them.
  */
-export const LONGEST = 128;
+export const MOST_MARKER_CHARS = 128;
 
 /** A text with markers in it, taken apart. */
 export class Marked {
@@ -62,7 +62,7 @@ function named(text: string, after: number): number | undefined {
         if (character === ']') {
             return length === 0 ? undefined : at + 1;
         }
-        if (length === LONGEST || isSpace(character)) {
+        if (length === MOST_MARKER_CHARS || isSpace(character)) {
             return undefined;
         }
         length += 1;

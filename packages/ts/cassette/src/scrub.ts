@@ -39,7 +39,7 @@ export const KEPT: readonly string[] = [
 ];
 
 /** The longest body that is kept, in bytes, unless a {@link Scrub} says otherwise. */
-export const LONGEST_BODY: number = 1 << 20;
+export const MOST_BODY_BYTES: number = 1 << 20;
 
 /** Why a recording is not handed over, by the kind it has in every language. */
 export type RefusedKind = 'leak' | 'rules' | 'format';
@@ -103,7 +103,7 @@ export class Scrub {
         replace: readonly Replacement[] = [],
         ids?: Ids,
         headers: readonly string[] = KEPT,
-        longest: number = LONGEST_BODY,
+        longest: number = MOST_BODY_BYTES,
     ) {
         this.#redact = redact;
         this.#secrets = secrets;
