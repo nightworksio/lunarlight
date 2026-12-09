@@ -89,6 +89,10 @@ fn a_colon_in_prose_is_no_laravel_placeholder() {
 #[test]
 fn printf_reads_c_as_gettext_does() {
     assert_eq!(
+        found(Style::Printf, "%c %5c"),
+        ["%c|next:1|c|c", "%5c|next:2|5c|c"]
+    );
+    assert_eq!(
         found(Style::Printf, "%s and %d, %.2f, %-5d, %lld and %i"),
         [
             "%s|next:1|s|s",
@@ -177,6 +181,7 @@ fn printf_refuses_what_c_gives_no_meaning() {
         ("%q", "unknown_conversion", 0..2),
         ("%@", "unknown_conversion", 0..2),
         ("%<foo>", "unknown_conversion", 0..6),
+        ("%<PRIs64>", "unknown_conversion", 0..9),
         ("%<PRId64", "unterminated", 0..8),
         ("%s %1$s", "mixed_arguments", 3..7),
         ("%1$s %s", "mixed_arguments", 5..7),
@@ -633,6 +638,38 @@ fn a_message_past_the_bounds_is_refused() {
             refused(style, &long),
             ("too_long", 0..MOST_BYTES + 1),
             "{style:?}"
+        );
+    }
+    // Each syntax with the placeholder it is repeated with, and each kind
+    // of placeholder it has as the one past the bound.
+    for (style, each, last) in [
+        (Style::Icu, "{a}", "{b}"),
+        (Style::Icu, "{a}", "{n, select, other {x}}"),
+        (Style::Mf2, "{$a}", "{$b}"),
+        (Style::Mf2, "{$a}", "{#b}"),
+        (Style::Mustache, "{{a}}", "{{b}}"),
+        (Style::I18next, "{{a}}", "{{b}}"),
+        (Style::I18next, "{{a}}", "$t(b)"),
+        (Style::VueI18n, "{a}", "{b}"),
+        (Style::VueI18n, "{a}", "@:b"),
+        (Style::Printf, "%1$s", "%2$d"),
+        (Style::Android, "%1$s", "%2$d"),
+        (Style::Apple, "%1$@", "%2$#@b@"),
+        (Style::PythonPercent, "%(a)s", "%(b)d"),
+        (Style::PythonBrace, "{a}", "{b}"),
+    ] {
+        let most = each.repeat(MOST_PLACEHOLDERS);
+        assert_eq!(
+            style.find(&most).unwrap().len(),
+            MOST_PLACEHOLDERS,
+            "{style:?}"
+        );
+        let at = most.len();
+        let past = format!("{most}{last}");
+        assert_eq!(
+            refused(style, &past),
+            ("too_many", at..past.len()),
+            "{style:?} {last}"
         );
     }
     let most = ":a ".repeat(MOST_PLACEHOLDERS);
