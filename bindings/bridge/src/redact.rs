@@ -800,10 +800,8 @@ fn secret(given: &str) -> Result<Secret<String>, Failure> {
 ///
 /// A [`Failure`] of kind `request` for a spelling there is not.
 pub fn spelled(spelling: &str, value: &str) -> Result<String, Failure> {
-    Spelling::ALL
-        .into_iter()
-        .find(|each| each.name() == spelling)
-        .map(|each| each.of(value))
+    Spelling::named(spelling)
+        .map(|named| named.of(value))
         .ok_or_else(|| {
             Failure::new(
                 Failure::REQUEST,
