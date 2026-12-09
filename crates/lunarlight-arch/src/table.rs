@@ -26,8 +26,8 @@ pub enum Layer {
     /// `sse`, `version`, `schedule`, `codegen`, and the adapter of
     /// `crypto`. `http`, `problem`, `locale`, `json`, `yaml`, `sse`,
     /// `schedule`, `codegen` and `crypto` also exist in PHP and
-    /// TypeScript, and so does the adapter, which signs and checks Ed25519
-    /// there.
+    /// TypeScript, and so does the adapter, which signs and checks Ed25519,
+    /// agrees keys on P-256 and seals push messages there.
     Values,
     /// L2: `redact`, `webhook`, `statement`, `messageformat`, `facts`,
     /// `markdown`, `aws`, `feed`, `signature`, `oauth`, `codeowners`, `hls`,
