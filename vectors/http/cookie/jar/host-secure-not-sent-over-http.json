@@ -1,0 +1,35 @@
+{
+  "component": "http",
+  "case": "cookie/jar/host-secure-not-sent-over-http",
+  "input": {
+    "scope": "host",
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://a.example/",
+        "set": [
+          "s=1; Secure",
+          "p=1"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "http://a.example/"
+      },
+      {
+        "at": 1700000002,
+        "url": "https://a.example/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "kept",
+        "kept"
+      ],
+      "p=1",
+      "s=1; p=1"
+    ]
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "component": "http",
+  "case": "cookie/jar/prefix-host",
+  "input": {
+    "scope": "host",
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://a.example/x/y",
+        "set": [
+          "__Host-a=1; Secure",
+          "__HOST-b=1; Secure; Path=/x",
+          "__Host-c=1; Secure; Path=/; Domain=a.example",
+          "__Host-d=1; Path=/",
+          "__Host-e=1; Secure; Path=/"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "https://a.example/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "prefix",
+        "prefix",
+        "prefix",
+        "prefix",
+        "kept"
+      ],
+      "__Host-e=1"
+    ]
+  }
+}

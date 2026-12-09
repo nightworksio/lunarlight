@@ -1,0 +1,37 @@
+{
+  "component": "http",
+  "case": "cookie/jar/path-default-at-the-root",
+  "input": {
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://a.example/page",
+        "set": [
+          "a=1"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "https://a.example",
+        "set": [
+          "b=1"
+        ]
+      },
+      {
+        "at": 1700000002,
+        "url": "https://a.example/x/y"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "kept"
+      ],
+      [
+        "kept"
+      ],
+      "a=1; b=1"
+    ]
+  }
+}

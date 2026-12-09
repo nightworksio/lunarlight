@@ -1,0 +1,33 @@
+{
+  "component": "http",
+  "case": "cookie/jar/host-public-suffix-that-is-the-host",
+  "input": {
+    "scope": "host",
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "http://localhost/",
+        "set": [
+          "a=1; Domain=localhost"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "http://localhost:3000/"
+      },
+      {
+        "at": 1700000002,
+        "url": "http://a.localhost/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "kept"
+      ],
+      "a=1",
+      null
+    ]
+  }
+}

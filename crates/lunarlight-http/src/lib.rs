@@ -35,6 +35,10 @@
 //!   as a user agent reads one and written as a server writes one, and the
 //!   [`cookies`] of a request's `Cookie` header, written by
 //!   [`cookie_header`]; each value held as a secret.
+//! - A cookie [`Jar`], which keeps the cookies responses set, within
+//!   bounds and until they expire by a `Clock`, and offers them back to the
+//!   requests they belong to: by origin unless asked to keep them by host as
+//!   RFC 6265 does.
 //! - [`structured`] field values (RFC 9651), the grammar newer fields are
 //!   written in, read and written: lists, dictionaries and items, with
 //!   their parameters.
@@ -73,9 +77,9 @@
 //! [`BaseError`] each explain
 //! themselves as a `lunarlight_problem::Problem`.
 //!
-//! Nothing here opens a connection, resolves a name or reads a clock. What a
-//! request may reach, and for how long, is decided by the policy in front of
-//! the client.
+//! Nothing here opens a connection or resolves a name, and only the jar
+//! reads a clock, the one it is handed. What a request may reach, and for
+//! how long, is decided by the policy in front of the client.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each
@@ -95,6 +99,7 @@ mod flow;
 mod headers;
 pub mod host;
 pub mod idempotency;
+pub mod jar;
 pub mod link;
 pub mod media;
 mod method;
@@ -126,6 +131,7 @@ pub use flow::{Flow, Step, run};
 pub use headers::Headers;
 pub use host::{HostName, HostNameError};
 pub use idempotency::{IdempotencyKey, IdempotencyKeyError, IdempotencyKeyKind};
+pub use jar::{Jar, JarError, JarKind, Scope};
 pub use link::{Link, LinkError};
 pub use media::MediaType;
 pub use method::Method;

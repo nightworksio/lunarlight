@@ -1,0 +1,32 @@
+{
+  "component": "http",
+  "case": "cookie/jar/max-age-wins-over-expires",
+  "input": {
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://a.example/",
+        "set": [
+          "m=1; Expires=Wed, 09 Jun 2100 10:18:14 GMT; Max-Age=5"
+        ]
+      },
+      {
+        "at": 1700000004,
+        "url": "https://a.example/"
+      },
+      {
+        "at": 1700000005,
+        "url": "https://a.example/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "kept"
+      ],
+      "m=1",
+      null
+    ]
+  }
+}

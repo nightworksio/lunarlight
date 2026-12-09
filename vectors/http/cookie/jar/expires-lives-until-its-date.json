@@ -1,0 +1,32 @@
+{
+  "component": "http",
+  "case": "cookie/jar/expires-lives-until-its-date",
+  "input": {
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://a.example/",
+        "set": [
+          "e=1; Expires=Tue, 14 Nov 2023 22:13:40 GMT"
+        ]
+      },
+      {
+        "at": 1700000019,
+        "url": "https://a.example/"
+      },
+      {
+        "at": 1700000020,
+        "url": "https://a.example/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "kept"
+      ],
+      "e=1",
+      null
+    ]
+  }
+}

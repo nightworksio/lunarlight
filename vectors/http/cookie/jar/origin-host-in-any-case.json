@@ -1,0 +1,27 @@
+{
+  "component": "http",
+  "case": "cookie/jar/origin-host-in-any-case",
+  "input": {
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://A.Example/",
+        "set": [
+          "a=1"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "https://a.EXAMPLE/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "kept"
+      ],
+      "a=1"
+    ]
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "component": "http",
+  "case": "cookie/jar/path-longest-first-then-made-first",
+  "input": {
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://a.example/docs/web/page",
+        "set": [
+          "deep=1",
+          "root=1; Path=/",
+          "slash=1; Path=/docs/",
+          "also=1; Path=/"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "https://a.example/docs/web/x"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "kept",
+        "kept",
+        "kept",
+        "kept"
+      ],
+      "deep=1; slash=1; root=1; also=1"
+    ]
+  }
+}

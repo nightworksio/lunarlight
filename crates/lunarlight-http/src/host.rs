@@ -176,7 +176,7 @@ fn label_fault(label: &str) -> Result<(), (Fault, usize)> {
 /// Whether `label` is a number as a URL parser reads the last label of a
 /// host: all decimal digits, or `0x` (in either case) and hexadecimal
 /// digits, none at all included.
-fn numeric(label: &str) -> bool {
+pub(crate) fn numeric(label: &str) -> bool {
     let hexadecimal = label
         .strip_prefix("0x")
         .or_else(|| label.strip_prefix("0X"));

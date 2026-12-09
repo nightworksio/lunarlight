@@ -1,0 +1,42 @@
+{
+  "component": "http",
+  "case": "cookie/jar/path-default-is-the-directory",
+  "input": {
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://a.example/docs/web/page",
+        "set": [
+          "a=1"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "https://a.example/docs/web/other"
+      },
+      {
+        "at": 1700000002,
+        "url": "https://a.example/docs/web"
+      },
+      {
+        "at": 1700000003,
+        "url": "https://a.example/docs/"
+      },
+      {
+        "at": 1700000004,
+        "url": "https://a.example/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "kept"
+      ],
+      "a=1",
+      "a=1",
+      null,
+      null
+    ]
+  }
+}

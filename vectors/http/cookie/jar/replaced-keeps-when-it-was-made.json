@@ -1,0 +1,46 @@
+{
+  "component": "http",
+  "case": "cookie/jar/replaced-keeps-when-it-was-made",
+  "input": {
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://a.example/",
+        "set": [
+          "a=1",
+          "b=1",
+          "a=2"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "https://a.example/"
+      },
+      {
+        "at": 1700000002,
+        "url": "https://a.example/",
+        "set": [
+          "a=3; Path=/x"
+        ]
+      },
+      {
+        "at": 1700000003,
+        "url": "https://a.example/x"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "kept",
+        "kept",
+        "kept"
+      ],
+      "a=2; b=1",
+      [
+        "kept"
+      ],
+      "a=3; a=2; b=1"
+    ]
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "component": "http",
+  "case": "cookie/jar/control-character-refused",
+  "input": {
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://a.example/",
+        "set": [
+          "a=1\u0001",
+          "b=1; Path=/",
+          "c=1; Domain=a\u0000.example",
+          "d=1\t2"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "https://a.example/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "character",
+        "character",
+        "character",
+        "kept"
+      ],
+      "d=1\t2"
+    ]
+  }
+}

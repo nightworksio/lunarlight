@@ -1,0 +1,54 @@
+{
+  "component": "http",
+  "case": "cookie/jar/host-limit-counted-by-domain",
+  "input": {
+    "scope": "host",
+    "per_key": 1,
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://a.example/",
+        "set": [
+          "one=1"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "https://b.a.example/",
+        "set": [
+          "two=1"
+        ]
+      },
+      {
+        "at": 1700000002,
+        "url": "https://a.example/",
+        "set": [
+          "three=1"
+        ]
+      },
+      {
+        "at": 1700000003,
+        "url": "https://a.example/"
+      },
+      {
+        "at": 1700000004,
+        "url": "https://b.a.example/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "kept"
+      ],
+      [
+        "kept"
+      ],
+      [
+        "kept"
+      ],
+      "three=1",
+      "two=1"
+    ]
+  }
+}

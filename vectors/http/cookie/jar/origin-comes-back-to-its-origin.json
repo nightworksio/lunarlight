@@ -1,0 +1,27 @@
+{
+  "component": "http",
+  "case": "cookie/jar/origin-comes-back-to-its-origin",
+  "input": {
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "http://127.0.0.1:8080/api/v2/auth/login",
+        "set": [
+          "SID=a-session-token; path=/"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "http://127.0.0.1:8080/api/v2/torrents/info"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "kept"
+      ],
+      "SID=a-session-token"
+    ]
+  }
+}

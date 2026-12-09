@@ -1,0 +1,27 @@
+{
+  "component": "http",
+  "case": "cookie/jar/without-an-expiry-lives-as-long-as-the-jar",
+  "input": {
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://a.example/",
+        "set": [
+          "s=1"
+        ]
+      },
+      {
+        "at": 2045600000,
+        "url": "https://a.example/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "kept"
+      ],
+      "s=1"
+    ]
+  }
+}

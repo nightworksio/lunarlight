@@ -1,0 +1,32 @@
+{
+  "component": "http",
+  "case": "cookie/jar/expires-held-to-400-days",
+  "input": {
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://a.example/",
+        "set": [
+          "far=1; Expires=Wed, 09 Jun 2100 10:18:14 GMT"
+        ]
+      },
+      {
+        "at": 1734559999,
+        "url": "https://a.example/"
+      },
+      {
+        "at": 1734560000,
+        "url": "https://a.example/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "kept"
+      ],
+      "far=1",
+      null
+    ]
+  }
+}

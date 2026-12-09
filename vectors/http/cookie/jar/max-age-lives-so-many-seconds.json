@@ -1,0 +1,32 @@
+{
+  "component": "http",
+  "case": "cookie/jar/max-age-lives-so-many-seconds",
+  "input": {
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://a.example/",
+        "set": [
+          "m=1; Max-Age=10"
+        ]
+      },
+      {
+        "at": 1700000009,
+        "url": "https://a.example/"
+      },
+      {
+        "at": 1700000010,
+        "url": "https://a.example/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "kept"
+      ],
+      "m=1",
+      null
+    ]
+  }
+}

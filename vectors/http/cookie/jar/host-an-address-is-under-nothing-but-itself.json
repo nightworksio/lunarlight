@@ -1,0 +1,30 @@
+{
+  "component": "http",
+  "case": "cookie/jar/host-an-address-is-under-nothing-but-itself",
+  "input": {
+    "scope": "host",
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "http://10.0.0.1/",
+        "set": [
+          "a=1; Domain=0.0.1",
+          "b=1; Domain=10.0.0.1"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "http://10.0.0.1:81/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "domain",
+        "kept"
+      ],
+      "b=1"
+    ]
+  }
+}

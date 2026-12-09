@@ -1,0 +1,42 @@
+{
+  "component": "http",
+  "case": "cookie/jar/origin-plain-http-beside-secure",
+  "input": {
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://a.example/",
+        "set": [
+          "s=1; Secure"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "http://a.example/",
+        "set": [
+          "s=2"
+        ]
+      },
+      {
+        "at": 1700000002,
+        "url": "http://a.example/"
+      },
+      {
+        "at": 1700000003,
+        "url": "https://a.example/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "kept"
+      ],
+      [
+        "kept"
+      ],
+      "s=2",
+      "s=1"
+    ]
+  }
+}

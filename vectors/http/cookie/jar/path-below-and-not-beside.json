@@ -1,0 +1,44 @@
+{
+  "component": "http",
+  "case": "cookie/jar/path-below-and-not-beside",
+  "input": {
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://a.example/",
+        "set": [
+          "slash=1; Path=/docs/",
+          "bare=1; Path=/docs"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "https://a.example/docs"
+      },
+      {
+        "at": 1700000002,
+        "url": "https://a.example/docs/"
+      },
+      {
+        "at": 1700000003,
+        "url": "https://a.example/docsx"
+      },
+      {
+        "at": 1700000004,
+        "url": "https://a.example/docs/a?q=/x"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "kept",
+        "kept"
+      ],
+      "bare=1",
+      "slash=1; bare=1",
+      null,
+      "slash=1; bare=1"
+    ]
+  }
+}

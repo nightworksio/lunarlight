@@ -1,0 +1,29 @@
+{
+  "component": "http",
+  "case": "cookie/jar/prefix-secure",
+  "input": {
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://a.example/",
+        "set": [
+          "__Secure-a=1",
+          "__secure-b=1; Secure"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "https://a.example/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "prefix",
+        "kept"
+      ],
+      "__secure-b=1"
+    ]
+  }
+}

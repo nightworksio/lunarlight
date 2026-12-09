@@ -1,0 +1,47 @@
+{
+  "component": "http",
+  "case": "cookie/jar/evicted-past-per-key",
+  "input": {
+    "per_key": 2,
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://a.example/",
+        "set": [
+          "one=1",
+          "two=1",
+          "three=1"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "https://a.example/"
+      },
+      {
+        "at": 1700000002,
+        "url": "https://b.example/",
+        "set": [
+          "four=1"
+        ]
+      },
+      {
+        "at": 1700000003,
+        "url": "https://b.example/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "kept",
+        "kept",
+        "kept"
+      ],
+      "two=1; three=1",
+      [
+        "kept"
+      ],
+      "four=1"
+    ]
+  }
+}

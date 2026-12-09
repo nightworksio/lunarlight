@@ -1,0 +1,32 @@
+{
+  "component": "http",
+  "case": "cookie/jar/origin-not-sent-over-another-scheme",
+  "input": {
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://a.example/",
+        "set": [
+          "a=1"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "http://a.example/"
+      },
+      {
+        "at": 1700000002,
+        "url": "https://a.example:443/x"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "kept"
+      ],
+      null,
+      "a=1"
+    ]
+  }
+}

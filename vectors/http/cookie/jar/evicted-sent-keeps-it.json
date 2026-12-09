@@ -1,0 +1,53 @@
+{
+  "component": "http",
+  "case": "cookie/jar/evicted-sent-keeps-it",
+  "input": {
+    "per_key": 2,
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://a.example/x/",
+        "set": [
+          "one=1"
+        ]
+      },
+      {
+        "at": 1700000000,
+        "url": "https://a.example/",
+        "set": [
+          "two=1; Path=/y"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "https://a.example/x/"
+      },
+      {
+        "at": 1700000002,
+        "url": "https://a.example/",
+        "set": [
+          "three=1"
+        ]
+      },
+      {
+        "at": 1700000003,
+        "url": "https://a.example/x/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "kept"
+      ],
+      [
+        "kept"
+      ],
+      "one=1",
+      [
+        "kept"
+      ],
+      "one=1; three=1"
+    ]
+  }
+}

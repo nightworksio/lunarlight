@@ -113,6 +113,19 @@
 //!   `name`, `value` or `attribute`.
 //! - `cookie/pairs/…`: `input` has `pairs`, each a name and a value, and
 //!   `expect` is `{ "ok": <the Cookie header> }`, or `name` or `value`.
+//! - `cookie/jar/…`: a jar, keeping cookies by its `scope`, `origin` or
+//!   `host` (`origin` where absent), holding at most `per_key` for one
+//!   origin, or one domain by host, and `total` in all (50 and 3000 where
+//!   absent), and refusing a `Domain` that is one of `public_suffixes` or
+//!   has one label. `steps` are done in turn, each at `at`, in seconds
+//!   since 1970, for `url`: where it has `set`, a list of `Set-Cookie`
+//!   values each of which reads as a cookie, each is kept as the answer to
+//!   a request to the URL set it; where it has none, a request to the URL
+//!   is sent. `expect` is `{ "ok": [ … ] }`, one item for each step: for a
+//!   `set`, a list of `kept` or the kind of the refusal for each cookie
+//!   (`url`, `character`, `too_long`, `domain`, `public_suffix`, `secure`,
+//!   `overwrite`, `same_site` or `prefix`); for a request, its `Cookie`
+//!   header, or `null` where it carries none.
 //!
 //! A case of `idempotency/` is an `Idempotency-Key`.
 //!
@@ -199,8 +212,10 @@ mod runner {
     use lunarlight_http::{
         CookieError, IdempotencyKey, SameSite, SetCookie, cookie_header, cookies,
     };
+    use lunarlight_http::{Jar, Scope};
     use lunarlight_secret::withheld::Quoted;
     use lunarlight_secret::{Secret, SecretText};
+    use lunarlight_testkit::FakeClock;
     use lunarlight_testkit::vectors::answer_every;
     use serde::Deserialize;
     use serde_json::{Map, Value as Json, json};
@@ -252,6 +267,20 @@ mod runner {
         attempts: Option<u32>,
         body: Option<String>,
         target: Option<String>,
+        scope: Option<String>,
+        per_key: Option<std::num::NonZeroUsize>,
+        total: Option<std::num::NonZeroUsize>,
+        public_suffixes: Option<Vec<String>>,
+        steps: Option<Vec<JarStep>>,
+    }
+
+    /// What a jar is asked to do at one moment.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct JarStep {
+        at: i64,
+        url: String,
+        set: Option<Vec<String>>,
     }
 
     /// The answer to a vector of `case`, as a vector holds it.
@@ -584,6 +613,9 @@ mod runner {
 
     /// The answer to a vector of `case` below `cookie/`.
     fn cookie(case: &str, input: &Input) -> Json {
+        if case.starts_with("cookie/jar/") {
+            return jar(input);
+        }
         if case.starts_with("cookie/set/") {
             let text = input.text.as_deref().expect("the vector names a text");
             let read = SetCookie::parse(text).map(|cookie| {
@@ -628,6 +660,45 @@ mod runner {
             Ok(text) => json!({ "ok": text }),
             Err(refused) => json!({ "error": refused.kind() }),
         }
+    }
+
+    /// The answer to a case of `cookie/jar/`: what each step came to.
+    fn jar(input: &Input) -> Json {
+        let clock = FakeClock::default();
+        let scope = match input.scope.as_deref() {
+            None | Some("origin") => Scope::Origin,
+            Some("host") => Scope::Host,
+            Some(other) => panic!("no such scope: {other}"),
+        };
+        let mut jar = Jar::new(clock.clone()).scope(scope);
+        if input.per_key.is_some() || input.total.is_some() {
+            jar = jar.limits(
+                input.per_key.unwrap_or(lunarlight_http::jar::PER_KEY),
+                input.total.unwrap_or(lunarlight_http::jar::TOTAL),
+            );
+        }
+        if let Some(suffixes) = &input.public_suffixes {
+            jar = jar.public_suffixes(suffixes);
+        }
+        let steps = input.steps.as_deref().expect("the vector names steps");
+        let answers = steps.iter().map(|step| {
+            clock.set(jiff::Timestamp::from_second(step.at).expect("a moment"));
+            match &step.set {
+                Some(texts) => {
+                    let kept = texts.iter().map(|text| {
+                        let cookie = SetCookie::parse(text).expect("each reads as a cookie");
+                        jar.set(&step.url, &cookie)
+                            .map_or_else(|refused| refused.kind(), |()| "kept")
+                    });
+                    json!(kept.collect::<Vec<_>>())
+                }
+                None => json!(
+                    jar.header(&step.url)
+                        .map(|header| header.expose().to_string())
+                ),
+            }
+        });
+        json!({ "ok": answers.collect::<Vec<_>>() })
     }
 
     /// The cookie a case of `cookie/write/` names.

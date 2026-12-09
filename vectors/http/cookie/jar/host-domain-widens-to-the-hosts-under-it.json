@@ -1,0 +1,38 @@
+{
+  "component": "http",
+  "case": "cookie/jar/host-domain-widens-to-the-hosts-under-it",
+  "input": {
+    "scope": "host",
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://api.example.com/login",
+        "set": [
+          "a=1; Domain=.Example.com"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "https://www.example.com/"
+      },
+      {
+        "at": 1700000002,
+        "url": "https://example.com/"
+      },
+      {
+        "at": 1700000003,
+        "url": "https://notexample.com/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "kept"
+      ],
+      "a=1",
+      "a=1",
+      null
+    ]
+  }
+}

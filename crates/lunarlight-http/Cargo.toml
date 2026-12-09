@@ -19,13 +19,16 @@ problem = ["dep:lunarlight-problem"]
 base64.workspace = true
 # The instant a response's `Date` names. A retry's wait is measured from it.
 jiff.workspace = true
+# The time a cookie jar lets a cookie go by.
+lunarlight-clock.workspace = true
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 
 [dev-dependencies]
-# Every vector answered, and every wrong answer named at once.
-lunarlight-testkit.workspace = true
+# Every vector answered, and every wrong answer named at once, and a clock
+# a jar's cookies expire by that a test sets.
+lunarlight-testkit = { workspace = true, features = ["clock"] }
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 

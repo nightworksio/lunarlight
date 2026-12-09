@@ -1,0 +1,41 @@
+{
+  "component": "http",
+  "case": "cookie/jar/max-age-zero-takes-away",
+  "input": {
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://a.example/",
+        "set": [
+          "a=1",
+          "b=1"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "https://a.example/",
+        "set": [
+          "a=; Max-Age=0",
+          "b=; Max-Age=-1"
+        ]
+      },
+      {
+        "at": 1700000002,
+        "url": "https://a.example/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "kept",
+        "kept"
+      ],
+      [
+        "kept",
+        "kept"
+      ],
+      null
+    ]
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "component": "http",
+  "case": "cookie/jar/same-site-none-needs-secure",
+  "input": {
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://a.example/",
+        "set": [
+          "n=1; SameSite=None",
+          "n=2; SameSite=None; Secure",
+          "l=1; SameSite=Lax; HttpOnly",
+          "t=1; SameSite=Strict"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "https://a.example/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "same_site",
+        "kept",
+        "kept",
+        "kept"
+      ],
+      "n=2; l=1; t=1"
+    ]
+  }
+}

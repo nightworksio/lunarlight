@@ -1,0 +1,31 @@
+{
+  "component": "http",
+  "case": "cookie/jar/origin-domain-another-host-refused",
+  "input": {
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://api.example.com/",
+        "set": [
+          "a=1; Domain=other.example",
+          "b=1; Domain=pi.example.com",
+          "c=1; Domain=api.example.com"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "https://api.example.com/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "domain",
+        "domain",
+        "kept"
+      ],
+      "c=1"
+    ]
+  }
+}

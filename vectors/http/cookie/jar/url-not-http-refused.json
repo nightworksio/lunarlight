@@ -1,0 +1,42 @@
+{
+  "component": "http",
+  "case": "cookie/jar/url-not-http-refused",
+  "input": {
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "ftp://a.example/",
+        "set": [
+          "a=1"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "/relative",
+        "set": [
+          "a=1"
+        ]
+      },
+      {
+        "at": 1700000002,
+        "url": "mailto:a@a.example"
+      },
+      {
+        "at": 1700000003,
+        "url": "ftp://a.example/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "url"
+      ],
+      [
+        "url"
+      ],
+      null,
+      null
+    ]
+  }
+}

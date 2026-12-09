@@ -350,7 +350,7 @@ const MOST_PORT_DIGITS: usize = 5;
 /// as one wraps it or refuses it, each its own way; so a larger one is no
 /// port, and the digits are counted before any is read as a number, so a
 /// long run of them is refused without overflow.
-fn host_and_port(authority: &str) -> Option<(&str, Option<&str>)> {
+pub(crate) fn host_and_port(authority: &str) -> Option<(&str, Option<&str>)> {
     let (host, port) = if authority.starts_with('[') {
         let end = authority.find(']')?.checked_add(1)?;
         let (host, after) = authority.split_at_checked(end)?;

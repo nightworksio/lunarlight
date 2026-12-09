@@ -1,0 +1,40 @@
+{
+  "component": "http",
+  "case": "cookie/jar/evicted-expired-first",
+  "input": {
+    "per_key": 2,
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://a.example/",
+        "set": [
+          "old=1; Max-Age=1",
+          "kept=1"
+        ]
+      },
+      {
+        "at": 1700000002,
+        "url": "https://a.example/",
+        "set": [
+          "new=1"
+        ]
+      },
+      {
+        "at": 1700000003,
+        "url": "https://a.example/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "kept",
+        "kept"
+      ],
+      [
+        "kept"
+      ],
+      "kept=1; new=1"
+    ]
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "component": "http",
+  "case": "cookie/jar/host-without-a-domain-is-the-host-alone",
+  "input": {
+    "scope": "host",
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://example.com/",
+        "set": [
+          "a=1"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "https://www.example.com/"
+      },
+      {
+        "at": 1700000002,
+        "url": "https://example.com/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "kept"
+      ],
+      null,
+      "a=1"
+    ]
+  }
+}

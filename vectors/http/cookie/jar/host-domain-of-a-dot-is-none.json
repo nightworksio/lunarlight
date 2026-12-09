@@ -1,0 +1,33 @@
+{
+  "component": "http",
+  "case": "cookie/jar/host-domain-of-a-dot-is-none",
+  "input": {
+    "scope": "host",
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "http://a.example/",
+        "set": [
+          "a=1; Domain=."
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "http://b.a.example/"
+      },
+      {
+        "at": 1700000002,
+        "url": "http://a.example/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "kept"
+      ],
+      null,
+      "a=1"
+    ]
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "component": "http",
+  "case": "cookie/jar/host-domain-public-suffix-refused",
+  "input": {
+    "scope": "host",
+    "public_suffixes": [
+      "co.uk"
+    ],
+    "steps": [
+      {
+        "at": 1700000000,
+        "url": "https://api.example.co.uk/",
+        "set": [
+          "a=1; Domain=.CO.UK",
+          "b=1; Domain=example.co.uk"
+        ]
+      },
+      {
+        "at": 1700000001,
+        "url": "https://www.example.co.uk/"
+      },
+      {
+        "at": 1700000002,
+        "url": "https://other.co.uk/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      [
+        "public_suffix",
+        "kept"
+      ],
+      "b=1",
+      null
+    ]
+  }
+}
