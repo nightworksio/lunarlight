@@ -9,7 +9,30 @@ use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_secret::Secret;
 use lunarlight_testkit::{FakeClock, FakeRandom, answered};
 
-use crate::{Claims, Error, Expect, Keys, Mint, Minted, Signing};
+use crate::{Claims, Error, Expect, Keys, Kind, Mint, Minted, Signing};
+
+/// Every kind, in the order it is declared: the refusals of a presented
+/// token first, in the order they are asked.
+pub(crate) const KINDS: [Kind; 18] = [
+    Kind::Malformed,
+    Kind::UnknownVersion,
+    Kind::UnknownKey,
+    Kind::BadSignature,
+    Kind::WrongPurpose,
+    Kind::NotYetValid,
+    Kind::Expired,
+    Kind::AlreadyUsed,
+    Kind::BadKeyId,
+    Kind::WeakKey,
+    Kind::WrongKey,
+    Kind::BadPurpose,
+    Kind::BadLasts,
+    Kind::BadSubject,
+    Kind::BadTime,
+    Kind::BadHash,
+    Kind::Crypto,
+    Kind::Unrandom,
+];
 
 /// The second the tests mint at: 2027-01-15T08:00:00Z.
 pub(crate) const NOW: i64 = 1_800_000_000;

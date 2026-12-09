@@ -3,6 +3,98 @@
   "FEWEST_KEY_BYTES": 32,
   "HASH_PREFIX": "sha256:",
   "HMAC_BYTES": 32,
+  "KINDS": [
+    [
+      "malformed",
+      "the token is not written as a token is",
+      true
+    ],
+    [
+      "unknown_version",
+      "the token is of a version this does not read",
+      true
+    ],
+    [
+      "unknown_key",
+      "the token names a key that is not held",
+      true
+    ],
+    [
+      "bad_signature",
+      "the token's signature does not hold",
+      true
+    ],
+    [
+      "wrong_purpose",
+      "the token was made for another purpose",
+      true
+    ],
+    [
+      "not_yet_valid",
+      "the token is not valid yet",
+      true
+    ],
+    [
+      "expired",
+      "the token has expired",
+      true
+    ],
+    [
+      "already_used",
+      "the token was used before",
+      true
+    ],
+    [
+      "bad_key_id",
+      "a key id is not 1 to 64 ASCII letters, digits, `-` and `_`, or names two keys",
+      false
+    ],
+    [
+      "weak_key",
+      "a shared key is shorter than the 32 bytes a token is signed with",
+      false
+    ],
+    [
+      "wrong_key",
+      "the key is not an Ed25519 key",
+      false
+    ],
+    [
+      "bad_purpose",
+      "the purpose is not 1 to 64 ASCII letters, digits, `-` and `_`",
+      false
+    ],
+    [
+      "bad_lasts",
+      "a token lasts from a second to 34560000 seconds",
+      false
+    ],
+    [
+      "bad_subject",
+      "the subject is empty, or longer than 128 bytes",
+      false
+    ],
+    [
+      "bad_time",
+      "the clock reads a time no token is written at",
+      false
+    ],
+    [
+      "bad_hash",
+      "a kept hash is not `sha256:` and 64 lowercase hex digits",
+      false
+    ],
+    [
+      "crypto",
+      "the key could not sign or check the token",
+      false
+    ],
+    [
+      "unrandom",
+      "no random bytes could be drawn",
+      false
+    ]
+  ],
   "LABEL": "lunarlight-token\n",
   "LEEWAY": 60,
   "MOST_LIFE": 34560000,

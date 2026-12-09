@@ -5,27 +5,7 @@ use lunarlight_crypto::{Algorithm, CryptoError};
 use lunarlight_rand::RandomError;
 
 use super::*;
-
-const KINDS: [Kind; 18] = [
-    Kind::Malformed,
-    Kind::UnknownVersion,
-    Kind::UnknownKey,
-    Kind::BadSignature,
-    Kind::WrongPurpose,
-    Kind::NotYetValid,
-    Kind::Expired,
-    Kind::AlreadyUsed,
-    Kind::BadKeyId,
-    Kind::WeakKey,
-    Kind::WrongKey,
-    Kind::BadPurpose,
-    Kind::BadLasts,
-    Kind::BadSubject,
-    Kind::BadTime,
-    Kind::BadHash,
-    Kind::Crypto,
-    Kind::Unrandom,
-];
+use crate::testing::KINDS;
 
 #[test]
 fn each_kind_has_a_name_of_its_own_in_snake_case() {
