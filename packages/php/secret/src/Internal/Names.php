@@ -28,7 +28,7 @@ final class Names
     {
         $upper = strtoupper($key);
         // Read without what separates its words, as the redact package reads a key.
-        $joined = str_replace(['_', '-', ' '], '', $upper);
+        $joined = strtoupper(Withholder::plainName($key));
         foreach ([...Withholder::CREDENTIAL_WORDS, ...Withholder::ACCOUNT_WORDS] as $marker) {
             if (str_contains($joined, $marker)) {
                 return true;

@@ -373,6 +373,13 @@ final class WithholderTest extends TestCase
         }
     }
 
+    public function testANameIsComparedInLowerCaseWithoutWhatPartsItsWords(): void
+    {
+        self::assertSame("tokenofa\tb", Withholder::plainName("To_KEN-of a\tB"));
+        self::assertSame('', Withholder::plainName('_- '));
+        self::assertTrue(Withholder::isSecret('TO_KEN') && Withholder::isSecret('api key'));
+    }
+
     public function testAProjectsOwnMarkerStandsWhereverTheDefaultWould(): void
     {
         $worded = Withholder::marking('(set, not shown)');

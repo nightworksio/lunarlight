@@ -99,6 +99,17 @@ final readonly class Withholder
     }
 
     /**
+     * `name` as a setting's name or a key is compared: in lower case, without the `_`, `-` and
+     * spaces that part its words, so `TO_KEN`, `to-ken` and `token` are one name.
+     * {@see Withholder::isSecret} and the redact package both read a name through it, so a name is
+     * withheld exactly where it is redacted.
+     */
+    public static function plainName(#[SensitiveParameter] string $name): string
+    {
+        return strtolower(str_replace(['_', '-', ' '], '', $name));
+    }
+
+    /**
      * Where a URL carries a login in front of its host: what stands before `://`, the login,
      * and the rest of the value from its `@` on.
      *
