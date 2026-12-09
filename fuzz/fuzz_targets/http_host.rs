@@ -6,7 +6,8 @@
 //! name in its folded form and in upper case, and is read by a URL parser as
 //! the same name in lower case, unless it holds an A-label, which a URL
 //! parser decodes and may refuse. A text it refuses is refused at a byte of
-//! it, the fault is there, and the message never repeats the text.
+//! it, the fault is there, and the message is made of the fault and the place
+//! alone, so it never repeats the text.
 
 #![no_main]
 
@@ -45,8 +46,12 @@ fuzz_target!(|data: &[u8]| {
                 }
                 _ => {}
             }
+            // The message is made of the fault and the place alone, so it
+            // holds no byte of the text. A text that is itself a message
+            // is still in it, which is no repeat.
             let said = refused.to_string();
-            assert!(text.len() < 8 || !said.contains(text), "the text is shown");
+            let made = format!("{}, at byte {at}", refused.reason());
+            assert_eq!(said, made, "the text is shown");
         }
     }
 });
