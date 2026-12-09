@@ -15,6 +15,7 @@ use Lunarlight\MessageFormat\Unreadable;
 use Lunarlight\Tools\Input;
 use Lunarlight\Tools\Vector;
 use Lunarlight\Tools\VectorsTestCase;
+use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use ValueError;
 
@@ -30,6 +31,22 @@ final class VectorsTest extends VectorsTestCase
      * @var list<mixed>
      */
     private static array $expected = [];
+
+    /**
+     * Every vector but those of `placeholder/`, which the crate alone reads: this package does
+     * not carry the placeholders of the other syntaxes.
+     *
+     * @return array<string, array{string}>
+     */
+    #[Override]
+    public static function vectors(): array
+    {
+        return array_filter(
+            Vector::paths(self::COMPONENT),
+            static fn(string $case): bool => !str_starts_with($case, 'placeholder/'),
+            ARRAY_FILTER_USE_KEY,
+        );
+    }
 
     #[DataProvider('vectors')]
     public function testTheVectorIsAnswered(string $path): void
