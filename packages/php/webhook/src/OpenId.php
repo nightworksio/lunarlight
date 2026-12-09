@@ -9,6 +9,7 @@ use Lunarlight\Bytes\Extension;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Crypto\Algorithm;
 use Lunarlight\Crypto\JwkSet;
+use Lunarlight\Crypto\KeyError;
 use Lunarlight\Native\Webhook\Jwks as NativeJwks;
 use Lunarlight\Native\Webhook\OpenId as NativeOpenId;
 use Lunarlight\Webhook\Internal\Headers;
@@ -69,14 +70,43 @@ final readonly class OpenId
      */
     public function verify(#[SensitiveParameter] array $headers, JwkSet $keys, ?DateTimeInterface $now = null): Verified
     {
-        if (Extension::answers('webhook')
+        // The engine takes text, so the package checks what is not.
+        return Extension::answers('webhook')
             && array_all([...$this->issuers, $this->audience, $this->email], Utf8::is(...))
-        ) {
-            return Verified::handed(
+            ? Verified::handed(
                 new NativeOpenId(array_values($this->issuers), $this->audience, $this->email)
-                    ->verify($headers, NativeJwks::read($keys->json()), $now),
-            );
+                    ->verify($headers, NativeJwks::read($keys->exposeJson()), $now),
+            )
+            : $this->own($headers, $keys, $now);
+    }
+
+    /**
+     * The keys of the JWK set `json`, as the issuer publishes them, for {@see OpenId::verify()} and
+     * {@see IdTokenRules::check()}: read by the crypto package, which passes over a key it cannot
+     * read, and read by the extension first where it is loaded, so a set the engine cannot read is
+     * refused by the engine.
+     *
+     * @throws Refused of {@see Reason::UnusableKey} where it is not a JSON object with a list of
+     *                 `keys`, or is larger than a set is read
+     */
+    public static function keys(#[SensitiveParameter] string $json): JwkSet
+    {
+        try {
+            return JwkSet::read(Extension::answers('webhook') ? NativeJwks::read($json)->exposeJson() : $json);
+        } catch (KeyError) {
+            throw new Refused(Reason::UnusableKey);
         }
+    }
+
+    /**
+     * What {@see OpenId::verify()} answers, where the package checks the token itself.
+     *
+     * @param array<array<?string>|string> $headers
+     *
+     * @throws Refused
+     */
+    private function own(#[SensitiveParameter] array $headers, JwkSet $keys, ?DateTimeInterface $now): Verified
+    {
         $malformed = new Refused(Reason::Malformed, self::HEADER);
         [$scheme, $written] = Text::cut(Headers::one($headers, self::HEADER), ' ') ?? throw $malformed;
         if (strtolower($scheme) !== 'bearer') {

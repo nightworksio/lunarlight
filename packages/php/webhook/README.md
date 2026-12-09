@@ -51,6 +51,9 @@ try {
   and keep, read as a `JwkSet` of `nightworksio/lunarlight-crypto`: a key
   it cannot read is passed over, and a token that names one is refused as
   `unusable_key`. The token is read by that package's `Compact`.
+  `OpenId::keys` reads such a set from its text, through the extension
+  first where it is loaded, and refuses one that cannot be read as
+  `unusable_key`.
 - `IdTokenRules::check` checks an OpenID Connect ID token against the
   rules its caller states: its signature first (`Algorithm::RsaPkcs1Sha256`
   or `Algorithm::Ed25519` of the crypto package), then its

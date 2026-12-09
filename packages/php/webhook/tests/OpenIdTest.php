@@ -6,8 +6,11 @@ namespace Lunarlight\Webhook\Tests;
 
 use DateTimeImmutable;
 use Lunarlight\Bytes\Extension;
+use Lunarlight\Crypto\Algorithm;
+use Lunarlight\Crypto\Compact;
 use Lunarlight\Crypto\JwkSet;
 use Lunarlight\Crypto\PublicKey;
+use Lunarlight\Webhook\Internal\Token;
 use Lunarlight\Webhook\OpenId;
 use Lunarlight\Webhook\Proof;
 use Lunarlight\Webhook\Reason;
@@ -183,6 +186,37 @@ final class OpenIdTest extends TestCase
                 $reason === Reason::Malformed ? 'authorization' : null,
             );
         }
+    }
+
+    public function testASetThatCannotBeReadIsAKeyThatCannotBeUsed(): void
+    {
+        foreach (['{"keys":{"a":{}}}', '{"keys":1}', '[]', '{'] as $set) {
+            VerifierTest::assertRefused(Reason::UnusableKey, static fn(): JwkSet => OpenId::keys($set));
+        }
+        $read = OpenId::keys((string) json_encode(['keys' => [['kty' => 'oct', 'k' => 'AQ', 'kid' => 'a']]]));
+        self::assertSame('a', $read->only()?->id());
+    }
+
+    /** An issuer's name the engine cannot take, as it takes text alone, is matched by the package. */
+    public function testAnIssuerThatIsNoTextIsMatchedByThePackage(): void
+    {
+        $verified = new OpenId(['https://issuer.example', "issuer ÿ"], 'us', 'a@b')->verify(
+            ['Authorization' => 'Bearer ' . self::token()],
+            self::jwks(self::$numbers),
+            new DateTimeImmutable('@1000'),
+        );
+        self::assertSame(Proof::Presented, $verified->proof);
+    }
+
+    /** A shared key signs no token: it could have been made by anyone the key was shared with. */
+    public function testASharedKeyChecksNoToken(): void
+    {
+        $token = Compact::read(self::part('{"alg":"HS256"}') . '.' . self::part('{}') . '.' . self::part('good'));
+        $keys = JwkSet::read('{"keys":[{"kty":"oct","k":"AQ"}]}');
+        VerifierTest::assertRefused(
+            Reason::UnusableKey,
+            static fn() => Token::signed($token, $keys, Algorithm::HmacSha256, 'authorization'),
+        );
     }
 
     public function testKeysThatAreNoObjectsAreLeftOut(): void

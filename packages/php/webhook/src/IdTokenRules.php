@@ -152,9 +152,18 @@ final readonly class IdTokenRules
      */
     public function check(#[SensitiveParameter] string $token, JwkSet $keys, ?DateTimeInterface $now = null): IdToken
     {
-        if ($this->native !== null) {
-            return IdToken::handed($this->native->check($token, NativeJwks::read($keys->json()), $now));
-        }
+        return $this->native === null
+            ? $this->own($token, $keys, $now)
+            : IdToken::handed($this->native->check($token, NativeJwks::read($keys->exposeJson()), $now));
+    }
+
+    /**
+     * What {@see IdTokenRules::check()} answers, where the package checks the token itself.
+     *
+     * @throws Refused
+     */
+    private function own(#[SensitiveParameter] string $token, JwkSet $keys, ?DateTimeInterface $now): IdToken
+    {
         $read = Token::read($token, self::WHAT);
         $claims = self::object($read->payload()) ?? throw new Refused(Reason::Malformed, self::WHAT);
         // Before the key is looked for, so no token can choose how it is checked.

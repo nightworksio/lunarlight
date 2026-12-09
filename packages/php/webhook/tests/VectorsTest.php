@@ -7,7 +7,6 @@ namespace Lunarlight\Webhook\Tests;
 use DateTimeImmutable;
 use Lunarlight\Crypto\Algorithm;
 use Lunarlight\Crypto\JwkSet;
-use Lunarlight\Crypto\KeyError;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tools\Input;
 use Lunarlight\Tools\Vector;
@@ -17,7 +16,6 @@ use Lunarlight\Webhook\Hash;
 use Lunarlight\Webhook\IdTokenRules;
 use Lunarlight\Webhook\Key;
 use Lunarlight\Webhook\OpenId;
-use Lunarlight\Webhook\Reason;
 use Lunarlight\Webhook\Refused;
 use Lunarlight\Webhook\Scheme;
 use Lunarlight\Webhook\Sent;
@@ -118,18 +116,13 @@ final class VectorsTest extends VectorsTestCase
     }
 
     /**
-     * The issuer's keys an input holds, as the crypto package reads them: a set that cannot be read is
-     * a key that cannot be used, as the engine says.
+     * The issuer's keys an input holds, as the package reads them for a token.
      *
      * @throws Refused
      */
     private static function keys(Input $given): JwkSet
     {
-        try {
-            return JwkSet::read(Vector::json($given->any('jwks')));
-        } catch (KeyError) {
-            throw new Refused(Reason::UnusableKey);
-        }
+        return OpenId::keys(Vector::json($given->any('jwks')));
     }
 
     public static function own(Input $scheme): Scheme
