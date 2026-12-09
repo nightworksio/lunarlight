@@ -8,6 +8,7 @@
 //! list, and each stands for at most two characters.
 
 use std::borrow::Cow;
+use std::fmt;
 use std::ops::Range;
 use std::str::CharIndices;
 
@@ -241,7 +242,7 @@ pub(crate) fn literal(raw: &str) -> Cow<'_, str> {
 /// One of the few HTML references that says two characters gives the first
 /// with the bytes of the reference, and the second with no bytes, where the
 /// reference ends.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Chars<'t> {
     raw: &'t str,
     written: CharIndices<'t>,
@@ -261,6 +262,16 @@ impl<'t> Chars<'t> {
             mode,
             second: None,
         }
+    }
+}
+
+impl fmt::Debug for Chars<'_> {
+    /// Where the text it reads is, and not what it says.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let end = self.at.saturating_add(self.raw.len());
+        f.debug_struct("Chars")
+            .field("inner", &(self.at..end))
+            .finish_non_exhaustive()
     }
 }
 

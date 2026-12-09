@@ -1,12 +1,14 @@
 //! A whole document read into a tree.
 
+use std::fmt;
+
 use crate::error::{Error, Kind};
 use crate::node::{Element, Node};
 use crate::options::Options;
 use crate::reader::{Event, Reader};
 
 /// A document: its root element, and what stands before and after it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Document<'t> {
     root: Element<'t>,
     before: Vec<Node<'t>>,
@@ -38,6 +40,18 @@ impl<'t> Document<'t> {
     #[must_use]
     pub fn after(&self) -> &[Node<'t>] {
         &self.after
+    }
+}
+
+impl fmt::Debug for Document<'_> {
+    /// Its root element as that prints, and how many parts stand before
+    /// and after it, and not what any of them says.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Document")
+            .field("root", &self.root)
+            .field("before", &self.before.len())
+            .field("after", &self.after.len())
+            .finish()
     }
 }
 

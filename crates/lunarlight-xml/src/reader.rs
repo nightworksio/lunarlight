@@ -6,8 +6,8 @@
 
 mod xml;
 
-use std::mem;
 use std::ops::Range;
+use std::{fmt, mem};
 
 use crate::error::Error;
 #[cfg(feature = "html")]
@@ -117,18 +117,27 @@ impl<'t> Event<'t> {
 ///   browser makes them a `p` and a `br`;
 /// - a line feed straight after `<pre>`, `<listing>` or `<textarea>` stays
 ///   in the text, where a browser leaves it out.
-#[derive(Debug)]
 pub struct Reader<'t> {
     steps: Steps<'t>,
     failed: Option<Error>,
 }
 
 /// What reads the steps: XML's or HTML's.
-#[derive(Debug)]
 enum Steps<'t> {
     Xml(Box<xml::Xml<'t>>),
     #[cfg(feature = "html")]
     Html(Box<Html<'t>>),
+}
+
+impl fmt::Debug for Reader<'_> {
+    /// How many elements are open and the error it stopped at, and not the
+    /// text it reads.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Reader")
+            .field("depth", &self.depth())
+            .field("failed", &self.failed)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<'t> Reader<'t> {

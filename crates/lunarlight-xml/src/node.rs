@@ -11,6 +11,7 @@
 //! without regard to ASCII case.
 
 use std::borrow::Cow;
+use std::fmt;
 use std::ops::Range;
 
 use crate::decode::{Chars, Mode};
@@ -67,7 +68,7 @@ fn parts(name: &str, html: bool) -> (Option<&str>, &str) {
 }
 
 /// One element.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Element<'t> {
     pub(crate) name: &'t str,
     pub(crate) start: Range<usize>,
@@ -262,8 +263,20 @@ impl<'t> Element<'t> {
     }
 }
 
+impl fmt::Debug for Element<'_> {
+    /// Where it is and how many attributes and parts it holds, and not what
+    /// they say: an app's settings file holds its key as an element's text.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Element")
+            .field("outer", &self.outer())
+            .field("attributes", &self.attributes.len())
+            .field("content", &self.content.len())
+            .finish()
+    }
+}
+
 /// One attribute of a start tag.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Attribute<'t> {
     pub(crate) name: &'t str,
     pub(crate) at: usize,
@@ -362,8 +375,17 @@ impl<'t> Attribute<'t> {
     }
 }
 
+impl fmt::Debug for Attribute<'_> {
+    /// Where it is, and not what it says.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Attribute")
+            .field("outer", &self.outer())
+            .finish()
+    }
+}
+
 /// Text or the inside of a CDATA section.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Text<'t> {
     pub(crate) outer: Range<usize>,
     pub(crate) at: usize,
@@ -409,11 +431,18 @@ impl<'t> Text<'t> {
     }
 }
 
+impl fmt::Debug for Text<'_> {
+    /// Where it is, and not what it says.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Text").field("outer", &self.outer).finish()
+    }
+}
+
 /// A comment, an instruction, the XML declaration or a document type. In
 /// HTML, also what a browser reads as a comment: `<?…>`, a `<!…>` that is
 /// not a comment, a document type or CDATA, and `</…>` where no name
 /// follows `</`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Markup<'t> {
     pub(crate) outer: Range<usize>,
     pub(crate) at: usize,
@@ -440,6 +469,16 @@ impl<'t> Markup<'t> {
     #[must_use]
     pub const fn as_str(&self) -> &'t str {
         self.raw
+    }
+}
+
+impl fmt::Debug for Markup<'_> {
+    /// Where it is, and not what it holds: a comment may hold a line
+    /// someone took out of use, its key and all.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Markup")
+            .field("outer", &self.outer)
+            .finish()
     }
 }
 

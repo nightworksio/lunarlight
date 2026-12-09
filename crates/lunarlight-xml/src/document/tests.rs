@@ -1,5 +1,5 @@
 use super::*;
-use crate::{Attribute, Doctype, Entities, Kind, Node, Quote};
+use crate::{Attribute, Doctype, Entities, Event, Kind, Node, Quote, Reader};
 
 fn read(text: &str) -> Document<'_> {
     parse(text, Options::new(128)).expect("it is XML")
@@ -274,5 +274,66 @@ fn entities_change_nothing_in_html() {
         let p = document.root();
         assert_eq!(p.value("title"), Some("&notit;"), "{entities:?}");
         assert_eq!(p.text(), "\u{ac}it; &bogus;", "{entities:?}");
+    }
+}
+
+#[test]
+fn nothing_a_document_holds_is_printed_by_debug() {
+    let text = "<?xml version=\"1.0\"?>\n<!-- <ApiKey>hunter1</ApiKey> -->\n\
+                <Settings token=\"hunter2\"><ApiKey>hunter3</ApiKey>\
+                <![CDATA[hunter4]]><?hunter5 x?></Settings>";
+    let document = read(text);
+    let root = document.root();
+    let key = root.child("ApiKey").expect("a key");
+    let Some(Node::Text(said)) = key.content().first() else {
+        panic!("its text");
+    };
+    let mut reader = Reader::new(text, Options::new(128));
+    let mut events = Vec::new();
+    while let Ok(event) = reader.read() {
+        if event == Event::Eof {
+            break;
+        }
+        events.push(event);
+    }
+    let attribute = root.attribute("token").expect("a token");
+    let chars = said.chars();
+    let (before, content) = (document.before(), root.content());
+    let mut printers: Vec<&dyn std::fmt::Debug> = vec![
+        &document, root, attribute, key, said, &chars, &reader, &before, &content,
+    ];
+    printers.extend(events.iter().map(|event| event as &dyn std::fmt::Debug));
+    let printed: Vec<String> = printers.iter().map(|one| format!("{one:?}")).collect();
+    assert_eq!(
+        printed,
+        [
+            "Document { root: Element { outer: 56..149, attributes: 1, content: 3 }, before: 4, after: 0 }",
+            "Element { outer: 56..149, attributes: 1, content: 3 }",
+            "Attribute { outer: 66..81 }",
+            "Element { outer: 82..106, attributes: 0, content: 1 }",
+            "Text { outer: 90..97 }",
+            "Chars { inner: 90..97, .. }",
+            "Reader { depth: 0, failed: None, .. }",
+            "[Instruction(Markup { outer: 0..21 }), Text(Text { outer: 21..22 }), Comment(Markup { outer: 22..55 }), Text(Text { outer: 55..56 })]",
+            "[Element(Element { outer: 82..106, attributes: 0, content: 1 }), CData(Text { outer: 106..125 }), Instruction(Markup { outer: 125..138 })]",
+            "Instruction(Markup { outer: 0..21 })",
+            "Text(Text { outer: 21..22 })",
+            "Comment(Markup { outer: 22..55 })",
+            "Text(Text { outer: 55..56 })",
+            "Start(Element { outer: 56..82, attributes: 1, content: 0 })",
+            "Start(Element { outer: 82..90, attributes: 0, content: 0 })",
+            "Text(Text { outer: 90..97 })",
+            "End(97..106)",
+            "CData(Text { outer: 106..125 })",
+            "Instruction(Markup { outer: 125..138 })",
+            "End(138..149)",
+        ]
+    );
+    for one in printers {
+        for shown in [format!("{one:?}"), format!("{one:#?}")] {
+            for secret in ["hunter", "ApiKey", "Settings", "token", "version"] {
+                assert!(!shown.contains(secret), "{shown} shows {secret}");
+            }
+        }
     }
 }
