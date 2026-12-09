@@ -446,3 +446,30 @@ fn the_nonce_of_a_record_counts_in_its_last_bytes() {
     assert_eq!((first[10] ^ far[10], first[11] ^ far[11]), (1, 2));
     assert_eq!(first[..4], keys.nonce(usize::MAX)[..4]);
 }
+
+/// The callers refuse a coding and a padding that cannot be written before
+/// they code, and the coding refuses them again on its own: a record size
+/// below the least would leave no room in a record for a byte of the body,
+/// and padding past the last record would write a record longer than its
+/// header says.
+#[test]
+fn a_coding_refuses_what_its_records_cannot_hold() {
+    let keys = Keys::derived(&[0; SALT_LENGTH], b"keying").unwrap();
+    let salt = [0; SALT_LENGTH];
+    let fewest = coded(&keys, &salt, Coding::new(18, b""), b"x", 0).unwrap();
+    assert_eq!(fewest.len(), 21 + 18);
+    assert_eq!(coded(&keys, &salt, Coding::new(17, b""), b"x", 0), None);
+    assert_eq!(
+        coded(&keys, &salt, Coding::new(18, &[0; 256]), b"x", 0),
+        None
+    );
+    // The last record of 18 bytes holds a byte of the body and its
+    // delimiter: an empty body leaves room for one byte of padding.
+    assert!(coded(&keys, &salt, Coding::new(18, b""), b"", 1).is_some());
+    assert_eq!(coded(&keys, &salt, Coding::new(18, b""), b"", 2), None);
+    assert_eq!(coded(&keys, &salt, Coding::new(18, b""), b"x", 1), None);
+    assert_eq!(
+        coded(&keys, &salt, Coding::new(18, b""), b"x", usize::MAX),
+        None
+    );
+}
