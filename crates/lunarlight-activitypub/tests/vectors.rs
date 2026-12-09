@@ -93,20 +93,10 @@ mod runner {
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_http::{Headers, MediaReading, Method, Request, Response};
     use lunarlight_secret::SecretText;
-    use lunarlight_testkit::vectors::answer_every;
+    use lunarlight_testkit::vectors::Vector;
     use lunarlight_testkit::{FakeClock, FakeRandom, answered};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
-
-    /// A vector, as `vectors/README.md` defines one.
-    #[derive(Deserialize)]
-    #[serde(deny_unknown_fields)]
-    struct Vector {
-        component: String,
-        case: String,
-        input: Json,
-        expect: Json,
-    }
 
     #[derive(Deserialize, Default)]
     #[serde(deny_unknown_fields, default)]
@@ -541,20 +531,14 @@ mod runner {
 
     #[test]
     fn every_vector_is_answered_as_it_expects() {
-        let cases = lunarlight_testkit::vectors::read(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../vectors/activitypub"
-        ))
-        .unwrap()
-        .into_iter()
-        .map(|(path, text)| (path.clone(), (path, text)));
-        answer_every(cases, |(path, text)| {
-            let vector: Vector = serde_json::from_str(&text).unwrap();
-            assert_eq!(vector.component, "activitypub");
-            assert_eq!(vector.case, path);
-            let answer = answer(&vector.case, vector.input);
-            (vector.expect, answer)
-        })
+        lunarlight_testkit::vectors::answer_vectors(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/activitypub"),
+            "activitypub",
+            |vector: Vector| {
+                let answer = answer(&vector.case, vector.input);
+                (vector.expect, answer)
+            },
+        )
         .unwrap();
     }
 }

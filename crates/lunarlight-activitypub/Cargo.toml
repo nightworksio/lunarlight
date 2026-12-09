@@ -40,7 +40,7 @@ url.workspace = true
 lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "ed25519", "rsa"] }
 # Every vector answered, and every wrong answer named at once, a clock that
 # stands still, and a header read of what a delivery asked.
-lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand", "vectors"] }
 serde = { workspace = true, features = ["derive", "std"] }
 # The documents the tests read, and the vectors' expectations.
 serde_json.workspace = true
