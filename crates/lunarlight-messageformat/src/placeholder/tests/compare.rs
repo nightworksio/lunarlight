@@ -35,6 +35,15 @@ fn a_translation_keeps_its_sources_arguments_in_any_order() {
         mismatches(Style::PythonBrace, "{} {}", "{1} {0}"),
         Vec::<String>::new()
     );
+    // A size that says nothing of its conversion is no other conversion.
+    assert_eq!(
+        mismatches(Style::Printf, "%p %C %S", "%lp %lC %hS"),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        mismatches(Style::Printf, "%s", "%ls"),
+        ["other_conversion Positional(1) %ls"]
+    );
     // A star's argument is one of its own, which a translation may place.
     assert_eq!(
         mismatches(Style::Printf, "%*d %s", "%3$s %2$*1$d"),

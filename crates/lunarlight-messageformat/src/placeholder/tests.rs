@@ -109,6 +109,21 @@ fn printf_reads_c_as_gettext_does() {
             "%wf64x|next:11|wf64x|wf64u",
         ]
     );
+    // Only `l` is a size of `c` and `s`, and a size says nothing of a
+    // pointer or of what is wide already.
+    assert_eq!(
+        found(Style::Printf, "%lc %ls %lp %hhp %lC %hS %lln"),
+        [
+            "%lc|next:1|lc|lc",
+            "%ls|next:2|ls|ls",
+            "%lp|next:3|lp|p",
+            "%hhp|next:4|hhp|p",
+            "%lC|next:5|lC|lc",
+            "%hS|next:6|hS|ls",
+            "%lln|next:7|lln|lln",
+        ]
+    );
+    assert_eq!(found(Style::Apple, "%hs"), ["%hs|next:1|hs|hs"]);
     assert_eq!(
         found(Style::Printf, "%c %5c"),
         ["%c|next:1|c|c", "%5c|next:2|5c|c"]
@@ -220,6 +235,10 @@ fn printf_refuses_what_c_gives_no_meaning() {
         ("%y", "unknown_conversion", 0..2),
         ("%ü", "unknown_conversion", 0..3),
         ("%q", "unterminated", 0..2),
+        ("%hs", "unknown_conversion", 0..3),
+        ("%Ls", "unknown_conversion", 0..3),
+        ("%llc", "unknown_conversion", 0..4),
+        ("%zs", "unknown_conversion", 0..3),
         ("%B", "unknown_conversion", 0..2),
         ("%w7d", "unknown_conversion", 0..2),
         ("%wd", "unknown_conversion", 0..2),
@@ -563,6 +582,20 @@ fn vue_i18n_reads_names_lists_literals_and_links() {
             "@:.|linked:.||-",
         ]
     );
+    // As vue-i18n's tokenizer reads a key: tabs after the `:` are passed
+    // over, and only a space, a tab or a line feed of all white space ends
+    // it, which its scanner also makes of a carriage return and a line feed.
+    assert_eq!(
+        found(Style::VueI18n, "@:\tkey @:a\u{a0}b @:c\rd @:e\r\nf @:g\nh"),
+        [
+            "@:\tkey|linked:key||-",
+            "@:a\u{a0}b|linked:a\u{a0}b||-",
+            "@:c\rd|linked:c\rd||-",
+            "@:e|linked:e||-",
+            "@:g|linked:g||-",
+        ]
+    );
+    assert_eq!(refused(Style::VueI18n, "@:\t\t"), ("empty_name", 0..4));
     for text in ["mail@example.com", "@.x", "a | b", "@", "100% sure"] {
         assert_eq!(found(Style::VueI18n, text), Vec::<String>::new(), "{text}");
     }
