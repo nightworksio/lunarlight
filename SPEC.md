@@ -92,7 +92,9 @@ HTTP fixtures, and `doctor` reports.
 1. **Independence.** Each component is one crate (plus its PHP and TS
    twins). A component may depend only on components in a lower layer (2.2),
    with the five exceptions 2.2 lists. An architecture test reads
-   `cargo metadata` and fails on an upward or sideways edge. The table it
+   `cargo metadata` and fails on an upward or sideways edge, and on a core
+   crate that names an adapter as more than a dev-dependency where its row
+   does not allow it. The table it
    reads, `crates/lunarlight-arch/src/table.rs`, places every crate, and a
    crate that is not in it fails too. The rules read the root's workspace
    and the five the table lists as one (ADR-0006), and fail a manifest with
@@ -200,6 +202,10 @@ or a higher one, with five exceptions:
    `egress`, `store` or `files`, in its own layer, and `store-d1`, `store-deno-kv` and
    `store-durable-object` use `store-js`, the glue they share. `crypto`
    uses `crypto-rustcrypto` as a dev-dependency, to answer its vectors.
+   No core crate names an adapter but as a dev-dependency, unless its row
+   in the table lists it: it takes the port, and whoever calls it hands
+   the adapter over. `testkit`'s row lists `store-spin`, whose `Bucket`
+   its fake bucket is written against, behind its `store-spin` feature.
 2. `http`, `locale`, `xml`, `json`, `yaml`, `sse`, `version`, `schedule`
    and `crypto` use `problem`, in their own layer, behind their `problem`
    feature.
