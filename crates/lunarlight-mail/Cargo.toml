@@ -41,7 +41,7 @@ zeroize.workspace = true
 
 [dev-dependencies]
 # The tables the twins read, written.
-lunarlight-testkit = { workspace = true, features = ["tables"] }
+lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 
