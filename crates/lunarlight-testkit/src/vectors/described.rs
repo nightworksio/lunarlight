@@ -6,11 +6,26 @@
 //! "within", "value", "under" }` for `levels` lists or objects of one item
 //! around `value`, and `{ "times", "value" }` for a list of `times` equal
 //! items. Every runner that answers such a vector reads its answer back
-//! into the same description, and does it here, the one way. Each answers
+//! into the same description, and does it here, the one way. So do the
+//! bytes a vector writes as base64 where they are not text. Each answers
 //! nothing where what it is given is not what a vector writes, and the
 //! runner fails the case then.
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
+
+/// The bytes of `input` under `key`: its text, or where it is left out,
+/// the base64 under `<key>_base64`, as `webhook`'s `body` and
+/// `body_base64` are written.
+#[must_use]
+pub fn bytes(input: &Value, key: &str) -> Option<Vec<u8>> {
+    if let Some(text) = input.get(key).and_then(Value::as_str) {
+        return Some(text.as_bytes().to_vec());
+    }
+    let written = input.get(format!("{key}_base64"))?.as_str()?;
+    STANDARD.decode(written).ok()
+}
 
 /// The texts of the JSON list `value`: none where it is no list, and
 /// nothing where an item is not a text.
@@ -116,5 +131,14 @@ mod tests {
         assert_eq!(texts(&json!(["a", "b"])), Some(vec!["a", "b"]));
         assert_eq!(texts(&Value::Null), Some(vec![]));
         assert_eq!(texts(&json!(["a", 1])), None);
+    }
+
+    #[test]
+    fn bytes_are_read_as_text_or_as_base64_beside_it() {
+        assert_eq!(bytes(&json!({ "body": "a" }), "body"), Some(b"a".to_vec()));
+        let written = json!({ "body_base64": "/w==" });
+        assert_eq!(bytes(&written, "body"), Some(vec![0xff]));
+        assert_eq!(bytes(&json!({ "body_base64": "!" }), "body"), None);
+        assert_eq!(bytes(&json!({}), "body"), None);
     }
 }

@@ -32,8 +32,8 @@ default = [
 clock = ["dep:jiff", "dep:lunarlight-clock"]
 crypto = ["dep:lunarlight-crypto", "dep:lunarlight-secret"]
 # The values a vector describes rather than writes out, read back from the
-# JSON an answer is.
-described = ["dep:serde_json"]
+# JSON an answer is, and the bytes it writes in base64.
+described = ["dep:base64", "dep:serde_json"]
 # An answer can be late, on the fake clock's timer, so the fakes of these two
 # need a clock.
 egress = ["clock", "dep:lunarlight-egress"]
@@ -50,6 +50,7 @@ store-spin = ["dep:lunarlight-store-spin", "rand", "store"]
 webhook = ["clock", "dep:lunarlight-webhook"]
 
 [dependencies]
+base64 = { workspace = true, optional = true }
 jiff = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
 lunarlight-crypto = { workspace = true, optional = true }
