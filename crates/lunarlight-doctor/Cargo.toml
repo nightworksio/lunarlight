@@ -17,6 +17,8 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
+# The fingerprint's digest written in lower-case hexadecimal.
+base16ct.workspace = true
 # The escapes of a workflow command, the text a step's summary quotes and
 # the summary kept within its size.
 lunarlight-ci.workspace = true

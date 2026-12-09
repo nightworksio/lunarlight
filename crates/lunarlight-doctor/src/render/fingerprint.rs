@@ -73,11 +73,7 @@ fn digest(parts: &[&str]) -> String {
         // Writing to a `String` cannot fail, so there is no error to hand on.
         let _ = write!(written, "{}:{part},", part.len());
     }
-    let mut hex = String::with_capacity(64);
-    for byte in Sha256::digest(written.as_bytes()) {
-        let _ = write!(hex, "{byte:02x}");
-    }
-    hex
+    base16ct::lower::encode_string(&Sha256::digest(written.as_bytes()))
 }
 
 #[cfg(test)]
