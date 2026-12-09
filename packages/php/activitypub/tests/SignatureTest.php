@@ -233,6 +233,28 @@ final class SignatureTest extends TestCase
         );
     }
 
+    public function testAFoldIsReadFromWhereTheFoldBeforeItEnded(): void
+    {
+        $string = static fn(string $value): string => Presented::stringOf(
+            ['x-a'],
+            null,
+            'GET',
+            'https://inbox.example',
+            [['X-A', $value]],
+        );
+        self::assertSame('x-a: a  b', $string("a\n \n b"));
+        self::assertSame('x-a: a  b', $string("a \r\n\t\r\n  b"));
+        self::assertSame('x-a: a b', $string("a\n\t\t b"));
+        foreach (["a\r b", "a\n \nb", "a\n b\r\nc", "a\r\n \r b"] as $broken) {
+            try {
+                $string($broken);
+                self::fail(json_encode($broken, JSON_THROW_ON_ERROR));
+            } catch (ActivityPubError $refused) {
+                self::assertSame('broken', $refused->kind);
+            }
+        }
+    }
+
     /**
      * A long run of space before no line break is read once, also by PCRE without its JIT, which
      * would read it again from each of its characters were a fold tried at every one.

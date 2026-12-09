@@ -6,7 +6,6 @@ namespace Lunarlight\ActivityPub;
 
 use Lunarlight\ActivityPub\Internal\Base64;
 use Lunarlight\ActivityPub\Internal\Date;
-use Lunarlight\Bytes\Pcre;
 use Lunarlight\Bytes\Text;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Http\Headers;
@@ -459,12 +458,28 @@ final readonly class Presented
     /**
      * `value` with each line break that space follows, and the space around it, made one space.
      *
-     * A match starts only where a run of space does: tried from each of its characters, a long run
-     * before no line break is read again from every one by PCRE without its JIT.
+     * Each break is found from where the fold before it ended, as the Rust crate unfolds a value, so
+     * a fold whose space is followed by a break of its own is a second fold, and every byte is read
+     * once. The first break that is no fold, a lone carriage return or one no space follows, is
+     * left where it is, for the signing string to refuse.
      */
     private static function unfolded(#[SensitiveParameter] string $value): string
     {
-        return Pcre::replaced('/(?<![ \t])[ \t]*+(?:\r\n|\n)[ \t]++/', ' ', $value);
+        $out = '';
+        $from = 0;
+        $length = \strlen($value);
+        while (($at = $from + strcspn($value, "\r\n", $from)) < $length) {
+            // A lone carriage return ends nothing, and is followed by no space where it stands.
+            $next = $at + ($value[$at] === "\n" ? 1 : (substr($value, $at, 2) === "\r\n" ? 2 : 0));
+            $folded = $next + strspn($value, " \t", $next);
+            if ($folded === $next) {
+                break;
+            }
+            $out .= rtrim(substr($value, $from, $at - $from), " \t") . ' ';
+            $from = $folded;
+        }
+
+        return $out . substr($value, $from);
     }
 
     /**
