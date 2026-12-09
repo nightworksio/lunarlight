@@ -232,6 +232,26 @@ final class SignatureTest extends TestCase
         );
     }
 
+    /**
+     * A long run of space before no line break is read once, also by PCRE without its JIT, which
+     * would read it again from each of its characters were a fold tried at every one.
+     */
+    public function testALongRunOfSpaceIsUnfoldedOnce(): void
+    {
+        $run = str_repeat(" \t", 100_000);
+        $jit = ini_set('pcre.jit', '0');
+        try {
+            self::assertSame(
+                "x-a: a{$run}b c{$run}d e",
+                Presented::stringOf(['x-a'], null, 'GET', 'https://inbox.example', [
+                    ['X-A', "a{$run}b{$run}\n c{$run}d\r\n\te"],
+                ]),
+            );
+        } finally {
+            ini_set('pcre.jit', (string) $jit);
+        }
+    }
+
     /** @return iterable<string, array{string, string}> */
     public static function parameters(): iterable
     {

@@ -6,6 +6,7 @@ namespace Lunarlight\ActivityPub;
 
 use Lunarlight\ActivityPub\Internal\Base64;
 use Lunarlight\ActivityPub\Internal\Date;
+use Lunarlight\Bytes\Pcre;
 use Lunarlight\Bytes\Text;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Http\Headers;
@@ -434,10 +435,15 @@ final readonly class Presented
         return $values === [] ? throw self::refusal('missing') : implode(', ', $values);
     }
 
-    /** `value` with each line break that space follows, and the space around it, made one space. */
+    /**
+     * `value` with each line break that space follows, and the space around it, made one space.
+     *
+     * A match starts only where a run of space does: tried from each of its characters, a long run
+     * before no line break is read again from every one by PCRE without its JIT.
+     */
     private static function unfolded(#[SensitiveParameter] string $value): string
     {
-        return preg_replace('/[ \t]*(?:\r\n|\n)[ \t]+/', ' ', $value) ?? $value;
+        return Pcre::replaced('/(?<![ \t])[ \t]*+(?:\r\n|\n)[ \t]++/', ' ', $value);
     }
 
     /**
