@@ -301,7 +301,6 @@ pub const ALLOWS: &[Allows<Layer>] = &[
             "php-rs-parser",
             "proc-macro2",
             "regex",
-            "saphyr-parser",
             "serde",
             "serde_json",
             "sha1",
