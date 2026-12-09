@@ -1,0 +1,13 @@
+{
+  "component": "ci",
+  "case": "id-token/bitbucket-pipelines/step-without-oidc",
+  "input": {
+    "variables": {
+      "CI": "true",
+      "BITBUCKET_BUILD_NUMBER": "7"
+    }
+  },
+  "expect": {
+    "error": "not_set"
+  }
+}

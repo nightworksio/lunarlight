@@ -1,0 +1,19 @@
+{
+  "component": "ci",
+  "case": "id-token/bitbucket-pipelines/step-token-for-its-audience",
+  "input": {
+    "variables": {
+      "CI": "true",
+      "BITBUCKET_BUILD_NUMBER": "7",
+      "BITBUCKET_STEP_OIDC_TOKEN": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImludmVudGVkIiwidHlwIjoiSldUIn0.eyJpc3MiOiJodHRwczovL2FwaS5iaXRidWNrZXQuZXhhbXBsZS8yLjAvd29ya3NwYWNlcy9hY21lL3BpcGVsaW5lcy1jb25maWcvaWRlbnRpdHkvb2lkYyIsImF1ZCI6ImFyaTpjbG91ZDpiaXRidWNrZXQ6OndvcmtzcGFjZS8wMDAwMDAwMC0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDAiLCJzdWIiOiJ7MDAwMH06ezExMTF9In0.YW4gaW52ZW50ZWQgc2lnbmF0dXJl"
+    },
+    "ask": {
+      "audience": "ari:cloud:bitbucket::workspace/00000000-0000-0000-0000-000000000000"
+    }
+  },
+  "expect": {
+    "ok": {
+      "held": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImludmVudGVkIiwidHlwIjoiSldUIn0.eyJpc3MiOiJodHRwczovL2FwaS5iaXRidWNrZXQuZXhhbXBsZS8yLjAvd29ya3NwYWNlcy9hY21lL3BpcGVsaW5lcy1jb25maWcvaWRlbnRpdHkvb2lkYyIsImF1ZCI6ImFyaTpjbG91ZDpiaXRidWNrZXQ6OndvcmtzcGFjZS8wMDAwMDAwMC0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDAiLCJzdWIiOiJ7MDAwMH06ezExMTF9In0.YW4gaW52ZW50ZWQgc2lnbmF0dXJl"
+    }
+  }
+}
