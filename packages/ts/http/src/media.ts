@@ -144,9 +144,14 @@ export class MediaType {
         return this.#parameters.find(([held]) => held === wanted)?.[1];
     }
 
-    /** Every parameter, in the order written, each name in lower case. */
+    /**
+     * Every parameter, in the order written, each name in lower case: a frozen copy, so that what a
+     * caller does with it changes nothing the media type writes.
+     */
     parameters(): readonly (readonly [string, string])[] {
-        return this.#parameters;
+        return Object.freeze(
+            this.#parameters.map(([name, value]) => Object.freeze([name, value] as const)),
+        );
     }
 
     /** The media type as a `Content-Type` writes it, each value quoted where it is no token. */

@@ -84,3 +84,14 @@ test('a response says what its body is by its content type', () => {
     expect(mediaTypeOf(typed('not a type'))).toBeUndefined();
     expect(mediaTypeOf({ status: 200, headers: [], body: '' })).toBeUndefined();
 });
+
+test('what a caller does with the parameters changes nothing the media type writes', () => {
+    const media = read('text/plain; charset=utf-8');
+    const held = media.parameters();
+    expect(Object.isFrozen(held) && held.every((pair) => Object.isFrozen(pair))).toBe(true);
+    expect(() => {
+        (held as [string, string][])[0]?.splice(1, 1, 'x');
+    }).toThrow(TypeError);
+    expect(media.written()).toBe('text/plain; charset=utf-8');
+    expect(media.parameters()).not.toBe(held);
+});
