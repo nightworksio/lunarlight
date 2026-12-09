@@ -10,14 +10,14 @@ real parser. The component is a core crate, so a parser has to:
 
 1. be published, with a licence and no open advisory that `deny.toml` refuses;
 2. bring no second version of a crate already in the graph;
-3. build on Rust 1.95, and for `wasm32-unknown-unknown` and `wasm32-wasip2`;
+3. build on Rust 1.98, and for `wasm32-unknown-unknown` and `wasm32-wasip2`;
 4. give the exact bytes of every node, because a caller edits files with them;
 5. read on past a syntax error.
 
 The table holds how each candidate does on its own: built for both wasm
 targets, and checked with this repository's `deny.toml`. Two are not built,
 because they need more exceptions than oxc or the same one. Where the newest
-release needs a newer Rust than 1.95, the version is the newest one that does
+release needs a newer Rust than 1.98, the version is the newest one that does
 not.
 
 | Parser | Both wasm targets | `cargo deny` |

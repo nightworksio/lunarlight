@@ -12,7 +12,7 @@ exclude = ["bindings/php", "examples/ci/rust", "fuzz"]
 [workspace.package]
 version = "0.0.0"
 edition = "2024"
-rust-version = "1.95"
+rust-version = "1.98"
 # The Hippocratic License 3.0 has no SPDX identifier yet, so the licence is
 # named by the SPDX form for one that has none, whose text is LICENSE.md
 # (NOTICE.md).

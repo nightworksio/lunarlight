@@ -415,7 +415,7 @@ Each feature of the module has a size budget, gzipped, and
 
 ```
 lunarlight/
-  Cargo.toml              workspace, resolver 3, edition 2024, MSRV 1.95
+  Cargo.toml              workspace, resolver 3, edition 2024, MSRV 1.98
   rust-toolchain.toml     the pinned toolchain (1.99.1) and both wasm32 targets
   crates/
     lunarlight/           every component behind a feature of its name (ADR-0011)
