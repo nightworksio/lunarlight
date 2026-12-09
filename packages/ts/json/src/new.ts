@@ -64,23 +64,52 @@ export class NewValue {
      * The value written as compact JSON, as `JSON.stringify` writes it: on one line with no space,
      * an object's members in the order given, and strings as {@link quoted} writes them. A number
      * and a raw value are written as they are given, unread.
+     *
+     * The values are walked with a list of their own, and not by a call for each, so that an array
+     * nested as deep as memory holds is written, as the crate writes it, and no depth reaches the
+     * stack.
      */
     compact(): string {
+        let written = '';
+        // What is still to be written, its next part last: a value, or text written as it is.
+        const left: (NewValue | string)[] = [this];
+        for (let next = left.pop(); next !== undefined; next = left.pop()) {
+            if (typeof next === 'string') {
+                written += next;
+            } else {
+                for (const part of next.#parts().reverse()) {
+                    left.push(part);
+                }
+            }
+        }
+        return written;
+    }
+
+    /** What it is written as, in order: text, and the values it holds, each still to be written. */
+    #parts(): (NewValue | string)[] {
         const held = this.#held;
         switch (held.kind) {
             case 'null':
-                return 'null';
+                return ['null'];
             case 'bool':
-                return String(held.value);
+                return [String(held.value)];
             case 'string':
-                return quoted(held.text);
+                return [quoted(held.text)];
             case 'number':
             case 'raw':
-                return held.text;
+                return [held.text];
             case 'array':
-                return `[${held.items.map((item) => item.compact()).join(',')}]`;
+                return listed(
+                    '[',
+                    held.items.map((item) => [item]),
+                    ']',
+                );
             case 'object':
-                return `{${held.members.map(([key, value]) => `${quoted(key)}:${value.compact()}`).join(',')}}`;
+                return listed(
+                    '{',
+                    held.members.map(([key, value]) => [`${quoted(key)}:`, value]),
+                    '}',
+                );
         }
     }
 
@@ -91,3 +120,12 @@ export class NewValue {
 }
 
 shownAsJson(NewValue, 'NewValue');
+
+/** `entries` between `open` and `close`, with a comma between each two. */
+function listed(
+    open: string,
+    entries: (NewValue | string)[][],
+    close: string,
+): (NewValue | string)[] {
+    return [open, ...entries.flatMap((entry, at) => (at > 0 ? [',', ...entry] : entry)), close];
+}

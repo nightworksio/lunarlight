@@ -15,3 +15,27 @@ test('a value is written compact, and shows its kind alone', () => {
     expect(JSON.stringify(NewValue.string('s3cr3t'))).toBe('{"kind":"string"}');
     expect(inspect(NewValue.string('s3cr3t'))).not.toContain('s3cr3t');
 });
+
+test('arrays and objects are written within each other, empty or not, a key given twice twice', () => {
+    const value = NewValue.array([
+        NewValue.array([]),
+        NewValue.object([]),
+        NewValue.array([NewValue.object([['', NewValue.array([])]])]),
+        NewValue.object([
+            ['a', NewValue.number('1')],
+            ['a', NewValue.array([NewValue.number('2'), NewValue.number('3')])],
+        ]),
+    ]);
+    expect(value.compact()).toBe('[[],{},[{"":[]}],{"a":1,"a":[2,3]}]');
+    expect(NewValue.bool(false).compact()).toBe('false');
+});
+
+test('an array nested deeper than the stack goes is written', () => {
+    let value = NewValue.null();
+    for (let depth = 0; depth < 10_000; depth++) {
+        value = depth % 2 === 0 ? NewValue.array([value]) : NewValue.object([['a', value]]);
+    }
+    expect(value.compact()).toBe(`${'{"a":['.repeat(5_000)}null${']}'.repeat(5_000)}`);
+    const long = NewValue.array(Array.from({ length: 200_000 }, () => NewValue.null()));
+    expect(long.compact()).toBe(`[${Array.from({ length: 200_000 }, () => 'null').join(',')}]`);
+});

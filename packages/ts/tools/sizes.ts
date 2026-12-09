@@ -50,8 +50,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // `RefusedAt` each with a name of its own.
     http: 14_050,
     // The whole reader, each value with its span and each key written twice, JSON Pointer read,
-    // written and resolved, and the compact writer; its bytes are read as text by `bytes`.
-    json: 3_400,
+    // written and resolved, and the compact writer, which keeps a stack of its own; its bytes are
+    // read as text by `bytes`.
+    json: 3_500,
     // The four files every implementation reads, whole: IANA's subtag registry, and CLDR's likely
     // subtags and aliases. They are near 30,000 of it; the code that reads a tag is the rest.
     locale: 34_000,
