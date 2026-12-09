@@ -1,13 +1,14 @@
 // What this package answers for a vector of `vectors/http/date/`, `retry-after/`,
-// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/` and `unanswered/`, here and inside
+// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/` and `call/`, here and inside
 // workerd, as the Rust crate's `tests/vectors.rs` describes them.
 
-import { Secret } from '@nightworksio/lunarlight-secret';
+import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, list, text } from '../../tools/vectors.ts';
 import {
     type Bare,
     Base,
+    CallError,
     type Headers,
     HostName,
     HostNameError,
@@ -31,6 +32,8 @@ import {
     percentDecodeText,
     percentEncode,
     type Plain,
+    jsonBodyOf,
+    withJson,
     type Unanswered,
     connected,
     unsent,
@@ -82,6 +85,9 @@ export function answer(input: Fields): unknown {
                   parameters: media.parameters(),
                   written: media.written(),
               };
+    }
+    if (path.startsWith('call/')) {
+        return call(input, path);
     }
     if (path.startsWith('unanswered/')) {
         return unanswered(input, path);
@@ -247,6 +253,43 @@ function cookie(input: Fields, path: string): unknown {
         written = written.sameSite(text(sameSite) as SameSite);
     }
     return written.header().expose();
+}
+
+/** What a case below `call/` asks: an answer's body read, or a request made to send JSON. */
+function call(input: Fields, path: string): unknown {
+    fields(input, ['case', 'status', 'headers', 'body']);
+    const headers = headersOf(input);
+    if (path.startsWith('call/request/')) {
+        const request = withJson(
+            {
+                method: 'POST',
+                url: 'https://api.example/',
+                headers: headers.map(([name, value]) => [name, SecretText.of(value)] as const),
+                body: undefined,
+                mostBytes: 1,
+            },
+            text(input['body']),
+        );
+        return {
+            headers: request.headers.map(([name, value]) => [name, value.expose()]),
+            body: request.body,
+        };
+    }
+    if (!path.startsWith('call/answer/')) {
+        throw new TypeError(`${path} is no case of a call`);
+    }
+    const { status, body } = input;
+    if (typeof status !== 'number' || (body !== null && typeof body !== 'string')) {
+        throw new TypeError('an answer has a status and a body or none');
+    }
+    try {
+        return { body: jsonBodyOf({ status, headers, body }) };
+    } catch (refused) {
+        if (refused instanceof CallError) {
+            return { kind: refused.kind, status: refused.status, said: refused.said ?? null };
+        }
+        throw refused;
+    }
 }
 
 /** What a case below `unanswered/` asks: what a way to go unanswered says, or the error it makes. */

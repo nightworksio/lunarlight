@@ -39,8 +39,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // structured dictionary's reader, a host name, a base, a reference resolved and the links of
     // RFC 8288, each read byte by byte as the Rust crate reads it, percent-encoding with its two
     // decoders, a media type read with its essence and its suffix, cookies read and written, an
-    // idempotency key made, carried and read, and how a request went unanswered.
-    http: 10_300,
+    // idempotency key made, carried and read, how a request went unanswered, and a JSON call.
+    http: 10_600,
     // The whole reader, each value with its span and each key written twice; its bytes are read as
     // text by `bytes`.
     json: 2_400,

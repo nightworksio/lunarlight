@@ -1,0 +1,47 @@
+import { expect, test } from 'vitest';
+
+import { CallError, jsonBodyOf, withJson } from '../src/index.ts';
+
+test('a JSON request keeps what else it was', () => {
+    const request = withJson(
+        {
+            method: 'POST',
+            url: 'https://api.example/',
+            headers: [],
+            body: undefined,
+            mostBytes: 10,
+            repeatable: true,
+        },
+        '{}',
+    );
+    expect([request.body, request.mostBytes, request.repeatable]).toEqual(['{}', 10, true]);
+});
+
+test('a refusal quotes its body withheld, with what is not UTF-8 replaced', () => {
+    const body = Uint8Array.from([
+        ...new TextEncoder().encode('bad '),
+        0xff,
+        ...new TextEncoder().encode(' input password=hunter2'),
+    ]);
+    const refused = (() => {
+        try {
+            jsonBodyOf({ status: 400, headers: [], body });
+        } catch (error) {
+            return error;
+        }
+        throw new Error('the refusal was read');
+    })();
+    expect(refused).toBeInstanceOf(CallError);
+    expect(refused).toMatchObject({ kind: 'status', said: 'bad � input password=[REDACTED]' });
+    expect(() => jsonBodyOf({ status: 503, headers: [], body: null })).toThrow(
+        new CallError('status', 503),
+    );
+    expect(new CallError('status', 503).message).toBe('the service answered 503');
+});
+
+test('a success hands over its bytes as they are', () => {
+    const body = Uint8Array.of(0x7b, 0x7d);
+    expect(jsonBodyOf({ status: 200, headers: [['content-type', 'application/json']], body })).toBe(
+        body,
+    );
+});
