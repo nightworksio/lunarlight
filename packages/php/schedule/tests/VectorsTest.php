@@ -6,35 +6,77 @@ namespace Lunarlight\Schedule\Tests;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use LogicException;
 use Lunarlight\Schedule\Cron;
 use Lunarlight\Schedule\Field;
 use Lunarlight\Schedule\Quiet;
 use Lunarlight\Schedule\Schedule;
 use Lunarlight\Schedule\ScheduleError;
+use Lunarlight\Tools\Files;
 use Lunarlight\Tools\Input;
+use Lunarlight\Tools\Vector;
 use Lunarlight\Tools\VectorsTestCase;
 use Override;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 
 /**
  * Each vector of `vectors/schedule/`, answered as the Rust crate's `tests/vectors.rs` describes
- * them, each zone read from the time zone database PHP carries.
+ * them, each zone read from the time zone database PHP carries. A case's kind is the directory
+ * its path begins with, `cron/`, `fires/` or `quiet/`, and a case of any other is refused rather
+ * than answered as one it resembles. A refusal about a field names it beside its kind.
  */
 final class VectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'schedule';
 
+    /** The kinds of case, each by the directory its path begins with. */
+    private const array KINDS = ['cron', 'fires', 'quiet'];
+
+    /** The kind of the case that is answered. */
+    private string $kind = '';
+
+    #[DataProvider('vectors')]
+    #[Override]
+    public function testTheVectorIsAnswered(string $path): void
+    {
+        $this->kind = explode('/', substr($path, \strlen(Files::repository('vectors/schedule/'))))[0];
+        parent::testTheVectorIsAnswered($path);
+    }
+
+    public function testEveryKindOfCaseIsAnswered(): void
+    {
+        $cases = array_keys(self::vectors());
+        foreach (self::KINDS as $kind) {
+            self::assertNotEmpty(
+                array_filter($cases, static fn(string $case): bool => str_starts_with($case, "{$kind}/")),
+                $kind,
+            );
+        }
+    }
+
+    /** A case of a kind this runner does not know is refused, so a new kind is not answered as another. */
+    public function testACaseOfAnotherKindIsRefused(): void
+    {
+        $this->kind = 'next';
+        $this->expectException(LogicException::class);
+        $this->answer(Vector::read(array_values(self::vectors())[0][0])->input);
+    }
+
     #[Override]
     protected function answer(Input $input): array
     {
         try {
-            return ['ok' => match (true) {
-                $input->has('text') => self::read($input->text('text')),
-                $input->has('cron') => self::fired($input),
-                default => self::windowed($input),
+            return ['ok' => match ($this->kind) {
+                'cron' => self::read($input->text('text')),
+                'fires' => self::fired($input),
+                'quiet' => self::windowed($input),
+                default => throw new LogicException("{$this->kind}/ is no kind of case this runner knows"),
             }];
         } catch (ScheduleError $error) {
-            return ['error' => $error->kind];
+            return $error->field === null
+                ? ['error' => $error->kind]
+                : ['error' => $error->kind, 'field' => $error->field->value];
         }
     }
 
