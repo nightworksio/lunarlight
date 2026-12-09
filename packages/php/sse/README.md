@@ -17,7 +17,7 @@ echo Frame::message("first line\nsecond")->id('7')->name('note');
 // data: first line
 // data: second
 
-$parser = new Parser(new Limits(line: 65_536, event: 1_048_576, held: 2_097_152));
+$parser = new Parser(new Limits()->line(65_536)->event(1_048_576)->held(2_097_152));
 $events = [];
 try {
     foreach ($chunks as $chunk) {
@@ -38,7 +38,8 @@ $next = new Parser(new Limits(), $parser->finish());
   an id holding NUL is ignored; `retry` is digits or nothing; a blank line
   with no data dispatches nothing.
 - `Limits` bound the bytes of one line, of one event's data, and of what is
-  held at once: 16, 16 and 32 MiB unless told otherwise. Past one the parser
+  held at once: 16, 16 and 32 MiB unless `line()`, `event()` or `held()`
+  sets another. Past one the parser
   throws an `SseError` and reads nothing more.
 - `Frame` writes an event. Data with line breaks in it is written as several
   `data` lines, which a reader joins again, and an id or a name that would

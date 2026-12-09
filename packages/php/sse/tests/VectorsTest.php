@@ -43,7 +43,9 @@ final class VectorsTest extends VectorsTestCase
         $limits = new Limits();
         if ($input->has('limits')) {
             $bounds = $input->object('limits');
-            $limits = new Limits($bounds->number('line'), $bounds->number('event'), $bounds->number('held'));
+            $limits = $limits->line($bounds->number('line'))
+                ->event($bounds->number('event'))
+                ->held($bounds->number('held'));
         }
         $resumed = Reconnect::resuming($input->maybe('last_event_id') ?? '');
         if ($input->has('retry')) {

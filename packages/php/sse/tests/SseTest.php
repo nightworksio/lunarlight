@@ -94,16 +94,19 @@ final class SseTest extends TestCase
     public function testANegativeLimitIsNoLimit(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        new Limits(event: -1);
+        new Limits()->event(-1);
     }
 
     public function testTheLimitsDefaultToSixteenAndThirtyTwoMebibytes(): void
     {
         $limits = new Limits();
-        self::assertSame([16_777_216, 16_777_216, 33_554_432], [$limits->line, $limits->event, $limits->held]);
+        $most = static fn(Limits $limits): array => [$limits->mostLine(), $limits->mostEvent(), $limits->mostHeld()];
+        self::assertSame([16_777_216, 16_777_216, 33_554_432], $most($limits));
+        self::assertSame([1, 2, 3], $most($limits->line(1)->event(2)->held(3)));
+        self::assertSame([16_777_216, 2, 33_554_432], $most($limits->event(2)));
         foreach ([[-1, 0, 0], [0, -1, 0], [0, 0, -1]] as [$line, $event, $held]) {
             try {
-                new Limits($line, $event, $held);
+                $limits->line($line)->event($event)->held($held);
                 self::fail('a negative limit was taken');
             } catch (InvalidArgumentException) {
                 $this->addToAssertionCount(1);
@@ -141,7 +144,7 @@ final class SseTest extends TestCase
 
     public function testARefusedStreamIsReadNoFurtherAndSaysTheSameEachTime(): void
     {
-        $parser = new Parser(new Limits(4, 100, 100));
+        $parser = new Parser(new Limits()->line(4)->event(100)->held(100));
         $events = [];
         $parser->feed("data\n\n", $events);
         try {

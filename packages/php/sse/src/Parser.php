@@ -190,14 +190,14 @@ final class Parser
      */
     private function within(int $length): void
     {
-        $room = max(0, $this->limits->held - \strlen($this->held()->data) - \strlen($this->held()->name));
-        $tooLong = $length > $this->limits->line;
+        $room = max(0, $this->limits->mostHeld() - \strlen($this->held()->data) - \strlen($this->held()->name));
+        $tooLong = $length > $this->limits->mostLine();
         $tooMuch = $length > $room;
-        if ($tooLong && (!$tooMuch || $room >= $this->limits->line)) {
-            throw new SseError(Reason::LineTooLong, $this->limits->line);
+        if ($tooLong && (!$tooMuch || $room >= $this->limits->mostLine())) {
+            throw new SseError(Reason::LineTooLong, $this->limits->mostLine());
         }
         if ($tooMuch) {
-            throw new SseError(Reason::HeldTooMuch, $this->limits->held);
+            throw new SseError(Reason::HeldTooMuch, $this->limits->mostHeld());
         }
     }
 
@@ -243,8 +243,8 @@ final class Parser
      */
     private function gather(#[SensitiveParameter] string $value): void
     {
-        if (\strlen($this->held()->data) + \strlen($value) > $this->limits->event) {
-            throw new SseError(Reason::EventTooLarge, $this->limits->event);
+        if (\strlen($this->held()->data) + \strlen($value) > $this->limits->mostEvent()) {
+            throw new SseError(Reason::EventTooLarge, $this->limits->mostEvent());
         }
         $this->held()->data .= $value . "\n";
     }
