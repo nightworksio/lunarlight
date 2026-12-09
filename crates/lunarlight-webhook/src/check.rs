@@ -3,8 +3,7 @@
 use hmac::digest::CtOutput;
 use hmac::{Hmac, KeyInit as _, Mac as _};
 use jiff::{SignedDuration, Timestamp};
-use lunarlight_crypto::{PublicKey, SharedKey, VerifyingKey};
-use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_crypto::{PublicKey, SharedKey, Verifier, VerifyingKey};
 use lunarlight_http::Headers;
 use sha1::Sha1;
 use sha2::{Digest as _, Sha256};
@@ -15,11 +14,6 @@ use crate::refused::Refused;
 use crate::scheme::{Algorithm, Hash, Scheme};
 use crate::verified::{ProofKind, Verified};
 
-/// The fewest bits of an RSA key a signature is checked with: a modulus of
-/// 256 bytes without its leading zeros, which is what every implementation
-/// of the catalogue measures.
-const FEWEST_RSA_BITS: usize = 8 * 255 + 1;
-
 /// Whether a delivery is from the vendor `scheme` describes.
 ///
 /// `body` is the body as it was received, byte for byte. One that a framework
@@ -29,26 +23,24 @@ const FEWEST_RSA_BITS: usize = 8 * 255 + 1;
 /// What was proven is in the answer, and it is not the same for every vendor:
 /// see [`ProofKind`].
 ///
+/// Every signature but HMAC-SHA1's is checked through `verifier`, the
+/// implementation of `crypto`'s port the caller chose, which is asked of
+/// HMAC-SHA256 and Ed25519. The one in `lunarlight-crypto-rustcrypto`, with
+/// its `ed25519` feature, answers both at once.
+///
 /// # Errors
 ///
-/// Why the delivery is refused.
+/// Why the delivery is refused. A key the verifier refuses is
+/// [`Refused::UnusableKey`], as one the scheme cannot read is.
 pub fn verify(
+    verifier: &impl Verifier,
     scheme: &Scheme<'_>,
     headers: &Headers,
     body: &[u8],
     keys: &Keys,
     now: Timestamp,
-) -> Result<Verified, Refused> {
-    check(
-        scheme,
-        &Delivery {
-            sent: None,
-            headers,
-            body,
-        },
-        keys,
-        now,
-    )
+) -> impl Future<Output = Result<Verified, Refused>> + Send {
+    check(verifier, scheme, None, headers, body, keys, now)
 }
 
 /// [`verify`], for a vendor that signs the address it sends to as well.
@@ -58,33 +50,36 @@ pub fn verify(
 ///
 /// # Errors
 ///
-/// Why the delivery is refused.
+/// As [`verify`].
 pub fn verify_sent(
+    verifier: &impl Verifier,
     scheme: &Scheme<'_>,
     sent: Sent<'_>,
     headers: &Headers,
     body: &[u8],
     keys: &Keys,
     now: Timestamp,
-) -> Result<Verified, Refused> {
-    check(
-        scheme,
-        &Delivery {
-            sent: Some(sent),
-            headers,
-            body,
-        },
-        keys,
-        now,
-    )
+) -> impl Future<Output = Result<Verified, Refused>> + Send {
+    check(verifier, scheme, Some(sent), headers, body, keys, now)
 }
 
-fn check(
+/// What [`verify`] and [`verify_sent`] answer. The delivery is put together
+/// inside the future, so that it borrows each of its parts for as long as
+/// the caller lent that part.
+async fn check(
+    verifier: &impl Verifier,
     scheme: &Scheme<'_>,
-    delivery: &Delivery<'_>,
+    sent: Option<Sent<'_>>,
+    headers: &Headers,
+    body: &[u8],
     keys: &Keys,
     now: Timestamp,
 ) -> Result<Verified, Refused> {
+    let delivery = Delivery {
+        sent,
+        headers,
+        body,
+    };
     if keys.0.is_empty() {
         return Err(Refused::NoKey);
     }
@@ -104,9 +99,13 @@ fn check(
             refused = Refused::UnusableKey;
             continue;
         };
-        let holds = |signature: &Vec<u8>| holds(algorithm, &secret, &content, signature);
-        if !claim.signatures.iter().any(holds) {
-            continue;
+        match held(verifier, algorithm, &secret, &content, &claim.signatures).await {
+            Ok(true) => {}
+            Ok(false) => continue,
+            Err(unusable) => {
+                refused = unusable;
+                continue;
+            }
         }
         // The time is judged once it is known to be the vendor's, so a
         // refusal for it always means a clock or a replay.
@@ -176,68 +175,124 @@ fn chosen<'k>(
     Ok((algorithm, keys))
 }
 
+/// Whether any of `signatures` is `key`'s over `content`, trying them in
+/// turn until one is.
+///
+/// # Errors
+///
+/// [`Refused::UnusableKey`], where the verifier refuses the key.
+async fn held(
+    verifier: &impl Verifier,
+    algorithm: Algorithm,
+    key: &SharedKey,
+    content: &[u8],
+    signatures: &[Vec<u8>],
+) -> Result<bool, Refused> {
+    for signature in signatures {
+        if holds(verifier, algorithm, key, content, signature).await? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// Whether `signature` is `key`'s over `content`, in time that says nothing
 /// of where the two differ.
-fn holds(algorithm: Algorithm, key: &SharedKey, content: &[u8], signature: &[u8]) -> bool {
+///
+/// # Errors
+///
+/// [`Refused::UnusableKey`], where the verifier refuses the key.
+async fn holds(
+    verifier: &impl Verifier,
+    algorithm: Algorithm,
+    key: &SharedKey,
+    content: &[u8],
+    signature: &[u8],
+) -> Result<bool, Refused> {
     let bytes = key.secret().expose();
     match algorithm {
         // The one hash here that nothing new is signed over, so it is not
         // among the algorithms the ports name, and is checked where the
         // vendors that still sign with it are.
-        Algorithm::Hmac(Hash::Sha1) => Hmac::<Sha1>::new_from_slice(bytes)
-            .is_ok_and(|mac| mac.chain_update(content).verify_slice(signature).is_ok()),
-        Algorithm::Hmac(Hash::Sha256) => matches!(
-            crypto().verified(
+        Algorithm::Hmac(Hash::Sha1) => Ok(Hmac::<Sha1>::new_from_slice(bytes)
+            .is_ok_and(|mac| mac.chain_update(content).verify_slice(signature).is_ok())),
+        Algorithm::Hmac(Hash::Sha256) => {
+            let key = VerifyingKey::Shared(key);
+            checked(verifier.verify(
                 lunarlight_crypto::Algorithm::HmacSha256,
-                VerifyingKey::Shared(key),
+                key,
                 content,
                 signature,
-            ),
-            Ok(true)
-        ),
-        Algorithm::Ed25519 => signed(bytes, content, signature),
-        Algorithm::Ed25519OfSha256 => signed(bytes, &Sha256::digest(content), signature),
-        // The hashes are compared, so not even the length of the key shows.
-        Algorithm::Token => {
-            CtOutput::<Sha256>::new(Sha256::digest(bytes))
-                == CtOutput::new(Sha256::digest(signature))
+            ))
+            .await
         }
+        Algorithm::Ed25519 => signed(verifier, bytes, content, signature).await,
+        Algorithm::Ed25519OfSha256 => {
+            signed(verifier, bytes, &Sha256::digest(content), signature).await
+        }
+        // The hashes are compared, so not even the length of the key shows.
+        Algorithm::Token => Ok(CtOutput::<Sha256>::new(Sha256::digest(bytes))
+            == CtOutput::new(Sha256::digest(signature))),
     }
 }
 
-/// What every signature of the catalogue is checked by: the pure
-/// implementation of the ports, taking an RSA key from the size the
-/// catalogue takes one.
-pub(crate) fn crypto() -> RustCrypto<()> {
-    RustCrypto::verifying().taking_rsa_from(FEWEST_RSA_BITS)
-}
-
 /// Whether `signature` is the Ed25519 signature of `content` by the key
-/// whose bytes are `key`.
+/// whose bytes are `key`. A key that is not 32 bytes signed nothing.
 ///
-/// The check is strict, and refuses what a lenient verifier accepts: an
+/// How strictly it is checked is the verifier's to say; every
+/// implementation of the port refuses what a lenient verifier accepts: an
 /// altered signature, and a key or a point that fits more than one message.
-fn signed(key: &[u8], content: &[u8], signature: &[u8]) -> bool {
-    PublicKey::ed25519(key).is_ok_and(|key| {
-        signed_by(
-            lunarlight_crypto::Algorithm::Ed25519,
-            &key,
-            content,
-            signature,
-        )
-    })
+///
+/// # Errors
+///
+/// [`Refused::UnusableKey`], where the verifier refuses the key.
+async fn signed(
+    verifier: &impl Verifier,
+    key: &[u8],
+    content: &[u8],
+    signature: &[u8],
+) -> Result<bool, Refused> {
+    match PublicKey::ed25519(key) {
+        Ok(key) => {
+            signed_by(
+                verifier,
+                lunarlight_crypto::Algorithm::Ed25519,
+                &key,
+                content,
+                signature,
+            )
+            .await
+        }
+        Err(_) => Ok(false),
+    }
 }
 
-/// Whether `signature` is `key`'s signature of `content` under `algorithm`.
-/// A key that is not one the algorithm is checked with signed nothing.
-pub(crate) fn signed_by(
+/// Whether `signature` is `key`'s signature of `content` under `algorithm`,
+/// as `verifier` checks it.
+///
+/// # Errors
+///
+/// [`Refused::UnusableKey`], where the verifier refuses the key: it is not
+/// one the verifier checks with, such as an RSA key of a size it does not
+/// take, or the verifier does not check the algorithm at all.
+pub(crate) async fn signed_by(
+    verifier: &impl Verifier,
     algorithm: lunarlight_crypto::Algorithm,
     key: &PublicKey,
     content: &[u8],
     signature: &[u8],
-) -> bool {
-    matches!(
-        crypto().verified(algorithm, VerifyingKey::Public(key), content, signature),
-        Ok(true)
-    )
+) -> Result<bool, Refused> {
+    checked(verifier.verify(algorithm, VerifyingKey::Public(key), content, signature)).await
 }
+
+/// What a verifier answered, with its refusal of the key or the algorithm
+/// as the key that cannot be used. Which of them it was is the verifier's
+/// to know: to the caller each is a setting to correct.
+async fn checked(
+    answer: impl Future<Output = Result<bool, lunarlight_crypto::CryptoError>>,
+) -> Result<bool, Refused> {
+    answer.await.map_err(|_| Refused::UnusableKey)
+}
+
+#[cfg(test)]
+mod tests;

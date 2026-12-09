@@ -9,6 +9,10 @@
 //! class takes the case or its value; `Verified::$proof` is the package's
 //! `Proof`. A refusal is the package's `Refused`, of the same reason, and a
 //! refusal to sign its `Unsigned`.
+//!
+//! The engine takes the ports of `crypto`, and the extension hands it the
+//! pure implementation of them, which answers at once: each engine's future
+//! is polled once, and is ready.
 
 mod id_token;
 #[cfg(feature = "webhook-sign")]
@@ -16,10 +20,15 @@ mod sign;
 mod time;
 mod verified;
 
+use std::future::Future;
+use std::pin::pin;
+use std::task::{Context, Poll, Waker};
+
 use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
+use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
 use lunarlight_webhook::{Encoding, Hash, Refused, openid, vendors};
@@ -44,6 +53,26 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     #[cfg(feature = "webhook-sign")]
     let module = module.class::<sign::PrivateKey>().class::<sign::Signer>();
     module
+}
+
+/// What every signature is checked with: the pure implementation of the
+/// ports, taking an RSA key from the size every implementation of the
+/// engine takes one.
+fn verifier() -> RustCrypto<()> {
+    RustCrypto::verifying().taking_rsa_from(openid::FEWEST_RSA_BITS)
+}
+
+/// What `future` answers when it is polled once. The extension waits for
+/// nothing, so a future that is not ready then would wait for ever, and is
+/// an `Error`, which no caller can have caused.
+fn at_once<T>(future: impl Future<Output = T>) -> PhpResult<T> {
+    match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
+        Poll::Ready(answer) => Ok(answer),
+        Poll::Pending => Err(failure::failed(
+            "the engine did not answer",
+            "it waited for what the extension never gives",
+        )),
+    }
 }
 
 /// The package's `Refused` for `refused`. Where the store threw, it is the
@@ -360,13 +389,18 @@ impl Verifier {
             ));
         };
         let keys: lunarlight_webhook::Keys = self.keys.iter().cloned().collect();
+        let verifier = verifier();
         let verified = match sent {
             Some(sent) => {
                 let address = lunarlight_webhook::Sent::new(&sent.method, sent.url.expose());
-                lunarlight_webhook::verify_sent(&engine, address, &headers, body, &keys, now)
+                at_once(lunarlight_webhook::verify_sent(
+                    &verifier, &engine, address, &headers, body, &keys, now,
+                ))
             }
-            None => lunarlight_webhook::verify(&engine, &headers, body, &keys, now),
-        };
+            None => at_once(lunarlight_webhook::verify(
+                &verifier, &engine, &headers, body, &keys, now,
+            )),
+        }?;
         verified
             .map(Verified::from)
             .map_err(|refused| refusal(&refused, None))
@@ -460,7 +494,8 @@ impl OpenId {
             audience: &self.audience,
             email: self.email.expose(),
         };
-        openid::verify(&headers, &keys.0, &expected, now)
+        let verifier = verifier();
+        at_once(openid::verify(&verifier, &headers, &keys.0, &expected, now))?
             .map(Verified::from)
             .map_err(|refused| refusal(&refused, None))
     }

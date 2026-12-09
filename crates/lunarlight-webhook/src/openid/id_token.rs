@@ -23,6 +23,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
+use lunarlight_crypto::Verifier;
 use lunarlight_secret::{REDACTED, Secret};
 use serde_json::{Map, Value};
 use sha2::{Digest as _, Sha256};
@@ -215,19 +216,42 @@ impl Rules {
         self
     }
 
-    /// The ID token `token`, where one of `keys` signed it and it says what
-    /// these rules ask, at the time `clock` tells.
+    /// The ID token `token`, where one of `keys` signed it, as `verifier`
+    /// checks the signature, and it says what these rules ask, at the time
+    /// `clock` tells once the signature holds.
     ///
     /// The proof is [`ProofKind::Presented`]: a token says who presented it, and
     /// nothing of what came with it. Its id is `openid:` and the SHA-256 of
     /// what it signs, in hex, so that [`IdToken::once`] can refuse it a
     /// second time.
     ///
+    /// The verifier takes RSA keys from
+    /// [`FEWEST_RSA_BITS`](super::FEWEST_RSA_BITS) up, as the module says.
+    ///
     /// # Errors
     ///
     /// Why the token is refused, in the order the checks are made: its form,
-    /// its algorithm, its key, its signature, and then what it says.
-    pub fn check(&self, token: &str, keys: &Jwks, clock: &impl Clock) -> Result<IdToken, Refused> {
+    /// its algorithm, its key, its signature, and then what it says. A key
+    /// the verifier refuses is [`Refused::UnusableKey`].
+    pub fn check(
+        &self,
+        verifier: &impl Verifier,
+        token: &str,
+        keys: &Jwks,
+        clock: &impl Clock,
+    ) -> impl Future<Output = Result<IdToken, Refused>> + Send {
+        self.checked(verifier, token, keys, clock)
+    }
+
+    /// What [`Rules::check`] answers, as a future of a type nobody names,
+    /// which `check` promises is `Send`.
+    async fn checked(
+        &self,
+        verifier: &impl Verifier,
+        token: &str,
+        keys: &Jwks,
+        clock: &impl Clock,
+    ) -> Result<IdToken, Refused> {
         let malformed = || Refused::Malformed {
             what: WHAT.to_owned(),
         };
@@ -260,7 +284,15 @@ impl Rules {
             Algorithm::EdDsa => super::ed25519(key)?,
         };
         let signature = URL_SAFE_NO_PAD.decode(signature).map_err(|_| malformed())?;
-        if !signed_by(algorithm.checked(), &key, signed.as_bytes(), &signature) {
+        if !signed_by(
+            verifier,
+            algorithm.checked(),
+            &key,
+            signed.as_bytes(),
+            &signature,
+        )
+        .await?
+        {
             return Err(Refused::WrongSignature);
         }
         let until = self.believed(&claims, clock.now())?;

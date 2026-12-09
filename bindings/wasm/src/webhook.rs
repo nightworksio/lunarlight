@@ -20,11 +20,20 @@
 //!
 //! Signing a delivery is `sign`'s, a module of its own in a build with
 //! `webhook-sign`.
+//!
+//! The engine takes the ports of `crypto`, and the module hands it the pure
+//! implementation of them, which answers at once: each engine's future is
+//! polled once, and is ready.
 
 #[cfg(feature = "webhook-sign")]
 pub mod sign;
 
+use std::future::Future;
+use std::pin::pin;
+use std::task::{Context, Poll, Waker};
+
 use jiff::Timestamp;
+use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
 use lunarlight_webhook::{
@@ -34,6 +43,34 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::failure::{Failure, read, written};
+
+/// The kind of a failure where an engine waited, which the pure
+/// implementation of the ports never makes it do.
+const UNANSWERED: &str = "unanswered";
+
+/// What every signature is checked with: the pure implementation of the
+/// ports, taking an RSA key from the size every implementation of the
+/// engine takes one.
+pub(crate) fn verifier() -> RustCrypto<()> {
+    RustCrypto::verifying().taking_rsa_from(openid::FEWEST_RSA_BITS)
+}
+
+/// What `future` answers when it is polled once. The module waits for
+/// nothing, so a future that is not ready then would wait for ever, and is
+/// answered as a failure of its own.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `unanswered`, where the future waits.
+pub(crate) fn at_once<T>(future: impl Future<Output = T>) -> Result<T, Failure> {
+    match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
+        Poll::Ready(answer) => Ok(answer),
+        Poll::Pending => Err(Failure::new(
+            UNANSWERED,
+            "the engine waited for an answer the module never gives",
+        )),
+    }
+}
 
 /// A delivery, as JSON describes it.
 #[derive(Deserialize)]
@@ -131,13 +168,29 @@ pub fn verify(request: &str, body: &[u8]) -> Result<Verified, Failure> {
             }
         })
         .collect();
+    let verifier = verifier();
     let verified = match delivery.method.as_deref().zip(delivery.url.as_deref()) {
         Some((method, url)) => {
             let sent = Sent::new(method, url);
-            verify_sent(&scheme, sent, &headers, body, &keys, delivery.now)
+            at_once(verify_sent(
+                &verifier,
+                &scheme,
+                sent,
+                &headers,
+                body,
+                &keys,
+                delivery.now,
+            ))
         }
-        None => lunarlight_webhook::verify(&scheme, &headers, body, &keys, delivery.now),
-    };
+        None => at_once(lunarlight_webhook::verify(
+            &verifier,
+            &scheme,
+            &headers,
+            body,
+            &keys,
+            delivery.now,
+        )),
+    }?;
     verified.map_err(|refused| refusal(&refused))
 }
 
@@ -210,7 +263,11 @@ pub fn verify_token(request: &str) -> Result<Verified, Failure> {
     if pushed.issuers.is_some() {
         expected.issuers = &issuers;
     }
-    openid::verify(&headers, &keys, &expected, pushed.now).map_err(|refused| refusal(&refused))
+    let verifier = verifier();
+    at_once(openid::verify(
+        &verifier, &headers, &keys, &expected, pushed.now,
+    ))?
+    .map_err(|refused| refusal(&refused))
 }
 
 /// What was proven, as JSON: `{ "proof": "signed" | "presented", "id",
@@ -396,6 +453,13 @@ mod tests {
         };
         assert_eq!(issued(json!(["https://issuer.example"])), "malformed");
         assert_eq!(issued(json!("one")), "request");
+    }
+
+    #[test]
+    fn a_future_that_waits_is_a_failure_of_its_own() {
+        assert_eq!(at_once(std::future::ready(1)), Ok(1));
+        let failure = at_once(std::future::pending::<()>()).unwrap_err();
+        assert_eq!(failure.kind, "unanswered");
     }
 
     #[test]

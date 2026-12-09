@@ -15,11 +15,13 @@
 
 use jiff::Timestamp;
 use lunarlight_crypto::PrivateKey;
+use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_rand::{Random, RandomError};
 use lunarlight_secret::Secret;
 use lunarlight_webhook::{Key, Outgoing, SendingKey, Sent, Unsigned, sign as signed};
 use serde::Deserialize;
 
-use super::{Own, chosen};
+use super::{Own, at_once, chosen};
 use crate::failure::{Failure, read, written};
 
 /// A delivery to sign, as JSON describes it.
@@ -61,6 +63,7 @@ pub fn sign(request: &str, body: &[u8]) -> Result<String, Failure> {
     if let Some((method, url)) = signing.method.as_deref().zip(signing.url.as_deref()) {
         outgoing = outgoing.sent(Sent::new(method, url));
     }
+    let signer = RustCrypto::new(Unneeded);
     let headers = match signing.key {
         Sending::Shared { secret, id } => {
             let key = Key::new(Secret::new(secret));
@@ -68,20 +71,26 @@ pub fn sign(request: &str, body: &[u8]) -> Result<String, Failure> {
                 Some(id) => key.with_id(id),
                 None => key,
             };
-            signed(&scheme, SendingKey::Shared(&key), &outgoing)
+            at_once(signed(
+                &signer,
+                &scheme,
+                SendingKey::Shared(&key),
+                &outgoing,
+            ))
         }
         Sending::Private { pem, id } => {
             // A key that cannot be read signs nothing, as the packages' own
             // code says of it.
             let private = PrivateKey::from_pem(&Secret::new(pem))
                 .map_err(|_| unsigned(Unsigned::UnusableKey))?;
-            signed(
+            at_once(signed(
+                &signer,
                 &scheme,
                 SendingKey::Private(&private, id.as_deref()),
                 &outgoing,
-            )
+            ))
         }
-    };
+    }?;
     headers
         .map(|headers| written(&headers.headers()))
         .map_err(unsigned)
@@ -90,6 +99,19 @@ pub fn sign(request: &str, body: &[u8]) -> Result<String, Failure> {
 /// A refusal to sign, as the host is told it. Its message names no key.
 fn unsigned(unsigned: Unsigned) -> Failure {
     Failure::new(unsigned.kind(), unsigned)
+}
+
+/// The source of random bytes of a signer that draws none: an Ed25519
+/// signature, the one a private key signs a delivery with, is made from the
+/// key and the message alone. So the module carries no source of them.
+struct Unneeded;
+
+impl Random for Unneeded {
+    fn fill(&self, _: &mut [u8]) -> Result<(), RandomError> {
+        Err(RandomError::Unavailable {
+            detail: "an Ed25519 signature draws no random bytes".to_owned(),
+        })
+    }
 }
 
 #[cfg(test)]

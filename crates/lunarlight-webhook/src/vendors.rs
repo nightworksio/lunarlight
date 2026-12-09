@@ -385,11 +385,24 @@ pub fn named(name: &str) -> Option<Scheme<'static>> {
 #[cfg(test)]
 mod tests {
     use jiff::Timestamp;
+    use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_http::Headers;
     use lunarlight_secret::Secret;
+    use lunarlight_testkit::answered;
 
     use super::*;
-    use crate::{Keys, Refused, verify};
+    use crate::{Keys, Refused, Verified};
+
+    fn verify(
+        scheme: &Scheme<'_>,
+        headers: &Headers,
+        body: &[u8],
+        keys: &Keys,
+        now: Timestamp,
+    ) -> Result<Verified, Refused> {
+        let verifier = RustCrypto::verifying();
+        answered(crate::verify(&verifier, scheme, headers, body, keys, now)).unwrap()
+    }
 
     #[test]
     fn every_vendor_is_found_by_a_name_of_its_own() {

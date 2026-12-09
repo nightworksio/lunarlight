@@ -7,12 +7,21 @@
 //! taken as signed is a forgery, and a finding. One that is taken as a token
 //! presented is not: a token is sent as it is, and the fuzzer wrote both the
 //! key and the header it came in.
+//!
+//! Each signature is checked through the pure implementation of the ports,
+//! which answers at once, so each answer is ready the first time it is
+//! polled.
 
 #![no_main]
+
+use std::future::Future;
+use std::pin::pin;
+use std::task::{Context, Poll, Waker};
 
 use jiff::Timestamp;
 use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
+use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
 use lunarlight_webhook::{Key, Keys, ProofKind, Sent, vendors, verify, verify_sent};
@@ -30,6 +39,15 @@ struct Delivery {
     body: Vec<u8>,
 }
 
+/// What `future` answers when it is polled once. One that waits is a
+/// finding: nothing here waits for anything.
+fn at_once<T>(future: impl Future<Output = T>) -> T {
+    match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
+        Poll::Ready(answer) => answer,
+        Poll::Pending => panic!("the verifier waited, and the pure one never does"),
+    }
+}
+
 fuzz_target!(|delivery: Delivery| {
     let headers = Headers::received(
         delivery
@@ -45,17 +63,26 @@ fuzz_target!(|delivery: Delivery| {
     };
     let keys: Keys = [key].into_iter().collect();
     let now = Timestamp::from_second(delivery.now).unwrap_or(Timestamp::UNIX_EPOCH);
+    let verifier = RustCrypto::verifying();
     for scheme in vendors::ALL {
         let answer = match &delivery.sent {
-            Some((method, url)) => verify_sent(
+            Some((method, url)) => at_once(verify_sent(
+                &verifier,
                 scheme,
                 Sent::new(method, url),
                 &headers,
                 &delivery.body,
                 &keys,
                 now,
-            ),
-            None => verify(scheme, &headers, &delivery.body, &keys, now),
+            )),
+            None => at_once(verify(
+                &verifier,
+                scheme,
+                &headers,
+                &delivery.body,
+                &keys,
+                now,
+            )),
         };
         match answer {
             Ok(verified) => assert_eq!(

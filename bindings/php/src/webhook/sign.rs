@@ -6,10 +6,12 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
 use lunarlight_crypto::PrivateKey as EngineKey;
+use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_rand::SystemRandom;
 use lunarlight_secret::Secret;
 use lunarlight_webhook::{Outgoing, SendingKey, Unsigned};
 
-use super::{Key, Made, Scheme, Sent, time, vendor_of};
+use super::{Key, Made, Scheme, Sent, at_once, time, vendor_of};
 use crate::failure;
 
 /// A private key, as the PEM of its PKCS#8, with the id the signature
@@ -124,22 +126,29 @@ impl Signer {
                 sent.url.expose(),
             ));
         }
+        // The pure implementation of the ports, with the host's random
+        // bytes, which an Ed25519 signature never draws from.
+        let signer = RustCrypto::new(SystemRandom);
         let signed = match &self.key {
-            Held::Shared(key) => {
-                lunarlight_webhook::sign(&engine, SendingKey::Shared(key), &outgoing)
-            }
+            Held::Shared(key) => at_once(lunarlight_webhook::sign(
+                &signer,
+                &engine,
+                SendingKey::Shared(key),
+                &outgoing,
+            )),
             Held::Private { pem, id } => {
                 // A key that cannot be read signs nothing, as the package's
                 // own code says of it.
                 let private =
                     EngineKey::from_pem(pem).map_err(|_| unsigned(Unsigned::UnusableKey))?;
-                lunarlight_webhook::sign(
+                at_once(lunarlight_webhook::sign(
+                    &signer,
                     &engine,
                     SendingKey::Private(&private, id.as_deref()),
                     &outgoing,
-                )
+                ))
             }
-        };
+        }?;
         let signed = signed.map_err(unsigned)?;
         let mut headers = ZendHashTable::new();
         for (name, value) in signed.headers() {

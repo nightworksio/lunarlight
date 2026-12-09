@@ -14,9 +14,9 @@ publish.workspace = true
 # that taking this crate never brings in the error model.
 problem = ["dep:lunarlight-problem"]
 # The sending side: a delivery signed under a scheme, as its vendor signs
-# one. Off by default, so that a receiver, a wasm module above all, carries
-# no signer.
-sign = ["dep:lunarlight-rand"]
+# one, through the `Signer` the caller hands over. Off by default, so that a
+# receiver, a wasm module above all, carries no code that signs.
+sign = []
 
 [dependencies]
 base16ct.workspace = true
@@ -25,24 +25,23 @@ form_urlencoded.workspace = true
 hmac.workspace = true
 jiff.workspace = true
 lunarlight-clock.workspace = true
+# The ports a signature is checked and made through, and the keys they take:
+# the implementation is the caller's to choose and hand over.
 lunarlight-crypto.workspace = true
-# The Ed25519 and RSA checks alone: nothing here is signed with ECDSA or
-# sealed, and a Worker would carry the arithmetic of both.
-lunarlight-crypto-rustcrypto = { workspace = true, features = ["ed25519", "rsa"] }
 # The claim patterns are its globs, read with `**` crossing no `/`.
 lunarlight-glob.workspace = true
 lunarlight-http.workspace = true
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
-# The source of random bytes a signer is built with, which an Ed25519
-# signature never draws from.
-lunarlight-rand = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 serde_json.workspace = true
 sha1.workspace = true
 sha2.workspace = true
 
 [dev-dependencies]
+# What the tests and the vectors check and sign with: the Ed25519 and RSA of
+# the pure implementation of the ports, which answers at once.
+lunarlight-crypto-rustcrypto = { workspace = true, features = ["ed25519", "rsa"] }
 lunarlight-testkit = { workspace = true, features = ["rand", "webhook"] }
 
 [lints]

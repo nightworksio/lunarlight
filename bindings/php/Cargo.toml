@@ -22,9 +22,11 @@ publish = false
 [workspace.dependencies]
 lunarlight-clock = { path = "../../crates/lunarlight-clock" }
 lunarlight-crypto = { path = "../../crates/lunarlight-crypto" }
+lunarlight-crypto-rustcrypto = { path = "../../crates/lunarlight-crypto-rustcrypto", default-features = false }
 lunarlight-http = { path = "../../crates/lunarlight-http" }
 lunarlight-locale = { path = "../../crates/lunarlight-locale" }
 lunarlight-messageformat = { path = "../../crates/lunarlight-messageformat" }
+lunarlight-rand = { path = "../../crates/lunarlight-rand" }
 lunarlight-redact = { path = "../../crates/lunarlight-redact" }
 lunarlight-secret = { path = "../../crates/lunarlight-secret" }
 lunarlight-statement = { path = "../../crates/lunarlight-statement" }
@@ -80,6 +82,9 @@ statement = ["dep:lunarlight-statement", "dep:serde_json"]
 webhook = [
   "dep:jiff",
   "dep:lunarlight-clock",
+  # What every signature is checked with: the engine takes the port, and the
+  # extension hands it the pure implementation.
+  "dep:lunarlight-crypto-rustcrypto",
   "dep:lunarlight-http",
   "dep:lunarlight-secret",
   "dep:lunarlight-webhook",
@@ -93,6 +98,9 @@ webhook-sign = [
   "webhook",
   # The private key a delivery is signed with, read from its PEM.
   "dep:lunarlight-crypto",
+  # The host's random bytes, which the signer is built with and an Ed25519
+  # signature never draws from.
+  "dep:lunarlight-rand",
   "lunarlight-webhook/sign",
 ]
 # A build for the tests that prove a package reached the extension: it counts
@@ -106,12 +114,16 @@ ext-php-rs.workspace = true
 jiff = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
 lunarlight-crypto = { workspace = true, optional = true }
+# The Ed25519 and RSA of the catalogue and of a token alone: nothing here is
+# signed with ECDSA or sealed.
+lunarlight-crypto-rustcrypto = { workspace = true, optional = true, features = ["ed25519", "rsa"] }
 lunarlight-http = { workspace = true, optional = true }
 lunarlight-locale = { workspace = true, optional = true }
 # How every locale writes numbers, lists and dates, so that no message the
 # vectors write is passed over: an extension is installed once, and its size
 # costs no request.
 lunarlight-messageformat = { workspace = true, optional = true, features = ["dates", "lists", "numbers"] }
+lunarlight-rand = { workspace = true, optional = true }
 lunarlight-redact = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
 lunarlight-statement = { workspace = true, optional = true }

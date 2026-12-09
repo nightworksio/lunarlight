@@ -7,9 +7,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit as _, Mac as _};
 use jiff::Timestamp;
-use lunarlight_crypto::{PrivateKey, SigningKey};
-use lunarlight_crypto_rustcrypto::RustCrypto;
-use lunarlight_rand::{Random, RandomError};
+use lunarlight_crypto::{PrivateKey, Signer, SigningKey};
 use sha1::Sha1;
 use sha2::{Digest as _, Sha256};
 
@@ -100,7 +98,7 @@ pub enum Unsigned {
     /// for one that signs with a private key, or the other way round.
     WrongKey,
     /// The key is not written as the scheme writes keys, is empty, or is
-    /// refused by what signs with it.
+    /// refused by the signer.
     UnusableKey,
     /// The scheme signs the address the delivery is sent to, and none was
     /// given.
@@ -171,11 +169,29 @@ impl std::error::Error for Unsigned {}
 /// shared key, which Twilio signs with HMAC-SHA256 and names in a header of
 /// settings.
 ///
+/// A private key signs through `signer`, the implementation of `crypto`'s
+/// port the caller chose, which signs with Ed25519 for the schemes that
+/// sign with a private key. An Ed25519 signature draws no random bytes, so
+/// a signer whose source of them refuses every draw is enough. A shared key
+/// signs here, with HMAC, and the signer is not asked.
+///
 /// # Errors
 ///
 /// [`Unsigned`], where the scheme signs nothing, the key does not fit it,
 /// or the delivery lacks what it signs.
 pub fn sign(
+    signer: &impl Signer,
+    scheme: &Scheme<'_>,
+    key: SendingKey<'_>,
+    outgoing: &Outgoing<'_>,
+) -> impl Future<Output = Result<SignedHeaders, Unsigned>> + Send {
+    signing(signer, scheme, key, outgoing)
+}
+
+/// What [`sign`] answers, as a future of a type nobody names, which `sign`
+/// promises is `Send`.
+async fn signing(
+    signer: &impl Signer,
     scheme: &Scheme<'_>,
     key: SendingKey<'_>,
     outgoing: &Outgoing<'_>,
@@ -211,7 +227,7 @@ pub fn sign(
         id,
         key: None,
     };
-    let (signature, settings) = signature(scheme, key, covered)?;
+    let (signature, settings) = signature(signer, scheme, key, covered).await?;
     let signature = match scheme.encoding {
         Encoding::Hex => base16ct::lower::encode_string(&signature),
         Encoding::Base64 => STANDARD.encode(&signature),
@@ -235,7 +251,8 @@ pub fn sign(
 
 /// The signature of what `covered` holds under `scheme` with `key`, and
 /// the header of settings that names the key, where the scheme has one.
-fn signature<'s>(
+async fn signature<'s>(
+    signer: &impl Signer,
     scheme: &Scheme<'s>,
     key: SendingKey<'_>,
     covered: Covered<'_>,
@@ -268,12 +285,13 @@ fn signature<'s>(
             } else {
                 content
             };
-            RustCrypto::new(Unneeded)
-                .signed(
+            signer
+                .sign(
                     lunarlight_crypto::Algorithm::Ed25519,
                     SigningKey::Private(private),
                     &message,
                 )
+                .await
                 .map(|signature| (signature, None))
                 .map_err(|_| Unsigned::UnusableKey)
         }
@@ -327,26 +345,19 @@ fn mac(hash: Hash, key: &[u8], content: &[u8]) -> Vec<u8> {
     }
 }
 
-/// The source of random bytes of a signer that draws none: an Ed25519
-/// signature is made from the key and the message alone.
-struct Unneeded;
-
-impl Random for Unneeded {
-    fn fill(&self, _: &mut [u8]) -> Result<(), RandomError> {
-        Err(RandomError::Unavailable {
-            detail: "an Ed25519 signature draws no random bytes".to_owned(),
-        })
-    }
-}
-
 #[cfg(test)]
 mod tests {
+    use std::future::ready;
+
+    use lunarlight_crypto::{CryptoError, PublicKey};
+    use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_http::Headers;
     use lunarlight_secret::Secret;
+    use lunarlight_testkit::{FakeRandom, answered};
 
     use super::*;
     use crate::vendors;
-    use crate::{Keys, verify, verify_sent};
+    use crate::{Keys, Refused, Verified};
 
     const SECRET: &str = "an invented signing secret";
 
@@ -354,12 +365,55 @@ mod tests {
         Timestamp::from_second(1_800_000_000).unwrap()
     }
 
+    /// The pure implementation of the ports, which answers at once.
+    fn crypto() -> RustCrypto<FakeRandom> {
+        RustCrypto::new(FakeRandom::seeded(7))
+    }
+
+    fn sign_with(
+        scheme: &Scheme<'_>,
+        key: SendingKey<'_>,
+        outgoing: &Outgoing<'_>,
+    ) -> Result<SignedHeaders, Unsigned> {
+        answered(sign(&crypto(), scheme, key, outgoing)).unwrap()
+    }
+
     fn signed(scheme: &Scheme<'_>, outgoing: &Outgoing<'_>) -> Result<SignedHeaders, Unsigned> {
-        sign(
+        sign_with(
             scheme,
             SendingKey::Shared(&Key::new(Secret::new(SECRET))),
             outgoing,
         )
+    }
+
+    fn verify(
+        scheme: &Scheme<'_>,
+        headers: &Headers,
+        body: &[u8],
+        keys: &Keys,
+        now: Timestamp,
+    ) -> Result<Verified, Refused> {
+        answered(crate::verify(&crypto(), scheme, headers, body, keys, now)).unwrap()
+    }
+
+    fn verify_sent(
+        scheme: &Scheme<'_>,
+        sent: Sent<'_>,
+        headers: &Headers,
+        body: &[u8],
+        keys: &Keys,
+        now: Timestamp,
+    ) -> Result<Verified, Refused> {
+        answered(crate::verify_sent(
+            &crypto(),
+            scheme,
+            sent,
+            headers,
+            body,
+            keys,
+            now,
+        ))
+        .unwrap()
     }
 
     fn received(headers: &SignedHeaders) -> Headers {
@@ -467,17 +521,10 @@ mod tests {
 
     #[test]
     fn a_key_of_the_wrong_kind_is_refused() {
-        let der = [
-            0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22,
-            0x04, 0x20,
-        ]
-        .into_iter()
-        .chain([7; 32])
-        .collect::<Vec<u8>>();
-        let private = PrivateKey::from_pkcs8(Secret::new(der)).unwrap();
+        let private = PrivateKey::from_pkcs8(Secret::new(seed(7))).unwrap();
         let outgoing = Outgoing::new(b"", at());
         assert_eq!(
-            sign(
+            sign_with(
                 &vendors::GITHUB,
                 SendingKey::Private(&private, None),
                 &outgoing
@@ -489,7 +536,7 @@ mod tests {
             Err(Unsigned::WrongKey)
         );
         assert!(
-            sign(
+            sign_with(
                 &vendors::DISCORD,
                 SendingKey::Private(&private, None),
                 &outgoing
@@ -497,7 +544,7 @@ mod tests {
             .is_ok()
         );
         assert_eq!(
-            sign(
+            sign_with(
                 &vendors::STANDARD_WEBHOOKS_ASYMMETRIC,
                 SendingKey::Private(&private, None),
                 &outgoing.id("msg_1")
@@ -512,7 +559,7 @@ mod tests {
         for secret in ["", "whsec_not base64!"] {
             let key = Key::new(Secret::new(secret));
             assert_eq!(
-                sign(
+                sign_with(
                     &vendors::STANDARD_WEBHOOKS,
                     SendingKey::Shared(&key),
                     &outgoing
@@ -535,7 +582,7 @@ mod tests {
             );
         }
         let key = Key::new(Secret::new("whsec_c2VjcmV0"));
-        let written = sign(
+        let written = sign_with(
             &vendors::STANDARD_WEBHOOKS,
             SendingKey::Shared(&key),
             &outgoing.id("msg_1"),
@@ -580,7 +627,7 @@ mod tests {
         let key = Key::new(Secret::new(SECRET)).with_id("webhooks_sharedkey_1");
         let sent = Sent::new("POST", "https://hooks.example/sms");
         let outgoing = Outgoing::new(b"a=1", at()).sent(sent);
-        let written = sign(&vendors::TWILIO, SendingKey::Shared(&key), &outgoing).unwrap();
+        let written = sign_with(&vendors::TWILIO, SendingKey::Shared(&key), &outgoing).unwrap();
         assert_eq!(
             written.headers()[1],
             (
@@ -643,8 +690,59 @@ mod tests {
         assert_eq!(kinds.len(), all.len());
     }
 
+    /// A signer that refuses every key, as one does that does not sign
+    /// with Ed25519 at all.
+    struct Refusing;
+
+    impl Signer for Refusing {
+        fn sign(
+            &self,
+            algorithm: lunarlight_crypto::Algorithm,
+            _key: SigningKey<'_>,
+            _message: &[u8],
+        ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
+            ready(Err(CryptoError::Unsupported { algorithm }))
+        }
+
+        fn public(
+            &self,
+            _key: &PrivateKey,
+        ) -> impl Future<Output = Result<PublicKey, CryptoError>> + Send {
+            ready(Err(CryptoError::Refused { name: None }))
+        }
+    }
+
     #[test]
-    fn a_source_that_is_never_drawn_from_says_so() {
-        assert!(Unneeded.fill(&mut [0; 4]).is_err());
+    fn a_key_the_signer_refuses_signs_nothing_and_a_shared_key_never_asks_it() {
+        let private = PrivateKey::from_pkcs8(Secret::new(seed(7))).unwrap();
+        let outgoing = Outgoing::new(b"{}", at());
+        let refused = sign(
+            &Refusing,
+            &vendors::DISCORD,
+            SendingKey::Private(&private, None),
+            &outgoing,
+        );
+        assert_eq!(answered(refused).unwrap(), Err(Unsigned::UnusableKey));
+        assert!(answered(Refusing.public(&private)).unwrap().is_err());
+        let key = Key::new(Secret::new(SECRET));
+        let shared = sign(
+            &Refusing,
+            &vendors::GITHUB,
+            SendingKey::Shared(&key),
+            &outgoing,
+        );
+        assert!(answered(shared).unwrap().is_ok());
+    }
+
+    /// The PKCS#8 of RFC 8410 of the Ed25519 key whose seed is 32 times
+    /// `byte`.
+    fn seed(byte: u8) -> Vec<u8> {
+        [
+            0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22,
+            0x04, 0x20,
+        ]
+        .into_iter()
+        .chain([byte; 32])
+        .collect()
     }
 }

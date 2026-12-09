@@ -50,7 +50,8 @@ pub enum Refused {
     /// No key was given to check with.
     NoKey,
     /// None of the keys verifies it, and at least one is not written the way
-    /// the scheme writes a key: a setting to correct.
+    /// the scheme writes a key, or is one the verifier refuses: a setting to
+    /// correct.
     UnusableKey,
     /// The delivery names a key that was not given.
     UnknownKey,

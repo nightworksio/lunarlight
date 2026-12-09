@@ -22,7 +22,20 @@
 //!   sending side, a delivery signed under a scheme as its vendor signs
 //!   one, which [`verify`] accepts with the same key.
 //!
-//! Nothing here reads a clock or fetches a key: the caller hands over both.
+//! Nothing here reads a clock, fetches a key or carries the arithmetic of a
+//! signature: the caller hands over all three. A signature is checked
+//! through the `Verifier` of `lunarlight-crypto` the caller chose, and made
+//! through its `Signer`, so the host picks the library that suits it. The
+//! pure-Rust one, `lunarlight-crypto-rustcrypto` with its `ed25519` and
+//! `rsa` features, answers every scheme here at once:
+//!
+//! ```text
+//! let verifier = RustCrypto::verifying().taking_rsa_from(openid::FEWEST_RSA_BITS);
+//! let verified = verify(&verifier, &vendors::STRIPE, &headers, body, &keys, now).await?;
+//! ```
+//!
+//! HMAC-SHA1, which nothing new is signed with and the port does not name,
+//! is checked here.
 //!
 //! The PHP and TypeScript implementations answer the same cases, in
 //! `vectors/webhook/`.

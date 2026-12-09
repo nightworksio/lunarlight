@@ -35,6 +35,9 @@ webhook = [
   # The instants a request names are read straight into jiff's types.
   "jiff/serde",
   "dep:lunarlight-clock",
+  # What every signature is checked with: the engine takes the port, and the
+  # module hands it the pure implementation.
+  "dep:lunarlight-crypto-rustcrypto",
   "dep:lunarlight-http",
   "dep:lunarlight-secret",
   "dep:lunarlight-webhook",
@@ -46,6 +49,9 @@ webhook-sign = [
   "webhook",
   # The private key a delivery is signed with, read from its PEM.
   "dep:lunarlight-crypto",
+  # The source of random bytes the signer is built with, which an Ed25519
+  # signature never draws from.
+  "dep:lunarlight-rand",
   "lunarlight-webhook/sign",
 ]
 
@@ -53,7 +59,11 @@ webhook-sign = [
 jiff = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
 lunarlight-crypto = { workspace = true, optional = true }
+# The Ed25519 and RSA of the catalogue and of a token alone: nothing here is
+# signed with ECDSA or sealed, and a Worker would carry the arithmetic of both.
+lunarlight-crypto-rustcrypto = { workspace = true, optional = true, features = ["ed25519", "rsa"] }
 lunarlight-http = { workspace = true, optional = true }
+lunarlight-rand = { workspace = true, optional = true }
 lunarlight-redact = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
 lunarlight-statement = { workspace = true, optional = true }

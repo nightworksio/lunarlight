@@ -6,31 +6,42 @@
 //! few weeks, so [`Refused::UnknownKey`] is the sign to fetch them again, and
 //! not more than once in a while: anyone can name a key that does not exist.
 //!
-//! A key is RSA, for RS256. Its modulus is from 2048 to 8192 bits, counted
-//! without leading zero bytes, and its exponent at most 2^33 - 1. An ID token
-//! may also be signed with Ed25519, by a key of type `OKP` on the curve
-//! `Ed25519`. Every implementation refuses a key outside those bounds, as
-//! [`Refused::UnusableKey`], and a key of another type than the algorithm the
-//! token names, or one that says it is for another algorithm or use, as
-//! [`Refused::Algorithm`].
+//! A key is RSA, for RS256. Its modulus is from [`FEWEST_RSA_BITS`] to 8192
+//! bits, counted without leading zero bytes, and its exponent at most
+//! 2^33 - 1. An ID token may also be signed with Ed25519, by a key of type
+//! `OKP` on the curve `Ed25519`. Every implementation refuses a key outside
+//! those bounds, as [`Refused::UnusableKey`], and a key of another type than
+//! the algorithm the token names, or one that says it is for another
+//! algorithm or use, as [`Refused::Algorithm`].
+//!
+//! A signature is checked through the `Verifier` of `crypto` the caller
+//! hands over, which takes RSA keys from [`FEWEST_RSA_BITS`] up, as
+//! `RustCrypto::verifying().taking_rsa_from(FEWEST_RSA_BITS)` of
+//! `lunarlight-crypto-rustcrypto` does. A verifier that takes fewer bits
+//! takes no key here that would be refused, and one that takes more refuses
+//! the keys between as [`Refused::UnusableKey`].
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jiff::Timestamp;
-use lunarlight_crypto::PublicKey;
-use lunarlight_crypto_rustcrypto::MOST_RSA_BITS;
+use lunarlight_crypto::{MOST_RSA_BITS, PublicKey, Verifier};
 use lunarlight_http::Headers;
 use serde_json::Value;
 
 pub use id_token::{Algorithm, IdToken, Rules};
 
-use crate::check::{crypto, signed_by};
+use crate::check::signed_by;
 use crate::delivery::one;
 use crate::refused::Refused;
 use crate::verified::{ProofKind, Verified};
 
 mod id_token;
 mod pattern;
+
+/// The fewest bits of an RSA key a token is checked with: a modulus of 256
+/// bytes without its leading zeros, which is what every implementation
+/// measures.
+pub const FEWEST_RSA_BITS: usize = 8 * 255 + 1;
 
 /// The header the token is in.
 const HEADER: &str = "authorization";
@@ -128,7 +139,8 @@ fn bytes(key: &Value, name: &str) -> Option<Vec<u8>> {
     text(key, name).and_then(|value| URL_SAFE_NO_PAD.decode(value).ok())
 }
 
-/// The RSA key `key` writes, where it is one worth checking with.
+/// The RSA key `key` writes, where it is one worth checking with: one that
+/// `crypto` takes from [`FEWEST_RSA_BITS`].
 ///
 /// Leading zero bytes add no bits, and the key is measured without them: a
 /// short key padded with zeros is still short.
@@ -136,7 +148,7 @@ fn rsa(key: &Value) -> Result<PublicKey, Refused> {
     bytes(key, "n")
         .zip(bytes(key, "e"))
         .and_then(|(modulus, exponent)| PublicKey::rsa(&modulus, &exponent).ok())
-        .filter(|key| crypto().takes(key))
+        .filter(|key| key.takes_from(FEWEST_RSA_BITS))
         .ok_or(Refused::UnusableKey)
 }
 
@@ -150,7 +162,7 @@ fn ed25519(key: &Value) -> Result<PublicKey, Refused> {
 }
 
 /// Whether the token a delivery carries is the one `expected`, signed by one
-/// of `keys`.
+/// of `keys`, as `verifier` checks the signature.
 ///
 /// The token says who sent the delivery and nothing of its body, so the proof
 /// is [`ProofKind::Presented`], and the same token comes with many deliveries. A
@@ -158,8 +170,22 @@ fn ed25519(key: &Value) -> Result<PublicKey, Refused> {
 ///
 /// # Errors
 ///
-/// Why the delivery is refused.
+/// Why the delivery is refused. A key the verifier refuses is
+/// [`Refused::UnusableKey`].
 pub fn verify(
+    verifier: &impl Verifier,
+    headers: &Headers,
+    keys: &Jwks,
+    expected: &Expected<'_>,
+    now: Timestamp,
+) -> impl Future<Output = Result<Verified, Refused>> + Send {
+    pushed(verifier, headers, keys, expected, now)
+}
+
+/// What [`verify`] answers, as a future of a type nobody names, which
+/// `verify` promises is `Send`.
+async fn pushed(
+    verifier: &impl Verifier,
     headers: &Headers,
     keys: &Jwks,
     expected: &Expected<'_>,
@@ -194,11 +220,14 @@ pub fn verify(
         .filter(|signature| signature.len() <= LONGEST)
         .ok_or_else(malformed)?;
     if !signed_by(
+        verifier,
         Algorithm::Rs256.checked(),
         &key,
         signed.as_bytes(),
         &signature,
-    ) {
+    )
+    .await?
+    {
         return Err(Refused::WrongSignature);
     }
     believed(&claims, expected, now)?;

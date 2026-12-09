@@ -108,8 +108,20 @@ fn clock() -> FakeClock {
     FakeClock::at(Timestamp::from_second(NOW).unwrap())
 }
 
+/// The pure implementation of the ports, taking RSA keys from the size every
+/// implementation takes them.
+fn verifier() -> RustCrypto<()> {
+    RustCrypto::verifying().taking_rsa_from(crate::openid::FEWEST_RSA_BITS)
+}
+
+/// `token`, checked against `rules` with `keys`, through [`verifier`], which
+/// answers at once.
+fn checking(rules: &Rules, token: &str, keys: &Jwks) -> Result<IdToken, Refused> {
+    answered(rules.check(&verifier(), token, keys, &clock())).unwrap()
+}
+
 fn checked(rules: &Rules, token: &str) -> Result<IdToken, Refused> {
-    rules.check(token, &keys(&[key(&pair())]), &clock())
+    checking(rules, token, &keys(&[key(&pair())]))
 }
 
 fn refused(rules: &Rules, claims: &Value) -> Option<Refused> {
@@ -245,7 +257,7 @@ fn a_key_is_the_one_the_token_names_or_else_the_only_one() {
     let mut second = key(&other);
     second["kid"] = json!("two");
     let token = signed(&claims());
-    let check = |listed: &[Value], token: &str| rules().check(token, &keys(listed), &clock()).err();
+    let check = |listed: &[Value], token: &str| checking(&rules(), token, &keys(listed)).err();
     assert_eq!(check(&[second.clone(), key(&pair())], &token), None);
     assert_eq!(check(&[second.clone()], &token), Some(Refused::UnknownKey));
     let unnamed = signed_by(&pair(), &json!({ "alg": "EdDSA" }), &claims());
@@ -268,7 +280,7 @@ fn a_key_is_of_the_type_the_algorithm_is_checked_with() {
         for (name, value) in changes.as_object().unwrap() {
             key[name] = value.clone();
         }
-        rules().check(&token, &keys(&[key]), &clock()).err()
+        checking(&rules(), &token, &keys(&[key])).err()
     };
     for changes in [
         json!({ "kty": "RSA" }),
@@ -292,7 +304,7 @@ fn a_key_is_of_the_type_the_algorithm_is_checked_with() {
     let mut unkeyed = key(&pair());
     unkeyed.as_object_mut().unwrap().remove("x");
     assert_eq!(
-        rules().check(&token, &keys(&[unkeyed]), &clock()).err(),
+        checking(&rules(), &token, &keys(&[unkeyed])).err(),
         Some(Refused::UnusableKey)
     );
 }
@@ -302,11 +314,20 @@ fn an_rsa_key_is_read_for_rs256_and_one_too_short_is_refused() {
     let head = json!({ "alg": "RS256", "kid": "one" });
     let token = signed_by(&pair(), &head, &claims());
     let rsa = |n: &[u8]| json!({ "kty": "RSA", "kid": "one", "n": URL_SAFE_NO_PAD.encode(n), "e": "AQAB" });
-    let check = |key: Value| rules().check(&token, &keys(&[key]), &clock()).err();
+    let check = |key: Value| checking(&rules(), &token, &keys(&[key])).err();
     assert_eq!(check(rsa(&[0xC5; 255])), Some(Refused::UnusableKey));
     // An Ed25519 signature is no RSA one, whatever the key.
     assert_eq!(check(rsa(&[0xC5; 256])), Some(Refused::WrongSignature));
     assert_eq!(check(key(&pair())), Some(Refused::Algorithm));
+    // A modulus of 256 bytes whose first is 1 has the fewest bits taken.
+    let mut fewest = [0xC5; 256];
+    fewest[0] = 1;
+    assert_eq!(check(rsa(&fewest)), Some(Refused::WrongSignature));
+    // A verifier that takes RSA keys from more bits refuses it, and the key
+    // is one that cannot be used there.
+    let (stricter, keys, clock) = (RustCrypto::verifying(), keys(&[rsa(&fewest)]), clock());
+    let refused = answered(rules().check(&stricter, &token, &keys, &clock)).unwrap();
+    assert_eq!(refused.err(), Some(Refused::UnusableKey));
 }
 
 #[test]

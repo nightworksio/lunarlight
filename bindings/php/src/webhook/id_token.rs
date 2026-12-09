@@ -13,7 +13,7 @@ use lunarlight_secret::Secret;
 use lunarlight_webhook::Refused;
 use lunarlight_webhook::openid::{self, Algorithm};
 
-use super::{Jwks, Verified, refusal, time};
+use super::{Jwks, Verified, at_once, refusal, time, verifier};
 use crate::failure;
 
 /// What a token is called where it is refused as malformed.
@@ -128,8 +128,8 @@ impl IdTokenRules {
                 None,
             )
         })?;
-        self.0
-            .check(token, &keys.0, &At(now))
+        let (verifier, clock) = (verifier(), At(now));
+        at_once(self.0.check(&verifier, token, &keys.0, &clock))?
             .map(IdToken)
             .map_err(|refused| refusal(&refused, None))
     }

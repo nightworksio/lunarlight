@@ -17,6 +17,7 @@ mod runner {
     use std::time::Duration;
 
     use jiff::Timestamp;
+    use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_http::Headers;
     use lunarlight_secret::Secret;
     use lunarlight_testkit::vectors::answer_every;
@@ -26,6 +27,12 @@ mod runner {
         verify_sent,
     };
     use serde_json::{Value, json};
+
+    /// The pure implementation of the ports, taking RSA keys from the size
+    /// every implementation takes them. It answers at once.
+    fn verifier() -> RustCrypto<()> {
+        RustCrypto::verifying().taking_rsa_from(openid::FEWEST_RSA_BITS)
+    }
 
     /// Every vector under `vectors/webhook/`, as its case and its text,
     /// read when the test runs.
@@ -110,7 +117,8 @@ mod runner {
     fn id_token(given: &Value, now: Timestamp) -> Result<Verified, Refused> {
         let keys = openid::Jwks::read(given["jwks"].to_string().as_bytes())?;
         let written = given["token"].as_str().unwrap();
-        let accepted = rules(given).check(written, &keys, &FakeClock::at(now))?;
+        let (rules, verifier, clock) = (rules(given), verifier(), FakeClock::at(now));
+        let accepted = answered(rules.check(&verifier, written, &keys, &clock)).unwrap()?;
         Ok(accepted.verified().clone())
     }
 
@@ -125,7 +133,7 @@ mod runner {
             let keys = openid::Jwks::read(given["jwks"].to_string().as_bytes())?;
             let given = |name: &str| given[name].as_str().unwrap();
             let expected = openid::Expected::google(given("audience"), given("email"));
-            return openid::verify(&headers, &keys, &expected, now);
+            return answered(openid::verify(&verifier(), &headers, &keys, &expected, now)).unwrap();
         }
         if let Some(given) = input.get("id_token") {
             return once(input, id_token(given, now)?, now);
@@ -150,13 +158,17 @@ mod runner {
             })
             .collect();
         let scheme = scheme(input);
+        let crypto = verifier();
         let verified = match text("method").zip(text("url")) {
             Some((method, url)) => {
                 let sent = Sent::new(method, url);
-                verify_sent(&scheme, sent, &headers, body, &keys, now)
+                answered(verify_sent(
+                    &crypto, &scheme, sent, &headers, body, &keys, now,
+                ))
             }
-            None => verify(&scheme, &headers, body, &keys, now),
-        }?;
+            None => answered(verify(&crypto, &scheme, &headers, body, &keys, now)),
+        }
+        .unwrap()?;
         once(input, verified, now)
     }
 
@@ -215,7 +227,8 @@ mod runner {
         use base64::Engine as _;
         use base64::engine::general_purpose::STANDARD;
         use lunarlight_crypto::PrivateKey;
-        use lunarlight_webhook::{Outgoing, SendingKey, SignedHeaders, Unsigned, sign};
+        use lunarlight_testkit::FakeRandom;
+        use lunarlight_webhook::{Outgoing, SendingKey, SignedHeaders, Unsigned};
 
         use super::*;
 
@@ -225,6 +238,18 @@ mod runner {
 
         /// The schemes signed with Ed25519, whose vectors hold public keys.
         const ED25519: [&str; 2] = ["discord", "standard_webhooks_asymmetric"];
+
+        /// The headers that sign `outgoing` under `scheme` with `key`, through
+        /// the pure implementation of the ports, which answers at once. An
+        /// Ed25519 signature draws nothing from its source of random bytes.
+        fn sign(
+            scheme: &Scheme<'_>,
+            key: SendingKey<'_>,
+            outgoing: &Outgoing<'_>,
+        ) -> Result<SignedHeaders, Unsigned> {
+            let signer = RustCrypto::new(FakeRandom::seeded(7));
+            answered(lunarlight_webhook::sign(&signer, scheme, key, outgoing)).unwrap()
+        }
 
         fn hex(text: &str) -> Vec<u8> {
             base16ct::mixed::decode_vec(text).unwrap()

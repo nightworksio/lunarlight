@@ -7,6 +7,7 @@ mod seen {
 
     use hmac::{Hmac, KeyInit, Mac};
     use jiff::Timestamp;
+    use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_http::Headers;
     use lunarlight_secret::Secret;
     use lunarlight_testkit::{FakeClock, FakeSeen, answered};
@@ -24,7 +25,17 @@ mod seen {
     fn verified(scheme: &Scheme<'_>, value: String, body: &str) -> Verified {
         let headers = Headers::received([("Acme", value)]);
         let keys: Keys = [Key::new(Secret::new(KEY))].into_iter().collect();
-        verify(scheme, &headers, body.as_bytes(), &keys, at(0)).unwrap()
+        let verifier = RustCrypto::verifying();
+        answered(verify(
+            &verifier,
+            scheme,
+            &headers,
+            body.as_bytes(),
+            &keys,
+            at(0),
+        ))
+        .unwrap()
+        .unwrap()
     }
 
     /// A delivery signed at the epoch, which is accepted for five minutes.

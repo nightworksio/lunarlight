@@ -24,7 +24,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::failure::{Failure, read, written};
-use crate::webhook::{proven, refusal};
+use crate::webhook::{at_once, proven, refusal, verifier};
 
 /// An ID token and the rules it is held to, as JSON describes them.
 #[derive(Deserialize)]
@@ -109,8 +109,8 @@ pub fn check(request: &str) -> Result<IdToken, Failure> {
         .fold(rules, |rules, (name, pattern)| rules.claim(name, pattern));
     let keys =
         Jwks::read(presented.jwks.to_string().as_bytes()).map_err(|refused| refusal(&refused))?;
-    rules
-        .check(&presented.token, &keys, &At(presented.now))
+    let (verifier, clock) = (verifier(), At(presented.now));
+    at_once(rules.check(&verifier, &presented.token, &keys, &clock))?
         .map_err(|refused| refusal(&refused))
 }
 
