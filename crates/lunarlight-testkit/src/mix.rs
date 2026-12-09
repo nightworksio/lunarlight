@@ -1,5 +1,33 @@
 //! The numbers a seed gives: the same in every run, on every host.
 
+/// Numbers that look random and are the same in every run and on every host,
+/// for a test that tries many inputs: a failure names an input that fails
+/// again. One seed is one sequence, of `SplitMix64`, which
+/// [`FakeRandom::seeded`](crate::FakeRandom::seeded) draws its bytes from
+/// too.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Seeded(u64);
+
+impl Seeded {
+    /// The sequence of `seed`.
+    #[must_use]
+    pub const fn new(seed: u64) -> Self {
+        Self(seed)
+    }
+
+    /// The next number.
+    pub fn number(&mut self) -> u64 {
+        next(&mut self.0)
+    }
+
+    /// The next number below `bound`, or 0 when there is none. The slight
+    /// lean towards the small numbers that the remainder gives does not matter
+    /// to a test.
+    pub fn below(&mut self, bound: usize) -> usize {
+        below(&mut self.0, bound)
+    }
+}
+
 /// The next number of `SplitMix64`, which gives every number once before it gives
 /// one again.
 pub(crate) fn next(state: &mut u64) -> u64 {
@@ -33,6 +61,16 @@ mod tests {
         assert_eq!(next(&mut state), 6_457_827_717_110_365_317);
         assert_eq!(next(&mut state), 3_203_168_211_198_807_973);
         assert_eq!(next(&mut state), 9_817_491_932_198_370_423);
+    }
+
+    #[test]
+    fn a_seeded_sequence_is_the_generator_s() {
+        let mut seeded = Seeded::new(1_234_567);
+        assert_eq!(seeded.number(), 6_457_827_717_110_365_317);
+        assert_eq!(seeded.clone().number(), seeded.number());
+        let (mut one, mut state) = (Seeded::new(7), 7);
+        assert_eq!(one.below(1000), below(&mut state, 1000));
+        assert_eq!(one.below(0), 0);
     }
 
     #[test]

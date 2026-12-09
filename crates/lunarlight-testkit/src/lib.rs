@@ -37,6 +37,8 @@
 //! - [`vectors`], which reads a component's shared vectors when its test
 //!   runs, answers every case, and fails once, naming each that was answered
 //!   otherwise.
+//! - [`Seeded`], numbers that are the same in every run, for a test that
+//!   tries many inputs.
 //!
 //! Each component has a feature with its fakes. All of them are on by default, and
 //! a project that tests one port turns the others off.
@@ -127,6 +129,7 @@ pub use files::FakeFiles;
 pub use http::ScriptedHttp;
 #[cfg(feature = "store")]
 pub use kv::FakeKv;
+pub use mix::Seeded;
 pub use polled::{StillWaiting, answered, poll_once};
 #[cfg(feature = "rand")]
 pub use random::FakeRandom;
