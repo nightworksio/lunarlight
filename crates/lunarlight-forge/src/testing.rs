@@ -40,3 +40,29 @@ pub(crate) fn answered<F: Flow<Error = Error>>(
 ) -> Result<F::Output, Error> {
     found(flow, response(status, &[], body))
 }
+
+/// The method and the URL of each request `flow` asks for, each handed the
+/// next of `answers`, a status and a body, and what it found.
+pub(crate) fn asked<F: Flow<Error = Error>>(
+    mut flow: F,
+    answers: &[(u16, &str)],
+) -> (Vec<String>, Result<F::Output, Error>) {
+    let mut asked = vec![described(&flow.start())];
+    for (status, body) in answers {
+        match flow.answer(response(*status, &[], *body)) {
+            Err(error) => return (asked, Err(error)),
+            Ok(lunarlight_http::Step::Send(next)) => asked.push(described(&next)),
+            Ok(lunarlight_http::Step::Done(found)) => return (asked, Ok(found)),
+        }
+    }
+    panic!("the flow asks for more: {asked:?}");
+}
+
+/// A request's method and URL, as `GET https://…`.
+fn described(request: &Request) -> String {
+    format!(
+        "{} {}",
+        request.method.as_str(),
+        request.url.expose().as_str()
+    )
+}

@@ -1,6 +1,7 @@
 //! Layer 2, engines: GitHub's, GitLab's and Forgejo's REST APIs as
 //! requests and answers, for the issues, pull requests, commits and
-//! releases of a repository, and the files on its branches.
+//! releases of a repository, the files on its branches, and what its checks
+//! came to.
 //!
 //! Nothing here sends a request. A [`Flow`] asks for each request it needs
 //! sent and reads each answer, so the same code runs on any client, in any
@@ -43,6 +44,12 @@
 //!   where none is and replaced or removed only at the revision it names,
 //!   which is the compare-and-set; a [`Branch`] read, or made from a
 //!   commit; and the [`Entry`]s of a tree, however deep, as a [`List`].
+//! - What CI said: [`Checking`] lists a commit's [`Check`]s, GitHub's check
+//!   runs and every forge's statuses, each read into one [`CheckState`];
+//!   [`Requiring`] reads what a branch [`Required`] of them, GitHub's
+//!   branch protection and rulesets together; and [`Keeping`] keeps a
+//!   comment up to date, found by a marker it carries and edited in place,
+//!   or made where there is none.
 //! - The answers, read into one shape whichever forge wrote them: an
 //!   issue's or a pull request's [`State`], its [`Account`]s, a commit's
 //!   [`Person`]s. A forge that has no word for something says nothing of
@@ -82,11 +89,13 @@ mod account;
 mod answer;
 mod api;
 mod branch;
+mod check;
 mod comment;
 mod commit;
 mod error;
 mod file;
 mod issue;
+mod keep;
 mod list;
 #[cfg(feature = "problem")]
 mod problem;
@@ -106,6 +115,7 @@ pub use api::{
     GITLAB_API, Limits, MOST_ANSWER, MOST_ITEMS, MOST_PAGE, MOST_PAGES, Token,
 };
 pub use branch::Branch;
+pub use check::{Check, CheckKind, CheckState, Checking, Required, Requiring};
 pub use comment::Comment;
 pub use commit::{Commit, Person};
 pub use error::{Error, Kind};
@@ -113,6 +123,7 @@ pub use file::{
     Change, Committed, Committing, File, MOST_CHANGED, MOST_FILE_PATH, ReadFile, Revision,
 };
 pub use issue::{Issue, NewIssue};
+pub use keep::{Keeping, Kept, On};
 pub use list::{List, Listed};
 pub use lunarlight_http::{Flow, Step, run};
 pub use pull::{NewPull, PullRequest};

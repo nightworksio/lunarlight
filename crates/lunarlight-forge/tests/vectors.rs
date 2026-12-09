@@ -53,6 +53,10 @@
 //! - `commit_files` `{ "branch", "message", "files" }`, each file `{
 //!   "create" }`, `{ "update", "revision" }` or `{ "delete", "revision" }`
 //!   with its path, and what it holds as `content`, a text, or `base64`.
+//! - `checks`: a commit's sha; `required_checks`: a branch's name;
+//!   `keep_comment` `{ "issue" }` or `{ "pull" }` with its number, and `{
+//!   "marker", "body", "by" }`, `by` left out where any author's comment
+//!   is taken.
 //!
 //! An item is written as JSON, each time as RFC 3339 in UTC or `null`:
 //!
@@ -69,8 +73,12 @@
 //! - a comment: `{ "id", "body", "author", "url", "created" }`;
 //! - a file: `{ "path", "sha", "revision", "base64" }`, its bytes as
 //!   base64; a commit a change made: `{ "commit" }`; a branch: `{ "name",
-//!   "sha", "protected" }`; and an entry of a tree, among the `found` of
-//!   `pages/…`: `{ "path", "sha", "kind" }`.
+//!   "sha", "protected" }`; an entry of a tree, among the `found` of
+//!   `pages/…`: `{ "path", "sha", "kind" }`; a check, there too: `{
+//!   "name", "kind", "state", "said", "url", "description",
+//!   "allowed_to_fail" }`; what a branch requires: `{ "checks", "pipeline"
+//!   }`; and a comment kept: `{ "kept", "comment" }`, `kept` `made`,
+//!   `edited` or `unchanged`.
 //!
 //! A number, of a `call` or a `project`, is a whole number of none or more,
 //! as this crate takes one, and one past `MOST_NUMBER`, 2^53 − 1, is
@@ -86,9 +94,10 @@ mod runner {
     use base64::engine::general_purpose::STANDARD;
     use jiff::Timestamp;
     use lunarlight_forge::{
-        Account, Api, Branch, Change, Comment, Commit, Committed, Committing, Create, Entry, Error,
-        File, Flow, Forge, Get, Issue, Limits, List, Listed, NewIssue, NewPull, NewRelease, Person,
-        PullRequest, ReadFile, Release, Repository, Revision, Step, Token, Which,
+        Account, Api, Branch, Change, Check, Checking, Comment, Commit, Committed, Committing,
+        Create, Entry, Error, File, Flow, Forge, Get, Issue, Keeping, Kept, Limits, List, Listed,
+        NewIssue, NewPull, NewRelease, On, Person, PullRequest, ReadFile, Release, Repository,
+        Required, Requiring, Revision, Step, Token, Which,
     };
     use lunarlight_http::{Headers, Request, Response};
     use lunarlight_secret::Secret;
@@ -194,6 +203,16 @@ mod runner {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
+    struct Keep {
+        issue: Option<u64>,
+        pull: Option<u64>,
+        marker: String,
+        body: String,
+        by: Option<String>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
     struct Changing {
         branch: String,
         message: String,
@@ -246,6 +265,9 @@ mod runner {
         Branch(String),
         CreateBranch(Made),
         Tree(Treed),
+        Checks(String),
+        RequiredChecks(String),
+        KeepComment(Keep),
     }
 
     /// A flow of any call.
@@ -267,6 +289,9 @@ mod runner {
         Branch(Get<Branch>),
         Branched(Create<Branch>),
         Tree(List<Entry>),
+        Checks(Checking),
+        Required(Requiring),
+        Kept(Keeping),
     }
 
     fn text(text: Option<&String>) -> &str {
@@ -369,6 +394,22 @@ mod runner {
             Call::Tree(treed) => {
                 Flowing::Tree(repository.tree(&treed.reference, treed.path.as_deref())?)
             }
+            Call::Checks(sha) => Flowing::Checks(repository.checks(&sha)?),
+            Call::RequiredChecks(name) => Flowing::Required(repository.required_checks(&name)?),
+            Call::KeepComment(keep) => Flowing::Kept(keeping(repository, &keep)?),
+        })
+    }
+
+    fn keeping(repository: &Repository, keep: &Keep) -> Result<Keeping, Error> {
+        let on = match (keep.issue, keep.pull) {
+            (Some(number), None) => On::Issue(number),
+            (None, Some(number)) => On::Pull(number),
+            _ => panic!("a comment is kept on an issue or a pull request"),
+        };
+        let keeping = repository.keep_comment(on, &keep.marker, &keep.body)?;
+        Ok(match &keep.by {
+            Some(login) => keeping.by(login),
+            None => keeping,
         })
     }
 
@@ -385,6 +426,22 @@ mod runner {
 
     fn branch(branch: &Branch) -> Json {
         json!({ "name": branch.name(), "sha": branch.sha(), "protected": branch.protected() })
+    }
+
+    fn check(check: &Check) -> Json {
+        json!({
+            "name": check.name(), "kind": check.kind().name(), "state": check.state().name(),
+            "said": check.said(), "url": check.url(), "description": check.description(),
+            "allowed_to_fail": check.allowed_to_fail(),
+        })
+    }
+
+    fn required(required: &Required) -> Json {
+        json!({ "checks": required.checks(), "pipeline": required.pipeline() })
+    }
+
+    fn kept(kept: &Kept) -> Json {
+        json!({ "kept": kept.name(), "comment": comment(kept.comment()) })
     }
 
     fn entry(entry: &Entry) -> Json {
@@ -519,6 +576,9 @@ mod runner {
                 Self::Branch(flow) => flow.start(),
                 Self::Branched(flow) => flow.start(),
                 Self::Tree(flow) => flow.start(),
+                Self::Checks(flow) => flow.start(),
+                Self::Required(flow) => flow.start(),
+                Self::Kept(flow) => flow.start(),
             }
         }
 
@@ -543,6 +603,9 @@ mod runner {
                 Self::Branch(flow) => driven(flow, answers, one(branch)),
                 Self::Branched(flow) => driven(flow, answers, |found| branch(&found)),
                 Self::Tree(flow) => driven(flow, answers, listed(entry)),
+                Self::Checks(flow) => driven(flow, answers, listed(check)),
+                Self::Required(flow) => driven(flow, answers, one(required)),
+                Self::Kept(flow) => driven(flow, answers, one(kept)),
             }
         }
     }

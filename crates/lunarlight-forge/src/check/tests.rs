@@ -1,0 +1,271 @@
+use lunarlight_http::Flow;
+
+use super::*;
+use crate::api::Api;
+use crate::testing::{asked, first, shown};
+use crate::{Kind, Limits};
+
+#[test]
+fn a_check_run_and_a_status_are_read_into_one_state() {
+    let run = |status, conclusion| run_state(status, conclusion);
+    assert_eq!(run("completed", Some("success")), CheckState::Passed);
+    assert_eq!(run("completed", Some("neutral")), CheckState::Passed);
+    assert_eq!(run("completed", Some("skipped")), CheckState::Passed);
+    assert_eq!(run("completed", Some("timed_out")), CheckState::Failed);
+    assert_eq!(run("completed", None), CheckState::Failed);
+    assert_eq!(run("in_progress", Some("success")), CheckState::Pending);
+    for (forge, said, allowed, state) in [
+        (Forge::GitHub, "success", false, CheckState::Passed),
+        (Forge::GitHub, "failure", false, CheckState::Failed),
+        (Forge::GitHub, "error", false, CheckState::Failed),
+        (Forge::GitHub, "pending", false, CheckState::Pending),
+        (Forge::GitHub, "skipped", false, CheckState::Pending),
+        (Forge::Forgejo, "warning", false, CheckState::Passed),
+        (Forge::GitHub, "warning", false, CheckState::Pending),
+        (Forge::GitLab, "skipped", false, CheckState::Passed),
+        (Forge::GitLab, "failed", true, CheckState::Failed),
+        (Forge::GitLab, "canceled", false, CheckState::Failed),
+        (Forge::GitLab, "manual", false, CheckState::Pending),
+        (Forge::GitLab, "manual", true, CheckState::Passed),
+        (Forge::GitLab, "running", false, CheckState::Pending),
+        (Forge::GitLab, "failure", false, CheckState::Failed),
+    ] {
+        assert_eq!(
+            status_state(forge, said, allowed),
+            state,
+            "{forge:?} {said}"
+        );
+    }
+    let names: Vec<_> = CheckState::ALL.iter().map(|state| state.name()).collect();
+    assert_eq!(names, ["pending", "passed", "failed"]);
+    let names: Vec<_> = CheckKind::ALL.iter().map(|kind| kind.name()).collect();
+    assert_eq!(names, ["run", "status"]);
+}
+
+#[test]
+fn github_s_checks_are_its_runs_then_its_statuses() {
+    let github = Api::github().repository("a/b").unwrap();
+    let runs = r#"{"total_count":2,"check_runs":[
+        {"name":"build","status":"completed","conclusion":"success","html_url":"u","output":{"title":"ok"}},
+        {"name":"lint","status":"queued","conclusion":null}]}"#;
+    let status = r#"{"state":"failure","statuses":[
+        {"context":"ci/x","state":"failure","description":"bad","target_url":"t"}]}"#;
+    let (urls, found) = asked(
+        github.checks("main").unwrap(),
+        &[(200, runs), (200, status)],
+    );
+    assert_eq!(
+        urls,
+        [
+            "GET https://api.github.com/repos/a/b/commits/main/check-runs?per_page=100",
+            "GET https://api.github.com/repos/a/b/commits/main/status?per_page=100",
+        ]
+    );
+    let listed = found.unwrap().unwrap();
+    assert!(listed.whole());
+    let checks: Vec<_> = listed
+        .items()
+        .iter()
+        .map(|c| {
+            (
+                c.name(),
+                c.kind(),
+                c.state(),
+                c.said(),
+                c.url(),
+                c.description(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        checks,
+        [
+            (
+                "build",
+                CheckKind::Run,
+                CheckState::Passed,
+                "success",
+                Some("u"),
+                Some("ok")
+            ),
+            (
+                "lint",
+                CheckKind::Run,
+                CheckState::Pending,
+                "queued",
+                None,
+                None
+            ),
+            (
+                "ci/x",
+                CheckKind::Status,
+                CheckState::Failed,
+                "failure",
+                Some("t"),
+                Some("bad")
+            ),
+        ]
+    );
+    let (_, gone) = asked(github.checks("x").unwrap(), &[(404, "")]);
+    assert_eq!(gone.unwrap(), None);
+    let (_, none) = asked(
+        github.checks("x").unwrap(),
+        &[(200, r#"{"check_runs":[]}"#), (404, "")],
+    );
+    assert_eq!(none.unwrap().map(|listed| listed.items().len()), Some(0));
+    assert_eq!(github.checks("").unwrap_err().reason(), Kind::BadName);
+}
+
+#[test]
+fn a_check_listing_cut_short_is_not_whole() {
+    let github = Api::github()
+        .limits(Limits::default().page(1).pages(1))
+        .repository("a/b")
+        .unwrap();
+    let runs = r#"{"check_runs":[{"name":"a","status":"completed","conclusion":"success"}]}"#;
+    let (_, found) = asked(github.checks("main").unwrap(), &[(200, runs), (200, "{}")]);
+    let listed = found.unwrap().unwrap();
+    assert_eq!((listed.items().len(), listed.whole()), (1, false));
+}
+
+#[test]
+fn gitlab_and_forgejo_list_statuses_alone() {
+    let gitlab = Api::gitlab().repository("a/b").unwrap();
+    let jobs = r#"[{"name":"test","status":"failed","allow_failure":true},
+        {"name":"deploy","status":"manual","allow_failure":true,"target_url":"j"}]"#;
+    let (urls, found) = asked(gitlab.checks("c1").unwrap(), &[(200, jobs)]);
+    assert_eq!(
+        urls,
+        [
+            "GET https://gitlab.com/api/v4/projects/a%2Fb/repository/commits/c1/statuses?per_page=100"
+        ]
+    );
+    let listed = found.unwrap().unwrap();
+    let checks: Vec<_> = listed
+        .items()
+        .iter()
+        .map(|c| (c.name(), c.state(), c.allowed_to_fail(), c.url()))
+        .collect();
+    assert_eq!(
+        checks,
+        [
+            ("test", CheckState::Failed, true, None),
+            ("deploy", CheckState::Passed, true, Some("j")),
+        ]
+    );
+    let forgejo = Api::codeberg().repository("a/b").unwrap();
+    let combined = r#"{"state":"success","statuses":[{"context":"ci","status":"warning"}]}"#;
+    let (urls, found) = asked(
+        forgejo.checks("main").unwrap(),
+        &[(200, combined), (200, "{}")],
+    );
+    assert_eq!(
+        urls,
+        [
+            "GET https://codeberg.org/api/v1/repos/a/b/commits/main/status?limit=50",
+            "GET https://codeberg.org/api/v1/repos/a/b/commits/main/status?limit=50&page=2",
+        ]
+    );
+    let checks = found.unwrap().unwrap();
+    assert_eq!(checks.items()[0].state(), CheckState::Passed);
+    let (_, gone) = asked(forgejo.checks("x").unwrap(), &[(404, "")]);
+    assert_eq!(gone.unwrap(), None);
+}
+
+#[test]
+fn a_flow_of_checks_starts_over() {
+    let mut flow = Api::github()
+        .repository("a/b")
+        .unwrap()
+        .checks("main")
+        .unwrap();
+    flow.start();
+    flow.answer(lunarlight_testkit::exchange::response(
+        200,
+        &[],
+        r#"{"check_runs":[]}"#,
+    ))
+    .unwrap();
+    let (url, _) = shown(&flow.start());
+    assert!(url.ends_with("/check-runs?per_page=100"));
+    let (url, _) = shown(&first(
+        Api::codeberg()
+            .repository("a/b")
+            .unwrap()
+            .checks("m")
+            .unwrap(),
+    ));
+    assert!(url.ends_with("/status?limit=50"));
+}
+
+#[test]
+fn github_requires_what_its_protection_and_its_rules_require() {
+    let github = Api::github().repository("a/b").unwrap();
+    let branch = r#"{"name":"main","protection":{"required_status_checks":
+        {"contexts":["build","lint"],"checks":[{"context":"build"},{"context":"test"}]}}}"#;
+    let rules = r#"[{"type":"pull_request","parameters":{}},
+        {"type":"required_status_checks","parameters":{"required_status_checks":
+            [{"context":"lint"},{"context":"audit"}]}}]"#;
+    let (urls, found) = asked(
+        github.required_checks("main").unwrap(),
+        &[(200, branch), (200, rules)],
+    );
+    assert_eq!(
+        urls,
+        [
+            "GET https://api.github.com/repos/a/b/branches/main",
+            "GET https://api.github.com/repos/a/b/rules/branches/main?per_page=100",
+        ]
+    );
+    let required = found.unwrap().unwrap();
+    assert_eq!(required.checks(), ["build", "lint", "test", "audit"]);
+    assert!(!required.pipeline());
+    let plain = r#"{"name":"main","protection":{"enabled":false}}"#;
+    let (_, found) = asked(
+        github.required_checks("main").unwrap(),
+        &[(200, plain), (404, "")],
+    );
+    assert_eq!(found.unwrap(), Some(Required::default()));
+    let (_, gone) = asked(github.required_checks("gone").unwrap(), &[(404, "")]);
+    assert_eq!(gone.unwrap(), None);
+    let bad = r#"[{"type":"required_status_checks","parameters":{"required_status_checks":1}}]"#;
+    let (_, refused) = asked(
+        github.required_checks("main").unwrap(),
+        &[(200, "{}"), (200, bad)],
+    );
+    assert_eq!(refused.unwrap_err().reason(), Kind::Malformed);
+    let (_, refused) = asked(github.required_checks("main").unwrap(), &[(403, "")]);
+    assert_eq!(refused.unwrap_err().reason(), Kind::Forbidden);
+    assert_eq!(
+        github.required_checks("..").unwrap_err().reason(),
+        Kind::BadName
+    );
+}
+
+#[test]
+fn gitlab_requires_a_pipeline_and_forgejo_its_contexts() {
+    let gitlab = Api::gitlab().repository("a/b").unwrap();
+    let (urls, found) = asked(
+        gitlab.required_checks("main").unwrap(),
+        &[
+            (200, r#"{"name":"main"}"#),
+            (200, r#"{"only_allow_merge_if_pipeline_succeeds":true}"#),
+        ],
+    );
+    assert_eq!(
+        urls,
+        [
+            "GET https://gitlab.com/api/v4/projects/a%2Fb/repository/branches/main",
+            "GET https://gitlab.com/api/v4/projects/a%2Fb",
+        ]
+    );
+    let required = found.unwrap().unwrap();
+    assert!(required.pipeline() && required.checks().is_empty());
+    let forgejo = Api::codeberg().repository("a/b").unwrap();
+    let on = r#"{"enable_status_check":true,"status_check_contexts":["ci/*","ci/*"]}"#;
+    let (_, found) = asked(forgejo.required_checks("main").unwrap(), &[(200, on)]);
+    assert_eq!(found.unwrap().unwrap().checks(), ["ci/*"]);
+    let off = r#"{"enable_status_check":false,"status_check_contexts":["ci"]}"#;
+    let (_, found) = asked(forgejo.required_checks("main").unwrap(), &[(200, off)]);
+    assert_eq!(found.unwrap(), Some(Required::default()));
+}

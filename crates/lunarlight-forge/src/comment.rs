@@ -10,6 +10,7 @@ use crate::answer::{at, json, number};
 use crate::api::Forge;
 use crate::error::{Error, Kind};
 use crate::issue::blank;
+use crate::list::{End, Page};
 use crate::repository::{Repository, numbered};
 use crate::single::Create;
 
@@ -74,33 +75,81 @@ struct LabNote {
     body: Option<String>,
     author: Option<LabUser>,
     created_at: String,
+    #[serde(default)]
+    system: bool,
+}
+
+impl HubComment {
+    /// The comment it describes.
+    fn read(self) -> Result<Comment, Error> {
+        Ok(Comment {
+            id: self.id,
+            body: self.body.unwrap_or_default(),
+            author: self.user.map(Account::from),
+            url: self.html_url,
+            created: at(&self.created_at)?,
+        })
+    }
+}
+
+impl LabNote {
+    /// The comment it describes.
+    fn read(self) -> Result<Comment, Error> {
+        Ok(Comment {
+            id: self.id,
+            body: self.body.unwrap_or_default(),
+            author: self.author.map(Account::from),
+            url: None,
+            created: at(&self.created_at)?,
+        })
+    }
 }
 
 /// The comment `forge` answered with.
-pub(crate) fn one(forge: Forge, body: &[u8]) -> Result<Option<Comment>, Error> {
-    let comment = match forge {
+pub(crate) fn read(forge: Forge, body: &[u8]) -> Result<Comment, Error> {
+    match forge {
+        Forge::GitLab => json::<LabNote>(body)?.read(),
+        Forge::GitHub | Forge::Forgejo => json::<HubComment>(body)?.read(),
+    }
+}
+
+/// The comment `forge` answered with, as a flow that makes one reads it.
+fn one(forge: Forge, body: &[u8]) -> Result<Option<Comment>, Error> {
+    read(forge, body).map(Some)
+}
+
+/// A page of the comments on an issue or a pull request, oldest first,
+/// GitLab's notes the system wrote of what was done left out.
+///
+/// Forgejo answers every comment in one page, as it pages none of them, and
+/// so it is the last.
+pub(crate) fn page(forge: Forge, _below: &str, body: &[u8]) -> Result<Page<Comment>, Error> {
+    let (items, listed, end) = match forge {
         Forge::GitLab => {
-            let note: LabNote = json(body)?;
-            Comment {
-                id: note.id,
-                body: note.body.unwrap_or_default(),
-                author: note.author.map(Account::from),
-                url: None,
-                created: at(&note.created_at)?,
-            }
+            let notes: Vec<LabNote> = json(body)?;
+            let listed = notes.len();
+            let items = notes
+                .into_iter()
+                .filter(|note| !note.system)
+                .map(LabNote::read)
+                .collect::<Result<_, _>>()?;
+            (items, listed, End::Paged)
         }
         Forge::GitHub | Forge::Forgejo => {
-            let comment: HubComment = json(body)?;
-            Comment {
-                id: comment.id,
-                body: comment.body.unwrap_or_default(),
-                author: comment.user.map(Account::from),
-                url: comment.html_url,
-                created: at(&comment.created_at)?,
-            }
+            let comments: Vec<HubComment> = json(body)?;
+            let listed = comments.len();
+            let items = comments
+                .into_iter()
+                .map(HubComment::read)
+                .collect::<Result<_, _>>()?;
+            let end = match forge {
+                Forge::Forgejo => End::Last,
+                _ => End::Paged,
+            };
+            (items, listed, end)
         }
     };
-    Ok(Some(comment))
+    Ok(Page { items, listed, end })
 }
 
 impl Repository {

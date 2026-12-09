@@ -60,6 +60,11 @@ pub struct Listed<T> {
 }
 
 impl<T> Listed<T> {
+    /// What was found: `items`, all the forge lists where `whole`.
+    pub(crate) const fn new(items: Vec<T>, whole: bool) -> Self {
+        Self { items, whole }
+    }
+
     /// The items.
     #[must_use]
     pub fn items(&self) -> &[T] {
