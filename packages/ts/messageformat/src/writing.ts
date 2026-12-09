@@ -65,6 +65,9 @@ interface Found {
     from: string[];
 }
 
+/** Why a call has no answer: a function's own error, or the bound on calls, the formatter's. */
+type Unanswered = FunctionErrorKind | 'too_many_calls';
+
 function found(value?: Resolved, errors: MessageError[] = []): Found {
     return { value, id: undefined, direction: undefined, directed: false, errors, from: [] };
 }
@@ -73,8 +76,8 @@ function found(value?: Resolved, errors: MessageError[] = []): Found {
 function builtin(
     name: string,
     call: Called,
-    others: (name: string, call: Called) => Resolved | FunctionErrorKind | undefined,
-): Resolved | FunctionErrorKind {
+    others: (name: string, call: Called) => Resolved | Unanswered | undefined,
+): Resolved | Unanswered {
     switch (name) {
         case 'string':
             return string(call);
@@ -351,7 +354,7 @@ export class Writing {
      * The application's functions, each call of them counted, whether or not there is one of the
      * name, and none made once {@link MOST_CALLS} were.
      */
-    readonly #others = (name: string, call: Called): Resolved | FunctionErrorKind | undefined => {
+    readonly #others = (name: string, call: Called): Resolved | Unanswered | undefined => {
         if (this.#calls >= MOST_CALLS) {
             return 'too_many_calls';
         }

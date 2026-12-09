@@ -15,8 +15,11 @@ export type Value = number | bigint | string | MessageNumber | readonly string[]
 /** Which way a text is read. */
 export type Direction = 'ltr' | 'rtl';
 
-/** A kind of error a function may answer with: any but `syntax_error`, which is the reader's alone. */
-export type FunctionErrorKind = Exclude<ErrorKind, 'syntax_error'>;
+/**
+ * A kind of error a function may answer with: any but `syntax_error`, which is the reader's alone,
+ * and `too_many_calls`, which is the formatter's.
+ */
+export type FunctionErrorKind = Exclude<ErrorKind, 'syntax_error' | 'too_many_calls'>;
 
 /** A value as a function is given it: what the function before it resolved to. */
 export interface Operand {

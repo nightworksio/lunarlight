@@ -46,9 +46,15 @@ const WORDS: Readonly<Record<Exclude<ErrorKind, 'syntax_error'>, string>> = {
     too_many_calls: "the message calls the application's functions over 64 times",
 };
 
-/** The kinds a function may answer with: every one but a syntax error, which is the reader's alone. */
-export function isFunctionKind(name: string): name is Exclude<ErrorKind, 'syntax_error'> {
-    return Object.hasOwn(WORDS, name);
+/**
+ * The kinds a function may answer with: every one but a syntax error, which is the reader's alone,
+ * and too many calls, which is the formatter's, as a function that answered it would read as the
+ * bound on calls.
+ */
+export function isFunctionKind(
+    name: string,
+): name is Exclude<ErrorKind, 'syntax_error' | 'too_many_calls'> {
+    return name !== 'too_many_calls' && Object.hasOwn(WORDS, name);
 }
 
 /** What it means that a message was written with errors. */

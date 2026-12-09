@@ -273,6 +273,12 @@ describe('an answer that is none is thrown once the message is written', () => {
             RangeError,
             'syntax_error is no kind of error a function gives',
         ],
+        [
+            'too many calls',
+            'too_many_calls',
+            RangeError,
+            'too_many_calls is no kind of error a function gives',
+        ],
         ['no value', { text: 'x' }, TypeError, 'a function resolves to a value'],
         [
             'a value of null',
