@@ -80,6 +80,16 @@ Algorithm::fromHttp('rsa-pss-sha512')?->key(); // KeyKind::Rsa
   constants do: `SALT_LENGTH`, `FEWEST_RECORD_BYTES`, `PUSH_RECORD_SIZE`
   and `MOST_PUSH_BYTES`. Agreeing a secret and sealing a push message with
   them are `nightworksio/lunarlight-crypto-rustcrypto`'s.
+- `VapidKey` is an application server's VAPID key (RFC 8292): a key on
+  P-256 read from any form `PrivateKey` reads, with the public point it
+  carries, or from the base64url pair a Web Push library hands out.
+  `applicationServerKey` is the point a browser subscribes with. `Subject`
+  is the `mailto:` or `https:` contact a token names, `Claims` the push
+  service's origin, an expiry counted from the time the caller's clock
+  gives, a second to a day later, and the contact. `Vapid::token` signs
+  them with ES256 through a callable and `Vapid::authorization` writes the
+  `vapid t=…, k=…` value; both are secrets. `VapidError` names each
+  refusal: `curve`, `unpaired`, `subject`, `audience` or `lifetime`.
 - `KeyError` says why a key is refused, by the kind every language names
   it with: `armour`, `encoding`, `json`, `unsupported`, `invalid` or
   `too_large`. It names the secret, never the key. `CryptoError` says why
@@ -93,8 +103,8 @@ Every reader is bounded, as the crate's is: a key is read from at most
 32 KiB of DER or 64 KiB of text, and an RSA modulus is at most 16384 bits.
 
 The answers are those of `vectors/crypto/algorithm/`, `key/`, `ecdsa/`,
-`jwk-set/` and `jws/`;
-the Ed25519 cases of `verify/` are the adapter's, which its own runner
+`jwk-set/`, `jws/`, `vapid/key/` and `vapid/subject/`; the Ed25519 cases
+of `verify/` and VAPID's tokens are the adapter's, which its own runner
 asks. Signing and
 checking with RSA, ECDSA and HMAC, sealing and the sealed box are the ports
 of the crate, whose implementations are Rust's.

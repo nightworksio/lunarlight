@@ -210,6 +210,29 @@ final readonly class PrivateKey implements JsonSerializable, Stringable
         return $this->secret->name === null ? Secret::of($seed) : Secret::named($this->secret->name, $seed);
     }
 
+    /**
+     * @internal The public point an EC key carries beside its private value, as RFC 5915 tags it
+     * `[1]`, and nothing where it carries none or is a key of another kind. It was read as a point
+     * on the key's curve when the key was, so it is one.
+     */
+    public function ecPoint(): ?string
+    {
+        if ($this->kind->curve() === null) {
+            return null;
+        }
+        // The kind was read from this structure, so each part of it is where it was then.
+        $info = new Der(Der::whole($this->secret->expose(), Der::SEQUENCE) ?? '');
+        $info->version();
+        $info->element(Der::SEQUENCE);
+        $key = new Der(Der::whole($info->element(Der::OCTET_STRING) ?? '', Der::SEQUENCE) ?? '');
+        $key->version();
+        $key->element(Der::OCTET_STRING);
+        $key->optional(Der::CONTEXT_0);
+        $public = $key->optional(Der::CONTEXT_1);
+
+        return $public === null ? null : Der::bits(Der::whole($public, Der::BIT_STRING));
+    }
+
     /** The key as a `PRIVATE KEY` PEM block, a secret named as the key is. */
     public function toPem(): Secret
     {

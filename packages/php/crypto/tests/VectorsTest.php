@@ -15,6 +15,9 @@ use Lunarlight\Crypto\KeyError;
 use Lunarlight\Crypto\PrivateKey;
 use Lunarlight\Crypto\PublicKey;
 use Lunarlight\Crypto\SharedKey;
+use Lunarlight\Crypto\Subject;
+use Lunarlight\Crypto\VapidError;
+use Lunarlight\Crypto\VapidKey;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tools\Input;
 use Lunarlight\Tools\Vector;
@@ -25,12 +28,12 @@ use RuntimeException;
 use stdClass;
 
 /**
- * Each vector of `vectors/crypto/algorithm/`, `key/`, `ecdsa/`, `jwk-set/` and `jws/`, answered as
- * the Rust crate's
- * `tests/vectors.rs` describes them. Signing, sealing and every check of a signature are the
- * ports': the Ed25519 cases of `verify/`, the agreement, the push messages and the coding are
- * answered by `nightworksio/lunarlight-crypto-rustcrypto`'s own runner, as the Rust adapter
- * answers them for the core crate. A case of any other kind is refused rather than answered as one
+ * Each vector of `vectors/crypto/algorithm/`, `key/`, `ecdsa/`, `jwk-set/`, `jws/`, `vapid/key/`
+ * and `vapid/subject/`, answered as the Rust crate's `tests/vectors.rs` describes them. Signing,
+ * sealing and every check of a signature are the ports': the Ed25519 cases of `verify/`, the
+ * agreement, the push messages, the coding and VAPID's tokens are answered by
+ * `nightworksio/lunarlight-crypto-rustcrypto`'s own runner, as the Rust adapter answers them for
+ * the core crate. A case of any other kind is refused rather than answered as one
  * it resembles.
  *
  * Where a private key is read, its public half is worked out by OpenSSL, as the Rust runner has
@@ -61,7 +64,9 @@ final class VectorsTest extends VectorsTestCase
             || str_starts_with($case, 'key/')
             || str_starts_with($case, 'ecdsa/')
             || str_starts_with($case, 'jwk-set/')
-            || str_starts_with($case, 'jws/');
+            || str_starts_with($case, 'jws/')
+            || str_starts_with($case, 'vapid/key/')
+            || str_starts_with($case, 'vapid/subject/');
     }
 
     #[Override]
@@ -77,7 +82,7 @@ final class VectorsTest extends VectorsTestCase
         $cases = array_keys(self::vectors());
         foreach ([
             'algorithm/jws/', 'algorithm/http/', 'key/public/', 'key/private/', 'key/takes/', 'ecdsa/from-der/',
-            'ecdsa/to-der/', 'jwk-set/', 'jws/',
+            'ecdsa/to-der/', 'jwk-set/', 'jws/', 'vapid/key/', 'vapid/subject/',
         ] as $part) {
             self::assertNotEmpty(
                 array_filter($cases, static fn(string $case): bool => str_starts_with($case, $part)),
@@ -106,9 +111,11 @@ final class VectorsTest extends VectorsTestCase
                 ),
                 str_starts_with($this->case, 'jwk-set/') => self::set($input),
                 str_starts_with($this->case, 'jws/') => self::token($input),
+                str_starts_with($this->case, 'vapid/key/') => self::vapid($input),
+                str_starts_with($this->case, 'vapid/subject/') => Subject::of($input->text('subject'))->text,
                 default => throw new LogicException("no case of {$this->case} is answered here"),
             }];
-        } catch (KeyError|JwsError $error) {
+        } catch (KeyError|JwsError|VapidError $error) {
             return ['error' => $error->kind];
         }
     }
@@ -247,6 +254,31 @@ final class VectorsTest extends VectorsTestCase
     /** @return array<string, string> */
     private static function private(Input $input): array
     {
+        $key = self::privateKey($input);
+        // The key is the same key once it is written in its armour and read again.
+        self::assertTrue(PrivateKey::fromPem($key->toPem())->exposePkcs8()->sameAs($key->exposePkcs8()));
+
+        return ['kind' => $key->kind()->name(), 'public' => self::half($key)->toJwk()];
+    }
+
+    /** The application server key a vector writes, as its `applicationServerKey`. */
+    private static function vapid(Input $input): string
+    {
+        if ($input->text('form') === 'pair') {
+            $written = $input->object('written');
+            $key = VapidKey::fromBase64Url($written->text('public'), Secret::of($written->text('private')));
+        } else {
+            $key = VapidKey::of(self::privateKey($input));
+        }
+        // A key is the same key once its private half is read again.
+        self::assertTrue(VapidKey::of($key->private())->public()->equals($key->public()));
+
+        return $key->applicationServerKey();
+    }
+
+    /** The private key a vector writes in one of the forms a key is read from. */
+    private static function privateKey(Input $input): PrivateKey
+    {
         $form = $input->text('form');
         if ($form === 'pem') {
             $written = $input->object('written');
@@ -265,10 +297,8 @@ final class VectorsTest extends VectorsTestCase
                 default => throw new RuntimeException('no form of a private key'),
             };
         }
-        // The key is the same key once it is written in its armour and read again.
-        self::assertTrue(PrivateKey::fromPem($key->toPem())->exposePkcs8()->sameAs($key->exposePkcs8()));
 
-        return ['kind' => $key->kind()->name(), 'public' => self::half($key)->toJwk()];
+        return $key;
     }
 
     /** The public half of `key`, as OpenSSL works it out. */
