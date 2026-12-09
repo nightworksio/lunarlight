@@ -53,7 +53,9 @@ fn valid(schema: &Value, value: &Value) -> bool {
         "type" => match rule.as_str().expect("a type is named") {
             "object" => value.is_object(),
             "string" => value.is_string(),
-            "integer" => value.is_i64() || value.is_u64(),
+            // JSON Schema's integer is any number whose fraction is zero,
+            // `1.0` and `1e2` among them, whatever its text.
+            "integer" => value.as_f64().is_some_and(|number| number.fract() == 0.0),
             other => panic!("the validator knows no type {other}"),
         },
         "required" => rule
@@ -83,8 +85,8 @@ fn valid(schema: &Value, value: &Value) -> bool {
         }),
         "not" => !valid(rule, value),
         "minimum" => value
-            .as_i64()
-            .is_none_or(|number| number >= rule.as_i64().expect("a minimum")),
+            .as_f64()
+            .is_none_or(|number| number >= rule.as_f64().expect("a minimum")),
         "oneOf" => {
             rule.as_array()
                 .expect("oneOf is a list")
@@ -291,6 +293,50 @@ fn the_schema_refuses_what_the_rule_refuses() {
         let ruled = vectors::problems(&TABLE, "webhook", "a", text).is_empty();
         assert_eq!(ruled, *good, "the rule over {text}");
         assert_eq!(valid(&schema, &vector), *good, "the schema over {text}");
+    }
+}
+
+/// What the rule refuses and no JSON Schema can: a whole number written
+/// with a fraction or an exponent, which JSON Schema's data model holds as
+/// the same number as the integer, and PHP and Rust read as a float that
+/// is not equal to it. The schema's description says so, and this keeps
+/// the list of such files to the one form.
+const GAPS: &[&str] = &[
+    r#"{ "component": "webhook", "case": "a", "input": {}, "expect": { "error": "value", "at": 1.0 } }"#,
+    r#"{ "component": "webhook", "case": "a", "input": {}, "expect": { "error": "value", "at": 1e2 } }"#,
+];
+
+#[test]
+fn a_whole_number_written_as_a_float_is_the_one_gap_between_the_rule_and_the_schema() {
+    let schema = schema();
+    for text in GAPS {
+        let vector: Value = serde_json::from_str(text).expect("a case is JSON");
+        assert!(
+            !vectors::problems(&TABLE, "webhook", "a", text).is_empty(),
+            "the rule refuses {text}"
+        );
+        assert!(valid(&schema, &vector), "JSON Schema accepts {text}");
+    }
+    let description =
+        schema["properties"]["expect"]["oneOf"][1]["additionalProperties"]["description"]
+            .as_str()
+            .expect("the place is described");
+    assert!(
+        description.contains("never `3.0`"),
+        "the schema says what it cannot hold: {description}"
+    );
+}
+
+#[test]
+fn an_integer_is_a_number_whose_fraction_is_zero() {
+    let integer = serde_json::json!({ "type": "integer", "minimum": 0 });
+    for number in ["0", "3", "3.0", "1e2", "18446744073709551615"] {
+        let value: Value = serde_json::from_str(number).expect("a number");
+        assert!(valid(&integer, &value), "{number}");
+    }
+    for number in ["1.5", "-1", "-1.0", "\"3\""] {
+        let value: Value = serde_json::from_str(number).expect("a value");
+        assert!(!valid(&integer, &value), "{number}");
     }
 }
 

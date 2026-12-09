@@ -47,7 +47,7 @@
             }
           },
           "additionalProperties": {
-            "description": "A place the refusal is about, under a key the component's shape names, such as `schedule`'s `field` or a byte offset `at`: a word or a whole number, never a part of the input.",
+            "description": "A place the refusal is about, under a key the component's shape names, such as `schedule`'s `field` or a byte offset `at`: a word or a whole number, never a part of the input. A whole number is written without a fraction or an exponent, `3` and never `3.0`: JSON Schema holds the two as one number and cannot refuse the second, and `lunarlight-arch` does, because PHP and Rust read it as a float that is not equal to `3`.",
             "oneOf": [
               { "type": "string", "minLength": 1 },
               { "type": "integer", "minimum": 0 }

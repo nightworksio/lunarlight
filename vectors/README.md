@@ -146,7 +146,10 @@ lists its kinds.
 Where every implementation's refusal names what it is about, the vector
 expects that too, beside the kind: each place under a `snake_case` key the
 component's shape names, as a word or a whole number, never a part of the
-input. `schedule` names the field of an expression,
+input. A whole number is written without a fraction or an exponent, `3`
+and never `3.0`, which PHP and Rust read as a float that is not equal to
+`3`; `lunarlight-arch` refuses the second, and the schema, to which the
+two are one number, cannot. `schedule` names the field of an expression,
 `{ "error": "out_of_bounds", "field": "hour" }`, where its error is about
 one, and its README or runner says which kinds are.
 
