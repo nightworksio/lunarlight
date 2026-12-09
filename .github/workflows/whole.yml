@@ -107,8 +107,8 @@ jobs:
   # minute or two to build and test, so they are dealt over 128 shards of
   # about 135 each, a shard given nearly the six hours a hosted job may run.
   # A night has eighteen or nineteen of them, all at once. A shard is
-  # ci.yml's mutants-shard, on a disk cleared the same way, and any missed
-  # mutant fails it.
+  # the mutants action, as ci.yml's mutants-shard is, and any missed mutant
+  # fails it.
   mutants-whole:
     name: mutants whole ${{ matrix.shard }}
     needs: plan
@@ -129,23 +129,8 @@ jobs:
         with:
           kind: mutants
           target: ""
-      - name: Free the disk of the toolchains no step here uses
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
-            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/share/powershell
-          df -h /
-      - run: .github/scripts/install-tool.sh cargo-nextest
-      - run: .github/scripts/install-tool.sh cargo-mutants
-      # The run is ended well before the job is, so that what it found is
-      # uploaded either way.
-      - timeout-minutes: 340
-        env:
-          SHARD: ${{ matrix.shard }}
-          SHARDS: ${{ needs.plan.outputs.total }}
-        run: .github/scripts/mutants.sh --in-place --shard "${SHARD}/${SHARDS}" --sharding round-robin
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+      - uses: ./.github/actions/mutants # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
-          name: mutants-${{ matrix.shard }}
-          path: mutants.out
-          retention-days: 7
+          shard: ${{ matrix.shard }}
+          shards: ${{ needs.plan.outputs.total }}
+          minutes: 340

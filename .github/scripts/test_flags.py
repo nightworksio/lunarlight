@@ -19,7 +19,7 @@ OPTIONS = {
 class Reading(unittest.TestCase):
     def test_every_workflow_that_mutates_is_read_with_a_shard_named(self):
         found = dict(flags.mutant_sets(flags.ROOT))
-        self.assertEqual(sorted(found), ["ci.yml", "whole.yml"])
+        self.assertEqual(sorted(found), [".github/actions/mutants/action.yml"])
         for argv in found.values():
             self.assertIn("--in-place", argv)
             self.assertEqual(argv[argv.index("--shard") + 1], "0/8")

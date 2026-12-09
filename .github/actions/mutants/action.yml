@@ -1,0 +1,53 @@
+# One shard of the workspace's mutants, for ci.yml's mutants-shard and
+# whole.yml's mutants-whole. A public repository's hosted runner has 14 GB
+# of disk free, and one that runs out of it stops answering and leaves
+# nothing, so the shard builds and tests one mutant at a time, in place, in
+# the one target directory, on a disk cleared of the toolchains no step here
+# uses. The run is ended after `minutes`, well before the job is, so that
+# what it found is uploaded either way, and any missed mutant, or one whose
+# tests time out, fails it (mutants.sh).
+name: mutants
+description: One shard of the workspace's mutants, tested in place and kept as an artifact
+inputs:
+  shard:
+    description: The shard's index
+    required: true
+  shards:
+    description: How many shards the mutants are dealt over
+    required: true
+  minutes:
+    description: How long the run may take
+    required: true
+  event:
+    description: The event mutants.sh reads its scope from, or everything
+    default: everything
+  base:
+    description: The commit a push's or a pull request's mutants start from
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Free the disk of the toolchains no step here uses
+      shell: bash
+      run: |
+        sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+          /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/share/powershell
+        df -h /
+    - shell: bash
+      run: .github/scripts/install-tool.sh cargo-nextest
+    - shell: bash
+      run: .github/scripts/install-tool.sh cargo-mutants
+    - shell: bash
+      env:
+        EVENT: ${{ inputs.event }}
+        BASE: ${{ inputs.base }}
+        SHARD: ${{ inputs.shard }}
+        SHARDS: ${{ inputs.shards }}
+        MINUTES: ${{ inputs.minutes }}
+      run: timeout --kill-after=60 "${MINUTES}m" .github/scripts/mutants.sh --in-place --shard "${SHARD}/${SHARDS}" --sharding round-robin
+    - if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: mutants-${{ inputs.shard }}
+        path: mutants.out
+        retention-days: 7

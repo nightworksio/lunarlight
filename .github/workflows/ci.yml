@@ -837,14 +837,8 @@ jobs:
   # mutants it brings; a push is kept under about 400, which eight shards
   # test within their time.
   #
-  # A public repository's hosted runner has four cores, 16 GB of memory and
-  # 14 GB of disk free, and one that runs out of any of them stops answering
-  # and leaves nothing. The disk runs out first: a copy of the tree and its
-  # target directory for each mutant built at once does not fit. So a shard
-  # builds and tests one mutant at a time, in place, in the one target
-  # directory, on a disk cleared of the toolchains no step here uses. The run
-  # is ended well before the job is, so that what it found is uploaded either
-  # way.
+  # A shard is the mutants action, which says how it is run on a hosted
+  # runner's disk.
   mutants-shard:
     name: mutants shard ${{ matrix.shard }}
     needs: bases
@@ -865,26 +859,13 @@ jobs:
         with:
           kind: mutants
           target: ""
-      - name: Free the disk of the toolchains no step here uses
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
-            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/share/powershell
-          df -h /
-      - run: .github/scripts/install-tool.sh cargo-nextest
-      - run: .github/scripts/install-tool.sh cargo-mutants
-      - timeout-minutes: 75
-        env:
-          EVENT: ${{ needs.bases.outputs.mutants && github.event_name || 'everything' }}
-          BASE: ${{ needs.bases.outputs.mutants }}
-          SHARD: ${{ matrix.shard }}
-          SHARDS: ${{ strategy.job-total }}
-        run: .github/scripts/mutants.sh --in-place --shard "${SHARD}/${SHARDS}" --sharding round-robin
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+      - uses: ./.github/actions/mutants # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
-          name: mutants-${{ matrix.shard }}
-          path: mutants.out
-          retention-days: 7
+          shard: ${{ matrix.shard }}
+          shards: ${{ strategy.job-total }}
+          minutes: 75
+          event: ${{ needs.bases.outputs.mutants && github.event_name || 'everything' }}
+          base: ${{ needs.bases.outputs.mutants }}
       - *save
 
   mutants:
