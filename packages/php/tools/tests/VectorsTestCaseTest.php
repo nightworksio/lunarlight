@@ -15,6 +15,11 @@ final class VectorsTestCaseTest extends TestCase
         self::assertSame(Vector::paths('redact'), Runner::vectors());
     }
 
+    public function testARunnerThatRunsNoCaseHasNoKind(): void
+    {
+        self::assertSame('', new Runner('testTheVectorIsAnswered')->kindOfItsCase());
+    }
+
     public function testAVectorIsAnsweredAndAllOfItRead(): void
     {
         self::assertNull(self::failure('{"input": {"text": "a"}, "expect": {"ok": "a"}}'));

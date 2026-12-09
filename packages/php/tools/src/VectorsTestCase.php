@@ -30,6 +30,17 @@ abstract class VectorsTestCase extends TestCase
         return Vector::paths(static::COMPONENT);
     }
 
+    /**
+     * The first directory of the case this test runs, which says what kind of case it is where
+     * the component's kinds are told by directories.
+     */
+    protected function kind(): string
+    {
+        $path = $this->providedData()[0] ?? null;
+
+        return Vector::kindOf(static::COMPONENT, \is_string($path) ? $path : '');
+    }
+
     #[DataProvider('vectors')]
     public function testTheVectorIsAnswered(string $path): void
     {

@@ -11,7 +11,6 @@ use Lunarlight\Codegen\Place;
 use Lunarlight\Codegen\Quote;
 use Lunarlight\Codegen\Style;
 use Lunarlight\Codegen\Writer;
-use Lunarlight\Tools\Files;
 use Lunarlight\Tools\Input;
 use Lunarlight\Tools\VectorsTestCase;
 use Override;
@@ -66,15 +65,6 @@ final class VectorsTest extends VectorsTestCase
                 self::assertStringStartsWith('a step is one call of line, open', $refused->getMessage());
             }
         }
-    }
-
-    /** The first directory of the case this test runs, which says what kind of case it is. */
-    private function kind(): string
-    {
-        $path = $this->providedData()[0] ?? null;
-        $below = substr(\is_string($path) ? $path : '', \strlen(Files::repository('vectors/codegen')) + 1);
-
-        return explode('/', $below)[0];
     }
 
     private static function language(Input $input): Language

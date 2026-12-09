@@ -105,6 +105,16 @@ final class VectorTest extends TestCase
         }
     }
 
+    public function testTheKindOfAVectorIsTheFirstDirectoryOfItsCase(): void
+    {
+        $redact = Files::repository('vectors/redact');
+        self::assertSame('keys', Vector::kindOf('redact', "{$redact}/keys/sets/a.json"));
+        self::assertSame('keys', Vector::kindOf('redact', "{$redact}/keys/a.json"));
+        self::assertSame('a.json', Vector::kindOf('redact', "{$redact}/a.json"));
+        self::assertSame('', Vector::kindOf('redact', Files::repository('vectors/redaction/keys/a.json')));
+        self::assertSame('', Vector::kindOf('redact', '/elsewhere/keys/a.json'));
+    }
+
     public function testTheConstantsOfARustFileAreRead(): void
     {
         $path = 'crates/lunarlight-redact/src/fields.rs';

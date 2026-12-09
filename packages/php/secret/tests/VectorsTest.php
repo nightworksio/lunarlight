@@ -24,12 +24,4 @@ final class VectorsTest extends VectorsTestCase
             default => throw new RuntimeException("no kind of case {$this->kind()}"),
         };
     }
-
-    /** The first directory of the case this test runs, which says what kind of case it is. */
-    private function kind(): string
-    {
-        $path = $this->providedData()[0] ?? null;
-
-        return \is_string($path) ? basename(\dirname($path)) : '';
-    }
 }

@@ -45,14 +45,6 @@ final class VectorsTest extends VectorsTestCase
         }];
     }
 
-    /** The first directory of the case this test runs, which names its platform. */
-    private function kind(): string
-    {
-        $path = $this->providedData()[0] ?? null;
-
-        return \is_string($path) ? basename(\dirname($path)) : '';
-    }
-
     private static function number(mixed $value): int
     {
         return \is_int($value) ? $value : throw new RuntimeException('a draw is no number');

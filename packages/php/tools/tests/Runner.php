@@ -16,4 +16,10 @@ final class Runner extends VectorsTestCase
     {
         return ['ok' => $input->text('text')];
     }
+
+    /** The kind of the case it runs, which a package's runner asks itself. */
+    public function kindOfItsCase(): string
+    {
+        return $this->kind();
+    }
 }

@@ -20,6 +20,18 @@ final readonly class Vector
     ) {}
 
     /**
+     * The kind of the vector of `component` at `path`, where the component's kinds are told by
+     * directories: the first directory of its case. Nothing where the path is not below the
+     * component's vectors.
+     */
+    public static function kindOf(string $component, string $path): string
+    {
+        $directory = Files::repository("vectors/{$component}") . '/';
+
+        return str_starts_with($path, $directory) ? explode('/', substr($path, \strlen($directory)))[0] : '';
+    }
+
+    /**
      * The path of every vector of `component`, by its case. The whole directory
      * is read, so a vector cannot be passed over for not being listed.
      *
