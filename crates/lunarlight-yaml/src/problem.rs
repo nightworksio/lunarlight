@@ -12,9 +12,11 @@ const LARGER: &str = file::larger(Held::ReadAndWritten);
 /// What a text that is YAML, and more than this reader takes, is.
 const BEYOND: &str = "The YAML says more than this application reads.";
 
-impl Explain for Error {
+/// A text refused for this reason, explained without the place: what a
+/// component that reads YAML through this crate hands its refusal to.
+impl Explain for Kind {
     fn explain(&self, code: Code) -> Problem {
-        let (what, means, todo) = match self.reason() {
+        let (what, means, todo) = match self {
             Kind::Syntax => ("The YAML cannot be read.", UNREAD, REPAIR),
             Kind::Empty => (
                 "The YAML holds no document.",
@@ -77,6 +79,12 @@ impl Explain for Error {
             ),
         };
         Problem::new(code, what, means, todo).with_detail(&self.to_string())
+    }
+}
+
+impl Explain for Error {
+    fn explain(&self, code: Code) -> Problem {
+        self.reason().explain(code).with_detail(&self.to_string())
     }
 }
 
@@ -291,5 +299,17 @@ mod tests {
     fn the_detail_is_the_line_and_the_kind() {
         let problem = refused("a: 1\na: 2\n", &Options::new()).explain(NO_FILE);
         assert_eq!(problem.detail(), Some("line 2: a mapping has a key twice"));
+    }
+
+    #[test]
+    fn a_reason_alone_is_explained_as_its_error_is_with_no_place() {
+        let error = refused("a: 1\na: 2\n", &Options::new());
+        let alone = error.reason().explain(NO_FILE);
+        let placed = error.explain(NO_FILE);
+        assert_eq!(
+            (alone.what(), alone.means(), alone.todo()),
+            (placed.what(), placed.means(), placed.todo())
+        );
+        assert_eq!(alone.detail(), Some("a mapping has a key twice"));
     }
 }
