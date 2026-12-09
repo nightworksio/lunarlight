@@ -53,7 +53,9 @@ marker.check(written.replace('value', 'mine')).standing; // 'changed'
   a hundred thousand by default, and hold what a YAML file is read within.
 - A `ConfigError` names its reason, `kind`, by the word every language uses:
   `too_large` or `too_many_lines` with the `limit` passed, `line_break`,
-  `key`, `path`, `marks` or `body`, or the yaml package's own kind. It says
+  `key`, `path`, `marks`, `body` or `unclosed`, where a `.env` value would
+  close a quote an earlier setting leaves open, or the yaml package's own
+  kind. It says
   the byte of UTF-8, `at`, and the line where the file is the reason, and
   never quotes the file.
 
