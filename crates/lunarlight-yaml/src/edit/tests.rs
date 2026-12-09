@@ -186,6 +186,15 @@ fn a_value_written_as_nothing_with_no_place_after_it_is_refused() {
         Err("no_path")
     );
     assert_eq!(set_in("{a}\n", "a", Scalar::Integer(1)), Err("no_path"));
+    // The next key begins with a `:` that is no indicator.
+    assert_eq!(
+        set_in("? a\n:b: 1\n", "a", Scalar::Bool(true)),
+        Err("no_path")
+    );
+    assert_eq!(
+        set_in("? a\r\n:b *b:", "a", Scalar::Bool(true)),
+        Err("no_path")
+    );
     assert_eq!(set_in("---\n", "", Scalar::Integer(1)), Err("no_path"));
     assert_eq!(
         set_in("--- \n...\n", "", Scalar::Integer(1)),

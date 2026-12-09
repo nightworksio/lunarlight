@@ -584,9 +584,14 @@ fn replaced(text: &str, target: &Target, value: Scalar<'_>) -> Result<String, Er
     let (start, end, spelled) = if nothing {
         // The parser places a value of a mapping written as nothing at its
         // key's `:`, white space before the `:` or not, so it is written
-        // after the `:`, a space before it.
+        // after the `:`, a space before it. A value whose key has no `:`
+        // is placed at whatever comes next, which can be a `:` that begins
+        // a plain scalar, as `:a` does after `?` alone on its line: that
+        // `:` is no key's, and writing after it would change the scalar.
         let rest = text.get(target.start..).unwrap_or_default();
-        let colon = rest.starts_with(':');
+        let colon = rest
+            .strip_prefix(':')
+            .is_some_and(|after| ends_nothing(after, target.flow));
         let start = match (target.member, colon) {
             (true, true) => target.start.saturating_add(1),
             (false, _) => after_dash(text, target.start)
@@ -610,6 +615,17 @@ fn replaced(text: &str, target: &Target, value: Scalar<'_>) -> Result<String, Er
     let before = text.get(..start).unwrap_or_default();
     let after = text.get(end..).unwrap_or_default();
     Ok(format!("{before}{spelled}{after}"))
+}
+
+/// Whether a value written as nothing ends where `after` begins: at white
+/// space, a line end or the end of the text, or, in a flow collection, at
+/// `,`, `]` or `}`. A `:` before anything else begins a plain scalar.
+fn ends_nothing(after: &str, flow: bool) -> bool {
+    match after.chars().next() {
+        None | Some(' ' | '\t' | '\r' | '\n') => true,
+        Some(',' | ']' | '}') => flow,
+        Some(_) => false,
+    }
 }
 
 /// Where an item written as nothing at `start` is written: there, or, where

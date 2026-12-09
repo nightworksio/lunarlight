@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/an-explicit-key-with-no-value-before-a-key-that-begins-with-a-colon",
+  "input": {
+    "text": "? a\r\n:b *b:",
+    "path": [
+      "a"
+    ],
+    "value": true
+  },
+  "expect": {
+    "error": "no_path"
+  }
+}
