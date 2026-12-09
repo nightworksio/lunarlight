@@ -74,6 +74,10 @@ for runner in crates/lunarlight-*/tests/vectors.rs; do
   run "rust ${component}" cargo nextest run --locked -p "$crate" --all-features --test vectors
 done
 
+# The bridge answers every vector of the engines it carries through its
+# surface of JSON and bytes, as every binding over it hands them across.
+run "bindings/bridge" cargo nextest run --locked -p lunarlight-bridge --all-features --test vectors
+
 for manifest in packages/php/*/composer.json; do
   [[ -f "$manifest" ]] || continue
   package="$(dirname "$manifest")"
