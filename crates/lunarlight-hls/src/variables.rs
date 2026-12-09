@@ -22,6 +22,7 @@
 //! bytes every reference adds are counted together against
 //! [`Limits::expanded`](crate::Limits::expanded).
 
+use lunarlight_http::percent;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt;
@@ -200,24 +201,7 @@ pub(crate) fn query_parameter(address: &str, name: &str) -> Result<String, Unque
 /// `text` percent-decoded, or `None` where a `%` is not followed by two
 /// hexadecimal digits or the bytes are not UTF-8.
 fn decoded(text: &str) -> Option<String> {
-    let bytes = text.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut place = 0_usize;
-    while let Some(&byte) = bytes.get(place) {
-        if byte == b'%' {
-            let digits = bytes.get(place.saturating_add(1)..place.saturating_add(3))?;
-            let text = std::str::from_utf8(digits).ok()?;
-            if !digits.iter().all(u8::is_ascii_hexdigit) {
-                return None;
-            }
-            out.push(u8::from_str_radix(text, 16).ok()?);
-            place = place.saturating_add(3);
-        } else {
-            out.push(byte);
-            place = place.saturating_add(1);
-        }
-    }
-    String::from_utf8(out).ok()
+    percent::decode_text(text).ok()
 }
 
 #[cfg(test)]
