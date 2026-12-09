@@ -765,6 +765,7 @@ version = "0.0.0"
 dependencies = [
  "jiff",
  "lunarlight-http",
+ "lunarlight-named",
  "lunarlight-secret",
  "serde",
  "serde_json",
@@ -961,6 +962,7 @@ dependencies = [
  "base64",
  "jiff",
  "lunarlight-clock",
+ "lunarlight-http",
  "lunarlight-secret",
  "regex",
  "serde",

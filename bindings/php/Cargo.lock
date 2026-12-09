@@ -1231,6 +1231,7 @@ dependencies = [
  "base64 0.22.1",
  "jiff",
  "lunarlight-clock",
+ "lunarlight-http",
  "lunarlight-secret",
  "regex",
  "serde",

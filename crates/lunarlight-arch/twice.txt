@@ -51,7 +51,6 @@ crates/lunarlight-shown/src/lib.rs:tests::<Room as Write>::write_str
 
 # Not in Q13: each closed set of names finds one by its name the same way;
 # `lunarlight_named::named!` writes it, and each set takes it.
-crates/lunarlight-forge/src/api.rs:Forge::named
 crates/lunarlight-messageformat/src/plural.rs:Category::named
 crates/lunarlight-named/src/lib.rs:set::named
 crates/lunarlight-signature/src/cavage.rs:Named::from_name
