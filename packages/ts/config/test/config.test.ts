@@ -183,6 +183,33 @@ describe('regions', () => {
         expect(refusal(() => regions.put('', '', '')).kind).toBe('key');
         expect(refusal(() => new Regions('a', 'b', 'c\n')).kind).toBe('marks');
         expect(new Regions('a', 'b').note).toBe('');
+        expect(new Regions('a', 'b').limits).toEqual({});
+    });
+
+    test('take out every region in one pass as taking them out one by one would', () => {
+        const regions = new Regions('> ', '< ');
+        const pieces = ['> a', '> b', '< a', '< b', '', 'x', '\r'];
+        let arrangements = [''];
+        for (let round = 0; round < 4; round++) {
+            arrangements = [
+                ...new Set([
+                    ...arrangements,
+                    ...arrangements.flatMap((text) => pieces.map((piece) => `${text}${piece}\n`)),
+                ]),
+            ];
+        }
+        for (const arrangement of arrangements) {
+            for (const ended of [arrangement, arrangement.replace(/\n$/u, '')]) {
+                // A first line no region holds keeps the line end a region is written with.
+                const text = `top\n${ended}`;
+                let again = text;
+                for (let without = regions.without(again, 'a'); without !== undefined;) {
+                    again = without;
+                    without = regions.without(again, 'a');
+                }
+                expect(regions.put(text, 'a', ''), text).toBe(regions.put(again, 'a', ''));
+            }
+        }
     });
 });
 

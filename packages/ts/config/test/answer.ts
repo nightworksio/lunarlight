@@ -45,7 +45,7 @@ function answered(input: Fields): unknown {
         case 'path':
             return path(how, rest, limits);
         case 'region':
-            return region(how, rest);
+            return region(how, rest, limits);
         case 'ours':
             return ours(how, rest);
         default:
@@ -172,7 +172,7 @@ function path(how: string | undefined, input: Fields, limits: Limits): unknown {
     return set(chosen, text(written), named, text(value), limits);
 }
 
-function region(how: string | undefined, input: Fields): unknown {
+function region(how: string | undefined, input: Fields, limits: Limits): unknown {
     const fieldsOf = fields(input, ['opens', 'closes', 'note', 'text', 'owner', 'body', 'desired']);
     const { opens, closes, note, text: written, owner, body, desired } = fieldsOf;
     const [inText, named, more] = [
@@ -180,7 +180,7 @@ function region(how: string | undefined, input: Fields): unknown {
         optional(owner) ?? '',
         optional(body ?? desired) ?? '',
     ];
-    const regions = new Regions(text(opens), text(closes), optional(note));
+    const regions = new Regions(text(opens), text(closes), optional(note), limits);
     switch (how) {
         case 'put':
             return regions.put(inText, named, more);
@@ -190,8 +190,10 @@ function region(how: string | undefined, input: Fields): unknown {
             return regions.without(inText, named) ?? null;
         case 'carried':
             return regions.carried(inText, more);
-        default:
+        case 'owners':
             return { owners: regions.owners(inText), holds: regions.holds(inText) };
+        default:
+            throw new TypeError(`no kind of region case ${String(how)}`);
     }
 }
 
