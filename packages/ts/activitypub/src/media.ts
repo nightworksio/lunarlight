@@ -45,7 +45,9 @@ export function isActivityJson(contentType: string | undefined): boolean {
                 const profile = trim(parameter);
                 return (
                     profile.startsWith('profile=') &&
-                    trimmed(profile.slice('profile='.length), /"/).split(' ').includes(STREAMS)
+                    trimmed(profile.slice('profile='.length), /"/)
+                        .split(' ')
+                        .some((uri) => uri === STREAMS)
                 );
             });
         default:
