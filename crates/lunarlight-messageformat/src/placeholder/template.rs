@@ -367,7 +367,8 @@ fn linked(text: &str, start: usize) -> Read<Option<Placeholder>> {
     if byte(text, at) != Some(b':') {
         return Ok(None);
     }
-    let from = after(at, 1);
+    // vue-i18n's tokenizer passes over tabs after the `:`.
+    let from = run(text, after(at, 1), |next| next == b'\t');
     let (key, end) = if byte(text, from) == Some(b'{') {
         match braces(text, start, from)? {
             (Braced::Literal(key), end) => (key, end),
@@ -377,10 +378,18 @@ fn linked(text: &str, start: usize) -> Read<Option<Placeholder>> {
         }
     } else {
         // As vue-i18n's tokenizer reads a key: up to a brace, an `@`, a
-        // `|`, a parenthesis or white space, with a full stop at its end.
-        let rest = text.get(from..).unwrap_or_default();
+        // `|`, a parenthesis, a space, a tab or a line feed, which its
+        // scanner also makes of a carriage return and a line feed, with a
+        // full stop at its end.
+        let rest = text.as_bytes().get(from..).unwrap_or_default();
         let length = rest
-            .find(|next: char| next.is_whitespace() || "{@|()".contains(next))
+            .iter()
+            .enumerate()
+            .position(|(offset, next)| match next {
+                b'{' | b'@' | b'|' | b'(' | b')' | b' ' | b'\t' | b'\n' => true,
+                b'\r' => rest.get(after(offset, 1)) == Some(&b'\n'),
+                _ => false,
+            })
             .unwrap_or(rest.len());
         let end = after(from, length);
         (slice(text, from..end).to_owned(), end)
