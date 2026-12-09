@@ -6,6 +6,7 @@ namespace Lunarlight\Forge;
 
 use Lunarlight\Http\Base;
 use Lunarlight\Http\BaseError;
+use Lunarlight\Http\Percent;
 use Lunarlight\Http\Plain;
 use Lunarlight\Http\Request;
 use Lunarlight\Secret\SecretText;
@@ -199,8 +200,8 @@ final readonly class Api
             throw new ForgeError(Kind::BadRepository);
         }
         $url = $this->forge === Forge::GitLab
-            ? "{$this->base}/projects/" . rawurlencode($path)
-            : "{$this->base}/repos/" . implode('/', array_map(rawurlencode(...), $names));
+            ? "{$this->base}/projects/" . Percent::encode($path)
+            : "{$this->base}/repos/" . implode('/', array_map(Percent::encode(...), $names));
 
         return new Repository($this, $path, $url);
     }

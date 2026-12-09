@@ -425,7 +425,7 @@ final readonly class Repository
             throw new ForgeError(Kind::BadName);
         }
 
-        return rawurlencode($name);
+        return Percent::encode($name);
     }
 
     /**
