@@ -32,7 +32,9 @@ const STEP = 2;
  * says is left as it is. A text written over a literal block is a literal block where one can hold
  * it there: its lines at the column the old ones stood at, the comment after its `|` kept, and the
  * chomping indicator the one that says how the text ends; where none can, it is written as a text
- * over any other scalar is, in double quotes where it holds a line end.
+ * over any other scalar is, in double quotes where it holds a line end. A folded block, after `>`,
+ * is written over as any other scalar is: it joins its lines with spaces, so a text in it would
+ * need each of its line ends written twice.
  *
  * @throws {YamlError} whatever {@link read} refuses the text for; `no_path` where a key or an index
  * on the path is not there, `mismatch` where the path steps into a scalar or names an item by what
