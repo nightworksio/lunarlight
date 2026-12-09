@@ -61,15 +61,26 @@ final class Lines
     public const string WHITE = '\x{9}-\x{D}\x{20}\x{85}\x{A0}\x{1680}\x{2000}-\x{200A}'
         . '\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}';
 
-    /** A UTF-8 character, as RFC 3629 writes one, or more. */
-    private const string UTF8 = '/\G(?:[\x00-\x7F]|[\xC2-\xDF][\x80-\xBF]|\xE0[\xA0-\xBF][\x80-\xBF]'
-        . '|[\xE1-\xEC\xEE\xEF][\x80-\xBF]{2}|\xED[\x80-\x9F][\x80-\xBF]|\xF0[\x90-\xBF][\x80-\xBF]{2}'
-        . '|[\xF1-\xF3][\x80-\xBF]{3}|\xF4[\x80-\x8F][\x80-\xBF]{2})+/';
-
-    /** `text` with Unicode's white space at its edges taken off, as Rust's `trim` takes it. */
+    /**
+     * `text` with Unicode's white space at its edges taken off, as Rust's `trim` takes it, a
+     * character at a time from each end; a text that is not UTF-8 as it is.
+     */
     public static function trimmed(#[SensitiveParameter] string $text): string
     {
-        return preg_replace('/^[' . self::WHITE . ']+|[' . self::WHITE . ']+$/u', '', $text) ?? $text;
+        if (!mb_check_encoding($text, 'UTF-8')) {
+            return $text;
+        }
+        $characters = mb_str_split($text, 1, 'UTF-8');
+        [$start, $end] = [0, \count($characters)];
+        $white = static fn(string $character): bool => preg_match('/^[' . self::WHITE . ']$/u', $character) === 1;
+        while ($start < $end && $white($characters[$start])) {
+            ++$start;
+        }
+        while ($end > $start && $white($characters[$end - 1])) {
+            --$end;
+        }
+
+        return implode('', \array_slice($characters, $start, $end - $start));
     }
 
     /** Where the line that byte `at` is on starts: past the last `\n` or `\r` before it. */
@@ -97,10 +108,9 @@ final class Lines
         if (!$read) {
             throw new ConfigError(Reason::NotUtf8);
         }
-        $at = 0;
-        while (preg_match(self::UTF8, $text, $found, 0, $at) === 1) {
-            $at += \strlen($found[0]);
-        }
+        // The text with each byte that is no part of a character made `?` is the text up to the
+        // first such byte, and differs there.
+        $at = strspn($text ^ mb_scrub($text, 'UTF-8'), "\0");
         throw new ConfigError(Reason::NotUtf8, $text, $at);
     }
 

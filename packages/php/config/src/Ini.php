@@ -146,7 +146,8 @@ final class Ini
         if ($key === '' || $section === '') {
             throw new ConfigError(Reason::Key);
         }
-        Lines::utf8($key . ($section ?? ''), false);
+        Lines::utf8($key, false);
+        Lines::utf8($section ?? '', false);
         self::utf8($value);
         $written = Qt::escaped($value) ?? throw new ConfigError(Reason::Nested);
         $entry = $this->last($section, $key);
@@ -233,8 +234,10 @@ final class Ini
         if ($section !== null && $header === null) {
             $gap = $text === '' || str_ends_with($text, $end . $end) ? '' : $end;
             $name = Qt::escapedKey($section);
-            // Qt writes the section `General` so that it is not read as the keys in no section.
-            $name = strcasecmp($name, 'general') === 0 ? '%General' : $name;
+            // A section named `General`, in any case, is written after a `%`, so that it is not read
+            // as the keys in no section; Qt writes `%General`, which reads back in that case alone,
+            // so the name keeps the case it was given.
+            $name = strcasecmp($name, 'general') === 0 ? "%{$name}" : $name;
             $at = \strlen($text);
             $line = "{$gap}[{$name}]{$end}{$line}";
         } elseif ($section !== null) {
@@ -285,7 +288,12 @@ final class Ini
         }
         $chosen ??= $this->entries[\count($this->entries) - 1] ?? null;
 
-        return $chosen === null ? '=' : substr($this->text(), $chosen['keyEnd'], $chosen['raw'] - $chosen['keyEnd']);
+        $between = $chosen === null
+            ? '='
+            : substr($this->text(), $chosen['keyEnd'], $chosen['raw'] - $chosen['keyEnd']);
+
+        // A setting's that goes over a line end, as one after a last `\` does, is not copied.
+        return Lines::breaks($between) ? '=' : $between;
     }
 
     /** @param Entry $entry */

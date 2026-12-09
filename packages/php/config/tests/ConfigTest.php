@@ -186,6 +186,7 @@ final class ConfigTest extends TestCase
         foreach ([
             static fn() => $ini->set(null, "k\xff", 'v'),
             static fn() => $ini->set("s\xff", 'k', 'v'),
+            static fn() => $ini->set("\xA9", "k\xC3", 'v'),
             static fn() => $ini->set(null, 'k', "\xc3"),
             static fn() => $ini->setValue(null, 'k', IniValue::list([IniValue::kept("\xff")])),
         ] as $set) {
