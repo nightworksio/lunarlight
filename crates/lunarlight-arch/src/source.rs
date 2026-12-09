@@ -270,7 +270,8 @@ fn forbidding(
 /// Judges the files of one `src/`, given as paths and texts.
 ///
 /// The ways library code may not stop the process are allowed in test
-/// code, as [`test_code`] tells it apart. Every other rule holds there too.
+/// code: a module declared `#[cfg(test)] mod name;`, a file that opens with
+/// `#![cfg(test)]`, and their child modules. Every other rule holds there too.
 ///
 /// `label` names a file in a finding. It is taken as `&dyn Fn` and not as a
 /// generic, so the function is compiled once: the coverage floor counts a
