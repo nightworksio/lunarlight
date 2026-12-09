@@ -86,8 +86,8 @@ final class VectorsTest extends VectorsTestCase
     }
 
     /**
-     * The text with the value of `input` written at its path, by {@see Edit::set()} or, under
-     * `edit/put/`, {@see Edit::put()}.
+     * The text with the value of `input` written at its path, by {@see Edit::set()} under
+     * `edit/set/` or {@see Edit::put()} under `edit/put/`.
      */
     private function edited(Input $input, string $text, Options $options): string
     {
@@ -100,9 +100,11 @@ final class VectorsTest extends VectorsTestCase
         }
         $path = $input->texts('path');
 
-        return $this->how === 'put'
-            ? Edit::put($text, $path, $value, $options)
-            : Edit::set($text, $path, $value, $options);
+        return match ($this->how) {
+            'put' => Edit::put($text, $path, $value, $options),
+            'set' => Edit::set($text, $path, $value, $options),
+            default => throw new RuntimeException("edit/{$this->how} is no kind of edit this runner knows"),
+        };
     }
 
     /** @return array<string, mixed> */
