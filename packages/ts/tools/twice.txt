@@ -95,7 +95,7 @@ packages/ts/oauth/test/token.test.ts:kind
 
 # Not in Q13: three packages cut a text at its first separator the same way;
 # bytes holds it, as PHP's does.
-packages/ts/problem/src/names.ts:cut
+packages/ts/secret/src/login.ts:cut
 packages/ts/statement/src/own/amount.ts:cut
 packages/ts/webhook/src/bytes.ts:cut
 
