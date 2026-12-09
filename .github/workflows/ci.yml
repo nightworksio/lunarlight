@@ -77,7 +77,11 @@ jobs:
           set -euo pipefail
           for tier in "fastly-kv=fastly-kv-mutants" "commits=commits" "ts=ts"; do
             base="$BASE"
-            if [ "$EVENT" = push ]; then base="$(.github/scripts/green-base.sh "${tier#*=}" "$BEFORE")"; fi
+            # Whether a commit builds cannot change, so the commits a run
+            # found broken are not asked again (green-base.sh, ANSWERED).
+            answered=""
+            if [ "${tier#*=}" = commits ]; then answered=yes; fi
+            if [ "$EVENT" = push ]; then base="$(ANSWERED="$answered" .github/scripts/green-base.sh "${tier#*=}" "$BEFORE")"; fi
             echo "${tier%%=*}=${base}" >> "$GITHUB_OUTPUT"
           done
 
@@ -123,7 +127,10 @@ jobs:
 
   # Every commit since the base builds, not only the last (commits.sh): a
   # push of a batch is checked commit by commit, and a commit that changed
-  # nothing the workspace builds from is passed over.
+  # nothing the workspace builds from is passed over. Its base is the last
+  # push where it answered, passed or failed, so a commit found broken is
+  # named by that push's run alone, and the first push whose own commits
+  # all build is green.
   commits:
     needs: bases
     if: ${{ needs.bases.outputs.commits != '' }}

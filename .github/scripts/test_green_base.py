@@ -47,7 +47,7 @@ class GreenBase(unittest.TestCase):
                 "jobs": [{"name": name, "conclusion": conclusion} for name, conclusion in conclusions.items()]}
         env = {**os.environ, "FAKE_ANSWERS": json.dumps(answers), "GITHUB_REPOSITORY": REPOSITORY,
                "GREEN_BASE_API": f"{sys.executable} {self.root / 'fake.py'}",
-               "GITHUB_RUN_ID": str(more.get("current", 0))}
+               "GITHUB_RUN_ID": str(more.get("current", 0)), "ANSWERED": more.get("ANSWERED", "")}
         run = subprocess.run(["bash", str(SCRIPT), jobs, fallback], cwd=self.root, env=env,
                              capture_output=True, text=True, check=True)
         return run.stdout.strip(), run.stderr
@@ -57,6 +57,20 @@ class GreenBase(unittest.TestCase):
         found, _ = self.base([(3, c, {"mutants": "failure"}), (2, b, {"mutants": "success"}),
                               (1, a, {"mutants": "success"})])
         self.assertEqual(found, b)
+
+    def test_where_an_answer_is_asked_for_a_failed_run_counts_and_one_that_did_not_answer_does_not(self):
+        a, b, c, d = self.commits
+        runs = [(4, d, {"commits": "cancelled"}), (3, c, {"commits": "failure"}), (2, b, {"commits": "success"}),
+                (1, a, {"commits": "success"})]
+        found, said = self.base(runs, jobs="commits", ANSWERED="yes")
+        self.assertEqual(found, c)
+        self.assertIn("commits answered on", said)
+        found, said = self.base(runs, jobs="commits")
+        self.assertEqual(found, b)
+        self.assertIn("commits passed on", said)
+        found, said = self.base([(3, c, {"commits": "timed_out"})], jobs="commits", fallback=a, ANSWERED="yes")
+        self.assertEqual(found, a)
+        self.assertIn("commits answered in none of the last 20 pushes", said)
 
     def test_every_job_of_a_matrix_must_have_passed(self):
         a, b, _, _ = self.commits
