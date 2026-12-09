@@ -1,7 +1,5 @@
 use std::collections::BTreeMap;
-use std::pin::pin;
 use std::sync::Mutex;
-use std::task::{Context, Poll, Waker};
 
 use lunarlight_rand::{RandomError, SystemRandom};
 use lunarlight_store::FailedKind;
@@ -71,10 +69,7 @@ fn over(memory: &Memory) -> FastlyKv<&Memory, SystemRandom> {
 
 /// What `future` answers. Every future of this store is done at once.
 fn done<T>(future: impl Future<Output = T>) -> T {
-    match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
-        Poll::Ready(answer) => answer,
-        Poll::Pending => panic!("it waits for something"),
-    }
+    lunarlight_testkit::answered(future).unwrap()
 }
 
 fn key() -> Vec<String> {
