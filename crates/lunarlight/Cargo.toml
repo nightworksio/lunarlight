@@ -166,6 +166,7 @@ problem = [
   "lunarlight-activitypub?/problem",
   "lunarlight-aws?/problem",
   "lunarlight-cassette?/problem",
+  "lunarlight-ci?/problem",
   "lunarlight-codeowners?/problem",
   "lunarlight-config?/problem",
   "lunarlight-crypto?/problem",

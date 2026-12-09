@@ -34,6 +34,9 @@
 //!
 //! The answers are in `vectors/ci/`, for every implementation that reads
 //! them.
+//!
+//! With the `problem` feature, which is off by default, [`OutputError`]
+//! explains itself as a `lunarlight_problem::Problem`.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each
@@ -43,6 +46,8 @@
 mod command;
 mod job;
 mod log;
+#[cfg(feature = "problem")]
+mod problem;
 mod summary;
 
 pub use command::{Annotation, Level, OutputError, escape_message, escape_property, masks, output};

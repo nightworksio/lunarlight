@@ -37,6 +37,9 @@ string or a `Display`, and the caller writes it where its CI reads it.
 The answers are in `vectors/ci/`, for every implementation that reads
 them.
 
+With the `problem` feature, which is off by default, `OutputError`
+explains itself as a `lunarlight_problem::Problem`.
+
 ## Lunarlight
 
 One of [Lunarlight](../../README.md)'s independent components: take it alone,
