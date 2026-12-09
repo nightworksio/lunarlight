@@ -91,16 +91,16 @@ fn the_claims_are_written_in_one_order_with_no_space() {
 
 #[test]
 fn a_string_is_escaped_as_json_stringify_escapes_it() {
-    let mut written = String::new();
-    quoted(
-        &mut written,
-        "a\"b\\c/d\u{8}\t\n\u{c}\r\u{1}\u{1f} é😀\u{7f}",
+    let input = client(at(1_300_819_380))
+        .claim("s", "a\"b\\c/d\u{8}\t\n\u{c}\r\u{1}\u{1f} é😀\u{7f}")
+        .signing_input(Algorithm::HmacSha256)
+        .unwrap();
+    let (_, claims) = input.split_once('.').unwrap();
+    let written = String::from_utf8(URL_SAFE_NO_PAD.decode(claims).unwrap()).unwrap();
+    assert!(
+        written.ends_with(",\"s\":\"a\\\"b\\\\c/d\\b\\t\\n\\f\\r\\u0001\\u001f é😀\u{7f}\"}"),
+        "{written}"
     );
-    assert_eq!(
-        written,
-        "\"a\\\"b\\\\c/d\\b\\t\\n\\f\\r\\u0001\\u001f é😀\u{7f}\""
-    );
-    assert_eq!(Object::default().written(), "{}");
 }
 
 #[test]

@@ -31,7 +31,8 @@ lunarlight-clock.workspace = true
 lunarlight-crypto.workspace = true
 # The requests this crate writes and the responses it reads.
 lunarlight-http.workspace = true
-# Every answer is read as JSON that refuses a member given twice.
+# Every answer is read as JSON that refuses a member given twice, and an
+# assertion's header and claims are written compact, in one order.
 lunarlight-json.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # Where a PKCE verifier and a state are drawn from.

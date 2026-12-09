@@ -7,6 +7,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jiff::Timestamp;
 use lunarlight_crypto::{Algorithm, Signer, SigningKey};
+use lunarlight_json::New;
 use lunarlight_secret::Secret;
 
 use crate::error::{Error, Reason};
@@ -118,28 +119,33 @@ impl Assertion {
             .and_then(|lasts| issued.checked_add(lasts))
             .filter(|ends| Timestamp::from_second(*ends).is_ok())
             .ok_or_else(setting)?;
-        let mut header = Object::default();
-        header.text("alg", algorithm.jws());
-        header.text("typ", "JWT");
-        if let Some(key_id) = &self.key_id {
-            header.text("kid", key_id);
-        }
-        let mut claims = Object::default();
-        claims.text("iss", &self.issuer);
-        claims.text("sub", &self.subject);
-        claims.text("aud", &self.audience);
-        claims.number("iat", issued);
-        claims.number("exp", ends);
-        if let Some(id) = &self.id {
-            claims.text("jti", id);
-        }
-        for (name, value) in &self.claims {
-            claims.text(name, value);
-        }
+        let mut header = vec![
+            ("alg", New::String(algorithm.jws())),
+            ("typ", New::String("JWT")),
+        ];
+        header.extend(
+            self.key_id
+                .as_deref()
+                .map(|key_id| ("kid", New::String(key_id))),
+        );
+        let (issued, ends) = (issued.to_string(), ends.to_string());
+        let mut claims = vec![
+            ("iss", New::String(&self.issuer)),
+            ("sub", New::String(&self.subject)),
+            ("aud", New::String(&self.audience)),
+            ("iat", New::Number(&issued)),
+            ("exp", New::Number(&ends)),
+        ];
+        claims.extend(self.id.as_deref().map(|id| ("jti", New::String(id))));
+        claims.extend(
+            self.claims
+                .iter()
+                .map(|(name, value)| (name.as_str(), New::String(value))),
+        );
         Ok(format!(
             "{}.{}",
-            URL_SAFE_NO_PAD.encode(header.written()),
-            URL_SAFE_NO_PAD.encode(claims.written())
+            URL_SAFE_NO_PAD.encode(New::Object(header).compact()),
+            URL_SAFE_NO_PAD.encode(New::Object(claims).compact())
         ))
     }
 
@@ -167,68 +173,6 @@ impl Assertion {
             URL_SAFE_NO_PAD.encode(signature)
         )))
     }
-}
-
-/// A JSON object written member by member, with no space, its strings
-/// escaped as `JSON.stringify` escapes them: `"` and `\` with a backslash,
-/// a control character as `\b`, `\t`, `\n`, `\f`, `\r` or `\u00XX` in lower
-/// case, and every other character as it is.
-#[derive(Debug, Default)]
-struct Object(String);
-
-impl Object {
-    /// The member `name`, the string `value`.
-    fn text(&mut self, name: &str, value: &str) {
-        self.name(name);
-        quoted(&mut self.0, value);
-    }
-
-    /// The member `name`, the integer `value`.
-    fn number(&mut self, name: &str, value: i64) {
-        self.name(name);
-        self.0.push_str(&value.to_string());
-    }
-
-    /// A member's name and its colon, after a comma where one came before.
-    fn name(&mut self, name: &str) {
-        self.0.push(if self.0.is_empty() { '{' } else { ',' });
-        quoted(&mut self.0, name);
-        self.0.push(':');
-    }
-
-    /// The object, closed.
-    fn written(&self) -> String {
-        if self.0.is_empty() {
-            "{}".to_owned()
-        } else {
-            format!("{}}}", self.0)
-        }
-    }
-}
-
-/// `text` as a JSON string, at the end of `into`.
-fn quoted(into: &mut String, text: &str) {
-    into.push('"');
-    for character in text.chars() {
-        match character {
-            '"' => into.push_str("\\\""),
-            '\\' => into.push_str("\\\\"),
-            '\u{8}' => into.push_str("\\b"),
-            '\t' => into.push_str("\\t"),
-            '\n' => into.push_str("\\n"),
-            '\u{c}' => into.push_str("\\f"),
-            '\r' => into.push_str("\\r"),
-            control if control < ' ' => {
-                let code = u32::from(control);
-                into.push_str("\\u00");
-                for digit in [code >> 4, code & 0xf] {
-                    into.push(char::from_digit(digit, 16).unwrap_or('0'));
-                }
-            }
-            other => into.push(other),
-        }
-    }
-    into.push('"');
 }
 
 #[cfg(test)]
