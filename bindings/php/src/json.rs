@@ -1,10 +1,30 @@
 //! JSON values as PHP writes them when it decodes JSON into arrays: an
-//! object is a map, in the order of its fields, and a list is a list.
+//! object is a map, in the order of its fields, and a list is a list. What
+//! the bridge answers as JSON reaches PHP through here.
 
 use ext_php_rs::convert::IntoZval;
 use ext_php_rs::exception::PhpException;
 use ext_php_rs::types::{ZendHashTable, Zval};
 use serde_json::Value;
+
+/// The JSON the bridge answered, read.
+///
+/// # Errors
+///
+/// An `Error` where it is not JSON, which the bridge never answers.
+pub(crate) fn read(answer: &str) -> Result<Value, PhpException> {
+    serde_json::from_str(answer)
+        .map_err(|error| crate::failure::failed("the bridge's answer cannot be read", error))
+}
+
+/// The JSON the bridge answered, as `json_decode($json, true)` reads it.
+///
+/// # Errors
+///
+/// As [`read`] and [`php`].
+pub(crate) fn answer(answer: &str) -> Result<Zval, PhpException> {
+    php(&read(answer)?)
+}
 
 /// `value` as `json_decode($json, true)` reads it.
 ///

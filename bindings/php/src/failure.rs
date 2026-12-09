@@ -122,6 +122,14 @@ pub(crate) fn value_error(message: impl Into<String>) -> PhpException {
     PhpException::new(message.into(), 0, ce::value_error())
 }
 
+#[cfg(feature = "messageformat")]
+/// The `ValueError` of a failure the bridge answered where what it was
+/// handed is not what it takes, in the bridge's words: a tag that is no
+/// tag, a syntax or a count there is not.
+pub(crate) fn refused(failure: &lunarlight_bridge::Failure) -> PhpException {
+    value_error(failure.message.clone())
+}
+
 #[cfg(any(feature = "messageformat", feature = "statement"))]
 /// What ext-php-rs is told once a class is registered. The class is found by
 /// its name where it is thrown, and has no methods whose argument tables

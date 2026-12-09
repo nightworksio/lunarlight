@@ -7,11 +7,11 @@
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::Zval;
-use lunarlight_messageformat::{EvaluationError, FormFinding, PluralFormsError};
-use serde_json::{Value as Json, json};
+use lunarlight_bridge::Failure;
+use lunarlight_bridge::messageformat as bridge;
 
-use super::{UNREADABLE, locale};
-use crate::failure::value_error;
+use super::unreadable;
+use crate::failure::refused;
 use crate::{failure, json};
 
 /// An expression that has no value for a count. Its message says why, and
@@ -22,33 +22,21 @@ pub(crate) const UNEVALUABLE: failure::Exception = failure::Exception {
     fields: &["kind"],
 };
 
-/// The `Unreadable` of a header, with its one error: reading stops at the
-/// first.
-fn unreadable(error: &PluralFormsError) -> PhpException {
-    let errors = json!([{
-        "kind": error.kind(),
-        "start": error.span().start,
-        "end": error.span().end,
-    }]);
-    match json::php(&errors) {
-        Ok(errors) => UNREADABLE.thrown(&error.to_string(), vec![errors]),
-        Err(failed) => failed,
-    }
-}
+/// The kind of a count that is none, which is refused as a `ValueError` in
+/// the words every language refuses it in.
+const NOT_A_COUNT: &str = "not_a_count";
 
-fn unevaluable(error: EvaluationError) -> PhpException {
+/// The `ValueError` of a count that is none, and the `Unevaluable` of an
+/// expression that has no value for one.
+fn unevaluable(failure: &Failure) -> PhpException {
+    if failure.kind == NOT_A_COUNT {
+        return refused(failure);
+    }
     let mut kind = Zval::new();
-    match kind.set_string(error.kind(), false) {
-        Ok(()) => UNEVALUABLE.thrown(&error.to_string(), vec![kind]),
+    match kind.set_string(failure.kind, false) {
+        Ok(()) => UNEVALUABLE.thrown(&failure.message, vec![kind]),
         Err(failed) => failed.into(),
     }
-}
-
-/// The count `text` writes, or the `ValueError` that refuses it in the
-/// words every language refuses it in.
-fn count(text: &str) -> PhpResult<u64> {
-    lunarlight_messageformat::PluralForms::count(text)
-        .map_err(|refused| value_error(refused.to_string()))
 }
 
 /// What a `Plural-Forms` field says: how many forms a language has, and
@@ -56,7 +44,7 @@ fn count(text: &str) -> PhpResult<u64> {
 #[php_class]
 #[php(name = "Lunarlight\\Native\\MessageFormat\\PluralForms")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
-pub struct PluralForms(lunarlight_messageformat::PluralForms);
+pub struct PluralForms(bridge::PluralForms);
 
 #[php_impl]
 impl PluralForms {
@@ -67,9 +55,9 @@ impl PluralForms {
     /// An `Unreadable`, with the error and its place, where it cannot be
     /// read.
     pub fn parse(value: &str) -> PhpResult<Self> {
-        lunarlight_messageformat::PluralForms::parse(value)
+        bridge::PluralForms::parse(value)
             .map(Self)
-            .map_err(|error| unreadable(&error))
+            .map_err(|failure| unreadable(&failure))
     }
 
     /// The `Plural-Forms` of a PO header, the `msgstr` of the entry with an
@@ -80,9 +68,9 @@ impl PluralForms {
     /// An `Unreadable`, with the error and its place in the header, where
     /// the field cannot be read or is there twice.
     pub fn from_header(header: &str) -> PhpResult<Option<Self>> {
-        lunarlight_messageformat::PluralForms::from_header(header)
+        bridge::PluralForms::from_header(header)
             .map(|found| found.map(Self))
-            .map_err(|error| unreadable(&error))
+            .map_err(|failure| unreadable(&failure))
     }
 
     /// How many forms the language has.
@@ -98,9 +86,8 @@ impl PluralForms {
     /// the expression has no value for it.
     pub fn evaluate(&self, count: &str) -> PhpResult<String> {
         self.0
-            .evaluate(self::count(count)?)
-            .map(|value| value.to_string())
-            .map_err(unevaluable)
+            .evaluate(count)
+            .map_err(|failure| unevaluable(&failure))
     }
 
     /// The form gettext takes for `count`, in decimal: the value of the
@@ -111,7 +98,7 @@ impl PluralForms {
     ///
     /// A `ValueError` where `count` is no count.
     pub fn form(&self, count: &str) -> PhpResult<usize> {
-        Ok(self.0.form(self::count(count)?))
+        self.0.form(count).map_err(|failure| refused(&failure))
     }
 
     /// How the forms go with the cardinal categories CLDR gives `locale`:
@@ -124,59 +111,17 @@ impl PluralForms {
     ///
     /// A `ValueError` where `locale` is no language tag.
     pub fn categories(&self, locale: &str) -> PhpResult<Zval> {
-        let mapping = self.0.categories(&self::locale(locale)?);
-        let written = |categories: &[lunarlight_messageformat::Category]| -> Vec<&'static str> {
-            categories.iter().map(|category| category.name()).collect()
-        };
-        let forms: Vec<Json> = mapping
-            .forms()
-            .iter()
-            .map(|categories| json!(written(categories)))
-            .collect();
-        let named: Vec<Json> = (0..mapping.forms().len())
-            .map(|form| {
-                json!(
-                    mapping
-                        .category(form)
-                        .map(lunarlight_messageformat::Category::name)
-                )
-            })
-            .collect();
-        let findings: Vec<Json> = mapping
-            .findings()
-            .iter()
-            .map(|finding| {
-                let kind = finding.name();
-                match finding {
-                    FormFinding::Unevaluable { count, error } => {
-                        json!({ "kind": kind, "count": count.to_string(), "error": error.kind() })
-                    }
-                    FormFinding::OutOfRange { count, value } => {
-                        json!({ "kind": kind, "count": count.to_string(), "value": value.to_string() })
-                    }
-                    FormFinding::UnusedForm { form } => json!({ "kind": kind, "form": form }),
-                    FormFinding::SharedForm { form, categories } => {
-                        json!({ "kind": kind, "form": form, "categories": written(categories) })
-                    }
-                    FormFinding::SplitCategory { category, forms } => {
-                        json!({ "kind": kind, "category": category.name(), "forms": forms })
-                    }
-                    // A finding this build does not know says its kind.
-                    _ => json!({ "kind": kind }),
-                }
-            })
-            .collect();
-        json::php(&json!({
-            "forms": forms,
-            "names": named,
-            "findings": findings,
-            "agrees": mapping.agrees(),
-        }))
+        json::answer(
+            &self
+                .0
+                .categories(locale)
+                .map_err(|failure| refused(&failure))?,
+        )
     }
 
     /// The field as it is written back: `nplurals=N; plural=EXPR;`, with
     /// the parentheses C needs and no others.
     pub fn __to_string(&self) -> String {
-        self.0.to_string()
+        self.0.written()
     }
 }

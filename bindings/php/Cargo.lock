@@ -1112,6 +1112,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "lunarlight-bridge"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-locale",
+ "lunarlight-messageformat",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "lunarlight-clock"
 version = "0.0.0"
 dependencies = [
@@ -1184,12 +1194,12 @@ version = "0.0.0"
 dependencies = [
  "ext-php-rs",
  "jiff",
+ "lunarlight-bridge",
  "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-crypto-rustcrypto",
  "lunarlight-http",
  "lunarlight-locale",
- "lunarlight-messageformat",
  "lunarlight-port",
  "lunarlight-rand",
  "lunarlight-redact",

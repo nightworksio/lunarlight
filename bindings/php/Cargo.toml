@@ -20,12 +20,12 @@ publish = false
 # their path, and the rest as the main workspace declares them, so the two
 # lockfiles agree on every crate they share.
 [workspace.dependencies]
+lunarlight-bridge = { path = "../bridge", default-features = false }
 lunarlight-clock = { path = "../../crates/lunarlight-clock" }
 lunarlight-crypto = { path = "../../crates/lunarlight-crypto" }
 lunarlight-crypto-rustcrypto = { path = "../../crates/lunarlight-crypto-rustcrypto", default-features = false }
 lunarlight-http = { path = "../../crates/lunarlight-http" }
 lunarlight-locale = { path = "../../crates/lunarlight-locale" }
-lunarlight-messageformat = { path = "../../crates/lunarlight-messageformat" }
 lunarlight-port = { path = "../../crates/lunarlight-port" }
 lunarlight-rand = { path = "../../crates/lunarlight-rand" }
 lunarlight-redact = { path = "../../crates/lunarlight-redact" }
@@ -77,7 +77,16 @@ default = ["engines", "values", "webhook-sign"]
 values = ["locale"]
 engines = ["messageformat", "redact", "statement", "webhook"]
 locale = ["dep:lunarlight-locale"]
-messageformat = ["dep:lunarlight-messageformat", "dep:lunarlight-locale", "dep:serde_json"]
+# How every locale writes numbers, lists and dates, so that no message the
+# vectors write is passed over: an extension is installed once, and its size
+# costs no request.
+messageformat = [
+  "lunarlight-bridge/messageformat",
+  "lunarlight-bridge/messageformat-dates",
+  "lunarlight-bridge/messageformat-lists",
+  "lunarlight-bridge/messageformat-numbers",
+  "dep:serde_json",
+]
 redact = ["dep:lunarlight-redact", "dep:lunarlight-secret", "dep:serde_json"]
 statement = ["dep:lunarlight-statement", "dep:serde_json"]
 webhook = [
@@ -118,6 +127,9 @@ guard = ["ext-php-rs/observer"]
 [dependencies]
 ext-php-rs.workspace = true
 jiff = { workspace = true, optional = true }
+# The surface every engine is reached through, with the components each
+# feature turns on.
+lunarlight-bridge.workspace = true
 lunarlight-clock = { workspace = true, optional = true }
 lunarlight-crypto = { workspace = true, optional = true }
 # The Ed25519 and RSA of the catalogue and of a token alone: nothing here is
@@ -125,10 +137,6 @@ lunarlight-crypto = { workspace = true, optional = true }
 lunarlight-crypto-rustcrypto = { workspace = true, optional = true, features = ["ed25519", "rsa"] }
 lunarlight-http = { workspace = true, optional = true }
 lunarlight-locale = { workspace = true, optional = true }
-# How every locale writes numbers, lists and dates, so that no message the
-# vectors write is passed over: an extension is installed once, and its size
-# costs no request.
-lunarlight-messageformat = { workspace = true, optional = true, features = ["dates", "lists", "numbers"] }
 lunarlight-port = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, optional = true }
 lunarlight-redact = { workspace = true, optional = true }
