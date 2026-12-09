@@ -135,6 +135,21 @@ final class KeyLinesTest extends TestCase
         self::assertSame([[0, 64], [65, 77]], $lines->found($line)[0]);
     }
 
+    /**
+     * A body the key before it goes on into is of that key, and what follows them is read on:
+     * another key after them is a key of its own. A body that key stops short of is a key of
+     * its own as well, and it is that key that goes on into the lines after it.
+     */
+    public function testABodyIsOfTheKeyThatGoesOnIntoItAndAKeyAfterThemIsAnother(): void
+    {
+        $lines = new KeyLines();
+        $body = 'MIIEvQIB' . 'ADANBgkqhki';
+        $line = self::BEGIN . $body . ' x ' . self::BEGIN . ' y';
+        self::assertSame([[[0, 47], [49, 77]], null], $lines->found($line));
+        self::assertSame([[[0, 20], [20, 39]], 1], $lines->found("{$body} {$body}"));
+        self::assertSame([[[0, 19], [21, 40]], 1], $lines->found("{$body}``{$body}"));
+    }
+
     public function testAnEndThatIsFirstInItsLineIsTold(): void
     {
         $lines = new KeyLines();

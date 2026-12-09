@@ -42,9 +42,9 @@ final readonly class Pattern
     }
 
     /**
-     * Where a match that starts at `from` in `text` ends, or nothing where none does or it
-     * could not be read. The pattern begins with `\G`, which holds a match to the place the
-     * look starts at.
+     * Where the first match from `from` on in `text` ends, or nothing where none is or it
+     * could not be read. For a pattern that matches nothing as well, and asks for no start of
+     * the text, that match starts at `from`.
      */
     public function reach(#[SensitiveParameter] string $text, int $from): ?int
     {

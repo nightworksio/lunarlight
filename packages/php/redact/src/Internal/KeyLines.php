@@ -91,8 +91,9 @@ final readonly class KeyLines
     public function __construct()
     {
         $this->edge = new Pattern(self::NAME, self::PATTERN);
-        // `\G` in place of `^` holds the look to the place it starts at in the line.
-        $this->within = new Pattern(self::NAME, '\G' . substr(self::WITHIN, 1));
+        // Without its `^`, which asks for the start of the line, the look finds its match where
+        // it starts in the line, if only of nothing, before it could find one further on.
+        $this->within = new Pattern(self::NAME, substr(self::WITHIN, 1));
         $this->header = new Pattern(self::NAME, self::HEADER);
         $this->body = new Pattern(self::NAME, self::BODY);
         $this->bodyStart = new Pattern(self::NAME, self::BODY_START);
@@ -115,20 +116,11 @@ final readonly class KeyLines
         foreach ($edges as $at => [, , $begins]) {
             $lastEnd = $begins ? $lastEnd : $at;
         }
-        // How far each key may go: to the next edge the line says is there. A body is no
-        // bound, as the key before it may go on into it. Found from the end in one pass, so
-        // that a line of many bodies is not looked along again for each of them.
-        $bounds = [];
-        $bound = \strlen($line);
-        for ($at = \count($edges) - 1; $at >= 0; --$at) {
-            $bounds[$at] = $bound;
-            $bound = $edges[$at][3] ? $bound : $edges[$at][0];
-        }
         $found = [];
         $open = null;
         // How far the key before goes: a body it goes on into is of that key, and one it
-        // stops short of is a key of its own.
-        $reached = 0;
+        // stops short of is a key of its own. Before the first key no body is within one.
+        $reached = PHP_INT_MIN;
         for ($at = 0; $at < \count($edges); ++$at) {
             [$start, $end, $begins, $bare] = $edges[$at];
             if (!$begins) {
@@ -143,7 +135,7 @@ final readonly class KeyLines
             } elseif ($bare && $start < $reached) {
                 continue;
             } else {
-                $end = $this->goesOn($line, $end, $bounds[$at]);
+                $end = $this->goesOn($line, $end);
                 $open = $end === \strlen($line) ? \count(self::words(substr($line, 0, $start))) : null;
                 $reached = $end;
             }
@@ -262,19 +254,18 @@ final readonly class KeyLines
     }
 
     /**
-     * Where the key before `from` in `line` stops going on, at `bound` at the most. The look
-     * always finds a match, if only of nothing, unless it cannot be read, and then the key
-     * goes on to the bound.
+     * Where the key before `from` in `line` stops going on. The look always finds a match, if
+     * only of nothing, unless it cannot be read, and then the key goes on to the end of the
+     * line.
      *
-     * The look starts at `from` in the whole line rather than in a copy of the part up to
-     * the bound, as a line of many bodies would be copied again for each of them. The bound
-     * is the dash an edge starts with, which a key goes on past only in a header, and a
-     * header goes on to a backslash or the end of the line: where the look passes the bound,
-     * it would have stopped there in the part.
+     * The look starts at `from` in the whole line rather than in a copy of the rest of it, as
+     * a line of many bodies would be copied again for each of them. It stops at the first
+     * dash, so no key goes on into the edge of the next: only a header takes a dash, and the
+     * name of one is read as a word of a body before it could be read as a header.
      */
-    private function goesOn(#[SensitiveParameter] string $line, int $from, int $bound): int
+    private function goesOn(#[SensitiveParameter] string $line, int $from): int
     {
-        return min($this->within->reach($line, $from) ?? $bound, $bound);
+        return $this->within->reach($line, $from) ?? \strlen($line);
     }
 
     /**
