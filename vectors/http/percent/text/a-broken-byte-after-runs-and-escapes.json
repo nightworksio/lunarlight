@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "percent/text/a-broken-byte-after-runs-and-escapes",
+  "input": {
+    "text": "a%41b%42%FF"
+  },
+  "expect": {
+    "ok": {
+      "kind": "text",
+      "at": 8
+    }
+  }
+}
