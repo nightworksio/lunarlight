@@ -1,0 +1,18 @@
+{
+  "component": "config",
+  "case": "region/put/a-mark-of-a-form-feed-alone",
+  "input": {
+    "opens": "\f",
+    "closes": "< ",
+    "text": "",
+    "owner": "a",
+    "body": ""
+  },
+  "expect": {
+    "ok": {
+      "error": "marks",
+      "at": null,
+      "line": null
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "region/put/a-mark-of-a-byte-order-mark-alone",
+  "input": {
+    "opens": "\ufeff",
+    "closes": "< ",
+    "text": "",
+    "owner": "a",
+    "body": ""
+  },
+  "expect": {
+    "ok": "\ufeffa\n< a\n"
+  }
+}

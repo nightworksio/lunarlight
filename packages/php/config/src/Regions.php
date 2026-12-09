@@ -32,7 +32,8 @@ final readonly class Regions
         public Limits $limits = new Limits(),
     ) {
         $apart = !str_starts_with($opens, $closes) && !str_starts_with($closes, $opens);
-        if (trim($opens) === '' || trim($closes) === '' || Lines::breaks($opens . $closes . $note) || !$apart) {
+        $blank = Lines::trimmed($opens) === '' || Lines::trimmed($closes) === '';
+        if ($blank || Lines::breaks($opens . $closes . $note) || !$apart) {
             throw new ConfigError(Reason::Marks);
         }
     }
@@ -113,14 +114,34 @@ final readonly class Regions
         if ($owner === '') {
             throw new ConfigError(Reason::Key);
         }
+        Lines::of($text, $this->limits);
+        $end = Lines::end($text);
+        $written = $this->cleared($text, static fn(string $named): bool => $named === $owner);
+        $written = $this->appended($written, $owner, $body, $end);
+        Lines::of($written, $this->limits);
+
+        return $written;
+    }
+
+    /**
+     * `written` with `owner`'s region holding `body` after it, set apart from what is above it by one
+     * blank line, where anything is above it.
+     *
+     * @throws ConfigError `body` where a line of the body starts as one of the marks
+     */
+    private function appended(
+        #[SensitiveParameter]
+        string $written,
+        string $owner,
+        #[SensitiveParameter]
+        string $body,
+        string $end,
+    ): string {
         foreach (explode("\n", $body) as $line) {
             if (str_starts_with($line, $this->opens) || str_starts_with($line, $this->closes)) {
                 throw new ConfigError(Reason::Body);
             }
         }
-        Lines::of($text, $this->limits);
-        $end = Lines::end($text);
-        $written = $this->cleared($text, $owner);
         if ($written !== '') {
             $written .= (str_ends_with($written, "\n") ? '' : $end) . $end;
         }
@@ -129,61 +150,92 @@ final readonly class Regions
             $written .= $end;
         }
 
-        $written .= $this->closing($owner) . $end;
+        return $written . $this->closing($owner) . $end;
+    }
+
+    /**
+     * `desired` with every region `onDisk` holds intact carried into it, in order: every region of an
+     * owner the file on disk has one of is taken out of `desired` first, in one pass, and each
+     * owner's last region on disk is written at the end, in the order those stand, each set apart by
+     * a blank line and written with the line end of `desired`'s first line.
+     *
+     * @throws ConfigError `too_large` and `too_many_lines` for either file past the limits, or one
+     *                     the regions would make so, and `body` for a body read intact with a line
+     *                     that starts as an opening mark without its note
+     */
+    public function carried(#[SensitiveParameter] string $onDisk, #[SensitiveParameter] string $desired): string
+    {
+        Lines::of($onDisk, $this->limits);
+        Lines::of($desired, $this->limits);
+        $found = $this->found($onDisk);
+        $last = [];
+        foreach ($found as $index => [$owner]) {
+            $last[$owner] = $index;
+        }
+        $end = Lines::end($desired);
+        $written = $this->cleared($desired, static fn(string $named): bool => isset($last[$named]));
+        foreach ($found as $index => [$owner, , , $body]) {
+            if ($last[$owner] === $index) {
+                $written = $this->appended($written, $owner, $body, $end);
+            }
+        }
         Lines::of($written, $this->limits);
 
         return $written;
     }
 
     /**
-     * `desired` with every region `onDisk` holds intact carried into it, in order.
-     *
-     * @throws ConfigError `too_large` and `too_many_lines` for a file on disk past the limits, and as
-     *                     {@see Regions::put()} of each region, whose body read intact is never
-     *                     refused but whose file may grow past them
-     */
-    public function carried(#[SensitiveParameter] string $onDisk, #[SensitiveParameter] string $desired): string
-    {
-        Lines::of($onDisk, $this->limits);
-        foreach ($this->found($onDisk) as [$owner, , , $body]) {
-            $desired = $this->put($desired, $owner, $body);
-        }
-
-        return $desired;
-    }
-
-    /**
-     * `text` with every region of `owner` taken out, in one pass, as the Rust crate takes them out.
+     * `text` with every region of an owner `owns` names taken out, in one pass, as the Rust crate
+     * takes them out.
      *
      * Taking out the first region found and looking again until none is left gives this answer
      * too, as each region taken out is two marks with none between them, which no other region
-     * taken out changes. So each mark kept is held on a stack: a closing line of the owner takes out
-     * the region that the opening line on top of the stack starts, and is kept itself where any
-     * other mark is on top. What stands before a region's opening line, which says whether the
+     * taken out changes. So each mark kept is held on a stack: a closing line of such an owner takes
+     * out the region that the opening line of that owner on top of the stack starts, and is kept
+     * itself where any other mark is on top. What stands before a region's opening line, which says whether the
      * blank line before it goes with it, is what is kept by then.
+     *
+     * @param callable(string): bool $owns
      */
-    private function cleared(#[SensitiveParameter] string $text, string $owner): string
+    private function cleared(#[SensitiveParameter] string $text, callable $owns): string
     {
-        $kept = '';
-        // Each mark kept: where the region an opening line of the owner starts, or null for any other.
+        // The lines kept, whole, so that taking a region out takes lines off the end.
+        $kept = [];
+        // Each mark kept: the owner an opening line names, where `owns` names it, and the line its
+        // region starts on, or null for any other mark.
         $marks = [];
         foreach (self::lines($text) as $line) {
             [$mark, $named] = $this->mark($line);
             if ($mark === 'opens') {
-                $marks[] = $named === $owner ? self::setApart($kept, \strlen($kept)) : null;
+                $marks[] = $owns($named) ? [$named, self::setApartIn($kept)] : null;
             } elseif ($mark === 'closes') {
-                $start = $marks === [] ? null : $marks[\count($marks) - 1];
-                if ($named === $owner && $start !== null) {
+                $top = $marks === [] ? null : $marks[\count($marks) - 1];
+                if ($top !== null && $top[0] === $named) {
                     array_pop($marks);
-                    $kept = substr($kept, 0, $start);
+                    array_splice($kept, $top[1]);
                     continue;
                 }
                 $marks[] = null;
             }
-            $kept .= $line;
+            $kept[] = $line;
         }
 
-        return $kept;
+        return implode('', $kept);
+    }
+
+    /**
+     * The line of `kept` a region whose opening line comes next starts on: the blank line before it,
+     * where {@see Regions::put()} set it apart with one, which a blank line that starts the file is
+     * not.
+     *
+     * @param list<string> $kept
+     */
+    private static function setApartIn(array $kept): int
+    {
+        $count = \count($kept);
+        $blank = \in_array($kept[$count - 1] ?? '', ["\n", "\r\n"], true);
+
+        return $blank && $count > 1 ? $count - 1 : $count;
     }
 
     /**

@@ -22,7 +22,7 @@ final readonly class Marker
     /** @throws ConfigError `marks` where the prefix says nothing or holds a line end */
     public function __construct(public string $prefix)
     {
-        if (trim($prefix) === '' || Lines::breaks($prefix)) {
+        if (Lines::trimmed($prefix) === '' || Lines::breaks($prefix)) {
             throw new ConfigError(Reason::Marks);
         }
     }
