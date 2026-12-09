@@ -69,7 +69,7 @@ impl AgreementPublicKey {
     /// [`AgreementPublicKey::new`].
     pub fn from_base64url(text: &str) -> Result<Self, KeyError> {
         let bytes = URL_SAFE_NO_PAD
-            .decode(text.trim())
+            .decode(text)
             .map_err(|_| KeyError::new(Reason::Encoding))?;
         Self::new(&bytes)
     }
@@ -132,7 +132,7 @@ impl AgreementPrivateKey {
     pub fn from_base64url(secret: &Secret<String>) -> Result<Self, KeyError> {
         let bytes = Zeroizing::new(
             URL_SAFE_NO_PAD
-                .decode(secret.expose().trim())
+                .decode(secret.expose())
                 .map_err(|_| KeyError::new(Reason::Encoding).named(secret.name()))?,
         );
         let bytes: [u8; AGREEMENT_PRIVATE_LENGTH] = bytes

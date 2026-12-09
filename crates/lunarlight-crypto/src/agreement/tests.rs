@@ -18,10 +18,8 @@ fn a_public_key_is_an_uncompressed_point_and_shows_it() {
         format!("{key:?}"),
         format!("AgreementPublicKey({RECEIVER:?})")
     );
-    assert_eq!(
-        AgreementPublicKey::from_base64url(&format!(" {RECEIVER}\n")),
-        Ok(key)
-    );
+    let spaced = AgreementPublicKey::from_base64url(&format!(" {RECEIVER}\n")).unwrap_err();
+    assert_eq!(spaced.reason(), Reason::Encoding);
 }
 
 #[test]
