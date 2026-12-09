@@ -40,7 +40,10 @@ fuzz_target!(|case: Case| {
             for used in workflow.uses() {
                 assert!(used.line() >= 1);
                 assert_eq!(used.uses().ok(), Uses::read(used.text()).ok().as_ref());
-                assert_eq!(used.pinned(), Uses::read(used.text()).is_ok_and(|uses| uses.pinned()));
+                assert_eq!(
+                    used.pinned(),
+                    Uses::read(used.text()).is_ok_and(|uses| uses.pinned())
+                );
             }
         }
         Err(error) => assert!(error.line() >= 1),
@@ -76,12 +79,22 @@ fuzz_target!(|case: Case| {
         Err(error) => assert!(!case.text.contains('.') || !error.to_string().contains(&case.text)),
     }
 
-    let headers = Headers::received(case.content_type.as_deref().map(|named| ("Content-Type", named)));
+    let headers = Headers::received(
+        case.content_type
+            .as_deref()
+            .map(|named| ("Content-Type", named)),
+    );
     let response = Response::new(case.status, headers, case.text.as_bytes().to_vec());
     let github: Variables = [
         ("GITHUB_ACTIONS", "true"),
-        ("ACTIONS_ID_TOKEN_REQUEST_URL", "https://token.example/idtoken?api-version=2.0"),
-        ("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "an-invented-request-token"),
+        (
+            "ACTIONS_ID_TOKEN_REQUEST_URL",
+            "https://token.example/idtoken?api-version=2.0",
+        ),
+        (
+            "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
+            "an-invented-request-token",
+        ),
     ]
     .into_iter()
     .collect();
