@@ -17,4 +17,5 @@ lunarlight-gateway
 lunarlight-forge
 lunarlight-config
 lunarlight-llm
+lunarlight-token
 lunarlight-webpush

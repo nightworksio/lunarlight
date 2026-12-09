@@ -1,0 +1,46 @@
+[package]
+name = "lunarlight-token"
+description = "Short signed tokens for a purpose, with an expiry, read back against a ring of keys, spent once through the caller's store, and kept only as the SHA-256 of themselves"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
+# that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
+[dependencies]
+# A kept hash is written in lowercase hex, and read back only so.
+base16ct.workspace = true
+# The nonce, the subject and the signature are base64url without padding,
+# read back only as they are written.
+base64.workspace = true
+jiff.workspace = true
+lunarlight-clock.workspace = true
+# A token is signed and checked through the ports, so the library that
+# signs is the host's; the keys are read and checked there too.
+lunarlight-crypto.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+lunarlight-rand.workspace = true
+# The token is a secret, and the one comparison in constant time is a
+# secret's equality.
+lunarlight-secret.workspace = true
+# A token is kept as its SHA-256.
+sha2.workspace = true
+
+[dev-dependencies]
+# The ports carried out for real, so a token minted here is checked as any
+# other implementation checks it.
+lunarlight-crypto-rustcrypto = { workspace = true, features = ["ed25519"] }
+# A clock, random bytes and a signer that fails as a test asks, every vector
+# answered, and the constants the twins read written.
+lunarlight-testkit = { workspace = true, features = ["clock", "crypto", "rand", "tables", "vectors"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -1604,6 +1604,7 @@ dependencies = [
  "lunarlight-store-postgres",
  "lunarlight-store-spin",
  "lunarlight-store-sqlite",
+ "lunarlight-token",
  "lunarlight-version",
  "lunarlight-webhook",
  "lunarlight-webpush",
@@ -2450,6 +2451,24 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
+]
+
+[[package]]
+name = "lunarlight-token"
+version = "0.0.0"
+dependencies = [
+ "base16ct",
+ "base64 0.23.1",
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-crypto-rustcrypto",
+ "lunarlight-problem",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "lunarlight-testkit",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]

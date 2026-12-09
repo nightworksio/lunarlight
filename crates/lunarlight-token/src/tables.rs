@@ -1,0 +1,34 @@
+//! The constants the twins in other languages hold themselves to, written
+//! into `tables.json` for their tests to read: every bound of the form, so
+//! that no implementation writes a token another refuses.
+
+use lunarlight_testkit::tables::Tables;
+use serde_json::json;
+
+use crate::{
+    ED25519_BYTES, FEWEST_KEY_BYTES, HASH_PREFIX, HMAC_BYTES, LABEL, LEEWAY, MOST_LIFE,
+    MOST_NAME_BYTES, MOST_SECOND, MOST_SUBJECT_BYTES, MOST_TOKEN_BYTES, NONCE_BYTES, RANDOM_BYTES,
+    VERSION,
+};
+
+#[test]
+fn the_tables_are_the_constants() {
+    Tables::new(env!("CARGO_MANIFEST_DIR"))
+        .check(&json!({
+            "ED25519_BYTES": ED25519_BYTES,
+            "FEWEST_KEY_BYTES": FEWEST_KEY_BYTES,
+            "HASH_PREFIX": HASH_PREFIX,
+            "HMAC_BYTES": HMAC_BYTES,
+            "LABEL": String::from_utf8_lossy(LABEL),
+            "LEEWAY": LEEWAY.as_secs(),
+            "MOST_LIFE": MOST_LIFE.as_secs(),
+            "MOST_NAME_BYTES": MOST_NAME_BYTES,
+            "MOST_SECOND": MOST_SECOND,
+            "MOST_SUBJECT_BYTES": MOST_SUBJECT_BYTES,
+            "MOST_TOKEN_BYTES": MOST_TOKEN_BYTES,
+            "NONCE_BYTES": NONCE_BYTES,
+            "RANDOM_BYTES": RANDOM_BYTES,
+            "VERSION": VERSION,
+        }))
+        .unwrap();
+}

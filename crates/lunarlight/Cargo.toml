@@ -79,6 +79,7 @@ engines = [
   "redact",
   "signature",
   "statement",
+  "token",
   "webhook",
   "webpush",
 ]
@@ -198,6 +199,7 @@ problem = [
   "lunarlight-sse?/problem",
   "lunarlight-statement?/problem",
   "lunarlight-store?/problem",
+  "lunarlight-token?/problem",
   "lunarlight-version?/problem",
   "lunarlight-webhook?/problem",
   "lunarlight-webpush?/problem",
@@ -225,6 +227,7 @@ store-js = ["dep:lunarlight-store-js"]
 store-postgres = ["dep:lunarlight-store-postgres"]
 store-spin = ["dep:lunarlight-store-spin"]
 store-sqlite = ["dep:lunarlight-store-sqlite"]
+token = ["dep:lunarlight-token"]
 version = ["dep:lunarlight-version"]
 webhook = [
   "dep:lunarlight-webhook",
@@ -287,6 +290,7 @@ lunarlight-store-durable-object = { workspace = true, optional = true }
 lunarlight-store-dynamodb = { workspace = true, optional = true }
 lunarlight-store-js = { workspace = true, optional = true }
 lunarlight-store-spin = { workspace = true, optional = true }
+lunarlight-token = { workspace = true, optional = true }
 lunarlight-version = { workspace = true, optional = true }
 lunarlight-webhook = { workspace = true, optional = true }
 lunarlight-webpush = { workspace = true, optional = true }

@@ -1,0 +1,249 @@
+//! Why a token is refused, or could not be made.
+
+use std::fmt;
+
+use lunarlight_crypto::CryptoError;
+use lunarlight_rand::RandomError;
+
+use crate::format::{MOST_LIFE, MOST_NAME_BYTES, MOST_SUBJECT_BYTES};
+use crate::keys::FEWEST_KEY_BYTES;
+
+/// What went wrong.
+///
+/// The first eight are refusals of a presented token, in the order
+/// [`Keys::read`](crate::Keys::read) asks; [`refused`](Kind::refused) tells
+/// them from the rest, which are the caller's own input and the host's
+/// ports. None of them holds a part of a token.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Kind {
+    /// The token is not written as a token is: too long, not eight parts,
+    /// or a part outside its form.
+    Malformed,
+    /// The token is of a version this does not read.
+    UnknownVersion,
+    /// The token names a key id none of the keys has.
+    UnknownKey,
+    /// The token's signature is not its key's of what it says.
+    BadSignature,
+    /// The token was made for another purpose than the one expected.
+    WrongPurpose,
+    /// The token is issued later than now and the leeway.
+    NotYetValid,
+    /// The token expired, the leeway past.
+    Expired,
+    /// The token was used before: the caller's store held its hash.
+    AlreadyUsed,
+    /// A key id is not 1 to [`MOST_NAME_BYTES`](crate::MOST_NAME_BYTES) of
+    /// the ASCII letters, digits, `-` and `_`, or is given to two keys.
+    BadKeyId,
+    /// A shared key is shorter than
+    /// [`FEWEST_KEY_BYTES`](crate::FEWEST_KEY_BYTES): a key that can be
+    /// guessed signs anything.
+    WeakKey,
+    /// A key is not one a token is signed or read with: an Ed25519 key was
+    /// asked for, and it is of another kind.
+    WrongKey,
+    /// The purpose asked for is not 1 to
+    /// [`MOST_NAME_BYTES`](crate::MOST_NAME_BYTES) of the ASCII letters,
+    /// digits, `-` and `_`.
+    BadPurpose,
+    /// How long a token lasts is less than a second, or more than
+    /// [`MOST_LIFE`](crate::MOST_LIFE).
+    BadLasts,
+    /// The subject is empty, or longer than
+    /// [`MOST_SUBJECT_BYTES`](crate::MOST_SUBJECT_BYTES).
+    BadSubject,
+    /// The clock reads a time no token is written at: before 1970, or so
+    /// late that the token would expire past
+    /// [`MOST_SECOND`](crate::MOST_SECOND).
+    BadTime,
+    /// A kept hash is not `sha256:` and 64 lowercase hex digits.
+    BadHash,
+    /// The signer or the verifier could not sign or check with the key, as
+    /// its [`CryptoError`] says.
+    Crypto,
+    /// No random bytes could be drawn for the nonce or the token.
+    Unrandom,
+}
+
+impl Kind {
+    /// The kind's name, in `snake_case`: what a caller logs and matches on,
+    /// whatever the message is worded as, and what a vector expects.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Malformed => "malformed",
+            Self::UnknownVersion => "unknown_version",
+            Self::UnknownKey => "unknown_key",
+            Self::BadSignature => "bad_signature",
+            Self::WrongPurpose => "wrong_purpose",
+            Self::NotYetValid => "not_yet_valid",
+            Self::Expired => "expired",
+            Self::AlreadyUsed => "already_used",
+            Self::BadKeyId => "bad_key_id",
+            Self::WeakKey => "weak_key",
+            Self::WrongKey => "wrong_key",
+            Self::BadPurpose => "bad_purpose",
+            Self::BadLasts => "bad_lasts",
+            Self::BadSubject => "bad_subject",
+            Self::BadTime => "bad_time",
+            Self::BadHash => "bad_hash",
+            Self::Crypto => "crypto",
+            Self::Unrandom => "unrandom",
+        }
+    }
+
+    /// Whether it refuses a presented token, which its holder is told of,
+    /// rather than the caller's own input or a port that failed, which is
+    /// the application's to fix.
+    #[must_use]
+    pub const fn refused(self) -> bool {
+        matches!(
+            self,
+            Self::Malformed
+                | Self::UnknownVersion
+                | Self::UnknownKey
+                | Self::BadSignature
+                | Self::WrongPurpose
+                | Self::NotYetValid
+                | Self::Expired
+                | Self::AlreadyUsed
+        )
+    }
+}
+
+impl fmt::Display for Kind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Malformed => f.write_str("the token is not written as a token is"),
+            Self::UnknownVersion => f.write_str("the token is of a version this does not read"),
+            Self::UnknownKey => f.write_str("the token names a key that is not held"),
+            Self::BadSignature => f.write_str("the token's signature does not hold"),
+            Self::WrongPurpose => f.write_str("the token was made for another purpose"),
+            Self::NotYetValid => f.write_str("the token is not valid yet"),
+            Self::Expired => f.write_str("the token has expired"),
+            Self::AlreadyUsed => f.write_str("the token was used before"),
+            Self::BadKeyId => write!(
+                f,
+                "a key id is not 1 to {MOST_NAME_BYTES} ASCII letters, digits, `-` and `_`, or names two keys"
+            ),
+            Self::WeakKey => write!(
+                f,
+                "a shared key is shorter than the {FEWEST_KEY_BYTES} bytes a token is signed with"
+            ),
+            Self::WrongKey => f.write_str("the key is not an Ed25519 key"),
+            Self::BadPurpose => write!(
+                f,
+                "the purpose is not 1 to {MOST_NAME_BYTES} ASCII letters, digits, `-` and `_`"
+            ),
+            Self::BadLasts => write!(
+                f,
+                "a token lasts from a second to {} seconds",
+                MOST_LIFE.as_secs()
+            ),
+            Self::BadSubject => write!(
+                f,
+                "the subject is empty, or longer than {MOST_SUBJECT_BYTES} bytes"
+            ),
+            Self::BadTime => f.write_str("the clock reads a time no token is written at"),
+            Self::BadHash => {
+                f.write_str("a kept hash is not `sha256:` and 64 lowercase hex digits")
+            }
+            Self::Crypto => f.write_str("the key could not sign or check the token"),
+            Self::Unrandom => f.write_str("no random bytes could be drawn"),
+        }
+    }
+}
+
+/// Why a token is refused, or could not be made.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Error {
+    reason: Kind,
+    cause: Option<Cause>,
+}
+
+/// What a port said, where one failed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Cause {
+    Crypto(CryptoError),
+    Random(RandomError),
+}
+
+impl Error {
+    /// The error of `reason`.
+    pub(crate) const fn new(reason: Kind) -> Self {
+        Self {
+            reason,
+            cause: None,
+        }
+    }
+
+    /// The signer or the verifier failed, as `error` says.
+    pub(crate) const fn crypto(error: CryptoError) -> Self {
+        Self {
+            reason: Kind::Crypto,
+            cause: Some(Cause::Crypto(error)),
+        }
+    }
+
+    /// No random bytes were drawn, as `error` says.
+    pub(crate) const fn random(error: RandomError) -> Self {
+        Self {
+            reason: Kind::Unrandom,
+            cause: Some(Cause::Random(error)),
+        }
+    }
+
+    /// What went wrong.
+    #[must_use]
+    pub const fn reason(&self) -> Kind {
+        self.reason
+    }
+
+    /// The name of what went wrong, in `snake_case`, the same in every
+    /// language.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        self.reason.name()
+    }
+
+    /// What the signer or the verifier said, where it failed.
+    #[must_use]
+    pub const fn cause(&self) -> Option<&CryptoError> {
+        match &self.cause {
+            Some(Cause::Crypto(error)) => Some(error),
+            _ => None,
+        }
+    }
+}
+
+impl From<Kind> for Error {
+    fn from(reason: Kind) -> Self {
+        Self::new(reason)
+    }
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.cause {
+            Some(Cause::Crypto(error)) => write!(f, "{}: {error}", self.reason),
+            Some(Cause::Random(error)) => write!(f, "{}: {error}", self.reason),
+            None => fmt::Display::fmt(&self.reason, f),
+        }
+    }
+}
+
+impl std::error::Error for Error {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match &self.cause {
+            Some(Cause::Crypto(error)) => Some(error),
+            Some(Cause::Random(error)) => Some(error),
+            None => None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

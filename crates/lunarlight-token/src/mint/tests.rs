@@ -1,0 +1,172 @@
+use lunarlight_crypto::CryptoError;
+use lunarlight_testkit::{FakeClock, FakeCrypto, FakeRandom, answered};
+
+use super::*;
+use crate::testing::{NONCE, NOW, clock, crypto, ed25519_private, key, minted};
+
+/// The invite [`NOW`] for a day under the shared key of the tests as `k1`,
+/// its HMAC worked out by Python's `hmac`.
+const INVITE: &str = "v1.k1.invite.1800000000.1800086400.AAECAwQFBgcICQoLDA0ODw..Xw5vtfZjsM-nIjgPoBQTiSNVOyUwT_V-mjM-0pj4tIg";
+
+/// The same under RFC 8037's Ed25519 key as `e1`, signed by OpenSSL.
+const SIGNED: &str = "v1.e1.invite.1800000000.1800086400.AAECAwQFBgcICQoLDA0ODw..loZ8IlrHWTzKc9_9IW5jup7lR64Y4eDjjgrY6pvRL8muUAeouOZGD1GomkeQ30x6NLF5OaCjLwkFUq0Xkp82AA";
+
+const DAY: Duration = Duration::from_hours(24);
+
+fn hmac() -> Signing {
+    Signing::hmac("k1", key()).unwrap()
+}
+
+fn kind(made: Result<Minted, Error>) -> &'static str {
+    made.err().map_or("made", |error| error.kind())
+}
+
+#[test]
+fn a_token_is_its_claims_and_the_hmac_of_them() {
+    let minted = minted(&hmac(), &Mint::new("invite", DAY)).unwrap();
+    assert_eq!(minted.token().expose(), INVITE);
+    assert_eq!(
+        minted.hash().to_string(),
+        "sha256:a837e8a86def303119841531610f44c1bc8d8879b32e0fb39743b9c66ca8be36"
+    );
+    assert_eq!(minted.issued(), Timestamp::from_second(NOW).unwrap());
+    assert_eq!(
+        minted.expires(),
+        Timestamp::from_second(NOW + 86_400).unwrap()
+    );
+    assert_eq!(minted.clone().into_token().expose(), INVITE);
+}
+
+#[test]
+fn a_token_signed_with_ed25519_is_its_claims_and_the_signature_of_them() {
+    let signing = Signing::ed25519("e1", ed25519_private()).unwrap();
+    let minted = minted(&signing, &Mint::new("invite", DAY)).unwrap();
+    assert_eq!(minted.token().expose(), SIGNED);
+}
+
+#[test]
+fn a_subject_travels_in_base64url() {
+    let minted = minted(&hmac(), &Mint::new("invite", DAY).subject("project-7")).unwrap();
+    assert_eq!(
+        minted.token().expose(),
+        "v1.k1.invite.1800000000.1800086400.AAECAwQFBgcICQoLDA0ODw.cHJvamVjdC03.VAwoy_UUF2zzSImAB5CPpOqOsHUQztwHI-OSxG3SJRI"
+    );
+}
+
+#[test]
+fn a_token_is_issued_at_the_whole_second_the_clock_reads() {
+    let clock = FakeClock::at(Timestamp::new(NOW, 999_999_999).unwrap());
+    let minted = answered(hmac().mint(
+        &crypto(),
+        &FakeRandom::of(NONCE),
+        &clock,
+        &Mint::new("invite", DAY),
+    ))
+    .unwrap()
+    .unwrap();
+    assert_eq!(minted.token().expose(), INVITE);
+}
+
+#[test]
+fn a_token_lasts_its_whole_seconds_from_one_to_400_days() {
+    let lasts = |lasts| kind(minted(&hmac(), &Mint::new("invite", lasts)));
+    assert_eq!(lasts(Duration::from_millis(999)), "bad_lasts");
+    assert_eq!(lasts(Duration::ZERO), "bad_lasts");
+    assert_eq!(lasts(Duration::from_secs(1)), "made");
+    assert_eq!(lasts(MOST_LIFE), "made");
+    assert_eq!(lasts(MOST_LIFE + Duration::from_secs(1)), "bad_lasts");
+    let rounded = minted(&hmac(), &Mint::new("invite", Duration::from_millis(1_999))).unwrap();
+    assert_eq!(rounded.expires(), Timestamp::from_second(NOW + 1).unwrap());
+}
+
+#[test]
+fn what_a_token_carries_is_checked_before_anything_is_drawn_or_signed() {
+    for purpose in ["", "in vite", "invite.", &"p".repeat(65)] {
+        assert_eq!(
+            kind(minted(&hmac(), &Mint::new(purpose, DAY))),
+            "bad_purpose"
+        );
+    }
+    assert_eq!(
+        kind(minted(&hmac(), &Mint::new(&"p".repeat(64), DAY))),
+        "made"
+    );
+    let subject = |subject: &str| kind(minted(&hmac(), &Mint::new("invite", DAY).subject(subject)));
+    assert_eq!(subject(""), "bad_subject");
+    assert_eq!(subject(&"s".repeat(128)), "made");
+    assert_eq!(subject(&"s".repeat(129)), "bad_subject");
+    // The purpose first, then how long it lasts, then the subject.
+    assert_eq!(
+        kind(minted(&hmac(), &Mint::new("", Duration::ZERO).subject(""))),
+        "bad_purpose"
+    );
+    assert_eq!(
+        kind(minted(&hmac(), &Mint::new("p", Duration::ZERO).subject(""))),
+        "bad_lasts"
+    );
+}
+
+#[test]
+fn no_token_is_written_at_a_time_its_form_has_no_room_for() {
+    let at = |second: i64, lasts: u64| {
+        kind(
+            answered(hmac().mint(
+                &crypto(),
+                &FakeRandom::of(NONCE),
+                &FakeClock::at(Timestamp::from_second(second).unwrap()),
+                &Mint::new("invite", Duration::from_secs(lasts)),
+            ))
+            .unwrap(),
+        )
+    };
+    assert_eq!(at(-1, 1), "bad_time");
+    assert_eq!(at(0, 1), "made");
+    assert_eq!(at(MOST_SECOND - 1, 1), "made");
+    assert_eq!(at(MOST_SECOND, 1), "bad_time");
+    let before = FakeClock::at(Timestamp::new(-1, 500_000_000).unwrap());
+    let made = answered(hmac().mint(
+        &crypto(),
+        &FakeRandom::of(NONCE),
+        &before,
+        &Mint::new("i", DAY),
+    ));
+    assert_eq!(kind(made.unwrap()), "bad_time");
+}
+
+#[test]
+fn no_token_is_made_without_random_bytes_or_a_signature() {
+    let unrandom = answered(hmac().mint(
+        &crypto(),
+        &FakeRandom::of([0; 15]),
+        &clock(NOW),
+        &Mint::new("invite", DAY),
+    ))
+    .unwrap();
+    assert_eq!(kind(unrandom), "unrandom");
+
+    let signer = FakeCrypto::new();
+    signer.fail_next(CryptoError::Refused { name: None });
+    let unsigned = answered(hmac().mint(
+        &signer,
+        &FakeRandom::of(NONCE),
+        &clock(NOW),
+        &Mint::new("invite", DAY),
+    ))
+    .unwrap()
+    .unwrap_err();
+    assert_eq!(unsigned.kind(), "crypto");
+    assert_eq!(unsigned.cause(), Some(&CryptoError::Refused { name: None }));
+}
+
+#[test]
+fn a_minted_token_prints_its_hash_and_times_and_never_itself() {
+    let minted = minted(&hmac(), &Mint::new("invite", DAY)).unwrap();
+    let printed = format!("{minted:?}");
+    assert!(!printed.contains("v1."), "{printed}");
+    assert!(printed.contains("Token([REDACTED])"), "{printed}");
+    assert!(printed.contains("sha256:a837e8a8"), "{printed}");
+    assert_eq!(
+        format!("{:?}", Mint::new("invite", DAY).subject("s")),
+        "Mint { purpose: \"invite\", lasts: 86400s, subject: Some(\"s\") }"
+    );
+}

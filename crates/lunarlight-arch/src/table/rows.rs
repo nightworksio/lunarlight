@@ -171,6 +171,10 @@ pub(super) const ROWS: &[Component] = &[
     // their answers read, over `http`'s request and response, `json`'s
     // bounded reader and `secret`'s keys.
     core("lunarlight-llm", Layer::Engines),
+    // Short signed tokens for a purpose, with an expiry, signed and checked
+    // through `crypto`'s ports, with a nonce from `rand`, a time from
+    // `clock`, and the token held as `secret`'s secret.
+    core("lunarlight-token", Layer::Engines),
     // A Web Push message as the whole request a push service takes, and
     // its answer read, over `http`'s request and response and `crypto`'s
     // VAPID token and push sealer.

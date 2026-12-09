@@ -59,8 +59,10 @@
     "statement": "Engines",
     "store": "Edges",
     "testkit": "Proof",
+    "token": "Engines",
     "version": "Values",
     "webhook": "Engines",
+    "webpush": "Engines",
     "xml": "Values",
     "yaml": "Values"
   },

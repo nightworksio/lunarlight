@@ -160,6 +160,9 @@ pub use lunarlight_signature as signature;
 #[cfg(feature = "statement")]
 pub use lunarlight_statement as statement;
 
+#[cfg(feature = "token")]
+pub use lunarlight_token as token;
+
 #[cfg(feature = "webhook")]
 pub use lunarlight_webhook as webhook;
 
