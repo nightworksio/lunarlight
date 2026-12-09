@@ -796,6 +796,7 @@ dependencies = [
  "lunarlight-messageformat",
  "lunarlight-oauth",
  "lunarlight-oci",
+ "lunarlight-port",
  "lunarlight-rand",
  "lunarlight-redact",
  "lunarlight-schedule",

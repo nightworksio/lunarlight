@@ -42,6 +42,8 @@ lunarlight-markdown = { path = "../crates/lunarlight-markdown", features = ["htm
 lunarlight-messageformat = { path = "../crates/lunarlight-messageformat", features = ["dates", "lists", "numbers"] }
 lunarlight-oauth = { path = "../crates/lunarlight-oauth" }
 lunarlight-oci = { path = "../crates/lunarlight-oci" }
+# How a target polls a future once, where its implementations answer at once.
+lunarlight-port = { path = "../crates/lunarlight-port" }
 # The source of random bytes a gateway session draws from, which the gateway
 # targets fill with the fuzzer's own bytes.
 lunarlight-rand = { path = "../crates/lunarlight-rand" }

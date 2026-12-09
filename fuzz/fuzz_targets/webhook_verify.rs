@@ -15,14 +15,14 @@
 #![no_main]
 
 use std::future::Future;
-use std::pin::pin;
-use std::task::{Context, Poll, Waker};
+use std::task::Poll;
 
 use jiff::Timestamp;
 use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
+use lunarlight_port::poll_once;
 use lunarlight_secret::Secret;
 use lunarlight_webhook::{Key, Keys, ProofKind, Sent, vendors, verify, verify_sent};
 
@@ -42,7 +42,7 @@ struct Delivery {
 /// What `future` answers when it is polled once. One that waits is a
 /// finding: nothing here waits for anything.
 fn at_once<T>(future: impl Future<Output = T>) -> T {
-    match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
+    match poll_once(future) {
         Poll::Ready(answer) => answer,
         Poll::Pending => panic!("the verifier waited, and the pure one never does"),
     }

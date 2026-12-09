@@ -13,13 +13,13 @@
 
 use std::future::{Future, ready};
 use std::net::{IpAddr, Ipv4Addr};
-use std::pin::pin;
-use std::task::{Context, Poll, Waker};
+use std::task::Poll;
 
 use libfuzzer_sys::fuzz_target;
 use lunarlight_egress::outward::{Inward, addresses, checked, internal, literal};
 use lunarlight_egress::{Resolver, Unresolved};
 use lunarlight_http::{Method, Request};
+use lunarlight_port::poll_once;
 use lunarlight_secret::SecretText;
 use url::{Host, Url};
 
@@ -85,7 +85,7 @@ fuzz_target!(|data: &[u8]| {
 
 /// What `future` answers, which is at once: nothing here waits.
 fn now<F: Future>(future: F) -> F::Output {
-    match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
+    match poll_once(future) {
         Poll::Ready(answer) => answer,
         Poll::Pending => panic!("nothing here waits"),
     }
