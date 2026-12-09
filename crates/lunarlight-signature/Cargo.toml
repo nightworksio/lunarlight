@@ -29,6 +29,8 @@ lunarlight-secret.workspace = true
 sha2.workspace = true
 
 [dev-dependencies]
+# The hexadecimal the tests write bytes in.
+base16ct.workspace = true
 # RFC 9421's published signatures, checked over the bases built here by
 # libraries that are no part of the crate.
 ed25519-compact.workspace = true

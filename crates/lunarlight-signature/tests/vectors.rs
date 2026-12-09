@@ -115,8 +115,6 @@ mod runner {
     use lunarlight_http::Headers;
     use lunarlight_http::structured::{Member, parse_item, parse_list};
     use std::future::Future;
-    use std::pin::pin;
-    use std::task::{Context, Poll, Waker};
 
     use lunarlight_crypto::{Algorithm, Jwk};
     use lunarlight_crypto_rustcrypto::RustCrypto;
@@ -191,14 +189,7 @@ mod runner {
 
     /// What `future` answers, polled once: the library answers at once.
     fn now<F: Future>(future: F) -> F::Output {
-        let mut future = pin!(future);
-        match future
-            .as_mut()
-            .poll(&mut Context::from_waker(Waker::noop()))
-        {
-            Poll::Ready(answer) => answer,
-            Poll::Pending => panic!("the future did not answer at once"),
-        }
+        lunarlight_testkit::answered(future).unwrap()
     }
 
     fn key(input: &Value) -> Jwk {
@@ -508,10 +499,7 @@ mod runner {
     }
 
     fn unhex(text: &str) -> Vec<u8> {
-        (0..text.len())
-            .step_by(2)
-            .map(|at| u8::from_str_radix(&text[at..at.saturating_add(2)], 16).unwrap())
-            .collect()
+        base16ct::mixed::decode_vec(text).unwrap()
     }
 
     /// The answer to a vector of `case`, as a vector holds it.

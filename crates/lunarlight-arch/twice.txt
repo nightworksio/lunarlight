@@ -74,10 +74,6 @@ crates/lunarlight-crypto/src/testing.rs:base64
 crates/lunarlight-crypto/src/agreement.rs:named
 crates/lunarlight-crypto/src/private.rs:secret
 
-# Q13.9: polling once is `testkit::poll_once`.
-crates/lunarlight-crypto/src/testing.rs:ready
-crates/lunarlight-signature/src/testing.rs:now
-
 # Q13.9: doctor's and shown's vector runners hold a quote the same way.
 crates/lunarlight-doctor/tests/vectors.rs:a_character_outside_ascii_is_shown_as_a_vector_writes_it
 crates/lunarlight-shown/tests/vectors.rs:a_character_outside_ascii_is_shown_as_a_vector_writes_it
@@ -213,7 +209,6 @@ crates/lunarlight-http/src/link/tests.rs:parameter
 # Q13.9: xorshift, written in each crate's tests.
 crates/lunarlight-http/src/structured/tests.rs:Draw::next
 crates/lunarlight-json/src/canonical/tests.rs:Draw::next
-crates/lunarlight-signature/src/multibase/tests.rs:Draw::next
 
 # Q13.9: polling once is `testkit::poll_once`.
 crates/lunarlight-http/src/testing.rs:now
@@ -234,10 +229,6 @@ crates/lunarlight-oci/src/session/tests.rs:sent
 # Q13.9: redact's tests expose a list of secrets the same way.
 crates/lunarlight-redact/src/spelling/tests.rs:texts
 crates/lunarlight-redact/tests/vectors.rs:runner::exposed
-
-# Q13.9: hex helpers, written in each crate's tests.
-crates/lunarlight-signature/src/testing.rs:unhex
-crates/lunarlight-signature/tests/vectors.rs:runner::unhex
 
 # Q13.9: statement's camt tests read a tree the same way.
 crates/lunarlight-statement/src/camt/entry/tests.rs:node

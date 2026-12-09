@@ -1,3 +1,5 @@
+use lunarlight_testkit::Seeded;
+
 use super::*;
 
 /// The multibase draft's own examples of base58btc.
@@ -83,25 +85,14 @@ fn a_multikey_of_another_codec_or_length_is_not_read_as_one() {
 
 /// A generator that is the same on every run, so a case that fails fails
 /// again.
-struct Draw(u64);
-
-impl Draw {
-    fn next(&mut self) -> u64 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        self.0
-    }
-}
-
 #[test]
 fn decoding_reads_back_what_encoding_wrote() {
-    let mut draw = Draw(0x1234_5678_9abc_def1);
+    let mut draw = Seeded::new(0x1234_5678_9abc_def1);
     for _ in 0..500 {
-        let length = usize::try_from(draw.next() % 64).unwrap();
-        let zeros = usize::try_from(draw.next() % 4).unwrap();
+        let length = usize::try_from(draw.number() % 64).unwrap();
+        let zeros = usize::try_from(draw.number() % 4).unwrap();
         let mut bytes = vec![0; zeros.min(length)];
-        bytes.extend((bytes.len()..length).map(|_| u8::try_from(draw.next() % 256).unwrap()));
+        bytes.extend((bytes.len()..length).map(|_| u8::try_from(draw.number() % 256).unwrap()));
         assert_eq!(
             decode(&encode(&bytes), bytes.len()),
             Some(bytes.clone()),

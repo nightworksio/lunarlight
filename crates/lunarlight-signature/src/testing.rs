@@ -1,24 +1,15 @@
 //! What the tests of several modules need alike.
 
 use std::future::Future;
-use std::pin::pin;
-use std::task::{Context, Poll, Waker};
 
 /// What `future` answers, polled once: every future here answers at once.
 pub(crate) fn now<F: Future>(future: F) -> F::Output {
-    let mut answer = None;
-    let _: Poll<()> = pin!(future)
-        .poll(&mut Context::from_waker(Waker::noop()))
-        .map(|ready| answer = Some(ready));
-    answer.expect("the future did not answer at once")
+    lunarlight_testkit::answered(future).unwrap()
 }
 
 /// The bytes `text` writes in hexadecimal.
 pub(crate) fn unhex(text: &str) -> Vec<u8> {
-    (0..text.len())
-        .step_by(2)
-        .map(|at| u8::from_str_radix(&text[at..at.saturating_add(2)], 16).unwrap())
-        .collect()
+    base16ct::mixed::decode_vec(text).unwrap()
 }
 
 /// The key a fixture of `lunarlight-crypto` holds under `jwk`: a key an
