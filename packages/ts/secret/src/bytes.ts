@@ -20,7 +20,8 @@ export class SecretBytes {
     readonly name: string | undefined;
 
     constructor(value: Uint8Array, name?: string) {
-        this.#value = value.slice();
+        // A copy: `slice` of a Node `Buffer` is a view of the caller's memory.
+        this.#value = new Uint8Array(value);
         this.name = name;
     }
 
@@ -42,7 +43,7 @@ export class SecretBytes {
      * included, is done by a caller that wrote `expose`.
      */
     expose(): Uint8Array<ArrayBuffer> {
-        return this.#value.slice();
+        return new Uint8Array(this.#value);
     }
 
     /** How it is shown wherever its bytes would be: `[REDACTED:NAME]`, or `[REDACTED]` where it has no name. */

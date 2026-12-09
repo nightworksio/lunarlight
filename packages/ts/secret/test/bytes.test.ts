@@ -47,6 +47,22 @@ test('secret bytes are copied in and out', () => {
     expect(secret.expose().buffer).toBeInstanceOf(ArrayBuffer);
 });
 
+test('secret bytes made from a Buffer hold a copy of it, and expose a copy that is no view', () => {
+    // `slice` of a Node Buffer is a view of its memory, not a copy.
+    const given = Buffer.from([1, 2, 3]);
+    const secret = SecretBytes.of(given);
+    given[0] = 9;
+    expect(secret.expose()).toEqual(Uint8Array.of(1, 2, 3));
+    const exposed = secret.expose();
+    exposed.fill(0);
+    expect(secret.expose()).toEqual(Uint8Array.of(1, 2, 3));
+    expect(given).toEqual(Buffer.from([9, 2, 3]));
+    const pooled = Buffer.from('a pooled buffer shares its memory with others');
+    const held = SecretBytes.of(pooled.subarray(2, 8));
+    expect(held.expose().buffer.byteLength).toBe(6);
+    expect(held.expose().byteOffset).toBe(0);
+});
+
 test('secret bytes are the same by their name and every byte', () => {
     const key = SecretBytes.named('KEY', Uint8Array.of(1, 2, 3));
     expect(key.sameAs(new SecretBytes(Uint8Array.of(1, 2, 3), 'KEY'))).toBe(true);
