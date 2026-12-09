@@ -182,6 +182,30 @@ impl Tag {
             .map(Self)
             .map_err(|failure| refusal(&failure))
     }
+
+    /// What CLDR calls the language in English.
+    pub fn english_name(&self) -> Option<String> {
+        self.0.english_name()
+    }
+
+    /// What CLDR calls the language in that language.
+    pub fn own_name(&self) -> Option<String> {
+        self.0.own_name()
+    }
+
+    /// The language the bytes of `name` are the English or the own name
+    /// of, matched without case or accents; bytes that are not UTF-8 name
+    /// none.
+    #[php(sensitive(name))]
+    pub fn named(name: BinarySlice<u8>) -> Option<Self> {
+        bridge::Tag::named(name.into()).map(Self)
+    }
+
+    /// Which way the language is written: the value of the package's
+    /// `Direction`, `ltr` or `rtl`.
+    pub fn direction(&self) -> &'static str {
+        self.0.direction()
+    }
 }
 
 /// What someone asks for: a language tag, or a pattern of one.
@@ -282,6 +306,13 @@ pub struct Languages;
 
 #[php_impl]
 impl Languages {
+    /// Whether the bytes of `code` are a code of ISO 639-1, in any case.
+    #[php(name = "isIso6391")]
+    #[php(sensitive(code))]
+    pub fn is_iso_639_1(code: BinarySlice<u8>) -> bool {
+        bridge::is_iso_639_1(code.into())
+    }
+
     /// `text`, and what is left of it each time a subtag is dropped from its
     /// end, longest first, as the package's `Languages::shortened` gives
     /// them. The text is taken as it is given, and is UTF-8: the package
