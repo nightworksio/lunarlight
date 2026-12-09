@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http;
 
+use Lunarlight\Bytes\Utf8;
 use SensitiveParameter;
 
 /**
@@ -92,66 +93,19 @@ final class Percent
         if (preg_match('/%(?![0-9A-Fa-f]{2})/', $text, $broken, PREG_OFFSET_CAPTURE) === 1) {
             throw new PercentError(PercentKind::Escape, $broken[0][1]);
         }
-        // Each byte the text names, and where in the text it is written, so that a byte that starts
-        // no whole character is named where the caller wrote it.
-        $bytes = [];
-        $places = [];
-        $length = \strlen($text);
-        for ($at = 0; $at < $length; $at += $text[$at] === '%' ? 3 : 1) {
-            $bytes[] = $text[$at] === '%' ? (int) hexdec(substr($text, $at + 1, 2)) : \ord($text[$at]);
-            $places[] = $at;
-        }
-        $invalid = self::firstInvalid($bytes);
-        if ($invalid !== null) {
-            throw new PercentError(PercentKind::Text, $places[$invalid]);
-        }
-
-        return self::decode($text);
-    }
-
-    /**
-     * Which of `bytes` is the first that starts no whole character of UTF-8, as Rust finds it, or
-     * null where each is part of one. It is read a byte at a time, so a long text costs no stack.
-     *
-     * @param list<int> $bytes
-     */
-    private static function firstInvalid(#[SensitiveParameter] array $bytes): ?int
-    {
-        $count = \count($bytes);
-        for ($at = 0; $at < $count; $at += $length) {
-            [$length, $low, $high] = self::shape($bytes[$at]);
-            if ($length === 0) {
-                return $at;
+        $decoded = self::decode($text);
+        $valid = Utf8::validUpTo($decoded);
+        if ($valid < \strlen($decoded)) {
+            // Where in the text each byte it names is written, so that a byte that starts no whole
+            // character is named where the caller wrote it.
+            $places = [];
+            $length = \strlen($text);
+            for ($at = 0; $at < $length; $at += $text[$at] === '%' ? 3 : 1) {
+                $places[] = $at;
             }
-            for ($next = 1; $next < $length; ++$next) {
-                $byte = $bytes[$at + $next] ?? -1;
-                if ($byte < $low || $byte > $high) {
-                    return $at;
-                }
-                [$low, $high] = [0x80, 0xBF];
-            }
+            throw new PercentError(PercentKind::Text, $places[$valid]);
         }
 
-        return null;
-    }
-
-    /**
-     * How long a character that starts with `lead` is, and the range its second byte is in.
-     *
-     * @return array{int, int, int}
-     */
-    private static function shape(int $lead): array
-    {
-        return match (true) {
-            $lead < 0x80 => [1, 0x80, 0xBF],
-            $lead >= 0xC2 && $lead <= 0xDF => [2, 0x80, 0xBF],
-            $lead === 0xE0 => [3, 0xA0, 0xBF],
-            $lead === 0xED => [3, 0x80, 0x9F],
-            $lead >= 0xE1 && $lead <= 0xEF => [3, 0x80, 0xBF],
-            $lead === 0xF0 => [4, 0x90, 0xBF],
-            $lead === 0xF4 => [4, 0x80, 0x8F],
-            $lead >= 0xF1 && $lead <= 0xF3 => [4, 0x80, 0xBF],
-            default => [0, 0, 0],
-        };
+        return $decoded;
     }
 }
