@@ -82,6 +82,8 @@ mod public;
 mod push;
 mod sealed_box;
 #[cfg(test)]
+mod tables;
+#[cfg(test)]
 mod testing;
 
 pub use agreement::{

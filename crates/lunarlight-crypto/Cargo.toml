@@ -32,9 +32,9 @@ zeroize.workspace = true
 # The ports carried out, for the vectors that sign, verify, seal and agree: the
 # vectors hold every implementation to the same answers, this one first.
 lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdh", "ecdsa", "ed25519", "push", "rsa", "seal", "sealed-box"] }
-# Every vector answered, and every wrong answer named at once, and random
-# bytes a vector chose.
-lunarlight-testkit = { workspace = true, features = ["rand"] }
+# Every vector answered, and every wrong answer named at once, random bytes
+# a vector chose, and the tables the twins read, written.
+lunarlight-testkit = { workspace = true, features = ["rand", "tables"] }
 
 [lints]
 workspace = true

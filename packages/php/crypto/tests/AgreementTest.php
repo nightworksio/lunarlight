@@ -16,7 +16,7 @@ use Lunarlight\Crypto\KeyError;
 use Lunarlight\Crypto\Reason;
 use Lunarlight\Crypto\Subscription;
 use Lunarlight\Secret\Secret;
-use Lunarlight\Tools\RustConstants;
+use Lunarlight\Tools\Tables;
 use PHPUnit\Framework\TestCase;
 
 final class AgreementTest extends TestCase
@@ -142,7 +142,7 @@ final class AgreementTest extends TestCase
     /** The bounds of the coding are the crate's, so no implementation writes past what another reads. */
     public function testTheBoundsOfTheCodingAreTheCrates(): void
     {
-        $push = 'crates/lunarlight-crypto/src/push.rs';
+        $rust = Tables::of('crypto');
         foreach ([
             'SALT_LENGTH' => Coding::SALT_LENGTH,
             'FEWEST_RECORD_BYTES' => Coding::FEWEST_RECORD_BYTES,
@@ -150,7 +150,7 @@ final class AgreementTest extends TestCase
             'MOST_PUSH_BYTES' => Coding::MOST_PUSH_BYTES,
             'AUTH_LENGTH' => AuthSecret::LENGTH,
         ] as $name => $value) {
-            self::assertSame([$value], RustConstants::in($push, $name), $name);
+            self::assertSame($value, $rust[$name] ?? null, $name);
         }
     }
 }
