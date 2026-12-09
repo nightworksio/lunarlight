@@ -55,3 +55,17 @@ test('annotations are read as RFC 9557 writes them, however many there are', () 
         expect(timestamp(moment + annotations), annotations).toBeUndefined();
     }
 });
+
+test('long annotations are read a run at a time, without running out of stack', () => {
+    const moment = '2026-01-01T00:00:00Z';
+    const zone = `[${'a/'.repeat(3_000_000)}b]`;
+    const values = `[k=${'a-'.repeat(3_000_000)}b]`;
+    expect(timestamp(`${moment}${zone}`)).toEqual([1_767_225_600, 0]);
+    expect(timestamp(`${moment}${values}`)).toEqual([1_767_225_600, 0]);
+    expect(timestamp(`${moment}[Europe/Amsterdam]${values}`)).toEqual([1_767_225_600, 0]);
+    for (const rest of ['[a/]', '[a', '[k=]', '[k=a-]', '[k=a', '[k', '[1=a]', '[!a=b]', 'x']) {
+        expect(timestamp(`${moment}[UTC]${rest}`), rest).toBeUndefined();
+    }
+    expect(timestamp(`${moment}[a/`)).toBeUndefined();
+    expect(timestamp(`${moment}[k=b]`)).toEqual([1_767_225_600, 0]);
+});

@@ -51,20 +51,23 @@ const OFFSET_PART = String.raw`(?:([Zz])|([+-])(\d{2})(?:(:?)(\d{2})(?:\15(\d{2}
  */
 const TIMESTAMP = new RegExp(String.raw`^${DATE_PART}[Tt ]${TIME_PART}${OFFSET_PART}(\[[^\n]*)?$`);
 
-/** A part of a time zone's name in an annotation, as RFC 9557 writes one. */
-const ZONE_PART = String.raw`[_.A-Za-z][_.+\-0-9A-Za-z]*`;
-
 /** A time zone's offset in an annotation, to the minute. */
 const ZONE_OFFSET = /^\[!?[+-](\d{2})(?::(\d{2})|(\d{2}))?\]/;
 
-/** The first part of a time zone's name in an annotation, which may be a key's instead. */
-const ZONE_FIRST = new RegExp(String.raw`^\[!?${ZONE_PART}`);
+/** What a part of a time zone's name in an annotation starts with, as RFC 9557 writes one. */
+const ZONE_STARTS = /[_.A-Za-z]/;
 
-/** A time zone's name in an annotation. */
-const ZONE_NAME = new RegExp(String.raw`^\[!?${ZONE_PART}(?:/${ZONE_PART})*\]`);
+/** What the rest of a part of a time zone's name is made of. */
+const ZONE_GOES_ON = /[_.+\-0-9A-Za-z]/;
 
-/** An annotation of a key and its values, flagged `!` where it is critical. */
-const ANNOTATION = /^\[(!?)[_a-z][_\-0-9a-z]*=[0-9A-Za-z]+(?:-[0-9A-Za-z]+)*\]/;
+/** What the key of an annotation starts with. */
+const KEY_STARTS = /[_a-z]/;
+
+/** What the rest of the key of an annotation is made of. */
+const KEY_GOES_ON = /[_\-0-9a-z]/;
+
+/** What a value of an annotation is made of; its values are parted by `-`. */
+const VALUE = /[0-9A-Za-z]/;
 
 /**
  * The moment `text` names, as RFC 3339 writes one with what ISO 8601 also allows of it and any
@@ -143,32 +146,73 @@ function annotated(rest: string): boolean {
     if (rest === '') {
         return true;
     }
-    let at = 0;
+    let at: number | undefined = 0;
     const offset = ZONE_OFFSET.exec(rest);
-    const first = ZONE_FIRST.exec(rest);
     if (/^\[!?[+-]/.test(rest)) {
         if (offset === null || Number(offset[1]) > 25 || Number(offset[2] ?? offset[3] ?? 0) > 59) {
             return false;
         }
         at = offset[0].length;
-    } else if (first === null) {
-        return false;
-    } else if (rest[first[0].length] !== '=') {
+    } else {
+        const start = rest.startsWith('[!') ? 2 : 1;
+        let end = zonePart(rest, start);
         // A name followed by `=` is a key: there is no time zone, and the key is read below.
-        const zone = ZONE_NAME.exec(rest);
-        if (zone === null) {
-            return false;
+        if (end > start && rest.charAt(end) !== '=') {
+            while (rest.charAt(end) === '/' && zonePart(rest, end + 1) > end + 1) {
+                end = zonePart(rest, end + 1);
+            }
+            if (rest.charAt(end) !== ']') {
+                return false;
+            }
+            at = end + 1;
         }
-        at = zone[0].length;
     }
-    while (at < rest.length) {
-        const annotation = ANNOTATION.exec(rest.slice(at));
-        if (annotation === null || annotation[1] === '!') {
-            return false;
+    // Anything else that opens with a bracket is read as a key, and refused as none.
+    while (at !== undefined && at < rest.length) {
+        at = annotation(rest, at);
+    }
+    return at !== undefined;
+}
+
+/** How many characters from `at` of `text` are each one `allowed` takes. */
+function run(text: string, at: number, allowed: RegExp): number {
+    let end = at;
+    while (allowed.test(text.charAt(end))) {
+        end++;
+    }
+    return end - at;
+}
+
+/**
+ * Where the part of a time zone's name at `at` of `text` ends, or `at` where none starts there. The
+ * parts, the keys and the values are read a run of characters at a time: a pattern that repeats a
+ * part takes a frame of the engine's stack for each, and gives up on some millions.
+ */
+function zonePart(text: string, at: number): number {
+    return ZONE_STARTS.test(text.charAt(at)) ? at + 1 + run(text, at + 1, ZONE_GOES_ON) : at;
+}
+
+/**
+ * Where the annotation of a key and its values at `at` of `text` ends, or nothing where none
+ * starts there or it is critical: a `!` is no start of a key.
+ */
+function annotation(text: string, at: number): number | undefined {
+    if (text.charAt(at) !== '[' || !KEY_STARTS.test(text.charAt(at + 1))) {
+        return undefined;
+    }
+    let end = at + 2 + run(text, at + 2, KEY_GOES_ON);
+    if (text.charAt(end) !== '=') {
+        return undefined;
+    }
+    // The `=` before the first value, and the `-` before each after it.
+    do {
+        const value = run(text, end + 1, VALUE);
+        if (value === 0) {
+            return undefined;
         }
-        at += annotation[0].length;
-    }
-    return true;
+        end += 1 + value;
+    } while (text.charAt(end) === '-');
+    return text.charAt(end) === ']' ? end + 1 : undefined;
 }
 
 /** The nanoseconds a fraction's digits name, or 0 where it has none. */
