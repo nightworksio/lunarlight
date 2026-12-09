@@ -37,6 +37,32 @@ final class VectorTest extends TestCase
         self::assertSame([], $placeholders);
     }
 
+    /** A marked directory passes over what is below it alone, not a sibling whose name begins with its own. */
+    public function testOnlyWhatIsBelowAMarkedDirectoryIsPassedOver(): void
+    {
+        $directory = sys_get_temp_dir() . '/vectors-' . bin2hex(random_bytes(8));
+        $files = ['kind/a.json', 'kind/' . Vector::CRATE_ONLY, 'kindred/b.json', 'other.json'];
+        mkdir("{$directory}/kind", recursive: true);
+        mkdir("{$directory}/kindred");
+        foreach ($files as $file) {
+            file_put_contents("{$directory}/{$file}", '{}');
+        }
+        try {
+            // A component is a path below the repository's vectors, so the directory is reached from there.
+            $vectors = (string) realpath(Files::repository('vectors'));
+            $up = str_repeat('../', substr_count($vectors, '/'));
+
+            self::assertSame(['kindred/b', 'other'], array_keys(Vector::paths($up . ltrim($directory, '/'))));
+        } finally {
+            foreach ($files as $file) {
+                unlink("{$directory}/{$file}");
+            }
+            rmdir("{$directory}/kind");
+            rmdir("{$directory}/kindred");
+            rmdir($directory);
+        }
+    }
+
     public function testAVectorIsReadWithoutItsSeamsWhereItsComponentHasThem(): void
     {
         foreach (Vector::SEAMED as $component) {

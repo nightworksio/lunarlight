@@ -49,13 +49,12 @@ final readonly class Vector
         $directory = Files::repository("vectors/{$component}");
         $paths = [];
         $crateOnly = [];
+        // Its flags are a RecursiveDirectoryIterator's own, so it hands each file as an SplFileInfo.
+        /** @var iterable<SplFileInfo> $files */
         $files = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS),
         );
         foreach ($files as $file) {
-            if (!$file instanceof SplFileInfo) {
-                continue;
-            }
             $path = $file->getPathname();
             if ($file->getFilename() === self::CRATE_ONLY) {
                 $crateOnly[] = \dirname($path) . '/';
