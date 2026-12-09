@@ -6,6 +6,7 @@ namespace Lunarlight\Cassette\Internal;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use Lunarlight\Bytes\Base64;
 use Lunarlight\Bytes\Lists;
 use Lunarlight\Cassette\Answered;
 use Lunarlight\Cassette\Asked;
@@ -220,7 +221,7 @@ final class Reader
 
     private static function base64(#[SensitiveParameter] string $text): ?string
     {
-        $bytes = Bytes::fromBase64($text);
+        $bytes = Base64::decoded($text);
 
         return $bytes === '' ? null : $bytes;
     }

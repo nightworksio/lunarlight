@@ -8,7 +8,6 @@ use Lunarlight\Cassette\Asked;
 use Lunarlight\Cassette\Body;
 use Lunarlight\Cassette\Ids;
 use Lunarlight\Cassette\Internal\Address;
-use Lunarlight\Cassette\Internal\Bytes;
 use Lunarlight\Cassette\Internal\Credentials;
 use Lunarlight\Cassette\Internal\Given;
 use Lunarlight\Cassette\Internal\Json;
@@ -47,24 +46,6 @@ final class PartsTest extends TestCase
     public function testATextIsCutWhereADiffWantsIt(string $text, array $cut): void
     {
         self::assertSame($cut, Writer::pieces($text));
-    }
-
-    public function testBytesAreBase64AsEveryWriterWritesIt(): void
-    {
-        $encodings = [
-            '' => '',
-            'f' => 'Zg==',
-            'fo' => 'Zm8=',
-            'foo' => 'Zm9v',
-            'foob' => 'Zm9vYg==',
-            "\xFF\x00" => '/wA=',
-        ];
-        foreach ($encodings as $bytes => $encoded) {
-            self::assertSame($bytes, Bytes::fromBase64($encoded));
-        }
-        foreach (['Zg', 'Zh==', 'Zg=', 'Z===', 'Zm9v Zg==', 'Zg==Zg==', '====', 'Zm-v', "Zg==\n"] as $wrong) {
-            self::assertNull(Bytes::fromBase64($wrong), $wrong);
-        }
     }
 
     public function testTextIsReadAsUnicodeSpacesIt(): void

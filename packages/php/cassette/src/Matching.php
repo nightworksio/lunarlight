@@ -9,7 +9,6 @@ use Lunarlight\Bytes\Form;
 use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Cassette\Internal\Address;
-use Lunarlight\Cassette\Internal\Bytes;
 use Lunarlight\Cassette\Internal\Json;
 use Lunarlight\Cassette\Internal\Marked;
 use Lunarlight\Cassette\Internal\PathTemplate;
