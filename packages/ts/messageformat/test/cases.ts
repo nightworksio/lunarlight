@@ -1,11 +1,16 @@
-// Every vector of `vectors/messageformat/`, with what is asked of each message that is written in
-// its input: a message's answer has what is asked of it, and the answer is handed the input alone.
+// The vectors of `vectors/messageformat/` this package answers, with what is asked of each message
+// that is written in its input: a message's answer has what is asked of it, and the answer is
+// handed the input alone.
 import { vectorsOf } from '../../tools/files.ts';
 import { type Vector, fields, list } from '../../tools/vectors.ts';
 
-/** Every vector, each message that is written with what its answer is expected to have. */
+/**
+ * Every vector but those of `placeholder/`, which the crate alone reads, each message that is
+ * written with what its answer is expected to have.
+ */
 export function cases(): Vector[] {
-    return vectorsOf('messageformat').map(({ path, input, expect }) => {
+    const ours = vectorsOf('messageformat').filter(({ path }) => !path.startsWith('placeholder/'));
+    return ours.map(({ path, input, expect }) => {
         if (input['format'] === undefined) {
             return { path, input, expect };
         }
