@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Mail;
 
+use Lunarlight\Http\Percent;
 use Lunarlight\Mail\Internal\Characters;
 use Lunarlight\Mail\Internal\Head;
 use SensitiveParameter;
@@ -57,15 +58,18 @@ final readonly class Attachment
     /** The bytes one line of base64 writes: each four characters write three. */
     private const int LINE_BYTES = self::MOST_BASE64_LINE / 4 * 3;
 
-    /** What RFC 5987 writes as itself in an extended name (`attr-char`). */
-    private const string ATTR_CHAR = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!#$&+-.^_`|~';
+    /**
+     * What RFC 5987 writes as itself in an extended name (`attr-char`) besides RFC 3986's unreserved
+     * characters.
+     */
+    private const string ATTR_CHAR = '!#$&+^`|';
 
     /**
-     * The characters a `cid:` URL holds as themselves besides letters and digits: RFC 3986's
-     * unreserved ones and the `@`. Every other byte of a content id is written `%XX` (RFC 2392 §2),
-     * so no URL is cut short by a `#` or a `?`, and none closes the HTML attribute it stands in.
+     * The characters a `cid:` URL holds as themselves besides RFC 3986's unreserved ones: the `@`.
+     * Every other byte of a content id is written `%XX` (RFC 2392 §2), so no URL is cut short by a
+     * `#` or a `?`, and none closes the HTML attribute it stands in.
      */
-    private const string URL_CHARACTERS = '-._~@';
+    private const string URL_CHARACTERS = '@';
 
     private function __construct(
         /** The name it is saved by. */
@@ -144,14 +148,7 @@ final readonly class Attachment
         if ($this->contentId === null) {
             return null;
         }
-        $url = 'cid:';
-        foreach (str_split($this->contentId) as $byte) {
-            $url .= ctype_alnum($byte) || str_contains(self::URL_CHARACTERS, $byte)
-                ? $byte
-                : \sprintf('%%%02X', \ord($byte));
-        }
-
-        return $url;
+        return 'cid:' . Percent::encode($this->contentId, self::URL_CHARACTERS);
     }
 
     /**
@@ -281,11 +278,7 @@ final readonly class Attachment
     /** `character` in UTF-8, each byte but an `attr-char` written `%XX`. */
     private static function percentEncoded(#[SensitiveParameter] string $character): string
     {
-        // A character beyond ASCII is not in the list, which holds ASCII alone, so each of its
-        // bytes is written `%XX`.
-        return str_contains(self::ATTR_CHAR, $character)
-            ? $character
-            : '%' . implode('%', str_split(strtoupper(bin2hex($character)), 2));
+        return Percent::encode($character, self::ATTR_CHAR);
     }
 
     /** `bytes` in base64 (RFC 2045 §6.8), in lines of {@see self::MOST_BASE64_LINE} characters, each ended by CRLF. */
