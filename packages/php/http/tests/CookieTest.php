@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http\Tests;
 
+use InvalidArgumentException;
 use Lunarlight\Http\CookieError;
 use Lunarlight\Http\CookieKind;
 use Lunarlight\Http\Cookies;
 use Lunarlight\Http\Response;
 use Lunarlight\Http\SameSite;
 use Lunarlight\Http\SetCookie;
+use Lunarlight\Http\Timestamp;
 use Lunarlight\Secret\Secret;
 use PHPUnit\Framework\TestCase;
 
@@ -39,6 +41,29 @@ final class CookieTest extends TestCase
             ],
         );
         self::assertSame(0, SetCookie::new('a', Secret::of('b'))->maxAge(-5)->maxAgeSeconds());
+    }
+
+    public function testAWrittenCookieExpiresAndLivesWithinWhatTheRustCrateHolds(): void
+    {
+        $cookie = SetCookie::new('a', Secret::of('b'));
+        foreach ([Timestamp::EARLIEST, Timestamp::LATEST] as $at) {
+            self::assertSame($at, $cookie->expires($at)->expiresAt());
+        }
+        self::assertSame(4_294_967_295, $cookie->maxAge(4_294_967_295)->maxAgeSeconds());
+        $refused = [
+            static fn(): SetCookie => $cookie->expires(Timestamp::EARLIEST - 1),
+            static fn(): SetCookie => $cookie->expires(Timestamp::LATEST + 1),
+            static fn(): SetCookie => $cookie->expires(PHP_INT_MAX),
+            static fn(): SetCookie => $cookie->maxAge(4_294_967_296),
+        ];
+        foreach ($refused as $made) {
+            try {
+                $made();
+                self::fail('a cookie took what the Rust crate does not hold');
+            } catch (InvalidArgumentException $error) {
+                self::assertStringStartsWith('a cookie ', $error->getMessage());
+            }
+        }
     }
 
     public function testNeitherADumpNorAnErrorShowsAValue(): void

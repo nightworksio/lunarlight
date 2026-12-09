@@ -157,7 +157,7 @@ final class JarTest extends TestCase
         $jar->set($url, self::cookie('s=; Max-Age=0'));
         self::assertTrue($jar->isEmpty());
         $written = new Jar($clock);
-        $written->set($url, SetCookie::new('w', Secret::of('1'))->maxAge(PHP_INT_MAX));
+        $written->set($url, SetCookie::new('w', Secret::of('1'))->maxAge(4_294_967_295));
         $clock->advance(400 * 86_400_000 - 1);
         self::assertSame(1, $written->len());
         $clock->advance(1);

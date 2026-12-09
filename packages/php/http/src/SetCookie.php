@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http;
 
+use InvalidArgumentException;
 use Lunarlight\Http\Internal\Field;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
@@ -21,6 +22,9 @@ final readonly class SetCookie
 
     /** The longest a cookie lives, in seconds: 400 days, at which RFC 6265bis caps a `Max-Age`. */
     public const int MOST_MAX_AGE = 400 * 24 * 60 * 60;
+
+    /** The most seconds a written `Max-Age` holds: 32 bits, as the Rust crate holds one. */
+    private const int MOST_SECONDS = 4_294_967_295;
 
     private function __construct(
         private string $name,
@@ -100,15 +104,33 @@ final readonly class SetCookie
         );
     }
 
-    /** The cookie, expiring at `at`, in seconds since 1970. */
+    /**
+     * The cookie, expiring at `at`, in seconds since 1970.
+     *
+     * @throws InvalidArgumentException where `at` is before {@see Timestamp::EARLIEST} or after
+     *                                  {@see Timestamp::LATEST}, which the Rust crate does not hold
+     */
     public function expires(int $at): self
     {
+        if ($at < Timestamp::EARLIEST || $at > Timestamp::LATEST) {
+            throw new InvalidArgumentException('a cookie expires at a whole second the Rust crate holds');
+        }
+
         return $this->with(['expires' => $at]);
     }
 
-    /** The cookie, living `seconds` from when it is set: 0 takes it away. */
+    /**
+     * The cookie, living `seconds` from when it is set: 0 takes it away, as less does.
+     *
+     * @throws InvalidArgumentException where `seconds` is more than 32 bits hold, as the Rust crate
+     *                                  holds one
+     */
     public function maxAge(int $seconds): self
     {
+        if ($seconds > self::MOST_SECONDS) {
+            throw new InvalidArgumentException('a cookie lives a whole number of seconds that 32 bits hold');
+        }
+
         return $this->with(['maxAge' => max(0, $seconds)]);
     }
 
