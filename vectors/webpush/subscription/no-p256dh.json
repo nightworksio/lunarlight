@@ -1,0 +1,10 @@
+{
+  "component": "webpush",
+  "case": "subscription/no-p256dh",
+  "input": {
+    "json": "{\"endpoint\": \"https://push.example.net/push/JzLQ3raZJfFBR0aqvOMsLrt54w4rJUsV\", \"keys\": {\"auth\": \"BTBZMqHH6r4Tts7J_aSIgg\"}}"
+  },
+  "expect": {
+    "error": "subscription"
+  }
+}

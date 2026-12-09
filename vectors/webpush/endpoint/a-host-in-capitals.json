@@ -1,0 +1,13 @@
+{
+  "component": "webpush",
+  "case": "endpoint/a-host-in-capitals",
+  "input": {
+    "endpoint": "https://Push.Example.NET/push/abc"
+  },
+  "expect": {
+    "ok": {
+      "origin": "https://push.example.net",
+      "host": "push.example.net"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "webpush",
+  "case": "endpoint/fcm",
+  "input": {
+    "endpoint": "https://fcm.googleapis.com/fcm/send/dV8oKd1SgX8:APA91bFXy3-uXZ0_j8Jx"
+  },
+  "expect": {
+    "ok": {
+      "origin": "https://fcm.googleapis.com",
+      "host": "fcm.googleapis.com"
+    }
+  }
+}

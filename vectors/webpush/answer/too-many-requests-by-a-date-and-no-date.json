@@ -1,0 +1,19 @@
+{
+  "component": "webpush",
+  "case": "answer/too-many-requests-by-a-date-and-no-date",
+  "input": {
+    "status": 429,
+    "headers": [
+      [
+        "Retry-After",
+        "Wed, 09 Dec 2026 12:01:30 GMT"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answer": "rate_limited",
+      "retry_after_ms": null
+    }
+  }
+}

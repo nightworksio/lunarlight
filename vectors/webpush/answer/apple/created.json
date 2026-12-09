@@ -1,0 +1,19 @@
+{
+  "component": "webpush",
+  "case": "answer/apple/created",
+  "input": {
+    "status": 201,
+    "headers": [
+      [
+        "apns-id",
+        "C5E43BFE-21D6-4E2C-9A5B-BB9F1F8A1E4C"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answer": "created",
+      "retry_after_ms": null
+    }
+  }
+}

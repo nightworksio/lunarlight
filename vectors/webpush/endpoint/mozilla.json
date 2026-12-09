@@ -1,0 +1,13 @@
+{
+  "component": "webpush",
+  "case": "endpoint/mozilla",
+  "input": {
+    "endpoint": "https://updates.push.services.mozilla.com/wpush/v2/gAAAAABl_1H4nZB2"
+  },
+  "expect": {
+    "ok": {
+      "origin": "https://updates.push.services.mozilla.com",
+      "host": "updates.push.services.mozilla.com"
+    }
+  }
+}

@@ -40,7 +40,7 @@ jiff.workspace = true
 lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "push"] }
 # A clock that stands still, ports that refuse when asked to, the random
 # bytes the RFC drew, a push service's answer, and every vector answered.
-lunarlight-testkit = { workspace = true, features = ["clock", "crypto", "http", "rand"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "crypto", "http", "rand", "vectors"] }
 
 [lints]
 workspace = true

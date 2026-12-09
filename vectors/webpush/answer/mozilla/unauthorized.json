@@ -1,0 +1,19 @@
+{
+  "component": "webpush",
+  "case": "answer/mozilla/unauthorized",
+  "input": {
+    "status": 401,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answer": "unauthorized",
+      "retry_after_ms": null
+    }
+  }
+}

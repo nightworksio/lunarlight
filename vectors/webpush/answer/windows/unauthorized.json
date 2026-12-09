@@ -1,0 +1,19 @@
+{
+  "component": "webpush",
+  "case": "answer/windows/unauthorized",
+  "input": {
+    "status": 401,
+    "headers": [
+      [
+        "X-WNS-Error-Description",
+        "Invalid Token"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answer": "unauthorized",
+      "retry_after_ms": null
+    }
+  }
+}

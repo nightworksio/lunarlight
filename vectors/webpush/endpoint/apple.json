@@ -1,0 +1,13 @@
+{
+  "component": "webpush",
+  "case": "endpoint/apple",
+  "input": {
+    "endpoint": "https://web.push.apple.com/QGuQyavXutnMH8b8EXA8m2RNN0FbXcKMcy7bUmoWJ_Ma"
+  },
+  "expect": {
+    "ok": {
+      "origin": "https://web.push.apple.com",
+      "host": "web.push.apple.com"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "webpush",
+  "case": "answer/windows/gone",
+  "input": {
+    "status": 410,
+    "headers": [
+      [
+        "X-WNS-Status",
+        "dropped"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answer": "gone",
+      "retry_after_ms": null
+    }
+  }
+}

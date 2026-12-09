@@ -1,0 +1,14 @@
+{
+  "component": "webpush",
+  "case": "answer/accepted",
+  "input": {
+    "status": 202,
+    "headers": []
+  },
+  "expect": {
+    "ok": {
+      "answer": "created",
+      "retry_after_ms": null
+    }
+  }
+}

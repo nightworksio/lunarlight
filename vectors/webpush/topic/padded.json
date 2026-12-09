@@ -1,0 +1,10 @@
+{
+  "component": "webpush",
+  "case": "topic/padded",
+  "input": {
+    "topic": "a="
+  },
+  "expect": {
+    "error": "topic"
+  }
+}

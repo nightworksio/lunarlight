@@ -1,0 +1,23 @@
+{
+  "component": "webpush",
+  "case": "answer/apple/unregistered",
+  "input": {
+    "status": 410,
+    "headers": [
+      [
+        "apns-id",
+        "C5E43BFE-21D6-4E2C-9A5B-BB9F1F8A1E4C"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answer": "gone",
+      "retry_after_ms": null
+    }
+  }
+}

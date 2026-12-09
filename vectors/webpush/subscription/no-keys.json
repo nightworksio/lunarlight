@@ -1,0 +1,10 @@
+{
+  "component": "webpush",
+  "case": "subscription/no-keys",
+  "input": {
+    "json": "{\"endpoint\": \"https://push.example.net/push/JzLQ3raZJfFBR0aqvOMsLrt54w4rJUsV\"}"
+  },
+  "expect": {
+    "error": "subscription"
+  }
+}

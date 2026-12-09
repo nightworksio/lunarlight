@@ -1,0 +1,47 @@
+{
+  "component": "webpush",
+  "case": "request/a-token-lasting-a-day",
+  "input": {
+    "key": {
+      "public": "BH_Nzidw9sRdQYPL7m_bS3tYBzM1e-nvE7rPbjx70VRFx_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0",
+      "private": "jpsQnnGQmL-YBIffH1136cspYG6-0iY7X1fCE9-E9LI"
+    },
+    "subject": "mailto:push@example.com",
+    "now": "2016-01-22T16:36:08Z",
+    "lifetime": 86400,
+    "subscription": {
+      "endpoint": "https://push.example.net/push/JzLQ3raZJfFBR0aqvOMsLrt54w4rJUsV",
+      "p256dh": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+      "auth": "BTBZMqHH6r4Tts7J_aSIgg"
+    },
+    "message": {
+      "ttl": 60
+    },
+    "drawn": ""
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://push.example.net/push/JzLQ3raZJfFBR0aqvOMsLrt54w4rJUsV",
+      "headers": [
+        [
+          "TTL",
+          "60"
+        ],
+        [
+          "Urgency",
+          "normal"
+        ],
+        [
+          "Authorization",
+          "vapid t=<token>, k=BH_Nzidw9sRdQYPL7m_bS3tYBzM1e-nvE7rPbjx70VRFx_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0"
+        ]
+      ],
+      "token": {
+        "header": "{\"typ\":\"JWT\",\"alg\":\"ES256\"}",
+        "claims": "{\"aud\":\"https://push.example.net\",\"exp\":1453566968,\"sub\":\"mailto:push@example.com\"}"
+      },
+      "body": ""
+    }
+  }
+}

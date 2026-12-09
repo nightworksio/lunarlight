@@ -1,0 +1,12 @@
+{
+  "component": "webpush",
+  "case": "subscription/the-endpoint-read-before-the-keys",
+  "input": {
+    "endpoint": "http://push.example.net/push",
+    "p256dh": "!",
+    "auth": "!"
+  },
+  "expect": {
+    "error": "endpoint"
+  }
+}

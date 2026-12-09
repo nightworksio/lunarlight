@@ -1,0 +1,26 @@
+{
+  "component": "webpush",
+  "case": "request/a-byte-too-long-with-its-padding",
+  "input": {
+    "key": {
+      "public": "BH_Nzidw9sRdQYPL7m_bS3tYBzM1e-nvE7rPbjx70VRFx_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0",
+      "private": "jpsQnnGQmL-YBIffH1136cspYG6-0iY7X1fCE9-E9LI"
+    },
+    "subject": "mailto:push@example.com",
+    "now": "2016-01-22T16:36:08Z",
+    "subscription": {
+      "endpoint": "https://push.example.net/push/JzLQ3raZJfFBR0aqvOMsLrt54w4rJUsV",
+      "p256dh": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+      "auth": "BTBZMqHH6r4Tts7J_aSIgg"
+    },
+    "message": {
+      "payload": "V2hlbiBJIGdyb3cgdXAsIEkgd2FudCB0byBiZSBhIHdhdGVybWVsb24=",
+      "ttl": 10,
+      "padding": 3953
+    },
+    "drawn": "c9f58f89813e9f8e872e71f42aa64e1757c9254dcc62b72ddc010bb4043ea11c0c6bfaadad67958803092d454676f397"
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

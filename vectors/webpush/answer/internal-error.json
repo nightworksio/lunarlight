@@ -1,0 +1,14 @@
+{
+  "component": "webpush",
+  "case": "answer/internal-error",
+  "input": {
+    "status": 500,
+    "headers": []
+  },
+  "expect": {
+    "ok": {
+      "answer": "other",
+      "retry_after_ms": null
+    }
+  }
+}

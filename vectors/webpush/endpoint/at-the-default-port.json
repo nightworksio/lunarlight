@@ -1,0 +1,13 @@
+{
+  "component": "webpush",
+  "case": "endpoint/at-the-default-port",
+  "input": {
+    "endpoint": "https://push.example.net:443/push/abc"
+  },
+  "expect": {
+    "ok": {
+      "origin": "https://push.example.net",
+      "host": "push.example.net"
+    }
+  }
+}

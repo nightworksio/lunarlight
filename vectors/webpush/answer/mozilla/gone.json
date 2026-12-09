@@ -1,0 +1,19 @@
+{
+  "component": "webpush",
+  "case": "answer/mozilla/gone",
+  "input": {
+    "status": 410,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answer": "gone",
+      "retry_after_ms": null
+    }
+  }
+}

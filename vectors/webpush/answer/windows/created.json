@@ -1,0 +1,23 @@
+{
+  "component": "webpush",
+  "case": "answer/windows/created",
+  "input": {
+    "status": 201,
+    "headers": [
+      [
+        "X-WNS-Status",
+        "received"
+      ],
+      [
+        "X-WNS-MSG-ID",
+        "1ACD6A9D8C6A0F0E"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answer": "created",
+      "retry_after_ms": null
+    }
+  }
+}

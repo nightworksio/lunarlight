@@ -1,0 +1,19 @@
+{
+  "component": "webpush",
+  "case": "answer/too-many-requests-with-a-wait-that-is-no-number",
+  "input": {
+    "status": 429,
+    "headers": [
+      [
+        "Retry-After",
+        "soon"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answer": "rate_limited",
+      "retry_after_ms": null
+    }
+  }
+}

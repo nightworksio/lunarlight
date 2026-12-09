@@ -1,0 +1,10 @@
+{
+  "component": "webpush",
+  "case": "topic/32-characters",
+  "input": {
+    "topic": "Az09-_Az09-_Az09-_Az09-_Az09-_Az"
+  },
+  "expect": {
+    "ok": "Az09-_Az09-_Az09-_Az09-_Az09-_Az"
+  }
+}

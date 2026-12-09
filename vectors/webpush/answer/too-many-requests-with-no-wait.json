@@ -1,0 +1,14 @@
+{
+  "component": "webpush",
+  "case": "answer/too-many-requests-with-no-wait",
+  "input": {
+    "status": 429,
+    "headers": []
+  },
+  "expect": {
+    "ok": {
+      "answer": "rate_limited",
+      "retry_after_ms": null
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "webpush",
+  "case": "answer/mozilla/bad-request",
+  "input": {
+    "status": 400,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answer": "other",
+      "retry_after_ms": null
+    }
+  }
+}

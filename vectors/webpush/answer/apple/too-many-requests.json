@@ -1,0 +1,19 @@
+{
+  "component": "webpush",
+  "case": "answer/apple/too-many-requests",
+  "input": {
+    "status": 429,
+    "headers": [
+      [
+        "Retry-After",
+        "120"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answer": "rate_limited",
+      "retry_after_ms": 120000
+    }
+  }
+}

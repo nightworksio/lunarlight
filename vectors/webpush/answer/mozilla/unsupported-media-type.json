@@ -1,0 +1,14 @@
+{
+  "component": "webpush",
+  "case": "answer/mozilla/unsupported-media-type",
+  "input": {
+    "status": 415,
+    "headers": []
+  },
+  "expect": {
+    "ok": {
+      "answer": "other",
+      "retry_after_ms": null
+    }
+  }
+}

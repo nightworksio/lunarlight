@@ -1,0 +1,10 @@
+{
+  "component": "webpush",
+  "case": "endpoint/a-space",
+  "input": {
+    "endpoint": "https://push.example.net/pu sh"
+  },
+  "expect": {
+    "error": "endpoint"
+  }
+}

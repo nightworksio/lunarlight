@@ -1,0 +1,10 @@
+{
+  "component": "webpush",
+  "case": "topic/a-space",
+  "input": {
+    "topic": "with space"
+  },
+  "expect": {
+    "error": "topic"
+  }
+}

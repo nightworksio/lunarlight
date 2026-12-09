@@ -1,0 +1,10 @@
+{
+  "component": "webpush",
+  "case": "endpoint/plain-http",
+  "input": {
+    "endpoint": "http://push.example.net/push"
+  },
+  "expect": {
+    "error": "endpoint"
+  }
+}

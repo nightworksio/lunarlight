@@ -1,0 +1,12 @@
+{
+  "component": "webpush",
+  "case": "subscription/a-p256dh-not-in-base64url",
+  "input": {
+    "endpoint": "https://push.example.net/push/JzLQ3raZJfFBR0aqvOMsLrt54w4rJUsV",
+    "p256dh": "not base64url!",
+    "auth": "BTBZMqHH6r4Tts7J_aSIgg"
+  },
+  "expect": {
+    "error": "keys"
+  }
+}

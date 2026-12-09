@@ -1,0 +1,10 @@
+{
+  "component": "webpush",
+  "case": "subscription/an-endpoint-over-plain-http",
+  "input": {
+    "json": "{\"endpoint\":\"http://push.example.net/push\",\"expirationTime\":null,\"keys\":{\"p256dh\":\"BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4\",\"auth\":\"BTBZMqHH6r4Tts7J_aSIgg\"}}"
+  },
+  "expect": {
+    "error": "endpoint"
+  }
+}

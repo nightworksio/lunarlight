@@ -1,0 +1,19 @@
+{
+  "component": "webpush",
+  "case": "answer/apple/payload-too-large",
+  "input": {
+    "status": 413,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answer": "too_large",
+      "retry_after_ms": null
+    }
+  }
+}

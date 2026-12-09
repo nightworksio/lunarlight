@@ -1,0 +1,23 @@
+{
+  "component": "webpush",
+  "case": "answer/mozilla/created",
+  "input": {
+    "status": 201,
+    "headers": [
+      [
+        "Location",
+        "https://updates.push.services.mozilla.com/m/gAAAAABl_1H4"
+      ],
+      [
+        "TTL",
+        "60"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answer": "created",
+      "retry_after_ms": null
+    }
+  }
+}

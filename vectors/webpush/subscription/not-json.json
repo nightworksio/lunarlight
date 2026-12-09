@@ -1,0 +1,10 @@
+{
+  "component": "webpush",
+  "case": "subscription/not-json",
+  "input": {
+    "json": "not json"
+  },
+  "expect": {
+    "error": "subscription"
+  }
+}

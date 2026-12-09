@@ -1,0 +1,14 @@
+{
+  "component": "webpush",
+  "case": "answer/mozilla/too-large",
+  "input": {
+    "status": 413,
+    "headers": []
+  },
+  "expect": {
+    "ok": {
+      "answer": "too_large",
+      "retry_after_ms": null
+    }
+  }
+}

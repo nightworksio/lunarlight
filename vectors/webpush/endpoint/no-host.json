@@ -1,0 +1,10 @@
+{
+  "component": "webpush",
+  "case": "endpoint/no-host",
+  "input": {
+    "endpoint": "https:///push"
+  },
+  "expect": {
+    "error": "endpoint"
+  }
+}

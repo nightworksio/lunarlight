@@ -1,0 +1,10 @@
+{
+  "component": "webpush",
+  "case": "endpoint/a-letter-outside-ascii",
+  "input": {
+    "endpoint": "https://push.example.net/püsh"
+  },
+  "expect": {
+    "error": "endpoint"
+  }
+}

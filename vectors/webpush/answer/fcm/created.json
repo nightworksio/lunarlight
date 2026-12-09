@@ -1,0 +1,23 @@
+{
+  "component": "webpush",
+  "case": "answer/fcm/created",
+  "input": {
+    "status": 201,
+    "headers": [
+      [
+        "Location",
+        "https://fcm.googleapis.com/0:1765281600000000%e609af1cf9fd7ecd"
+      ],
+      [
+        "Content-Length",
+        "0"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answer": "created",
+      "retry_after_ms": null
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "webpush",
+  "case": "topic/33-characters",
+  "input": {
+    "topic": "Az09-_Az09-_Az09-_Az09-_Az09-_Aza"
+  },
+  "expect": {
+    "error": "topic"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "webpush",
+  "case": "answer/fcm/not-found",
+  "input": {
+    "status": 404,
+    "headers": [
+      [
+        "Content-Type",
+        "text/html; charset=UTF-8"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answer": "gone",
+      "retry_after_ms": null
+    }
+  }
+}

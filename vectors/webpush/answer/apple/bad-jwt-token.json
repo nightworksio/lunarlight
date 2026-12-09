@@ -1,0 +1,19 @@
+{
+  "component": "webpush",
+  "case": "answer/apple/bad-jwt-token",
+  "input": {
+    "status": 403,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answer": "unauthorized",
+      "retry_after_ms": null
+    }
+  }
+}

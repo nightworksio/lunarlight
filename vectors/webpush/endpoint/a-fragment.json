@@ -1,0 +1,10 @@
+{
+  "component": "webpush",
+  "case": "endpoint/a-fragment",
+  "input": {
+    "endpoint": "https://push.example.net/push#here"
+  },
+  "expect": {
+    "error": "endpoint"
+  }
+}

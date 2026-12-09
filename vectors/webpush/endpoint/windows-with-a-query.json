@@ -1,0 +1,13 @@
+{
+  "component": "webpush",
+  "case": "endpoint/windows-with-a-query",
+  "input": {
+    "endpoint": "https://wns2-par02p.notify.windows.com/w/?token=BQYAAAB%2bD7k2qs"
+  },
+  "expect": {
+    "ok": {
+      "origin": "https://wns2-par02p.notify.windows.com",
+      "host": "wns2-par02p.notify.windows.com"
+    }
+  }
+}

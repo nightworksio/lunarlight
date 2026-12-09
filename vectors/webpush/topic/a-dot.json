@@ -1,0 +1,10 @@
+{
+  "component": "webpush",
+  "case": "topic/a-dot",
+  "input": {
+    "topic": "dotted.topic"
+  },
+  "expect": {
+    "error": "topic"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "webpush",
+  "case": "answer/apple/bad-expiration-date",
+  "input": {
+    "status": 400,
+    "headers": []
+  },
+  "expect": {
+    "ok": {
+      "answer": "other",
+      "retry_after_ms": null
+    }
+  }
+}

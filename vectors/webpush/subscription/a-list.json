@@ -1,0 +1,10 @@
+{
+  "component": "webpush",
+  "case": "subscription/a-list",
+  "input": {
+    "json": "[]"
+  },
+  "expect": {
+    "error": "subscription"
+  }
+}

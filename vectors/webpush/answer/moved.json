@@ -1,0 +1,19 @@
+{
+  "component": "webpush",
+  "case": "answer/moved",
+  "input": {
+    "status": 301,
+    "headers": [
+      [
+        "Location",
+        "https://elsewhere.example/push"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answer": "other",
+      "retry_after_ms": null
+    }
+  }
+}

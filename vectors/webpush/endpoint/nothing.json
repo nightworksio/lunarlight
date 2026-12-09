@@ -1,0 +1,10 @@
+{
+  "component": "webpush",
+  "case": "endpoint/nothing",
+  "input": {
+    "endpoint": ""
+  },
+  "expect": {
+    "error": "endpoint"
+  }
+}

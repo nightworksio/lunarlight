@@ -1,0 +1,10 @@
+{
+  "component": "webpush",
+  "case": "topic/one-character",
+  "input": {
+    "topic": "a"
+  },
+  "expect": {
+    "ok": "a"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "webpush",
+  "case": "answer/created-is-not-told-to-wait",
+  "input": {
+    "status": 201,
+    "headers": [
+      [
+        "Retry-After",
+        "5"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answer": "created",
+      "retry_after_ms": null
+    }
+  }
+}

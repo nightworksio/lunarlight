@@ -1,0 +1,19 @@
+{
+  "component": "webpush",
+  "case": "answer/too-many-requests-in-a-fraction-of-a-second",
+  "input": {
+    "status": 429,
+    "headers": [
+      [
+        "Retry-After",
+        "1.5"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answer": "rate_limited",
+      "retry_after_ms": 1500
+    }
+  }
+}

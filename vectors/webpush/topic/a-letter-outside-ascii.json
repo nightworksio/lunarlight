@@ -1,0 +1,10 @@
+{
+  "component": "webpush",
+  "case": "topic/a-letter-outside-ascii",
+  "input": {
+    "topic": "été"
+  },
+  "expect": {
+    "error": "topic"
+  }
+}
