@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Statement;
 
 use Lunarlight\Bytes\Extension;
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Native\Statement\Options as NativeOptions;
 use Lunarlight\Native\Statement\Reader as NativeReader;
 use Lunarlight\Native\Statement\Statement as NativeStatement;
@@ -54,7 +55,7 @@ final class Reader
         $named = ($format === null ? Formats::detect($bytes) : $format->value) ?? throw Refused::notThisFormat();
         $limits = new Limits(...$options->limits);
 
-        return array_map(
+        return Lists::map(
             static fn(Open $statement): Statement => new Statement($statement, null),
             Formats::read($named, $bytes, $limits, $options->year),
         );

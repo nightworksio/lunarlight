@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Statement\Internal;
 
+use Lunarlight\Bytes\Lists;
 use SensitiveParameter;
 
 /**
@@ -120,7 +121,7 @@ final readonly class Named
     public function read(#[SensitiveParameter] string $bytes, Limits $limits): array
     {
         $limits->admit($bytes);
-        $found = array_filter(
+        $found = Lists::filter(
             Row::all(Text::decode($bytes), $this->delimiter, $limits),
             static fn(Row $row): bool => !$row->blank(),
         );
