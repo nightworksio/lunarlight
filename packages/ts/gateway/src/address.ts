@@ -1,6 +1,7 @@
 // The WebSocket addresses a session connects to, read as a WebSocket client reads them, and the
 // host names it may connect under.
 
+import { debugQuoted } from '@nightworksio/lunarlight-bytes';
 import { HostName } from '@nightworksio/lunarlight-http';
 
 import { GatewayError } from './error.ts';
@@ -8,14 +9,14 @@ import { GatewayError } from './error.ts';
 /**
  * `names`, each a host name as RFC 1123 writes one, in the form a host is compared in: in lower
  * case, without its root's dot, as `lunarlight-http`'s `HostName` reads one. A `RangeError` names
- * the first that is none.
+ * the first that is none, quoted as the Rust crate quotes it.
  *
  * A name in another script is written in its ASCII form, its IDNA A-labels.
  */
 export function hostNames(names: readonly string[]): string[] {
     return names.map((name) => {
         if (!HostName.is(name)) {
-            throw new RangeError(`${JSON.stringify(name)} is not a host name`);
+            throw new RangeError(`${debugQuoted(name)} is not a host name`);
         }
         return HostName.of(name).folded();
     });

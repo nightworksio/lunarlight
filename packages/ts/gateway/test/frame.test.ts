@@ -149,6 +149,8 @@ describe('an address', () => {
         ]) {
             expect(() => hostNames([name])).toThrow(`${JSON.stringify(name)} is not a host name`);
         }
+        expect(() => hostNames(['a\u0001b'])).toThrow('"a\\u{1}b" is not a host name');
+        expect(() => hostNames(['a\u00a0b'])).toThrow('"a\\u{a0}b" is not a host name');
         expect(hostNames([`${'a.'.repeat(126)}a`])).toHaveLength(1);
         expect(hostNames(['api.0xg'])).toEqual(['api.0xg']);
     });

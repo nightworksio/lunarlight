@@ -174,6 +174,9 @@ describe('a Discord session', () => {
             shown,
             '{"name":"MESSAGE_CREATE","sequence":null,"data":"14 bytes"}',
         ]);
+        expect(String(new discord.Dispatch('A"\u0001\u00e9', 5, 'null'))).toBe(
+            'Dispatch { name: "A\\"\\u{1}é", sequence: 5, data: 4 bytes }',
+        );
         const [ready] = held().received(at(20), '{"op":0,"s":5,"t":"READY"}');
         expect(ready?.act === 'dispatch' && JSON.stringify(ready.dispatch)).toBe(
             '{"name":"READY","sequence":5,"data":"4 bytes"}',
@@ -494,7 +497,10 @@ describe('a Slack session', () => {
             '{"id":"e-2","kind":"x","payload":"4 bytes","acceptsResponsePayload":false,"retryAttempt":0,"retryReason":null}',
         );
         expect(plain?.act === 'envelope' && String(plain.envelope)).toBe(
-            'Envelope { id: "e-2", kind: "x", payload: 4 bytes, accepts_response_payload: false, retry_attempt: 0, retry_reason: null }',
+            'Envelope { id: "e-2", kind: "x", payload: 4 bytes, accepts_response_payload: false, retry_attempt: 0, retry_reason: none }',
+        );
+        expect(String(new slack.Envelope('e\u0001', 'k\u200b', '', false, 0, 'r\u00a0'))).toBe(
+            'Envelope { id: "e\\u{1}", kind: "k\\u{200b}", payload: 0 bytes, accepts_response_payload: false, retry_attempt: 0, retry_reason: "r\\u{a0}" }',
         );
         expect(
             kindOf(() =>

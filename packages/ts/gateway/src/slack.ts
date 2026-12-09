@@ -9,7 +9,7 @@
 // `tick` once the time `deadline` names has come.
 
 import { Backoff } from '@nightworksio/lunarlight-backoff';
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { debugQuoted, utf8 } from '@nightworksio/lunarlight-bytes';
 import { quoted } from '@nightworksio/lunarlight-json';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
@@ -271,9 +271,9 @@ export class Envelope {
     /** It with its payload shown by its length. */
     redacted(): string {
         return (
-            `Envelope { id: ${JSON.stringify(this.#id)}, kind: ${JSON.stringify(this.#kind)}, ` +
+            `Envelope { id: ${debugQuoted(this.#id)}, kind: ${debugQuoted(this.#kind)}, ` +
             `payload: ${utf8(this.#payload).length} bytes, accepts_response_payload: ${this.#accepts}, ` +
-            `retry_attempt: ${this.#attempt}, retry_reason: ${JSON.stringify(this.#reason ?? null)} }`
+            `retry_attempt: ${this.#attempt}, retry_reason: ${this.#reason === undefined ? 'none' : debugQuoted(this.#reason)} }`
         );
     }
 

@@ -12,7 +12,7 @@
 // and no event is missed.
 
 import { Backoff, share } from '@nightworksio/lunarlight-backoff';
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { debugQuoted, utf8 } from '@nightworksio/lunarlight-bytes';
 import { quoted } from '@nightworksio/lunarlight-json';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
@@ -391,7 +391,7 @@ export class Dispatch {
 
     /** It with its data shown by its length. */
     redacted(): string {
-        return `Dispatch { name: ${JSON.stringify(this.#name)}, sequence: ${this.#sequence ?? 'none'}, data: ${utf8(this.#data).length} bytes }`;
+        return `Dispatch { name: ${debugQuoted(this.#name)}, sequence: ${this.#sequence ?? 'none'}, data: ${utf8(this.#data).length} bytes }`;
     }
 
     /** It with its data shown by its length. */
