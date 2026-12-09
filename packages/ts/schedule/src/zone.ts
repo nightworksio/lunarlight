@@ -3,8 +3,12 @@
 
 import { FIRST_YEAR, LAST_YEAR, type Wall, fromSeconds, seconds } from './calendar.ts';
 
-/** The first and the last instant, in seconds from 1970, that the Rust crate's `jiff` holds. */
-const FIRST = -377_705_023_201;
+/**
+ * The first whole minute and the last instant, in seconds from 1970, that the Rust crate's `jiff`
+ * holds. Its first instant is a second before that minute, which no wall clock stands for: a wall
+ * clock is a whole minute, and no zone's offset then is a whole minute and a second.
+ */
+const FIRST = -377_705_023_200;
 const LAST = 253_402_207_200;
 
 /** A day, in seconds: past any zone's offset, and the reach either side the offsets are read at. */
