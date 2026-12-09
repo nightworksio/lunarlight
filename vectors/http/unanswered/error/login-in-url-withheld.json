@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "unanswered/error/login-in-url-withheld",
+  "input": {
+    "kind": "broken",
+    "url": "https://user:hunter2@api.example/a",
+    "reason": "reset by peer",
+    "attempts": 1
+  },
+  "expect": {
+    "ok": {
+      "kind": "broken",
+      "url": "https://[REDACTED]@api.example/a",
+      "reason": "reset by peer",
+      "attempts": 1,
+      "connected": true
+    }
+  }
+}

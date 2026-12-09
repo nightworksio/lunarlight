@@ -44,6 +44,17 @@ impl UnansweredKind {
     pub const fn unsent(self) -> bool {
         matches!(self, Self::Refused | Self::Unconnected)
     }
+
+    /// Whether a connection was made before it failed.
+    ///
+    /// A host that took the connection and then said nothing within the
+    /// wait is not a blip a moment's pause cures: asking it again costs the
+    /// whole wait again, and the request may have been acted on. Only a
+    /// connection that was never made is worth trying again at once.
+    #[must_use]
+    pub const fn connected(self) -> bool {
+        matches!(self, Self::Broken | Self::TimedOut)
+    }
 }
 
 /// Nothing answered.
@@ -116,6 +127,13 @@ impl HttpError {
     #[must_use]
     pub fn reason(&self) -> &str {
         self.reason.as_str()
+    }
+
+    /// Whether a connection was made before it failed, as
+    /// [`UnansweredKind::connected`] says.
+    #[must_use]
+    pub const fn connected(&self) -> bool {
+        self.unanswered.connected()
     }
 
     /// How many times it was tried, the first included. One where nothing

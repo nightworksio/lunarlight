@@ -124,6 +124,17 @@
 //! - `idempotency/read/…`: `input` has `headers`, and `expect` is
 //!   `{ "ok": <the key a service reads> }`, or `null` where it reads none.
 //!
+//! A case of `unanswered/` is a way to go unanswered, by its `kind`:
+//! `refused`, `unconnected`, `broken` or `timed_out`.
+//!
+//! - `unanswered/kind/…`: `expect` is `{ "ok": { "unsent", "connected" } }`,
+//!   whether the request provably never left and whether a connection was
+//!   made.
+//! - `unanswered/error/…`: `input` adds `url`, the URL as plain text,
+//!   `reason`, the client's words, and `attempts`. `expect` is
+//!   `{ "ok": { "kind", "url", "reason", "attempts", "connected" } }`: the
+//!   URL and the reason with every credential withheld.
+//!
 //! An error is its kind. A template is refused as `too_long`, `relative`,
 //! `character`, `empty_segment`, `dot_segment`, `unclosed`, `unopened`,
 //! `nested`, `name`, `repeated` or `adjacent`; it is not filled as
@@ -158,7 +169,8 @@ mod runner {
     use lunarlight_http::{
         CookieError, IdempotencyKey, SameSite, SetCookie, cookie_header, cookies,
     };
-    use lunarlight_secret::Secret;
+    use lunarlight_http::{HttpError, UnansweredKind};
+    use lunarlight_secret::{Secret, SecretText};
     use lunarlight_testkit::vectors::answer_every;
     use serde::Deserialize;
     use serde_json::{Map, Value as Json, json};
@@ -205,6 +217,9 @@ mod runner {
         pairs: Option<Vec<(String, String)>>,
         key: Option<String>,
         hex: Option<String>,
+        kind: Option<String>,
+        reason: Option<String>,
+        attempts: Option<u32>,
     }
 
     /// The answer to a vector of `case`, as a vector holds it.
@@ -251,20 +266,8 @@ mod runner {
             let wait = wait.map(|wait| u64::try_from(wait).expect("a wait a vector holds"));
             return json!({ "ok": { "limited": response.rate_limited(), "wait": wait } });
         }
-        if case.starts_with("link/") {
-            return links(input);
-        }
-        if case.starts_with("idempotency/") {
-            return idempotency(case, input);
-        }
-        if case.starts_with("cookie/") {
-            return cookie(case, input);
-        }
-        if case.starts_with("media/") {
-            return media(input);
-        }
-        if case.starts_with("percent/") {
-            return percent(case, input);
+        if let Some(answer) = value(case, input) {
+            return answer;
         }
         if case.starts_with("resolve/") {
             let base = input.base.as_deref().expect("the vector names a base");
@@ -398,6 +401,50 @@ mod runner {
             } }),
             Err(refused) => json!({ "error": refused.kind() }),
         }
+    }
+
+    /// The answer to a vector of a value read or written alone, by the
+    /// directory `case` is in; nothing for a case of another.
+    fn value(case: &str, input: &Input) -> Option<Json> {
+        let (kind, _) = case.split_once('/')?;
+        Some(match kind {
+            "link" => links(input),
+            "unanswered" => unanswered(case, input),
+            "idempotency" => idempotency(case, input),
+            "cookie" => cookie(case, input),
+            "media" => media(input),
+            "percent" => percent(case, input),
+            _ => return None,
+        })
+    }
+
+    /// The answer to a vector of `case` below `unanswered/`.
+    fn unanswered(case: &str, input: &Input) -> Json {
+        let kind = match input.kind.as_deref() {
+            Some("refused") => UnansweredKind::Refused,
+            Some("unconnected") => UnansweredKind::Unconnected,
+            Some("broken") => UnansweredKind::Broken,
+            Some("timed_out") => UnansweredKind::TimedOut,
+            other => panic!("no such way to go unanswered: {other:?}"),
+        };
+        if case.starts_with("unanswered/kind/") {
+            return json!({ "ok": { "unsent": kind.unsent(), "connected": kind.connected() } });
+        }
+        assert!(
+            case.starts_with("unanswered/error/"),
+            "{case} is no kind of case this runner knows"
+        );
+        let url = SecretText::plain(input.url.clone().expect("the vector names a URL"));
+        let reason = input.reason.as_deref().expect("the vector names a reason");
+        let attempts = input.attempts.expect("the vector names the attempts");
+        let error = HttpError::new(kind, &url, reason).after(attempts);
+        json!({ "ok": {
+            "kind": error.kind(),
+            "url": error.url(),
+            "reason": error.reason(),
+            "attempts": error.attempts(),
+            "connected": error.connected(),
+        } })
     }
 
     /// The answer to a vector of `case` below `idempotency/`.

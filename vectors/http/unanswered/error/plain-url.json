@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "unanswered/error/plain-url",
+  "input": {
+    "kind": "unconnected",
+    "url": "https://api.example/v1/items",
+    "reason": "connection refused (os error 61)",
+    "attempts": 1
+  },
+  "expect": {
+    "ok": {
+      "kind": "unconnected",
+      "url": "https://api.example/v1/items",
+      "reason": "connection refused (os error 61)",
+      "attempts": 1,
+      "connected": false
+    }
+  }
+}

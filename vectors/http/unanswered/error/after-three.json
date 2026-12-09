@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "unanswered/error/after-three",
+  "input": {
+    "kind": "timed_out",
+    "url": "https://api.example/",
+    "reason": "no answer in 30s",
+    "attempts": 3
+  },
+  "expect": {
+    "ok": {
+      "kind": "timed_out",
+      "url": "https://api.example/",
+      "reason": "no answer in 30s",
+      "attempts": 3,
+      "connected": true
+    }
+  }
+}

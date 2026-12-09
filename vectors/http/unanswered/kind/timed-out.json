@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "unanswered/kind/timed-out",
+  "input": {
+    "kind": "timed_out"
+  },
+  "expect": {
+    "ok": {
+      "unsent": false,
+      "connected": true
+    }
+  }
+}
