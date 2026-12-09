@@ -4,6 +4,9 @@
 
 /target/
 /fuzz/target/
+/bindings/*/target/
+/standalone/*/target/
+/packages/ts/*/test/rust/probe/target/
 /fuzz/corpus/
 /fuzz/artifacts/
 /mutants.out*/
