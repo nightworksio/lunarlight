@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/literal-block-holds-lines-beyond-ascii",
+  "input": {
+    "text": "a: |\n  x\n  é\nb: 1\n",
+    "path": [
+      "a"
+    ],
+    "value": "ü\né"
+  },
+  "expect": {
+    "ok": "a: |-\n  ü\n  é\nb: 1\n"
+  }
+}
