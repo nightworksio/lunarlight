@@ -119,6 +119,12 @@ Timestamp::parse('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
 - `Reference::split` parts a text as RFC 3986 does, and
   `Reference::resolve` resolves a reference against a base strictly as its
   section 5.2 says, decoding nothing.
+- `SetCookie::parse` reads a `Set-Cookie` as a user agent does (RFC 6265),
+  or is null where it is no cookie; `SetCookie::new` and its attributes
+  write one as a server does, refusing what would not read back, with a
+  `CookieError`. `Cookies::read` reads a `Cookie` header and
+  `Cookies::header` writes one, and `Response::cookies` reads every cookie
+  an answer sets. A value is a `Secret` throughout.
 - `MediaType::parse` reads a `Content-Type` as RFC 9110 writes one, or is
   null where it cannot: `essence` is its base value in lower case, `suffix`
   its structured syntax suffix, and `isJson` and `isXml` tell JSON and XML

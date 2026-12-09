@@ -7,6 +7,8 @@ namespace Lunarlight\Http\Tests;
 use Lunarlight\Http\Bare;
 use Lunarlight\Http\Base;
 use Lunarlight\Http\BaseError;
+use Lunarlight\Http\CookieError;
+use Lunarlight\Http\Cookies;
 use Lunarlight\Http\Headers;
 use Lunarlight\Http\HostName;
 use Lunarlight\Http\HostNameError;
@@ -21,8 +23,11 @@ use Lunarlight\Http\PercentError;
 use Lunarlight\Http\Plain;
 use Lunarlight\Http\Reference;
 use Lunarlight\Http\Response;
+use Lunarlight\Http\SameSite;
+use Lunarlight\Http\SetCookie;
 use Lunarlight\Http\Structured;
 use Lunarlight\Http\StructuredError;
+use Lunarlight\Secret\Secret;
 use Lunarlight\Tools\Input;
 use Lunarlight\Tools\Vector;
 use Lunarlight\Tools\VectorsTestCase;
@@ -31,8 +36,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Each vector of `vectors/http/date/`, `retry-after/`, `structured/dictionary/`, `host/`,
- * `resolve/`, `base/`, `rate-limit/`, `link/`, `percent/` and `media/`, answered as the Rust
- * crate's `tests/vectors.rs` describes them. The rest of the crate is Rust's alone.
+ * `resolve/`, `base/`, `rate-limit/`, `link/`, `percent/`, `media/` and `cookie/`, answered as the
+ * Rust crate's `tests/vectors.rs` describes them. The rest of the crate is Rust's alone.
  */
 final class VectorsTest extends VectorsTestCase
 {
@@ -56,7 +61,8 @@ final class VectorsTest extends VectorsTestCase
                 || str_starts_with($case, 'rate-limit/')
                 || str_starts_with($case, 'link/')
                 || str_starts_with($case, 'percent/')
-                || str_starts_with($case, 'media/'),
+                || str_starts_with($case, 'media/')
+                || str_starts_with($case, 'cookie/'),
             ARRAY_FILTER_USE_KEY,
         );
     }
@@ -83,6 +89,9 @@ final class VectorsTest extends VectorsTestCase
         }
         if (str_contains($this->case, '/http/link/')) {
             return self::links(new Response(200, self::headers($input), ''));
+        }
+        if (str_contains($this->case, '/http/cookie/')) {
+            return $this->cookie($input);
         }
         if (str_contains($this->case, '/http/media/')) {
             $media = MediaType::parse($input->text('text'));
@@ -179,6 +188,77 @@ final class VectorsTest extends VectorsTestCase
         }
 
         return ['ok' => ['origin' => $base->origin(), 'path' => $base->path(), 'query' => $base->query()]];
+    }
+
+    /**
+     * The answer to a vector below `cookie/`: a `Set-Cookie` read, a `Cookie` header read, a cookie
+     * written or a `Cookie` header written.
+     *
+     * @return array<string, mixed>
+     */
+    private function cookie(Input $input): array
+    {
+        if (str_contains($this->case, '/cookie/set/')) {
+            $cookie = SetCookie::parse($input->text('text'));
+
+            return ['ok' => $cookie === null ? null : [
+                'name' => $cookie->name(),
+                'value' => $cookie->value()->expose(),
+                'expires' => $cookie->expiresAt(),
+                'max_age' => $cookie->maxAgeSeconds(),
+                'domain' => $cookie->domainNamed(),
+                'path' => $cookie->pathNamed(),
+                'secure' => $cookie->isSecure(),
+                'http_only' => $cookie->isHttpOnly(),
+                'same_site' => $cookie->sameSiteNamed()?->value,
+            ]];
+        }
+        if (str_contains($this->case, '/cookie/header/')) {
+            return ['ok' => array_map(
+                static fn(array $pair): array => [$pair[0], $pair[1]->expose()],
+                Cookies::read($input->text('text')),
+            )];
+        }
+        try {
+            if (str_contains($this->case, '/cookie/pairs/')) {
+                $pairs = [];
+                foreach ($input->list('pairs') as $pair) {
+                    self::assertIsArray($pair);
+                    [$name, $value] = $pair;
+                    self::assertIsString($name);
+                    self::assertIsString($value);
+                    $pairs[] = [$name, Secret::of($value)];
+                }
+
+                return ['ok' => Cookies::header($pairs)->expose()];
+            }
+            self::assertStringContainsString('/cookie/write/', $this->case);
+
+            return ['ok' => self::written($input)->header()->expose()];
+        } catch (CookieError $refused) {
+            return ['error' => $refused->kind];
+        }
+    }
+
+    /** The cookie a case of `cookie/write/` names. */
+    private static function written(Input $input): SetCookie
+    {
+        $cookie = SetCookie::new($input->text('name'), Secret::of($input->text('value')));
+        if ($input->has('expires')) {
+            $cookie = $cookie->expires($input->number('expires'));
+        }
+        if ($input->has('max_age')) {
+            $cookie = $cookie->maxAge($input->number('max_age'));
+        }
+        $domain = $input->maybe('domain');
+        $cookie = $domain === null ? $cookie : $cookie->domain($domain);
+        $path = $input->maybe('path');
+        $cookie = $path === null ? $cookie : $cookie->path($path);
+        $cookie = $input->has('secure') && $input->any('secure') === true ? $cookie->secure() : $cookie;
+        $cookie = $input->has('http_only') && $input->any('http_only') === true ? $cookie->httpOnly() : $cookie;
+        $sameSite = $input->maybe('same_site');
+
+        return $sameSite === null ? $cookie : $cookie->sameSite(SameSite::from($sameSite));
     }
 
     /**

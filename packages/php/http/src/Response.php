@@ -41,6 +41,25 @@ final readonly class Response
     }
 
     /**
+     * The cookies it sets, one for each `Set-Cookie` that reads as one, in the order they were sent,
+     * as {@see SetCookie::parse()} reads them.
+     *
+     * @return list<SetCookie>
+     */
+    public function cookies(): array
+    {
+        $cookies = [];
+        foreach ($this->headers as [$name, $value]) {
+            $cookie = strcasecmp($name, 'set-cookie') === 0 ? SetCookie::parse($value) : null;
+            if ($cookie !== null) {
+                $cookies[] = $cookie;
+            }
+        }
+
+        return $cookies;
+    }
+
+    /**
      * What its body is, as its `Content-Type` says: null where it says nothing, or nothing that can
      * be read as a media type.
      */
