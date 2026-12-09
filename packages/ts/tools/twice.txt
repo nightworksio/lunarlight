@@ -72,8 +72,6 @@ packages/ts/gateway/src/slack.ts:counted
 packages/ts/http/src/base.ts:lowered
 packages/ts/http/src/flow.ts:lowered
 packages/ts/http/src/link.ts:lowered
-packages/ts/locale/src/range.ts:lowered
-packages/ts/locale/src/tag.ts:lowered
 
 # Q13.6: one percent-encoder in each language; mail writes its hex again.
 packages/ts/http/src/percent.ts:hex
@@ -90,10 +88,6 @@ packages/ts/oauth/src/shown.ts:shownAsJson
 # Q13.5: http exports its trims for the packages above it.
 packages/ts/locale/src/accept.ts:trimmed
 packages/ts/schedule/src/cron.ts:unpadded
-
-# Q13.14: TS case folding beside `bytes.lower`.
-packages/ts/locale/src/tag.ts:raised
-packages/ts/problem/src/names.ts:shouted
 
 # Not in Q13: three packages' tests catch what was thrown the same way.
 packages/ts/messageformat/test/plural.test.ts:thrown

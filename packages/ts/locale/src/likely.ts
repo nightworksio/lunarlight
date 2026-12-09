@@ -4,10 +4,12 @@
 // That canonical form is not the one of RFC 5646 that `Tag.canonical` gives. CLDR also replaces a
 // code of three letters where one of two exists (`eng` is `en`), an individual language by its
 // macrolanguage (`cmn` is `zh`), and a legacy one by what it meant (`sh` is `sr-Latn`).
+import { lower as lowered } from '@nightworksio/lunarlight-bytes';
+
 import { legacy, likely, rule } from './cldr.ts';
 import { TagError } from './error.ts';
 import { extendsWith } from './registry.ts';
-import { Tag, lowered } from './tag.ts';
+import { Tag } from './tag.ts';
 
 /**
  * The most times rules are applied to one tag. CLDR's rules end well before it, and a test holds

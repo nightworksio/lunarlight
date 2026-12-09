@@ -1,3 +1,5 @@
+import { lower as lowered, upper as raised } from '@nightworksio/lunarlight-bytes';
+
 import { TagError, textOf, tooLong } from './error.ts';
 import { maximize, minimize } from './likely.ts';
 import { extendsWith, isGrandfathered, isRegistered, replacement } from './registry.ts';
@@ -202,16 +204,6 @@ export class Tag {
             ? extlang
             : undefined;
     }
-}
-
-/** `text` with its ASCII letters in lower case. */
-export function lowered(text: string): string {
-    return text.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
-}
-
-/** `text` with its ASCII letters in upper case. */
-function raised(text: string): string {
-    return text.replace(/[a-z]+/g, (letters) => letters.toUpperCase());
 }
 
 /** Reads the subtags of a text from its first to its last. */

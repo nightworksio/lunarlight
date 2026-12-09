@@ -1,5 +1,7 @@
+import { lower as lowered } from '@nightworksio/lunarlight-bytes';
+
 import { TagError, textOf, tooLong } from './error.ts';
-import { Tag, alphanumeric, isRegion, isVariant, letters, lowered } from './tag.ts';
+import { Tag, alphanumeric, isRegion, isVariant, letters } from './tag.ts';
 
 /** The name of a {@link Spelling}: the one it has in every language. */
 export type System = 'posix' | 'android' | 'underscored';

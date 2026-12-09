@@ -1,3 +1,5 @@
+import { lower as lowered } from '@nightworksio/lunarlight-bytes';
+
 import { TagError, textOf, tooLong } from './error.ts';
 import { Tag, alphanumeric, cased, letters, singleton } from './tag.ts';
 
@@ -91,10 +93,6 @@ export class Range {
             return this.text;
         }
     }
-}
-
-function lowered(text: string): string {
-    return text.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
 }
 
 /** The available tags that any of the ranges matches, in the order of the ranges. */
