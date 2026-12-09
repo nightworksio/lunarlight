@@ -1,0 +1,46 @@
+[package]
+name = "lunarlight-webpush"
+description = "A Web Push message as the whole request a push service takes: the payload sealed for the browser, TTL, Urgency, Topic and the VAPID authorization, and the push service's answer read"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
+# that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
+[dependencies]
+# The time each VAPID token is made at.
+lunarlight-clock.workspace = true
+# The VAPID key and token, the ports that sign and seal, and the browser's
+# keys a payload is sealed for.
+lunarlight-crypto.workspace = true
+# The request, the answer and its `Retry-After`, and an endpoint read as a
+# URL a request may be sent to.
+lunarlight-http.workspace = true
+# An urgency found again by the name its header writes.
+lunarlight-named.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+lunarlight-secret.workspace = true
+# A subscription as a browser writes it, which is JSON. The text is bounded
+# before it is read, and the parser bounds how deep it goes.
+serde_json.workspace = true
+
+[dev-dependencies]
+# The keys and bodies of the RFCs, read and checked.
+base64.workspace = true
+jiff.workspace = true
+# The ports carried out, for the request of RFC 8291's example, sealed byte
+# for byte, and a token that holds by its key.
+lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "push"] }
+# A clock that stands still, ports that refuse when asked to, the random
+# bytes the RFC drew, a push service's answer, and every vector answered.
+lunarlight-testkit = { workspace = true, features = ["clock", "crypto", "http", "rand"] }
+
+[lints]
+workspace = true

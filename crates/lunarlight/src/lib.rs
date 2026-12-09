@@ -163,6 +163,9 @@ pub use lunarlight_statement as statement;
 #[cfg(feature = "webhook")]
 pub use lunarlight_webhook as webhook;
 
+#[cfg(feature = "webpush")]
+pub use lunarlight_webpush as webpush;
+
 #[cfg(feature = "activitypub")]
 pub use lunarlight_activitypub as activitypub;
 

@@ -1606,6 +1606,7 @@ dependencies = [
  "lunarlight-store-sqlite",
  "lunarlight-version",
  "lunarlight-webhook",
+ "lunarlight-webpush",
  "lunarlight-xml",
  "lunarlight-yaml",
 ]
@@ -2494,6 +2495,23 @@ dependencies = [
  "serde_json",
  "sha1",
  "sha2",
+]
+
+[[package]]
+name = "lunarlight-webpush"
+version = "0.0.0"
+dependencies = [
+ "base64 0.23.1",
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-crypto-rustcrypto",
+ "lunarlight-http",
+ "lunarlight-named",
+ "lunarlight-problem",
+ "lunarlight-secret",
+ "lunarlight-testkit",
+ "serde_json",
 ]
 
 [[package]]

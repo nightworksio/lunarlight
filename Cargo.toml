@@ -91,6 +91,7 @@ lunarlight-store-sqlite = { path = "crates/lunarlight-store-sqlite" }
 lunarlight-testkit = { path = "crates/lunarlight-testkit", default-features = false, features = ["store"] }
 lunarlight-version = { path = "crates/lunarlight-version" }
 lunarlight-webhook = { path = "crates/lunarlight-webhook" }
+lunarlight-webpush = { path = "crates/lunarlight-webpush" }
 lunarlight-xml = { path = "crates/lunarlight-xml" }
 lunarlight-yaml = { path = "crates/lunarlight-yaml" }
 

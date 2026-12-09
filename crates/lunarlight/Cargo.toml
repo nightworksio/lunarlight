@@ -80,6 +80,7 @@ engines = [
   "signature",
   "statement",
   "webhook",
+  "webpush",
 ]
 edges = [
   "activitypub",
@@ -199,6 +200,7 @@ problem = [
   "lunarlight-store?/problem",
   "lunarlight-version?/problem",
   "lunarlight-webhook?/problem",
+  "lunarlight-webpush?/problem",
   "lunarlight-xml?/problem",
   "lunarlight-yaml?/problem",
 ]
@@ -228,6 +230,7 @@ webhook = [
   "dep:lunarlight-webhook",
   "lunarlight-webhook/sign",
 ]
+webpush = ["dep:lunarlight-webpush"]
 xml = ["dep:lunarlight-xml", "lunarlight-xml/html"]
 yaml = ["dep:lunarlight-yaml"]
 
@@ -286,6 +289,7 @@ lunarlight-store-js = { workspace = true, optional = true }
 lunarlight-store-spin = { workspace = true, optional = true }
 lunarlight-version = { workspace = true, optional = true }
 lunarlight-webhook = { workspace = true, optional = true }
+lunarlight-webpush = { workspace = true, optional = true }
 lunarlight-xml = { workspace = true, optional = true }
 lunarlight-yaml = { workspace = true, optional = true }
 
