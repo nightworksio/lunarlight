@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Glob\Internal;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Utf8;
 use SensitiveParameter;
 
@@ -69,7 +70,7 @@ final readonly class Bracket
     public function takes(#[SensitiveParameter] string $character): bool
     {
         $point = Utf8::ord($character);
-        $member = array_any($this->ranges, static fn(
+        $member = Lists::any($this->ranges, static fn(
             #[SensitiveParameter]
             array $range,
         ): bool => $range[0] <= $point && $point <= $range[1]);
