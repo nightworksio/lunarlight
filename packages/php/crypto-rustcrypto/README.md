@@ -53,10 +53,10 @@ $body = Push::sealedPush($to, json_encode(['wake' => true]), padding: 32);
 
 The crypto package keeps what reads a key and names an algorithm; this one
 is what signs and verifies with a key, as the Rust adapter is beside the
-core crate. Its answers are the Ed25519 cases of `vectors/crypto/verify/`,
-which the crypto package's runner asks of it, and every case of `agree/`,
-`agreement-public/`, `push-seal/`, `push-open/`, `coded-seal/` and
-`coded-open/`, which its own runner asks.
+core crate. Its own runner asks it the Ed25519 cases of
+`vectors/crypto/verify/` and every case of `agree/`, `agreement-public/`,
+`push-seal/`, `push-open/`, `coded-seal/` and `coded-open/`, and refuses a
+case of any other kind.
 
 ## Lunarlight
 

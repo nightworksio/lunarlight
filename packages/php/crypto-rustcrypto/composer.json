@@ -23,7 +23,8 @@
     }
   },
   "scripts": {
-    "check": "../tools/run.sh crypto-rustcrypto check"
+    "check": "../tools/run.sh crypto-rustcrypto check",
+    "vectors": "../tools/run.sh crypto-rustcrypto vectors"
   },
   "config": {
     "process-timeout": 0
