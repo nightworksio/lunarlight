@@ -331,7 +331,10 @@ final readonly class Tag implements Stringable
             self::lower($this->rest()),
         ];
 
-        return implode('-', array_filter($subtags, static fn(?string $subtag): bool => $subtag !== null));
+        return implode('-', array_filter($subtags, static fn(
+            #[SensitiveParameter]
+            ?string $subtag,
+        ): bool => $subtag !== null));
     }
 
     private static function lower(#[SensitiveParameter] ?string $part): ?string

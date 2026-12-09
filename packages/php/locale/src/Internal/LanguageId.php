@@ -56,7 +56,7 @@ final readonly class LanguageId
         sort($variants, SORT_STRING);
         $rest = implode('-', array_filter(
             [$tag->extensions(), $tag->privateUse()],
-            static fn(?string $part): bool => $part !== null,
+            static fn(#[SensitiveParameter] ?string $part): bool => $part !== null,
         ));
 
         return new self(
@@ -77,7 +77,10 @@ final readonly class LanguageId
     {
         $subtags = [$this->language ?? 'und', $this->script, $this->region, ...$this->variants, $this->rest];
 
-        return Tag::read(implode('-', array_filter($subtags, static fn(?string $subtag): bool => $subtag !== null)));
+        return Tag::read(implode('-', array_filter($subtags, static fn(
+            #[SensitiveParameter]
+            ?string $subtag,
+        ): bool => $subtag !== null)));
     }
 
     /**

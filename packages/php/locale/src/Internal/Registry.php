@@ -63,7 +63,7 @@ final class Registry
     public static function isRegistered(string $kind, #[SensitiveParameter] string $subtag): bool
     {
         if ($kind === 'language' && \strlen($subtag) === 3) {
-            $holds = static fn(string $bitmap): bool => self::holds($bitmap, $subtag);
+            $holds = static fn(#[SensitiveParameter] string $bitmap): bool => self::holds($bitmap, $subtag);
 
             return array_any(self::words('subtags', 'language-3'), $holds);
         }

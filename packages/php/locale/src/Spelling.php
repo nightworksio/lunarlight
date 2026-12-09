@@ -155,7 +155,7 @@ enum Spelling: string
         // gettext's modifier names a script, which follows the language, or a variant, which
         // follows the rest.
         if ($modifier !== null) {
-            $names = static fn(string $named): bool => strcasecmp($named, $modifier) === 0;
+            $names = static fn(#[SensitiveParameter] string $named): bool => strcasecmp($named, $modifier) === 0;
             $script = array_find_key(self::SCRIPTS, $names);
             if ($script !== null) {
                 $subtags[] = $script;
@@ -171,7 +171,10 @@ enum Spelling: string
         $subtags[] = $territory;
         $subtags[] = $variant;
 
-        return implode('-', array_filter($subtags, static fn(?string $subtag): bool => $subtag !== null));
+        return implode('-', array_filter($subtags, static fn(
+            #[SensitiveParameter]
+            ?string $subtag,
+        ): bool => $subtag !== null));
     }
 
     /**
@@ -280,7 +283,7 @@ enum Spelling: string
      */
     private static function hyphenated(#[SensitiveParameter] string $text, string $separator): string
     {
-        $hyphened = static fn(string $subtag): bool => str_contains($subtag, '-');
+        $hyphened = static fn(#[SensitiveParameter] string $subtag): bool => str_contains($subtag, '-');
         $subtag = array_find(explode($separator, $text), $hyphened);
         if ($subtag !== null) {
             throw new TagError(Fault::Malformed, $subtag);

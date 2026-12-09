@@ -147,7 +147,14 @@ final class Likely
         // it is one of them (the Territory Exception).
         $likely = 'und-' . self::likelyRegion($id);
         $with = LanguageId::of(Tag::read(\in_array($likely, $choices, true) ? $likely : $choices[0]));
-        $field = static fn(string $field, ?string $source, ?string $with): ?string => \in_array($field, $fields, true)
+        $field = static fn(
+            #[SensitiveParameter]
+            string $field,
+            #[SensitiveParameter]
+            ?string $source,
+            #[SensitiveParameter]
+            ?string $with,
+        ): ?string => \in_array($field, $fields, true)
             ? $with
             : $source ?? $with;
         // A variant is never spelled as a language, a script or a region is, so the variants

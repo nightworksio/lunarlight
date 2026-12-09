@@ -65,7 +65,12 @@ final readonly class AcceptLanguage
                 $entries[] = $entry;
             }
         }
-        usort($entries, static fn(array $one, array $other): int => $other[1] <=> $one[1]);
+        usort($entries, static fn(
+            #[SensitiveParameter]
+            array $one,
+            #[SensitiveParameter]
+            array $other,
+        ): int => $other[1] <=> $one[1]);
         $ranges = [];
         $refused = [];
         foreach ($entries as [$range, $weight]) {

@@ -32,16 +32,25 @@ final class Subtags
     {
         $reader = new self($text);
         $starts = [0, 0, 0, 0, 0, 0];
-        $language = $reader->take(static fn(string $subtag): bool => self::letters($subtag) && \strlen($subtag) >= 2);
+        $language = $reader->take(static fn(
+            #[SensitiveParameter]
+            string $subtag,
+        ): bool => self::letters($subtag) && \strlen($subtag) >= 2);
         if ($language !== null) {
             $starts[0] = $reader->at;
             if (\strlen($language) <= 3) {
                 for ($extlang = 0; $extlang < 3; $extlang++) {
-                    $reader->take(static fn(string $subtag): bool => self::letters($subtag) && \strlen($subtag) === 3);
+                    $reader->take(static fn(
+                        #[SensitiveParameter]
+                        string $subtag,
+                    ): bool => self::letters($subtag) && \strlen($subtag) === 3);
                 }
             }
             $starts[1] = $reader->at;
-            $reader->take(static fn(string $subtag): bool => self::letters($subtag) && \strlen($subtag) === 4);
+            $reader->take(static fn(
+                #[SensitiveParameter]
+                string $subtag,
+            ): bool => self::letters($subtag) && \strlen($subtag) === 4);
             $starts[2] = $reader->at;
             $reader->take(self::region(...));
             $starts[3] = $reader->at;
@@ -50,7 +59,10 @@ final class Subtags
                 self::once($seen, $variant);
             }
             $starts[4] = $reader->at;
-            $extension = static fn(string $subtag): bool => self::singleton($subtag) && !self::private($subtag);
+            $extension = static fn(
+                #[SensitiveParameter]
+                string $subtag,
+            ): bool => self::singleton($subtag) && !self::private($subtag);
             while (($singleton = $reader->take($extension)) !== null) {
                 self::once($seen, $singleton);
                 $reader->contents($singleton, 2);
@@ -159,7 +171,7 @@ final class Subtags
      */
     private function contents(#[SensitiveParameter] string $of, int $shortest): void
     {
-        $content = static fn(string $subtag): bool => self::alphanumeric($subtag)
+        $content = static fn(#[SensitiveParameter] string $subtag): bool => self::alphanumeric($subtag)
             && \strlen($subtag) >= $shortest
             && \strlen($subtag) <= 8;
         if ($this->take($content) === null) {
