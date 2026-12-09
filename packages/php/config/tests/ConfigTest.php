@@ -10,6 +10,7 @@ use Lunarlight\Config\Dotenv;
 use Lunarlight\Config\Format;
 use Lunarlight\Config\Ini;
 use Lunarlight\Config\IniValue;
+use Lunarlight\Config\Internal\Lines;
 use Lunarlight\Config\Limits;
 use Lunarlight\Config\Marker;
 use Lunarlight\Config\Path;
@@ -110,10 +111,12 @@ final class ConfigTest extends TestCase
     {
         $run = str_repeat('$$', 40_000);
         $file = Dotenv::read("A={$run}\$HOME\nB={$run}HOME\nC=\"{$run}\$\$HOME\"\n");
-        self::assertTrue($file->get('A')?->refers);
+        $first = $file->get('A');
+        self::assertNotNull($first);
+        self::assertTrue($first->refers);
         self::assertFalse($file->get('B')?->refers);
         self::assertFalse($file->get('C')?->refers);
-        self::assertSame(str_repeat('$', 40_000) . '$HOME', $file->get('A')?->text());
+        self::assertSame(str_repeat('$', 40_000) . '$HOME', $first->text());
     }
 
     public function testAnIniValueAnswersAsItsKindAndShowsNothingElse(): void
@@ -225,6 +228,23 @@ final class ConfigTest extends TestCase
             } catch (InvalidArgumentException $error) {
                 self::assertSame('a number of a geometry is held in 32 bits', $error->getMessage());
             }
+        }
+    }
+
+    public function testWhiteSpaceIsTrimmedAsRustTrimsIt(): void
+    {
+        // A text with white space inside it first, which a loop that goes on past its edge stops at.
+        foreach ([
+            'a b' => 'a b',
+            '' => '',
+            'a' => 'a',
+            "\u{3000} a b \f\u{85}" => 'a b',
+            " \t\n" => '',
+            "\u{FEFF}x\u{FEFF}" => "\u{FEFF}x\u{FEFF}",
+            "  ab  " => 'ab',
+            "\xFF " => "\xFF ",
+        ] as $text => $trimmed) {
+            self::assertSame($trimmed, Lines::trimmed($text), bin2hex($text));
         }
     }
 }

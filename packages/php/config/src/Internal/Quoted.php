@@ -119,8 +119,9 @@ final class Quoted
     {
         $at = 0;
         while (($run = strpos($value, '$', $at)) !== false) {
-            $at = $run + strspn($value, '$', $run);
-            if (($at - $run) % 2 === 1 && strspn($value, self::NAME_STARTS, $at, 1) === 1) {
+            $length = strspn($value, '$', $run);
+            $at = $run + $length;
+            if ($length % 2 === 1 && strspn($value, self::NAME_STARTS, $at, 1) === 1) {
                 return true;
             }
         }
