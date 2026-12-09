@@ -243,7 +243,10 @@ final class Learned
     public function __debugInfo(): array
     {
         $values = Lists::map(
-            static fn(#[SensitiveParameter] array $value): array => [
+            static fn(
+                #[SensitiveParameter]
+                array $value,
+            ): array => [
                 'value' => $value['secret']->redacted(),
                 'until' => $value['until'] === self::EVER ? 'ever' : $value['until'],
             ],
