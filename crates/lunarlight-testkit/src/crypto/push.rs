@@ -219,11 +219,10 @@ impl FakeCrypto {
         if coding.record_size < FEWEST_RECORD_BYTES || u8::try_from(coding.key_id.len()).is_err() {
             return Err(CryptoError::Uncodable);
         }
-        let unsealable = || CryptoError::Unsealable {
-            name: named(key.name()),
-        };
         let salt = self.counted_salt();
-        coded(key.secret().expose(), &salt, coding, plain, 0).ok_or_else(unsealable)
+        coded(key.secret().expose(), &salt, coding, plain, 0).ok_or(CryptoError::Unsealable {
+            name: named(key.name()),
+        })
     }
 
     fn opened_coded(&self, key: &SharedKey, sealed: &[u8]) -> Result<Secret<Vec<u8>>, CryptoError> {
