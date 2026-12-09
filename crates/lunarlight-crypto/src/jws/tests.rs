@@ -1,8 +1,8 @@
 use std::future::ready;
 
 use super::*;
-use crate::testing::{RFC7515_A1, RFC7515_A2, RFC8037, jwk, member, ready as answered};
-use crate::{PrivateKey, PublicKey, VerifyingKey};
+use crate::VerifyingKey;
+use crate::testing::{Constant, RFC7515_A1, RFC7515_A2, RFC8037, jwk, member, ready as answered};
 
 /// A verifier that holds a signature of `good` and refuses Ed25519, so a
 /// test sees what was handed to it and each of its answers.
@@ -23,32 +23,6 @@ impl Verifier for Fake {
             Ok(signature == b"good" && message.ends_with(b".e30"))
         };
         ready(answer)
-    }
-}
-
-/// A signer that signs every message as `signed`.
-struct Constant;
-
-impl Signer for Constant {
-    fn sign(
-        &self,
-        algorithm: Algorithm,
-        key: SigningKey<'_>,
-        message: &[u8],
-    ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
-        ready(
-            key.fitting(algorithm)
-                .map(|_| [b"signed:".as_slice(), message].concat()),
-        )
-    }
-
-    fn public(
-        &self,
-        key: &PrivateKey,
-    ) -> impl Future<Output = Result<PublicKey, CryptoError>> + Send {
-        ready(Err(CryptoError::Refused {
-            name: key.name().map(str::to_owned),
-        }))
     }
 }
 

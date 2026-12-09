@@ -1,63 +1,9 @@
-use std::future::ready;
-
 use super::*;
 use crate::jws::Compact;
 use crate::testing::{
-    EC_PKCS8, EC_SEC1, ED_PKCS8, RFC7515_A3, RSA_PKCS8, base64, json, ready as answered,
+    Constant, EC_PKCS8, EC_SEC1, ED_PKCS8, RFC7515_A3, RSA_PKCS8, Refusing, base64, json,
+    ready as answered,
 };
-
-/// A signer that signs every message as `signed:` and the message, so a
-/// test reads what was signed out of the signature.
-struct Constant;
-
-impl Signer for Constant {
-    fn sign(
-        &self,
-        algorithm: Algorithm,
-        key: SigningKey<'_>,
-        message: &[u8],
-    ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
-        assert_eq!(algorithm, Algorithm::EcdsaP256Sha256);
-        ready(
-            key.fitting(algorithm)
-                .map(|_| [b"signed:".as_slice(), message].concat()),
-        )
-    }
-
-    fn public(
-        &self,
-        key: &PrivateKey,
-    ) -> impl Future<Output = Result<PublicKey, CryptoError>> + Send {
-        ready(Err(CryptoError::Refused {
-            name: key.name().map(str::to_owned),
-        }))
-    }
-}
-
-/// A signer that refuses every key, as one does whose halves differ.
-struct Refusing;
-
-impl Signer for Refusing {
-    fn sign(
-        &self,
-        _: Algorithm,
-        key: SigningKey<'_>,
-        _: &[u8],
-    ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
-        ready(Err(CryptoError::Refused {
-            name: key.name().map(str::to_owned),
-        }))
-    }
-
-    fn public(
-        &self,
-        key: &PrivateKey,
-    ) -> impl Future<Output = Result<PublicKey, CryptoError>> + Send {
-        ready(Err(CryptoError::Refused {
-            name: key.name().map(str::to_owned),
-        }))
-    }
-}
 
 /// The member `name` of RFC 7515 A.3's JWK.
 fn coordinate(name: &str) -> String {

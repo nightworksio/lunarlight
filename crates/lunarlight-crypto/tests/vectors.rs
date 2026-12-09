@@ -181,7 +181,7 @@ mod runner {
     use base64::Engine as _;
     use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
     use lunarlight_crypto::jws::{Compact, JwsError, MOST_COMPACT_BYTES};
-    use lunarlight_crypto::vapid::{self, Claims, Subject, VapidKey};
+    use lunarlight_crypto::vapid::{self, Claims, Subject, VapidError, VapidKey};
     use lunarlight_crypto::{
         AgreementPrivateKey, AgreementPublicKey, Algorithm, AuthSecret, BoxPrivateKey,
         BoxPublicKey, Coding, Curve, Jwk, JwkSet, Limits, PrivateKey, PublicKey, Sealing,
@@ -481,7 +481,7 @@ mod runner {
     fn vapid_key(input: &Value) -> Result<Value, &'static str> {
         let key = match text(&input["form"]) {
             "pair" => pair(&input["written"])?,
-            _ => VapidKey::new(private_key(input)?).map_err(|error| error.kind())?,
+            _ => VapidKey::new(private_key(input)?).map_err(VapidError::kind)?,
         };
         // A key is the same key once its private half is read again.
         let again = VapidKey::new(key.private().clone()).unwrap();
@@ -491,7 +491,7 @@ mod runner {
 
     fn vapid_token(input: &Value) -> Result<Value, &'static str> {
         let key = pair(&input["key"])?;
-        let subject = Subject::new(text(&input["subject"])).map_err(|error| error.kind())?;
+        let subject = Subject::new(text(&input["subject"])).map_err(VapidError::kind)?;
         let now: jiff::Timestamp = text(&input["now"]).parse().unwrap();
         let lifetime = input
             .get("lifetime")
@@ -502,7 +502,7 @@ mod runner {
             now,
             std::time::Duration::from_secs(lifetime),
         )
-        .map_err(|error| error.kind())?;
+        .map_err(VapidError::kind)?;
         let pure = seeded();
         let token = match lunarlight_testkit::poll_once(vapid::token(&pure, &key, &claims)) {
             std::task::Poll::Ready(token) => token.map_err(|error| error.kind())?,
@@ -688,7 +688,7 @@ mod runner {
         } else if case.starts_with("vapid/subject/") {
             Subject::new(text(&input["subject"]))
                 .map(|subject| json!(subject.as_str()))
-                .map_err(|error| error.kind())
+                .map_err(VapidError::kind)
         } else if case.starts_with("vapid/token/") {
             vapid_token(input)
         } else {

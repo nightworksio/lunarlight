@@ -1,6 +1,6 @@
 //! The published keys the tests read, and the helpers that read them.
 
-use std::future::Future;
+use std::future::{Future, Ready, ready as now};
 use std::pin::pin;
 use std::task::{Context, Poll, Waker};
 
@@ -8,6 +8,8 @@ use base64::Engine as _;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use lunarlight_secret::Secret;
 use serde_json::Value;
+
+use crate::{Algorithm, CryptoError, PrivateKey, PublicKey, Signer, SigningKey};
 
 /// An `oct` JWK, a signing input and its HS256 signature: RFC 7515, A.1.
 pub const RFC7515_A1: &str = include_str!("../fixtures/rfc7515-a1.json");
@@ -107,4 +109,57 @@ pub fn ready<F: Future>(future: F) -> F::Output {
         .poll(&mut Context::from_waker(Waker::noop()))
         .map(|ready| answer = Some(ready));
     answer.expect("the future did not answer at once")
+}
+
+/// A port's refusal of the key named `name`, answered at once.
+pub fn refusal<T>(name: Option<&str>) -> Ready<Result<T, CryptoError>> {
+    now(Err(CryptoError::Refused {
+        name: name.map(str::to_owned),
+    }))
+}
+
+/// A signer that signs every message as `signed:` and the message, so a
+/// test reads what was signed out of the signature. It knows no key's
+/// public half.
+pub struct Constant;
+
+impl Signer for Constant {
+    fn sign(
+        &self,
+        algorithm: Algorithm,
+        key: SigningKey<'_>,
+        message: &[u8],
+    ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
+        now(key
+            .fitting(algorithm)
+            .map(|_| [b"signed:".as_slice(), message].concat()))
+    }
+
+    fn public(
+        &self,
+        key: &PrivateKey,
+    ) -> impl Future<Output = Result<PublicKey, CryptoError>> + Send {
+        refusal(key.name())
+    }
+}
+
+/// A signer that refuses every key, as one does whose halves differ.
+pub struct Refusing;
+
+impl Signer for Refusing {
+    fn sign(
+        &self,
+        _: Algorithm,
+        key: SigningKey<'_>,
+        _: &[u8],
+    ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
+        refusal(key.name())
+    }
+
+    fn public(
+        &self,
+        key: &PrivateKey,
+    ) -> impl Future<Output = Result<PublicKey, CryptoError>> + Send {
+        refusal(key.name())
+    }
 }
