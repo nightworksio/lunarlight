@@ -13,6 +13,8 @@
 
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 
+import { customary, specialUse } from './special.ts';
+
 /** The most bytes of a name, its root's dot left out (RFC 1035, section 2.3.4). */
 export const MOST_BYTES = 253;
 
@@ -124,6 +126,16 @@ export class HostName {
     /** Whether `other` names the same host: their folded forms are the same. */
     same(other: HostName): boolean {
         return this.folded() === other.folded();
+    }
+
+    /** The special-use name this name is or is under, as `specialUse` answers it. */
+    specialUse(): string | undefined {
+        return specialUse(this.#written);
+    }
+
+    /** The customary name of a local network this name is or is under, as `customary` answers it. */
+    customary(): string | undefined {
+        return customary(this.#written);
     }
 }
 

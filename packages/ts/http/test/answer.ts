@@ -55,6 +55,8 @@ import {
     rateLimited,
     resolve,
     retryAfter,
+    customary,
+    specialUse,
 } from '../src/index.ts';
 
 /**
@@ -169,9 +171,17 @@ export function answer(input: Fields): unknown {
     }
 }
 
-/** What a host name below `host/` reads as, the fault it is refused for, or whether it is another. */
+/**
+ * What a host name below `host/` reads as, the fault it is refused for, whether it is another, or
+ * which special-use name it is under.
+ */
 function host(input: Fields): unknown {
     const path = text(input['case']);
+    if (path.startsWith('host/special/')) {
+        fields(input, ['case', 'name']);
+        const name = text(input['name']);
+        return { special_use: specialUse(name) ?? null, customary: customary(name) ?? null };
+    }
     if (path.startsWith('host/same/')) {
         fields(input, ['case', 'name', 'other']);
         return HostName.of(text(input['name'])).same(HostName.of(text(input['other'])));

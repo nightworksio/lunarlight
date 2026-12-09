@@ -42,6 +42,7 @@ export {
     MOST_LABEL_BYTES,
     numeric,
 } from './host.ts';
+export { SPECIAL_USE, customary, specialUse } from './special.ts';
 export {
     IDEMPOTENCY_HEADER,
     IdempotencyKey,

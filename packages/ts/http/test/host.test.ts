@@ -1,6 +1,14 @@
 import { expect, test } from 'vitest';
 
-import { HostName, HostNameError, type HostNameFault } from '../src/index.ts';
+import { source } from '../../tools/files.ts';
+import {
+    HostName,
+    HostNameError,
+    type HostNameFault,
+    SPECIAL_USE,
+    customary,
+    specialUse,
+} from '../src/index.ts';
 
 test('a name is kept as written and compared folded', () => {
     const name = HostName.of('API.Example.');
@@ -46,4 +54,25 @@ test('a fault is named where it is', () => {
         'the host name ends in a number, which is read as an address, at byte 4',
     );
     expect(JSON.stringify(HostName.of('secret.example'))).toBe('{}');
+});
+
+test('the special-use names are the ones every implementation reads', () => {
+    expect(SPECIAL_USE).toBe(source('crates/lunarlight-http/data/special-use.txt'));
+});
+
+test('a host says which special-use name it is under', () => {
+    const name = HostName.of('API.Example.');
+    expect([name.specialUse(), name.customary()]).toEqual(['example', undefined]);
+    expect([HostName.of('nas.lan').specialUse(), HostName.of('nas.lan').customary()]).toEqual([
+        undefined,
+        'lan',
+    ]);
+    expect(specialUse('www.EXAMPLE.com')).toBe('example.com');
+    expect(specialUse('1.0.0.10.in-addr.arpa')).toBe('10.in-addr.arpa');
+    expect(specialUse('myexample')).toBeUndefined();
+    expect(specialUse('')).toBeUndefined();
+    expect(specialUse('İ.example')).toBe('example');
+    expect(specialUse('EXAMPLİ')).toBeUndefined();
+    expect(customary('box.localdomain.')).toBe('localdomain');
+    expect(customary('plan')).toBeUndefined();
 });
