@@ -647,10 +647,16 @@ the architecture table lands with the crate.
       numbers for each plural category of a language, from CLDR's
       `@integer` and `@decimal` samples, for an editor that shows one
       field per category. The owner's choice: which names are carried is
-      not fixed in advance; the box's agent proposes the data set (CLDR's
-      names for a language in each locale it carries), with its size
-      against the packages' budgets, and the owner confirms it before it
-      is built. The hard part: the size of the data in the module and in
+      not fixed in advance; the box's agent proposes the data set, with
+      its size against the packages' budgets, and the owner confirms it
+      before it is built. Confirmed (2026-12-09): each of the 668 keys
+      CLDR names in English (`en-GB`, `pt-BR`, `zh-Hant` among them) with
+      its English name and its own name, written as CLDR writes them; a
+      name is matched without case or accents through a folding table
+      the generator writes; direction lives in `locale` alone, and
+      `messageformat` asks it; plural samples are CLDR's entries as first
+      and last values, at most 8 per category and kind, with a flag when
+      CLDR's list goes on; no twin asks the platform for a name. The hard part: the size of the data in the module and in
       the PHP package, since names in every language are large; the
       direction comes from the script, which the likely subtags give; and
       the deprecated two-letter codes (`iw`, `in`, `ji`, `jw`, `mo`) are
