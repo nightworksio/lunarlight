@@ -748,3 +748,108 @@ the items they decide.
 - [ ] **Q12.19 Boxes that landed.** Q1.1, Q1.3, Q1.4, Q1.5, Q1.6, Q2.4,
       Q3.1, Q9.2, Q9.4 and Q9.5 are in the tree and are ticked with the
       first batch that passes.
+
+## Q13 The duplication audit of 2026-12-09
+
+What is written more than once and belongs in one place, found by a sweep
+of every crate, package, binding and script. The owner's choices are in
+the items they decide. Where an item names the instances of one already
+in follow-ups, it adds to that item and does not replace it.
+
+- [ ] **Q13.1 Where copies already disagree.** (agent:
+      `lunarlight-bindings`, S) Each with a vector: PHP json counts a `\r`
+      before `\n` as a line of its own (`packages/php/json/src/JsonError.php:37`;
+      yaml's `YamlError.php:44` is right); PHP and TS oauth `Held` end a
+      second before Rust's `Timestamp::MAX` (`Held.php:35`, `held.ts:18`);
+      three TS decoders drop a leading U+FEFF (`json/src/parse.ts:40`,
+      `http/src/structured.ts:71`, `activitypub/src/webfinger.ts:155`), with
+      an ESLint rule that keeps `TextDecoder` in `bytes`; PHP and TS locale
+      and redact quote as JSON where Rust writes `{:?}`; PHP locale reads a
+      missing data file as empty (`Cldr.php:69`, `Registry.php:92`); and
+      PHP `SigningKey` and `Checked` refuse one half of serialising.
+- [ ] **Q13.2 markdown's front matter is yaml's.** (agent:
+      `lunarlight-extractor`, M) `crates/lunarlight-markdown/src/front/yaml.rs:13`
+      walks the YAML parser itself and `front/write.rs:66` writes values
+      again. The owner's choice: front matter is read and set through
+      `lunarlight-yaml`, so its refusals apply; the TOML path stays.
+- [ ] **Q13.3 One rule for a setting's name that holds a credential.**
+      (agent: `lunarlight-extractor`, S) `secret::withheld::names::is_secret`
+      and `redact::Keys::settings` disagree (`USER`, `SESSION_ID`,
+      `AUTH_MODE`). The owner's choice: one list in `secret`, its words
+      and redact's endings, that redact builds from, with vectors in both.
+- [ ] **Q13.4 A `jws` module in crypto.** (agent: `lunarlight-extractor`,
+      M) JWS compact is read twice in webhook (`openid.rs:162`,
+      `openid/id_token.rs:230`) and written in oauth
+      (`assertion.rs:115`), and webhook's `Jwks` and algorithm names copy
+      crypto's `JwkSet` and `Algorithm`. The owner's choice: `crypto::jws`
+      (signing input, a bounded compact reader, verification through the
+      `Verifier` port), which webhook and oauth use with crypto's own JWK
+      and algorithm types.
+- [ ] **Q13.5 `bytes` holds what PHP and TS write again.** (agent:
+      `lunarlight-bindings`, M) The owner's choice: in each language's
+      `bytes`, lines and places matching `Ends::All` and `Ends::Newline`
+      (PHP writes it five times), time and calendar arithmetic (nine
+      PHP copies, five TS), the strict JSON reader (four TS copies),
+      bounded decimals, strict base64, data-file loaders and the PCRE
+      results; PHP's Unicode lower-case table as a data file `bytes`
+      ships; and the TS `bytes` budget raised once to about 2,500 bytes.
+      TS http exports its trims and calendar for the packages above it.
+- [ ] **Q13.6 One percent-encoder in each language.** (agent:
+      `lunarlight-extractor`, then `lunarlight-bindings`, S–M) RFC 3986's
+      unreserved rule is written in aws, ci, redact, doctor and mail beside
+      `http::encode_segment`, four times in PHP and five in TS, with
+      decoders in each. Change: a percent module in http in each language,
+      a kept set and a lenient and a strict decoder; markdown's,
+      structured fields' and ci's escapes stay their own.
+- [ ] **Q13.7 JSON is written by `lunarlight-json`.** (agent:
+      `lunarlight-extractor`, S) `activitypub/src/write.rs:14`,
+      `oauth/src/assertion.rs:177` (`quoted` is `json::quote_into`) and
+      `signature/src/proof.rs:601` write ordered compact JSON themselves.
+- [ ] **Q13.8 PHP and TS take http's `Request` and one `Unanswered`.**
+      (agent: `lunarlight-bindings`, L) gateway, oauth and activitypub
+      each have a `Request`, and forge, gateway and cassette each a type
+      for nothing answered. The owner's choice: they take the http
+      package's, as Rust does, before 0.1.0.
+- [ ] **Q13.9 Test helpers and fuzz harnesses use testkit.** (agent:
+      `lunarlight-extractor`, S) Polling once is written in fourteen
+      places beside `testkit::poll_once`, xorshift seven times, hex and
+      base64 helpers in five crates, statement's `ymd` eight times (it is
+      `jiff::civil::date`), and the fuzz harnesses copy `FakeRandom`,
+      `FakeClock`, `poll_once` and a span check. The owner's choice: the
+      fuzz workspace may depend on testkit; SPEC 2.2 says so.
+- [ ] **Q13.10 WebCrypto is called from one place in TS.** (agent:
+      `lunarlight-bindings`, M) Signing is written in
+      `activitypub/src/keys.ts:105` and `oauth/src/signer.ts:126`, HMAC
+      three times. The owner's choice: they call the TS
+      `crypto-rustcrypto` package, and SPEC 2.3 says so.
+- [ ] **Q13.11 One URL `led` and one base in Rust.** (agent:
+      `lunarlight-extractor`, S) `led` is the same in
+      `egress/src/redirect.rs:51` and `oci/src/flow.rs:50`, and
+      `aws/src/endpoint.rs:107` re-reads what `http::Base` reads.
+- [ ] **Q13.12 The Rust vector runners share their scaffolding.** (agent:
+      `lunarlight-extractor`, then `lunarlight-architect`, S–M) 28 runners
+      define the same `Vector` and 25 the same reader: one
+      `testkit::vectors::Vector<I, E>` and `cases`, with the arch runner
+      rule following.
+- [ ] **Q13.13 The PHP binding's glue and the SQLite policy are each
+      written once.** (agent: `lunarlight-extractor`, S) `PhpException`
+      with `value_error()` eight times and the throw-or match five times
+      in `bindings/php`; the extension-and-UTF-8 check six times in the
+      PHP packages; which SQLite failures may work later, in
+      `store-sqlite` and `store-js`.
+- [ ] **Q13.14 Small things written twice.** (agent: per item, S) Hex by
+      hand in `config/src/ours.rs:104` and `doctor/src/render/fingerprint.rs:77`;
+      `[REDACTED]` written out in the PHP binding and three PHP classes;
+      redact's `Spelling` without `named`; codeowners' two `space`; TS
+      case folding beside `bytes.lower`; inline inspector hooks in
+      gateway; host checks outside http in oauth, gateway and activitypub.
+- [ ] **Q13.15 CI's scripts and workflows are written once.** (agent:
+      `lunarlight-architect`, S–M) binaryen and Viceroy pinned in two
+      places each; the wasm-bindgen check twice; PHP's macOS `DYLD` block
+      three times; pnpm setup three times and the mutants job in two
+      workflows.
+- [ ] **Q13.16 Alike, and kept apart on purpose.** The two `Forge` enums
+      stay (both are L2), with a note that `named(other.name())` converts,
+      as the owner chose; xml's and HTML's spaces, the escapes of ci,
+      markdown, xml, yaml, TOML, codegen and shown, cassette's credential
+      headers and arch's word list each follow their own definition.
