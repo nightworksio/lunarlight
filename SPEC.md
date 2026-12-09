@@ -520,7 +520,9 @@ lunarlight/
   weekly for a newer release.
 - Fuzz targets: `redact::Stream` against `Redactor::text` wherever the
   input is cut, every `statement` reader, `webhook::verify` over every
-  vendor of the catalogue in one target, `egress::outward::literal`, five of
+  vendor of the catalogue in one target, `egress::outward::literal`,
+  `ip_read` (any text read as an address and as a range, each written back
+  and read as itself, and every range around an address holding it), five of
   `markdown` (`parse` in every combination of its options, front matter
   read and one field written back, `chat` over every kind of profile, a
   text cut into parts that each fit, and HTML read into its three forms),
@@ -532,7 +534,7 @@ lunarlight/
   compared), `locale_read` over
   every reader of `locale`, two of `http` (`http_challenge` over
   `WWW-Authenticate`, and `http_host`, any text held to the host-name
-  grammar), two of `yaml` (`yaml_read` within its bounds however its
+  grammar and to the special-use names it ends in), two of `yaml` (`yaml_read` within its bounds however its
   aliases multiply, and `yaml_edit`, every `set` and `put` read again
   holding what it wrote with every other value as it was),
   `glob_match` against a matcher worked out from the definition,
