@@ -259,7 +259,10 @@ pub(super) const ROWS: &[Component] = &[
     // one crate that may hold `unsafe` (SPEC 2.1, principle 6), each block
     // under its reason.
     // Its README says how it is built and loaded, which is written by hand.
+    // It reaches every engine through the bridge, a binding of its own
+    // layer, as the wasm module does.
     Component {
+        siblings: &[BRIDGE],
         unsafe_allowed: true,
         readme_by_hand: true,
         ..Row::new("lunarlight-php", Layer::Bindings, Role::Host)

@@ -19,9 +19,10 @@
 //!   nothing else under a component's name.
 //!
 //! A binding may carry a component through another carrier it names, as
-//! the wasm module carries the engines through the bridge: its feature
-//! turns on the feature of the same name in the carrier beneath it, and
-//! what that feature turns on counts as turned on by its own.
+//! the wasm module and the PHP extension carry the engines through the
+//! bridge: its feature turns on the feature of the same name in the carrier
+//! beneath it, and what that feature turns on counts as turned on by its
+//! own.
 //!
 //! A carrier that is whole, as an umbrella crate is, carries every
 //! component of its workspace, and is held to more: each is re-exported at
