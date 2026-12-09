@@ -853,3 +853,94 @@ in follow-ups, it adds to that item and does not replace it.
       as the owner chose; xml's and HTML's spaces, the escapes of ci,
       markdown, xml, yaml, TOML, codegen and shown, cassette's credential
       headers and arch's word list each follow their own definition.
+
+## Q14 CI, measured on 2026-12-09
+
+From fifteen `ci` runs on `main` and the other workflows: a push takes 34
+to 48 minutes, PHP is the long pole (redact's guard runs its vectors four
+times), and several failures were CI's own. The owner's choices are in
+the items they decide.
+
+- [ ] **Q14.1 `whole.yml` leaves room for pushes.** (agent:
+      `lunarlight-architect`, S, before its first run on 13 December) The
+      org runs 60 jobs at once across its repositories, and the weekly
+      run's 182 jobs would hold them all for a day. Change: a nightly run
+      of a seventh of the shards (`index % 7` is the weekday), with
+      `max-parallel` of 24 for mutants and 8 for PHP, so the week still
+      covers everything.
+- [ ] **Q14.2 A mutant or a vector missed stays missed until it is
+      fixed.** (agent: `lunarlight-architect`, M) Mutation and
+      `vectors-touched` take `github.event.before` as their base, so what
+      one push leaves is not asked of the next. Change: each tier's base is
+      the merge base with the last commit on `main` where that job passed
+      (`green-base.sh`, with tests), and superseded push runs are then
+      cancelled.
+- [ ] **Q14.3 `main` red is one issue.** (agent: `lunarlight-architect`,
+      S) The owner's choice: a `ci-red` issue opened, updated and closed by
+      a `workflow_run` workflow, and an hourly heartbeat that writes there
+      when a scheduled workflow did not run in its window or a run ended in
+      `startup_failure`; no outside push service.
+- [ ] **Q14.4 Advisories are one job.** (agent: `lunarlight-architect`, S)
+      A yanked serde turned five jobs red. Change: one `advisories` job
+      over every lockfile, also run daily; the other jobs check bans,
+      licences and sources only.
+- [ ] **Q14.5 Fuzzing says what it ran.** (agent: `lunarlight-architect`,
+      S) The nightly job built nothing for days. Change: one build, a
+      four-way matrix, a failure when a target ran no input, a summary
+      table, and the targets of a changed crate fuzzed on its push.
+- [ ] **Q14.6 Each step of the TS job reports.** (agent:
+      `lunarlight-architect`, S, then M) `check` chains its steps, so one
+      failure hides the rest. Change: types, lint, format, test and sizes
+      as steps that each run; then Stryker incremental on every push, as
+      Rust and PHP mutate theirs.
+- [ ] **Q14.7 CI checks its tools' flags.** (agent: `lunarlight-architect`,
+      S) `--jobs` beside `--in-place` failed all eight shards. Change: the
+      exact flag sets of cargo-mutants and Infection asked of each tool in
+      the `scripts` job.
+- [ ] **Q14.8 Sonar blocks what is new.** (agent: `lunarlight-architect`,
+      S) Change: `sonar-open.sh` fails on an issue opened since the green
+      base and on a rule whose count rises past `.github/sonar-baseline.json`,
+      and reports the rules waiting on the owner (Q10.4) without failing.
+- [ ] **Q14.9 CodeQL gates shipped code.** (agent: `lunarlight-architect`,
+      S) The owner's choice: a `codeql-config.yml` leaves test code and
+      fixtures out, said once with its reason, and an open alert in shipped
+      code fails the report. The polynomial-ReDoS alerts in
+      `packages/ts/schedule/src/cron.ts`, `http/src/link.ts` and
+      `config/src/ini.ts` are fixed.
+- [ ] **Q14.10 PHP builds the extension once and runs a job per
+      package.** (agent: `lunarlight-architect`, M) Change: a build job per
+      PHP version hands its variants to a matrix of packages, redact's four
+      guard modes each a job of its own; and why the PHP redact twin takes
+      148 seconds for 621 vectors is measured and answered.
+- [ ] **Q14.11 Caches fit and fall back.** (agent: `lunarlight-architect`,
+      S) 12.9 GB of caches against a limit of 10, keyed on `Cargo.lock` with
+      no fallback. Change: `Swatinem/rust-cache`, saved from `main` only, a
+      key per kind of build.
+- [ ] **Q14.12 A push runs what it touches.** (agent:
+      `lunarlight-architect`, M) Change: `lunarlight-arch affected <base>`
+      names the crates, their twins and vectors a change reaches (everything
+      when a shared input changes), the PHP, TS and vectors jobs follow it,
+      and the nightly run takes everything.
+- [ ] **Q14.13 A run's report, and the gaps against the bar.** (agent:
+      `lunarlight-architect`, M) A final job writes a summary and
+      `ci-report.json` of every job's findings, coverage and mutation logs
+      are kept, and a weekly job sums durations; the docs are built with
+      warnings denied, unused dependencies are refused, `publint` and
+      `attw` check the TS packages, release builds run nightly without
+      uploading, and releases carry provenance and an SBOM.
+- [ ] **Q14.14 `just smoke`.** (agent: `lunarlight-architect`, S) The cheap
+      checks in seconds and without a build (fmt, typos, markdownlint,
+      line cap, gitleaks over the range, actionlint, zizmor, shellcheck,
+      the scripts' tests, sign-offs, prettier and ESLint, php-cs-fixer and
+      the width check, `vectors-touched` from a checked-in list of
+      engines), run before every push and allowed to every agent.
+- [ ] **Q14.15 Work reaches `main` green.** (agent: `lunarlight-architect`,
+      M) The owner's choice: batches are pushed to `next`, and a job
+      fast-forwards `main` once the gate jobs pass on that commit; `main`
+      then takes a ruleset. It waits on a token the owner adds, with
+      `contents: write` for the promoting job.
+- [ ] **Q14.16 Data lives in one place each tool reads.** (agent:
+      `lunarlight-architect`, S) Key material and published vectors live
+      under `vectors/` or `**/fixtures/`, each with a README naming its
+      source; gitleaks, typos, Sonar, markdownlint and the line cap leave
+      out that one set, which a test holds equal.
