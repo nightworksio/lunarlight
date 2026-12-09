@@ -184,7 +184,7 @@ final class Edit
      * end of the text (''), or, in a flow collection, at `,`, `]` or `}`. A `:` before anything else
      * begins a plain scalar.
      */
-    private static function endsNothing(string $next, bool $flow): bool
+    private static function endsNothing(#[SensitiveParameter] string $next, bool $flow): bool
     {
         return \in_array($next, ['', ' ', "\t", "\r", "\n"], true)
             || ($flow && \in_array($next, [',', ']', '}'], true));
