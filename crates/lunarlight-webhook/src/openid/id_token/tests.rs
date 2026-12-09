@@ -212,6 +212,11 @@ fn a_token_is_read_up_to_its_most_bytes() {
     assert_eq!(checked(&rules(), &longest).err(), Some(Refused::Algorithm));
     let longer = format!("{longest}A");
     assert_eq!(checked(&rules(), &longer).err(), Some(malformed()));
+    // A signature longer than any algorithm makes is no signature, told once the key is found.
+    let head = json!({ "alg": "EdDSA", "kid": "one" });
+    let signed = format!("{}.{}", part(&head), part(&claims()));
+    let long = format!("{signed}.{}", URL_SAFE_NO_PAD.encode([7; 1025]));
+    assert_eq!(checked(&rules(), &long).err(), Some(malformed()));
 }
 
 #[test]

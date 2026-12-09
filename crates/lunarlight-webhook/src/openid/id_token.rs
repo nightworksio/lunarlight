@@ -224,7 +224,7 @@ impl Rules {
         let algorithm = token
             .algorithm(&accepted)
             .map_err(|error| refused(error, WHAT))?;
-        signed(verifier, &token, keys, algorithm).await?;
+        signed(verifier, &token, keys, algorithm, WHAT).await?;
         let until = self.believed(&claims, clock.now())?;
         let issuer = text(&claims, "iss").unwrap_or_default().to_owned();
         let subject = text(&claims, "sub").unwrap_or_default().to_owned();

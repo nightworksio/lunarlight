@@ -106,16 +106,18 @@ fn refused(error: JwsError, what: &str) -> Refused {
 /// Leading zero bytes add no bits, and the key is measured without them: a
 /// short key padded with zeros is still short. Whether an Ed25519 key's
 /// bytes are a point worth checking with is the signature check's to say,
-/// which refuses one that fits more than one message.
+/// which refuses one that fits more than one message. A signature that is
+/// no signature names the token's place, `what`.
 async fn signed(
     verifier: &impl Verifier,
     token: &Compact<'_>,
     keys: &JwkSet,
     algorithm: Algorithm,
+    what: &str,
 ) -> Result<(), Refused> {
     let key = token
         .key(keys, algorithm)
-        .map_err(|error| refused(error, ""))?;
+        .map_err(|error| refused(error, what))?;
     if !key
         .public()
         .is_some_and(|key| key.takes_from(FEWEST_RSA_BITS))
@@ -125,7 +127,7 @@ async fn signed(
     token
         .verify(verifier, algorithm, key)
         .await
-        .map_err(|error| refused(error, ""))
+        .map_err(|error| refused(error, what))
 }
 
 /// Whether the token a delivery carries is the one `expected`, signed by one
@@ -175,7 +177,7 @@ async fn pushed(
     if token.key_id().is_none() {
         return Err(Refused::UnknownKey);
     }
-    signed(verifier, &token, keys, algorithm).await?;
+    signed(verifier, &token, keys, algorithm, HEADER).await?;
     believed(&claims, expected, now)?;
     Ok(Verified {
         proof: ProofKind::Presented,
