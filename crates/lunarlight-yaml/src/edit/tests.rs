@@ -288,6 +288,7 @@ fn a_new_key_is_quoted_where_it_would_read_as_something_else() {
 #[test]
 fn a_key_is_never_added_to_a_flow_mapping_or_an_item_to_a_sequence() {
     assert_eq!(put_in("a: {b: 1}\n", "a.c", Scalar::Null), Err("flow"));
+    assert_eq!(put_in("a: [b: 1]\n", "a.0.c", Scalar::Null), Err("flow"));
     assert_eq!(put_in("a: [1]\n", "a.1", Scalar::Null), Err("no_path"));
     assert_eq!(put_in("a: [1]\n", "a.x", Scalar::Null), Err("mismatch"));
     assert_eq!(put_in("a:\n", "a.b", Scalar::Null), Err("mismatch"));

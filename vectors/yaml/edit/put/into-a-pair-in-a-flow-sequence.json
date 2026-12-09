@@ -1,0 +1,16 @@
+{
+  "component": "yaml",
+  "case": "edit/put/into-a-pair-in-a-flow-sequence",
+  "input": {
+    "text": "a: [b: 1]\n",
+    "path": [
+      "a",
+      "0",
+      "c"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "error": "flow"
+  }
+}

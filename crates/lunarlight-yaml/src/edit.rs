@@ -352,8 +352,11 @@ impl Walker<'_, '_> {
         }
         // A flow collection's event ends past its bracket; a block
         // collection's is empty, or ends at its first key after an anchor.
+        // A mapping of one pair inside a flow sequence, `[a: 1]`, has no
+        // bracket of its own, and is flow as all it stands in is.
         let before = self.text.get(..end).unwrap_or_default();
-        let flow = end > start && before.ends_with(['[', '{']);
+        let inside = self.open.last().is_some_and(|frame| frame.flow);
+        let flow = inside || (end > start && before.ends_with(['[', '{']));
         let parent = self
             .open
             .last()
