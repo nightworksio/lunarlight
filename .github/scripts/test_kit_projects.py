@@ -234,7 +234,8 @@ class Prepare(unittest.TestCase):
 
     def test_a_twin_is_laid_over_the_project(self):
         self.assertEqual(self.prepare("typo").returncode, 0)
-        self.assertIn("recieve", (self.root / "php/src/Sum.php").read_text())
+        self.assertEqual((self.root / "php/src/Sum.php").read_text(),
+                         (PROJECTS / "twins/php/typo/src/Sum.php").read_text())
         self.assertTrue(self.history().startswith("the fixture as its twin typo\n"))
 
     def test_the_twin_secret_holds_a_private_key_made_there(self):
