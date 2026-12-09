@@ -6,6 +6,7 @@ namespace Lunarlight\Webhook;
 
 use DateTimeInterface;
 use Lunarlight\Bytes\Extension;
+use Lunarlight\Bytes\Json;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Crypto\Algorithm;
 use Lunarlight\Crypto\JwkSet;
@@ -13,7 +14,6 @@ use Lunarlight\Crypto\KeyError;
 use Lunarlight\Native\Webhook\Jwks as NativeJwks;
 use Lunarlight\Native\Webhook\OpenId as NativeOpenId;
 use Lunarlight\Webhook\Internal\Headers;
-use Lunarlight\Webhook\Internal\Json;
 use Lunarlight\Webhook\Internal\Text;
 use Lunarlight\Webhook\Internal\Time;
 use Lunarlight\Webhook\Internal\Token;
@@ -113,7 +113,9 @@ final readonly class OpenId
             throw $malformed;
         }
         $token = Token::read($written, self::HEADER);
-        $claims = Json::read($token->payload()) ?? throw $malformed;
+        // Any JSON is read, as the Rust crate reads it, and a value that is no object holds no claim.
+        $payload = $token->payload();
+        $claims = Json::valid($payload) ? Json::object($payload) ?? [] : throw $malformed;
         // Before the key is looked for, so no token can choose how it is checked.
         $algorithm = Token::asked(
             static fn(): Algorithm => $token->algorithm([Algorithm::RsaPkcs1Sha256]),

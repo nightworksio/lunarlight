@@ -327,6 +327,8 @@ final class IdTokenTest extends TestCase
         yield 'a number' => [['aud' => 1], [], false];
         yield 'an empty list' => [['aud' => []], [], false];
         yield 'an object' => [['aud' => (object) ['0' => self::AUDIENCE]], [], false];
+        yield 'an empty object' => [['aud' => (object) []], [], false];
+        yield 'beside a claim whose name starts with NUL' => [["\0aud" => 'x'], [], true];
         yield 'a number among them' => [['aud' => [self::AUDIENCE, 1]], [], false];
         yield 'another' => [['aud' => 'https://other.example'], [], false];
         yield 'one not accepted among several' => [

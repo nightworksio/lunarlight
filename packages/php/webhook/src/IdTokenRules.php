@@ -8,18 +8,17 @@ use DateTimeImmutable;
 use DateTimeInterface;
 use InvalidArgumentException;
 use Lunarlight\Bytes\Extension;
+use Lunarlight\Bytes\Json;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Crypto\Algorithm;
 use Lunarlight\Crypto\JwkSet;
 use Lunarlight\Native\Webhook\IdTokenRules as NativeIdTokenRules;
 use Lunarlight\Native\Webhook\Jwks as NativeJwks;
 use Lunarlight\Webhook\Internal\Claims;
-use Lunarlight\Webhook\Internal\Json;
 use Lunarlight\Webhook\Internal\Time;
 use Lunarlight\Webhook\Internal\Token;
 use SensitiveParameter;
 use SensitiveParameterValue;
-use stdClass;
 
 /**
  * What an OpenID Connect ID token has to say to be accepted: who may issue it, who it is for, when
@@ -168,12 +167,12 @@ final readonly class IdTokenRules
     private function own(#[SensitiveParameter] string $token, JwkSet $keys, ?DateTimeInterface $now): IdToken
     {
         $read = Token::read($token, self::WHAT);
-        $claims = self::object($read->payload()) ?? throw new Refused(Reason::Malformed, self::WHAT);
+        $claims = Json::object($read->payload()) ?? throw new Refused(Reason::Malformed, self::WHAT);
         // Before the key is looked for, so no token can choose how it is checked.
         $algorithm = Token::asked(fn(): Algorithm => $read->algorithm($this->algorithms), self::WHAT);
         Token::signed($read, $keys, $algorithm, self::WHAT);
         $signed = $read->signingInput();
-        $until = $this->believed($claims, Time::seconds($now));
+        $until = $this->believed($claims, Json::listed($read->payload(), 'aud'), Time::seconds($now));
         $issuer = $claims['iss'];
         $subject = $claims['sub'];
         \assert(\is_string($issuer) && \is_string($subject));
@@ -189,10 +188,12 @@ final readonly class IdTokenRules
      * When the token stops being accepted, in seconds, where what it says is what these rules ask.
      *
      * @param array<mixed> $claims
+     * @param bool $listed whether its `aud` was written as a list, which its members read into
+     *                     arrays do not tell from an object
      *
      * @throws Refused
      */
-    private function believed(#[SensitiveParameter] array $claims, int $now): int
+    private function believed(#[SensitiveParameter] array $claims, bool $listed, int $now): int
     {
         $issuer = $claims['iss'] ?? null;
         if (!\is_string($issuer) || !\in_array($issuer, $this->issuers, true)) {
@@ -203,7 +204,7 @@ final readonly class IdTokenRules
         if (!\is_string($subject) || $subject === '') {
             throw new Refused(Reason::Malformed, self::WHAT);
         }
-        $this->meant($claims);
+        $this->meant($claims, $listed);
         $until = $this->timely($claims, $now);
         if ($this->maxAge !== null) {
             $signedIn = OpenId::seconds($claims['auth_time'] ?? null);
@@ -236,10 +237,10 @@ final readonly class IdTokenRules
      *
      * @throws Refused
      */
-    private function meant(#[SensitiveParameter] array $claims): void
+    private function meant(#[SensitiveParameter] array $claims, bool $listed): void
     {
         $audience = $claims['aud'] ?? null;
-        $named = \is_string($audience) ? [$audience] : $audience;
+        $named = \is_string($audience) ? [$audience] : ($listed ? $audience : null);
         $accepted = fn(
             #[SensitiveParameter]
             mixed $one,
@@ -292,24 +293,6 @@ final readonly class IdTokenRules
     private static function plus(int $number, int $more): int
     {
         return $number > PHP_INT_MAX - $more ? PHP_INT_MAX : $number + $more;
-    }
-
-    /**
-     * The object the JSON `json` writes, by its names. Nothing where it writes anything else, a list
-     * included. An object within it stays an object, so that no claim that is an object is read as a
-     * list.
-     *
-     * @return ?array<mixed>
-     */
-    private static function object(#[SensitiveParameter] string $json): ?array
-    {
-        // Read once as the other implementations read it, and once more to tell an object from a list.
-        if (Json::read($json) === null) {
-            return null;
-        }
-        $value = json_decode($json, false, 512, JSON_THROW_ON_ERROR);
-
-        return $value instanceof stdClass ? get_object_vars($value) : null;
     }
 
     /**

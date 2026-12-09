@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Webhook\Internal;
 
 use Lunarlight\Bytes\Form;
+use Lunarlight\Bytes\Json;
 use Lunarlight\Webhook\Key;
 use Lunarlight\Webhook\Reason;
 use Lunarlight\Webhook\Refused;
@@ -153,9 +154,9 @@ final readonly class Delivery
             return [$header, $copies === [] ? throw new Refused(Reason::Missing, $header) : implode(',', $copies)];
         }
         if ($this->scheme->carried === Carried::Field) {
-            $text = Json::text(Json::read($this->body) ?? [], $header);
+            $text = (Json::object($this->body) ?? [])[$header] ?? null;
 
-            return [$header, $text ?? throw new Refused(Reason::Missing, $header)];
+            return [$header, \is_string($text) ? $text : throw new Refused(Reason::Missing, $header)];
         }
         if ($this->scheme->carried === Carried::Either && Headers::all($this->headers, $header) === []) {
             $or = $this->scheme->or;
