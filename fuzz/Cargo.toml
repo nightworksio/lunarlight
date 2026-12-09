@@ -53,6 +53,7 @@ lunarlight-statement = { path = "../crates/lunarlight-statement" }
 # it is handed, which the gateway targets fill with the fuzzer's own, and a
 # clock that stands still.
 lunarlight-testkit = { path = "../crates/lunarlight-testkit", default-features = false, features = ["clock", "rand"] }
+lunarlight-token = { path = "../crates/lunarlight-token" }
 lunarlight-version = { path = "../crates/lunarlight-version" }
 lunarlight-webhook = { path = "../crates/lunarlight-webhook" }
 lunarlight-yaml = { path = "../crates/lunarlight-yaml" }
@@ -187,6 +188,15 @@ bench = false
 [[bin]]
 name = "webhook_verify"
 path = "fuzz_targets/webhook_verify.rs"
+test = false
+doc = false
+bench = false
+
+# `token`'s `Keys::read` of a text nobody signed, and of a token minted
+# from the fuzzer's purpose, life, subject, nonce and time.
+[[bin]]
+name = "token_read"
+path = "fuzz_targets/token_read.rs"
 test = false
 doc = false
 bench = false

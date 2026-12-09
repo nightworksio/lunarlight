@@ -1,0 +1,13 @@
+# The parts a token is written in, for the token target:
+# cargo +nightly fuzz run --fuzz-dir fuzz token_read -- -dict=fuzz/token.dict
+"v1."
+"v2."
+"k1."
+"e1."
+"invite."
+"1800000000."
+"1800086400."
+"AAECAwQFBgcICQoLDA0ODw."
+"cHJvamVjdC03."
+".."
+"lunarlight-token\x0a"
