@@ -2,14 +2,19 @@
 //!
 //! A component with vectors has a test, `tests/vectors.rs`, that answers
 //! each of them. It reads the whole of `vectors/<component>/` when it runs,
-//! through `lunarlight_testkit::vectors::answer_vectors`, which reads each
-//! vector as testkit's one `Vector`, `answer_vectors_with`, which does so
-//! once the runner has prepared each vector's text, or `read`, or `files`
-//! where a vector's input is a file beside it, with the directory named
-//! from its own manifest's. A runner that names its files one by one passes
-//! over a vector nobody added to the list, and says nothing; one that builds
-//! the directory into itself passes over a vector added since the last
-//! build, and ships a build script and a path outside its package.
+//! through `lunarlight_testkit::vectors::answer_vectors`, or
+//! `answer_vectors_with` where it first prepares each vector's text, with
+//! the directory named from its own manifest's. A runner that names its
+//! files one by one passes over a vector nobody added to the list, and says
+//! nothing; one that builds the directory into itself passes over a vector
+//! added since the last build, and ships a build script and a path outside
+//! its package.
+//!
+//! Each vector is read as testkit's one `Vector`, with the runner's own
+//! types for its input and what it expects, which holds it to its
+//! component and its case. A runner that defines a `Vector` of its own
+//! reads the format its own way, and one that holds a vector to less than
+//! the format lets a misplaced vector pass.
 //!
 //! A directory whose vectors the crate alone answers says so with a
 //! `CRATE-ONLY.md`, which has every binding and twin pass over them. Only
@@ -44,10 +49,10 @@ fn words(text: &str) -> Option<Vec<String>> {
     Some(found)
 }
 
-/// Whether a runner reads the whole of `vectors/<component>/` when it runs:
-/// it calls `lunarlight_testkit::vectors::answer_vectors`,
-/// `answer_vectors_with`, `read` or `files`, and names the directory as a
-/// path from its manifest's.
+/// Whether a runner answers the whole of `vectors/<component>/` when it
+/// runs: it calls `lunarlight_testkit::vectors::answer_vectors` or
+/// `answer_vectors_with`, and names the directory as a path from its
+/// manifest's.
 #[must_use]
 pub fn reads(runner: &str, component: &str) -> bool {
     let directory = format!("\"/../../vectors/{component}\"");
@@ -55,11 +60,24 @@ pub fn reads(runner: &str, component: &str) -> bool {
         let called = words.windows(3).any(|path| {
             path.get(..2) == Some(&["lunarlight_testkit".to_owned(), "vectors".to_owned()])
                 && path.get(2).is_some_and(|name| {
-                    ["answer_vectors", "answer_vectors_with", "read", "files"]
-                        .contains(&name.as_str())
+                    ["answer_vectors", "answer_vectors_with"].contains(&name.as_str())
                 })
         });
         called && words.contains(&directory)
+    })
+}
+
+/// Whether a runner defines a type named `Vector` of its own, a struct, an
+/// enum, a union or an alias, beside testkit's.
+#[must_use]
+pub fn defines_vector(runner: &str) -> bool {
+    words(runner).is_some_and(|words| {
+        words.windows(2).any(|pair| {
+            pair.get(1).is_some_and(|name| name == "Vector")
+                && pair.first().is_some_and(|kind| {
+                    ["struct", "enum", "union", "type"].contains(&kind.as_str())
+                })
+        })
     })
 }
 
@@ -163,9 +181,14 @@ fn check_by(prefix: &str, crate_only: &[&str], root: &Path) -> Result<Vec<String
             .unwrap_or_default();
         let member = format!("crates/{prefix}{component}");
         let runner = read(&root.join(&member).join("tests/vectors.rs"))?;
-        if !runner.is_some_and(|text| reads(&text, &component)) {
+        if !runner.as_ref().is_some_and(|text| reads(text, &component)) {
             found.push(format!(
                 "{member}/tests/vectors.rs does not read vectors/{component} when it runs; answer every vector with `lunarlight_testkit::vectors::answer_vectors(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../vectors/{component}\"), \"{component}\", …)`, so none is passed over for not being listed or built"
+            ));
+        }
+        if runner.as_deref().is_some_and(defines_vector) {
+            found.push(format!(
+                "{member}/tests/vectors.rs defines a `Vector` of its own; read each vector as `lunarlight_testkit::vectors::Vector<Input, Expect>`, with the runner's own types for what it holds, so every runner reads the one format alike"
             ));
         }
     }

@@ -3,9 +3,11 @@ use std::path::PathBuf;
 use super::*;
 
 const RUNNER: &str = "\
-fn vectors() -> Vec<(String, String)> {
+use lunarlight_testkit::vectors::Vector;
+
+fn every() {
     let directory = concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../vectors/redact\");
-    lunarlight_testkit::vectors::read(directory).unwrap()
+    lunarlight_testkit::vectors::answer_vectors(directory, \"redact\", |v: Vector| (v.expect, v.input)).unwrap();
 }
 ";
 
@@ -14,20 +16,18 @@ fn a_runner_reads_its_own_directory_through_the_testkit() {
     assert!(reads(RUNNER, "redact"));
     assert!(!reads(RUNNER, "webhook"), "another component's directory");
     assert!(
-        reads(
-            "use lunarlight_testkit::vectors::files;\n\
-             fn inputs() { files(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../vectors/redact\")); }\n",
+        !reads(
+            "fn inputs() { lunarlight_testkit::vectors::files(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../vectors/redact\")); }\n",
             "redact"
         ),
-        "every file, for the vectors whose input is a file beside them"
+        "every file read, and no vector held to the format"
     );
     assert!(
-        reads(
-            "use lunarlight_testkit::vectors::Vector;\n\
-             fn every() { lunarlight_testkit::vectors::answer_vectors(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../vectors/redact\"), \"redact\", |v: Vector| (v.expect, v.input)); }\n",
+        !reads(
+            "fn texts() { lunarlight_testkit::vectors::read(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../vectors/redact\")); }\n",
             "redact"
         ),
-        "every vector, read as testkit's one vector"
+        "every text read, and no vector held to the format"
     );
     assert!(
         reads(
@@ -66,7 +66,7 @@ fn a_runner_reads_its_own_directory_through_the_testkit() {
     );
     assert!(
         !reads(
-            "// lunarlight_testkit::vectors::read(\"/../../vectors/redact\")\n",
+            "// lunarlight_testkit::vectors::answer_vectors(\"/../../vectors/redact\")\n",
             "redact"
         ),
         "a comment reads nothing"
@@ -114,6 +114,48 @@ impl Drop for Scratch {
         // A directory that is left behind is the system's to clear.
         let _ = std::fs::remove_dir_all(&self.0);
     }
+}
+
+#[test]
+fn a_runner_that_defines_a_vector_of_its_own_is_known() {
+    assert!(!defines_vector(RUNNER), "testkit's, named");
+    for kind in [
+        "struct Vector {}",
+        "struct Vector<I>(I);",
+        "enum Vector {}",
+        "union Vector { a: u8 }",
+        "type Vector = Value;",
+    ] {
+        assert!(
+            defines_vector(&format!("mod runner {{ {kind} }}")),
+            "{kind}"
+        );
+    }
+    assert!(!defines_vector("struct Vectors {}"), "another name");
+    assert!(
+        !defines_vector("// struct Vector {}"),
+        "a comment defines nothing"
+    );
+    assert!(
+        !defines_vector("struct Vector {"),
+        "what is not Rust defines nothing"
+    );
+}
+
+#[test]
+fn a_runner_that_defines_a_vector_of_its_own_is_named() {
+    let scratch = Scratch::new("own");
+    scratch.write("vectors/redact/text/a.json", b"{}");
+    scratch.write(
+        "crates/lunarlight-redact/tests/vectors.rs",
+        format!("{RUNNER}\n#[derive(Deserialize)]\nstruct Vector {{ input: Value }}\n").as_bytes(),
+    );
+    assert_eq!(
+        scratch.check(),
+        Ok(vec![
+            "crates/lunarlight-redact/tests/vectors.rs defines a `Vector` of its own; read each vector as `lunarlight_testkit::vectors::Vector<Input, Expect>`, with the runner's own types for what it holds, so every runner reads the one format alike".to_owned(),
+        ])
+    );
 }
 
 #[test]

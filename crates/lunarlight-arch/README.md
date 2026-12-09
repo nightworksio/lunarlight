@@ -15,7 +15,7 @@ empty, and names each place when it is not.
 | `vectors`   | Shared test vectors under `vectors/<component>/`, in one format.                                                                                                              |
 | `readers`   | No vector holds an integer a double does not hold exactly, an answer of `-0`, or a name that begins with a dot, so a reader in every language reads each alike. |
 | `kinds`     | The table of components in `vectors/README.md` names every directory of vectors, and every kind of case each asks, whole, in its Rust runner's code, and in the schema of its vectors. |
-| `runners`   | A Rust runner for each directory of vectors that reads all of it.                                                                                                             |
+| `runners`   | A Rust runner for each directory of vectors that answers all of it, each vector read as testkit's one `Vector` and none as a `Vector` of the runner's own. |
 | `lints`     | A crate that cannot inherit the root's lints sets each of them at the same level or a stricter one.                                                                           |
 | `readmes`   | A README for every crate with a library and every package that is installed, and a crate's is its crate doc as Markdown.                                                      |
 | `spec`      | SPEC's diagram of the layers, its table of twins and bindings, and each heading of a layer's file name exactly the table's crates, and say "(Rust only)" exactly where no other language has a package. |

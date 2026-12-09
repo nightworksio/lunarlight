@@ -396,14 +396,18 @@ Each implementation's runner reads every `.json` file under its component's
 directory, and fails on a file it cannot run.
 
 The Rust runner reads its directory when the test runs, through
-`lunarlight_testkit::vectors::read`, or `files` where a vector's input is a
-file beside it, with the directory named from its own manifest's:
-`concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/<component>")`. A
+`lunarlight_testkit::vectors::answer_vectors`, or `answer_vectors_with`
+where it first takes out its component's seams or passes over the cases of
+a feature it was built without, with the directory named from its own
+manifest's: `concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/<component>")`.
+Each file is read as testkit's one `Vector`, with the runner's own types
+for its `input` and `expect`, and held to its component and its case. A
 vector that was just added is run by the next `just vectors` or `just test`
 without a build script, and the published crate builds nothing from
 outside its package. The test kit reads a component's directory at most 16
 directories deep and 4096 files in all, and fails a run past either.
-`lunarlight-arch` fails while a runner reads its vectors any other way.
+`lunarlight-arch` fails while a runner reads its vectors any other way, or
+defines a `Vector` of its own.
 
 ## Changing an engine
 

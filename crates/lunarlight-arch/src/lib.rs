@@ -30,9 +30,9 @@
 //!   other.
 //! - [`readers`] reads the numbers and the names of the vectors, so a
 //!   reader in every language reads each alike.
-//! - [`runners`] reads the Rust runner of each component's vectors, and the
-//!   build script beside it, so no vector is passed over for not being
-//!   listed or for having just been added.
+//! - [`runners`] reads the Rust runner of each component's vectors, so no
+//!   vector is passed over for not being listed or for having just been
+//!   added, and each is read as testkit's one `Vector`.
 //!
 //! - [`readmes`] reads every crate's README beside its crate doc, which it
 //!   is written from, and asks every package for one.
