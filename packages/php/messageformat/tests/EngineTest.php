@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Lunarlight\MessageFormat\Tests;
 
 use IntlChar;
+use Lunarlight\Locale\Tag;
 use Lunarlight\MessageFormat\Formatter;
+use Lunarlight\MessageFormat\Internal\Builtin;
+use Lunarlight\MessageFormat\Internal\Call;
 use Lunarlight\MessageFormat\Internal\Nfc;
 use Lunarlight\MessageFormat\Message;
 use Lunarlight\MessageFormat\Unreadable;
@@ -63,6 +66,23 @@ final class EngineTest extends TestCase
         }
         $unicode = explode(';', explode("\n", (string) file_get_contents(\dirname(__DIR__) . '/data/nfc.txt'))[0]);
         self::assertSame(['unicode', '17.0'], $unicode);
+    }
+
+    public function testEveryFunctionMf2HasHereIsAnsweredWithoutTheApplication(): void
+    {
+        $call = new Call(Tag::parse('en'), null, [], []);
+        $asked = [];
+        $others = static function (string $name) use (&$asked): null {
+            $asked[] = $name;
+
+            return null;
+        };
+        $own = ['string', 'number', 'integer', 'offset', 'percent', 'icu:list', 'date', 'time', 'datetime'];
+        foreach ($own as $name) {
+            self::assertNotSame('unknown_function', Builtin::call($name, $call, $others), $name);
+        }
+        self::assertSame('unknown_function', Builtin::call('x:y', $call, $others));
+        self::assertSame(['x:y'], $asked);
     }
 
     public function testMf1StylesAreWhatTheyAsk(): void
