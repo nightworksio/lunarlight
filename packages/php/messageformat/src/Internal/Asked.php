@@ -57,7 +57,10 @@ final class Asked
     {
         return $this->take(
             $name,
-            static fn(string $value): ?array => \array_key_exists($value, $known) ? [$known[$value]] : null,
+            static fn(
+                #[SensitiveParameter]
+                string $value,
+            ): ?array => \array_key_exists($value, $known) ? [$known[$value]] : null,
         );
     }
 }

@@ -145,7 +145,10 @@ final class Numeric
     {
         return $asked->take(
             $name,
-            static fn(string $value): ?array => self::small($value) === null ? null : [self::small($value)],
+            static fn(
+                #[SensitiveParameter]
+                string $value,
+            ): ?array => self::small($value) === null ? null : [self::small($value)],
         )[0]
             ?? null;
     }

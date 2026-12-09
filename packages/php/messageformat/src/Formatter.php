@@ -113,7 +113,10 @@ final readonly class Formatter
     {
         if ($this->native !== null) {
             $given = array_map(
-                static fn(mixed $value): mixed => $value instanceof Number ? $value->native() : $value,
+                static fn(
+                    #[SensitiveParameter]
+                    mixed $value,
+                ): mixed => $value instanceof Number ? $value->native() : $value,
                 $arguments,
             );
 
@@ -143,7 +146,7 @@ final readonly class Formatter
      */
     private static function bridged(Closure $functions): Closure
     {
-        return static function (string $name, array $given) use ($functions): mixed {
+        return static function (string $name, #[SensitiveParameter] array $given) use ($functions): mixed {
             $asked = [];
             foreach ($given as $field => $value) {
                 $asked[(string) $field] = $value;

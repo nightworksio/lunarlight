@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\MessageFormat\Internal;
 
 use Lunarlight\Locale\Tag;
+use SensitiveParameter;
 
 /**
  * What CLDR says of each locale, from `data/locales.txt`. `data/README.md` says what its lines
@@ -36,9 +37,9 @@ final class Locales
     {
         $locale = $locale->canonical();
         $script = $locale->script();
-        $is = static fn(string $kind, string $tag): bool => array_any(
+        $is = static fn(string $kind, #[SensitiveParameter] string $tag): bool => array_any(
             self::lines($kind),
-            static fn(array $line): bool => self::has($line[0], $tag),
+            static fn(#[SensitiveParameter] array $line): bool => self::has($line[0], $tag),
         );
         if ($script !== null) {
             return $is('rtl-script', strtolower($script));

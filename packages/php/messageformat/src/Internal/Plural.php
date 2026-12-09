@@ -95,9 +95,9 @@ final readonly class Plural
     {
         return $rule !== '' && array_any(
             explode('|', $rule),
-            static fn(string $all): bool => array_all(
+            static fn(#[SensitiveParameter] string $all): bool => array_all(
                 explode('&', $all),
-                static fn(string $one): bool => self::holds($operands, $one),
+                static fn(#[SensitiveParameter] string $one): bool => self::holds($operands, $one),
             ),
         );
     }
@@ -123,7 +123,10 @@ final readonly class Plural
         if ((int) $modulus !== 0) {
             $value %= (int) $modulus;
         }
-        $among = array_any(explode(',', $right), static function (string $range) use ($value): bool {
+        $among = array_any(explode(',', $right), static function (
+            #[SensitiveParameter]
+            string $range,
+        ) use ($value): bool {
             [$first, $last] = array_pad(explode('..', $range, 2), 2, $range);
 
             return (int) $first <= $value && $value <= (int) $last;

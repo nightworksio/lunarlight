@@ -62,7 +62,7 @@ final readonly class Formatted implements Stringable
             return $this->parts;
         }
 
-        return array_map(static function (mixed $part): string|array {
+        return array_map(static function (#[SensitiveParameter] mixed $part): string|array {
             if (!\is_array($part)) {
                 return (string) $part;
             }

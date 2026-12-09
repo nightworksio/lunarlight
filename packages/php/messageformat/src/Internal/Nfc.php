@@ -171,7 +171,10 @@ final class Nfc
                 continue;
             }
             $point = (int) hexdec($fields[1]);
-            $parts = array_map(static fn(string $part): int => (int) hexdec($part), explode(' ', $fields[2]));
+            $parts = array_map(static fn(
+                #[SensitiveParameter]
+                string $part,
+            ): int => (int) hexdec($part), explode(' ', $fields[2]));
             self::$decompositions[$point] = $parts;
             if ($fields[0] === 'd' && \count($parts) === 2) {
                 self::$compositions[$parts[0]][$parts[1]] = $point;

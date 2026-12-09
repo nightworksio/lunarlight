@@ -125,7 +125,13 @@ final class Valid
         if (
             !array_any(
                 $known,
-                static fn(array $keys): bool => array_all($keys, static fn(?string $key): bool => $key === null),
+                static fn(
+                    #[SensitiveParameter]
+                    array $keys,
+                ): bool => array_all($keys, static fn(
+                    #[SensitiveParameter]
+                    ?string $key,
+                ): bool => $key === null),
             )
         ) {
             $this->errors[] = new Mistake('missing_fallback_variant', $select->start, $select->end);

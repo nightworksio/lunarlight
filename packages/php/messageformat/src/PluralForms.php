@@ -208,7 +208,7 @@ final readonly class PluralForms implements Stringable
             return $mapping;
         }
         $mapping = $this->own()->categories(Language::tag($locale));
-        $mapping['findings'] = array_map(static function (array $finding): array {
+        $mapping['findings'] = array_map(static function (#[SensitiveParameter] array $finding): array {
             ksort($finding, SORT_STRING);
 
             return $finding;

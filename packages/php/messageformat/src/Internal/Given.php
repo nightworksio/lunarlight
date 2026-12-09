@@ -40,7 +40,7 @@ final class Given
         }
         if (\is_array($value)) {
             return array_values(array_map(
-                static fn(mixed $text): string => \is_string($text) && Utf8::is($text)
+                static fn(#[SensitiveParameter] mixed $text): string => \is_string($text) && Utf8::is($text)
                     ? $text
                     : throw new TypeError('a list of strings was expected'),
                 $value,

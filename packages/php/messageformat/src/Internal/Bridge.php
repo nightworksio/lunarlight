@@ -140,7 +140,7 @@ final class Bridge
     private static function texts(#[SensitiveParameter] array $list): array
     {
         return array_values(array_map(
-            static fn(mixed $text): string => self::text($text)
+            static fn(#[SensitiveParameter] mixed $text): string => self::text($text)
                 ?? throw new TypeError('a list of strings was expected'),
             $list,
         ));
