@@ -89,7 +89,7 @@ final readonly class Redactor
      * @throws InvalidRule where the marker cannot stand for a credential
      */
     public function __construct(
-        string $marker = '[REDACTED]',
+        string $marker = Secret::REDACTED,
         ?Keys $keys = null,
         ?array $shapes = null,
         #[SensitiveParameter]

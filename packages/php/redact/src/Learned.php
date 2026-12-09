@@ -98,7 +98,7 @@ final class Learned
      */
     public function __construct(
         private readonly int $shortest,
-        private readonly string $marker = '[REDACTED]',
+        private readonly string $marker = Secret::REDACTED,
         private readonly ?Keys $keys = null,
         private readonly ?array $shapes = null,
         #[SensitiveParameter]
