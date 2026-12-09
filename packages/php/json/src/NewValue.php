@@ -71,6 +71,16 @@ final readonly class NewValue
     }
 
     /**
+     * An array of the strings `texts`, in their order, as the Rust crate's `New::strings` is.
+     *
+     * @param list<string> $texts
+     */
+    public static function strings(#[SensitiveParameter] array $texts): self
+    {
+        return self::array(array_map(self::string(...), $texts));
+    }
+
+    /**
      * An object of these, its members in this order; a key given twice is written twice.
      *
      * @param list<array{string, NewValue}> $members

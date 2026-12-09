@@ -32,6 +32,12 @@ final class NewValueTest extends TestCase
         ])->compact());
     }
 
+    public function testStringsAreAnArrayOfEachInItsOrder(): void
+    {
+        self::assertSame('["b","a\\""]', NewValue::strings(['b', 'a"'])->compact());
+        self::assertSame('[]', NewValue::strings([])->compact());
+    }
+
     public function testAnArrayNestedDeeperThanTheStackGoesIsWritten(): void
     {
         $value = NewValue::null();
