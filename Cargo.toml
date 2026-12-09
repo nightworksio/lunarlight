@@ -107,14 +107,13 @@ js-sys = { version = "0.3", default-features = false, features = ["std"] }
 send_wrapper = { version = "0.6", default-features = false, features = ["futures"] }
 wasm-bindgen = { version = "0.2", default-features = false, features = ["std"] }
 wasm-bindgen-futures = { version = "0.4", default-features = false, features = ["std"] }
-# The host of a component: its `wasi:http`, for `lunarlight-egress-spin`. On
-# 1.0, which is beneath `getrandom`. Its bindings are generated, so there is no
-# `unsafe` here.
-wasip2 = { version = "1.0", default-features = false, features = ["std"] }
+# The host of a component: its `wasi:http`, for `lunarlight-egress-spin`. Its
+# bindings are generated, so there is no `unsafe` here.
+wasip2 = { version = "2.0", default-features = false, features = ["std"] }
 # The bindings to an interface of a component's host that `wasip2` has none
 # for: WASI's key-value store, for `lunarlight-store-spin`. On the version
 # beneath `wasip2`. Its macro writes the calls, so there is no `unsafe` here.
-wit-bindgen = { version = "0.57", default-features = false, features = ["macros"] }
+wit-bindgen = { version = "0.64", default-features = false, features = ["macros"] }
 # Opening, making, renaming and removing below a directory through its own
 # handle, refusing a link, for `lunarlight-files-std` on Unix: the calls the
 # standard library has no safe form of. On 1, whose Windows bindings are the
