@@ -293,7 +293,8 @@ impl Error {
     }
 
     /// What was said, with anything that reads as a credential withheld,
-    /// and no longer than the [`Limits`](crate::Limits) allow: the
+    /// cut to the characters the [`Limits`](crate::Limits) quote and
+    /// withheld again, as [`Quoted::excerpt`] cuts every quote: the
     /// provider's message for a refused request, the model's own words for
     /// a refusal, and the start of what it wrote for an answer that is not
     /// JSON or does not meet the schema.

@@ -107,7 +107,7 @@ impl Said {
     /// own, where it gave any.
     pub(crate) fn refusal(&self, kind: Kind, words: Option<&str>, limits: &Limits) -> Error {
         Error::new(kind)
-            .saying(words.and_then(|words| excerpt(words, limits)))
+            .saying(words.and_then(|words| quoted(words, limits)))
             .stopped(self.stop.clone(), self.usage)
     }
 
@@ -126,7 +126,7 @@ impl Said {
         let text = self.text.as_deref().unwrap_or_default();
         let refused = |kind| {
             Error::new(kind)
-                .saying(excerpt(text, limits))
+                .saying(quoted(text, limits))
                 .stopped(self.stop.clone(), self.usage)
         };
         let value = json(text, limits).map_err(|kind| {
@@ -181,24 +181,15 @@ pub(crate) fn json(text: &str, limits: &Limits) -> Result<Value, Kind> {
     serde_json::from_str(text).map_err(|_| Kind::Malformed)
 }
 
-/// At most the characters `limits` quote of `said`, with every credential
-/// in it withheld before it is cut, so that one the excerpt holds part of
-/// is withheld whole. Nothing where nothing is quoted or nothing was said.
-pub(crate) fn excerpt(said: &str, limits: &Limits) -> Option<Quoted> {
+/// What an error quotes of `said`: [`Quoted::excerpt`] of it, at most the
+/// characters `limits` quote, withheld before and after it is cut.
+/// Nothing where nothing is quoted or nothing was said.
+pub(crate) fn quoted(said: &str, limits: &Limits) -> Option<Quoted> {
     let most = limits.excerpt_characters();
     if most == 0 || said.trim().is_empty() {
         return None;
     }
-    // A credential that starts inside the excerpt ends within a few hundred
-    // characters of it, so four times as much is read before it is cut.
-    let read: String = said
-        .chars()
-        .take(most.saturating_mul(4).max(1024))
-        .collect();
-    let withheld = Quoted::new(read);
-    let cut: String = withheld.as_str().chars().take(most).collect();
-    // Withholding what is already withheld leaves it as it is.
-    Some(Quoted::new(cut))
+    Some(Quoted::excerpt(said, most))
 }
 
 #[cfg(test)]

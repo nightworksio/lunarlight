@@ -88,15 +88,16 @@ fn an_answer_nested_past_the_depth_is_too_deep() {
 }
 
 #[test]
-fn an_excerpt_withholds_a_credential_before_it_is_cut() {
+fn a_quote_is_the_shared_excerpt_within_the_limits() {
     let limits = Limits::default().excerpt(20);
-    let quoted = excerpt("the key is password=hunter2hunter2 and more", &limits).unwrap();
-    assert!(!quoted.as_str().contains("hunter2"), "{quoted}");
-    assert!(quoted.as_str().chars().count() <= 20);
-    assert_eq!(excerpt("  ", &limits), None);
-    assert_eq!(excerpt("said", &Limits::default().excerpt(0)), None);
+    let said = "the key is password=hunter2hunter2 and more";
+    let kept = quoted(said, &limits).unwrap();
+    assert!(!kept.as_str().contains("hunter2"), "{kept}");
+    assert_eq!(kept, Quoted::excerpt(said, 20));
+    assert_eq!(quoted("  ", &limits), None);
+    assert_eq!(quoted("said", &Limits::default().excerpt(0)), None);
     assert_eq!(
-        excerpt(&"é".repeat(500), &Limits::default())
+        quoted(&"é".repeat(500), &Limits::default())
             .unwrap()
             .as_str()
             .chars()

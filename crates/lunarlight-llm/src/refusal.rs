@@ -22,7 +22,7 @@ use std::time::Duration;
 use lunarlight_http::{Response, status};
 use serde_json::Value;
 
-use crate::answer::{excerpt, json};
+use crate::answer::{json, quoted};
 use crate::api::Limits;
 use crate::error::{Error, Kind};
 
@@ -186,8 +186,8 @@ pub(crate) fn refused(response: &Response, limits: &Limits) -> Error {
         told.words.push(word.to_owned());
     }
     let said = match &told.message {
-        Some(message) => excerpt(message, limits),
-        None if read.is_none() => excerpt(&String::from_utf8_lossy(body), limits),
+        Some(message) => quoted(message, limits),
+        None if read.is_none() => quoted(&String::from_utf8_lossy(body), limits),
         None => None,
     };
     let client = (400..500).contains(&code);
