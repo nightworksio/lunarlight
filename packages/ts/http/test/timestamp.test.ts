@@ -29,3 +29,29 @@ test('a timestamp is read to the nanosecond as the Rust crate reads one', () => 
         expect(timestamp(text), text).toBeUndefined();
     }
 });
+
+test('annotations are read as RFC 9557 writes them, however many there are', () => {
+    const moment = '2026-01-01T00:00:00Z';
+    for (const annotations of [
+        '[!Europe/Amsterdam]',
+        '[a=b-c-d][_x-1=Y]',
+        `[a${'/a'.repeat(20_000)}]${'[u-ca=x-y]'.repeat(20_000)}`,
+        `[a=b${'-c'.repeat(20_000)}]`,
+    ]) {
+        expect(timestamp(moment + annotations), annotations).toEqual([1_767_225_600, 0]);
+    }
+    for (const annotations of [
+        '[Europe/]',
+        '[Europe//Amsterdam]',
+        '[Europe/Amsterdam',
+        '[a=b-]',
+        '[a=]',
+        '[=b]',
+        '[A=b]',
+        '[Etc/GMT+1][a=b',
+        '[a/b][c=d]x',
+        '[a][!b=c]',
+    ]) {
+        expect(timestamp(moment + annotations), annotations).toBeUndefined();
+    }
+});
