@@ -1,0 +1,25 @@
+# No secret in any commit: gitleaks, pinned by version and SHA-256 in
+# install-tool.sh, over the history of the repository the directory is in,
+# by the `.gitleaks.toml` of that directory where there is one and by
+# gitleaks' own rules otherwise. `log-opts` narrows the commits read, as
+# `git log` takes them. It finds its scripts beside itself, so a repository
+# that uses it by `owner/repo/path@commit` needs no copy of its own.
+name: kit-secrets
+description: No secret in any commit, found by gitleaks
+inputs:
+  working-directory:
+    description: The directory gitleaks reads, in the repository whose history it reads
+    default: "."
+  log-opts:
+    description: What `git log` is given to choose the commits read, or empty for every commit
+    default: ""
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: '"${GITHUB_ACTION_PATH}/../../scripts/install-tool.sh" gitleaks'
+    - shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        LOG_OPTS: ${{ inputs.log-opts }}
+      run: gitleaks git --no-banner --redact --exit-code 1 ${LOG_OPTS:+"--log-opts=${LOG_OPTS}"} .

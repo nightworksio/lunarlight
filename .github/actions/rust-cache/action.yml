@@ -4,7 +4,8 @@
 # not from nothing. The jobs that build alike share a kind, and one of them
 # saves it, with rust-cache-save as its last step, which saves from main
 # alone: the caches of a repository share 10 GB, and a pull request's would
-# push main's out.
+# push main's out. It finds its script beside itself, so the kit's jobs use
+# it from another repository's workflow too.
 name: rust-cache
 description: The Cargo registry and a target directory, restored for one kind of build
 inputs:
@@ -33,7 +34,7 @@ runs:
         TARGET: ${{ inputs.target }}
         BIN: ${{ inputs.bin }}
         HASH: ${{ hashFiles(inputs.lock, inputs.also) }}
-      run: .github/scripts/rust-cache.sh plan
+      run: '"${GITHUB_ACTION_PATH}/../../scripts/rust-cache.sh" plan'
     - id: restore
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
@@ -43,4 +44,4 @@ runs:
     - shell: bash
       env:
         HIT: ${{ steps.restore.outputs.cache-hit }}
-      run: .github/scripts/rust-cache.sh hit
+      run: '"${GITHUB_ACTION_PATH}/../../scripts/rust-cache.sh" hit'

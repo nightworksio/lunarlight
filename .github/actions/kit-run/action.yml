@@ -1,0 +1,34 @@
+# The commands of one tier of the kit, each run whatever the one before it
+# said, as kit-run.sh says: a group of the log for each, and a table of how
+# each ended in the step's summary. It finds its script beside itself, so a
+# repository that uses it by `owner/repo/path@commit` runs the script of
+# that commit and needs no copy of its own.
+name: kit-run
+description: The commands of one tier of the kit, each run whatever the one before it said
+inputs:
+  commands:
+    description: The commands, one to a line; a line that starts with `#` is a comment
+    required: true
+  variables:
+    description: NAME=value lines set in every command's environment as written
+    default: ""
+  working-directory:
+    description: The directory the commands run in
+    default: "."
+  title:
+    description: What names the tier in the log and the summary
+    default: kit
+  minutes:
+    description: How long each command may take, or empty for as long as the job
+    default: ""
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        COMMANDS: ${{ inputs.commands }}
+        VARIABLES: ${{ inputs.variables }}
+        TITLE: ${{ inputs.title }}
+        MINUTES: ${{ inputs.minutes }}
+      run: '"${GITHUB_ACTION_PATH}/../../scripts/kit-run.sh"'

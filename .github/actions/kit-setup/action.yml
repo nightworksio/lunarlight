@@ -1,0 +1,65 @@
+# What a tier's job of the kit has before its checks: the kit's own
+# checkout kept out of what git and the tools that read `.gitignore` see,
+# PHP and Composer, Node and pnpm with the project's dependencies, the tools
+# install-tool.sh pins, and the project's own commands. It is used from the
+# kit's checkout, at .lunarlight-kit, which every job of kit-*.yml makes
+# first, so the actions it names are that checkout's.
+name: kit-setup
+description: What a tier's job of the kit has before its checks
+inputs:
+  setup:
+    description: What is set up, space separated, of `php`, `node` and `node-modules` (Node and the dependencies)
+    default: ""
+  tools:
+    description: The tools install-tool.sh installs, space separated
+    default: ""
+  before:
+    description: Commands run in the working directory before the checks, one to a line, each of which must pass
+    default: ""
+  working-directory:
+    description: The project's directory
+    default: "."
+  php-version:
+    description: The PHP version
+    default: "8.4"
+  php-coverage:
+    description: PHP's coverage driver, or none
+    default: none
+  php-tools:
+    description: The directory whose composer.lock names the Composer tools kept between runs, or empty for none
+    default: ""
+  node-directory:
+    description: The directory of the package.json and pnpm-lock.yaml pnpm installs from
+    default: "."
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: echo ".lunarlight-kit/" >> "$(git rev-parse --git-path info/exclude)"
+    - if: contains(format(' {0} ', inputs.setup), ' php ')
+      uses: ./.lunarlight-kit/.github/actions/php # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+      with:
+        php-version: ${{ inputs.php-version }}
+        coverage: ${{ inputs.php-coverage }}
+        tools: ${{ inputs.php-tools }}
+    - if: contains(format(' {0} ', inputs.setup), ' node ') || contains(format(' {0} ', inputs.setup), ' node-modules ')
+      uses: ./.lunarlight-kit/.github/actions/pnpm # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+      with:
+        directory: ${{ inputs.node-directory }}
+        install: ${{ contains(format(' {0} ', inputs.setup), ' node-modules ') }}
+    - if: inputs.tools != ''
+      shell: bash
+      env:
+        TOOLS: ${{ inputs.tools }}
+      run: |
+        set -euo pipefail
+        for tool in $TOOLS; do
+          "${GITHUB_ACTION_PATH}/../../scripts/install-tool.sh" "$tool"
+        done
+    - if: inputs.before != ''
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        COMMANDS: ${{ inputs.before }}
+        TITLE: before
+      run: '"${GITHUB_ACTION_PATH}/../../scripts/kit-run.sh"'

@@ -1,9 +1,10 @@
 # A PHP with the extensions the packages ask for and its assertions on, which
 # PHP turns on only from its ini and PHPUnit fails a run without where its
 # configuration asks for them, and Composer, with the tools that
-# packages/php/tools/composer.lock names kept between runs; run.sh installs
-# them where they are missing, and its platform is PHP 8.4, so every PHP
-# shares them. With `extension`, what ext-lunarlight builds with too:
+# packages/php/tools/composer.lock names kept between runs, or those of the
+# directory `tools` names, or none where it is empty; run.sh installs them
+# where they are missing, and its platform is PHP 8.4, so every PHP shares
+# them. With `extension`, what ext-lunarlight builds with too:
 # php-config, and libclang, through which ext-php-rs reads PHP's headers and
 # which the runner image does not carry.
 name: php
@@ -18,6 +19,9 @@ inputs:
   extension:
     description: Whether php-config and libclang are installed, to build ext-lunarlight
     default: "false"
+  tools:
+    description: The directory whose composer.lock names the tools kept between runs, or empty for none
+    default: packages/php/tools
 runs:
   using: composite
   steps:
@@ -31,7 +35,8 @@ runs:
     - if: inputs.extension == 'true'
       shell: bash
       run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends libclang-dev
-    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+    - if: inputs.tools != ''
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: packages/php/tools/vendor
-        key: php-tools-${{ hashFiles('packages/php/tools/composer.lock') }}
+        path: ${{ inputs.tools }}/vendor
+        key: php-tools-${{ hashFiles(format('{0}/composer.lock', inputs.tools)) }}

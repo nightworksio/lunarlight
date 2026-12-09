@@ -1,9 +1,14 @@
 # Node 24 and the pnpm that packages/ts/package.json names, pinned in
-# install-tool.sh, and, unless `install` is false, the TypeScript packages'
-# dependencies from their lockfile, from a store kept between runs.
+# install-tool.sh, and, unless `install` is false, the dependencies of the
+# TypeScript packages, or of the project `directory` names, from their
+# lockfile, from a store kept between runs. It finds its script beside
+# itself, so the kit's jobs use it from another repository's workflow too.
 name: pnpm
 description: Node, the pinned pnpm, and the TypeScript packages' dependencies
 inputs:
+  directory:
+    description: The directory of the package.json and the pnpm-lock.yaml
+    default: packages/ts
   install:
     description: Whether the packages' dependencies are installed
     default: "true"
@@ -15,16 +20,20 @@ runs:
         node-version: "24"
         package-manager-cache: false
     - shell: bash
-      run: .github/scripts/install-tool.sh pnpm
+      run: '"${GITHUB_ACTION_PATH}/../../scripts/install-tool.sh" pnpm'
     - id: store
       if: inputs.install == 'true'
       shell: bash
-      run: echo "store=$(pnpm --dir packages/ts store path)" >> "$GITHUB_OUTPUT"
+      env:
+        DIRECTORY: ${{ inputs.directory }}
+      run: echo "store=$(pnpm --dir "$DIRECTORY" store path)" >> "$GITHUB_OUTPUT"
     - if: inputs.install == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.store.outputs.store }}
-        key: pnpm-${{ hashFiles('packages/ts/pnpm-lock.yaml') }}
+        key: pnpm-${{ hashFiles(format('{0}/pnpm-lock.yaml', inputs.directory)) }}
     - if: inputs.install == 'true'
       shell: bash
-      run: pnpm --dir packages/ts install --frozen-lockfile
+      env:
+        DIRECTORY: ${{ inputs.directory }}
+      run: pnpm --dir "$DIRECTORY" install --frozen-lockfile

@@ -1,0 +1,14 @@
+# A public repository's hosted runner has 14 GB of disk free, and one that
+# runs out of it stops answering and leaves nothing. This clears the disk of
+# the toolchains no Rust, PHP or Node build uses, for a job that builds and
+# tests one mutant at a time in one target directory.
+name: free-disk
+description: Clears a hosted runner's disk of the toolchains no step of a mutation run uses
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+          /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/share/powershell
+        df -h /
