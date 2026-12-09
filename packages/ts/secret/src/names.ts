@@ -1,0 +1,43 @@
+// The one rule for a setting's name that holds a credential, which the withholder reads a settings
+// line by and the redact package reads an application's settings by.
+
+/**
+ * The words that name a credential itself: a setting called by one is secret, and a path segment
+ * after one is the credential it names.
+ */
+export const CREDENTIAL_WORDS: readonly string[] = [
+    'KEY',
+    'PASS',
+    'SECRET',
+    'TOKEN',
+    'PRIVATE',
+    'CREDENTIAL',
+    'BEARER',
+];
+
+/**
+ * The words that name the account or the sign-in a credential belongs to: a setting called by one
+ * is secret too. A path segment after one is not withheld, because a path names accounts and
+ * sign-ins by their routes.
+ */
+export const ACCOUNT_WORDS: readonly string[] = ['AUTH', 'USER', 'SESSION', 'COOKIE'];
+
+/**
+ * Names that are a credential only as a whole word, being too short to look for inside a longer
+ * one: a session cookie is called `SID`, and `INSIDE` is not one. A word of a name is what stands
+ * between characters that are no ASCII letter or digit.
+ */
+export const WHOLE_WORDS: readonly string[] = ['SID'];
+
+/**
+ * Whether a setting's value must be withheld when configuration is displayed: its name holds one of
+ * {@link CREDENTIAL_WORDS} or {@link ACCOUNT_WORDS} anywhere, or one of {@link WHOLE_WORDS} as a word
+ * of its own, without regard to ASCII case.
+ */
+export function isSecret(name: string): boolean {
+    const upper = name.replace(/[a-z]+/g, (letters) => letters.toUpperCase());
+    return (
+        [...CREDENTIAL_WORDS, ...ACCOUNT_WORDS].some((word) => upper.includes(word)) ||
+        upper.split(/[^A-Z0-9]/).some((word) => WHOLE_WORDS.includes(word))
+    );
+}

@@ -12,8 +12,11 @@
  * - {@link SecretBytes}, a secret that is bytes, such as a key, as Rust's `Secret<Vec<u8>>` is, and
  *   {@link HoldsSecret}, which a value made from one, such as a key read from it, extends to be
  *   shown as that secret.
+ * - {@link isSecret}, the one rule for a setting's name that holds a credential, by the words of
+ *   {@link CREDENTIAL_WORDS}, {@link ACCOUNT_WORDS} and {@link WHOLE_WORDS}.
  */
 
 export { HoldsSecret, SecretBytes } from './bytes.ts';
+export { ACCOUNT_WORDS, CREDENTIAL_WORDS, WHOLE_WORDS, isSecret } from './names.ts';
 export { REDACTED, Secret } from './secret.ts';
 export { type Segment, SecretText } from './text.ts';

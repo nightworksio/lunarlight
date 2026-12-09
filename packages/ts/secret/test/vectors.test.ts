@@ -1,0 +1,36 @@
+// Every vector of `vectors/secret/`, whose shapes are written at the head of
+// `crates/lunarlight-secret/tests/vectors.rs`. A case's kind is told by its first directory.
+import { expect, test } from 'vitest';
+
+import { vectorsOf } from '../../tools/files.ts';
+import { type Fields, failures, fields, text } from '../../tools/vectors.ts';
+import { isSecret } from '../src/index.ts';
+
+/** What this package answers for `input`, by the kind its case's first directory names. */
+function answer(input: Fields): unknown {
+    const { kind, ...rest } = input;
+    switch (text(kind)) {
+        case 'setting': {
+            const { name } = fields(rest, ['name']);
+            return { secret: isSecret(text(name)) };
+        }
+        default:
+            throw new TypeError(`no kind of case ${String(kind)}`);
+    }
+}
+
+test('every vector is answered', async () => {
+    const all = vectorsOf('secret').map((vector) => ({
+        ...vector,
+        input: { ...vector.input, kind: vector.path.split('/')[0] },
+    }));
+    expect(all.length).toBeGreaterThan(20);
+    expect(await failures(all, answer)).toEqual([]);
+});
+
+test('an input this runner does not know is refused', () => {
+    expect(() => answer({ kind: 'setting', name: 'a', more: 1 })).toThrow(
+        'does not know how to answer more',
+    );
+    expect(() => answer({ kind: 'guess' })).toThrow('no kind of case guess');
+});
