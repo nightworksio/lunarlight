@@ -86,6 +86,24 @@ final class Pcre
     }
 
     /**
+     * The first pieces of `text` between the matches of `pattern`, without the empty ones: at
+     * most `most`, the last of which holds the rest of the text where there are more. Only the
+     * pieces asked for are held.
+     *
+     * @param positive-int $most
+     *
+     * @return list<string>
+     *
+     * @throws PcreFailed
+     */
+    public static function firstPieces(string $pattern, #[SensitiveParameter] string $text, int $most): array
+    {
+        $pieces = preg_split($pattern, $text, $most, PREG_SPLIT_NO_EMPTY);
+
+        return $pieces === false ? self::gaveUp() : $pieces;
+    }
+
+    /**
      * Where the first match of `pattern` in `text` starts, in bytes, or null where there is none.
      *
      * @throws PcreFailed

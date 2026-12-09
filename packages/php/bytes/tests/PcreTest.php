@@ -112,6 +112,14 @@ final class PcreTest extends TestCase
         self::assertSame([], Pcre::pieces('/[ ,]+/', ''));
     }
 
+    public function testTheFirstPiecesHoldTheRestInTheLast(): void
+    {
+        self::assertSame(['a', 'b,,c '], Pcre::firstPieces('/[ ,]+/', ' a, b,,c ', 2));
+        self::assertSame(['a', 'b', 'c'], Pcre::firstPieces('/[ ,]+/', ' a, b,,c ', 5));
+        self::assertSame([' a, b,,c '], Pcre::firstPieces('/[ ,]+/', ' a, b,,c ', 1));
+        self::assertSame([], Pcre::firstPieces('/[ ,]+/', '', 2));
+    }
+
     public function testAMatchIsFoundWhereItStarts(): void
     {
         self::assertSame([2, 0, null], [Pcre::at('/[bc]+/', 'aabcb'), Pcre::at('/a*/', 'b'), Pcre::at('/x/', 'abc')]);
@@ -126,6 +134,7 @@ final class PcreTest extends TestCase
                 static fn(string $text): mixed => Pcre::replacedBy(self::SLOW, static fn(): string => '', $text),
             ],
             'pieces' => [static fn(string $text): mixed => Pcre::pieces(self::SLOW, $text)],
+            'first pieces' => [static fn(string $text): mixed => Pcre::firstPieces(self::SLOW, $text, 2)],
             'at' => [static fn(string $text): mixed => Pcre::at(self::SLOW, $text)],
         ];
     }

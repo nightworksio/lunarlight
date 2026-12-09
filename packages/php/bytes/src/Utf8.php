@@ -58,6 +58,24 @@ final class Utf8
         return Pcre::at(self::NOT_UTF8, $bytes) ?? \strlen($bytes);
     }
 
+    /**
+     * At most the first `most` characters of `text`, which is UTF-8, each a Unicode scalar value
+     * as Rust counts one. Only those characters are read apart.
+     *
+     * @param int<0, max> $most
+     *
+     * @throws PcreFailed
+     */
+    public static function first(#[SensitiveParameter] string $text, int $most): string
+    {
+        // A text has no more characters than bytes. Each piece but the last is one character, and
+        // where there are as many as asked for, the last is the rest, which is cut away.
+        $asked = min($most, \strlen($text)) + 1;
+        $pieces = Pcre::firstPieces('//u', $text, $asked);
+
+        return \count($pieces) === $asked ? substr($text, 0, -\strlen($pieces[$asked - 1])) : $text;
+    }
+
     /** The code point of the one character of UTF-8 that `character` is. */
     public static function ord(#[SensitiveParameter] string $character): int
     {

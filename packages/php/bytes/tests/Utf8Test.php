@@ -100,6 +100,17 @@ final class Utf8Test extends TestCase
     }
 
     /** A pattern that stepped over every character in one attempt would give up here. */
+    public function testTheFirstCharactersAreUnicodeScalarValues(): void
+    {
+        self::assertSame('é€', Utf8::first("é€\u{1F600}b", 2));
+        self::assertSame("é€\u{1F600}b", Utf8::first("é€\u{1F600}b", 4));
+        self::assertSame("é€\u{1F600}b", Utf8::first("é€\u{1F600}b", 5));
+        self::assertSame('', Utf8::first('abc', 0));
+        self::assertSame('', Utf8::first('', 3));
+        self::assertSame('abc', Utf8::first('abc', PHP_INT_MAX));
+        self::assertSame('ab', Utf8::first('ab' . str_repeat('c', 1_000_000), 2));
+    }
+
     public function testATextHoweverLongIsRead(): void
     {
         $long = str_repeat("\u{E9}a", 1_000_000);
