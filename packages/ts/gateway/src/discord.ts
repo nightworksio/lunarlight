@@ -305,7 +305,7 @@ export class Resumable {
     /** It with its session id redacted, written as the Rust crate's `Debug` writes it. */
     redacted(): string {
         const url = this.url();
-        const written = url === undefined ? 'None' : `Some("${url}")`;
+        const written = url === undefined ? 'None' : `Some(${debugQuoted(url)})`;
         return `Resumable { id: ${this.#id.redacted()}, sequence: ${String(this.#sequence)}, url: ${written} }`;
     }
 
