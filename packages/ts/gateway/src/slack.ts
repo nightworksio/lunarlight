@@ -687,7 +687,36 @@ export class Session {
             ? { at: ticketed(address) }
             : { stop: new GatewayError('outside') };
     }
+
+    /**
+     * Where it is, with its token redacted, and the number of each connection it holds: its JSON,
+     * and what Node's inspector prints.
+     */
+    toJSON(): {
+        readonly token: string;
+        readonly state: string;
+        readonly live: number | null;
+        readonly fresh: number | null;
+    } {
+        return {
+            token: this.#token.redacted(),
+            state: this.#state.at,
+            live: this.#live?.link ?? null,
+            fresh: this.#fresh?.link ?? null,
+        };
+    }
 }
+
+Object.defineProperty(Session.prototype, Symbol.for('nodejs.util.inspect.custom'), {
+    value(
+        this: Session,
+        _depth: number,
+        options: object,
+        inspect: (value: unknown, options: object) => string,
+    ): string {
+        return `Session ${inspect(this.toJSON(), options)}`;
+    },
+});
 
 /**
  * What `answer`, whose body `root` says it is not `ok`, says of the connection asked for: the token

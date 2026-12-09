@@ -862,7 +862,36 @@ export class Session {
         this.#state = { at: 'waiting', until: later(at, wait) };
         return close === undefined ? [] : [{ act: 'close', code: close }];
     }
+
+    /**
+     * Where it is, with its token and its session's id redacted: its JSON, and what Node's
+     * inspector prints.
+     */
+    toJSON(): {
+        readonly token: string;
+        readonly state: string;
+        readonly sequence: number | null;
+        readonly sessionId: string;
+    } {
+        return {
+            token: this.#token.redacted(),
+            state: this.#state.at,
+            sequence: this.#sequence ?? null,
+            sessionId: this.#id?.redacted() ?? 'none',
+        };
+    }
 }
+
+Object.defineProperty(Session.prototype, Symbol.for('nodejs.util.inspect.custom'), {
+    value(
+        this: Session,
+        _depth: number,
+        options: object,
+        inspect: (value: unknown, options: object) => string,
+    ): string {
+        return `Session ${inspect(this.toJSON(), options)}`;
+    },
+});
 
 /**
  * The frames a window holds back for the beats of a connection that beats `every` milliseconds: as

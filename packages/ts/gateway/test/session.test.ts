@@ -303,6 +303,46 @@ function opened(settings = new slack.Settings()) {
     return session;
 }
 
+describe('a session', () => {
+    test('shows where it is and never its token or its id', () => {
+        const fresh = new discord.Session(Secret.named('BOT', 'bot.token-1'), identify);
+        expect([JSON.stringify(fresh), inspect(fresh)]).toEqual([
+            '{"token":"[REDACTED:BOT]","state":"idle","sequence":null,"sessionId":"none"}',
+            "Session {\n  token: '[REDACTED:BOT]',\n  state: 'idle',\n  sequence: null,\n  sessionId: 'none'\n}",
+        ]);
+        const open = held();
+        expect(open.toJSON()).toEqual({
+            token: '[REDACTED]',
+            state: 'open',
+            sequence: 1,
+            sessionId: '[REDACTED]',
+        });
+        const plain = new slack.Session(Secret.of('xapp-1'), undefined, none);
+        expect(JSON.stringify(plain)).toBe(
+            '{"token":"[REDACTED]","state":"idle","live":null,"fresh":null}',
+        );
+        plain.start();
+        plain.answered(at(0), {
+            status: 200,
+            headers: [],
+            body: '{"ok":true,"url":"wss://a.slack.com/link"}',
+        });
+        expect(inspect(plain)).toBe(
+            "Session { token: '[REDACTED]', state: 'settled', live: 1, fresh: null }",
+        );
+        for (const session of [fresh, open, plain]) {
+            for (const shown of [
+                JSON.stringify(session),
+                inspect(session, { showHidden: true, depth: 9 }),
+            ]) {
+                expect(shown).not.toContain('token-1');
+                expect(shown).not.toContain('xapp-1');
+                expect(shown).not.toContain('"session"');
+            }
+        }
+    });
+});
+
 describe('a Slack session', () => {
     test('asks for a connection with its token as a bearer', () => {
         const session = new slack.Session(
