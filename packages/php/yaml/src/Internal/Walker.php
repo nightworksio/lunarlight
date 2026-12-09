@@ -127,6 +127,11 @@ final class Walker
             Style::Quoted => ($this->text[$own] ?? '') === '"' ? 'double' : 'single',
             Style::Block => ($this->text[$own] ?? '') === '>' ? 'folded' : 'literal',
         };
+        if ($event->style === Style::Quoted) {
+            // The parser's quoted scalar goes on over the comment after its closing quote, which is
+            // no part of it.
+            $end = self::closing($this->text, $own) ?? $end;
+        }
         if ($event->style === Style::Block) {
             $end = self::trimmed($this->text, $end);
         }
@@ -239,6 +244,17 @@ final class Walker
         $index = filter_var($step, FILTER_VALIDATE_INT);
 
         return $index === false ? null : $index;
+    }
+
+    /**
+     * Where the quoted scalar whose quote is at byte `at` ends: past its closing quote. A `'` is
+     * written twice inside single quotes, and `\` escapes the character after it inside double quotes.
+     */
+    private static function closing(string $text, int $at): ?int
+    {
+        $pattern = ($text[$at] ?? '') === "'" ? "/\\G'(?:[^']++|'')*+'/s" : '/\\G"(?:[^"\\\\]++|\\\\.)*+"/s';
+
+        return preg_match($pattern, $text, $found, 0, $at) === 1 ? $at + \strlen($found[0]) : null;
     }
 
     /** The column of byte `at`: how many bytes stand before it on its line. */

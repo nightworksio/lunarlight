@@ -208,4 +208,10 @@ final class EditTest extends TestCase
         self::assertSame("\r\n", Walker::lineEnd("a\r\n"));
         self::assertSame("\r", Walker::lineEnd("a\rb"));
     }
+
+    public function testAQuotedValueKeepsTheCommentAfterIt(): void
+    {
+        self::assertSame("a: 'it''s' # c\n", Edit::set("a: 'x''y' # c\n", ['a'], "it's"));
+        self::assertSame("a: \"y\" # c\n", Edit::set("a: \"x\\\"\" # c\n", ['a'], 'y'));
+    }
 }
