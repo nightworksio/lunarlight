@@ -112,7 +112,12 @@ final class Document
         if ($found === []) {
             return $inner;
         }
-        $announced = Lists::any($found, static function (#[SensitiveParameter] array $member) use ($by): bool {
+        // The attribute stands on a line of its own: a coverage report counts no line an attribute
+        // is on, and on the call's first line it would leave the call only its last, which never runs.
+        $announced = Lists::any($found, static function (
+            #[SensitiveParameter]
+            array $member,
+        ) use ($by): bool {
             $said = self::isOneOf($member[1], self::NAMING) ? Json::string($member[2]) : null;
 
             return $said !== null && $by->announces($said);
