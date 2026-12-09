@@ -6,7 +6,7 @@ import type { Tag } from './tag.ts';
 /** What an `Accept-Language` header asks for (RFC 9110, 12.5.4). */
 export class AcceptLanguage {
     /** How many entries of a header are read. A browser sends a few, and a stranger any number. */
-    static readonly MOST = 32;
+    static readonly MOST_ENTRIES = 32;
 
     /** The ranges that are asked for, the most wanted first, and in the header's order beside that. */
     readonly ranges: readonly Range[];
@@ -24,10 +24,10 @@ export class AcceptLanguage {
     /**
      * Reads the value of the header. When it was sent more than once, join the values with a comma
      * first. An entry that cannot be read is passed over, as is everything after the first
-     * {@link AcceptLanguage.MOST}: a request is not refused for the language it asks for.
+     * {@link AcceptLanguage.MOST_ENTRIES}: a request is not refused for the language it asks for.
      */
     static read(header: string): AcceptLanguage {
-        return AcceptLanguage.#of(header.split(',').slice(0, AcceptLanguage.MOST));
+        return AcceptLanguage.#of(header.split(',').slice(0, AcceptLanguage.MOST_ENTRIES));
     }
 
     /** The header whose entries are `texts`, each read with its weight, and nothing read of one that is none. */
@@ -47,12 +47,12 @@ export class AcceptLanguage {
     /**
      * Reads the value of the header as bytes, as a server hands it over. An entry that is not UTF-8
      * is passed over as one that cannot be read, and counts towards the first
-     * {@link AcceptLanguage.MOST}, so a header is never refused for its bytes.
+     * {@link AcceptLanguage.MOST_ENTRIES}, so a header is never refused for its bytes.
      */
     static readBytes(header: Uint8Array): AcceptLanguage {
         const texts: (string | undefined)[] = [];
         let start = 0;
-        for (let at = 0; at <= header.length && texts.length < AcceptLanguage.MOST; at++) {
+        for (let at = 0; at <= header.length && texts.length < AcceptLanguage.MOST_ENTRIES; at++) {
             if (at === header.length || header[at] === 0x2c) {
                 texts.push(textOf(header.subarray(start, at)));
                 start = at + 1;

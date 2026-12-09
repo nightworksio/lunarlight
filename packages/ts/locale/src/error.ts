@@ -1,9 +1,10 @@
 import { debugQuoted, textOf as decoded, utf8 } from '@nightworksio/lunarlight-bytes';
 
-const LONGEST = 128;
+/** The longest tag that is read, in bytes. The RFC sets no limit, and a tag often comes from a stranger. */
+export const MOST_BYTES = 128;
 
 const SAID = {
-    too_long: (): string => `the language tag is longer than ${LONGEST} bytes`,
+    too_long: (): string => `the language tag is longer than ${MOST_BYTES} bytes`,
     not_utf8: (): string => 'the language tag is not UTF-8',
     malformed: (subtag: string): string =>
         `${debugQuoted(subtag)} cannot be where it is in a language tag`,
@@ -44,23 +45,20 @@ export class TagError extends Error {
     }
 }
 
-/** The longest tag that is read, in bytes. The RFC sets no limit, and a tag often comes from a stranger. */
-export { LONGEST };
-
-/** Whether `text` is longer than {@link LONGEST} in UTF-8, as the Rust crate counts it. */
+/** Whether `text` is longer than {@link MOST_BYTES} in UTF-8, as the Rust crate counts it. */
 export function tooLong(text: string): boolean {
-    return utf8(text).length > LONGEST;
+    return utf8(text).length > MOST_BYTES;
 }
 
 /**
  * The text of a tag handed over as bytes. The length is checked first, so a stranger's long run of
  * bytes is refused before any of it is decoded.
  *
- * @throws {@link TagError} of kind `too_long` for more than {@link LONGEST} bytes, and `not_utf8`
+ * @throws {@link TagError} of kind `too_long` for more than {@link MOST_BYTES} bytes, and `not_utf8`
  *   for bytes that are not UTF-8.
  */
 export function textOf(bytes: Uint8Array): string {
-    if (bytes.length > LONGEST) {
+    if (bytes.length > MOST_BYTES) {
         throw new TagError('too_long');
     }
     const text = decoded(bytes);

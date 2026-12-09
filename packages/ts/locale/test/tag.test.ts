@@ -4,7 +4,6 @@ import { source } from '../../tools/files.ts';
 import { CANONICAL, SUBTAGS } from '../src/data.ts';
 import {
     AcceptLanguage,
-    LONGEST,
     Range,
     Spelling,
     Tag,
@@ -100,7 +99,7 @@ test('bytes are read as a tag where they are its UTF-8, and no more than 128 of 
 });
 
 test('a tag is no longer than 128 bytes of UTF-8', () => {
-    expect(LONGEST).toBe(128);
+    expect(Tag.MOST_BYTES).toBe(128);
     expect(kind(() => Tag.parse('a'.repeat(129)))).toEqual(['too_long', '']);
     expect(kind(() => Tag.parse('é'.repeat(65)))).toEqual(['too_long', '']);
     expect(kind(() => Tag.parse('é'.repeat(64)))).toEqual(['malformed', 'é'.repeat(64)]);
@@ -260,7 +259,7 @@ test('a header is read for what it asks, whatever it holds', () => {
         const accept = AcceptLanguage.read(header);
         return [accept.ranges.map(String), accept.refused.map(String)];
     };
-    expect(AcceptLanguage.MOST).toBe(32);
+    expect(AcceptLanguage.MOST_ENTRIES).toBe(32);
     expect(read('nl;q=1., en;q=1.000, de;Q=0.5, fr;q=0, *;q=0, it;q=1.5, es;q=0.1234')).toEqual([
         ['nl', 'en', 'de'],
         ['fr'],

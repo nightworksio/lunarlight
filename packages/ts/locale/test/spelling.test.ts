@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { LONGEST, Spelling, Tag, TagError } from '../src/index.ts';
+import { Spelling, Tag, TagError } from '../src/index.ts';
 
 const EVERY = [Spelling.POSIX, Spelling.ANDROID, Spelling.UNDERSCORED];
 
@@ -186,7 +186,7 @@ test('a name that is no language is refused', () => {
 });
 
 test('a long text is refused before it is read', () => {
-    const longest = `b+${'a'.repeat(LONGEST - 2)}`;
+    const longest = `b+${'a'.repeat(Tag.MOST_BYTES - 2)}`;
     expect(refusal(() => Spelling.ANDROID.read(longest))[0]).toBe('malformed');
     for (const spelling of EVERY) {
         expect(refusal(() => spelling.read(`${longest}a`))).toEqual(['too_long', '']);

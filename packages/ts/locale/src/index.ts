@@ -18,7 +18,7 @@
  * `vectors/locale/`.
  */
 
-export { type Kind, LONGEST, TagError } from './error.ts';
+export { type Kind, TagError } from './error.ts';
 export { AcceptLanguage } from './accept.ts';
 export { Range, fallbacks, filter, lookup, shortened } from './range.ts';
 export { Spelling, type System } from './spelling.ts';

@@ -1,6 +1,6 @@
 import { lower as lowered, upper as raised } from '@nightworksio/lunarlight-bytes';
 
-import { TagError, textOf, tooLong } from './error.ts';
+import { MOST_BYTES, TagError, textOf, tooLong } from './error.ts';
 import { maximize, minimize } from './likely.ts';
 import { extendsWith, isGrandfathered, isRegistered, replacement } from './registry.ts';
 
@@ -27,6 +27,9 @@ const NONE: Starts = { extlang: 0, script: 0, region: 0, variants: 0, extensions
  * registry.
  */
 export class Tag {
+    /** The longest tag that is read, in bytes. The RFC sets no limit, and a tag often comes from a stranger. */
+    static readonly MOST_BYTES = MOST_BYTES;
+
     /** The tag, as it is written. */
     readonly text: string;
     readonly #starts: Starts;
