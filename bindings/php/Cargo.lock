@@ -1199,7 +1199,6 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-crypto-rustcrypto",
  "lunarlight-http",
- "lunarlight-locale",
  "lunarlight-port",
  "lunarlight-rand",
  "lunarlight-redact",

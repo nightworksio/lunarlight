@@ -1,5 +1,5 @@
 //! `Lunarlight\Native\Locale\…`: the classes of
-//! `nightworksio/lunarlight-locale`, over `lunarlight-locale`.
+//! `nightworksio/lunarlight-locale`, over the bridge's `locale`.
 //!
 //! `Tag`, `Range`, `Languages` and `AcceptLanguage` take and give what the
 //! package's classes of the same names do, and a choice among tags answers
@@ -8,17 +8,18 @@
 //! static methods that take the case, or its value, first. An error is the
 //! package's `TagError`, of the same `Fault`.
 
-use std::ptr;
-
 use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::convert::IntoZval;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
-use lunarlight_locale::TagError;
+use lunarlight_bridge::Failure;
+use lunarlight_bridge::locale as bridge;
+use serde_json::Value as Json;
 
-use crate::{failure, php};
+use crate::failure::refused;
+use crate::{failure, json, php};
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
@@ -30,36 +31,56 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<Spelling>()
 }
 
-/// The package's `TagError` for `error`, with the part of the tag it names
-/// where it names one.
-fn refusal(error: &TagError) -> PhpException {
-    // Asked of each fault that names a part of the tag, and of no other: one
-    // that names none, as a tag that is too long, has no subtag to give.
-    let subtag = if let TagError::Malformed { subtag }
-    | TagError::Repeated { subtag }
-    | TagError::Unregistered { subtag } = error
-    {
-        Some(subtag.as_str())
-    } else if let TagError::Unspellable { part } = error {
-        Some(part.as_str())
-    } else if let TagError::NoLikelySubtags { language } = error {
-        Some(language.as_str())
-    } else {
-        None
+/// The package's `TagError` for `failure`, with the part of the tag it
+/// names where it names one, and a `ValueError` where what was handed over
+/// is not what the bridge takes: a spelling there is not.
+fn refusal(failure: &Failure) -> PhpException {
+    if failure.kind == Failure::REQUEST {
+        return refused(failure);
+    }
+    // A fault that names no part of the tag, as a tag that is too long, has
+    // no subtag to give.
+    let subtag = match failure.detail.get("subtag").and_then(Json::as_str) {
+        Some(subtag) => subtag.into_zval(false),
+        None => Ok(Zval::new()),
     };
-    let subtag = subtag.map_or_else(|| Ok(Zval::new()), |subtag| subtag.into_zval(false));
     let made = subtag.map_err(PhpException::from).and_then(|subtag| {
-        let fault = failure::case("Lunarlight\\Locale\\Fault", error.kind())?;
+        let fault = failure::case("Lunarlight\\Locale\\Fault", failure.kind)?;
         failure::new("Lunarlight\\Locale\\TagError", vec![&fault, &subtag])
     });
     failure::thrown_or(made)
+}
+
+/// The texts of a JSON list the bridge answered.
+fn texts(answer: &str) -> PhpResult<Vec<String>> {
+    serde_json::from_str(answer).map_err(json::unreadable)
+}
+
+/// The position the bridge answered, or nothing.
+fn position(answer: &str) -> PhpResult<Option<usize>> {
+    serde_json::from_str(answer).map_err(json::unreadable)
 }
 
 /// A well-formed language tag (RFC 5646), such as `nl-BE` or `zh-Hant-TW`.
 #[php_class]
 #[php(name = "Lunarlight\\Native\\Locale\\Tag")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
-pub struct Tag(lunarlight_locale::Tag);
+pub struct Tag(bridge::Tag);
+
+impl Tag {
+    /// The tag the bridge wrote, which it reads again as it wrote it.
+    fn written(text: &str) -> PhpResult<Self> {
+        bridge::Tag::parse(text.as_bytes())
+            .map(Self)
+            .map_err(|failure| failure::failed("the bridge's tag cannot be read", failure))
+    }
+
+    /// The part `name` of the tag, where it has one.
+    fn part(&self, name: &str) -> Option<String> {
+        let parts = json::read(&self.0.parts()).ok()?;
+        parts.get(name)?.as_str().map(str::to_owned)
+    }
+}
 
 #[php_impl]
 impl Tag {
@@ -74,49 +95,52 @@ impl Tag {
     /// The package's `TagError` where `text` is not a language tag.
     #[php(sensitive(text))]
     pub fn parse(text: BinarySlice<u8>) -> PhpResult<Self> {
-        lunarlight_locale::Tag::from_bytes(text.into())
+        bridge::Tag::parse(text.into())
             .map(Self)
-            .map_err(|error| refusal(&error))
+            .map_err(|failure| refusal(&failure))
     }
 
     /// The tag, as it is written.
     pub fn __to_string(&self) -> String {
-        self.0.as_str().to_owned()
+        self.0.text()
     }
 
     /// The primary language: `nl` of `nl-BE`.
     pub fn language(&self) -> Option<String> {
-        self.0.language().map(str::to_owned)
+        self.part("language")
     }
 
     /// The extended language: `yue` of `zh-yue`.
     pub fn extlang(&self) -> Option<String> {
-        self.0.extlang().map(str::to_owned)
+        self.part("extlang")
     }
 
     /// The script: `Hant` of `zh-Hant-TW`.
     pub fn script(&self) -> Option<String> {
-        self.0.script().map(str::to_owned)
+        self.part("script")
     }
 
     /// The region: `BE` of `nl-BE`, `419` of `es-419`.
     pub fn region(&self) -> Option<String> {
-        self.0.region().map(str::to_owned)
+        self.part("region")
     }
 
     /// The variants: `1996` of `de-1996`.
     pub fn variants(&self) -> Vec<String> {
-        self.0.variants().map(str::to_owned).collect()
+        json::read(&self.0.parts())
+            .ok()
+            .and_then(|parts| serde_json::from_value(parts.get("variants")?.clone()).ok())
+            .unwrap_or_default()
     }
 
     /// The extensions, as they are written.
     pub fn extensions(&self) -> Option<String> {
-        self.0.extensions().map(str::to_owned)
+        self.part("extensions")
     }
 
     /// What is for private use, with its `x`.
     pub fn private_use(&self) -> Option<String> {
-        self.0.private_use().map(str::to_owned)
+        self.part("private_use")
     }
 
     /// The one form of the tags that mean the same (RFC 5646, 4.5).
@@ -131,7 +155,7 @@ impl Tag {
     /// The package's `TagError` of `Fault::Unregistered`, with the first
     /// subtag that does not exist.
     pub fn validate(&self) -> PhpResult<()> {
-        self.0.validate().map_err(|error| refusal(&error))
+        self.0.validate().map_err(|failure| refusal(&failure))
     }
 
     /// The tag with the script and region it leaves out, as CLDR finds them
@@ -141,7 +165,10 @@ impl Tag {
     ///
     /// The package's `TagError`, as the package's `Tag::maximize` throws it.
     pub fn maximize(&self) -> PhpResult<Self> {
-        self.0.maximize().map(Self).map_err(|error| refusal(&error))
+        self.0
+            .maximize()
+            .map(Self)
+            .map_err(|failure| refusal(&failure))
     }
 
     /// The shortest tag that `maximize` gives the same tag for.
@@ -150,7 +177,10 @@ impl Tag {
     ///
     /// As `maximize`.
     pub fn minimize(&self) -> PhpResult<Self> {
-        self.0.minimize().map(Self).map_err(|error| refusal(&error))
+        self.0
+            .minimize()
+            .map(Self)
+            .map_err(|failure| refusal(&failure))
     }
 }
 
@@ -158,7 +188,24 @@ impl Tag {
 #[php_class]
 #[php(name = "Lunarlight\\Native\\Locale\\Range")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
-pub struct Range(lunarlight_locale::Range);
+pub struct Range(bridge::Range);
+
+impl Range {
+    /// The ranges of a JSON list of texts the bridge answered, which it
+    /// reads again as it wrote them.
+    fn written(answer: &str) -> PhpResult<Vec<Self>> {
+        texts(answer)?
+            .iter()
+            .map(|text| {
+                bridge::Range::parse(text.as_bytes())
+                    .map(Self)
+                    .map_err(|failure| {
+                        failure::failed("the bridge's range cannot be read", failure)
+                    })
+            })
+            .collect()
+    }
+}
 
 #[php_impl]
 impl Range {
@@ -169,19 +216,19 @@ impl Range {
     /// The package's `TagError` where `text` is no range.
     #[php(sensitive(text))]
     pub fn parse(text: BinarySlice<u8>) -> PhpResult<Self> {
-        lunarlight_locale::Range::from_bytes(text.into())
+        bridge::Range::parse(text.into())
             .map(Self)
-            .map_err(|error| refusal(&error))
+            .map_err(|failure| refusal(&failure))
     }
 
     /// The range that asks for `tag` and what is more specific than it.
     pub fn of(tag: &Tag) -> Self {
-        Self(lunarlight_locale::Range::from(&tag.0))
+        Self(bridge::Range::of(&tag.0))
     }
 
     /// The range, as it is written.
     pub fn __to_string(&self) -> String {
-        self.0.as_str().to_owned()
+        self.0.text()
     }
 
     /// Whether the range matches a tag, by extended filtering (RFC 4647,
@@ -191,43 +238,39 @@ impl Range {
     }
 }
 
-/// The tags of `given`, each with the value it came as, so that a choice
-/// answers with the object it was handed.
-fn tags(given: &ZendHashTable) -> PhpResult<Vec<(lunarlight_locale::Tag, Zval)>> {
-    given
-        .values()
-        .map(|value| {
-            let tag = value
-                .extract::<ClassRef<Tag>>()
-                .ok_or_else(|| failure::type_error("a Tag was expected"))?;
-            Ok((tag.0.clone(), value.shallow_clone()))
-        })
-        .collect()
+/// The tags of `given`, as the JSON list of their texts the bridge reads,
+/// and the values they came as, so that a choice answers with the object
+/// it was handed.
+fn tags(given: &ZendHashTable) -> PhpResult<(String, Vec<Zval>)> {
+    let mut texts = Vec::with_capacity(given.len());
+    let mut values = Vec::with_capacity(given.len());
+    for value in given.values() {
+        let tag = value
+            .extract::<ClassRef<Tag>>()
+            .ok_or_else(|| failure::type_error("a Tag was expected"))?;
+        texts.push(tag.0.text());
+        values.push(value.shallow_clone());
+    }
+    Ok((serde_json::Value::from(texts).to_string(), values))
 }
 
-fn ranges(given: &ZendHashTable) -> PhpResult<Vec<lunarlight_locale::Range>> {
-    given
+/// The ranges of `given`, as the JSON list of their texts the bridge reads.
+fn ranges(given: &ZendHashTable) -> PhpResult<String> {
+    let texts = given
         .values()
         .map(|value| {
             value
                 .extract::<ClassRef<Range>>()
-                .map(|range| range.0.clone())
+                .map(|range| range.0.text())
                 .ok_or_else(|| failure::type_error("a Range was expected"))
         })
-        .collect()
+        .collect::<PhpResult<Vec<_>>>()?;
+    Ok(serde_json::Value::from(texts).to_string())
 }
 
-/// The value `chosen` came as, which is one of `available`.
-fn handed(
-    chosen: &lunarlight_locale::Tag,
-    engine: &[lunarlight_locale::Tag],
-    given: &[(lunarlight_locale::Tag, Zval)],
-) -> Option<Zval> {
-    engine
-        .iter()
-        .position(|tag| ptr::eq(tag, chosen))
-        .and_then(|at| given.get(at))
-        .map(|(_, value)| value.shallow_clone())
+/// The value at `position` of `given`, which the bridge chose.
+fn handed(position: usize, given: &[Zval]) -> Option<Zval> {
+    given.get(position).map(Zval::shallow_clone)
 }
 
 /// The tags that match the languages someone asked for (RFC 4647), and
@@ -243,11 +286,13 @@ impl Languages {
     /// end, longest first, as the package's `Languages::shortened` gives
     /// them. The text is taken as it is given, and is UTF-8: the package
     /// shortens any other itself.
+    ///
+    /// # Errors
+    ///
+    /// None in practice: the bridge answers a list of texts.
     #[php(sensitive(text))]
-    pub fn shortened(text: &str) -> Vec<String> {
-        lunarlight_locale::shortened(text)
-            .map(str::to_owned)
-            .collect()
+    pub fn shortened(text: &str) -> PhpResult<Vec<String>> {
+        texts(&bridge::shortened(text))
     }
 
     /// The available tags that any of the ranges matches, in the order of
@@ -259,11 +304,12 @@ impl Languages {
     #[php(sensitive(ranges, available))]
     pub fn filter(ranges: &ZendHashTable, available: &ZendHashTable) -> PhpResult<Vec<Zval>> {
         let ranges = self::ranges(ranges)?;
-        let given = tags(available)?;
-        let engine: Vec<_> = given.iter().map(|(tag, _)| tag.clone()).collect();
-        Ok(lunarlight_locale::filter(&ranges, &engine)
+        let (available, given) = tags(available)?;
+        let chosen = bridge::filter(&ranges, &available).map_err(|failure| refusal(&failure))?;
+        let chosen: Vec<usize> = serde_json::from_str(&chosen).map_err(json::unreadable)?;
+        Ok(chosen
             .into_iter()
-            .filter_map(|chosen| handed(chosen, &engine, &given))
+            .filter_map(|chosen| handed(chosen, &given))
             .collect())
     }
 
@@ -276,10 +322,10 @@ impl Languages {
     #[php(sensitive(ranges, available))]
     pub fn lookup(ranges: &ZendHashTable, available: &ZendHashTable) -> PhpResult<Option<Zval>> {
         let ranges = self::ranges(ranges)?;
-        let given = tags(available)?;
-        let engine: Vec<_> = given.iter().map(|(tag, _)| tag.clone()).collect();
-        Ok(lunarlight_locale::lookup(&ranges, &engine)
-            .and_then(|chosen| handed(chosen, &engine, &given)))
+        let (available, given) = tags(available)?;
+        let chosen =
+            position(&bridge::lookup(&ranges, &available).map_err(|failure| refusal(&failure))?)?;
+        Ok(chosen.and_then(|chosen| handed(chosen, &given)))
     }
 
     /// The tags to look for, most specific first.
@@ -289,11 +335,12 @@ impl Languages {
     /// A `TypeError` where a tag is not one.
     #[php(sensitive(tags))]
     pub fn fallbacks(tags: &ZendHashTable) -> PhpResult<Vec<Tag>> {
-        let tags: Vec<_> = self::tags(tags)?.into_iter().map(|(tag, _)| tag).collect();
-        Ok(lunarlight_locale::fallbacks(&tags)
-            .into_iter()
-            .map(Tag)
-            .collect())
+        let (tags, _) = self::tags(tags)?;
+        let fallbacks = bridge::fallbacks(&tags).map_err(|failure| refusal(&failure))?;
+        texts(&fallbacks)?
+            .iter()
+            .map(|text| Tag::written(text))
+            .collect()
     }
 }
 
@@ -301,7 +348,7 @@ impl Languages {
 #[php_class]
 #[php(name = "Lunarlight\\Native\\Locale\\AcceptLanguage")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
-pub struct AcceptLanguage(lunarlight_locale::AcceptLanguage);
+pub struct AcceptLanguage(bridge::AcceptLanguage);
 
 #[php_impl]
 impl AcceptLanguage {
@@ -311,17 +358,25 @@ impl AcceptLanguage {
     /// Reads the value of the header from its bytes: an entry that is not
     /// UTF-8 is passed over as any other that cannot be read.
     pub fn read(header: BinarySlice<u8>) -> Self {
-        Self(lunarlight_locale::AcceptLanguage::read_bytes(header.into()))
+        Self(bridge::AcceptLanguage::read(header.into()))
     }
 
     /// The ranges that are asked for, the most wanted first.
-    pub fn ranges(&self) -> Vec<Range> {
-        self.0.ranges().iter().cloned().map(Range).collect()
+    ///
+    /// # Errors
+    ///
+    /// None in practice: the bridge answers the texts of ranges.
+    pub fn ranges(&self) -> PhpResult<Vec<Range>> {
+        Range::written(&self.0.ranges())
     }
 
     /// The ranges that are not acceptable, which have a weight of zero.
-    pub fn refused(&self) -> Vec<Range> {
-        self.0.refused().iter().cloned().map(Range).collect()
+    ///
+    /// # Errors
+    ///
+    /// None in practice: the bridge answers the texts of ranges.
+    pub fn refused(&self) -> PhpResult<Vec<Range>> {
+        Range::written(&self.0.refused())
     }
 
     /// The one available tag that is best, among those that are not refused.
@@ -331,12 +386,14 @@ impl AcceptLanguage {
     /// A `TypeError` where a tag is not one.
     #[php(sensitive(available))]
     pub fn lookup(&self, available: &ZendHashTable) -> PhpResult<Option<Zval>> {
-        let given = tags(available)?;
-        let engine: Vec<_> = given.iter().map(|(tag, _)| tag.clone()).collect();
-        Ok(self
-            .0
-            .lookup(&engine)
-            .and_then(|chosen| handed(chosen, &engine, &given)))
+        let (available, given) = tags(available)?;
+        let chosen = position(
+            &self
+                .0
+                .lookup(&available)
+                .map_err(|failure| refusal(&failure))?,
+        )?;
+        Ok(chosen.and_then(|chosen| handed(chosen, &given)))
     }
 }
 
@@ -357,10 +414,10 @@ impl Spelling {
     /// it, and a `ValueError` for a spelling there is not.
     #[php(sensitive(text))]
     pub fn read(spelling: &Zval, text: BinarySlice<u8>) -> PhpResult<Tag> {
-        system(spelling)?
-            .read_bytes(text.into())
+        let system = php::backed(spelling, SPELLING)?;
+        bridge::read_spelled(&system, text.into())
             .map(Tag)
-            .map_err(|error| refusal(&error))
+            .map_err(|failure| refusal(&failure))
     }
 
     /// `tag` as the system `spelling` spells it.
@@ -370,17 +427,10 @@ impl Spelling {
     /// The package's `TagError` of `Fault::Unspellable`, and a `ValueError`
     /// for a spelling there is not.
     pub fn write(spelling: &Zval, tag: &Tag) -> PhpResult<String> {
-        system(spelling)?
-            .write(&tag.0)
-            .map_err(|error| refusal(&error))
+        let system = php::backed(spelling, SPELLING)?;
+        bridge::write_spelled(&system, &tag.0).map_err(|failure| refusal(&failure))
     }
 }
 
-fn system(spelling: &Zval) -> PhpResult<lunarlight_locale::Spelling> {
-    match php::backed(spelling, "Lunarlight\\Locale\\Spelling")?.as_str() {
-        "posix" => Ok(lunarlight_locale::Spelling::Posix),
-        "android" => Ok(lunarlight_locale::Spelling::Android),
-        "underscored" => Ok(lunarlight_locale::Spelling::Underscored),
-        other => Err(failure::value_error(format!("{other:?} is no spelling"))),
-    }
-}
+/// The package's enum of the systems that spell a language their own way.
+const SPELLING: &str = "Lunarlight\\Locale\\Spelling";

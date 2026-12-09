@@ -73,12 +73,6 @@ pub(crate) fn thrown() -> PhpException {
     PhpException::new("the call failed".to_owned(), 0, ce::error())
 }
 
-#[cfg(any(
-    feature = "messageformat",
-    feature = "redact",
-    feature = "statement",
-    feature = "webhook"
-))]
 /// That the extension could not do `what`, and why: an `Error`, as PHP
 /// throws for what no caller can have caused. What fails is never answered
 /// as nothing, as zero or as the first day of 1970: such an answer is right
@@ -122,10 +116,10 @@ pub(crate) fn value_error(message: impl Into<String>) -> PhpException {
     PhpException::new(message.into(), 0, ce::value_error())
 }
 
-#[cfg(feature = "messageformat")]
+#[cfg(any(feature = "locale", feature = "messageformat"))]
 /// The `ValueError` of a failure the bridge answered where what it was
 /// handed is not what it takes, in the bridge's words: a tag that is no
-/// tag, a syntax or a count there is not.
+/// tag, a syntax, a spelling or a count there is not.
 pub(crate) fn refused(failure: &lunarlight_bridge::Failure) -> PhpException {
     value_error(failure.message.clone())
 }

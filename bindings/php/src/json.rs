@@ -2,21 +2,32 @@
 //! object is a map, in the order of its fields, and a list is a list. What
 //! the bridge answers as JSON reaches PHP through here.
 
-use ext_php_rs::convert::IntoZval;
 use ext_php_rs::exception::PhpException;
-use ext_php_rs::types::{ZendHashTable, Zval};
+#[cfg(any(feature = "messageformat", feature = "redact", feature = "statement"))]
+use ext_php_rs::{
+    convert::IntoZval,
+    types::{ZendHashTable, Zval},
+};
 use serde_json::Value;
 
+#[cfg(any(feature = "locale", feature = "messageformat"))]
 /// The JSON the bridge answered, read.
 ///
 /// # Errors
 ///
 /// An `Error` where it is not JSON, which the bridge never answers.
 pub(crate) fn read(answer: &str) -> Result<Value, PhpException> {
-    serde_json::from_str(answer)
-        .map_err(|error| crate::failure::failed("the bridge's answer cannot be read", error))
+    serde_json::from_str(answer).map_err(unreadable)
 }
 
+#[cfg(any(feature = "locale", feature = "messageformat"))]
+/// That what the bridge answered cannot be read as JSON of the shape it
+/// writes, which it never answers: an `Error`.
+pub(crate) fn unreadable(error: serde_json::Error) -> PhpException {
+    crate::failure::failed("the bridge's answer cannot be read", error)
+}
+
+#[cfg(feature = "messageformat")]
 /// The JSON the bridge answered, as `json_decode($json, true)` reads it.
 ///
 /// # Errors
@@ -26,6 +37,7 @@ pub(crate) fn answer(answer: &str) -> Result<Zval, PhpException> {
     php(&read(answer)?)
 }
 
+#[cfg(any(feature = "messageformat", feature = "redact", feature = "statement"))]
 /// `value` as `json_decode($json, true)` reads it.
 ///
 /// # Errors

@@ -25,7 +25,6 @@ lunarlight-clock = { path = "../../crates/lunarlight-clock" }
 lunarlight-crypto = { path = "../../crates/lunarlight-crypto" }
 lunarlight-crypto-rustcrypto = { path = "../../crates/lunarlight-crypto-rustcrypto", default-features = false }
 lunarlight-http = { path = "../../crates/lunarlight-http" }
-lunarlight-locale = { path = "../../crates/lunarlight-locale" }
 lunarlight-port = { path = "../../crates/lunarlight-port" }
 lunarlight-rand = { path = "../../crates/lunarlight-rand" }
 lunarlight-redact = { path = "../../crates/lunarlight-redact" }
@@ -76,7 +75,7 @@ doctest = false
 default = ["engines", "values", "webhook-sign"]
 values = ["locale"]
 engines = ["messageformat", "redact", "statement", "webhook"]
-locale = ["dep:lunarlight-locale"]
+locale = ["lunarlight-bridge/locale", "dep:serde_json"]
 # How every locale writes numbers, lists and dates, so that no message the
 # vectors write is passed over: an extension is installed once, and its size
 # costs no request.
@@ -136,7 +135,6 @@ lunarlight-crypto = { workspace = true, optional = true }
 # signed with ECDSA or sealed.
 lunarlight-crypto-rustcrypto = { workspace = true, optional = true, features = ["ed25519", "rsa"] }
 lunarlight-http = { workspace = true, optional = true }
-lunarlight-locale = { workspace = true, optional = true }
 lunarlight-port = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, optional = true }
 lunarlight-redact = { workspace = true, optional = true }

@@ -43,7 +43,12 @@
 mod failure;
 #[cfg(feature = "guard")]
 mod guard;
-#[cfg(any(feature = "messageformat", feature = "redact", feature = "statement"))]
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "statement"
+))]
 mod json;
 #[cfg(feature = "locale")]
 mod locale;
