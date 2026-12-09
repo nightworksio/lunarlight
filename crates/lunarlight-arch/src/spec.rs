@@ -222,13 +222,19 @@ pub fn findings<L: PartialEq>(
     Ok(found)
 }
 
-/// The lines of the section whose heading starts with `heading`, each with
-/// its number, up to the next heading of its level or a higher one. None
-/// where no heading starts so.
+/// The lines of the section whose heading is `heading`, alone or before a
+/// space and its title, each with its number, up to the next heading of its
+/// level or a higher one. None where no heading is so. `### 2.2` opens
+/// `### 2.2 Layers` and not `### 2.20 Other`, which merely starts with it.
 fn section<'t>(text: &'t str, heading: &str) -> Vec<(usize, &'t str)> {
     let level = heading.len() - heading.trim_start_matches('#').len();
+    let wanted = heading.trim_end();
+    let opens = |line: &str| {
+        line.strip_prefix(wanted)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
+    };
     let mut lines = text.lines().enumerate().map(|(at, line)| (at + 1, line));
-    if !lines.any(|(_, line)| line.starts_with(heading)) {
+    if !lines.any(|(_, line)| opens(line)) {
         return Vec::new();
     }
     lines
