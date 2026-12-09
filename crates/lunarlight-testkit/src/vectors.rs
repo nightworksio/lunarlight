@@ -15,7 +15,8 @@
 //! runner's own types and holds it to its component and its case, or to
 //! `answer_vectors_with`, which first hands it each vector's text: to take
 //! out its seams with [`without_seams`], or to pass over a case the build
-//! does not answer. The architecture rules check that every runner does. A runner whose vectors describe a value rather
+//! does not answer; a vector's bounds of bytes and depth it reads as one
+//! `Bounds`. The architecture rules check that every runner does. A runner whose vectors describe a value rather
 //! than write it out reads its answers back with [`described`], behind the
 //! feature of that name.
 //!
@@ -37,7 +38,7 @@ pub mod described;
 mod runner;
 
 #[cfg(feature = "vectors")]
-pub use runner::{Vector, answer_vectors, answer_vectors_with};
+pub use runner::{Bounds, Vector, answer_vectors, answer_vectors_with};
 
 use crate::golden::{read as read_file, walk};
 use crate::round_trip::guarded;

@@ -30,6 +30,40 @@ pub struct Vector<I = Json, E = Json> {
     pub expect: E,
 }
 
+/// The bounds a vector reads within, `{ "bytes", "depth" }`, where a
+/// reader's limits are a number of bytes and a depth, as those
+/// `lunarlight_lines::Limits` gives are.
+///
+/// Every such vector writes them alike, so a runner reads them as this and
+/// makes its reader's own limits of them with [`Bounds::limits`]:
+///
+/// ```
+/// use lunarlight_testkit::vectors::Bounds;
+///
+/// #[derive(Debug, Default, PartialEq)]
+/// struct Limits(usize, usize);
+///
+/// let given: Option<Bounds> = serde_json::from_str(r#"{ "bytes": 64, "depth": 2 }"#).unwrap();
+/// assert_eq!(Bounds::limits(given, Limits), Limits(64, 2));
+/// assert_eq!(Bounds::limits(None, Limits), Limits::default());
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Bounds {
+    /// The most bytes read.
+    pub bytes: usize,
+    /// The deepest read.
+    pub depth: usize,
+}
+
+impl Bounds {
+    /// The limits `given` sets, made by `new` from its bytes and its depth,
+    /// or the reader's own default where the vector sets none.
+    pub fn limits<L: Default>(given: Option<Self>, new: impl FnOnce(usize, usize) -> L) -> L {
+        given.map_or_else(L::default, |bounds| new(bounds.bytes, bounds.depth))
+    }
+}
+
 /// Answers every vector under `directory`, the vectors of `component`, as
 /// [`answer_every`](super::answer_every) answers its cases: `answer` is
 /// handed each as a [`Vector`] and gives what it expects and what was
