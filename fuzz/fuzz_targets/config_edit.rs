@@ -38,7 +38,10 @@ fuzz_target!(|data: &[u8]| {
         let held = regions
             .within(&put, "owner")
             .expect("a region put is found");
-        assert_eq!(held.trim_end_matches('\n'), value.trim_end_matches('\n'));
+        assert_eq!(
+            held.trim_end_matches(['\r', '\n']),
+            value.trim_end_matches(['\r', '\n'])
+        );
         let taken = regions.without(&put, "owner").expect("and taken out");
         assert_eq!(regions.within(&taken, "owner"), None);
     }
