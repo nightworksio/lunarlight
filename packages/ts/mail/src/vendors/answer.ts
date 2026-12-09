@@ -12,7 +12,7 @@ import {
     retryAfterOf,
     succeeded,
 } from '@nightworksio/lunarlight-http';
-import { type Json, JsonNumber, JsonObject, parse } from '@nightworksio/lunarlight-json';
+import { type Json, JsonNumber, JsonObject, Limits, parse } from '@nightworksio/lunarlight-json';
 
 import { type Provider, VendorError, type VendorKind } from './error.ts';
 
@@ -82,7 +82,7 @@ function objectOf(body: Uint8Array): JsonObject | undefined {
         return undefined;
     }
     try {
-        const value = parse(text, { bytes: MOST_ANSWER_BYTES, depth: MOST_DEPTH }).value();
+        const value = parse(text, new Limits().bytes(MOST_ANSWER_BYTES).depth(MOST_DEPTH)).value();
         return value instanceof JsonObject ? value : undefined;
     } catch {
         return undefined;
