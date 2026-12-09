@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "call/answer/success-vendor-json",
+  "input": {
+    "status": 201,
+    "headers": [
+      [
+        "content-type",
+        "application/vnd.api+json; charset=utf-8"
+      ]
+    ],
+    "body": "[]"
+  },
+  "expect": {
+    "ok": {
+      "body": "[]"
+    }
+  }
+}

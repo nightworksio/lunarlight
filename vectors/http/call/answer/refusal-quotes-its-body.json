@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "call/answer/refusal-quotes-its-body",
+  "input": {
+    "status": 404,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"message\":\"Not Found\"}"
+  },
+  "expect": {
+    "ok": {
+      "kind": "status",
+      "status": 404,
+      "said": "{\"message\":\"Not Found\"}"
+    }
+  }
+}

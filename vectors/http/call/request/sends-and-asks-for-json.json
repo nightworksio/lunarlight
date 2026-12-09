@@ -1,0 +1,36 @@
+{
+  "component": "http",
+  "case": "call/request/sends-and-asks-for-json",
+  "input": {
+    "headers": [
+      [
+        "Accept",
+        "text/html"
+      ],
+      [
+        "X-Request-Id",
+        "1"
+      ]
+    ],
+    "body": "{\"title\":\"t\"}"
+  },
+  "expect": {
+    "ok": {
+      "headers": [
+        [
+          "X-Request-Id",
+          "1"
+        ],
+        [
+          "Content-Type",
+          "application/json"
+        ],
+        [
+          "Accept",
+          "application/json"
+        ]
+      ],
+      "body": "{\"title\":\"t\"}"
+    }
+  }
+}

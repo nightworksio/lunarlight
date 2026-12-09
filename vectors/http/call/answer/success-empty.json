@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "call/answer/success-empty",
+  "input": {
+    "status": 204,
+    "headers": [],
+    "body": ""
+  },
+  "expect": {
+    "ok": {
+      "body": ""
+    }
+  }
+}

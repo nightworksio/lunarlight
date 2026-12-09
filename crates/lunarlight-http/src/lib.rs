@@ -45,6 +45,10 @@
 //! - [`percent`]-encoding: one encoder that keeps the bytes a [`Kept`] set
 //!   names, a lenient decoder for a text a service wrote, and a strict one
 //!   for a value that has to mean one thing.
+//! - A [`call`] to a JSON API: [`Request::json`] sends JSON and asks for
+//!   it, and [`Response::json_body`] hands the caller's JSON reader the
+//!   body of a success, or a [`CallError`] that quotes what a refusal said,
+//!   withheld.
 //! - [`Capped`], a body read a piece at a time and refused once it is
 //!   longer than a request reads, for the client that reads a stream.
 //! - A [`Base`], the URL a credential may be sent below: `https`, or
@@ -73,6 +77,7 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 pub mod base;
+pub mod call;
 mod capped;
 pub mod challenge;
 pub mod cookie;
@@ -102,6 +107,7 @@ pub mod template;
 mod testing;
 
 pub use base::{Base, BaseError, Plain};
+pub use call::{CallError, CallKind};
 pub use capped::{Capped, TooLong};
 pub use challenge::{Challenge, ChallengeError};
 pub use cookie::{CookieError, CookieKind, SameSite, SetCookie, cookie_header, cookies};

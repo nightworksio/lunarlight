@@ -135,6 +135,19 @@
 //!   `{ "ok": { "kind", "url", "reason", "attempts", "connected" } }`: the
 //!   URL and the reason with every credential withheld.
 //!
+//! A case of `call/` is a call to a JSON API.
+//!
+//! - `call/answer/…`: `input` has `status`, `headers` and `body`, the
+//!   body's text, or `null` where it was longer than the request reads.
+//!   `expect` is `{ "ok": { "body" } }`, the body handed to the caller's
+//!   JSON reader, or `{ "ok": { "kind", "status", "said" } }` where it is
+//!   refused: `status` where the status is no success, `too_long` or
+//!   `not_json`, and what a refusal's body said, withheld and at most 300
+//!   characters, or `null`.
+//! - `call/request/…`: `input` has `headers`, those the request carried,
+//!   and `body`, the JSON it sends. `expect` is `{ "ok": { "headers",
+//!   "body" } }`, the headers it carries once it sends JSON, in order.
+//!
 //! An error is its kind. A template is refused as `too_long`, `relative`,
 //! `character`, `empty_segment`, `dot_segment`, `unclosed`, `unopened`,
 //! `nested`, `name`, `repeated` or `adjacent`; it is not filled as
@@ -169,7 +182,8 @@ mod runner {
     use lunarlight_http::{
         CookieError, IdempotencyKey, SameSite, SetCookie, cookie_header, cookies,
     };
-    use lunarlight_http::{HttpError, UnansweredKind};
+    use lunarlight_http::{HttpError, Method, Request, UnansweredKind};
+    use lunarlight_secret::withheld::Quoted;
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_testkit::vectors::answer_every;
     use serde::Deserialize;
@@ -220,6 +234,7 @@ mod runner {
         kind: Option<String>,
         reason: Option<String>,
         attempts: Option<u32>,
+        body: Option<String>,
     }
 
     /// The answer to a vector of `case`, as a vector holds it.
@@ -410,12 +425,52 @@ mod runner {
         Some(match kind {
             "link" => links(input),
             "unanswered" => unanswered(case, input),
+            "call" => call(case, input),
             "idempotency" => idempotency(case, input),
             "cookie" => cookie(case, input),
             "media" => media(input),
             "percent" => percent(case, input),
             _ => return None,
         })
+    }
+
+    /// The answer to a vector of `case` below `call/`.
+    fn call(case: &str, input: &Input) -> Json {
+        let headers = input.headers.clone().expect("the vector names headers");
+        let body = input.body.clone();
+        if case.starts_with("call/request/") {
+            let mut request = Request::new(Method::Post, SecretText::plain("https://api.example/"));
+            for (name, value) in headers {
+                request = request.header(name, SecretText::plain(value));
+            }
+            let request = request.json(body.expect("a request's body"));
+            let headers = request
+                .headers
+                .iter()
+                .map(|(name, value)| json!([name, value.expose().as_str()]));
+            return json!({ "ok": {
+                "headers": headers.collect::<Vec<_>>(),
+                "body": String::from_utf8(request.body).expect("UTF-8"),
+            } });
+        }
+        assert!(
+            case.starts_with("call/answer/"),
+            "{case} is no kind of case this runner knows"
+        );
+        let status = input.status.expect("the vector names a status");
+        let response = Response {
+            status,
+            headers: Headers::received(headers),
+            body: body.map(String::into_bytes),
+        };
+        match response.json_body() {
+            Ok(body) => json!({ "ok": { "body": String::from_utf8_lossy(body) } }),
+            Err(refused) => json!({ "ok": {
+                "kind": refused.kind(),
+                "status": refused.status(),
+                "said": refused.said().map(Quoted::as_str),
+            } }),
+        }
     }
 
     /// The answer to a vector of `case` below `unanswered/`.

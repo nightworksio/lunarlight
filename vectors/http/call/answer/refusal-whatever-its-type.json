@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "call/answer/refusal-whatever-its-type",
+  "input": {
+    "status": 422,
+    "headers": [
+      [
+        "Content-Type",
+        "text/plain"
+      ]
+    ],
+    "body": "title is required"
+  },
+  "expect": {
+    "ok": {
+      "kind": "status",
+      "status": 422,
+      "said": "title is required"
+    }
+  }
+}

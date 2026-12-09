@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "call/answer/refusal-too-long-says-its-status",
+  "input": {
+    "status": 503,
+    "headers": [],
+    "body": null
+  },
+  "expect": {
+    "ok": {
+      "kind": "status",
+      "status": 503,
+      "said": null
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "call/answer/success-too-long",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": null
+  },
+  "expect": {
+    "ok": {
+      "kind": "too_long",
+      "status": 200,
+      "said": null
+    }
+  }
+}

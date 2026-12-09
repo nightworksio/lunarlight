@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "call/answer/success-json",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"a\":1}"
+  },
+  "expect": {
+    "ok": {
+      "body": "{\"a\":1}"
+    }
+  }
+}

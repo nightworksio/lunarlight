@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "call/answer/success-without-a-type",
+  "input": {
+    "status": 200,
+    "headers": [],
+    "body": "{\"a\":1}"
+  },
+  "expect": {
+    "ok": {
+      "body": "{\"a\":1}"
+    }
+  }
+}

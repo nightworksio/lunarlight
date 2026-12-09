@@ -1,0 +1,23 @@
+{
+  "component": "http",
+  "case": "call/request/no-headers-before",
+  "input": {
+    "headers": [],
+    "body": "[]"
+  },
+  "expect": {
+    "ok": {
+      "headers": [
+        [
+          "Content-Type",
+          "application/json"
+        ],
+        [
+          "Accept",
+          "application/json"
+        ]
+      ],
+      "body": "[]"
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "call/answer/success-unreadable-type-is-no-json",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "not a type"
+      ]
+    ],
+    "body": "{}"
+  },
+  "expect": {
+    "ok": {
+      "kind": "not_json",
+      "status": 200,
+      "said": null
+    }
+  }
+}

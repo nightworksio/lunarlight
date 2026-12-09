@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "call/answer/success-html-is-no-json",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "text/html"
+      ]
+    ],
+    "body": "<html></html>"
+  },
+  "expect": {
+    "ok": {
+      "kind": "not_json",
+      "status": 200,
+      "said": null
+    }
+  }
+}
