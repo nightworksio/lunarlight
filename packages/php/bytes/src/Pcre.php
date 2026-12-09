@@ -60,6 +60,18 @@ final class Pcre
     }
 
     /**
+     * Where the first match of `pattern` in `text` starts, in bytes, or null where there is none.
+     *
+     * @throws PcreFailed
+     */
+    public static function at(string $pattern, #[SensitiveParameter] string $text): ?int
+    {
+        $matched = preg_match($pattern, $text, $found, PREG_OFFSET_CAPTURE);
+
+        return $matched === false ? self::gaveUp() : ($found[0][1] ?? null);
+    }
+
+    /**
      * Throws PCRE's reason for the last call.
      *
      * The reason is read before {@see PcreFailed} is named: loading a class can run PCRE

@@ -87,6 +87,18 @@ final class Utf8Test extends TestCase
         }
     }
 
+    public function testTheBytesThatAreUtf8AreCountedToTheFirstPieceThatIsNone(): void
+    {
+        foreach ([
+            ['', 0], ['abc', 3], ["\u{E9}\u{FFFD}", 5], ["\xEF\xBFa", 0], ["a\xEF\xBF", 1], ["\u{E9}\xC3\xC3\xA9", 2],
+            ["ab\xFF\u{E9}", 2], ["\xF0\x9F\x98", 0], ["\xED\xA0\x80", 0],
+        ] as [$bytes, $valid]) {
+            self::assertSame($valid, Utf8::validUpTo($bytes), bin2hex($bytes));
+        }
+        $long = str_repeat("\u{E9}a", 1_000_000);
+        self::assertSame(\strlen($long), Utf8::validUpTo("{$long}\xFF"));
+    }
+
     /** A pattern that stepped over every character in one attempt would give up here. */
     public function testATextHoweverLongIsRead(): void
     {

@@ -47,6 +47,17 @@ final class Utf8
         return self::is($bytes) ? $bytes : Pcre::replaced(self::NOT_UTF8, self::REPLACEMENT, $bytes);
     }
 
+    /**
+     * How many bytes at the start of `bytes` are UTF-8: where the first piece that is none starts,
+     * as Rust's `Utf8Error::valid_up_to` counts them, or all of them where every one is.
+     *
+     * @throws PcreFailed
+     */
+    public static function validUpTo(#[SensitiveParameter] string $bytes): int
+    {
+        return Pcre::at(self::NOT_UTF8, $bytes) ?? \strlen($bytes);
+    }
+
     /** The code point of the one character of UTF-8 that `character` is. */
     public static function ord(#[SensitiveParameter] string $character): int
     {

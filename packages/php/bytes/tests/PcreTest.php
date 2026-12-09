@@ -34,6 +34,11 @@ final class PcreTest extends TestCase
         self::assertSame([], Pcre::pieces('/[ ,]+/', ''));
     }
 
+    public function testAMatchIsFoundWhereItStarts(): void
+    {
+        self::assertSame([2, 0, null], [Pcre::at('/[bc]+/', 'aabcb'), Pcre::at('/a*/', 'b'), Pcre::at('/x/', 'abc')]);
+    }
+
     /** @return array<string, array{Closure(string): mixed}> */
     public static function calls(): array
     {
@@ -43,6 +48,7 @@ final class PcreTest extends TestCase
                 static fn(string $text): mixed => Pcre::replacedBy(self::SLOW, static fn(): string => '', $text),
             ],
             'pieces' => [static fn(string $text): mixed => Pcre::pieces(self::SLOW, $text)],
+            'at' => [static fn(string $text): mixed => Pcre::at(self::SLOW, $text)],
         ];
     }
 
