@@ -2,6 +2,8 @@
 //!
 //! The rules are CLDR's, for every language that has any.
 
+use std::fmt;
+
 use lunarlight_locale::Tag;
 
 use crate::{Number, locales};
@@ -177,6 +179,17 @@ pub struct Sample {
     pub first: &'static str,
     /// The last number, which is the first for a sample that is no range.
     pub last: &'static str,
+}
+
+/// As CLDR writes it: the number, or `first~last` for a range.
+impl fmt::Display for Sample {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.first == self.last {
+            formatter.write_str(self.first)
+        } else {
+            write!(formatter, "{}~{}", self.first, self.last)
+        }
+    }
 }
 
 /// The samples a field writes, with commas between them, and whether `…`

@@ -54,17 +54,8 @@ fn a_category_is_found_by_its_name() {
     assert_eq!(Category::named("none"), None);
 }
 
-fn written(samples: &[Sample]) -> Vec<String> {
-    samples
-        .iter()
-        .map(|sample| {
-            if sample.first == sample.last {
-                sample.first.to_owned()
-            } else {
-                format!("{}~{}", sample.first, sample.last)
-            }
-        })
-        .collect()
+fn texts(samples: &[Sample]) -> Vec<String> {
+    samples.iter().map(Sample::to_string).collect()
 }
 
 #[test]
@@ -73,7 +64,7 @@ fn each_category_has_cldr_s_samples() {
     let (category, one) = &samples[0];
     assert_eq!(*category, Category::One);
     assert_eq!(
-        written(&one.integers),
+        texts(&one.integers),
         ["1", "21", "31", "41", "51", "61", "71", "81"]
     );
     assert!(one.more_integers);
@@ -82,9 +73,9 @@ fn each_category_has_cldr_s_samples() {
     let (category, other) = &samples[3];
     assert_eq!(*category, Category::Other);
     assert_eq!(other.integers, []);
-    assert_eq!(written(&other.decimals)[0], "0.0~1.5");
+    assert_eq!(other.decimals[0].to_string(), "0.0~1.5");
     let english: Vec<_> = cardinal("en").samples().collect();
-    assert_eq!(written(&english[0].1.integers), ["1"]);
+    assert_eq!(texts(&english[0].1.integers), ["1"]);
     assert!(!english[0].1.more_integers);
 }
 
@@ -93,7 +84,7 @@ fn a_sample_written_with_an_exponent_is_left_out_and_says_there_are_more() {
     let french: Vec<_> = cardinal("fr").samples().collect();
     let (category, many) = &french[1];
     assert_eq!(*category, Category::Many);
-    assert_eq!(written(&many.integers), ["1000000"]);
+    assert_eq!(texts(&many.integers), ["1000000"]);
     assert!(many.more_integers);
     assert_eq!(many.decimals, []);
     assert!(many.more_decimals);

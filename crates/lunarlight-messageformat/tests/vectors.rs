@@ -64,9 +64,9 @@ mod runner {
                         .samples()
                         .map(|(category, samples)| {
                             let answer = json!({
-                                "integers": written_samples(&samples.integers),
+                                "integers": samples.integers.iter().map(Sample::to_string).collect::<Vec<_>>(),
                                 "more_integers": samples.more_integers,
-                                "decimals": written_samples(&samples.decimals),
+                                "decimals": samples.decimals.iter().map(Sample::to_string).collect::<Vec<_>>(),
                                 "more_decimals": samples.more_decimals,
                             });
                             (category.name().to_owned(), answer)
@@ -77,20 +77,6 @@ mod runner {
                 .collect();
             Value::Object(answers)
         })
-    }
-
-    /// Samples as CLDR writes them: a number, or a range as `first~last`.
-    fn written_samples(samples: &[Sample]) -> Vec<String> {
-        samples
-            .iter()
-            .map(|sample| {
-                if sample.first == sample.last {
-                    sample.first.to_owned()
-                } else {
-                    format!("{}~{}", sample.first, sample.last)
-                }
-            })
-            .collect()
     }
 
     /// A `Plural-Forms` header as it is written back, or its error.
