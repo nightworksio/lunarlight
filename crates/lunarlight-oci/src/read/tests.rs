@@ -125,6 +125,21 @@ fn a_listing_ends_at_an_empty_or_short_page_and_a_missing_repository_is_none() {
 }
 
 #[test]
+fn a_listing_led_to_a_signed_page_prints_no_signature() {
+    let mut session = session(Limits::default().page(1));
+    let mut tags = session.tags();
+    tags.start();
+    let link = format!(r#"<{BASE}/tags/list?n=1&last=a&sig=hunter2>; rel="next""#);
+    let next = tags.answer(answer(200, &[("Link", &link)], &listing(&["a"])));
+    assert!(matches!(next, Ok(Step::Send(_))));
+    for shown in [format!("{tags:?}"), format!("{tags:#?}")] {
+        assert!(shown.starts_with("Tags {"), "{shown}");
+        assert!(shown.contains("first: false"), "{shown}");
+        assert!(!shown.contains("hunter2"), "{shown}");
+    }
+}
+
+#[test]
 fn a_listing_that_cannot_be_read_is_refused() {
     let mut session = session(Limits::default().page(2).tags(3));
     let long = Response {

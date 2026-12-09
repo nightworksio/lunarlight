@@ -2,6 +2,7 @@
 //! a blob, each checked against what it was asked for by.
 
 use std::collections::BTreeSet;
+use std::fmt;
 
 use lunarlight_http::base::origin_of;
 use lunarlight_http::{Flow, Method, Request, Response, Step, status};
@@ -137,7 +138,6 @@ fn page(session: &Session, url: SecretText) -> Request {
 
 /// The flow of [`Session::tags`]: every tag, in the order the registry
 /// lists them.
-#[derive(Debug)]
 pub struct Tags<'s> {
     session: &'s mut Session,
     asking: Asking,
@@ -145,6 +145,21 @@ pub struct Tags<'s> {
     first: bool,
     found: Vec<Tag>,
     seen: BTreeSet<String>,
+}
+
+impl fmt::Debug for Tags<'_> {
+    /// All but the URL of the page it is at, which is the one a page's
+    /// `Link` led to once there is one, and a registry signs the URLs it
+    /// hands out.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Tags")
+            .field("session", &self.session)
+            .field("asking", &self.asking)
+            .field("first", &self.first)
+            .field("found", &self.found)
+            .field("seen", &self.seen)
+            .finish_non_exhaustive()
+    }
 }
 
 /// One page of a tag listing, as it is written.
