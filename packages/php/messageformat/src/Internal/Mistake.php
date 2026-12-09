@@ -35,12 +35,15 @@ final class Mistake extends Exception
         'too_many_calls' => "the message calls the application's functions over 64 times",
     ];
 
-    /** The kinds a function may answer with: every one but a syntax error, which is the reader's alone. */
+    /**
+     * The kinds a function may answer with: every one but a syntax error, which is the reader's alone,
+     * and too many calls, which is the formatter's, as a function that answered it would read as the
+     * bound on calls.
+     */
     public const array KINDS = [
         'too_long', 'too_deep', 'variant_key_mismatch', 'missing_fallback_variant', 'missing_selector_annotation',
         'duplicate_declaration', 'duplicate_option_name', 'duplicate_variant', 'unresolved_variable',
         'unknown_function', 'bad_selector', 'bad_operand', 'bad_option', 'bad_variant_key', 'unsupported_operation',
-        'too_many_calls',
     ];
 
     /**

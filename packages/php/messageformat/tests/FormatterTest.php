@@ -259,6 +259,11 @@ final class FormatterTest extends TestCase
             ValueError::class,
             'syntax_error is no kind of error a function gives',
         ];
+        yield 'too many calls' => [
+            'too_many_calls',
+            ValueError::class,
+            'too_many_calls is no kind of error a function gives',
+        ];
         yield 'no value' => [['text' => 'x'], TypeError::class, 'a function resolves to a value'];
         yield 'a value of null' => [
             ['value' => null, 'text' => 'x'],
