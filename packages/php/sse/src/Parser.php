@@ -276,7 +276,7 @@ final class Parser
 
     /**
      * A `retry` value as milliseconds: ASCII digits and nothing else, at least one, and no more
-     * than {@see Reconnect::LONGEST_RETRY}. Anything else is ignored.
+     * than {@see Reconnect::MOST_RETRY}. Anything else is ignored.
      */
     private static function milliseconds(#[SensitiveParameter] string $value): ?int
     {
@@ -284,7 +284,7 @@ final class Parser
             return null;
         }
         $digits = ltrim($value, '0');
-        $longest = (string) Reconnect::LONGEST_RETRY;
+        $longest = (string) Reconnect::MOST_RETRY;
         $past = \strlen($digits) > \strlen($longest)
             || (\strlen($digits) === \strlen($longest) && strcmp($digits, $longest) > 0);
 

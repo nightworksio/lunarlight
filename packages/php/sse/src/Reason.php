@@ -19,7 +19,7 @@ enum Reason: string
     case IdHoldsNull = 'id_holds_null';
     /** An event name to be written holds a line break, which would start another field. */
     case NameBreaksLine = 'name_breaks_line';
-    /** A `retry` to be written is longer than {@see Reconnect::LONGEST_RETRY}, which a reader ignores. */
+    /** A `retry` to be written is longer than {@see Reconnect::MOST_RETRY}, which a reader ignores. */
     case RetryTooLong = 'retry_too_long';
 
     /** What it means, as a sentence without its full stop, with the limit it went past where it has one. */

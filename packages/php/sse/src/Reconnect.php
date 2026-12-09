@@ -26,7 +26,7 @@ final readonly class Reconnect
      * holds exactly, so a reader in each answers the same. It is some 285,000 years; a longer one
      * is ignored, as one that is not digits is.
      */
-    public const int LONGEST_RETRY = 9_007_199_254_740_991;
+    public const int MOST_RETRY = 9_007_199_254_740_991;
 
     /**
      * The id kept and the wait asked for: no id and no wait for a first connection.
@@ -34,7 +34,7 @@ final readonly class Reconnect
      * @throws SseError {@see Reason::IdBreaksLine} or {@see Reason::IdHoldsNull} where the id holds
      *                  what no stream can set one to, since sent as a header a line break would end
      *                  it and start another; {@see Reason::RetryTooLong} where the wait is longer
-     *                  than {@see self::LONGEST_RETRY}, which no stream can ask for
+     *                  than {@see self::MOST_RETRY}, which no stream can ask for
      * @throws InvalidArgumentException where the wait is negative
      */
     public function __construct(
@@ -65,7 +65,7 @@ final readonly class Reconnect
     /**
      * The same state, with the wait a stream asked for before, in milliseconds, as the caller kept it.
      *
-     * @throws SseError {@see Reason::RetryTooLong} where it is longer than {@see self::LONGEST_RETRY}
+     * @throws SseError {@see Reason::RetryTooLong} where it is longer than {@see self::MOST_RETRY}
      * @throws InvalidArgumentException where it is negative
      */
     public function withRetry(int $milliseconds): self
@@ -119,7 +119,7 @@ final readonly class Reconnect
         if ($wait !== null && $wait < 0) {
             throw new InvalidArgumentException('a wait is not negative');
         }
-        if ($wait !== null && $wait > self::LONGEST_RETRY) {
+        if ($wait !== null && $wait > self::MOST_RETRY) {
             throw new SseError(Reason::RetryTooLong);
         }
     }

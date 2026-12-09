@@ -44,7 +44,7 @@ final class SseTest extends TestCase
         self::assertSame("retry: 0\n\n", $bare->retry(0)->write());
         self::assertSame(
             "retry: 9007199254740991\n\n",
-            $bare->retry(Reconnect::LONGEST_RETRY)->write(),
+            $bare->retry(Reconnect::MOST_RETRY)->write(),
         );
     }
 
@@ -57,13 +57,13 @@ final class SseTest extends TestCase
         yield 'a name with a line feed' => [static fn() => new Frame()->name("a\nb"), Reason::NameBreaksLine];
         yield 'a name with a carriage return' => [static fn() => new Frame()->name("a\rb"), Reason::NameBreaksLine];
         yield 'a retry past the longest' => [
-            static fn() => new Frame()->retry(Reconnect::LONGEST_RETRY + 1), Reason::RetryTooLong,
+            static fn() => new Frame()->retry(Reconnect::MOST_RETRY + 1), Reason::RetryTooLong,
         ];
         yield 'a kept id with a line feed' => [static fn() => Reconnect::resuming("a\nb"), Reason::IdBreaksLine];
         yield 'a kept id with a carriage return' => [static fn() => Reconnect::resuming("a\rb"), Reason::IdBreaksLine];
         yield 'a kept id with NUL' => [static fn() => Reconnect::resuming("a\0b"), Reason::IdHoldsNull];
         yield 'a kept wait past the longest' => [
-            static fn() => new Reconnect()->withRetry(Reconnect::LONGEST_RETRY + 1), Reason::RetryTooLong,
+            static fn() => new Reconnect()->withRetry(Reconnect::MOST_RETRY + 1), Reason::RetryTooLong,
         ];
     }
 
@@ -127,7 +127,7 @@ final class SseTest extends TestCase
         self::assertSame('42', $kept->lastEventId());
         self::assertSame(1500, $kept->retry());
         self::assertSame(1500, $kept->wait(3000));
-        self::assertSame(Reconnect::LONGEST_RETRY, new Reconnect()->withRetry(Reconnect::LONGEST_RETRY)->retry());
+        self::assertSame(Reconnect::MOST_RETRY, new Reconnect()->withRetry(Reconnect::MOST_RETRY)->retry());
     }
 
     public function testAResumedParserCarriesTheIdAndTheWait(): void

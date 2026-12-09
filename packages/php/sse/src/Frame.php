@@ -104,7 +104,7 @@ final class Frame implements Stringable
      * The same frame, asking the client to wait `milliseconds` before it reconnects.
      *
      * @throws SseError {@see Reason::RetryTooLong} where it is longer than
-     *                  {@see Reconnect::LONGEST_RETRY}, which a reader ignores
+     *                  {@see Reconnect::MOST_RETRY}, which a reader ignores
      * @throws InvalidArgumentException where it is negative
      */
     public function retry(int $milliseconds): self
