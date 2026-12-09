@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\ActivityPub;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\ActivityPub\Internal\Base64;
 use Lunarlight\ActivityPub\Internal\Date;
 use Lunarlight\Bytes\Pcre;
@@ -159,7 +160,7 @@ final readonly class Presented
         array $headers,
         int $now,
     ): void {
-        if (!array_all($covered, $this->covers(...))) {
+        if (!Lists::all($covered, $this->covers(...))) {
             throw self::refusal('uncovered');
         }
         $created = $this->created[1] ?? null;
@@ -218,7 +219,7 @@ final readonly class Presented
         $created = self::stamp($parameters['created'] ?? null);
         $expires = self::stamp($parameters['expires'] ?? null);
         $unnamed = $created === null ? 'date' : '(created)';
-        $names = array_values(array_filter(
+        $names = array_values(Lists::filter(
             explode(' ', $parameters['headers'] ?? $unnamed),
             static fn(#[SensitiveParameter] string $one): bool => $one !== '',
         ));
@@ -275,7 +276,7 @@ final readonly class Presented
      *
      * @return ?array<string, string>
      */
-    private static function parametersOf(string $header): ?array
+    private static function parametersOf(#[SensitiveParameter] string $header): ?array
     {
         $found = [];
         $rest = trim($header, " \t");
@@ -448,7 +449,7 @@ final readonly class Presented
      */
     private static function joined(#[SensitiveParameter] array $headers, string $name): string
     {
-        $values = array_map(
+        $values = Lists::map(
             static fn(#[SensitiveParameter] string $value): string => self::unfolded(trim($value, " \t")),
             self::all($headers, $name),
         );
