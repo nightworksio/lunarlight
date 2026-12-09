@@ -435,3 +435,33 @@ fn a_path_is_the_keys_that_lead_to_a_field_in_order() {
     assert!(!field.is(&["a"]));
     assert!(!field.is(&["a", "b", "c"]));
 }
+
+#[test]
+fn a_field_prints_where_it_is_and_never_what_it_says() {
+    let text = "---\napi:\n  token: hunter2\nnote: |\n  hunter3\n---\n";
+    let toml = "+++\n[api]\nsecret = 'hunter4'\n+++\n";
+    let mut fields = front(text)
+        .fields(text, Limits::default())
+        .expect("it is read");
+    fields.extend(
+        front(toml)
+            .fields(toml, Limits::default())
+            .expect("it is read"),
+    );
+    let printed: Vec<String> = fields.iter().map(|field| format!("{field:?}")).collect();
+    assert_eq!(
+        printed,
+        [
+            "Field { keys: 2, style: Plain, at: 18..25, .. }",
+            "Field { keys: 1, style: Literal, at: 32..43, .. }",
+            "Field { keys: 2, style: LiteralString, at: 19..28, .. }",
+        ]
+    );
+    for field in &fields {
+        for shown in [format!("{field:?}"), format!("{field:#?}")] {
+            for secret in ["hunter", "api", "token", "note", "secret"] {
+                assert!(!shown.contains(secret), "{shown} shows {secret}");
+            }
+        }
+    }
+}

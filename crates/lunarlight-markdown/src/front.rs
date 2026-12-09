@@ -12,6 +12,7 @@ mod toml;
 mod write;
 mod yaml;
 
+use std::fmt;
 use std::ops::Range;
 
 use lunarlight_lines::Ends;
@@ -78,7 +79,7 @@ pub(crate) enum Layout {
 }
 
 /// A text value of the front matter.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Field {
     path: Vec<String>,
     value: String,
@@ -122,6 +123,19 @@ impl Field {
     /// Whether the keys that lead to the value are `path`.
     fn is(&self, path: &[&str]) -> bool {
         self.path.len() == path.len() && self.path.iter().zip(path).all(|(key, named)| key == named)
+    }
+}
+
+impl fmt::Debug for Field {
+    /// How many keys lead to it, how it is written and where, and not what
+    /// it says: front matter may hold a credential, as a site's settings
+    /// do.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Field")
+            .field("keys", &self.path.len())
+            .field("style", &self.style())
+            .field("at", &self.at)
+            .finish_non_exhaustive()
     }
 }
 
