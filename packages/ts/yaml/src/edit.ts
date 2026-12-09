@@ -407,11 +407,18 @@ function own(chars: readonly string[], start: number): number {
     }
 }
 
-/** The column of character `at`: how many characters stand before it on its line. */
+/**
+ * The column of character `at`: how many characters stand before it on its line, past a byte order
+ * mark that starts the line, which is no part of it to the parser.
+ */
 function column(chars: readonly string[], at: number): number {
     let line = at;
     while (line > 0 && chars[line - 1] !== '\n' && chars[line - 1] !== '\r') {
         line--;
+    }
+    // What `at` names is a key or a dash, never a mark.
+    while (chars[line] === '\uFEFF') {
+        line++;
     }
     return at - line;
 }
