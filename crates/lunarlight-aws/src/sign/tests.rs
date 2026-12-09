@@ -1,4 +1,5 @@
 use lunarlight_http::Method;
+use lunarlight_testkit::exchange::header;
 
 use super::*;
 
@@ -29,11 +30,6 @@ fn then() -> Timestamp {
 
 fn request(method: Method, url: &str) -> Request {
     Request::new(method, SecretText::plain(url))
-}
-
-fn header(request: &Request, name: &str) -> Option<String> {
-    let value = request.headers.get(name)?;
-    Some(value.expose().to_string())
 }
 
 /// The part of every `Authorization` of AWS's test suite before its signed
