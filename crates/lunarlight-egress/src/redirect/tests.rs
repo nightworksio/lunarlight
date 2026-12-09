@@ -1,3 +1,5 @@
+use lunarlight_secret::{Secret, SecretText};
+
 use super::*;
 
 const HERE: &str = "https://api.example/a/b";

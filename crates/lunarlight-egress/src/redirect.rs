@@ -1,11 +1,10 @@
 //! Where a redirect leads, and what may be taken there.
 
+use lunarlight_http::base::led;
 use lunarlight_http::{Headers, Method, Request, Response};
-use lunarlight_secret::{Secret, SecretText, Segment};
-use url::Url;
+use lunarlight_secret::Segment;
 
 use crate::destination::Destination;
-use crate::origins;
 
 /// The headers taken to another origin.
 ///
@@ -37,23 +36,13 @@ pub(crate) fn next(request: &Request, response: &Response) -> Option<Request> {
         taken(&request.headers)
     };
     Some(Request {
-        url: led(&to),
+        // Shown by its origin, since a service signs what it redirects to.
+        url: led(to.as_str()),
         headers,
         // Checked for the host before this one, and no use for the next.
         addresses: None,
         ..request.clone()
     })
-}
-
-/// The URL a service answered with: its scheme, host and port shown, so that
-/// an error says where it led, and the rest held as a secret, because a
-/// service signs what it redirects to.
-fn led(to: &Url) -> SecretText {
-    let shown = origins::of(to).and_then(|origin| {
-        let rest = to.as_str().strip_prefix(&origin)?;
-        Some(SecretText::plain(origin).then_secret(Secret::new(rest)))
-    });
-    shown.unwrap_or_else(|| SecretText::secret(Secret::new(to.as_str())))
 }
 
 /// The headers another origin may be sent: those on the list that hold no
