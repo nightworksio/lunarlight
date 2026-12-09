@@ -96,7 +96,7 @@ final class JwsTest extends TestCase
         }
         $three = json_encode(['keys' => array_fill(0, 3, ['kty' => 'oct', 'k' => self::K])], JSON_THROW_ON_ERROR);
         self::assertCount(3, JwkSet::read($three)->keys());
-        self::assertSame($three, JwkSet::read($three)->json());
+        self::assertSame($three, JwkSet::read($three)->exposeJson());
         self::assertSame('too_large', self::why(static fn(): JwkSet => JwkSet::read($three, \strlen($three), 2)));
         self::assertSame('too_large', self::why(static fn(): JwkSet => JwkSet::read($three, \strlen($three) - 1)));
         self::assertCount(3, JwkSet::read($three, \strlen($three), 3)->keys());
@@ -136,7 +136,7 @@ final class JwsTest extends TestCase
         foreach ([var_export($set, true), print_r((array) $set, true), print_r($set, true)] as $shown) {
             self::assertStringNotContainsString('TOP-SECRET', $shown);
         }
-        self::assertStringContainsString('TOP-SECRET', $set->json());
+        self::assertStringContainsString('TOP-SECRET', $set->exposeJson());
         try {
             serialize($set);
             self::fail('it was serialised');

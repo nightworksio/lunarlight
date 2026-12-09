@@ -115,8 +115,11 @@ final readonly class JwkSet
         return \in_array($id, $this->skipped, true);
     }
 
-    /** @internal The text the set was read from, which the extension reads again. */
-    public function json(): string
+    /**
+     * The text the set was read from, which an extension that carries the keys' reader reads again.
+     * A set may hold private keys, so its text leaves only through a method whose name says it does.
+     */
+    public function exposeJson(): string
     {
         /** @var string */
         return $this->json->getValue();
