@@ -185,4 +185,20 @@ final class BaseTest extends TestCase
 
         return null;
     }
+
+    public function testAPortIs16BitsWithAnyZerosBeforeIt(): void
+    {
+        foreach (['0', '65535', '065535', '0000000000000000000080', '00'] as $port) {
+            self::assertSame('/v1', Base::new("https://api.example:{$port}/v1", Plain::Refused)->path(), $port);
+        }
+        foreach (['65536', '99999', '100000', '4294967297', str_repeat('9', 40)] as $port) {
+            self::assertNull(Base::originOf("https://api.example:{$port}/"), $port);
+            try {
+                Base::new("https://api.example:{$port}/v1", Plain::Refused);
+                self::fail("{$port} was taken");
+            } catch (BaseError $refused) {
+                self::assertSame('host', $refused->kind, $port);
+            }
+        }
+    }
 }

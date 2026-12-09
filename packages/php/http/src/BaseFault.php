@@ -30,7 +30,7 @@ enum BaseFault: string
             self::Scheme => 'the URL is neither https nor http',
             self::Plain => 'the URL is plain http to a host it may not be sent to',
             self::Login => 'the URL has a login in it',
-            self::Host => 'the URL has no host, or a port that is not a number',
+            self::Host => 'the URL has no host, or a port that is not a number up to 65535',
             self::Query => 'the URL has a query',
             self::Fragment => 'the URL has a fragment',
         };

@@ -183,7 +183,8 @@ final readonly class Base implements Stringable
     }
 
     /**
-     * The host of `authority` and its port, where it has a host and any port is digits.
+     * The host of `authority` and its port, where it has a host and any port is digits that name a
+     * port: 65535 at most, with any zeros before.
      *
      * @return ?array{string, ?string}
      */
@@ -208,7 +209,11 @@ final readonly class Base implements Stringable
             $host = $parts[0];
             $port = $parts[1] ?? null;
         }
-        $digits = $port === null || ($port !== '' && strspn($port, '0123456789') === \strlen($port));
+        // A port is 16 bits; its digits are counted before any is read as a number, so a long run of
+        // them is refused without overflow.
+        $significant = $port === null ? '' : ltrim($port, '0');
+        $digits = $port === null || ($port !== '' && strspn($port, '0123456789') === \strlen($port)
+            && \strlen($significant) <= 5 && (int) $significant <= 65_535);
 
         return $host !== '' && $host !== '[]' && $digits ? [$host, $port] : null;
     }
