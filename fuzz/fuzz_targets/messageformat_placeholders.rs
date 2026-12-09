@@ -8,9 +8,11 @@
 //! in the order of their first byte, each within the text and either after
 //! the ones before it or within one that holds it, and each read alone from
 //! its own bytes is the same placeholder again: the first of that slice,
-//! over the whole of it, with its kind, format and conversion. An ICU `#`,
-//! which means a number only within a plural, is the one that is not read
-//! alone. The placeholders of a text compared with themselves differ in
+//! over the whole of it, with its kind, format and conversion. What is not
+//! read alone is what means something only where it stands: an ICU `#`,
+//! within a plural; a star of the `printf` family, within its conversion;
+//! and a placeholder of an MF2 message with declarations, which say what it
+//! reads. The placeholders of a text compared with themselves differ in
 //! nothing, and compared with those of another text of the same syntax give
 //! each mismatch a place within the text it is about.
 
@@ -85,7 +87,10 @@ fn held(style: Style, text: &str, found: &[Placeholder]) {
         ends.push(span.end);
 
         let written = &text[span];
-        if style == Style::Icu && written == "#" {
+        let star = matches!(style, Style::Printf | Style::Apple | Style::PythonPercent)
+            && written.starts_with('*');
+        let declared = style == Style::Mf2 && text.trim_start().starts_with('.');
+        if (style == Style::Icu && written == "#") || star || declared {
             continue;
         }
         let again = style.find(written).expect("a placeholder reads alone");
