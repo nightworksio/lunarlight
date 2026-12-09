@@ -6,8 +6,29 @@ import type { Limits } from './limits.ts';
 import { lineEnd, linesOf, removedFrom } from './lines.ts';
 import { escaped, escapedKey, IniValue, unescaped, unescapedKey } from './qt.ts';
 
-/** What Qt trims from a key and a section's name. */
-const BLANK = /^[ \t\n\v\f\r]+|[ \t\n\v\f\r]+$/gu;
+/** A character Qt trims from a key and a section's name. */
+const BLANK = /[ \t\n\v\f\r]/u;
+
+/**
+ * `text` without the characters `one` matches at its edges, a character at a time from each end,
+ * where a pattern anchored at the end would be tried again from every character of a long run.
+ */
+function trimmed(text: string, one: RegExp): string {
+    let start = 0;
+    while (one.test(text.charAt(start))) {
+        start += 1;
+    }
+    return trimmedEnd(text.slice(start), one);
+}
+
+/** `text` without the characters `one` matches at its end, read as {@link trimmed} reads them. */
+function trimmedEnd(text: string, one: RegExp): string {
+    let end = text.length;
+    while (one.test(text.charAt(end - 1))) {
+        end -= 1;
+    }
+    return text.slice(0, end);
+}
 
 /** A section's header: its name, `undefined` for `General`, and where the line after it starts. */
 interface Header {
@@ -56,7 +77,7 @@ export class Ini {
             const body = text.slice(start, end);
             if (body.startsWith('[')) {
                 const close = body.indexOf(']');
-                const name = body.slice(1, close < 0 ? undefined : close).replace(BLANK, '');
+                const name = trimmed(body.slice(1, close < 0 ? undefined : close), BLANK);
                 this.#headers.push({ name: section(name), end: afterLine(text, end) });
                 continue;
             }
@@ -201,10 +222,7 @@ export class Ini {
         if (first === undefined) {
             return undefined;
         }
-        return lineStart(
-            this.#text,
-            this.#text.slice(0, first.end).replace(/[\r\n]+$/u, '').length,
-        );
+        return lineStart(this.#text, trimmedEnd(this.#text.slice(0, first.end), /[\r\n]/u).length);
     }
 
     /** What a new setting of `section` writes between its key and its value. */
@@ -315,7 +333,7 @@ function entry(
     header: number | undefined,
 ): Entry | undefined {
     const before = text.slice(start, equals);
-    const key = before.replace(BLANK, '');
+    const key = trimmed(before, BLANK);
     if (key === '') {
         return undefined;
     }
@@ -326,9 +344,9 @@ function entry(
         key: unescapedKey(key),
         value: unescaped(after),
         start: lineStart(text, start),
-        keyEnd: start + before.replace(/[ \t\n\v\f\r]+$/u, '').length,
+        keyEnd: start + trimmedEnd(before, BLANK).length,
         raw,
-        rawEnd: Math.max(raw, equals + 1 + after.replace(/[ \t]+$/u, '').length),
+        rawEnd: Math.max(raw, equals + 1 + trimmedEnd(after, /[ \t]/u).length),
         end: afterLine(text, end),
     };
 }
