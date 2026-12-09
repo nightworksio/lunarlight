@@ -94,4 +94,9 @@ fn limits_stay_within_their_bounds() {
         (1, 1, 0)
     );
     assert_eq!(limits.depth(1_000).depth_read(), MOST_DEPTH_SET);
+    assert_eq!(limits.check_steps(), crate::MOST_STEPS);
+    assert_eq!(
+        (limits.steps(0).check_steps(), limits.steps(9).check_steps()),
+        (1, 9)
+    );
 }

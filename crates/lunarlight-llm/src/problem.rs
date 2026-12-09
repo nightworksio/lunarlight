@@ -79,6 +79,11 @@ impl Explain for Error {
                 PAID,
                 "Ask again, or ask a provider that holds the answer to the schema strictly.",
             ),
+            Kind::TooCostly => (
+                "The model wrote an answer that takes longer to check against the schema than is taken.",
+                PAID,
+                "Give the check more steps, or give the schema fewer unions to try each value against.",
+            ),
             Kind::Unanswered(_) => (
                 "The provider did not answer.",
                 "The request may or may not have reached it.",
@@ -124,6 +129,10 @@ mod tests {
             (Kind::Refused, "The model declined"),
             (Kind::CutOff, "The answer was cut off"),
             (Kind::OffSchema, "The model wrote an answer"),
+            (
+                Kind::TooCostly,
+                "The model wrote an answer that takes longer",
+            ),
             (
                 Kind::Unanswered(UnansweredKind::TimedOut),
                 "The provider did not answer",

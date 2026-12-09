@@ -5,6 +5,7 @@ use lunarlight_http::{Base, Plain};
 use lunarlight_secret::Secret;
 
 use crate::error::{Error, Kind};
+use crate::schema::MOST_STEPS;
 
 /// Anthropic's API. Anthropic's models on Microsoft Foundry and on Claude
 /// Platform on AWS answer the same Messages API at a base of their own.
@@ -153,6 +154,7 @@ pub struct Limits {
     answer: usize,
     depth: usize,
     excerpt: usize,
+    steps: usize,
 }
 
 impl Default for Limits {
@@ -161,6 +163,7 @@ impl Default for Limits {
             answer: MOST_ANSWER,
             depth: MOST_DEPTH,
             excerpt: MOST_EXCERPT,
+            steps: MOST_STEPS,
         }
     }
 }
@@ -193,6 +196,23 @@ impl Limits {
             excerpt: characters,
             ..self
         }
+    }
+
+    /// The same limits, checking an answer against its schema in at most
+    /// `steps`, and at least one: a step for each value each time it is
+    /// checked against a schema.
+    #[must_use]
+    pub fn steps(self, steps: usize) -> Self {
+        Self {
+            steps: steps.max(1),
+            ..self
+        }
+    }
+
+    /// The most steps a check of an answer against its schema takes.
+    #[must_use]
+    pub const fn check_steps(&self) -> usize {
+        self.steps
     }
 
     /// The most bytes of an answer read.

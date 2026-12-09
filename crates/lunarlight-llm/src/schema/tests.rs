@@ -420,3 +420,101 @@ fn a_key_the_model_wrote_is_never_part_of_a_place() {
     let error = schema.check(&json!({ "a": "b", long: 1 })).unwrap_err();
     assert!(error.to_string().len() < 200);
 }
+
+/// A schema whose `$defs` are `depth` unions of `width` members, each
+/// member but the last a string of another value and the last the next
+/// union, so a value is tried against `width` to the `depth` schemas.
+fn unions(width: usize, depth: usize) -> Value {
+    let mut defs = Map::new();
+    for level in 0..depth {
+        let members: Vec<Value> = (0..width)
+            .map(|member| {
+                if member.saturating_add(1) == width && level.saturating_add(1) < depth {
+                    json!({ "$ref": format!("#/$defs/u{}", level.saturating_add(1)) })
+                } else {
+                    json!({ "type": "string", "enum": [format!("v{level}-{member}")] })
+                }
+            })
+            .collect();
+        defs.insert(format!("u{level}"), json!({ "anyOf": members }));
+    }
+    let mut schema = object(json!({ "a": { "$ref": "#/$defs/u0" } }));
+    schema["$defs"] = Value::Object(defs);
+    schema
+}
+
+#[test]
+fn unions_that_multiply_through_references_are_refused() {
+    // Each member that is the next union tries the value against all of
+    // its own: width, then width + width - 1, and so on.
+    assert!(
+        Schema::new(unions(6, 8)).is_ok(),
+        "a chain adds, it does not multiply"
+    );
+    let mut fan = object(json!({ "a": { "$ref": "#/$defs/u0" } }));
+    let mut defs = Map::new();
+    for level in 0_usize..8 {
+        let next = if level == 7 {
+            json!({ "type": "string" })
+        } else {
+            json!({ "$ref": format!("#/$defs/u{}", level.saturating_add(1)) })
+        };
+        defs.insert(format!("u{level}"), json!({ "anyOf": vec![next; 6] }));
+    }
+    fan["$defs"] = Value::Object(defs);
+    let error = Schema::new(fan).unwrap_err();
+    assert_eq!(error.reason(), Kind::BadSchema);
+    assert_eq!(error.keyword(), Some("anyOf"));
+    let mut wide =
+        object(json!({ "a": { "anyOf": vec![json!({ "type": "string" }); MOST_TRIALS] } }));
+    assert!(Schema::new(wide.clone()).is_ok());
+    wide["properties"]["a"]["anyOf"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({ "type": "boolean" }));
+    assert_eq!(
+        refused_at(wide),
+        ("/properties/a".to_owned(), "anyOf".to_owned())
+    );
+}
+
+#[test]
+fn a_check_takes_no_more_steps_than_it_has() {
+    // Every value of an answer, at every count of steps: a check that
+    // passes within some steps passes within more, gives the same answer as
+    // one with every step, and one with too few is too costly, never off
+    // the schema at a place it did not reach.
+    let schema = Schema::new(object(json!({
+        "items": { "type": "array", "items": { "anyOf": [{ "type": "string" }, { "type": "integer" }] } }
+    })))
+    .unwrap();
+    for count in 0..12 {
+        let mut items: Vec<Value> = (0..count).map(|index| json!(index)).collect();
+        if count % 3 == 2 {
+            items.push(json!(true));
+        }
+        let answer = json!({ "items": items });
+        let whole = schema.check(&answer).map_err(|error| error.reason());
+        let mut passed = false;
+        for steps in 1..64 {
+            let bounded = schema
+                .check_within(&answer, steps)
+                .map_err(|error| error.reason());
+            if bounded == Err(Kind::TooCostly) {
+                assert!(!passed, "{count} values passed in fewer than {steps} steps");
+            } else {
+                passed = true;
+                assert_eq!(bounded, whole, "{count} values in {steps} steps");
+            }
+        }
+        assert!(passed, "{count} values take fewer than 64 steps");
+    }
+    let long: Vec<Value> = (0..1_000).map(|index| json!(index)).collect();
+    assert_eq!(
+        schema
+            .check_within(&json!({ "items": long }), 500)
+            .unwrap_err()
+            .reason(),
+        Kind::TooCostly
+    );
+}

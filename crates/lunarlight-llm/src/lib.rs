@@ -114,5 +114,5 @@ pub use error::{Error, Kind};
 pub use lunarlight_http::{Flow, Step, run};
 pub use schema::{
     DEFAULT_NAME, MOST_ENUM, MOST_NAME, MOST_NESTING, MOST_PROPERTIES, MOST_SCHEMA_DEPTH,
-    MOST_UNIONS, Schema,
+    MOST_STEPS, MOST_TRIALS, MOST_UNIONS, Schema,
 };

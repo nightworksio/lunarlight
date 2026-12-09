@@ -40,6 +40,7 @@ mod runner {
         answer: Option<usize>,
         depth: Option<usize>,
         excerpt: Option<usize>,
+        steps: Option<usize>,
     }
 
     #[derive(Deserialize)]
@@ -196,6 +197,9 @@ mod runner {
             }
             if let Some(excerpt) = bounds.excerpt {
                 limits = limits.excerpt(excerpt);
+            }
+            if let Some(steps) = bounds.steps {
+                limits = limits.steps(steps);
             }
             api = api.limits(limits);
         }

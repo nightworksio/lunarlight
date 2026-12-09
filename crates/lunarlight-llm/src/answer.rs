@@ -99,8 +99,10 @@ impl Said {
     ///
     /// [`Kind::TooDeep`] where the JSON nests deeper than is read,
     /// [`Kind::NotJson`] where the text is not one JSON value or holds a key
-    /// twice, and [`Kind::OffSchema`] where it does not meet the schema, each
-    /// quoting the start of the text and keeping the usage.
+    /// twice, [`Kind::OffSchema`] where it does not meet the schema, and
+    /// [`Kind::TooCostly`] where checking it takes more steps than the
+    /// limits take, each quoting the start of the text and keeping the
+    /// usage.
     pub(crate) fn answer(self, schema: &Schema, limits: &Limits) -> Result<Answer, Error> {
         let text = self.text.as_deref().unwrap_or_default();
         let refused = |kind| {
@@ -114,12 +116,12 @@ impl Said {
                 _ => Kind::NotJson,
             })
         })?;
-        if let Err(off) = schema.check(&value) {
-            let (at, keyword) = (
-                off.at().unwrap_or_default(),
-                off.keyword().unwrap_or_default(),
-            );
-            return Err(refused(Kind::OffSchema).placed(at.to_owned(), keyword));
+        if let Err(off) = schema.check_within(&value, limits.check_steps()) {
+            let refusal = refused(off.reason());
+            return Err(match (off.at(), off.keyword()) {
+                (Some(at), Some(keyword)) => refusal.placed(at.to_owned(), keyword),
+                _ => refusal,
+            });
         }
         Ok(Answer {
             value,

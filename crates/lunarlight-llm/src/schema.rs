@@ -31,7 +31,8 @@
 //!   each other, [`MOST_SCHEMA_DEPTH`] schemas, a reference followed, at
 //!   most [`MOST_PROPERTIES`] properties are written, [`MOST_UNIONS`] types
 //!   that are an `anyOf` or a pair with `null`, and [`MOST_ENUM`] values of
-//!   an `enum` in all.
+//!   an `enum` in all, and a value is checked against at most
+//!   [`MOST_TRIALS`] of the schemas its unions offer.
 //!
 //! Formats, patterns and bounds on numbers, lengths and items are not in
 //! it: each provider enforces another part of them, or none, and a schema
@@ -61,8 +62,10 @@ pub const MOST_NAME: usize = 64;
 pub const MOST_NESTING: usize = 10;
 
 /// The most schemas within each other, each reference followed counted
-/// with the schema it names. It bounds every walk over a schema and over
-/// an answer checked against it.
+/// with the schema it names. It bounds how deep a walk over a schema, and
+/// over an answer checked against it, recurses; how long a check takes is
+/// bounded by [`MOST_TRIALS`] and the steps the
+/// [`Limits`](crate::Limits) take.
 pub const MOST_SCHEMA_DEPTH: usize = 32;
 
 /// The most properties written in a schema, in all its objects: `OpenAI`'s
@@ -76,6 +79,18 @@ pub const MOST_UNIONS: usize = 16;
 /// The most values of every `enum` in a schema together: `OpenAI`'s strict
 /// mode takes no more.
 pub const MOST_ENUM: usize = 1_000;
+
+/// The most schemas one value of an answer may be checked against, each
+/// member of each union tried, through every reference. [`MOST_UNIONS`]
+/// counts a union once wherever it is used, so unions that name each
+/// other through `$defs` would try a value against the product of their
+/// widths, and a check would take longer than any answer is worth.
+pub const MOST_TRIALS: usize = 256;
+
+/// The most steps a check takes by default, a step for each value of the
+/// answer each time it is checked against a schema: an answer as long as
+/// is read, against a schema of a few unions, takes fewer.
+pub const MOST_STEPS: usize = 1 << 22;
 
 /// Where a reference may point: a schema the root names under `$defs`.
 const DEFS: &str = "#/$defs/";
@@ -179,10 +194,26 @@ impl Schema {
     /// meet: `type`, `enum`, `required`, `additionalProperties` or `anyOf`.
     /// The place is made of the schema's property names and the indexes of
     /// arrays, never of a key the answer wrote: a property the schema does
-    /// not name is refused at the object that holds it.
+    /// not name is refused at the object that holds it. [`Kind::TooCostly`]
+    /// where the check takes more than [`MOST_STEPS`].
     pub fn check(&self, answer: &Value) -> Result<(), Error> {
-        meets(&self.value, &self.value, answer, Pointer::root())
-            .map_err(|(at, keyword)| Error::new(Kind::OffSchema).placed(at.to_string(), keyword))
+        self.check_within(answer, MOST_STEPS)
+    }
+
+    /// Whether `answer` meets the schema, checked in at most `steps`.
+    pub(crate) fn check_within(&self, answer: &Value, steps: usize) -> Result<(), Error> {
+        let mut check = Check {
+            root: &self.value,
+            steps,
+        };
+        check
+            .meets(&self.value, answer, Pointer::root())
+            .map_err(|miss| match miss {
+                Miss::Off(at, keyword) => {
+                    Error::new(Kind::OffSchema).placed(at.to_string(), keyword)
+                }
+                Miss::Costly => Error::new(Kind::TooCostly),
+            })
     }
 }
 
@@ -236,19 +267,22 @@ fn typed(value: &Value) -> Option<Typed<'_>> {
 }
 
 /// How tall a schema is, its references followed: in schemas, and in
-/// objects.
+/// objects; and the most schemas a value below it is checked against.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 struct Height {
     schemas: usize,
     objects: usize,
+    trials: usize,
 }
 
 impl Height {
-    /// The height of a schema that holds schemas of `below`.
+    /// The height of a schema that holds schemas of `below`, against which
+    /// a value is tried once.
     fn above(below: Self, object: bool) -> Self {
         Self {
             schemas: below.schemas.saturating_add(1),
             objects: below.objects.saturating_add(usize::from(object)),
+            trials: below.trials.max(1),
         }
     }
 
@@ -257,6 +291,7 @@ impl Height {
         Self {
             schemas: self.schemas.max(other.schemas),
             objects: self.objects.max(other.objects),
+            trials: self.trials.max(other.trials),
         }
     }
 }
@@ -421,11 +456,22 @@ impl<'s> Walk<'s> {
         self.count_union(at, "anyOf")?;
         let inner = Height::above(outer, false);
         let mut below = Height::default();
+        // A value is tried against each member in turn, so the trials of
+        // the members add up, and a union of unions multiplies them.
+        let mut trials: usize = 0;
         for (index, member) in members.iter().enumerate() {
             let place = at.clone().child("anyOf").child(index.to_string());
-            below = below.max(self.node(member, &place, inner)?);
+            let height = self.node(member, &place, inner)?;
+            below = below.max(height);
+            trials = trials.saturating_add(height.trials);
         }
-        Ok(Height::above(below, false))
+        if trials > MOST_TRIALS {
+            return Err(refused(at, "anyOf"));
+        }
+        Ok(Height {
+            trials,
+            ..Height::above(below, false)
+        })
     }
 
     /// Counts one union, refused past [`MOST_UNIONS`].
@@ -543,63 +589,107 @@ impl<'s> Walk<'s> {
     }
 }
 
-/// Whether `value`, at `at` in an answer, meets `schema`, a part of the
-/// valid schema `root`; the first place that does not, and the keyword it
-/// does not meet.
-///
-/// It recurses once for each schema within another, which the schema's
-/// walk bounds by [`MOST_SCHEMA_DEPTH`].
-fn meets(
-    root: &Value,
-    schema: &Value,
-    value: &Value,
-    at: Pointer,
-) -> Result<(), (Pointer, &'static str)> {
-    if let Some(target) = schema.get("$ref").and_then(Value::as_str) {
-        let def = target
-            .strip_prefix(DEFS)
-            .and_then(|name| root.get("$defs")?.get(name));
-        return match def {
-            Some(def) => meets(root, def, value, at),
-            None => Err((at, "$ref")),
-        };
-    }
-    if let Some(Value::Array(members)) = schema.get("anyOf") {
-        let met = members
-            .iter()
-            .any(|member| meets(root, member, value, at.clone()).is_ok());
-        return if met { Ok(()) } else { Err((at, "anyOf")) };
-    }
-    let Some(typed) = schema.get("type").and_then(typed) else {
-        return Err((at, "type"));
-    };
-    if let Some(Value::Array(listed)) = schema.get("enum")
-        && !listed.contains(value)
-    {
-        return Err((at, "enum"));
-    }
-    if value.is_null() && typed.nullable {
-        return Ok(());
-    }
-    match (typed.base, value) {
-        ("object", Value::Object(members)) => object_meets(root, schema, members, at),
-        ("array", Value::Array(items)) => {
-            let items_schema = schema.get("items").unwrap_or(&Value::Null);
-            for (index, item) in items.iter().enumerate() {
-                meets(
-                    root,
-                    items_schema,
-                    item,
-                    at.clone().child(index.to_string()),
-                )?;
-            }
-            Ok(())
+/// Why an answer does not pass a check: a place that does not meet the
+/// schema and the keyword it does not meet, or a check that took every
+/// step it had.
+enum Miss {
+    Off(Pointer, &'static str),
+    Costly,
+}
+
+/// A check of an answer against the valid schema `root`, with the steps it
+/// has left.
+struct Check<'r> {
+    root: &'r Value,
+    steps: usize,
+}
+
+impl Check<'_> {
+    /// Whether `value`, at `at` in an answer, meets `schema`, a part of the
+    /// root; the first place that does not, and the keyword it does not
+    /// meet.
+    ///
+    /// It recurses once for each schema within another, which the schema's
+    /// walk bounds by [`MOST_SCHEMA_DEPTH`], and takes a step each time,
+    /// which the steps it has bound however the unions multiply.
+    fn meets(&mut self, schema: &Value, value: &Value, at: Pointer) -> Result<(), Miss> {
+        self.steps = self.steps.checked_sub(1).ok_or(Miss::Costly)?;
+        let root = self.root;
+        if let Some(target) = schema.get("$ref").and_then(Value::as_str) {
+            let def = target
+                .strip_prefix(DEFS)
+                .and_then(|name| root.get("$defs")?.get(name));
+            return match def {
+                Some(def) => self.meets(def, value, at),
+                None => Err(Miss::Off(at, "$ref")),
+            };
         }
-        ("string", Value::String(_))
-        | ("boolean", Value::Bool(_))
-        | ("number", Value::Number(_)) => Ok(()),
-        ("integer", Value::Number(number)) if whole(number) => Ok(()),
-        _ => Err((at, "type")),
+        if let Some(Value::Array(members)) = schema.get("anyOf") {
+            for member in members {
+                match self.meets(member, value, at.clone()) {
+                    Ok(()) => return Ok(()),
+                    Err(Miss::Costly) => return Err(Miss::Costly),
+                    Err(Miss::Off(..)) => {}
+                }
+            }
+            return Err(Miss::Off(at, "anyOf"));
+        }
+        let Some(typed) = schema.get("type").and_then(typed) else {
+            return Err(Miss::Off(at, "type"));
+        };
+        if let Some(Value::Array(listed)) = schema.get("enum")
+            && !listed.contains(value)
+        {
+            return Err(Miss::Off(at, "enum"));
+        }
+        if value.is_null() && typed.nullable {
+            return Ok(());
+        }
+        match (typed.base, value) {
+            ("object", Value::Object(members)) => self.object(schema, members, at),
+            ("array", Value::Array(items)) => {
+                let items_schema = schema.get("items").unwrap_or(&Value::Null);
+                for (index, item) in items.iter().enumerate() {
+                    self.meets(items_schema, item, at.clone().child(index.to_string()))?;
+                }
+                Ok(())
+            }
+            ("string", Value::String(_))
+            | ("boolean", Value::Bool(_))
+            | ("number", Value::Number(_)) => Ok(()),
+            ("integer", Value::Number(number)) if whole(number) => Ok(()),
+            _ => Err(Miss::Off(at, "type")),
+        }
+    }
+
+    /// Whether `members`, an object at `at`, meets the object `schema`:
+    /// every property there, no other, and each meeting its own schema.
+    ///
+    /// A property the schema does not name is refused at the object, never
+    /// by its key: the key is what the model wrote, and may be anything, as
+    /// long as anything, so it is never part of a place an error names.
+    fn object(
+        &mut self,
+        schema: &Value,
+        members: &Map<String, Value>,
+        at: Pointer,
+    ) -> Result<(), Miss> {
+        let empty = Map::new();
+        let properties = schema
+            .get("properties")
+            .and_then(Value::as_object)
+            .unwrap_or(&empty);
+        if let Some(missing) = properties.keys().find(|name| !members.contains_key(*name)) {
+            return Err(Miss::Off(at.child(missing.as_str()), "required"));
+        }
+        if members.keys().any(|name| !properties.contains_key(name)) {
+            return Err(Miss::Off(at, "additionalProperties"));
+        }
+        for (name, property) in properties {
+            let member = members.get(name).unwrap_or(&Value::Null);
+            self.meets(property, member, at.clone().child(name.as_str()))?;
+        }
+        Ok(())
     }
 }
 
@@ -611,36 +701,6 @@ fn whole(number: &serde_json::Number) -> bool {
         || number
             .as_f64()
             .is_some_and(|float| float.is_finite() && float.fract() == 0.0)
-}
-
-/// Whether `members`, an object at `at`, meets the object `schema`: every
-/// property there, no other, and each meeting its own schema.
-///
-/// A property the schema does not name is refused at the object, never by
-/// its key: the key is what the model wrote, and may be anything, as long
-/// as anything, so it is never part of a place an error names.
-fn object_meets(
-    root: &Value,
-    schema: &Value,
-    members: &Map<String, Value>,
-    at: Pointer,
-) -> Result<(), (Pointer, &'static str)> {
-    let empty = Map::new();
-    let properties = schema
-        .get("properties")
-        .and_then(Value::as_object)
-        .unwrap_or(&empty);
-    if let Some(missing) = properties.keys().find(|name| !members.contains_key(*name)) {
-        return Err((at.child(missing.as_str()), "required"));
-    }
-    if members.keys().any(|name| !properties.contains_key(name)) {
-        return Err((at, "additionalProperties"));
-    }
-    for (name, property) in properties {
-        let member = members.get(name).unwrap_or(&Value::Null);
-        meets(root, property, member, at.clone().child(name.as_str()))?;
-    }
-    Ok(())
 }
 
 #[cfg(test)]

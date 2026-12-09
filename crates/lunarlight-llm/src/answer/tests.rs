@@ -104,3 +104,13 @@ fn an_excerpt_withholds_a_credential_before_it_is_cut() {
         crate::MOST_EXCERPT
     );
 }
+
+#[test]
+fn an_answer_too_costly_to_check_keeps_what_it_cost() {
+    let error = said(r#"{"title":"Hi"}"#)
+        .answer(&schema(), &Limits::default().steps(1))
+        .unwrap_err();
+    assert_eq!(error.reason(), Kind::TooCostly);
+    assert_eq!((error.at(), error.keyword()), (None, None));
+    assert_eq!(error.usage().map(|usage| usage.output), Some(4));
+}

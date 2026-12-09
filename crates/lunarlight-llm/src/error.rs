@@ -76,6 +76,10 @@ pub enum Kind {
     NotJson,
     /// What the model wrote is JSON that does not meet the schema.
     OffSchema,
+    /// What the model wrote takes more steps to check against the schema
+    /// than the [`Limits`](crate::Limits) take: an answer longer than its
+    /// schema's unions leave room for.
+    TooCostly,
     /// Nothing answered, as the client's [`UnansweredKind`] says.
     Unanswered(UnansweredKind),
 }
@@ -107,6 +111,7 @@ impl Kind {
             Self::CutOff => "cut_off",
             Self::NotJson => "not_json",
             Self::OffSchema => "off_schema",
+            Self::TooCostly => "too_costly",
             Self::Unanswered(_) => "unanswered",
         }
     }
@@ -156,6 +161,7 @@ impl fmt::Display for Kind {
             Self::CutOff => "the answer was cut off at its most tokens",
             Self::NotJson => "what the model wrote is not one JSON value",
             Self::OffSchema => "what the model wrote does not meet the schema",
+            Self::TooCostly => "what the model wrote takes longer to check than is taken",
             Self::Unanswered(_) => "nothing answered",
         })
     }
