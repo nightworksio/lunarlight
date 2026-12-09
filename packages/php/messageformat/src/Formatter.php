@@ -34,7 +34,9 @@ use ValueError;
  * refuses, and else what the function resolved to: `value` and `text` at least, and
  * `text_error` in place of `text` where it cannot be written, with `options`, `chooses` (the
  * keys of the variants it chooses, best first), `direction` and `errors` where it has them. A
- * number is a {@see Number}. Whatever the callable throws is thrown from `format` once the
+ * number is a {@see Number}. An error it names is any kind but `syntax_error`, which is the
+ * reader's alone, and `too_many_calls`, which is the formatter's: one that names either is
+ * refused with a {@see ValueError}. Whatever the callable throws is thrown from `format` once the
  * message is written. Its names should have a namespace, as in `shop:price`.
  */
 final readonly class Formatter
