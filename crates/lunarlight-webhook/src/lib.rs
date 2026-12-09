@@ -56,6 +56,8 @@ mod scheme;
 mod seen;
 #[cfg(feature = "sign")]
 mod sign;
+#[cfg(test)]
+mod tables;
 pub mod vendors;
 mod verified;
 

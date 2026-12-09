@@ -3,7 +3,9 @@ import { inspect } from 'node:util';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { afterEach, expect, test, vi } from 'vitest';
 
+import { tables } from '../../tools/files.ts';
 import { type Delivery, type Vendor, Refused, vendors, verify } from '../src/index.ts';
+import { KINDS } from '../src/refused.ts';
 
 const body = new TextEncoder().encode('{"id":1}');
 const now = new Date('2027-01-15T08:00:00Z');
@@ -167,6 +169,12 @@ test('a name that is no vendor verifies nothing', async () => {
         );
     }
     expect(vendors).toHaveLength(27);
+});
+
+test('the catalogue and the kinds of refusal are the Rust crate’s', () => {
+    const rust = tables('webhook');
+    expect([...vendors].sort()).toEqual((rust['VENDORS'] as string[]).toSorted());
+    expect(KINDS).toEqual((rust['REFUSALS'] as [string, string][]).map(([kind]) => kind));
 });
 
 test('fields are sorted by their bytes and not by their units', async () => {

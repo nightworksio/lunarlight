@@ -1,0 +1,109 @@
+{
+  "REFUSALS": [
+    [
+      "missing",
+      "the delivery carries no {what}"
+    ],
+    [
+      "repeated",
+      "the delivery carries {what} more than once"
+    ],
+    [
+      "malformed",
+      "the delivery's {what} is not in its form"
+    ],
+    [
+      "wrong_signature",
+      "no key verifies the delivery"
+    ],
+    [
+      "outside_tolerance",
+      "the delivery was signed too long ago or too far ahead; check that this clock is right"
+    ],
+    [
+      "replayed",
+      "the delivery was accepted before"
+    ],
+    [
+      "unidentified",
+      "nothing signed in the delivery says which delivery it is"
+    ],
+    [
+      "unkept",
+      "whether the delivery was accepted before could not be kept: {reason}"
+    ],
+    [
+      "no_key",
+      "there is no key to verify the delivery with"
+    ],
+    [
+      "unusable_key",
+      "a key is not written the way this vendor writes its keys"
+    ],
+    [
+      "unknown_key",
+      "the delivery names a key that is not known here"
+    ],
+    [
+      "unaddressed",
+      "the vendor signs the address it sends to, which was not given"
+    ],
+    [
+      "algorithm",
+      "the token is signed with an algorithm that is not accepted"
+    ],
+    [
+      "wrong_issuer",
+      "the token was issued by someone else"
+    ],
+    [
+      "wrong_audience",
+      "the token was issued for someone else"
+    ],
+    [
+      "wrong_account",
+      "the token was issued to another account"
+    ],
+    [
+      "wrong_nonce",
+      "the token was issued for another sign-in"
+    ],
+    [
+      "stale_sign_in",
+      "the token says the user signed in longer ago than is accepted"
+    ],
+    [
+      "wrong_claim",
+      "the token carries no accepted value of the claim {what}"
+    ]
+  ],
+  "VENDORS": [
+    "calendly",
+    "discord",
+    "forgejo_gitea",
+    "github",
+    "gitlab",
+    "gitlab_token",
+    "google_ads",
+    "hubspot",
+    "leat",
+    "linkedin",
+    "mailchimp",
+    "matrix_appservice",
+    "meta",
+    "mollie",
+    "pipedrive",
+    "shopify",
+    "slack",
+    "standard_webhooks",
+    "standard_webhooks_asymmetric",
+    "stripe",
+    "tally",
+    "trengo",
+    "twilio",
+    "typeform",
+    "weeztix",
+    "woocommerce",
+    "zapier"
+  ]
+}
