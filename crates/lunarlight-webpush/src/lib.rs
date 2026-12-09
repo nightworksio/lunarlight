@@ -60,6 +60,8 @@ mod message;
 mod problem;
 mod send;
 mod subscription;
+#[cfg(test)]
+mod tables;
 
 pub use answer::Answer;
 pub use endpoint::{Endpoint, MOST_ENDPOINT_BYTES};

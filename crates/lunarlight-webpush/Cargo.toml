@@ -39,8 +39,9 @@ jiff.workspace = true
 # for byte, and a token that holds by its key.
 lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "push"] }
 # A clock that stands still, ports that refuse when asked to, the random
-# bytes the RFC drew, a push service's answer, and every vector answered.
-lunarlight-testkit = { workspace = true, features = ["clock", "crypto", "http", "rand", "vectors"] }
+# bytes the RFC drew, a push service's answer, every vector answered, and
+# the tables the twins read, written.
+lunarlight-testkit = { workspace = true, features = ["clock", "crypto", "http", "rand", "tables", "vectors"] }
 
 [lints]
 workspace = true
