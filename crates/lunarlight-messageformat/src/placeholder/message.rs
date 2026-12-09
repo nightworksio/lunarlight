@@ -4,7 +4,8 @@
 use super::scan::{Found, Read, refused, slice};
 use super::{MOST_PLACEHOLDERS, Placeholder, PlaceholderErrorKind, PlaceholderKind};
 use crate::name::in_name;
-use crate::{Expression, Message, MessageError, Operand, Part, Syntax};
+use crate::{Expression, Message, MessageError, Operand, Part, Span, Syntax};
+use std::collections::BTreeMap;
 
 /// `text` read in `syntax`, or the first of its errors.
 fn parsed(text: &str, syntax: Syntax) -> Read<Message> {
@@ -29,21 +30,69 @@ pub(super) fn icu(text: &str) -> Read<Vec<Placeholder>> {
 pub(super) fn mf2(text: &str) -> Read<Vec<Placeholder>> {
     let message = parsed(text, Syntax::Two)?;
     let mut found = Found::default();
-    two(text, message.pattern(), &mut found)?;
+    two(text, message.pattern(), &declared(&message), &mut found)?;
     Ok(found.placeholders)
 }
 
-/// The argument an ICU name refers to: its place where it is a number with
-/// no `0` before it, as ICU's `argNumber` is, and its name otherwise.
-fn argument(name: &str) -> PlaceholderKind {
-    let number =
-        name.bytes().all(|digit| digit.is_ascii_digit()) && (name == "0" || !name.starts_with('0'));
+/// What a variable of an MF2 message reads: the argument, where it reads
+/// one, and the function it is formatted with, where one is named.
+#[derive(Clone)]
+struct Reads {
+    argument: Option<String>,
+    function: Option<String>,
+}
+
+/// What each declared variable reads, as its declaration says. A local
+/// reads what the variable it is made of reads, formatted with its own
+/// function or that one's, and a local of a literal reads no argument.
+/// What a translation names its locals is its own business, so a
+/// placeholder of one is about the argument under it.
+fn declared(message: &Message) -> BTreeMap<String, Reads> {
+    let mut reads: BTreeMap<String, Reads> = BTreeMap::new();
+    for declaration in message.declarations() {
+        let value = &declaration.value;
+        let function = value
+            .function
+            .as_ref()
+            .map(|function| function.name.clone());
+        let read = match variable(value) {
+            Some(name) => {
+                let under = reads.get(name).cloned().unwrap_or_else(|| Reads {
+                    argument: Some(name.clone()),
+                    function: None,
+                });
+                Reads {
+                    argument: under.argument,
+                    function: function.or(under.function),
+                }
+            }
+            None => Reads {
+                argument: None,
+                function,
+            },
+        };
+        reads.insert(declaration.name.clone(), read);
+    }
+    reads
+}
+
+/// The argument an ICU name refers to, as ICU's `MessagePattern` reads
+/// it: a name of ASCII digits alone is a place, which ICU refuses with a
+/// `0` before it, and any other is a name. The argument's placeholder is
+/// at `span`.
+fn argument(name: &str, span: &Span) -> Read<PlaceholderKind> {
+    if name.is_empty() || !name.bytes().all(|digit| digit.is_ascii_digit()) {
+        return Ok(PlaceholderKind::Named(name.to_owned()));
+    }
+    if name.len() > 1 && name.starts_with('0') {
+        return refused(PlaceholderErrorKind::BadName, span.clone());
+    }
     name.parse()
         .ok()
-        .filter(|place| number && *place <= MOST_PLACEHOLDERS)
+        .filter(|place| *place <= MOST_PLACEHOLDERS)
         .map_or_else(
-            || PlaceholderKind::Named(name.to_owned()),
-            PlaceholderKind::Positional,
+            || refused(PlaceholderErrorKind::TooLarge, span.clone()),
+            |place| Ok(PlaceholderKind::Positional(place)),
         )
 }
 
@@ -109,8 +158,8 @@ fn one(text: &str, pattern: &[Part], found: &mut Found) -> Read<()> {
                     (rest.to_owned(), kind)
                 };
                 found.push(Placeholder {
+                    kind: argument(name, &expression.span)?,
                     span: expression.span.clone(),
-                    kind: argument(name),
                     format,
                     conversion,
                 })?;
@@ -123,8 +172,8 @@ fn one(text: &str, pattern: &[Part], found: &mut Found) -> Read<()> {
                     let (kind, rest) = head(slice(text, select.span.clone()));
                     let kind = kind.unwrap_or_default();
                     found.push(Placeholder {
+                        kind: argument(name, &select.span)?,
                         span: select.span.clone(),
-                        kind: argument(name),
                         format: select_format(rest, &kind),
                         conversion: Some(kind),
                     })
@@ -161,25 +210,38 @@ fn after_variable<'t>(text: &'t str, expression: &Expression) -> &'t str {
     rest.get(length..).unwrap_or_default().trim()
 }
 
-fn two(text: &str, pattern: &[Part], found: &mut Found) -> Read<()> {
+fn two(
+    text: &str,
+    pattern: &[Part],
+    reads: &BTreeMap<String, Reads>,
+    found: &mut Found,
+) -> Read<()> {
     for part in pattern {
         match part {
-            // An expression of a literal alone, or of a function alone,
-            // takes no argument.
-            Part::Expression(expression) => variable(expression)
-                .map(|name| {
-                    found.push(Placeholder {
-                        span: expression.span.clone(),
-                        kind: PlaceholderKind::Named(name.clone()),
-                        format: after_variable(text, expression).to_owned(),
-                        conversion: expression
-                            .function
-                            .as_ref()
-                            .map(|function| function.name.clone()),
+            // An expression of a literal alone, of a function alone, or of
+            // a local of a literal, takes no argument.
+            Part::Expression(expression) => {
+                let read = variable(expression).map(|name| {
+                    reads.get(name).cloned().unwrap_or_else(|| Reads {
+                        argument: Some(name.clone()),
+                        function: None,
                     })
-                })
-                .transpose()
-                .map(drop)?,
+                });
+                let Some(Reads {
+                    argument: Some(argument),
+                    function,
+                }) = read
+                else {
+                    continue;
+                };
+                let own = expression.function.as_ref();
+                found.push(Placeholder {
+                    span: expression.span.clone(),
+                    kind: PlaceholderKind::Named(argument),
+                    format: after_variable(text, expression).to_owned(),
+                    conversion: own.map(|function| function.name.clone()).or(function),
+                })?;
+            }
             Part::Markup(markup) => {
                 let format = match markup.kind {
                     crate::MarkupKind::Open => "#",
@@ -195,7 +257,7 @@ fn two(text: &str, pattern: &[Part], found: &mut Found) -> Read<()> {
             }
             Part::Select(select) => {
                 for variant in &select.variants {
-                    two(text, &variant.pattern, found)?;
+                    two(text, &variant.pattern, reads, found)?;
                 }
             }
             Part::Text(_) => {}
