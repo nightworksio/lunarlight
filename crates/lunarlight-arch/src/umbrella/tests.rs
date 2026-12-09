@@ -15,6 +15,8 @@ const ROWS: &[Row<u8>] = &[
     // A core crate of the umbrella's own layer, which it does not carry.
     Row::new("x-peer", 2, Role::Core),
     Row::new("x-bind", 3, Role::Host),
+    // A binding over `x-bind`, which carries through it.
+    Row::new("x-over", 3, Role::Host),
     Row::new("x-tool", 4, Role::Tooling),
 ];
 
@@ -433,6 +435,68 @@ fn a_part_of_a_component_is_a_feature_of_its_crate_turned_on_with_it_by_default(
             "x-bind has no feature `b-host` that turns x-b-host on; add `b-host = [\"dep:x-b-host\"]`",
             "x-bind does not turn `b-host` on by default; everything it carries is in its default",
         ]
+    );
+}
+
+/// The binding `x-over`, which carries `b` and its part through `x-bind`,
+/// with its feature `b` turning on `b`.
+fn over(b: &[&str]) -> Package {
+    member(
+        "x-over",
+        "/root/over",
+        &[
+            ("default", &["values", "b-extra"]),
+            ("values", &["b"]),
+            ("b", b),
+            ("b-extra", &["b", "x-bind?/b-extra"]),
+        ],
+    )
+}
+
+#[test]
+fn a_binding_carries_a_component_through_a_carrier_it_names() {
+    let scratch = Scratch::new("over");
+    let library = scratch.library(LIBRARY);
+    let carriers = Carriers {
+        crates: &[
+            WHOLE,
+            BINDING,
+            Carrier {
+                name: "x-over",
+                whole: false,
+            },
+        ],
+        ..CARRIERS
+    };
+    let found = |b: &[&str]| {
+        let mut packages = workspace(
+            umbrella(Some(library.clone())),
+            with_part("b-extra", &["b", "x-b/extra"], true),
+        );
+        packages.packages.push(over(b));
+        findings(&TABLE, &packages, &carriers).expect("the library is read")
+    };
+    assert_eq!(found(&["x-bind/b"]), [] as [String; 0]);
+    let missing = [
+        "x-over has no feature `b` that turns x-b on; add `b = [\"dep:x-b\"]`",
+        "x-over's feature `b-extra` does not turn on `b` and `x-b/extra`, the component and the part it is named after",
+    ];
+    // A feature of the carrier beneath that turns on something else, and a
+    // crate beneath that carries nothing, reach nothing.
+    assert_eq!(found(&["x-bind/guard"]), missing[..1]);
+    assert_eq!(found(&["x-b-host/b"]), missing[..1]);
+    let mut own = over(&["x-bind/b"]);
+    own.features
+        .insert("b-extra".to_owned(), vec!["x-bind/b-extra".to_owned()]);
+    let mut packages = workspace(
+        umbrella(Some(library.clone())),
+        with_part("b-extra", &["b", "x-b/extra"], true),
+    );
+    packages.packages.push(own);
+    assert_eq!(
+        findings(&TABLE, &packages, &carriers).expect("the library is read"),
+        missing[1..],
+        "the component is a feature of its own, which the part turns on"
     );
 }
 

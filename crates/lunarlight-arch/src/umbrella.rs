@@ -18,6 +18,11 @@
 //!   as `webhook-sign` leaves out the signer of `lunarlight-webhook`, and
 //!   nothing else under a component's name.
 //!
+//! A binding may carry a component through another carrier it names, as
+//! the wasm module carries the engines through the bridge: its feature
+//! turns on the feature of the same name in the carrier beneath it, and
+//! what that feature turns on counts as turned on by its own.
+//!
 //! A carrier that is whole, as an umbrella crate is, carries every
 //! component of its workspace, and is held to more: each is re-exported at
 //! the root of its library under its short name, it names nothing that is
@@ -83,6 +88,7 @@ pub fn findings<L: Ord>(
         workspace,
         layers: &layers,
         across: carriers.across,
+        carriers: carriers.crates,
     };
     let mut found = Vec::new();
     for carrier in carriers.crates {
@@ -97,6 +103,7 @@ struct Judged<'a> {
     workspace: &'a Workspace,
     layers: &'a [(usize, &'a str)],
     across: &'a [&'a str],
+    carriers: &'a [Carrier],
 }
 
 impl Judged<'_> {
@@ -105,6 +112,40 @@ impl Judged<'_> {
             .packages
             .iter()
             .find(|package| package.name == name)
+    }
+
+    /// What `feature` of `package` turns on, and what it turns on through
+    /// each carrier it names: `<carrier>/<feature>` stands for everything
+    /// that feature of the carrier turns on, so a binding over another
+    /// carries what it reaches through the one beneath.
+    fn turns(&self, package: &Package, feature: &str) -> Vec<String> {
+        let mut found = Vec::new();
+        let mut seen = BTreeSet::new();
+        let mut next = vec![(package.name.clone(), feature.to_owned())];
+        while let Some((name, feature)) = next.pop() {
+            if !seen.insert((name.clone(), feature.clone())) {
+                continue;
+            }
+            let own = (name == package.name).then_some(package);
+            let Some(turns) = own
+                .or_else(|| self.package(&name))
+                .and_then(|carrier| carrier.features.get(&feature))
+            else {
+                continue;
+            };
+            for turned in turns {
+                found.push(turned.clone());
+                let beneath = turned.split_once('/').and_then(|(carrier, its)| {
+                    let carrier = carrier.strip_suffix('?').unwrap_or(carrier);
+                    self.carriers
+                        .iter()
+                        .any(|listed| listed.name == carrier)
+                        .then(|| (carrier.to_owned(), its.to_owned()))
+                });
+                next.extend(beneath);
+            }
+        }
+        found
     }
 
     fn short<'n>(&self, name: &'n str) -> &'n str {
@@ -161,11 +202,7 @@ impl Judged<'_> {
         let (name, short) = (package.name.as_str(), self.short(component.name));
         let mut found = Vec::new();
         let turned_on = format!("dep:{}", component.name);
-        if !package
-            .features
-            .get(short)
-            .is_some_and(|turns| turns.contains(&turned_on))
-        {
+        if !self.turns(package, short).contains(&turned_on) {
             found.push(format!(
                 "{name} has no feature `{short}` that turns {} on; add `{short} = [\"{turned_on}\"]`",
                 component.name
@@ -230,7 +267,7 @@ impl Judged<'_> {
     fn parts(&self, package: &Package, carried: &[&Fact], on: &BTreeSet<&str>) -> Vec<String> {
         let name = package.name.as_str();
         let mut found = Vec::new();
-        for (feature, turns) in &package.features {
+        for (feature, own) in &package.features {
             if self
                 .table
                 .rows
@@ -264,10 +301,14 @@ impl Judged<'_> {
                 ));
                 continue;
             }
+            // The component is its own feature, and the part may be turned
+            // on through a carrier beneath.
+            let reached = self.turns(package, feature);
             let strong = format!("{}/{part}", component.name);
             let weak = format!("{}?/{part}", component.name);
-            let turns_on = |wanted: &str| turns.iter().any(|turned| turned == wanted);
-            if !turns_on(short) || !(turns_on(&strong) || turns_on(&weak)) {
+            let turns_on = |wanted: &str| reached.iter().any(|turned| turned == wanted);
+            if !own.iter().any(|turned| turned == short) || !(turns_on(&strong) || turns_on(&weak))
+            {
                 found.push(format!(
                     "{name}'s feature `{feature}` does not turn on `{short}` and `{strong}`, the component and the part it is named after"
                 ));
