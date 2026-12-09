@@ -90,9 +90,11 @@ pub struct Scan {
 }
 
 /// The words that name a credential, a line each: a field or a variant whose
-/// name holds the words of one, in a row, may hold one. The file is read by
-/// the tests over the PHP and the TypeScript packages too, so a word added
-/// to it holds in all three languages.
+/// name holds the words of one, in a row, may hold one, unless a word of a
+/// line that starts with `-` follows them, which makes the name say what a
+/// credential is called or of what kind. The file is read by the tests over
+/// the PHP and the TypeScript packages too, so a word added to it holds in
+/// all three languages alike.
 const CREDENTIALS: &str = include_str!("../credentials.txt");
 
 /// The types whose `Debug` and `Display` redact, and that serialise only
@@ -778,23 +780,41 @@ fn type_end(tokens: &[TokenTree], from: usize) -> usize {
 }
 
 /// Whether the name of a field or of a variant says it may hold a
-/// credential: `api_key` and `ApiKey` alike.
+/// credential: `api_key` and `ApiKey` alike, and not `token_type`.
 fn credential(name: &str) -> bool {
     let words = words(name.trim_start_matches("r#"));
+    let about = about(CREDENTIALS);
     listed(CREDENTIALS).iter().any(|entry| {
-        words
-            .windows(entry.len())
-            .any(|run| run.iter().map(String::as_str).eq(entry.iter().copied()))
+        (0..words.len()).any(|at| {
+            let run = words.get(at..at.saturating_add(entry.len()));
+            run.is_some_and(|run| run.iter().map(String::as_str).eq(entry.iter().copied()))
+                && !words
+                    .get(at.saturating_add(entry.len()))
+                    .is_some_and(|after| about.contains(&after.as_str()))
+        })
     })
 }
 
 /// What a list of words such as [`CREDENTIALS`] lists: each line's
-/// words, but for a blank line and a comment, which starts with `#`.
+/// words, but for a blank line, a comment, which starts with `#`, and a
+/// line that starts with `-`, which [`about`] reads.
 fn listed(text: &str) -> Vec<Vec<&str>> {
     text.lines()
-        .filter(|line| !line.trim_start().starts_with('#'))
+        .map(str::trim_start)
+        .filter(|line| !line.starts_with('#') && !line.starts_with('-'))
         .map(|line| line.split_whitespace().collect::<Vec<_>>())
         .filter(|entry| !entry.is_empty())
+        .collect()
+}
+
+/// The words of a list such as [`CREDENTIALS`] that, straight after a
+/// line's words, make a name say what a credential is called or of what
+/// kind: each line that starts with `-`, without it.
+fn about(text: &str) -> Vec<&str> {
+    text.lines()
+        .filter_map(|line| line.trim().strip_prefix('-'))
+        .map(str::trim)
+        .filter(|word| !word.is_empty())
         .collect()
 }
 

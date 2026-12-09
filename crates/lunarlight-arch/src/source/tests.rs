@@ -434,6 +434,8 @@ fn a_name_is_read_as_its_words_however_it_is_cased() {
         "Password",
         "r#secret",
         "SigningKeys",
+        "secret_name_token",
+        "TokenTyped",
     ] {
         assert!(credential(name), "{name}");
     }
@@ -444,6 +446,10 @@ fn a_name_is_read_as_its_words_however_it_is_cased() {
         "Secretary",
         "PublicKey",
         "KeyApi",
+        "secret_name",
+        "TokenType",
+        "issued_token_type",
+        "ApiKeyName",
     ] {
         assert!(!credential(name), "{name}");
     }
@@ -452,17 +458,22 @@ fn a_name_is_read_as_its_words_however_it_is_cased() {
 #[test]
 fn a_list_of_words_is_its_lines_but_for_comments_and_blank_ones() {
     assert_eq!(
-        listed("# a comment\n\nfirst\n  # another\nsecond  word\n   \n"),
+        listed("# a comment\n\nfirst\n  # another\nsecond  word\n   \n-after\n  - also\n"),
         [vec!["first"], vec!["second", "word"]]
     );
     assert_eq!(listed(""), Vec::<Vec<&str>>::new());
+    assert_eq!(
+        about("# -not\nfirst\n-after\n  - also \n-\nlast-word\n"),
+        ["after", "also"]
+    );
+    assert_eq!(about(CREDENTIALS), ["name", "type"]);
 }
 
 #[test]
 fn every_credential_word_is_one_a_name_is_cut_into() {
     let entries = listed(CREDENTIALS);
     assert!(entries.len() > 1);
-    for entry in &entries {
+    for entry in entries.iter().chain([&about(CREDENTIALS)]) {
         for word in entry {
             assert_eq!(words(word), [*word], "{word}");
         }
