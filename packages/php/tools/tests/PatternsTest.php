@@ -51,6 +51,7 @@ final class PatternsTest extends TestCase
     private const array TAKING = [
         'preg_match', 'preg_match_all', 'preg_replace', 'preg_replace_callback', 'preg_split',
         'Lunarlight\Bytes\Pcre::replaced', 'Lunarlight\Bytes\Pcre::replacedBy', 'Lunarlight\Bytes\Pcre::pieces',
+        'Lunarlight\Bytes\Pcre::at',
     ];
 
     /** A group repeated at most this often is held to a bound no text can push. */
