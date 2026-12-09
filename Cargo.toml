@@ -93,7 +93,7 @@ lunarlight-yaml = { path = "crates/lunarlight-yaml" }
 # these components are: a `Timestamp` of another major version is another
 # type to them. No time zone database: an instant needs none, and it would
 # not build small on wasm.
-jiff = { version = "0.2", default-features = false, features = ["std"] }
+jiff = { version = "1.1", default-features = false, features = ["std"] }
 # `Date.now()`, for the system clock on wasm32-unknown-unknown, behind the
 # `js` feature of `lunarlight-clock` and for that target only. Without
 # `unsafe-eval`, which a Worker refuses.

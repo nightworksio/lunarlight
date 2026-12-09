@@ -57,7 +57,7 @@ lunarlight-version = { path = "../crates/lunarlight-version" }
 lunarlight-webhook = { path = "../crates/lunarlight-webhook" }
 lunarlight-yaml = { path = "../crates/lunarlight-yaml" }
 # The time a delivery is received, which `webhook::verify` is handed.
-jiff = { version = "0.2", default-features = false, features = ["std"] }
+jiff = { version = "1.1", default-features = false, features = ["std"] }
 # How a browser reads a URL's host, which the outward target holds egress to.
 url = { version = "2.5", default-features = false, features = ["std"] }
 # A second reader of JSON, which the json targets are held to.
