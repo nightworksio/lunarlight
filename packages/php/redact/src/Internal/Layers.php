@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Redact\Internal;
 
 use Lunarlight\Bytes\Pcre;
+use Lunarlight\Http\Percent;
 use SensitiveParameter;
 
 /**
@@ -66,7 +67,7 @@ final class Layers
         $decoded = array_filter(
             [
                 self::decoded($text, '\\'),
-                self::decoded($text, '%'),
+                Percent::decode($text),
                 self::decoded($text, '&'),
                 strtr($text, '+', ' '),
             ],
@@ -83,7 +84,7 @@ final class Layers
 
     /**
      * `text` with what each escape that starts with `sign` says in its place: `\` as JSON writes
-     * one, `%` as a URL does and `&` as XML does.
+     * one, and `&` as XML does.
      */
     private static function decoded(#[SensitiveParameter] string $text, #[SensitiveParameter] string $sign): string
     {
@@ -93,7 +94,6 @@ final class Layers
         while ($at !== false) {
             $read = match ($sign) {
                 '\\' => self::escape($text, $at),
-                '%' => self::percent($text, $at),
                 default => self::entity($text, $at),
             };
             if ($read === null) {
@@ -143,18 +143,6 @@ final class Layers
         $sign = $text[$at + 1];
 
         return [['n' => "\n", 'r' => "\r", 't' => "\t"][$sign] ?? $sign, 2];
-    }
-
-    /**
-     * `%2F`, as a URL and a form write a byte.
-     *
-     * @return ?array{string, int}
-     */
-    private static function percent(#[SensitiveParameter] string $text, int $at): ?array
-    {
-        $digits = substr($text, $at + 1, 2);
-
-        return \strlen($digits) === 2 && ctype_xdigit($digits) ? [\chr((int) hexdec($digits)), 3] : null;
     }
 
     /**
