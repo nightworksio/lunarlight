@@ -16,6 +16,22 @@ import { debugQuoted, utf8 } from '@nightworksio/lunarlight-bytes';
 import { quoted } from '@nightworksio/lunarlight-json';
 import { Secret, SecretText, inspectedAsRedacted } from '@nightworksio/lunarlight-secret';
 
+import {
+    AFRESH_FROM,
+    AFRESH_SPREAD,
+    BEAT,
+    DISPATCH,
+    FATAL,
+    HEARTBEAT,
+    HEARTBEAT_ACK,
+    HELLO,
+    IDENTIFY,
+    INVALID_SESSION,
+    RECONNECT,
+    RESUME,
+    SHORTEST_BEAT,
+    UNRESUMABLE,
+} from './discord/protocol.ts';
 import { type Random, draw } from './draw.ts';
 import { hostNames, queryOf, under, withQuery, wss } from './address.ts';
 import { GatewayError } from './error.ts';
@@ -73,42 +89,6 @@ export const ENDING_CLOSE = 1000;
  * merely slow waits out a backoff for nothing.
  */
 export const HELLO_WITHIN = 20_000;
-
-/** An event Discord dispatches. */
-const DISPATCH = 0;
-/** A beat, sent by either side. */
-const HEARTBEAT = 1;
-/** The bot naming itself. */
-const IDENTIFY = 2;
-/** A session taken up again. */
-const RESUME = 6;
-/** Discord asking the session to reconnect. */
-const RECONNECT = 7;
-/** Discord refusing the session. */
-const INVALID_SESSION = 9;
-/** Discord greeting the connection with how often to beat. */
-const HELLO = 10;
-/** Discord acknowledging a beat. */
-const HEARTBEAT_ACK = 11;
-
-/** How often to beat where Discord's greeting names no interval it can be. */
-const BEAT = 41_250;
-/**
- * The shortest interval a session beats at, whatever Discord's greeting names: a greeting that asks
- * for a beat each millisecond would otherwise have the session spend its rate limit on beats alone.
- */
-const SHORTEST_BEAT = 1000;
-/** The shortest wait before identifying afresh after Discord refused a session; it asks for one to five seconds. */
-const AFRESH_FROM = 1000;
-/** How far the wait before identifying afresh is spread past the shortest. */
-const AFRESH_SPREAD = 4000;
-/**
- * The close codes after which reconnecting cannot help: the token was refused, the shard or the API
- * version is wrong, or the intents are not allowed.
- */
-const FATAL: ReadonlySet<number> = new Set([4004, 4010, 4011, 4012, 4013, 4014]);
-/** The close codes after which the session cannot be taken up again: a wrong sequence, or a timeout. */
-const UNRESUMABLE: ReadonlySet<number> = new Set([4007, 4009]);
 
 /** The most a count of 32 bits is, as Rust's `u32`. */
 const MOST_U32 = 0xff_ff_ff_ff;

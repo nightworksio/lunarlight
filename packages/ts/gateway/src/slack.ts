@@ -14,6 +14,7 @@ import type { HttpRequest, HttpResponse, Unanswered } from '@nightworksio/lunarl
 import { quoted } from '@nightworksio/lunarlight-json';
 import { Secret, SecretText, inspectedAsRedacted } from '@nightworksio/lunarlight-secret';
 
+import { LINK_DISABLED, MOST_CODE, OPEN, REFUSED, SHORTEST_LIFETIME } from './slack/protocol.ts';
 import { type Random, draw } from './draw.ts';
 import { hostNames, under, wss } from './address.ts';
 import { GatewayError } from './error.ts';
@@ -33,14 +34,14 @@ import {
 import { bodyText, retryAfter } from './http.ts';
 import { instant, later, millis } from './time.ts';
 
+/** A refusal named the way Slack names one: a short word of lower-case letters and `_`. */
+const CODE = new RegExp(`^[a-z_]{1,${String(MOST_CODE)}}$`);
+
 /** Where Slack's Web API is, which the request for a connection goes to where the session is told nowhere else. */
 export const API = 'https://slack.com/api/';
 
 /** The domain Socket Mode's addresses are under, the only one a session connects to unless it is told others. */
 export const DOMAIN = 'slack.com';
-
-/** The method of Slack's Web API that answers with an address to connect to. */
-const OPEN = 'apps.connections.open';
 
 /** The most bytes of the answer to the request for a connection that are read: a small object with one address in it. */
 export const MOST_ANSWER_BYTES: number = 64 * 1024;
@@ -69,34 +70,6 @@ export const HELLO_WITHIN = 10_000;
  * one opened too late leaves the app with none until it is.
  */
 export const RENEW_BEFORE = 300_000;
-
-/**
- * The shortest lifetime of a connection that a session renews before it ends. Slack limits how often
- * a connection may be asked for, and a session that renewed one of a few seconds would ask that
- * often; one that is to last less than this is left for Slack to end.
- */
-const SHORTEST_LIFETIME = 600_000;
-
-/** The reason a disconnect gives where Socket Mode was turned off for the app. */
-const LINK_DISABLED = 'link_disabled';
-
-/**
- * The error codes with which Slack refuses the token itself, or what it is allowed to do: asking
- * again with the same token is refused again.
- */
-const REFUSED: ReadonlySet<string> = new Set([
-    'invalid_auth',
-    'not_authed',
-    'account_inactive',
-    'token_revoked',
-    'token_expired',
-    'not_allowed_token_type',
-    'missing_scope',
-    'no_permission',
-]);
-
-/** A refusal named the way Slack names one: a short word of lower-case letters and `_`. */
-const CODE = /^[a-z_]{1,64}$/;
 
 /** The most a count of 32 bits is, as Rust's `u32`. */
 const MOST_U32 = 0xff_ff_ff_ff;
