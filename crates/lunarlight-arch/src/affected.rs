@@ -55,9 +55,10 @@ const READ_BY_THE_RULES: [&str; 2] = ["SPEC.md", ".docs/spec/"];
 /// change reaches, it reaches this crate too.
 const RULES: &str = env!("CARGO_PKG_NAME");
 
-/// The directories no check reads: prose, and the notes beside the
-/// repository.
-const READ_BY_NONE: [&str; 3] = [".docs/", ".planning/", ".claude/"];
+/// The directories no check of what a change reaches reads: prose, the
+/// notes beside the repository, and the projects kit.yml holds the kit to,
+/// which that workflow checks whenever they change.
+const READ_BY_NONE: [&str; 4] = [".docs/", ".planning/", ".claude/", "examples/ci/"];
 
 /// What depends on what: the workspace's crates, and the packages in each
 /// other language by their component, each with what it requires.

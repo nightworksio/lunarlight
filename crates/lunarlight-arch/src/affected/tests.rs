@@ -175,6 +175,17 @@ fn prose_reaches_nothing() {
 }
 
 #[test]
+fn the_projects_the_kit_is_held_to_reach_nothing() {
+    assert_eq!(
+        reached(
+            &["examples/ci/ts/src/add.ts", "examples/ci/rust/Cargo.lock"],
+            &small()
+        ),
+        some(&[], &[], &[], &[])
+    );
+}
+
+#[test]
 fn the_reach_is_written_a_line_to_each_thing() {
     assert_eq!(Reach::Everything.lines(), "everything\n");
     assert_eq!(
