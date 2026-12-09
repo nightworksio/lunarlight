@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Config;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Config\Internal\Lines;
 use Lunarlight\Config\Internal\Qt;
 use SensitiveParameter;
@@ -99,7 +100,7 @@ final class Ini
      */
     public function sections(): array
     {
-        return array_map(static fn(array $header): ?string => $header['name'], $this->headers);
+        return Lists::map(static fn(#[SensitiveParameter] array $header): ?string => $header['name'], $this->headers);
     }
 
     /**
@@ -109,7 +110,7 @@ final class Ini
      */
     public function settings(): array
     {
-        return array_map(
+        return Lists::map(
             fn(#[SensitiveParameter] array $entry): array => [$this->sectionOf($entry), $entry['key'], $entry['value']],
             $this->entries,
         );

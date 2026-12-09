@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Config\Internal;
 
+use Lunarlight\Bytes\Pcre;
 use Lunarlight\Config\DotenvValue;
 use SensitiveParameter;
 
@@ -102,7 +103,7 @@ final class Quoted
     /** The escapes a double-quoted value takes, with `\$` kept as the `$$` that stands for one `$`. */
     private static function escapes(#[SensitiveParameter] string $inside): string
     {
-        return (string) preg_replace_callback(
+        return Pcre::replacedBy(
             '/\\\\(.)/s',
             static fn(#[SensitiveParameter] array $escape): string => self::ESCAPES[$escape[1]] ?? $escape[0],
             $inside,

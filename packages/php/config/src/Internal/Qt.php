@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Config\Internal;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Config\IniValue;
 use SensitiveParameter;
 
@@ -67,7 +68,7 @@ final class Qt
     public static function unescaped(#[SensitiveParameter] string $raw): IniValue
     {
         [$items, $list] = self::items(self::units($raw));
-        $values = array_map(static fn(
+        $values = Lists::map(static fn(
             #[SensitiveParameter]
             array $item,
         ): IniValue => self::typed(self::string($item)), $items);

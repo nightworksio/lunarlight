@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Config;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Config\Internal\Lines;
 use Lunarlight\Config\Internal\Quoted;
 use SensitiveParameter;
@@ -72,7 +73,7 @@ final class Dotenv
      */
     public function keys(): array
     {
-        return array_map(static fn(#[SensitiveParameter] array $entry): string => $entry['key'], $this->entries);
+        return Lists::map(static fn(#[SensitiveParameter] array $entry): string => $entry['key'], $this->entries);
     }
 
     /**
@@ -82,7 +83,7 @@ final class Dotenv
      */
     public function settings(): array
     {
-        return array_map(static fn(
+        return Lists::map(static fn(
             #[SensitiveParameter]
             array $entry,
         ): array => [$entry['key'], $entry['value']], $this->entries);

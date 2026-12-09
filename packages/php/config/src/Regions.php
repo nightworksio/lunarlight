@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Config;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Config\Internal\Lines;
 use SensitiveParameter;
 
@@ -72,7 +73,7 @@ final readonly class Regions
      */
     public function owners(#[SensitiveParameter] string $text): array
     {
-        return array_map(static fn(#[SensitiveParameter] array $found): string => $found[0], $this->found($text));
+        return Lists::map(static fn(#[SensitiveParameter] array $found): string => $found[0], $this->found($text));
     }
 
     /** Whether `text` holds a line that opens a region, intact or not. */
