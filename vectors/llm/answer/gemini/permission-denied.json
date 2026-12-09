@@ -1,0 +1,20 @@
+{
+  "component": "llm",
+  "case": "answer/gemini/permission-denied",
+  "input": {
+    "provider": "gemini",
+    "response": {
+      "status": 403,
+      "body": {
+        "error": {
+          "code": 403,
+          "message": "Permission denied on resource project.",
+          "status": "PERMISSION_DENIED"
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "unauthorized"
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "component": "llm",
+  "case": "answer/anthropic/after-thinking",
+  "input": {
+    "provider": "anthropic",
+    "response": {
+      "status": 200,
+      "body": {
+        "id": "msg_01XFDUDYJgAACzvnptvVoYEL",
+        "type": "message",
+        "role": "assistant",
+        "model": "claude-opus-5-5-20261101",
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "The user greets me.",
+            "signature": "EqQBCgIYAhIM"
+          },
+          {
+            "type": "text",
+            "text": "{\"answer\":\"Hello to you too.\"}"
+          }
+        ],
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 20,
+          "cache_creation_input_tokens": 100,
+          "cache_read_input_tokens": 2000,
+          "output_tokens": 60
+        }
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "answer": "Hello to you too."
+      },
+      "usage": {
+        "input": 2120,
+        "output": 60
+      },
+      "stop": "end_turn",
+      "model": "claude-opus-5-5-20261101"
+    }
+  }
+}

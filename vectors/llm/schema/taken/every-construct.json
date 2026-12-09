@@ -1,0 +1,87 @@
+{
+  "component": "llm",
+  "case": "schema/taken/every-construct",
+  "input": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/kind"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why."
+        },
+        "score": {
+          "type": "number"
+        },
+        "count": {
+          "type": "integer"
+        },
+        "done": {
+          "type": "boolean"
+        },
+        "nothing": {
+          "type": "null"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "level": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "a",
+            "b",
+            null
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "note",
+        "score",
+        "count",
+        "done",
+        "nothing",
+        "steps",
+        "level"
+      ],
+      "additionalProperties": false,
+      "title": "Every construct",
+      "$defs": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "bug",
+            "feature"
+          ]
+        }
+      }
+    }
+  },
+  "expect": {
+    "ok": true
+  }
+}

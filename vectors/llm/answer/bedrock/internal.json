@@ -1,0 +1,26 @@
+{
+  "component": "llm",
+  "case": "answer/bedrock/internal",
+  "input": {
+    "provider": "bedrock",
+    "response": {
+      "status": 500,
+      "body": {
+        "message": "The request processing has failed because of an unknown error."
+      },
+      "headers": [
+        [
+          "x-amzn-ErrorType",
+          "InternalServerException:http://internal.amazon.com/coral/com.amazon.bedrock/"
+        ],
+        [
+          "x-amzn-RequestId",
+          "e2a1b2c3-0000-0000-0000-000000000000"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "error": "server_error"
+  }
+}

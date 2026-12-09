@@ -1,0 +1,17 @@
+{
+  "component": "llm",
+  "case": "answer/chat/model-not-found",
+  "input": {
+    "provider": "chat",
+    "base": "http://localhost:11434/v1",
+    "response": {
+      "status": 404,
+      "body": {
+        "error": "model 'qwen3-8b' not found"
+      }
+    }
+  },
+  "expect": {
+    "error": "rejected"
+  }
+}

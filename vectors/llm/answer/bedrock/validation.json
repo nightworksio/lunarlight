@@ -1,0 +1,26 @@
+{
+  "component": "llm",
+  "case": "answer/bedrock/validation",
+  "input": {
+    "provider": "bedrock",
+    "response": {
+      "status": 400,
+      "body": {
+        "message": "The provided model identifier is invalid."
+      },
+      "headers": [
+        [
+          "x-amzn-ErrorType",
+          "ValidationException:http://internal.amazon.com/coral/com.amazon.bedrock/"
+        ],
+        [
+          "x-amzn-RequestId",
+          "e2a1b2c3-0000-0000-0000-000000000000"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "error": "rejected"
+  }
+}

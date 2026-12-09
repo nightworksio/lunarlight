@@ -1,0 +1,21 @@
+{
+  "component": "llm",
+  "case": "answer/anthropic/invalid-request",
+  "input": {
+    "provider": "anthropic",
+    "response": {
+      "status": 400,
+      "body": {
+        "type": "error",
+        "error": {
+          "type": "invalid_request_error",
+          "message": "output_config.format.schema: additionalProperties must be false"
+        },
+        "request_id": "req_011CSHoEeqs5C35K2UUqR7Fy"
+      }
+    }
+  },
+  "expect": {
+    "error": "rejected"
+  }
+}

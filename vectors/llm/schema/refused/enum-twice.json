@@ -1,0 +1,27 @@
+{
+  "component": "llm",
+  "case": "schema/refused/enum-twice",
+  "input": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "string",
+          "enum": [
+            "x",
+            "x"
+          ]
+        }
+      },
+      "required": [
+        "a"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "expect": {
+    "error": "bad_schema",
+    "at": "/properties/a",
+    "keyword": "enum"
+  }
+}

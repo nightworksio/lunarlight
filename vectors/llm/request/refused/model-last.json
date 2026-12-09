@@ -1,0 +1,58 @@
+{
+  "component": "llm",
+  "case": "request/refused/model-last",
+  "input": {
+    "provider": "openai",
+    "key": "test-key",
+    "ask": {
+      "model": "test-model",
+      "system": "Triage the issue the user sends.",
+      "messages": [
+        {
+          "role": "user",
+          "text": "The login page shows a blank screen in Safari."
+        },
+        {
+          "role": "model",
+          "text": "Hi"
+        }
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "priority": {
+            "type": "string",
+            "enum": [
+              "high",
+              "normal",
+              "low"
+            ],
+            "description": "How soon it is looked at."
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "duplicate_of": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "priority",
+          "labels",
+          "duplicate_of"
+        ],
+        "additionalProperties": false
+      },
+      "max_tokens": 1024
+    }
+  },
+  "expect": {
+    "error": "bad_messages"
+  }
+}

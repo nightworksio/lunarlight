@@ -1,0 +1,20 @@
+{
+  "component": "llm",
+  "case": "answer/chat/unauthorized",
+  "input": {
+    "provider": "chat",
+    "base": "https://openrouter.ai/api/v1",
+    "response": {
+      "status": 401,
+      "body": {
+        "error": {
+          "code": 401,
+          "message": "No auth credentials found"
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "unauthorized"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "component": "llm",
+  "case": "schema/refused/enum-null-not-nullable",
+  "input": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "string",
+          "enum": [
+            "x",
+            null
+          ]
+        }
+      },
+      "required": [
+        "a"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "expect": {
+    "error": "bad_schema",
+    "at": "/properties/a",
+    "keyword": "enum"
+  }
+}

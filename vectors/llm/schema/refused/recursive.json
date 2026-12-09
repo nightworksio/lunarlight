@@ -1,0 +1,40 @@
+{
+  "component": "llm",
+  "case": "schema/refused/recursive",
+  "input": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "tree": {
+          "$ref": "#/$defs/node"
+        }
+      },
+      "required": [
+        "tree"
+      ],
+      "additionalProperties": false,
+      "$defs": {
+        "node": {
+          "type": "object",
+          "properties": {
+            "children": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/node"
+              }
+            }
+          },
+          "required": [
+            "children"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_schema",
+    "at": "/$defs/node/properties/children/items",
+    "keyword": "$ref"
+  }
+}

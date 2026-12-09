@@ -1,0 +1,37 @@
+{
+  "component": "llm",
+  "case": "answer/openai/failed",
+  "input": {
+    "provider": "openai",
+    "response": {
+      "status": 200,
+      "body": {
+        "id": "resp_67ccd2bed1ec8190b14f964abc054267",
+        "object": "response",
+        "created_at": 1741476542,
+        "status": "failed",
+        "error": {
+          "code": "server_error",
+          "message": "The model failed to generate a response."
+        },
+        "incomplete_details": null,
+        "model": "gpt-5.2-2026-01-15",
+        "output": [],
+        "usage": {
+          "input_tokens": 36,
+          "input_tokens_details": {
+            "cached_tokens": 0
+          },
+          "output_tokens": 87,
+          "output_tokens_details": {
+            "reasoning_tokens": 64
+          },
+          "total_tokens": 123
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "server_error"
+  }
+}

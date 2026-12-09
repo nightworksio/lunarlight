@@ -1,0 +1,32 @@
+{
+  "component": "llm",
+  "case": "answer/anthropic/rate-limit",
+  "input": {
+    "provider": "anthropic",
+    "response": {
+      "status": 429,
+      "body": {
+        "type": "error",
+        "error": {
+          "type": "rate_limit_error",
+          "message": "Number of request tokens has exceeded your per-minute rate limit"
+        },
+        "request_id": "req_011CSHoEeqs5C35K2UUqR7Fy"
+      },
+      "headers": [
+        [
+          "retry-after",
+          "20"
+        ],
+        [
+          "anthropic-ratelimit-tokens-remaining",
+          "0"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "error": "rate_limited",
+    "wait_ms": 20000
+  }
+}

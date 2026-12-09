@@ -1,0 +1,39 @@
+{
+  "component": "llm",
+  "case": "answer/chat/told-off-schema",
+  "input": {
+    "provider": "chat",
+    "base": "http://localhost:11434/v1",
+    "chat_format": "told",
+    "response": {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-B9MHDbslfkBeAs8l4bebGdFOJ6PeG",
+        "object": "chat.completion",
+        "created": 1741570283,
+        "model": "qwen3-8b",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "{\"reply\":\"Hi\"}",
+              "refusal": null
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 10,
+          "completion_tokens": 5,
+          "total_tokens": 15
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "off_schema",
+    "at": "/answer",
+    "keyword": "required"
+  }
+}

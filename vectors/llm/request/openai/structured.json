@@ -1,0 +1,118 @@
+{
+  "component": "llm",
+  "case": "request/openai/structured",
+  "input": {
+    "provider": "openai",
+    "key": "test-key",
+    "ask": {
+      "model": "gpt-5.2",
+      "system": "Triage the issue the user sends.",
+      "messages": [
+        {
+          "role": "user",
+          "text": "The login page shows a blank screen in Safari."
+        }
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "priority": {
+            "type": "string",
+            "enum": [
+              "high",
+              "normal",
+              "low"
+            ],
+            "description": "How soon it is looked at."
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "duplicate_of": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "priority",
+          "labels",
+          "duplicate_of"
+        ],
+        "additionalProperties": false
+      },
+      "max_tokens": 1024
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://api.openai.com/v1/responses",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "Authorization: Bearer test-key"
+      ],
+      "body": {
+        "model": "gpt-5.2",
+        "instructions": "Triage the issue the user sends.",
+        "max_output_tokens": 1024,
+        "store": false,
+        "input": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "The login page shows a blank screen in Safari."
+              }
+            ]
+          }
+        ],
+        "text": {
+          "format": {
+            "type": "json_schema",
+            "name": "answer",
+            "strict": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "priority": {
+                  "type": "string",
+                  "enum": [
+                    "high",
+                    "normal",
+                    "low"
+                  ],
+                  "description": "How soon it is looked at."
+                },
+                "labels": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "duplicate_of": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "priority",
+                "labels",
+                "duplicate_of"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "llm",
+  "case": "answer/anthropic/request-too-large",
+  "input": {
+    "provider": "anthropic",
+    "response": {
+      "status": 413,
+      "body": {
+        "type": "error",
+        "error": {
+          "type": "request_too_large",
+          "message": "Request exceeds the maximum allowed number of bytes."
+        },
+        "request_id": "req_011CSHoEeqs5C35K2UUqR7Fy"
+      }
+    }
+  },
+  "expect": {
+    "error": "context_too_long"
+  }
+}

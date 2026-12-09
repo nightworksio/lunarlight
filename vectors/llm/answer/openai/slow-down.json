@@ -1,0 +1,21 @@
+{
+  "component": "llm",
+  "case": "answer/openai/slow-down",
+  "input": {
+    "provider": "openai",
+    "response": {
+      "status": 503,
+      "body": {
+        "error": {
+          "message": "Slow Down",
+          "type": "service_unavailable_error",
+          "param": null,
+          "code": "slow_down"
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "overloaded"
+  }
+}

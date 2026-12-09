@@ -1,0 +1,71 @@
+{
+  "component": "llm",
+  "case": "check/root-not-object",
+  "input": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "priority": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "high",
+            "low",
+            null
+          ]
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/label"
+          }
+        },
+        "score": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        },
+        "reason": {
+          "type": "object",
+          "properties": {
+            "said": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "said"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "priority",
+        "labels",
+        "score",
+        "reason"
+      ],
+      "additionalProperties": false,
+      "$defs": {
+        "label": {
+          "type": "string",
+          "enum": [
+            "bug",
+            "docs"
+          ]
+        }
+      }
+    },
+    "value": []
+  },
+  "expect": {
+    "error": "off_schema",
+    "keyword": "type"
+  }
+}

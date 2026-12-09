@@ -1,0 +1,113 @@
+{
+  "component": "llm",
+  "case": "schema/refused/eleven-objects-deep",
+  "input": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "object",
+          "properties": {
+            "a": {
+              "type": "object",
+              "properties": {
+                "a": {
+                  "type": "object",
+                  "properties": {
+                    "a": {
+                      "type": "object",
+                      "properties": {
+                        "a": {
+                          "type": "object",
+                          "properties": {
+                            "a": {
+                              "type": "object",
+                              "properties": {
+                                "a": {
+                                  "type": "object",
+                                  "properties": {
+                                    "a": {
+                                      "type": "object",
+                                      "properties": {
+                                        "a": {
+                                          "type": "object",
+                                          "properties": {
+                                            "a": {
+                                              "type": "object",
+                                              "properties": {
+                                                "a": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "a"
+                                              ],
+                                              "additionalProperties": false
+                                            }
+                                          },
+                                          "required": [
+                                            "a"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      },
+                                      "required": [
+                                        "a"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "required": [
+                                    "a"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "a"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "a"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "a"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "a"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "a"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "a"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "a"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "expect": {
+    "error": "bad_schema",
+    "at": "/properties/a/properties/a/properties/a/properties/a/properties/a/properties/a/properties/a/properties/a/properties/a/properties/a",
+    "keyword": "properties"
+  }
+}

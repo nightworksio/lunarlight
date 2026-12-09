@@ -1,0 +1,17 @@
+{
+  "component": "llm",
+  "case": "answer/gemini/no-candidate",
+  "input": {
+    "provider": "gemini",
+    "response": {
+      "status": 200,
+      "body": {
+        "candidates": [],
+        "modelVersion": "gemini-3-pro"
+      }
+    }
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

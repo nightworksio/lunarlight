@@ -1,0 +1,142 @@
+{
+  "component": "llm",
+  "case": "schema/refused/seventeen-unions",
+  "input": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "type": "null"
+                                },
+                                {
+                                  "anyOf": [
+                                    {
+                                      "type": "null"
+                                    },
+                                    {
+                                      "anyOf": [
+                                        {
+                                          "type": "null"
+                                        },
+                                        {
+                                          "anyOf": [
+                                            {
+                                              "type": "null"
+                                            },
+                                            {
+                                              "anyOf": [
+                                                {
+                                                  "type": "null"
+                                                },
+                                                {
+                                                  "anyOf": [
+                                                    {
+                                                      "type": "null"
+                                                    },
+                                                    {
+                                                      "anyOf": [
+                                                        {
+                                                          "type": "null"
+                                                        },
+                                                        {
+                                                          "anyOf": [
+                                                            {
+                                                              "type": "null"
+                                                            },
+                                                            {
+                                                              "anyOf": [
+                                                                {
+                                                                  "type": "null"
+                                                                },
+                                                                {
+                                                                  "anyOf": [
+                                                                    {
+                                                                      "type": "null"
+                                                                    },
+                                                                    {
+                                                                      "anyOf": [
+                                                                        {
+                                                                          "type": "null"
+                                                                        },
+                                                                        {
+                                                                          "anyOf": [
+                                                                            {
+                                                                              "type": "null"
+                                                                            },
+                                                                            {
+                                                                              "type": "string"
+                                                                            }
+                                                                          ]
+                                                                        }
+                                                                      ]
+                                                                    }
+                                                                  ]
+                                                                }
+                                                              ]
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "a"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "expect": {
+    "error": "bad_schema",
+    "at": "/properties/a/anyOf/1/anyOf/1/anyOf/1/anyOf/1/anyOf/1/anyOf/1/anyOf/1/anyOf/1/anyOf/1/anyOf/1/anyOf/1/anyOf/1/anyOf/1/anyOf/1/anyOf/1/anyOf/1",
+    "keyword": "anyOf"
+  }
+}

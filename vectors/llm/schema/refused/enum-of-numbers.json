@@ -1,0 +1,27 @@
+{
+  "component": "llm",
+  "case": "schema/refused/enum-of-numbers",
+  "input": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "integer",
+          "enum": [
+            1,
+            2
+          ]
+        }
+      },
+      "required": [
+        "a"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "expect": {
+    "error": "bad_schema",
+    "at": "/properties/a",
+    "keyword": "enum"
+  }
+}

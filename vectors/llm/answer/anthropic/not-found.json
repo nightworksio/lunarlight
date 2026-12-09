@@ -1,0 +1,21 @@
+{
+  "component": "llm",
+  "case": "answer/anthropic/not-found",
+  "input": {
+    "provider": "anthropic",
+    "response": {
+      "status": 404,
+      "body": {
+        "type": "error",
+        "error": {
+          "type": "not_found_error",
+          "message": "model: claude-unknown"
+        },
+        "request_id": "req_011CSHoEeqs5C35K2UUqR7Fy"
+      }
+    }
+  },
+  "expect": {
+    "error": "rejected"
+  }
+}

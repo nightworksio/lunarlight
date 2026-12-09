@@ -1,0 +1,126 @@
+{
+  "component": "llm",
+  "case": "request/openai/image",
+  "input": {
+    "provider": "openai",
+    "key": "test-key",
+    "ask": {
+      "model": "gpt-5.2",
+      "messages": [
+        {
+          "role": "user",
+          "text": "What does the screenshot show?",
+          "images": [
+            {
+              "type": "jpeg",
+              "base64": "/9j/4A=="
+            }
+          ]
+        }
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "priority": {
+            "type": "string",
+            "enum": [
+              "high",
+              "normal",
+              "low"
+            ],
+            "description": "How soon it is looked at."
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "duplicate_of": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "priority",
+          "labels",
+          "duplicate_of"
+        ],
+        "additionalProperties": false
+      },
+      "max_tokens": 1024
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://api.openai.com/v1/responses",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "Authorization: Bearer test-key"
+      ],
+      "body": {
+        "model": "gpt-5.2",
+        "max_output_tokens": 1024,
+        "store": false,
+        "input": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "What does the screenshot show?"
+              },
+              {
+                "type": "input_image",
+                "image_url": "data:image/jpeg;base64,/9j/4A=="
+              }
+            ]
+          }
+        ],
+        "text": {
+          "format": {
+            "type": "json_schema",
+            "name": "answer",
+            "strict": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "priority": {
+                  "type": "string",
+                  "enum": [
+                    "high",
+                    "normal",
+                    "low"
+                  ],
+                  "description": "How soon it is looked at."
+                },
+                "labels": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "duplicate_of": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "priority",
+                "labels",
+                "duplicate_of"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    }
+  }
+}

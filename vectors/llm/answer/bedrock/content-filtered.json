@@ -1,0 +1,30 @@
+{
+  "component": "llm",
+  "case": "answer/bedrock/content-filtered",
+  "input": {
+    "provider": "bedrock",
+    "response": {
+      "status": 200,
+      "body": {
+        "output": {
+          "message": {
+            "role": "assistant",
+            "content": []
+          }
+        },
+        "stopReason": "content_filtered",
+        "usage": {
+          "inputTokens": 30,
+          "outputTokens": 10,
+          "totalTokens": 40
+        },
+        "metrics": {
+          "latencyMs": 312
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

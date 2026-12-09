@@ -1,0 +1,24 @@
+{
+  "component": "llm",
+  "case": "schema/refused/format",
+  "input": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "a"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "expect": {
+    "error": "bad_schema",
+    "at": "/properties/a",
+    "keyword": "format"
+  }
+}

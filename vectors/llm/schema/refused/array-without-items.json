@@ -1,0 +1,23 @@
+{
+  "component": "llm",
+  "case": "schema/refused/array-without-items",
+  "input": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "array"
+        }
+      },
+      "required": [
+        "a"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "expect": {
+    "error": "bad_schema",
+    "at": "/properties/a",
+    "keyword": "items"
+  }
+}

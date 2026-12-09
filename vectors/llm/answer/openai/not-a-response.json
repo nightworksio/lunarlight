@@ -1,0 +1,16 @@
+{
+  "component": "llm",
+  "case": "answer/openai/not-a-response",
+  "input": {
+    "provider": "openai",
+    "response": {
+      "status": 200,
+      "body": {
+        "output": "Hello"
+      }
+    }
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

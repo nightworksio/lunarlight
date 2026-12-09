@@ -1,0 +1,20 @@
+{
+  "component": "llm",
+  "case": "schema/refused/not-all-required",
+  "input": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "string"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  "expect": {
+    "error": "bad_schema",
+    "keyword": "required"
+  }
+}

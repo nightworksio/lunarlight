@@ -1,0 +1,26 @@
+{
+  "component": "llm",
+  "case": "answer/bedrock/model-error",
+  "input": {
+    "provider": "bedrock",
+    "response": {
+      "status": 424,
+      "body": {
+        "message": "The model failed to process the request."
+      },
+      "headers": [
+        [
+          "x-amzn-ErrorType",
+          "ModelErrorException:http://internal.amazon.com/coral/com.amazon.bedrock/"
+        ],
+        [
+          "x-amzn-RequestId",
+          "e2a1b2c3-0000-0000-0000-000000000000"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "error": "server_error"
+  }
+}

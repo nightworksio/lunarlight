@@ -1,0 +1,26 @@
+{
+  "component": "llm",
+  "case": "answer/bedrock/unrecognized-client",
+  "input": {
+    "provider": "bedrock",
+    "response": {
+      "status": 403,
+      "body": {
+        "message": "The security token included in the request is invalid."
+      },
+      "headers": [
+        [
+          "x-amzn-ErrorType",
+          "UnrecognizedClientException:http://internal.amazon.com/coral/com.amazon.bedrock/"
+        ],
+        [
+          "x-amzn-RequestId",
+          "e2a1b2c3-0000-0000-0000-000000000000"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "error": "unauthorized"
+  }
+}

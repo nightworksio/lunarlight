@@ -1,0 +1,20 @@
+{
+  "component": "llm",
+  "case": "answer/gemini/internal",
+  "input": {
+    "provider": "gemini",
+    "response": {
+      "status": 500,
+      "body": {
+        "error": {
+          "code": 500,
+          "message": "An internal error has occurred.",
+          "status": "INTERNAL"
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "server_error"
+  }
+}

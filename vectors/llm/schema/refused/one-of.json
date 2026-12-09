@@ -1,0 +1,27 @@
+{
+  "component": "llm",
+  "case": "schema/refused/one-of",
+  "input": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "oneOf": [
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "a"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "expect": {
+    "error": "bad_schema",
+    "at": "/properties/a",
+    "keyword": "oneOf"
+  }
+}

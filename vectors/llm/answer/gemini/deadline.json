@@ -1,0 +1,20 @@
+{
+  "component": "llm",
+  "case": "answer/gemini/deadline",
+  "input": {
+    "provider": "gemini",
+    "response": {
+      "status": 504,
+      "body": {
+        "error": {
+          "code": 504,
+          "message": "Deadline expired before operation could complete.",
+          "status": "DEADLINE_EXCEEDED"
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "server_error"
+  }
+}

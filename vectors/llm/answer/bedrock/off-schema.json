@@ -1,0 +1,35 @@
+{
+  "component": "llm",
+  "case": "answer/bedrock/off-schema",
+  "input": {
+    "provider": "bedrock",
+    "response": {
+      "status": 200,
+      "body": {
+        "output": {
+          "message": {
+            "role": "assistant",
+            "content": [
+              {
+                "text": "[\"Hi\"]"
+              }
+            ]
+          }
+        },
+        "stopReason": "end_turn",
+        "usage": {
+          "inputTokens": 30,
+          "outputTokens": 10,
+          "totalTokens": 40
+        },
+        "metrics": {
+          "latencyMs": 312
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "off_schema",
+    "keyword": "type"
+  }
+}

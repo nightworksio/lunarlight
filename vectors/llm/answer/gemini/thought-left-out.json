@@ -1,0 +1,54 @@
+{
+  "component": "llm",
+  "case": "answer/gemini/thought-left-out",
+  "input": {
+    "provider": "gemini",
+    "response": {
+      "status": 200,
+      "body": {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "text": "Greeting back.",
+                  "thought": true
+                },
+                {
+                  "text": "{\"answer\":"
+                },
+                {
+                  "text": "\"Hello to you too.\"}"
+                }
+              ],
+              "role": "model"
+            },
+            "finishReason": "STOP",
+            "index": 0
+          }
+        ],
+        "usageMetadata": {
+          "promptTokenCount": 8,
+          "candidatesTokenCount": 6,
+          "totalTokenCount": 30,
+          "thoughtsTokenCount": 16
+        },
+        "modelVersion": "gemini-3-pro",
+        "responseId": "mAitaLmkHPPlz7IPvtfUqQ4"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "answer": "Hello to you too."
+      },
+      "usage": {
+        "input": 8,
+        "output": 22
+      },
+      "stop": "STOP",
+      "model": "gemini-3-pro"
+    }
+  }
+}

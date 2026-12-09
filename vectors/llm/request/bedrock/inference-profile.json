@@ -1,0 +1,91 @@
+{
+  "component": "llm",
+  "case": "request/bedrock/inference-profile",
+  "input": {
+    "provider": "bedrock",
+    "ask": {
+      "model": "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/a1b2c3",
+      "system": "Triage the issue the user sends.",
+      "messages": [
+        {
+          "role": "user",
+          "text": "The login page shows a blank screen in Safari."
+        }
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "priority": {
+            "type": "string",
+            "enum": [
+              "high",
+              "normal",
+              "low"
+            ],
+            "description": "How soon it is looked at."
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "duplicate_of": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "priority",
+          "labels",
+          "duplicate_of"
+        ],
+        "additionalProperties": false
+      },
+      "max_tokens": 1024
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://bedrock-runtime.us-east-1.amazonaws.com/model/arn%3Aaws%3Abedrock%3Aus-east-1%3A123456789012%3Aapplication-inference-profile%2Fa1b2c3/converse",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json"
+      ],
+      "body": {
+        "system": [
+          {
+            "text": "Triage the issue the user sends."
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "text": "The login page shows a blank screen in Safari."
+              }
+            ]
+          }
+        ],
+        "inferenceConfig": {
+          "maxTokens": 1024
+        },
+        "outputConfig": {
+          "textFormat": {
+            "type": "json_schema",
+            "structure": {
+              "jsonSchema": {
+                "name": "answer",
+                "schema": "{\"additionalProperties\":false,\"properties\":{\"duplicate_of\":{\"type\":[\"integer\",\"null\"]},\"labels\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"priority\":{\"description\":\"How soon it is looked at.\",\"enum\":[\"high\",\"normal\",\"low\"],\"type\":\"string\"}},\"required\":[\"priority\",\"labels\",\"duplicate_of\"],\"type\":\"object\"}"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

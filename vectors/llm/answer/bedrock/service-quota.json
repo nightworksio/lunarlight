@@ -1,0 +1,26 @@
+{
+  "component": "llm",
+  "case": "answer/bedrock/service-quota",
+  "input": {
+    "provider": "bedrock",
+    "response": {
+      "status": 400,
+      "body": {
+        "message": "Your request exceeds the service quota for your account."
+      },
+      "headers": [
+        [
+          "x-amzn-ErrorType",
+          "ServiceQuotaExceededException:http://internal.amazon.com/coral/com.amazon.bedrock/"
+        ],
+        [
+          "x-amzn-RequestId",
+          "e2a1b2c3-0000-0000-0000-000000000000"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "error": "rate_limited"
+  }
+}

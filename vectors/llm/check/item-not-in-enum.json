@@ -1,0 +1,82 @@
+{
+  "component": "llm",
+  "case": "check/item-not-in-enum",
+  "input": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "priority": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "high",
+            "low",
+            null
+          ]
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/label"
+          }
+        },
+        "score": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        },
+        "reason": {
+          "type": "object",
+          "properties": {
+            "said": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "said"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "priority",
+        "labels",
+        "score",
+        "reason"
+      ],
+      "additionalProperties": false,
+      "$defs": {
+        "label": {
+          "type": "string",
+          "enum": [
+            "bug",
+            "docs"
+          ]
+        }
+      }
+    },
+    "value": {
+      "priority": "high",
+      "labels": [
+        "bug",
+        "art"
+      ],
+      "score": 3,
+      "reason": {
+        "said": "x"
+      }
+    }
+  },
+  "expect": {
+    "error": "off_schema",
+    "at": "/labels/1",
+    "keyword": "enum"
+  }
+}

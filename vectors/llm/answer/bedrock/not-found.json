@@ -1,0 +1,26 @@
+{
+  "component": "llm",
+  "case": "answer/bedrock/not-found",
+  "input": {
+    "provider": "bedrock",
+    "response": {
+      "status": 404,
+      "body": {
+        "message": "Could not resolve the foundation model from the provided model identifier."
+      },
+      "headers": [
+        [
+          "x-amzn-ErrorType",
+          "ResourceNotFoundException:http://internal.amazon.com/coral/com.amazon.bedrock/"
+        ],
+        [
+          "x-amzn-RequestId",
+          "e2a1b2c3-0000-0000-0000-000000000000"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "error": "rejected"
+  }
+}

@@ -1,0 +1,102 @@
+{
+  "component": "llm",
+  "case": "schema/taken/ten-objects-deep",
+  "input": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "object",
+          "properties": {
+            "a": {
+              "type": "object",
+              "properties": {
+                "a": {
+                  "type": "object",
+                  "properties": {
+                    "a": {
+                      "type": "object",
+                      "properties": {
+                        "a": {
+                          "type": "object",
+                          "properties": {
+                            "a": {
+                              "type": "object",
+                              "properties": {
+                                "a": {
+                                  "type": "object",
+                                  "properties": {
+                                    "a": {
+                                      "type": "object",
+                                      "properties": {
+                                        "a": {
+                                          "type": "object",
+                                          "properties": {
+                                            "a": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": [
+                                            "a"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      },
+                                      "required": [
+                                        "a"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "required": [
+                                    "a"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "a"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "a"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "a"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "a"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "a"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "a"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "a"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "expect": {
+    "ok": true
+  }
+}

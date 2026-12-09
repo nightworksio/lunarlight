@@ -1,0 +1,79 @@
+{
+  "component": "llm",
+  "case": "check/meets",
+  "input": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "priority": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "high",
+            "low",
+            null
+          ]
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/label"
+          }
+        },
+        "score": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        },
+        "reason": {
+          "type": "object",
+          "properties": {
+            "said": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "said"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "priority",
+        "labels",
+        "score",
+        "reason"
+      ],
+      "additionalProperties": false,
+      "$defs": {
+        "label": {
+          "type": "string",
+          "enum": [
+            "bug",
+            "docs"
+          ]
+        }
+      }
+    },
+    "value": {
+      "priority": "high",
+      "labels": [
+        "bug"
+      ],
+      "score": 3,
+      "reason": {
+        "said": "x"
+      }
+    }
+  },
+  "expect": {
+    "ok": true
+  }
+}

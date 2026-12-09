@@ -1,0 +1,44 @@
+{
+  "component": "llm",
+  "case": "answer/bedrock/structured",
+  "input": {
+    "provider": "bedrock",
+    "response": {
+      "status": 200,
+      "body": {
+        "output": {
+          "message": {
+            "role": "assistant",
+            "content": [
+              {
+                "text": "{\"answer\":\"Hello to you too.\"}"
+              }
+            ]
+          }
+        },
+        "stopReason": "end_turn",
+        "usage": {
+          "inputTokens": 30,
+          "outputTokens": 10,
+          "totalTokens": 40
+        },
+        "metrics": {
+          "latencyMs": 312
+        }
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "answer": "Hello to you too."
+      },
+      "usage": {
+        "input": 30,
+        "output": 10
+      },
+      "stop": "end_turn",
+      "model": null
+    }
+  }
+}

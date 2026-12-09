@@ -1,0 +1,37 @@
+{
+  "component": "llm",
+  "case": "answer/gemini/not-json",
+  "input": {
+    "provider": "gemini",
+    "response": {
+      "status": 200,
+      "body": {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "text": "Hello"
+                }
+              ],
+              "role": "model"
+            },
+            "finishReason": "STOP",
+            "index": 0
+          }
+        ],
+        "usageMetadata": {
+          "promptTokenCount": 8,
+          "candidatesTokenCount": 6,
+          "totalTokenCount": 30,
+          "thoughtsTokenCount": 16
+        },
+        "modelVersion": "gemini-3-pro",
+        "responseId": "mAitaLmkHPPlz7IPvtfUqQ4"
+      }
+    }
+  },
+  "expect": {
+    "error": "not_json"
+  }
+}

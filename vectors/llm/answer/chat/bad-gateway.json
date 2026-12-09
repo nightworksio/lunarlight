@@ -1,0 +1,15 @@
+{
+  "component": "llm",
+  "case": "answer/chat/bad-gateway",
+  "input": {
+    "provider": "chat",
+    "base": "http://localhost:11434/v1",
+    "response": {
+      "status": 502,
+      "body": "<html><body>Bad Gateway</body></html>"
+    }
+  },
+  "expect": {
+    "error": "server_error"
+  }
+}

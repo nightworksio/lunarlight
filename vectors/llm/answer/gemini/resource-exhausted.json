@@ -1,0 +1,31 @@
+{
+  "component": "llm",
+  "case": "answer/gemini/resource-exhausted",
+  "input": {
+    "provider": "gemini",
+    "response": {
+      "status": 429,
+      "body": {
+        "error": {
+          "code": 429,
+          "message": "You exceeded your current quota.",
+          "status": "RESOURCE_EXHAUSTED",
+          "details": [
+            {
+              "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+              "violations": []
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.RetryInfo",
+              "retryDelay": "34s"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "rate_limited",
+    "wait_ms": 34000
+  }
+}

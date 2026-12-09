@@ -1,0 +1,32 @@
+{
+  "component": "llm",
+  "case": "answer/openai/rate-limit",
+  "input": {
+    "provider": "openai",
+    "response": {
+      "status": 429,
+      "body": {
+        "error": {
+          "message": "Rate limit reached for gpt-5.2 on tokens per min (TPM).",
+          "type": "tokens",
+          "param": null,
+          "code": "rate_limit_exceeded"
+        }
+      },
+      "headers": [
+        [
+          "retry-after",
+          "2"
+        ],
+        [
+          "x-ratelimit-remaining-tokens",
+          "0"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "error": "rate_limited",
+    "wait_ms": 2000
+  }
+}

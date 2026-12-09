@@ -1,0 +1,21 @@
+{
+  "component": "llm",
+  "case": "answer/openai/server-error",
+  "input": {
+    "provider": "openai",
+    "response": {
+      "status": 500,
+      "body": {
+        "error": {
+          "message": "The server had an error while processing your request.",
+          "type": "server_error",
+          "param": null,
+          "code": null
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "server_error"
+  }
+}

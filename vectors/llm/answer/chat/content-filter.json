@@ -1,0 +1,36 @@
+{
+  "component": "llm",
+  "case": "answer/chat/content-filter",
+  "input": {
+    "provider": "chat",
+    "base": "http://localhost:11434/v1",
+    "response": {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-B9MHDbslfkBeAs8l4bebGdFOJ6PeG",
+        "object": "chat.completion",
+        "created": 1741570283,
+        "model": "qwen3-8b",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": null,
+              "refusal": null
+            },
+            "finish_reason": "content_filter"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 10,
+          "completion_tokens": 5,
+          "total_tokens": 15
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

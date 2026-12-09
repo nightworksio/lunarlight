@@ -1,0 +1,34 @@
+{
+  "component": "llm",
+  "case": "answer/bedrock/max-tokens",
+  "input": {
+    "provider": "bedrock",
+    "response": {
+      "status": 200,
+      "body": {
+        "output": {
+          "message": {
+            "role": "assistant",
+            "content": [
+              {
+                "text": "{\"answer\":\"Hel"
+              }
+            ]
+          }
+        },
+        "stopReason": "max_tokens",
+        "usage": {
+          "inputTokens": 30,
+          "outputTokens": 10,
+          "totalTokens": 40
+        },
+        "metrics": {
+          "latencyMs": 312
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "cut_off"
+  }
+}

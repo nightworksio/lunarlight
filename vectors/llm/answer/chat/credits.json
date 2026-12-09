@@ -1,0 +1,20 @@
+{
+  "component": "llm",
+  "case": "answer/chat/credits",
+  "input": {
+    "provider": "chat",
+    "base": "https://openrouter.ai/api/v1",
+    "response": {
+      "status": 402,
+      "body": {
+        "error": {
+          "code": 402,
+          "message": "Insufficient credits"
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "quota"
+  }
+}

@@ -1,0 +1,100 @@
+{
+  "component": "llm",
+  "case": "request/bedrock/image",
+  "input": {
+    "provider": "bedrock",
+    "ask": {
+      "model": "amazon.nova-lite-v1:0",
+      "messages": [
+        {
+          "role": "user",
+          "text": "What does the screenshot show?",
+          "images": [
+            {
+              "type": "gif",
+              "base64": "R0lGODlh"
+            }
+          ]
+        }
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "priority": {
+            "type": "string",
+            "enum": [
+              "high",
+              "normal",
+              "low"
+            ],
+            "description": "How soon it is looked at."
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "duplicate_of": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "priority",
+          "labels",
+          "duplicate_of"
+        ],
+        "additionalProperties": false
+      },
+      "max_tokens": 1024,
+      "name": "triage"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://bedrock-runtime.us-east-1.amazonaws.com/model/amazon.nova-lite-v1%3A0/converse",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json"
+      ],
+      "body": {
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "text": "What does the screenshot show?"
+              },
+              {
+                "image": {
+                  "format": "gif",
+                  "source": {
+                    "bytes": "R0lGODlh"
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "inferenceConfig": {
+          "maxTokens": 1024
+        },
+        "outputConfig": {
+          "textFormat": {
+            "type": "json_schema",
+            "structure": {
+              "jsonSchema": {
+                "name": "triage",
+                "schema": "{\"additionalProperties\":false,\"properties\":{\"duplicate_of\":{\"type\":[\"integer\",\"null\"]},\"labels\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"priority\":{\"description\":\"How soon it is looked at.\",\"enum\":[\"high\",\"normal\",\"low\"],\"type\":\"string\"}},\"required\":[\"priority\",\"labels\",\"duplicate_of\"],\"type\":\"object\"}"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

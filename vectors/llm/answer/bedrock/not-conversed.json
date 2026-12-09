@@ -1,0 +1,16 @@
+{
+  "component": "llm",
+  "case": "answer/bedrock/not-conversed",
+  "input": {
+    "provider": "bedrock",
+    "response": {
+      "status": 200,
+      "body": {
+        "output": []
+      }
+    }
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

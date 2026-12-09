@@ -1,0 +1,141 @@
+{
+  "component": "llm",
+  "case": "request/gemini/turns",
+  "input": {
+    "provider": "gemini",
+    "key": "test-key",
+    "ask": {
+      "model": "gemini-3-pro",
+      "system": "Triage the issue the user sends.",
+      "messages": [
+        {
+          "role": "user",
+          "text": "The login page shows a blank screen in Safari."
+        },
+        {
+          "role": "model",
+          "text": "{\"priority\":\"high\"}"
+        },
+        {
+          "role": "user",
+          "text": "It happens in Firefox too."
+        }
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "priority": {
+            "type": "string",
+            "enum": [
+              "high",
+              "normal",
+              "low"
+            ],
+            "description": "How soon it is looked at."
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "duplicate_of": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "priority",
+          "labels",
+          "duplicate_of"
+        ],
+        "additionalProperties": false
+      },
+      "max_tokens": 1024
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-pro:generateContent",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "x-goog-api-key: test-key"
+      ],
+      "body": {
+        "systemInstruction": {
+          "parts": [
+            {
+              "text": "Triage the issue the user sends."
+            }
+          ]
+        },
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "The login page shows a blank screen in Safari."
+              }
+            ]
+          },
+          {
+            "role": "model",
+            "parts": [
+              {
+                "text": "{\"priority\":\"high\"}"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "It happens in Firefox too."
+              }
+            ]
+          }
+        ],
+        "generationConfig": {
+          "responseMimeType": "application/json",
+          "responseJsonSchema": {
+            "type": "object",
+            "properties": {
+              "priority": {
+                "type": "string",
+                "enum": [
+                  "high",
+                  "normal",
+                  "low"
+                ],
+                "description": "How soon it is looked at."
+              },
+              "labels": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "duplicate_of": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "priority",
+              "labels",
+              "duplicate_of"
+            ],
+            "additionalProperties": false
+          },
+          "maxOutputTokens": 1024
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "llm",
+  "case": "answer/openai/context-length",
+  "input": {
+    "provider": "openai",
+    "response": {
+      "status": 400,
+      "body": {
+        "error": {
+          "message": "Your input exceeds the context window of this model.",
+          "type": "invalid_request_error",
+          "param": "input",
+          "code": "context_length_exceeded"
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "context_too_long"
+  }
+}

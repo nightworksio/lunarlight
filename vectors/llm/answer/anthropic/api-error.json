@@ -1,0 +1,21 @@
+{
+  "component": "llm",
+  "case": "answer/anthropic/api-error",
+  "input": {
+    "provider": "anthropic",
+    "response": {
+      "status": 500,
+      "body": {
+        "type": "error",
+        "error": {
+          "type": "api_error",
+          "message": "Internal server error"
+        },
+        "request_id": "req_011CSHoEeqs5C35K2UUqR7Fy"
+      }
+    }
+  },
+  "expect": {
+    "error": "server_error"
+  }
+}

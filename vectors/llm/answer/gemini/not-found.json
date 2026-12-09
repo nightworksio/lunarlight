@@ -1,0 +1,20 @@
+{
+  "component": "llm",
+  "case": "answer/gemini/not-found",
+  "input": {
+    "provider": "gemini",
+    "response": {
+      "status": 404,
+      "body": {
+        "error": {
+          "code": 404,
+          "message": "models/gemini-0 is not found for API version v1beta.",
+          "status": "NOT_FOUND"
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "rejected"
+  }
+}

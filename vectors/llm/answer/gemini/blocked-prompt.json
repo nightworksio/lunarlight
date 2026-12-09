@@ -1,0 +1,24 @@
+{
+  "component": "llm",
+  "case": "answer/gemini/blocked-prompt",
+  "input": {
+    "provider": "gemini",
+    "response": {
+      "status": 200,
+      "body": {
+        "promptFeedback": {
+          "blockReason": "SAFETY",
+          "safetyRatings": []
+        },
+        "usageMetadata": {
+          "promptTokenCount": 8,
+          "totalTokenCount": 8
+        },
+        "modelVersion": "gemini-3-pro"
+      }
+    }
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

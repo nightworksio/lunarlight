@@ -1,0 +1,21 @@
+{
+  "component": "llm",
+  "case": "answer/openai/insufficient-quota",
+  "input": {
+    "provider": "openai",
+    "response": {
+      "status": 429,
+      "body": {
+        "error": {
+          "message": "You exceeded your current quota, please check your plan and billing details.",
+          "type": "insufficient_quota",
+          "param": null,
+          "code": "insufficient_quota"
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "quota"
+  }
+}

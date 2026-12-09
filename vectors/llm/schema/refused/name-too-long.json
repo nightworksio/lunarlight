@@ -1,0 +1,42 @@
+{
+  "component": "llm",
+  "case": "schema/refused/name-too-long",
+  "input": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "priority": {
+          "type": "string",
+          "enum": [
+            "high",
+            "normal",
+            "low"
+          ],
+          "description": "How soon it is looked at."
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "duplicate_of": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "priority",
+        "labels",
+        "duplicate_of"
+      ],
+      "additionalProperties": false
+    },
+    "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

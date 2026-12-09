@@ -1,0 +1,15 @@
+{
+  "component": "llm",
+  "case": "schema/refused/additional-properties",
+  "input": {
+    "schema": {
+      "type": "object",
+      "properties": {},
+      "required": []
+    }
+  },
+  "expect": {
+    "error": "bad_schema",
+    "keyword": "additionalProperties"
+  }
+}

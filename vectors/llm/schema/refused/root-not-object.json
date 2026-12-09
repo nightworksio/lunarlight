@@ -1,0 +1,16 @@
+{
+  "component": "llm",
+  "case": "schema/refused/root-not-object",
+  "input": {
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_schema",
+    "keyword": "type"
+  }
+}

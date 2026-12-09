@@ -1,0 +1,23 @@
+{
+  "component": "llm",
+  "case": "schema/refused/ref-elsewhere",
+  "input": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "$ref": "https://example.com/a.json"
+        }
+      },
+      "required": [
+        "a"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "expect": {
+    "error": "bad_schema",
+    "at": "/properties/a",
+    "keyword": "$ref"
+  }
+}

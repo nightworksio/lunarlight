@@ -1,0 +1,28 @@
+{
+  "component": "llm",
+  "case": "answer/anthropic/overloaded-wait",
+  "input": {
+    "provider": "anthropic",
+    "response": {
+      "status": 529,
+      "body": {
+        "type": "error",
+        "error": {
+          "type": "overloaded_error",
+          "message": "Overloaded"
+        },
+        "request_id": "req_011CSHoEeqs5C35K2UUqR7Fy"
+      },
+      "headers": [
+        [
+          "retry-after",
+          "5"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "error": "overloaded",
+    "wait_ms": 5000
+  }
+}

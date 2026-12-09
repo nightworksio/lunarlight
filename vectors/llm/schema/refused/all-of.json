@@ -1,0 +1,27 @@
+{
+  "component": "llm",
+  "case": "schema/refused/all-of",
+  "input": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "allOf": [
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "a"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "expect": {
+    "error": "bad_schema",
+    "at": "/properties/a",
+    "keyword": "allOf"
+  }
+}

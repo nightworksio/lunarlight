@@ -1,0 +1,20 @@
+{
+  "component": "llm",
+  "case": "answer/gemini/invalid-argument",
+  "input": {
+    "provider": "gemini",
+    "response": {
+      "status": 400,
+      "body": {
+        "error": {
+          "code": 400,
+          "message": "Invalid JSON payload received.",
+          "status": "INVALID_ARGUMENT"
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "rejected"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "component": "llm",
+  "case": "answer/bedrock/unavailable",
+  "input": {
+    "provider": "bedrock",
+    "response": {
+      "status": 503,
+      "body": {
+        "message": "The service is unavailable. Try again later."
+      },
+      "headers": [
+        [
+          "x-amzn-ErrorType",
+          "ServiceUnavailableException:http://internal.amazon.com/coral/com.amazon.bedrock/"
+        ],
+        [
+          "x-amzn-RequestId",
+          "e2a1b2c3-0000-0000-0000-000000000000"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "error": "overloaded"
+  }
+}

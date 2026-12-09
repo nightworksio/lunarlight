@@ -1,0 +1,115 @@
+{
+  "component": "llm",
+  "case": "request/chat/plain-http-allowed",
+  "input": {
+    "provider": "chat",
+    "base": "http://gpu.lan:8000/v1",
+    "http": true,
+    "ask": {
+      "model": "qwen3-8b",
+      "system": "Triage the issue the user sends.",
+      "messages": [
+        {
+          "role": "user",
+          "text": "The login page shows a blank screen in Safari."
+        }
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "priority": {
+            "type": "string",
+            "enum": [
+              "high",
+              "normal",
+              "low"
+            ],
+            "description": "How soon it is looked at."
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "duplicate_of": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "priority",
+          "labels",
+          "duplicate_of"
+        ],
+        "additionalProperties": false
+      },
+      "max_tokens": 1024
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "http://gpu.lan:8000/v1/chat/completions",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json"
+      ],
+      "body": {
+        "model": "qwen3-8b",
+        "max_tokens": 1024,
+        "messages": [
+          {
+            "role": "system",
+            "content": "Triage the issue the user sends."
+          },
+          {
+            "role": "user",
+            "content": "The login page shows a blank screen in Safari."
+          }
+        ],
+        "response_format": {
+          "type": "json_schema",
+          "json_schema": {
+            "name": "answer",
+            "strict": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "priority": {
+                  "type": "string",
+                  "enum": [
+                    "high",
+                    "normal",
+                    "low"
+                  ],
+                  "description": "How soon it is looked at."
+                },
+                "labels": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "duplicate_of": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "priority",
+                "labels",
+                "duplicate_of"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    }
+  }
+}

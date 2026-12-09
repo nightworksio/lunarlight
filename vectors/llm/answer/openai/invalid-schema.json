@@ -1,0 +1,21 @@
+{
+  "component": "llm",
+  "case": "answer/openai/invalid-schema",
+  "input": {
+    "provider": "openai",
+    "response": {
+      "status": 400,
+      "body": {
+        "error": {
+          "message": "Invalid schema for response_format 'answer'.",
+          "type": "invalid_request_error",
+          "param": "text.format.schema",
+          "code": "invalid_json_schema"
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "rejected"
+  }
+}

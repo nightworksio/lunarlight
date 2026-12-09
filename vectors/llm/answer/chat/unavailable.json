@@ -1,0 +1,15 @@
+{
+  "component": "llm",
+  "case": "answer/chat/unavailable",
+  "input": {
+    "provider": "chat",
+    "base": "http://localhost:11434/v1",
+    "response": {
+      "status": 503,
+      "body": "Service Unavailable"
+    }
+  },
+  "expect": {
+    "error": "overloaded"
+  }
+}

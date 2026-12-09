@@ -1,0 +1,47 @@
+{
+  "component": "llm",
+  "case": "answer/chat/json-object-fenced",
+  "input": {
+    "provider": "chat",
+    "base": "http://localhost:11434/v1",
+    "chat_format": "json_object",
+    "response": {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-B9MHDbslfkBeAs8l4bebGdFOJ6PeG",
+        "object": "chat.completion",
+        "created": 1741570283,
+        "model": "qwen3-8b",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "```\n{\"answer\":\"Hello to you too.\"}\n```",
+              "refusal": null
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 10,
+          "completion_tokens": 5,
+          "total_tokens": 15
+        }
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "answer": "Hello to you too."
+      },
+      "usage": {
+        "input": 10,
+        "output": 5
+      },
+      "stop": "stop",
+      "model": "qwen3-8b"
+    }
+  }
+}

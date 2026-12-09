@@ -1,0 +1,14 @@
+{
+  "component": "llm",
+  "case": "answer/anthropic/longer-than-read",
+  "input": {
+    "provider": "anthropic",
+    "response": {
+      "status": 200,
+      "body": null
+    }
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

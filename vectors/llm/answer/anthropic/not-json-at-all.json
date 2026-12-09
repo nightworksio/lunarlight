@@ -1,0 +1,14 @@
+{
+  "component": "llm",
+  "case": "answer/anthropic/not-json-at-all",
+  "input": {
+    "provider": "anthropic",
+    "response": {
+      "status": 200,
+      "body": "<html>"
+    }
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

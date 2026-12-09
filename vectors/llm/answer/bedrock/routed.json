@@ -1,0 +1,58 @@
+{
+  "component": "llm",
+  "case": "answer/bedrock/routed",
+  "input": {
+    "provider": "bedrock",
+    "response": {
+      "status": 200,
+      "body": {
+        "output": {
+          "message": {
+            "role": "assistant",
+            "content": [
+              {
+                "reasoningContent": {
+                  "reasoningText": {
+                    "text": "Greeting."
+                  }
+                }
+              },
+              {
+                "text": "{\"answer\":\"Hello to you too.\"}"
+              }
+            ]
+          }
+        },
+        "stopReason": "end_turn",
+        "usage": {
+          "inputTokens": 30,
+          "outputTokens": 10,
+          "totalTokens": 540,
+          "cacheReadInputTokens": 400,
+          "cacheWriteInputTokens": 100
+        },
+        "metrics": {
+          "latencyMs": 312
+        },
+        "trace": {
+          "promptRouter": {
+            "invokedModelId": "arn:aws:bedrock:us-east-1:123456789012:inference-profile/us.anthropic.claude-haiku-4-5-v1:0"
+          }
+        }
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "answer": "Hello to you too."
+      },
+      "usage": {
+        "input": 530,
+        "output": 10
+      },
+      "stop": "end_turn",
+      "model": "arn:aws:bedrock:us-east-1:123456789012:inference-profile/us.anthropic.claude-haiku-4-5-v1:0"
+    }
+  }
+}

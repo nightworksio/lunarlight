@@ -1,0 +1,11 @@
+{
+  "component": "llm",
+  "case": "schema/refused/root-not-schema",
+  "input": {
+    "schema": true
+  },
+  "expect": {
+    "error": "bad_schema",
+    "keyword": "type"
+  }
+}

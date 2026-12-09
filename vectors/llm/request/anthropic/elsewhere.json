@@ -1,0 +1,117 @@
+{
+  "component": "llm",
+  "case": "request/anthropic/elsewhere",
+  "input": {
+    "provider": "anthropic",
+    "base": "https://foundry.example/anthropic/v1/",
+    "key": "test-key",
+    "ask": {
+      "model": "claude-opus-5-5",
+      "system": "Triage the issue the user sends.",
+      "messages": [
+        {
+          "role": "user",
+          "text": "The login page shows a blank screen in Safari."
+        }
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "priority": {
+            "type": "string",
+            "enum": [
+              "high",
+              "normal",
+              "low"
+            ],
+            "description": "How soon it is looked at."
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "duplicate_of": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "priority",
+          "labels",
+          "duplicate_of"
+        ],
+        "additionalProperties": false
+      },
+      "max_tokens": 1024
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://foundry.example/anthropic/v1/messages",
+      "headers": [
+        "Content-Type: application/json",
+        "Accept: application/json",
+        "anthropic-version: 2026-10-21",
+        "x-api-key: test-key"
+      ],
+      "body": {
+        "model": "claude-opus-5-5",
+        "max_tokens": 1024,
+        "system": "Triage the issue the user sends.",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "The login page shows a blank screen in Safari."
+              }
+            ]
+          }
+        ],
+        "output_config": {
+          "format": {
+            "type": "json_schema",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "priority": {
+                  "type": "string",
+                  "enum": [
+                    "high",
+                    "normal",
+                    "low"
+                  ],
+                  "description": "How soon it is looked at."
+                },
+                "labels": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "duplicate_of": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "priority",
+                "labels",
+                "duplicate_of"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    }
+  }
+}

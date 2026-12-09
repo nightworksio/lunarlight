@@ -1,0 +1,30 @@
+{
+  "component": "llm",
+  "case": "answer/bedrock/context-window",
+  "input": {
+    "provider": "bedrock",
+    "response": {
+      "status": 200,
+      "body": {
+        "output": {
+          "message": {
+            "role": "assistant",
+            "content": []
+          }
+        },
+        "stopReason": "model_context_window_exceeded",
+        "usage": {
+          "inputTokens": 30,
+          "outputTokens": 10,
+          "totalTokens": 40
+        },
+        "metrics": {
+          "latencyMs": 312
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "context_too_long"
+  }
+}

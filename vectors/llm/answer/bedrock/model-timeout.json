@@ -1,0 +1,26 @@
+{
+  "component": "llm",
+  "case": "answer/bedrock/model-timeout",
+  "input": {
+    "provider": "bedrock",
+    "response": {
+      "status": 408,
+      "body": {
+        "message": "The request took too long to process."
+      },
+      "headers": [
+        [
+          "x-amzn-ErrorType",
+          "ModelTimeoutException:http://internal.amazon.com/coral/com.amazon.bedrock/"
+        ],
+        [
+          "x-amzn-RequestId",
+          "e2a1b2c3-0000-0000-0000-000000000000"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "error": "server_error"
+  }
+}

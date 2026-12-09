@@ -1,0 +1,16 @@
+{
+  "component": "llm",
+  "case": "answer/anthropic/not-a-message",
+  "input": {
+    "provider": "anthropic",
+    "response": {
+      "status": 200,
+      "body": {
+        "content": "Hello"
+      }
+    }
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

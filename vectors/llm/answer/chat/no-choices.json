@@ -1,0 +1,19 @@
+{
+  "component": "llm",
+  "case": "answer/chat/no-choices",
+  "input": {
+    "provider": "chat",
+    "base": "http://localhost:11434/v1",
+    "response": {
+      "status": 200,
+      "body": {
+        "id": "x",
+        "object": "chat.completion",
+        "choices": []
+      }
+    }
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

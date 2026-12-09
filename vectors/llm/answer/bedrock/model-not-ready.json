@@ -1,0 +1,26 @@
+{
+  "component": "llm",
+  "case": "answer/bedrock/model-not-ready",
+  "input": {
+    "provider": "bedrock",
+    "response": {
+      "status": 429,
+      "body": {
+        "message": "The model is not ready to serve inference requests."
+      },
+      "headers": [
+        [
+          "x-amzn-ErrorType",
+          "ModelNotReadyException:http://internal.amazon.com/coral/com.amazon.bedrock/"
+        ],
+        [
+          "x-amzn-RequestId",
+          "e2a1b2c3-0000-0000-0000-000000000000"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "error": "overloaded"
+  }
+}
