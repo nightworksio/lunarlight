@@ -33,7 +33,7 @@ final class Path
      * @throws ConfigError `path` for an empty step, an empty path among them, and for a `\` before
      *                     anything but `.` and `\`
      */
-    public static function dotted(string $path): array
+    public static function dotted(#[SensitiveParameter] string $path): array
     {
         // Read a run at a time, as the crate reads it: a pattern that repeats a character or an
         // escape takes a frame of PCRE's stack for each, and refuses a path of some thousands.
@@ -75,6 +75,7 @@ final class Path
         Format $format,
         #[SensitiveParameter]
         string $text,
+        #[SensitiveParameter]
         array $path,
         Limits $limits = new Limits(),
     ): ?string {
@@ -125,6 +126,7 @@ final class Path
         Format $format,
         #[SensitiveParameter]
         string $text,
+        #[SensitiveParameter]
         array $path,
         #[SensitiveParameter]
         string $value,
@@ -157,8 +159,15 @@ final class Path
      *
      * @param list<string> $path
      */
-    private static function kept(string $text, array $path, string $value, Limits $limits): bool|int|string
-    {
+    private static function kept(
+        #[SensitiveParameter]
+        string $text,
+        #[SensitiveParameter]
+        array $path,
+        #[SensitiveParameter]
+        string $value,
+        Limits $limits,
+    ): bool|int|string {
         try {
             $old = self::at(Yaml::read($text, $limits->yaml)->root(), $path)?->value();
             $new = Yaml::read($value)->root()->value();
@@ -175,7 +184,7 @@ final class Path
      *
      * @param list<string> $path
      */
-    private static function at(Node $node, array $path): ?Node
+    private static function at(Node $node, #[SensitiveParameter] array $path): ?Node
     {
         foreach ($path as $step) {
             $value = $node->value();
@@ -199,7 +208,7 @@ final class Path
      *
      * @throws ConfigError
      */
-    private static function checked(array $path): void
+    private static function checked(#[SensitiveParameter] array $path): void
     {
         if (\in_array('', $path, true)) {
             throw new ConfigError(Reason::Path);
@@ -211,7 +220,7 @@ final class Path
      *
      * @throws ConfigError
      */
-    private static function only(array $path): string
+    private static function only(#[SensitiveParameter] array $path): string
     {
         return \count($path) === 1 ? $path[0] : throw new ConfigError(Reason::Path);
     }
@@ -223,7 +232,7 @@ final class Path
      *
      * @throws ConfigError
      */
-    private static function sectionAndKey(array $path): array
+    private static function sectionAndKey(#[SensitiveParameter] array $path): array
     {
         return match (\count($path)) {
             0 => throw new ConfigError(Reason::Path),

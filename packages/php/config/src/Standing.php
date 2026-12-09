@@ -18,6 +18,7 @@ final readonly class Standing
 
     private function __construct(
         /** `ours`, `changed` or `unmarked`. */
+        #[SensitiveParameter]
         public string $standing,
         #[SensitiveParameter]
         ?string $rest = null,

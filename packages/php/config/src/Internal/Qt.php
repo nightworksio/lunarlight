@@ -80,7 +80,7 @@ final class Qt
      *
      * @return array{list<list<int>>, bool}
      */
-    private static function items(array $units): array
+    private static function items(#[SensitiveParameter] array $units): array
     {
         $items = [];
         $item = [];
@@ -136,7 +136,7 @@ final class Qt
      *
      * @return array{?int, int}
      */
-    private static function escape(array $units, int $at, int $next): array
+    private static function escape(#[SensitiveParameter] array $units, int $at, int $next): array
     {
         $named = [0x61 => 0x07, 0x62 => 0x08, 0x66 => 0x0C, 0x6E => 0x0A, 0x72 => 0x0D, 0x74 => 0x09, 0x76 => 0x0B];
         if (isset($named[$next])) {
@@ -171,7 +171,7 @@ final class Qt
     }
 
     /** The value of the digit `character` in `radix`, or null where it is none. */
-    private static function digit(string $character, int $radix): ?int
+    private static function digit(#[SensitiveParameter] string $character, int $radix): ?int
     {
         $value = strpos('0123456789abcdef', strtolower($character));
 
@@ -179,7 +179,7 @@ final class Qt
     }
 
     /** @param list<int> $units */
-    private static function skipSpaces(array $units, int $at): int
+    private static function skipSpaces(#[SensitiveParameter] array $units, int $at): int
     {
         while (($units[$at] ?? 0) === 0x20 || ($units[$at] ?? 0) === 0x09) {
             ++$at;
@@ -189,7 +189,7 @@ final class Qt
     }
 
     /** @param list<int> $item */
-    private static function chop(array &$item, int $keep): void
+    private static function chop(#[SensitiveParameter] array &$item, int $keep): void
     {
         while (\count($item) > $keep && \in_array($item[\count($item) - 1], [0x20, 0x09], true)) {
             array_pop($item);
@@ -243,7 +243,7 @@ final class Qt
      *
      * @return list<int>
      */
-    private static function arguments(string $text, int $at): array
+    private static function arguments(#[SensitiveParameter] string $text, int $at): array
     {
         $numbers = [];
         $item = '';
@@ -266,7 +266,7 @@ final class Qt
      * 32 bits hold, leading zeros among them, Unicode's white space at its edges left out, as
      * `QChar::isSpace` takes it; 0 for anything else.
      */
-    private static function number(string $item): int
+    private static function number(#[SensitiveParameter] string $item): int
     {
         // The zeros in front are taken off after the digits are read: `0*` before `[0-9]+` would
         // try every way of parting a run of zeros between the two before giving up on what follows.
@@ -390,7 +390,7 @@ final class Qt
      *
      * @param list<int> $units
      */
-    private static function string(array $units): string
+    private static function string(#[SensitiveParameter] array $units): string
     {
         $out = '';
         $count = \count($units);

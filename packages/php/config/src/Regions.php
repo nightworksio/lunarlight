@@ -26,8 +26,11 @@ final readonly class Regions
      * @throws ConfigError `marks` where either is empty or holds a line end, or one starts the other
      */
     public function __construct(
+        #[SensitiveParameter]
         public string $opens,
+        #[SensitiveParameter]
         public string $closes,
+        #[SensitiveParameter]
         public string $note = '',
         public Limits $limits = new Limits(),
     ) {
@@ -39,19 +42,19 @@ final readonly class Regions
     }
 
     /** The line that opens `owner`'s region. */
-    public function opening(string $owner): string
+    public function opening(#[SensitiveParameter] string $owner): string
     {
         return $this->opens . $owner . $this->note;
     }
 
     /** The line that closes `owner`'s region. */
-    public function closing(string $owner): string
+    public function closing(#[SensitiveParameter] string $owner): string
     {
         return $this->closes . $owner;
     }
 
     /** What `owner`'s region holds, where `text` has one intact. */
-    public function within(#[SensitiveParameter] string $text, string $owner): ?string
+    public function within(#[SensitiveParameter] string $text, #[SensitiveParameter] string $owner): ?string
     {
         foreach ($this->found($text) as [$found, , , $body]) {
             if ($found === $owner) {
@@ -85,7 +88,7 @@ final readonly class Regions
     }
 
     /** `text` with `owner`'s region taken out, exactly the lines {@see Regions::put()} added. */
-    public function without(#[SensitiveParameter] string $text, string $owner): ?string
+    public function without(#[SensitiveParameter] string $text, #[SensitiveParameter] string $owner): ?string
     {
         foreach ($this->found($text) as [$found, $start, $end]) {
             if ($found === $owner) {
@@ -106,8 +109,14 @@ final readonly class Regions
      *                     `too_large` and `too_many_lines` for a file past the limits, or one the
      *                     region would make so
      */
-    public function put(#[SensitiveParameter] string $text, string $owner, #[SensitiveParameter] string $body): string
-    {
+    public function put(
+        #[SensitiveParameter]
+        string $text,
+        #[SensitiveParameter]
+        string $owner,
+        #[SensitiveParameter]
+        string $body,
+    ): string {
         if (Lines::breaks($owner)) {
             throw new ConfigError(Reason::LineBreak);
         }
@@ -132,9 +141,11 @@ final readonly class Regions
     private function appended(
         #[SensitiveParameter]
         string $written,
+        #[SensitiveParameter]
         string $owner,
         #[SensitiveParameter]
         string $body,
+        #[SensitiveParameter]
         string $end,
     ): string {
         foreach (explode("\n", $body) as $line) {
@@ -230,7 +241,7 @@ final readonly class Regions
      *
      * @param list<string> $kept
      */
-    private static function setApartIn(array $kept): int
+    private static function setApartIn(#[SensitiveParameter] array $kept): int
     {
         $count = \count($kept);
         $blank = \in_array($kept[$count - 1] ?? '', ["\n", "\r\n"], true);
@@ -247,7 +258,7 @@ final readonly class Regions
      *
      * @return list<array{string, int, int, string}>
      */
-    private function found(string $text): array
+    private function found(#[SensitiveParameter] string $text): array
     {
         $found = [];
         $open = null;
@@ -274,7 +285,7 @@ final readonly class Regions
      *
      * @return list<string>
      */
-    private static function lines(string $text): array
+    private static function lines(#[SensitiveParameter] string $text): array
     {
         $lines = preg_split('/(?<=\n)/', $text, flags: PREG_SPLIT_NO_EMPTY);
 
@@ -287,7 +298,7 @@ final readonly class Regions
      *
      * @return array{?string, string}
      */
-    private function mark(string $line): array
+    private function mark(#[SensitiveParameter] string $line): array
     {
         $bare = preg_replace('/\r?\n$/D', '', $line) ?? $line;
         $owner = self::between($bare, $this->opens, $this->note);
@@ -299,8 +310,14 @@ final readonly class Regions
     }
 
     /** What stands between `before` and `after` in `line`, where it starts and ends with them. */
-    private static function between(string $line, string $before, string $after): ?string
-    {
+    private static function between(
+        #[SensitiveParameter]
+        string $line,
+        #[SensitiveParameter]
+        string $before,
+        #[SensitiveParameter]
+        string $after,
+    ): ?string {
         if (!str_starts_with($line, $before)) {
             return null;
         }
@@ -317,7 +334,7 @@ final readonly class Regions
      * where {@see Regions::put()} set it apart with one. A blank line that starts the file is not one
      * put wrote. Only the bytes just before it are looked at.
      */
-    private static function setApart(string $text, int $at): int
+    private static function setApart(#[SensitiveParameter] string $text, int $at): int
     {
         $before = substr($text, max(0, $at - 3), min($at, 3));
 

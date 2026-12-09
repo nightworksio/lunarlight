@@ -41,7 +41,7 @@ final readonly class IniValue
      *
      * @param list<IniValue> $items
      */
-    public static function list(array $items): self
+    public static function list(#[SensitiveParameter] array $items): self
     {
         return new self('list', $items);
     }

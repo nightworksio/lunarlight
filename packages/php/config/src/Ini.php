@@ -86,7 +86,7 @@ final class Ini
      * The value of `key` in `section`, or in no section where it is null, where the file sets it
      * last. A key's groups are parted by `/`, as Qt names them: `WebUI/Port`.
      */
-    public function get(?string $section, string $key): ?IniValue
+    public function get(#[SensitiveParameter] ?string $section, #[SensitiveParameter] string $key): ?IniValue
     {
         return $this->last($section, $key)['value'] ?? null;
     }
@@ -121,8 +121,14 @@ final class Ini
      *
      * @throws ConfigError as {@see Ini::setValue()}
      */
-    public function set(?string $section, string $key, #[SensitiveParameter] string $value): void
-    {
+    public function set(
+        #[SensitiveParameter]
+        ?string $section,
+        #[SensitiveParameter]
+        string $key,
+        #[SensitiveParameter]
+        string $value,
+    ): void {
         $this->setValue($section, $key, IniValue::text($value));
     }
 
@@ -141,8 +147,13 @@ final class Ini
      *                     own, and the bounds of the limits it was read within over the file it
      *                     would make
      */
-    public function setValue(?string $section, string $key, IniValue $value): void
-    {
+    public function setValue(
+        #[SensitiveParameter]
+        ?string $section,
+        #[SensitiveParameter]
+        string $key,
+        IniValue $value,
+    ): void {
         if ($key === '' || $section === '') {
             throw new ConfigError(Reason::Key);
         }
@@ -194,7 +205,7 @@ final class Ini
     }
 
     /** Takes out the lines that set `key` in `section` last. Says whether there were any. */
-    public function remove(?string $section, string $key): bool
+    public function remove(#[SensitiveParameter] ?string $section, #[SensitiveParameter] string $key): bool
     {
         $entry = $this->last($section, $key);
         if ($entry === null) {
@@ -220,8 +231,14 @@ final class Ini
      *
      * @return array{string, int}
      */
-    private function added(?string $section, string $key, string $written): array
-    {
+    private function added(
+        #[SensitiveParameter]
+        ?string $section,
+        #[SensitiveParameter]
+        string $key,
+        #[SensitiveParameter]
+        string $written,
+    ): array {
         $text = $this->text();
         $end = Lines::end($text);
         $line = $key . $this->between($section) . $written . $end;
@@ -278,7 +295,7 @@ final class Ini
     }
 
     /** What a new setting of `section` writes between its key and its value. */
-    private function between(?string $section): string
+    private function between(#[SensitiveParameter] ?string $section): string
     {
         $chosen = null;
         foreach ($this->entries as $entry) {
@@ -297,13 +314,13 @@ final class Ini
     }
 
     /** @param Entry $entry */
-    private function sectionOf(array $entry): ?string
+    private function sectionOf(#[SensitiveParameter] array $entry): ?string
     {
         return $entry['header'] === null ? null : $this->headers[$entry['header']]['name'] ?? null;
     }
 
     /** @return Entry|null */
-    private function last(?string $section, string $key): ?array
+    private function last(#[SensitiveParameter] ?string $section, #[SensitiveParameter] string $key): ?array
     {
         $found = null;
         foreach ($this->entries as $entry) {
@@ -332,7 +349,7 @@ final class Ini
      *
      * @return array{int, int, ?int}|null
      */
-    private static function logical(string $text, int $at): ?array
+    private static function logical(#[SensitiveParameter] string $text, int $at): ?array
     {
         $length = \strlen($text);
         $start = $at + strspn($text, " \t\n\r\x0B\x0C", $at);
@@ -369,7 +386,7 @@ final class Ini
     }
 
     /** Where the line `end` is on ends, past its line end. */
-    private static function afterLine(string $text, int $end): int
+    private static function afterLine(#[SensitiveParameter] string $text, int $end): int
     {
         $at = $end + strcspn($text, "\n\r", $end);
         if ($at >= \strlen($text)) {
@@ -380,8 +397,14 @@ final class Ini
     }
 
     /** @return Entry|null */
-    private static function entry(string $text, int $start, int $end, int $equals, ?int $header): ?array
-    {
+    private static function entry(
+        #[SensitiveParameter]
+        string $text,
+        int $start,
+        int $end,
+        int $equals,
+        ?int $header,
+    ): ?array {
         $before = substr($text, $start, $equals - $start);
         $key = trim($before, self::BLANK);
         if ($key === '') {

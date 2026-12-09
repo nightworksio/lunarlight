@@ -60,7 +60,7 @@ final class Dotenv
     }
 
     /** The value of `key`, where the file sets it last, as Compose reads it. */
-    public function get(string $key): ?DotenvValue
+    public function get(#[SensitiveParameter] string $key): ?DotenvValue
     {
         return $this->last($key)['value'] ?? null;
     }
@@ -95,7 +95,7 @@ final class Dotenv
      *                     opens a quote nothing closes, which the value written would close, and the
      *                     bounds of the limits it was read within over the file it would make
      */
-    public function set(string $key, #[SensitiveParameter] string $value): void
+    public function set(#[SensitiveParameter] string $key, #[SensitiveParameter] string $value): void
     {
         if (!self::isKey($key)) {
             throw new ConfigError(Reason::Key);
@@ -132,7 +132,7 @@ final class Dotenv
      *
      * @return list<array{string, string, bool}>
      */
-    private function others(string $key): array
+    private function others(#[SensitiveParameter] string $key): array
     {
         $others = [];
         foreach ($this->entries as $entry) {
@@ -145,7 +145,7 @@ final class Dotenv
     }
 
     /** Takes out the lines that set `key` last, and keeps the lines around them. Says whether there were any. */
-    public function remove(string $key): bool
+    public function remove(#[SensitiveParameter] string $key): bool
     {
         $entry = $this->last($key);
         if ($entry === null) {
@@ -167,7 +167,7 @@ final class Dotenv
     }
 
     /** @return Entry|null */
-    private function last(string $key): ?array
+    private function last(#[SensitiveParameter] string $key): ?array
     {
         $found = null;
         foreach ($this->entries as $entry) {
@@ -180,7 +180,7 @@ final class Dotenv
     }
 
     /** Whether `key` is one Compose reads as a key: ASCII letters, digits, `_`, `.` and `-`, at least one. */
-    private static function isKey(string $key): bool
+    private static function isKey(#[SensitiveParameter] string $key): bool
     {
         return preg_match('/^[A-Za-z0-9_.\-]+$/D', $key) === 1;
     }
@@ -194,8 +194,15 @@ final class Dotenv
      *
      * @return Entry|null
      */
-    private static function entry(string $text, array $lines, array $line, int &$next): ?array
-    {
+    private static function entry(
+        #[SensitiveParameter]
+        string $text,
+        #[SensitiveParameter]
+        array $lines,
+        #[SensitiveParameter]
+        array $line,
+        int &$next,
+    ): ?array {
         [$start, $content, $end] = $line;
         $body = substr($text, $start, $content - $start);
         // A blank line has no `=`, and a comment's key starts with `#`, which no key does, so neither
