@@ -13,6 +13,7 @@ use Lunarlight\Http\Headers;
 use Lunarlight\Http\HostName;
 use Lunarlight\Http\HostNameError;
 use Lunarlight\Http\HttpDate;
+use Lunarlight\Http\HttpError;
 use Lunarlight\Http\IdempotencyKey;
 use Lunarlight\Http\IdempotencyKeyError;
 use Lunarlight\Http\InnerList;
@@ -29,6 +30,7 @@ use Lunarlight\Http\SameSite;
 use Lunarlight\Http\SetCookie;
 use Lunarlight\Http\Structured;
 use Lunarlight\Http\StructuredError;
+use Lunarlight\Http\Unanswered;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tools\Input;
 use Lunarlight\Tools\Vector;
@@ -38,9 +40,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Each vector of `vectors/http/date/`, `retry-after/`, `structured/dictionary/`, `host/`,
- * `resolve/`, `base/`, `rate-limit/`, `link/`, `percent/`, `media/`, `cookie/` and `idempotency/`,
- * answered as the Rust crate's `tests/vectors.rs` describes them. The rest of the crate is Rust's
- * alone.
+ * `resolve/`, `base/`, `rate-limit/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/` and
+ * `unanswered/`, answered as the Rust crate's `tests/vectors.rs` describes them. The rest of the
+ * crate is Rust's alone.
  */
 final class VectorsTest extends VectorsTestCase
 {
@@ -66,7 +68,8 @@ final class VectorsTest extends VectorsTestCase
                 || str_starts_with($case, 'percent/')
                 || str_starts_with($case, 'media/')
                 || str_starts_with($case, 'cookie/')
-                || str_starts_with($case, 'idempotency/'),
+                || str_starts_with($case, 'idempotency/')
+                || str_starts_with($case, 'unanswered/'),
             ARRAY_FILTER_USE_KEY,
         );
     }
@@ -93,6 +96,21 @@ final class VectorsTest extends VectorsTestCase
         }
         if (str_contains($this->case, '/http/link/')) {
             return self::links(new Response(200, self::headers($input), ''));
+        }
+        if (str_contains($this->case, '/http/unanswered/')) {
+            $kind = Unanswered::from($input->text('kind'));
+            if (str_contains($this->case, '/unanswered/kind/')) {
+                return ['ok' => ['unsent' => $kind->unsent(), 'connected' => $kind->connected()]];
+            }
+            $error = new HttpError($kind, $input->text('url'), $input->text('reason'), $input->number('attempts'));
+
+            return ['ok' => [
+                'kind' => $error->kind,
+                'url' => $error->url,
+                'reason' => $error->reason,
+                'attempts' => $error->attempts,
+                'connected' => $error->connected(),
+            ]];
         }
         if (str_contains($this->case, '/http/idempotency/')) {
             return $this->idempotency($input);

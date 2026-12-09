@@ -119,6 +119,11 @@ Timestamp::parse('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
 - `Reference::split` parts a text as RFC 3986 does, and
   `Reference::resolve` resolves a reference against a base strictly as its
   section 5.2 says, decoding nothing.
+- `HttpError` is nothing answering a request, by the way it went
+  unanswered, an `Unanswered`: `unsent` says the request never left, and
+  `connected` that a connection was made, so asking again costs the whole
+  wait again. Its URL and the client's words are kept with every credential
+  withheld, and `after` counts the attempts.
 - `IdempotencyKey::new` takes the name of one attempt at a change, printable
   ASCII and spaces within up to 255 bytes, and `fromRandom` writes sixteen
   drawn bytes as a version 4 UUID; `Request::idempotent` carries one and
