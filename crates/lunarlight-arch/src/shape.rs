@@ -23,6 +23,8 @@
 //!   `lunarlight_secret::withheld::Quoted`, and no code of an error outside
 //!   the secret crate calls `withheld_text` itself: a type that withholds
 //!   as it is made cannot be handed a text that skipped it.
+//! - Every public error of a core crate converts into a `Problem` behind a
+//!   feature, as [`explained`] says.
 //!
 //! Each rule reads tokens, the way [`crate::source`] does, and names a file
 //! and a line. What each one cannot see is written on the function that
@@ -79,8 +81,11 @@ fn names_arithmetic(tokens: &[TokenTree]) -> bool {
 /// # Errors
 ///
 /// When a crate root, a source file or a directory cannot be read.
-pub fn findings<L>(table: &Table<L>, workspace: &Workspace) -> Result<Vec<Finding>, ReadError> {
-    findings_by(&table.facts(), workspace)
+pub fn findings<L: Ord>(
+    table: &Table<L>,
+    workspace: &Workspace,
+) -> Result<Vec<Finding>, ReadError> {
+    findings_by(&table.ranked(), workspace)
 }
 
 /// [`findings`], over the table's facts.
@@ -117,6 +122,7 @@ fn findings_by(table: &Facts, workspace: &Workspace) -> Result<Vec<Finding>, Rea
             }
         }
     }
+    found.extend(explained::findings(table, workspace)?);
     Ok(found)
 }
 
@@ -700,6 +706,8 @@ fn bounds(all: &[Item]) -> Vec<Finding> {
         })
         .collect()
 }
+
+mod explained;
 
 #[cfg(test)]
 mod tests;

@@ -31,11 +31,11 @@ fn a_root_denies_arithmetic_only_with_the_inner_attribute() {
 }
 
 /// A directory of this test's own, removed when the test ends however it
-/// ends.
-struct Scratch(PathBuf);
+/// ends. The tests of the module's rules below it make theirs here too.
+pub(super) struct Scratch(PathBuf);
 
 impl Scratch {
-    fn new(name: &str) -> Self {
+    pub(super) fn new(name: &str) -> Self {
         let root = std::env::temp_dir().join(format!(
             "lunarlight-arch-shape-{}-{name}",
             std::process::id()
@@ -44,7 +44,7 @@ impl Scratch {
         Self(root)
     }
 
-    fn write(&self, path: &str, contents: &str) -> PathBuf {
+    pub(super) fn write(&self, path: &str, contents: &str) -> PathBuf {
         let path = self.0.join(path);
         std::fs::create_dir_all(path.parent().expect("a file is in a directory"))
             .expect("the directory is made");
@@ -53,7 +53,7 @@ impl Scratch {
     }
 
     /// A package of the workspace in `crates/<name>`.
-    fn package(&self, name: &str) -> Package {
+    pub(super) fn package(&self, name: &str) -> Package {
         let directory = self.0.join("crates").join(name);
         Package {
             name: name.to_owned(),
@@ -64,7 +64,7 @@ impl Scratch {
         }
     }
 
-    fn workspace(&self, packages: Vec<Package>) -> Workspace {
+    pub(super) fn workspace(&self, packages: Vec<Package>) -> Workspace {
         Workspace {
             root: self.0.clone(),
             packages,
@@ -101,7 +101,7 @@ const TABLE: Table<u8> = Table {
     unpublished: false,
 };
 
-fn said(found: Result<Vec<Finding>, ReadError>) -> Vec<String> {
+pub(super) fn said(found: Result<Vec<Finding>, ReadError>) -> Vec<String> {
     found
         .expect("every file is read")
         .iter()

@@ -55,6 +55,10 @@ pub enum Rule {
     /// A fixed bound named as a maximum or a limit and not `MOST_…`, held
     /// by [`crate::shape`].
     Bounds,
+    /// A public error of a core crate that does not convert into a
+    /// `Problem`, or a `problem` feature that is not shaped as every other
+    /// one is, held by [`crate::shape`].
+    Explained,
 }
 
 /// One place a source breaks a rule.
