@@ -26,10 +26,6 @@ crates/lunarlight-arch/src/readers.rs:tests::Scratch::write
 crates/lunarlight-arch/src/readmes/tests.rs:Scratch::write
 crates/lunarlight-arch/src/runners/tests.rs:Scratch::write
 
-# Not in Q13: arch's tests check a scratch tree the same way.
-crates/lunarlight-arch/src/kinds/tests.rs:Scratch::check
-crates/lunarlight-arch/src/runners/tests.rs:Scratch::check
-
 # Not in Q13: the workspace's root is found twice in arch's tests.
 crates/lunarlight-arch/tests/arch/held.rs:root
 crates/lunarlight-arch/tests/arch/schema.rs:root
