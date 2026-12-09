@@ -2,37 +2,46 @@
 //! `lunarlight-crypto`'s fixtures, and the helpers that read them.
 
 use base64::Engine as _;
-use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
-use lunarlight_crypto::{Jwk, PrivateKey};
-use lunarlight_secret::Secret;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use lunarlight_crypto::Jwk;
 use lunarlight_testkit::FakeRandom;
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::RustCrypto;
 
 /// An `oct` JWK, a signing input and its HS256 signature: RFC 7515, A.1.
 pub const RFC7515_A1: &str = include_str!("../../lunarlight-crypto/fixtures/rfc7515-a1.json");
 /// A private RSA JWK, a signing input and its RS256 signature: RFC 7515, A.2.
+#[cfg(feature = "rsa")]
 pub const RFC7515_A2: &str = include_str!("../../lunarlight-crypto/fixtures/rfc7515-a2.json");
 /// A private EC JWK on P-256 and an ES256 signature: RFC 7515, A.3.
+#[cfg(all(feature = "ecdsa", feature = "ed25519", feature = "rsa"))]
 pub const RFC7515_A3: &str = include_str!("../../lunarlight-crypto/fixtures/rfc7515-a3.json");
 /// A private Ed25519 JWK and its signature: RFC 8037.
+#[cfg(all(feature = "ecdsa", feature = "ed25519", feature = "rsa"))]
 pub const RFC8037: &str = include_str!("../../lunarlight-crypto/fixtures/rfc8037-a.json");
 /// The public key of RFC 7515 A.2 as a `SubjectPublicKeyInfo`.
+#[cfg(all(feature = "ecdsa", feature = "ed25519", feature = "rsa"))]
 pub const RSA_SPKI: &str = include_str!("../../lunarlight-crypto/fixtures/rfc7515-a2-spki.pem");
 /// The public key of RFC 7515 A.3 as a `SubjectPublicKeyInfo`.
+#[cfg(all(feature = "ecdsa", feature = "ed25519", feature = "rsa"))]
 pub const EC_SPKI: &str = include_str!("../../lunarlight-crypto/fixtures/rfc7515-a3-spki.pem");
 /// The key of RFC 7515 A.3 as RFC 5915's `ECPrivateKey`, its curve named.
+#[cfg(all(feature = "ecdsa", feature = "ed25519", feature = "rsa"))]
 pub const EC_SEC1: &str = include_str!("../../lunarlight-crypto/fixtures/rfc7515-a3-sec1.b64");
 /// The public key of RFC 8037 as a `SubjectPublicKeyInfo`.
+#[cfg(all(feature = "ecdsa", feature = "ed25519", feature = "rsa"))]
 pub const ED_SPKI: &str = include_str!("../../lunarlight-crypto/fixtures/rfc8037-a-spki.pem");
 /// RFC 8410's Ed25519 key as PKCS#8 version 1.
+#[cfg(all(feature = "ecdsa", feature = "ed25519", feature = "rsa"))]
 pub const RFC8410_PRIVATE: &str =
     include_str!("../../lunarlight-crypto/fixtures/rfc8410-private.b64");
 /// The same key as version 2, with an attribute and its public key.
+#[cfg(all(feature = "ecdsa", feature = "ed25519", feature = "rsa"))]
 pub const RFC8410_PRIVATE_V2: &str =
     include_str!("../../lunarlight-crypto/fixtures/rfc8410-private-v2.b64");
 /// RFC 8410's Ed25519 public key.
+#[cfg(all(feature = "ecdsa", feature = "ed25519", feature = "rsa"))]
 pub const RFC8410_PUBLIC: &str =
     include_str!("../../lunarlight-crypto/fixtures/rfc8410-public.pem");
 
@@ -63,6 +72,7 @@ pub fn example(fixture: &str) -> Example {
 
 /// The key pair RFC 6979 signs its examples with on P-256 (appendix A.2.5)
 /// or, where `wide`, on P-384 (appendix A.2.6), as a private JWK.
+#[cfg(feature = "ecdsa")]
 pub fn rfc6979(wide: bool) -> Jwk {
     let (curve, private, x, y) = if wide {
         (
@@ -83,10 +93,14 @@ pub fn rfc6979(wide: bool) -> Jwk {
         )
     };
     let member = |hex: &str| URL_SAFE_NO_PAD.encode(unhex(hex));
-    let jwk = json!({
+    let jwk = serde_json::json!({
         "kty": "EC", "crv": curve, "d": member(private), "x": member(x), "y": member(y),
     });
-    Jwk::read_secret(&Secret::named("RFC6979", jwk.to_string())).unwrap()
+    Jwk::read_secret(&lunarlight_secret::Secret::named(
+        "RFC6979",
+        jwk.to_string(),
+    ))
+    .unwrap()
 }
 
 /// The bytes of base64url.
@@ -95,17 +109,28 @@ pub fn base64url(text: &str) -> Vec<u8> {
 }
 
 /// The bytes of base64 written across lines.
+#[cfg(all(feature = "ecdsa", feature = "ed25519", feature = "rsa"))]
 pub fn base64(body: &str) -> Vec<u8> {
     let joined: String = body.split_whitespace().collect();
-    STANDARD.decode(joined).unwrap()
+    base64::engine::general_purpose::STANDARD
+        .decode(joined)
+        .unwrap()
 }
 
 /// The private key a base64 PKCS#8 body holds, as the secret `name`.
-pub fn private(name: &str, body: &str) -> PrivateKey {
-    PrivateKey::from_pkcs8(Secret::named(name, base64(body))).unwrap()
+#[cfg(all(feature = "ecdsa", feature = "ed25519", feature = "rsa"))]
+pub fn private(name: &str, body: &str) -> lunarlight_crypto::PrivateKey {
+    lunarlight_crypto::PrivateKey::from_pkcs8(lunarlight_secret::Secret::named(name, base64(body)))
+        .unwrap()
 }
 
 /// The bytes of hexadecimal, written across lines.
+#[cfg(any(
+    feature = "ecdsa",
+    feature = "ed25519",
+    feature = "seal",
+    feature = "sealed-box"
+))]
 pub fn unhex(text: &str) -> Vec<u8> {
     let digits: Vec<u8> = text.bytes().filter(u8::is_ascii_hexdigit).collect();
     digits

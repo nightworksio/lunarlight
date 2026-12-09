@@ -2,6 +2,7 @@ use lunarlight_testkit::FakeRandom;
 
 use super::*;
 
+#[cfg(feature = "rsa")]
 #[test]
 fn nothing_of_the_source_of_random_bytes_is_shown() {
     let shown = format!("{:?}", RustCrypto::new(FakeRandom::of([1, 2, 3])));
