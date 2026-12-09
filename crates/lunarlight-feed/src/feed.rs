@@ -1,5 +1,7 @@
 //! What a feed says, whatever format it is written in.
 
+use std::fmt;
+
 use jiff::Timestamp;
 
 use crate::link::{Resolved, Written};
@@ -64,7 +66,7 @@ impl Markup {
 /// caller shows it as, and how it turns HTML into something else, are the
 /// caller's. Spaces, tabs and line ends at its start and end are left out,
 /// and a text with nothing else is no text.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct Text {
     pub(crate) markup: Markup,
     pub(crate) value: String,
@@ -97,13 +99,23 @@ impl Text {
     }
 }
 
+impl fmt::Debug for Text {
+    /// Its markup and how long it is, and not what it says.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Text")
+            .field("markup", &self.markup)
+            .field("bytes", &self.value.len())
+            .finish()
+    }
+}
+
 /// One entry of a feed: an RSS item, an Atom entry, a JSON Feed item.
 ///
 /// Every field may be missing, since every format leaves some out and
 /// feeds leave out more. A field written empty, or with a value that cannot
 /// be read, such as a date in no format a feed writes, is missing too. Where
 /// a field is written twice, the first is read.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Clone, PartialEq, Eq, Default)]
 pub struct Entry {
     pub(crate) id: Option<String>,
     pub(crate) link: Option<String>,
@@ -195,9 +207,24 @@ impl Entry {
     }
 }
 
+impl fmt::Debug for Entry {
+    /// Its texts as they print and its times, and not its identifier or its
+    /// link: a private feed's links carry its credential, and its
+    /// identifiers are its links as often as not.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Entry")
+            .field("title", &self.title)
+            .field("summary", &self.summary)
+            .field("content", &self.content)
+            .field("published", &self.published)
+            .field("updated", &self.updated)
+            .finish_non_exhaustive()
+    }
+}
+
 /// A feed read: its format, its own title and link, and its entries in the
 /// order it writes them.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Feed {
     pub(crate) format: Format,
     pub(crate) title: Option<Text>,
@@ -237,6 +264,18 @@ impl Feed {
     #[must_use]
     pub fn into_entries(self) -> Vec<Entry> {
         self.entries
+    }
+}
+
+impl fmt::Debug for Feed {
+    /// Its format, its title as that prints and how many entries it has,
+    /// and not its link, which carries a private feed's credential.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Feed")
+            .field("format", &self.format)
+            .field("title", &self.title)
+            .field("entries", &self.entries.len())
+            .finish_non_exhaustive()
     }
 }
 
@@ -358,5 +397,44 @@ mod tests {
         assert_eq!(feed.link(), Some("https://example.org/"));
         assert_eq!(feed.entries(), std::slice::from_ref(&entry));
         assert_eq!(feed.into_entries(), [entry]);
+    }
+
+    #[test]
+    fn nothing_a_feed_says_is_printed() {
+        let link = "https://example.org/private?token=hunter1";
+        let entry = Entry {
+            id: Some(link.to_owned()),
+            link: Some(link.to_owned()),
+            title: Text::of(Markup::Plain, "hunter2", true),
+            summary: Text::of(Markup::Html, "<p>hunter3</p>", false),
+            content: None,
+            published: Some(at("2026-01-02T00:00:00Z")),
+            updated: None,
+        };
+        let feed = Feed {
+            format: Format::Rss,
+            title: Text::of(Markup::Plain, "hunter4", true),
+            link: Some(link.to_owned()),
+            entries: vec![entry.clone(), Entry::default()],
+        };
+        let printers: [&dyn fmt::Debug; 3] = [&feed, &entry, &entry.summary];
+        let printed = printers.map(|one| format!("{one:?}"));
+        assert_eq!(
+            printed,
+            [
+                "Feed { format: Rss, title: Some(Text { markup: Plain, bytes: 7 }), entries: 2, .. }",
+                "Entry { title: Some(Text { markup: Plain, bytes: 7 }), \
+                 summary: Some(Text { markup: Html, bytes: 14 }), content: None, \
+                 published: Some(2026-01-02T00:00:00Z), updated: None, .. }",
+                "Some(Text { markup: Html, bytes: 14 })",
+            ]
+        );
+        for one in printers {
+            for shown in [format!("{one:?}"), format!("{one:#?}")] {
+                for secret in ["hunter", "token", "example"] {
+                    assert!(!shown.contains(secret), "{shown} shows {secret}");
+                }
+            }
+        }
     }
 }
