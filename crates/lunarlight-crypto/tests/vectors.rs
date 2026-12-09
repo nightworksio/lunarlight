@@ -137,6 +137,31 @@
 //!   and that the `Authorization` value is `vapid t=`, the token, `, k=`
 //!   and the key. The errors are `audience`, `subject`, `lifetime`, and
 //!   `refused` for a key whose public half is not its own.
+//! - `parts/…`: `input` is `{ "framing", "tag", "parts" }`: the framing by
+//!   its name, `netstring`, `little_endian` or `big_endian`, the domain tag
+//!   and the parts, each a text taken as its bytes of UTF-8. The tag is
+//!   framed first, then each part in its order. A netstring is the part's
+//!   length in bytes in decimal with no leading zero, `:`, its bytes and
+//!   `,`; `little_endian` and `big_endian` write the length as an unsigned
+//!   64-bit integer in eight bytes, least or most significant first, and
+//!   then the bytes. `expect` is `{ "ok": { "hex", "half" } }`: the SHA-256
+//!   of what the framing wrote as 64 lower-case hexadecimal digits, and the
+//!   first 32 of them.
+//! - `bucket/…`: `input` is `{ "experiment", "subject", "count" }`, a count
+//!   from 1 to 2^32 - 1. The digest is that of `parts/` framed
+//!   `big_endian` under the tag `lunarlight-crypto/bucket/1`, with the
+//!   experiment and then the subject as its parts. It is read as eight
+//!   32-bit words, most significant byte first, and the first word below
+//!   2^32 less the remainder of 2^32 by the count is taken; where none is,
+//!   the eight words of the SHA-256 of the digest's 32 bytes are read the
+//!   same way, and so on. `expect` is `{ "ok": <the word's remainder by the
+//!   count> }`.
+//! - `rollout/…`: `input` is `{ "name", "subject", "percent" }`, a percent
+//!   from 0 to 255. The subject's place is the bucket of `bucket/` among
+//!   100, of a digest taken under the tag `lunarlight-crypto/rollout/1`
+//!   with the name and then the subject as its parts. `expect` is `{ "ok":
+//!   true }` where the place is below the percent, and `{ "ok": false }`
+//!   where it is not.
 //!
 //! No key here is a credential. Each is printed in an RFC to test against:
 //! the keys of RFC 7515's appendices A.1 to A.3, of RFC 8037's appendix A,
@@ -144,7 +169,8 @@
 //! that are refused were made for these vectors and are public halves
 //! alone. The signatures the RFCs print are theirs; every other expected
 //! value was made by OpenSSL, so no vector expects what the library under
-//! test made itself. Every sealed box, and every box refused, was made or
+//! test made itself. Every digest, bucket and rollout was worked out by
+//! Python's `hashlib` from the rules above. Every sealed box, and every box refused, was made or
 //! refused by libsodium, each box made opened by its `crypto_box_seal_open`;
 //! a box sealed with the bytes drawn is libsodium's `crypto_box_easy` under
 //! the key pair they are, with the nonce it derives. Its keys are those of
@@ -173,8 +199,8 @@ mod runner {
     use lunarlight_crypto::vapid::{self, Claims, Subject, VapidError, VapidKey};
     use lunarlight_crypto::{
         AgreementPrivateKey, AgreementPublicKey, Algorithm, AuthSecret, BoxPrivateKey,
-        BoxPublicKey, Coding, Curve, Jwk, JwkSet, Limits, PrivateKey, PublicKey, Sealing,
-        SharedKey, SigningKey, Subscription,
+        BoxPublicKey, Coding, Curve, Framing, Jwk, JwkSet, Limits, Parts, PrivateKey, PublicKey,
+        Sealing, SharedKey, SigningKey, Subscription, bucket, rollout,
     };
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_secret::Secret;
@@ -622,6 +648,37 @@ mod runner {
         }))
     }
 
+    /// The digest of `parts/`, whole and half.
+    fn parts(input: &Value) -> Value {
+        let framing = Framing::from_name(text(&input["framing"])).unwrap();
+        let mut parts = Parts::new(framing, text(&input["tag"]));
+        for part in input["parts"].as_array().unwrap() {
+            parts.push(text(part));
+        }
+        let digest = parts.digest();
+        json!({ "hex": digest.hex(), "half": digest.half_hex() })
+    }
+
+    /// The bucket of `bucket/`.
+    fn in_bucket(input: &Value) -> Value {
+        let count = u32::try_from(input["count"].as_u64().unwrap()).unwrap();
+        json!(bucket(
+            text(&input["experiment"]),
+            text(&input["subject"]),
+            std::num::NonZeroU32::new(count).unwrap(),
+        ))
+    }
+
+    /// Whether the rollout of `rollout/` reaches its subject.
+    fn reached(input: &Value) -> Value {
+        let percent = u8::try_from(input["percent"].as_u64().unwrap()).unwrap();
+        json!(rollout(
+            text(&input["name"]),
+            text(&input["subject"]),
+            percent
+        ))
+    }
+
     /// What this crate answers to the vector `case`, as the vector writes
     /// an answer.
     fn answer(case: &str, input: &Value, expected: &Value) -> Value {
@@ -678,6 +735,12 @@ mod runner {
                 .map_err(VapidError::kind)
         } else if case.starts_with("vapid/token/") {
             vapid_token(input)
+        } else if case.starts_with("parts/") {
+            Ok(parts(input))
+        } else if case.starts_with("bucket/") {
+            Ok(in_bucket(input))
+        } else if case.starts_with("rollout/") {
+            Ok(reached(input))
         } else {
             panic!("{case} is no kind of case this runner knows");
         };

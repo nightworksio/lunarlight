@@ -1,0 +1,19 @@
+{
+  "component": "crypto",
+  "case": "parts/little-endian/lengths-count-bytes-of-utf-8",
+  "input": {
+    "framing": "little_endian",
+    "tag": "app/fingerprint/1",
+    "parts": [
+      "é",
+      "日本語",
+      "😀"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "hex": "f3a94659a20114cc6a5c8cd1ac6c8bcc112dbd9803061706473ed764cc69f2b8",
+      "half": "f3a94659a20114cc6a5c8cd1ac6c8bcc"
+    }
+  }
+}

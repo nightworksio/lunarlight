@@ -1,0 +1,12 @@
+{
+  "component": "crypto",
+  "case": "bucket/eight-words-past-the-limit",
+  "input": {
+    "experiment": "checkout",
+    "subject": "subject-26",
+    "count": 2147483649
+  },
+  "expect": {
+    "ok": 830934361
+  }
+}

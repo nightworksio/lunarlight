@@ -1,0 +1,12 @@
+{
+  "component": "crypto",
+  "case": "rollout/another-name",
+  "input": {
+    "name": "dark-mode",
+    "subject": "user-0",
+    "percent": 50
+  },
+  "expect": {
+    "ok": false
+  }
+}

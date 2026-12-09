@@ -1,0 +1,18 @@
+{
+  "component": "crypto",
+  "case": "parts/big-endian/two-parts",
+  "input": {
+    "framing": "big_endian",
+    "tag": "app/key/1",
+    "parts": [
+      "engine",
+      "version 2"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "hex": "973bd9959ea80f7893612c37384e8371eef0c949de120f5f3c8255bef20480f4",
+      "half": "973bd9959ea80f7893612c37384e8371"
+    }
+  }
+}

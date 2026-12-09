@@ -1,0 +1,12 @@
+{
+  "component": "crypto",
+  "case": "bucket/a-power-of-two",
+  "input": {
+    "experiment": "checkout",
+    "subject": "user-1",
+    "count": 2147483648
+  },
+  "expect": {
+    "ok": 871198731
+  }
+}

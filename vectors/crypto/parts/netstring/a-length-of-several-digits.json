@@ -1,0 +1,18 @@
+{
+  "component": "crypto",
+  "case": "parts/netstring/a-length-of-several-digits",
+  "input": {
+    "framing": "netstring",
+    "tag": "app/fingerprint/1",
+    "parts": [
+      "aaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "hex": "3db04f9ecd37373867b8121094ee00719745905b244000a65927ebd97727620f",
+      "half": "3db04f9ecd37373867b8121094ee0071"
+    }
+  }
+}

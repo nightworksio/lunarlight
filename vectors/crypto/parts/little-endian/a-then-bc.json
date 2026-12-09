@@ -1,0 +1,18 @@
+{
+  "component": "crypto",
+  "case": "parts/little-endian/a-then-bc",
+  "input": {
+    "framing": "little_endian",
+    "tag": "app/key/1",
+    "parts": [
+      "a",
+      "bc"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "hex": "27c012e026d102e3936a2163e9a36b30b472d4dc704929fc72e9bc66564e7274",
+      "half": "27c012e026d102e3936a2163e9a36b30"
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "crypto",
+  "case": "parts/netstring/an-empty-tag-and-an-empty-part",
+  "input": {
+    "framing": "netstring",
+    "tag": "",
+    "parts": [
+      ""
+    ]
+  },
+  "expect": {
+    "ok": {
+      "hex": "78f3ba77faa1ffc62bd2dd7cc8de66fb1c9112793b99729582731a64ee7ae8e4",
+      "half": "78f3ba77faa1ffc62bd2dd7cc8de66fb"
+    }
+  }
+}

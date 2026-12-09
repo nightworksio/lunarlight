@@ -1,0 +1,12 @@
+{
+  "component": "crypto",
+  "case": "rollout/in-past-its-place",
+  "input": {
+    "name": "new-search",
+    "subject": "user-1",
+    "percent": 27
+  },
+  "expect": {
+    "ok": true
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "component": "crypto",
+  "case": "parts/netstring/ab-then-c",
+  "input": {
+    "framing": "netstring",
+    "tag": "app/key/1",
+    "parts": [
+      "ab",
+      "c"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "hex": "4a46050cb90040ba178375fb8a1e8cd7e056bb4b2da0e16aac7c8af5756cb3cf",
+      "half": "4a46050cb90040ba178375fb8a1e8cd7"
+    }
+  }
+}

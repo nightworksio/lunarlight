@@ -1,0 +1,12 @@
+{
+  "component": "crypto",
+  "case": "bucket/one-bucket",
+  "input": {
+    "experiment": "checkout",
+    "subject": "user-1",
+    "count": 1
+  },
+  "expect": {
+    "ok": 0
+  }
+}

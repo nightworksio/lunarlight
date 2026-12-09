@@ -1,0 +1,17 @@
+{
+  "component": "crypto",
+  "case": "parts/netstring/a-tag-of-a-then-bc",
+  "input": {
+    "framing": "netstring",
+    "tag": "a",
+    "parts": [
+      "bc"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "hex": "d16f37a638ba770eff5e5da16e42c72f44dc44fd4da2eeffa698877ed1fd986c",
+      "half": "d16f37a638ba770eff5e5da16e42c72f"
+    }
+  }
+}

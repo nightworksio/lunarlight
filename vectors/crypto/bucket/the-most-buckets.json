@@ -1,0 +1,12 @@
+{
+  "component": "crypto",
+  "case": "bucket/the-most-buckets",
+  "input": {
+    "experiment": "checkout",
+    "subject": "user-1",
+    "count": 4294967295
+  },
+  "expect": {
+    "ok": 871198731
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "crypto",
+  "case": "rollout/everyone-above-100",
+  "input": {
+    "name": "new-search",
+    "subject": "user-0",
+    "percent": 255
+  },
+  "expect": {
+    "ok": true
+  }
+}

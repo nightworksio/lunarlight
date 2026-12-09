@@ -1,0 +1,18 @@
+{
+  "component": "crypto",
+  "case": "parts/little-endian/two-parts",
+  "input": {
+    "framing": "little_endian",
+    "tag": "app/key/1",
+    "parts": [
+      "engine",
+      "version 2"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "hex": "8b8d1e2ec5fabdc2e21df9ba28a789b1d8b7795d4ecf1f72ce29cc44e7054e62",
+      "half": "8b8d1e2ec5fabdc2e21df9ba28a789b1"
+    }
+  }
+}

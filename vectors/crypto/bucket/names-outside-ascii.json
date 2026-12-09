@@ -1,0 +1,12 @@
+{
+  "component": "crypto",
+  "case": "bucket/names-outside-ascii",
+  "input": {
+    "experiment": "énquête",
+    "subject": "utilisateur-日本",
+    "count": 10
+  },
+  "expect": {
+    "ok": 5
+  }
+}

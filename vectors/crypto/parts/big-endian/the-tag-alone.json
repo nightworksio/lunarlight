@@ -1,0 +1,15 @@
+{
+  "component": "crypto",
+  "case": "parts/big-endian/the-tag-alone",
+  "input": {
+    "framing": "big_endian",
+    "tag": "app/fingerprint/1",
+    "parts": []
+  },
+  "expect": {
+    "ok": {
+      "hex": "27bf79171762ef997c854075b363a0d26bbecec6c753d809dac9ff46283d886f",
+      "half": "27bf79171762ef997c854075b363a0d2"
+    }
+  }
+}

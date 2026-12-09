@@ -1,0 +1,18 @@
+{
+  "component": "crypto",
+  "case": "parts/netstring/a-colon-and-a-comma-in-a-part",
+  "input": {
+    "framing": "netstring",
+    "tag": "app/key/1",
+    "parts": [
+      "1:a,",
+      ":,"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "hex": "d65b89eb5f8cad84bb3c6c771b8d70855049e078c018e5bf09a24c9d55abbbd5",
+      "half": "d65b89eb5f8cad84bb3c6c771b8d7085"
+    }
+  }
+}

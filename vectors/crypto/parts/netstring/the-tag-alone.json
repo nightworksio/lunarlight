@@ -1,0 +1,15 @@
+{
+  "component": "crypto",
+  "case": "parts/netstring/the-tag-alone",
+  "input": {
+    "framing": "netstring",
+    "tag": "app/fingerprint/1",
+    "parts": []
+  },
+  "expect": {
+    "ok": {
+      "hex": "f23170d8229219b7b58a81a77d4c4226ccc85606c8793dd43d4f913cda3f083f",
+      "half": "f23170d8229219b7b58a81a77d4c4226"
+    }
+  }
+}

@@ -9,7 +9,7 @@
   "properties": {
     "case": {
       "description": "The case's path begins with the directory of its kind.",
-      "pattern": "^(?:key/public/|key/private/|key/takes/|algorithm/jws/|algorithm/http/|ecdsa/from-der/|ecdsa/to-der/|sign/|verify/|seal/|open/|box-seal/|box-open/|box-public/|agree/|agreement-public/|push-seal/|push-open/|coded-seal/|coded-open/|jwk-set/|jws/|vapid/key/|vapid/subject/|vapid/token/)"
+      "pattern": "^(?:key/public/|key/private/|key/takes/|algorithm/jws/|algorithm/http/|ecdsa/from-der/|ecdsa/to-der/|sign/|verify/|seal/|open/|box-seal/|box-open/|box-public/|agree/|agreement-public/|push-seal/|push-open/|coded-seal/|coded-open/|jwk-set/|jws/|vapid/key/|vapid/subject/|vapid/token/|parts/|bucket/|rollout/)"
     },
     "component": {
       "const": "crypto"

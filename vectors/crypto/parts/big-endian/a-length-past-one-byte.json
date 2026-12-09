@@ -1,0 +1,17 @@
+{
+  "component": "crypto",
+  "case": "parts/big-endian/a-length-past-one-byte",
+  "input": {
+    "framing": "big_endian",
+    "tag": "app/fingerprint/1",
+    "parts": [
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "hex": "a58a8f64428fcd27249ebf8b6543092d9a38221f0cad57396138ba5cf340f525",
+      "half": "a58a8f64428fcd27249ebf8b6543092d"
+    }
+  }
+}

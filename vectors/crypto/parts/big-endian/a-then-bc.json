@@ -1,0 +1,18 @@
+{
+  "component": "crypto",
+  "case": "parts/big-endian/a-then-bc",
+  "input": {
+    "framing": "big_endian",
+    "tag": "app/key/1",
+    "parts": [
+      "a",
+      "bc"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "hex": "281c87bb170a8345b7b27aea89788c371635ef51902ccd1e7a5c861a22d995dc",
+      "half": "281c87bb170a8345b7b27aea89788c37"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "crypto",
+  "case": "rollout/nobody-at-0",
+  "input": {
+    "name": "new-search",
+    "subject": "user-1",
+    "percent": 0
+  },
+  "expect": {
+    "ok": false
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "crypto",
+  "case": "bucket/an-empty-experiment-and-subject",
+  "input": {
+    "experiment": "",
+    "subject": "",
+    "count": 10
+  },
+  "expect": {
+    "ok": 4
+  }
+}

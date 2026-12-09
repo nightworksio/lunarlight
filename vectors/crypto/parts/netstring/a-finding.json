@@ -1,0 +1,21 @@
+{
+  "component": "crypto",
+  "case": "parts/netstring/a-finding",
+  "input": {
+    "framing": "netstring",
+    "tag": "lunarlight-doctor/fingerprint/1",
+    "parts": [
+      "doctor",
+      "a",
+      "",
+      "fine",
+      "0"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "hex": "a719384987db054d7d47384ad0be46af75965c1437f72fc114a07481f5d2c3ed",
+      "half": "a719384987db054d7d47384ad0be46af"
+    }
+  }
+}

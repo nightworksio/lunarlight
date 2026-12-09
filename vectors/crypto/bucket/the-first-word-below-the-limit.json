@@ -1,0 +1,12 @@
+{
+  "component": "crypto",
+  "case": "bucket/the-first-word-below-the-limit",
+  "input": {
+    "experiment": "checkout",
+    "subject": "subject-1",
+    "count": 2147483649
+  },
+  "expect": {
+    "ok": 645411331
+  }
+}
