@@ -16,6 +16,7 @@ use Lunarlight\Tools\Files;
 use Lunarlight\Tools\Vector;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 use ValueError;
 
 /**
@@ -92,6 +93,14 @@ final class HandOffTest extends TestCase
 
             self::assertSame($own, self::refusal(static fn(): Format => Format::named($name)));
         }
+    }
+
+    public function testAFileTheExtensionReadsIsItsStatement(): void
+    {
+        $read = Reader::read(Cases::file('camt/statement.xml'), new Options(2026), Format::Camt053);
+        self::assertCount(1, $read);
+        $native = new ReflectionProperty(Statement::class, 'native')->getValue($read[0]);
+        self::assertSame(Extension::answers('statement'), $native !== null);
     }
 
     /** @param Closure(): object $made */
