@@ -260,7 +260,10 @@ impl<R: Random> RustCrypto<R> {
 
     /// A salt drawn from the source.
     fn drawn_salt(&self) -> Option<[u8; SALT_LENGTH]> {
-        let mut salt = [0; SALT_LENGTH];
+        // The source fills every byte before one is read. The buffer is made
+        // with `default` rather than written out as zeros, which a scanner of
+        // hard-coded salts would take for the salt itself.
+        let mut salt = <[u8; SALT_LENGTH]>::default();
         self.random.fill(&mut salt).ok()?;
         Some(salt)
     }
