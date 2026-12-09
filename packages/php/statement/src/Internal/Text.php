@@ -62,12 +62,16 @@ final class Text
 
     public static function trimStart(#[SensitiveParameter] string $text): string
     {
-        return (string) preg_replace('/^\p{White_Space}+/u', '', $text);
+        return Pcre::replaced('/^\p{White_Space}++/u', '', $text);
     }
 
+    /**
+     * The run at the end is tried only where a run starts: tried at every character, a long run
+     * in the middle is read again from each of its characters by PCRE without its JIT.
+     */
     public static function trimEnd(#[SensitiveParameter] string $text): string
     {
-        return (string) preg_replace('/\p{White_Space}+$/uD', '', $text);
+        return Pcre::replaced('/(?<!\p{White_Space})\p{White_Space}++$/uD', '', $text);
     }
 
     /**

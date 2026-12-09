@@ -14,6 +14,29 @@ use PHPUnit\Framework\TestCase;
  */
 final class TextTest extends TestCase
 {
+    /**
+     * White space is taken from either end of a text, and a long run of it in the middle is read
+     * once, also by PCRE without its JIT: tried from each of its characters it would take minutes.
+     */
+    public function testWhiteSpaceIsTakenFromTheEndsAndALongRunInsideIsReadOnce(): void
+    {
+        self::assertSame(["a \u{3000}b\u{85}", "\u{A0} a \u{3000}b"], [
+            Text::trimStart("\u{A0} a \u{3000}b\u{85}"),
+            Text::trimEnd("\u{A0} a \u{3000}b\u{85}"),
+        ]);
+        $jit = ini_set('pcre.jit', '0');
+        try {
+            $run = str_repeat(" \u{3000}", 100_000);
+            self::assertSame(["a{$run}b{$run}", "{$run}a{$run}b"], [
+                Text::trimStart("{$run}a{$run}b{$run}"),
+                Text::trimEnd("{$run}a{$run}b{$run}"),
+            ]);
+            self::assertSame(['', ''], [Text::trimStart($run), Text::trimEnd($run)]);
+        } finally {
+            ini_set('pcre.jit', (string) $jit);
+        }
+    }
+
     /** @return array<string, array{string, string}> */
     public static function lowered(): array
     {
