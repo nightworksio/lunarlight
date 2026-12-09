@@ -73,7 +73,7 @@ final class VectorsTest extends VectorsTestCase
             'dotenv' => self::dotenv($how, $input, $limits),
             'ini' => self::ini($how, $input, $limits),
             'path' => self::path($how, $input, $limits),
-            'region' => self::region($how, $input),
+            'region' => self::region($how, $input, $limits),
             'ours' => self::ours($how, $input),
             default => throw new RuntimeException("no kind of case {$this->kind}"),
         };
@@ -187,20 +187,21 @@ final class VectorsTest extends VectorsTestCase
     }
 
     /** @throws ConfigError */
-    private static function region(string $how, Input $input): mixed
+    private static function region(string $how, Input $input, Limits $limits): mixed
     {
         [$opens, $closes, $note] = [$input->text('opens'), $input->text('closes'), $input->maybe('note')];
         $text = $input->text('text');
         $owner = $input->maybe('owner') ?? '';
         $more = $input->maybe($how === 'carried' ? 'desired' : 'body') ?? '';
-        $regions = new Regions($opens, $closes, $note ?? '');
+        $regions = new Regions($opens, $closes, $note ?? '', $limits);
 
         return match ($how) {
             'put' => $regions->put($text, $owner, $more),
             'within' => $regions->within($text, $owner),
             'without' => $regions->without($text, $owner),
             'carried' => $regions->carried($text, $more),
-            default => ['owners' => $regions->owners($text), 'holds' => $regions->holds($text)],
+            'owners' => ['owners' => $regions->owners($text), 'holds' => $regions->holds($text)],
+            default => throw new RuntimeException("no kind of region case {$how}"),
         };
     }
 

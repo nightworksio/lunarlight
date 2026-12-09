@@ -150,4 +150,30 @@ final class ConfigTest extends TestCase
         self::assertSame('flow', self::setRefused(Format::Yaml, '{a: 1}', ['b'])->kind);
         self::assertSame('syntax', self::setRefused(Format::Yaml, '[', ['b'])->kind);
     }
+
+    public function testTakingOutEveryRegionInOnePassAnswersAsTakingThemOutOneByOne(): void
+    {
+        $regions = new Regions('> ', '< ');
+        $pieces = ['> a', '> b', '< a', '< b', '', 'x', "\r"];
+        $arrangements = [''];
+        for ($round = 0; $round < 4; ++$round) {
+            foreach ($arrangements as $text) {
+                foreach ($pieces as $piece) {
+                    $arrangements[] = "{$text}{$piece}\n";
+                }
+            }
+            $arrangements = array_values(array_unique($arrangements));
+        }
+        foreach ($arrangements as $arrangement) {
+            foreach ([$arrangement, rtrim($arrangement, "\n")] as $text) {
+                // A first line no region holds keeps the line end a region is written with.
+                $text = "top\n{$text}";
+                $again = $text;
+                while (($without = $regions->without($again, 'a')) !== null) {
+                    $again = $without;
+                }
+                self::assertSame($regions->put($again, 'a', ''), $regions->put($text, 'a', ''), $text);
+            }
+        }
+    }
 }

@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "region/put/a-blank-line-that-taking-out-leaves-first",
+  "input": {
+    "opens": "> ",
+    "closes": "< ",
+    "text": "> a\n< a\n\n> a\n< a\n",
+    "owner": "a",
+    "body": ""
+  },
+  "expect": {
+    "ok": "\n\n> a\n< a\n"
+  }
+}
