@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { afterLine, index, lineEnd } from '../src/edit.ts';
-import { put, read, type Scalar, set, YamlError } from '../src/index.ts';
+import { Limits, put, read, type Scalar, set, YamlError } from '../src/index.ts';
 import { own, properties } from '../src/properties.ts';
 
 /** A configuration a person keeps, with a comment for every setting. */
@@ -154,8 +154,10 @@ describe('a value set', () => {
     });
 
     test('that would pass the bounds is refused', () => {
-        expect(() => set('a: 1\n', ['a'], 'longer', { bytes: 8 })).toThrow('longer than 8 bytes');
-        expect(() => put('a: 1\n', ['b'], null, { bytes: -1 })).toThrow(RangeError);
+        expect(() => set('a: 1\n', ['a'], 'longer', { limits: new Limits().bytes(8) })).toThrow(
+            'longer than 8 bytes',
+        );
+        expect(() => put('a: 1\n', ['b'], null, { values: -1 })).toThrow(RangeError);
     });
 
     test('in a text with an unpaired surrogate, which reads as U+FFFD', () => {

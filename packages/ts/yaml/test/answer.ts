@@ -3,6 +3,7 @@
 
 import { type Fields, fields, text } from '../../tools/vectors.ts';
 import {
+    Limits,
     type Node,
     type Options,
     put,
@@ -29,8 +30,21 @@ export function answer(input: Fields): unknown {
         value: given,
         tags,
     } = fields(input, ['kind', 'how', 'text', 'limits', 'path', 'value', 'tags']);
+    const bounds = (limits === undefined ? {} : fields(limits, ['bytes', 'depth', 'values'])) as {
+        readonly bytes?: number;
+        readonly depth?: number;
+        readonly values?: number;
+    };
+    let within = new Limits();
+    if (bounds.bytes !== undefined) {
+        within = within.bytes(bounds.bytes);
+    }
+    if (bounds.depth !== undefined) {
+        within = within.depth(bounds.depth);
+    }
     const options: Options = {
-        ...(limits === undefined ? {} : fields(limits, ['bytes', 'depth', 'values'])),
+        limits: within,
+        ...(bounds.values === undefined ? {} : { values: bounds.values }),
         tags: tags === true,
     };
     const yaml = text(written);

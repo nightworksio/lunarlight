@@ -26,18 +26,59 @@ export const DEPTH = 64;
 export const VALUES = 100_000;
 
 /**
- * What a text is read within: how many bytes, how deep and how many values.
+ * The most a reader takes on: how many bytes, and how deep.
  *
  * The bytes bound the text, and they bound what its values say too: a text whose values, each
  * alias counted as the value it names, say more than this many bytes is refused, so no text reads
  * as more than a text of the same limit could write out in full. The depth is the most sequences
  * and mappings within each other, aliases followed: `{}` is one deep, `[{}]` two, and `1` none.
+ * Nothing here recurses, so the depth does not guard this package's stack; it is there because the
+ * code that takes a value from here may recurse over it.
+ *
+ * By default {@link BYTES} and {@link DEPTH}: a file of settings or a workflow kept by hand is
+ * some tens of kilobytes, and nothing written by a person nests 64 deep. `new Limits()` gives
+ * those, and each method that sets a bound answers new limits.
+ */
+export class Limits {
+    readonly #bytes: number;
+    readonly #depth: number;
+
+    /** At most `bytes` bytes, at most `depth` deep: a `RangeError` where either is no count. */
+    constructor(bytes: number = BYTES, depth: number = DEPTH) {
+        this.#bytes = bound(bytes);
+        this.#depth = bound(depth);
+    }
+
+    /** The same limits, reading at most `bytes` bytes: a `RangeError` where it is no count. */
+    bytes(bytes: number): Limits {
+        return new Limits(bytes, this.#depth);
+    }
+
+    /** The same limits, reading at most `depth` deep: a `RangeError` where it is no count. */
+    depth(depth: number): Limits {
+        return new Limits(this.#bytes, depth);
+    }
+
+    /** The most bytes read. */
+    mostBytes(): number {
+        return this.#bytes;
+    }
+
+    /** The deepest read. */
+    mostDepth(): number {
+        return this.#depth;
+    }
+}
+
+/**
+ * What a text is read within: its {@link Limits}, how many values, and whether a tagged scalar is
+ * read.
+ *
  * The values are every scalar, sequence, mapping and key, each alias counted as the value it
- * names. By default a mebibyte, 64 deep and a hundred thousand values.
+ * names. By default the default limits and a hundred thousand values.
  */
 export interface Options {
-    readonly bytes?: number;
-    readonly depth?: number;
+    readonly limits?: Limits;
     readonly values?: number;
     /**
      * Whether a tagged scalar is read, off by default. A file of settings may name a value it
@@ -201,8 +242,9 @@ class Reading {
     #document = new Building();
 
     constructor(text: string, options: Options) {
-        this.#bytes = bound(options.bytes ?? BYTES);
-        this.#depth = bound(options.depth ?? DEPTH);
+        const limits = options.limits ?? new Limits();
+        this.#bytes = limits.mostBytes();
+        this.#depth = limits.mostDepth();
         this.#values = bound(options.values ?? VALUES);
         this.#tags = options.tags === true;
         // A text is read as its UTF-8, where an unpaired surrogate is U+FFFD.

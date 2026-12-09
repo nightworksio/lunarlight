@@ -6,7 +6,9 @@ import {
     BYTES,
     DEPTH,
     Key,
+    Limits,
     Mapping,
+    type Options,
     read,
     readAll,
     Sequence,
@@ -15,7 +17,7 @@ import {
 } from '../src/index.ts';
 
 /** The error `text` is refused with. */
-function refusal(text: string, options = {}): YamlError {
+function refusal(text: string, options: Options = {}): YamlError {
     try {
         read(text, options);
     } catch (error) {
@@ -163,7 +165,8 @@ describe('a refusal', () => {
     });
 
     test('says what each kind means', () => {
-        const said = (text: string, options = {}): string => refusal(text, options).message;
+        const said = (text: string, options: Options = {}): string =>
+            refusal(text, options).message;
         expect(said('[')).toBe('line 1: the text is not YAML');
         expect(said('')).toBe('line 1: the text holds no document');
         expect(said('a\n--- b')).toBe('line 2: the text holds more than one document');
@@ -172,21 +175,23 @@ describe('a refusal', () => {
         expect(said('[a]: b')).toBe('line 1: a key is not a scalar');
         expect(said('&a [*a]')).toBe('line 1: an alias names the value it is inside');
         expect(said('99999999999999999999')).toBe('line 1: an integer is larger than 64 bits hold');
-        expect(said('abc', { bytes: 2 })).toBe('line 1: the text is longer than 2 bytes');
-        expect(said('[[1]]', { depth: 1 })).toBe(
+        expect(said('abc', { limits: new Limits().bytes(2) })).toBe(
+            'line 1: the text is longer than 2 bytes',
+        );
+        expect(said('[[1]]', { limits: new Limits().depth(1) })).toBe(
             'line 1: the text nests deeper than 1 once its aliases are expanded',
         );
         expect(said('[1]', { values: 1 })).toBe(
             'line 1: the text holds more than 1 values once its aliases are expanded',
         );
-        expect(said('[&a abcdefgh, *a, *a]', { bytes: 21 })).toBe(
+        expect(said('[&a abcdefgh, *a, *a]', { limits: new Limits().bytes(21) })).toBe(
             'line 1: the values say more than 21 bytes once the aliases are expanded',
         );
     });
 
     test('carries the limit a text passed', () => {
-        expect(refusal('abc', { bytes: 2 }).limit).toBe(2);
-        expect(refusal('[[1]]', { depth: 1 }).limit).toBe(1);
+        expect(refusal('abc', { limits: new Limits().bytes(2) }).limit).toBe(2);
+        expect(refusal('[[1]]', { limits: new Limits().depth(1) }).limit).toBe(1);
         expect(refusal('[1]', { values: 1 }).limit).toBe(1);
     });
 });
@@ -207,11 +212,21 @@ describe('a text', () => {
 describe('the options', () => {
     test('are a mebibyte, 64 deep and a hundred thousand values by default', () => {
         expect([BYTES, DEPTH, VALUES]).toEqual([1_048_576, 64, 100_000]);
+        const limits = new Limits();
+        expect([limits.mostBytes(), limits.mostDepth()]).toEqual([BYTES, DEPTH]);
+    });
+
+    test('set each bound alone', () => {
+        const limits = new Limits().bytes(10);
+        expect([limits.mostBytes(), limits.mostDepth()]).toEqual([10, DEPTH]);
+        expect([limits.depth(2).mostBytes(), limits.depth(2).mostDepth()]).toEqual([10, 2]);
+        expect(refusal('[[1]]', { limits: limits.depth(1) }).kind).toBe('too_deep');
+        expect(refusal('[[1], [2], [3]]', { limits }).kind).toBe('too_large');
     });
 
     test('refuse a limit that is not whole, or is negative', () => {
-        expect(() => read('a', { bytes: -1 })).toThrow(RangeError);
-        expect(() => read('a', { depth: 1.5 })).toThrow(
+        expect(() => new Limits().bytes(-1)).toThrow(RangeError);
+        expect(() => new Limits().depth(1.5)).toThrow(
             'a limit is a whole number, and not negative',
         );
         expect(() => readAll('a', { values: Number.NaN })).toThrow(RangeError);

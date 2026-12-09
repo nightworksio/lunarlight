@@ -7,7 +7,7 @@ values, at the same bytes, and the same refusals by the same names. It needs
 it does in Node.
 
 ```ts
-import { read, YamlError } from '@nightworksio/lunarlight-yaml';
+import { Limits, read, YamlError } from '@nightworksio/lunarlight-yaml';
 
 const root = read('name: deploy\non: push\nretries: 3\n').root();
 root.get('name')?.asString(); // 'deploy'
@@ -15,7 +15,7 @@ root.get('on')?.asString(); // 'push', and no boolean
 root.get('retries')?.asInteger(); // 3n
 
 try {
-    read('a: 1\na: 2\n');
+    read('a: 1\na: 2\n', { limits: new Limits().bytes(65_536).depth(16), values: 10_000 });
 } catch (error) {
     if (error instanceof YamlError) {
         error.kind; // duplicate_key
@@ -36,8 +36,9 @@ try {
   nothing else: `yes`, `on`, `1_000` and `2001-12-14` are text. One written
   in quotes or as a block is always text, and a key is always text.
 - An alias is the very value its anchor is on, never a copy.
-- `Options` bound the bytes, the depth and the number of values: a
-  mebibyte, 64 deep and a hundred thousand by default. Each alias is counted
+- `Options` bound the number of values, a hundred thousand by default, and
+  hold the `Limits` that bound the bytes and the depth, a mebibyte and 64
+  deep by default, each set by `bytes()` and `depth()`. Each alias is counted
   as the value it names, so a text whose aliases multiply is refused at the
   first one that passes a bound, and nothing is expanded to find out.
 - A tag is refused, but with `{ tags: true }` in the options, off by default, a tagged scalar
