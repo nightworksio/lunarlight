@@ -850,6 +850,34 @@ in follow-ups, it adds to that item and does not replace it.
       places each; the wasm-bindgen check twice; PHP's macOS `DYLD` block
       three times; pnpm setup three times and the mutants job in two
       workflows.
+- [ ] **Q13.17 What the twice-check found beside the audit.** (agent:
+      per item, S each) The check over every function (each language's
+      `twice.txt` lists today's copies, a reason above each group, and only
+      shrinks) found copies the audit did not name. Rust: `read` four times
+      in arch (manifests, readmes, source, spec), `kinds::text` and
+      `runners::read`, `kinds::cases::collect` and `vectors::collect`,
+      arch's `Scratch::write` and `root`; lookup `named` on eight types,
+      which wants one trait or macro below the components; `Debug` of an
+      error in feed, hls, json, xml and yaml, and `Error::new` in five;
+      feed's `valid` and hls's `prefix`; gateway's and oauth's `is_code`;
+      fastly-kv's copy of store-spin's key coding and its tests; bridge's
+      and wasm's `failure::read`; http's `Challenge` and `Link` `parameter`
+      and their errors' `kind`; crypto's `agreement::named` and
+      `private::secret`; files-std's two `found`; facts' Blade and Vue
+      `Reader::find` and `next`; the Spin examples' `answer`; forge's and
+      oci's `Display` of an error; webhook's openid pattern tests copying
+      glob's; facts' PHP and script `Reader::expression`; messageformat's
+      runner `part` and the PHP extension's; markdown's `parse_as` and
+      yaml's `documents`; crypto's `rsa` and `PublicKey::from_pkcs1`; oci's
+      `Mount` and `Exists` `answer`. PHP: `VectorsTest::kind` four times,
+      the `Limits` constructors of config and json and of sse and yaml,
+      oauth's `tried` five times and its grants' `with`, `__clone` and
+      `changed`, redact's `rules`, http's error constructors, gateway's
+      `domains` and `helloWithin`, crypto's `of` and `fromBase64url`, the
+      tests' catch helpers, and the tools' `packages` provider. TS:
+      `trimmedEnd` and `cut` three times each, `shownAsJson` in json and
+      oauth, gateway's `counted`, and the tests' `number`, `kind`, `thrown`
+      and `canonical`. Each removed copy takes its line out of the list.
 - [ ] **Q13.16 Alike, and kept apart on purpose.** The two `Forge` enums
       stay (both are L2), with a note that `named(other.name())` converts,
       as the owner chose; xml's and HTML's spaces, the escapes of ci,
