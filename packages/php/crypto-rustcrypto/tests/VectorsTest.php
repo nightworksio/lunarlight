@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Lunarlight\CryptoRustCrypto\Tests;
 
-use Closure;
 use DateTimeImmutable;
 use LogicException;
 use Lunarlight\Crypto\AgreementPrivateKey;
@@ -30,6 +29,7 @@ use Lunarlight\CryptoRustCrypto\Ecdsa;
 use Lunarlight\CryptoRustCrypto\Ed25519;
 use Lunarlight\CryptoRustCrypto\Push;
 use Lunarlight\Secret\Secret;
+use Lunarlight\Tools\Drawn;
 use Lunarlight\Tools\Input;
 use Lunarlight\Tools\Vector;
 use Lunarlight\Tools\VectorsTestCase;
@@ -260,7 +260,7 @@ final class VectorsTest extends VectorsTestCase
                 new Subscription(AgreementPublicKey::of($text('public')), $auth()),
                 $text('plain'),
                 $number('padding'),
-                self::drawing($text('drawn')),
+                Drawn::of($text('drawn')),
             ),
             'push-open' => Push::openedPush($private(), $auth(), $text('sealed'))->expose(),
             'coded-seal' => Push::sealedCoded(
@@ -268,24 +268,10 @@ final class VectorsTest extends VectorsTestCase
                 $number('record_size'),
                 $text('key_id'),
                 $text('plain'),
-                self::drawing($text('drawn')),
+                Drawn::of($text('drawn')),
             ),
             'coded-open' => Push::openedCoded($shared(), $text('sealed'))->expose(),
             default => throw new LogicException("no case of {$kind} is answered here"),
-        };
-    }
-
-    /** @return Closure(int): string what hands out the bytes `drawn`, in order, and no more */
-    private static function drawing(string $drawn): Closure
-    {
-        return static function (int $count) use (&$drawn): string {
-            if (\strlen($drawn) < $count) {
-                throw new RuntimeException('no more bytes were drawn');
-            }
-            $bytes = substr($drawn, 0, $count);
-            $drawn = substr($drawn, $count);
-
-            return $bytes;
         };
     }
 
