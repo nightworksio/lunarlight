@@ -25,7 +25,7 @@ final readonly class Limits
         ?int $page = null,
         int $items = Api::MOST_ITEMS,
         int $pages = Api::MOST_PAGES,
-        int $answer = Api::MOST_ANSWER,
+        int $answer = Api::MOST_ANSWER_BYTES,
     ) {
         $this->page = $page === null ? null : min(max($page, 1), Api::MOST_PAGE);
         $this->items = max($items, 1);

@@ -77,7 +77,7 @@ final readonly class Api
      * The most bytes of an answer read, where the caller sets no other. A page of a hundred pull
      * requests runs to a megabyte or two.
      */
-    public const int MOST_ANSWER = 8 << 20;
+    public const int MOST_ANSWER_BYTES = 8 << 20;
 
     /** The JSON the forges other than GitHub answer in, and every body is sent as. */
     private const string JSON = 'application/json';

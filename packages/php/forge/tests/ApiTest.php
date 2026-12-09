@@ -69,7 +69,7 @@ final class ApiTest extends TestCase
         self::assertSame(100, $limits->pageOn(Forge::GitHub));
         self::assertSame(50, $limits->pageOn(Forge::Forgejo));
         self::assertSame(
-            [Api::MOST_ITEMS, Api::MOST_PAGES, Api::MOST_ANSWER],
+            [Api::MOST_ITEMS, Api::MOST_PAGES, Api::MOST_ANSWER_BYTES],
             [$limits->mostItems(), $limits->mostPages(), $limits->mostAnswer()],
         );
         $set = $limits->page(500)->items(0)->pages(0)->answer(9);
