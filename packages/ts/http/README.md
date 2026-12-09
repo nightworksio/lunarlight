@@ -128,6 +128,11 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
   that may pass, as a `GET` or a `HEAD` may.
 - `split` parts a text as RFC 3986 does, and `resolve` resolves a reference
   against a base strictly as its section 5.2 says, decoding nothing.
+- `IdempotencyKey.new` takes the name of one attempt at a change, printable
+  ASCII and spaces within up to 255 bytes, and `fromRandom` writes sixteen
+  drawn bytes as a version 4 UUID; `idempotent` carries one on a request and
+  makes it repeatable, and `IdempotencyKey.read` is a service's reading of
+  the one field, bare or quoted.
 - `SetCookie.parse` reads a `Set-Cookie` as a user agent does (RFC 6265), or
   is nothing where it is no cookie; `SetCookie.new` and its attributes write
   one as a server does, refusing what would not read back with a
@@ -152,7 +157,7 @@ every runtime this runs in has; nothing here stands in for it.
 
 The answers are those of `vectors/http/date/`, `retry-after/`,
 `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`,
-`link/`, `percent/`, `media/read/` and `cookie/`. The rest of the crate, its other fields, its request builders and
+`link/`, `percent/`, `media/read/`, `cookie/` and `idempotency/`. The rest of the crate, its other fields, its request builders and
 its port for a client, is Rust's alone.
 
 ## Lunarlight

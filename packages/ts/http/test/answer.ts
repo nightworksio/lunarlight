@@ -1,5 +1,5 @@
 // What this package answers for a vector of `vectors/http/date/`, `retry-after/`,
-// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `link/`, `percent/`, `media/` and `cookie/`, here and inside
+// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `link/`, `percent/`, `media/`, `cookie/` and `idempotency/`, here and inside
 // workerd, as the Rust crate's `tests/vectors.rs` describes them.
 
 import { Secret } from '@nightworksio/lunarlight-secret';
@@ -11,6 +11,8 @@ import {
     type Headers,
     HostName,
     HostNameError,
+    IdempotencyKey,
+    IdempotencyKeyError,
     type Item,
     type Link,
     MediaType,
@@ -76,6 +78,9 @@ export function answer(input: Fields): unknown {
                   parameters: media.parameters(),
                   written: media.written(),
               };
+    }
+    if (path.startsWith('idempotency/')) {
+        return idempotency(input, path);
     }
     if (path.startsWith('percent/')) {
         return percent(input, path);
@@ -235,6 +240,32 @@ function cookie(input: Fields, path: string): unknown {
         written = written.sameSite(text(sameSite) as SameSite);
     }
     return written.header().expose();
+}
+
+/** What a case below `idempotency/` asks: a key checked, made from random bytes, or read. */
+function idempotency(input: Fields, path: string): unknown {
+    if (path.startsWith('idempotency/random/')) {
+        fields(input, ['case', 'hex']);
+        const hex = text(input['hex']);
+        const bytes = Uint8Array.from(hex.match(/../g) ?? [], (pair) => Number.parseInt(pair, 16));
+        return IdempotencyKey.fromRandom(bytes).asStr();
+    }
+    if (path.startsWith('idempotency/read/')) {
+        fields(input, ['case', 'headers']);
+        return IdempotencyKey.read(headersOf(input))?.asStr() ?? null;
+    }
+    if (!path.startsWith('idempotency/new/')) {
+        throw new TypeError(`${path} is no case of an idempotency key`);
+    }
+    fields(input, ['case', 'key']);
+    try {
+        return IdempotencyKey.new(text(input['key'])).asStr();
+    } catch (refused) {
+        if (refused instanceof IdempotencyKeyError) {
+            return { kind: refused.kind, at: refused.at };
+        }
+        throw refused;
+    }
 }
 
 /** What a case below `percent/` asks: a text encoded, decoded into its bytes, or decoded strictly. */

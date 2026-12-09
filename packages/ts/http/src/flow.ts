@@ -34,6 +34,11 @@ export interface HttpRequest {
     readonly body: string | undefined;
     /** The most bytes of the answer's body that are read, {@link MOST_RESPONSE} where nothing says otherwise. */
     readonly mostBytes: number;
+    /**
+     * Whether sending it again changes nothing that sending it once did not, though its method is
+     * not `GET` or `HEAD`: only the caller can say so.
+     */
+    readonly repeatable?: boolean;
 }
 
 /**
@@ -47,10 +52,11 @@ export function headerIn(request: HttpRequest, name: string): SecretText | undef
 
 /**
  * Whether `request` may be sent again where it failed in a way that may pass: it is a `GET` or a
- * `HEAD`, which only read. A `POST` may make what it asks for, and sent twice it makes two.
+ * `HEAD`, which only read, or it was said to be repeatable. A `POST` may make what it asks for, and
+ * sent twice it makes two.
  */
 export function repeats(request: HttpRequest): boolean {
-    return request.method === 'GET' || request.method === 'HEAD';
+    return request.method === 'GET' || request.method === 'HEAD' || request.repeatable === true;
 }
 
 /** What a flow asks for after an answer: a request to send, whose answer goes to the flow, or what it found. */
