@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Codegen;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Codegen\Internal\Escape;
 use SensitiveParameter;
 use ValueError;
@@ -155,7 +156,7 @@ final class Writer
                 break;
             case Language::TypeScript:
             case Language::Php:
-                $block = array_map(fn(
+                $block = Lists::map(fn(
                     #[SensitiveParameter]
                     string $line,
                 ): string => str_replace('*/', '*\/', $this->shown($line)), $said);
