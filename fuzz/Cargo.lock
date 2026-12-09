@@ -843,6 +843,7 @@ dependencies = [
  "lunarlight-version",
  "lunarlight-webhook",
  "lunarlight-yaml",
+ "serde",
  "serde_json",
  "url",
 ]

@@ -22,6 +22,7 @@ use lunarlight_gateway::discord::{
 };
 use lunarlight_rand::{Random, RandomError};
 use lunarlight_secret::Secret;
+use serde::de::IgnoredAny;
 
 /// Draws from the fuzzer's bytes, and none once they run out.
 struct Drawn(std::sync::Mutex<Vec<u8>>);
@@ -82,6 +83,13 @@ fn connectable(url: &str) -> bool {
                     host == "discord.gg" || host.ends_with(".discord.gg")
                 })
         })
+}
+
+/// Whether `text` is JSON, read for its form alone. `serde_json` reads no
+/// number too large for a float into a value, and such a number is JSON as
+/// RFC 8259 writes it, so nothing is read into one.
+fn is_json(text: &str) -> bool {
+    serde_json::from_str::<IgnoredAny>(text).is_ok()
 }
 
 fuzz_target!(|input: Input| {
@@ -168,8 +176,10 @@ fuzz_target!(|input: Input| {
                 Effect::Close(code) => assert!([RESUMING_CLOSE, ENDING_CLOSE].contains(code)),
                 Effect::Connect(url) => assert!(connectable(url), "{url}"),
                 Effect::Dispatch(dispatch) => {
-                    let data: Result<serde_json::Value, _> = serde_json::from_str(dispatch.data());
-                    assert!(data.is_ok(), "the data is JSON as Discord wrote it");
+                    assert!(
+                        is_json(dispatch.data()),
+                        "the data is JSON as Discord wrote it"
+                    );
                 }
                 Effect::Stop(_) => stopped = true,
                 _ => {}

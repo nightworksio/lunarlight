@@ -55,6 +55,10 @@ jiff = { version = "0.2", default-features = false, features = ["std"] }
 url = { version = "2.5", default-features = false, features = ["std"] }
 # A second reader of JSON, which the json targets are held to.
 serde_json = "1"
+# What tells whether a text is JSON without reading it into a value, as the
+# gateway targets ask of the data a service wrote: `serde_json` reads no
+# number too large for a float into one, and such a number is JSON.
+serde = "1"
 
 [workspace]
 members = ["."]

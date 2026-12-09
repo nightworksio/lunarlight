@@ -23,6 +23,7 @@ use lunarlight_gateway::slack::{API, CLOSE, Effect, Link, Session, Settings};
 use lunarlight_http::{Headers, HttpError, Response, UnansweredKind};
 use lunarlight_rand::{Random, RandomError};
 use lunarlight_secret::{Secret, SecretText};
+use serde::de::IgnoredAny;
 
 /// Draws from the fuzzer's bytes, and none once they run out.
 struct Drawn(std::sync::Mutex<Vec<u8>>);
@@ -98,6 +99,13 @@ fn answer(answer: Answer) -> Result<Response, HttpError> {
             Ok(Response::new(200, Headers::new(), body.to_string()))
         }
     }
+}
+
+/// Whether `text` is JSON, read for its form alone. `serde_json` reads no
+/// number too large for a float into a value, and such a number is JSON as
+/// RFC 8259 writes it, so nothing is read into one.
+fn is_json(text: &str) -> bool {
+    serde_json::from_str::<IgnoredAny>(text).is_ok()
 }
 
 fuzz_target!(|input: Input| {
@@ -201,9 +209,10 @@ fuzz_target!(|input: Input| {
                     open.retain(|open| *open != link.get());
                 }
                 Effect::Envelope(envelope) => {
-                    let payload: Result<serde_json::Value, _> =
-                        serde_json::from_str(envelope.payload());
-                    assert!(payload.is_ok(), "the payload is JSON as Slack wrote it");
+                    assert!(
+                        is_json(envelope.payload()),
+                        "the payload is JSON as Slack wrote it"
+                    );
                 }
                 Effect::Stop(_) => stopped = true,
                 _ => {}
