@@ -109,7 +109,8 @@ fn token(text: &str) {
     };
     assert!(text.starts_with(token.signing_input()));
     if let Ok(algorithm) = token.algorithm(&Algorithm::ALL) {
-        let found = token.key(&JwkSet::default(), algorithm).map(Jwk::id);
+        let none = JwkSet::default();
+        let found = token.key(&none, algorithm).map(Jwk::id);
         assert_eq!(found, Err(JwsError::UnknownKey));
     }
     drop(format!("{token:?} {}", token.payload().len()));
