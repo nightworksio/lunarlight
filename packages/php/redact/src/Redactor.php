@@ -173,8 +173,9 @@ final readonly class Redactor
         }
 
         $read = 1;
+        $texts = [];
 
-        return $this->redacted($this->rules(), $value, $report ?? new Report(), 0, $read);
+        return $this->redacted($this->rules(), $value, $report ?? new Report(), 0, $read, $texts);
     }
 
     /**
@@ -197,6 +198,8 @@ final readonly class Redactor
 
     /**
      * @param int $read how many values were read so far, this one included
+     * @param array<string, array{string, array<string, int>}> $texts what each text read so far came
+     *                                                                to, as {@see self::once()} keeps it
      *
      * @throws TooMany
      */
@@ -207,9 +210,11 @@ final readonly class Redactor
         Report $report,
         int $depth,
         int &$read,
+        #[SensitiveParameter]
+        array &$texts,
     ): mixed {
         if (\is_string($value)) {
-            return $this->text($value, $report);
+            return $this->once($value, $report, $texts);
         }
         if (
             $value === null
@@ -238,21 +243,46 @@ final readonly class Redactor
             }
         }
         if ($value instanceof stdClass) {
-            return (object) $this->fields($rules, (array) $value, $report, $depth + 1, $read);
+            return (object) $this->fields($rules, (array) $value, $report, $depth + 1, $read, $texts);
         }
         if (!\is_array($value)) {
             // JSON wrote it as text, a number or nothing, which is read at any depth.
-            return $this->redacted($rules, $value, $report, $depth, $read);
+            return $this->redacted($rules, $value, $report, $depth, $read, $texts);
         }
         if (array_is_list($value)) {
             foreach ($value as $at => $item) {
-                $value[$at] = $this->redacted($rules, $item, $report, $depth + 1, self::another($read));
+                $value[$at] = $this->redacted($rules, $item, $report, $depth + 1, self::another($read), $texts);
             }
 
             return $value;
         }
 
-        return $this->fields($rules, $value, $report, $depth + 1, $read);
+        return $this->fields($rules, $value, $report, $depth + 1, $read, $texts);
+    }
+
+    /**
+     * `text` redacted as {@see self::text()} redacts it, with what fired added to `report`. A
+     * value that holds one text many times, as the fields of a log repeat, is redacted once for
+     * each text it holds: the same text with the same rules comes to the same answer, so that
+     * answer and what fired for it are kept for the rest of the value.
+     *
+     * @param array<string, array{string, array<string, int>}> $texts
+     */
+    private function once(
+        #[SensitiveParameter]
+        string $text,
+        Report $report,
+        #[SensitiveParameter]
+        array &$texts,
+    ): string {
+        if (!isset($texts[$text])) {
+            $fired = new Report();
+            $texts[$text] = [$this->text($text, $fired), $fired->toArray()];
+        }
+        [$redacted, $fired] = $texts[$text];
+        $report->added($fired);
+
+        return $redacted;
     }
 
     /**
@@ -277,6 +307,8 @@ final readonly class Redactor
      *
      * @param array<mixed> $fields
      *
+     * @param array<string, array{string, array<string, int>}> $texts
+     *
      * @return array<mixed>
      *
      * @throws TooMany
@@ -288,11 +320,13 @@ final readonly class Redactor
         Report $report,
         int $depth,
         int &$read,
+        #[SensitiveParameter]
+        array &$texts,
     ): array {
         $redacted = [];
         foreach ($fields as $name => $value) {
             $name = (string) $name;
-            $shown = $this->text($name, $report);
+            $shown = $this->once($name, $report, $texts);
             $rule = $rules->key($name) ?? $rules->key($shown);
             $otherwise = \is_int($value) || \is_float($value)
                 ? Meaning::count($name, $value)
@@ -303,7 +337,7 @@ final readonly class Redactor
                 }
                 $value = $rules->marker;
             } else {
-                $value = $this->redacted($rules, $value, $report, $depth, self::another($read));
+                $value = $this->redacted($rules, $value, $report, $depth, self::another($read), $texts);
             }
             $redacted[$shown] = \array_key_exists($shown, $redacted) ? $rules->marker : $value;
         }
