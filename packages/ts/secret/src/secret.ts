@@ -59,7 +59,7 @@ export class Secret {
 
     /** How it is shown wherever a value would be: `[REDACTED:NAME]`, or `[REDACTED]` where it has no name. */
     redacted(): string {
-        return this.name === undefined ? REDACTED : `${NAMED}${this.name}]`;
+        return redaction(this.name);
     }
 
     /**
@@ -67,7 +67,10 @@ export class Secret {
      * whatever the first difference, so the time taken says nothing of where they differ.
      */
     sameAs(other: Secret): boolean {
-        return this.name === other.name && same(this.#value, other.#value);
+        return (
+            this.name === other.name &&
+            same(ENCODER.encode(this.#value), ENCODER.encode(other.#value))
+        );
     }
 
     /** The redaction. */
@@ -81,9 +84,13 @@ export class Secret {
     }
 }
 
-/** Whether `held` and `presented` are the same, comparing every byte whatever the first difference. */
-function same(held: string, presented: string): boolean {
-    const [one, other] = [ENCODER.encode(held), ENCODER.encode(presented)];
+/** How a secret named `name` is shown: `[REDACTED:NAME]`, or `[REDACTED]` where it has no name. */
+export function redaction(name: string | undefined): string {
+    return name === undefined ? REDACTED : `${NAMED}${name}]`;
+}
+
+/** Whether `one` and `other` are the same, comparing every byte whatever the first difference. */
+export function same(one: Uint8Array, other: Uint8Array): boolean {
     let differs = one.length ^ other.length;
     one.forEach((byte, at) => {
         differs |= byte ^ Number(other[at]);

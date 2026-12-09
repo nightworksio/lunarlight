@@ -22,7 +22,14 @@ await connect(url.expose()); // the one place the password is written out
 - A `SecretText` is a text that may carry secrets, such as a URL or a header
   value, kept as its pieces so that showing it never has to find the secret in
   it again. `expose()` writes it with its values.
+- A `SecretBytes` is a secret that is bytes, such as a key, shown as a
+  `Secret` is. Its bytes are copied in when it is made and out by `expose()`,
+  so nothing outside it changes what it holds.
+- `HoldsSecret` is what a value made from secret bytes extends, as every key
+  of `@nightworksio/lunarlight-crypto` does: it is shown as the secret it
+  holds, and its bytes leave only through a method of its own whose name
+  starts with `expose`.
 - `REDACTED` is the marker. One spelling for the whole of Lunarlight, so a scan
   for `[REDACTED` finds every place a value was taken out.
-- `sameAs` compares two secrets by their name and every byte of their values,
-  whatever the first difference.
+- `sameAs` compares two secrets, or two secrets' bytes, by their name and
+  every byte of their values, whatever the first difference.
