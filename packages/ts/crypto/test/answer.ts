@@ -1,5 +1,5 @@
 // What this package answers for a vector of `vectors/crypto/algorithm/`, `key/`, `ecdsa/`, `jwk-set/`,
-// `jws/`, `vapid/key/`, `vapid/subject/`, `parts/`, `bucket/` and `rollout/`, here
+// `jws/`, `vapid/key/`, `vapid/subject/`, `parts/`, `digest/`, `bucket/` and `rollout/`, here
 // and inside workerd, as the Rust crate's `tests/vectors.rs` describes them. Where a private key is read, its public half is worked out by WebCrypto, as the
 // Rust runner has the implementation of the ports work it out.
 
@@ -11,6 +11,7 @@ import {
     type Algorithm,
     Compact,
     type Curve,
+    Digest,
     type Framing,
     Jwk,
     JwkSet,
@@ -38,12 +39,16 @@ export async function answer(input: Fields): Promise<unknown> {
     const path = text(input['case']);
     if (path.startsWith('parts/')) {
         fields(input, ['case', 'framing', 'tag', 'parts']);
-        const parts = new Parts(text(input['framing']) as Framing, text(input['tag']));
+        const tag = input['tag'] === null ? null : text(input['tag']);
+        const parts = new Parts(text(input['framing']) as Framing, tag);
         for (const part of list(input['parts'])) {
             parts.part(text(part));
         }
-        const digest = parts.digest();
-        return { hex: digest.hex(), half: digest.halfHex() };
+        return written(parts.digest());
+    }
+    if (path.startsWith('digest/')) {
+        fields(input, ['case', 'text', 'hex']);
+        return written(Digest.of('hex' in input ? unhex(text(input['hex'])) : text(input['text'])));
     }
     if (path.startsWith('bucket/')) {
         fields(input, ['case', 'experiment', 'subject', 'count']);
@@ -301,4 +306,9 @@ class Never extends Error {}
 
 function never(): never {
     throw new Never('the vector does not hold what its case asks for');
+}
+
+/** A digest as `parts/` and `digest/` write one, whole and half. */
+function written(digest: Digest): { hex: string; half: string } {
+    return { hex: digest.hex(), half: digest.halfHex() };
 }

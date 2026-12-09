@@ -186,3 +186,31 @@ test('a rollout and an experiment of one name are apart', () => {
     expect(both).toBeGreaterThan(200);
     expect(both).toBeLessThan(300);
 });
+
+test('an untagged digest is its parts alone', () => {
+    expect(Parts.untagged('little_endian').part('ab').part('c').digest().bytes()).toEqual(
+        sha256(
+            joined([
+                bytes(2, 0, 0, 0, 0, 0, 0, 0),
+                utf8('ab'),
+                bytes(1, 0, 0, 0, 0, 0, 0, 0),
+                utf8('c'),
+            ]),
+        ),
+    );
+    expect(Parts.untagged('netstring').part('tag').digest().hex()).toBe(
+        new Parts('netstring', 'tag').digest().hex(),
+    );
+    expect(Parts.untagged('big_endian').digest().hex()).toBe(
+        new Parts('big_endian', null).digest().hex(),
+    );
+});
+
+test('a digest of bytes is their SHA-256', () => {
+    expect(Digest.of('abc').hex()).toBe(
+        'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    );
+    expect(Digest.of(new Uint8Array()).hex()).toBe(
+        'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+    );
+});

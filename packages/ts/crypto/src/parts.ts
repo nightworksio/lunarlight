@@ -45,10 +45,24 @@ export class Parts {
     readonly #framing: Framing;
     readonly #written: Bytes[] = [];
 
-    /** A digest under `tag`, which names what is digested and the version of how, such as `app/fingerprint/1`. */
-    constructor(framing: Framing, tag: string) {
+    /**
+     * A digest under `tag`, which names what is digested and the version of how, such as
+     * `app/fingerprint/1`; under none where it is null, as {@link Parts.untagged} is.
+     */
+    constructor(framing: Framing, tag: string | null) {
         this.#framing = framing;
-        this.part(tag);
+        if (tag !== null) {
+            this.part(tag);
+        }
+    }
+
+    /**
+     * A digest of the parts alone, under no tag: only for a program that keeps digests it took before
+     * it named a tag, which cannot change. The list is still framed, but nothing tells such a digest
+     * from another kind's of the same parts, so a new use names a tag.
+     */
+    static untagged(framing: Framing): Parts {
+        return new Parts(framing, null);
     }
 
     /** Adds `part` after those before it, and answers this digest for the next. */
@@ -64,11 +78,19 @@ export class Parts {
 }
 
 /**
- * The SHA-256 of a tag and its parts, as {@link Parts} framed them, written as hex whole or half,
- * and read as a bucket with no modulo bias.
+ * A SHA-256, of a tag and its parts as {@link Parts} framed them or of bytes as they are
+ * ({@link Digest.of}), written as hex whole or half, and read as a bucket with no modulo bias.
  */
 export class Digest {
     readonly #bytes: Bytes;
+
+    /**
+     * The SHA-256 of `bytes` as they are, a text as its bytes of UTF-8, with no tag and no framing:
+     * the digest of one whole text or file, such as a body a header carries the digest of.
+     */
+    static of(bytes: string | Uint8Array): Digest {
+        return new Digest(sha256(typeof bytes === 'string' ? utf8(bytes) : bytes));
+    }
 
     /** The digest whose 32 bytes are `bytes`, such as one kept as bytes. */
     constructor(bytes: Uint8Array) {
