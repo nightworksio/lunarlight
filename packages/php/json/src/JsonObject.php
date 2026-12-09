@@ -41,4 +41,10 @@ final readonly class JsonObject
 
         return $members;
     }
+
+    /** @return array{members: int} how many members it has, never what they say */
+    public function __debugInfo(): array
+    {
+        return ['members' => \count($this->members)];
+    }
 }

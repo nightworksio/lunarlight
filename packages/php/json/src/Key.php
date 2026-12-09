@@ -11,4 +11,14 @@ final readonly class Key
 {
     /** @param array{int, int} $span */
     public function __construct(#[SensitiveParameter] public string $name, #[SensitiveParameter] public array $span) {}
+
+    /**
+     * Where it is written, never what it says: an object may be keyed by a token.
+     *
+     * @return array{span: array{int, int}}
+     */
+    public function __debugInfo(): array
+    {
+        return ['span' => $this->span];
+    }
 }

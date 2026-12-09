@@ -45,4 +45,10 @@ final readonly class Document
 
         return $this->root()->value();
     }
+
+    /** @return array{bytes: int, values: int} how long the text is and how many values it has, never what they say */
+    public function __debugInfo(): array
+    {
+        return ['bytes' => \strlen($this->text), 'values' => \count($this->values)];
+    }
 }

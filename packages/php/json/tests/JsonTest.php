@@ -209,4 +209,32 @@ final class JsonTest extends TestCase
         );
         self::assertSame('""', Json::quoted(''));
     }
+
+    public function testNothingADocumentHoldsIsDumped(): void
+    {
+        $document = Json::parse('{"access_token": "hunter2", "hunter3": [4545, {"pin": true}], "refresh": null}');
+        $root = $document->root();
+        [$token, $keyed] = $root->children;
+        $value = $document->value();
+        self::assertInstanceOf(JsonObject::class, $value);
+        $items = $value->member('hunter3');
+        self::assertIsArray($items);
+        $number = $items[0];
+        self::assertInstanceOf(JsonNumber::class, $number);
+        $shown = [$document, $root, $token, $keyed->key, $value, $number];
+        foreach ($shown as $one) {
+            ob_start();
+            var_dump($one);
+            $dumped = (string) ob_get_clean();
+            foreach ([$dumped, print_r($one, true)] as $dump) {
+                self::assertDoesNotMatchRegularExpression('/hunter|4545|pin|true|access|refresh/', $dump);
+            }
+        }
+        self::assertSame(['bytes' => 78, 'values' => 7], $document->__debugInfo());
+        self::assertSame(['kind' => 'object', 'span' => [0, 78]], $root->__debugInfo());
+        self::assertSame(['kind' => 'string', 'span' => [17, 26]], $token->__debugInfo());
+        self::assertSame(['span' => [28, 37]], $keyed->key?->__debugInfo());
+        self::assertSame(['members' => 3], $value->__debugInfo());
+        self::assertSame([], $number->__debugInfo());
+    }
 }

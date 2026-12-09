@@ -56,4 +56,14 @@ final readonly class Node
             default => $this->said,
         };
     }
+
+    /**
+     * Its kind and its span, never what it says: a string of a token response is the token.
+     *
+     * @return array{kind: string, span: array{int, int}}
+     */
+    public function __debugInfo(): array
+    {
+        return ['kind' => $this->kind, 'span' => $this->span];
+    }
 }
