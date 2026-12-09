@@ -1,4 +1,3 @@
-use lunarlight_http::Headers;
 use lunarlight_testkit::exchange::{header, response};
 
 use super::*;
@@ -122,7 +121,7 @@ fn an_upload_challenged_asks_for_a_token_that_may_push() {
             .expose()
             .ends_with("scope=repository%3Aacme%2Fapp%3Apull%2Cpush")
     );
-    let again = Response::new(200, Headers::new(), r#"{"token":"p"}"#);
+    let again = response(200, &[], r#"{"token":"p"}"#);
     let begun = sent(flow.answer(again).unwrap());
     assert_eq!(begun.method, Method::Post);
     assert_eq!(header(&begun, "authorization").as_deref(), Some("Bearer p"));
@@ -149,7 +148,7 @@ fn a_manifest_put_challenged_asks_for_a_token_and_puts_it_again() {
             .expose()
             .starts_with("https://registry.example/token")
     );
-    let again = Response::new(200, Headers::new(), r#"{"token":"p"}"#);
+    let again = response(200, &[], r#"{"token":"p"}"#);
     let put = sent(flow.answer(again).unwrap());
     assert_eq!(put.method, Method::Put);
     assert_eq!(header(&put, "authorization").as_deref(), Some("Bearer p"));
