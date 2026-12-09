@@ -32,8 +32,15 @@ final readonly class Vector
     }
 
     /**
-     * The path of every vector of `component`, by its case. The whole directory
-     * is read, so a vector cannot be passed over for not being listed.
+     * The file that marks a directory of vectors the crate alone answers, which says why: a
+     * binding or a twin passes over every vector below it.
+     */
+    public const string CRATE_ONLY = 'CRATE-ONLY.md';
+
+    /**
+     * The path of every vector of `component` a twin answers, by its case. The whole directory
+     * is read, so a vector cannot be passed over for not being listed, but for those below a
+     * directory marked {@see self::CRATE_ONLY}.
      *
      * @return array<string, array{string}>
      */
@@ -41,13 +48,26 @@ final readonly class Vector
     {
         $directory = Files::repository("vectors/{$component}");
         $paths = [];
+        $crateOnly = [];
         $files = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS),
         );
         foreach ($files as $file) {
-            if ($file instanceof SplFileInfo && $file->getExtension() === 'json') {
-                $path = $file->getPathname();
+            if (!$file instanceof SplFileInfo) {
+                continue;
+            }
+            $path = $file->getPathname();
+            if ($file->getFilename() === self::CRATE_ONLY) {
+                $crateOnly[] = \dirname($path) . '/';
+            } elseif ($file->getExtension() === 'json') {
                 $paths[substr($path, \strlen($directory) + 1, -\strlen('.json'))] = [$path];
+            }
+        }
+        foreach ($paths as $case => [$path]) {
+            foreach ($crateOnly as $below) {
+                if (str_starts_with($path, $below)) {
+                    unset($paths[$case]);
+                }
             }
         }
         if ($paths === []) {

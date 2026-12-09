@@ -25,6 +25,18 @@ final class VectorTest extends TestCase
         self::assertRefused('holds no vector', static fn(): array => Vector::paths('../packages/php/redact/src'));
     }
 
+    public function testAVectorTheCrateAloneAnswersIsPassedOver(): void
+    {
+        $paths = array_keys(Vector::paths('messageformat'));
+        $marked = Files::repository('vectors/messageformat/placeholder/' . Vector::CRATE_ONLY);
+
+        self::assertFileExists($marked);
+        self::assertNotSame([], $paths);
+        $placeholders = array_filter($paths, static fn(string $case): bool => str_starts_with($case, 'placeholder/'));
+
+        self::assertSame([], $placeholders);
+    }
+
     public function testAVectorIsReadWithoutItsSeamsWhereItsComponentHasThem(): void
     {
         foreach (Vector::SEAMED as $component) {
