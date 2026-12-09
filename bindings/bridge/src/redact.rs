@@ -14,6 +14,16 @@
 //!   "known": [{ "value": "hunter2", "name": "DATABASE" }] }
 //! ```
 //!
+//! `keys` may also be a list, for keys put together in an order of their
+//! own, each piece `{ "set": "credentials" }`, `{ "named": […] }`,
+//! `{ "holding": […] }` or `{ "ending": […] }`: where several keys hold one,
+//! the first names it in the report. A shape may also be
+//! `{ "standard": <n> }`, the shape that ships at that place of
+//! [`standard`], for a list that adds to them or leaves some out, and a host
+//! that makes a shape before its redactor checks it with [`check_shape`]. A
+//! rule that cannot be made says what it is about in its detail: `marker`,
+//! or the shape's `name` and the `reason`.
+//!
 //! A [`Redactor`] is made once from its rules and asked of every text, a
 //! value written as JSON, or a [`Stream`] of bytes. A [`Gate`] answers
 //! whether a text holds a known secret, however it is written, an
@@ -35,21 +45,48 @@ use serde_json::{Value, json};
 
 use crate::failure::{Failure, read, written};
 
+/// What stands in place of what is removed, unless the rules name another:
+/// the marker of `lunarlight-secret`, as the engine's own default is.
+pub const MARKER: &str = lunarlight_secret::REDACTED;
+
+/// How many values a redactor reads of one value, the value itself
+/// included, before it refuses it as `too_many`.
+pub const MOST_VALUES: usize = lunarlight_redact::MOST_VALUES;
+
 /// The rules of a redactor, as JSON gives them.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Rules {
     marker: Option<String>,
     keys: Option<GivenKeys>,
-    shapes: Option<Vec<GivenShape>>,
+    shapes: Option<Vec<Given>>,
     #[serde(default)]
     known: Vec<Known>,
 }
 
-/// The keys whose values are removed.
+/// The keys whose values are removed: the sets and the words, or pieces in
+/// an order of their own.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum GivenKeys {
+    Words(Words),
+    Pieces(Vec<KeyPiece>),
+}
+
+/// One piece of keys put together in order.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "snake_case")]
+enum KeyPiece {
+    Set(Set),
+    Named(Vec<String>),
+    Holding(Vec<String>),
+    Ending(Vec<String>),
+}
+
+/// The sets of keys, and the words of keys of one's own.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct GivenKeys {
+struct Words {
     #[serde(default)]
     sets: Vec<Set>,
     #[serde(default)]
@@ -67,6 +104,21 @@ enum Set {
     Credentials,
     PrivateContent,
     Settings,
+}
+
+/// A shape of one's own, or one that ships by its place.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Given {
+    Own(GivenShape),
+    Standard(Standard),
+}
+
+/// A shape that ships, by its place among them.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Standard {
+    standard: usize,
 }
 
 /// A shape, with the text that proves its pattern can match.
@@ -117,28 +169,40 @@ fn builder(rules: &str) -> Result<Builder, Failure> {
     if let Some(sets) = &rules.keys {
         builder = builder.keys(keys(sets));
     }
-    if let Some(patterns) = rules.shapes {
-        let shapes = patterns.into_iter().map(shape).collect::<Result<_, _>>();
-        builder = builder.shapes(shapes.map_err(failed)?);
+    if let Some(given) = rules.shapes {
+        let shapes = given.into_iter().map(made).collect::<Result<_, _>>()?;
+        builder = builder.shapes(shapes);
     }
     let known = rules.known.into_iter().map(Secret::from);
     Ok(builder.known(known.collect()))
 }
 
 fn keys(given: &GivenKeys) -> Keys {
-    given
-        .sets
-        .iter()
-        .fold(Keys::none(), |keys, set| {
-            keys.and(match set {
-                Set::Credentials => Keys::credentials(),
-                Set::PrivateContent => Keys::private_content(),
-                Set::Settings => Keys::settings(),
-            })
-        })
-        .named(&words(&given.named))
-        .holding(&words(&given.holding))
-        .ending(&words(&given.ending))
+    match given {
+        GivenKeys::Words(given) => given
+            .sets
+            .iter()
+            .fold(Keys::none(), |keys, set| keys.and(set.keys()))
+            .named(&words(&given.named))
+            .holding(&words(&given.holding))
+            .ending(&words(&given.ending)),
+        GivenKeys::Pieces(pieces) => pieces.iter().fold(Keys::none(), |keys, piece| match piece {
+            KeyPiece::Set(set) => keys.and(set.keys()),
+            KeyPiece::Named(names) => keys.named(&words(names)),
+            KeyPiece::Holding(held) => keys.holding(&words(held)),
+            KeyPiece::Ending(endings) => keys.ending(&words(endings)),
+        }),
+    }
+}
+
+impl Set {
+    fn keys(self) -> Keys {
+        match self {
+            Self::Credentials => Keys::credentials(),
+            Self::PrivateContent => Keys::private_content(),
+            Self::Settings => Keys::settings(),
+        }
+    }
 }
 
 fn words(words: &[String]) -> Vec<&str> {
@@ -153,9 +217,56 @@ fn shape(given: GivenShape) -> Result<Shape, RuleError> {
     }
 }
 
-/// `error` as the host is told it, by its kind.
+/// The shape `given` names.
+fn made(given: Given) -> Result<Shape, Failure> {
+    match given {
+        Given::Own(own) => shape(own).map_err(failed),
+        Given::Standard(Standard { standard }) => {
+            let shapes = Shape::standard().map_err(failed)?;
+            shapes.into_iter().nth(standard).ok_or_else(|| {
+                Failure::new(
+                    Failure::REQUEST,
+                    format_args!("there is no shape that ships at {standard}"),
+                )
+            })
+        }
+    }
+}
+
+/// The names of the shapes that ship, in their order, as JSON: a shape is
+/// named in rules by its place in this list.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `pattern`, which none of them is: it is answered
+/// rather than hidden, because a shape left out in silence is a leak.
+pub fn standard() -> Result<String, Failure> {
+    let shapes = Shape::standard().map_err(failed)?;
+    let names: Vec<&str> = shapes.iter().map(Shape::name).collect();
+    Ok(written(&names))
+}
+
+/// Checks the shape `shape`, `{ "name", "pattern", "proof" }` as a shape of
+/// one's own is written in rules, as a redactor made with it checks it.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `pattern` where its pattern or its proof cannot be
+/// read, and of kind `request` where `shape` is not of that shape.
+pub fn check_shape(shape: &str) -> Result<(), Failure> {
+    self::shape(read(shape)?).map(drop).map_err(failed)
+}
+
+/// `error` as the host is told it, by its kind, with what it is about: the
+/// marker, or the shape's name and the reason, from which a package builds
+/// its own error.
 fn failed(error: RuleError) -> Failure {
-    Failure::new(error.kind(), error)
+    let failure = Failure::new(error.kind(), &error);
+    match error {
+        RuleError::Marker { marker } => failure.with("marker", marker),
+        RuleError::Pattern { name, reason } => failure.with("name", name).with("reason", reason),
+        _ => failure,
+    }
 }
 
 /// A redactor, made once from its rules and used for every text.

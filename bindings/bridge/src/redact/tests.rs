@@ -61,6 +61,55 @@ fn a_rule_that_cannot_be_made_is_refused_by_its_kind() {
     );
     assert_eq!(refused(r#"{ "shapes": [{ "name": "a" }] }"#), "request");
     assert_eq!(refused(r#"{ "more": 1 }"#), "request");
+    assert_eq!(refused(r#"{ "shapes": [{ "standard": 99 }] }"#), "request");
+    let marker = Redactor::new(r#"{ "marker": "" }"#).unwrap_err();
+    assert_eq!(marker.detail["marker"], "");
+    let pattern =
+        Redactor::new(r#"{ "shapes": [{ "name": "a", "pattern": "(?i)a" }] }"#).unwrap_err();
+    assert_eq!(pattern.detail["name"], "a");
+    assert!(pattern.detail["reason"].is_string());
+}
+
+#[test]
+fn keys_put_together_in_order_name_the_first_that_holds_a_key() {
+    let ordered = |keys: &str| {
+        let said = made(&format!(r#"{{ "keys": {keys} }}"#)).text("Password=1 token=2");
+        serde_json::from_str::<Value>(&said).unwrap()["report"].clone()
+    };
+    let first = ordered(r#"[{ "named": ["Password"] }, { "set": "credentials" }]"#);
+    assert_eq!(first["key:Password"], 1);
+    let then = ordered(r#"[{ "set": "credentials" }, { "named": ["Password"] }]"#);
+    assert_eq!(then["key:password"], 1);
+    let every = ordered(
+        r#"[{ "set": "private_content" }, { "set": "settings" }, { "holding": ["ken"] }, { "ending": ["word"] }]"#,
+    );
+    assert_eq!(every.as_object().unwrap().len(), 2, "{every}");
+    assert_eq!(ordered("[]"), json!({}));
+}
+
+#[test]
+fn a_shape_that_ships_is_named_by_its_place_and_one_of_ones_own_is_checked() {
+    let names: Vec<String> = serde_json::from_str(&standard().unwrap()).unwrap();
+    let github = names.iter().position(|name| name == "github").unwrap();
+    let token = ["ghp", "_0123456789abcdefghij", "ABCDEFGHIJ012345"].concat();
+    let only = made(&format!(r#"{{ "shapes": [{{ "standard": {github} }}] }}"#));
+    let said: Value = serde_json::from_str(&only.text(&token)).unwrap();
+    assert_eq!(said["text"], "[REDACTED]");
+    assert_eq!(MARKER, "[REDACTED]");
+    assert_eq!(
+        check_shape(r#"{ "name": "a", "pattern": "a", "proof": "a" }"#),
+        Ok(())
+    );
+    assert_eq!(
+        check_shape(r#"{ "name": "a", "pattern": "(?i)a" }"#)
+            .unwrap_err()
+            .kind,
+        "pattern"
+    );
+    assert_eq!(
+        check_shape(r#"{ "name": "a" }"#).unwrap_err().kind,
+        "request"
+    );
 }
 
 #[test]
