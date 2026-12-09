@@ -30,7 +30,7 @@ lunarlight-secret.workspace = true
 [dev-dependencies]
 # Every vector answered, and every wrong answer named at once, and a clock
 # a jar's cookies expire by that a test sets.
-lunarlight-testkit = { workspace = true, features = ["clock"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "vectors"] }
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 
