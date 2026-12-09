@@ -26,5 +26,7 @@ final class Stored
         public string $kind = 'null',
         #[SensitiveParameter]
         public bool|int|float|string|array|null $value = null,
+        /** The tag a scalar is written with, as written, where tags are taken. */
+        public ?string $tag = null,
     ) {}
 }

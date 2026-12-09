@@ -135,7 +135,7 @@ final class Reading
             case EventKind::Scalar:
             case EventKind::SequenceStart:
             case EventKind::MappingStart:
-                if ($event->tagged) {
+                if ($event->tagged && ($event->kind !== EventKind::Scalar || !$this->limits->tags)) {
                     return Reason::Tag;
                 }
                 if ($event->kind === EventKind::Scalar) {
@@ -238,18 +238,46 @@ final class Reading
         if ($refused !== null) {
             return $refused;
         }
-        $held = Scalar::held($event->text, $event->style);
+        // A tagged scalar is text, whatever its tag says.
+        $held = $event->tagged ? ['string', $event->text] : Scalar::held($event->text, $event->style);
         if ($held instanceof Reason) {
             return $held;
         }
         $document = $this->document;
         $node = $document->node($at, ...$held);
+        $node->tag = $event->tagged ? self::writtenTag($this->text, $at) : null;
         if ($event->anchor !== 0) {
             $document->anchors[$event->anchor] = new Anchored($node, $spread);
         }
         $document->put($node);
 
         return null;
+    }
+
+    /**
+     * The tag written among the properties that start at byte `at` of `text`: an anchor and a tag,
+     * in either order, before the scalar. A tag is `!` and what follows up to a space, a line end or
+     * a flow indicator, or a verbatim tag, `!<` up to its `>`.
+     */
+    public static function writtenTag(#[SensitiveParameter] string $text, int $at): ?string
+    {
+        $rest = substr($text, $at);
+        for (;;) {
+            if (str_starts_with($rest, '!<')) {
+                $close = strpos($rest, '>');
+                $end = $close === false ? \strlen($rest) : $close + 1;
+            } else {
+                $end = strcspn($rest, " \t\n\r,[]{}");
+            }
+            $property = substr($rest, 0, $end);
+            if (str_starts_with($property, '!')) {
+                return $property;
+            }
+            if (!str_starts_with($property, '&')) {
+                return null;
+            }
+            $rest = ltrim(substr($rest, $end), " \t\n\r");
+        }
     }
 
     /** A sequence or a mapping starts. */

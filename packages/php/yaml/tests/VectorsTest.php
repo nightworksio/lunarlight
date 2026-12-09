@@ -65,6 +65,9 @@ final class VectorsTest extends VectorsTestCase
                 $bounds->has('values') ? $bounds->number('values') : Limits::VALUES,
             );
         }
+        if ($input->any('tags') === true) {
+            $limits = new Limits($limits->bytes, $limits->depth, $limits->values, true);
+        }
         $text = $input->text('text');
         try {
             return ['ok' => match ($this->kind) {
@@ -119,6 +122,9 @@ final class VectorsTest extends VectorsTestCase
     private static function value(Node $node): mixed
     {
         $value = $node->value();
+        if ($node->tag !== null) {
+            return ['$tagged' => [$node->tag, $value]];
+        }
         if (\is_int($value)) {
             return $value >= -self::SAFE && $value <= self::SAFE ? $value : ['$integer' => (string) $value];
         }

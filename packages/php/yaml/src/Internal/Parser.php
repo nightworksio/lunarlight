@@ -280,23 +280,29 @@ final class Parser
 
             return new Event(EventKind::Alias, $start, $id, end: $first->end);
         }
+        // Where the last property ends, which a scalar written as nothing after them ends at.
+        $properties = $start;
         if ($first->kind === TokenKind::Anchor) {
             $this->fetchToken();
             $anchor = $this->registerAnchor($first->text);
+            $properties = $first->end;
             $tag = $this->peekToken();
             if ($tag->kind === TokenKind::Tag) {
                 $this->fetchToken();
                 $this->resolveTag($first, $tag);
                 $tagged = true;
+                $properties = $tag->end;
             }
         } elseif ($first->kind === TokenKind::Tag) {
             $this->fetchToken();
             $this->resolveTag($first, $first);
             $tagged = true;
+            $properties = $first->end;
             $named = $this->peekToken();
             if ($named->kind === TokenKind::Anchor) {
                 $this->fetchToken();
                 $anchor = $this->registerAnchor($named->text);
+                $properties = $named->end;
             }
         }
         $token = $this->peekToken();
@@ -336,7 +342,7 @@ final class Parser
             // An empty scalar may follow a tag or an anchor.
             $this->popState();
 
-            return new Event(EventKind::Scalar, $start, $anchor, $tagged);
+            return new Event(EventKind::Scalar, $start, $anchor, $tagged, end: $properties);
         }
         throw new ScanError($token->start, 'while parsing a node, did not find expected node content');
     }

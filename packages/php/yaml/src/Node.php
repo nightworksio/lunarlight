@@ -28,6 +28,13 @@ final readonly class Node
      */
     public int $at;
 
+    /**
+     * The tag the value is written with, as it is written: `!secret`, `!!str`,
+     * `!<tag:example.com,2026:x>`. Only a scalar has one, and only where {@see Limits::$tags}
+     * takes tags; such a scalar is text, whatever its tag says.
+     */
+    public ?string $tag;
+
     private SensitiveParameterValue $stored;
 
     /** @internal */
@@ -35,6 +42,7 @@ final readonly class Node
     {
         $this->kind = $stored->kind;
         $this->at = $stored->at;
+        $this->tag = $stored->tag;
         $this->stored = new SensitiveParameterValue($stored);
     }
 

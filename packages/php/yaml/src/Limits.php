@@ -38,6 +38,14 @@ final readonly class Limits
         public int $bytes = self::BYTES,
         public int $depth = self::DEPTH,
         public int $values = self::VALUES,
+        /**
+         * Whether a tagged scalar is read, off by default: no bound, but what is read. A file of
+         * settings may name a value it keeps elsewhere by a tag its own program reads, as
+         * `password: !secret db_password` does; with tags taken such a scalar is read as text, kept
+         * with its tag as written, which {@see Node::$tag} holds. A tag is not followed, so
+         * `!!int 5` is the text `5`, and a tag on a sequence or a mapping is refused still.
+         */
+        public bool $tags = false,
     ) {
         if ($bytes < 0 || $depth < 0 || $values < 0) {
             throw new InvalidArgumentException('limits are not negative');

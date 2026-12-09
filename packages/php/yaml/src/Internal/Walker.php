@@ -119,17 +119,20 @@ final class Walker
         if ($event->anchor !== 0) {
             throw new YamlError(Reason::Shared, $this->text, $start);
         }
+        // The scalar's own first byte, past the tag it may be written with.
+        $own = $start + \strlen(Reading::writtenTag($this->text, $start) ?? '');
+        $own += strspn($this->text, " \t\r\n", $own);
         $style = match ($event->style) {
             Style::Plain => 'plain',
-            Style::Quoted => ($this->text[$start] ?? '') === '"' ? 'double' : 'single',
-            Style::Block => ($this->text[$start] ?? '') === '>' ? 'folded' : 'literal',
+            Style::Quoted => ($this->text[$own] ?? '') === '"' ? 'double' : 'single',
+            Style::Block => ($this->text[$own] ?? '') === '>' ? 'folded' : 'literal',
         };
         if ($event->style === Style::Block) {
             $end = self::trimmed($this->text, $end);
         }
         $member = ($this->open[\count($this->open) - 1] ?? null)?->mapping === true;
 
-        return Found::scalar($start, $end, $style, $event->text, $flow, $member);
+        return Found::scalar($start, $end, $style, $event->text, $flow, $member, $event->tagged);
     }
 
     /** The mapping `frame` has the key `name`, which starts at `start`. */

@@ -6,6 +6,7 @@ namespace Lunarlight\Yaml\Tests;
 
 use InvalidArgumentException;
 use Lunarlight\Yaml\Document;
+use Lunarlight\Yaml\Edit;
 use Lunarlight\Yaml\Key;
 use Lunarlight\Yaml\Limits;
 use Lunarlight\Yaml\Mapping;
@@ -326,5 +327,29 @@ final class YamlTest extends TestCase
         self::assertSame('too_many', self::refusal('a', new Limits(values: 0))->kind);
         self::assertSame('a', Yaml::read('a', new Limits(depth: 0))->root()->asString());
         self::assertSame('too_deep', self::refusal('[]', new Limits(depth: 0))->kind);
+    }
+
+    public function testATaggedScalarIsTextKeptWithItsTagWhereTagsAreTaken(): void
+    {
+        $tags = new Limits(tags: true);
+        $root = Yaml::read("db: !secret db_password\nport: !!int 5\nb: !f &m q\nlist: [!a b]\n", $tags)->root();
+        self::assertSame(['!secret', 'db_password'], [$root->get('db')?->tag, $root->get('db')?->value()]);
+        self::assertSame(['!!int', '5'], [$root->get('port')?->tag, $root->get('port')?->value()]);
+        self::assertSame('!f', $root->get('b')?->tag);
+        self::assertNull($root->tag);
+        self::assertFalse(new Limits()->tags);
+        self::assertSame('tag', self::refusal('a: !secret b')->kind);
+        self::assertSame('tag', self::refusal('a: !s [1]', $tags)->kind);
+        self::assertSame('!t', \Lunarlight\Yaml\Internal\Reading::writtenTag("&a\n  !t x", 0));
+        self::assertSame('!<open', \Lunarlight\Yaml\Internal\Reading::writtenTag('!<open', 0));
+        self::assertNull(\Lunarlight\Yaml\Internal\Reading::writtenTag('&a x', 0));
+    }
+
+    public function testATaggedScalarIsSetWithoutItsTag(): void
+    {
+        $tags = new Limits(tags: true);
+        $text = "db: !secret 'x'\nempty: !e\n";
+        self::assertSame("db: 'hunter2'\nempty: !e\n", Edit::set($text, ['db'], 'hunter2', $tags));
+        self::assertSame("db: !secret 'x'\nempty: 1\n", Edit::set($text, ['empty'], 1, $tags));
     }
 }

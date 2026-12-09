@@ -132,7 +132,7 @@ final class Edit
         }
         $spelled = Spell::scalar($value, $target->style, $target->flow);
         [$start, $end] = [$target->start, $target->end];
-        if ($target->text === '' && $target->style === 'plain') {
+        if ($target->text === '' && $target->style === 'plain' && !$target->tagged) {
             // A value written as nothing stands just after its key, before the `:`, so it is
             // written after the `:`, a space before it.
             $blank = strspn($text, " \t", $start);
@@ -175,6 +175,10 @@ final class Edit
     /** Whether the target already says what `value` says. */
     private static function says(Found $target, bool|int|string|null $value): bool
     {
+        if ($target->tagged) {
+            // A tag says something of the value the new one does not.
+            return false;
+        }
         $held = Internal\Scalar::held(
             $target->text,
             $target->style === 'plain' ? Internal\Style::Plain : Internal\Style::Quoted,

@@ -28,6 +28,8 @@ final readonly class Found
      * @param bool $place whether a key can be added to it: a block mapping
      * @param int $column the column the block mapping's keys start at
      * @param int $step how far the text indents a mapping within another
+     * @param bool $tagged whether the scalar is written with a tag, which a new value takes the
+     *                     place of
      */
     private function __construct(
         public bool $scalar,
@@ -43,6 +45,7 @@ final readonly class Found
         public bool $place = false,
         public int $column = 0,
         public int $step = 0,
+        public bool $tagged = false,
     ) {}
 
     /** The scalar from `start` to `end`, written in `style`, which says `text`. */
@@ -54,8 +57,9 @@ final readonly class Found
         string $text,
         bool $flow,
         bool $member,
+        bool $tagged,
     ): self {
-        return new self(true, $start, $end, $style, $text, $flow, $member);
+        return new self(true, $start, $end, $style, $text, $flow, $member, tagged: $tagged);
     }
 
     /** The collection at `at`, on the path for `depth` steps, which does not have the next. */
