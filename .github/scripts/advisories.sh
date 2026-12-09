@@ -13,10 +13,16 @@
 # own lockfiles with nothing installed.
 #
 # Every lockfile is read even after one has failed, and the run fails naming
-# each that did. It asks the network.
+# each that did, as shipped or as tooling. Both fail it, and they are told
+# apart so an advisory in what a user installs is seen first: tooling is a
+# lockfile of the fuzz targets, of a test's probe, of CI's own tools under
+# .github, or of the PHP packages' tools, and pnpm's lockfile is read twice,
+# for the packages' own dependencies, which are shipped, and for their
+# development tools. It asks the network.
 #
 #   advisories.sh           read every lockfile
-#   advisories.sh --list    name each lockfile and its reader, reading nothing
+#   advisories.sh --list    name each lockfile, its reader and what it is
+#                           for, reading nothing
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -29,6 +35,14 @@ reader() {
     package-lock.json) echo npm ;;
     composer.lock) echo composer ;;
     *) return 1 ;;
+  esac
+}
+
+# Whether a lockfile's dependencies are shipped or tooling, as said above.
+purpose() {
+  case "$1" in
+    fuzz/* | .github/* | packages/php/tools/* | packages/ts/*/test/*) echo tooling ;;
+    *) echo shipped ;;
   esac
 }
 
@@ -56,7 +70,7 @@ read_one() {
       cargo deny --locked --manifest-path "${directory}/Cargo.toml" --config "$config" check advisories &&
         cargo audit --deny warnings ${ignored[@]+"${ignored[@]}"} --file "$lockfile"
       ;;
-    pnpm) pnpm --dir "$directory" audit ;;
+    pnpm) pnpm --dir "$directory" audit "--${3:-prod}" ;;
     npm) (cd "$directory" && npm audit --package-lock-only) ;;
     composer) composer audit --locked --working-dir "$directory" ;;
   esac
@@ -78,18 +92,33 @@ done
 
 if [[ "${1:-}" == --list ]]; then
   for lockfile in "${lockfiles[@]}"; do
-    echo "$(reader "$lockfile") ${lockfile}"
+    echo "$(reader "$lockfile") ${lockfile} $(purpose "$lockfile")"
   done
   exit 0
 fi
 
-failed=()
+# Each reading: a lockfile, what it is for, and for pnpm which dependencies.
+readings=()
 for lockfile in "${lockfiles[@]}"; do
-  echo "::group::advisories: ${lockfile}"
-  read_one "$(reader "$lockfile")" "$lockfile" || failed+=("$lockfile")
+  if [[ "$(reader "$lockfile")" == pnpm ]]; then
+    readings+=("${lockfile} shipped prod" "${lockfile} tooling dev")
+  else
+    readings+=("${lockfile} $(purpose "$lockfile") all")
+  fi
+done
+
+failed=()
+for reading in "${readings[@]}"; do
+  read -r lockfile kind part <<<"$reading"
+  echo "::group::advisories: ${lockfile} (${kind})"
+  read_one "$(reader "$lockfile")" "$lockfile" "$part" || failed+=("$reading")
   echo "::endgroup::"
 done
-for lockfile in ${failed[@]+"${failed[@]}"}; do
-  echo "::error file=${lockfile}::advisories: ${lockfile} names a dependency with an advisory, or one that is yanked"
+for kind in shipped tooling; do
+  for reading in ${failed[@]+"${failed[@]}"}; do
+    read -r lockfile of _ <<<"$reading"
+    [[ "$of" == "$kind" ]] || continue
+    echo "::error file=${lockfile}::advisories (${kind}): ${lockfile} names a dependency with an advisory, or one that is yanked"
+  done
 done
 [[ "${#failed[@]}" -eq 0 ]]

@@ -31,7 +31,9 @@ class Lockfiles(unittest.TestCase):
     def test_every_lockfile_git_tracks_has_a_reader(self):
         run = listed(ROOT)
         self.assertEqual(run.returncode, 0, run.stdout)
-        read = dict(reversed(line.split(" ", 1)) for line in run.stdout.splitlines())
+        lines = [line.split(" ") for line in run.stdout.splitlines()]
+        read = {path: reader for reader, path, _ in lines}
+        purposes = {path: purpose for _, path, purpose in lines}
         self.assertEqual(sorted(read), sorted(path for path in tracked() if LOCKFILE.search(path)))
         for path in ["Cargo.lock", "bindings/php/Cargo.lock", "fuzz/Cargo.lock",
                      "standalone/lunarlight-store-fastly-kv/Cargo.lock",
@@ -40,6 +42,10 @@ class Lockfiles(unittest.TestCase):
             self.assertIn(path, read)
         self.assertEqual(read["fuzz/Cargo.lock"], "cargo")
         self.assertEqual(read["packages/ts/pnpm-lock.yaml"], "pnpm")
+        # What a user installs is told apart from the tools that build and test it.
+        self.assertEqual({path for path, purpose in purposes.items() if purpose == "shipped"}, {
+            "Cargo.lock", "bindings/php/Cargo.lock", "standalone/lunarlight-store-fastly-kv/Cargo.lock",
+            "packages/ts/pnpm-lock.yaml"})
 
     def test_a_lockfile_no_reader_knows_fails_the_run(self):
         with tempfile.TemporaryDirectory() as directory:
