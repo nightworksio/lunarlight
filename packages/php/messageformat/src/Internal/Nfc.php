@@ -162,7 +162,7 @@ final class Nfc
         foreach (Data::lines('nfc.txt') as $line) {
             $fields = explode(';', $line);
             if ($fields[0] === 'c') {
-                for ($point = (int) hexdec($fields[1]); $point <= hexdec($fields[2]); ++$point) {
+                for ($point = \intval($fields[1], 16); $point <= \intval($fields[2], 16); ++$point) {
                     self::$classes[$point] = (int) $fields[3];
                 }
 
@@ -171,11 +171,11 @@ final class Nfc
             if ($fields[0] === 'unicode') {
                 continue;
             }
-            $point = (int) hexdec($fields[1]);
+            $point = \intval($fields[1], 16);
             $parts = Lists::map(static fn(
                 #[SensitiveParameter]
                 string $part,
-            ): int => (int) hexdec($part), explode(' ', $fields[2]));
+            ): int => \intval($part, 16), explode(' ', $fields[2]));
             self::$decompositions[$point] = $parts;
             if ($fields[0] === 'd' && \count($parts) === 2) {
                 self::$compositions[$parts[0]][$parts[1]] = $point;

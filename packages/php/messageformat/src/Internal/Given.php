@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Lunarlight\MessageFormat\Internal;
 
-use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\MessageFormat\Number;
 use SensitiveParameter;
@@ -40,12 +39,15 @@ final class Given
             return $value->own();
         }
         if (\is_array($value)) {
-            return array_values(Lists::map(
-                static fn(#[SensitiveParameter] mixed $text): string => \is_string($text) && Utf8::is($text)
+            // Taken in order whatever its keys are, as a list.
+            $texts = [];
+            foreach ($value as $text) {
+                $texts[] = \is_string($text) && Utf8::is($text)
                     ? $text
-                    : throw new TypeError('a list of strings was expected'),
-                $value,
-            ));
+                    : throw new TypeError('a list of strings was expected');
+            }
+
+            return $texts;
         }
 
         throw new TypeError('a value of a message is an int, a float, a string, a Number or a list of strings');
