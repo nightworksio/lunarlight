@@ -9,7 +9,7 @@
 //! fetched from.
 
 use lunarlight_http::{HostName, Method, Request};
-use lunarlight_json::{Node, Value};
+use lunarlight_json::{New, Node, Value};
 use lunarlight_secret::SecretText;
 use url::form_urlencoded;
 
@@ -305,15 +305,14 @@ impl Link {
         })
     }
 
-    /// The link as JSON text, its members in the order RFC 7033 lists
+    /// The link as a JSON value, its members in the order RFC 7033 lists
     /// them, and its template last.
-    fn json(&self) -> String {
-        let text = |value: &Option<String>| value.as_deref().map(write::string);
+    fn json(&self) -> New<'_> {
         write::object([
-            ("rel", Some(write::string(&self.rel))),
-            ("type", text(&self.kind)),
-            ("href", text(&self.href)),
-            ("template", text(&self.template)),
+            ("rel", Some(New::String(&self.rel))),
+            ("type", self.kind.as_deref().map(New::String)),
+            ("href", self.href.as_deref().map(New::String)),
+            ("template", self.template.as_deref().map(New::String)),
         ])
     }
 }
@@ -445,16 +444,16 @@ impl Jrd {
     /// lists them, the same bytes in every build.
     #[must_use]
     pub fn to_json(&self) -> String {
-        let aliases = (!self.aliases.is_empty())
-            .then(|| write::array(self.aliases.iter().map(|alias| write::string(alias))));
+        let aliases = (!self.aliases.is_empty()).then(|| write::strings(&self.aliases));
         write::object([
-            ("subject", self.subject.as_deref().map(write::string)),
+            ("subject", self.subject.as_deref().map(New::String)),
             ("aliases", aliases),
             (
                 "links",
-                Some(write::array(self.links.iter().map(Link::json))),
+                Some(New::Array(self.links.iter().map(Link::json).collect())),
             ),
         ])
+        .compact()
     }
 }
 

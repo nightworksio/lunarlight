@@ -1,33 +1,27 @@
-//! A document written as JSON text, its members in the order given.
+//! What the documents this crate serves are built of, before
+//! `lunarlight_json` writes them as compact JSON.
 //!
-//! The order of an object's members is this crate's own, and not that of a
-//! map: `serde_json` keeps the order members are inserted in where its
-//! `preserve_order` feature is on and sorts them where it is off, and a
-//! feature any other crate in a build turns on is on for this one too. The
-//! documents written here are the same bytes in every build and in every
-//! language, which the shared vectors hold them to.
+//! The order of an object's members is the order they are given in, and a
+//! string is escaped as `JSON.stringify` escapes it, so the documents
+//! written here are the same bytes in every build and in every language,
+//! which the shared vectors hold them to.
 
-use serde_json::Value;
+use lunarlight_json::New;
 
-/// `text` as a JSON string, escaped as `serde_json` escapes it: a quote, a
-/// backslash and each control character, and nothing else.
-pub(crate) fn string(text: &str) -> String {
-    Value::from(text).to_string()
+/// `members` as an object in the order they are given. A member whose
+/// value is `None` is left out.
+pub(crate) fn object<'v>(members: impl IntoIterator<Item = (&'v str, Option<New<'v>>)>) -> New<'v> {
+    New::Object(
+        members
+            .into_iter()
+            .filter_map(|(key, value)| Some((key, value?)))
+            .collect(),
+    )
 }
 
-/// `items`, each JSON text already, as a JSON array.
-pub(crate) fn array(items: impl IntoIterator<Item = String>) -> String {
-    format!("[{}]", items.into_iter().collect::<Vec<_>>().join(","))
-}
-
-/// `members`, each a key and its value as JSON text, as a JSON object in
-/// the order they are given. A member whose value is `None` is left out.
-pub(crate) fn object<'a>(members: impl IntoIterator<Item = (&'a str, Option<String>)>) -> String {
-    let written: Vec<String> = members
-        .into_iter()
-        .filter_map(|(key, value)| value.map(|value| format!("{}:{value}", string(key))))
-        .collect();
-    format!("{{{}}}", written.join(","))
+/// The strings of `items`, as an array.
+pub(crate) fn strings(items: &[String]) -> New<'_> {
+    New::Array(items.iter().map(|item| New::String(item)).collect())
 }
 
 #[cfg(test)]

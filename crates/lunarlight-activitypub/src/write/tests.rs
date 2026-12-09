@@ -2,15 +2,21 @@ use super::*;
 
 #[test]
 fn an_object_keeps_the_order_its_members_are_given_in() {
+    let first = Some("last \"first\"\n\u{1}/\u{e9}".to_owned());
+    let listed = ["x".to_owned()];
     let written = object([
-        ("z", Some(string("last \"first\"\n\u{1}/\u{e9}"))),
+        ("z", first.as_deref().map(New::String)),
         ("a", None),
-        ("m", Some(array([string("x"), "1".to_owned()]))),
-        ("b", Some(array([]))),
+        (
+            "m",
+            Some(New::Array(vec![New::String("x"), New::Number("1")])),
+        ),
+        ("s", Some(strings(&listed))),
+        ("b", Some(strings(&[]))),
         ("c", Some(object([]))),
     ]);
     assert_eq!(
-        written,
-        "{\"z\":\"last \\\"first\\\"\\n\\u0001/\u{e9}\",\"m\":[\"x\",1],\"b\":[],\"c\":{}}"
+        written.compact(),
+        "{\"z\":\"last \\\"first\\\"\\n\\u0001/\u{e9}\",\"m\":[\"x\",1],\"s\":[\"x\"],\"b\":[],\"c\":{}}"
     );
 }

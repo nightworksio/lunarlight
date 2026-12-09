@@ -586,7 +586,8 @@ pub const ALLOWS: &[Allows<Layer>] = &[
     },
     Allows {
         layer: Layer::Edges,
-        // `serde_json` writes the documents `activitypub` serves.
+        // `serde_json` reads and writes the requests and answers of
+        // DynamoDB's API, for `store-dynamodb`.
         outside: &["base16ct", "jiff", "serde_json", "url"],
     },
     Allows {

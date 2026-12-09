@@ -681,7 +681,6 @@ dependencies = [
  "lunarlight-lines",
  "lunarlight-secret",
  "lunarlight-signature",
- "serde_json",
  "url",
 ]
 

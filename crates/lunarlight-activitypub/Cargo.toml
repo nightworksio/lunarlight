@@ -32,8 +32,6 @@ lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 # The `Signature` and `Digest` headers of the draft every server signs by.
 lunarlight-signature.workspace = true
-# The documents this writes: a WebFinger answer and a NodeInfo document.
-serde_json.workspace = true
 # An id read as every server's URL parser reads it, and a query string.
 url.workspace = true
 
@@ -44,6 +42,8 @@ lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "ed25519
 # that stands still.
 lunarlight-testkit = { workspace = true, features = ["clock", "rand"] }
 serde = { workspace = true, features = ["derive", "std"] }
+# The documents the tests read, and the vectors' expectations.
+serde_json.workspace = true
 
 [lints]
 workspace = true
