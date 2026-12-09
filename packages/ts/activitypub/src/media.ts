@@ -1,6 +1,6 @@
 // The media types and the names ActivityPub's documents are served and written with.
 
-import { MediaType } from '@nightworksio/lunarlight-http';
+import { type MediaReading, MediaType } from '@nightworksio/lunarlight-http';
 
 /** The media type an activity is sent as and a document is served and asked for as. */
 export const ACTIVITY_JSON = 'application/activity+json';
@@ -24,13 +24,16 @@ export const PUBLIC = 'https://www.w3.org/ns/activitystreams#Public';
  * Whether a document answered with the `Content-Type` `contentType` is an ActivityPub document:
  * `application/activity+json` with any parameters, or `application/ld+json` with a `profile` that
  * names the Activity Streams context among its URIs. The type is read as the http package reads a
- * media type, in any case, and a field that is none is no document.
+ * media type as `reading` says, in any case, and a field that is none is no document.
  *
  * A server answers a page meant for a browser at the same URL, and a page read as a document would
  * be read as whatever it happens to say.
  */
-export function isActivityJson(contentType: string | undefined): boolean {
-    const media = contentType === undefined ? undefined : MediaType.parse(contentType);
+export function isActivityJson(
+    contentType: string | undefined,
+    reading: MediaReading = 'strict',
+): boolean {
+    const media = contentType === undefined ? undefined : MediaType.read(contentType, reading);
     switch (media?.essence()) {
         case ACTIVITY_JSON:
             return true;

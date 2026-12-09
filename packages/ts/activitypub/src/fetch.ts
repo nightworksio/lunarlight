@@ -14,7 +14,7 @@ import { SecretText } from '@nightworksio/lunarlight-secret';
 import { refused, ActivityPubError } from './error.ts';
 import { documentOf } from './id.ts';
 import { ACTIVITY_JSON, isActivityJson } from './media.ts';
-import { type Rules, bytesOf } from './read.ts';
+import { type Rules, bytesOf, rules } from './read.ts';
 
 /**
  * The request for the document `id` names: a `GET` of the id without its fragment, asking for
@@ -37,12 +37,15 @@ export function fetch(id: string, rules: Rules, agent: string): HttpRequest {
     };
 }
 
-/** The body of `response`, the answer to a {@link fetch}, where it is a document. */
-export function answered(response: HttpResponse): Uint8Array {
+/**
+ * The body of `response`, the answer to a {@link fetch}, where it is a document: its media type is
+ * read as `given` says, strictly unless a caller asks otherwise.
+ */
+export function answered(response: HttpResponse, given: Rules = rules()): Uint8Array {
     if (!succeeded(response)) {
         throw new ActivityPubError('status', response.status);
     }
-    if (!isActivityJson(headerOf(response, 'content-type'))) {
+    if (!isActivityJson(headerOf(response, 'content-type'), given.media)) {
         throw refused('not_activity_json');
     }
     if (response.body === null) {

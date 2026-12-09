@@ -125,6 +125,16 @@ test('a JRD is read, asked for its actor and what it names, and written with its
             ).actor(),
         ),
     ).toBe('no_actor');
+    const unquoted = 'application/ld+json; profile=https://www.w3.org/ns/activitystreams';
+    expect(media.isActivityJson(unquoted)).toBe(false);
+    expect(media.isActivityJson(unquoted, 'lenient')).toBe(true);
+    const loose = new webfinger.Jrd(
+        undefined,
+        [],
+        [new webfinger.Link('self').typed(unquoted).to('x')],
+    );
+    expect(kind(() => loose.actor())).toBe('no_actor');
+    expect(loose.actor('lenient')).toBe('x');
     for (const wrong of [
         '{"links":{}}',
         '{"links":[1]}',

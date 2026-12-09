@@ -10,6 +10,7 @@ import { lossy, lower, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     HostName,
     type HttpRequest,
+    type MediaReading,
     percentDecode,
     percentForm,
 } from '@nightworksio/lunarlight-http';
@@ -308,12 +309,13 @@ export class Jrd {
 
     /**
      * The id of the actor it names: the target of its first `self` link whose type is ActivityPub
-     * JSON, as servers write either of its two media types. One with no such link is refused as
-     * `no_actor`.
+     * JSON, as servers write either of its two media types, each type read as `reading` says. One
+     * with no such link is refused as `no_actor`.
      */
-    actor(): string {
+    actor(reading: MediaReading = 'strict'): string {
         const found = this.links.find(
-            (link) => link.rel === SELF && isActivityJson(link.kind) && link.href !== undefined,
+            (link) =>
+                link.rel === SELF && isActivityJson(link.kind, reading) && link.href !== undefined,
         );
         if (found?.href === undefined) {
             throw refused('no_actor');

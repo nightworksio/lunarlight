@@ -35,7 +35,8 @@ export async function answer(input: Fields): Promise<unknown> {
             return id(given);
         case 'media':
             return media.isActivityJson(
-                optional(fields(given, ['content_type'])['content_type'] ?? undefined),
+                optional(fields(given, ['content_type', 'reading'])['content_type'] ?? undefined),
+                given['reading'] === 'lenient' ? 'lenient' : 'strict',
             );
         case 'actor':
             return actor(given);

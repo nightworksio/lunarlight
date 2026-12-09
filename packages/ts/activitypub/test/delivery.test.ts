@@ -231,6 +231,15 @@ test('a document is taken from an answer only where it succeeded as ActivityPub 
     expect(() => answered({ status: 200, headers: typed, body: null })).toThrow(
         expect.objectContaining({ kind: 'too_large' }),
     );
+    const unquoted: [string, string][] = [
+        ['Content-Type', 'application/ld+json; profile=https://www.w3.org/ns/activitystreams'],
+    ];
+    expect(() => answered({ status: 200, headers: unquoted, body })).toThrow(
+        expect.objectContaining({ kind: 'not_activity_json' }),
+    );
+    expect(answered({ status: 200, headers: unquoted, body }, rules({ media: 'lenient' }))).toEqual(
+        body,
+    );
 });
 
 /** Why `run` throws, or `ok`. */

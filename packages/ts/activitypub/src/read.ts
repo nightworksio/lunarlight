@@ -9,6 +9,7 @@
 // bounded, and one in which an object has a key twice is refused: two readers of it could each
 // keep a different one.
 
+import type { MediaReading } from '@nightworksio/lunarlight-http';
 import { type Bytes, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     type Json,
@@ -47,16 +48,27 @@ export class Limits {
  */
 export type Context = 'required' | 'assumed';
 
-/** What a document is read within: its limits, the ids it and the documents it names may have, and how one without a context is read. */
+/**
+ * What a document is read within: its limits, the ids it and the documents it names may have, how
+ * one without a context is read, and how the media type it is answered as is read.
+ */
 export interface Rules {
     readonly limits: Limits;
     readonly ids: Ids;
     readonly context: Context;
+    /**
+     * How the `Content-Type` a document is answered with is read: strictly, as RFC 9110 writes one,
+     * unless a caller that has to take what some servers write asks for a lenient reading.
+     */
+    readonly media: MediaReading;
 }
 
-/** The default limits, HTTPS ids with no port, and a context required, with what `given` says instead. */
+/**
+ * The default limits, HTTPS ids with no port, a context required and a media type read strictly,
+ * with what `given` says instead.
+ */
 export function rules(given: Partial<Rules> = {}): Rules {
-    return { limits: new Limits(), ids: new Ids(), context: 'required', ...given };
+    return { limits: new Limits(), ids: new Ids(), context: 'required', media: 'strict', ...given };
 }
 
 /** The most a count is read as: what every language holds exactly as a number. */

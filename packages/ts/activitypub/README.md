@@ -15,13 +15,13 @@ const signed = await new Inbox('social.example').check(
     systemClock,
 );
 const found = key(
-    answered(await send(signed.fetch(read, 'social.example/1.0'))),
+    answered(await send(signed.fetch(read, 'social.example/1.0')), read),
     signed.keyId(),
     read,
 );
 const owned =
     found instanceof Claimed
-        ? found.confirm(answered(await send(found.fetch(read, 'social.example/1.0'))), read)
+        ? found.confirm(answered(await send(found.fetch(read, 'social.example/1.0')), read), read)
         : found;
 const { actor, activity } = await signed.verify(owned, read);
 ```
@@ -29,6 +29,12 @@ const { actor, activity } = await signed.verify(owned, read);
 Nothing here sends a request: `send` is yours, and should reach only public
 addresses, since every URL it is handed was named by a stranger. A refusal is
 an `ActivityPubError`, whose `kind` is the same word in every language.
+
+The `rules` a document is read by say how much is read, whether plain HTTP and
+ports are taken, whether a document must name its context, and whether the
+media type it is answered as is read strictly, as by default, or leniently
+(`rules({ media: 'lenient' })`), taking what some servers write that RFC 9110
+does not.
 
 An activity is delivered with `outbox.delivery` and `outbox.sign`, signed by a
 private key read with `signing` (PEM) or `signingJwk`, both of which take a
