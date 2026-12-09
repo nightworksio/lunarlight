@@ -1,5 +1,6 @@
 //! The bounds and the kinds the twins in other languages hold themselves
-//! to, written into `tables.json` for their tests to read.
+//! to, written into `tables.json` for their tests to read: each kind with
+//! what it says, so a refusal reads the same in every language.
 
 use lunarlight_testkit::tables::Tables;
 use serde_json::json;
@@ -16,7 +17,7 @@ fn the_tables_are_the_constants() {
         Error::Prefix,
         Error::HostBits,
     ]
-    .map(Error::kind);
+    .map(|kind| json!([kind.kind(), kind.to_string()]));
     Tables::new(env!("CARGO_MANIFEST_DIR"))
         .check(&json!({
             "KEY_PREFIX_V6": KEY_PREFIX_V6,

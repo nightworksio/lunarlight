@@ -1,12 +1,30 @@
 {
   "KEY_PREFIX_V6": 64,
   "KINDS": [
-    "empty",
-    "too_long",
-    "zone",
-    "address",
-    "prefix",
-    "host_bits"
+    [
+      "empty",
+      "the text is empty"
+    ],
+    [
+      "too_long",
+      "the text is longer than any address or range is written in"
+    ],
+    [
+      "zone",
+      "the address names a zone, which means nothing off this machine"
+    ],
+    [
+      "address",
+      "the text is not an IPv4 or IPv6 address as one is written"
+    ],
+    [
+      "prefix",
+      "the prefix is not a whole number from 0 to the address's bits"
+    ],
+    [
+      "host_bits",
+      "the range has a bit set past its prefix"
+    ]
   ],
   "MOST_ADDRESS_BYTES": 45,
   "MOST_RANGE_BYTES": 49
