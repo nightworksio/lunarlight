@@ -1,5 +1,5 @@
 // What this package answers for a vector of `vectors/crypto/algorithm/`, `key/`, `ecdsa/`, `jwk-set/`,
-// `jws/`, `vapid/key/` and `vapid/subject/`, here
+// `jws/`, `vapid/key/`, `vapid/subject/`, `parts/`, `bucket/` and `rollout/`, here
 // and inside workerd, as the Rust crate's `tests/vectors.rs` describes them. Where a private key is read, its public half is worked out by WebCrypto, as the
 // Rust runner has the implementation of the ports work it out.
 
@@ -11,20 +11,24 @@ import {
     type Algorithm,
     Compact,
     type Curve,
+    type Framing,
     Jwk,
     JwkSet,
     LIMITS,
+    Parts,
     PrivateKey,
     PublicKey,
     SharedKey,
     Subject,
     VapidKey,
+    bucket,
     fromBase64url,
     fromHttp,
     fromJws,
     httpNameOf,
     jwsNameOf,
     keyOf,
+    rollout,
     signatureFromDer,
     signatureToDer,
 } from '../src/index.ts';
@@ -32,6 +36,23 @@ import {
 /** What this package answers for `input`, whose `case` says what it asks. */
 export async function answer(input: Fields): Promise<unknown> {
     const path = text(input['case']);
+    if (path.startsWith('parts/')) {
+        fields(input, ['case', 'framing', 'tag', 'parts']);
+        const parts = new Parts(text(input['framing']) as Framing, text(input['tag']));
+        for (const part of list(input['parts'])) {
+            parts.part(text(part));
+        }
+        const digest = parts.digest();
+        return { hex: digest.hex(), half: digest.halfHex() };
+    }
+    if (path.startsWith('bucket/')) {
+        fields(input, ['case', 'experiment', 'subject', 'count']);
+        return bucket(text(input['experiment']), text(input['subject']), Number(input['count']));
+    }
+    if (path.startsWith('rollout/')) {
+        fields(input, ['case', 'name', 'subject', 'percent']);
+        return rollout(text(input['name']), text(input['subject']), Number(input['percent']));
+    }
     if (path.startsWith('vapid/key/')) {
         fields(input, ['case', 'form', 'written']);
         return vapidKey(text(input['form']), input['written']);

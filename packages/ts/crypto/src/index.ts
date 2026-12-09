@@ -18,6 +18,11 @@
  *   and {@link Claims}, what a VAPID token holds; {@link vapidToken}, which signs one through the
  *   implementation of the ports a caller hands over, and {@link vapidAuthorization}, the value that
  *   carries it; and {@link VapidError}, why a key, contact or token was refused.
+ * - {@link Parts}, one SHA-256 of a named domain tag and a list of parts, each framed as its
+ *   {@link Framing} says so that no two lists are the same bytes, and the {@link Digest} it gives,
+ *   written as hex whole or half; {@link bucket}, a subject's stable bucket in an experiment, and
+ *   {@link rollout}, whether a percentage rollout reaches a subject, read from one with no modulo
+ *   bias.
  * - The {@link Algorithm} table, the ECDSA signature in its two forms, and base64url in its one
  *   spelling. Every signature is made and checked by `@nightworksio/lunarlight-crypto-rustcrypto`,
  *   as the Rust adapter is beside the core crate.
@@ -71,6 +76,7 @@ export {
     sign,
     signingInput,
 } from './jws.ts';
+export { DIGEST_LENGTH, Digest, type Framing, Parts, bucket, rollout } from './parts.ts';
 export { ED25519_SEED_LENGTH, PrivateKey, SharedKey } from './private.ts';
 export {
     ED25519_LENGTH,

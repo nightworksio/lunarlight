@@ -102,6 +102,15 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
   shape, and `vapidAuthorization` writes the `vapid t=…, k=…` value; both
   are secrets. `VapidError` names each refusal: `curve`, `unpaired`,
   `subject`, `audience` or `lifetime`.
+- `Parts` is one SHA-256 of a named domain tag and a list of parts, each
+  written after its length as its `Framing` says, so that no two lists are
+  the same bytes: `'netstring'`, or the length as eight bytes
+  `'little_endian'` or `'big_endian'`. A digest that is kept cannot change,
+  so the framing is the caller's to name. `Digest` writes it as hex whole
+  (`hex`) or half (`halfHex`), and `bucket` reads it as a number below a
+  count with no modulo bias. `bucket` is a subject's stable bucket in an
+  experiment, and `rollout` whether a percentage rollout reaches a
+  subject, the same as the crate's for the same names.
 - `KeyError` says why a key is refused, by the kind every language names it
   with: `armour`, `encoding`, `json`, `unsupported`, `invalid` or
   `too_large`. It names the secret, never the key. `CryptoError` says why
@@ -115,7 +124,8 @@ Every reader is bounded, as the crate's is: a key is read from at most
 32 KiB of DER or 64 KiB of text, and an RSA modulus is at most 16384 bits.
 
 The answers are those of `vectors/crypto/algorithm/`, `key/`, `ecdsa/`,
-`jwk-set/`, `jws/`, `vapid/key/` and `vapid/subject/`; those of `sign/`,
+`jwk-set/`, `jws/`, `vapid/key/`, `vapid/subject/`, `parts/`, `bucket/`
+and `rollout/`; those of `sign/`,
 `verify/` and `vapid/token/` are the adapter's.
 Sealing and the sealed box are the ports of the crate, whose
 implementations are Rust's.
