@@ -779,7 +779,6 @@ dependencies = [
  "jiff",
  "libfuzzer-sys",
  "lunarlight-activitypub",
- "lunarlight-clock",
  "lunarlight-codeowners",
  "lunarlight-config",
  "lunarlight-crypto",
@@ -799,13 +798,13 @@ dependencies = [
  "lunarlight-oauth",
  "lunarlight-oci",
  "lunarlight-port",
- "lunarlight-rand",
  "lunarlight-redact",
  "lunarlight-schedule",
  "lunarlight-secret",
  "lunarlight-signature",
  "lunarlight-sse",
  "lunarlight-statement",
+ "lunarlight-testkit",
  "lunarlight-version",
  "lunarlight-webhook",
  "lunarlight-yaml",
@@ -1016,6 +1015,16 @@ dependencies = [
  "lunarlight-named",
  "lunarlight-xml",
  "serde",
+]
+
+[[package]]
+name = "lunarlight-testkit"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-port",
+ "lunarlight-rand",
 ]
 
 [[package]]

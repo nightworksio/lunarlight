@@ -16,8 +16,6 @@ cargo-fuzz = true
 # input when they are derived from its bytes.
 libfuzzer-sys = { version = "0.4", features = ["arbitrary-derive"] }
 lunarlight-activitypub = { path = "../crates/lunarlight-activitypub" }
-# The time a signature is held to, which the signature targets tell.
-lunarlight-clock = { path = "../crates/lunarlight-clock" }
 lunarlight-codeowners = { path = "../crates/lunarlight-codeowners" }
 lunarlight-config = { path = "../crates/lunarlight-config" }
 lunarlight-crypto = { path = "../crates/lunarlight-crypto" }
@@ -44,15 +42,16 @@ lunarlight-oauth = { path = "../crates/lunarlight-oauth" }
 lunarlight-oci = { path = "../crates/lunarlight-oci" }
 # How a target polls a future once, where its implementations answer at once.
 lunarlight-port = { path = "../crates/lunarlight-port" }
-# The source of random bytes a gateway session draws from, which the gateway
-# targets fill with the fuzzer's own bytes.
-lunarlight-rand = { path = "../crates/lunarlight-rand" }
 lunarlight-redact = { path = "../crates/lunarlight-redact" }
 lunarlight-schedule = { path = "../crates/lunarlight-schedule" }
 lunarlight-secret = { path = "../crates/lunarlight-secret" }
 lunarlight-signature = { path = "../crates/lunarlight-signature" }
 lunarlight-sse = { path = "../crates/lunarlight-sse" }
 lunarlight-statement = { path = "../crates/lunarlight-statement" }
+# The fakes every test draws and tells the time with: a source of the bytes
+# it is handed, which the gateway targets fill with the fuzzer's own, and a
+# clock that stands still.
+lunarlight-testkit = { path = "../crates/lunarlight-testkit", default-features = false, features = ["clock", "rand"] }
 lunarlight-version = { path = "../crates/lunarlight-version" }
 lunarlight-webhook = { path = "../crates/lunarlight-webhook" }
 lunarlight-yaml = { path = "../crates/lunarlight-yaml" }

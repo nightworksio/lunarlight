@@ -21,30 +21,9 @@ use libfuzzer_sys::fuzz_target;
 use lunarlight_gateway::Limits;
 use lunarlight_gateway::slack::{API, CLOSE, Effect, Link, Session, Settings};
 use lunarlight_http::{Headers, HttpError, Response, UnansweredKind};
-use lunarlight_rand::{Random, RandomError};
 use lunarlight_secret::{Secret, SecretText};
+use lunarlight_testkit::FakeRandom;
 use serde::de::IgnoredAny;
-
-/// Draws from the fuzzer's bytes, and none once they run out.
-struct Drawn(std::sync::Mutex<Vec<u8>>);
-
-impl Random for Drawn {
-    fn fill(&self, bytes: &mut [u8]) -> Result<(), RandomError> {
-        let mut left = self
-            .0
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if left.len() < bytes.len() {
-            return Err(RandomError::Unavailable {
-                detail: "the fuzzer's draws ran out".to_owned(),
-            });
-        }
-        let rest = left.split_off(bytes.len());
-        bytes.copy_from_slice(&left);
-        *left = rest;
-        Ok(())
-    }
-}
 
 #[derive(Debug, Arbitrary)]
 enum Answer {
@@ -113,7 +92,7 @@ fuzz_target!(|input: Input| {
     let mut session = Session::new(
         Secret::new("fuzz-token"),
         Settings::new().limits(limits),
-        Drawn(std::sync::Mutex::new(input.draws)),
+        FakeRandom::of(input.draws),
     );
     let mut now = Timestamp::UNIX_EPOCH;
     let mut stopped = false;

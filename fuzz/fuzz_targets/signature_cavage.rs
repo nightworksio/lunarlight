@@ -12,24 +12,15 @@
 
 use jiff::Timestamp;
 use libfuzzer_sys::fuzz_target;
-use lunarlight_clock::Clock;
 use lunarlight_http::Headers;
 use lunarlight_signature::cavage::{self, Bounds, Demands, Presented, Request};
+use lunarlight_testkit::FakeClock;
 
 /// Bounds a short input reaches.
 const TIGHT: Bounds = Bounds {
     most: 96,
     covered: 2,
 };
-
-/// A clock that stands at one time.
-struct At(Timestamp);
-
-impl Clock for At {
-    fn now(&self) -> Timestamp {
-        self.0
-    }
-}
 
 fuzz_target!(|data: &[u8]| {
     let text = String::from_utf8_lossy(data);
@@ -81,7 +72,7 @@ fn held(shown: &Presented, request: &Request<'_>, bounds: Bounds) {
         Err(why) => drop(why.to_string()),
     }
     for now in [0, 1_800_000_000, i64::MAX] {
-        let clock = At(Timestamp::from_second(now).unwrap_or(Timestamp::MAX));
+        let clock = FakeClock::at(Timestamp::from_second(now).unwrap_or(Timestamp::MAX));
         if let Err(why) = shown.meets(&Demands::new(&["date"]), request, &clock) {
             drop(why.to_string());
         }
