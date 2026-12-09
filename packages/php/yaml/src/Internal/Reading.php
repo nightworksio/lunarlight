@@ -245,7 +245,9 @@ final class Reading
         }
         $document = $this->document;
         $node = $document->node($at, ...$held);
-        $node->tag = $event->tagged ? self::writtenTag($this->text, $at) : null;
+        // A tag the parser read is always written, as nothing but white space and comments stand
+        // between the properties; `!` stands for one that could not be told otherwise.
+        $node->tag = $event->tagged ? self::writtenTag($this->text, $at) ?? '!' : null;
         if ($event->anchor !== 0) {
             $document->anchors[$event->anchor] = new Anchored($node, $spread);
         }
@@ -256,27 +258,31 @@ final class Reading
 
     /**
      * The tag written among the properties that start at byte `at` of `text`: an anchor and a tag,
-     * in either order, before the scalar. A tag is `!` and what follows up to a space, a line end or
-     * a flow indicator, or a verbatim tag, `!<` up to its `>`.
+     * in either order, before the scalar, white space and comments between them. A tag is `!` and
+     * what follows up to a space, a line end or a flow indicator, or a verbatim tag, `!<` up to its
+     * `>`.
      */
     public static function writtenTag(#[SensitiveParameter] string $text, int $at): ?string
     {
-        $rest = substr($text, $at);
         for (;;) {
-            if (str_starts_with($rest, '!<')) {
-                $close = strpos($rest, '>');
-                $end = $close === false ? \strlen($rest) : $close + 1;
+            if (substr($text, $at, 2) === '!<') {
+                $close = strpos($text, '>', $at);
+                $end = $close === false ? \strlen($text) : $close + 1;
             } else {
-                $end = strcspn($rest, " \t\n\r,[]{}");
+                $end = $at + strcspn($text, " \t\n\r,[]{}", $at);
             }
-            $property = substr($rest, 0, $end);
+            $property = substr($text, $at, $end - $at);
             if (str_starts_with($property, '!')) {
                 return $property;
             }
             if (!str_starts_with($property, '&')) {
                 return null;
             }
-            $rest = ltrim(substr($rest, $end), " \t\n\r");
+            $at = $end + strspn($text, " \t\n\r", $end);
+            while (($text[$at] ?? '') === '#') {
+                $at += strcspn($text, "\n\r", $at);
+                $at += strspn($text, " \t\n\r", $at);
+            }
         }
     }
 
